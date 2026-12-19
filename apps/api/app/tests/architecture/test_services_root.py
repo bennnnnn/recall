@@ -22,7 +22,6 @@ _LEAF_GROUPS = ("stem", "text", "time")
 _ONE_OWNER = {
     "stem.given_names": "workout's where line, split from it for size",
     "stem.remark_after_answer": "answer_fence's card value and the remark under it, split for size",
-    "stem.restated": "answer_fence's check that what follows its values says them again, for size",
     "stem.rounding_asks": "school_rounding's precision asks in the other app languages, apart",
 }
 

@@ -18,24 +18,36 @@ from app.services.text.number_text import TEXT_NUMBER
 _N = TEXT_NUMBER
 
 
-TIME_UNIT_PATTERN = r"(?:seconds?|minutes?|hours?|days?|years?|sec|min|hr|yr|h|d|s)"
+TIME_UNIT_PATTERN = (
+    r"(?:milliseconds?|msecs?|seconds?|minutes?|hours?|days?|years?|secs?|mins?|hrs?|yrs?|"
+    r"ms|h|d|s)"
+)
 # unit word -> (label used in answers, seconds per unit)
 TIME_UNITS: dict[str, tuple[str, float]] = {
+    "ms": ("ms", 0.001),
+    "msec": ("ms", 0.001),
+    "msecs": ("ms", 0.001),
+    "millisecond": ("ms", 0.001),
+    "milliseconds": ("ms", 0.001),
     "s": ("s", 1),
     "sec": ("s", 1),
+    "secs": ("s", 1),
     "second": ("s", 1),
     "seconds": ("s", 1),
     "min": ("min", 60),
     "minute": ("min", 60),
     "minutes": ("min", 60),
+    "mins": ("min", 60),
     "h": ("h", 3600),
     "hr": ("h", 3600),
+    "hrs": ("h", 3600),
     "hour": ("h", 3600),
     "hours": ("h", 3600),
     "d": ("days", 86400),
     "day": ("days", 86400),
     "days": ("days", 86400),
     "yr": ("years", 31557600),
+    "yrs": ("years", 31557600),
     "year": ("years", 31557600),
     "years": ("years", 31557600),
 }
@@ -80,14 +92,19 @@ _K_UNIT = re.compile(
     r"(?=[,;?\n]|\.(?:\s|$)|\s+(?:and|with|at|for|when|if|in|after|over|during|within)\b|$)",
     re.IGNORECASE,
 )
-# What follows k's number up to the next comma: the clause k's unit may be written anywhere
-# in ("k = 1.2 in M^-1 min^-1, t = 20 s").
-_K_CLAUSE = re.compile(rf"\bk\s*=\s*{_N}(?P<clause>[^,;]*)", re.IGNORECASE)
-_TIME_WORD = re.compile(rf"(?<![A-Za-z])({TIME_UNIT_PATTERN})(?![A-Za-z])", re.IGNORECASE)
+# What follows k's number up to the next comma or sentence end: the clause k's unit may be
+# written anywhere in ("k = 1.2 in M^-1 min^-1, t = 20 s"); "0.80" is no sentence end.
+_K_CLAUSE = re.compile(rf"\bk\s*=\s*{_N}(?P<clause>(?:[^,;.]|\.(?=\d))*)", re.IGNORECASE)
+# A time word stands alone: the H of "H2O" or the D of "D2O" is no hour or day.
+_TIME_WORD = re.compile(rf"(?<![A-Za-z])({TIME_UNIT_PATTERN})(?![A-Za-z0-9])", re.IGNORECASE)
 _TIME_TOKEN = re.compile(r"\b(?:min|minutes?|h|hr|hours?|d|days?|yr|years?)\b", re.IGNORECASE)
 # A unit the answer is asked in: "half-life in minutes", "give your answer in seconds",
-# "how many seconds".
-_ASKED_TIME = re.compile(rf"\b(?:in|how\s+many)\s+({TIME_UNIT_PATTERN})(?![A-Za-z])", re.IGNORECASE)
+# "how many seconds", "(seconds)". Never "in H2O" (hours) or "in D2O" (days).
+_ASKED_TIME = re.compile(
+    rf"\b(?:in|how\s+many)\s+({TIME_UNIT_PATTERN})(?![A-Za-z0-9])"
+    rf"|\(\s*(?:in\s+)?({TIME_UNIT_PATTERN})\s*\)",
+    re.IGNORECASE,
+)
 
 
 def _time_units(text: str) -> set[str]:
@@ -120,7 +137,21 @@ def asked_time_units(text: str) -> set[str]:
     """The time units the answer is asked in, normalised, outside k's own unit."""
     match = _K_UNIT.search(text)
     rest = text if match is None else text[: match.start()] + " " + text[match.end() :]
-    return {TIME_UNITS[asked.group(1).lower()][0] for asked in _ASKED_TIME.finditer(rest)}
+    return {
+        TIME_UNITS[(asked.group(1) or asked.group(2)).lower()][0]
+        for asked in _ASKED_TIME.finditer(rest)
+    }
+
+
+def k_time_unread(text: str) -> bool:
+    """True when k's clause names a time but its own unit did not say which is k's: no
+    unit can be given to a half-life then (review of #3138)."""
+    clause = _K_CLAUSE.search(text)
+    return (
+        clause is not None
+        and bool(_time_units(clause.group("clause")))
+        and (k_time_unit(text) is None)
+    )
 
 
 def temperature_kelvin(text: str, label: str = "T") -> float | bool | None:

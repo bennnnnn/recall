@@ -14,6 +14,7 @@ from app.modules.chemistry.extractors.parsing import (
     asked_time_units,
     k_time_unit,
     k_time_unit_conflict,
+    k_time_unread,
     rate_constant,
     seconds_per,
     temperature_kelvin,
@@ -120,6 +121,8 @@ def _extract_rate_laws(text: str) -> ChemistryIntent | None:
             # The half-life is in k's time unit, whichever it is (chemistry round,
             # 2026-12-18: "9.3 (in the time unit of k)" for k in M^-1 s^-1).
             unit = k_time_unit(text)
+            if unit is None and k_time_unread(text):
+                return None  # k's clause names a time its unit did not say is k's
             if asked_time_units(text) - {unit}:
                 return None  # asked in another unit than k's: no conversion here
             return ChemistryIntent(

@@ -256,33 +256,8 @@ def answer_lines(answers: Sequence[Answer], layout: WorkedLayout) -> str:
         for answer, sentence in zip(answers, sentences, strict=True)
         if sentence is None
     )
-    # Beside values, a sentence with no quantity of its own is a remark on them: it follows
-    # their card as a line of its own. Carded, it took the card and left 0.93 °C a loose line
-    # above it (chemistry round, 2026-12-18, 3 runs of 3); as a note it was glued to the
-    # last value's ("north; Sugar is …", review). A sentence with a quantity ("Total distance
-    # walked is 60 m") answers on its own card, after the values'.
-    remarks = [
-        sentence
-        for answer, sentence in zip(answers, sentences, strict=True)
-        if values and sentence is not None and _remark(answer, sentence)
-    ]
-    cards = [
-        _sentence_card(sentence)
-        for answer, sentence in zip(answers, sentences, strict=True)
-        if sentence is not None and not (values and _remark(answer, sentence))
-    ]
-    return "\n\n".join(block for block in (values, *cards, *remarks) if block)
-
-
-# A quantity of its own in a sentence: a number and its unit ("60 m", "$60$ m", "25 %").
-_OWN_QUANTITY = re.compile(
-    r"\d(?:[.,]\d+)?\$?\s*(?:\\[,;! ]\s*)?(?:\\(?:mathrm|text)\{)?[^\W\d_%°]|\d\s*[%°]"
-)
-
-
-def _remark(answer: Answer, sentence: str | None) -> bool:
-    """A sentence answer that holds no quantity of its own: a remark, never an answer."""
-    return sentence is not None and not _OWN_QUANTITY.search(answer.value)
+    cards = [_sentence_card(sentence) for sentence in sentences if sentence is not None]
+    return "\n\n".join(block for block in (values, *cards) if block)
 
 
 def _sentence_card(sentence: str) -> str:

@@ -61,9 +61,12 @@ _SUBSCRIPT_SPAN = re.compile(
 # takes "4.5" out of "CuSO4·5H2O".
 HYDRATE_DOT = "·"
 # A salt, a dot, and the water (or second salt) it carries. A full stop is a hydrate dot only
-# with no space and a coefficient after it ("CuSO4.5H2O", never "of NaCl. 5 g").
+# with no space after it ("CuSO4.5H2O", "CuSO4.H2O"; never "of NaCl. 5 g"), between two
+# real compounds.
 _HYDRATE = re.compile(
-    r"(?<![A-Za-z0-9])(?P<salt>[A-Z][A-Za-z0-9()]*)"
+    # A bracketed salt carries water too ("K4[Fe(CN)6].3H2O", review of #3138); both
+    # sides are held to real compounds below, so "[A]0.5M" stays a concentration.
+    r"(?<![A-Za-z0-9])(?P<salt>[A-Z\[][A-Za-z0-9()\[\]]*)"
     r"(?:(?P<period>\.)|\s?(?P<dot>[·•⋅∙*])\s?)"
     r"(?P<water>\d{0,2}[A-Z][A-Za-z0-9()]*)(?![A-Za-z0-9(])"
 )
@@ -147,9 +150,7 @@ def _compound(token: str) -> bool:
 def _hydrate_dots(text: str) -> str:
     def join(match: re.Match[str]) -> str:
         salt, water = match.group("salt"), match.group("water")
-        coefficient, body = _split_coefficient(water)
-        if match.group("period") is not None and not coefficient:
-            return match.group(0)
+        _coefficient, body = _split_coefficient(water)
         if not _compound(salt) or not _compound(body):
             return match.group(0)
         return f"{salt}{HYDRATE_DOT}{water}"

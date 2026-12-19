@@ -306,6 +306,21 @@ def test_the_review_s_single_value_conversions_are_answered(question: str) -> No
         "A second-order reaction has k = 0.54 M^-1 min^-1 and [A]0 = 0.20 M. How many seconds "
         "is the half-life?",
         "A first-order reaction has k = 0.0123 s^-1. What is its half-life in minutes?",
+        # Review of #3138: each read a checked wrong value on the round-1 head.
+        "What is the molar mass of [Fe(CN)6]4^-?",
+        "What is the molar mass of [Fe(CN)6]4\u2013?",
+        "What is the molar mass of [Cu(NH3)4]2 +?",
+        "A zero-order reaction has k = 0.010 M/min and [A]0 = 0.80 M. Find the half-life "
+        "(seconds).",
+        "A zero-order reaction has k = 0.010 M/min and [A]0 = 0.80 M. Find the half-life in secs.",
+        "A zero-order reaction has k = 0.010 M/min and [A]0 = 0.80 M. Find the half-life in hrs.",
+        "A zero-order reaction has k = 0.010 M/min and [A]0 = 0.80 M. Find the half-life in "
+        "milliseconds.",
+        "How many grams of sodium are found in 2.5 mol of Na2SO4?",
+        "How many grams of sodium does 2.5 mol of Na2SO4 have?",
+        "How many grams of sodium are in 250 mL of a 0.10 M Na2SO4 solution?",
+        # A k with no unit of its own beside a time ("over 2 h"): no unit for its half-life.
+        "A second-order reaction has k = 0.040 over 2 h and [A]0 = 0.30 M. What is its half-life?",
     ],
 )
 def test_a_reading_of_another_quantity_is_declined(question: str) -> None:
@@ -345,12 +360,34 @@ def test_a_reading_of_another_quantity_is_declined(question: str) -> None:
             "A first-order reaction has k = 0.25 min^-1. What is its half-life in minutes?",
             "2.8 min",
         ),
-        # A k with no unit of its own: "over 2 h" is no unit of k's.
+        # Review of #3138: a bracketed salt's hydrate, a bare-period hydrate, "in H2O".
+        ("What is the molar mass of K4[Fe(CN)6].3H2O?", "422.39 g/mol"),
+        ("What is the molar mass of K4[Fe(CN)6]*3H2O?", "422.39 g/mol"),
+        ("What is the molar mass of [Cu(NH3)4]SO4.H2O?", "245.74 g/mol"),
+        ("What is the molar mass of CuSO4.H2O?", "177.62 g/mol"),
         (
-            "A second-order reaction has k = 0.040 over 2 h and [A]0 = 0.30 M. What is its "
+            "The first-order hydrolysis of sucrose in H2O has k = 6.2e-5 s^-1. What is its "
             "half-life?",
-            "t₁/₂ = 83 (in the time unit of k)",
+            "1.1 × 10^4 s",
         ),
+        (
+            "A second-order reaction has k = 0.54 M^-1 s^-1 and [A]0 = 0.20 M in H2O. What is "
+            "the half-life?",
+            "t₁/₂ = 9.3 s",
+        ),
+        (
+            "A zero-order reaction has k = 0.010 M/min and [A]0 = 0.80 M. Find the half-life "
+            "in mins.",
+            "t₁/₂ = 40 min",
+        ),
+        # A fact about atoms said beside the question is no question about them.
+        (
+            "Water has two hydrogen atoms in each molecule. How many molecules are in 9.0 g "
+            "of water?",
+            "3.0 × 10^23 particles",
+        ),
+        ("How many grams are in 2.0 mol of CO2? (CO2 has two O atoms in every molecule.)", "88 g"),
+        ("How many grams of Na2SO4 are in 250 mL of a 0.10 M Na2SO4 solution?", "3.6 g"),
     ],
 )
 def test_the_asked_quantity_still_reads(question: str, shown: str) -> None:

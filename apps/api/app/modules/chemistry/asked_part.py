@@ -20,15 +20,19 @@ _ASKED_PART = re.compile(
     r"\b(?:grams?|g|kilograms?|kg|mass|moles?|mol|number|atoms?|ions?)\s+of\s+"
     rf"{_PART}(?:\s+(?:atoms?|ions?))?\s+"
     r"(?:(?:are\s+|is\s+|will\s+be\s+|would\s+be\s+)?(?:there\s+)?"
-    r"(?:in|inside|contained\s+in|present\s+in)\b"
-    # "How many grams of sodium does 2.5 mol of Na2SO4 contain?"
-    r"|(?:does|do|did|will|would|can)\b(?:[^.?!\n]|\.(?=\d)){0,60}?\bcontain)"
-    r"|\b(?P<counted>[A-Za-z]{1,12})\s+(?:atoms?|ions?)\s+(?:are\s+)?(?:there\s+)?(?:in|inside)\b",
+    r"(?:(?:found\s+|contained\s+|present\s+)?in|inside|within)\b"
+    # "How many grams of sodium does 2.5 mol of Na2SO4 contain?", "… have?"
+    r"|(?:does|do|did|will|would|can)\b(?:[^.?!\n]|\.(?=\d)){0,60}?\b(?:contain|have|hold))"
+    # Counted only when asked: "how many H atoms are in …", never the fact "water has two
+    # hydrogen atoms in each molecule" (review of #3138).
+    r"|\b(?:how\s+many|number\s+of)\s+(?P<counted>[A-Za-z]{1,12})\s+(?:atoms?|ions?)\s+"
+    r"(?:are\s+|is\s+)?(?:there\s+)?(?:(?:found\s+|present\s+)?in|inside|within)\b",
     re.IGNORECASE,
 )
 
 
-# The operations that answer for the compound's own amount: its mass, moles or particles.
+# The operations that answer for the compound's own amount: its mass, moles or particles,
+# or a solution's mass of it.
 WHOLE_AMOUNT_OPS = frozenset(
     {
         "moles_to_mass",
@@ -37,6 +41,8 @@ WHOLE_AMOUNT_OPS = frozenset(
         "mass_to_particles",
         "particles_to_moles",
         "particles_to_mass",
+        # "Grams of sodium in 250 mL of 0.10 M Na2SO4" asks the sodium too (review).
+        "solution_mass",
     }
 )
 

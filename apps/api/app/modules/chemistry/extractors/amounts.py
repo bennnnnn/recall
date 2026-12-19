@@ -154,7 +154,8 @@ _MOLAR_MASS_OF = re.compile(
     r"(?:molar\s+mass|molecular\s+weight)\s+(?:of\s+)?(?:the\s+)?"
     # A complex ion's charge is no subscript: "[Fe(CN)6]4-" is no [Fe(CN)6]4 (review).
     rf"(?P<formula>{SAMPLE_FORMULA}{FORMULA_END}|"
-    rf"{BRACKETED_FORMULA}{FORMULA_END}(?!(?<=\d)[+\-\u2212\u207a\u207b])|"
+    # The charge in any spelling: "4-", "4^-", "2 +", a dash (review of #3138).
+    rf"{BRACKETED_FORMULA}{FORMULA_END}(?!(?<=\d)\s?\^?\s?[+\-\u2010-\u2015\u2212\u207a\u207b])|"
     + "|".join(rf"\b{re.escape(name)}\b" for name in sorted(NAMED_COMPOUNDS, key=len, reverse=True))
     + ")",
     re.IGNORECASE,
