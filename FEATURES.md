@@ -137,7 +137,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   or a draft chat its retention let go) goes as this phone's own delete takes it, whichever read
   or change finds it (opening it, a return to the app, a page, a rename, pin or archive, a send
   refused as not found): its drawer row, saved thread and files go, its unsent message goes to
-  New chat's composer, the screen opens New chat, and "This chat no longer exists" shows once.
+  New chat's composer, the screen opens New chat, and "This chat was deleted." shows once.
   Deleting one already gone is a delete. A memory fact gone the same way leaves its page.
 - 🔜 Chat-list pagination beyond the current 200-row limit; pins take priority within it.
 - 🔜 Folders.
@@ -460,7 +460,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   call's transcriber its seconds and cost (`live_talk_listen`), and the phone's own end of speech
   to first audio heard (`live_talk_heard`). Settings → Account shows the minutes left. Tap the
   mic (next to close) to mute. No Listening/Speaking labels on screen; screen readers hear each
-  phase as it changes. A denied microphone asks for access with Open Settings. During a call
+  phase as it changes. A "Don't Allow" on the phone's own microphone prompt says nothing more; a microphone refused before offers Settings ("Microphone is off"). During a call
   the composer is not drawn, nor the thread behind it: mute and end (✕), both white with a grey
   border, sit centred where its row was, only ✕ ends the call. The orb is a still face: it moves
   only while Raylem's voice plays, swelling with its loudness and resting in its pauses (the

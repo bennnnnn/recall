@@ -12,9 +12,10 @@ type DeviceGeoRequestResult =
   | { status: "granted"; geo: DeviceGeo }
   /** A quick read found no recent fix and no new one in time: go without one. */
   | { status: "no_fix" }
-  /** User declined the system sheet; iOS may still allow asking again later. */
+  /** No permission and none asked for now: a no on the system sheet just shown (even one
+   * after which iOS asks no more), or a read that may not ask (`ask: false`). */
   | { status: "denied" }
-  /** Permission permanently denied — only Settings can re-enable. */
+  /** Refused before this ask, and the OS shows no sheet again: only Settings can turn it on. */
   | { status: "blocked" }
   /** Running in Expo Go (no native location entitlement). */
   | { status: "expo_go" }
@@ -29,7 +30,8 @@ type GeoRun<T> =
 
 /**
  * Shared permission flow: show the system sheet when the OS still allows it,
- * then run the read. Only `blocked` means the sheet can never appear again.
+ * then run the read. `blocked` means it was refused before this ask and the OS shows no
+ * sheet: a refusal on the sheet just shown is `denied`, the user's answer.
  * `ask: false` (a background read, such as the hourly sync on app open) never
  * shows the sheet: without permission it reads nothing and reports `denied`.
  */
@@ -194,7 +196,7 @@ async function readDeviceGeo(Location: ExpoLocationModule, quick: boolean, ask: 
 
 /**
  * Request location the way other apps do: show the system permission sheet
- * when possible. Only report `blocked` when the OS will not show that sheet again.
+ * when possible. `blocked` only when it was refused before and the OS shows no sheet.
  * `quick` (a chat send) takes a recent fix and bounds the waits; Settings asks
  * for a new fix and waits for it.
  */

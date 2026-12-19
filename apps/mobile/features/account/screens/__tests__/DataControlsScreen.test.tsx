@@ -7,7 +7,7 @@ import { SharingUnavailableError } from "@/lib/share/unavailable";
 import { forgetAllChats, invalidateChatListCache } from "@/features/chat/model/chatListCache";
 
 const mockUpdateUser = jest.fn();
-const mockLocationLabel = jest.fn();
+const mockDeviceGeo = jest.fn();
 const mockConfirm = jest.fn();
 const mockExport = jest.fn();
 const mockCancelExport = jest.fn();
@@ -54,13 +54,9 @@ jest.mock("@/features/chat/model/chatListCache", () => ({
 jest.mock("@/lib/reportRecoverableError", () => ({
   reportRecoverableError: (...args: unknown[]) => mockReportError(...args),
 }));
-jest.mock("@/lib/deviceLocation", () => ({
-  requestDeviceGeo: async () => {
-    const label: unknown = await mockLocationLabel();
-    return typeof label === "string" ? { status: "granted", geo: { label } } : { status: "no_fix" };
-  },
-}));
+jest.mock("@/lib/deviceLocation", () => ({ requestDeviceGeo: () => mockDeviceGeo() }));
 jest.mock("@/lib/expoRuntime", () => ({ canUseDeviceLocation: () => true }));
+jest.mock("@/hooks/useAccountViewOwner", () => ({ useAccountViewOwner: () => ({ key: "k", isCurrent: () => true }) }));
 jest.mock("@/ui/controls/StackBackButton", () => ({
   StackBackButton: () => null,
   plainHeaderItems: () => [],
@@ -110,7 +106,7 @@ it("shows each search switch as the account saved it", async () => {
 });
 
 it("turns location on with the device's place", async () => {
-  mockLocationLabel.mockResolvedValue("Addis Ababa, Ethiopia");
+  mockDeviceGeo.mockResolvedValue({ status: "granted", geo: { label: "Addis Ababa, Ethiopia" } });
   const view = await render(<DataControlsScreen />);
   await fireEvent.press(view.getByRole("switch", { name: "settings.use_current_location" }));
   await waitFor(() =>

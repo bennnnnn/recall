@@ -38,7 +38,7 @@ const FAILURE_KEYS: Record<Exclude<MemoryFailure, "failed">, string> = {
   gone: "memory.document_gone",
   limited: "memory.limited",
   unavailable: "common.service_unavailable",
-  unreachable: "common.api_unreachable",
+  unreachable: "common.unreachable",
 };
 
 /** What to say: the failure's own words, else the action's ("Couldn't delete. Try again."). */

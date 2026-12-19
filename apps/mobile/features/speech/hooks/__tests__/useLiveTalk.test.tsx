@@ -148,8 +148,17 @@ describe("useLiveTalk", () => {
     expect(mockReport).toHaveBeenCalledWith("chat.live_talk_limit_body");
   });
 
-  it("asks for the microphone first and offers Settings when it is denied", async () => {
-    mockPermission.mockResolvedValue({ granted: false });
+  it("says nothing after a no on the microphone prompt just shown", async () => {
+    mockPermission.mockResolvedValue({ granted: false, askedNow: true });
+    await openCall();
+    expect(mockOfferSettings).not.toHaveBeenCalled();
+    expect(mockReport).not.toHaveBeenCalled();
+    expect(mockStart).not.toHaveBeenCalled();
+    expect(live.visible).toBe(false);
+  });
+
+  it("asks for the microphone first and offers Settings when it was refused before", async () => {
+    mockPermission.mockResolvedValue({ granted: false, askedNow: false });
     await openCall();
     expect(mockOfferSettings).toHaveBeenCalledWith("microphone");
     expect(mockStatus).not.toHaveBeenCalled();

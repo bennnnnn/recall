@@ -98,13 +98,9 @@ export function profilePhotoFailureMessage(error: unknown, t: Translate, plan?: 
 
 /**
  * The toast for a file another app opened in Recall that could not be attached. Its own
- * words for a file too large or unreadable: "Choose a smaller one" and "Try choosing it
- * again" speak of a pick, and nothing here was picked.
+ * words for an unreadable one, "Try again from the other app": nothing here was picked.
  */
 export function openedFileErrorMessage(error: unknown, t: Translate): string {
-  if (error instanceof AttachmentError && error.reason === "too_large") {
-    return t("chat.attach_too_large", { limit: MAX_ATTACHMENT_MEGABYTES });
-  }
   if (error instanceof AttachmentError && error.reason === "unreadable") return t("chat.opened_file_unreadable");
   return attachmentErrorMessage(error, t);
 }
