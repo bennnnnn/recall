@@ -26,6 +26,7 @@ from app.models.orm import User
 from app.modules.chat import tool_loop
 from app.modules.chat.control_tokens import until_control_run
 from app.modules.chat.decision.turn_decision import drop_read, stop_query_read
+from app.modules.chat.decision.turn_lane import stem_reply
 from app.modules.chat.emoji_placement import reply_takes_no_emoji
 from app.modules.chat.name_use import name_to_spare
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user, with_note_in_user_line
@@ -562,6 +563,7 @@ async def _stream_round(
         tools=reply_round.tools or None,
         tool_calls=reply_round.calls,
         require_tool=reply_round.require,
+        stem=stem_reply(ctx, settings),
     )
     guarded = until_control_run(llm_stream, ctx.user_message_content or "")
     started = len(accum.parts)

@@ -94,6 +94,9 @@ class StreamContext:
     user: User | None = None
     # Auto chose ``model`` (no pick named one): its lane may follow the read's ``think``.
     auto_routed: bool = False
+    # The subject routing followed, as the read says it ("maths", "physics", "chemistry",
+    # "everyday", …; ``turn_lane.routed_by``); None before the read, or without one.
+    routed_subject: str | None = None
     # Pre-assigned id for the assistant row so `done` can go before the insert commits.
     assistant_message_id: UUID | None = None
     # The row of the user's line this turn answers: its post-turn jobs read that line,

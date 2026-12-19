@@ -124,3 +124,85 @@ def test_hard_job_asks_for_the_cheapest_level_that_thinks() -> None:
     # DeepSeek thinks at "high" by default; a hard turn asks for "low".
     assert hard["extra_body"]["reasoning"] == {"effort": "low"}
     assert "reasoning" not in unpriced["extra_body"]
+
+
+_CHEAPEST_FULL_PRECISION = {
+    "sort": "price",
+    "quantizations": ["fp8", "fp16", "bf16", "fp32"],
+    "data_collection": "deny",
+}
+
+
+@pytest.mark.parametrize(
+    "alias, stem, provider",
+    [
+        # DeepSeek's maths, physics or chemistry reply: its cheapest host at fp8 or better
+        # (owner, 2026-12-19: "stem slow and chat fast").
+        ("smart-chat", True, _CHEAPEST_FULL_PRECISION),
+        # Its chat reply keeps the fastest host.
+        ("smart-chat", False, {"sort": "latency", "data_collection": "deny"}),
+        # A model that does not allow it keeps the fastest host on a STEM turn too.
+        ("free-chat", True, {"sort": "latency", "data_collection": "deny"}),
+    ],
+)
+def test_a_stem_reply_goes_to_the_cheapest_full_precision_host_where_allowed(
+    alias: str, stem: bool, provider: dict[str, object]
+) -> None:
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    route = provider_call.resolve_route(alias)
+    kwargs = provider_call.litellm_kwargs(settings, route, latency_sensitive=True, stem=stem)
+    assert kwargs["extra_body"]["provider"] == provider
+
+
+@pytest.mark.asyncio
+async def test_a_stem_stream_sends_its_routing_on_every_attempt() -> None:
+    """Each attempt's call carries the STEM flag: DeepSeek asks for its cheapest
+    full-precision host, and its backup (Haiku, which does not allow it) for the fastest."""
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    sent: list[dict[str, object]] = []
+
+    async def completion(**kwargs):
+        sent.append(kwargs["extra_body"]["provider"])
+        if "deepseek" in kwargs["model"]:
+            raise RuntimeError("provider down")
+        return _one_chunk("ok")
+
+    with patch("app.gateways.provider_call.acompletion", completion):
+        tokens = [
+            token
+            async for token in litellm_gateway.stream_chat_completion(
+                settings=settings,
+                model_alias="smart-chat",
+                messages=[{"role": "user", "content": "Solve 2x + 5 = 17"}],
+                max_tokens=10,
+                fallback_aliases=["free-chat"],
+                stem=True,
+            )
+        ]
+    assert tokens == ["ok"]
+    assert sent == [_CHEAPEST_FULL_PRECISION, {"sort": "latency", "data_collection": "deny"}]
+
+
+def _one_chunk(text: str):
+    class OneChunk:
+        def __init__(self) -> None:
+            self.done = False
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            if self.done:
+                raise StopAsyncIteration
+            self.done = True
+            delta = MagicMock()
+            delta.content = text
+            choice = MagicMock()
+            choice.delta = delta
+            choice.finish_reason = "stop"
+            chunk = MagicMock()
+            chunk.choices = [choice]
+            chunk.usage = None
+            return chunk
+
+    return OneChunk()

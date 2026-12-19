@@ -60,6 +60,7 @@ async def stream_chat_completion(
     tools: list[dict[str, Any]] | None = None,
     tool_calls: list[dict[str, Any]] | None = None,
     require_tool: str | None = None,
+    stem: bool = False,
 ) -> AsyncIterator[str]:
     """Stream one reply, moving down ``fallback_aliases`` until a model answers.
 
@@ -67,7 +68,7 @@ async def stream_chat_completion(
     how fast it started. ``on_thinking`` runs when one reasons before its text; ``may_try``
     is asked before each but the last (False passes it by). ``tools`` go to a model that
     takes them, its calls land on ``tool_calls`` (a call answers too), and it must call
-    ``require_tool`` when one is named.
+    ``require_tool`` when one is named. ``stem``: a STEM reply (``provider_call.STEM_HOSTS``).
     """
     if mock_llm.should_mock_llm(settings):
         logger.info("Using mock LLM stream for alias=%s", model_alias)
@@ -114,6 +115,7 @@ async def stream_chat_completion(
                 on_thinking=on_thinking,
                 tools=ToolOffer(tools, require_tool) if tools else None,
                 tool_calls=attempt_calls,
+                stem=stem,
             ):
                 for piece in lead.release(token):
                     yield piece
@@ -273,12 +275,14 @@ def _call_kwargs(
     route: ChatModel,
     thinking: AttemptThinking | bool | str | None,
     offer: ToolOffer | None,
+    *,
+    stem: bool = False,
 ) -> tuple[dict[str, Any], StreamedToolCalls | None]:
     """The streamed call's provider arguments, and where its tool calls fold: None when
     the model was offered none (one that takes no tools gets none)."""
     thinking = as_attempt(thinking)
     kwargs = provider_call.litellm_kwargs(
-        settings, route, latency_sensitive=True, thinking=thinking.level
+        settings, route, latency_sensitive=True, thinking=thinking.level, stem=stem
     )
     calls = StreamedToolCalls() if offer and offer.tools and route.supports_tools else None
     if offer is not None and calls is not None:
@@ -373,17 +377,17 @@ async def _stream_chat_once(
     on_thinking: Callable[[], Awaitable[None]] | None = None,
     tools: ToolOffer | None = None,
     tool_calls: list[dict[str, Any]] | None = None,
+    stem: bool = False,
 ) -> AsyncIterator[str]:
-    """One model's stream. ``first_content_timeout_seconds`` caps the wait for its
-    first text or reasoning (``stream_signals.first_reply_cap``); a tool call ends
-    it too. ``open_timeout_seconds`` (default the connect timeout) bounds the open.
-    A ``thinking`` attempt's budget adds to ``max_tokens``, and its ceiling bounds the
-    wait for its first text (``stream_thinking``)."""
+    """One model's stream. ``first_content_timeout_seconds`` caps the wait for its first
+    text or reasoning (``stream_signals.first_reply_cap``); a tool call ends it too.
+    ``open_timeout_seconds`` (default the connect timeout) bounds the open. A ``thinking``
+    attempt's budget adds to ``max_tokens``, its ceiling bounds the wait for its text."""
     open_seconds = open_timeout_seconds or settings.chat_stream_connect_timeout_seconds
     route = provider_call.resolve_route(model_alias)
     think = as_attempt(thinking)
     answer_by = think.answer_by()
-    kwargs, calls = _call_kwargs(settings, route, think, tools)
+    kwargs, calls = _call_kwargs(settings, route, think, tools, stem=stem)
     stripper, controls = ThinkStripper(), ControlChars()  # ``control_chars``: no stray escapes
     text_calls = TextToolCalls(calls)
     # Signature kept so WS/SSE callers stay unchanged; CoT is not forwarded.
