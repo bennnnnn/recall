@@ -1,6 +1,7 @@
 """Authenticated account update, logout, and deletion workflows."""
 
 import logging
+import time
 from collections.abc import Awaitable, Callable, Collection
 from typing import Any
 from uuid import UUID
@@ -21,6 +22,7 @@ from app.models.orm import User
 from app.modules import memory as memory_service
 from app.modules.account import quota_carryover
 from app.modules.account import tokens as tokens_service
+from app.modules.account.deletion_ledger import record_deleted
 from app.modules.attachments import service as attachments_service
 from app.modules.billing import plan as plan_service
 from app.modules.chat import service as chats_service
@@ -207,6 +209,11 @@ async def delete_account(
     await quota_carryover.save_on_delete(redis, settings, user)
     sweep, storage_keys = await _erase_account(session, redis, user_id)
     try:
+        # At once, so a restore before the sweep runs still deletes it again.
+        await record_deleted(redis, user_id, now=time.time())
+    except Exception:
+        logger.warning("Deletion ledger write failed; the sweep records it", exc_info=True)
+    try:
         await tokens_service.purge_user_sessions(redis, user_id, settings)
     except Exception:
         logger.warning("Session purge after delete failed; its sweep ends them", exc_info=True)
@@ -280,13 +287,17 @@ async def sweep_deleted_account(
     drops the keys and the jobs that would end them, and the deleted account's phone
     cannot. Then ends every session, drops the cached follow-up questions, every Redis key
     and job naming the user, and every stored object left under its prefix. Each step is
-    idempotent and a failure retries the job. A hang-up OpenAI does not confirm purges the
+    idempotent and a failure retries the job. The account is first noted in the
+    deletion ledger, which a restore replays. A hang-up OpenAI does not confirm purges the
     rest anyway, keeps what ends that call, and retries. Raises ``JobSkipped`` while the
     account exists: the backstop of a delete that rolled back must leave it alone.
     """
     async with SessionLocal() as session:
         if await users_repo.get_by_id(session, user_id) is not None:
             raise JobSkipped("account still exists")
+    # Noted again (the delete noted it; this covers Redis failing then): a restore from an
+    # older backup deletes it again (``deletion_ledger``). First, so a failure retries it.
+    await record_deleted(redis, user_id, now=time.time())
     open_calls: OpenCallsUnconfirmedError | None = None
     try:
         await hang_up_calls(redis, settings, user_id)

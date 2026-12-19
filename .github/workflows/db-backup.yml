@@ -1,0 +1,95 @@
+# A daily copy of the production database outside Neon (docs/PRODUCTION.md §1, "Backup
+# outside Neon"). Neon's restore window and snapshots live inside the project they protect;
+# this copy survives a deleted project, a locked account or a provider outage.
+#
+# Runs in its own "backup" environment, so only this job reads its secrets. Not in
+# "production": that one asks a person to approve each run, and a daily copy runs alone.
+#   secrets  BACKUP_DATABASE_URL  read-only role "backup", the DIRECT host (pg_dump needs
+#                                 session state the pooler does not keep), postgresql://…
+#            BACKUP_S3_KEY_ID, BACKUP_S3_SECRET   an application key that may write, never
+#                                 delete (the bucket's lifecycle rule deletes after 30 days)
+#   vars     BACKUP_AGE_RECIPIENT the public key of an age key pair (age1…); the private key
+#                                 stays offline with the owner, never in GitHub
+#            BACKUP_S3_BUCKET, BACKUP_S3_ENDPOINT, BACKUP_S3_REGION
+# Until they are set the job says so and stops without failing.
+name: Database backup
+
+on:
+  schedule:
+    # After Neon's own daily snapshot (04:00 UTC).
+    - cron: "30 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    environment: backup
+    timeout-minutes: 30
+    env:
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET }}
+      AWS_DEFAULT_REGION: ${{ vars.BACKUP_S3_REGION }}
+      # S3-compatible stores (Backblaze B2, R2) refuse the newest default checksums.
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+      BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+      ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT }}
+    steps:
+      - name: Check the backup is set up
+        id: ready
+        run: |
+          missing=""
+          for name in BACKUP_DATABASE_URL AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY RECIPIENT BUCKET ENDPOINT AWS_DEFAULT_REGION; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::Database backup is not set up yet (missing:$missing). See docs/PRODUCTION.md §1."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install pg_dump 18 and age
+        if: steps.ready.outputs.ready == 'true'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq postgresql-common age
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -yq postgresql-client-18
+          /usr/lib/postgresql/18/bin/pg_dump --version
+
+      - name: Dump, check and encrypt
+        if: steps.ready.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          name="raylem-$(date -u +%F).dump"
+          echo "NAME=$name" >> "$GITHUB_ENV"
+          umask 077
+          /usr/lib/postgresql/18/bin/pg_dump --format=custom --no-owner --no-privileges \
+            --file "$RUNNER_TEMP/$name" "$BACKUP_DATABASE_URL"
+          # The archive must open: a dump that cannot be listed is no backup.
+          tables=$(/usr/lib/postgresql/18/bin/pg_restore --list "$RUNNER_TEMP/$name" | grep -c " TABLE DATA " || true)
+          if [ "$tables" -lt 10 ]; then
+            echo "::error::The dump holds $tables tables' data; expected the whole schema."
+            exit 1
+          fi
+          echo "Dump: $(du -h "$RUNNER_TEMP/$name" | cut -f1), $tables tables"
+          age --recipient "$RECIPIENT" --output "$RUNNER_TEMP/$name.age" "$RUNNER_TEMP/$name"
+          rm -f "$RUNNER_TEMP/$name"
+
+      - name: Upload
+        if: steps.ready.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          aws s3 cp "$RUNNER_TEMP/$NAME.age" "s3://$BUCKET/daily/$NAME.age" \
+            --endpoint-url "$ENDPOINT" --no-progress
+          rm -f "$RUNNER_TEMP/$NAME.age"

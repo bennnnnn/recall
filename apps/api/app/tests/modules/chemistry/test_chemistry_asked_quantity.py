@@ -274,3 +274,136 @@ def test_balancing_said_on_the_way_answers_the_amount(question: str, answer: str
 def test_the_review_s_single_value_conversions_are_answered(question: str) -> None:
     intent = extract_chemistry_intent(question)
     assert intent is not None and intent.chemistry_op in {"h_from_ph", "ph_from_h"}
+
+
+# Chemistry round, 2026-12-18: each was a checked answer to another quantity.
+@pytest.mark.parametrize(
+    "question",
+    [
+        # One element inside the compound, answered for the whole compound (360 g of Na2SO4).
+        "How many grams of sodium are in 2.5 mol of Na2SO4?",
+        "How many hydrogen atoms are in 9.0 g of water?",
+        # A solubility asked by mass, answered as the molar solubility.
+        "BaSO4 has Ksp = 1.1e-10 at 25 C. What is its solubility in g/L?",
+        "The Ksp of AgCl is 1.8e-10. Find its solubility in mg per litre.",
+        # An unclosed bracket is no formula.
+        "molar mass of K4[Fe(CN)6",
+        # Review: a complex ion's charge is no subscript ([Fe(CN)6]4 was 847.81 g/mol).
+        "What is the molar mass of [Fe(CN)6]4-?",
+        "molar mass of [Cu(NH3)4]2+",
+        "molar mass of the [Fe(H2O)6]3+ ion",
+        # Review: an element inside, asked with "does … contain" or with its charge.
+        "How many grams of sodium does 2.5 mol of Na2SO4 contain?",
+        "How many grams of Na+ are in 2.5 mol of Na2SO4?",
+        # Review: k per minute, its unit anywhere in its clause, with t in seconds.
+        "A second-order reaction: [A]0 = 0.30 M, k = 1.2 in M^-1 min^-1, t = 20 s. What is [A]?",
+        "A second-order reaction: [A]0 = 0.30 M, k = 1.2 with units of M^-1 min^-1, t = 20 s. "
+        "What is [A]?",
+        "A zero-order reaction: [A]0 = 0.30 M, k = 0.001 in M/min, t = 20 s. What is [A]?",
+        # Review: a half-life asked in another unit than k's, however it is asked.
+        "A second-order reaction has k = 0.54 M^-1 min^-1 and [A]0 = 0.20 M. What is its "
+        "half-life? Give your answer in seconds.",
+        "A second-order reaction has k = 0.54 M^-1 min^-1 and [A]0 = 0.20 M. How many seconds "
+        "is the half-life?",
+        "A first-order reaction has k = 0.0123 s^-1. What is its half-life in minutes?",
+        # Review of #3138: each read a checked wrong value on the round-1 head.
+        "What is the molar mass of [Fe(CN)6]4^-?",
+        "What is the molar mass of [Fe(CN)6]4\u2013?",
+        "What is the molar mass of [Cu(NH3)4]2 +?",
+        "A zero-order reaction has k = 0.010 M/min and [A]0 = 0.80 M. Find the half-life "
+        "(seconds).",
+        "A zero-order reaction has k = 0.010 M/min and [A]0 = 0.80 M. Find the half-life in secs.",
+        "A zero-order reaction has k = 0.010 M/min and [A]0 = 0.80 M. Find the half-life in hrs.",
+        "A zero-order reaction has k = 0.010 M/min and [A]0 = 0.80 M. Find the half-life in "
+        "milliseconds.",
+        "How many grams of sodium are found in 2.5 mol of Na2SO4?",
+        "How many grams of sodium does 2.5 mol of Na2SO4 have?",
+        "How many grams of sodium are in 250 mL of a 0.10 M Na2SO4 solution?",
+        # Review of #3138, round 2: k's unit stated in the next sentence, and "mins".
+        "A second-order reaction: [A]0 = 0.30 M, k = 0.50. The unit of k is M^-1 min^-1. "
+        "If t = 20 s, what is [A]?",
+        "A zero-order reaction: [A]0 = 0.30 M, k = 0.001 M/mins, t = 20 s. What is [A]?",
+        # A k with no unit of its own beside a time ("over 2 h"): no unit for its half-life.
+        "A second-order reaction has k = 0.040 over 2 h and [A]0 = 0.30 M. What is its half-life?",
+    ],
+)
+def test_a_reading_of_another_quantity_is_declined(question: str) -> None:
+    assert extract_chemistry_intent(question) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "shown"),
+    [
+        # A formula with a bracketed complex is read whole, never its first symbols (156.39).
+        ("Molar mass of K4[Fe(CN)6]?", "368.35 g/mol"),
+        ("molar mass of [Cu(NH3)4]SO4", "227.73 g/mol"),
+        # The compound itself, or an element its reader names, still reads.
+        ("How many grams are in 2.5 mol of Na2SO4?", "3.6 × 10^2 g"),
+        ("How many grams of oxygen are in 10 g of H2O?", "8.9 g"),
+        ("The Ksp of AgCl is 1.8e-10. Find its molar solubility.", "1.3 × 10^-5"),
+        # A charge written apart from the complex, or none after it, still reads.
+        ("molar mass of [Fe(CN)6]^4-", "211.95 g/mol"),
+        ("molar mass of [Ag(NH3)2]+", "141.93 g/mol"),
+        ("molar mass of [Co(NH3)6]Cl3", "267.47 g/mol"),
+        ("molar mass of Na[Al(OH)4]", "118.00 g/mol"),
+        # A half-life is in k's own time unit; one asked in that unit stays.
+        (
+            "A second-order reaction has k = 0.54 M^-1 s^-1 and [A]0 = 0.20 M. What is its "
+            "half-life?",
+            "t₁/₂ = 9.3 s",
+        ),
+        (
+            "A zero-order reaction has [A]0 = 0.80 M and k = 0.010 M/min. Find its half-life.",
+            "t₁/₂ = 40 min",
+        ),
+        (
+            "A second-order reaction has k = 1.2 1/(M·h) and [A]0 = 0.5 M. Find the half-life.",
+            "t₁/₂ = 1.7 h",
+        ),
+        (
+            "A first-order reaction has k = 0.25 min^-1. What is its half-life in minutes?",
+            "2.8 min",
+        ),
+        # Review of #3138: a bracketed salt's hydrate, a bare-period hydrate, "in H2O".
+        ("What is the molar mass of K4[Fe(CN)6].3H2O?", "422.39 g/mol"),
+        ("What is the molar mass of K4[Fe(CN)6]*3H2O?", "422.39 g/mol"),
+        ("What is the molar mass of [Cu(NH3)4]SO4.H2O?", "245.74 g/mol"),
+        ("What is the molar mass of CuSO4.H2O?", "177.62 g/mol"),
+        (
+            "The first-order hydrolysis of sucrose in H2O has k = 6.2e-5 s^-1. What is its "
+            "half-life?",
+            "1.1 × 10^4 s",
+        ),
+        (
+            "A second-order reaction has k = 0.54 M^-1 s^-1 and [A]0 = 0.20 M in H2O. What is "
+            "the half-life?",
+            "t₁/₂ = 9.3 s",
+        ),
+        (
+            "A zero-order reaction has k = 0.010 M/min and [A]0 = 0.80 M. Find the half-life "
+            "in mins.",
+            "t₁/₂ = 40 min",
+        ),
+        # A fact about atoms said beside the question is no question about them.
+        (
+            "Water has two hydrogen atoms in each molecule. How many molecules are in 9.0 g "
+            "of water?",
+            "3.0 × 10^23 particles",
+        ),
+        ("How many grams are in 2.0 mol of CO2? (CO2 has two O atoms in every molecule.)", "88 g"),
+        ("How many grams of Na2SO4 are in 250 mL of a 0.10 M Na2SO4 solution?", "3.6 g"),
+        # "Ms^-1" is molar seconds, never milliseconds (review of #3138, round 2: "40 ms").
+        (
+            "A zero-order reaction has k = 0.010 Ms^-1 and [A]0 = 0.80 M. Find its half-life.",
+            "t₁/₂ = 40 (in the time unit of k)",
+        ),
+        (
+            "A second-order reaction has k = 0.54 1/Ms and [A]0 = 0.20 M. What is the half-life?",
+            "t₁/₂ = 9.3 (in the time unit of k)",
+        ),
+    ],
+)
+def test_the_asked_quantity_still_reads(question: str, shown: str) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is not None
+    assert solve_chemistry(intent).answer_value == shown

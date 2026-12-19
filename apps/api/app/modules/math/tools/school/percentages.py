@@ -210,7 +210,8 @@ def _extract_percent_is(cleaned: str, lower: str) -> MathIntent | None:
 
 # "percentage increase from 40 to 50", "rose from 40 to 50 ... percentage increase".
 _PERCENT_CHANGE_FROM = re.compile(
-    r"\bpercent(?:age)?\s+(?:change|increase|decrease)\s+from\b"
+    r"\bpercent(?:age)?\s+(?:(?:increase|decrease)\s+or\s+(?:increase|decrease)|change|"
+    r"increase|decrease)\s+from\b"
     r"|\b(?:rose|rises|risen|increased|went\s+up|grew|fell|dropped|decreased|went\s+down|"
     r"changed)\s+from\b[^.?!]*\bpercent(?:age)?\b",
     re.IGNORECASE,
@@ -233,8 +234,10 @@ _NAMES_INCREASE = re.compile(
 
 # The percentage the question asks for, by its own phrase: "the signed percentage change"
 # after "fell" asks the change, never the decrease (review of #3134).
+# "Percentage increase or decrease" names both directions: the signed change (review).
 _ASKED_PERCENT = re.compile(
-    r"\bpercent(?:age)?\s+(change|increase|decrease|rise|fall|drop|reduction|gain|loss)\b",
+    r"\bpercent(?:age)?\s+(?:(increase|decrease)\s+or\s+(?:increase|decrease)\b|"
+    r"(change|increase|decrease|rise|fall|drop|reduction|gain|loss)\b)",
     re.IGNORECASE,
 )
 _ASKED_OP = {
@@ -253,7 +256,10 @@ _ASKED_OP = {
 def _asked_direction(cleaned: str) -> str:
     """The op the question asks by: its percentage phrase, else the one direction its words
     name, else the signed change."""
-    asked = {_ASKED_OP[m.group(1).lower()] for m in _ASKED_PERCENT.finditer(cleaned)}
+    asked = {
+        "percent_change_from" if m.group(1) else _ASKED_OP[m.group(2).lower()]
+        for m in _ASKED_PERCENT.finditer(cleaned)
+    }
     if len(asked) == 1:
         return asked.pop()
     if asked:

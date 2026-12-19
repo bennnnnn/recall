@@ -12,6 +12,7 @@ import re
 from functools import lru_cache
 
 from app.core.readings import reading
+from app.modules.chemistry.asked_part import WHOLE_AMOUNT_OPS, asks_an_element_inside
 from app.modules.chemistry.binding import bind_chemistry_intent
 from app.modules.chemistry.comparison_ask import answers_the_comparison
 from app.modules.chemistry.input_text import read_chemistry_text
@@ -66,6 +67,12 @@ def _extract_chemistry_intent(text: str) -> ChemistryIntent | None:
         intent is None
         or not holds_stated_temperature(text, intent)
         or not answers_the_comparison(text, intent)
+        # One element asked inside a compound, answered for the whole compound.
+        or (
+            intent.chemistry_op in WHOLE_AMOUNT_OPS
+            and intent.target is None
+            and asks_an_element_inside(text, intent.formula)
+        )
     ):
         return None
     return intent

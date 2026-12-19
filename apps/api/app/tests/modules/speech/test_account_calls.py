@@ -81,6 +81,7 @@ async def test_the_sweep_hangs_up_before_it_purges_anything() -> None:
     with (
         patch.object(lifecycle, "SessionLocal", lambda: FakeSessionCM(session)),
         patch.object(lifecycle.users_repo, "get_by_id", AsyncMock(return_value=None)),
+        patch.object(lifecycle, "record_deleted", step("ledger")),
         patch.object(lifecycle.tokens_service, "purge_user_sessions", step("sessions")),
         patch.object(lifecycle.chats_service, "forget_follow_up_questions", step("follow_ups")),
         patch.object(lifecycle, "purge_user_redis_keys", step("redis_keys")),
@@ -90,7 +91,7 @@ async def test_the_sweep_hangs_up_before_it_purges_anything() -> None:
         await lifecycle.sweep_deleted_account(
             _SETTINGS, AsyncMock(), uuid4(), [], hang_up_calls=step("hang_up")
         )
-    assert order == ["hang_up", "sessions", "follow_ups", "redis_keys", "jobs", "files"]
+    assert order == ["ledger", "hang_up", "sessions", "follow_ups", "redis_keys", "jobs", "files"]
 
 
 @pytest.mark.asyncio

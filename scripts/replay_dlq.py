@@ -47,6 +47,8 @@ async def main() -> int:
                             "id": e["id"],
                             "type": e["type"],
                             "failed_at": e["failed_at"],
+                            # Refused for good by its handler: no hourly replay; this one would.
+                            "discarded": e.get("discarded") == "1",
                             "error": e["error"][:160],
                         },
                         ensure_ascii=False,

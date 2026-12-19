@@ -1,3 +1,8 @@
+/** A promise that settles after `ms`: the one pause the app awaits. */
+export function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export type TimeoutHandle = ReturnType<typeof setTimeout> | null;
 
 export function clearScheduledTimeout(ref: { current: TimeoutHandle }): void {

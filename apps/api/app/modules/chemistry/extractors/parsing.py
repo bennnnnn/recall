@@ -18,24 +18,37 @@ from app.services.text.number_text import TEXT_NUMBER
 _N = TEXT_NUMBER
 
 
-TIME_UNIT_PATTERN = r"(?:seconds?|minutes?|hours?|days?|years?|sec|min|hr|yr|h|d|s)"
+# "ms" only in lower case: "Ms^-1" is molar seconds, never milliseconds (review of #3138).
+TIME_UNIT_PATTERN = (
+    r"(?:milliseconds?|(?-i:msecs?|ms)|seconds?|minutes?|hours?|days?|years?|secs?|mins?|hrs?|"
+    r"yrs?|h|d|s)"
+)
 # unit word -> (label used in answers, seconds per unit)
 TIME_UNITS: dict[str, tuple[str, float]] = {
+    "ms": ("ms", 0.001),
+    "msec": ("ms", 0.001),
+    "msecs": ("ms", 0.001),
+    "millisecond": ("ms", 0.001),
+    "milliseconds": ("ms", 0.001),
     "s": ("s", 1),
     "sec": ("s", 1),
+    "secs": ("s", 1),
     "second": ("s", 1),
     "seconds": ("s", 1),
     "min": ("min", 60),
     "minute": ("min", 60),
     "minutes": ("min", 60),
+    "mins": ("min", 60),
     "h": ("h", 3600),
     "hr": ("h", 3600),
+    "hrs": ("h", 3600),
     "hour": ("h", 3600),
     "hours": ("h", 3600),
     "d": ("days", 86400),
     "day": ("days", 86400),
     "days": ("days", 86400),
     "yr": ("years", 31557600),
+    "yrs": ("years", 31557600),
     "year": ("years", 31557600),
     "years": ("years", 31557600),
 }
@@ -73,13 +86,75 @@ def rate_constant(text: str, label: str = "k") -> tuple[float, str | None] | Non
     return float(match.group(1)), TIME_UNITS[word.lower()][0]
 
 
-_TIME_TOKEN = re.compile(r"\b(?:min|minutes?|h|hr|hours?|d|days?|yr|years?)\b", re.IGNORECASE)
+# k's own unit: what follows its number up to the clause's end ("k = 0.54 M^-1 s^-1 and
+# [A]0 = …", "k = 0.20 L mol⁻¹ min⁻¹. What …"), never a time the rest of the line names.
+_K_UNIT = re.compile(
+    rf"\bk\s*=\s*{_N}(?P<unit>[^,;?\n]*?)"
+    r"(?=[,;?\n]|\.(?:\s|$)|\s+(?:and|with|at|for|when|if|in|after|over|during|within)\b|$)",
+    re.IGNORECASE,
+)
+# What follows k's number up to the next comma or sentence end: the clause k's unit may be
+# written anywhere in ("k = 1.2 in M^-1 min^-1, t = 20 s"); "0.80" is no sentence end.
+_K_CLAUSE = re.compile(rf"\bk\s*=\s*{_N}(?P<clause>(?:[^,;.]|\.(?=\d))*)", re.IGNORECASE)
+# Up to the next comma, across sentences: where a conflict of k's time with t's may be
+# written ("k = 0.50. The unit of k is M^-1 min^-1. If t = 20 s").
+_K_REACH = re.compile(rf"\bk\s*=\s*{_N}(?P<clause>[^,;]*)", re.IGNORECASE)
+# A time word stands alone: the H of "H2O" or the D of "D2O" is no hour or day.
+_TIME_WORD = re.compile(rf"(?<![A-Za-z])({TIME_UNIT_PATTERN})(?![A-Za-z0-9])", re.IGNORECASE)
+# A unit the answer is asked in: "half-life in minutes", "give your answer in seconds",
+# "how many seconds", "(seconds)". Never "in H2O" (hours) or "in D2O" (days).
+_ASKED_TIME = re.compile(
+    rf"\b(?:in|how\s+many)\s+({TIME_UNIT_PATTERN})(?![A-Za-z0-9])"
+    rf"|\(\s*(?:in\s+)?({TIME_UNIT_PATTERN})\s*\)",
+    re.IGNORECASE,
+)
+
+
+def _time_units(text: str) -> set[str]:
+    return {TIME_UNITS[word.group(1).lower()][0] for word in _TIME_WORD.finditer(text)}
+
+
+def k_time_unit(text: str) -> str | None:
+    """The time unit k's own unit names, normalised ("M^-1 s^-1" is "s", "1/(M·min)" is
+    "min"); ``None`` when k names none, or when its clause names another time the unit's
+    own words do not ("k = 1.2 in M^-1 min^-1": whose time is not read, review)."""
+    match = _K_UNIT.search(text)
+    clause = _K_CLAUSE.search(text)
+    if match is None or clause is None:
+        return None
+    own = _TIME_WORD.search(match.group("unit"))
+    if own is None or _time_units(clause.group("clause")) - _time_units(match.group("unit")):
+        return None
+    return TIME_UNITS[own.group(1).lower()][0]
 
 
 def k_time_unit_conflict(text: str) -> bool:
-    """True when the phrase after ``k = …`` names a time unit other than seconds."""
-    match = re.search(rf"\bk\s*=\s*{_N}([^,;]*)", text, re.IGNORECASE)
-    return match is not None and _TIME_TOKEN.search(match.group(1)) is not None
+    """True when k's clause, up to the next comma, names a time unit other than seconds: k
+    per minute cannot be combined with t in seconds unchecked. Its whole clause, not only its
+    unit's own words: "k = 1.2 in M^-1 min^-1, t = 20 s" (review)."""
+    match = _K_REACH.search(text)
+    return match is not None and bool(_time_units(match.group("clause")) - {"s"})
+
+
+def asked_time_units(text: str) -> set[str]:
+    """The time units the answer is asked in, normalised, outside k's own unit."""
+    match = _K_UNIT.search(text)
+    rest = text if match is None else text[: match.start()] + " " + text[match.end() :]
+    return {
+        TIME_UNITS[(asked.group(1) or asked.group(2)).lower()][0]
+        for asked in _ASKED_TIME.finditer(rest)
+    }
+
+
+def k_time_unread(text: str) -> bool:
+    """True when k's clause names a time but its own unit did not say which is k's: no
+    unit can be given to a half-life then (review of #3138)."""
+    clause = _K_CLAUSE.search(text)
+    return (
+        clause is not None
+        and bool(_time_units(clause.group("clause")))
+        and (k_time_unit(text) is None)
+    )
 
 
 def temperature_kelvin(text: str, label: str = "T") -> float | bool | None:

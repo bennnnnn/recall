@@ -128,6 +128,12 @@ def test_vector_angle_never_rounds_to_a_whole_angle_it_is_not(
         ("percentage increase from 40 to 50", "percent_increase_from", "25"),
         # "Percent change" names no direction and keeps its sign.
         ("percentage change from 50 to 40", "percent_change_from", "-20"),
+        # Both directions named: the signed change (review of #3134).
+        (
+            "what is the percentage increase or decrease from 50 to 40?",
+            "percent_change_from",
+            "-20",
+        ),
         # The asked phrase wins over the story's verb.
         (
             "the price fell from 50 to 40, what is the signed percentage change?",

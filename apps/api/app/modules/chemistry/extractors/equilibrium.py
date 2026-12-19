@@ -21,7 +21,29 @@ _ICE_ASK = re.compile(r"\bICE equilibrium\b|\bequilibrium\s+concentrations?\b", 
 _CONCENTRATION_CHAIN = re.compile(rf"((?:\[{CHEMICAL_FORMULA}\]\s*=\s*)+)({_N})")
 
 
+# A solubility asked by mass ("in g/L", "mg per litre", "g/100 mL"): the solve's molar
+# solubility is another quantity (chemistry round, 2026-12-18: 1.0e-5 mol/L checked for
+# BaSO4's 2.4e-3 g/L). The model works out s times M.
+_MASS_SOLUBILITY = re.compile(
+    r"\b(?:m?g|grams?|milligrams?)\s*(?:/|per)\s*(?:\d+\s*)?(?:m?L|d?m3|dm\^3|lit(?:re|er)s?)\b",
+    re.IGNORECASE,
+)
+
+
 def _extract_equilibrium(text: str) -> ChemistryIntent | None:
+    """The equilibrium reading, unless it answers a molar solubility asked by mass."""
+    intent = _read_equilibrium(text)
+    if (
+        intent is not None
+        and intent.chemistry_op == "ksp"
+        and "ksp" in intent.params
+        and _MASS_SOLUBILITY.search(text)
+    ):
+        return None
+    return intent
+
+
+def _read_equilibrium(text: str) -> ChemistryIntent | None:
     qsp = _search(rf"\bQsp\s*=\s*({_N})", text, flags=0)
     ksp = _search(rf"\bKsp\s*=\s*({_N})", text, flags=0)
     if qsp is not None and ksp is not None:

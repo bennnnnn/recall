@@ -66,7 +66,10 @@ export function useTodoBatchActions(
         tell(t("todos.toast_deleted_many", { count: deleted }), "trash");
       }
     } catch (error) {
-      applyTodos((rows) => [...rows, ...done.filter((row) => !rows.some((kept) => kept.id === row.id))]);
+      applyTodos((rows) => {
+        const kept = new Set(rows.map((row) => row.id));
+        return [...rows, ...done.filter((row) => !kept.has(row.id))];
+      });
       reportError(todoErrorKey(error, "todos.error_delete"));
     } finally {
       setQuietTodoMutation(mutations, CLEAR_DONE_KEY, false);

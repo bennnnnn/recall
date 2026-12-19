@@ -156,29 +156,36 @@ from the write-ahead log); nothing in this repository takes backups.
       account, a provider outage). Point-in-time restore lives inside the same
       project it protects.
 
-**Backup outside Neon (plan; nothing runs it yet).** Once a day, a job outside
-Fly and Neon dumps the production database and stores it with another provider:
+**Backup outside Neon** (`.github/workflows/db-backup.yml`, daily at 05:30 UTC). It dumps
+production with `pg_dump` 18 as a read-only role, checks the archive opens, encrypts it to
+an age public key and uploads it to a bucket at another provider. Until its secrets exist
+it says so and stops without failing. Setting it up (owner, once):
 
-1. A read-only Postgres role for the dump (`CREATE ROLE backup LOGIN PASSWORD …;
-   GRANT pg_read_all_data TO backup;`), its URL kept only as the job's secret, on
-   the **direct** endpoint (`pg_dump` needs session state the pooler does not keep).
-2. A scheduled job (a GitHub Actions workflow on a cron, in the `production`
-   environment so only it reads the secret) runs `pg_dump --format=custom
-   --no-owner --no-privileges "$BACKUP_DATABASE_URL" > recall-$(date -u +%F).dump`
-   with the `pg_dump` of the server's major version, encrypts the file
-   (`age -r <public key>`; the private key lives offline with the owner, never in
-   the repository or CI), and uploads it to a bucket in a **separate account**
-   (a second Cloudflare account's R2, or Backblaze B2), never the attachments
-   bucket. The upload key may write but not delete.
-3. The bucket keeps 30 daily copies (a lifecycle rule deletes older objects).
-   That is also how long a deleted account's rows survive in backups: the privacy
-   policy and the account-deletion page must say so before this is turned on.
-4. A failed run alerts (the workflow's failure email, or a heartbeat monitor that
-   expects one ping a day: §8).
-5. The quarterly rehearsal restores the newest dump too: `pg_restore
-   --no-owner --dbname <scratch database>` into a scratch Neon branch or a local
-   Postgres with `vector` installed, then the checks in the runbook. R2
-   attachments are not in the dump (§3).
+1. **Read-only role.** `CREATE ROLE backup LOGIN PASSWORD '…'; GRANT pg_read_all_data TO
+   backup;` on production. Its URL, on the **direct** host (`pg_dump` needs session state
+   the pooler does not keep), is the secret `BACKUP_DATABASE_URL` of a GitHub environment
+   named `backup` (Settings → Environments → New environment; deployment branches: `main`
+   only, and **no** required reviewers: `production` asks a person to approve every run,
+   and a daily copy must run alone).
+2. **Key pair.** `brew install age`, then `age-keygen -o raylem-backup.key`. The public key
+   (`age1…`, printed) is the environment variable `BACKUP_AGE_RECIPIENT`. The private key
+   goes into the owner's password manager and nowhere else: without it no backup opens,
+   and anyone holding it can open them all.
+3. **Bucket at another provider** (Backblaze B2: private bucket, lifecycle "keep only the
+   last 30 days"). An application key for that bucket with write but no delete:
+   `BACKUP_S3_KEY_ID` and `BACKUP_S3_SECRET` (secrets); `BACKUP_S3_BUCKET`,
+   `BACKUP_S3_ENDPOINT` (`https://s3.<region>.backblazeb2.com`) and `BACKUP_S3_REGION`
+   (variables).
+4. Run it once by hand (Actions → Database backup → Run workflow) and see the file land.
+   A failed scheduled run emails the workflow's owner.
+5. The quarterly rehearsal restores the newest copy too: `age -d -i raylem-backup.key
+   raylem-<date>.dump.age > raylem.dump`, then `pg_restore --no-owner --dbname <scratch
+   database> raylem.dump` into a scratch Neon branch or a local Postgres with `vector`,
+   then the checks in the runbook. R2 attachments are not in the dump (§3).
+
+Thirty days of copies outside Neon, and Neon's snapshots up to 35 days, are how long a
+deleted account's rows survive in backups: the privacy policy and the account-deletion
+page say 35 days.
 
 ---
 

@@ -54,6 +54,9 @@ _MAX_AUTO_REPLAYS = 3
 _AUTO_REPLAY_MIN_AGE_S = 3_600
 _AUTO_REPLAY_LOCK_KEY = "recall:jobs:dlq:replay_lock"
 _AUTO_REPLAY_INTERVAL_S = 3_600
+# Marks a dead letter its handler refused for good (``JobDiscardError``): the auto-replay
+# leaves it, a replay by hand still runs it.
+_DISCARDED_FIELD = "discarded"
 
 
 async def _move_to_dlq(
@@ -61,8 +64,13 @@ async def _move_to_dlq(
     entry_id: str,
     fields: dict[str, Any],
     error: str,
+    *,
+    discarded: bool = False,
 ) -> None:
-    """Persist failed jobs for inspection/replay without blocking the worker."""
+    """Persist failed jobs for inspection/replay without blocking the worker.
+
+    ``discarded``: the handler refused the job for good (a deleted user's email, a file
+    that ran out its parse); the hourly auto-replay never runs it again."""
     try:
         dlq_fields: dict[str, str] = {
             "original_id": entry_id,
@@ -71,6 +79,8 @@ async def _move_to_dlq(
             "error": error[:2000],
             "failed_at": datetime.now(UTC).isoformat(),
         }
+        if discarded:
+            dlq_fields[_DISCARDED_FIELD] = "1"
         dedupe_key = fields.get("dedupe_key")
         if dedupe_key:
             dlq_fields["dedupe_key"] = str(dedupe_key)
@@ -251,6 +261,8 @@ async def list_dlq(redis: Redis, *, count: int = 50) -> list[dict[str, Any]]:
                 "failed_at": f.get("failed_at", ""),
                 "dedupe_key": f.get("dedupe_key", ""),
                 "replays": f.get("replays", ""),
+                # "1" when its handler refused it for good: the hourly replay leaves it.
+                "discarded": f.get(_DISCARDED_FIELD, ""),
             }
         )
     return out
@@ -402,9 +414,9 @@ async def replay_safe_dlq_entries(
 
 
 async def _auto_replay(redis: Redis, entry_id: str, entry: dict[str, Any]) -> bool:
-    """Re-enqueue one dead letter when its type is safe to run again and it has replays
-    left; whether it went back."""
-    if entry.get("type") not in _AUTO_REPLAY_TYPES:
+    """Re-enqueue one dead letter when its type is safe to run again, it has replays left
+    and its handler did not refuse it for good; whether it went back."""
+    if entry.get("type") not in _AUTO_REPLAY_TYPES or entry.get(_DISCARDED_FIELD):
         return False
     try:
         replays = int(entry.get("replays") or 0)

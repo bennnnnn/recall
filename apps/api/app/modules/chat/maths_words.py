@@ -18,9 +18,8 @@ from __future__ import annotations
 
 import re
 
-from app.modules.chat.inline_code import read_inline_code_span
 from app.modules.chat.markdown_regions import leave_prose_line, rewrite_fenced
-from app.modules.chat.math_padding import maths_pair_end
+from app.modules.chat.math_padding import maths_pairs
 from app.services.latex_groups import group_end
 from app.services.stem.answer_fence import ANSWER_FENCE_LANGS, ANSWER_HEADER_LINES
 from app.services.text.md_fence_scan import read_fence_marker
@@ -193,20 +192,11 @@ def _prose(prose: str) -> str:
 def upright_words_in_line(line: str) -> str:
     """Each ``$…$`` the phone pairs in ``line`` with its words upright; code is no maths."""
     out: list[str] = []
-    done = index = 0
-    while index < len(line):
-        code_end = read_inline_code_span(line, index) if line[index] == "`" else None
-        if code_end is not None:
-            index = code_end
-            continue
-        end = maths_pair_end(line, index) if line[index] == "$" else None
-        if end is None:
-            index += 1
-            continue
-        out.append(line[done : index + 1])
-        out.append(upright_words(line[index + 1 : end - 1]))
-        done = index = end - 1
-        index += 1
+    done = 0
+    for start, end in maths_pairs(line):
+        out.append(line[done : start + 1])
+        out.append(upright_words(line[start + 1 : end - 1]))
+        done = end - 1
     return "".join([*out, line[done:]])
 
 

@@ -2,6 +2,7 @@ import type { Message } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
 import { mergeLocalAttachmentUris } from "@/features/chat/model/messageMerge";
+import { sleep } from "@/lib/scheduleTimeout";
 
 /**
  * A turn the server took (it sent `start`) keeps running when the connection
@@ -111,10 +112,6 @@ export function mergeReconciledPage(previous: Message[], page: Message[]): Messa
   const turnEnd = previous.findIndex((message) => message.id === "streaming");
   const later = turnEnd < 0 ? [] : previous.slice(turnEnd + 1).filter((message) => !pageIds.has(message.id));
   return [...older, ...mergeLocalAttachmentUris(previous, page), ...later];
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /** One poll's wait, somewhere in `baseMs` (by default `DROPPED_TURN_POLL_MS`) ± 25%. */

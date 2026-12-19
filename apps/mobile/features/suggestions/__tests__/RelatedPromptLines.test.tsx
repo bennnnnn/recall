@@ -5,6 +5,8 @@ import { nestedAccessibleElements } from "@/components/__tests__/a11yTree";
 import { readLine, type Element } from "@/components/__tests__/support/mathInk";
 import { RelatedPromptLines } from "@/features/suggestions/components/RelatedPromptLines";
 import { spokenPrompt } from "@/features/suggestions/model/promptMath";
+import * as richMathBody from "@/components/rich/RichMathBody";
+import * as sentry from "@/lib/sentry";
 
 const PHYSICS =
   "Why is the force the product of mass and acceleration for this object?";
@@ -14,6 +16,30 @@ const MATH =
 describe("RelatedPromptLines", () => {
   afterEach(() => {
     cleanup();
+  });
+
+  it("keeps lines it cannot draw to themselves: nothing reaches the chat's boundary", async () => {
+    // React logs every caught render error; the report below is the point.
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+    const report = jest.spyOn(sentry, "reportBoundaryError").mockImplementation(() => {});
+    const draw = jest.spyOn(richMathBody, "RichMathBody").mockImplementation(() => {
+      throw new Error("cannot draw this line");
+    });
+    try {
+      const view = await render(<RelatedPromptLines prompts={[MATH]} onSelect={jest.fn()} />);
+      expect(view.queryAllByRole("button")).toHaveLength(0);
+      expect(report.mock.calls.map(([area, error]) => [area, error.message])).toEqual([
+        ["related_prompts", "cannot draw this line"],
+      ]);
+      // New lines (the next reply's) start clean.
+      draw.mockRestore();
+      await view.rerender(<RelatedPromptLines prompts={[PHYSICS]} onSelect={jest.fn()} />);
+      expect(view.getAllByRole("button")).toHaveLength(1);
+    } finally {
+      draw.mockRestore();
+      report.mockRestore();
+      consoleError.mockRestore();
+    }
   });
 
   it("sends the full question when the line is pressed", async () => {

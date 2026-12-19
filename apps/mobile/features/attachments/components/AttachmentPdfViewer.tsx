@@ -7,6 +7,8 @@ import {
 } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { PreviewLostNote } from "@/components/rich/PreviewLostNote";
+import { useWebViewRecovery } from "@/components/rich/useWebViewRecovery";
 import {
   AttachmentViewerChrome,
   type AttachmentViewerProps,
@@ -24,7 +26,12 @@ type Props = AttachmentViewerProps & {
   path?: string | null;
 };
 
-/** Every page of the PDF, drawn as it scrolls into view. Closing stops the download. */
+/**
+ * Every page of the PDF, drawn as it scrolls into view. Closing stops the download. The page
+ * holds the whole file and draws every page, the heaviest page the app loads: when the system
+ * ends its web process, the dead view is replaced (Android's WebView "can't be used, and
+ * should be removed"), as every preview card's is (`useWebViewRecovery`).
+ */
 export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...chrome }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -42,6 +49,8 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
     enabled: visible && Boolean(remoteUri),
     allPages: true,
   });
+  // Each opening, and each file, starts with no losses counted: the viewer stays mounted.
+  const recovery = useWebViewRecovery(visible && remoteUri ? remoteUri : "");
 
   return (
     <AttachmentViewerChrome
@@ -55,10 +64,13 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
           <ActivityIndicator color={theme.primary} size="large" />
         ) : preview.status !== "ready" || !WebView ? (
           <Text style={s.error}>{t("chat.pdf_preview_failed")}</Text>
+        ) : recovery.lost ? (
+          <PreviewLostNote onRetry={recovery.retry} style={s.lost} />
         ) : (
           <WebView
-            key={preview.webViewKey}
+            key={`${preview.webViewKey}|${recovery.mount}`}
             {...preview.webViewProps}
+            {...recovery.handlers}
             style={s.webview}
             javaScriptEnabled
           />
@@ -75,6 +87,7 @@ function makeViewerStyles(t: Theme) {
     // container shrinks to its content and the pages inside it lay out 0 wide.
     centered: { alignItems: "center", justifyContent: "center" },
     webview: { flex: 1, width: "100%", backgroundColor: t.bg },
+    lost: { flex: 1 },
     error: { ...Type.callout, ...Weight.regular, color: t.textSecondary, paddingHorizontal: Space.lg, textAlign: "center" },
   });
 }

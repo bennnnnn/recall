@@ -14,9 +14,8 @@ from __future__ import annotations
 
 import re
 
-from app.modules.chat.inline_code import read_inline_code_span
 from app.modules.chat.markdown_regions import leave_prose_line, map_prose_outside_fences
-from app.modules.chat.math_padding import maths_pair_end
+from app.modules.chat.math_padding import maths_pairs
 
 # A word or bold group holding only an escaped dollar and an amount: "\textbf{\$773}",
 # "\mathbf{\$1{,}720.50}", "\text{ \$40,000 }". Linear: each piece is one character class.
@@ -41,26 +40,8 @@ def _prose(prose: str) -> str:
     )
 
 
-def _spans(line: str) -> list[tuple[int, int]]:
-    """Each ``$…$`` pair the phone reads in ``line``: (start, end). Code is no maths."""
-    found: list[tuple[int, int]] = []
-    index = 0
-    while index < len(line):
-        code_end = read_inline_code_span(line, index) if line[index] == "`" else None
-        if code_end is not None:
-            index = code_end
-            continue
-        end = maths_pair_end(line, index) if line[index] == "$" else None
-        if end is None:
-            index += 1
-            continue
-        found.append((index, end))
-        index = end
-    return found
-
-
 def _line(line: str) -> str:
-    spans = _spans(line)
+    spans = maths_pairs(line)
     if not any(MONEY_GROUP.search(line, start, end) for start, end in spans):
         return line
     out: list[str] = []
@@ -75,7 +56,7 @@ def _line(line: str) -> str:
         cursor = end
     out.append(line[cursor:])
     moved = "".join(out)
-    if [line[s + 1 : e - 1] for s, e in _spans(moved)] == kept:
+    if [line[s + 1 : e - 1] for s, e in maths_pairs(moved)] == kept:
         return moved
     # The price beside the maths would pair with another dollar: keep it in the maths.
     return "".join(_ungrouped(line[s:e]) if i % 2 else line[s:e] for i, (s, e) in _pieces(line))
@@ -85,7 +66,7 @@ def _pieces(line: str) -> list[tuple[int, tuple[int, int]]]:
     """``line`` cut into prose and maths spans, alternately, maths at odd places."""
     pieces: list[tuple[int, int]] = []
     cursor = 0
-    for start, end in _spans(line):
+    for start, end in maths_pairs(line):
         pieces += [(cursor, start), (start, end)]
         cursor = end
     pieces.append((cursor, len(line)))

@@ -291,7 +291,10 @@ const NO_ACCOUNT_DATA = [
   "features/notifications/model/pushNotifications.ts#nativeRequest",
   "features/notifications/model/pushNotifications.ts#pushTokenFailureReported",
   "lib/network/reconnectRefresh.ts#lostAt",
-  "lib/theme/reduceMotion.ts#knownReduceMotion",
+  // The phone's Reduce Motion setting and who reads it: the same for every account.
+  "lib/theme/reduceMotion.ts#readers",
+  "lib/theme/reduceMotion.ts#setting",
+  "lib/theme/reduceMotion.ts#stopListening",
   "features/scanner/model/switchCue.ts#cueEpoch",
   "features/scanner/model/switchCue.ts#preparing",
   // Cues in their silent warm-up as the scanner opens: the phone's audio, not an account's.

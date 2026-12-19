@@ -66,7 +66,7 @@ jest.mock("@/components/rich/LazyHeavyRich", () => ({
     return <MockText testID="lazy-message-clock">{content}</MockText>;
   },
 }));
-jest.mock("@/features/chat/components/MarkdownErrorBoundary", () => ({
+jest.mock("@/components/markdown/MarkdownErrorBoundary", () => ({
   MarkdownErrorBoundary: ({ children }: { children: React.ReactNode }) =>
     children,
 }));

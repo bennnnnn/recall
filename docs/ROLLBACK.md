@@ -200,8 +200,15 @@ project's production branch.
 
      The connection string stays the same, so no secret changes. (Repointing
      `DATABASE_URL` at the restore branch with `fly secrets set` works too, but
-     moves production onto a branch.) Then `fly scale count app=2 worker=1 --app
-     "$FLY_APP"`. Every write after that time is lost; say so to affected users.
+     moves production onto a branch.) Keep the app and worker stopped: first delete
+     again every account deleted after the restored time, or a restored shared link is
+     readable and a deleted account can sign in again. From your machine, with
+     production's `DATABASE_URL` and `REDIS_URL` in the shell (`apps/api/.env.production`):
+     `cd apps/api && uv run python -m app.modules.account.replay_deletions <restored
+     time, e.g. 2026-12-01T09:30:00Z>` lists them, and again with `--apply` deletes them
+     (each delete notes its account in Redis for 35 days, `deletion_ledger.py`). Only then
+     `fly scale count app=2 worker=1 --app "$FLY_APP"`. Every write after that time is
+     lost; say so to affected users.
 5. Run `alembic current` against the restored database: a restore to before a
    migration needs the matching image (or `alembic upgrade head`) next.
 6. Clear the cached user rows: `redis-cli --scan --pattern 'usergen:*' | xargs
@@ -249,7 +256,9 @@ and the logs.
 A failed job retries by itself for about 50 minutes before it is dead-lettered, and once
 an hour the worker re-enqueues dead letters of types that are safe to run twice
 (`storage_sweep`, `account_sweep_backstop`, `attachment_index`, `transactional_email`), each
-at most three times.
+at most three times. A letter its handler refused for good (a deleted user's email, a file
+whose parse ran out of time) never comes back by itself; `--list` marks it `"discarded": true`,
+and only a hand replay runs it again.
 Dead letters older than seven days are trimmed. Inspect the queue before replaying
 anything else:
 
