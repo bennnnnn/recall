@@ -2,7 +2,8 @@
 # outside Neon"). Neon's restore window and snapshots live inside the project they protect;
 # this copy survives a deleted project, a locked account or a provider outage.
 #
-# Runs in the "production" environment, so only this job reads its secrets:
+# Runs in its own "backup" environment, so only this job reads its secrets. Not in
+# "production": that one asks a person to approve each run, and a daily copy runs alone.
 #   secrets  BACKUP_DATABASE_URL  read-only role "backup", the DIRECT host (pg_dump needs
 #                                 session state the pooler does not keep), postgresql://…
 #            BACKUP_S3_KEY_ID, BACKUP_S3_SECRET   an application key that may write, never
@@ -29,7 +30,7 @@ concurrency:
 jobs:
   backup:
     runs-on: ubuntu-24.04
-    environment: production
+    environment: backup
     timeout-minutes: 30
     env:
       BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}

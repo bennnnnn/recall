@@ -207,7 +207,13 @@ project's production branch.
 6. Clear the cached user rows: `redis-cli --scan --pattern 'usergen:*' | xargs
    redis-cli del` against production Redis ([PRODUCTION.md §2](PRODUCTION.md#2-redis-upstash)).
    Redis itself is not restored: quota counters and queued jobs stay as they are.
-7. Delete the restore branch once production is confirmed (`neon branches delete
+7. Delete again every account deleted after the restored time: the privacy pages promise a
+   backup never brings one back. From a Fly machine (production's database and Redis),
+   `fly ssh console --app "$FLY_APP" -C "python -m app.modules.account.replay_deletions
+   <restored time, e.g. 2026-12-01T09:30:00Z>"` lists them; run it again with `--apply`.
+   The worker's sweep notes each deleted account in Redis for 35 days
+   (`modules/account/deletion_ledger.py`), as long as any backup is kept.
+8. Delete the restore branch once production is confirmed (`neon branches delete
    restore-<date>`); keep `production-before-restore-<date>` for a week.
 
 R2 attachments are not versioned: deleted objects do not come back with a

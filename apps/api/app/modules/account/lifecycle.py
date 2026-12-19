@@ -1,6 +1,7 @@
 """Authenticated account update, logout, and deletion workflows."""
 
 import logging
+import time
 from collections.abc import Awaitable, Callable, Collection
 from typing import Any
 from uuid import UUID
@@ -21,6 +22,7 @@ from app.models.orm import User
 from app.modules import memory as memory_service
 from app.modules.account import quota_carryover
 from app.modules.account import tokens as tokens_service
+from app.modules.account.deletion_ledger import record_deleted
 from app.modules.attachments import service as attachments_service
 from app.modules.billing import plan as plan_service
 from app.modules.chat import service as chats_service
@@ -280,13 +282,17 @@ async def sweep_deleted_account(
     drops the keys and the jobs that would end them, and the deleted account's phone
     cannot. Then ends every session, drops the cached follow-up questions, every Redis key
     and job naming the user, and every stored object left under its prefix. Each step is
-    idempotent and a failure retries the job. A hang-up OpenAI does not confirm purges the
+    idempotent and a failure retries the job. The account is first noted in the
+    deletion ledger, which a restore replays. A hang-up OpenAI does not confirm purges the
     rest anyway, keeps what ends that call, and retries. Raises ``JobSkipped`` while the
     account exists: the backstop of a delete that rolled back must leave it alone.
     """
     async with SessionLocal() as session:
         if await users_repo.get_by_id(session, user_id) is not None:
             raise JobSkipped("account still exists")
+    # Gone for good: noted outside the database, so a restore from an older backup deletes
+    # it again (``deletion_ledger``). Before the rest, so a failure retries it with them.
+    await record_deleted(redis, user_id, now=time.time())
     open_calls: OpenCallsUnconfirmedError | None = None
     try:
         await hang_up_calls(redis, settings, user_id)

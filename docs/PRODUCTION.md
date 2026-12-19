@@ -147,8 +147,10 @@ it says so and stops without failing. Setting it up (owner, once):
 
 1. **Read-only role.** `CREATE ROLE backup LOGIN PASSWORD '…'; GRANT pg_read_all_data TO
    backup;` on production. Its URL, on the **direct** host (`pg_dump` needs session state
-   the pooler does not keep), is the `production` environment's secret
-   `BACKUP_DATABASE_URL`.
+   the pooler does not keep), is the secret `BACKUP_DATABASE_URL` of a GitHub environment
+   named `backup` (Settings → Environments → New environment; deployment branches: `main`
+   only, and **no** required reviewers: `production` asks a person to approve every run,
+   and a daily copy must run alone).
 2. **Key pair.** `brew install age`, then `age-keygen -o raylem-backup.key`. The public key
    (`age1…`, printed) is the environment variable `BACKUP_AGE_RECIPIENT`. The private key
    goes into the owner's password manager and nowhere else: without it no backup opens,
