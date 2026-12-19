@@ -95,6 +95,7 @@ Crash and error reports hold technical details (device type, operating system, a
 - **Short-lived caches** (such as search results, memory and the home screen) expire on their own within an hour.
 - **After you delete your account**, see [what is kept and for how long](/legal/delete-account).
 - **Crash reports** are kept by Sentry for its retention period.
+- **Database backups** keep a copy of the database for up to 35 days, so data you delete stays in them until they expire; they are encrypted and used only to recover from a failure.
 
 ## Your Rights
 
