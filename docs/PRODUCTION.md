@@ -1296,20 +1296,22 @@ PDF read from its text layer gets the slot back.
 
 ## Cost telemetry dashboard queries
 
-Each finalized chat turn logs `turn_cost … cost_usd=… catalog_cost_usd=…` and accumulates
-`usage_daily.est_cost_usd` from `cost_usd`. The turn's usage holds the reply's own calls: the
-stream attempt it kept, the tool-selection rounds (`chat/tool_loop/rounds.py`) and the claim
-check (`chat/claim_check.py`). `cost_usd` is what OpenRouter reported charging for those
-calls (`usage.cost`, the serving endpoint's own price with its cache reads and writes), or
-catalog prices × **raw** input/output tokens (not quota-weighted) for a call that reported
-none (`cost_estimated_calls` counts them). The turn's read (`chat/decision/decider_read.py`)
-and the side readers (formal, figure, chart and money) are not in it: they count on the
-Redis spend counter only. `catalog_cost_usd` prices all of the turn's tokens at the reply
-model's catalog rate, its tool-selection and claim-check calls included.
-`context_cache_eval logs` prints the ratio of the two per model on turns with no cache reads
-or writes (the charge prices those, the catalog cost does not) and every call's cost
-reported, so a reply model's catalog price that drifted shows; a turn whose tool round or
-claim check ran on another model mixes that model's price in. Apply migration
+Each finalized chat turn logs `turn_cost … cost_usd=… catalog_cost_usd=… turn_cost_usd=…`.
+`cost_usd` is the reply's own calls (the stream attempt it kept, the tool-selection rounds in
+`chat/tool_loop/rounds.py`, a lesson's calls in `chat/lesson/lesson_calls.py`, the claim check
+in `chat/claim_check.py`): what OpenRouter reported
+charging for each (`usage.cost`, the serving endpoint's own price with its cache reads and
+writes), or catalog prices × **raw** input/output tokens (not quota-weighted) for a call that
+reported none (`cost_estimated_calls` counts them). `catalog_cost_usd` is the catalog's price
+for those same calls, each at its own model's rate (`stream_usage.CATALOG`).
+`turn_cost_usd` is every model call the turn made: the reply's, and the turn's read
+(`chat/decision/decider_read.py`) and the side readers (formal, figure, chart and money),
+whose tokens never count on the user's quota (`core/turn_spend.py`); a reader still
+running when the turn settles (one the reply stopped waiting for) is on the Redis spend counter
+only. `usage_daily.est_cost_usd` accumulates `turn_cost_usd`. `context_cache_eval logs` prints
+the ratio of `cost_usd` to `catalog_cost_usd` per model on turns with no cache reads or writes
+(the charge prices those, the catalog cost does not) and every call's cost reported, so a
+catalog price that drifted shows. Apply migration
 `0061_usage_daily_est_cost_usd` before
 relying on the column. It holds chat turns only: background model calls,
 images and voice count on the Redis spend counter

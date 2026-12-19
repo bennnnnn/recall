@@ -29,6 +29,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 
+from app.core import turn_spend
 from app.core.log_context import current_log_ids
 
 if TYPE_CHECKING:
@@ -293,6 +294,8 @@ def traced_turn[**P](
         @functools.wraps(stream)
         async def run(*args: P.args, **kwargs: P.kwargs) -> AsyncIterator[str]:
             begin_turn_trace(kind)
+            # Every model call from here, the read's and side readers' too, is the turn's.
+            turn_spend.begin_turn_spend()
             tokens = stream(*args, **kwargs)
             failure: BaseException | None = None
             try:

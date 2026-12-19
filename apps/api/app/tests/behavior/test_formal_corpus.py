@@ -14,6 +14,7 @@ import pytest
 
 from app.tests.behavior.formal_eval import TRANSLATED_DIR, translated_questions
 from app.tests.behavior.stem_sweep import load
+from app.tests.fakes import isolated_settings
 
 _SUBJECTS = {"math": "math", "physics": "physics", "chemistry": "chemistry"}
 
@@ -91,7 +92,6 @@ async def test_a_reads_cost_is_its_charge_when_the_provider_reported_one(
 ) -> None:
     """#3146 review: the eval priced every read at the catalog's list price, which put a
     DeepSeek read at about a quarter of what live now counts."""
-    from app.core.config import Settings
     from app.modules.physics import formal_read
     from app.tests.behavior import formal_eval
 
@@ -101,6 +101,6 @@ async def test_a_reads_cost_is_its_charge_when_the_provider_reported_one(
 
     monkeypatch.setattr(formal_read, "read_physics_setup", read)
     question = formal_eval.Question(id="q", set="s", prompt="A ball falls", answer=(1.0, "m"))
-    result = await formal_eval.formal(Settings(_env_file=None), "smart-chat", question)
+    result = await formal_eval.formal(isolated_settings(), "smart-chat", question)
     assert result["solved"] is False
     assert result["cost"] == pytest.approx(cost)

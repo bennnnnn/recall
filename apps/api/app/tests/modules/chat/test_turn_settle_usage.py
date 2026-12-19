@@ -83,7 +83,12 @@ async def test_the_saved_reply_keeps_whether_it_finished(completion: Any) -> Non
         token_day=None,
     )
     charge = SimpleNamespace(
-        input_tokens=10, output_tokens=5, weighted_input=10, weighted_output=5, est_cost=0
+        input_tokens=10,
+        output_tokens=5,
+        weighted_input=10,
+        weighted_output=5,
+        est_cost=0,
+        turn_cost=0.0,
     )
     await turn_settle._write_reply_rows(
         deps,
@@ -155,7 +160,12 @@ async def test_a_turn_past_midnight_writes_its_usage_row_on_the_day_it_reserved(
         token_day=reserved_on,
     )
     charge = SimpleNamespace(
-        input_tokens=10, output_tokens=5, weighted_input=10, weighted_output=5, est_cost=0
+        input_tokens=10,
+        output_tokens=5,
+        weighted_input=10,
+        weighted_output=5,
+        est_cost=0.001,
+        turn_cost=0.0025,  # the reply's calls and the read and side readers beside them
     )
     if write == "saved":
         await turn_settle._write_reply_rows(
@@ -172,6 +182,8 @@ async def test_a_turn_past_midnight_writes_its_usage_row_on_the_day_it_reserved(
         )
     assert add_tokens.await_args is not None
     assert add_tokens.await_args.args[2] == reserved_on
+    if write == "saved":  # the whole turn's cost, not the reply's alone (#3146 review)
+        assert add_tokens.await_args.kwargs["est_cost_usd"] == 0.0025
 
 
 @pytest.mark.asyncio

@@ -395,6 +395,38 @@ def test_the_turn_is_charged_what_the_provider_reported(caplog: pytest.LogCaptur
     assert "cost_usd=0.002100 catalog_cost_usd=0.000520 cost_estimated_calls=0" in caplog.text
 
 
+async def test_the_turn_logs_its_calls_catalog_price_and_its_whole_cost(
+    caplog: pytest.LogCaptureFixture, model_spend_redis
+) -> None:
+    """#3146 review: the catalog cost is the calls' own (``CATALOG``), not every token at the
+    reply model's rate; and the turn's cost holds its read and side readers (the turn's
+    spend), which ``usage_daily`` adds, with no token of theirs on the quota."""
+    import asyncio
+
+    from app.core import turn_spend
+    from app.gateways import llm_spend
+    from app.gateways.stream_usage import CATALOG, COST, nano_usd
+    from app.modules.chat.turn_settle import _log_turn_cost, _turn_charge
+
+    ctx = SimpleNamespace(user_id=uuid4(), model="free-chat", prompt_messages=[])
+    usage = {"input": 5000, "output": 40, COST: nano_usd(0.00108), CATALOG: nano_usd(0.00108)}
+
+    async def settle() -> Any:  # a task of its own: the turn's spend ends with it
+        turn_spend.begin_turn_spend()
+        llm_spend.meter_reported_cost("decider", 0.00076)
+        llm_spend.meter_reported_cost("free-chat", 0.00108)
+        return _turn_charge(ctx, "Hello", usage)  # type: ignore[arg-type]
+
+    charge = await asyncio.create_task(settle())
+    assert turn_spend.turn_spend_usd() is None
+    with caplog.at_level(logging.INFO, logger="app.modules.chat.turn_settle"):
+        _log_turn_cost(ctx, charge)  # type: ignore[arg-type]
+    assert "cost_usd=0.001080 catalog_cost_usd=0.001080" in caplog.text
+    assert "turn_cost_usd=0.001840" in caplog.text
+    assert charge.turn_cost == pytest.approx(0.00184)
+    assert (charge.input_tokens, charge.output_tokens) == (5000, 40)
+
+
 def test_a_turn_with_one_catalog_priced_call_logs_it(caplog: pytest.LogCaptureFixture) -> None:
     """A reported reply and a read that reported none: one call priced from the catalog,
     so the turn is left out of ``context_cache_eval logs``' drift."""
@@ -406,6 +438,17 @@ def test_a_turn_with_one_catalog_priced_call_logs_it(caplog: pytest.LogCaptureFi
     with caplog.at_level(logging.INFO, logger="app.modules.chat.turn_settle"):
         _log_turn_cost(ctx, _turn_charge(ctx, "Hello", usage))  # type: ignore[arg-type]
     assert "cost_estimated_calls=1" in caplog.text
+
+
+def test_a_turn_with_no_model_call_logs_no_estimated_call(caplog: pytest.LogCaptureFixture) -> None:
+    """An instant reply (``record_instant_usage``: no tokens, no cost) made no call, so none
+    was priced from the catalog (#3146 review)."""
+    from app.modules.chat.turn_settle import _log_turn_cost, _turn_charge
+
+    ctx = SimpleNamespace(user_id=uuid4(), model="free-chat", prompt_messages=[])
+    with caplog.at_level(logging.INFO, logger="app.modules.chat.turn_settle"):
+        _log_turn_cost(ctx, _turn_charge(ctx, "", {"input": 0, "output": 0}))  # type: ignore[arg-type]
+    assert "cost_estimated_calls=0" in caplog.text
 
 
 def test_a_tool_call_message_with_no_content_is_counted_as_empty() -> None:

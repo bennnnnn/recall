@@ -15,17 +15,21 @@ COST = "cost_nano_usd"
 # Of those calls, how many reported no cost and were priced from the catalog: a turn with
 # any is no measure of how far the catalog drifted from what the endpoints charge.
 ESTIMATED = "cost_estimated_calls"
+# The catalog's price for those calls, each priced at its own model's rate (a tool round
+# on Claude beside a DeepSeek reply): what the charge is compared with to see a drift.
+CATALOG = "catalog_nano_usd"
 # What a usage holds beside its token counts.
-COST_KEYS = (COST, ESTIMATED)
+COST_KEYS = (COST, ESTIMATED, CATALOG)
 _NANO = 1_000_000_000
 
 
 def reported_cost_usd(source: Any) -> float | None:
-    """The cost a response or stream chunk reports (``usage.cost``); None when it has none."""
+    """The cost a response or stream chunk reports (``usage.cost``); None when it has none,
+    or one no bill can be (negative, not a number): the catalog prices that call instead."""
     cost = getattr(getattr(source, "usage", None), "cost", None)
     if isinstance(cost, bool) or not isinstance(cost, int | float) or not math.isfinite(cost):
         return None
-    return max(0.0, float(cost))
+    return float(cost) if cost >= 0 else None
 
 
 def nano_usd(usd: float) -> int:

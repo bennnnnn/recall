@@ -14,11 +14,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from app.core import turn_spend
 from app.core.background_tasks import drain_background_tasks
 from app.core.config import Settings
 from app.core.spend_counter import get_global_spend_micro_usd, usd_to_micro_usd
 from app.gateways import embedding_gateway, litellm_gateway, llm_spend, provider_call
-from app.gateways.stream_usage import COST, COST_KEYS, ESTIMATED, nano_usd
+from app.gateways.stream_usage import CATALOG, COST, COST_KEYS, ESTIMATED, nano_usd
 from app.gateways.tool_completion import NO_TOOL_NAME
 from app.models.model_catalog import estimate_cost_usd
 from app.models.schemas import ConversationReference
@@ -392,11 +393,13 @@ def _charged(response: SimpleNamespace, cost: Any) -> SimpleNamespace:
 def test_a_reported_cost_is_used_over_the_catalog_price() -> None:
     """OpenRouter's ``usage.cost`` is what the serving endpoint charged, its cache reads and
     writes included: DeepSeek's fastest endpoints cost four times its catalog price
-    (2026-12-19). A cost that is no number is not one."""
+    (2026-12-19). A cost that is no number, or below nothing, is not one: the catalog prices
+    that call (a negative cost once read as a free call)."""
     response = _completion("t", prompt=1_000, completion=200)
     catalog = llm_spend.response_cost_usd("smart-chat", response)
     assert llm_spend.response_cost_usd("smart-chat", _charged(response, 0.0042)) == 0.0042
-    for broken in (None, True, "0.1", float("nan")):
+    assert llm_spend.response_cost_usd("smart-chat", _charged(response, 0.0)) == 0.0
+    for broken in (None, True, "0.1", float("nan"), -0.0042):
         assert llm_spend.response_cost_usd("smart-chat", _charged(response, broken)) == catalog
 
 
@@ -405,8 +408,57 @@ async def test_a_reported_cost_is_metered_and_charged_to_the_turn(model_spend_re
     response = _charged(_completion("{}", prompt=1_000, completion=200), 0.0042)
     llm_spend.charge_response("memory-model", response, usage)
 
-    assert usage == {"input": 1_000, "output": 200, COST: nano_usd(0.0042)}
+    catalog = estimate_cost_usd("memory-model", input_tokens=1_000, output_tokens=200) or 0.0
+    assert usage == {
+        "input": 1_000,
+        "output": 200,
+        COST: nano_usd(0.0042),
+        CATALOG: nano_usd(catalog),
+    }
     assert await _metered(model_spend_redis) == usd_to_micro_usd(0.0042)
+
+
+async def test_each_call_is_priced_from_the_catalog_at_its_own_models_rate(
+    model_spend_redis,
+) -> None:
+    """#3146 review: a Claude tool round beside a DeepSeek reply was priced at DeepSeek's
+    rate, so the drift ratio showed a 16 % saving that never happened."""
+    usage: dict[str, int] = {}
+    llm_spend.charge_response("fallback-memory-model", _completion("{}"), usage)
+    llm_spend.charge_response("smart-chat", _completion("{}"), usage)
+
+    def catalog(alias: str) -> int:
+        return nano_usd(estimate_cost_usd(alias, input_tokens=1_000, output_tokens=200) or 0.0)
+
+    assert usage[CATALOG] == catalog("fallback-memory-model") + catalog("smart-chat")
+    assert usage[CATALOG] != 2 * catalog("smart-chat")
+
+
+async def test_a_turns_spend_holds_every_call_its_task_and_its_tasks_meter(
+    model_spend_redis,
+) -> None:
+    """#3146 review: the turn's read and side readers are metered but charged to no usage of
+    the turn's; the turn's spend holds them, and calls in a task the turn started."""
+    import asyncio
+
+    assert turn_spend.turn_spend_usd() is None
+    llm_spend.meter_reported_cost("smart-chat", 0.001)  # outside a turn: global only
+
+    async def turn() -> float | None:
+        turn_spend.begin_turn_spend()
+        llm_spend.meter_reported_cost("decider", 0.0002)
+        await asyncio.create_task(asyncio.sleep(0, result=None))
+        side = asyncio.create_task(_side_read())
+        await side
+        llm_spend.charge_response("smart-chat", _charged(_completion("ok"), 0.003), {})
+        return turn_spend.turn_spend_usd()
+
+    async def _side_read() -> None:
+        llm_spend.meter_reported_cost("fallback-memory-model", 0.0007)
+
+    assert await asyncio.create_task(turn()) == pytest.approx(0.0039)
+    assert turn_spend.turn_spend_usd() is None
+    assert await _metered(model_spend_redis) == usd_to_micro_usd(0.0049)
 
 
 async def test_a_response_with_no_cost_charges_the_turn_its_catalog_price(
@@ -428,7 +480,13 @@ async def test_a_streamed_reply_is_charged_its_reported_cost(model_spend_redis) 
 
     assert await _stream_reply([answered], usage) == "Hello."
 
-    assert usage == {"input": 4_000, "output": 3, COST: nano_usd(0.0031)}
+    catalog = estimate_cost_usd("smart-chat", input_tokens=4_000, output_tokens=3)
+    assert usage == {
+        "input": 4_000,
+        "output": 3,
+        COST: nano_usd(0.0031),
+        CATALOG: nano_usd(catalog or 0.0),
+    }
     assert await _metered(model_spend_redis) == usd_to_micro_usd(0.0031)
 
 

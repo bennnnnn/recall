@@ -12,6 +12,12 @@ after its calls ran was billed for them. A stream attempt's bill is also added t
 the turn's usage when the reply kept it, which finalize charges to the user's own
 quota (``modules/chat/turn_settle``); nothing is counted twice.
 
+Every call metered while a chat turn runs is also added to that turn's spend
+(``core/turn_spend``): its reply's calls, and the read and side readers (the Decider,
+the formal, figure, chart and money readers) that charge no usage of the turn's, so
+finalize can log and save what the whole turn cost without charging those calls'
+tokens to the user's quota.
+
 The write runs on its own task, so it never adds latency to the call it
 measured or loses its result to the caller's deadline. Best-effort: a failed
 write is logged.
@@ -26,8 +32,10 @@ from collections.abc import Mapping
 from app.core.background_tasks import create_background_task
 from app.core.redis import get_redis_client
 from app.core.spend_counter import record_global_spend
+from app.core.turn_spend import add_to_turn_spend
 from app.gateways.stream_signals import CONTENT_FILTER, REQUEST_FAULT, StreamAttempt
 from app.gateways.stream_usage import (
+    CATALOG,
     COST,
     ESTIMATED,
     apply_usage,
@@ -82,9 +90,17 @@ def charge_response(alias: str, response: object, usage: dict[str, int] | None) 
     ``meter_model_call``, the one meter every whole response goes through (the evals patch it
     to price a run without counting it)."""
     apply_usage(usage, response)
-    if usage is not None and reported_cost_usd(response) is None:
-        usage[COST] = usage.get(COST, 0) + nano_usd(response_cost_usd(alias, response))
-        usage[ESTIMATED] = usage.get(ESTIMATED, 0) + 1
+    if usage is not None:
+        if reported_cost_usd(response) is None:
+            usage[COST] = usage.get(COST, 0) + nano_usd(response_cost_usd(alias, response))
+            usage[ESTIMATED] = usage.get(ESTIMATED, 0) + 1
+        tokens = getattr(response, "usage", None)
+        catalog = estimate_cost_usd(
+            alias,
+            input_tokens=_tokens(getattr(tokens, "prompt_tokens", None)),
+            output_tokens=_tokens(getattr(tokens, "completion_tokens", None)),
+        )
+        usage[CATALOG] = usage.get(CATALOG, 0) + nano_usd(catalog or 0.0)
     meter_model_call(alias, response)
 
 
@@ -128,12 +144,17 @@ def settle_stream_attempt(
     billed = billed_tokens(attempt_usage, prompt_chars, attempt.cause, attempt.text_chars)
     if billed is None:
         return
+    catalog = estimate_cost_usd(alias, input_tokens=billed[0], output_tokens=billed[1]) or 0.0
     estimated = COST not in attempt_usage
-    if estimated:  # no usage chunk came: the tokens are estimates, and so is their price
-        cost = estimate_cost_usd(alias, input_tokens=billed[0], output_tokens=billed[1]) or 0.0
-    else:
-        cost = usd(attempt_usage[COST])
-    billed_usage = {**attempt_usage, "input": billed[0], "output": billed[1], COST: nano_usd(cost)}
+    # No usage chunk came: the tokens are estimates, and so is their price.
+    cost = catalog if estimated else usd(attempt_usage[COST])
+    billed_usage = {
+        **attempt_usage,
+        "input": billed[0],
+        "output": billed[1],
+        COST: nano_usd(cost),
+        CATALOG: nano_usd(catalog),
+    }
     if estimated:
         billed_usage[ESTIMATED] = billed_usage.get(ESTIMATED, 0) + 1
     merge_attempt_usage(reply_usage, billed_usage)
@@ -147,6 +168,7 @@ def meter_reported_cost(alias: str, cost: float) -> None:
 
 def _meter(alias: str, cost: float) -> None:
     if cost > 0:
+        add_to_turn_spend(nano_usd(cost))
         create_background_task(_record(alias, cost), name="model_spend")
 
 

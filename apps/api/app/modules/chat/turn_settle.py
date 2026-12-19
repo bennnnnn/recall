@@ -17,7 +17,7 @@ from uuid import UUID
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import pool_liveness
+from app.core import pool_liveness, turn_spend
 from app.core.config import Settings
 from app.gateways import stream_usage
 from app.models import model_catalog
@@ -98,10 +98,16 @@ class _TurnCharge:
     # holds no cost, RAW tokens x catalog prices (not quota-weighted), None when the
     # catalog has no price for the model.
     est_cost: float | None
-    # RAW tokens x the reply model's catalog prices, logged beside the charge so a catalog
-    # price that drifted from what the endpoints charge shows (``context_cache_eval logs``,
-    # on turns with no cache reads or writes, which the charge prices and this does not).
+    # The catalog's price for the same calls, each at its own model's rate
+    # (``stream_usage.CATALOG``; the reply model's for a turn whose usage holds none),
+    # logged beside the charge so a catalog price that drifted from what the endpoints
+    # charge shows (``context_cache_eval logs``, on turns with no cache reads or writes,
+    # which the charge prices and this does not).
     catalog_cost: float | None = None
+    # What the whole turn cost: its reply's calls and the read and side readers beside them
+    # (``core/turn_spend``), none of whose tokens count on the user's quota. What
+    # ``usage_daily.est_cost_usd`` adds.
+    turn_cost: float = 0.0
     # Of input_tokens: read from the provider's prompt cache, and written to it.
     # Logged so production can see cache hits. The token quota ignores them; a reported
     # cost (``est_cost``) already prices them.
@@ -110,8 +116,8 @@ class _TurnCharge:
     # The prompt's tokens as ``estimate_tokens`` counts them, logged beside the provider's
     # count so the estimate the history budget trusts can be checked (``context_cache_eval``).
     est_prompt_tokens: int = 0
-    # Of the turn's calls, those priced from the catalog (no reported cost); every call when
-    # none reported one. ``context_cache_eval logs`` reads drift only from turns with none.
+    # Of the turn's calls, those priced from the catalog (no reported cost); 1 for a turn
+    # whose usage holds no cost and some tokens, 0 for one with none (an instant reply). ``context_cache_eval logs`` reads drift only from turns with none.
     estimated_calls: int = 0
 
 
@@ -124,8 +130,16 @@ def _turn_charge(ctx: StreamContext, assistant_text: str, usage: dict[str, int])
     usage_output = usage.get("output")
     output_tokens = usage_output if usage_output is not None else estimate_tokens(assistant_text)
     multiplier = model_catalog.quota_multiplier(ctx.model)
-    catalog_cost = model_catalog.estimate_cost_usd(
+    reply_catalog = model_catalog.estimate_cost_usd(
         ctx.model, input_tokens=input_tokens, output_tokens=output_tokens
+    )
+    catalog_cost = (
+        stream_usage.usd(usage[stream_usage.CATALOG])
+        if stream_usage.CATALOG in usage
+        else reply_catalog
+    )
+    est_cost = (
+        stream_usage.usd(usage[stream_usage.COST]) if stream_usage.COST in usage else reply_catalog
     )
     return _TurnCharge(
         input_tokens=input_tokens,
@@ -134,14 +148,17 @@ def _turn_charge(ctx: StreamContext, assistant_text: str, usage: dict[str, int])
         weighted_input=math.ceil(input_tokens * multiplier),
         weighted_output=math.ceil(output_tokens * multiplier),
         weighted_total=math.ceil((input_tokens + output_tokens) * multiplier),
-        est_cost=stream_usage.usd(usage[stream_usage.COST])
-        if stream_usage.COST in usage
-        else catalog_cost,
+        est_cost=est_cost,
         catalog_cost=catalog_cost,
+        # The reply's calls are in the turn's spend too: whichever is larger, so a reply
+        # priced here (no call metered, as in a mock turn) is never left out.
+        turn_cost=max(est_cost or 0.0, turn_spend.turn_spend_usd() or 0.0),
         cached_input_tokens=usage.get("cached_input", 0),
         cache_write_tokens=usage.get("cache_write", 0),
         est_prompt_tokens=est_prompt_tokens,
-        estimated_calls=usage.get(stream_usage.ESTIMATED, 0) if stream_usage.COST in usage else 1,
+        estimated_calls=usage.get(stream_usage.ESTIMATED, 0)
+        if stream_usage.COST in usage
+        else int(input_tokens + output_tokens > 0),
     )
 
 
@@ -152,7 +169,7 @@ def _log_turn_cost(ctx: StreamContext, charge: _TurnCharge) -> None:
     logger.info(
         "turn_cost user_id=%s model=%s input_tokens=%s output_tokens=%s "
         "cached_input_tokens=%s cache_write_tokens=%s est_prompt_tokens=%s cost_usd=%s "
-        "catalog_cost_usd=%s cost_estimated_calls=%s quota_multiplier=%s",
+        "catalog_cost_usd=%s cost_estimated_calls=%s turn_cost_usd=%s quota_multiplier=%s",
         ctx.user_id,
         ctx.model,
         charge.input_tokens,
@@ -163,6 +180,7 @@ def _log_turn_cost(ctx: StreamContext, charge: _TurnCharge) -> None:
         dollars(charge.est_cost),
         dollars(charge.catalog_cost),
         charge.estimated_calls,
+        dollars(charge.turn_cost),
         charge.multiplier,
     )
 
@@ -243,8 +261,8 @@ async def _write_reply_rows(
         # re-seeds correctly after an eviction (see _TurnCharge).
         input_tokens=charge.weighted_input,
         output_tokens=charge.weighted_output,
-        # The reported cost, else raw tokens x catalog prices; 0 when neither is known.
-        est_cost_usd=charge.est_cost if charge.est_cost is not None else 0.0,
+        # Every call of the turn: reported costs, else raw tokens x catalog prices.
+        est_cost_usd=charge.turn_cost,
         commit=False,
     )
     return pending_storage_keys
@@ -401,7 +419,7 @@ async def charge_unsent_reply(
             turn_day(ctx),
             input_tokens=charge.weighted_input,
             output_tokens=charge.weighted_output,
-            est_cost_usd=charge.est_cost if charge.est_cost is not None else 0.0,
+            est_cost_usd=charge.turn_cost,
             commit=False,
         )
         await session.commit()
