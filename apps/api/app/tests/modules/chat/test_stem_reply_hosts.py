@@ -76,3 +76,56 @@ def test_with_no_read_the_subject_readers_decide(monkeypatch: pytest.MonkeyPatch
     claimed = SimpleNamespace(reads=lambda *_a, **_k: True, solve_subject=None, subject="math")
     monkeypatch.setattr(turn_lane, "current_turn_reading", lambda: claimed)
     assert turn_lane.stem_reply(ctx, _SETTINGS) is True
+
+
+@pytest.mark.parametrize(("routed", "stem"), [("maths", True), ("physics", True), (None, False)])
+@pytest.mark.asyncio
+async def test_the_reply_call_carries_the_turns_stem_flag(routed: str | None, stem: bool) -> None:
+    """The chat's reply call is told whether its turn is STEM (``stream_paths._stream_round``),
+    which is what sends it to the cheapest full-precision hosts."""
+    from collections.abc import AsyncIterator
+    from types import SimpleNamespace
+    from uuid import uuid4
+
+    from app.modules.chat.transport.stream_accum import StreamAccum
+    from app.modules.chat.transport.stream_paths import run_llm_token_stream
+    from app.modules.chat.turn_prep.context import StreamContext
+    from app.tests.fakes import isolated_settings, redis_mock
+    from app.tests.modules.chat.chat_test_support import turn_deps
+
+    seen: list[bool] = []
+
+    async def stream_chat_completion(**kwargs: Any) -> AsyncIterator[str]:
+        seen.append(kwargs["stem"])
+        kwargs["stream_meta"]["model_alias"] = kwargs["model_alias"]
+        yield "ok"
+
+    content = "Hi there, how are you?"
+    ctx = StreamContext(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        model="smart-chat",
+        prompt_messages=[{"role": "user", "content": content}],
+        run_title=False,
+        user_message_content=content,
+        reserved_tokens=100,
+        max_output_tokens=100,
+    )
+    ctx.routed_subject = routed
+    llm = SimpleNamespace(stream_chat_completion=stream_chat_completion)
+    tokens = [
+        token
+        async for token in run_llm_token_stream(
+            turn_deps(llm=llm),
+            redis_mock(),
+            isolated_settings(),
+            ctx,
+            usage={},
+            outcome=None,
+            on_reasoning=None,
+            accum=StreamAccum(),
+            should_cancel=None,
+        )
+    ]
+    assert tokens == ["ok"]
+    assert seen == [stem]

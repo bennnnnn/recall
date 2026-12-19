@@ -221,6 +221,74 @@ async def test_stem_hosts_refused_ask_the_same_model_on_its_usual_hosts() -> Non
     ]
 
 
+class _NoEndpoints(Exception):
+    status_code = 404
+
+
+class _ServerDown(Exception):
+    status_code = 500
+
+
+async def _stem_reply(completion, fallback_aliases: list[str]) -> list[str]:
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    with patch("app.gateways.provider_call.acompletion", completion):
+        return [
+            token
+            async for token in litellm_gateway.stream_chat_completion(
+                settings=settings,
+                model_alias="smart-chat",
+                messages=[{"role": "user", "content": "Solve 2x + 5 = 17"}],
+                max_tokens=10,
+                fallback_aliases=fallback_aliases,
+                stem=True,
+            )
+        ]
+
+
+@pytest.mark.asyncio
+async def test_a_model_refused_on_both_host_pools_hands_on_to_the_backup() -> None:
+    """Refused on its STEM hosts and again on its usual ones: the backup answers, and the
+    model is never asked a third time."""
+    sent: list[tuple[str, dict[str, object]]] = []
+    deepseek = provider_call.resolve_route("smart-chat").model
+
+    async def completion(**kwargs):
+        sent.append((kwargs["model"], kwargs["extra_body"]["provider"]))
+        if kwargs["model"] == deepseek:
+            raise _NoEndpoints("No endpoints found")
+        return _one_chunk("ok")
+
+    assert await _stem_reply(completion, ["free-chat"]) == ["ok"]
+    assert sent == [
+        (deepseek, _CHEAPEST_FULL_PRECISION),
+        (deepseek, {"sort": "latency", "data_collection": "deny"}),
+        (
+            provider_call.resolve_route("free-chat").model,
+            {"sort": "latency", "data_collection": "deny"},
+        ),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_stem_hosts_refusal_leaves_a_one_model_user_their_retry() -> None:
+    """A one-model user: the STEM hosts refuse, the usual hosts fail before any text, and the
+    model still gets the one retry any reply gets."""
+    sent: list[dict[str, object]] = []
+
+    async def completion(**kwargs):
+        provider = kwargs["extra_body"]["provider"]
+        sent.append(provider)
+        if provider.get("sort") == "price":
+            raise _NoEndpoints("No endpoints found")
+        if len(sent) == 2:
+            raise _ServerDown("upstream error")
+        return _one_chunk("ok")
+
+    assert await _stem_reply(completion, []) == ["ok"]
+    usual = {"sort": "latency", "data_collection": "deny"}
+    assert sent == [_CHEAPEST_FULL_PRECISION, usual, usual]
+
+
 def _one_chunk(text: str):
     class OneChunk:
         def __init__(self) -> None:

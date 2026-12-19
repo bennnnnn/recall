@@ -153,6 +153,9 @@ class _StemHosts:
     def __init__(self, stem: bool) -> None:
         self.stem = stem
         self.given_up: set[str] = set()
+        # The places in the reply's model list whose attempt the STEM hosts refused: no try
+        # of the model's own, so no use of a one-model user's one retry (``_try_again``).
+        self.refused_at: set[int] = set()
 
     def wanted(self, alias: str) -> bool:
         return self.stem and alias not in self.given_up
@@ -164,6 +167,7 @@ class _StemHosts:
         if exc.cause != REQUEST_FAULT or not self.wanted(alias) or not route.stem_hosts_by_price:
             return False
         self.given_up.add(alias)
+        self.refused_at.add(index)
         aliases.insert(index + 1, alias)
         logger.warning("Chat stream %s: STEM hosts refused; trying its usual hosts", alias)
         return True
@@ -221,7 +225,7 @@ def _hands_on(
     if has_next:
         logger.warning("Chat stream %s unavailable; trying %s", attempt.alias, aliases[index + 1])
         return True
-    return _try_again(aliases, exc, attempt, settings, stream_meta)
+    return _try_again(aliases, exc, attempt, settings, stream_meta, hosts)
 
 
 def _keep(
@@ -255,13 +259,16 @@ def _try_again(
     attempt: StreamAttempt,
     settings: Settings,
     stream_meta: dict[str, str] | None,
+    hosts: _StemHosts,
 ) -> bool:
     """The last model failed before any text: it is tried once more (appended to ``aliases``),
     as a one-model user has no backup. Not when the provider refused or rate-limited the
     request, ended the reply itself, a wait timed out past the connect timeout (a hung provider
-    kept a one-model user 60 to 120 s, 2026-11-01), or it ran longer than a stalled start."""
+    kept a one-model user 60 to 120 s, 2026-11-01), or it ran longer than a stalled start; nor
+    twice (a try before it, unless the STEM hosts refused that one: ``_StemHosts``)."""
     alias = attempt.alias
-    if exc.cause in _NO_RETRY_CAUSES or (len(aliases) > 1 and aliases[-2] == alias):
+    tried = len(aliases) > 1 and aliases[-2] == alias and len(aliases) - 2 not in hosts.refused_at
+    if exc.cause in _NO_RETRY_CAUSES or tried:
         return False
     if stream_meta is not None and stream_meta.get("finish_reason") in _FINAL_FINISH_REASONS:
         return False
