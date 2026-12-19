@@ -127,6 +127,13 @@ async def test_a_job_its_handler_discarded_is_never_auto_replayed(
     later = int(dead_id.split("-")[0]) / 1000 + 7_200
     assert await admin.replay_safe_dlq_entries(fake_redis, now=later) == 0
     assert await fake_redis.xlen(jobs.JOBS_DLQ_STREAM) == 1
+    # The operator sees the mark, and a replay by hand still runs it.
+    [listed] = await admin.list_dlq(fake_redis)
+    assert listed["discarded"] == "1"
+    before = await fake_redis.xlen(jobs.JOBS_STREAM)
+    assert await admin.replay_dlq(fake_redis) == 1
+    assert await fake_redis.xlen(jobs.JOBS_STREAM) == before + 1
+    assert await fake_redis.xlen(jobs.JOBS_DLQ_STREAM) == 0
 
 
 async def test_auto_replay_runs_from_one_worker_an_hour_and_in_batches(fake_redis: Any) -> None:

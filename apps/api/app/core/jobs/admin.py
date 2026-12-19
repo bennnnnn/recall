@@ -261,6 +261,8 @@ async def list_dlq(redis: Redis, *, count: int = 50) -> list[dict[str, Any]]:
                 "failed_at": f.get("failed_at", ""),
                 "dedupe_key": f.get("dedupe_key", ""),
                 "replays": f.get("replays", ""),
+                # "1" when its handler refused it for good: the hourly replay leaves it.
+                "discarded": f.get(_DISCARDED_FIELD, ""),
             }
         )
     return out

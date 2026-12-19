@@ -23,7 +23,10 @@ from app.modules.chat.reply_links import place_marks_only
 
 pytestmark = pytest.mark.wall_clock
 
-_SIZES = (1_000, 4_000)
+# Large enough that the quadratic part shows past the bar: at 1,000 -> 4,000 a revert of one
+# fix alone grew 4.6x to 5.9x (review of #3141); at these sizes main's scanners grew 13x to
+# 16x and the linear ones 2x to 5x.
+_SIZES = (2_000, 8_000)
 # Linear is about 4; quadratic about 16 (``test_regex_growth``'s bar).
 _GROWS = 9.0
 
