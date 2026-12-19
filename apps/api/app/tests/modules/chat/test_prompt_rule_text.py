@@ -304,8 +304,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the givens-only rule with its idealisations (WORKED_GIVENS_ONLY), signs along a stated axis (PHYSICS_SIGNS;
 # physics round, 2026-12-18).
 _RULES = 296
-_RULE_GRAMS = 23_313
-_RULE_GRAMS_SHA = "fe2e9d1d013f9ad6"
+_RULE_GRAMS = 23_327
+_RULE_GRAMS_SHA = "ca48368c7be5237e"
 
 
 def _rules() -> list[str]:
