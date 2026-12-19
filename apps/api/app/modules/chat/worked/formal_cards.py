@@ -352,7 +352,9 @@ def held_to_server(
         for card, value in _paired(text, solved, asked, check=check)
         # The server's own value: a constant's range (g as 9.8 or 10) is no exact statement.
         if _read_it_so(value, numbers)
-        and _exactly(card, replace(value, low=value.value, high=value.value), asked)
+        and _every_form_exactly(
+            text, card, replace(value, low=value.value, high=value.value), asked
+        )
     }
     # None: agrees and checked; True: agrees, unchecked; False: replaced; digits: a padded
     # card given the server's at its places (``padded_card``).
@@ -539,6 +541,33 @@ def _exactly(card: ReplyCard, value: FormalValue, asked: Precision) -> bool:
         min(low, high) - slack <= card.value <= max(low, high) + slack
         for low, high in zip(*ends, strict=True)
     )
+
+
+def _every_form_exactly(text: str, card: ReplyCard, value: FormalValue, asked: Precision) -> bool:
+    """The card states the server's value to its own places in every form it writes: a
+    bracket's other form ("84.00 % (0.848)") read as close by ``_one_form`` is still a value
+    of its own, held to its own places, or the card states two values and is not checked
+    (review of #3129)."""
+    if not _exactly(card, value, asked):
+        return False
+    lines = text[card.body_start : card.body_end].rstrip("\n").split("\n")
+    match = other_form(lines[-1])
+    if match is None:
+        return True
+    read = read_verified_value(_plain_value(_PERCENT_WORD.sub(r"\\%", match[1])))
+    if read is None or len(read.numbers) != 1:
+        return False
+    number = read.numbers[0]
+    form = replace(card, value=float(number.value), unit=number.unit, places=number.places)
+    if form.unit:
+        return _exactly(form, value, asked)
+    try:  # a bare number: the server's value as a pure one too (84 % is 0.84)
+        shown = _in_card_unit(value.value, value, form)
+    except Exception as exc:  # pint: kinds that do not convert
+        logger.info("formal answer: a card's other form not read (%s)", type(exc).__name__)
+        return False
+    slack = _exact_slack(form, asked)
+    return any(abs(form.value - written) <= slack for written in shown)
 
 
 def _checked_value(written: str, value: FormalValue) -> str:

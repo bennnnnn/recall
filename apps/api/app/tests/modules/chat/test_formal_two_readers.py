@@ -307,3 +307,27 @@ async def test_only_the_chosen_reader_writes_the_setup(
     assert structured_completion.fallback_alias(settings, "free-chat") is not None
     read = await formal_read.read_physics_setup(settings, "A 2 kg box…", model_alias="free-chat")
     assert read is None and asked == ["free-chat"]
+
+
+@pytest.mark.parametrize(
+    ("unit", "server", "shown", "checked"),
+    [
+        ("%", 84.0, "84.00\\%\\ (0.848)", False),  # the bracket says 84.8 %
+        ("%", 84.0, "84.00\\% (0.848)", False),
+        ("%", 84.0, "84.00\\% (0.840)", True),
+        ("%", 84.0, "84.00\\% (84.00 percent)", True),
+        ("J", 1500.0, "1.50\\ \\mathrm{kJ}\\ (1510\\ \\mathrm{J})", False),
+        ("J", 1500.0, "1.50\\ \\mathrm{kJ}\\ (1500\\ \\mathrm{J})", True),
+    ],
+)
+async def test_every_form_a_card_writes_is_held_to_the_server(
+    monkeypatch: pytest.MonkeyPatch, unit: str, server: float, shown: str, checked: bool
+) -> None:
+    """A card is checked only when each form it writes states the server's value to its own
+    places: a bracket within a percent of the value is still a second value (review of
+    #3129)."""
+    _reads_as(monkeypatch, _answer(_value(server, unit)))
+    reply = "Efficiency of the pump:\n\n**Answer**\n\n" + _card(shown)
+    text = await _finalized(_ctx(live_read=_read()), reply)
+    assert ("verified: true" in text) is checked
+    assert shown in text  # neither form is changed
