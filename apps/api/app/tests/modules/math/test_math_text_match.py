@@ -613,6 +613,9 @@ class TestCombinatoricsSignal:
             "in how many ways can a committee of 3 be chosen from 10 people if Alice must be on it",
             "In how many ways can 4 positions be filled from 9 candidates",
             "how many ways can 3 prizes be given to 10 students",
+            # Review of #3134, round 3: one post among k members, and "spots".
+            "In how many ways can a committee of 3 be chosen from 10 members, with a chairperson?",
+            "How many ways can 8 runners be ranked in the top three spots?",
             "factorial of 5 + 3",
             "evaluate 8C3 ** 2",
             "8C3 + -6P2",
@@ -647,6 +650,16 @@ class TestCombinatoricsSignal:
                 ("permutations", 12, 2),
             ),
             ("what is 8C3", ("combinations", 8, 3)),
+            # A whole group ranked end to end, or lined up for a reason that names no post.
+            (
+                "In how many ways can the 8 finalists be ranked first to last",
+                ("factorial", 8, None),
+            ),
+            ("In how many ways can 6 people line up to give blood", ("factorial", 6, None)),
+            (
+                "how many ways can 5 people line up at the ticket office to get tickets",
+                ("factorial", 5, None),
+            ),
             ("5 factorial", ("factorial", 5, None)),
         ],
     )
