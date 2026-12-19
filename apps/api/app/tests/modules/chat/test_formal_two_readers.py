@@ -189,6 +189,17 @@ async def test_a_card_rounded_past_the_server_s_value_stays_unchecked(
             ("0.6", "0.8"),
         ),
         ("A block on a 37° slope (sin 37° = 0.6, cos 37° = 0.8) slides 5 m.", [0.6, 0.8, 5], ()),
+        ("A ramp at 37 degrees; take sin θ as 0.60. It slides 5 m.", [0.6, 5], ()),
+        ("Un bloque en un plano de 37 grados (sen 37° = 0,6) recorre 5 m.", [0.6, 5], ()),
+        # Only an angle in degrees with its ratio stated is excused: a 60 s wait is no
+        # angle for cos 60° = 0.5 s, nor a 30° slope for a 0.5 the question never writes.
+        (
+            "A car travels 30 m in 0.5 s, then waits for 60 s. Find its average speed.",
+            [30, 0.5],
+            ("60",),
+        ),
+        ("A car travels 30 m in 0.5 s, then turns 60°. Find its speed.", [30, 0.5], ("60",)),
+        ("A block on a 30° slope slides 0.5 m.", [0.5, 0.5], ("30",)),
         ("A car moving east at 4 m/s, west positive.", [-4], ()),
         ("A jacket costs $80, then $40 more is paid.", [80], ("40",)),
         ("The rope pulls with 20 N for 3 s on a 2 kg box.", [20, 2], ("3",)),
@@ -216,6 +227,27 @@ def test_a_setup_that_drops_a_number_is_doubted() -> None:
     }
     answer = answer_of(json.loads(solve_formal(json.dumps(setup), question)))
     assert answer is not None and answer.doubts == ("left out 3",)
+
+
+def test_a_wait_left_out_is_doubted_whatever_its_cosine() -> None:
+    """The 60 s wait is a value, not an angle whose cosine is the 0.5 s: a reading that drops
+    it worked another question (60 m/s for about 0.496 m/s) and checks nothing (review of
+    #3129)."""
+    question = (
+        "A car travels 30 m in 0.5 s, then waits for 60 s. "
+        "Find its average speed over the entire trip."
+    )
+    setup = {
+        "givens": [
+            {"symbol": "d", "value": "30", "unit": "m", "quote": "30 m"},
+            {"symbol": "t", "value": "0.5", "unit": "s", "quote": "0.5 s"},
+        ],
+        "unknowns": [{"symbol": "v", "unit": "m/s"}],
+        "equations": ["v = d/t"],
+        "asked": [{"symbol": "v", "unit": "m/s", "answer": 60}],
+    }
+    answer = answer_of(json.loads(solve_formal(json.dumps(setup), question)))
+    assert answer is not None and answer.doubts == ("left out 60",)
 
 
 def test_a_percentage_change_as_an_equation_is_doubted() -> None:

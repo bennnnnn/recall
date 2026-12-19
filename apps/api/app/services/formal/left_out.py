@@ -10,8 +10,11 @@ given of it left the other out ("10 km at 20 km/h and back at 10 km/h", review o
 Not a value of the problem, so never left out: an item's number ("Question 2"), a unit's
 power ("m/s^2"), a digit inside a name ("H2O", "v0"), the precision an answer is asked to
 ("to 2 decimal places"), the angle a stated ratio names ("37" in "sin 37° = 0.6"), and an
-angle whose sine, cosine or tangent the question gives and the setup used (the slope's
-"37°" when the setup uses 0.6). Never the reverse: a
+angle in degrees whose sine, cosine or tangent the question states and the setup used (the
+slope's "37°" when the setup uses the question's "sin 37° = 0.6"). Only a ratio the question
+writes beside its name excuses an angle, and only a number written in degrees is one: a
+wait of 60 s is no angle because cos 60° is a 0.5 s the setup used (review of #3129).
+Never the reverse: a
 setup that takes sin 37° itself for the question's 0.6 works another value (a ramp's 6.34
 m/s for the book's 6.32; Haiku, 2026-12-18).
 """
@@ -41,6 +44,7 @@ def numbers_left_out(question: str, used: Iterable[float]) -> tuple[str, ...]:
     sizes = [abs(value) for value in used]
     unread = list(sizes)
     text = _without_roundings(fold_evidence(question))
+    ratios = [ratio for ratio in _stated_ratios(text) if _among(ratio, sizes)]
     left: list[str] = []
     for token in number_tokens(text):
         start, end = token.span()
@@ -51,7 +55,11 @@ def numbers_left_out(question: str, used: Iterable[float]) -> tuple[str, ...]:
         ):
             continue
         number = parse_number(token.group())
-        if number is None or not _read(abs(number), unread, sizes):
+        if number is None:
+            left.append(token.group())
+        elif not _take(abs(number), unread) and not (
+            _DEGREES_AFTER.match(text, end) and any(_trig_pair(abs(number), r) for r in ratios)
+        ):
             left.append(token.group())
     return tuple(left)
 
@@ -68,6 +76,37 @@ def _without_roundings(text: str) -> str:
 
 # "sin 37°", "cos(37°)", "sen 37°": the angle names the ratio stated beside it.
 _RATIO_NAME = re.compile(r"\b(?:sin|sen|cos|tan|tg)\s*\(?\s*$")
+# A ratio's name, its value stated within this many characters after it ("sin 37° = 0.6",
+# "take cos θ as 0.80").
+_RATIO = re.compile(r"\b(?:sin|sen|cos|tan|tg)(?![a-z])")
+_RATIO_REACH = 24
+# A number written in degrees, in the app's languages ("37°", "37^\circ", "37 degrees",
+# "37 grados", "37 graus", "37 градусов", "37 derece", "37 डिग्री", "37 ዲግሪ"), never a
+# temperature ("60 °C", "60 degrees Celsius").
+_DEGREES_AFTER = re.compile(
+    r"\s*(?:°|\^?\s*\{?\s*\\circ|deg\w*|grad\w*|grau\w*|градус\w*|derece|डिग्री|ዲግሪ)"
+    r"(?!\s*(?:[cfk](?![a-z])|cel|fah))"
+)
+
+
+def _stated_ratios(text: str) -> list[float]:
+    """Each sine, cosine or tangent value the question states: the first number after the
+    ratio's name that is not its angle in degrees."""
+    ratios: list[float] = []
+    for name in _RATIO.finditer(text):
+        window = text[name.end() : name.end() + _RATIO_REACH]
+        for token in number_tokens(window):
+            if _DEGREES_AFTER.match(window, token.end()):
+                continue  # the angle the ratio names
+            number = parse_number(token.group())
+            if number is not None:
+                ratios.append(abs(number))
+            break
+    return ratios
+
+
+def _among(number: float, values: Iterable[float]) -> bool:
+    return any(math.isclose(number, value, rel_tol=1e-9, abs_tol=1e-12) for value in values)
 
 
 def _named_ratio(text: str, start: int) -> bool:
@@ -82,15 +121,13 @@ def _inside_a_name(text: str, start: int) -> bool:
     return bool(before) and (before.isalpha() or before == "_")
 
 
-def _read(number: float, unread: list[float], used: list[float]) -> bool:
-    """``number`` is a value of ``unread``, which it then takes out, or an angle whose stated
-    ratio is one of ``used`` (that ratio still reads its own place)."""
+def _take(number: float, unread: list[float]) -> bool:
+    """``number`` is a value of ``unread``, which it then takes out."""
     for at, value in enumerate(unread):
         if math.isclose(number, value, rel_tol=1e-9, abs_tol=1e-12):
             del unread[at]
             return True
-    # Only an angle is excused by its stated ratio; a stated ratio is a value of its own.
-    return any(_trig_pair(number, value) for value in used)
+    return False
 
 
 def _trig_pair(angle: float, ratio: float) -> bool:
