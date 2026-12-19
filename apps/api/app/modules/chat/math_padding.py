@@ -142,8 +142,11 @@ def _opens_price(line: str, dollar: int, body: str) -> bool:
         return True
     if not line[dollar - 1 : dollar].isspace() or not body.lstrip()[:1].isdigit():
         return False
-    # Spaces or tabs, then a digit: "$ 5". Scanned, not matched, so a long run is one pass.
-    after = len(line) - len(line[dollar + 1 :].lstrip(" \t"))
+    # Spaces or tabs, then a digit: "$ 5". Scanned, not matched, so a long run is one pass;
+    # walked, not copied: a copy of the rest of the line was one line's length a dollar.
+    after = dollar + 1
+    while after < len(line) and line[after] in " \t":
+        after += 1
     return after > dollar + 1 and line[after : after + 1].isdigit()
 
 

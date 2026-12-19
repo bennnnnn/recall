@@ -271,27 +271,58 @@ class _Placing:
         return f"[{link.words}]({name_target(name, link.city, self.pages)})"
 
 
-def _maths_end(prose: str, index: int) -> int | None:
-    """The end of the maths that opens at ``index`` (``$…$``, ``$$…$$``, ``\\(…\\)``,
-    ``\\[…\\]``), read as the phone reads it (``display_dollars``, ``math_padding``); None when
-    no maths opens there."""
-    if prose.startswith("$$", index):
-        return display_dollar_pair_end(prose, index)
-    if prose.startswith("$", index):
-        line_start = prose.rfind("\n", 0, index) + 1
-        line_end = prose.find("\n", index)
-        line = prose[line_start : len(prose) if line_end < 0 else line_end]
-        end = maths_pair_end(line, index - line_start)
-        return None if end is None else line_start + end
-    for opener, closer in (("\\(", "\\)"), ("\\[", "\\]")):
-        if prose.startswith(opener, index) and not escaped_at(prose, index):
-            close = prose.find(closer, index + 2)
-            return None if close < 0 else close + 2
-    return None
+class _MathsScan:
+    """Where the maths opening at each index of one prose ends, read as the phone reads it
+    (``display_dollars``, ``math_padding``). Linear in the prose: a dollar's line is cut
+    once a line, not once a dollar, and a closer's search is not run again over text an
+    earlier search crossed (each unclosed ``\\(`` searched to the end, and each dollar
+    copied its whole line: four times the text took fifteen times as long)."""
+
+    def __init__(self, prose: str) -> None:
+        self.prose = prose
+        self._line: tuple[int, int, str] = (0, -1, "")
+        # Per closer: the index a search started from, and the first closer at or past it.
+        self._closers: dict[str, tuple[int, int]] = {}
+
+    def end(self, index: int) -> int | None:
+        """The end of the maths that opens at ``index`` (``$…$``, ``$$…$$``, ``\\(…\\)``,
+        ``\\[…\\]``); None when no maths opens there."""
+        prose = self.prose
+        if prose.startswith("$$", index):
+            return display_dollar_pair_end(prose, index)
+        if prose.startswith("$", index):
+            line_start, line = self._line_at(index)
+            end = maths_pair_end(line, index - line_start)
+            return None if end is None else line_start + end
+        for opener, closer in (("\\(", "\\)"), ("\\[", "\\]")):
+            if prose.startswith(opener, index) and not escaped_at(prose, index):
+                close = self._closer_from(closer, index + 2)
+                return None if close < 0 else close + 2
+        return None
+
+    def _line_at(self, index: int) -> tuple[int, str]:
+        start, end, line = self._line
+        if not start <= index < end:
+            start = self.prose.rfind("\n", 0, index) + 1
+            newline = self.prose.find("\n", index)
+            end = len(self.prose) if newline < 0 else newline
+            line = self.prose[start:end]
+            self._line = (start, end, line)
+        return start, line
+
+    def _closer_from(self, closer: str, at: int) -> int:
+        """``prose.find(closer, at)``; searches only past what the last search crossed."""
+        searched_from, found = self._closers.get(closer, (-1, -1))
+        if 0 <= searched_from <= at and (found < 0 or found >= at):
+            return found
+        found = self.prose.find(closer, at)
+        self._closers[closer] = (at, found)
+        return found
 
 
 def _rewrite_links(prose: str, placing: _Placing) -> str:
     out: list[str] = []
+    maths = _MathsScan(prose)
     index = 0
     while index < len(prose):
         char = prose[index]
@@ -299,7 +330,7 @@ def _rewrite_links(prose: str, placing: _Placing) -> str:
             out.append(prose[index:code_end])
             index = code_end
             continue
-        if char in "$\\" and (maths_end := _maths_end(prose, index)) is not None:
+        if char in "$\\" and (maths_end := maths.end(index)) is not None:
             out.append(prose[index:maths_end])
             index = maths_end
             continue

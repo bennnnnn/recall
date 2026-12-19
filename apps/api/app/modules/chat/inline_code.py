@@ -35,23 +35,12 @@ def _line_text_start(text: str, at: int) -> int:
     return at
 
 
-def _paragraph_end(text: str, start: int) -> int:
-    """Where the inline content holding ``start`` ends.
-
-    The line's end in a heading or table row; otherwise the first blank line, or line
-    opening a list item, heading or table row: markdown-it reads each of those as
-    its own block, so no code span crosses into one.
-    """
-    line_end = text.find("\n", start)
-    if _ONE_LINE_BLOCK.match(text, _line_text_start(text, text.rfind("\n", 0, start) + 1)):
-        return len(text) if line_end < 0 else line_end
-    newline = line_end
-    while newline >= 0:
-        following = _line_text_start(text, newline + 1)
-        if text.startswith("\n", following) or _BLOCK_START.match(text, following):
-            return newline
-        newline = text.find("\n", newline + 1)
-    return len(text)
+def _ends_paragraph(text: str, newline: int) -> bool:
+    """True when the line after ``newline`` starts a block of its own: it is blank, or opens
+    a list item, heading or table row. markdown-it reads each of those as its own block, so
+    no code span crosses into one."""
+    following = _line_text_start(text, newline + 1)
+    return text.startswith("\n", following) or _BLOCK_START.match(text, following) is not None
 
 
 def read_inline_code_span(text: str, start: int) -> int | None:
@@ -64,9 +53,23 @@ def read_inline_code_span(text: str, start: int) -> int | None:
     while opener_end < len(text) and text[opener_end] == "`":
         opener_end += 1
     length = opener_end - start
-    stop = _paragraph_end(text, opener_end)
+    # A span ends with its paragraph, and a heading or table row is a paragraph of one line.
+    # Only the line breaks before the backtick in question are read: reading where the
+    # paragraph ends for every opener walked the rest of it each time, so a long line or
+    # paragraph of backticks took the square of its length.
+    one_line: bool | None = None
+    crossed = opener_end
     tick = text.find("`", opener_end)
-    while 0 <= tick < stop:
+    while tick >= 0:
+        newline = text.find("\n", crossed, tick)
+        while newline >= 0:
+            if one_line is None:
+                line_start = _line_text_start(text, text.rfind("\n", 0, opener_end) + 1)
+                one_line = _ONE_LINE_BLOCK.match(text, line_start) is not None
+            if one_line or _ends_paragraph(text, newline):
+                return None
+            newline = text.find("\n", newline + 1, tick)
+        crossed = tick
         run_end = tick + 1
         while run_end < len(text) and text[run_end] == "`":
             run_end += 1
@@ -77,12 +80,14 @@ def read_inline_code_span(text: str, start: int) -> int | None:
 
 
 def code_span_opens_within(text: str, start: int, stop: int) -> bool:
-    """True when a complete code span opens anywhere in ``[start, stop)``."""
-    tick = text.find("`", start)
-    while 0 <= tick < stop:
+    """True when a complete code span opens anywhere in ``[start, stop)``. The search ends
+    at ``stop``: run to the end of the text, a line of formulas and no code read the rest
+    of the line once a dollar."""
+    tick = text.find("`", start, stop)
+    while tick >= 0:
         if read_inline_code_span(text, tick) is not None:
             return True
-        tick = text.find("`", tick + 1)
+        tick = text.find("`", tick + 1, stop)
     return False
 
 
