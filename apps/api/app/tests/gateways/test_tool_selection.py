@@ -9,7 +9,7 @@ import pytest
 from app.core.config import Settings
 from app.gateways import litellm_gateway as gateway
 from app.gateways import provider_call, tool_completion
-from app.gateways.stream_usage import COST
+from app.gateways.stream_usage import COST_KEYS
 from app.gateways.tool_completion import NO_TOOL_NAME
 
 TOOLS = [{"type": "function", "function": {"name": "calendar", "parameters": {}}}]
@@ -17,8 +17,8 @@ MESSAGES = [{"role": "user", "content": "Add lunch tomorrow at noon"}]
 
 
 def _tokens(usage: dict[str, int]) -> dict[str, int]:
-    """The usage's token counts, without the cost charged beside them (``stream_usage.COST``)."""
-    return {key: value for key, value in usage.items() if key != COST}
+    """The usage's token counts, without the cost charged beside them (``COST_KEYS``)."""
+    return {key: value for key, value in usage.items() if key not in COST_KEYS}
 
 
 def _call(name="calendar", arguments='{"action":"create"}', call_id="call_1"):

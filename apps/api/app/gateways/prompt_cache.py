@@ -20,7 +20,9 @@ request written down) sends its fixed instructions as a lone system message and 
 it reads as the user's: the instructions are fixed per read (a dated read's per day: the
 turn read's backup on Claude opens with "Today is …", memory's fallback has its dates
 rule), so they are marked (``with_instructions_breakpoint``) and read from the cache by
-the next call of that read within the cache's five minutes, whoever's turn it is.
+the next call of that read within the cache's five minutes, whoever's turn it is. A read
+whose system message holds its own call's text (a practice card's replacement, the forget
+lines' restatement check) is not marked (``complete_structured(fixed_instructions=False)``).
 """
 
 from __future__ import annotations

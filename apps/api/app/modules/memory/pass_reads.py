@@ -151,7 +151,10 @@ async def without_restated(
         if write.op in _TEXT_OPS and write.text and index not in asked
     ]
     items = [_item(writes[index], sources) for index in read]
-    answers = await both_answer(settings, restates_forgotten_rules(forgotten), items)
+    # The rules quote the user's forget lines: this call's own, so not marked for the cache.
+    answers = await both_answer(
+        settings, restates_forgotten_rules(forgotten), items, fixed_rules=False
+    )
     gone = {index for index, answer in zip(read, answers, strict=True) if answer is True}
     news = asked | {index for index, answer in zip(read, answers, strict=True) if answer is False}
     return Restated(

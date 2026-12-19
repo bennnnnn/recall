@@ -110,6 +110,9 @@ class _TurnCharge:
     # The prompt's tokens as ``estimate_tokens`` counts them, logged beside the provider's
     # count so the estimate the history budget trusts can be checked (``context_cache_eval``).
     est_prompt_tokens: int = 0
+    # Of the turn's calls, those priced from the catalog (no reported cost); every call when
+    # none reported one. ``context_cache_eval logs`` reads drift only from turns with none.
+    estimated_calls: int = 0
 
 
 def _turn_charge(ctx: StreamContext, assistant_text: str, usage: dict[str, int]) -> _TurnCharge:
@@ -138,6 +141,7 @@ def _turn_charge(ctx: StreamContext, assistant_text: str, usage: dict[str, int])
         cached_input_tokens=usage.get("cached_input", 0),
         cache_write_tokens=usage.get("cache_write", 0),
         est_prompt_tokens=est_prompt_tokens,
+        estimated_calls=usage.get(stream_usage.ESTIMATED, 0) if stream_usage.COST in usage else 1,
     )
 
 
@@ -148,7 +152,7 @@ def _log_turn_cost(ctx: StreamContext, charge: _TurnCharge) -> None:
     logger.info(
         "turn_cost user_id=%s model=%s input_tokens=%s output_tokens=%s "
         "cached_input_tokens=%s cache_write_tokens=%s est_prompt_tokens=%s cost_usd=%s "
-        "catalog_cost_usd=%s quota_multiplier=%s",
+        "catalog_cost_usd=%s cost_estimated_calls=%s quota_multiplier=%s",
         ctx.user_id,
         ctx.model,
         charge.input_tokens,
@@ -158,6 +162,7 @@ def _log_turn_cost(ctx: StreamContext, charge: _TurnCharge) -> None:
         charge.est_prompt_tokens,
         dollars(charge.est_cost),
         dollars(charge.catalog_cost),
+        charge.estimated_calls,
         charge.multiplier,
     )
 

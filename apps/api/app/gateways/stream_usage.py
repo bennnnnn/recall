@@ -12,6 +12,11 @@ CACHE_DETAILS = (("cached_input", "cached_tokens"), ("cache_write", "cache_write
 # 2026-12-19 DeepSeek's fastest endpoints cost four times its catalog price), or the
 # catalog's estimate for a call that reported none (``llm_spend``).
 COST = "cost_nano_usd"
+# Of those calls, how many reported no cost and were priced from the catalog: a turn with
+# any is no measure of how far the catalog drifted from what the endpoints charge.
+ESTIMATED = "cost_estimated_calls"
+# What a usage holds beside its token counts.
+COST_KEYS = (COST, ESTIMATED)
 _NANO = 1_000_000_000
 
 
@@ -60,6 +65,6 @@ def merge_attempt_usage(usage: dict[str, int] | None, attempt: dict[str, int]) -
         return
     usage["input"] = usage.get("input", 0) + attempt.get("input", 0)
     usage["output"] = usage.get("output", 0) + attempt.get("output", 0)
-    for key in (*(key for key, _field in CACHE_DETAILS), COST):
+    for key in (*(key for key, _field in CACHE_DETAILS), *COST_KEYS):
         if key in attempt:
             usage[key] = usage.get(key, 0) + attempt[key]

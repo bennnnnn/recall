@@ -25,8 +25,8 @@ from app.models import model_catalog
 
 
 def _tokens(usage: dict[str, int]) -> dict[str, int]:
-    """The usage's token counts, without the cost charged beside them (``stream_usage.COST``)."""
-    return {key: value for key, value in usage.items() if key != stream_usage.COST}
+    """The usage's token counts, without the cost charged beside them (``COST_KEYS``)."""
+    return {key: value for key, value in usage.items() if key not in stream_usage.COST_KEYS}
 
 
 _PROMPT = [
@@ -445,16 +445,18 @@ def test_only_instructions_before_the_read_text_are_marked(messages: list[dict[s
 
 
 @pytest.mark.parametrize(
-    "alias, breakpoints, marked",
+    "alias, breakpoints, fixed, marked",
     [
-        ("free-chat", True, True),
-        ("memory-model", True, False),
+        ("free-chat", True, True, True),
+        ("memory-model", True, True, False),
         # The kill switch reaches the read too.
-        ("free-chat", False, False),
+        ("free-chat", False, True, False),
+        # A read whose system message is this call's own text is never marked.
+        ("free-chat", True, False, False),
     ],
 )
 async def test_a_structured_read_sends_its_instructions_marked(
-    alias: str, breakpoints: bool, marked: bool
+    alias: str, breakpoints: bool, fixed: bool, marked: bool
 ) -> None:
     from app.gateways.structured_completion import complete_structured
     from app.models.schemas import ConversationReference
@@ -472,7 +474,11 @@ async def test_a_structured_read_sends_its_instructions_marked(
     )
     with patch("app.gateways.provider_call.acompletion", acompletion):
         await complete_structured(
-            settings=settings, model_alias=alias, messages=_READ, schema=ConversationReference
+            settings=settings,
+            model_alias=alias,
+            messages=_READ,
+            schema=ConversationReference,
+            fixed_instructions=fixed,
         )
     assert acompletion.await_args is not None
     sent = acompletion.await_args.kwargs["messages"]

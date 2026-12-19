@@ -110,6 +110,7 @@ async def _complete_structured_once[T: BaseModel](
     max_tokens: int,
     timeout_seconds: float | None = None,
     usage: dict[str, int] | None = None,
+    fixed_instructions: bool = True,
 ) -> T | None:
     """One structured attempt. Raises on provider outage; returns None on bad output."""
     route = provider_call.resolve_route(model_alias)
@@ -124,7 +125,9 @@ async def _complete_structured_once[T: BaseModel](
         response = await provider_call.acompletion(  # provider/network errors propagate for retry
             model=route.model,
             messages=with_instructions_breakpoint(
-                messages, route, enabled=settings.prompt_cache_breakpoints_enabled
+                messages,
+                route,
+                enabled=settings.prompt_cache_breakpoints_enabled and fixed_instructions,
             ),
             max_tokens=max_tokens,
             response_format={"type": "json_object"},
@@ -181,8 +184,10 @@ async def complete_structured[T: BaseModel](
     fallback_on_invalid: bool = False,
     quiet_timeout: bool = False,
     refusal_fallback: bool = True,
+    fixed_instructions: bool = True,
 ) -> T | None:
     """One structured reply, validated against ``schema``; None when there is none.
+    ``fixed_instructions``: False when the system message is this call's own (no cache mark).
 
     ``allow_fallback``: a provider failure asks the background fallback model once.
     Off (a foreground caller keeps its own deadline), only a refusal does, in what is
@@ -208,6 +213,7 @@ async def complete_structured[T: BaseModel](
             max_tokens=max_tokens,
             timeout_seconds=seconds,
             usage=usage,
+            fixed_instructions=fixed_instructions,
         )
 
     async def ask_fallback(alias: str, seconds: float | None = timeout_seconds) -> T | None:

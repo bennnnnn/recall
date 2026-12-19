@@ -29,6 +29,7 @@ from app.core.spend_counter import record_global_spend
 from app.gateways.stream_signals import CONTENT_FILTER, REQUEST_FAULT, StreamAttempt
 from app.gateways.stream_usage import (
     COST,
+    ESTIMATED,
     apply_usage,
     merge_attempt_usage,
     nano_usd,
@@ -77,12 +78,14 @@ def meter_model_call(alias: str, response: object) -> None:
 def charge_response(alias: str, response: object, usage: dict[str, int] | None) -> None:
     """One whole response's bill: its tokens and cost (reported, else catalog) onto the
     caller's ``usage`` (a turn's own: finalize logs it and adds it to ``usage_daily``), and
-    the cost to today's spend, everyone's and the user's (``_meter``), as the call ends."""
-    cost = response_cost_usd(alias, response)
+    the cost to today's spend, everyone's and the user's, as the call ends: through
+    ``meter_model_call``, the one meter every whole response goes through (the evals patch it
+    to price a run without counting it)."""
     apply_usage(usage, response)
     if usage is not None and reported_cost_usd(response) is None:
-        usage[COST] = usage.get(COST, 0) + nano_usd(cost)
-    _meter(alias, cost)
+        usage[COST] = usage.get(COST, 0) + nano_usd(response_cost_usd(alias, response))
+        usage[ESTIMATED] = usage.get(ESTIMATED, 0) + 1
+    meter_model_call(alias, response)
 
 
 def billed_tokens(
@@ -125,11 +128,14 @@ def settle_stream_attempt(
     billed = billed_tokens(attempt_usage, prompt_chars, attempt.cause, attempt.text_chars)
     if billed is None:
         return
-    if COST in attempt_usage:
-        cost = usd(attempt_usage[COST])
-    else:  # no usage chunk came: the tokens are estimates, and so is their price
+    estimated = COST not in attempt_usage
+    if estimated:  # no usage chunk came: the tokens are estimates, and so is their price
         cost = estimate_cost_usd(alias, input_tokens=billed[0], output_tokens=billed[1]) or 0.0
+    else:
+        cost = usd(attempt_usage[COST])
     billed_usage = {**attempt_usage, "input": billed[0], "output": billed[1], COST: nano_usd(cost)}
+    if estimated:
+        billed_usage[ESTIMATED] = billed_usage.get(ESTIMATED, 0) + 1
     merge_attempt_usage(reply_usage, billed_usage)
     _meter(alias, cost)
 

@@ -66,7 +66,7 @@ async def test_truncated_complete_json_never_invokes_a_tool():
     invoke.assert_not_awaited()
     assert out == [*messages, rounds._tool_selection_unavailable_message()]
     # The cut-off decision was asked once more, of the second selector; both bill.
-    assert {key: value for key, value in usage.items() if key != stream_usage.COST} == {
+    assert {key: value for key, value in usage.items() if key not in stream_usage.COST_KEYS} == {
         "input": 100,
         "output": 2048,
     }

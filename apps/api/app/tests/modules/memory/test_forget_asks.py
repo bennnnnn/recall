@@ -190,7 +190,7 @@ async def test_a_private_fact_is_kept_when_its_line_asks_to_keep_it(monkeypatch)
 async def test_a_passing_restatement_of_a_forget_is_not_written(monkeypatch):
     calls: list[str] = []
 
-    async def answer(_settings, rules, texts):
+    async def answer(_settings, rules, texts, **_options):
         calls.append(rules)
         # The night shift is a restatement; the exam both reads call news.
         return [True if "night" in text else False for text in texts]

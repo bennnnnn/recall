@@ -29,15 +29,15 @@ from app.gateways.mock_llm import (
     should_mock_llm,
 )
 from app.gateways.stream_signals import StreamAttempt
-from app.gateways.stream_usage import COST
+from app.gateways.stream_usage import COST_KEYS
 from app.modules.chat import titles as chat_titles
 from app.modules.memory.offline import offline_memory_facts
 from app.tests.modules.chat.chat_test_support import access_for
 
 
 def _tokens(usage: dict[str, int]) -> dict[str, int]:
-    """The usage's token counts, without the cost charged beside them (``stream_usage.COST``)."""
-    return {key: value for key, value in usage.items() if key != COST}
+    """The usage's token counts, without the cost charged beside them (``COST_KEYS``)."""
+    return {key: value for key, value in usage.items() if key not in COST_KEYS}
 
 
 class _Action(BaseModel):

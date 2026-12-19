@@ -18,15 +18,15 @@ from app.core.background_tasks import drain_background_tasks
 from app.core.config import Settings
 from app.core.spend_counter import get_global_spend_micro_usd, usd_to_micro_usd
 from app.gateways import embedding_gateway, litellm_gateway, llm_spend, provider_call
-from app.gateways.stream_usage import COST, nano_usd
+from app.gateways.stream_usage import COST, COST_KEYS, ESTIMATED, nano_usd
 from app.gateways.tool_completion import NO_TOOL_NAME
 from app.models.model_catalog import estimate_cost_usd
 from app.models.schemas import ConversationReference
 
 
 def _tokens(usage: dict[str, int]) -> dict[str, int]:
-    """The usage's token counts, without the cost charged beside them (``stream_usage.COST``)."""
-    return {key: value for key, value in usage.items() if key != COST}
+    """The usage's token counts, without the cost charged beside them (``COST_KEYS``)."""
+    return {key: value for key, value in usage.items() if key not in COST_KEYS}
 
 
 _SETTINGS = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
@@ -254,6 +254,24 @@ async def test_every_stream_attempt_counts_toward_global_spend(model_spend_redis
     )
 
 
+async def test_a_discarded_attempts_reported_cost_stays_out_of_the_turns_usage(
+    model_spend_redis,
+) -> None:
+    """Global spend gets both attempts' reported costs; the turn's usage, which finalize adds
+    to ``usage_daily.est_cost_usd``, holds only the kept attempt's."""
+    empty_usage = SimpleNamespace(prompt_tokens=5_000, completion_tokens=7, cost=0.0042)
+    kept_usage = SimpleNamespace(prompt_tokens=4_000, completion_tokens=3, cost=0.0031)
+    empty = _Stream([_delta_chunk("  "), _delta_chunk(None, empty_usage)])
+    answered = _Stream([_delta_chunk("Hello."), _delta_chunk(None, kept_usage)])
+    usage: dict[str, int] = {}
+
+    assert await _stream_reply([empty, answered], usage) == "Hello."
+
+    assert usage[COST] == nano_usd(0.0031)
+    assert usage.get(ESTIMATED, 0) == 0
+    assert await _metered(model_spend_redis) == pytest.approx(4_200 + 3_100, abs=1)
+
+
 async def test_an_attempt_without_usage_counts_its_prompt_and_text(model_spend_redis) -> None:
     empty = _Stream([_delta_chunk("   ")])  # ran, ended with no text and no usage
     answered = _Stream([_delta_chunk("Hello, world")])  # 12 characters: 3 tokens
@@ -421,3 +439,12 @@ async def test_a_stream_cut_before_its_usage_is_charged_the_catalog_estimate() -
         "smart-chat", input_tokens=usage["input"], output_tokens=usage["output"]
     )
     assert usage[COST] == nano_usd(expected or 0.0)
+
+
+def test_a_whole_responses_charge_goes_through_the_one_patchable_meter() -> None:
+    """The need evals price a run by patching ``meter_model_call``: a structured read or a
+    tool selection (``charge_response``) must reach it, never the real counter."""
+    seen: list[str] = []
+    with patch.object(llm_spend, "meter_model_call", lambda alias, _response: seen.append(alias)):
+        llm_spend.charge_response("memory-model", _completion("{}"), {})
+    assert seen == ["memory-model"]
