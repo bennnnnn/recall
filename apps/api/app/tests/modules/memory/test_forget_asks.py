@@ -395,3 +395,24 @@ async def test_a_delete_its_line_has_nothing_to_do_with_goes(monkeypatch):
             f"fact: User works at Sip & Grind | message: {line}",
         ]
     ]
+
+
+@pytest.mark.parametrize("fixed", [True, False])
+async def test_both_reads_pass_on_whether_their_rules_are_fixed(monkeypatch, fixed):
+    """``both_answer`` and ``both_name_lines`` hand ``fixed_rules`` to every read's call:
+    False keeps rules that quote the user's own lines unmarked for the prompt cache."""
+    from app.core.config import Settings
+    from app.gateways import litellm_gateway
+    from app.modules.memory import yes_reads
+
+    seen: list[bool] = []
+
+    async def complete(**kwargs):
+        seen.append(kwargs["fixed_instructions"])
+        return None
+
+    monkeypatch.setattr(litellm_gateway, "complete_structured", complete)
+    settings = Settings(_env_file=None, mock_llm_enabled=False)  # type: ignore[call-arg]
+    await yes_reads.both_answer(settings, "rules", ["a fact"], fixed_rules=fixed)
+    await yes_reads.both_name_lines(settings, "rules", ["a fact"], fixed_rules=fixed)
+    assert seen and set(seen) == {fixed}
