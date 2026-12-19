@@ -234,7 +234,7 @@ _NAMED_POSTS = (
 # Places named only as places: they may be alike ("3 identical prizes") or not ("3
 # positions" on a team), so whether order counts is not in the words (review of #3134:
 # "4 positions filled from 9 candidates" read as C(9, 4)).
-_LIKE = r"prizes?|positions?|posts?|roles?|places?|spots?"
+_LIKE = r"prizes?|positions?|posts?|roles?|places?|spots?|offices?"
 # The order counts: arranging, seating, lining up, ranking, or posts named.
 _ORDER_WORDS = re.compile(
     r"\b(?:arrange[ds]?|arranging|arrangements?|sit|seated|seat|line\s+up|lined\s+up|"
@@ -250,6 +250,12 @@ _LIKE_PLACES = re.compile(rf"\b(?:{_LIKE})\b", re.IGNORECASE)
 _PLACE_WORDS = re.compile(rf"\b(?:{_NAMED_POSTS}|{_LIKE})\b", re.IGNORECASE)
 # A whole group ranked end to end names its places only as its ends.
 _END_TO_END = re.compile(r"\bfirst\s+to\s+last\b|\bfrom\s+first\s+to\s+last\b", re.IGNORECASE)
+# An office somewhere is a building ("line up at the ticket office"), never a post to fill
+# ("the top three offices", review of #3137).
+_AT_A_BUILDING = re.compile(
+    r"\b(?:at|in|to|outside|from|near|by)\s+(?:the|a|an)\s+(?:[a-z']+\s+)?office\b",
+    re.IGNORECASE,
+)
 _SELECTS = re.compile(
     r"\b(?:pick(?:s|ed)?|choose[sn]?|chosen|chose|select(?:s|ed)?|elect(?:s|ed)?|appoint(?:s|ed)?|"
     r"fill(?:s|ed)?|award(?:s|ed)?)\b",
@@ -276,7 +282,14 @@ _JOINED = re.compile(
 # next to each other"): the whole group's n! counts orders it rules out (review of #3134).
 _CONDITION = re.compile(
     r"\b(?:if|must|unless|except|so\s+that|such\s+that|provided|but|together|next\s+to|"
-    r"adjacent|apart|not|never|always|only|between|beside|ends?|cannot)\b|n't\b",
+    r"adjacent|apart|not|never|always|only|between|beside|ends?|cannot|"
+    # Repeats allowed count n^k, not P(n, k) ("3 digits from 10 with repetition": 1,000).
+    r"repeat\w*|repetitions?|replacement|reus\w+|again|more\s+than\s+once|twice|"
+    # A size bounded, not exact, sums every size ("a committee of at least 3": 968).
+    r"at\s+(?:least|most)|or\s+(?:more|fewer|less)|(?:more|fewer|less)\s+than|"
+    # "Up to 4 of them", never "line up to give blood".
+    r"up\s+to\s+(?:\d|one|two|three|four|five|six|seven|eight|nine|ten)|"
+    r"max(?:imum)?|min(?:imum)?)\b|n't\b",
     re.IGNORECASE,
 )
 
@@ -341,7 +354,7 @@ def counting_word_signal(text: str) -> tuple[CombinatoricsOp, int, int | None] |
         return None
     numbers = [int(run) for run in re.findall(r"[\d.]+", text) if run.isdecimal()]
     # "Ranked first to last" orders the whole group; it names no place some of it fills.
-    places = _END_TO_END.sub(" ", text)
+    places = _AT_A_BUILDING.sub(" ", _END_TO_END.sub(" ", text))
     ordered = _ORDER_WORDS.search(places) is not None
     if not ordered and _LIKE_PLACES.search(places):
         return None

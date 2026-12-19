@@ -616,6 +616,14 @@ class TestCombinatoricsSignal:
             # Review of #3134, round 3: one post among k members, and "spots".
             "In how many ways can a committee of 3 be chosen from 10 members, with a chairperson?",
             "How many ways can 8 runners be ranked in the top three spots?",
+            # Review of #3137: offices to fill, repeats allowed, a size bounded not exact.
+            "How many ways can 8 candidates be ranked for the top three offices?",
+            "How many ways can 3 digits be arranged from 10 digits with repetition allowed?",
+            "How many 3-digit codes can be made from 10 digits if digits may be reused?",
+            "how many ways can 2 cards be drawn from 52 with replacement",
+            "In how many ways can a committee of at least 3 be chosen from 10 people?",
+            "In how many ways can a committee of at most 3 be chosen from 10 people?",
+            "In how many ways can up to 4 books be chosen from 9?",
             "factorial of 5 + 3",
             "evaluate 8C3 ** 2",
             "8C3 + -6P2",
@@ -661,6 +669,8 @@ class TestCombinatoricsSignal:
                 ("factorial", 5, None),
             ),
             ("5 factorial", ("factorial", 5, None)),
+            # An office somewhere is a building, not a post.
+            ("how many ways can 4 people line up at the post office", ("factorial", 4, None)),
         ],
     )
     def test_a_whole_group_or_a_stated_selection_still_reads(self, text, expected):
