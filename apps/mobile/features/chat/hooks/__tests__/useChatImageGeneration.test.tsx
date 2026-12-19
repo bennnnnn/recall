@@ -168,7 +168,7 @@ describe("a picture that failed before the API answered, on a Hindi phone", () =
     ["no connection", new TypeError("Network request failed")],
   ])("says it got no answer (%s) in Hindi, with Retry", async (_label, error) => {
     const row = await failedRow(false, error, hindi);
-    expect(row).toMatchObject({ image_gen_error: hi["chat.error_unreachable"], image_gen_refused: undefined });
+    expect(row).toMatchObject({ image_gen_error: hi["common.unreachable"], image_gen_refused: undefined });
   });
 
   // The day's spend cap (modules/images/generation.py): its English showed on the card.

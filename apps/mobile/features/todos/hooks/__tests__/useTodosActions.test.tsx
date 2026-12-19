@@ -31,7 +31,7 @@ jest.mock("@/features/todos/model/reminderSeen", () => ({
   markReminderIdsSeen: jest.fn(),
 }));
 
-const mockAllowAlerts = jest.fn(async () => "on" as "on" | "off" | "not_now");
+const mockAllowAlerts = jest.fn(async () => "on" as "on" | "off" | "declined");
 const mockShouldTell = jest.fn(() => true);
 jest.mock("@/features/todos/model/reminderAlerts", () => ({
   allowReminderAlerts: () => mockAllowAlerts(),
@@ -552,8 +552,8 @@ describe("useTodosActions alerts", () => {
     expect(openSettings).toHaveBeenCalled();
   });
 
-  it("after Not now to Recall's explanation, saves and sends no one to Settings", async () => {
-    mockAllowAlerts.mockResolvedValue("not_now");
+  it("after a no on the phone's prompt, saves and sends no one to Settings", async () => {
+    mockAllowAlerts.mockResolvedValue("declined");
     await act(async () => {
       render(<Probe todos={[]} />);
     });

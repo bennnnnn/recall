@@ -172,10 +172,7 @@ export async function resolveClientGeoForQuery(
   }
 
   if (result.status === "error") {
-    void alertDialog({
-      title: t("chat.location_required_title"),
-      message: t("settings.location_denied"),
-    });
+    void alertDialog({ title: t("settings.location_not_found") });
     return { ok: false };
   }
 

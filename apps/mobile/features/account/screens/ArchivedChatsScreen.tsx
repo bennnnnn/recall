@@ -110,7 +110,7 @@ export default function ArchivedChatsScreen() {
         drop(chat);
       },
       {
-        errorKey: "chat.delete_failed",
+        errorKey: "common.delete_failed",
         confirm: {
           title: t("chat.delete_confirm_title"),
           message: t("chat.delete_confirm_body"),

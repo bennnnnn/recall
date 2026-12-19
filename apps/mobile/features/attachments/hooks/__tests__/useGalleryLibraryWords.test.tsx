@@ -59,14 +59,14 @@ it.each(NO_ANSWER)("says a delete got no answer (%s) in Hindi", async (_label, f
   await render(<Probe />);
   await act(async () => { library.confirmDelete(item); });
   await act(async () => { await Promise.resolve(); });
-  expect(mockFeedback.error).toHaveBeenCalledWith(hi["chat.error_unreachable"]);
+  expect(mockFeedback.error).toHaveBeenCalledWith(hi["common.unreachable"]);
 });
 
 it.each(NO_ANSWER)("says a share got no answer (%s) in Hindi", async (_label, failure) => {
   jest.mocked(shareChatAttachment).mockRejectedValueOnce(failure);
   await render(<Probe />);
   await act(async () => { await library.shareFile(item); });
-  expect(mockFeedback.error).toHaveBeenCalledWith(hi["chat.error_unreachable"]);
+  expect(mockFeedback.error).toHaveBeenCalledWith(hi["common.unreachable"]);
 });
 
 it.each([

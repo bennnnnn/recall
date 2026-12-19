@@ -163,7 +163,7 @@ describe("useMemoryDocuments deletes", () => {
     });
 
     expect(done).toEqual({ ok: false, failure: "empty" });
-    expect(memoryFailureKey("empty", "memory.edit_failed")).toBe("memory.edit_empty");
+    expect(memoryFailureKey("empty", "common.save_failed")).toBe("memory.edit_empty");
   });
 
   // Pre-launch review 2026-11-27: a fact deleted on another device stayed on the page, its

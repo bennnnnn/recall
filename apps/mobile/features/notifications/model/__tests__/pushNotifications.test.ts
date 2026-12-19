@@ -5,7 +5,6 @@ import * as Notifications from "expo-notifications";
 
 import { api } from "@/lib/api";
 import {
-  askNotificationPermission,
   requestNotificationPermission,
   attachPushForegroundSync,
   clearPushSyncRecord,
@@ -199,37 +198,31 @@ describe("push gating on user.push_notifications_enabled", () => {
     expect(mockConfirm).not.toHaveBeenCalled();
   });
 
-  it("explains before the phone asks, and Not now leaves the phone's prompt unspent", async () => {
+  it("asks with the phone's own prompt and nothing of Recall's before it", async () => {
     (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "undetermined", canAskAgain: true });
-    mockConfirm.mockResolvedValueOnce(false);
-    await expect(askNotificationPermission()).resolves.toBe("not_now");
-    expect(mockConfirm).toHaveBeenCalledTimes(1);
-    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
-
-    mockConfirm.mockResolvedValueOnce(true);
-    await expect(askNotificationPermission()).resolves.toBe("granted");
+    await expect(ensureNotificationPermission()).resolves.toBe(true);
     expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
-    expect(updateMeMock).not.toHaveBeenCalled();
-  });
-
-  it("two asks at once share one explanation and one answer", async () => {
-    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "undetermined", canAskAgain: true });
-    let answer!: (value: boolean) => void;
-    mockConfirm.mockImplementationOnce(() => new Promise<boolean>((resolve) => { answer = resolve; }));
-    const first = askNotificationPermission();
-    const second = askNotificationPermission();
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    answer(false);
-    await expect(Promise.all([first, second])).resolves.toEqual(["not_now", "not_now"]);
-    expect(mockConfirm).toHaveBeenCalledTimes(1);
-    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
-  });
-
-  it("asks nothing when allowed already, or refused for good", async () => {
-    await expect(askNotificationPermission()).resolves.toBe("granted");
-    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "denied", canAskAgain: false });
-    await expect(askNotificationPermission()).resolves.toBe("denied");
     expect(mockConfirm).not.toHaveBeenCalled();
+  });
+
+  it("two asks at once share one prompt and one answer", async () => {
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "undetermined", canAskAgain: true });
+    let answer!: (value: { status: string }) => void;
+    (Notifications.requestPermissionsAsync as jest.Mock).mockImplementationOnce(
+      () => new Promise((resolve) => { answer = resolve; }),
+    );
+    const first = requestNotificationPermission();
+    const second = requestNotificationPermission();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    answer({ status: "denied" });
+    await expect(Promise.all([first, second])).resolves.toEqual(["declined", "declined"]);
+    expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks nothing when allowed already, or refused before", async () => {
+    await expect(requestNotificationPermission()).resolves.toBe("granted");
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "denied", canAskAgain: false });
+    await expect(requestNotificationPermission()).resolves.toBe("blocked");
     expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
   });
 

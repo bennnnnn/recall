@@ -143,10 +143,17 @@ it("asks the composer for its math keyboard and closes the sheet", async () => {
   expect(pickDocument).not.toHaveBeenCalled();
 });
 
+it("a no on the phone's photo prompt just now is an answer: nothing more is said", async () => {
+  (pickFromPhotoLibrary as jest.Mock).mockRejectedValueOnce(new PhotoLibraryPermissionError(false));
+  await render(<Probe />);
+  await select("photo");
+  expect(mockFeedback.error).not.toHaveBeenCalled();
+  expect(current.pendingAttachment).toBeNull();
+});
+
 it.each([
   ["a busy picker", new NativePickerBusyError(), "error", "chat.picker_busy"],
   ["a picker timeout", new NativePickerTimeoutError(), "error", "chat.picker_busy"],
-  ["a photo permission", new PhotoLibraryPermissionError(false), "error", "chat.photos_permission"],
   ["a file too large says so", new AttachmentError("too_large"), "error", "chat.attach_too_large"],
   // Untyped failures get the generic message, never raw error text.
   ["any other error says attach failed", new Error("disk full"), "error", "chat.attach_failed"],

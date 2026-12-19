@@ -92,9 +92,9 @@ export function useComposerAttachmentSheet({
       } catch (error) {
         if (!current()) return;
         if (error instanceof PhotoLibraryPermissionError) {
-          // Only Settings can turn it back on: ask before leaving the app.
+          // Refused before, only Settings can turn it back on: ask before leaving the app. A no on
+          // the phone's prompt just now is the user's answer.
           if (error.needsSettings) void offerSettings("photos");
-          else feedback?.error(t("chat.photos_permission"));
         } else if (error instanceof NativePickerBusyError || error instanceof NativePickerTimeoutError) {
           feedback?.error(t("chat.picker_busy"));
         } else {

@@ -123,8 +123,8 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
       const permission = await requestVoicePermission(mod);
       if (gen !== captureGenRef.current) return false;
       if (!permission.granted) {
-        // The OS asks only once; after a denial only Settings can turn it on.
-        void offerSettings("microphone");
+        // A no on the phone's prompt just now is an answer; only an earlier one needs Settings.
+        if (!permission.askedNow) void offerSettings("microphone");
         return false;
       }
       const next = await startVoiceRecording();

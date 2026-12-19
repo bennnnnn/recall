@@ -88,7 +88,7 @@ export function resolveChatError(options: {
   // Over a request limit: the API's request limiter (core/rest_rate_limit.py), the socket's
   // frame flood. Its English showed, or "Couldn't reach the server" before the 429 named a code.
   if (options.code === "rate_limited") {
-    return { kind: "generic", message: options.t("chat.rate_limited") };
+    return { kind: "generic", message: options.t("common.rate_limited") };
   }
   // The turn's own failures (modules/chat/transport/stream_events.py): their English showed.
   const failureKey = TURN_FAILURE_KEYS[options.code ?? ""];

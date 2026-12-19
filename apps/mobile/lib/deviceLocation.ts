@@ -56,7 +56,9 @@ async function runWithLocationPermission<T>(
       if (req.status === "granted") {
         return { status: "granted", value: await read(Location) };
       }
-      return req.canAskAgain === false ? { status: "blocked" } : { status: "denied" };
+      // A no on the phone's prompt just now is the user's answer, never a Settings dialog,
+      // though iOS will not ask again after it (`canAskAgain` false).
+      return { status: "denied" };
     }
 
     return { status: "blocked" };

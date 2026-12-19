@@ -100,7 +100,7 @@ it("says so when a toggle does not save", async () => {
   mockUpdate.mockRejectedValueOnce(new Error("offline"));
   await render(<MemorySettingsScreen />);
   await act(async () => { mockSwitch.onValueChange(false); });
-  expect(mockFeedback.error).toHaveBeenCalledWith("settings.proposal_failed");
+  expect(mockFeedback.error).toHaveBeenCalledWith("common.save_failed");
 });
 
 it("saves every tap, in order, never holding one back while another saves", async () => {

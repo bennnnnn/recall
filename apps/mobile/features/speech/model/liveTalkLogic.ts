@@ -26,7 +26,10 @@ export type LiveTalkGate =
   | "connect_failed"
   /** Recall is down for now (its database or Redis, a deploy): try again in a moment. */
   | "outage"
+  /** The microphone was refused before: the phone shows no prompt, only Settings can allow it. */
   | "mic_permission"
+  /** The user said no on the phone's microphone prompt just now: an answer, nothing to say. */
+  | "mic_declined"
   /** The microphone gave no audio (in use, or missing): the device, not the app's age. */
   | "mic_unavailable"
   /** No chat could be made to save the call's turns to: the call does not start. */
@@ -180,7 +183,7 @@ export function liveTalkErrorGate(error: unknown): LiveTalkGate {
   return "connect_failed";
 }
 
-type SaidGate = Exclude<LiveTalkGate, "ok" | "upgrade" | "consent" | "mic_permission">;
+type SaidGate = Exclude<LiveTalkGate, "ok" | "upgrade" | "consent" | "mic_permission" | "mic_declined">;
 
 /** Every gate said as an error has its own line: an unknown one said "update the app". */
 const GATE_MESSAGE_KEYS: Readonly<Record<SaidGate, string>> = {

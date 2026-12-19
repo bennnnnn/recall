@@ -205,12 +205,13 @@ export function pastedTextAttachment(text: string): PendingAttachment {
 }
 
 async function ensureSquareCropPermission(): Promise<void> {
-  let permission = await ImagePicker.getMediaLibraryPermissionsAsync();
-  if (!permission.granted && !cameraPermissionNeedsSettings(permission)) {
-    permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  }
-  if (!permission.granted) {
-    throw new PhotoLibraryPermissionError(cameraPermissionNeedsSettings(permission));
+  const current = await ImagePicker.getMediaLibraryPermissionsAsync();
+  if (current.granted) return;
+  // Refused before: the phone shows no prompt, and only Settings can allow it.
+  if (cameraPermissionNeedsSettings(current)) throw new PhotoLibraryPermissionError(true);
+  // A no on the phone's prompt just now is the user's answer: nothing more is said.
+  if (!(await ImagePicker.requestMediaLibraryPermissionsAsync()).granted) {
+    throw new PhotoLibraryPermissionError(false);
   }
 }
 

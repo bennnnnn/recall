@@ -131,7 +131,7 @@ export function useChatBulkActions({
           }
           if (deletedIds.length !== targets.length) {
             reloadChats();
-            if (currentView()) reportRecoverableError(feedback, t("chat.delete_failed"));
+            if (currentView()) reportRecoverableError(feedback, t("common.delete_failed"));
           } else if (currentView()) {
             notifyDestructive();
             showActionBanner(t("drawer.bulk_deleted_toast", { count: deletedIds.length }), "trash");

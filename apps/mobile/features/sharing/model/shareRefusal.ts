@@ -19,7 +19,7 @@ export function shareRefusal(error: unknown): ShareRefusal | "check_chat" | null
   if (!(error instanceof ApiRequestError)) return null;
   if (error.code === "share_limit") return { key: "share.link_limit", retry: false };
   if (error.code === "share_rate_limited") return { key: "share.link_rate_limited", retry: false };
-  if (error.status === 429) return { key: "chat.rate_limited", retry: true };
+  if (error.status === 429) return { key: "common.rate_limited", retry: true };
   if (isGone(error)) return "check_chat";
   return null;
 }

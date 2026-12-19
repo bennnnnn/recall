@@ -183,7 +183,7 @@ async function deleteChat(ctx: ChatOperationContext, chatId: string, known?: Cha
     const restored = snapshot ?? (await api.getChat(ctx.token, chatId).catch(() => null));
     if (!ctx.signedIn()) return;
     if (restored) ctx.list.insert(restored);
-    if (ctx.shown()) ctx.failure(ctx.t("chat.delete_failed"));
+    if (ctx.shown()) ctx.failure(ctx.t("common.delete_failed"));
   } finally {
     release();
   }

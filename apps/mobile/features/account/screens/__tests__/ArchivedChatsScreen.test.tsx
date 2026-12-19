@@ -239,6 +239,6 @@ it.each(["delete", "unarchive"] as const)("takes a chat already deleted elsewher
   expect(ui.queryByText("Deleted on laptop")).toBeNull();
   expect(forgetDeletedChat).toHaveBeenCalledWith("gone");
   const shown = JSON.stringify((Alert.alert as jest.Mock).mock.calls);
-  expect(shown).not.toContain("chat.delete_failed");
+  expect(shown).not.toContain("common.delete_failed");
   expect(shown).not.toContain("chat.archive_failed");
 });

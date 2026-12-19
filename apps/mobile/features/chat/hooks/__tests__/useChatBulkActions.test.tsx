@@ -85,7 +85,7 @@ it("keeps successful deletes removed, clears their cache and abandons only delet
   expect(chatsDeleted).toHaveBeenCalledWith({ chatIds: [first.id] });
   expect(abandonActiveChatIfDeleted).toHaveBeenCalledWith([first.id]);
   expect(complete).not.toHaveBeenCalled();
-  expect(mockError).toHaveBeenCalledWith("chat.delete_failed");
+  expect(mockError).toHaveBeenCalledWith("common.delete_failed");
   expect(mockDestructive).not.toHaveBeenCalled();
 });
 

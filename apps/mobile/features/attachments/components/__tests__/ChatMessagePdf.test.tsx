@@ -66,8 +66,8 @@ it("gives a screen reader one way in: the named card", async () => {
 
 // The viewer's Share showed the failure's English as it came, in every language.
 it.each([
-  ["no answer", serverUnreachableError(), "chat.error_unreachable"],
-  ["no connection", new TypeError("Network request failed"), "chat.error_unreachable"],
+  ["no answer", serverUnreachableError(), "common.unreachable"],
+  ["no connection", new TypeError("Network request failed"), "common.unreachable"],
   ["a file the phone could not open", new Error("Could not open this attachment."), "chat.pdf_export_failed"],
   ["a build that cannot share files", new SharingUnavailableError(), "common.share_needs_update"],
 ])("words a share that failed with %s in the phone's language", async (_label, failure, key) => {

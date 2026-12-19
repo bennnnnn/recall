@@ -3,51 +3,30 @@ import {
   resetAlertsOffNoticeForTest,
   shouldTellAlertsOff,
 } from "@/features/todos/model/reminderAlerts";
-import {
-  askNotificationPermission,
-  notificationPermissionState,
-} from "@/features/notifications/model/pushNotifications";
+import { requestNotificationPermission } from "@/features/notifications/model/pushNotifications";
 
 jest.mock("@/features/notifications/model/pushNotifications", () => ({
-  askNotificationPermission: jest.fn(),
-  notificationPermissionState: jest.fn(async () => "askable"),
+  requestNotificationPermission: jest.fn(),
 }));
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(notificationPermissionState).mockResolvedValue("askable");
   resetAlertsOffNoticeForTest();
 });
 
 it.each([
   ["granted", "on"],
-  ["denied", "off"],
-  ["not_now", "not_now"],
-] as const)("an ask that comes to %s means alerts are %s", async (answer, alerts) => {
-  jest.mocked(askNotificationPermission).mockResolvedValue(answer);
+  // A no on the phone's prompt just now: the user's answer, which no Settings dialog follows.
+  ["declined", "declined"],
+  // Refused before: the phone asks no more, and only Settings can turn alerts on.
+  ["blocked", "off"],
+] as const)("the phone's answer %s means alerts are %s", async (answer, alerts) => {
+  jest.mocked(requestNotificationPermission).mockResolvedValue(answer);
   await expect(allowReminderAlerts()).resolves.toBe(alerts);
 });
 
-it("after Not now, the next save this launch does not explain again", async () => {
-  jest.mocked(askNotificationPermission).mockResolvedValue("not_now");
-  await allowReminderAlerts();
-  await expect(allowReminderAlerts()).resolves.toBe("not_now");
-  expect(askNotificationPermission).toHaveBeenCalledTimes(1);
-  // Allowed in Settings meanwhile: on, still without asking.
-  jest.mocked(notificationPermissionState).mockResolvedValue("granted");
-  await expect(allowReminderAlerts()).resolves.toBe("on");
-  expect(askNotificationPermission).toHaveBeenCalledTimes(1);
-});
-
-it("after Not now, a refusal for good since (the Settings switch's ask) reads as off", async () => {
-  jest.mocked(askNotificationPermission).mockResolvedValue("not_now");
-  await allowReminderAlerts();
-  jest.mocked(notificationPermissionState).mockResolvedValue("denied");
-  await expect(allowReminderAlerts()).resolves.toBe("off");
-});
-
 it("a failed ask counts as off, never as an error", async () => {
-  jest.mocked(askNotificationPermission).mockRejectedValue(new Error("native"));
+  jest.mocked(requestNotificationPermission).mockRejectedValue(new Error("native"));
   await expect(allowReminderAlerts()).resolves.toBe("off");
 });
 

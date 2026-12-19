@@ -3,19 +3,24 @@ import { useTranslation } from "react-i18next";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { useSettingSave } from "@/features/account/components/settingsUi";
-import { getDeviceLocationLabel } from "@/lib/deviceLocation";
+import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
+import { requestDeviceGeo } from "@/lib/deviceLocation";
 import { canUseDeviceLocation } from "@/lib/expoRuntime";
-import { alertDialog } from "@/ui/overlay/dialogs";
+import { reportRecoverableError } from "@/lib/reportRecoverableError";
+import { alertDialog, offerSettings } from "@/ui/overlay/dialogs";
 
 /**
  * Data controls' Location switch. Off saves at once. On reads the phone first (its
  * permission sheet, then a fix): the switch shows on while it does, saves the place when
- * the phone gives one, and goes back with a word when it says no. No spinner in its place.
+ * the phone gives one, and goes back when it says no: after a no on the phone's own prompt with
+ * nothing more, refused before with Settings (the phone asks no more), and with no place found
+ * with a word. No spinner in its place.
  */
 export function useLocationSwitch(): { on: boolean; toggle: (enabled: boolean) => void } {
   const { user } = useAuth();
   const { t } = useTranslation();
   const save = useSettingSave();
+  const feedback = useActionFeedbackOptional();
   const [shown, setShown] = useState<boolean | null>(null);
   const reading = useRef(false);
 
@@ -31,10 +36,12 @@ export function useLocationSwitch(): { on: boolean; toggle: (enabled: boolean) =
     }
     reading.current = true;
     setShown(true);
-    void getDeviceLocationLabel()
-      .then((label) => {
+    void requestDeviceGeo()
+      .then((result) => {
+        const label = result.status === "granted" ? result.geo.label : null;
         if (label) save({ location_enabled: true, location: label });
-        else void alertDialog({ title: t("settings.location_denied") });
+        else if (result.status === "blocked") void offerSettings("location");
+        else if (result.status !== "denied") reportRecoverableError(feedback, t("settings.location_not_found"));
       })
       .finally(() => {
         reading.current = false;

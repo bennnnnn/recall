@@ -199,7 +199,7 @@ it("recovers real metadata after a failed delete when the chat was outside the c
   await act(async () => { await deletePress()(); });
   expect(api.getChat).toHaveBeenCalledWith("token", "chat-1");
   expect(insertChatGlobal).toHaveBeenCalledWith(original);
-  expect(mockError).toHaveBeenCalledWith("chat.delete_failed");
+  expect(mockError).toHaveBeenCalledWith("common.delete_failed");
 });
 
 it.each([

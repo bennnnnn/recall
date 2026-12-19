@@ -95,10 +95,10 @@ export default function DataControlsScreen() {
       },
       {
         confirm: {
-          title: t("settings.archive_all_chats"),
-          message: t("settings.archive_all_confirm"),
+          title: t("settings.archive_all_confirm"),
+          message: t("settings.archive_all_body"),
           cancelLabel: t("common.cancel"),
-          confirmLabel: t("settings.archive_all_chats"),
+          confirmLabel: t("chat.archive"),
         },
       },
     );

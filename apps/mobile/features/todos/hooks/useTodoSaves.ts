@@ -48,7 +48,7 @@ export function useCreateTodo(
     const trimmed = content.trim();
     if (!trimmed) return;
     if (due && !Number.isFinite(due.date.getTime())) {
-      reportError("todos.error_create");
+      reportError("common.save_failed");
       return;
     }
     const shown = dueFields(due);
@@ -79,7 +79,7 @@ export function useCreateTodo(
       if (mounted.current && isSameOwner()) onCreated(created);
     } catch (error) {
       applyTodos((rows) => removeTodoById(rows, optimistic.id));
-      reportError(todoErrorKey(error, "todos.error_create"));
+      reportError(todoErrorKey(error, "common.save_failed"));
       reconcile();
     } finally {
       release();

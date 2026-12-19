@@ -189,7 +189,7 @@ it("retains the selected photo after upload failure without issuing a profile re
 it.each([
   // The test account is on Free: a full Library offers more room with an upgrade, as the chat says.
   ["storage_full", "chat.attach_storage_full_free"],
-  ["rate_limited", "chat.rate_limited"],
+  ["rate_limited", "common.rate_limited"],
   ["unsupported_type", "chat.attach_unsupported_type"],
 ] as const)("says why a refused photo upload (%s) was refused", async (reason, key) => {
   jest.mocked(uploadChatAttachment).mockRejectedValue(new AttachmentError(reason));
@@ -204,7 +204,7 @@ it("keeps a failed name edit open with actionable feedback", async () => {
   mockUpdateUser.mockRejectedValue(new Error("offline"));
   await setup();
   await act(async () => { editor.setName("New name"); await editor.save(); });
-  expect(editor).toMatchObject({ visible: true, name: "New name", saving: false, error: "settings.proposal_failed" });
+  expect(editor).toMatchObject({ visible: true, name: "New name", saving: false, error: "common.save_failed" });
 });
 
 it.each([

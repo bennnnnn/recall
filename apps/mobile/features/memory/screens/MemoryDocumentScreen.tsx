@@ -74,7 +74,7 @@ function DocumentContent({ isCurrentView }: { isCurrentView: () => boolean }) {
       const done = await deleteDocument(document.key);
       if (!isCurrentView()) return;
       if (!done.ok) {
-        reportRecoverableError(feedback, t(memoryFailureKey(done.failure, "memory.delete_failed")));
+        reportRecoverableError(feedback, t(memoryFailureKey(done.failure, "common.delete_failed")));
         return;
       }
       notifyDestructive();

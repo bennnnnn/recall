@@ -231,7 +231,6 @@ const NO_ACCOUNT_DATA = [
   "features/speech/model/ttsPreference.ts#ttsModelPref",
   "features/todos/hooks/useLingeringTicks.ts#NONE",
   "features/todos/model/optimisticTodo.ts#optimisticTodoSeq",
-  "features/todos/model/reminderAlerts.ts#saidNotNow",
   "features/todos/model/reminderAlerts.ts#toldAlertsOff",
   // A counter naming checklist lines made on this phone before the server ids them.
   "features/todos/model/subtasks.ts#nextKey",
@@ -287,7 +286,6 @@ const NO_ACCOUNT_DATA = [
   "features/billing/model/purchases.ts#purchasesModule",
   "features/notifications/model/pushNotifications.ts#androidChannelReady",
   // The phone's permission ask on screen: the same for every account.
-  "features/notifications/model/pushNotifications.ts#asking",
   "features/notifications/model/pushNotifications.ts#nativeRequest",
   "features/notifications/model/pushNotifications.ts#pushTokenFailureReported",
   "lib/network/reconnectRefresh.ts#lostAt",

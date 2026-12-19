@@ -178,7 +178,7 @@ export function useGalleryLibrary(
         setActionItem((current) => (current?.id === item.id ? null : current));
       } catch (deleteError) {
         if (!isCurrent(version)) return;
-        reportRecoverableError(feedback, libraryActionMessage(deleteError, "gallery.delete_failed", t));
+        reportRecoverableError(feedback, libraryActionMessage(deleteError, "common.delete_failed", t));
       } finally {
         deletingRef.current.delete(item.id);
       }

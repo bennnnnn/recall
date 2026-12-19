@@ -70,7 +70,7 @@ export function usePageEdit({ document, editFact, deleteFact, isCurrentView, fee
     }
     setSaving(false);
     if (failure) {
-      if (isCurrentView()) reportRecoverableError(feedback, t(memoryFailureKey(failure, "memory.edit_failed")));
+      if (isCurrentView()) reportRecoverableError(feedback, t(memoryFailureKey(failure, "common.save_failed")));
       return;
     }
     setDraft(null);

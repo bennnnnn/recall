@@ -51,7 +51,7 @@ const MESSAGE_KEYS: Record<AttachmentFailure, string> = {
   // A plan whose uploads follow its messages: the day's messages are used up, the chat's own line.
   messages_used: "chat.quota_exceeded_free",
   // Over a request limit, or another upload of the account's still presigning.
-  rate_limited: "chat.rate_limited",
+  rate_limited: "common.rate_limited",
   storage_full: "chat.attach_storage_full",
   // Uploads switched off, or no storage behind them: no outage, so nothing to retry.
   attachments_off: "chat.attach_off",
@@ -66,7 +66,7 @@ const MESSAGE_KEYS: Record<AttachmentFailure, string> = {
  * untyped is the generic message, never raw text.
  */
 export function attachmentErrorMessage(error: unknown, t: Translate, plan?: { isPaid: boolean }): string {
-  if (isServerUnreachable(error)) return t("chat.error_unreachable");
+  if (isServerUnreachable(error)) return t("common.unreachable");
   if (!(error instanceof AttachmentError)) return t("chat.attach_failed");
   // A full Library on Free: the server's own words, which offer more room with an upgrade.
   if (error.reason === "storage_full" && plan?.isPaid === false) return t("chat.attach_storage_full_free");
@@ -103,7 +103,7 @@ export function profilePhotoFailureMessage(error: unknown, t: Translate, plan?: 
  */
 export function openedFileErrorMessage(error: unknown, t: Translate): string {
   if (error instanceof AttachmentError && error.reason === "too_large") {
-    return t("chat.opened_file_too_large", { limit: MAX_ATTACHMENT_MEGABYTES });
+    return t("chat.attach_too_large", { limit: MAX_ATTACHMENT_MEGABYTES });
   }
   if (error instanceof AttachmentError && error.reason === "unreadable") return t("chat.opened_file_unreadable");
   return attachmentErrorMessage(error, t);
@@ -121,10 +121,10 @@ export function openedFileErrorMessage(error: unknown, t: Translate): string {
  */
 export function libraryActionMessage(error: unknown, fallbackKey: string, t: Translate): string {
   if (error instanceof ApiRequestError) {
-    if (error.code === "rate_limited") return t("chat.rate_limited");
+    if (error.code === "rate_limited") return t("common.rate_limited");
     return t(isServiceUnavailable(error) ? "common.service_unavailable" : fallbackKey);
   }
-  return t(shareFailureKey(error, isServerUnreachable(error) ? "chat.error_unreachable" : fallbackKey));
+  return t(shareFailureKey(error, isServerUnreachable(error) ? "common.unreachable" : fallbackKey));
 }
 
 /**

@@ -57,7 +57,7 @@ jest.mock("@/features/todos/model/todoReminders", () => ({
   ensureNotificationPermission: () => mockAsk(),
 }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({
-  askNotificationPermission: () => mockAsk(),
+  requestNotificationPermission: () => mockAsk(),
   ensureNotificationPermission: () => mockAsk(),
 }));
 jest.mock("@/ui/overlay/Sheet", () => {

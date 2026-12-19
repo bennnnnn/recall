@@ -22,7 +22,7 @@ type Options = Omit<Parameters<typeof useImageGeneration>[0], "uploadReference" 
 
 /** A picture that failed before the API answered, in the phone's words. */
 function localFailure(error: unknown, t: (key: string) => string): string {
-  if (isServerUnreachable(error)) return t("chat.error_unreachable");
+  if (isServerUnreachable(error)) return t("common.unreachable");
   return error instanceof AttachmentError ? attachmentErrorMessage(error, t) : t("chat.image_gen_failed");
 }
 
