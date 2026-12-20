@@ -250,14 +250,32 @@ async def pro_accounts(session: AsyncSession, limit: int = PRO_LISTED) -> list[P
     ]
 
 
+# What a mail client wraps an address in when it is copied: quotes, brackets, a space.
+_ADDRESS_WRAP = "\"'\u201c\u201d\u2018\u2019<>() \t\r\n\u00a0"
+
+
+def lookup_address(query: str) -> str:
+    """The address in what was pasted: as a mail client copies it (``Bini <bini@x.com>``,
+    ``<bini@x.com>``, ``mailto:bini@x.com``, quoted) or bare."""
+    text_ = query.strip()
+    if "<" in text_ and ">" in text_.split("<", 1)[1]:
+        text_ = text_.split("<", 1)[1].split(">", 1)[0]
+    text_ = text_.strip(_ADDRESS_WRAP)
+    if text_.lower().startswith("mailto:"):
+        # A mailto link's ``?subject=…``; a bare address may hold a ``?`` of its own.
+        text_ = text_[len("mailto:") :].split("?", 1)[0].strip(_ADDRESS_WRAP)
+    return text_
+
+
 async def find_account(session: AsyncSession, query: str) -> Account | None:
     """The account a lookup names: its id, or its email in any case (the one written as
-    asked first, ``same_email`` the accounts another case names)."""
+    asked first, ``same_email`` the accounts another case names), however it was pasted
+    (``lookup_address``)."""
     query = query.strip()
     try:
         user_id = UUID(query)
     except ValueError:
-        result = await session.execute(ACCOUNT_BY_EMAIL, {"email": query})
+        result = await session.execute(ACCOUNT_BY_EMAIL, {"email": lookup_address(query)})
     else:
         result = await session.execute(ACCOUNT_BY_ID, {"user_id": user_id})
     rows = result.all()

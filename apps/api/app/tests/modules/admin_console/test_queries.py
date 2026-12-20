@@ -120,6 +120,38 @@ async def test_an_account_is_found_by_id_or_by_email_in_any_case(
     assert await queries.find_account(db_session, "nobody-admin@example.com") is None
 
 
+@pytest.mark.parametrize(
+    "pasted",
+    [
+        "Bini <bini@x.com>",
+        "<bini@x.com>",
+        "mailto:bini@x.com",
+        "MAILTO:bini@x.com?subject=Help",
+        '"bini@x.com"',
+        "“bini@x.com”",
+        " bini@x.com\u00a0",
+        '"Bini B" <mailto:bini@x.com>',
+        "bini@x.com",
+    ],
+)
+def test_a_pasted_address_is_read_as_a_mail_client_copies_it(pasted: str) -> None:
+    """Review of #3148: a reporter's address pasted as a mail client copies it found no
+    account, though it existed."""
+    assert queries.lookup_address(pasted) == "bini@x.com"
+
+
+def test_a_bare_address_keeps_a_question_mark_of_its_own() -> None:
+    assert queries.lookup_address("what?@x.com") == "what?@x.com"
+
+
+async def test_an_account_is_found_by_an_address_pasted_with_its_name(
+    db_session: AsyncSession,
+) -> None:
+    seeded = await seed(db_session)
+    found = await queries.find_account(db_session, f"Pro Person <mailto:{seeded.pro_email}>")
+    assert found is not None and found.user_id == seeded.pro_id
+
+
 async def test_an_email_two_accounts_share_in_other_capitals_says_so(
     db_session: AsyncSession,
 ) -> None:
