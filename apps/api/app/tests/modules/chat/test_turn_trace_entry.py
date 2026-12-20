@@ -109,6 +109,36 @@ async def test_the_line_comes_once_whatever_logs_it_first(
 
 
 @pytest.mark.asyncio
+async def test_a_turn_closed_from_another_task_meters_its_cleanup_to_the_turn() -> None:
+    """Review of #3146: a turn closed at its ``yield`` from a task with no turn's spend (a
+    Stop's resume, the generator finalizer) still meters its stream's cleanup (a reply's
+    last usage, a save's call) to the turn, and reads the turn's spend there."""
+    from app.core import turn_spend
+
+    seen: list[float | None] = []
+
+    @turn_trace.traced_turn("new")
+    async def stream(**_kwargs: Any) -> Any:
+        try:
+            turn_spend.add_to_turn_spend(turn_spend.nano_usd(0.001))
+            yield "a"
+            yield "b"
+        finally:
+            turn_spend.add_to_turn_spend(turn_spend.nano_usd(0.002))
+            seen.append(turn_spend.turn_spend_usd())
+
+    tokens = stream(outcome=None)
+    assert await asyncio.create_task(anext(tokens)) == "a"  # type: ignore[arg-type]
+
+    async def close_elsewhere() -> float | None:
+        await tokens.aclose()  # type: ignore[attr-defined]
+        return turn_spend.turn_spend_usd()
+
+    assert await asyncio.create_task(close_elsewhere()) is None  # that task keeps no spend
+    assert seen == [pytest.approx(0.003)]
+
+
+@pytest.mark.asyncio
 async def test_a_turn_closed_early_closes_its_stream_at_once() -> None:
     """The trace's wrapper hands a close straight on: the turn's locks end with it."""
     closed: list[str] = []

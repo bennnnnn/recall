@@ -77,9 +77,9 @@ class AnswerReadyBatch:
     pushes: list[EngagementPush] = field(default_factory=list)
     # The unseen replies that owe no push (read, the user still in the app, pushes off, gone).
     settled: list[str] = field(default_factory=list)
-    # Replies waiting, each with the score it is due again at: through the user's quiet
-    # hours (their end), or behind another of theirs pushed this minute (the next minute).
-    # A waiting entry is not read again every minute until then.
+    # Replies waiting through the user's quiet hours, each with the score it is due again at
+    # (their end), so it is not read again every minute until then. One behind another of
+    # theirs pushed this cycle is in none of these: it stays due for the next.
     deferred: dict[str, float] = field(default_factory=dict)
 
 
@@ -151,8 +151,8 @@ async def _answer_ready_for(
 async def answer_ready_pushes(
     session: AsyncSession, redis: Redis, *, now: datetime
 ) -> AnswerReadyBatch:
-    """The pushes the unseen replies a minute old owe: one a user a minute; another of
-    theirs due in the same minute (two held through quiet hours) waits for the next."""
+    """The pushes the unseen replies a minute old owe: one a user a cycle; another of
+    theirs due in the same cycle (two held through quiet hours) stays due for the next."""
     batch = AnswerReadyBatch()
     pushed: set[UUID] = set()
     for raw in await unseen_replies_due(redis, now=now, wait_seconds=ANSWER_READY_WAIT_SECONDS):
@@ -163,7 +163,8 @@ async def answer_ready_pushes(
             continue
         message = await conversation_history.message_by_id(session, message_id)
         if message is not None and message.user_id in pushed:
-            batch.deferred[raw] = now.timestamp() + 60 - ANSWER_READY_WAIT_SECONDS
+            # Left as it is, already due: the next cycle takes it, however soon a peer runs
+            # it (a ran marker holds 54 s), where one rescored a minute on waited a cycle more.
             continue
         owed = await _answer_ready_for(session, redis, message, now)
         if isinstance(owed, datetime):
