@@ -3,7 +3,7 @@
 
 ``scripts/battery.py`` writes one record per run, ``tmp/battery/<model>-<sha>.json``:
 each case's routing, the model that answered, time to first token, reply length,
-tokens and estimated cost. Run the battery before and after a model or prompt
+tokens and their catalog price. Run the battery before and after a model or prompt
 change, then:
 
     python3 scripts/battery_compare.py tmp/battery/auto-3db7f6d.json tmp/battery/auto-9a1c2e0.json
@@ -62,12 +62,17 @@ def _latency(
     return None
 
 
+def _catalog_cost(case: dict[str, Any]) -> object:
+    """The case's catalog price; a record written before 2026-12-20 named it est_cost_usd."""
+    return case.get("catalog_cost_usd", case.get("est_cost_usd"))
+
+
 def _cost_note(case_id: str, old: dict[str, Any], new: dict[str, Any]) -> str | None:
-    before, after = old.get("est_cost_usd"), new.get("est_cost_usd")
+    before, after = _catalog_cost(old), _catalog_cost(new)
     if not isinstance(before, int | float) or not isinstance(after, int | float) or before <= 0:
         return None
     if after > before * COST_CHANGE_RATIO or after < before / COST_CHANGE_RATIO:
-        return f"{case_id}: est. cost ${before:.5f} -> ${after:.5f}"
+        return f"{case_id}: catalog cost ${before:.5f} -> ${after:.5f}"
     return None
 
 

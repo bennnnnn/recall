@@ -20,6 +20,7 @@ import time
 from uuid import UUID
 
 from app.core.config import Settings
+from app.core.turn_spend import outside_turn
 from app.models.orm import User
 from app.modules.attachments.markers import image_marker
 from app.modules.images import search as image_search
@@ -95,7 +96,10 @@ class AnswerPhoto:
 
     def _start(self, query: str) -> asyncio.Task[list[UUID]]:
         self._task = asyncio.create_task(
-            image_search.photos_for_answer(self._settings, user=self._user, query=query),
+            # A photo the reply may stop waiting for: never the turn's cost.
+            outside_turn(
+                image_search.photos_for_answer(self._settings, user=self._user, query=query)
+            ),
             name="answer_photo",
         )
         return self._task

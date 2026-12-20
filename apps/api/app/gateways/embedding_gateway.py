@@ -25,6 +25,7 @@ from litellm import (
 from app.core.aio import gather_or_cancel
 from app.core.config import Settings
 from app.core.redis import REDIS_FAILURES, REDIS_OR_DECODE_FAILURES, get_redis_client
+from app.core.turn_spend import outside_turn
 from app.core.vectors import EMBEDDING_DIM
 from app.gateways import llm_spend, mock_llm
 from app.gateways.openrouter_privacy import provider_preferences
@@ -255,7 +256,10 @@ async def get_or_embed_query(
     flight_key = (asyncio.get_running_loop(), key)
     task = _in_flight.get(flight_key)
     if task is None:
-        task = asyncio.ensure_future(_cached_or_embedded(settings, key, q))
+        # Shared by every caller and outliving their waits, so never one turn's cost (a turn
+        # would count it or not by when it ended, ``turn_spend.outside_turn``): it counts on
+        # the Redis spend counter only.
+        task = asyncio.ensure_future(outside_turn(_cached_or_embedded(settings, key, q)))
         _in_flight[flight_key] = task
         task.add_done_callback(lambda _done: _in_flight.pop(flight_key, None))
     try:

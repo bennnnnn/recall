@@ -1,3 +1,4 @@
+import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
@@ -832,6 +833,45 @@ async def test_get_memory_block_warms_semantic_cache_via_tracked_background_task
     create_task_mock.assert_called_once()
     assert create_task_mock.call_args.kwargs.get("name") == "warm_semantic_memory_cache"
     fake_task.add_done_callback.assert_called_once()
+
+
+async def test_the_background_warm_is_never_the_turns_cost():
+    """Review of #3146: the turn never waits for the warm, so its embedding counted toward the
+    turn's cost or not by when it ended. It runs outside the turn's spend."""
+    from app.core import turn_spend
+    from app.modules.memory import get_memory_block
+
+    session = fake_session()
+    user = AsyncMock()
+    user.id = uuid4()
+    user.memory_enabled = True
+    settings = Settings(
+        memory_whole_store_max_facts=0, semantic_memory_enabled=True, memory_query_cache_ttl=120
+    )
+    seen: list[float | None] = []
+
+    async def warm(*_args, **_kwargs) -> None:
+        seen.append(turn_spend.turn_spend_usd())
+
+    started: list[asyncio.Task[None]] = []
+
+    def create(coro, **_kwargs):
+        task = asyncio.ensure_future(coro)
+        started.append(task)
+        return task
+
+    with (
+        patch("app.modules.memory.retrieval.load_relevant_memories", AsyncMock(return_value=[])),
+        patch("app.modules.memory.retrieval.warm_semantic_memory_cache", warm),
+        patch("app.core.background_tasks.create_background_task", create),
+        patch("app.gateways.embedding_gateway.embed_text", AsyncMock(return_value=None)),
+        turn_spend.spending(turn_spend.begin_turn_spend()),
+    ):
+        assert turn_spend.turn_spend_usd() is not None
+        await get_memory_block(session, user, settings, query_text="outdoor hobbies")
+        await asyncio.gather(*started)
+
+    assert seen == [None]
 
 
 @pytest.mark.asyncio

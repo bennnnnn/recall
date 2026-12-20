@@ -151,7 +151,10 @@ async def without_restated(
         if write.op in _TEXT_OPS and write.text and index not in asked
     ]
     items = [_item(writes[index], sources) for index in read]
-    answers = await both_answer(settings, restates_forgotten_rules(forgotten), items)
+    # The rules quote the user's forget lines: this call's own, so not marked for the cache.
+    answers = await both_answer(
+        settings, restates_forgotten_rules(forgotten), items, fixed_rules=False
+    )
     gone = {index for index, answer in zip(read, answers, strict=True) if answer is True}
     news = asked | {index for index, answer in zip(read, answers, strict=True) if answer is False}
     return Restated(
@@ -196,7 +199,8 @@ async def retired_forgets(
     notes = await forget_notes(settings, forgotten)
     if notes is None:
         return []
-    named = await both_name_lines(settings, retires_forget_rules(notes), items)
+    # The rules hold the user's forget notes: this call's own, so not marked for the cache.
+    named = await both_name_lines(settings, retires_forget_rules(notes), items, fixed_rules=False)
     return list(
         dict.fromkeys(
             forgotten[n - 1] for lines in named for n in sorted(lines) if 0 < n <= len(forgotten)
