@@ -27,6 +27,7 @@ import { firstUserText } from "@/features/chat/model/firstReply";
 import { useLatestRef } from "@/lib/latestRef";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import type { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
+import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 
 type Router = ReturnType<typeof useRouter>;
 type DraftChat = ReturnType<typeof useDraftChat>;
@@ -53,7 +54,7 @@ type Options = {
   /** The open chat's title and flags (useChatMetadata): an open sets them, leaving puts them back. */
   metadata: Pick<ChatMetadata, "setChatTitle" | "applyMetadata" | "resetMetadata">;
   title: Pick<ReturnType<typeof useChatTitle>, "awaitTitle" | "handleFirstReply">;
-  showActionBanner: (message: string, icon?: IconName) => void;
+  showActionBanner: (message: string, icon?: IconName, tone?: ActionFeedbackTone) => void;
   t: (key: string) => string;
 };
 

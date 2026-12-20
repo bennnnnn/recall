@@ -9,10 +9,16 @@ import pytest
 from app.core.config import Settings
 from app.gateways import litellm_gateway as gateway
 from app.gateways import provider_call, tool_completion
+from app.gateways.stream_usage import COST_KEYS, SIDE_INPUT
 from app.gateways.tool_completion import NO_TOOL_NAME
 
 TOOLS = [{"type": "function", "function": {"name": "calendar", "parameters": {}}}]
 MESSAGES = [{"role": "user", "content": "Add lunch tomorrow at noon"}]
+
+
+def _tokens(usage: dict[str, int]) -> dict[str, int]:
+    """The usage's token counts, without the cost charged beside them (``COST_KEYS``)."""
+    return {key: value for key, value in usage.items() if key not in COST_KEYS}
 
 
 def _call(name="calendar", arguments='{"action":"create"}', call_id="call_1"):
@@ -66,7 +72,7 @@ async def test_selector_requires_explicit_no_tool_decision_and_retains_usage():
         result = await _complete(usage=usage)
 
     assert result == {"content": None, "tool_calls": [], "finish_reason": "tool_calls"}
-    assert usage == {"input": 27, "output": 29}
+    assert _tokens(usage) == {"input": 27, "output": 29, SIDE_INPUT: 17}
     request = complete.await_args.kwargs
     assert request["tool_choice"] == "required"
     assert request["stream"] is False
@@ -118,7 +124,7 @@ async def test_selector_rejects_incomplete_or_ambiguous_decision(calls, finish_r
         with pytest.raises(gateway.ModelUnavailableError) as error:
             await _complete(usage=usage)
     assert error.value.code == "tool_selection_incomplete"
-    assert usage == {"input": 17, "output": 9}
+    assert _tokens(usage) == {"input": 17, "output": 9, SIDE_INPUT: 17}
     complete.assert_awaited_once()
 
 
@@ -159,7 +165,7 @@ async def test_selector_retries_only_explicit_unsupported_choice_with_same_contr
     assert first == {**second, "tool_choice": "required"}
     assert second["tool_choice"] == "auto"
     assert result["tool_calls"] == []
-    assert usage == {"input": 17, "output": 9}
+    assert _tokens(usage) == {"input": 17, "output": 9, SIDE_INPUT: 17}
     timeout.assert_called_once_with(30.0)
 
 

@@ -85,7 +85,8 @@ it("keeps successful deletes removed, clears their cache and abandons only delet
   expect(chatsDeleted).toHaveBeenCalledWith({ chatIds: [first.id] });
   expect(abandonActiveChatIfDeleted).toHaveBeenCalledWith([first.id]);
   expect(complete).not.toHaveBeenCalled();
-  expect(mockError).toHaveBeenCalledWith("chat.delete_failed");
+  expect(mockError).toHaveBeenCalledWith("drawer.bulk_delete_failed");
+  expect(mockT).toHaveBeenCalledWith("drawer.bulk_delete_failed", { count: 1 });
   expect(mockDestructive).not.toHaveBeenCalled();
 });
 
@@ -122,7 +123,8 @@ it("waits for the archive result and restores only the chats it did not change, 
     [archiving],
     [[[second.id, { pinned: false, archived: true }], [first.id, first]]],
   ]);
-  expect(mockError).toHaveBeenCalledWith("chat.archive_failed");
+  expect(mockError).toHaveBeenCalledWith("drawer.bulk_archive_failed");
+  expect(mockT).toHaveBeenCalledWith("drawer.bulk_archive_failed", { count: 1 });
 });
 
 it("restores every chat when the archive request fails", async () => {
@@ -132,7 +134,8 @@ it("restores every chat when the archive request fails", async () => {
   await act(async () => { await confirmation()(); });
   expect(patchChatsInGroups).toHaveBeenLastCalledWith([[first.id, first], [second.id, second]]);
   expect(reloadChats).toHaveBeenCalledTimes(1);
-  expect(mockError).toHaveBeenCalledWith("chat.archive_failed");
+  expect(mockError).toHaveBeenCalledWith("drawer.bulk_archive_failed");
+  expect(mockT).toHaveBeenCalledWith("drawer.bulk_archive_failed", { count: 2 });
 });
 
 it("sends a selection past the server's cap in parts of 200", async () => {

@@ -5,8 +5,9 @@ import * as Notifications from "expo-notifications";
 
 import { api } from "@/lib/api";
 import {
-  askNotificationPermission,
   requestNotificationPermission,
+  resetNotificationAskForTest,
+  mayPromptUnasked,
   attachPushForegroundSync,
   clearPushSyncRecord,
   ensureNotificationPermission,
@@ -95,7 +96,9 @@ jest.mock("@/features/notifications/model/registeredPushToken", () => ({
   rememberRegisteredPushToken: async (token: string | null) => { mockRegisteredToken = token; },
 }));
 
-// Recall's explanation before the phone's prompt: Continue (true) or Not now (false).
+// A guard, not a stand-in: Raylem shows no dialog of its own before the phone's prompt
+// (owner, 2026-12-19). One brought back would call this, and "asks with the phone's own
+// prompt" fails.
 const mockConfirm = jest.fn(async (_options: unknown) => true);
 jest.mock("@/ui/overlay/dialogs", () => ({
   confirmDialog: (options: unknown) => mockConfirm(options),
@@ -118,6 +121,7 @@ describe("push gating on user.push_notifications_enabled", () => {
     (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "granted" });
     (Notifications.requestPermissionsAsync as jest.Mock).mockReset();
     (Notifications.requestPermissionsAsync as jest.Mock).mockResolvedValue({ status: "granted" });
+    resetNotificationAskForTest();
   });
 
   it("registerRemotePushToken registers when pushNotificationsEnabled=true", async () => {
@@ -176,60 +180,107 @@ describe("push gating on user.push_notifications_enabled", () => {
     expect(registerMock).not.toHaveBeenCalled();
     expect(updateMeMock).not.toHaveBeenCalled();
     expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
-    expect(mockConfirm).not.toHaveBeenCalled();
   });
 
   it("requests permission directly and shares the native prompt across simultaneous taps", async () => {
     (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "undetermined", canAskAgain: true });
     const results = await Promise.all([requestNotificationPermission(), requestNotificationPermission()]);
     expect(results).toEqual(["granted", "granted"]);
-    expect(mockConfirm).not.toHaveBeenCalled();
     expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
   });
 
   it("distinguishes declining this prompt from permission already blocked in Settings", async () => {
-    (Notifications.getPermissionsAsync as jest.Mock)
-      .mockResolvedValueOnce({ status: "undetermined", canAskAgain: true })
-      .mockResolvedValueOnce({ status: "denied", canAskAgain: false });
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValueOnce({
+      status: "denied",
+      canAskAgain: false,
+    });
+    await expect(requestNotificationPermission()).resolves.toBe("blocked");
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValueOnce({
+      status: "undetermined",
+      canAskAgain: true,
+    });
     (Notifications.requestPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: "denied" });
     await expect(requestNotificationPermission()).resolves.toBe("declined");
-    await expect(requestNotificationPermission()).resolves.toBe("blocked");
     await expect(requestNotificationPermission()).resolves.toBe("granted");
     expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
-    expect(mockConfirm).not.toHaveBeenCalled();
   });
 
-  it("explains before the phone asks, and Not now leaves the phone's prompt unspent", async () => {
-    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "undetermined", canAskAgain: true });
-    mockConfirm.mockResolvedValueOnce(false);
-    await expect(askNotificationPermission()).resolves.toBe("not_now");
-    expect(mockConfirm).toHaveBeenCalledTimes(1);
-    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
-
-    mockConfirm.mockResolvedValueOnce(true);
-    await expect(askNotificationPermission()).resolves.toBe("granted");
+  it.each([
+    // Android 13+: the prompt is still askable after one no, and a second no is for good.
+    [{ status: "undetermined", canAskAgain: true }],
+    // iOS: refused for good at once; a Settings dialog right after the user's no is not asked for.
+    [{ status: "denied", canAskAgain: false }],
+  ])("a no this launch is the answer for every caller until the next launch (%o)", async (after) => {
+    (Notifications.getPermissionsAsync as jest.Mock)
+      .mockResolvedValueOnce({ status: "undetermined", canAskAgain: true })
+      .mockResolvedValue(after);
+    (Notifications.requestPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: "denied" });
+    await expect(ensureNotificationPermission()).resolves.toBe(false); // the switch or a trial
+    await expect(requestNotificationPermission()).resolves.toBe("declined"); // a reminder's save
     expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
-    expect(updateMeMock).not.toHaveBeenCalled();
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "granted" });
+    await expect(requestNotificationPermission()).resolves.toBe("granted"); // on in Settings since
   });
 
-  it("two asks at once share one explanation and one answer", async () => {
-    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "undetermined", canAskAgain: true });
-    let answer!: (value: boolean) => void;
-    mockConfirm.mockImplementationOnce(() => new Promise<boolean>((resolve) => { answer = resolve; }));
-    const first = askNotificationPermission();
-    const second = askNotificationPermission();
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    answer(false);
-    await expect(Promise.all([first, second])).resolves.toEqual(["not_now", "not_now"]);
-    expect(mockConfirm).toHaveBeenCalledTimes(1);
-    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
-  });
-
-  it("asks nothing when allowed already, or refused for good", async () => {
-    await expect(askNotificationPermission()).resolves.toBe("granted");
+  // Review of #3145: the no was kept after notifications were turned on in Settings, so
+  // turning them off again later made a reminder's save say nothing instead of offering
+  // Settings.
+  it("forgets this launch's no once notifications read on, so a later off is a block", async () => {
+    (Notifications.getPermissionsAsync as jest.Mock)
+      .mockResolvedValueOnce({ status: "undetermined", canAskAgain: true })
+      .mockResolvedValue({ status: "granted" });
+    (Notifications.requestPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: "denied" });
+    await expect(requestNotificationPermission()).resolves.toBe("declined");
+    expect(mayPromptUnasked()).toBe(false);
+    await expect(requestNotificationPermission()).resolves.toBe("granted"); // on in Settings
+    expect(mayPromptUnasked()).toBe(true);
     (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "denied", canAskAgain: false });
-    await expect(askNotificationPermission()).resolves.toBe("denied");
+    await expect(requestNotificationPermission()).resolves.toBe("blocked"); // off again
+  });
+
+  it.each([
+    // iOS: refused for good, so the switch offers Settings ("blocked").
+    [{ status: "denied", canAskAgain: false }, "blocked", 1],
+    // Android 13+: still askable, so the switch the user turned on shows the prompt again.
+    [{ status: "undetermined", canAskAgain: true }, "granted", 2],
+  ])("after a no, the switch the user turns on still asks (%o)", async (after, answer, prompts) => {
+    (Notifications.getPermissionsAsync as jest.Mock)
+      .mockResolvedValueOnce({ status: "undetermined", canAskAgain: true })
+      .mockResolvedValue(after);
+    (Notifications.requestPermissionsAsync as jest.Mock)
+      .mockResolvedValueOnce({ status: "denied" })
+      .mockResolvedValueOnce({ status: "granted" });
+    await expect(requestNotificationPermission()).resolves.toBe("declined"); // a reminder's save
+    expect(mayPromptUnasked()).toBe(false);
+    await expect(requestNotificationPermission({ userAsked: true })).resolves.toBe(answer);
+    expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(prompts);
+  });
+
+  it("asks with the phone's own prompt and nothing of Recall's before it", async () => {
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "undetermined", canAskAgain: true });
+    await expect(ensureNotificationPermission()).resolves.toBe(true);
+    expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
     expect(mockConfirm).not.toHaveBeenCalled();
+  });
+
+  it("two asks at once share one prompt and one answer", async () => {
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "undetermined", canAskAgain: true });
+    let answer!: (value: { status: string }) => void;
+    (Notifications.requestPermissionsAsync as jest.Mock).mockImplementationOnce(
+      () => new Promise((resolve) => { answer = resolve; }),
+    );
+    const first = requestNotificationPermission();
+    const second = requestNotificationPermission();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    answer({ status: "denied" });
+    await expect(Promise.all([first, second])).resolves.toEqual(["declined", "declined"]);
+    expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks nothing when allowed already, or refused before", async () => {
+    await expect(requestNotificationPermission()).resolves.toBe("granted");
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "denied", canAskAgain: false });
+    await expect(requestNotificationPermission()).resolves.toBe("blocked");
     expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
   });
 
@@ -283,7 +334,6 @@ describe("push gating on user.push_notifications_enabled", () => {
     const cleanup = attachPushForegroundSync("tok", true);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
-    expect(mockConfirm).not.toHaveBeenCalled();
     expect(updateMeMock).not.toHaveBeenCalled();
     expect(registerMock).not.toHaveBeenCalled();
     cleanup();
@@ -626,7 +676,7 @@ describe("push token failures are reported, routine states stay quiet", () => {
     error: jest.fn(),
     dismiss: jest.fn(),
   };
-  const UNAVAILABLE = "Push notifications aren't working on this device right now.";
+  const UNAVAILABLE = "Notifications aren't working on this phone right now.";
 
   /** A fresh module per test: the report is once per app run. */
   function load() {

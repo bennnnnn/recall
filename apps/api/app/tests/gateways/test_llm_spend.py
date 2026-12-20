@@ -14,13 +14,31 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from app.core import turn_spend
 from app.core.background_tasks import drain_background_tasks
 from app.core.config import Settings
 from app.core.spend_counter import get_global_spend_micro_usd, usd_to_micro_usd
 from app.gateways import embedding_gateway, litellm_gateway, llm_spend, provider_call
+from app.gateways.stream_usage import (
+    CATALOG,
+    COST,
+    COST_KEYS,
+    ESTIMATED,
+    SIDE_CACHE,
+    SIDE_CATALOG,
+    SIDE_COST,
+    SIDE_INPUT,
+    nano_usd,
+)
 from app.gateways.tool_completion import NO_TOOL_NAME
 from app.models.model_catalog import estimate_cost_usd
 from app.models.schemas import ConversationReference
+
+
+def _tokens(usage: dict[str, int]) -> dict[str, int]:
+    """The usage's token counts, without the cost charged beside them (``COST_KEYS``)."""
+    return {key: value for key, value in usage.items() if key not in COST_KEYS}
+
 
 _SETTINGS = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
 
@@ -164,7 +182,7 @@ async def test_a_chat_turns_tool_round_is_metered_at_the_selectors_price(model_s
             usage=usage,
         )
 
-    assert usage == {"input": 3_000, "output": 40}
+    assert _tokens(usage) == {"input": 3_000, "output": 40, SIDE_INPUT: 3_000}
     assert await _metered(model_spend_redis) == _cost("free-chat", 3_000, 40)
 
 
@@ -241,17 +259,38 @@ async def test_every_stream_attempt_counts_toward_global_spend(model_spend_redis
 
     assert await _stream_reply([empty, answered], usage) == "Hello."
 
-    assert usage == {"input": 4_000, "output": 3}  # the user's quota: the kept attempt
+    assert _tokens(usage) == {"input": 4_000, "output": 3}  # the user's quota: the kept attempt
     assert await _metered(model_spend_redis) == _cost("smart-chat", 5_000, 7) + _cost(
         "free-chat", 4_000, 3
     )
 
 
+async def test_a_discarded_attempts_reported_cost_stays_out_of_the_turns_usage(
+    model_spend_redis,
+) -> None:
+    """Global spend gets both attempts' reported costs; the turn's usage, which finalize adds
+    to ``usage_daily.est_cost_usd``, holds only the kept attempt's."""
+    empty_usage = SimpleNamespace(prompt_tokens=5_000, completion_tokens=7, cost=0.0042)
+    kept_usage = SimpleNamespace(prompt_tokens=4_000, completion_tokens=3, cost=0.0031)
+    empty = _Stream([_delta_chunk("  "), _delta_chunk(None, empty_usage)])
+    answered = _Stream([_delta_chunk("Hello."), _delta_chunk(None, kept_usage)])
+    usage: dict[str, int] = {}
+
+    assert await _stream_reply([empty, answered], usage) == "Hello."
+
+    assert usage[COST] == nano_usd(0.0031)
+    assert usage.get(ESTIMATED, 0) == 0
+    assert await _metered(model_spend_redis) == pytest.approx(4_200 + 3_100, abs=1)
+
+
 async def test_an_attempt_without_usage_counts_its_prompt_and_text(model_spend_redis) -> None:
     empty = _Stream([_delta_chunk("   ")])  # ran, ended with no text and no usage
     answered = _Stream([_delta_chunk("Hello, world")])  # 12 characters: 3 tokens
+    usage: dict[str, int] = {}
 
-    assert await _stream_reply([empty, answered], {}) == "Hello, world"
+    assert await _stream_reply([empty, answered], usage) == "Hello, world"
+    # The kept attempt reported no cost: priced from the catalog, and counted so.
+    assert usage[ESTIMATED] == 1
 
     # Each call rounds up to a micro-dollar on its own.
     expected = _cost("smart-chat", 1_000, 0) + _cost("free-chat", 1_000, 3)
@@ -275,7 +314,7 @@ async def test_a_reply_cut_off_after_its_text_is_metered(model_spend_redis) -> N
     with pytest.raises(litellm_gateway.ModelUnavailableError):
         await _stream_reply([broken], usage)
 
-    assert usage == {"input": 5_000, "output": 2}  # the user's quota: finalize's
+    assert _tokens(usage) == {"input": 5_000, "output": 2}  # the user's quota: finalize's
     assert await _metered(model_spend_redis) == _cost("smart-chat", 5_000, 2)
 
 
@@ -309,7 +348,7 @@ async def test_a_reply_stopped_mid_stream_is_metered_and_charged_from_its_text(
     sent = await _stop_after_first_chunk(usage, "x" * 400)
 
     # The prompt, and the text the client was sent (a few characters may be held back).
-    assert usage == {"input": 1_000, "output": len(sent) // 4}
+    assert _tokens(usage) == {"input": 1_000, "output": len(sent) // 4}
     assert usage["output"] >= 90
     metered = await _metered(model_spend_redis)
     assert metered == _cost("smart-chat", 1_000, usage["output"])
@@ -321,7 +360,7 @@ async def test_a_stopped_answer_adds_its_own_output_to_the_turns_earlier_calls()
     usage = {"input": 2_000, "output": 7}
     sent = await _stop_after_first_chunk(usage, "z" * 3_000)
 
-    assert usage == {"input": 3_000, "output": 7 + len(sent) // 4}
+    assert _tokens(usage) == {"input": 3_000, "output": 7 + len(sent) // 4}
     assert usage["output"] >= 7 + 700
 
 
@@ -351,3 +390,334 @@ async def test_completion_calls_disable_litellm_and_sdk_retries(model_spend_redi
     assert fake.await_args is not None
     kwargs = fake.await_args.kwargs
     assert (kwargs["num_retries"], kwargs["max_retries"]) == (0, 0)
+
+
+# ── what the provider reported it charged ────────────────────────────────────
+
+
+def _charged(response: SimpleNamespace, cost: Any) -> SimpleNamespace:
+    response.usage.cost = cost
+    return response
+
+
+def test_a_reported_cost_is_used_over_the_catalog_price() -> None:
+    """OpenRouter's ``usage.cost`` is what the serving endpoint charged, its cache reads and
+    writes included: DeepSeek's fastest endpoints cost four times its catalog price
+    (2026-12-19). A cost that is no number, or below nothing, is not one: the catalog prices
+    that call (a negative cost once read as a free call)."""
+    response = _completion("t", prompt=1_000, completion=200)
+    catalog = llm_spend.response_cost_usd("smart-chat", response)
+    assert llm_spend.response_cost_usd("smart-chat", _charged(response, 0.0042)) == 0.0042
+    assert llm_spend.response_cost_usd("smart-chat", _charged(response, 0.0)) == 0.0
+    for broken in (None, True, "0.1", float("nan"), -0.0042):
+        assert llm_spend.response_cost_usd("smart-chat", _charged(response, broken)) == catalog
+
+
+async def test_a_reported_cost_is_metered_and_charged_to_the_turn(model_spend_redis) -> None:
+    usage: dict[str, int] = {}
+    response = _charged(_completion("{}", prompt=1_000, completion=200), 0.0042)
+    llm_spend.charge_response("memory-model", response, usage)
+
+    catalog = estimate_cost_usd("memory-model", input_tokens=1_000, output_tokens=200) or 0.0
+    assert usage == {
+        "input": 1_000,
+        "output": 200,
+        SIDE_INPUT: 1_000,
+        COST: nano_usd(0.0042),
+        CATALOG: nano_usd(catalog),
+        SIDE_COST: nano_usd(0.0042),
+        SIDE_CATALOG: nano_usd(catalog),
+    }
+    assert await _metered(model_spend_redis) == usd_to_micro_usd(0.0042)
+
+
+async def test_each_call_is_priced_from_the_catalog_at_its_own_models_rate(
+    model_spend_redis,
+) -> None:
+    """#3146 review: a Claude tool round beside a DeepSeek reply was priced at DeepSeek's
+    rate, so the drift ratio showed a 16 % saving that never happened."""
+    usage: dict[str, int] = {}
+    llm_spend.charge_response("fallback-memory-model", _completion("{}"), usage)
+    llm_spend.charge_response("smart-chat", _completion("{}"), usage)
+
+    def catalog(alias: str) -> int:
+        return nano_usd(estimate_cost_usd(alias, input_tokens=1_000, output_tokens=200) or 0.0)
+
+    assert usage[CATALOG] == catalog("fallback-memory-model") + catalog("smart-chat")
+    assert usage[CATALOG] != 2 * catalog("smart-chat")
+
+
+async def test_a_traced_turn_opens_its_own_spend(model_spend_redis) -> None:
+    """#3146 review: the turn's stream (``traced_turn``) opens the spend its calls add to, so
+    the read and side readers reach ``turn_cost_usd``; each turn starts from nothing."""
+    from collections.abc import AsyncIterator
+
+    from app.modules.chat.turn_trace import traced_turn
+
+    @traced_turn("new")
+    async def stream() -> AsyncIterator[str]:
+        llm_spend.meter_reported_cost("decider", 0.0002)
+        llm_spend.meter_reported_cost("smart-chat", 0.003)
+        yield f"{turn_spend.turn_spend_usd():.4f}"
+
+    assert [token async for token in stream()] == ["0.0032"]
+    assert [token async for token in stream()] == ["0.0032"]
+
+
+async def test_a_side_calls_cache_is_kept_apart_from_the_replys(
+    model_spend_redis, caplog: pytest.LogCaptureFixture
+) -> None:
+    """#3146 review: a Claude tool selection's cache counts landed in the turn's
+    ``cached_input``, logged under the reply's model (DeepSeek), so its cache rate and its
+    price drift read Claude's. A whole response is never the reply: its cache tokens are
+    the turn's ``side_cache_tokens``, and a ``call_cache`` line names its own model."""
+    import logging
+
+    response = _charged(_completion("{}"), 0.002)
+    response.usage.prompt_tokens_details = SimpleNamespace(cached_tokens=900, cache_write_tokens=50)
+    usage: dict[str, int] = {"cached_input": 4_000}  # the reply's own
+    with caplog.at_level(logging.INFO, logger="app.gateways.llm_spend"):
+        llm_spend.charge_response("free-chat", response, usage)
+
+    assert usage["cached_input"] == 4_000
+    assert "cache_write" not in usage
+    assert usage[SIDE_CACHE] == 950
+    # Its input is the turn's for the quota, and the side calls' share is kept apart.
+    assert usage[SIDE_INPUT] == 1_000
+    assert usage["input"] == 1_000 and usage[COST] == nano_usd(0.002)
+    assert (
+        "call_cache model=free-chat input_tokens=1000 cached_input_tokens=900 cache_write_tokens=50"
+    ) in caplog.text
+
+
+async def test_a_side_call_that_missed_the_cache_still_logs_its_input(
+    model_spend_redis, caplog: pytest.LogCaptureFixture
+) -> None:
+    """#3146 review: only a hit or a write was logged, so a model's cache hit rate could not
+    be read; a miss logs its input too."""
+    import logging
+
+    with caplog.at_level(logging.INFO, logger="app.gateways.llm_spend"):
+        llm_spend.charge_response("free-chat", _charged(_completion("{}"), 0.002), {})
+
+    assert (
+        "call_cache model=free-chat input_tokens=1000 cached_input_tokens=0 cache_write_tokens=0"
+    ) in caplog.text
+
+
+async def test_every_paid_call_in_a_turn_is_the_turns_once(model_spend_redis) -> None:
+    """#3146 review: a scan's OCR reached the turn's cost and a web search did not. Every
+    spend recorded while the turn runs is the turn's (a search, a photo lookup, a picture),
+    a model call's once though it is recorded on its own task."""
+    import asyncio
+
+    from app.core.spend_counter import record_global_spend
+
+    async def turn() -> float | None:
+        turn_spend.begin_turn_spend()
+        llm_spend.meter_reported_cost("mathpix", 0.004)
+        await drain_background_tasks(timeout_seconds=2)  # its own task recorded it
+        await record_global_spend(model_spend_redis, 0.008)  # a web search
+        return turn_spend.turn_spend_usd()
+
+    assert await asyncio.create_task(turn()) == pytest.approx(0.012)
+
+
+async def test_a_turns_spend_holds_every_call_its_task_and_its_tasks_meter(
+    model_spend_redis,
+) -> None:
+    """#3146 review: the turn's read and side readers are metered but charged to no usage of
+    the turn's; the turn's spend holds them, and calls in a task the turn started."""
+    import asyncio
+
+    assert turn_spend.turn_spend_usd() is None
+    llm_spend.meter_reported_cost("smart-chat", 0.001)  # outside a turn: global only
+
+    async def turn() -> float | None:
+        turn_spend.begin_turn_spend()
+        llm_spend.meter_reported_cost("decider", 0.0002)
+        await asyncio.create_task(asyncio.sleep(0, result=None))
+        side = asyncio.create_task(_side_read())
+        await side
+        llm_spend.charge_response("smart-chat", _charged(_completion("ok"), 0.003), {})
+        return turn_spend.turn_spend_usd()
+
+    async def _side_read() -> None:
+        llm_spend.meter_reported_cost("fallback-memory-model", 0.0007)
+
+    assert await asyncio.create_task(turn()) == pytest.approx(0.0039)
+    assert turn_spend.turn_spend_usd() is None
+    assert await _metered(model_spend_redis) == usd_to_micro_usd(0.0049)
+
+
+async def test_a_response_with_no_cost_charges_the_turn_its_catalog_price(
+    model_spend_redis,
+) -> None:
+    usage: dict[str, int] = {}
+    llm_spend.charge_response("memory-model", _completion("{}"), usage)
+
+    assert usage[COST] == nano_usd(llm_spend.response_cost_usd("memory-model", _completion("{}")))
+    assert await _metered(model_spend_redis) == _cost("memory-model", 1_000, 200)
+
+
+async def test_a_streamed_reply_is_charged_its_reported_cost(model_spend_redis) -> None:
+    """The usage chunk's cost is the attempt's bill: global spend and the user's turn."""
+    usage_chunk = _delta_chunk(None, _usage(4_000, 3))
+    usage_chunk.usage.cost = 0.0031
+    answered = _Stream([_delta_chunk("Hello."), usage_chunk])
+    usage: dict[str, int] = {}
+
+    assert await _stream_reply([answered], usage) == "Hello."
+
+    catalog = estimate_cost_usd("smart-chat", input_tokens=4_000, output_tokens=3)
+    assert usage == {
+        "input": 4_000,
+        "output": 3,
+        COST: nano_usd(0.0031),
+        CATALOG: nano_usd(catalog or 0.0),
+    }
+    assert await _metered(model_spend_redis) == usd_to_micro_usd(0.0031)
+
+
+async def test_a_stream_cut_before_its_usage_is_charged_the_catalog_estimate() -> None:
+    answered = _Stream([_delta_chunk("Hello, world")])  # no usage chunk: 1,000 + 3 tokens
+    usage: dict[str, int] = {}
+
+    assert await _stream_reply([answered], usage) == "Hello, world"
+
+    expected = estimate_cost_usd(
+        "smart-chat", input_tokens=usage["input"], output_tokens=usage["output"]
+    )
+    assert usage[COST] == nano_usd(expected or 0.0)
+
+
+def test_a_whole_responses_charge_goes_through_the_one_patchable_meter() -> None:
+    """The need evals price a run by patching ``meter_model_call``: a structured read or a
+    tool selection (``charge_response``) must reach it, never the real counter."""
+    seen: list[str] = []
+    with patch.object(llm_spend, "meter_model_call", lambda alias, _response: seen.append(alias)):
+        llm_spend.charge_response("memory-model", _completion("{}"), {})
+    assert seen == ["memory-model"]
+
+
+async def test_a_turn_resumed_in_another_task_keeps_its_spend(model_spend_redis) -> None:
+    """#3146 review: a Stop on live talk leaves the turn's stream parked, and
+    ``finish_open_stream`` resumes it in the socket's task, where no turn's spend was set:
+    the finalize it starts read none. Every step of the stream is the turn's; the resuming
+    task keeps no spend after it."""
+    import asyncio
+    from collections.abc import AsyncIterator
+
+    from app.modules.chat.turn_trace import traced_turn
+
+    seen: list[float | None] = []
+
+    @traced_turn("new")
+    async def stream() -> AsyncIterator[str]:
+        llm_spend.meter_reported_cost("decider", 0.0002)
+        yield "first"
+        llm_spend.meter_reported_cost("smart-chat", 0.003)
+        seen.append(turn_spend.turn_spend_usd())
+        yield "second"
+
+    tokens = stream()
+
+    async def start() -> str:  # the turn's own task
+        return await anext(tokens)
+
+    assert await asyncio.create_task(start()) == "first"
+
+    async def resume() -> float | None:  # the socket's task: no turn's spend of its own
+        assert await anext(tokens) == "second"
+        return turn_spend.turn_spend_usd()
+
+    after = await asyncio.create_task(resume())
+    assert seen == [pytest.approx(0.0032)]
+    assert after is None
+
+
+async def test_work_outside_the_turn_is_never_its_cost(model_spend_redis) -> None:
+    """#3146 review: a call the turn does not wait for (follow-up questions, an answer
+    photo, a picture beside the reply) counted or not by when it ended. Started with
+    ``outside_turn``, it counts on the Redis spend counter only; voice never counts."""
+    import asyncio
+
+    from app.services import quota as quota_service
+
+    async def side_call() -> None:
+        llm_spend.meter_reported_cost("free-chat", 0.004)
+
+    turn_spend.begin_turn_spend()
+    await asyncio.create_task(turn_spend.outside_turn(side_call()))
+    await quota_service.record_voice_spend(model_spend_redis, 0.01)
+    assert turn_spend.turn_spend_usd() == 0.0
+
+
+async def test_a_side_call_keeps_its_share_of_the_turns_cost_apart(model_spend_redis) -> None:
+    """#3146 review: the turn's log blended a side call's charge and catalog price with the
+    reply's. ``charge_response`` keeps its share apart, so the reply's own can be named."""
+    from app.gateways.stream_usage import SIDE_ESTIMATED
+
+    usage: dict[str, int] = {}
+    llm_spend.charge_response("free-chat", _charged(_completion("{}"), 0.002), usage)
+    llm_spend.charge_response("free-chat", _completion("{}"), usage)  # no cost reported
+    assert usage[SIDE_COST] == usage[COST]
+    assert usage[SIDE_CATALOG] == usage[CATALOG]
+    assert usage[SIDE_ESTIMATED] == usage[ESTIMATED] == 1
+
+
+async def test_calls_beside_the_reply_run_outside_its_spend(monkeypatch) -> None:
+    """#3146 review: an answer photo, a picture beside the reply and the follow-up
+    questions finish after finalize may read the turn's spend: each runs outside it, so the
+    turn's cost never depends on when it ended."""
+    import asyncio
+    from types import SimpleNamespace as NS
+    from uuid import uuid4
+
+    from app.modules.chat.related import related_prompts
+    from app.modules.images import answer_photo, reply_picture
+    from app.modules.images import search as image_search
+    from app.tests.fakes import isolated_settings
+
+    seen: list[float | None] = []
+
+    async def photos(*_args, **_kwargs):
+        seen.append(turn_spend.turn_spend_usd())
+        return []
+
+    async def drawn(*_args, **_kwargs):
+        seen.append(turn_spend.turn_spend_usd())
+        return None
+
+    async def questions(*_args, **_kwargs):
+        seen.append(turn_spend.turn_spend_usd())
+        return None
+
+    monkeypatch.setattr(image_search, "photos_for_answer", photos)
+    monkeypatch.setattr(reply_picture, "draw_unlinked", drawn)
+    monkeypatch.setattr(related_prompts, "_related_prompts_event", questions)
+    monkeypatch.setattr(related_prompts, "_read_by_the_turn", lambda *_args: False)
+
+    turn_spend.begin_turn_spend()
+    user = NS(id=uuid4(), locale="en", plan="free")
+    await answer_photo.AnswerPhoto(isolated_settings(), user)._start("Eiffel Tower")  # type: ignore[arg-type]
+    picture = reply_picture.ReplyPicture.start(
+        isolated_settings(),
+        user=user,  # type: ignore[arg-type]
+        chat_id=uuid4(),
+        prompt="a cat",
+    )
+    assert picture._task is not None
+    await picture._task
+    task = related_prompts.schedule_related_prompts(
+        None,  # type: ignore[arg-type]
+        isolated_settings(),
+        message_id="m",
+        question="What is a cat?",
+        answer="A small animal.",
+    )
+    assert task is not None
+    await task
+    assert seen == [None, None, None]
+    assert turn_spend.turn_spend_usd() == 0.0
+    await asyncio.sleep(0)

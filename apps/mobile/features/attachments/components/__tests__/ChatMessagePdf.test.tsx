@@ -3,6 +3,7 @@ import { act, render } from "@testing-library/react-native";
 import { ChatMessagePdf } from "@/features/attachments/components/ChatMessagePdf";
 import { downloadChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
 import { serverUnreachableError } from "@/lib/api/deadline";
+import { registerConnectionCheck } from "@/lib/network/connectionLine";
 import { SharingUnavailableError } from "@/lib/share/unavailable";
 import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
 import { alertDialog } from "@/ui/overlay/dialogs";
@@ -66,8 +67,8 @@ it("gives a screen reader one way in: the named card", async () => {
 
 // The viewer's Share showed the failure's English as it came, in every language.
 it.each([
-  ["no answer", serverUnreachableError(), "chat.error_unreachable"],
-  ["no connection", new TypeError("Network request failed"), "chat.error_unreachable"],
+  ["no answer", serverUnreachableError(), "common.unreachable"],
+  ["no connection", new TypeError("Network request failed"), "common.unreachable"],
   ["a file the phone could not open", new Error("Could not open this attachment."), "chat.pdf_export_failed"],
   ["a build that cannot share files", new SharingUnavailableError(), "common.share_needs_update"],
 ])("words a share that failed with %s in the phone's language", async (_label, failure, key) => {
@@ -75,6 +76,23 @@ it.each([
   await render(<ChatMessagePdf attachmentId="doc" fileName="lease-notes.pdf" />);
   await act(async () => { await mockShare?.(); });
   expect(alertDialog).toHaveBeenLastCalledWith({ title: "common.download_failed", message: key });
+});
+
+// The Library's Share said an offline phone was offline; this card's said it couldn't reach
+// Raylem. One file's Share words one failure the same way in both places.
+it("says a share that got no answer on an offline phone is offline, as the Library does", async () => {
+  const unregister = registerConnectionCheck(async () => "no_internet");
+  try {
+    jest.mocked(downloadChatAttachment).mockRejectedValueOnce(new TypeError("Network request failed"));
+    await render(<ChatMessagePdf attachmentId="doc" fileName="lease-notes.pdf" />);
+    await act(async () => { await mockShare?.(); });
+    expect(alertDialog).toHaveBeenLastCalledWith({
+      title: "common.download_failed",
+      message: "common.offline_try_again",
+    });
+  } finally {
+    unregister();
+  }
 });
 
 // A second tap on Share while the PDF downloaded reached Android's share module while the
@@ -94,4 +112,36 @@ it("tries no second Share while the first is downloading, says so, and spins unt
   await act(async () => { finish(); await first; });
   expect(mockSharing).toBe(false);
   expect(alertDialog).not.toHaveBeenCalled();
+});
+
+// Review of #3145: the failure is worded after the connection check, which takes seconds;
+// a later share that worked, or a card no longer on screen, got the first one's alert over it.
+it("drops a failed share's alert once a later share began, or the card left the screen", async () => {
+  let found!: (status: "no_internet") => void;
+  const unregister = registerConnectionCheck(() => new Promise((resolve) => { found = resolve; }));
+  try {
+    jest.mocked(alertDialog).mockClear();
+    jest.mocked(downloadChatAttachment).mockReset();
+    jest.mocked(downloadChatAttachment)
+      .mockRejectedValueOnce(new TypeError("Network request failed"))
+      .mockResolvedValueOnce(undefined as never);
+    const ui = await render(<ChatMessagePdf attachmentId="doc" fileName="lease-notes.pdf" />);
+    let first!: Promise<void> | undefined;
+    // The first share failed and its button is free: only its words wait on the check.
+    await act(async () => { first = mockShare?.(); });
+    expect(mockSharing).toBe(false);
+    await act(async () => { await mockShare?.(); });
+    expect(downloadChatAttachment).toHaveBeenCalledTimes(2);
+    await act(async () => { found("no_internet"); await first; });
+    expect(alertDialog).not.toHaveBeenCalled();
+
+    jest.mocked(downloadChatAttachment).mockRejectedValueOnce(new TypeError("Network request failed"));
+    await act(async () => { first = mockShare?.(); });
+    expect(downloadChatAttachment).toHaveBeenCalledTimes(3);
+    ui.unmount();
+    await act(async () => { found("no_internet"); await first; });
+    expect(alertDialog).not.toHaveBeenCalled();
+  } finally {
+    unregister();
+  }
 });

@@ -133,7 +133,12 @@ def _agreed(count: int, reads: Sequence[_Answers | None]) -> list[bool | None]:
 
 
 async def _read[S: BaseModel](
-    settings: Settings, rules: str, schema: type[S], texts: Sequence[str]
+    settings: Settings,
+    rules: str,
+    schema: type[S],
+    texts: Sequence[str],
+    *,
+    fixed_rules: bool = True,
 ) -> S | None:
     """One read; None when it fails, which keeps every item as it was."""
     try:
@@ -144,19 +149,24 @@ async def _read[S: BaseModel](
             schema=schema,
             max_tokens=1024,
             fallback_on_invalid=True,
+            fixed_instructions=fixed_rules,
         )
     except Exception:
         logger.warning("Memory yes read failed; nothing changed", exc_info=True)
         return None
 
 
-async def both_answer(settings: Settings, rules: str, texts: Sequence[str]) -> list[bool | None]:
+async def both_answer(
+    settings: Settings, rules: str, texts: Sequence[str], *, fixed_rules: bool = True
+) -> list[bool | None]:
     """For each text, True when both reads said yes, False when both said no, None when
-    they disagreed or a read failed; all None with nothing to read or offline."""
+    they disagreed or a read failed; all None with nothing to read or offline.
+    ``fixed_rules``: False when ``rules`` holds this call's own text (no cache mark)."""
     if not texts or mock_llm.should_mock_llm(settings):
         return [None] * len(texts)
     folded = [" ".join(text.split()) for text in texts]
-    return await read_twice(folded, partial(_read, settings, rules, _Answers), _agreed)
+    read = partial(_read, settings, rules, _Answers, fixed_rules=fixed_rules)
+    return await read_twice(folded, read, _agreed)
 
 
 async def both_say_yes(settings: Settings, rules: str, texts: Sequence[str]) -> list[bool]:
@@ -253,10 +263,12 @@ def _same_lines(count: int, reads: Sequence[_Picks | None]) -> list[frozenset[in
 
 
 async def both_name_lines(
-    settings: Settings, rules: str, texts: Sequence[str]
+    settings: Settings, rules: str, texts: Sequence[str], *, fixed_rules: bool = True
 ) -> list[frozenset[int]]:
-    """For each text, the line numbers both reads named; none offline or with none read."""
+    """For each text, the line numbers both reads named; none offline or with none read.
+    ``fixed_rules``: False when ``rules`` holds this call's own text (no cache mark)."""
     if not texts or mock_llm.should_mock_llm(settings):
         return [frozenset()] * len(texts)
     folded = [" ".join(text.split()) for text in texts]
-    return await read_twice(folded, partial(_read, settings, rules, _Picks), _same_lines)
+    read = partial(_read, settings, rules, _Picks, fixed_rules=fixed_rules)
+    return await read_twice(folded, read, _same_lines)

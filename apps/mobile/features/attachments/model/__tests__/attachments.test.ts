@@ -405,6 +405,29 @@ it("still requires library permission for the square crop editor", async () => {
   expect(ImagePicker.launchImageLibraryAsync).not.toHaveBeenCalled();
 });
 
+it("a no on the phone's prompt just now for the square crop editor needs no Settings", async () => {
+  // An earlier test queues a status it never reads ("opens Photos even when … denied"):
+  // start from the module's default.
+  jest
+    .mocked(ImagePicker.getMediaLibraryPermissionsAsync)
+    .mockReset()
+    .mockResolvedValue({ granted: true, canAskAgain: true } as ImagePicker.MediaLibraryPermissionResponse);
+  jest.mocked(ImagePicker.getMediaLibraryPermissionsAsync).mockResolvedValueOnce({
+    granted: false,
+    canAskAgain: true,
+  } as ImagePicker.MediaLibraryPermissionResponse);
+  jest.mocked(ImagePicker.requestMediaLibraryPermissionsAsync).mockResolvedValueOnce({
+    granted: false,
+    canAskAgain: false,
+  } as ImagePicker.MediaLibraryPermissionResponse);
+  await expect(pickFromPhotoLibrary({ squareCrop: true })).rejects.toMatchObject({
+    name: "PhotoLibraryPermissionError",
+    needsSettings: false,
+  });
+  expect(ImagePicker.requestMediaLibraryPermissionsAsync).toHaveBeenCalledTimes(1);
+  expect(ImagePicker.launchImageLibraryAsync).not.toHaveBeenCalled();
+});
+
 it("throws instead of silently no-oping when a native picker is already open", async () => {
   let release!: (value: ImagePicker.ImagePickerResult) => void;
   jest.mocked(ImagePicker.launchImageLibraryAsync).mockImplementation(

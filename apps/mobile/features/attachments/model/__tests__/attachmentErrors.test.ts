@@ -60,7 +60,7 @@ describe("attachmentErrorMessage", () => {
     [new Error("{\"detail\":\"Invalid file size\"}"), "chat.attach_failed"],
     ["not an error", "chat.attach_failed"],
     // Offline at the presign: no answer from Recall, said as everywhere else.
-    [new TypeError("Network request failed"), "chat.error_unreachable"],
+    [new TypeError("Network request failed"), "common.unreachable"],
   ])("maps %p to a message key, never raw text", (error, message) => {
     expect(attachmentErrorMessage(error, translate)).toBe(message);
   });

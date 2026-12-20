@@ -20,7 +20,7 @@ KINDS = ("answer_ready", "pick_up", "follow_up", "lesson")
 @pytest.mark.parametrize(
     "kind, detail, lesson, title, body",
     [
-        ("answer_ready", "Trip to Lisbon", None, "Your answer is ready", "Trip to Lisbon"),
+        ("answer_ready", "Trip to Lisbon", None, "Your answer is ready", "Open Raylem to read it."),
         ("pick_up", "Trip to Lisbon", None, "Pick up where you left off", "Trip to Lisbon"),
         ("follow_up", "What about trains?", None, "Want to know more?", "What about trains?"),
         ("lesson", "Python", 4, "Keep learning", "Ready for lesson 4 of Python?"),
@@ -55,8 +55,9 @@ def test_a_sensitive_detail_never_reaches_the_lock_screen(kind, detail):
 @pytest.mark.parametrize("kind", KINDS)
 def test_every_app_language_has_its_own_copy(locale, kind):
     copy, english = _COPY[locale][kind], _COPY["en"][kind]
-    fields = {name for _, name, _, _ in Formatter().parse(copy.named) if name}
-    assert fields == {name for _, name, _, _ in Formatter().parse(english.named) if name}
+    assert (copy.named is None) == (english.named is None)
+    fields = {name for _, name, _, _ in Formatter().parse(copy.named or "") if name}
+    assert fields == {name for _, name, _, _ in Formatter().parse(english.named or "") if name}
     if locale != "en":
         assert copy.title != english.title and copy.plain != english.plain
 
@@ -95,3 +96,24 @@ def test_a_detail_the_check_cannot_read_gets_the_plain_line(kind, locale, detail
     assert not shows_on_lock_screen(detail, locale)
     _title, body = engagement_text(kind, locale, detail=detail, lesson=2)
     assert detail not in body
+
+
+@pytest.mark.parametrize(
+    "detail, shown",
+    [
+        ("Mi depresión", False),  # a letter the English check cannot read
+        ("Tienes depresion? Es normal sentirse asi a veces, y hablar ayuda", False),  # Spanish
+        ("Plan de estudio para el examen", False),  # a chat title in plain ASCII Spanish
+        ("Study plan for the exam", True),
+    ],
+)
+def test_only_english_the_check_can_read_reaches_the_lock_screen(detail, shown):
+    assert shows_on_lock_screen(detail, "en") is shown
+
+
+@pytest.mark.parametrize("locale", sorted(LOCALE_NAMES))
+def test_an_answer_that_is_ready_names_nothing_even_when_handed_a_detail(locale):
+    """Review of #3145: the push passes no detail, but its copy kept a body that named one,
+    so a later caller could put chat words back on the lock screen."""
+    named = engagement_text("answer_ready", locale, detail="Is there a night train to Porto?")
+    assert named == engagement_text("answer_ready", locale, detail=None)

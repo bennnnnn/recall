@@ -9,10 +9,14 @@ from uuid import UUID, uuid4
 import pytest
 
 from app.models.orm import Chat, Message, PushToken, User
+from app.modules.conversation import history as conversation_history
 from app.modules.memory.models import Memory
 from app.modules.notifications import engagement
+from app.modules.notifications.engagement_copy import engagement_text
 from app.modules.notifications.engagement_state import (
+    defer_unseen_replies,
     follow_up_entry,
+    forget_unseen_replies,
     note_chat_read,
     note_unseen_reply,
 )
@@ -20,6 +24,13 @@ from app.repositories import users as users_repo
 
 # 16:00 UTC, far from rows another test may leave: the nudge scan reads every user.
 NOW = datetime(2033, 6, 1, 16, 0, tzinfo=UTC)
+# Quiet hours around NOW: 15:00 to 21:00 UTC. They end past a nudge's hours (10:00 to
+# 20:00): an answer held through them goes at their end, not at the next nudge hour.
+QUIET = {
+    "quiet_hours_enabled": True,
+    "quiet_hours_start_minute": 15 * 60,
+    "quiet_hours_end_minute": 21 * 60,
+}
 
 
 async def _user(session, **columns: object) -> User:
@@ -49,10 +60,20 @@ async def _chat(session, user: User, title: str | None, *, idle: timedelta) -> t
     await session.flush()
     asked = at - timedelta(seconds=5)
     session.add(
-        Message(chat_id=chat.id, user_id=user.id, role="user", content="Hi", created_at=asked)
+        Message(
+            chat_id=chat.id,
+            user_id=user.id,
+            role="user",
+            content="Is there a night train to Porto?",
+            created_at=asked,
+        )
     )
     reply = Message(
-        chat_id=chat.id, user_id=user.id, role="assistant", content="Hello!", created_at=at
+        chat_id=chat.id,
+        user_id=user.id,
+        role="assistant",
+        content="## Lisbon\n\n**Yes**, the night train to Porto runs daily.",
+        created_at=at,
     )
     session.add(reply)
     chat.updated_at = at
@@ -252,10 +273,40 @@ async def test_an_answer_saved_after_the_phone_left_is_pushed_a_minute_later(
     assert (await _answer_ready(db_session, fake_redis)).pushes == []  # not a minute yet
     batch = await _answer_ready(db_session, fake_redis, NOW + timedelta(minutes=1))
     [push] = batch.pushes
-    assert (push.title, push.body) == ("Your answer is ready", "Trip to Lisbon")
+    # No words from the chat: a lock screen would show them (owner, 2026-12-20).
+    assert (push.title, push.body) == ("Your answer is ready", "Open Raylem to read it.")
     assert push.data == {"kind": "answer_ready", "chat_id": str(chat.id)}
     # The push carries its entry: the cycle forgets it once the push was tried.
     assert (push.entry, batch.settled, batch.deferred) == (str(reply.id), [], {})
+
+
+async def _reply_after(db_session, fake_redis, *, title, question):
+    """A reply to ``question`` in a chat titled ``title``, unseen for two minutes."""
+    user = await _user(db_session)
+    chat, reply = await _chat(db_session, user, title, idle=timedelta(minutes=3))
+    asked = (await conversation_history.messages_before(db_session, chat.id, reply, limit=1))[0]
+    asked.content = question
+    await db_session.flush()
+    await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=2))
+    [push] = (await _answer_ready(db_session, fake_redis)).pushes
+    return push
+
+
+@pytest.mark.parametrize(
+    "title, question",
+    [
+        ("Trip to Lisbon", "Is there a night train to Porto?"),  # harmless: still no words
+        ("My depression", "Is it normal to feel this way?"),
+        ("Rash", "Is my rash herpes or something else?"),  # what a sensitivity check missed
+        (None, "[File: /attachments/abc/file]\n[File (application/pdf)]\nDear Sam, rent"),
+    ],
+)
+async def test_an_answer_ready_push_names_nothing_from_the_chat(
+    db_session, fake_redis, title, question
+):
+    push = await _reply_after(db_session, fake_redis, title=title, question=question)
+    assert (push.title, push.body) == engagement_text("answer_ready", "en", detail=None)
+    assert all(word not in push.body for word in ("Porto", "herpes", "Sam", "Lisbon"))
 
 
 @pytest.mark.parametrize(
@@ -263,8 +314,7 @@ async def test_an_answer_saved_after_the_phone_left_is_pushed_a_minute_later(
     [
         ({}, True, True),  # the phone read the chat since: seen
         ({"push_engagement_enabled": False}, False, True),
-        ({"engagement_pushed_at": NOW - timedelta(hours=1)}, False, True),  # today's push
-        ({"timezone": "Asia/Tokyo"}, False, False),  # 01:00 there: waits for the morning
+        (QUIET, False, False),  # in quiet hours: waits for their end
     ],
 )
 async def test_an_answer_owes_no_push(db_session, fake_redis, columns, read, settled):
@@ -292,14 +342,52 @@ async def test_a_reply_that_finished_while_another_chat_was_open_owes_no_push(
     assert (batch.pushes, batch.settled) == ([], [str(reply.id)])
 
 
-async def test_a_reply_waiting_for_the_morning_is_due_again_at_ten(db_session, fake_redis):
-    # 01:00 in Tokyo: the next push hour is 10:00 there, nine hours on.
-    user = await _user(db_session, timezone="Asia/Tokyo")
+@pytest.mark.parametrize(
+    "columns",
+    [
+        {"timezone": "Asia/Tokyo"},  # 01:00 there: no nudge's hours for an answer
+        {"engagement_pushed_at": NOW - timedelta(hours=1)},  # a push went out today
+    ],
+)
+async def test_an_answer_goes_at_any_hour_and_after_another_push(db_session, fake_redis, columns):
+    user = await _user(db_session, **columns)
+    _chat_row, reply = await _chat(db_session, user, "Trip", idle=timedelta(minutes=3))
+    await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=2))
+    [push] = (await _answer_ready(db_session, fake_redis)).pushes
+    assert push.entry == str(reply.id)
+
+
+async def test_a_second_answer_due_in_the_same_minute_goes_the_next_minute(db_session, fake_redis):
+    """One push a user a minute: the other answer waits a minute, never dropped."""
+    user = await _user(db_session)
+    _trip, first = await _chat(db_session, user, "Trip", idle=timedelta(minutes=3))
+    _food, second = await _chat(db_session, user, "Groceries", idle=timedelta(minutes=3))
+    for reply in (first, second):
+        await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=2))
+    batch = await _answer_ready(db_session, fake_redis)
+    [push] = batch.pushes
+    [(waiting, due)] = batch.deferred.items()
+    assert {push.entry, waiting} == {str(first.id), str(second.id)}
+    assert due == NOW.timestamp() + 60 - engagement.ANSWER_READY_WAIT_SECONDS
+    assert batch.settled == []
+    # What the cycle does with the batch (engagement_push_scheduler), then a minute on.
+    assert await engagement.record_sent(db_session, [push]) == 1
+    await forget_unseen_replies(fake_redis, [push.entry])
+    await defer_unseen_replies(fake_redis, batch.deferred)
+    later = await _answer_ready(db_session, fake_redis, NOW + timedelta(minutes=1))
+    [next_push] = later.pushes
+    assert (next_push.entry, later.deferred, later.settled) == (waiting, {}, [])
+
+
+async def test_a_reply_in_quiet_hours_is_due_again_when_they_end(db_session, fake_redis):
+    user = await _user(db_session, **QUIET)
     _chat_row, reply = await _chat(db_session, user, "Trip", idle=timedelta(minutes=3))
     await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=2))
     batch = await _answer_ready(db_session, fake_redis)
-    ten = NOW + timedelta(hours=9)
-    assert batch.deferred == {str(reply.id): ten.timestamp() - engagement.ANSWER_READY_WAIT_SECONDS}
+    nine = NOW + timedelta(hours=5)
+    assert batch.deferred == {
+        str(reply.id): nine.timestamp() - engagement.ANSWER_READY_WAIT_SECONDS
+    }
 
 
 async def _keep_follow_up(redis, *, user_id, chat_id, message_id, question) -> None:

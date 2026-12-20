@@ -103,7 +103,12 @@ def _messages(system: str, state: FinalizeState, reply: str) -> list[dict[str, s
 
 
 async def _ask[T: BaseModel](
-    state: FinalizeState, system: str, schema: type[T], max_tokens: int
+    state: FinalizeState,
+    system: str,
+    schema: type[T],
+    max_tokens: int,
+    *,
+    fixed_instructions: bool = True,
 ) -> T | None:
     settings = state.settings
     return await announced_if_slow(
@@ -117,6 +122,7 @@ async def _ask[T: BaseModel](
             usage=state.usage,
             allow_fallback=False,
             fallback_on_invalid=True,
+            fixed_instructions=fixed_instructions,
         ),
         state.on_status,
         "composing",
@@ -151,4 +157,5 @@ async def fresh_practice(
     """A card on ``card``'s idea that asks none of ``asked``, or None."""
     listed = "\n".join(f"- {question}" for question in asked)
     system = f"{_FRESH_SYSTEM}\n\nTHE CARD:\n{card.question}\n\nASKED:\n{listed}"
-    return await _ask(state, system, QuizCard, 700)
+    # The card and the questions asked are this call's own: no cache mark.
+    return await _ask(state, system, QuizCard, 700, fixed_instructions=False)

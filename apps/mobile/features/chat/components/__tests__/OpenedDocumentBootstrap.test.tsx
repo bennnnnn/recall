@@ -224,7 +224,7 @@ it("says why a file cannot be attached, and moves nothing", async () => {
   mockParams = { chatId: "chat-1" };
   await render(<OpenedDocumentBootstrap />);
   await open();
-  expect(mockError).toHaveBeenCalledWith("chat.opened_file_too_large");
+  expect(mockError).toHaveBeenCalledWith("chat.attach_too_large");
   expect(takeQueuedComposerAttachment("new")).toBeNull();
   expect(startNewChatGlobal).not.toHaveBeenCalled();
 });

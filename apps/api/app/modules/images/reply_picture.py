@@ -22,6 +22,7 @@ from uuid import UUID
 
 from app.core.config import Settings
 from app.core.db import SessionLocal
+from app.core.turn_spend import outside_turn
 from app.models.orm import User
 from app.modules.attachments import service as attachments_service
 from app.modules.attachments.markers import image_marker
@@ -138,7 +139,8 @@ class ReplyPicture:
                 settings, user=user, chat_id=chat_id, prompt=prompt, aspect_ratio=aspect_ratio
             )
 
-        task = asyncio.create_task(drawn(), name="reply_picture")
+        # A picture the reply may stop waiting for: never the turn's cost.
+        task = asyncio.create_task(outside_turn(drawn()), name="reply_picture")
         locale = language or user.locale
         return cls(subject or prompt, task=task, locale=locale, paid=is_paid(user), figure=figure)
 
