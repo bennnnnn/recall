@@ -105,6 +105,22 @@ async def test_a_spoken_turn_stays_on_the_fastest_hosts() -> None:
     assert turn_lane.stem_reply(ctx, spoken) is False
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("worked", "stem"), [(True, False), (False, True)])
+async def test_a_held_worked_reply_goes_to_the_fastest_hosts(worked: bool, stem: bool) -> None:
+    """Owner, 2026-12-20: a worked reply is held from the phone until finalize settles it,
+    so on the cheap hosts the user watched 8-12 s of typing dots; it takes the fastest.
+    The same physics turn with no worked layout streams as it is written, and stays cheap."""
+    from app.modules.chat.worked.worked_answers import WorkedLayout
+
+    begin_turn_trace("new")
+    ctx = _turn("A ball falls from 45 m. How long does it take?", _read("physics"))
+    await decide_from_the_read(ctx, _SETTINGS)
+    ctx.unverified_subject = "physics"
+    ctx.worked = WorkedLayout() if worked else None
+    assert turn_lane.stem_reply(ctx, _SETTINGS) is stem
+
+
 def test_with_no_read_the_subject_readers_decide(monkeypatch: pytest.MonkeyPatch) -> None:
     ctx = _turn("Solve 2x + 5 = 17", None)
     monkeypatch.setattr(turn_lane, "current_turn_reading", lambda: None)

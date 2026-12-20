@@ -996,8 +996,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   3 s on the everyday lane, or 8 s on a paid reasoning lane; its first text or reasoning ends the wait, and the idle and wall-clock caps still
   bound the rest. Prompts past ~24k characters get a second more per 40k; a request with an
   image, and the last model in the chain, get no cap; a STEM reply's try on the cheapest
-  hosts gets one even as the last model, since its usual hosts follow it (docs/PRODUCTION.md,
-  "Which host answers"). Never once text or thinking has
+  hosts gets one even as the last model, since its usual hosts follow it (a held worked
+  reply, which the phone shows only once it ends, never goes there: it takes the fastest;
+  docs/PRODUCTION.md, "Which host answers"). Never once text or thinking has
   reached the phone.
 - 🔜 **User-tunable routing rules** (custom per-message heuristics beyond Auto + enabled set).
 

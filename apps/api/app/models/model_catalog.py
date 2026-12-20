@@ -188,8 +188,9 @@ CATALOG: tuple[ChatModel, ...] = (
         context_tokens=128_000,
         # 60 hosts on OpenRouter, $0.05 to $1.20 per 1M input. Measured 2026-12-19 on three
         # long worked answers: the fastest (latency sort) 1-3 s whole, $0.002-0.005; the
-        # cheapest at fp8 or better 8-12 s, $0.0003-0.0008, its first word as soon (0.4 s);
-        # a worked reply, held until it ends, shows at the end (docs/PRODUCTION.md).
+        # cheapest at fp8 or better 8-12 s, $0.0003-0.0008, its first word as soon (0.4 s).
+        # A held worked reply, shown only once it ends, takes the fastest (owner, 2026-12-20;
+        # ``turn_lane.stem_reply``, docs/PRODUCTION.md).
         stem_hosts_by_price=True,
     ),
     # The everyday lane on Free (``ROUTING.everyday``). Measured 2026-11-20 against

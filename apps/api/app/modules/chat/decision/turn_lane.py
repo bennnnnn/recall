@@ -105,8 +105,11 @@ def stem_reply(ctx: StreamContext, settings: Settings) -> bool:
     routed as one (or, on a turn that did not wait for it, the read settled as one by the
     time the reply starts), or the subject readers claimed when the read gave no answer.
     Never a spoken turn: live talk waits on its first sentence in silence, and stays on the
-    fastest hosts ("chat fast")."""
-    if settings.spoken_turn:
+    fastest hosts ("chat fast"). Never a held worked reply either (``ctx.worked``: a
+    calculation nothing verified, kept from the phone until finalize settles it): the user
+    sees nothing until its last word, 8-12 s on the cheap hosts against 1-3 s on the fastest
+    (owner, 2026-12-20)."""
+    if settings.spoken_turn or ctx.worked is not None:
         return False
     if ctx.verified_subject is not None or ctx.unverified_subject is not None:
         return True

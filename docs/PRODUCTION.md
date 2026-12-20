@@ -88,11 +88,14 @@ which asks for the cheapest host at fp8 or better (`provider_call.STEM_HOSTS`: `
 "price"`, `quantizations` fp8/fp16/bf16/fp32; owner, 2026-12-19: "stem slow and chat fast").
 Any other model on a STEM turn (Free's maths model, a backup) runs on its usual hosts, and a
 spoken turn (live talk) is never sent there: the call would wait in silence for its first
-sentence (`turn_lane.stem_reply`). Measured that day on three long worked answers: fastest 1–3 s whole at $0.002–0.005, cheapest
+sentence. Nor is a held worked reply (`ctx.worked`, below): it runs on the fastest hosts
+(owner, 2026-12-20) (`turn_lane.stem_reply`). Measured that day on three long worked answers: fastest 1–3 s whole at $0.002–0.005, cheapest
 8–12 s at $0.0003–0.0008, the first word as soon (about 0.4 s) either way; half of DeepSeek's
-cheapest hosts ran fp4, which the filter leaves out. A worked reply (`ctx.worked`) is held
-until it ends and shown whole (`accum.held_for_check`), so its student sees the status line
-for the whole 8–12 s, against 1–3 s on the fastest hosts: the wait the owner accepted. Hard
+cheapest hosts ran fp4, which the filter leaves out. A worked reply (`ctx.worked`: a calculation
+nothing verified) is held until it ends and shown whole (`accum.held_for_check`), so on the
+cheap hosts its student saw only typing dots for the whole 8–12 s (and the formal reader's
+wait after it), against 1–3 s on the fastest: the owner moved those to the fastest hosts
+(2026-12-20), and only replies the phone shows as they are written stay cheap. Hard
 questions with thinking on (low and high) began their answer text in 2–14 s there (1–4 s on
 the fastest), about 135 reasoning tokens a second at the slowest host: far inside the 75 s
 thinking ceiling. If the cheap hosts fail before any text (a 404 "No endpoints found" when
