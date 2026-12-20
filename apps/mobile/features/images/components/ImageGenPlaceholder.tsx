@@ -27,19 +27,19 @@ import { StageLine } from "./StageLine";
 
 const DotWaveCanvas = lazy(() => import("./DotWaveCanvas"));
 
-function useVisibleProgress(pending: boolean, createdAt?: string) {
+function useVisibleProgress(pending: boolean, startedAt?: number) {
   const active = useAppActive();
   const visibility = useContext(PictureVisibility);
   const visible = useSyncExternalStore(visibility.subscribe, visibility.get);
   const running = useContext(PictureScreenActive) && active && visible && pending;
-  return { running, percent: useEstimatedPercent(running, createdAt) };
+  return { running, percent: useEstimatedPercent(running, startedAt) };
 }
 
 /** How often the estimated percentage is recomputed. */
 const PROGRESS_TICK_MS = 250;
 
 type Props = {
-  createdAt?: string;
+  startedAt?: number;
   /** Replaces the stage line, e.g. the failure message on a settled card. */
   statusText?: string | null;
   outcome?: "pending" | "canceled" | "failed";
@@ -56,7 +56,7 @@ type Props = {
  * Retry.
  */
 export const ImageGenPlaceholder = memo(function ImageGenPlaceholder({
-  statusText, createdAt,
+  statusText, startedAt,
   outcome = "pending",
   onRetry,
 }: Props) {
@@ -67,7 +67,7 @@ export const ImageGenPlaceholder = memo(function ImageGenPlaceholder({
   const s = useMemo(() => makeStyles(C, width, height), [C, width, height]);
   const palette = useMemo(() => dotFieldPalette(C), [C]);
   const pending = outcome === "pending";
-  const { percent, running } = useVisibleProgress(pending, createdAt);
+  const { percent, running } = useVisibleProgress(pending, startedAt);
   const [playing, setPlaying] = useState(false);
   const isPlaying = running && playing;
 
@@ -198,21 +198,20 @@ function DotField({ width, height, palette, cardColor, animate }: DotFieldProps)
  * Estimated percent since this card first went pending. The server sends no
  * progress, so this eases toward 95 (`estimateImageGenPercent`).
  */
-function useEstimatedPercent(active: boolean, createdAt?: string): number {
-  const startedAt = useRef<number | null>(null);
+function useEstimatedPercent(active: boolean, startedAt?: number): number {
+  const mountedAt = useRef<number | null>(null);
   const [percent, setPercent] = useState(() => estimateImageGenPercent(0));
 
   useEffect(() => {
-    const created = createdAt ? Date.parse(createdAt) : NaN;
-    const start = Number.isFinite(created) ? created : startedAt.current ?? Date.now();
-    startedAt.current = start;
+    mountedAt.current ??= Date.now();
+    const start = startedAt !== undefined && Number.isFinite(startedAt) ? startedAt : mountedAt.current;
     if (!active) return;
     setPercent(estimateImageGenPercent(Date.now() - start));
     const id = setInterval(() => {
       setPercent(estimateImageGenPercent(Date.now() - start));
     }, PROGRESS_TICK_MS);
     return () => clearInterval(id);
-  }, [active, createdAt]);
+  }, [active, startedAt]);
 
   return percent;
 }

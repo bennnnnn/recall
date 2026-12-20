@@ -28,7 +28,7 @@ async function setup(initial: Message[] = range(960, 999), more = true) {
       token: "token", chatId: "chat-1", chatLoading: false, messages, editThread: setMessages, hasMoreOlder, setHasMoreOlder,
       viewRef, activeChatRef, showActionBanner: banner, t: (key) => key,
     });
-    return { paging, messages, hasMoreOlder };
+    return { paging, messages, hasMoreOlder, setMessages };
   });
   return { hook, viewRef, banner };
 }
@@ -235,6 +235,21 @@ it.each(["older", "newer"])("prioritizes a send over an outstanding %s page read
   expect(contents(hook.result.current.messages)).toEqual(contents(range(960, 999)));
   await act(async () => { finish(); await loading; });
   expect(contents(hook.result.current.messages)).toEqual(contents(range(960, 999)));
+  expect(hook.result.current.paging.newerPage).toBeNull();
+  expect(hook.result.current.paging.loadingOlder).toBe(false);
+});
+
+it("keeps a newly completed turn when the older read predates the send", async () => {
+  const { hook } = await setup(range(720, 999));
+  let finish!: () => void;
+  list.mockImplementationOnce(() => new Promise((resolve) => {
+    finish = () => resolve({ messages: range(680, 719), has_more: true });
+  }));
+  let loading!: Promise<void>;
+  await act(async () => { loading = hook.result.current.paging.loadOlderMessages(); });
+  await act(async () => { hook.result.current.setMessages((prev) => [...prev, msg(1000), msg(1001)]); });
+  await act(async () => { finish(); await loading; });
+  expect(contents(hook.result.current.messages)).toEqual(contents(range(720, 1001)));
   expect(hook.result.current.paging.newerPage).toBeNull();
   expect(hook.result.current.paging.loadingOlder).toBe(false);
 });

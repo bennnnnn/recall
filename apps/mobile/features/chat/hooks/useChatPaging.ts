@@ -100,6 +100,12 @@ async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<void>
   }
 }
 
+/** Both edges matter. An earlier page must never evict a new turn that
+ * arrived after the read began, even when its head cursor still matches. */
+function sameEdges(before: Message[], after: Message[]) {
+  return before[0]?.id === after[0]?.id && before.at(-1)?.id === after.at(-1)?.id;
+}
+
 function useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder }:
   Pick<Options, "chatLoading" | "messages" | "editThread" | "setHasMoreOlder"> & { hasMoreNewer: boolean }) {
   // New turns and foreground refreshes can grow the live end without paging.
@@ -166,7 +172,7 @@ export function useChatPaging({
       const cursor = older ? { before: anchor.id } : { after: anchor.id };
       const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE, ...cursor });
       const rows = latest.current;
-      if (!read.isCurrent() || (older ? rows[0] : rows.at(-1))?.id !== anchor.id) return;
+      if (!read.isCurrent() || !sameEdges(messages, rows)) return;
       const known = new Set(rows.map((row) => row.id));
       const fresh = page.messages.filter((row) => !known.has(row.id));
       const joined = older ? [...fresh, ...rows] : [...rows, ...fresh];
@@ -176,7 +182,7 @@ export function useChatPaging({
       else setHasMoreNewer(page.has_more_after === true);
       if (window !== joined) (older ? setHasMoreNewer : setHasMoreOlder)(true);
     } catch (error) {
-      stale = anchorGone(error, read, { showActionBanner, t }, read.chatId,
+      stale = sameEdges(messages, latest.current) && anchorGone(error, read, { showActionBanner, t }, read.chatId,
         older ? "chat.load_older_failed" : "chat.load_newer_failed");
     } finally {
       if (read.isCurrent()) {
