@@ -39,6 +39,10 @@ CONTENT_FILTER = "content_filter"
 # Why an attempt failed when its thinking ran out of time or tokens before any answer
 # (``stream_thinking``): the question's fault, not the model's.
 THOUGHT_OUT = "thought"
+# Failures another host of the same model would repeat: the reply's text was filtered, or
+# the model thought on without end. They neither close nor rest a STEM reply's cheapest
+# hosts (``StreamAttempt.stem_hosts_failed``, ``litellm_gateway._StemHosts``).
+ANY_HOST_CAUSES = frozenset({CONTENT_FILTER, THOUGHT_OUT})
 
 
 def reasoning_delta(delta: Any) -> bool:
@@ -206,7 +210,7 @@ class StreamAttempt:
         content filter or a question thought on without end (any host would repeat those):
         the reply's later calls ask the model's usual hosts. Whether the pool rests for other
         turns too is the gateway's call (``litellm_gateway._StemHosts.failed``)."""
-        return self.stem_hosts and self.failed and self.cause not in (THOUGHT_OUT, CONTENT_FILTER)
+        return self.stem_hosts and self.failed and self.cause not in ANY_HOST_CAUSES
 
     def delta(self) -> None:
         """The provider sent reasoning or text."""

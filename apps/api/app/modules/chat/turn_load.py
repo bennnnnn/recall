@@ -64,6 +64,8 @@ class RegenerateTurn:
     # reply being replaced), and the model health read beside it.
     recent: list[Any]
     unhealthy: frozenset[str] = frozenset()
+    # Open models past their cool-down, as ``NewTurn.half_open``.
+    half_open: frozenset[str] = frozenset()
     # The row of the line answered again.
     user_message_id: UUID | None = None
     # The model an everyday "Try again" runs on, thinking off, in place of ``model``'s
@@ -381,6 +383,7 @@ async def load_regenerate_turn(
         omit_message_ids=omit_message_ids,
         recent=recent,
         unhealthy=health.cooling,
+        half_open=health.half_open,
         user_message_id=last_user.id,
         quick_model=quick,
     )

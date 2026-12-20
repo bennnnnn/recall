@@ -393,15 +393,27 @@ async def test_a_stem_attempt_that_failed_after_its_text_rests_the_hosts_not_the
 
 
 @pytest.mark.parametrize("cause", [CONTENT_FILTER, THOUGHT_OUT])
-def test_a_filter_or_endless_thinking_keeps_the_stem_hosts(cause: str) -> None:
-    """#3147 review: a failure any host would repeat asks no usual hosts; it hands on as any
-    failure does (``_ANY_HOST_CAUSES``)."""
-    hosts = litellm_gateway._StemHosts(True)
+@pytest.mark.asyncio
+async def test_a_filter_or_endless_thinking_keeps_the_stem_hosts(cause: str) -> None:
+    """#3147 review: a failure any host would repeat asks no usual hosts, closes no cheap
+    hosts to the reply's later calls and rests none for other turns; it hands on as any
+    failure does (``ANY_HOST_CAUSES``)."""
+    rests: list[str] = []
+
+    async def rest(alias: str) -> None:
+        rests.append(alias)
+
+    hosts = litellm_gateway._StemHosts(True, rest=rest)
     route = provider_call.resolve_route("smart-chat")
     aliases = ["smart-chat"]
     exc = ModelUnavailableError.for_alias("smart-chat", cause=cause)
     assert not hosts.gave_up(exc, aliases, 0, route)
     assert aliases == ["smart-chat"]
+    await hosts.failed("smart-chat", cause)
+    assert rests == []
+    cheap = StreamAttempt("smart-chat", stem_hosts=True)
+    cheap.end(failed=True, cause=cause)
+    assert cheap.stem_hosts_failed is False
     assert hosts.gave_up(
         ModelUnavailableError.for_alias("smart-chat", cause="server"), aliases, 0, route
     )
@@ -604,24 +616,30 @@ async def _stem_call(provider: _Sorted, model: str, fallbacks: list[str], **hook
             pass
 
 
+@pytest.mark.parametrize("fallbacks", [["free-chat"], []])
 @pytest.mark.asyncio
-async def test_a_stem_reply_that_claims_a_recovering_models_probe_asks_its_usual_hosts() -> None:
-    """#3147 review: a STEM turn that claimed half-open DeepSeek's probe answered on the cheap
-    hosts, which leave no sample, so the breaker stayed half-open and every turn but the next
-    STEM one passed DeepSeek over. The probe's try goes to the usual hosts the breaker reads."""
+async def test_a_stem_reply_tries_a_recovering_model_on_its_usual_hosts(
+    fallbacks: list[str],
+) -> None:
+    """#3147 review: a STEM turn that tried half-open DeepSeek answered on the cheap hosts,
+    which leave no sample, so the breaker stayed half-open and every turn but the next STEM
+    one passed DeepSeek over; in the last slot no probe is even claimed (``may_try`` asks only
+    before a model with one after it). Its try goes to the usual hosts the breaker reads,
+    probe claimed or not: the gate as the reply builds it (``stream_paths._reply_gates``)."""
     from app.modules.chat.transport.stream_health import ProbeGate, ReplyHealth, stem_hosts_gate
 
     deepseek = provider_call.resolve_route("smart-chat").model
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
-    probes = ProbeGate(MagicMock(), settings, frozenset({"smart-chat"}))
+    half_open = frozenset({"smart-chat"})
+    probes = ProbeGate(MagicMock(), settings, half_open)
     health = ReplyHealth()
-    gate = stem_hosts_gate(fakeredis.aioredis.FakeRedis(), health, probes)
+    gate = stem_hosts_gate(fakeredis.aioredis.FakeRedis(), health, half_open)
     provider = _Sorted()
     with patch("app.services.model_health.claim_probe", AsyncMock(return_value=True)):
         await _stem_call(
             provider,
             "smart-chat",
-            ["free-chat"],
+            fallbacks,
             may_try=probes,
             stem_hosts_open=gate,
             attempts=health.attempts,
@@ -714,4 +732,53 @@ async def test_a_refused_request_rests_the_pool_only_when_the_usual_hosts_answer
     rests, at_first_token = await _rests_after(_Refused("no endpoints"), None)
     assert rests == at_first_token == ["smart-chat"]  # at the usual hosts' first word
     rests, _ = await _rests_after(_Refused("prompt too large"), _Refused("prompt too large"))
+    assert rests == []
+
+
+def _withheld():
+    """A stream the provider's content filter ends before any text: no error, no content,
+    finish_reason ``content_filter``."""
+    choice = MagicMock()
+    choice.delta.content, choice.delta.reasoning_content, choice.delta.tool_calls = "", "", None
+    choice.finish_reason = "content_filter"
+    chunk = MagicMock()
+    chunk.choices, chunk.usage = [choice], None
+
+    async def stream():
+        yield chunk
+
+    return stream()
+
+
+@pytest.mark.asyncio
+async def test_a_reply_the_filter_withheld_with_no_error_rests_no_stem_hosts() -> None:
+    """#3147 review: a provider that ended an empty stream at its content filter raised
+    "empty", so the reply was asked again on the usual hosts (a second paid call the filter
+    refuses too) and the cheap pool rested for every user. It is the filter's withholding
+    (``CONTENT_FILTER``), as a filter's error is."""
+    sent: list[bool] = []
+    rests: list[str] = []
+
+    async def rest(alias: str) -> None:
+        rests.append(alias)
+
+    async def completion(**kwargs):
+        sent.append(kwargs["extra_body"]["provider"].get("sort") == "price")
+        return _withheld()
+
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    with patch("app.gateways.provider_call.acompletion", completion):
+        with pytest.raises(ModelUnavailableError) as failed:
+            async for _token in litellm_gateway.stream_chat_completion(
+                settings=settings,
+                model_alias="smart-chat",
+                messages=[{"role": "user", "content": "Solve 2x + 5 = 17"}],
+                max_tokens=10,
+                fallback_aliases=[],
+                stem=True,
+                stem_hosts_rest=rest,
+            ):
+                pass
+    assert failed.value.cause == CONTENT_FILTER
+    assert sent == [True]
     assert rests == []

@@ -83,7 +83,7 @@ def _first(*values: float | None) -> float:
 class ProbeGate:
     """Before a recovering model is tried, claim its probe: one turn at a time
     tries it, and only a turn that does uses the probe up. A probe this turn holds
-    stays its own for the reply's next model call (``holds``)."""
+    stays its own for the reply's next model call (``claimed``)."""
 
     redis: Redis
     settings: Settings
@@ -97,9 +97,6 @@ class ProbeGate:
             return False
         self.claimed.add(alias)
         return True
-
-    def holds(self, alias: str) -> bool:
-        return alias in self.claimed
 
 
 def probe_gate(redis: Redis, settings: Settings, probe_models: frozenset[str]) -> ProbeGate | None:
@@ -138,22 +135,21 @@ class ReplyHealth:
 @dataclass
 class StemHostsGate:
     """Whether a STEM reply's call may ask ``alias``'s cheapest hosts (call it): not for a
-    model whose breaker is open or half-open (``recovering``: its next sample, the one that
-    closes or keeps the breaker, must come from the usual hosts it goes by, claimed probe or
-    not), not once they failed this reply (its next call, a tool round or a repair, goes to
-    the usual hosts at once), nor while they rest after failing another turn
+    model whose breaker is open or half-open (``recovering``, every model a probe may be
+    claimed for among them: its next sample, the one that closes or keeps the breaker, must
+    come from the usual hosts it goes by), not once they failed this reply (its next call, a
+    tool round or a repair, goes to the usual hosts at once), nor while they rest after failing another turn
     (``STEM_HOSTS_REST_SECONDS``). Each model is asked about on its own. Redis down asks them,
     as before. ``rest`` starts a model's rest the moment the gateway finds its cheapest hosts
     at fault (``litellm_gateway._StemHosts``), not when the reply ends."""
 
     redis: Redis
     health: ReplyHealth
-    probes: ProbeGate | None = None
     recovering: frozenset[str] = frozenset()
     _resting: dict[str, bool] = field(default_factory=dict)
 
     async def __call__(self, alias: str) -> bool:
-        if alias in self.recovering or (self.probes is not None and self.probes.holds(alias)):
+        if alias in self.recovering:
             return False
         if any(a.alias == alias and a.stem_hosts_failed for a in self.health.attempts):
             return False
@@ -176,10 +172,7 @@ class StemHostsGate:
 
 
 def stem_hosts_gate(
-    redis: Redis,
-    health: ReplyHealth,
-    probes: ProbeGate | None = None,
-    recovering: frozenset[str] = frozenset(),
+    redis: Redis, health: ReplyHealth, recovering: frozenset[str] = frozenset()
 ) -> StemHostsGate:
     """The reply's gate over its models' cheapest hosts (``StemHostsGate``)."""
-    return StemHostsGate(redis, health, probes, recovering)
+    return StemHostsGate(redis, health, recovering)

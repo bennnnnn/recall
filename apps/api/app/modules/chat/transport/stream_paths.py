@@ -370,13 +370,15 @@ async def _announce_composing(
 
 def _reply_gates(
     redis: Redis, settings: Settings, ctx: StreamContext, health: ReplyHealth
-) -> tuple[ProbeGate | None, StemHostsGate]:
-    """What the reply's calls ask before they try a model: its probe (``probe_gate``), and
-    whether its cheapest hosts may answer a STEM reply (``stem_hosts_gate``). A model whose
-    breaker is not closed answers on its usual hosts, the ones the breaker goes by."""
+) -> tuple[ProbeGate | None, StemHostsGate, bool]:
+    """What the reply's calls ask before they try a model: its probe (``probe_gate``),
+    whether its cheapest hosts may answer a STEM reply (``stem_hosts_gate``), and whether it
+    is one (``stem_reply``). A model whose breaker is not closed answers on its usual hosts,
+    the ones the breaker goes by. Read once, for every call of the reply: the turn's read may
+    settle between its rounds, and a reply's hosts never change under it."""
     may_try = probe_gate(redis, settings, ctx.probe_models)
     recovering = ctx.half_open_models | ctx.cooling_models
-    return may_try, stem_hosts_gate(redis, health, may_try, recovering)
+    return may_try, stem_hosts_gate(redis, health, recovering), stem_reply(ctx, settings)
 
 
 async def run_llm_token_stream(
@@ -395,7 +397,7 @@ async def run_llm_token_stream(
     """The model's reply. A call it makes to its tool runs, and one more call answers."""
     requested_model = ctx.model
     health = ReplyHealth()
-    may_try, stem_hosts = _reply_gates(redis, settings, ctx, health)
+    may_try, stem_hosts, stem = _reply_gates(redis, settings, ctx, health)
     spare = name_to_spare(ctx.user, ctx.user_message_content or "", ctx.recent_messages or [])
     scaffold = ReplyFilter(accum, ctx.worked, spare_name=spare)
     accum.held_for_check = ctx.worked is not None
@@ -415,7 +417,7 @@ async def run_llm_token_stream(
                     settings,
                     ctx,
                     reply_round,
-                    _RoundHooks(health, may_try, on_reasoning, on_status, stem_hosts),
+                    _RoundHooks(health, may_try, on_reasoning, on_status, stem_hosts, stem),
                     usage=usage,
                     should_cancel=should_cancel,
                     accum=accum,
@@ -548,6 +550,8 @@ class _RoundHooks:
     # Whether a STEM reply may still ask a model's cheapest hosts, and their rest once they
     # fail (``stem_hosts_gate``).
     stem_hosts: StemHostsGate
+    # A STEM reply (``stem_reply``), read once for all its calls.
+    stem: bool
 
 
 async def _stream_round(
@@ -583,7 +587,7 @@ async def _stream_round(
         tools=reply_round.tools or None,
         tool_calls=reply_round.calls,
         require_tool=reply_round.require,
-        stem=stem_reply(ctx, settings),
+        stem=hooks.stem,
         stem_hosts_open=hooks.stem_hosts,
         stem_hosts_rest=hooks.stem_hosts.rest,
     )

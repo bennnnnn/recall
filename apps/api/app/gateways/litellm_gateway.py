@@ -12,6 +12,7 @@ from app.gateways.control_chars import ControlChars
 from app.gateways.prompt_cache import with_cache_breakpoint
 from app.gateways.provider_call import ModelUnavailableError as ModelUnavailableError
 from app.gateways.stream_signals import (
+    ANY_HOST_CAUSES,
     CONTENT_FILTER,
     REQUEST_FAULT,
     THOUGHT_OUT,
@@ -231,9 +232,9 @@ class _StemHosts:
     async def failed(self, alias: str, cause: str | None) -> None:
         """``alias`` failed on the cheapest hosts, before its text or after: they rest at once
         (``rest``), so turns starting meanwhile skip them, but for a failure any host would
-        repeat (``_ANY_HOST_CAUSES``) and a refused request, which waits for the usual hosts'
+        repeat (``ANY_HOST_CAUSES``) and a refused request, which waits for the usual hosts'
         answer."""
-        if cause in _ANY_HOST_CAUSES:
+        if cause in ANY_HOST_CAUSES:
             return
         if cause == REQUEST_FAULT:
             self.unconfirmed.add(alias)
@@ -264,7 +265,7 @@ class _StemHosts:
         self, exc: ModelUnavailableError, aliases: list[str], index: int, route: ChatModel
     ) -> bool:
         alias = aliases[index]
-        if exc.cause in _ANY_HOST_CAUSES or not self.wanted(alias, route):
+        if exc.cause in ANY_HOST_CAUSES or not self.wanted(alias, route):
             return False
         self.given_up.add(alias)
         self.failed_at.add(index)
@@ -280,11 +281,6 @@ class _StemHosts:
         try of the model's own (a thinking drop or a retry before it still is)."""
         earlier = [i for i in range(len(aliases) - 1) if i not in self.failed_at]
         return bool(earlier) and aliases[earlier[-1]] == alias
-
-
-# Failures another host of the same model would repeat: the reply's text was filtered, or
-# the model thought on without end (``ThinkingPlan`` answers that).
-_ANY_HOST_CAUSES = frozenset({CONTENT_FILTER, THOUGHT_OUT})
 
 
 def _note_filtered(alias: str, *, started: bool, has_next: bool) -> None:
@@ -381,6 +377,7 @@ async def _keep(
 # ends the same way.
 _FINAL_FINISH_REASONS = frozenset({"length", "max_tokens", "content_filter"})
 _LENGTH_FINISH_REASONS = frozenset({"length", "max_tokens"})
+_FILTER_FINISH_REASON = "content_filter"
 # A retry gives a reply that never got going a second chance, not a second full reply.
 # Thinking that ran out was already tried again without (``ThinkingPlan.drop``).
 # A content filter reads the same request the same way.
@@ -427,15 +424,19 @@ def _answered_nothing(
     alias: str, fallback: str | None, attempt: StreamAttempt, think: AttemptThinking
 ) -> ModelUnavailableError:
     """No text came. When the attempt thought and the provider ended it at the length limit,
-    its thinking used the reply's tokens: the next attempt goes without (``THOUGHT_OUT``)."""
+    its thinking used the reply's tokens: the next attempt goes without (``THOUGHT_OUT``).
+    When the provider ended it at its content filter, the filter withheld it, as a filter's
+    error does (``CONTENT_FILTER``): any host would, so no STEM pool rests over it."""
+    filtered = attempt.finish_reason == _FILTER_FINISH_REASON
     thought_out = think.budget > 0 and attempt.finish_reason in _LENGTH_FINISH_REASONS
     logger.warning(
         "Chat stream %s returned no content%s%s",
         alias,
-        " (thinking used its tokens)" if thought_out else "",
+        " (content filter)" if filtered else " (thinking used its tokens)" if thought_out else "",
         f"; retrying with fallback {fallback}" if fallback else "",
     )
-    return ModelUnavailableError.for_alias(alias, cause=THOUGHT_OUT if thought_out else "empty")
+    cause = CONTENT_FILTER if filtered else THOUGHT_OUT if thought_out else "empty"
+    return ModelUnavailableError.for_alias(alias, cause=cause)
 
 
 def _call_kwargs(

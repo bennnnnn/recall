@@ -108,15 +108,18 @@ failure after text was shown asks no other host and fails the turn. No try on th
 failed or answered, leaves a health sample (`StreamAttempt.model_failed`): routing and the
 breaker, which chat shares, go by the usual hosts, which that try never asked. A failure there
 (before its text or after) closes the cheap hosts to the reply's later calls (a tool round, a
-repair) and, when the pool is at fault, rests them for 3 minutes for every STEM turn, from the
+repair), all of which go to the hosts its first call was routed to (whether a reply is STEM
+is read once), and, when the pool is at fault, rests them for 3 minutes for every STEM turn, from the
 moment the gateway sees it (`_StemHosts.failed`, not when the reply ends): a stall past the
 cap, a timeout, a 429, a 5xx at once; a refused request (a 4xx, the price filter's 404 "No
 endpoints found" among them) only once the model's usual hosts then answer it, since a request
-any host refuses (too large, a schema) is no fault of the pool. A rest is read model by model,
+any host refuses (too large, a schema) is no fault of the pool. A content filter (its error,
+or an empty stream it ended) and thinking that ran out rest nothing and ask no usual hosts:
+any host would repeat them (`stream_signals.ANY_HOST_CAUSES`). A rest is read model by model,
 a backup too (`stream_health.StemHostsGate`, Redis key `stem_hosts:resting:<alias>`; Redis
 down asks the cheap hosts as before). A model whose breaker is open or half-open, the user's
-named model and a last slot's included, answers on its usual hosts, so its sample can close or
-reopen the breaker. Probe it too after a catalog change: the
+named model, a last slot's and a Try again's included, answers on its usual hosts, so its
+sample can close or reopen the breaker. Probe it too after a catalog change: the
 same tiny request with `"provider": {"sort": "price", "quantizations": ["fp8", "fp16",
 "bf16", "fp32"], "data_collection": "deny"}` to DeepSeek must answer. Background calls keep
 OpenRouter's default (price-weighted) routing.

@@ -211,13 +211,13 @@ async def test_a_late_read_with_no_effort_leaves_the_host_to_the_readers(
 
 
 @pytest.mark.asyncio
-async def test_the_reply_call_gets_the_rest_gate_built_on_the_turns_probe(
+async def test_the_reply_call_gets_the_turns_probe_and_rest_gate(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Review of #3147: the gate tests built the gate by hand, so a reply call that dropped
-    ``stem_hosts_open``, or a gate built without the turn's probe, failed nothing: the
-    3-minute rest would never apply and a claimed probe would go back to the cheap hosts. The
-    gate also gets the turn's open and half-open models, and the call its rest."""
+    ``stem_hosts_open`` failed nothing: the 3-minute rest would never apply. The call gets the
+    turn's probe and the gate, the gate the turn's open and half-open models (a probe is only
+    ever claimed for one of them), and the call the gate's rest."""
     from collections.abc import AsyncIterator
     from uuid import uuid4
 
@@ -231,11 +231,11 @@ async def test_the_reply_call_gets_the_rest_gate_built_on_the_turns_probe(
         return None
 
     probe, gate = object(), SimpleNamespace(rest=rest)
-    built: list[tuple[object, object]] = []
+    built: list[object] = []
     monkeypatch.setattr(stream_paths, "probe_gate", lambda *_a: probe)
 
-    def stem_hosts_gate(_redis: object, _health: object, may_try: object, recovering: object):
-        built.append((may_try, recovering))
+    def stem_hosts_gate(_redis: object, _health: object, recovering: object):
+        built.append(recovering)
         return gate
 
     monkeypatch.setattr(stream_paths, "stem_hosts_gate", stem_hosts_gate)
@@ -276,5 +276,5 @@ async def test_the_reply_call_gets_the_rest_gate_built_on_the_turns_probe(
     ]
     assert tokens == ["ok"]
     # The gate closes the cheap hosts of every model whose breaker is not closed.
-    assert built == [(probe, frozenset({"smart-chat", "hy4-flash"}))]
+    assert built == [frozenset({"smart-chat", "hy4-flash"})]
     assert passed == [(probe, gate, rest)]
