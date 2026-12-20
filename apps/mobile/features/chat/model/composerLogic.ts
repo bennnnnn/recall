@@ -8,7 +8,6 @@ const CHAT_HEADER_TITLE_LINE_HEIGHT_RATIO = 1.3;
 const CHAT_HEADER_TITLE_VERTICAL_AIR = 8;
 /** Matches the in-bubble action row (34px icons + 4px margin). */
 export const CHAT_ACTION_ROW_HEIGHT = 44;
-const CHAT_KEYBOARD_LIFT_EXTRA = 0;
 export const CHAT_COMPOSER_MIN_BOTTOM_PAD = 10;
 /**
  * The composer's button row (+, calculator, mic, live talk, send), under the
@@ -326,10 +325,7 @@ export function computeChatLayoutMetrics(options: {
   // (`useKeyboardInset`): its lift is the keyboard above the pad, never the raw height.
   const restingBottomPad = Math.max(options.insetsBottom, CHAT_COMPOSER_MIN_BOTTOM_PAD);
   const composerBottomPad = restingBottomPad;
-  const composerLift =
-    options.keyboardHeight > 0
-      ? keyboardLiftAbove(options.keyboardHeight, restingBottomPad) + CHAT_KEYBOARD_LIFT_EXTRA
-      : 0;
+  const composerLift = keyboardLiftAbove(options.keyboardHeight, restingBottomPad);
   const composerBlockHeight =
     options.composerHeight + options.attachmentExtra + (options.mathBarExtra ?? 0);
   const composerClearance = composerBlockHeight + composerBottomPad + composerLift;

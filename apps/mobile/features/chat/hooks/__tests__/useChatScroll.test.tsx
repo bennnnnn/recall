@@ -286,6 +286,51 @@ describe("useChatScroll pins to the bottom from layout", () => {
     expect(result.current.showScrollToBottom).toBe(false);
   });
 
+  // Review of #3153: a grab mid-flick up keeps the flick's start, so the slow release that
+  // follows counts the whole way up, not just the last few points from the grab.
+  it("lets go after a flick up that a finger caught and then let go slowly", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+      result.current.handleScroll(scrollEvent(400, 1000)); // at the end
+      result.current.listScroll.onReaderDragBegin();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(380, 1000, 600, 2)); // flick up
+      result.current.listScroll.onReaderScrollBegin();
+      result.current.handleScroll(scrollEvent(350, 1000));
+      result.current.listScroll.onReaderDragBegin(); // caught at 350
+    });
+    fake.state.offset = 300;
+    fake.scroller.scrollToEnd.mockClear();
+    await act(async () => {
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(300, 1000)); // slow, 50 pt more
+    });
+    expect(fake.scroller.scrollToEnd).not.toHaveBeenCalled();
+    expect(result.current.showScrollToBottom).toBe(true);
+  });
+
+  // Review of #3153: a momentum's end settles with its own event, which holds the content the
+  // reply grew to before the list reported it.
+  it("settles a momentum's end by its own event, not the last reported content", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onContentSizeChange(390, 1000);
+      result.current.listScroll.onLayoutCommit();
+      result.current.handleScroll(scrollEvent(400, 1000));
+      result.current.listScroll.onReaderDragBegin();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(390, 1000, 600, 2));
+      result.current.listScroll.onReaderScrollBegin();
+    });
+    fake.state.offset = 380; // the flick moved 20 pt; the reply grew 300 pt under it
+    fake.scroller.scrollToEnd.mockClear();
+    await act(async () => {
+      result.current.handleScrollEnd(scrollEvent(380, 1300));
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalled(); // the pin held: back to the end
+    expect(result.current.showScrollToBottom).toBe(false);
+  });
+
   it("counts an upward drag after a flick down was caught near the end", async () => {
     const fake = fakeList(1000);
     const { result } = await mountScroll(fake, props);

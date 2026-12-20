@@ -47,7 +47,8 @@ type Props = {
   renderItem: (info: ListRenderItemInfo<Message>) => ReactElement | null;
   onLoadOlder: () => void;
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
-  onScrollEnd: () => void;
+  /** A momentum's end: its event measures the whole content (`useReaderDrag`). */
+  onScrollEnd: (event?: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** useChatScroll's wiring: it alone pins the list to the bottom. */
   scroll?: ChatListScroll;
   header?: ReactElement | null;

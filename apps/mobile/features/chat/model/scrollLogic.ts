@@ -25,9 +25,10 @@ export function getScrollThresholds(options: {
 /**
  * Whether the list is at its bottom: within `hideAtBottom`, or not yet `showWhenAway` and at
  * the bottom before. That band keeps the arrow from flickering as a reply grows or the
- * keyboard moves. Where the reader's own drag stops, the caller passes `currentlyAtBottom`
- * false (`useChatScroll`): a drag up of up to ~280 pt was pulled back down by the next growth
- * (review of 2026-12-20).
+ * keyboard moves. Where a reader's drag stops (`resolveSettledPlace`), `currentlyAtBottom`
+ * is false only when the drag moved the list at least `hideAtBottom` up from where it took
+ * it: a drag up of up to ~280 pt was pulled back down by the next growth (review of
+ * 2026-12-20), and a still finger keeps the pin.
  */
 export function resolveScrollAtBottom(options: {
   distanceFromBottom: number;
