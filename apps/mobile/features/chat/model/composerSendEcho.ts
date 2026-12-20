@@ -18,6 +18,26 @@ function words(text: string): string[] {
   return normalized ? normalized.split(/\s+/) : [];
 }
 
+/** Edits between two words (insert, delete, replace), or more than ``cap`` once past it. */
+function editsBetween(a: string, b: string, cap: number): number {
+  if (Math.abs(a.length - b.length) > cap) return cap + 1;
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+
+/** ``fixed`` reads as autocorrect's fix of ``typed`` ("teh" → "the", "thanx" → "thanks"). */
+function correctionOf(typed: string, fixed: string): boolean {
+  const cap = Math.max(2, Math.ceil(typed.length / 3));
+  return typed[0] === fixed[0] && editsBetween(typed, fixed, cap) <= cap;
+}
+
 /** True when ``text`` is the keyboard giving back ``cleared``, not the user typing. */
 export function isSendEcho(cleared: ClearedText | null, text: string, now: number): boolean {
   if (!cleared || now - cleared.at > SEND_ECHO_MS) return false;
@@ -27,6 +47,10 @@ export function isSendEcho(cleared: ClearedText | null, text: string, now: numbe
   const same = echo.filter((word, index) => word === was[index]).length;
   // The half it remembered ("I'm in "), whole words of it, or the whole with a word or two
   // corrected. A part of a word ("h" of "hello there") is the user typing.
-  const half = same === echo.length;
-  return half || (echo.length === was.length && same >= Math.ceil(was.length * 0.6));
+  if (same === echo.length) return true;
+  if (echo.length !== was.length) return false;
+  if (was.length >= 3) return same >= Math.ceil(was.length * 0.6);
+  // A message of one or two words comes back with one word fixed ("thanx" → "Thanks",
+  // "thx teh" → "thx the"); a word that is no fix of the sent one is a new message.
+  return same === was.length - 1 && echo.every((word, index) => word === was[index] || correctionOf(was[index], word));
 }

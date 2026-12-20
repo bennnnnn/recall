@@ -10,7 +10,9 @@ const fieldLayout = (width: number) =>
 const DRAFT = "Plan a weekend in Lisbon";
 
 describe("useComposerFieldLayout", () => {
-  it("does not render for a measure that changes neither the line count nor the field", async () => {
+  // A letter that stays on its line is no measure at all: the copy drops it
+  // (ComposerTextMeasure.test). Another line changes the field, in one render.
+  it("grows the field by one render for a measured new line", async () => {
     let renders = 0;
     const { result } = await renderHook(() => {
       renders += 1;
@@ -20,11 +22,6 @@ describe("useComposerFieldLayout", () => {
     await act(() => result.current.onTextMeasure({ height: 24 }));
     const measured = renders;
 
-    // The next letter stays on the same line.
-    await act(() => result.current.onTextMeasure({ height: 24 }));
-    expect(renders).toBe(measured);
-
-    // Another line does change the field.
     await act(() => result.current.onTextMeasure({ height: 48 }));
     expect(renders).toBe(measured + 1);
     expect(result.current.fieldHeight).toBe(60);

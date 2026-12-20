@@ -19,6 +19,28 @@ describe("isSendEcho", () => {
     expect(isSendEcho(sent, "thx for the help", 100)).toBe(true);
   });
 
+  // Review of #3154: a one- or two-word message could never pass with a word corrected
+  // (60% of 1 or 2 is all of them), so its fix was sent again with the next message.
+  it.each([
+    ["thanx", "Thanks"],
+    ["thx teh", "thx the"],
+    ["teh", "The"],
+    ["recieve", "receive"],
+    ["im here", "I'm here"],
+  ])("drops a short message %p given back fixed as %p", (sent, text) => {
+    expect(isSendEcho({ text: sent, at: 0 }, text, 100)).toBe(true);
+  });
+
+  it.each([
+    ["ok", "yes"],
+    ["thanks", "hello"],
+    ["see you", "see ya later"],
+    ["see you", "call me"],
+    ["hi", "ok"],
+  ])("keeps a short message %p followed by a new one %p", (sent, text) => {
+    expect(isSendEcho({ text: sent, at: 0 }, text, 100)).toBe(false);
+  });
+
   it.each([
     ["once the moment has passed", "I'm in Indianapolis", SEND_ECHO_MS + 1],
     ["a new message", "hello there", 200],

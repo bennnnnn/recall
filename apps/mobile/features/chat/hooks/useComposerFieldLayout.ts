@@ -181,19 +181,11 @@ export function useComposerFieldLayout({
  */
 function useMeasuredDraftText(input: string, revision: number) {
   const [measured, setMeasured] = useState<{ revision: number; height: number } | null>(null);
-  // A copy for the setter, which skips a value React already has.
-  const measuredRef = useRef(measured);
   useEffect(() => {
-    if (input) return;
-    measuredRef.current = null;
-    setMeasured(null);
+    if (!input) setMeasured(null);
   }, [input]);
-  const onTextMeasure = (size: ComposerTextSize) => {
-    const current = measuredRef.current;
-    if (current?.revision === revision && current.height === size.height) return;
-    measuredRef.current = { revision, height: size.height };
-    setMeasured(measuredRef.current);
-  };
+  // The copy drops an equal measure itself, and starts afresh only for a new draft.
+  const onTextMeasure = (size: ComposerTextSize) => setMeasured({ revision, height: size.height });
   return {
     measuredHeight: retainedComposerContentHeight(measured, revision, input),
     onTextMeasure,
