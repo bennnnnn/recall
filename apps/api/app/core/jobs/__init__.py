@@ -22,6 +22,7 @@ from app.core.jobs.admin import (
     list_dlq,
     purge_user_jobs,
     replay_dlq,
+    replays_by_itself,
     report_queue_metrics,
 )
 from app.core.jobs.dedupe import job_done_key, unique_dedupe_key
@@ -66,6 +67,7 @@ __all__ = [
     "purge_user_jobs",
     "register",
     "replay_dlq",
+    "replays_by_itself",
     "report_queue_metrics",
     "retry_delay_s",
     "retry_span_s",
