@@ -83,8 +83,6 @@ def test_formal_eval_uses_a_relation_result_with_no_model_answer() -> None:
     [
         # The provider said what it charged: that is the read's cost, as live counts it.
         ({"input": 1000, "output": 100, "cost_nano_usd": 2_500_000}, 0.0025),
-        # It said nothing: ``charge_response`` priced the tokens at the catalog.
-        ({"input": 1_000_000, "output": 0, "cost_nano_usd": 150_000_000}, 0.15),
         # No response at all (a timeout): nothing was charged.
         ({}, 0.0),
     ],

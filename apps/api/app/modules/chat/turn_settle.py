@@ -115,7 +115,7 @@ class _TurnCharge:
     cached_input_tokens: int = 0
     cache_write_tokens: int = 0
     # The side calls' cache tokens (a tool selection, a lesson card): another model's, so
-    # not the reply's above; a turn with any is no measure of the reply's price drift.
+    # not the reply's above, and not read for its price drift (``reply_*`` below are).
     side_cache_tokens: int = 0
     # Of input_tokens: the side calls' (another model's), so the reply's own input, and the
     # share of it read from the cache, can be read apart.
@@ -131,7 +131,8 @@ class _TurnCharge:
     reply_catalog_cost: float | None = None
     reply_estimated_calls: int = 0
     # Of the turn's calls, those priced from the catalog (no reported cost); 1 for a turn
-    # whose usage holds no cost and some tokens, 0 for one with none (an instant reply). ``context_cache_eval logs`` reads drift only from turns with none.
+    # whose usage holds no cost and some tokens, 0 for one with none (an instant reply).
+    # ``context_cache_eval logs`` reads drift from ``reply_estimated_calls`` instead.
     estimated_calls: int = 0
 
 
