@@ -66,6 +66,22 @@ type FileState = {
   timer: ReturnType<typeof setTimeout> | null;
 };
 
+async function saveSnapshot(
+  state: FileState, owner: string, accountRef: RefObject<string | null>,
+  current: Map<string, string>, key: string, text: string, queued: Outgoing[],
+) {
+  const account = state.account;
+  const drafts = new Map(current);
+  drafts.delete(key);
+  if (text.trim()) drafts.set(key, text);
+  const stored = await draftFile();
+  if (account !== accountRef.current) return;
+  await stored.writeComposerDrafts(owner, drafts, queued, () => {
+    // A failed write or deletion must be retried even without another edit.
+    if (account === state.account) state.dirty = true;
+  });
+}
+
 /**
  * Keeps the composer's drafts (each chat's, and New Chat's) on disk for the signed-in
  * account, and puts them back on the next run. Nothing is written before this account's
@@ -92,16 +108,8 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     if (!state.owner || !state.loaded || state.account !== accountRef.current) return;
     if (!state.dirty) return state.pending;
     state.dirty = false;
-    const drafts = new Map(draftsRef.current);
-    // The open thread's text is the field's, and the newest.
-    drafts.delete(threadKeyRef.current);
-    if (inputRef.current.trim()) drafts.set(threadKeyRef.current, inputRef.current);
-    const owner = state.owner;
-    const queued = [...outgoing.current.values()];
-    const account = state.account;
-    state.pending = draftFile().then((stored) => {
-      if (account === accountRef.current) return stored.writeComposerDrafts(owner, drafts, queued);
-    });
+    state.pending = saveSnapshot(state, state.owner, accountRef, draftsRef.current,
+      threadKeyRef.current, inputRef.current, [...outgoing.current.values()]);
     return state.pending;
   }, [draftsRef, threadKeyRef, inputRef, accountRef]);
 

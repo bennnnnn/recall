@@ -79,9 +79,10 @@ function anchorGone(
 }
 
 type LatestRead = { token: string; chatId: string; isCurrent: () => boolean; inView: () => boolean };
+type PageRequest = LatestRead & { jump?: Promise<void> };
 type LatestDeps = Pick<Options, "editThread" | "setHasMoreOlder" | "showActionBanner" | "t"> & {
   setHasMoreNewer: (value: boolean) => void;
-  requestRef: MutableRefObject<object | null>;
+  requestRef: MutableRefObject<PageRequest | null>;
 };
 
 /** Read the newest page into the thread (a window going back to the end of it). */
@@ -98,6 +99,43 @@ async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<void>
   } finally {
     if (read.isCurrent()) deps.requestRef.current = null;
   }
+}
+
+function usePageRequests(
+  { token, chatId, activeChatRef, viewRef, editThread, setHasMoreOlder, showActionBanner, t }:
+    Pick<Options, "token" | "chatId" | "activeChatRef" | "viewRef" | "editThread" | "setHasMoreOlder" | "showActionBanner" | "t">,
+  setLoadingOlder: (value: boolean) => void,
+  setLoadingNewer: (value: boolean) => void,
+  setHasMoreNewer: (value: boolean) => void,
+) {
+  const requestRef = useRef<PageRequest | null>(null);
+  const session = getSessionGeneration();
+  const begin = useCallback((jump = false) => {
+    if (!token || !chatId || session !== getSessionGeneration() || chatId !== activeChatRef.current) return null;
+    const active = requestRef.current;
+    if (active?.isCurrent()) {
+      if (!jump) return null;
+      if (active.jump) return active;
+    }
+    if (jump) {
+      setLoadingOlder(false);
+      setLoadingNewer(false);
+    }
+    const version = viewRef.current.version;
+    const inView = () => session === getSessionGeneration() && version === viewRef.current.version && chatId === activeChatRef.current;
+    const request: PageRequest = { token, chatId, inView, isCurrent: () => inView() && requestRef.current === request };
+    requestRef.current = request;
+    return request;
+  }, [token, chatId, session, activeChatRef, viewRef, setLoadingOlder, setLoadingNewer]);
+
+  // Send and the scroll button share a single jump, superseding only ordinary paging.
+  const jumpToLatest = useCallback((): Promise<void> => {
+    const read = begin(true);
+    if (!read) return Promise.resolve();
+    read.jump ??= readLatestPage(read, { editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef });
+    return read.jump;
+  }, [begin, editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t]);
+  return { requestRef, begin, jumpToLatest };
 }
 
 /** Both edges matter. An earlier page must never evict a new turn that
@@ -132,33 +170,14 @@ export function useChatPaging({
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [loadingNewer, setLoadingNewer] = useState(false);
   const [hasMoreNewer, setHasMoreNewer] = useState(false);
-  const requestRef = useRef<object | null>(null);
-  const session = getSessionGeneration();
   const latest = useLatestRef(messages);
 
   useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder });
 
-  /** One paging read at a time, for the view that asked; null when it cannot start. */
-  const begin = useCallback((jump = false) => {
-    if (!token || !chatId || session !== getSessionGeneration() || chatId !== activeChatRef.current ||
-        (requestRef.current && !jump)) return null;
-    if (jump) {
-      // A send takes precedence over a page still arriving for the older window.
-      setLoadingOlder(false);
-      setLoadingNewer(false);
-    }
-    const request = {};
-    const version = viewRef.current.version;
-    requestRef.current = request;
-    const inView = () => session === getSessionGeneration() && version === viewRef.current.version;
-    return { token, chatId, inView, isCurrent: () => inView() && requestRef.current === request };
-  }, [token, chatId, session, activeChatRef, viewRef]);
-
-  /** Back from a window to the newest page (a send goes to the end of the thread). */
-  const jumpToLatest = useCallback(async (): Promise<void> => {
-    const read = begin(true);
-    if (read) await readLatestPage(read, { editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef });
-  }, [begin, editThread, setHasMoreOlder, showActionBanner, t]);
+  const { requestRef, begin, jumpToLatest } = usePageRequests(
+    { token, chatId, activeChatRef, viewRef, editThread, setHasMoreOlder, showActionBanner, t },
+    setLoadingOlder, setLoadingNewer, setHasMoreNewer,
+  );
 
   const loadPage = useCallback(async (older: boolean) => {
     const anchor = older ? messages[0] : messages.at(-1);
@@ -191,7 +210,7 @@ export function useChatPaging({
       }
     }
     if (stale) await jumpToLatest();
-  }, [begin, chatLoading, hasMoreOlder, hasMoreNewer, messages, latest, editThread, setHasMoreOlder, showActionBanner, t, jumpToLatest]);
+  }, [begin, requestRef, chatLoading, hasMoreOlder, hasMoreNewer, messages, latest, editThread, setHasMoreOlder, showActionBanner, t, jumpToLatest]);
   const loadOlderMessages = useCallback(() => loadPage(true), [loadPage]);
   const loadNewerMessages = useCallback(() => loadPage(false), [loadPage]);
 
@@ -213,7 +232,7 @@ export function useChatPaging({
     } finally {
       if (read.isCurrent()) requestRef.current = null;
     }
-  }, [begin, editThread, setHasMoreOlder, showActionBanner, t]);
+  }, [begin, requestRef, editThread, setHasMoreOlder, showActionBanner, t]);
 
   /** A new view (another chat, New chat): nothing in flight belongs to it. */
   const resetPaging = useCallback(() => {
@@ -221,7 +240,7 @@ export function useChatPaging({
     setLoadingOlder(false);
     setLoadingNewer(false);
     setHasMoreNewer(false);
-  }, []);
+  }, [requestRef]);
 
   /** The thread ends before the newest message (a window): its "Load newer" page. */
   const newerPage = useMemo(

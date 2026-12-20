@@ -239,6 +239,30 @@ it.each(["older", "newer"])("prioritizes a send over an outstanding %s page read
   expect(hook.result.current.paging.loadingOlder).toBe(false);
 });
 
+it("shares the same jump when Send and scroll both need the latest page", async () => {
+  const { hook } = await setup(range(680, 999));
+  list.mockResolvedValueOnce({ messages: range(640, 679), has_more: true });
+  await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+  let finish!: () => void;
+  list.mockImplementationOnce(() => new Promise((resolve) => {
+    finish = () => resolve({ messages: range(960, 999), has_more: true });
+  }));
+  const send = jest.fn();
+  const scroll = jest.fn();
+  await act(async () => {
+    void hook.result.current.paging.jumpToLatest().then(send);
+    void hook.result.current.paging.jumpToLatest().then(scroll);
+  });
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(send).not.toHaveBeenCalled();
+  expect(scroll).not.toHaveBeenCalled();
+  await act(async () => { finish(); });
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(scroll).toHaveBeenCalledTimes(1);
+  expect(contents(hook.result.current.messages)).toEqual(contents(range(960, 999)));
+  expect(hook.result.current.paging.newerPage).toBeNull();
+});
+
 it("bounds the live end when a turn completes without loading another page", async () => {
   const { hook } = await setup(range(0, 319), false);
   expect(hook.result.current.hasMoreOlder).toBe(false);

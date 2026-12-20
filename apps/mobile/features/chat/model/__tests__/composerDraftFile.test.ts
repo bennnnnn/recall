@@ -25,6 +25,22 @@ const CACHE_PATH = "/mock-cache/recall-composer-drafts.json";
 
 beforeEach(() => mockFiles.clear());
 
+it("reports failed writes and deletions to the draft owner while preserving the queue", async () => {
+  const failed = jest.fn();
+  const fs = jest.requireMock("expo-file-system/legacy");
+  const drafts = new Map([["new", "unsent"]]);
+  fs.writeAsStringAsync.mockRejectedValueOnce(new Error("storage unavailable"));
+  await writeComposerDrafts("user-1", drafts, [], failed);
+  expect(failed).toHaveBeenCalledTimes(1);
+  await writeComposerDrafts("user-1", drafts, [], failed);
+  expect((await readComposerDrafts("user-1")).get("new")).toBe("unsent");
+  fs.deleteAsync.mockRejectedValueOnce(new Error("cannot delete"));
+  await writeComposerDrafts("user-1", new Map(), [], failed);
+  expect(failed).toHaveBeenCalledTimes(2);
+  await writeComposerDrafts("user-1", new Map(), [], failed);
+  expect(mockFiles.has(PATH)).toBe(false);
+});
+
 it("reads back each chat's draft this account wrote, and leaves out empty ones", async () => {
   await writeComposerDrafts("user-1", new Map([["new", "Plan a trip"], ["chat-1", "  "], ["chat-2", "and the second"]]));
   const drafts = await readComposerDrafts("user-1");
