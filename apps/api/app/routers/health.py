@@ -177,8 +177,8 @@ async def worker() -> JSONResponse:
 
     The worker has no public URL, and its own check (``app/worker_health.py``) only shows
     in Fly. This reads what every jobs loop writes to Redis (``core/jobs/beacon.py``): 503
-    when none wrote for three minutes, when the oldest waiting job waited ten, or when
-    Redis does not answer. No Fly check reads it: a stopped worker must page someone,
+    when none wrote for three minutes, when the oldest waiting job waited ten, when a
+    scheduler went quiet for two (``schedulers_stale``), or when Redis does not answer. No Fly check reads it: a stopped worker must page someone,
     never take the API's Machines out of service.
     """
     headers = {"Cache-Control": "no-store"}

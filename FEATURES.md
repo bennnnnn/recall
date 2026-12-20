@@ -1496,8 +1496,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Ops** — `/health` liveness + `/health/ready` (Postgres; Redis reported as
   `ok`/`degraded` without draining the fleet) + `/health/dependencies` (503 when
   Postgres or Redis is down, kept 5 s per process; the phone's connection check) +
-  `/health/worker` (503 when no jobs loop wrote its Redis beacon for 3 minutes or a job
-  waited 10; what the outside monitor pages on), a forced update (`MIN_APP_VERSION`,
+  `/health/worker` (503 when no jobs loop wrote its Redis beacon for 3 minutes, a job
+  waited 10, a scheduler went quiet for 2 or Redis does not answer; what the outside
+  monitor pages on), a forced update (`MIN_APP_VERSION`,
   off by default: an older build gets 426 `update_required` and shows only "Update
   Raylem"; docs/ROLLBACK.md),
   graceful shutdown, DB connection pooling.
