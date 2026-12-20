@@ -3,7 +3,7 @@
 import json
 import logging
 import time
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from datetime import UTC, datetime
 from typing import Any, TypedDict, cast
 from uuid import UUID
@@ -413,17 +413,28 @@ async def replay_safe_dlq_entries(
     return replayed
 
 
-async def _auto_replay(redis: Redis, entry_id: str, entry: dict[str, Any]) -> bool:
-    """Re-enqueue one dead letter when its type is safe to run again, it has replays left
-    and its handler did not refuse it for good; whether it went back."""
+def replays_by_itself(entry: Mapping[str, Any]) -> bool:
+    """Whether the hourly pass will replay this dead letter: its type is safe to run again,
+    it has replays left and its handler did not refuse it for good. Otherwise only a replay
+    by hand (``scripts/replay_dlq.py``) runs it again."""
     if entry.get("type") not in _AUTO_REPLAY_TYPES or entry.get(_DISCARDED_FIELD):
         return False
+    return _replays_of(entry) < _MAX_AUTO_REPLAYS
+
+
+def _replays_of(entry: Mapping[str, Any]) -> int:
     try:
-        replays = int(entry.get("replays") or 0)
+        return int(entry.get("replays") or 0)
     except (TypeError, ValueError):
-        replays = 0
-    if replays >= _MAX_AUTO_REPLAYS:
+        return 0
+
+
+async def _auto_replay(redis: Redis, entry_id: str, entry: dict[str, Any]) -> bool:
+    """Re-enqueue one dead letter the hourly pass replays (``replays_by_itself``); whether
+    it went back."""
+    if not replays_by_itself(entry):
         return False
+    replays = _replays_of(entry)
     fields: dict[str, str] = {
         "type": str(entry["type"]),
         "payload": str(entry.get("payload", "{}")),

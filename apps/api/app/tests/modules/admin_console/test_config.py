@@ -13,6 +13,9 @@ from app.modules.admin_console.config import (
     require_loopback,
 )
 
+# The address the guard exists to refuse.
+_EVERY_INTERFACE = "0.0.0.0"  # noqa: S104
+
 
 def test_the_loopback_address_is_accepted() -> None:
     assert require_loopback("127.0.0.1") == "127.0.0.1"
@@ -21,7 +24,7 @@ def test_the_loopback_address_is_accepted() -> None:
 @pytest.mark.parametrize(
     "host",
     [
-        "0.0.0.0",  # noqa: S104 (refusing it is the point)
+        _EVERY_INTERFACE,
         "::",
         "192.168.1.20",
         "100.112.124.68",
@@ -42,7 +45,7 @@ def test_told_to_bind_elsewhere_it_refuses_before_opening_anything(
         patch.object(entry, "open_sources") as open_sources,
         patch.object(entry.uvicorn, "run") as run,
     ):
-        assert entry.main(["--host", "0.0.0.0"])  # noqa: S104 == 2
+        assert entry.main(["--host", _EVERY_INTERFACE]) == 2
 
     open_sources.assert_not_called()
     run.assert_not_called()

@@ -32,6 +32,9 @@ class DeadLetter:
     error: str
     discarded: bool
     replays: str
+    # The hourly pass will run it again (``jobs.replays_by_itself``); else only a replay by
+    # hand does (``scripts/replay_dlq.py``).
+    replays_by_itself: bool
 
 
 def error_summary(error: str) -> str:
@@ -69,6 +72,7 @@ async def recent(redis: Redis, count: int = LISTED) -> list[DeadLetter]:
             error=error_summary(str(entry.get("error", ""))),
             discarded=entry.get("discarded") == "1",
             replays=str(entry.get("replays", "")),
+            replays_by_itself=jobs.replays_by_itself(entry),
         )
         for entry in await jobs.list_dlq(redis, count=count)
     ]

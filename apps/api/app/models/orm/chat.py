@@ -105,6 +105,13 @@ class Message(Base):
         Index("ix_messages_chat_created_id", "chat_id", "created_at", "id"),
         Index("ix_messages_chat_role", "chat_id", "role"),
         Index("ix_messages_user_id", "user_id"),
+        # The messages users sent, by time: the local admin's daily activity (migration 0151).
+        Index(
+            "ix_messages_sent_created",
+            "created_at",
+            "user_id",
+            postgresql_where=text("role = 'user'"),
+        ),
         # DB index (migration 0124) is actually:
         #   CREATE INDEX ix_messages_user_search_text_trgm ON messages
         #   USING gin (user_id, search_text gin_trgm_ops)

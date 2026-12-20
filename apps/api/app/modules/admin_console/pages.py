@@ -121,6 +121,14 @@ def _plans_section(plans: Sequence[PlanCount], pros: Sequence[ProAccount]) -> st
     return counts + listed
 
 
+def _replay_state(letter: DeadLetter) -> str:
+    if letter.replays_by_itself:
+        return "replays hourly"
+    if letter.discarded:
+        return "refused for good: replay by hand"
+    return "replay by hand"
+
+
 def _dead_letters_section(dead_letters: Sequence[DeadLetter] | str) -> str:
     if isinstance(dead_letters, str):
         return f'<p class="note">{escape(dead_letters)}</p>'
@@ -129,7 +137,7 @@ def _dead_letters_section(dead_letters: Sequence[DeadLetter] | str) -> str:
         + _cell(letter.failed_at)
         + _cell(letter.job_type)
         + _cell(letter.error)
-        + _cell("discarded" if letter.discarded else "replays hourly")
+        + _cell(_replay_state(letter))
         + _cell(letter.replays or "0", number=True)
         + "</tr>"
         for letter in dead_letters

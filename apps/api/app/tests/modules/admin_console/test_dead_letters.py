@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import traceback
+from typing import Any, cast
 
 import fakeredis.aioredis
 
@@ -69,31 +70,27 @@ def test_an_error_the_queue_wrote_shows_its_first_line() -> None:
 async def test_recent_reads_the_dead_letters_newest_first(
     fake_redis: fakeredis.aioredis.FakeRedis,
 ) -> None:
-    await fake_redis.xadd(
-        jobs.JOBS_DLQ_STREAM,
-        {
-            "type": "memory",
-            "payload": f'{{"text": "{_PRIVATE}"}}',
-            "error": "boom",
-            "failed_at": "2001-03-05T10:00:00+00:00",
-        },
-    )
-    await fake_redis.xadd(
-        jobs.JOBS_DLQ_STREAM,
-        {
-            "type": "topic",
-            "payload": "{}",
-            "error": "gone",
-            "failed_at": "2001-03-05T11:00:00+00:00",
-            "discarded": "1",
-            "replays": "2",
-        },
-    )
+    letters_in = [
+        # Not a type the hourly pass replays.
+        {"type": "memory", "payload": f'{{"text": "{_PRIVATE}"}}', "error": "boom"},
+        # A type it replays, with replays left.
+        {"type": "attachment_index", "payload": "{}", "error": "x", "replays": "1"},
+        # The same type with none left.
+        {"type": "attachment_index", "payload": "{}", "error": "x", "replays": "3"},
+        # Refused for good by its handler.
+        {"type": "transactional_email", "payload": "{}", "error": "gone", "discarded": "1"},
+    ]
+    for fields in letters_in:
+        await fake_redis.xadd(
+            jobs.JOBS_DLQ_STREAM, cast(dict[Any, Any], {**fields, "failed_at": "2001-03-05"})
+        )
 
     letters = await dead_letters.recent(fake_redis)
 
-    assert [(d.job_type, d.discarded, d.replays) for d in letters] == [
-        ("topic", True, "2"),
-        ("memory", False, ""),
+    assert [(d.job_type, d.discarded, d.replays, d.replays_by_itself) for d in letters] == [
+        ("transactional_email", True, "", False),
+        ("attachment_index", False, "3", False),
+        ("attachment_index", False, "1", True),
+        ("memory", False, "", False),
     ]
     assert all(_PRIVATE not in repr(letter) for letter in letters)

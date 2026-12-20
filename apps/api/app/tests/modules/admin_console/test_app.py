@@ -16,11 +16,14 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import jobs
+from app.models.orm import ChatShare
 from app.modules.admin_console.app import build_app
 from app.modules.admin_console.database import SessionOpener, Sources
 from app.modules.sharing import service as sharing_service
 
 from .seed import SECRET, TODAY, seed
+
+_MARKUP = '<b onclick="x()">Rent</b>'
 
 
 def _opener(session: AsyncSession) -> SessionOpener:
@@ -82,6 +85,8 @@ async def test_the_overview_shows_the_days_spenders_plans_and_failed_jobs(
     assert "$0.5000" in page.text and "$2.7500" in page.text
     assert seeded.pro_email in page.text
     assert "<td>memory</td>" in page.text and "delivered 6 times" in page.text
+    # The hourly pass never replays a memory job: the owner has to.
+    assert "<td>replay by hand</td>" in page.text and "replays hourly" not in page.text
     assert SECRET not in page.text
 
 
@@ -204,3 +209,27 @@ async def test_a_page_reached_by_another_host_name_is_refused(db_session: AsyncS
         page = await client.get("/")
 
     assert page.status_code == 400
+
+
+async def test_a_title_with_markup_is_shown_as_text(db_session: AsyncSession) -> None:
+    seeded = await seed(db_session)
+    share = await db_session.get(ChatShare, seeded.share_id)
+    assert share is not None
+    share.title = _MARKUP
+    await db_session.flush()
+
+    async with _client(db_session, writes=False) as client:
+        on_account = await client.get("/account", params={"q": str(seeded.pro_id)})
+        on_link = await client.get("/link", params={"id": seeded.share_id})
+
+    for page in (on_account, on_link):
+        assert _MARKUP not in page.text
+        assert "&lt;b onclick=&quot;x()&quot;&gt;Rent&lt;/b&gt;" in page.text
+
+
+async def test_a_lookup_echoes_its_query_as_text(db_session: AsyncSession) -> None:
+    async with _client(db_session, writes=False) as client:
+        page = await client.get("/account", params={"q": '"><script>x()</script>'})
+
+    assert "<script>" not in page.text
+    assert "&quot;&gt;&lt;script&gt;" in page.text

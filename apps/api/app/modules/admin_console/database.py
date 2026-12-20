@@ -45,6 +45,9 @@ def make_engine(url: str) -> AsyncEngine:
         pool_size=_POOL_SIZE,
         max_overflow=0,
         pool_recycle=pool_recycle_seconds_for_url(clean),
+        # A page opened after the database slept (Neon suspends an idle compute) must not
+        # fail on a dead pooled connection; two connections make the ping's trip cheap.
+        pool_pre_ping=True,
         # A failed statement's error would otherwise quote its parameters: an email.
         hide_parameters=True,
     )
