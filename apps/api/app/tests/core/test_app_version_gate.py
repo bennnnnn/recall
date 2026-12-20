@@ -138,7 +138,9 @@ def test_an_old_builds_socket_is_closed_before_it_opens() -> None:
         assert socket.receive_json() == {"served": True}
 
 
-@pytest.mark.parametrize("value", ["1.x", "v1.4", "1.4.0+42", "1.4.0.1", "latest"])
+@pytest.mark.parametrize(
+    "value", ["1.x", "v1.4", "1.4.0+42", "1.4.0.1", "latest", "1,4,0", "1.4,1", "1.4.0-beta"]
+)
 def test_a_mistyped_minimum_stops_the_boot(value: str) -> None:
     with pytest.raises(ValidationError, match="MIN_APP_VERSION"):
         Settings(min_app_version=value)

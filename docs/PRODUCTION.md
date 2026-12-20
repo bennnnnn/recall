@@ -1119,16 +1119,20 @@ host needs (`/s/*`, `/s/assets/*`, `/.well-known/apple-app-site-association`,
       worker has no public URL, so every jobs loop writes the time to Redis every 30 s
       (`core/jobs/beacon.py`) and this API route reads it: `200 {"status":"ok"}` while
       one wrote within 3 minutes, else 503 with `"problem"`: `worker_silent` (no jobs
-      loop ran: crashed, hung, or scaled to zero), `jobs_waiting` (a loop runs but the
-      oldest job no worker took has waited 10 minutes, the age the worker's own Sentry
-      report warns at), or `redis_unreachable`. It reads Redis, never the worker, so a
+      loop ran: crashed, hung, or scaled to zero), `schedulers_stale` (the jobs loop runs
+      but a scheduler, such as reminder pushes, engagement or billing reconcile, stopped
+      checking in for 2 minutes without ending: the worker's watchdog notes it in Redis
+      every 10 s, the same staleness its own `worker-health` check fails on),
+      `jobs_waiting` (the oldest job no worker took has waited 10 minutes, the age the
+      worker's own Sentry report warns at), or `redis_unreachable`. It reads Redis, never the worker, so a
       dead worker still pages; each Machine reads it at most once per 15 s. No Fly
       check reads it: a stopped worker pages, it never takes the API out of routing.
       `scripts/qa-smoke.sh --live` checks it too.
       (Dead letters are still reported by the worker alone, to Sentry: only a running
       worker makes them.)
 - [ ] The worker's own `worker-health` check (port 8001) gates its deploys and shows in
-      `fly checks list`; the monitor above is what pages. A failing check never
+      `fly checks list`; the monitor above is what pages, a quiet scheduler included, so
+      no separate alert on `worker-health` is needed. A failing check never
       restarts a Machine; the worker exits by itself (and `[[restart]]` brings it back)
       only when its jobs loop or a scheduler dies.
 - [ ] Email (Resend). `EMAIL_ENABLED` defaults to on. Set `RESEND_API_KEY` and

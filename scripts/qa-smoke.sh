@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
 # Automated smoke checks — backend health, migration head, local gate optional.
-# Does not replace on-device QA (see docs/QA_MATRIX.md). The live checks cover
-# the API only; scripts/verify-production.sh --live adds the worker and the
-# database's migration state.
+# Does not replace on-device QA (see docs/QA_MATRIX.md). The live checks read
+# the API, and the worker through it (/health/worker); scripts/verify-production.sh
+# --live adds the database's migration state.
 #
 # Usage:
 #   ./scripts/qa-smoke.sh              # static checks only
@@ -113,7 +113,8 @@ if [[ "$LIVE" -eq 1 ]]; then
   fi
 
   # The worker has no public URL: every jobs loop writes the time to Redis, which this reads
-  # (core/jobs/beacon.py). 503 says why: worker_silent, jobs_waiting or redis_unreachable.
+  # (core/jobs/beacon.py). 503 says why: worker_silent, schedulers_stale, jobs_waiting or
+  # redis_unreachable.
   echo "==> Live worker: $API_URL/health/worker (a jobs loop ran in the last 3 minutes)"
   WORKER_BODY="$(curl -s --max-time 10 "$API_URL/health/worker" || true)"
   if grep -q '"status": *"ok"' <<<"$WORKER_BODY"; then

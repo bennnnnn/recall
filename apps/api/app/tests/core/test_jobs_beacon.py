@@ -87,6 +87,28 @@ async def test_jobs_problem_reads_the_beacon_then_the_oldest_waiting_job(
     assert await beacon.jobs_problem(fake_redis, _NOW) == problem
 
 
+async def test_a_quiet_scheduler_is_a_problem_while_the_jobs_loop_runs(fake_redis: Any) -> None:
+    """#3149 review: a hung reminder cycle kept the process up and the jobs loop writing
+    the beacon, so /health/worker said ok and no one was paged."""
+    await fake_redis.set(beacon.BEACON_KEY, str(_NOW - 10))
+    await beacon.write_stale_schedulers(fake_redis, ["push-reminders"])
+    assert await beacon.jobs_problem(fake_redis, _NOW) == "schedulers_stale"
+    assert await fake_redis.ttl(beacon.STALE_SCHEDULERS_KEY) == beacon.BEACON_STALE_S
+    await beacon.write_stale_schedulers(fake_redis, [])
+    assert await beacon.jobs_problem(fake_redis, _NOW) is None
+
+
+async def test_a_silent_worker_outranks_a_quiet_scheduler(fake_redis: Any) -> None:
+    await beacon.write_stale_schedulers(fake_redis, ["push-reminders"])
+    assert await beacon.jobs_problem(fake_redis, _NOW) == "worker_silent"
+
+
+async def test_a_failed_scheduler_note_never_reaches_the_watchdog() -> None:
+    redis = redis_mock()
+    redis.set.side_effect = ConnectionError("redis down")
+    await beacon.write_stale_schedulers(redis, ["push-reminders"])
+
+
 async def test_the_waiting_age_reads_one_entry_however_long_the_backlog(fake_redis: Any) -> None:
     """Counting the backlog may read every waiting entry (Redis without a lag field):
     the health probe needs only the oldest, or a long backlog would time it out."""

@@ -152,3 +152,39 @@ async def test_wait_for_stop_or_death_returns_nothing_on_a_clean_stop():
     asyncio.get_running_loop().call_later(0.02, stop.set)
     with patch("app.worker_main.dead_loops", return_value=[]):
         assert await wait_for_stop_or_death(stop, 0.005) == []
+
+
+@pytest.mark.asyncio
+async def test_the_watchdog_notes_a_quiet_scheduler_and_clears_it():
+    """#3149 review: a scheduler that hung without ending kept the worker up and paged no
+    one. The watchdog notes it for /health/worker, and clears the note once it recovers
+    (and on its first look, after a worker that stopped while one was quiet)."""
+    from app.core.jobs import beacon
+    from app.core.redis import get_jobs_redis_client
+
+    redis = get_jobs_redis_client()
+    await redis.set(beacon.STALE_SCHEDULERS_KEY, "left-by-the-last-worker")
+    stop = asyncio.Event()
+    looks = iter([[], ["push-reminders"], ["push-reminders"], [], []])
+    seen: list[str | None] = []
+
+    def quiet() -> list[str]:
+        try:
+            return next(looks)
+        except StopIteration:
+            stop.set()
+            return []
+
+    async def note(r, stale):
+        await beacon.write_stale_schedulers(r, stale)
+        seen.append(await redis.get(beacon.STALE_SCHEDULERS_KEY))
+
+    with (
+        patch("app.worker_main.dead_loops", return_value=[]),
+        patch("app.worker_main.periodic.started_periodic_unhealthy", side_effect=quiet),
+        patch("app.worker_main.write_stale_schedulers", side_effect=note),
+    ):
+        assert await asyncio.wait_for(wait_for_stop_or_death(stop, 0.001), timeout=5) == []
+
+    # Cleared on the first look, noted (and refreshed) while quiet, cleared once on recovery.
+    assert seen == [None, "push-reminders", "push-reminders", None]

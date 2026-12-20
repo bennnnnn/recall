@@ -2,14 +2,17 @@
 
 The worker's own check (``app/worker_health.py``) lives on the worker Machine: Fly shows it,
 but nothing outside Fly reads it, so a stopped worker paged no one. Each jobs loop writes
-the time here every ``BEACON_INTERVAL_S``; the API's ``/health/worker`` (routers/health.py)
-reads it, and the outside monitor that watches the API watches the worker through it.
+the time here every ``BEACON_INTERVAL_S``, and the worker's watchdog (``worker_main``) the
+schedulers that went quiet (a reminder cycle hung while the jobs loop runs on); the API's
+``/health/worker`` (routers/health.py) reads both, and the outside monitor that watches the
+API watches the worker through it.
 """
 
 from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Sequence
 from typing import Literal
 
 from redis.asyncio import Redis
@@ -20,12 +23,15 @@ from app.core.redis import redis_failure_level
 logger = logging.getLogger("app.core.jobs")
 
 BEACON_KEY = "recall:jobs:worker:beacon"
+# The schedulers the watchdog found started but quiet (``periodic.started_periodic_unhealthy``),
+# comma-separated; absent while every one checks in.
+STALE_SCHEDULERS_KEY = "recall:jobs:worker:schedulers_stale"
 BEACON_INTERVAL_S = 30.0
 # Six beats missed: no jobs loop ran for three minutes (a crash, a hang, or no worker
 # deployed). The key expires then too, so a worker that stopped leaves none behind.
 BEACON_STALE_S = 180
 
-JobsProblem = Literal["worker_silent", "jobs_waiting"]
+JobsProblem = Literal["worker_silent", "schedulers_stale", "jobs_waiting"]
 
 
 async def write_beacon(redis: Redis, now: float | None = None) -> None:
@@ -35,6 +41,21 @@ async def write_beacon(redis: Redis, now: float | None = None) -> None:
         await redis.set(BEACON_KEY, f"{at:.3f}", ex=BEACON_STALE_S)
     except Exception as exc:
         logger.log(redis_failure_level(exc), "worker beacon write failed", exc_info=True)
+
+
+async def write_stale_schedulers(redis: Redis, stale: Sequence[str]) -> None:
+    """Note the schedulers that went quiet, or that none did. Never raises into the watchdog.
+
+    Kept as long as the beacon: a worker that stopped while one was quiet leaves it for at
+    most ``BEACON_STALE_S``, by when the missing beacon says the worker is silent anyway.
+    """
+    try:
+        if stale:
+            await redis.set(STALE_SCHEDULERS_KEY, ",".join(stale), ex=BEACON_STALE_S)
+        else:
+            await redis.delete(STALE_SCHEDULERS_KEY)
+    except Exception as exc:
+        logger.log(redis_failure_level(exc), "worker scheduler note failed", exc_info=True)
 
 
 async def beacon_age_s(redis: Redis, now: float) -> float | None:
@@ -51,14 +72,18 @@ async def beacon_age_s(redis: Redis, now: float) -> float | None:
 async def jobs_problem(redis: Redis, now: float) -> JobsProblem | None:
     """Why jobs are not being run, read from Redis alone; None when they are.
 
-    ``worker_silent``: no jobs loop ran for ``BEACON_STALE_S``. ``jobs_waiting``: a loop
-    runs, but the oldest job no worker has taken waited ``BACKLOG_AGE_ALERT_S``, the same
-    age the worker's own queue report warns at (``admin.report_queue_metrics``), here
-    read without the worker. Redis errors propagate: the caller says Redis is unreachable.
+    ``worker_silent``: no jobs loop ran for ``BEACON_STALE_S``. ``schedulers_stale``: the
+    jobs loop runs, but a scheduler (reminder pushes, engagement, billing) stopped checking
+    in. ``jobs_waiting``: the oldest job no worker has taken waited ``BACKLOG_AGE_ALERT_S``,
+    the same age the worker's own queue report warns at (``admin.report_queue_metrics``),
+    here read without the worker. Redis errors propagate: the caller says Redis is
+    unreachable.
     """
     age = await beacon_age_s(redis, now)
     if age is None or age >= BEACON_STALE_S:
         return "worker_silent"
+    if await redis.get(STALE_SCHEDULERS_KEY):
+        return "schedulers_stale"
     waited = await oldest_undelivered_age_s(redis, now)
     if waited is not None and waited >= BACKLOG_AGE_ALERT_S:
         return "jobs_waiting"

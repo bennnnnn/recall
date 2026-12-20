@@ -126,7 +126,8 @@ kill_timeout = 45
 # Worker health check: the worker exposes a tiny /health/ready on port 8001
 # (worker_health_port): Redis reachable, jobs consumer and schedulers alive.
 # Fly uses it to gate deploys and shows it in `fly checks list`; it does not
-# restart the Machine. Alert on its status from Fly's metrics (Grafana).
+# restart the Machine. What pages is the outside monitor on the API's /health/worker
+# (docs/PRODUCTION.md §8), which reads the same jobs loop and schedulers from Redis.
 [[checks]]
   name = "worker-health"
   port = 8001

@@ -12,6 +12,8 @@ from app import process_bootstrap
 from app.background import periodic
 from app.core import jobs
 from app.core.config import get_settings
+from app.core.jobs.beacon import write_stale_schedulers
+from app.core.redis import get_jobs_redis_client
 from app.worker_health import create_worker_health_app
 
 logger = logging.getLogger(__name__)
@@ -36,7 +38,13 @@ def dead_loops() -> list[str]:
 
 
 async def wait_for_stop_or_death(stop: asyncio.Event, interval: float) -> list[str]:
-    """Wait for ``stop``; return the dead loops instead if any die first."""
+    """Wait for ``stop``; return the dead loops instead if any die first.
+
+    Each look also notes in Redis the schedulers that went quiet without ending, for the
+    API's ``/health/worker`` (``core/jobs/beacon.py``): a hung reminder cycle keeps this
+    process up and its jobs loop writing the beacon, and would otherwise page no one.
+    """
+    noted: list[str] | None = None
     while True:
         try:
             await asyncio.wait_for(stop.wait(), timeout=interval)
@@ -45,6 +53,11 @@ async def wait_for_stop_or_death(stop: asyncio.Event, interval: float) -> list[s
             dead = dead_loops()
             if dead:
                 return dead
+            stale = periodic.started_periodic_unhealthy()
+            # Refreshed while any is quiet (the note expires); cleared once, then left.
+            if stale or noted != []:
+                await write_stale_schedulers(get_jobs_redis_client(), stale)
+            noted = stale
 
 
 async def _run_worker() -> int:

@@ -14,6 +14,16 @@ import re
 _RELEASE_RE = re.compile(r"^(\d{1,6})(?:\.(\d{1,6}))?(?:\.(\d{1,6}))?(?![\d.])")
 
 
+# A release written alone, as a setting names one: "1.4.0", "1.4" or "1", nothing after it.
+_PLAIN_RELEASE_RE = re.compile(r"\d{1,6}(?:\.\d{1,6}){0,2}")
+
+
+def is_plain_release(value: str) -> bool:
+    """Whether ``value`` is a release and nothing else: "1,4,0" (read from its front as 1)
+    and "1.4.0-beta" are not."""
+    return _PLAIN_RELEASE_RE.fullmatch(value) is not None
+
+
 def release_numbers(version: str) -> tuple[int, int, int] | None:
     """A version's release as (major, minor, patch), its build ("+42") left off; None when
     it does not start with one. "1.4" is (1, 4, 0)."""

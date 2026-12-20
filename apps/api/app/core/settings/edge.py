@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, field_validator
 
-from app.core.app_release import release_numbers
+from app.core.app_release import is_plain_release
 
 
 class EdgeSettings(BaseModel):
@@ -50,6 +50,7 @@ class EdgeSettings(BaseModel):
     def _min_app_version_is_a_release(cls, value: str) -> str:
         # A typo must stop the boot, never serve every version while looking switched on.
         value = value.strip()
-        if value and (release_numbers(value) is None or "+" in value):
+        # Held whole: release_numbers reads a version's front, so "1,4,0" would be 1.0.0.
+        if value and not is_plain_release(value):
             raise ValueError(f"MIN_APP_VERSION must be a release such as 1.4.0, got {value!r}")
         return value

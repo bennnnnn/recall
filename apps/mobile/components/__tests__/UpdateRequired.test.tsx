@@ -48,7 +48,9 @@ it("says only to update, with one button to the store", async () => {
   expect(screen.getByText("update_required.title")).toBeTruthy();
   expect(screen.getByText("update_required.body")).toBeTruthy();
   fireEvent.press(screen.getByText("update_required.action"));
-  expect(open).toHaveBeenCalledWith(storeLinkFor(links, Platform.OS));
+  // The literal page, not storeLinkFor's answer: a swap of the stores would move both.
+  expect(Platform.OS).toBe("ios");
+  expect(open).toHaveBeenCalledWith(links.appStore);
   // The screens that restore the session are gone: the splash does not wait for them.
   expect(markLaunchReady).toHaveBeenCalledWith("session");
 });
