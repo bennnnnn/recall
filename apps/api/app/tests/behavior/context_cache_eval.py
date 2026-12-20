@@ -469,20 +469,15 @@ def read_logs(lines: Iterable[str]) -> dict[str, _ModelLog]:
         estimated = number("est_prompt_tokens")
         if estimated and reply_input:
             entry.ratios.append(estimated / reply_input)
-        # The reply's own charge and catalog price, one model's (``reply_cost_usd``); a line
-        # from before they were logged holds the whole turn's, side calls' included, and
-        # counts only when no side call touched a cache.
-        own = "reply_cost_usd" in fields
-        prefix = "reply_" if own else ""
-        charged = _dollars(fields.get(f"{prefix}cost_usd"))
-        catalog = _dollars(fields.get(f"{prefix}catalog_cost_usd"))
+        # The reply's own charge and catalog price, one model's (``reply_cost_usd``; a line
+        # from before they were logged has neither and gives no ratio).
+        charged = _dollars(fields.get("reply_cost_usd"))
+        catalog = _dollars(fields.get("reply_catalog_cost_usd"))
         # Only a turn whose reply used no cache: the charge prices cache reads and writes,
         # the catalog cost raw tokens, so a cached turn's ratio would read as a price drift.
         # And only one whose every call reported its cost: a catalog-priced call reads 1.00.
         cache_used = number("cached_input_tokens") or number("cache_write_tokens")
-        if not own:
-            cache_used = cache_used or number("side_cache_tokens")
-        catalog_priced = fields.get("reply_estimated_calls" if own else "cost_estimated_calls")
+        catalog_priced = fields.get("reply_estimated_calls")
         if charged is not None and catalog and not cache_used and catalog_priced == "0":
             entry.charged.append(charged / catalog)
     return dict(by_model)
