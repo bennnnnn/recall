@@ -112,7 +112,7 @@ def stem_reply(ctx: StreamContext, settings: Settings) -> bool:
         return True
     subject = ctx.routed_subject
     if subject is None and (read := settled_result(ctx.live_read)) is not None:
-        subject = read.subject if read.effort is not None else None
+        subject = routed_by(ctx, settings, read)[0] if read.effort is not None else None
     if subject is not None:
         return subject in READ_SUBJECTS
     return _claimed_subject(ctx, settings, whole=True) is not None

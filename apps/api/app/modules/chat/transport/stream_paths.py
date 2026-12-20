@@ -38,7 +38,7 @@ from app.modules.chat.tool_loop.rounds import ToolRoundsOutcome
 from app.modules.chat.tool_verified import with_tool_verified
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.transport.stream_events import clear_task_cancellation
-from app.modules.chat.transport.stream_health import ReplyHealth, probe_gate
+from app.modules.chat.transport.stream_health import ReplyHealth, probe_gate, stem_hosts_gate
 from app.modules.chat.transport.stream_status import (
     StreamReasoningFn,
     StreamStatusFn,
@@ -379,6 +379,7 @@ async def run_llm_token_stream(
     requested_model = ctx.model
     health = ReplyHealth()
     may_try = probe_gate(redis, settings, ctx.probe_models)
+    stem_hosts_open = stem_hosts_gate(redis, health)
     spare = name_to_spare(ctx.user, ctx.user_message_content or "", ctx.recent_messages or [])
     scaffold = ReplyFilter(accum, ctx.worked, spare_name=spare)
     accum.held_for_check = ctx.worked is not None
@@ -398,7 +399,7 @@ async def run_llm_token_stream(
                     settings,
                     ctx,
                     reply_round,
-                    _RoundHooks(health, may_try, on_reasoning, on_status),
+                    _RoundHooks(health, may_try, on_reasoning, on_status, stem_hosts_open),
                     usage=usage,
                     should_cancel=should_cancel,
                     accum=accum,
@@ -528,6 +529,8 @@ class _RoundHooks:
     may_try: Callable[[str], Awaitable[bool]] | None
     on_reasoning: StreamReasoningFn | None
     on_status: StreamStatusFn | None
+    # Whether a STEM reply may still ask a model's cheapest hosts (``stem_hosts_gate``).
+    stem_hosts_open: Callable[[str], Awaitable[bool]]
 
 
 async def _stream_round(
@@ -563,7 +566,7 @@ async def _stream_round(
         tools=reply_round.tools or None,
         tool_calls=reply_round.calls,
         require_tool=reply_round.require,
-        stem=stem_reply(ctx, settings),
+        stem=stem_reply(ctx, settings) and await hooks.stem_hosts_open(ctx.model),
     )
     guarded = until_control_run(llm_stream, ctx.user_message_content or "")
     started = len(accum.parts)

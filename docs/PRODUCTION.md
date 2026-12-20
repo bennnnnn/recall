@@ -102,7 +102,11 @@ the short open wait and the thinking stall and ceiling of an attempt with a mode
 and that failure is not counted against the model's health, which chat's routing reads, nor
 spends a one-model user's one retry (`litellm_gateway._StemHosts`,
 `StreamAttempt.handed_to_usual_hosts`). A failure after text was shown asks no other host and
-counts as any failure does. Probe it too after a catalog change: the
+counts as any failure does. A success there leaves no health sample either: routing and a
+recovering model's breaker go by the usual hosts. Once the cheap hosts failed, the reply's
+later calls (a tool round, a repair) and, for 3 minutes, every STEM turn on that model go
+straight to its usual hosts (`stream_health.stem_hosts_gate`, Redis key
+`stem_hosts:resting:<alias>`; Redis down asks the cheap hosts as before). Probe it too after a catalog change: the
 same tiny request with `"provider": {"sort": "price", "quantizations": ["fp8", "fp16",
 "bf16", "fp32"], "data_collection": "deny"}` to DeepSeek must answer. Background calls keep
 OpenRouter's default (price-weighted) routing.

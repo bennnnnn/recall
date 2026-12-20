@@ -363,3 +363,50 @@ def test_a_model_the_user_named_runs_without_a_probe() -> None:
     assert routed.probe_models == {"smart-chat", "hy4-flash"}
     # A backup is still the turn's choice: it claims its probe when reached.
     assert named.probe_models == {"hy4-flash"}
+
+
+def test_a_success_on_the_stem_hosts_leaves_no_sample() -> None:
+    """#3147 review: a STEM turn that claimed a half-open model's probe and answered on the
+    cheap hosts closed its breaker, though the usual hosts chat uses were never asked."""
+    cheap = StreamAttempt("smart-chat", stem_hosts=True)
+    usual = StreamAttempt("smart-chat")
+    assert health_samples([cheap], _end(model="smart-chat")) == []
+    assert _read(health_samples([usual], _end(model="smart-chat"))) == [("smart-chat", True, 400.0)]
+
+
+@pytest.mark.asyncio
+async def test_a_failed_stem_pool_rests_for_this_reply_and_later_turns() -> None:
+    """#3147 review: nothing remembered that the cheap pool failed, so the reply's next call
+    and every later STEM turn waited out the cap there again. Its failure closes the pool for
+    the rest of the reply and, through Redis, for ``STEM_HOSTS_REST_SECONDS``."""
+    from app.modules.chat.transport.stream_health import (
+        STEM_HOSTS_REST_SECONDS,
+        ReplyHealth,
+        stem_hosts_gate,
+    )
+
+    redis = fakeredis.aioredis.FakeRedis()
+    health = ReplyHealth()
+    gate = stem_hosts_gate(redis, health)
+    assert await gate("smart-chat") is True
+    failed = StreamAttempt("smart-chat", stem_hosts=True, handed_to_usual_hosts=True)
+    failed.end(failed=True, cause="timeout")
+    health.attempts.append(failed)
+    assert await gate("smart-chat") is False  # this reply's next call
+    await health.record(redis, "smart-chat", stopped=False)
+    ttl = await redis.ttl("stem_hosts:resting:smart-chat")
+    assert 0 < ttl <= STEM_HOSTS_REST_SECONDS
+    later = stem_hosts_gate(redis, ReplyHealth())
+    assert await later("smart-chat") is False  # a later turn
+    assert await later("qwen-4") is True
+
+
+@pytest.mark.asyncio
+async def test_the_stem_pool_is_asked_when_redis_is_down() -> None:
+    from redis.exceptions import ConnectionError as RedisConnectionError
+
+    from app.modules.chat.transport.stream_health import ReplyHealth, stem_hosts_gate
+
+    redis = redis_mock()
+    redis.exists.side_effect = RedisConnectionError("down")
+    assert await stem_hosts_gate(redis, ReplyHealth())("smart-chat") is True

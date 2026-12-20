@@ -153,7 +153,7 @@ async def test_the_reply_call_carries_the_turns_stem_flag(routed: str | None, st
         token
         async for token in run_llm_token_stream(
             turn_deps(llm=llm),
-            redis_mock(),
+            redis_mock(exists=0),
             isolated_settings(),
             ctx,
             usage={},
@@ -165,3 +165,30 @@ async def test_the_reply_call_carries_the_turns_stem_flag(routed: str | None, st
     ]
     assert tokens == ["ok"]
     assert seen == [stem]
+
+
+@pytest.mark.asyncio
+async def test_a_late_read_routes_a_multi_part_message_as_auto_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#3147 review: on a turn that did not wait for the read, a message the read calls
+    everyday whose one request is a maths problem the readers claimed went to the fastest
+    hosts, while Auto (``routed_by``) sent the same message to the STEM hosts."""
+    ctx = _turn("A ball from a 45 m cliff … Also solve x³−6x²+11x−6=0", _read("everyday"))
+    claimed = SimpleNamespace(reads=lambda *_a, **_k: True, solve_subject="math", subject=None)
+    monkeypatch.setattr(turn_lane, "current_turn_reading", lambda: claimed)
+    assert ctx.routed_subject is None
+    assert turn_lane.stem_reply(ctx, _SETTINGS) is True
+
+
+@pytest.mark.asyncio
+async def test_a_late_read_with_no_effort_leaves_the_host_to_the_readers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A read that answered no effort settled nothing: the subject readers decide, as with
+    no read at all."""
+    read = TurnDecision.model_validate({"live": False, "subject": "physics", "work": None})
+    assert read.effort is None
+    ctx = _turn("What is 2 + 2?", read)
+    monkeypatch.setattr(turn_lane, "current_turn_reading", lambda: None)
+    assert turn_lane.stem_reply(ctx, _SETTINGS) is False

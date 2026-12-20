@@ -4,6 +4,7 @@ before it tries a recovering model."""
 
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
@@ -11,9 +12,18 @@ from dataclasses import dataclass, field
 from redis.asyncio import Redis
 
 from app.core.config import Settings
+from app.core.redis import REDIS_FAILURES
 from app.gateways.stream_signals import StreamAttempt
 from app.services import model_health as model_health_service
 from app.services.model_health import HealthSample
+
+logger = logging.getLogger(__name__)
+
+# A model whose STEM hosts (``provider_call.STEM_HOSTS``) failed a turn before its text is
+# asked on its usual hosts for a while: else each STEM turn (and each later call of the same
+# reply) waits out the first-reply cap on a stalled pool first (review of #3147).
+STEM_HOSTS_REST_SECONDS = 180
+_STEM_HOSTS_RESTING = "stem_hosts:resting:{alias}"
 
 
 @dataclass(frozen=True)
@@ -37,7 +47,9 @@ def health_samples(attempts: Sequence[StreamAttempt], end: StreamEnd) -> list[He
     that answered is a success. A try the provider refused over the request (a
     4xx: too large, a policy) says nothing about the model, nor does a Stop, nor a
     try on a STEM reply's cheapest hosts that handed on to the model's usual ones
-    (``StreamAttempt.model_failed``): none leaves a sample.
+    (``StreamAttempt.model_failed``): none leaves a sample. Nor does a success there: routing
+    and the breaker go by the usual hosts, which that turn never asked (a half-open model's
+    probe a STEM turn answered on its cheap hosts would close it untried).
 
     A model call that reports no tries (the mock model, a test double) counts as
     one try by the turn's model.
@@ -54,7 +66,7 @@ def health_samples(attempts: Sequence[StreamAttempt], end: StreamEnd) -> list[He
             samples.append(
                 HealthSample(attempt.alias, latency_ms=latency, success=False, cause=attempt.cause)
             )
-        elif not end.stopped:
+        elif not end.stopped and not attempt.stem_hosts:
             latency = _first(attempt.first_delta_ms, end.first_token_ms, end.elapsed_ms)
             samples.append(HealthSample(attempt.alias, latency_ms=latency, success=True))
     return samples
@@ -110,3 +122,31 @@ class ReplyHealth:
         )
         if samples := health_samples(self.attempts, end):
             await model_health_service.record_samples(redis, samples)
+        for alias in {a.alias for a in self.attempts if a.handed_to_usual_hosts}:
+            try:
+                key = _STEM_HOSTS_RESTING.format(alias=alias)
+                await redis.set(key, "1", ex=STEM_HOSTS_REST_SECONDS)
+            except REDIS_FAILURES:
+                logger.debug("STEM hosts rest not recorded", exc_info=True)
+
+
+def stem_hosts_gate(redis: Redis, health: ReplyHealth) -> Callable[[str], Awaitable[bool]]:
+    """Whether a STEM reply's call may ask ``alias``'s cheapest hosts: not once they failed
+    this reply (its next call, a tool round or a repair, goes to the usual hosts at once),
+    nor while they rest after failing another turn (``STEM_HOSTS_REST_SECONDS``). Redis down
+    asks them, as before."""
+    resting: dict[str, bool] = {}
+
+    async def open_for(alias: str) -> bool:
+        if any(attempt.handed_to_usual_hosts for attempt in health.attempts):
+            return False
+        if alias not in resting:
+            try:
+                key = _STEM_HOSTS_RESTING.format(alias=alias)
+                resting[alias] = bool(await redis.exists(key))
+            except REDIS_FAILURES:
+                logger.debug("STEM hosts rest not read", exc_info=True)
+                resting[alias] = False
+        return not resting[alias]
+
+    return open_for
