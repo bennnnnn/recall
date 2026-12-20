@@ -239,6 +239,23 @@ it.each(["older", "newer"])("prioritizes a send over an outstanding %s page read
   expect(hook.result.current.paging.loadingOlder).toBe(false);
 });
 
+it("bounds the live end when a turn completes without loading another page", async () => {
+  const { hook } = await setup(range(0, 319), false);
+  expect(hook.result.current.hasMoreOlder).toBe(false);
+  await act(async () => {
+    hook.result.current.setMessages((prev) => [...prev, msg(320), { ...msg(321), id: "streaming" }]);
+  });
+  expect(hook.result.current.messages[0].id).toBe(id(0));
+  expect(hook.result.current.messages.at(-1)?.id).toBe("streaming");
+  await act(async () => {
+    hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(321)]);
+  });
+  expect(contents(hook.result.current.messages)).toEqual(contents(range(2, 321)));
+  expect(hook.result.current.hasMoreOlder).toBe(true);
+  expect(hook.result.current.paging.newerPage).toBeNull();
+  expect(list).not.toHaveBeenCalled();
+});
+
 it("keeps a newly completed turn when the older read predates the send", async () => {
   const { hook } = await setup(range(720, 999));
   let finish!: () => void;
