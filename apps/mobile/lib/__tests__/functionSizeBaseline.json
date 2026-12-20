@@ -65,7 +65,7 @@
   "features/chat/hooks/useChatTransport.ts::useChatTransport": 149,
   "features/chat/hooks/useChatTurnActions.ts::useChatTurnActions": 130,
   "features/chat/hooks/useComposerFieldLayout.ts::useComposerFieldLayout": 132,
-  "features/chat/hooks/useMathKeyboardInsert.ts::useMathKeyboardInsert": 295,
+  "features/chat/hooks/useMathKeyboardInsert.ts::useMathKeyboardInsert": 293,
   "features/chat/model/wsTransport.ts::ChatWsTransport.connect": 128,
   "features/chat/screens/ChatScreen.tsx::ChatScreen": 158,
   "features/drafts/components/EmailCard.tsx::EmailCard": 177,

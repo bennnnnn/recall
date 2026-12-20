@@ -29,6 +29,8 @@ type Options = {
   field: {
     onChangeText: (next: string) => void;
     pasteText: (text: string) => unknown;
+    /** The draft `pasteText` would make of `text` (the selection replaced). */
+    pastedDraft?: (text: string) => { draft: string };
     /** The field's selection, as it last reported it: where a paste goes in. */
     selection?: TextSelection;
   };
@@ -44,14 +46,16 @@ type Options = {
 export function useComposerPaste({ input, onPasteAsFile, onNotice, hasAttachment, field }: Options) {
   const { onChangeText, pasteText: insertText } = field;
   const selectionRef = useLatestRef(field.selection);
+  const pastedDraftRef = useLatestRef(field.pastedDraft);
   const { t } = useTranslation();
   const feedback = useActionFeedbackOptional();
   const inputRef = useLatestRef(input);
   const pasteAsFileRef = useLatestRef(hasAttachment ? undefined : onPasteAsFile);
 
-  /** True when `paste` was handled here; the field then holds what it should. */
+  /** True when `paste` was handled here; the field then holds what it should. `after`: the
+   * draft the paste makes, kept as text (a selection it replaces is gone from it). */
   const take = useCallback(
-    (paste: ComposerPaste): boolean => {
+    (paste: ComposerPaste, after: string): boolean => {
       if (paste.kind === "text") return false;
       const refuse = (message: string) => {
         if (onNotice) onNotice(message, "alert-circle", "error");
@@ -67,7 +71,7 @@ export function useComposerPaste({ input, onPasteAsFile, onNotice, hasAttachment
       // Kept as text (an attachment is held, or the file could not be made): one that would
       // make the draft too long to send adds nothing, rather than fill the field with up to
       // a paste's 200,000 characters that Send would hold back anyway.
-      const chars = messageChars(paste.remaining + paste.text);
+      const chars = messageChars(after);
       if (chars <= MESSAGE_MAX_CHARS) return false;
       return refuse(t("chat.message_too_long", { chars, max: MESSAGE_MAX_CHARS }));
     },
@@ -77,7 +81,7 @@ export function useComposerPaste({ input, onPasteAsFile, onNotice, hasAttachment
   /** The field's onChangeText: a long paste is taken out of it. */
   const onFieldChange = useCallback(
     (next: string) => {
-      if (!take(readComposerChange(inputRef.current, next, selectionRef.current))) onChangeText(next);
+      if (!take(readComposerChange(inputRef.current, next, selectionRef.current), next)) onChangeText(next);
     },
     [inputRef, onChangeText, selectionRef, take],
   );
@@ -85,9 +89,10 @@ export function useComposerPaste({ input, onPasteAsFile, onNotice, hasAttachment
   /** The maths pad's Paste key. */
   const onPadPaste = useCallback(
     (text: string) => {
-      if (!take(readPastedText(text, inputRef.current))) insertText(text);
+      const after = pastedDraftRef.current?.(text).draft ?? inputRef.current + text;
+      if (!take(readPastedText(text, inputRef.current), after)) insertText(text);
     },
-    [inputRef, insertText, take],
+    [inputRef, insertText, pastedDraftRef, take],
   );
 
   return { onFieldChange, onPadPaste, tooLong: messageTooLong(input) };

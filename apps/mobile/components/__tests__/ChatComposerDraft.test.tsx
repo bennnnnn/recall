@@ -1,9 +1,11 @@
-import { Dimensions } from "react-native";
+import { Dimensions, Pressable } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { act, configure, fireEvent, render, within, waitFor } from "@testing-library/react-native";
 
 import { mathKeyboardRequests } from "@/features/chat/model/mathKeyboardRequest";
 import { ChatComposer } from "@/features/chat/components/ChatComposer";
+import { useComposerDraftApi } from "@/features/chat/context/ComposerDraftContext";
+import { SEND_ECHO_MS } from "@/features/chat/model/composerSendEcho";
 import { DraftHarness } from "./DraftHarness";
 
 // These tests drive the math preview, which is hidden from screen readers (the text
@@ -535,4 +537,76 @@ describe("ChatComposer at a larger text size", () => {
 
     expect(onInputFrameExtraChange).toHaveBeenLastCalledWith(12);
   });
+});
+
+/** The chat's clear of the open draft on a send (useChatSend), as the screen does it. */
+function SendClear() {
+  const { setInput } = useComposerDraftApi();
+  return <Pressable testID="send-clear" onPress={() => setInput("")} />;
+}
+
+// Review of #3154: the field's focus and the pad's keys end the send's echo filter; nothing
+// tested that wiring, and a pad key that was a whole word of the sent message vanished.
+describe("the first key after a send", () => {
+  let now: jest.SpyInstance<number, []>;
+  beforeEach(() => { now = jest.spyOn(Date, "now").mockReturnValue(50_000); });
+  afterEach(() => now.mockRestore());
+
+  const renderComposer = () =>
+    render(
+      <DraftHarness input="">
+        <SendClear />
+        <ChatComposer {...baseProps} />
+      </DraftHarness>,
+    );
+
+  it("keeps a letter typed once the field is focused again", async () => {
+    const view = await renderComposer();
+    const input = () => view.getByTestId("chat-composer-input");
+    await fireEvent.changeText(input(), "I mean it");
+    await fireEvent.press(view.getByTestId("send-clear"));
+    await fireEvent(input(), "focus");
+    now.mockReturnValue(50_000 + SEND_ECHO_MS / 2);
+    await fireEvent.changeText(input(), "I");
+    expect(input().props.value).toBe("I");
+  });
+
+  it("keeps a pad key pressed right after a send with the pad open", async () => {
+    const view = await renderComposer();
+    const input = () => view.getByTestId("chat-composer-input");
+    // The pad writes its maths as $…$: the key's draft is a whole word of the sent message.
+    await fireEvent.changeText(input(), "$1$ apple");
+    await openMathKeyboard();
+    await fireEvent.press(view.getByTestId("send-clear"));
+    now.mockReturnValue(50_000 + SEND_ECHO_MS / 2);
+    await fireEvent.press(view.getByTestId("math-key-digit-1"));
+    expect(input().props.value).toBe("$1$");
+  });
+});
+
+// Review of #3154: the measuring copy kept its last height through a clear, so the next
+// draft as tall as the last one measured nothing and fell back to the glyph estimate.
+it("measures the next draft afresh after a send, even at the last one's height", async () => {
+  const view = await render(
+    <DraftHarness input="">
+      <SendClear />
+      <ChatComposer {...baseProps} />
+    </DraftHarness>,
+  );
+  const input = () => view.getByTestId("chat-composer-input");
+  await fireEvent(input(), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 280, height: 24 } } });
+  const measure = (height: number) =>
+    fireEvent(view.getByTestId("composer-text-measure"), "layout", {
+      nativeEvent: { layout: { x: 0, y: 0, width: 280, height } },
+    });
+  // A short draft the measure says wraps to two lines (a wide glyph, say).
+  await fireEvent.changeText(input(), "Hi");
+  const oneLine = input().props.style;
+  await measure(48);
+  const twoLines = JSON.stringify(input().props.style);
+  expect(twoLines).not.toBe(JSON.stringify(oneLine));
+  await fireEvent.press(view.getByTestId("send-clear"));
+  await fireEvent.changeText(input(), "Yo");
+  await measure(48);
+  expect(JSON.stringify(input().props.style)).toBe(twoLines);
 });

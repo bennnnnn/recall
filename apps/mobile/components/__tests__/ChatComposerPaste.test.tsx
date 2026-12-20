@@ -138,6 +138,29 @@ describe("a draft longer than a message", () => {
 });
 
 describe("the maths pad's Paste key", () => {
+  // Review of #3154: the pad's Paste was measured as the whole draft plus the clipboard, so
+  // with an attachment held, pasting over a selected long draft was refused though the
+  // draft it makes (the selection replaced) fits a message.
+  it("measures a pad paste over a selection by the draft it makes, with an attachment held", async () => {
+    const Clipboard = jest.requireMock("expo-clipboard") as { getStringAsync: jest.Mock };
+    const pasted = "Summarize this chapter for me please. ".repeat(80).trim();
+    Clipboard.getStringAsync.mockResolvedValueOnce(pasted);
+    const draft = "d".repeat(MESSAGE_MAX_CHARS - 1_000);
+    const { getByLabelText, getByTestId } = await render(
+      <DraftHarness input={draft}>
+        <ChatComposer {...baseProps} pendingAttachment={{ uri: "file:///photo.jpg" } as never} />
+      </DraftHarness>,
+    );
+    await fireEvent(getByTestId("chat-composer-input"), "selectionChange", {
+      nativeEvent: { selection: { start: 0, end: draft.length } },
+    });
+    await act(async () => mathKeyboardRequests.emit());
+    await fireEvent.press(getByLabelText("chat.math_keyboard_paste"));
+    await act(async () => {});
+    expect(mockError).not.toHaveBeenCalled();
+    expect(getByTestId("chat-composer-input").props.value).toBe(pasted);
+  });
+
   it("hands a long clipboard over as a file, as the field does", async () => {
     const Clipboard = jest.requireMock("expo-clipboard") as { getStringAsync: jest.Mock };
     const pasted = "p".repeat(PASTE_ATTACH_MIN_CHARS + 1);
