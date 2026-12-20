@@ -123,6 +123,10 @@ class StreamContext:
     fallback_models: list[str] = field(default_factory=list)
     # Half-open models of the pool: each is tried once the turn claims its probe.
     probe_models: frozenset[str] = frozenset()
+    # Every half-open model of the pool, the one the user named too: none answers a STEM
+    # reply on its cheapest hosts, since its sample must come from the hosts its breaker
+    # goes by (``stream_health.StemHostsGate``).
+    half_open_models: frozenset[str] = frozenset()
     # Models whose breaker is open and inside its cool-down at the load: no lane moves onto
     # one. A half-open one is routed to like a healthy one, and the turn claims its probe
     # right before trying it (``probe_models``): one turn at a time tries it, and its sample
@@ -325,6 +329,7 @@ def stream_context_from_bundle(
         regenerate_backup=regenerate_backup,
         fallback_models=bundle.fallback_models,
         probe_models=bundle.half_open_models - {model} if model_named else bundle.half_open_models,
+        half_open_models=bundle.half_open_models,
         verified_subject=bundle.verified_subject,
         solver_unverified=bundle.solver_unverified,
         unverified_subject=bundle.unverified_subject,

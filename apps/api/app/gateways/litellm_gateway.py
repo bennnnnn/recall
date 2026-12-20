@@ -63,15 +63,14 @@ async def stream_chat_completion(
     require_tool: str | None = None,
     stem: bool = False,
     stem_hosts_open: Callable[[str], Awaitable[bool]] | None = None,
+    stem_hosts_rest: Callable[[str], Awaitable[None]] | None = None,
 ) -> AsyncIterator[str]:
     """Stream one reply, moving down ``fallback_aliases`` until a model answers. ``attempts``
-    records each model tried: which failed (before its text, or partway) and
-    how fast it started. ``on_thinking`` runs when one reasons before its text; ``may_try``
-    is asked before each but the last (False passes it by). ``tools`` go to a model that
-    takes them, its calls land on ``tool_calls`` (a call answers too), and it must call
-    ``require_tool`` when one is named. ``stem``: a STEM reply (``provider_call.STEM_HOSTS``),
-    whose cheapest hosts ``stem_hosts_open`` may close to a model (``_StemHosts.ask``).
-    """
+    records each model tried: whether it failed (before its text, or partway), how fast it
+    started. ``on_thinking`` runs when one reasons first; ``may_try`` is asked before each but
+    the last (False passes it by). ``tools`` go to a model that takes them, its calls land on
+    ``tool_calls`` (a call answers too); it must call ``require_tool`` if named. ``stem``: a
+    STEM reply, whose cheapest hosts ``stem_hosts_open`` closes and ``stem_hosts_rest`` rests."""
     if mock_llm.should_mock_llm(settings):
         logger.info("Using mock LLM stream for alias=%s", model_alias)
         if stream_meta is not None:
@@ -83,7 +82,8 @@ async def stream_chat_completion(
     aliases = [model_alias, *(fallback_aliases or [])]
     shape = prompt_shape(messages)
     last_error: ModelUnavailableError | None = None
-    plan, hosts = ThinkingPlan(settings, thinking), _StemHosts(stem, stem_hosts_open)
+    plan = ThinkingPlan(settings, thinking)
+    hosts = _StemHosts(stem, stem_hosts_open, stem_hosts_rest)
 
     for index, alias in enumerate(aliases):
         has_next = index < len(aliases) - 1
@@ -118,17 +118,17 @@ async def stream_chat_completion(
                 tool_calls=attempt_calls,
                 stem=attempt.stem_hosts,
             ):
-                for piece in lead.release(token):
+                if released := lead.release(token):
+                    await hosts.answered(alias)  # before the first word leaves
+                for piece in released:
                     yield piece
             if lead.started or attempt_calls:
-                _keep(attempt, tool_calls, attempt_calls, stream_meta)
+                await _keep(attempt, tool_calls, attempt_calls, stream_meta, hosts)
                 return
             raise _answered_nothing(alias, aliases[index + 1] if has_next else None, attempt, think)
         except ModelUnavailableError as exc:
             last_error = exc
-            attempt.end(failed=True, cause=exc.cause)
-            if exc.cause == CONTENT_FILTER:
-                _note_filtered(alias, started=lead.started, has_next=has_next)
+            await _attempt_failed(exc, attempt, hosts, started=lead.started, has_next=has_next)
             # Text already shown: a fallback would join two replies into one saved reply.
             if lead.started:
                 raise
@@ -197,10 +197,18 @@ class _StemHosts:
     question thought on without end would fail on any host, and hands on as it always does."""
 
     def __init__(
-        self, stem: bool, open_for: Callable[[str], Awaitable[bool]] | None = None
+        self,
+        stem: bool,
+        open_for: Callable[[str], Awaitable[bool]] | None = None,
+        rest: Callable[[str], Awaitable[None]] | None = None,
     ) -> None:
         self.stem = stem
         self.open_for = open_for
+        self.rest = rest
+        # Models whose cheapest hosts refused this reply's request (a 4xx): the pool is at
+        # fault only if the model's usual hosts then answer it (``answered``); a request any
+        # host refuses (too large, a schema) rests nothing.
+        self.unconfirmed: set[str] = set()
         self.given_up: set[str] = set()
         # Models whose cheapest hosts the caller closed to this call (``ask``).
         self.closed: set[str] = set()
@@ -219,6 +227,27 @@ class _StemHosts:
             return
         if not await self.open_for(alias):
             self.closed.add(alias)
+
+    async def failed(self, alias: str, cause: str | None) -> None:
+        """``alias`` failed on the cheapest hosts, before its text or after: they rest at once
+        (``rest``), so turns starting meanwhile skip them, but for a failure any host would
+        repeat (``_ANY_HOST_CAUSES``) and a refused request, which waits for the usual hosts'
+        answer."""
+        if cause in _ANY_HOST_CAUSES:
+            return
+        if cause == REQUEST_FAULT:
+            self.unconfirmed.add(alias)
+        elif self.rest is not None:
+            await self.rest(alias)
+
+    async def answered(self, alias: str) -> None:
+        """``alias`` answered on its usual hosts (its first text, or a tool call): a request
+        its cheapest hosts refused was no fault of the request's, so they rest, then and not
+        when the reply ends."""
+        if alias in self.unconfirmed:
+            self.unconfirmed.discard(alias)
+            if self.rest is not None:
+                await self.rest(alias)
 
     def wanted(self, alias: str, route: ChatModel) -> bool:
         """This attempt goes to the STEM hosts: a STEM reply, on a model priced there
@@ -313,14 +342,34 @@ def _hands_on(
     return _try_again(aliases, exc, attempt, settings, stream_meta, hosts)
 
 
-def _keep(
+async def _attempt_failed(
+    exc: ModelUnavailableError,
+    attempt: StreamAttempt,
+    hosts: "_StemHosts",
+    *,
+    started: bool,
+    has_next: bool,
+) -> None:
+    """Record a failed attempt: its cause, its STEM hosts' fault (``_StemHosts.failed``) and a
+    content filter's note."""
+    attempt.end(failed=True, cause=exc.cause)
+    if attempt.stem_hosts:
+        await hosts.failed(attempt.alias, exc.cause)
+    if exc.cause == CONTENT_FILTER:
+        _note_filtered(attempt.alias, started=started, has_next=has_next)
+
+
+async def _keep(
     attempt: StreamAttempt,
     tool_calls: list[dict[str, Any]] | None,
     attempt_calls: list[dict[str, Any]],
     stream_meta: dict[str, str] | None,
+    hosts: "_StemHosts",
 ) -> None:
     """The attempt answered: its calls are the reply's, and its model named. Its usage
-    joins the reply's as the attempt settles (``llm_spend.settle_stream_attempt``)."""
+    joins the reply's as the attempt settles (``llm_spend.settle_stream_attempt``). Its
+    model's cheapest hosts, which refused this request, rest (``_StemHosts.answered``)."""
+    await hosts.answered(attempt.alias)
     attempt.end(failed=False)
     if tool_calls is not None:
         tool_calls.extend(attempt_calls)

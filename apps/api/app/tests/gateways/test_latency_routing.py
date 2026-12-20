@@ -652,3 +652,66 @@ async def test_a_resting_backup_skips_its_stem_hosts_whatever_model_leads() -> N
     await _stem_call(provider, "free-chat", ["smart-chat"], stem_hosts_open=open_for)
     assert provider.sent == [(lead, "latency"), (deepseek, "latency")]
     assert asked == ["smart-chat"]
+
+
+class _Refused(Exception):
+    status_code = 400
+
+
+async def _rests_after(cheap: Exception, usual: Exception | None) -> tuple[list[str], list[str]]:
+    """The rests a one-model STEM reply asks for, as they come, and the reply's text: its
+    cheapest hosts fail with ``cheap``, then its usual hosts fail with ``usual`` or answer."""
+    rests: list[str] = []
+    seen_at_first_token: list[str] = []
+
+    async def rest(alias: str) -> None:
+        rests.append(alias)
+
+    async def completion(**kwargs):
+        if kwargs["extra_body"]["provider"].get("sort") == "price":
+            raise cheap
+        if usual is not None:
+            raise usual
+        return _one_chunk("ok")
+
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    tokens: list[str] = []
+    with patch("app.gateways.provider_call.acompletion", completion):
+        try:
+            async for token in litellm_gateway.stream_chat_completion(
+                settings=settings,
+                model_alias="smart-chat",
+                messages=[{"role": "user", "content": "Solve 2x + 5 = 17"}],
+                max_tokens=10,
+                fallback_aliases=[],
+                stem=True,
+                stem_hosts_rest=rest,
+            ):
+                if not tokens:
+                    seen_at_first_token.extend(rests)
+                tokens.append(token)
+        except ModelUnavailableError:
+            pass
+    return rests, seen_at_first_token
+
+
+@pytest.mark.asyncio
+async def test_a_stalled_stem_pool_rests_before_the_reply_ends() -> None:
+    """#3147 review: the rest was written once the whole reply had streamed from the usual
+    hosts (20 to 30 s), so every STEM turn starting meanwhile waited out the cap on the stalled
+    pool too. It rests the moment the pool fails, before the usual hosts' first word."""
+    rests, at_first_token = await _rests_after(_ServerDown("upstream error"), None)
+    assert rests == ["smart-chat"]
+    assert at_first_token == ["smart-chat"]
+
+
+@pytest.mark.asyncio
+async def test_a_refused_request_rests_the_pool_only_when_the_usual_hosts_answer_it() -> None:
+    """#3147 review: a 400 or 413 the request itself caused on the cheap hosts rested the pool
+    for every user's STEM turns for 3 minutes. A refusal rests it only when the model's usual
+    hosts then answer the same request (a 404 "No endpoints found" from the price filter);
+    when they refuse it too, the request was at fault and nothing rests."""
+    rests, at_first_token = await _rests_after(_Refused("no endpoints"), None)
+    assert rests == at_first_token == ["smart-chat"]  # at the usual hosts' first word
+    rests, _ = await _rests_after(_Refused("prompt too large"), _Refused("prompt too large"))
+    assert rests == []

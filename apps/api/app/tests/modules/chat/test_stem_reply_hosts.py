@@ -216,7 +216,8 @@ async def test_the_reply_call_gets_the_rest_gate_built_on_the_turns_probe(
 ) -> None:
     """Review of #3147: the gate tests built the gate by hand, so a reply call that dropped
     ``stem_hosts_open``, or a gate built without the turn's probe, failed nothing: the
-    3-minute rest would never apply and a claimed probe would go back to the cheap hosts."""
+    3-minute rest would never apply and a claimed probe would go back to the cheap hosts. The
+    gate also gets the turn's open and half-open models, and the call its rest."""
     from collections.abc import AsyncIterator
     from uuid import uuid4
 
@@ -226,19 +227,22 @@ async def test_the_reply_call_gets_the_rest_gate_built_on_the_turns_probe(
     from app.tests.fakes import isolated_settings, redis_mock
     from app.tests.modules.chat.chat_test_support import turn_deps
 
-    probe, gate = object(), object()
-    built: list[object] = []
+    async def rest(_alias: str) -> None:
+        return None
+
+    probe, gate = object(), SimpleNamespace(rest=rest)
+    built: list[tuple[object, object]] = []
     monkeypatch.setattr(stream_paths, "probe_gate", lambda *_a: probe)
 
-    def stem_hosts_gate(_redis: object, _health: object, may_try: object) -> object:
-        built.append(may_try)
+    def stem_hosts_gate(_redis: object, _health: object, may_try: object, recovering: object):
+        built.append((may_try, recovering))
         return gate
 
     monkeypatch.setattr(stream_paths, "stem_hosts_gate", stem_hosts_gate)
-    passed: list[tuple[object, object]] = []
+    passed: list[tuple[object, object, object]] = []
 
     async def stream_chat_completion(**kwargs: Any) -> AsyncIterator[str]:
-        passed.append((kwargs["may_try"], kwargs["stem_hosts_open"]))
+        passed.append((kwargs["may_try"], kwargs["stem_hosts_open"], kwargs["stem_hosts_rest"]))
         kwargs["stream_meta"]["model_alias"] = kwargs["model_alias"]
         yield "ok"
 
@@ -253,6 +257,8 @@ async def test_the_reply_call_gets_the_rest_gate_built_on_the_turns_probe(
         reserved_tokens=100,
         max_output_tokens=100,
     )
+    ctx.half_open_models = frozenset({"smart-chat"})
+    ctx.cooling_models = frozenset({"hy4-flash"})
     llm = SimpleNamespace(stream_chat_completion=stream_chat_completion)
     tokens = [
         token
@@ -269,5 +275,6 @@ async def test_the_reply_call_gets_the_rest_gate_built_on_the_turns_probe(
         )
     ]
     assert tokens == ["ok"]
-    assert built == [probe]
-    assert passed == [(probe, gate)]
+    # The gate closes the cheap hosts of every model whose breaker is not closed.
+    assert built == [(probe, frozenset({"smart-chat", "hy4-flash"}))]
+    assert passed == [(probe, gate, rest)]

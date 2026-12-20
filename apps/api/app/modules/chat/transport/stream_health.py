@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from redis.asyncio import Redis
@@ -19,9 +19,10 @@ from app.services.model_health import HealthSample
 
 logger = logging.getLogger(__name__)
 
-# A model whose STEM hosts (``provider_call.STEM_HOSTS``) failed a turn, before its text or
-# after, is asked on its usual hosts for a while: else each STEM turn (and each later call of
-# the same reply) waits out the first-reply cap on a stalled pool first (review of #3147).
+# A model whose STEM hosts (``provider_call.STEM_HOSTS``) were at fault in a turn, before its
+# text or after, is asked on its usual hosts for a while: else each STEM turn (and each later
+# call of the same reply) waits out the first-reply cap on a stalled pool first (review of
+# #3147). The rest starts when the gateway sees the fault, not when that reply ends.
 STEM_HOSTS_REST_SECONDS = 180
 _STEM_HOSTS_RESTING = "stem_hosts:resting:{alias}"
 
@@ -48,8 +49,9 @@ def health_samples(attempts: Sequence[StreamAttempt], end: StreamEnd) -> list[He
     4xx: too large, a policy) says nothing about the model, nor does a Stop, nor any
     try on a STEM reply's cheapest hosts, failed or answered (``StreamAttempt.model_failed``):
     routing and the breaker go by the model's usual hosts, which that try never asked. A
-    failure there rests those hosts instead (``ReplyHealth.record``), and a recovering
-    model's probe is never answered there (``stem_hosts_gate``).
+    failure there rests those hosts instead (``StemHostsGate.rest``, the moment the gateway
+    sees it), and a model whose breaker is not closed never answers there
+    (``StemHostsGate``).
 
     A model call that reports no tries (the mock model, a test double) counts as
     one try by the turn's model.
@@ -131,37 +133,53 @@ class ReplyHealth:
         )
         if samples := health_samples(self.attempts, end):
             await model_health_service.record_samples(redis, samples)
-        for alias in {a.alias for a in self.attempts if a.stem_hosts_failed}:
+
+
+@dataclass
+class StemHostsGate:
+    """Whether a STEM reply's call may ask ``alias``'s cheapest hosts (call it): not for a
+    model whose breaker is open or half-open (``recovering``: its next sample, the one that
+    closes or keeps the breaker, must come from the usual hosts it goes by, claimed probe or
+    not), not once they failed this reply (its next call, a tool round or a repair, goes to
+    the usual hosts at once), nor while they rest after failing another turn
+    (``STEM_HOSTS_REST_SECONDS``). Each model is asked about on its own. Redis down asks them,
+    as before. ``rest`` starts a model's rest the moment the gateway finds its cheapest hosts
+    at fault (``litellm_gateway._StemHosts``), not when the reply ends."""
+
+    redis: Redis
+    health: ReplyHealth
+    probes: ProbeGate | None = None
+    recovering: frozenset[str] = frozenset()
+    _resting: dict[str, bool] = field(default_factory=dict)
+
+    async def __call__(self, alias: str) -> bool:
+        if alias in self.recovering or (self.probes is not None and self.probes.holds(alias)):
+            return False
+        if any(a.alias == alias and a.stem_hosts_failed for a in self.health.attempts):
+            return False
+        if alias not in self._resting:
             try:
                 key = _STEM_HOSTS_RESTING.format(alias=alias)
-                await redis.set(key, "1", ex=STEM_HOSTS_REST_SECONDS)
+                self._resting[alias] = bool(await self.redis.exists(key))
             except REDIS_FAILURES:
-                logger.debug("STEM hosts rest not recorded", exc_info=True)
+                logger.debug("STEM hosts rest not read", exc_info=True)
+                self._resting[alias] = False
+        return not self._resting[alias]
+
+    async def rest(self, alias: str) -> None:
+        self._resting[alias] = True
+        try:
+            key = _STEM_HOSTS_RESTING.format(alias=alias)
+            await self.redis.set(key, "1", ex=STEM_HOSTS_REST_SECONDS)
+        except REDIS_FAILURES:
+            logger.debug("STEM hosts rest not recorded", exc_info=True)
 
 
 def stem_hosts_gate(
-    redis: Redis, health: ReplyHealth, probes: ProbeGate | None = None
-) -> Callable[[str], Awaitable[bool]]:
-    """Whether a STEM reply's call may ask ``alias``'s cheapest hosts: not while this turn
-    holds its probe (the probe's sample must come from the usual hosts the breaker goes by),
-    not once they failed this reply (its next call, a tool round or a repair, goes to the
-    usual hosts at once), nor while they rest after failing another turn
-    (``STEM_HOSTS_REST_SECONDS``). Each model is asked about on its own. Redis down asks them,
-    as before."""
-    resting: dict[str, bool] = {}
-
-    async def open_for(alias: str) -> bool:
-        if probes is not None and probes.holds(alias):
-            return False
-        if any(a.alias == alias and a.stem_hosts_failed for a in health.attempts):
-            return False
-        if alias not in resting:
-            try:
-                key = _STEM_HOSTS_RESTING.format(alias=alias)
-                resting[alias] = bool(await redis.exists(key))
-            except REDIS_FAILURES:
-                logger.debug("STEM hosts rest not read", exc_info=True)
-                resting[alias] = False
-        return not resting[alias]
-
-    return open_for
+    redis: Redis,
+    health: ReplyHealth,
+    probes: ProbeGate | None = None,
+    recovering: frozenset[str] = frozenset(),
+) -> StemHostsGate:
+    """The reply's gate over its models' cheapest hosts (``StemHostsGate``)."""
+    return StemHostsGate(redis, health, probes, recovering)

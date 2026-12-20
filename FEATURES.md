@@ -986,8 +986,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   rate limits, dropped connections, empty replies and first-reply caps count; a request the
   provider refused (4xx) does not, nor does any STEM reply's try on the cheapest hosts,
   failed (before its text or after) or answered: it says nothing of the hosts chat uses, and a
-  failure there rests those hosts instead; a recovering model's probe is always tried on its
-  usual hosts (docs/PRODUCTION.md, "Which host answers"). All models, the photo lanes included, are read in one
+  failure there rests those hosts instead when they are at fault; a model whose breaker is
+  open or half-open always answers on its usual hosts (docs/PRODUCTION.md, "Which host
+  answers"). All models, the photo lanes included, are read in one
   round trip per turn. An open model is skipped by Auto, fallbacks and the photo lane; after
   a 30 s cool-down a turn about to try it claims its one probe first, so only a turn that
   tries it uses the probe up. `GET /models` exposes `healthy`, `latency_p50_ms`, and sample

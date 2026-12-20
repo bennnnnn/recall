@@ -363,25 +363,19 @@ def test_a_model_the_user_named_runs_without_a_probe() -> None:
     assert routed.probe_models == {"smart-chat", "hy4-flash"}
     # A backup is still the turn's choice: it claims its probe when reached.
     assert named.probe_models == {"hy4-flash"}
+    # The named model claims no probe, yet still answers a STEM reply on its usual hosts.
+    assert named.half_open_models == routed.half_open_models == {"smart-chat", "hy4-flash"}
 
 
 @pytest.mark.parametrize("cause", ["timeout", "server", "request"])
-@pytest.mark.asyncio
-async def test_a_failure_on_the_stem_hosts_rests_them_and_leaves_no_sample(cause: str) -> None:
+def test_a_failure_on_the_stem_hosts_leaves_no_sample(cause: str) -> None:
     """#3147 review: a cheap host that dropped a reply after its text was a failure sample in
     DeepSeek's breaker, which chat shares, while each success there counted nothing: enough
-    STEM traffic opened the breaker though the usual hosts never failed. Neither counts; the
-    failure rests the cheap hosts."""
-    from app.modules.chat.transport.stream_health import ReplyHealth
-
+    STEM traffic opened the breaker though the usual hosts never failed. Neither counts (the
+    gateway rests the cheap hosts instead, ``StemHostsGate.rest``)."""
     cheap = StreamAttempt("smart-chat", stem_hosts=True, first_delta_ms=200)
     cheap.end(failed=True, cause=cause)
     assert health_samples([cheap], _end(model="smart-chat", failed=True)) == []
-    redis = fakeredis.aioredis.FakeRedis()
-    health = ReplyHealth()
-    health.attempts.append(cheap)
-    await health.record(redis, "smart-chat", stopped=False)
-    assert await redis.exists("stem_hosts:resting:smart-chat")
 
 
 @pytest.mark.asyncio
@@ -425,12 +419,32 @@ async def test_a_failed_stem_pool_rests_for_this_reply_and_later_turns() -> None
     health.attempts.append(failed)
     assert await gate("smart-chat") is False  # this reply's next call
     assert await gate("qwen-4") is True  # another model's pool did not fail
-    await health.record(redis, "smart-chat", stopped=False)
+    await gate.rest("smart-chat")
     ttl = await redis.ttl("stem_hosts:resting:smart-chat")
     assert 0 < ttl <= STEM_HOSTS_REST_SECONDS
     later = stem_hosts_gate(redis, ReplyHealth())
     assert await later("smart-chat") is False  # a later turn
     assert await later("qwen-4") is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("half_open", "cooling"), [({"smart-chat"}, set()), (set(), {"smart-chat"})]
+)
+@pytest.mark.asyncio
+async def test_a_model_whose_breaker_is_not_closed_answers_on_its_usual_hosts(
+    half_open: set[str], cooling: set[str]
+) -> None:
+    """#3147 review: a half-open model in a reply's last slot is tried with no probe claimed
+    (``may_try`` asks only before a model with one after it), so on the cheap hosts its try
+    left no sample and the breaker stayed half-open. A model whose breaker is open or
+    half-open, claimed or not, the user's named model included, answers on its usual hosts."""
+    from app.modules.chat.transport.stream_health import ReplyHealth, stem_hosts_gate
+
+    redis = fakeredis.aioredis.FakeRedis()
+    gate = stem_hosts_gate(redis, ReplyHealth(), None, frozenset(half_open | cooling))
+    assert await gate("smart-chat") is False
+    assert await gate("qwen-4") is True
 
 
 @pytest.mark.asyncio
@@ -442,3 +456,5 @@ async def test_the_stem_pool_is_asked_when_redis_is_down() -> None:
     redis = redis_mock()
     redis.exists.side_effect = RedisConnectionError("down")
     assert await stem_hosts_gate(redis, ReplyHealth())("smart-chat") is True
+    redis.set.side_effect = RedisConnectionError("down")
+    await stem_hosts_gate(redis, ReplyHealth()).rest("smart-chat")  # a rest never fails a turn

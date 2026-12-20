@@ -246,6 +246,7 @@ class ChatModel(Protocol):
         require_tool: str | None = ...,
         stem: bool = ...,
         stem_hosts_open: Callable[[str], Awaitable[bool]] | None = ...,
+        stem_hosts_rest: Callable[[str], Awaitable[None]] | None = ...,
     ) -> AsyncIterator[str]: ...
 
 

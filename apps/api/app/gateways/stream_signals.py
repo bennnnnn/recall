@@ -184,7 +184,7 @@ class StreamAttempt:
     text_chars: int = 0
     # It ran on a STEM reply's cheapest hosts (``provider_call.STEM_HOSTS``), not the model's
     # usual ones that chat and routing use: it says nothing of the model's health either way
-    # (``model_failed``); a failure there rests those hosts instead (``stem_hosts_failed``).
+    # (``model_failed``); a failure there closes those hosts instead (``stem_hosts_failed``).
     stem_hosts: bool = False
     _started: float = field(default_factory=time.monotonic, init=False, repr=False)
 
@@ -204,7 +204,8 @@ class StreamAttempt:
     def stem_hosts_failed(self) -> bool:
         """It failed on a STEM reply's cheapest hosts, before its text or after, and not over a
         content filter or a question thought on without end (any host would repeat those):
-        those hosts rest for the model (``stream_health.STEM_HOSTS_REST_SECONDS``)."""
+        the reply's later calls ask the model's usual hosts. Whether the pool rests for other
+        turns too is the gateway's call (``litellm_gateway._StemHosts.failed``)."""
         return self.stem_hosts and self.failed and self.cause not in (THOUGHT_OUT, CONTENT_FILTER)
 
     def delta(self) -> None:
