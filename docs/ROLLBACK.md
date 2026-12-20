@@ -286,12 +286,16 @@ A bad native release must be replaced through App Store Connect and Play Console
 5. Submit an expedited review only when user impact justifies it.
 6. Once the fixed version is live in both stores, and only if the bad one must not be
    used at all (it corrupts data, or the API can no longer serve it), set
-   `MIN_APP_VERSION` (Fly secret) to the fixed version, e.g. `1.4.1`. Every call from an
+   `MIN_APP_VERSION` (Fly secret) to the fixed version, e.g. `1.4.1`. The gate compares
+   the release, never the build number (iOS and Android count builds apart, and EAS
+   raises only those): the fix must ship with a higher `version` in
+   `apps/mobile/app.json`, and both store listings must show it before you set the
+   secret, or every phone, the fixed ones included, is told to update. Every call from an
    older build gets 426 `update_required`, and the phone shows only "Update Raylem" with
    a link to its store (`SHARE_APP_STORE_URL` / `SHARE_PLAY_STORE_URL`; production boot
-   refuses the setting without both). Health routes and calls naming no version are
-   still served. Remove the secret to serve every version again. Builds from before the
-   update screen existed show the 426 as an ordinary error.
+   refuses the setting without both). Health routes, sign-out and calls naming no
+   version are still served. Remove the secret to serve every version again. Builds
+   from before the update screen existed show the 426 as an ordinary error.
 
 Never rotate `JWT_SECRET` as a rollback shortcut; rotation signs every user out. Never
 force a database downgrade solely to match a mobile version.

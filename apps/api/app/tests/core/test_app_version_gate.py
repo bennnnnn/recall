@@ -46,6 +46,7 @@ def _client(minimum: str) -> TestClient:
         routes=[
             Route("/chats", _served),
             Route("/health/dependencies", _served),
+            Route("/auth/logout", _served, methods=["POST"]),
             WebSocketRoute("/ws/chat", _socket),
         ]
     )
@@ -113,6 +114,13 @@ def test_health_routes_are_served_to_an_old_build() -> None:
     assert response.status_code == 200
 
 
+def test_an_old_builds_sign_out_still_revokes_its_session() -> None:
+    """A sign-out owed from before the minimum rose must still end the session, or the
+    account's pushes keep reaching a phone it left (lib/auth/pendingLogout.ts)."""
+    response = _client("1.4.0").post("/auth/logout", headers={APP_VERSION_HEADER: "1.0.0"})
+    assert response.status_code == 200
+
+
 def test_off_by_default_every_version_is_served() -> None:
     assert Settings.model_fields["min_app_version"].default == ""
     response = _client("").get("/chats", headers={APP_VERSION_HEADER: "0.0.1"})
@@ -120,6 +128,7 @@ def test_off_by_default_every_version_is_served() -> None:
 
 
 def test_an_old_builds_socket_is_closed_before_it_opens() -> None:
+    # The test client shows the close code; a real server answers the handshake 403.
     client = _client("1.4.0")
     with pytest.raises(WebSocketDisconnect) as refused:
         with client.websocket_connect("/ws/chat?app_version=1.3.0"):

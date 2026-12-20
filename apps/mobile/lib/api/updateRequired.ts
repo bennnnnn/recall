@@ -5,12 +5,14 @@
  * (apps/api/app/core/app_version_gate.py). Every call to the API hands such an answer here
  * (lib/api/client.ts), and the root layout then shows only "Update Raylem" with this
  * phone's store link (components/UpdateRequired.tsx): nothing else this build does can work.
- * It lasts until the app is closed; the next launch asks again.
+ * It lasts until the app is closed; the next launch asks again. A native transfer (a download
+ * straight to disk) hands back only its status: the next call shows the screen.
  */
 import { readErrorBody } from "@/lib/api/errorBody";
 import { createValueStore } from "@/lib/listenerSet";
+import { reportFailure } from "@/lib/sentry";
 
-export const UPDATE_REQUIRED_STATUS = 426;
+const UPDATE_REQUIRED_STATUS = 426;
 export const UPDATE_REQUIRED_CODE = "update_required";
 
 /** Each store's listing, as the refusal names it; null when it names none. */
@@ -37,8 +39,9 @@ export async function readUpdateRequired(response: Response): Promise<void> {
   if (response.status !== UPDATE_REQUIRED_STATUS) return;
   try {
     noteUpdateRequired(await response.clone().text());
-  } catch {
-    /* an unreadable body is an ordinary refusal */
+  } catch (error) {
+    // The caller still gets its refusal; the next call shows the screen.
+    reportFailure("update_required", error);
   }
 }
 
@@ -46,4 +49,4 @@ export async function readUpdateRequired(response: Response): Promise<void> {
 export const updateRequiredLinks = required.get;
 export const subscribeUpdateRequired = required.subscribe;
 /** Tests: back to a build the API serves. */
-export const resetUpdateRequired = required.reset;
+export const resetUpdateRequiredForTest = required.reset;

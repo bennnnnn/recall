@@ -1,9 +1,11 @@
 import Constants from "expo-constants";
 
 /**
- * Which app this is, for About and support reports: the version, the native build (the
- * binary's own CFBundleVersion or versionCode; none in Expo Go) and the over-the-air
- * update it runs (none when it runs the update built into the binary).
+ * Which app this is, for About, support reports and the API (which refuses a version below
+ * its MIN_APP_VERSION, apps/api/app/core/app_version_gate.py): the binary's own version and
+ * build (CFBundleShortVersionString and CFBundleVersion, or versionName and versionCode;
+ * no build in Expo Go) and the over-the-air update it runs (none when it runs the update
+ * built into the binary).
  */
 type AppVersion = { version: string; build: string | null; update: string | null };
 
@@ -13,28 +15,47 @@ type UpdatesModule = {
   channel: string | null;
 };
 
-/** expo-updates when this binary has its native module (a dev client may not). */
-function loadUpdates(): UpdatesModule | null {
+type ApplicationModule = {
+  nativeApplicationVersion: string | null;
+  nativeBuildVersion: string | null;
+};
+
+/** A package with native code, once this binary has its native module (`nativeName`): an
+ * older dev client may not, and plain tests have none. */
+function optionalNative<T>(nativeName: string, load: () => T): T | null {
   try {
     const { requireOptionalNativeModule } =
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy: plain tests and old dev clients
       require("expo-modules-core") as typeof import("expo-modules-core");
-    if (!requireOptionalNativeModule("ExpoUpdates")) return null;
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- only once its native module is in this build
-    return require("expo-updates") as UpdatesModule;
+    return requireOptionalNativeModule(nativeName) ? load() : null;
   } catch {
     return null;
   }
 }
 
+function loadApplication(): ApplicationModule | null {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- only once its native module is in this build
+  return optionalNative("ExpoApplication", () => require("expo-application") as ApplicationModule);
+}
+
+function loadUpdates(): UpdatesModule | null {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- only once its native module is in this build
+  return optionalNative("ExpoUpdates", () => require("expo-updates") as UpdatesModule);
+}
+
 export function appVersion(): AppVersion {
+  // The binary's own, read from it: `expoConfig` is the config an over-the-air update was
+  // published from, which may name another release than the one installed. Expo Go's own
+  // are Expo Go's, so there the project's config names the version.
+  const binary = Constants.appOwnership === "expo" ? null : loadApplication();
   const ios = Constants.platform?.ios?.buildNumber ?? null;
   const androidCode = (Constants.platform?.android as { versionCode?: number | null } | undefined)?.versionCode;
   const updates = loadUpdates();
   const updateId = updates && !updates.isEmbeddedLaunch ? updates.updateId : null;
   return {
-    version: Constants.expoConfig?.version ?? "1.0.0",
-    build: ios || (androidCode != null ? String(androidCode) : null),
+    version: binary?.nativeApplicationVersion || Constants.expoConfig?.version || "1.0.0",
+    build:
+      binary?.nativeBuildVersion || ios || (androidCode != null ? String(androidCode) : null),
     // The first block of the id is enough to find the update on EAS.
     update: updateId ? updateId.split("-")[0] : null,
   };

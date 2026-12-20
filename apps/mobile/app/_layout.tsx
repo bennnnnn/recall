@@ -98,8 +98,8 @@ function ServedApp({ fontsReady }: { fontsReady: boolean }) {
 
 export default function RootLayout() {
   const fontsReady = useLaunchFonts();
-  // The API no longer serves this build: only "Update Raylem", and nothing behind it asks
-  // the API again (lib/api/updateRequired.ts).
+  // The API no longer serves this build: only "Update Raylem", every screen and provider
+  // gone (lib/api/updateRequired.ts).
   const updateLinks = useUpdateRequired();
 
   // Dates follow the phone's zone and 12/24-hour setting as they change.

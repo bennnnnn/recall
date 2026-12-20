@@ -24,7 +24,7 @@ export function storeLinkFor(links: StoreLinks, os: typeof Platform.OS): string 
 }
 
 function openStore(url: string): void {
-  Linking.openURL(url).catch((error: unknown) => reportFailure("update_store_link", error));
+  Linking.openURL(url).catch((error: unknown) => reportFailure("update_required", error));
 }
 
 /**

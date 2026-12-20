@@ -5,15 +5,18 @@
  */
 import fixture from "../../../../../docs/fixtures/error_codes.json";
 import { ApiRequestError, fetchWithTimeout, request } from "@/lib/api/client";
+import { reportFailure } from "@/lib/sentry";
 import {
   noteUpdateRequired,
-  resetUpdateRequired,
+  readUpdateRequired,
+  resetUpdateRequiredForTest,
   subscribeUpdateRequired,
   UPDATE_REQUIRED_CODE,
   updateRequiredLinks,
 } from "@/lib/api/updateRequired";
 
 jest.mock("@/lib/config", () => ({ getApiUrl: () => "http://test.local" }));
+jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn(), noteApiFailure: jest.fn() }));
 jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => 0,
   requireTokenSession: () => {},
@@ -32,7 +35,7 @@ function answering(status: number, body: string): void {
 /** The body is read off the caller's path: let it land. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-afterEach(() => resetUpdateRequired());
+afterEach(() => resetUpdateRequiredForTest());
 
 it("keeps the store links the API's refusal carries", () => {
   expect(refusal.status).toBe(426);
@@ -91,4 +94,15 @@ it("any other answer shows nothing", async () => {
   await request("/chats", "token").catch(() => undefined);
   await settle();
   expect(updateRequiredLinks()).toBeNull();
+});
+
+it("reports a refusal it could not read, and shows nothing", async () => {
+  const unreadable = new Error("body already read");
+  const response = {
+    status: 426,
+    clone: () => ({ text: () => Promise.reject(unreadable) }),
+  } as unknown as Response;
+  await readUpdateRequired(response);
+  expect(updateRequiredLinks()).toBeNull();
+  expect(reportFailure).toHaveBeenCalledWith("update_required", unreadable);
 });

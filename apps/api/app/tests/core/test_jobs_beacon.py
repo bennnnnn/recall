@@ -43,6 +43,23 @@ async def test_the_jobs_loop_writes_the_beacon_before_it_reads(fake_redis: Any) 
     assert 0 < await fake_redis.ttl(beacon.BEACON_KEY) <= beacon.BEACON_STALE_S
 
 
+@pytest.mark.parametrize(("interval", "writes"), [(3_600.0, 1), (0.0, 3)])
+async def test_the_jobs_loop_writes_the_beacon_once_per_interval(
+    fake_redis: Any, interval: float, writes: int
+) -> None:
+    """Three passes of the loop: one beacon inside an interval, one a pass past it."""
+    reads = AsyncMock(side_effect=[[], [], asyncio.CancelledError()])
+    with (
+        patch.object(worker, "get_jobs_redis_client", return_value=fake_redis),
+        patch.object(worker, "BEACON_INTERVAL_S", interval),
+        patch.object(worker, "write_beacon", AsyncMock()) as write,
+        patch.object(fake_redis, "xreadgroup", reads),
+        pytest.raises(asyncio.CancelledError),
+    ):
+        await worker._worker_loop(Settings())
+    assert write.await_count == writes
+
+
 async def test_a_failed_beacon_write_never_reaches_the_loop() -> None:
     redis = redis_mock()
     redis.set.side_effect = ConnectionError("redis down")
@@ -68,6 +85,26 @@ async def test_jobs_problem_reads_the_beacon_then_the_oldest_waiting_job(
     if waited_s is not None:
         await _old_undelivered_job(fake_redis, waited_s)
     assert await beacon.jobs_problem(fake_redis, _NOW) == problem
+
+
+async def test_the_waiting_age_reads_one_entry_however_long_the_backlog(fake_redis: Any) -> None:
+    """Counting the backlog may read every waiting entry (Redis without a lag field):
+    the health probe needs only the oldest, or a long backlog would time it out."""
+    await fake_redis.set(beacon.BEACON_KEY, str(_NOW - 10))
+    await _old_undelivered_job(fake_redis, BACKLOG_AGE_ALERT_S + 60)
+    for i in range(50):
+        await fake_redis.xadd(jobs.JOBS_STREAM, {"type": "topic", "i": str(i)})
+    real_xrange, real_groups = fake_redis.xrange, fake_redis.xinfo_groups
+
+    async def groups_without_lag(*args: Any) -> list[dict[str, Any]]:
+        return [{k: v for k, v in g.items() if k != "lag"} for g in await real_groups(*args)]
+
+    with (
+        patch.object(fake_redis, "xinfo_groups", side_effect=groups_without_lag),
+        patch.object(fake_redis, "xrange", side_effect=real_xrange) as xrange,
+    ):
+        assert await beacon.jobs_problem(fake_redis, _NOW) == "jobs_waiting"
+    assert [call.kwargs.get("count") for call in xrange.call_args_list] == [1]
 
 
 async def test_a_job_a_worker_took_is_no_waiting_job(fake_redis: Any) -> None:

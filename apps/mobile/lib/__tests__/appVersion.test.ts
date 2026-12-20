@@ -1,13 +1,32 @@
-const mockConstants: { expoConfig?: { version?: string }; platform?: Record<string, unknown> } = {};
+const mockConstants: {
+  expoConfig?: { version?: string };
+  platform?: Record<string, unknown>;
+  appOwnership?: string;
+} = {};
 // One object the mocks read when called, so every load sees the current test's value.
 const mockState: {
   updates: { updateId: string | null; isEmbeddedLaunch: boolean; channel?: string | null } | null;
-} = { updates: null };
+  application: { nativeApplicationVersion: string | null; nativeBuildVersion: string | null } | null;
+} = { updates: null, application: null };
 
 jest.mock("expo-constants", () => ({ __esModule: true, default: mockConstants }));
 jest.mock("expo-modules-core", () => ({
-  requireOptionalNativeModule: (name: string) => (name === "ExpoUpdates" && mockState.updates ? {} : null),
+  requireOptionalNativeModule: (name: string) =>
+    (name === "ExpoUpdates" && mockState.updates) || (name === "ExpoApplication" && mockState.application)
+      ? {}
+      : null,
 }));
+jest.mock(
+  "expo-application",
+  () => ({
+    get nativeApplicationVersion() {
+      return mockState.application?.nativeApplicationVersion ?? null;
+    },
+    get nativeBuildVersion() {
+      return mockState.application?.nativeBuildVersion ?? null;
+    },
+  }),
+);
 jest.mock(
   "expo-updates",
   () => ({
@@ -35,7 +54,23 @@ function load() {
 beforeEach(() => {
   mockConstants.expoConfig = { version: "1.4.0" };
   mockConstants.platform = undefined;
+  mockConstants.appOwnership = undefined;
   mockState.updates = null;
+  mockState.application = null;
+});
+
+it("names the installed binary's version, not the one an over-the-air update was published from", () => {
+  // An update published from a 1.4.0 tree runs on a 1.5.0 binary: the API gates on 1.5.0.
+  mockState.application = { nativeApplicationVersion: "1.5.0", nativeBuildVersion: "51" };
+  mockState.updates = { updateId: "ab12cd34-0000-4000-8000-000000000000", isEmbeddedLaunch: false };
+  mockConstants.platform = { ios: { buildNumber: "42" } };
+  expect(load().appVersion()).toMatchObject({ version: "1.5.0", build: "51" });
+});
+
+it("reads the project's config in Expo Go, whose own version is Expo Go's", () => {
+  mockState.application = { nativeApplicationVersion: "2.33.0", nativeBuildVersion: "300" };
+  mockConstants.appOwnership = "expo";
+  expect(load().appVersion()).toMatchObject({ version: "1.4.0", build: null });
 });
 
 it("shows the binary's own build number next to the version", () => {

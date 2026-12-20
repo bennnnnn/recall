@@ -39,7 +39,7 @@ it("reports a store that would not open", async () => {
   await render(<UpdateRequired links={links} />);
   fireEvent.press(screen.getByText("update_required.action"));
   await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(reportFailure).toHaveBeenCalledWith("update_store_link", failure);
+  expect(reportFailure).toHaveBeenCalledWith("update_required", failure);
 });
 
 it("shows no button when the refusal named no store page", async () => {

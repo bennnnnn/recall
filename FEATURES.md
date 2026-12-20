@@ -1495,7 +1495,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   locked-down CORS.
 - ✅ **Ops** — `/health` liveness + `/health/ready` (Postgres; Redis reported as
   `ok`/`degraded` without draining the fleet) + `/health/dependencies` (503 when
-  Postgres or Redis is down, kept 5 s per process; the phone's connection check),
+  Postgres or Redis is down, kept 5 s per process; the phone's connection check) +
+  `/health/worker` (503 when no jobs loop wrote its Redis beacon for 3 minutes or a job
+  waited 10; what the outside monitor pages on),
   graceful shutdown, DB connection pooling.
 - ✅ **Quality** — CI (Postgres + Redis services, ruff, mypy, pytest with coverage gate).
 - ✅ **Background jobs** — title / memory / compression are enqueued to a **durable Redis Stream**
