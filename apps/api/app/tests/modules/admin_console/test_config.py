@@ -85,3 +85,25 @@ def test_settings_come_from_admin_variables(monkeypatch: pytest.MonkeyPatch) -> 
 
     assert settings.database_url == "postgresql://reader@h/db"
     assert settings.write_database_url == ""
+
+
+async def test_the_pages_read_through_the_read_only_sessions_of_the_read_url() -> None:
+    """Review of #3148: the app's tests hand it a plain session, so this is what holds the
+    read side to ``read_session_of`` over the read URL's engine, and the write to its own."""
+    from app.modules.admin_console import database
+
+    settings = AdminConsoleSettings(
+        database_url="postgresql://reader@db.invalid/raylem",
+        write_database_url="postgresql://writer@db.invalid/raylem",
+    )
+    with (
+        patch.object(database, "read_session_of", return_value="read") as read_of,
+        patch.object(database, "write_session_of", return_value="write") as write_of,
+    ):
+        sources = database.open_sources(settings)
+    try:
+        assert (sources.read, sources.write) == ("read", "write")
+        assert read_of.call_args.args[0].url.username == "reader"
+        assert write_of.call_args.args[0].url.username == "writer"
+    finally:
+        await sources.close()

@@ -156,7 +156,8 @@ def overview_page(
 ) -> str:
     body = (
         '<p class="note">Chat cost is <code>usage_daily.est_cost_usd</code>: chat turns only; '
-        "background calls, images and voice are on the Redis spend counter.</p>"
+        "background calls, images and voice are on the Redis spend counter. Every figure "
+        "counts the rows there are now: a deleted chat or account leaves its past days.</p>"
         f"<h2>Last {len(days)} days</h2>{_days_table(days)}"
         f"<h2>Top spenders today</h2>{_spenders_table(today_spenders)}"
         f"<h2>Top spenders, last {len(days)} days</h2>{_spenders_table(window_spenders)}"
