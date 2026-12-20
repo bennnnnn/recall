@@ -3,7 +3,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { useAuthToken } from "@/contexts/AuthContext";
-import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
+import { type ActionFeedbackApi, useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { api, type AttachmentListItem } from "@/lib/api";
 import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
@@ -29,9 +29,18 @@ import { queueComposerAttachment } from "@/features/attachments/model/pendingCom
 import { pendingFromLibraryItem } from "@/features/attachments/model/pendingFromLibraryItem";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { shareOneAtATime } from "@/lib/share/file";
-import { libraryActionMessage } from "@/features/attachments/model/attachmentErrors";
+import { libraryFailureMessage } from "@/features/attachments/model/attachmentErrors";
 import { confirmDialog } from "@/ui/overlay/dialogs";
 import { useLatestRef } from "@/lib/latestRef";
+import { useLatestAttemptBy } from "@/hooks/useLatestAttempt";
+import type { Translate } from "@/lib/i18n/translate";
+
+/** Words a Library action's failure and shows it unless ``wanted()`` says it no longer
+ * applies; worded after the caller frees its busy state, as the connection check takes
+ * seconds (`noAnswerKey`), so a retry may have begun or done the job meanwhile. */
+function reportLibraryFailure(error: unknown, fallbackKey: string, t: Translate, feedback: ActionFeedbackApi | null, wanted: () => boolean) {
+  void libraryFailureMessage(error, fallbackKey, t).then((message) => wanted() && reportRecoverableError(feedback, message));
+}
 
 export function useGalleryLibrary(
   items: AttachmentListItem[],
@@ -56,6 +65,8 @@ export function useGalleryLibrary(
   const itemsRef = useLatestRef(items);
   const layoutEditedRef = useRef(false);
   const viewRef = useRef({ focused: true, version: 0 });
+  // The latest attempt of each action ("share", app-wide like the share itself) or item's delete.
+  const beginAttempt = useLatestAttemptBy();
   useFocusEffect(useCallback(() => {
     viewRef.current.focused = true;
     return () => { viewRef.current.focused = false; viewRef.current.version++; };
@@ -71,9 +82,7 @@ export function useGalleryLibrary(
 
   useEffect(() => {
     let cancelled = false;
-    void getGalleryLayout().then((saved) => {
-      if (!cancelled && !layoutEditedRef.current) setLayoutState(saved);
-    });
+    void getGalleryLayout().then((saved) => { if (!cancelled && !layoutEditedRef.current) setLayoutState(saved); });
     return () => { cancelled = true; };
   }, []);
 
@@ -94,10 +103,9 @@ export function useGalleryLibrary(
     async (item: AttachmentListItem) => {
       const version = viewRef.current.version;
       if (!token || !isCurrent(version)) return;
-      const uri = resolveAttachmentUri({
-        attachmentId: item.id,
-        path: item.download_url,
-      });
+      // A share refused while another downloads never began: it is no attempt.
+      let isLatest = () => true;
+      const uri = resolveAttachmentUri({ attachmentId: item.id, path: item.download_url });
       if (!uri) {
         reportRecoverableError(feedback, t("common.share_failed"));
         return;
@@ -105,6 +113,7 @@ export function useGalleryLibrary(
       try {
         // One share at a time, app-wide; its tile shows a spinner meanwhile.
         await shareOneAtATime(async () => {
+          isLatest = beginAttempt("share");
           setBusyItemId(item.id);
           await shareChatAttachment({
             uri,
@@ -115,11 +124,10 @@ export function useGalleryLibrary(
         });
         if (isCurrent(version)) setActionItem((current) => current?.id === item.id ? null : current);
       } catch (shareError) {
-        if (!isCurrent(version)) return;
-        reportRecoverableError(feedback, libraryActionMessage(shareError, "common.share_failed", t));
+        reportLibraryFailure(shareError, "common.share_failed", t, feedback, () => isCurrent(version) && isLatest());
       }
     },
-    [t, token, feedback, isCurrent],
+    [t, token, feedback, isCurrent, beginAttempt],
   );
 
   const openChat = useCallback(
@@ -147,8 +155,7 @@ export function useGalleryLibrary(
         if (router.canGoBack()) router.back();
         else router.replace("/");
       } catch (attachError) {
-        if (!isCurrent(version)) return;
-        reportRecoverableError(feedback, libraryActionMessage(attachError, "chat.attach_failed", t));
+        reportLibraryFailure(attachError, "chat.attach_failed", t, feedback, () => isCurrent(version));
       } finally {
         attachingRef.current = false;
         setBusyItemId((current) => (current === item.id ? null : current));
@@ -162,6 +169,7 @@ export function useGalleryLibrary(
       const version = viewRef.current.version;
       if (!token || !isCurrent(version) || deletingRef.current.has(item.id)) return;
       deletingRef.current.add(item.id);
+      const isLatest = beginAttempt(`delete:${item.id}`);
       try {
         await api.deleteAttachment(token, item.id);
         if (session !== getSessionGeneration()) return;
@@ -177,13 +185,12 @@ export function useGalleryLibrary(
         setFileItem((current) => (current?.id === item.id ? null : current));
         setActionItem((current) => (current?.id === item.id ? null : current));
       } catch (deleteError) {
-        if (!isCurrent(version)) return;
-        reportRecoverableError(feedback, libraryActionMessage(deleteError, "gallery.delete_failed", t));
+        reportLibraryFailure(deleteError, "gallery.delete_failed", t, feedback, () => isCurrent(version) && isLatest());
       } finally {
         deletingRef.current.delete(item.id);
       }
     },
-    [token, removeItem, feedback, t, isCurrent, session, itemsRef],
+    [token, removeItem, feedback, t, isCurrent, session, itemsRef, beginAttempt],
   );
 
   const confirmDelete = useCallback(

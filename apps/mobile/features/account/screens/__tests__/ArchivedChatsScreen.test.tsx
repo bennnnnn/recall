@@ -240,5 +240,24 @@ it.each(["delete", "unarchive"] as const)("takes a chat already deleted elsewher
   expect(forgetDeletedChat).toHaveBeenCalledWith("gone");
   const shown = JSON.stringify((Alert.alert as jest.Mock).mock.calls);
   expect(shown).not.toContain("chat.delete_failed");
+  expect(shown).not.toContain("chat.unarchive_failed");
+});
+
+// Review of #3145: a failed restore said "Couldn't archive this chat", and no test read the
+// restore's own words.
+it("says a restore that failed could not restore the chat, and keeps its row", async () => {
+  const { api } = jest.requireMock<{ api: { setArchive: jest.Mock } }>("@/lib/api");
+  api.setArchive.mockRejectedValueOnce(new ApiRequestError(500, JSON.stringify({ detail: "boom" })));
+  mockListChats.mockResolvedValue({
+    archived: [{
+      id: "trip", title: "Seattle weather forecast", model: "free-chat", pinned: false, archived: true,
+      created_at: "2026-01-01", updated_at: "2026-01-01",
+    }],
+  });
+  const ui = await render(<ArchivedChatsScreen />);
+  await act(async () => { await fireEvent.press(ui.getByLabelText("chat.unarchive, Seattle weather forecast")); });
+  expect(ui.getByText("Seattle weather forecast")).toBeTruthy();
+  const shown = JSON.stringify((Alert.alert as jest.Mock).mock.calls);
+  expect(shown).toContain("chat.unarchive_failed");
   expect(shown).not.toContain("chat.archive_failed");
 });

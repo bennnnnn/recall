@@ -481,7 +481,7 @@ describe("MessageBubble copy feedback timers", () => {
       mockReading = Promise.resolve({ ok: false, reason: "rate_limited", resume });
       const view = await render(<MessageBubble message={assistantMessage} />);
       await fireEvent.press(view.getByLabelText("chat.read_aloud_a11y"));
-      expect(mockFeedback.error).toHaveBeenCalledWith("chat.rate_limited", {
+      expect(mockFeedback.error).toHaveBeenCalledWith("common.rate_limited", {
         action: { label: "common.retry", onPress: expect.any(Function) },
       });
 

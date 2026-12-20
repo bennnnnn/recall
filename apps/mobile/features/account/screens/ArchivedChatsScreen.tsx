@@ -95,7 +95,7 @@ export default function ArchivedChatsScreen() {
         else void forgetDeletedChat(chat.id);
         drop(chat);
       },
-      { errorKey: "chat.archive_failed" },
+      { errorKey: "chat.unarchive_failed" },
     );
   };
 

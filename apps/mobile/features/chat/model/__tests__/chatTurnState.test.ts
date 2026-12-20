@@ -566,7 +566,7 @@ describe("dropped connections", () => {
     expect(run.of("retry_fallback")).toEqual([]);
     expect(headRejectedSend(run.state)).toBeNull();
     expect(run.state).toMatchObject({ phase: "idle", pending: null });
-    expect(run.of("report_error")[0]).toMatchObject({ key: "chat.error_unreachable" });
+    expect(run.of("report_error")[0]).toMatchObject({ key: "common.unreachable" });
   });
 
   it("replays a named message when a probe finds its socket dead before start", () => {
@@ -584,7 +584,7 @@ describe("dropped connections", () => {
       [dropped(signal("unresponsive"))], [bubble]);
     expect(run.of("retry_fallback")).toEqual([]);
     expect(run.messages).toEqual([old]);
-    expect(run.of("report_error")[0]).toMatchObject({ key: "chat.error_unreachable" });
+    expect(run.of("report_error")[0]).toMatchObject({ key: "common.unreachable" });
   });
 
   it("follows the earlier send on duplicate, for minutes, instead of asking for a second turn", () => {
@@ -617,7 +617,7 @@ describe("dropped connections", () => {
     const [follow] = followed.of("follow_dropped_turn");
     const missing = play(followed.state, [{ type: "dropped_turn", follow: follow.follow, result: { state: "missing", page: null } }], [bubble]);
     expect(headRejectedSend(missing.state)?.reason).toBe("send_rejected");
-    expect(missing.of("report_error")[0]).toMatchObject({ key: "chat.error_unreachable", code: "send_rejected" });
+    expect(missing.of("report_error")[0]).toMatchObject({ key: "common.unreachable", code: "send_rejected" });
   });
 
   it("keeps a partial reply when a socket drops before the server took the send", () => {
@@ -673,7 +673,7 @@ describe("dropped connections", () => {
     const run = play(streaming({ regenerateBackup: old, regenerating: true }), [event], [bubble]);
     const lines = run.of("report_error").map((report) =>
       resolveChatError({ message: report.message ?? report.key, code: report.code, isPaid: false, t: (key) => key }).message);
-    expect(lines).toEqual(["chat.rate_limited"]);
+    expect(lines).toEqual(["common.rate_limited"]);
     expect(run.messages).toEqual([old]);
   });
 

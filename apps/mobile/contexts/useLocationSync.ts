@@ -56,7 +56,7 @@ export function useLocationSync({ signedIn, userId, location, locationEnabled, t
         // The server keeps the place between reads; without one, read it now.
         if (recent !== null) return;
         // On app open nothing asks: no permission sheet and no settings dialog.
-        const place = await getDeviceLocationLabel({ ask: false });
+        const place = await getDeviceLocationLabel();
         if (place && active()) await save(place);
       } finally {
         running = false;

@@ -128,6 +128,8 @@ it("does not register push or change the next account after delayed permission",
   await render(<NotificationsSettingsScreen />);
   let pending!: Promise<void>;
   await act(async () => { pending = mockSwitches["settings.push_notifications"].onValueChange(true); });
+  // The switch is the user asking: a no earlier this launch does not stop its prompt.
+  expect(requestNotificationPermission).toHaveBeenCalledWith({ userAsked: true });
   mockSession++;
   await act(async () => { permission.resolve("granted"); await pending; });
   expect(registerRemotePushToken).not.toHaveBeenCalled();

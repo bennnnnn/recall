@@ -30,7 +30,7 @@ class RoutingLanes:
     # answers everyday turns carefully at a few times Qwen's price per token.
     everyday_strong: str
     # Auto's everyday lane for a message plainly written in one of these languages (an ISO
-    # 639-1 code, ``speech.text_language``): a language the everyday model writes badly. In
+    # 639-1 code, ``services/text/text_language``): a language the everyday model writes badly. In
     # Amharic HY4 Flash was judged 4.9 of 10 on 21 messages, with Burmese and Chinese letters
     # in its Ge'ez and 20 s replies; Claude Haiku 5.5 7.6, the cleanest script, at about a
     # sixth of Gemini 3.8 Flash's cost (the owner's pick, 2026-12-14). Russian and Turkish

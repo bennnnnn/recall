@@ -11,7 +11,7 @@ type ClientGeoResolveResult =
   | { ok: true; clientGeo: ClientGeo | null }
   | { ok: false };
 
-type LocationPatch = { location?: string; location_enabled?: true };
+type LocationPatch = { location?: string | null; location_enabled?: true };
 
 type PersistLocation = (patch: LocationPatch) => Promise<void>;
 
@@ -99,6 +99,23 @@ async function saveFixPlace(patch: LocationPatch, persist: PersistLocation, acco
 }
 
 /**
+ * The phone said no while Location is on, or may be (`unknown`: the server has not said
+ * yet): the saved place is not the phone's to give now, and a turn sent without a fix would
+ * be answered from it (the server's fallback). It is cleared first, as the sync on opening
+ * clears it after a denial (`useLocationSync`). Off, the server uses no place; never chosen,
+ * none was saved.
+ */
+async function forgetSavedPlace(locationSwitch: LocationSwitch, persist: PersistLocation): Promise<void> {
+  if (locationSwitch === "off" || locationSwitch === "never_chosen") return;
+  try {
+    await persist({ location: null });
+  } catch {
+    // Not cleared: this turn may still be answered from the old place, the next sync clears it.
+    console.warn("[location] saved place not cleared");
+  }
+}
+
+/**
  * Resolve device geo for nearby / where-am-I asks.
  * Show the system permission sheet immediately — do not ask the model for a city,
  * and do not insert an in-app "Turn on" alert in front of the OS prompt.
@@ -158,9 +175,12 @@ export async function resolveClientGeoForQuery(
     return { ok: true, clientGeo };
   }
 
+  // Refused before: the phone asks no more, so Settings is offered, and the turn goes
+  // without a place as after a fresh no (the server asks where), never handed back unsent.
   if (result.status === "blocked") {
     void offerSettings("location");
-    return { ok: false };
+    await forgetSavedPlace(locationSwitch, persistLocation);
+    return { ok: true, clientGeo: null };
   }
 
   if (result.status === "expo_go") {
@@ -172,13 +192,12 @@ export async function resolveClientGeoForQuery(
   }
 
   if (result.status === "error") {
-    void alertDialog({
-      title: t("chat.location_required_title"),
-      message: t("settings.location_denied"),
-    });
+    void alertDialog({ title: t("settings.location_not_found") });
     return { ok: false };
   }
 
-  // Soft deny on the system sheet — don't bounce the user to Settings.
-  return { ok: false };
+  // "Don't Allow" on the sheet just shown is an answer: the turn goes without a place (the
+  // server asks where), never bounced to Settings and never handed back unsent.
+  await forgetSavedPlace(locationSwitch, persistLocation);
+  return { ok: true, clientGeo: null };
 }

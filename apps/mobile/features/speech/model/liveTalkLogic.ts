@@ -26,7 +26,10 @@ export type LiveTalkGate =
   | "connect_failed"
   /** Recall is down for now (its database or Redis, a deploy): try again in a moment. */
   | "outage"
+  /** The microphone was refused before: the phone shows no prompt, only Settings can allow it. */
   | "mic_permission"
+  /** The user said no on the phone's microphone prompt just now: an answer, nothing to say. */
+  | "mic_declined"
   /** The microphone gave no audio (in use, or missing): the device, not the app's age. */
   | "mic_unavailable"
   /** No chat could be made to save the call's turns to: the call does not start. */
@@ -180,9 +183,11 @@ export function liveTalkErrorGate(error: unknown): LiveTalkGate {
   return "connect_failed";
 }
 
-type SaidGate = Exclude<LiveTalkGate, "ok" | "upgrade" | "consent" | "mic_permission">;
+// A chat gone ("no_chat") says the plain line, `chat.live_talk_failed`: a line of its own
+// read the same in most languages.
+type SaidGate = Exclude<LiveTalkGate, "ok" | "upgrade" | "consent" | "mic_permission" | "mic_declined" | "no_chat">;
 
-/** Every gate said as an error has its own line: an unknown one said "update the app". */
+/** Every other gate said as an error has its own line: an unknown one said "update the app". */
 const GATE_MESSAGE_KEYS: Readonly<Record<SaidGate, string>> = {
   limit: "chat.live_talk_limit_body",
   rate_limited: "chat.live_talk_rate_limited",
@@ -193,7 +198,6 @@ const GATE_MESSAGE_KEYS: Readonly<Record<SaidGate, string>> = {
   connect_failed: "chat.live_talk_connect_failed",
   outage: "common.service_unavailable",
   mic_unavailable: "chat.live_talk_mic_unavailable",
-  no_chat: "chat.live_talk_no_chat",
 };
 
 /** The line a gate says as a recoverable error; upgrade, consent and the microphone open their own. */

@@ -91,6 +91,14 @@ export type ImageGenSubmit = {
   userMessageId?: string;
 };
 
+
+/** Whether the user tapped Cancel on this picture, read once: the flag is cleared. */
+function takeCancel(cancel: { current: boolean }): boolean {
+  const tapped = cancel.current;
+  cancel.current = false;
+  return tapped;
+}
+
 /** Pro image generation from composer text — no confirmation sheet. */
 export function useImageGeneration({
   token,
@@ -234,9 +242,7 @@ export function useImageGeneration({
         lastSubmitRef.current = null;
         if (shown !== false) onScrollToLatest();
       } catch (error) {
-        const canceled = userCancelRef.current;
-        userCancelRef.current = false;
-        if (canceled) {
+        if (takeCancel(userCancelRef)) {
           edit((prev) => applyImageGenFailure(prev, "canceled"));
           return;
         }
@@ -248,7 +254,9 @@ export function useImageGeneration({
         }
         const message = error instanceof Error ? error.message : t("common.error");
         const failure = await describeFailure(message, code, error);
-        edit((prev) => applyImageGenFailure(prev, "failed", failure.message, !failure.retryable));
+        // A Cancel tapped while the failure was worded (its connection check) is the answer.
+        const late = takeCancel(userCancelRef);
+        edit((prev) => late ? applyImageGenFailure(prev, "canceled") : applyImageGenFailure(prev, "failed", failure.message, !failure.retryable));
       } finally {
         if (abortRef.current === abort) abortRef.current = null;
         generatingRef.current = false;
