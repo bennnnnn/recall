@@ -27,8 +27,10 @@ export type ChatListScroll = {
   onListLayout: (height: number) => void;
   /** FlashList measured and placed the rows: called before that frame is drawn. */
   onLayoutCommit: () => void;
-  /** The reader drags the list, or a flick carries on: the pin waits until the scroll ends. */
+  /** A momentum starts (a flick, or on Android an animated scroll): the pin waits for its end. */
   onReaderScrollBegin: () => void;
+  /** A finger started moving the list (a momentum's start is `onReaderScrollBegin`). */
+  onReaderDragBegin: () => void;
   /** The reader let go: with speed, the flick's momentum follows and the pin keeps waiting. */
   onReaderScrollEndDrag: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** A finger landed in, and lifted from, the thread: a tap's growth is left where it was tapped. */
@@ -262,11 +264,7 @@ export function useChatScroll({
     [syncScrollPosition, settleOpening, measureScrollMetrics, openingRef],
   );
 
-  const {
-    begin: handleReaderScrollBegin,
-    endDrag: handleReaderScrollEndDrag,
-    end: handleScrollEnd,
-  } = drag;
+  const { begin: handleReaderScrollBegin, beginDrag: handleReaderDragBegin, endDrag: handleReaderScrollEndDrag, end: handleScrollEnd } = drag;
 
   const alignListToContent = useCallback(() => {
     if (messagesLenRef.current === 0) return;
@@ -348,6 +346,7 @@ export function useChatScroll({
       onListLayout: handleListLayout,
       onLayoutCommit: handleLayoutCommit,
       onReaderScrollBegin: handleReaderScrollBegin,
+      onReaderDragBegin: handleReaderDragBegin,
       onReaderScrollEndDrag: handleReaderScrollEndDrag,
       ...tapHandlers,
       hidden,
@@ -358,6 +357,7 @@ export function useChatScroll({
       handleListLayout,
       handleLayoutCommit,
       handleReaderScrollBegin,
+      handleReaderDragBegin,
       handleReaderScrollEndDrag,
       hidden,
     ],

@@ -159,7 +159,7 @@ describe("useChatScroll pins to the bottom from layout", () => {
     fake.scroller.scrollToEnd.mockClear();
     fake.state.offset = 400 - up;
     await act(async () => {
-      result.current.listScroll.onReaderScrollBegin();
+      result.current.listScroll.onReaderDragBegin();
       result.current.listScroll.onReaderScrollEndDrag(scrollEvent(400 - up, 1000));
     });
     fake.state.rows = 1100;
@@ -179,7 +179,7 @@ describe("useChatScroll pins to the bottom from layout", () => {
     fake.scroller.scrollToEnd.mockClear();
     fake.state.offset = 360;
     await act(async () => {
-      result.current.listScroll.onReaderScrollBegin();
+      result.current.listScroll.onReaderDragBegin();
       result.current.listScroll.onReaderScrollEndDrag(scrollEvent(360, 1000));
     });
     fake.state.rows = 1100;
@@ -187,6 +187,30 @@ describe("useChatScroll pins to the bottom from layout", () => {
       result.current.listScroll.onLayoutCommit();
     });
     expect(fake.scroller.scrollToEnd).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of 2026-12-20: on Android the app's own animated scroll (the arrow, a send, the
+  // keyboard) sends a momentum's begin and end too; that end is not where the reader stopped.
+  it("is not let go by an animated scroll's momentum (Android)", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    await act(async () => {
+      result.current.listScroll.onReaderScrollBegin();
+    });
+    fake.state.offset = 250;
+    await act(async () => {
+      result.current.handleScrollEnd();
+    });
+    fake.state.rows = 1100;
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalledTimes(1);
+    expect(result.current.showScrollToBottom).toBe(false);
   });
 
   it("is not let go by a programmatic scroll's end in the band (the arrow, the pin)", async () => {

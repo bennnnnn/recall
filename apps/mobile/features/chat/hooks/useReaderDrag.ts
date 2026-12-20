@@ -20,23 +20,34 @@ type ScrollEvent = NativeSyntheticEvent<NativeScrollEvent>;
 export function useReaderDrag(settle: (event?: ScrollEvent, byReader?: boolean) => void): {
   movingRef: MutableRefObject<boolean>;
   begin: () => void;
+  beginDrag: () => void;
   endDrag: (event: ScrollEvent) => void;
   end: () => void;
 } {
   const movingRef = useRef(false);
+  /** A finger moved the list since the last stop: only then did the reader leave it there. */
+  const draggedRef = useRef(false);
   const momentumWaitRef = useRef<TimeoutHandle>(null);
 
+  /** A momentum's start: the reader's flick, or (on Android) the app's own animated scroll. */
   const begin = useCallback(() => {
     movingRef.current = true;
     clearScheduledTimeout(momentumWaitRef);
   }, []);
 
-  // `byReader`: the list stopped where the reader left it, not where a programmatic scroll
-  // (the arrow, the pin) took it; a momentum end comes for both.
+  const beginDrag = useCallback(() => {
+    draggedRef.current = true;
+    begin();
+  }, [begin]);
+
+  // `byReader`: the list stopped where the reader's finger left it. Not where an animated
+  // scroll of the app's (the arrow, a send, the keyboard) took it: on Android that sends a
+  // momentum's begin and end too (review of 2026-12-20).
   const end = useCallback(() => {
     clearScheduledTimeout(momentumWaitRef);
-    const byReader = movingRef.current;
+    const byReader = draggedRef.current;
     movingRef.current = false;
+    draggedRef.current = false;
     settle(undefined, byReader);
   }, [settle]);
 
@@ -54,5 +65,5 @@ export function useReaderDrag(settle: (event?: ScrollEvent, byReader?: boolean) 
 
   useEffect(() => () => clearScheduledTimeout(momentumWaitRef), []);
 
-  return { movingRef, begin, endDrag, end };
+  return { movingRef, begin, beginDrag, endDrag, end };
 }
