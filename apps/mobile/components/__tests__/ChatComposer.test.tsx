@@ -560,6 +560,9 @@ describe("ChatComposer math keyboard", () => {
       flex: 1,
       minHeight: 0,
     });
+    // Review of 2026-12-20: the full-height editor turned scrolling off, so a draft taller
+    // than it could not be read or edited past its last visible line.
+    expect(getByTestId("chat-composer-input").props.scrollEnabled).toBe(true);
     expect(getByLabelText("rich.collapse")).toBeTruthy();
   });
 

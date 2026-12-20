@@ -29,6 +29,12 @@ describe("isSendEcho", () => {
     expect(isSendEcho(SENT, text, SENT.at + after)).toBe(false);
   });
 
+  // Review of 2026-12-20: a part of the sent message's first word was taken for its echo,
+  // so the first letter of the next message vanished ("I mean" became " mean").
+  it.each(["i", "I", "I’", "I'm i"])("keeps a part of a word, which is the user typing (%p)", (text) => {
+    expect(isSendEcho(SENT, text, SENT.at + 200)).toBe(false);
+  });
+
   it("keeps everything when nothing was cleared", () => {
     expect(isSendEcho(null, "I'm in Indianapolis", 0)).toBe(false);
   });

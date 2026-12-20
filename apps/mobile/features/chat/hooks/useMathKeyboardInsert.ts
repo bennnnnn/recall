@@ -70,13 +70,23 @@ function restoredDraft(input: string): { math: boolean; caret: TextSelection; pi
   return { math, caret, pin: math ? caret : null };
 }
 
+/** The draft a pad paste makes: it replaces the selection, as the field's own paste does. */
+export type PastedDraft = { draft: string; caret: number };
+
+function splicePaste(draft: string, sel: TextSelection, text: string) {
+  const before = draft.slice(0, sel.start) + normalizePastedMath(text);
+  return { draft: before + draft.slice(sel.end), caret: before.length };
+}
+
 export function useMathKeyboardInsert(options: {
   input: string;
   draftRevision?: number;
   setInput: (text: string) => void;
+  /** A pad key changed the draft: the user's own edit (the pad has no autocorrect to echo). */
+  onPadEdit?: () => void;
   onImageOnlyPaste?: () => void;
 }) {
-  const { input, setInput, onImageOnlyPaste, draftRevision = 0 } = options;
+  const { input, setInput, onPadEdit, onImageOnlyPaste, draftRevision = 0 } = options;
   const [mathBarOpen, setMathBarOpen] = useState(false);
   const [mathGroup, setMathGroup] = useState<MathKeyboardGroup>("basics");
   const [padHeight, setPadHeight] = useState(() => mathPadHeight(0));
@@ -145,9 +155,10 @@ export function useMathKeyboardInsert(options: {
 
   const commitMathEdit = useCallback((text: string, caret: TextSelection) => {
     textRef.current = text;
+    if (mathBarOpenRef.current) onPadEdit?.();
     setInput(text);
     pinSelection(caret);
-  }, [pinSelection, setInput, textRef]);
+  }, [onPadEdit, pinSelection, setInput, textRef]);
 
   useLayoutEffect(() => {
     if (!previewEnabledRef.current || !hasEditableMath(input)) return;
@@ -299,20 +310,14 @@ export function useMathKeyboardInsert(options: {
     commitMathEdit(healed.text, { start: healed.start, end: healed.end });
   }, [commitMathEdit, selection, textRef]);
 
-  const pasteText = useCallback(
-    async (text: string) => {
-      if (!text) return;
-      setPreview(true);
-      const sel = pinRef.current ?? selection;
-      const before = textRef.current.slice(0, sel.start);
-      const after = textRef.current.slice(sel.end);
-      const convertedChunk = normalizePastedMath(text);
-      const spliced = before + convertedChunk + after;
-      const caret = before.length + convertedChunk.length;
-      commitMathEdit(spliced, { start: caret, end: caret });
-    },
-    [commitMathEdit, selection, setPreview, textRef],
-  );
+  const pastedDraft = useCallback(
+    (text: string) => splicePaste(textRef.current, pinRef.current ?? selection, text), [selection, textRef]);
+  const pasteText = useCallback(async (text: string, made?: PastedDraft) => {
+    if (!text) return;
+    setPreview(true);
+    const { draft, caret } = made ?? pastedDraft(text);
+    commitMathEdit(draft, { start: caret, end: caret });
+  }, [commitMathEdit, pastedDraft, setPreview]);
 
   const stepCaret = useCallback(
     (direction: "left" | "right") => {
@@ -360,6 +365,7 @@ export function useMathKeyboardInsert(options: {
     useResult,
     backspace,
     pasteText,
+    pastedDraft,
     moveCaret,
     stepCaret,
     symbols: MATH_KEYBOARD_SYMBOLS,

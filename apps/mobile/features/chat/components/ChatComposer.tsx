@@ -172,7 +172,7 @@ export const ChatComposer = memo(function ChatComposer({
   const math = useMathKeyboardInsert({
     input,
     draftRevision: draft?.revision,
-    setInput: onChangeInput,
+    setInput: onChangeInput, onPadEdit: draftApi?.noteFieldFocused,
     onImageOnlyPaste: onOpenMathScanner ? () => setScanHint(true) : undefined,
   });
   const { showMathPreview, mathBarOpen, toggleMathBar } = math;
