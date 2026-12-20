@@ -5,11 +5,13 @@ import { isPastedText } from "@/features/attachments/model/pastedText";
 import type { ClientGeo } from "@/features/chat/model/clientGeo";
 
 export type ComposerSendDraft = {
+  offlineId?: string;
   text: string;
   attachment: PendingAttachment | null;
 };
 
 export type SendMessageOptions = {
+  offlineId?: string;
   skipUserBubble?: boolean;
   trackSendingMessageId?: string;
   attachmentIds?: string[];
@@ -95,6 +97,7 @@ export function buildOptimisticUserMessage(options: {
 
 export function buildPendingSendAfterCreate(options: {
   text: string;
+  offlineId?: string;
   composerText?: string;
   attached: PendingAttachment | null;
   attachmentIds?: string[];
@@ -104,6 +107,7 @@ export function buildPendingSendAfterCreate(options: {
   leavesComposer?: boolean;
 }): {
   text: string;
+  offlineId?: string;
   composerDraft: ComposerSendDraft;
   leavesComposer?: boolean;
   skipUserBubble: true;
@@ -119,7 +123,8 @@ export function buildPendingSendAfterCreate(options: {
   const sendText = messageTextForSend(options.text, options.attached);
   return {
     text: sendText,
-    composerDraft: { text: options.composerText ?? options.text, attachment: options.attached ? { ...options.attached } : null },
+    ...(options.offlineId ? { offlineId: options.offlineId } : {}),
+    composerDraft: { ...(options.offlineId ? { offlineId: options.offlineId } : {}), text: options.composerText ?? options.text, attachment: options.attached ? { ...options.attached } : null },
     ...(options.leavesComposer ? { leavesComposer: true } : {}),
     skipUserBubble: true,
     trackSendingMessageId: options.optimisticId,

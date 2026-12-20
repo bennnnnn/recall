@@ -196,7 +196,7 @@ def test_list_messages_enqueues_topic_backfill():
     chat.id = chat_id
     chat.title = None
 
-    user_msg = MagicMock(spec=Message)
+    user_msg = MagicMock(spec=Message, client_message_id=None)
     user_msg.role = "user"
     user_msg.content = "Explain Rust ownership"
     user_msg.id = uuid4()
@@ -209,7 +209,7 @@ def test_list_messages_enqueues_topic_backfill():
     user_msg.search_sources = None
     user_msg.created_at = datetime(2024, 1, 1)
 
-    asst_msg = MagicMock(spec=Message)
+    asst_msg = MagicMock(spec=Message, client_message_id=None)
     asst_msg.role = "assistant"
     asst_msg.content = "Rust ownership prevents data races."
     asst_msg.id = uuid4()
@@ -257,7 +257,7 @@ def test_patch_message_email_rewrites_via_service():
     app = app_with_user(user)
     chat_id = uuid4()
     message_id = uuid4()
-    asst_msg = MagicMock(spec=Message)
+    asst_msg = MagicMock(spec=Message, client_message_id=None)
     asst_msg.id = message_id
     asst_msg.role = "assistant"
     asst_msg.content = "```email\nTo: a@b.com\nSubject: Hi\n\nShorter\n```"
@@ -544,7 +544,7 @@ def test_bulk_chats_runs_one_request_and_caps_the_selection():
 def _page_message(role: str, content: str):
     from app.models.orm import Message
 
-    message = MagicMock(spec=Message)
+    message = MagicMock(spec=Message, client_message_id=None)
     message.role, message.content, message.id = role, content, uuid4()
     message.model, message.feedback, message.completion = "free-chat", None, None
     message.recalled, message.memory_hints = False, None
@@ -618,3 +618,17 @@ def test_a_rejected_title_is_named_once_and_the_backfill_stops():
     complete.assert_awaited_once()
     assert chat.title == "Explain Rust ownership"
     enqueue_job.assert_awaited_once()
+
+
+def test_turn_lookup_uses_the_authenticated_user_and_both_route_ids():
+    user = api_user()
+    chat_id, client_id = uuid4(), uuid4()
+    client = TestClient(app_with_user(user))
+    status = AsyncMock(return_value={"state": "unknown", "messages": []})
+    with patch("app.modules.chat.service.turn_status", status):
+        response = client.get(
+            f"/chats/{chat_id}/turns/{client_id}", headers={"Authorization": "Bearer tok"}
+        )
+    assert response.status_code == 200
+    assert response.json() == {"state": "unknown", "messages": []}
+    assert status.await_args.args[2:] == (user, chat_id, client_id)

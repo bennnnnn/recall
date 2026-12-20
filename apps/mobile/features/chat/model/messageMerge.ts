@@ -125,7 +125,16 @@ export function mergeLocalAttachmentUris(
 ): Message[] {
   if (previous.length === 0) return incoming;
   const byId = new Map(previous.map((m) => [m.id, m]));
+  const byClient = new Map(previous.filter((row) => row.client_message_id)
+    .map((row) => [`${row.role}:${row.client_message_id}`, row]));
   const incomingIds = new Set(incoming.map((m) => m.id));
+  for (const row of incoming) {
+    if (!row.client_message_id || byId.has(row.id)) continue;
+    const prior = byClient.get(`${row.role}:${row.client_message_id}`);
+    if (!prior) continue;
+    byId.set(row.id, { ...prior, renderKey: prior.renderKey ?? prior.id });
+    incomingIds.add(prior.id);
+  }
   const orphans = orphanLocalFiles(previous, incomingIds);
   const merged = incoming.map((msg) => {
     const prior = byId.get(msg.id);
@@ -148,6 +157,30 @@ export function mergeLocalAttachmentUris(
   }
 
   return unlessUnchanged(previous, merged);
+}
+
+/** A refreshed tail replaces only its own window. Preserve older loaded pages, and
+ * keep unconfirmed replies until their own saved copy arrives, even across a later send. */
+export function refreshThread(previous: Message[], page: Message[], hasOlder: boolean): Message[] {
+  const byId = new Set(page.map((row) => row.id));
+  const byClient = new Set(page.filter((row) => row.client_message_id)
+    .map((row) => `${row.role}:${row.client_message_id}`));
+  const included = (row: Message) => byId.has(row.id) ||
+    Boolean(row.client_message_id && byClient.has(`${row.role}:${row.client_message_id}`)) ||
+    Boolean(row.pendingSaveId && byId.has(row.pendingSaveId));
+  const first = previous.findIndex(included);
+  const start = hasOlder ? (first < 0 ? previous.length : first) : 0;
+  const older = previous.slice(0, start);
+  const tail = previous.slice(start);
+  const merged = mergeLocalAttachmentUris(tail, page);
+  const result = [...older, ...merged];
+  for (const row of tail) {
+    if (!(row.pendingSaveId || row.saveUnconfirmed || row.replyNotSaved) || included(row) || result.some((item) => item.id === row.id)) continue;
+    const parent = result.findIndex((item) => item.role === "user" && item.client_message_id === row.client_message_id);
+    if (row.client_message_id && parent >= 0) result.splice(parent + 1, 0, row);
+    else result.push(row);
+  }
+  return unlessUnchanged(previous, result);
 }
 
 /** A cached page in place of the shown thread; a repaint of the same thread keeps its local previews. */

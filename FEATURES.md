@@ -1863,6 +1863,13 @@ Infra + store steps live in Lists → **Launch** (local Dev User) and
   (ping/pong); a dead socket's send is replayed over SSE under the message's
   `client_message_id`, which the server runs at most once (`modules/chat/client_message.py`);
   a resend it already took gets `duplicate` and the phone follows the first turn.
+- ✅ **Interrupted replies** — the phone checks `GET /chats/{id}/turns/{client_message_id}`
+  for the exact question and reply after a disconnect or duplicate. A slow turn can finish
+  after the composer reopens. A final answer waiting for a database confirmation stays
+  visible until its saved row replaces it. Foreground refresh keeps older loaded pages.
+- ✅ **Offline text** — the account's draft file keeps the queued message separately from
+  new typing through dispatch. Cancel returns its text to the composer. A restart checks
+  delivery of an in-flight message before offering Retry with its original ID.
 
 ### Architecture review follow-ups (Jul 2026)
 

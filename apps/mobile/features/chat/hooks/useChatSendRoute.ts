@@ -8,7 +8,7 @@ import { uploadSendAttachment } from "@/features/chat/hooks/useSendAttachment";
 import { buildPendingSendAfterCreate, type SendMessageOptions } from "@/features/chat/model/sendLogic";
 import { clearPendingChatTtft } from "@/features/chat/model/latency";
 import { resolveSendIntercept, type SendIntercept } from "@/features/chat/model/sendIntercept";
-import { shouldRestoreFailedSend } from "@/features/chat/model/composerThreadDraft";
+import { joinWaitingWords, shouldRestoreFailedSend } from "@/features/chat/model/composerThreadDraft";
 import { attachmentErrorMessage, isUploadCancelled } from "@/features/attachments/model/attachmentErrors";
 import { startSendUpload } from "@/features/chat/model/sendUpload";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
@@ -88,6 +88,14 @@ function dispatchGates(send: PaintedSend, sendStart: SendTurnStart): Promise<unk
   return Promise.all(gates);
 }
 
+function imageDelivery(id: string | undefined, release: ReturnType<typeof useComposerDraftApi>["release"], restore: () => void) {
+  if (!id) return { onPersistenceFailure: restore };
+  return {
+    onPersistenceFailure: () => { restore(); release(id, true); },
+    onSaved: () => release(id),
+  };
+}
+
 /**
  * Where a send goes once its bubble is painted: the server reads whether it is a
  * picture (POST /images/intent) while the bubble is already up, then a picture is
@@ -116,7 +124,7 @@ export function useChatSendRoute({
   restoreFailedSend,
   sendToNewChat, reportUploadFailure,
 }: Options) {
-  const { setInput, inputRef, stashFailedDraftForThread, getThreadKey } = useComposerDraftApi();
+  const { release, setInput, inputRef, stashFailedDraftForThread, getThreadKey } = useComposerDraftApi();
   const feedback = useActionFeedbackOptional();
 
   /** A picture is drawn under the painted bubble; a request that fails to save comes back to the composer. */
@@ -133,7 +141,8 @@ export function useChatSendRoute({
           setPendingAttachment(send.attachment);
           return;
         }
-        feedback?.error(t("chat.restore_draft_blocked"));
+        if (send.waited) setInput(joinWaitingWords(inputRef.current, send.composerText));
+        else feedback?.error(t("chat.restore_draft_blocked"));
       };
       send.dots?.cancel();
       // A picture has no first token: its time-to-first-token sample is dropped.
@@ -145,7 +154,7 @@ export function useChatSendRoute({
         referenceAttachment: intercept.reference?.attachment,
         referenceAttachmentIds: intercept.reference?.ids,
         persistenceReady: drafts,
-        onPersistenceFailure: restoreImageDraft,
+        ...imageDelivery(send.offlineId, release, restoreImageDraft),
         userMessageId: send.optimisticId,
       });
       setPendingOutboundId(null);
@@ -153,7 +162,7 @@ export function useChatSendRoute({
       setSendPhase("idle");
     },
     [
-      getThreadKey, stashFailedDraftForThread, pendingAttachmentRef, inputRef, setInput, setPendingAttachment,
+      release, getThreadKey, stashFailedDraftForThread, pendingAttachmentRef, inputRef, setInput, setPendingAttachment,
       feedback, t, onGenerateImage, setPendingOutboundId, sendInFlightRef, setSendPhase,
     ],
   );
@@ -161,7 +170,6 @@ export function useChatSendRoute({
   return useCallback(
     async (send: PaintedSend) => {
       const drafts = flushEmailDrafts();
-      // Started now, so a bubble that waits says "Sending" from the first beat.
       const gates = dispatchGates(send, sendStart);
       let attached = send.attachment;
       const giveBack = () => {
@@ -213,7 +221,7 @@ export function useChatSendRoute({
 
       const pending = buildPendingSendAfterCreate({
         text: send.text,
-        composerText: send.composerText, leavesComposer: send.leavesComposer,
+        offlineId: send.offlineId, composerText: send.composerText, leavesComposer: send.leavesComposer,
         attached,
         attachmentIds,
         optimisticId: send.optimisticId,

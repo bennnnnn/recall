@@ -57,6 +57,7 @@ let mockThreadKey = "new";
 const mockResetForNewSession = jest.fn();
 jest.mock("@/features/chat/context/ComposerDraftContext", () => ({
   useComposerDraftApi: () => ({
+    release: jest.fn(),
     setInput: mockSetInput,
     inputRef,
     switchThread: mockSwitchThread,
@@ -301,7 +302,8 @@ describe("useChatSend", () => {
     expect(sendMessage).toHaveBeenCalledTimes(1);
     const options = (sendMessage.mock.calls as unknown as [string, Record<string, unknown>][])[0][1];
     expect(options.leavesComposer).toBeUndefined();
-    expect(options.composerDraft).toEqual({ text: "hello", attachment: null });
+    expect(options.offlineId).toEqual(expect.any(String));
+    expect(options.composerDraft).toEqual({ text: "hello", attachment: null, offlineId: options.offlineId });
   });
 
   // Review 2 of #3132: refused for good before it showed, the waited words come back once.

@@ -18,6 +18,7 @@ const BUSY_RETRY_MS = 500;
 
 /** A message sent while the connection was down: shown in the thread as waiting to send. */
 export type OfflineQueued = {
+  id: string;
   text: string;
   /** The composer thread it was typed in: its draft on disk keeps the words while they wait. */
   threadKey: string;
@@ -40,6 +41,7 @@ export type OfflineFoot = {
   cardKey: string | null;
   checking: boolean;
   onRetry: () => void;
+  onCancel?: () => void;
 };
 
 /** The card's words for a connection status: none online; Raylem unreachable says the message
@@ -147,12 +149,15 @@ export function useOfflineRetry(chatId: string | null, { onShow }: { onShow?: ()
   }, [notifyOfflineBlocked]);
 
   const onRetry = useCallback(() => void check(), [check]);
+  const onCancel = useCallback(() => {
+    takeWaiting()?.restore();
+  }, [takeWaiting]);
   const shown = Boolean(waiting) || (stopped && isOffline);
   const text = waiting?.text;
   const cardKey = cardKeyFor(status, Boolean(text));
   const offlineFoot = useMemo<OfflineFoot | null>(
-    () => (shown ? { text, cardKey, checking: busy, onRetry } : null),
-    [shown, text, cardKey, busy, onRetry],
+    () => (shown ? { text, cardKey, checking: busy, onRetry, ...(waiting ? { onCancel } : {}) } : null),
+    [shown, text, cardKey, busy, waiting, onRetry, onCancel],
   );
 
   return { notifyOfflineBlocked, notifyOfflineTap, queueOfflineSend, offlineFoot, waiting, takeWaiting, putBack };
@@ -167,12 +172,12 @@ function useWaitingMessage(chatId: string | null, announce: (waits: boolean) => 
   const [waiting, setWaitingState] = useState<OfflineQueued | null>(null);
   const waitingRef = useRef<OfflineQueued | null>(null);
   // Read through a ref: a new draft api (its file read) is no new message, nor a chat left.
-  const holdRef = useLatestRef(useComposerDraftApiOptional()?.holdWaitingWords);
+  const holdRef = useLatestRef(useComposerDraftApiOptional());
   // While it waits, its words are in its thread's draft on disk: the app closed, they come back.
   const setWaiting = useCallback((next: OfflineQueued | null) => {
     waitingRef.current = next;
     setWaitingState(next);
-    holdRef.current?.(next ? { key: next.threadKey, text: next.text } : null);
+    if (next) void holdRef.current?.remember({ id: next.id, key: next.threadKey, text: next.text });
   }, [holdRef]);
   const waits = useCallback(() => waitingRef.current !== null, []);
 
@@ -220,9 +225,10 @@ export function useSendWaiting({ waiting, takeWaiting, putBack, isOffline, ready
   ready: boolean;
 }) {
   const focused = useIsFocused();
+  const draftsReady = useComposerDraftApiOptional()?.draftsLoaded !== false;
   const [tries, setTries] = useState(0);
   useEffect(() => {
-    if (!waiting || isOffline || !ready || !focused) return undefined;
+    if (!waiting || isOffline || !ready || !focused || !draftsReady) return undefined;
     const taken = takeWaiting();
     if (!taken) return undefined;
     let busy = false;
@@ -231,5 +237,5 @@ export function useSendWaiting({ waiting, takeWaiting, putBack, isOffline, ready
     putBack(taken);
     const timer = setTimeout(() => setTries((n) => n + 1), BUSY_RETRY_MS);
     return () => clearTimeout(timer);
-  }, [waiting, takeWaiting, putBack, isOffline, ready, focused, tries]);
+  }, [waiting, takeWaiting, putBack, isOffline, ready, focused, tries, draftsReady]);
 }

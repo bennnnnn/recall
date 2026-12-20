@@ -38,11 +38,11 @@ describe("droppedTurnState", () => {
     ["saved", [...before, msg(id(3), "user")]],
     ["answered", [...before, msg(id(3), "user"), msg(id(4), "assistant")]],
   ] as const)("%s", (state, page) => {
-    expect(droppedTurnState([...page], known)).toBe(state);
+    expect(droppedTurnState([...page], known, id(3))).toBe(state);
   });
 
   it("an older reply is not this turn's answer", () => {
-    expect(droppedTurnState([msg(id(3), "user"), ...before.slice(1)], known)).toBe("saved");
+    expect(droppedTurnState([msg(id(3), "user"), ...before.slice(1)], known, id(3))).toBe("saved");
   });
 });
 
@@ -81,7 +81,7 @@ describe("pollDroppedTurn", () => {
       .mockResolvedValueOnce([...before, msg(id(3), "user")])
       .mockResolvedValueOnce(answered)
       .mockResolvedValueOnce(fullPage);
-    const result = await pollDroppedTurn({ fetchPage, known, stillWaiting: () => true, wait });
+    const result = await pollDroppedTurn({ fetchPage, known, awaiting: id(3), stillWaiting: () => true, wait });
     expect(result).toEqual({ state: "answered", page: fullPage });
     expect(fetchPage.mock.calls.map(([limit]) => limit)).toEqual([
       DROPPED_TURN_PROBE_ROWS, DROPPED_TURN_PROBE_ROWS, DROPPED_TURN_PROBE_ROWS, MESSAGE_PAGE_SIZE,
@@ -90,7 +90,7 @@ describe("pollDroppedTurn", () => {
 
   it("reports the last state when the polls run out, with no page to settle", async () => {
     const fetchPage = jest.fn().mockResolvedValue(before);
-    const result = await pollDroppedTurn({ fetchPage, known, stillWaiting: () => true, wait });
+    const result = await pollDroppedTurn({ fetchPage, known, awaiting: id(3), stillWaiting: () => true, wait });
     expect(result).toEqual({ state: "missing", page: null });
     expect(fetchPage).toHaveBeenCalledTimes(DROPPED_TURN_POLLS);
     expect(fetchPage).not.toHaveBeenCalledWith(MESSAGE_PAGE_SIZE);
@@ -103,7 +103,7 @@ describe("pollDroppedTurn", () => {
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValueOnce(answered)
       .mockResolvedValueOnce(answered);
-    const result = await pollDroppedTurn({ fetchPage, known, stillWaiting: () => true, wait });
+    const result = await pollDroppedTurn({ fetchPage, known, awaiting: id(3), stillWaiting: () => true, wait });
     expect(result).toEqual({ state: "answered", page: answered });
     expect(fetchPage).toHaveBeenCalledTimes(4);
   });
@@ -115,7 +115,7 @@ describe("pollDroppedTurn", () => {
     const fetchPage = jest.fn().mockResolvedValue(before);
     const draws = [0, 1, 0.5];
     await pollDroppedTurn({
-      fetchPage, known, stillWaiting: () => true, polls: 3, wait, random: () => draws.shift() ?? 0,
+      fetchPage, known, awaiting: id(3), stillWaiting: () => true, polls: 3, wait, random: () => draws.shift() ?? 0,
     });
     // The one schedule, 2 s growing by half (`duplicateTurnPollMs`), each spread.
     expect(wait.mock.calls.map(([ms]) => ms)).toEqual([1_500, 3_750, 4_500]);
@@ -126,7 +126,7 @@ describe("pollDroppedTurn", () => {
       .mockRejectedValueOnce(new ApiRequestError(503, "", 5_000))
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValue(before);
-    await pollDroppedTurn({ fetchPage, known, stillWaiting: () => true, polls: 3, wait, random: () => 1 });
+    await pollDroppedTurn({ fetchPage, known, awaiting: id(3), stillWaiting: () => true, polls: 3, wait, random: () => 1 });
     // The refused poll is not one of the three: the schedule goes on from where it was.
     expect(wait.mock.calls.map(([ms]) => ms)).toEqual([DROPPED_TURN_POLL_MS * 1.25, 6_250, 3_000 * 1.25, 4_500 * 1.25]);
   });
@@ -140,7 +140,7 @@ describe("pollDroppedTurn", () => {
       return before;
     });
     await pollDroppedTurn({
-      fetchPage, known, stillWaiting: () => true, random: () => 0.5,
+      fetchPage, known, awaiting: id(3), stillWaiting: () => true, random: () => 0.5,
       wait: async (ms) => { clock += ms; },
     });
     expect(polledAt.filter((at) => at < 30_000)).toHaveLength(5);
@@ -156,7 +156,7 @@ describe("pollDroppedTurn", () => {
       return [...before, msg(id(3), "user"), msg(id(4), "assistant")];
     });
     const result = await pollDroppedTurn({
-      fetchPage, known, stillWaiting: () => true, random: () => 0.5,
+      fetchPage, known, awaiting: id(3), stillWaiting: () => true, random: () => 0.5,
       wait: async (ms) => { clock += ms; },
     });
     expect(result?.state).toBe("answered");
@@ -164,7 +164,7 @@ describe("pollDroppedTurn", () => {
 
   it("is unknown when no reload worked, and honours a shorter poll count", async () => {
     const fetchPage = jest.fn().mockRejectedValue(new Error("offline"));
-    const result = await pollDroppedTurn({ fetchPage, known, stillWaiting: () => true, polls: 3, wait });
+    const result = await pollDroppedTurn({ fetchPage, known, awaiting: id(3), stillWaiting: () => true, polls: 3, wait });
     expect(result).toEqual({ state: "unknown", page: null });
     expect(fetchPage).toHaveBeenCalledTimes(3);
   });
@@ -175,8 +175,8 @@ describe("pollDroppedTurn", () => {
       waiting = false; // Stop, a new send, or another chat while this reload ran
       return [...before, msg(id(3), "user"), msg(id(4), "assistant")];
     });
-    expect(await pollDroppedTurn({ fetchPage, known, stillWaiting: () => waiting, wait })).toBeNull();
-    expect(await pollDroppedTurn({ fetchPage, known, stillWaiting: () => false, wait })).toBeNull();
+    expect(await pollDroppedTurn({ fetchPage, known, awaiting: id(3), stillWaiting: () => waiting, wait })).toBeNull();
+    expect(await pollDroppedTurn({ fetchPage, known, awaiting: id(3), stillWaiting: () => false, wait })).toBeNull();
     expect(fetchPage).toHaveBeenCalledTimes(1);
   });
 
@@ -187,20 +187,20 @@ describe("pollDroppedTurn", () => {
       if (limit === MESSAGE_PAGE_SIZE) waiting = false;
       return answered;
     });
-    expect(await pollDroppedTurn({ fetchPage, known, stillWaiting: () => waiting, wait })).toBeNull();
+    expect(await pollDroppedTurn({ fetchPage, known, awaiting: id(3), stillWaiting: () => waiting, wait })).toBeNull();
     expect(fetchPage).toHaveBeenCalledTimes(2);
   });
 });
 
 describe("following a turn the server reported as a duplicate", () => {
-  it("waits longer between polls as it goes, for about five minutes", () => {
+  it("waits longer between polls as it goes, for less than a minute including jitter", () => {
     const waits = Array.from({ length: DUPLICATE_TURN_POLLS }, (_, poll) => duplicateTurnPollMs(poll));
     expect(waits[0]).toBe(DROPPED_TURN_POLL_MS);
     expect(waits[1]).toBeGreaterThan(waits[0]);
     expect(Math.max(...waits)).toBe(15_000);
     const total = waits.reduce((sum, ms) => sum + ms, 0);
-    expect(total).toBeGreaterThan(4 * 60_000);
-    expect(total).toBeLessThan(6 * 60_000);
+    expect(total).toBeGreaterThan(30_000);
+    expect(total * 1.25).toBeLessThan(60_000);
   });
 
   it("polls on the schedule it is given", async () => {
@@ -208,7 +208,7 @@ describe("following a turn the server reported as a duplicate", () => {
     const fetchPage = jest.fn().mockResolvedValue(before);
     await pollDroppedTurn({
       // The middle of the jitter: each wait is exactly its schedule's.
-      fetchPage, known, stillWaiting: () => true, polls: 4, pollMs: duplicateTurnPollMs, wait, random: () => 0.5,
+      fetchPage, known, awaiting: id(3), stillWaiting: () => true, polls: 4, pollMs: duplicateTurnPollMs, wait, random: () => 0.5,
     });
     expect(wait.mock.calls.map(([ms]) => ms)).toEqual([0, 1, 2, 3].map(duplicateTurnPollMs));
   });
@@ -224,4 +224,22 @@ describe("the dropped socket's follow", () => {
     expect(fetchPage).toHaveBeenCalledTimes(DROPPED_TURN_POLLS);
     expect(waits.reduce((sum, ms) => sum + ms, 0)).toBeGreaterThan(15 * DROPPED_TURN_POLL_MS);
   });
+});
+
+it("ignores another device's answer and follows the same request past fifteen seconds", async () => {
+  const pair = (client: string) => [msg(id(3), "user"), msg(id(4), "assistant")]
+    .map((row) => ({ ...row, client_message_id: client }));
+  let elapsed = 0;
+  const result = await pollDroppedTurn({
+    target: {
+      clientId: "mine",
+      read: async () => ({ state: "completed", messages: pair(elapsed < 15000 ? "another" : "mine") }),
+    },
+    known, stillWaiting: () => true, random: () => 0.5,
+    wait: async (ms) => { elapsed += ms; },
+    fetchPage: jest.fn(),
+  });
+  expect(elapsed).toBe(16250);
+  expect(result).toEqual({ state: "answered", page: pair("mine") });
+  expect(droppedTurnState(pair("another"), known)).toBe("missing");
 });

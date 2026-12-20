@@ -22,6 +22,7 @@ _NOT_PAGED = {
     "/attachments/status": "the statuses of the files a chat page names, at most 50 ids",
     "/auth/sessions": "the user's signed-in devices",
     "/chats": "the drawer's groups by recency; `next_cursor` pages the dated chats",
+    "/chats/{chat_id}/turns/{client_message_id}": "one question and its reply, at most two rows",
     "/chats/{chat_id}/messages": "a window around one message, read older and newer by id",
     "/chats/shares": "the user's shared links on one screen; an account holds at most 200",
     "/shares/{share_id}": "one shared link's copy of a chat, made whole when it was shared",

@@ -151,6 +151,10 @@ class TurnRefusedError(ChatServiceError):
         self.fields = fields
 
 
+class DuplicateMessageError(ChatServiceError):
+    """A retry whose saved rows outlived its Redis claim."""
+
+
 class ChatBusyError(ChatServiceError):
     """Another turn is already preparing/streaming on this chat.
 

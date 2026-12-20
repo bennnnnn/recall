@@ -9,7 +9,7 @@ import { getCachedChat, getFetchedChat } from "@/features/chat/model/chatListCac
 import { forgetChatIfGone } from "@/features/chat/model/chatGone";
 import { shouldForceForegroundChatRecovery, shouldRefetchChatOnForeground } from "@/features/chat/model/foregroundRefetch";
 import { markCachedChatPagesStale, shouldSkipChatPageRead } from "@/features/chat/model/messageCache";
-import { mergeLocalAttachmentUris } from "@/features/chat/model/messageMerge";
+import { refreshThread } from "@/features/chat/model/messageMerge";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
 import { getChatMutationRevision } from "@/features/chat/drawer/drawer";
 import type { EditThread } from "@/features/chat/model/threadEdit";
@@ -50,6 +50,7 @@ export function useSilentRefetchChat({
   turnBusy, hasMoreNewer,
 }: RefetchOptions): Refetch {
   const session = getSessionGeneration();
+  const inFlight = useRef<{ id: string; version: number; rows: Message[]; signal?: AbortSignal } | null>(null);
   return useCallback(
     async (openChatId, cancelled, opts) => {
       if (!token || session !== getSessionGeneration() || openChatId !== activeChatRef.current || hasMoreNewer) return;
@@ -61,6 +62,10 @@ export function useSilentRefetchChat({
         turnBusy() || messagesRef.current !== previousMessages;
       if (await shouldSkipChatPageRead(openChatId, opts?.force)) return;
       if (stale()) return;
+      const running = inFlight.current;
+      if (running?.id === openChatId && running.version === version && running.rows === previousMessages && !running.signal?.aborted) return;
+      const read = { id: openChatId, version, rows: previousMessages, signal: opts?.signal };
+      inFlight.current = read;
       try {
         const revision = getChatMutationRevision(openChatId);
         const [chat, page] = await Promise.all([
@@ -70,13 +75,15 @@ export function useSilentRefetchChat({
         if (stale()) return;
         setChatId(chat.id);
         applyMetadata(revision === getChatMutationRevision(openChatId) ? chat : getCachedChat(openChatId));
-        editThread((prev) => mergeLocalAttachmentUris(prev, page.messages), "page_refresh");
-        setHasMoreOlder(page.has_more);
+        editThread((prev) => refreshThread(prev, page.messages, page.has_more), "page_refresh");
+        if (!page.has_more || previousMessages.length <= page.messages.length) setHasMoreOlder(page.has_more);
         notePageRead(openChatId);
       } catch (error) {
         // Deleted on another device: it goes, and the screen gives way to New chat.
         if (cancelled() || ownerSession !== getSessionGeneration()) return;
         if (!forgetChatIfGone(openChatId, error)) reportFailure("chat_refresh", error); // The messages on screen stay.
+      } finally {
+        if (inFlight.current === read) inFlight.current = null;
       }
     },
     [
@@ -108,6 +115,14 @@ export function useForegroundRefetch({
 }: ForegroundOptions): void {
   const session = getSessionGeneration();
   const wasStreamingWhenBackgroundedRef = useRef(false);
+  const deferred = useRef<string | null>(null);
+  useEffect(() => {
+    const id = deferred.current;
+    if (!id || id !== (routeChatId ?? chatId) || streamingRef.current || chatLoadingRef.current || imageGeneratingRef.current) return;
+    deferred.current = null;
+    wasStreamingWhenBackgroundedRef.current = false;
+    void refetch(id, () => session !== getSessionGeneration(), { force: true });
+  });
   useEffect(() => {
     let cancelled = false;
     // The chat or account moving on stops a read still out for the last one.
@@ -116,6 +131,7 @@ export function useForegroundRefetch({
       if (session !== getSessionGeneration()) return;
       if (state === "background" || state === "inactive") {
         // Another device may write to any chat while this one is away.
+        deferred.current = null;
         if (state === "background") markCachedChatPagesStale();
         if (streamingRef.current || imageGeneratingRef.current) {
           wasStreamingWhenBackgroundedRef.current = true;
@@ -129,6 +145,10 @@ export function useForegroundRefetch({
       // bubble. When we return to foreground with streaming finished, pull the
       // server's full reply without requiring the user to leave the chat.
       const openChatId = routeChatId ?? chatId;
+      if (openChatId && token && (streamingRef.current || imageGeneratingRef.current || chatLoadingRef.current)) {
+        deferred.current = openChatId;
+        return;
+      }
       if (
         !openChatId ||
         !shouldRefetchChatOnForeground({
@@ -150,6 +170,7 @@ export function useForegroundRefetch({
     };
     const stopAppState = onAppStateChange(onAppState);
     return () => {
+      deferred.current = null;
       cancelled = true;
       reads.abort();
       stopAppState();
