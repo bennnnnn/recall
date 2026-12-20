@@ -159,7 +159,7 @@ describe("ChemistrySceneBlock", () => {
   it("shows a diagram error for invalid JSON", async () => {
     const { getByText, queryByText } = await render(<ChemistrySceneBlock content="{" />);
     expect(getByText("Chemistry diagram")).toBeTruthy();
-    expect(getByText("Could not render that diagram.")).toBeTruthy();
+    expect(getByText("Couldn't draw this diagram.")).toBeTruthy();
     expect(queryByText("Molecule")).toBeNull();
   });
 });

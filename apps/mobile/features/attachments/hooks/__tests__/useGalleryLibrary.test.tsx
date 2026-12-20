@@ -167,8 +167,8 @@ describe("the photo viewer follows the photo on screen", () => {
 
   // The server's English showed: "Too many requests. Please slow down.", the outage body's.
   it.each([
-    ["rate_limited", "chat.rate_limited"],
-    ["refresh_rate_limited", "chat.rate_limited"],
+    ["rate_limited", "common.rate_limited"],
+    ["refresh_rate_limited", "common.rate_limited"],
     ["service_unavailable", "common.service_unavailable"],
     ["not_found", "gallery.delete_failed"],
   ] as const)("words a delete refused by %s in the phone's language", async (name, line) => {

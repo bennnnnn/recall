@@ -34,7 +34,7 @@ export function GeometryBlock({ content }: Props) {
   if (!spec) {
     return (
       <View style={styles.fallback}>
-        <Text style={styles.fallbackText}>{i18n.t("rich.geometry_error")}</Text>
+        <Text style={styles.fallbackText}>{i18n.t("rich.diagram_error")}</Text>
       </View>
     );
   }

@@ -12,9 +12,10 @@ type DeviceGeoRequestResult =
   | { status: "granted"; geo: DeviceGeo }
   /** A quick read found no recent fix and no new one in time: go without one. */
   | { status: "no_fix" }
-  /** User declined the system sheet; iOS may still allow asking again later. */
+  /** No permission and none asked for now: a no on the system sheet just shown (even one
+   * after which iOS asks no more), or a read that may not ask (`ask: false`). */
   | { status: "denied" }
-  /** Permission permanently denied — only Settings can re-enable. */
+  /** Refused before this ask, and the OS shows no sheet again: only Settings can turn it on. */
   | { status: "blocked" }
   /** Running in Expo Go (no native location entitlement). */
   | { status: "expo_go" }
@@ -29,7 +30,8 @@ type GeoRun<T> =
 
 /**
  * Shared permission flow: show the system sheet when the OS still allows it,
- * then run the read. Only `blocked` means the sheet can never appear again.
+ * then run the read. `blocked` means it was refused before this ask and the OS shows no
+ * sheet: a refusal on the sheet just shown is `denied`, the user's answer.
  * `ask: false` (a background read, such as the hourly sync on app open) never
  * shows the sheet: without permission it reads nothing and reports `denied`.
  */
@@ -56,7 +58,9 @@ async function runWithLocationPermission<T>(
       if (req.status === "granted") {
         return { status: "granted", value: await read(Location) };
       }
-      return req.canAskAgain === false ? { status: "blocked" } : { status: "denied" };
+      // A no on the phone's prompt just now is the user's answer, never a Settings dialog,
+      // though iOS will not ask again after it (`canAskAgain` false).
+      return { status: "denied" };
     }
 
     return { status: "blocked" };
@@ -192,7 +196,7 @@ async function readDeviceGeo(Location: ExpoLocationModule, quick: boolean, ask: 
 
 /**
  * Request location the way other apps do: show the system permission sheet
- * when possible. Only report `blocked` when the OS will not show that sheet again.
+ * when possible. `blocked` only when it was refused before and the OS shows no sheet.
  * `quick` (a chat send) takes a recent fix and bounds the waits; Settings asks
  * for a new fix and waits for it.
  */
@@ -208,11 +212,12 @@ export async function requestDeviceGeo(
 }
 
 /**
- * City/region label from device GPS + reverse geocode, or null if unavailable.
- * `ask: false` shows nothing: no permission sheet (`runWithLocationPermission`) and no
- * "turn on location" dialog (`newFix`).
+ * City/region label from device GPS + reverse geocode, or null if unavailable, for a read
+ * nobody asked for (the sync on opening): it shows nothing, no permission sheet
+ * (`runWithLocationPermission`) and no "turn on location" dialog (`newFix`). A read the user
+ * asked for (the Location switch, a chat send) is `requestDeviceGeo`.
  */
-export async function getDeviceLocationLabel(options: { ask?: boolean } = {}): Promise<string | null> {
-  const result = await requestDeviceGeo({ ask: options.ask });
+export async function getDeviceLocationLabel(): Promise<string | null> {
+  const result = await requestDeviceGeo({ ask: false });
   return result.status === "granted" ? result.geo.label : null;
 }

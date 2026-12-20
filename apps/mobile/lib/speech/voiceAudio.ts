@@ -1,6 +1,5 @@
 /** Guarded loader for expo-audio — probe the native registry before requiring JS. */
 
-import type { PermissionResponse } from "expo-audio";
 import { Platform, requireOptionalNativeModule } from "expo-modules-core";
 import { deleteAsync, getInfoAsync, readAsStringAsync } from "expo-file-system/legacy";
 import { sleep } from "@/lib/scheduleTimeout";
@@ -140,13 +139,17 @@ export async function readRecordingBase64(uri: string): Promise<string | null> {
  * system's permission screen even for a granted permission: it shows for an instant and sends the
  * app to the background, which hangs up a live talk call (`liveTalkShouldCloseOnAppState`).
  */
-export async function requestVoicePermission(
-  mod: ExpoAudioModule,
-): Promise<PermissionResponse> {
+export async function requestVoicePermission(mod: ExpoAudioModule): Promise<VoicePermission> {
   const current = await mod.getRecordingPermissionsAsync();
-  if (current.granted || !current.canAskAgain) return current;
-  return mod.requestRecordingPermissionsAsync();
+  if (current.granted || !current.canAskAgain) return { granted: current.granted, askedNow: false };
+  return { granted: (await mod.requestRecordingPermissionsAsync()).granted, askedNow: true };
 }
+
+/**
+ * The microphone's answer. `askedNow`: the phone's own Allow prompt showed this time, so a no is
+ * the user's answer, left alone; without it a no is an earlier refusal only Settings can undo.
+ */
+type VoicePermission = { granted: boolean; askedNow: boolean };
 
 /** Switch the session to playback so TTS works after the mic (incl. silent switch). */
 export async function preparePlaybackAudioMode(): Promise<void> {

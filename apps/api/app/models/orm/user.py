@@ -118,8 +118,9 @@ class User(Base):
         Boolean, default=True, server_default="true"
     )
     # The engagement pushes sent (notifications.engagement_rules): when the last one of any
-    # kind went out (one a day), how many in a row no turn followed (three stop them until
-    # the next turn), the last two nudges back (two a week), and the chat and kind of the last.
+    # kind went out, how many nudges in a row no turn followed (three stop them until the next
+    # turn; an answer-ready push never counts), the last two nudges back (one a day, two a
+    # week), and the chat and kind of the last.
     engagement_pushed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

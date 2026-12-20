@@ -74,3 +74,39 @@ async def test_query_embed_cache_hit_on_a_packed_entry(fake_redis, monkeypatch):
     monkeypatch.setattr(embedding_gateway, "embed_text", must_not_embed)
     vec = await embedding_gateway.get_or_embed_query(Settings(), user_id, "old question")
     assert vec == [0.25] * 4
+
+
+async def test_a_shared_query_embed_is_never_the_turns_cost(fake_redis, monkeypatch):
+    """Review of #3146: the turn started the shared embed in its own context, stopped
+    waiting at its timeout, and the memory warm joined the same request: its cost landed on
+    the turn or not by when it ended. The shared request runs outside any turn's spend."""
+    import asyncio
+
+    from app.core import turn_spend
+
+    release = asyncio.Event()
+
+    async def embed(_settings: Settings, _text: str) -> list[float]:
+        await release.wait()
+        turn_spend.add_to_turn_spend(1_000)  # as the gateway's meter adds a call's cost
+        return [0.5] * 1536
+
+    monkeypatch.setattr(embedding_gateway, "embed_text", embed)
+    user_id = uuid4()
+    spend = turn_spend.begin_turn_spend()
+    with turn_spend.spending(spend):
+        # The turn's own caller gives up at its timeout; the request runs on.
+        assert (
+            await embedding_gateway.get_or_embed_query(
+                Settings(), user_id, "outdoor hobbies", embed_timeout=0.01
+            )
+            is None
+        )
+        # The warm joins the same request in flight and gets its vector.
+        warm = asyncio.ensure_future(
+            embedding_gateway.get_or_embed_query(Settings(), user_id, "outdoor hobbies")
+        )
+        await asyncio.sleep(0)
+        release.set()
+        assert await warm == [0.5] * 1536
+    assert spend.nano == 0

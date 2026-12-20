@@ -466,6 +466,9 @@ export type FailureArea =
   | "store"
   /** A figure's bundled label face could not be read; it is read again (`skiaFont.ts`). */
   | "figure_font"
+  /** The connection check a failed request asked for threw; the failure is worded as Raylem
+   * not answering (`noAnswerKey`). */
+  | "connection_check"
   /** The native splash refused `hide` at launch; the reveal plays anyway. */
   | "launch_splash_hide"
   /** Android's splash refused `setOptions`; the launch waits out the native fade instead. */

@@ -39,6 +39,7 @@ from app.modules.chat.prompt_constants.teaching import (
     TEACHING_HINT,
     WALKTHROUGH_HINT,
 )
+from app.modules.chat.quiz_cards import PracticeCard
 from app.modules.turn_reading.lesson_flow import lesson_step, lesson_topic
 from app.services.text.md_fence_scan import iter_fences
 
@@ -732,3 +733,23 @@ async def test_a_numbered_practice_heading_under_the_title_loses_its_number(
         _state(fix, "A", contract=lesson_retry_contract(4), recent=[_LESSON_4])
     )
     assert "### Lesson 4: Factoring a Difference of Squares\n\n### Your turn\n\n```quiz" in out
+
+
+async def test_a_fresh_cards_read_is_never_marked_for_the_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its system message holds the card it replaces and the questions asked: this call's
+    own, so no prompt-cache mark (``complete_structured(fixed_instructions=False)``); the
+    lesson's own practice read has fixed rules and keeps it."""
+    seen: list[bool] = []
+
+    async def fake(**kwargs: Any) -> Any:
+        seen.append(kwargs.get("fixed_instructions", True))
+        return None
+
+    monkeypatch.setattr(lesson_calls, "complete_structured", fake)
+    state = _state("A lesson on recursion.", "teach me recursion")
+    card = PracticeCard(label="Practice", question="What is 2 + 2?", options=("3", "4"), answer=1)
+    await lesson_calls.fresh_practice(state, card, ["What is 2 + 2?"])
+    await lesson_calls.lesson_practice(state)
+    assert seen == [False, True]

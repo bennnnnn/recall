@@ -117,7 +117,7 @@ export function useProfileEditor() {
     } catch (error) {
       if (!isCurrent(revision)) return;
       if (error instanceof PhotoLibraryPermissionError) {
-        void offerSettings("photos");
+        if (error.needsSettings) void offerSettings("photos"); // never after a fresh no
       } else {
         const key = error instanceof NativePickerBusyError || error instanceof NativePickerTimeoutError
           ? "chat.picker_busy" : "settings.photo_update_failed";
@@ -170,7 +170,7 @@ export function useProfileEditor() {
     } catch (error) {
       cancelUpload();
       if (isCurrent(revision)) {
-        publish({ ...editor.current, error: photo ? profilePhotoFailureMessage(error, t, { isPaid: planOf(user) !== "free" }) : t("settings.proposal_failed") });
+        publish({ ...editor.current, error: photo ? profilePhotoFailureMessage(error, t, { isPaid: planOf(user) !== "free" }) : t("settings.profile_save_failed") });
       }
     } finally {
       if (isCurrent(revision)) publish({ ...editor.current, saving: false });

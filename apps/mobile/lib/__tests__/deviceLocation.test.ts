@@ -101,7 +101,8 @@ describe("requestDeviceGeo", () => {
 
   it("waits for a new fix and its place name for Settings", async () => {
     mocked.getCurrentPositionAsync.mockResolvedValue(at(37.8, -122.27));
-    await expect(getDeviceLocationLabel()).resolves.toBe("Oakland, CA, United States");
+    const result = await requestDeviceGeo();
+    expect(result.status === "granted" ? result.geo.label : null).toBe("Oakland, CA, United States");
     expect(mocked.getLastKnownPositionAsync).not.toHaveBeenCalled();
   });
 
@@ -109,8 +110,8 @@ describe("requestDeviceGeo", () => {
   // unless told not to: only a read the user asked for may show it.
   it.each([
     ["a chat send", () => requestDeviceGeo({ quick: true }), true],
-    ["Settings", () => getDeviceLocationLabel(), true],
-    ["the sync on app open", () => getDeviceLocationLabel({ ask: false }), false],
+    ["Settings", () => requestDeviceGeo(), true],
+    ["the sync on app open", () => getDeviceLocationLabel(), false],
   ])("asks %s's new fix at city accuracy, settings dialog %p", async (_name, read, dialog) => {
     mocked.getLastKnownPositionAsync.mockResolvedValue(null);
     mocked.getCurrentPositionAsync.mockResolvedValue(at(37.8, -122.27));
@@ -143,9 +144,21 @@ describe("requestDeviceGeo", () => {
     [{ status: "denied", canAskAgain: true }],
   ])("never shows the permission sheet for a read that may not ask (%j)", async (permission) => {
     mocked.getForegroundPermissionsAsync.mockResolvedValue(permission);
-    await expect(getDeviceLocationLabel({ ask: false })).resolves.toBeNull();
+    await expect(getDeviceLocationLabel()).resolves.toBeNull();
     expect(mocked.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
     expect(mocked.getCurrentPositionAsync).not.toHaveBeenCalled();
+  });
+
+  // A "Don't Allow" on the sheet just shown is the user's answer (owner, 2026-12-19), even when
+  // iOS will not show the sheet again: only a refusal from before this ask is `blocked`.
+  it.each([
+    [{ status: "denied", canAskAgain: true }],
+    [{ status: "denied", canAskAgain: false }],
+  ])("reports a no on the sheet just shown as denied (%j)", async (answer) => {
+    mocked.getForegroundPermissionsAsync.mockResolvedValue({ status: "undetermined", canAskAgain: true });
+    mocked.requestForegroundPermissionsAsync.mockResolvedValue(answer);
+    await expect(requestDeviceGeo({ quick: true })).resolves.toEqual({ status: "denied" });
+    expect(mocked.getLastKnownPositionAsync).not.toHaveBeenCalled();
   });
 
   it("still reports a refused permission without reading a position", async () => {

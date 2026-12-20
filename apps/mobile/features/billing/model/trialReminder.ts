@@ -1,7 +1,9 @@
 /**
  * The plans page promises a reminder two days before a free trial ends: this keeps it. It
- * is a notification on this phone for that moment, saying what the plan then costs and
- * where to cancel. One trial at a time, so a new one replaces it.
+ * is a notification on this phone for that moment, saying what the plan then costs unless
+ * cancelled: a user who cancelled in the store and never opened Raylem again still has it
+ * (short, owner 2026-12-19: no line on where to cancel). One trial at a time, so a new one
+ * replaces it.
  *
  * The moment is the store's: when RevenueCat says the trial expires (`StoreTrial`), never
  * this phone's clock plus the trial's length, which a changed clock or a store that counts
@@ -17,7 +19,7 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
 import { AndroidNotificationChannel, notificationSound } from "@/features/notifications/model/notificationChannels";
-import { ensureNotificationPermission } from "@/features/notifications/model/pushNotifications";
+import { ensureNotificationPermission, mayPromptUnasked } from "@/features/notifications/model/pushNotifications";
 import { priceWithPeriod } from "@/features/billing/model/planCopy";
 import { type FreeTrial, type RenewalPrice, renewalPriceOf, type StoreTrialEnd } from "@/features/billing/model/purchases";
 import i18n from "@/lib/i18n";
@@ -46,12 +48,13 @@ export function trialAllowsReminder(trial: FreeTrial): boolean {
 
 /**
  * Whether the page may promise the reminder: notifications are on, or the phone can still
- * ask. Turned off in Settings, nothing could arrive, so the page says nothing.
+ * ask and the user has not said no this launch. Turned off in Settings, nothing could arrive, so the page says nothing.
  */
 export async function canRemindTrialEnd(): Promise<boolean> {
   try {
     const permission = await Notifications.getPermissionsAsync();
-    return permission.status === "granted" || permission.canAskAgain;
+    // A no this launch ends the asking (`mayPromptUnasked`), though Android could ask again.
+    return permission.status === "granted" || (permission.canAskAgain && mayPromptUnasked());
   } catch (error) {
     reportFailure("trial_reminder", error);
     return false;

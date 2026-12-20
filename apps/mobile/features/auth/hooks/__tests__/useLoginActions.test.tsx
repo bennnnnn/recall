@@ -196,7 +196,7 @@ it.each([
 );
 
 it.each([
-  ["handleGoogle", mockGoogle, "login.error_rate_limited"],
+  ["handleGoogle", mockGoogle, "common.rate_limited"],
   ["handleApple", mockApple, "login.error_apple_email_missing"],
   ["handleDev", mockDev, "login.error_unavailable"],
 ] as const)("%s shows the refusal's own translated line", async (action, signIn, key) => {
@@ -249,7 +249,7 @@ it.each([
       await Promise.resolve();
     });
     expect(mockFeedback.error).toHaveBeenCalledTimes(said);
-    if (said) expect(mockFeedback.error).toHaveBeenCalledWith("login.error_unreachable");
+    if (said) expect(mockFeedback.error).toHaveBeenCalledWith("common.unreachable");
   } finally {
     release();
   }
@@ -297,7 +297,7 @@ it("says nothing for an earlier sign-in once another has started", async () => {
 // A refusal, or a phone that cannot sign in this way, is said at once, the connection down or not.
 it.each([
   ["an account that exists", () => new AccountExistsError("apple"), "login.error_account_exists_apple"],
-  ["a refusal", () => new SignInRefusedError("login.error_rate_limited"), "login.error_rate_limited"],
+  ["a refusal", () => new SignInRefusedError("common.rate_limited"), "common.rate_limited"],
   ["no Play services", () => new Error("play services"), "login.error_play_services"],
 ])("says %s at once, even with the connection down", async (_label, failure, key) => {
   const check = jest.fn(() => new Promise<"no_internet">(() => {}));

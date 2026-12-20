@@ -222,7 +222,7 @@ describe("useChat transport lifecycle", () => {
     expect(current.messages.map((message) => message.content)).toEqual(["possibly received"]);
     expect(current.rejectedSend).toBeNull();
     expect(await current.retryRejectedSend()).toBe(false);
-    expect(onError).toHaveBeenCalledWith("chat.error_unreachable", undefined);
+    expect(onError).toHaveBeenCalledWith("common.unreachable", undefined);
     // Even a misbehaving transport cannot revive the failed stream.
     await act(async () => {
       options.onEvent({ type: "start" });
@@ -249,7 +249,7 @@ describe("useChat transport lifecycle", () => {
     expect(current.finalizing).toBe(false);
     expect(current.messages).toEqual([previous]);
     expect(current.rejectedSend).toBeNull();
-    expect(onError).toHaveBeenCalledWith("chat.error_unreachable", undefined);
+    expect(onError).toHaveBeenCalledWith("common.unreachable", undefined);
     const options = (streamChatRegenerateSse as jest.Mock).mock.calls[0][0];
     await act(async () => { options.onEvent({ type: "token", content: "late answer" }); });
     expect(current.messages).toEqual([previous]);
@@ -358,7 +358,7 @@ describe("useChat transport lifecycle", () => {
     expect(socket.close).toHaveBeenCalledTimes(1);
     expect(streamChatMessageSse).not.toHaveBeenCalled();
     expect(onError).toHaveBeenCalledTimes(1);
-    expect(onError).toHaveBeenCalledWith("chat.error_unreachable", undefined);
+    expect(onError).toHaveBeenCalledWith("common.unreachable", undefined);
     await act(async () => {
       socket.emit({ type: "start" });
       socket.emit({ type: "token", content: "late" });
@@ -384,7 +384,7 @@ describe("useChat transport lifecycle", () => {
     expect(current.streaming).toBe(false);
     expect(current.rejectedSend).toBeNull();
     expect(streamChatRegenerateSse).not.toHaveBeenCalled();
-    expect(onError).toHaveBeenCalledWith("chat.error_unreachable", undefined);
+    expect(onError).toHaveBeenCalledWith("common.unreachable", undefined);
     await act(async () => { socket.emit({ type: "done", message_id: "late", final_content: "late" }); });
     expect(current.messages).toEqual([previous]);
   });
@@ -600,7 +600,7 @@ describe("useChat transport lifecycle", () => {
     await act(async () => { socket.onclose(); });
     await waitOutReconcile();
     expect(current.rejectedSend?.content).toBe("question");
-    expect(onError).toHaveBeenCalledWith("chat.error_unreachable", "send_rejected");
+    expect(onError).toHaveBeenCalledWith("common.unreachable", "send_rejected");
   });
 
   it("replays a send the server closed unread (over the socket cap) over SSE, silently", async () => {
@@ -851,7 +851,7 @@ describe("useChat transport lifecycle", () => {
     });
     expect(current.messages.filter((message) => message.role === "user")).toHaveLength(0);
     expect(current.rejectedSend?.content).toBe("never arrived");
-    expect(onError).toHaveBeenCalledWith("chat.error_unreachable", "send_rejected");
+    expect(onError).toHaveBeenCalledWith("common.unreachable", "send_rejected");
     (streamChatMessageSse as jest.Mock).mockResolvedValueOnce(undefined);
     await act(async () => { expect(await current.retryRejectedSend()).toBe(true); });
     expect(streamChatMessageSse).toHaveBeenLastCalledWith(expect.objectContaining({
@@ -880,7 +880,7 @@ describe("useChat transport lifecycle", () => {
       expect.objectContaining({ content: "question", role: "user" }),
       expect.objectContaining({ content: "partial reply", generationStopped: true }),
     ]));
-    expect(onError).toHaveBeenCalledWith("chat.error_unreachable", undefined);
+    expect(onError).toHaveBeenCalledWith("common.unreachable", undefined);
   });
 
   it("does not offer new-send retry for an error that may follow persistence", async () => {
@@ -1031,7 +1031,7 @@ describe("useChat transport lifecycle", () => {
     // leaving it looking sent is worse.
     expect(current.messages.filter((message) => message.role === "user")).toHaveLength(0);
     expect(current.rejectedSend?.content).toBe("possibly persisted");
-    expect(onError).toHaveBeenCalledWith("chat.error_unreachable", "send_rejected");
+    expect(onError).toHaveBeenCalledWith("common.unreachable", "send_rejected");
     expect(streamChatMessageSse).toHaveBeenCalledTimes(1);
   });
 
@@ -1886,7 +1886,7 @@ describe("useChat socket recovery", () => {
     }
     expect(current.streaming).toBe(false);
     expect(current.rejectedSend?.content).toBe("question");
-    expect(onError).toHaveBeenLastCalledWith("chat.error_unreachable", "send_rejected");
+    expect(onError).toHaveBeenLastCalledWith("common.unreachable", "send_rejected");
 
     // The socket was let go once the duplicate ended its turn: the Retry opens one.
     let retrying!: Promise<unknown>;

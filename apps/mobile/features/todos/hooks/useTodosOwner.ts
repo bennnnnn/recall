@@ -74,7 +74,8 @@ export function useTodosOwner({ token, userId, todos, getTodos,
   }, [canAct, feedback]);
 
   // A to-do with a time asks for alerts before it saves, so its reminder sync may schedule; one the
-  // phone refused is told once per session, with a way to Settings (Not now to Recall is an answer).
+  // phone refused before is told once per session, with a way to Settings (a no on the phone's own
+  // prompt just now is an answer, and says nothing).
   const askForAlerts = useCallback(async (dueIso: string | null) => {
     if (!dueIso || (await allowReminderAlerts()) !== "off" || !shouldTellAlertsOff()) return;
     void offerSettings("notifications");

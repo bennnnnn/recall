@@ -32,10 +32,10 @@ jest.mock("@/lib/reportRecoverableError", () => ({ reportRecoverableError: jest.
 describe("image generation queued state and cancellation", () => {
   beforeEach(() => jest.clearAllMocks());
 
-  async function setup() {
+  async function setup(overrides: Partial<Parameters<typeof useImageGeneration>[0]> = {}) {
     const updates: React.SetStateAction<Message[]>[] = [];
     const count = { current: 0 };
-    const sides = host();
+    const sides = { ...host(), ...overrides };
     const rendered = await renderHook(() => useImageGeneration({
       token: "tok", ...sides,
       editThread: (update) => { updates.push(update); },
@@ -126,6 +126,21 @@ describe("image generation queued state and cancellation", () => {
     expect(signal?.aborted).toBe(false);
     await act(async () => { result.current.cancel(); await pending; });
     expect(signal?.aborted).toBe(true);
+    expect(replay().at(-1)?.image_gen_failure).toBe("canceled");
+  });
+
+  it("a Cancel tapped while the failure is worded (its connection check) ends it cancelled", async () => {
+    (api.generateImage as jest.Mock).mockRejectedValue(new Error("Network request failed"));
+    let worded!: (failure: { message: string; retryable: boolean }) => void;
+    const describeFailure = jest.fn(() => new Promise<{ message: string; retryable: boolean }>((resolve) => { worded = resolve; }));
+    const { result, replay } = await setup({ describeFailure });
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = result.current.submitPrompt({ prompt: "cat", userMessage: "Draw a cat" });
+      for (let i = 0; i < 5 && !describeFailure.mock.calls.length; i += 1) await Promise.resolve();
+    });
+    expect(describeFailure).toHaveBeenCalledTimes(1);
+    await act(async () => { result.current.cancel(); worded({ message: "common.unreachable", retryable: true }); await pending; });
     expect(replay().at(-1)?.image_gen_failure).toBe("canceled");
   });
 

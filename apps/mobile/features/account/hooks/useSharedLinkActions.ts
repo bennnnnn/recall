@@ -56,7 +56,7 @@ export function useSharedLinkActions(
   const shareAgain = (link: ShareLink) => {
     const title = link.title?.trim() || t("share.default_title");
     void shareOneAtATime(() => presentLinkShareSheet({ url: link.url, title })).catch((error: unknown) => {
-      if (!isShareCancelled(error)) reportRecoverableError(feedback, t(shareFailureKey(error, "chat.share_failed")));
+      if (!isShareCancelled(error)) reportRecoverableError(feedback, t(shareFailureKey(error, "common.share_failed")));
     });
   };
 
@@ -72,7 +72,7 @@ export function useSharedLinkActions(
       {
         errorKey: "settings.shared_link_delete_failed",
         confirm: {
-          title: t("settings.shared_links_delete_all"),
+          title: t("settings.shared_links_delete_all_title"),
           message: t("settings.shared_links_delete_all_body"),
           cancelLabel: t("common.cancel"),
           confirmLabel: t("common.delete"),

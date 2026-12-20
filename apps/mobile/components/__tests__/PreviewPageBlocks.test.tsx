@@ -76,7 +76,7 @@ const CASES: [string, Case][] = [
       element: (data) => <MermaidBlock content={data} />,
       data: ["graph TD; A-->B", "graph LR; X-->Y"],
       inScript: (data) => `"source":${JSON.stringify(data)}`,
-      failure: "rich.mermaid_error",
+      failure: "rich.diagram_error",
       drawError: [{ kind: "mermaid-error", message: "Parse error on line 1" }, "Parse error on line 1"],
     },
   ],

@@ -110,7 +110,7 @@ export async function setChatPinned(
     apply(ctx, chat.id, { pinned: chat.pinned });
     const full = error instanceof ApiRequestError && error.code === PIN_LIMIT_CODE;
     // The cap is the server's (its `limit`), so the words never name a stale number.
-    const message = full ? ctx.t("chat.pin_limit", { limit: error.fields.limit }) : ctx.t("chat.pin_failed");
+    const message = full ? ctx.t("chat.pin_limit", { limit: error.fields.limit }) : ctx.t(pinned ? "chat.pin_failed" : "chat.unpin_failed");
     if (ctx.shown()) ctx.failure(message);
   } finally {
     release();
@@ -139,7 +139,7 @@ export async function setChatArchived(
   } catch (error) {
     if (!ctx.signedIn() || forgetChatIfGone(chat.id, error)) return;
     apply(ctx, chat.id, { archived: Boolean(chat.archived), pinned: chat.pinned });
-    if (ctx.shown()) ctx.failure(ctx.t("chat.archive_failed"));
+    if (ctx.shown()) ctx.failure(ctx.t(archived ? "chat.archive_failed" : "chat.unarchive_failed"));
   } finally {
     release();
   }

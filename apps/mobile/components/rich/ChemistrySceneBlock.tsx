@@ -47,7 +47,7 @@ export function ChemistrySceneBlock({ content }: Props) {
     return (
       <VisualCard label={t("rich.chemistry_diagram")} icon="flask">
         <View style={s.body}>
-          <Text style={s.muted}>{t("rich.chemistry_scene_invalid")}</Text>
+          <Text style={s.muted}>{t("rich.diagram_error")}</Text>
         </View>
       </VisualCard>
     );

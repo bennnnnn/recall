@@ -202,3 +202,25 @@ def test_an_answer_ready_push_leaves_the_nudges_week_alone():
     )
     assert after.engagement_pushed_at == NOW
     assert (after.nudge_pushed_at, after.nudge_chat_id) == (before.nudge_pushed_at, CHAT_A)
+
+
+def test_answer_pushes_never_count_toward_the_unanswered_stop():
+    """Three questions one evening, three answers pushed at the end of quiet hours: the
+    nudges' stop after three unanswered is not reached by them."""
+    history = PushHistory(engagement_unanswered=2, engagement_pushed_at=NOW - timedelta(days=3))
+    asked = NOW - timedelta(hours=9)
+    for minute in range(3):
+        history = history_after_push(
+            history,
+            kind="answer_ready",
+            chat_id=CHAT_B,
+            last_turn_at=asked,
+            now=NOW + timedelta(minutes=minute),
+        )
+        # The questions came after the last nudge: they answered it.
+        assert history.engagement_unanswered == 0
+    unanswered_nudges = PushHistory(engagement_unanswered=2, engagement_pushed_at=NOW)
+    kept = history_after_push(
+        unanswered_nudges, kind="answer_ready", chat_id=CHAT_B, last_turn_at=asked, now=NOW
+    )
+    assert kept.engagement_unanswered == 2
