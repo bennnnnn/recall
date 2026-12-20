@@ -105,9 +105,10 @@ async def record_global_spend(
     """Add estimated dollars to today's spend (or *day*'s): the global counter, and the
     counter of *user_id* or else of the bound spender, in one transaction.
 
-    Spent while a chat turn runs (a web search, a photo lookup, a picture, a scan's OCR,
-    voice), it is also the turn's (``core/turn_spend``), before the write, so a turn that
-    settles while the write is in flight still holds it. ``in_turn=False`` for a caller
+    Spent while a chat turn runs (a web search, a scan's OCR), it is also the turn's
+    (``core/turn_spend``), before the write, so a turn that settles while the write is in
+    flight still holds it; work started ``outside_turn`` (an answer photo, a picture beside
+    the reply) is not, and voice passes ``in_turn=False``. ``in_turn=False`` for a caller
     that added it itself (a model call, ``gateways/llm_spend``, adds it as the call ends
     and records it on its own task).
 

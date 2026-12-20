@@ -104,9 +104,10 @@ class _TurnCharge:
     # charge shows (``context_cache_eval logs``, on turns with no cache reads or writes,
     # which the charge prices and this does not).
     catalog_cost: float | None = None
-    # What the whole turn cost: its reply's calls, the read and side readers beside them,
-    # and its other paid calls (a search, a photo lookup, OCR: ``core/turn_spend``); none of
-    # the readers' tokens count on the user's quota. What ``usage_daily.est_cost_usd`` adds.
+    # What the turn spent before its reply saved: its reply's calls, the read and side
+    # readers beside them, and the other paid calls it waited for (a search, OCR:
+    # ``core/turn_spend``); none of the readers' tokens count on the user's quota. What
+    # ``usage_daily.est_cost_usd`` adds.
     turn_cost: float = 0.0
     # Of input_tokens: read from the provider's prompt cache, and written to it.
     # Logged so production can see cache hits. The token quota ignores them; a reported
@@ -119,6 +120,13 @@ class _TurnCharge:
     # The prompt's tokens as ``estimate_tokens`` counts them, logged beside the provider's
     # count so the estimate the history budget trusts can be checked (``context_cache_eval``).
     est_prompt_tokens: int = 0
+    # The reply's own calls alone (the side calls' share taken out): one model's charge and
+    # catalog price, and how many of its calls were priced from the catalog, so the drift
+    # ``context_cache_eval logs`` reads is the reply model's, never a blend with a side
+    # call's (a claim check on another model beside a free-chat reply).
+    reply_cost: float | None = None
+    reply_catalog_cost: float | None = None
+    reply_estimated_calls: int = 0
     # Of the turn's calls, those priced from the catalog (no reported cost); 1 for a turn
     # whose usage holds no cost and some tokens, 0 for one with none (an instant reply). ``context_cache_eval logs`` reads drift only from turns with none.
     estimated_calls: int = 0
@@ -144,6 +152,11 @@ def _turn_charge(ctx: StreamContext, assistant_text: str, usage: dict[str, int])
     est_cost = (
         stream_usage.usd(usage[stream_usage.COST]) if stream_usage.COST in usage else reply_catalog
     )
+    estimated_calls = (
+        usage.get(stream_usage.ESTIMATED, 0)
+        if stream_usage.COST in usage
+        else int(input_tokens + output_tokens > 0)
+    )
     return _TurnCharge(
         input_tokens=input_tokens,
         output_tokens=output_tokens,
@@ -160,9 +173,14 @@ def _turn_charge(ctx: StreamContext, assistant_text: str, usage: dict[str, int])
         cache_write_tokens=usage.get("cache_write", 0),
         side_cache_tokens=usage.get(stream_usage.SIDE_CACHE, 0),
         est_prompt_tokens=est_prompt_tokens,
-        estimated_calls=usage.get(stream_usage.ESTIMATED, 0)
-        if stream_usage.COST in usage
-        else int(input_tokens + output_tokens > 0),
+        estimated_calls=estimated_calls,
+        reply_cost=None
+        if est_cost is None
+        else max(0.0, est_cost - stream_usage.usd(usage.get(stream_usage.SIDE_COST, 0))),
+        reply_catalog_cost=None
+        if catalog_cost is None
+        else max(0.0, catalog_cost - stream_usage.usd(usage.get(stream_usage.SIDE_CATALOG, 0))),
+        reply_estimated_calls=max(0, estimated_calls - usage.get(stream_usage.SIDE_ESTIMATED, 0)),
     )
 
 
@@ -174,7 +192,8 @@ def _log_turn_cost(ctx: StreamContext, charge: _TurnCharge) -> None:
         "turn_cost user_id=%s model=%s input_tokens=%s output_tokens=%s "
         "cached_input_tokens=%s cache_write_tokens=%s side_cache_tokens=%s "
         "est_prompt_tokens=%s cost_usd=%s "
-        "catalog_cost_usd=%s cost_estimated_calls=%s turn_cost_usd=%s quota_multiplier=%s",
+        "catalog_cost_usd=%s cost_estimated_calls=%s reply_cost_usd=%s "
+        "reply_catalog_cost_usd=%s reply_estimated_calls=%s turn_cost_usd=%s quota_multiplier=%s",
         ctx.user_id,
         ctx.model,
         charge.input_tokens,
@@ -186,6 +205,9 @@ def _log_turn_cost(ctx: StreamContext, charge: _TurnCharge) -> None:
         dollars(charge.est_cost),
         dollars(charge.catalog_cost),
         charge.estimated_calls,
+        dollars(charge.reply_cost),
+        dollars(charge.reply_catalog_cost),
+        charge.reply_estimated_calls,
         dollars(charge.turn_cost),
         charge.multiplier,
     )

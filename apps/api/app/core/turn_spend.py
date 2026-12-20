@@ -2,12 +2,16 @@
 (``gateways/stream_usage`` counts a call's cost in it too).
 
 ``gateways/llm_spend`` adds every model call it meters while a turn runs, and
-``core/spend_counter.record_global_spend`` every other paid call (a search, a photo lookup,
-a picture, OCR, voice); the turn trace opens the turn's spend and finalize reads it. Kept
+``core/spend_counter.record_global_spend`` every other paid call it waits for (a search,
+OCR); the turn trace opens the turn's spend, binds it to each step of the turn's stream
+(``spending``), and finalize reads it. Calls the turn does not wait for run
+``outside_turn``, and voice is never a turn's. Kept
 apart from the gateway so the turn trace, which the SymPy worker imports, pulls in no model
 client.
 """
 
+from collections.abc import Awaitable, Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 
@@ -40,6 +44,28 @@ def begin_turn_spend() -> TurnSpend:
     spend = TurnSpend()
     _TURN_SPEND.set(spend)
     return spend
+
+
+@contextmanager
+def spending(spend: TurnSpend) -> Iterator[None]:
+    """``spend`` is the current turn's for one step of its stream. A turn's generator runs
+    in whichever task resumes it: after a Stop, ``finish_open_stream`` resumes it in the
+    socket's task, where no turn's spend is set, and the finalize task it starts would read
+    none. Unset again after the step, so the resuming task keeps no turn's spend."""
+    token = _TURN_SPEND.set(spend)
+    try:
+        yield
+    finally:
+        _TURN_SPEND.reset(token)
+
+
+async def outside_turn[T](work: Awaitable[T]) -> T:
+    """Run ``work`` in its own task (``asyncio.create_task(outside_turn(...))``) with no
+    turn's spend: a call the turn does not wait for to settle (its follow-up questions, an
+    answer photo, a picture beside the reply) would otherwise count or not by when it ended.
+    Such calls count on the Redis spend counter only."""
+    _TURN_SPEND.set(None)
+    return await work
 
 
 def add_to_turn_spend(nano: int) -> None:

@@ -23,6 +23,7 @@ from redis.asyncio import Redis
 from app.core.background_tasks import create_background_task
 from app.core.config import Settings
 from app.core.readings import read_off_loop
+from app.core.turn_spend import outside_turn
 from app.core.validation import LOCALE_NAMES
 from app.gateways.litellm_gateway import complete_structured
 from app.models.routing_lanes import ROUTING
@@ -410,17 +411,20 @@ def schedule_related_prompts(
         is None
     ):
         return None
+    # Shown after the reply saves, so never the turn's cost (``turn_spend.outside_turn``).
     return create_background_task(
-        _related_prompts_event(
-            redis,
-            settings,
-            message_id=message_id,
-            question=question,
-            answer=answer,
-            prior=prior,
-            allow_general=allow_general,
-            chat=chat,
-            followed=followed,
+        outside_turn(
+            _related_prompts_event(
+                redis,
+                settings,
+                message_id=message_id,
+                question=question,
+                answer=answer,
+                prior=prior,
+                allow_general=allow_general,
+                chat=chat,
+                followed=followed,
+            )
         ),
         name="related_prompts",
     )

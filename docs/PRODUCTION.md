@@ -1308,24 +1308,35 @@ for those same calls, each at its own model's rate (`stream_usage.CATALOG`).
 reply's model; the side calls' cache tokens (a tool selection on another model, a lesson
 card) are `side_cache_tokens`, and each such call logs a `call_cache model=…` line under its
 own model.
-`turn_cost_usd` is everything the turn spent: every model call it made (the reply's, the
-turn's read `chat/decision/decider_read.py`, and the side readers: formal, figure, chart and
-money), and every other paid call recorded while it ran (a web search, a photo lookup, a
-picture, a scan's Mathpix OCR, voice: `core/spend_counter.record_global_spend`). None of the
-side readers' tokens count on the user's quota (`core/turn_spend.py`); a call still
-running when the turn settles (a reader the reply stopped waiting for) is on the Redis spend
-counter only. `usage_daily.est_cost_usd` accumulates `turn_cost_usd`. `context_cache_eval
-logs` prints the ratio of `cost_usd` to `catalog_cost_usd` per model on turns with no cache
-reads or writes, the side calls' included (the charge prices those, the catalog cost does
-not), and every call's cost reported, so a catalog price that drifted shows. Apply migration
-`0061_usage_daily_est_cost_usd` before
-relying on the column. It holds what each chat turn spent while it ran: its model calls
-and the flat prices of the searches, photo lookups, pictures, OCR and voice clips it made.
-Background jobs (memory, titles, summaries) and calls that end after the turn settled count
-only on the Redis spend counter ([Spend and daily tokens](#spend-and-daily-tokens)).
-`context_cache_eval logs` also reads the `call_cache` line every side call logs (the reads,
+`turn_cost_usd` is what the turn spent before its reply saved: every model call it made
+(the reply's, the turn's read `chat/decision/decider_read.py`, the side readers: formal,
+figure, chart and money) and the other paid calls it waited for (a web search, a scan's
+Mathpix OCR: `core/spend_counter.record_global_spend`), in whichever task resumed its stream
+(`core/turn_spend.spending`: a Stop on live talk resumes it in the socket's task). None of
+the side readers' tokens count on the user's quota. On the Redis spend counter only, never
+in a turn's cost, whatever the timing: the calls a turn does not wait for, started with
+`core/turn_spend.outside_turn` (its follow-up questions `chat/related/related_prompts.py`,
+an answer photo `images/answer_photo.py`, a picture beside the reply
+`images/reply_picture.py`), all voice (`services/quota/spend.record_voice_spend`: live talk's
+clips are spoken while and after its reply saves), and background jobs (memory, titles,
+summaries). A reader still running when the turn settles (one the reply stopped waiting for)
+is on the Redis counter only too. `usage_daily.est_cost_usd` accumulates `turn_cost_usd`.
+
+`reply_cost_usd`, `reply_catalog_cost_usd` and `reply_estimated_calls` are the reply's own
+calls alone, the side calls' share (`stream_usage.SIDE_COST`) taken out: one model's.
+`context_cache_eval logs` prints the ratio of `reply_cost_usd` to `reply_catalog_cost_usd`
+per model on turns whose reply read nothing from the cache and wrote nothing to it and whose
+every call reported its cost, so a catalog price that drifted shows, never blended with a
+side call's model (a line from before these fields reads `cost_usd`, and only when no side
+call touched a cache). It also reads the `call_cache` line every side call logs (the reads,
 tool selection, lesson cards: its input and what it read from or wrote to the cache) into a
-second table, each model's own cache hit rate.
+second table, each model's own cache hit rate. Apply migration
+`0061_usage_daily_est_cost_usd` before relying on the column.
+
+**`usage_daily.est_cost_usd` changes meaning on the day #3146 deploys.** Before it, a day's
+row held its chat replies at the catalog's price; from it, the whole turn (the read and side
+readers, searches and OCR beside the reply) at what the providers reported charging. The
+daily spend query below steps up on that date: compare days on one side of it only.
 
 **Spend for one user in the current UTC month:**
 

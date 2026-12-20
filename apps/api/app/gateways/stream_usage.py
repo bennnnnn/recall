@@ -21,13 +21,18 @@ ESTIMATED = "cost_estimated_calls"
 # The catalog's price for those calls, each priced at its own model's rate (a tool round
 # on Claude beside a DeepSeek reply): what the charge is compared with to see a drift.
 CATALOG = "catalog_nano_usd"
-# What a usage holds beside its token counts.
-COST_KEYS = (COST, ESTIMATED, CATALOG)
 # The prompt-cache tokens (read and written) of a turn's side calls (a tool selection, a
 # lesson card, a formal reading), kept apart from ``cached_input`` and ``cache_write``,
 # which are the reply's: the turn's log names the reply's model, and another model's cache
 # under that name would read as the reply's.
 SIDE_CACHE = "side_cache_tokens"
+# Of ``COST``, ``CATALOG`` and ``ESTIMATED``: the side calls' share, so the turn's log can
+# name the reply's own charge and catalog price, one model's, beside the whole turn's.
+SIDE_COST = "side_cost_nano_usd"
+SIDE_CATALOG = "side_catalog_nano_usd"
+SIDE_ESTIMATED = "side_estimated_calls"
+# What a usage holds beside its token counts.
+COST_KEYS = (COST, ESTIMATED, CATALOG, SIDE_COST, SIDE_CATALOG, SIDE_ESTIMATED)
 
 
 def reported_cost_usd(source: Any) -> float | None:

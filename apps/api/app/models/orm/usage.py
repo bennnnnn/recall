@@ -30,10 +30,11 @@ class UsageDaily(Base):
     date: Mapped[date] = mapped_column(Date, primary_key=True)
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
-    # Provider spend (USD) of the day's chat turns: everything a turn spent while it ran (each
-    # model call at the cost OpenRouter reported, else catalog prices * raw tokens; a web
-    # search, photo lookup, picture, OCR or voice clip at its flat price). Background jobs
-    # and calls that end after the turn settles count only on the Redis spend counter.
+    # Provider spend (USD) of the day's chat turns: what each spent before its reply saved
+    # (each model call at the cost OpenRouter reported, else catalog prices * raw tokens; a
+    # web search or OCR it waited for at its flat price). Follow-up questions, answer photos,
+    # pictures beside a reply, voice and background jobs count on the Redis spend counter
+    # only (docs/PRODUCTION.md "Cost telemetry dashboard queries").
     est_cost_usd: Mapped[float] = mapped_column(
         Numeric(14, 6), nullable=False, server_default="0", default=0
     )

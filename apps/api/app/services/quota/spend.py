@@ -182,8 +182,9 @@ async def record_tavily_spend(redis: Redis) -> None:
 
 
 async def record_voice_spend(redis: Redis, usd: float) -> None:
-    """Best-effort: voice cost must not fail the user path if Redis is unhappy."""
+    """Best-effort: voice cost must not fail the user path if Redis is unhappy. Never a
+    turn's cost: live talk's clips are spoken while and after its reply saves."""
     try:
-        await record_global_spend(redis, usd)
+        await record_global_spend(redis, usd, in_turn=False)
     except Exception:
         logger.exception("record_voice_spend failed")

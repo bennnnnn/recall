@@ -294,12 +294,18 @@ def traced_turn[**P](
         @functools.wraps(stream)
         async def run(*args: P.args, **kwargs: P.kwargs) -> AsyncIterator[str]:
             begin_turn_trace(kind)
-            # Every model call from here, the read's and side readers' too, is the turn's.
-            turn_spend.begin_turn_spend()
+            # Every model call from here, the read's and side readers' too, is the turn's,
+            # in whichever task resumes the stream (``turn_spend.spending``).
+            spend = turn_spend.begin_turn_spend()
             tokens = stream(*args, **kwargs)
             failure: BaseException | None = None
             try:
-                async for token in tokens:
+                while True:
+                    with turn_spend.spending(spend):
+                        try:
+                            token = await anext(tokens)
+                        except StopAsyncIteration:
+                            break
                     yield token
             except BaseException as exc:
                 failure = exc
@@ -309,7 +315,8 @@ def traced_turn[**P](
                     # Closed here, not when collected: its locks and saves end with it.
                     close = getattr(tokens, "aclose", None)
                     if close is not None:
-                        await close()
+                        with turn_spend.spending(spend):
+                            await close()
                 finally:
                     outcome = cast("TurnOutcome | None", kwargs.get("outcome"))
                     emit_turn_trace(None, outcome=outcome, failure=failure, path="prep")

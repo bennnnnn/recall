@@ -638,3 +638,35 @@ async def test_a_tool_selection_leaves_the_history_unmarked() -> None:
     assert sent[0]["content"][0]["cache_control"] == EPHEMERAL
     assert sent[1:5] == history[1:]
     assert isinstance(sent[-1]["content"], str)
+
+
+def test_the_turns_log_names_the_replys_own_charge(caplog: pytest.LogCaptureFixture) -> None:
+    """#3146 review: a free-chat reply's claim check (another model) blended into the
+    turn's charge and catalog price; the reply's own are logged beside them."""
+    from app.gateways.stream_usage import (
+        CATALOG,
+        COST,
+        ESTIMATED,
+        SIDE_CATALOG,
+        SIDE_COST,
+        SIDE_ESTIMATED,
+        nano_usd,
+    )
+    from app.modules.chat.turn_settle import _log_turn_cost, _turn_charge
+
+    ctx = SimpleNamespace(user_id=uuid4(), model="free-chat", prompt_messages=[])
+    usage = {
+        "input": 5000,
+        "output": 40,
+        COST: nano_usd(0.003),
+        CATALOG: nano_usd(0.0015),
+        ESTIMATED: 1,
+        SIDE_COST: nano_usd(0.002),
+        SIDE_CATALOG: nano_usd(0.001),
+        SIDE_ESTIMATED: 1,
+    }
+    with caplog.at_level(logging.INFO, logger="app.modules.chat.turn_settle"):
+        _log_turn_cost(ctx, _turn_charge(ctx, "Hello", usage))  # type: ignore[arg-type]
+    assert (
+        "reply_cost_usd=0.001000 reply_catalog_cost_usd=0.000500 reply_estimated_calls=0"
+    ) in caplog.text

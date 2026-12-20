@@ -448,20 +448,21 @@ def read_logs(lines: Iterable[str]) -> dict[str, _ModelLog]:
         estimated = number("est_prompt_tokens")
         if estimated and number("input_tokens"):
             entry.ratios.append(estimated / number("input_tokens"))
-        charged, catalog = (
-            _dollars(fields.get("cost_usd")),
-            _dollars(fields.get("catalog_cost_usd")),
-        )
-        # Only a turn with no cache activity, its side calls' included: the charge prices
-        # cache reads and writes, the catalog cost raw tokens, so a cached turn's ratio would read as a price drift.
-        # And only a turn whose every call reported its cost: a catalog-priced call reads 1.00.
-        cache_used = (
-            number("cached_input_tokens")
-            or number("cache_write_tokens")
-            or number("side_cache_tokens")
-        )
-        all_reported = fields.get("cost_estimated_calls") == "0"
-        if charged is not None and catalog and not cache_used and all_reported:
+        # The reply's own charge and catalog price, one model's (``reply_cost_usd``); a line
+        # from before they were logged holds the whole turn's, side calls' included, and
+        # counts only when no side call touched a cache.
+        own = "reply_cost_usd" in fields
+        prefix = "reply_" if own else ""
+        charged = _dollars(fields.get(f"{prefix}cost_usd"))
+        catalog = _dollars(fields.get(f"{prefix}catalog_cost_usd"))
+        # Only a turn whose reply used no cache: the charge prices cache reads and writes,
+        # the catalog cost raw tokens, so a cached turn's ratio would read as a price drift.
+        # And only one whose every call reported its cost: a catalog-priced call reads 1.00.
+        cache_used = number("cached_input_tokens") or number("cache_write_tokens")
+        if not own:
+            cache_used = cache_used or number("side_cache_tokens")
+        catalog_priced = fields.get("reply_estimated_calls" if own else "cost_estimated_calls")
+        if charged is not None and catalog and not cache_used and catalog_priced == "0":
             entry.charged.append(charged / catalog)
     return dict(by_model)
 

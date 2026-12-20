@@ -19,7 +19,16 @@ from app.core.background_tasks import drain_background_tasks
 from app.core.config import Settings
 from app.core.spend_counter import get_global_spend_micro_usd, usd_to_micro_usd
 from app.gateways import embedding_gateway, litellm_gateway, llm_spend, provider_call
-from app.gateways.stream_usage import CATALOG, COST, COST_KEYS, ESTIMATED, SIDE_CACHE, nano_usd
+from app.gateways.stream_usage import (
+    CATALOG,
+    COST,
+    COST_KEYS,
+    ESTIMATED,
+    SIDE_CACHE,
+    SIDE_CATALOG,
+    SIDE_COST,
+    nano_usd,
+)
 from app.gateways.tool_completion import NO_TOOL_NAME
 from app.models.model_catalog import estimate_cost_usd
 from app.models.schemas import ConversationReference
@@ -414,6 +423,8 @@ async def test_a_reported_cost_is_metered_and_charged_to_the_turn(model_spend_re
         "output": 200,
         COST: nano_usd(0.0042),
         CATALOG: nano_usd(catalog),
+        SIDE_COST: nano_usd(0.0042),
+        SIDE_CATALOG: nano_usd(catalog),
     }
     assert await _metered(model_spend_redis) == usd_to_micro_usd(0.0042)
 
@@ -585,3 +596,126 @@ def test_a_whole_responses_charge_goes_through_the_one_patchable_meter() -> None
     with patch.object(llm_spend, "meter_model_call", lambda alias, _response: seen.append(alias)):
         llm_spend.charge_response("memory-model", _completion("{}"), {})
     assert seen == ["memory-model"]
+
+
+async def test_a_turn_resumed_in_another_task_keeps_its_spend(model_spend_redis) -> None:
+    """#3146 review: a Stop on live talk leaves the turn's stream parked, and
+    ``finish_open_stream`` resumes it in the socket's task, where no turn's spend was set:
+    the finalize it starts read none. Every step of the stream is the turn's; the resuming
+    task keeps no spend after it."""
+    import asyncio
+    from collections.abc import AsyncIterator
+
+    from app.modules.chat.turn_trace import traced_turn
+
+    seen: list[float | None] = []
+
+    @traced_turn("new")
+    async def stream() -> AsyncIterator[str]:
+        llm_spend.meter_reported_cost("decider", 0.0002)
+        yield "first"
+        llm_spend.meter_reported_cost("smart-chat", 0.003)
+        seen.append(turn_spend.turn_spend_usd())
+        yield "second"
+
+    tokens = stream()
+
+    async def start() -> str:  # the turn's own task
+        return await anext(tokens)
+
+    assert await asyncio.create_task(start()) == "first"
+
+    async def resume() -> float | None:  # the socket's task: no turn's spend of its own
+        assert await anext(tokens) == "second"
+        return turn_spend.turn_spend_usd()
+
+    after = await asyncio.create_task(resume())
+    assert seen == [pytest.approx(0.0032)]
+    assert after is None
+
+
+async def test_work_outside_the_turn_is_never_its_cost(model_spend_redis) -> None:
+    """#3146 review: a call the turn does not wait for (follow-up questions, an answer
+    photo, a picture beside the reply) counted or not by when it ended. Started with
+    ``outside_turn``, it counts on the Redis spend counter only; voice never counts."""
+    import asyncio
+
+    from app.services import quota as quota_service
+
+    async def side_call() -> None:
+        llm_spend.meter_reported_cost("free-chat", 0.004)
+
+    turn_spend.begin_turn_spend()
+    await asyncio.create_task(turn_spend.outside_turn(side_call()))
+    await quota_service.record_voice_spend(model_spend_redis, 0.01)
+    assert turn_spend.turn_spend_usd() == 0.0
+
+
+async def test_a_side_call_keeps_its_share_of_the_turns_cost_apart(model_spend_redis) -> None:
+    """#3146 review: the turn's log blended a side call's charge and catalog price with the
+    reply's. ``charge_response`` keeps its share apart, so the reply's own can be named."""
+    from app.gateways.stream_usage import SIDE_ESTIMATED
+
+    usage: dict[str, int] = {}
+    llm_spend.charge_response("free-chat", _charged(_completion("{}"), 0.002), usage)
+    llm_spend.charge_response("free-chat", _completion("{}"), usage)  # no cost reported
+    assert usage[SIDE_COST] == usage[COST]
+    assert usage[SIDE_CATALOG] == usage[CATALOG]
+    assert usage[SIDE_ESTIMATED] == usage[ESTIMATED] == 1
+
+
+async def test_calls_beside_the_reply_run_outside_its_spend(monkeypatch) -> None:
+    """#3146 review: an answer photo, a picture beside the reply and the follow-up
+    questions finish after finalize may read the turn's spend: each runs outside it, so the
+    turn's cost never depends on when it ended."""
+    import asyncio
+    from types import SimpleNamespace as NS
+    from uuid import uuid4
+
+    from app.modules.chat.related import related_prompts
+    from app.modules.images import answer_photo, reply_picture
+    from app.modules.images import search as image_search
+    from app.tests.fakes import isolated_settings
+
+    seen: list[float | None] = []
+
+    async def photos(*_args, **_kwargs):
+        seen.append(turn_spend.turn_spend_usd())
+        return []
+
+    async def drawn(*_args, **_kwargs):
+        seen.append(turn_spend.turn_spend_usd())
+        return None
+
+    async def questions(*_args, **_kwargs):
+        seen.append(turn_spend.turn_spend_usd())
+        return None
+
+    monkeypatch.setattr(image_search, "photos_for_answer", photos)
+    monkeypatch.setattr(reply_picture, "draw_unlinked", drawn)
+    monkeypatch.setattr(related_prompts, "_related_prompts_event", questions)
+    monkeypatch.setattr(related_prompts, "_read_by_the_turn", lambda *_args: False)
+
+    turn_spend.begin_turn_spend()
+    user = NS(id=uuid4(), locale="en", plan="free")
+    await answer_photo.AnswerPhoto(isolated_settings(), user)._start("Eiffel Tower")  # type: ignore[arg-type]
+    picture = reply_picture.ReplyPicture.start(
+        isolated_settings(),
+        user=user,  # type: ignore[arg-type]
+        chat_id=uuid4(),
+        prompt="a cat",
+    )
+    assert picture._task is not None
+    await picture._task
+    task = related_prompts.schedule_related_prompts(
+        None,  # type: ignore[arg-type]
+        isolated_settings(),
+        message_id="m",
+        question="What is a cat?",
+        answer="A small animal.",
+    )
+    assert task is not None
+    await task
+    assert seen == [None, None, None]
+    assert turn_spend.turn_spend_usd() == 0.0
+    await asyncio.sleep(0)

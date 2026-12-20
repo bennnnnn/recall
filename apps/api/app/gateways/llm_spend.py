@@ -41,6 +41,9 @@ from app.gateways.stream_usage import (
     COST,
     ESTIMATED,
     SIDE_CACHE,
+    SIDE_CATALOG,
+    SIDE_COST,
+    SIDE_ESTIMATED,
     apply_usage,
     merge_attempt_usage,
     nano_usd,
@@ -114,16 +117,23 @@ def charge_response(alias: str, response: object, usage: dict[str, int] | None) 
             usage[key] = usage.get(key, 0) + count
         if cache:
             usage[SIDE_CACHE] = usage.get(SIDE_CACHE, 0) + sum(cache.values())
-        if reported_cost_usd(response) is None:
-            usage[COST] = usage.get(COST, 0) + nano_usd(response_cost_usd(alias, response))
-            usage[ESTIMATED] = usage.get(ESTIMATED, 0) + 1
+        cost = call.get(COST)
+        if cost is None:
+            cost = nano_usd(response_cost_usd(alias, response))
+            usage[COST] = usage.get(COST, 0) + cost
+            for key in (ESTIMATED, SIDE_ESTIMATED):
+                usage[key] = usage.get(key, 0) + 1
         tokens = getattr(response, "usage", None)
-        catalog = estimate_cost_usd(
-            alias,
-            input_tokens=_tokens(getattr(tokens, "prompt_tokens", None)),
-            output_tokens=_tokens(getattr(tokens, "completion_tokens", None)),
+        catalog = nano_usd(
+            estimate_cost_usd(
+                alias,
+                input_tokens=_tokens(getattr(tokens, "prompt_tokens", None)),
+                output_tokens=_tokens(getattr(tokens, "completion_tokens", None)),
+            )
+            or 0.0
         )
-        usage[CATALOG] = usage.get(CATALOG, 0) + nano_usd(catalog or 0.0)
+        for key, amount in ((CATALOG, catalog), (SIDE_COST, cost), (SIDE_CATALOG, catalog)):
+            usage[key] = usage.get(key, 0) + amount
     meter_model_call(alias, response)
 
 

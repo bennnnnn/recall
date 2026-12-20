@@ -38,7 +38,8 @@ def test_a_line_from_before_the_charge_was_logged_has_no_ratio() -> None:
         "cost_usd={cost} catalog_cost_usd={catalog} cost_estimated_calls={estimated}",
         "est_cost_usd=0.000600",
     )
-    by_model = read_logs([old.format(model="hy4-flash", cached=3000)])
+    # No cache, so only the line's old format keeps it out of the ratio.
+    by_model = read_logs([old.format(model="hy4-flash", cached=0)])
     assert by_model["hy4-flash"].charged == []
     assert by_model["hy4-flash"].input == 4000
 
@@ -85,3 +86,23 @@ def test_side_calls_read_each_models_cache_hit_rate() -> None:
     assert set(side) == {"free-chat"}
     assert (side["free-chat"].calls, side["free-chat"].input) == (2, 4000)
     assert (side["free-chat"].cached, side["free-chat"].written) == (1500, 1800)
+
+
+def test_the_ratio_is_the_replys_own_when_the_line_names_it() -> None:
+    """#3146 review: a free-chat turn's claim check (another model) wrote its cost and
+    catalog price into the turn's, so the ratio blended two models' drift. A line that
+    names the reply's own charge is read by it alone, whatever its side calls did."""
+    line = (
+        _LINE.format(model="free-chat", cost="0.009000", catalog="0.001000", cached=0, estimated=1)
+        + " side_cache_tokens=4000 reply_cost_usd=0.000800 reply_catalog_cost_usd=0.000400"
+        " reply_estimated_calls=0"
+    )
+    assert read_logs([line])["free-chat"].charged == pytest.approx([2.0])
+
+
+def test_a_reply_priced_from_the_catalog_has_no_ratio_even_with_its_own_fields() -> None:
+    line = (
+        _LINE.format(model="free-chat", cost="0.000400", catalog="0.000400", cached=0, estimated=1)
+        + " reply_cost_usd=0.000400 reply_catalog_cost_usd=0.000400 reply_estimated_calls=1"
+    )
+    assert read_logs([line])["free-chat"].charged == []
