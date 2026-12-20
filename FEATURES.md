@@ -60,8 +60,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   moment: later messages are not in it. The copy keeps the user and assistant messages as
   their reader sees them (no system rows, control cards or web sources; a photo or file is a
   `[photo]` / `[file]` line) with the title and the sharer's language (`modules/sharing/`).
-  The link opens in the OS share sheet; the first share on a phone says "Anyone with the link
-  can read this chat. Your memory, files and other chats are not included." A link that
+  The link opens in the OS share sheet; the first share on a phone asks "Share this chat?":
+  "Anyone with the link can read it. Your memory, files and other chats stay private." A link that
   cannot be made is a toast saying why, with Retry only when asking again can work (not at
   the 200 links' cap, past the hour's links, for a deleted chat or with sharing off). Anyone holding the link reads it without signing in:
   in a browser as a server-rendered page (`GET /s/{id}`: markdown, tables, code and KaTeX
@@ -137,7 +137,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   or a draft chat its retention let go) goes as this phone's own delete takes it, whichever read
   or change finds it (opening it, a return to the app, a page, a rename, pin or archive, a send
   refused as not found): its drawer row, saved thread and files go, its unsent message goes to
-  New chat's composer, the screen opens New chat, and "This chat no longer exists" shows once.
+  New chat's composer, the screen opens New chat, and "This chat was deleted." shows once.
   Deleting one already gone is a delete. A memory fact gone the same way leaves its page.
 - 🔜 Chat-list pagination beyond the current 200-row limit; pins take priority within it.
 - 🔜 Folders.
@@ -460,7 +460,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   call's transcriber its seconds and cost (`live_talk_listen`), and the phone's own end of speech
   to first audio heard (`live_talk_heard`). Settings → Account shows the minutes left. Tap the
   mic (next to close) to mute. No Listening/Speaking labels on screen; screen readers hear each
-  phase as it changes. A denied microphone asks for access with Open Settings. During a call
+  phase as it changes. A "Don't Allow" on the phone's own microphone prompt says nothing more; a microphone refused before offers Settings ("Microphone is off"). During a call
   the composer is not drawn, nor the thread behind it: mute and end (✕), both white with a grey
   border, sit centred where its row was, only ✕ ends the call. The orb is a still face: it moves
   only while Raylem's voice plays, swelling with its loudness and resting in its pauses (the
@@ -468,7 +468,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   look ahead and blink every 3 to 6 s; with reduce motion on, nothing moves. No OpenAI key or
   secret on the phone; it works in Expo Go too, on recorded clips.
 - ✅ **Listen (TTS; "read aloud" in code)** — the reply's own language picks the engine, not
-  the app's (`modules/speech/text_language.py`), and which engine reads each language is one
+  the app's (`services/text/text_language.py`), and which engine reads each language is one
   setting (`speech_tts_engine_by_language`, `core/settings/media.py`): **Kokoro 82M** on
   OpenRouter (`hexgrad/kokoro-82m`, $0.99 per 1M characters at DeepInfra, asked first; $4 at
   Together, its fallback; first audio 0.43-0.55 s) for English, Spanish, French, Hindi and
@@ -1209,7 +1209,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Free counts only messages** (owner, 2026-11-24) — Free's photo and document uploads,
   web searches and photo lookups have no daily count (`FOLLOW_MESSAGES`): an upload is
   allowed while a message is left and uses none (with none left: the chat's own line,
-  "You've used up your free messages for today", said in the thread with Upgrade and the
+  "You've used today's free messages. Upgrade, or come back after …", said in the thread with Upgrade and the
   time they come back, never a banner or an automatic plans sheet; owner, 2026-12-14).
   The explanation stays visible with a draft in an empty chat. An ambiguous token-or-message
   refusal keeps the last reported message count and says the daily limit was reached.
@@ -1312,7 +1312,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   the speech rate limit.
 - ✅ **Memory** — on/off, Manage saved memories, clear all (`DELETE /memories`).
 - ✅ **Notifications** — push (On only if pref and OS permission) with its own switch per
-  kind under it: to-do reminders, and Reply updates and occasional nudges (the engagement pushes below)
+  kind under it: to-do reminders, and Answers and suggestions (the engagement pushes below)
   (`users.push_*_enabled`; the scheduler skips a kind that is off, and to-do reminders
   off also stops the on-device ones). Reminder lead, quiet hours. No email reminders: push
   took their place (2026-11-28).
@@ -1358,17 +1358,20 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Engagement pushes** (owner, 2026-11-28; replaced the to-do reminder email) — four kinds,
   built from what the server already keeps, no model call (`modules/notifications/engagement*.py`,
   `background/engagement_push_scheduler.py`). **Your answer is ready**: a reply (or a picture)
-  that saved after the phone's stream had gone and that nobody read since, a minute later, titled
-  by its chat. **Pick up where you left off** (no turn for 2 days, the last chat's title), **Want
+  that saved after the phone's stream had gone and that nobody read since, a minute later, with
+  no words from the chat ("Open Raylem to read it."): a lock screen shows a push's text, and
+  neither the phone's settings nor a check of free text keeps a private question off it
+  (owner, 2026-12-20), at any hour but quiet hours and whatever else went out that day
+  (owner, 2026-12-19). **Pick up where you left off** (no turn for 2 days, the last chat's title), **Want
   to know more?** (4 days, the last reply's first follow-up question; tapping opens the chat with
   it in the composer, unsent) and **Keep learning** (3 days, a lesson in progress: "Ready for
-  lesson N+1 of X?", memory on only). One a day, two nudges a week, only 10:00–20:00 on the
+  lesson N+1 of X?", memory on only). Nudges: one a day, two a week, only 10:00–20:00 on the
   user's clock and never in quiet hours; the most relevant nudge (lesson, then follow-up, then
   last chat) and never the chat the last one opened, but for a follow-up question after a pick-up
   there (owner, 2026-11-30); three in a row with no turn stop them until
-  the next turn. A sensitive title, question or subject gets the kind's plain line, and so does
-  any outside English (the check reads English words only). Every app
-  language; Settings → Notifications → Reply updates and occasional nudges (`push_engagement_enabled`); its
+  the next turn. A nudge's sensitive follow-up question, chat title or subject gets the kind's
+  plain line, and so does any outside English (the check reads English words only). Every app
+  language; Settings → Notifications → Answers and suggestions (`push_engagement_enabled`); its
   own Android channel; kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
   are the only emails.
 - ✅ **Reminder delivery limits** — reminder pushes go `priority: high` with a `ttl`

@@ -24,7 +24,7 @@ from app.models.schemas.auth import UserOut, UserUpdate
 from app.models.voice_catalog import picker_voices, voice_for
 from app.modules.speech.schemas import ListenReading, SpeechTtsIn
 from app.modules.speech.service import ListenClip, listen_plan, synthesize_speech
-from app.modules.speech.text_language import _WORDS, lead_language, text_language
+from app.services.text.text_language import _WORDS, lead_language, text_language
 from app.tests.api_support import api_user, app_with_user
 
 FIXTURE = Path(__file__).resolve().parents[6] / "docs" / "fixtures" / "reply_voices.json"

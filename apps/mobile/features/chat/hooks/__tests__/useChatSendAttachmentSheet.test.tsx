@@ -1,6 +1,6 @@
 import React, { useLayoutEffect } from "react";
 import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
-import { Alert, Linking, Text } from "react-native";
+import { Text } from "react-native";
 import { act, render } from "@testing-library/react-native";
 
 import { useChatSend } from "@/features/chat/hooks/useChatSend";
@@ -8,7 +8,6 @@ import { AttachmentError } from "@/features/attachments/model/attachmentErrors";
 import {
   NativePickerBusyError,
   NativePickerTimeoutError,
-  PhotoLibraryPermissionError,
   pickDocument,
   pickFromPhotoLibrary,
 } from "@/features/attachments/model/attachments";
@@ -42,13 +41,6 @@ jest.mock("@/features/attachments/model/attachments", () => ({
   discardDraftAttachment: jest.fn(),
   NativePickerBusyError: class extends Error {},
   NativePickerTimeoutError: class extends Error {},
-  PhotoLibraryPermissionError: class extends Error {
-    readonly needsSettings: boolean;
-    constructor(needsSettings: boolean) {
-      super("PHOTO_LIBRARY_PERMISSION");
-      this.needsSettings = needsSettings;
-    }
-  },
 }));
 jest.mock("@/lib/api", () => ({ api: { imageIntent: jest.fn() } }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn(), notifyWarning: jest.fn() }));
@@ -146,7 +138,6 @@ it("asks the composer for its math keyboard and closes the sheet", async () => {
 it.each([
   ["a busy picker", new NativePickerBusyError(), "error", "chat.picker_busy"],
   ["a picker timeout", new NativePickerTimeoutError(), "error", "chat.picker_busy"],
-  ["a photo permission", new PhotoLibraryPermissionError(false), "error", "chat.photos_permission"],
   ["a file too large says so", new AttachmentError("too_large"), "error", "chat.attach_too_large"],
   // Untyped failures get the generic message, never raw error text.
   ["any other error says attach failed", new Error("disk full"), "error", "chat.attach_failed"],
@@ -157,6 +148,17 @@ it.each([
   await select("photo");
   expect(mockFeedback[tone]).toHaveBeenCalledWith(message);
   expect(current.pendingAttachment).toBeNull();
+});
+
+// Review of #3145: a busy picker on Files said "Couldn't open your photos".
+it.each([
+  ["a busy picker", new NativePickerBusyError()],
+  ["a picker timeout", new NativePickerTimeoutError()],
+] as const)("%s on Files names the files", async (_name, failure) => {
+  (pickDocument as jest.Mock).mockRejectedValueOnce(failure);
+  await render(<Probe />);
+  await select("file");
+  expect(mockFeedback.error).toHaveBeenCalledWith("chat.files_picker_busy");
 });
 
 it("a pick being prepared shows as attachPicking until it lands", async () => {
@@ -173,23 +175,6 @@ it("a pick being prepared shows as attachPicking until it lands", async () => {
   });
   expect(current.attachPicking).toBe(false);
   expect(current.pendingAttachment).toEqual(photo);
-});
-
-// It opened Settings at once, leaving the app without asking, under a toast.
-it("asks before sending a denied photo permission to Settings", async () => {
-  const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
-  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
-  const denied = new PhotoLibraryPermissionError(true);
-  (pickFromPhotoLibrary as jest.Mock).mockRejectedValueOnce(denied);
-  await render(<Probe />);
-  await select("photo");
-  expect(openSettings).not.toHaveBeenCalled();
-  expect(alert).toHaveBeenCalledWith("permissions.photos_title", "permissions.photos_body", expect.any(Array));
-  expect(mockFeedback.error).not.toHaveBeenCalled();
-  await act(async () => { alert.mock.calls[0]?.[2]?.[1]?.onPress?.(); });
-  expect(openSettings).toHaveBeenCalledTimes(1);
-  openSettings.mockRestore();
-  alert.mockRestore();
 });
 
 it("ignores a pick while a reply streams or signed out", async () => {

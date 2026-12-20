@@ -29,9 +29,15 @@ from app.gateways.mock_llm import (
     should_mock_llm,
 )
 from app.gateways.stream_signals import StreamAttempt
+from app.gateways.stream_usage import COST_KEYS
 from app.modules.chat import titles as chat_titles
 from app.modules.memory.offline import offline_memory_facts
 from app.tests.modules.chat.chat_test_support import access_for
+
+
+def _tokens(usage: dict[str, int]) -> dict[str, int]:
+    """The usage's token counts, without the cost charged beside them (``COST_KEYS``)."""
+    return {key: value for key, value in usage.items() if key not in COST_KEYS}
 
 
 class _Action(BaseModel):
@@ -191,7 +197,7 @@ def test_apply_usage_accumulates_onto_existing_totals():
         usage=SimpleNamespace(prompt_tokens=7, completion_tokens=3),
     )
     stream_usage.apply_usage(usage, chunk)
-    assert usage == {"input": 17, "output": 7}
+    assert _tokens(usage) == {"input": 17, "output": 7}
 
 
 def test_should_mock_llm_true_when_no_key():
@@ -1010,7 +1016,7 @@ async def test_stream_chat_completion_fallback_does_not_keep_discarded_usage():
             )
         ]
     assert tokens == ["ok"]
-    assert caller_usage == {"input": 57, "output": 11}
+    assert _tokens(caller_usage) == {"input": 57, "output": 11}
 
 
 @pytest.mark.asyncio

@@ -38,7 +38,7 @@ export function MermaidBlock({ content }: Props) {
     useWebPreviewHeight({
       rules: MERMAID_PREVIEW_HEIGHT,
       page: "mermaid",
-      errorText: t("rich.mermaid_error"),
+      errorText: t("rich.diagram_error"),
     });
 
   const { sanitized, drawn } = useMermaidSources(content);
@@ -53,7 +53,7 @@ export function MermaidBlock({ content }: Props) {
   const { canMount, onLoaded } = useDeferredWebViewMount(
     Boolean(WebView) && canRenderInline && preview.status === "ready",
   );
-  const previewError = preview.status === "failed" ? t("rich.mermaid_error") : null;
+  const previewError = preview.status === "failed" ? t("rich.diagram_error") : null;
   const { title, spoken } = useMermaidTitles(drawn);
 
   return (

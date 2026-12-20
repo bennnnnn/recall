@@ -5,9 +5,11 @@ read it since. Three nudges back after a quiet spell, in this order of preferenc
 next lesson of a course in progress (``lesson``, no turn for 3 days), the last reply's
 follow-up question (``follow_up``, 4 days), the last chat (``pick_up``, 2 days).
 
-Every push goes out only between 10:00 and 20:00 on the user's clock, never in their
-quiet hours, and at most one a day; three in a row that no turn followed stop them until
-the user's next turn. A nudge also keeps to two a week and never opens the chat the last
+A nudge goes out only between 10:00 and 20:00 on the user's clock, never in their quiet
+hours, and at most one a day; three in a row that no turn followed stop them until the
+user's next turn. An answer-ready push is the answer to a question the user just asked
+and left, as ChatGPT sends it (owner, 2026-12-19): at any hour but their quiet hours,
+whatever else went out that day. A nudge also keeps to two a week and never opens the chat the last
 nudge opened, but for the follow-up question after a "pick up where you left off": that is
 another message (owner, 2026-11-30). The owner's design, 2026-11-28.
 """
@@ -40,7 +42,8 @@ SHORTEST_NUDGE_IDLE = min(NUDGE_IDLE.values())
 # Past the longest nudge's idle and a margin for push hours and the daily cap, no new nudge
 # can follow one already sent since the last turn: such a user waits for their next turn.
 NEW_NUDGE_HORIZON = max(NUDGE_IDLE.values()) + timedelta(days=3)
-# The hours of the user's day a push may arrive in: from 10:00 until 20:00.
+# The hours of the user's day a nudge may arrive in: from 10:00 until 20:00 (an answer-ready
+# push keeps only to quiet hours, ``answer_hour_open``).
 FIRST_PUSH_HOUR = 10
 LAST_PUSH_HOUR = 20
 # Two nudges in any seven days: the one before the last is a week old.
@@ -102,17 +105,23 @@ def push_hour_open(user: User, now: datetime) -> bool:
     return FIRST_PUSH_HOUR <= hour < LAST_PUSH_HOUR and not in_quiet_hours(user, now)
 
 
-# How finely ``next_push_open`` steps through the user's day, and how far it looks.
+# How finely ``next_answer_hour`` steps through the user's day, and how far it looks.
 _OPEN_STEP = timedelta(minutes=15)
 _OPEN_HORIZON = timedelta(days=2)
 
 
-def next_push_open(user: User, now: datetime) -> datetime:
-    """The first moment from ``now`` a push may arrive (``push_hour_open``), to the quarter
-    hour; two days on when quiet hours never open (then the reply has aged out)."""
+def answer_hour_open(user: User, now: datetime) -> bool:
+    """An answer-ready push may arrive: outside the user's quiet hours."""
+    return not in_quiet_hours(user, now)
+
+
+def next_answer_hour(user: User, now: datetime) -> datetime:
+    """The first moment from ``now`` an answer-ready push may arrive (the end of the user's
+    quiet hours), to the quarter hour; two days on when it never opens (then the reply has
+    aged out)."""
     at = now
     while at - now < _OPEN_HORIZON:
-        if push_hour_open(user, at):
+        if answer_hour_open(user, at):
             return at
         at += _OPEN_STEP
     return now + _OPEN_HORIZON
@@ -127,7 +136,8 @@ def pushed_today(user: User, history: PushHistory, now: datetime) -> bool:
 def may_push(
     user: User, history: PushHistory, *, last_turn_at: datetime | None, now: datetime
 ) -> bool:
-    """Any engagement push: the hour, the one a day, and the stop after three unanswered."""
+    """A nudge's own rules: its hours, one a day, and the stop after three unanswered. The
+    answer-ready push has none of them, only quiet hours (``answer_hour_open``)."""
     if not push_hour_open(user, now) or pushed_today(user, history, now):
         return False
     return history.engagement_unanswered < UNANSWERED_STOP or answered_since_push(
@@ -191,16 +201,18 @@ def history_after_push(
     now: datetime,
 ) -> PushHistory:
     """The row's history once a push of ``kind`` for ``chat_id`` went out at ``now``."""
-    unanswered = (
-        1 if answered_since_push(history, last_turn_at) else history.engagement_unanswered + 1
-    )
+    answered = answered_since_push(history, last_turn_at)
     if kind == "answer_ready":
+        # An answer to the user's own question is no nudge left unanswered: it never counts
+        # toward the stop (three answers pushed after one evening's questions would), though
+        # the turn it answers still answers the nudges before it.
         return PushHistory(
             now,
-            unanswered,
+            0 if answered else history.engagement_unanswered,
             history.nudge_pushed_at,
             history.nudge_prev_pushed_at,
             history.nudge_chat_id,
             history.nudge_kind,
         )
+    unanswered = 1 if answered else history.engagement_unanswered + 1
     return PushHistory(now, unanswered, now, history.nudge_pushed_at, chat_id, kind)

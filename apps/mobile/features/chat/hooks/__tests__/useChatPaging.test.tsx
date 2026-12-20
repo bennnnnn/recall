@@ -123,7 +123,25 @@ it("says so when the window cannot be read", async () => {
   let shown = true;
   await act(async () => { shown = await hook.result.current.paging.openAround(id(100)); });
   expect(shown).toBe(false);
-  expect(banner).toHaveBeenCalledWith("chat.load_failed", "alert-circle");
+  expect(banner).toHaveBeenCalledWith("chat.load_failed", "alert-circle", "error");
+});
+
+// The message guide review, 2026-12-19: a failed older page said "Couldn't load this chat" in
+// the success banner's colours. Each page says which it could not read, as an error.
+it.each([
+  ["older", "chat.load_older_failed"],
+  ["newer", "chat.load_newer_failed"],
+] as const)("says the %s page failed, as an error", async (page, line) => {
+  const { hook, banner } = await setup();
+  list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
+  await act(async () => { await hook.result.current.paging.openAround(id(100)); });
+  list.mockRejectedValueOnce(Object.assign(new Error("Request failed: 500"), { status: 500 }));
+  await act(async () => {
+    if (page === "older") await hook.result.current.paging.loadOlderMessages();
+    else await hook.result.current.paging.newerPage?.load();
+  });
+  expect(banner).toHaveBeenCalledTimes(1);
+  expect(banner).toHaveBeenCalledWith(line, "alert-circle", "error");
 });
 
 // The owner, 2026-12-07: a lost connection is never a popup; the chat's offline card says it.

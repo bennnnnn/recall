@@ -250,7 +250,7 @@ function settleDroppedSocketTurn(s: ChatTurnState, out: Out, pending: PendingSen
   } else if (!failedBackup) {
     if (pending && !messageSaved) {
       queueUnsaved(s, out, pending, "send_rejected");
-      reportError(out, { key: "chat.error_unreachable", code: "send_rejected" });
+      reportError(out, { key: "common.unreachable", code: "send_rejected" });
     } else {
       reportError(out, { key: "chat.error_connection_lost" });
     }
@@ -283,11 +283,11 @@ function settleFailedSend(
     // cancellation is silent; uncertain delivery stays out of the unsaved queue.
     if (pending && !messageSaved && !isAbortError(error)) {
       queueUnsaved(s, out, pending, "send_rejected");
-      reportError(out, { key: "chat.error_unreachable", code: "send_rejected" });
+      reportError(out, { key: "common.unreachable", code: "send_rejected" });
       return;
     }
   }
-  reportError(out, { key: "chat.error_unreachable", ...refusalReport(error) });
+  reportError(out, { key: "common.unreachable", ...refusalReport(error) });
 }
 
 function onSocketFallback(s: ChatTurnState, out: Out, transport: ChatWsTransport, signal: ChatWsFallbackSignal, now: number): void {
@@ -329,7 +329,7 @@ function onSocketFallback(s: ChatTurnState, out: Out, transport: ChatWsTransport
     s.sendingMessageId = null;
     s.buffer = "";
     restoreRegenerateBackup(s, out);
-    reportError(out, { key: "chat.error_unreachable" });
+    reportError(out, { key: "common.unreachable" });
     cue(out, "error");
     return;
   }
@@ -359,7 +359,7 @@ function onRegenerateFailed(s: ChatTurnState, out: Out, error: unknown, now: num
   s.phase = "idle";
   if (preservePartialStream(s, out, now)) s.regenerateBackup = null;
   else restoreRegenerateBackup(s, out);
-  reportError(out, { key: "chat.error_unreachable", ...refusalReport(error) });
+  reportError(out, { key: "common.unreachable", ...refusalReport(error) });
 }
 
 /** Typing dots under the bubble the composer just painted, before its send goes out. */

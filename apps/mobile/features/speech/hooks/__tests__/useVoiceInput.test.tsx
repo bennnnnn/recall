@@ -195,8 +195,20 @@ describe("useVoiceInput permission and transcription errors (F8.2)", () => {
     expect(deleteVoiceRecording).toHaveBeenCalledWith("file:///rec.m4a");
   });
 
-  it("offers Settings and opens no recorder when access is denied", async () => {
-    requestVoicePermission.mockResolvedValueOnce({ granted: false, canAskAgain: false });
+  // A "Don't Allow" on the phone's own prompt is an answer (owner, 2026-12-19).
+  it("says nothing and opens no recorder after a no on the prompt just shown", async () => {
+    requestVoicePermission.mockResolvedValueOnce({ granted: false, askedNow: true });
+    await render(<Probe />);
+    let started!: boolean;
+    await act(async () => { started = await voice.startRecording(); });
+
+    expect(started).toBe(false);
+    expect(offerSettings).not.toHaveBeenCalled();
+    expect(startMock).not.toHaveBeenCalled();
+  });
+
+  it("offers Settings and opens no recorder when access was refused before", async () => {
+    requestVoicePermission.mockResolvedValueOnce({ granted: false, askedNow: false });
     await render(<Probe />);
     let started!: boolean;
     await act(async () => { started = await voice.startRecording(); });

@@ -12,8 +12,10 @@ is a new text of the measured size.
     uv run python -m app.tests.behavior.context_cache_eval sim
 
 ``logs`` reads ``turn_cost`` lines (the API log) and prints, per model, the tokens sent,
-the share the provider read from its cache and wrote to it, and the app's estimate
-against the provider's count (FLY_APP: ``scripts/fly-app-name.sh``).
+the share the provider read from its cache and wrote to it, the app's estimate against
+the provider's count, and what the reply's calls were charged against the catalog's price
+for them (each at its own model's rate) on turns with no cache reads or writes
+(FLY_APP: ``scripts/fly-app-name.sh``).
 
     fly logs -a "$FLY_APP" | uv run python -m app.tests.behavior.context_cache_eval logs
     uv run python -m app.tests.behavior.context_cache_eval logs tmp/api.log
@@ -382,6 +384,25 @@ def run_sim(policies: Iterable[Policy] = POLICIES) -> dict[str, list[Result]]:
 _FIELD = re.compile(r"(\w+)=(\S+)")
 
 
+def _fields_after(line: str, event: str) -> dict[str, str] | None:
+    """The ``name=value`` fields an ``event`` line logged, or None when it is not one. A
+    production line is one JSON object (``core/logging._JsonFormatter``), maybe after the
+    log drain's prefix: its fields are read from its ``msg``, so a value never runs into the
+    closing quote and the keys after it."""
+    start = line.find("{")
+    if start != -1:
+        try:
+            record = json.loads(line[start:])
+        except ValueError:
+            record = None
+        if isinstance(record, dict) and isinstance(record.get("msg"), str):
+            line = record["msg"]
+    marker = f"{event} "
+    if marker not in line:
+        return None
+    return dict(_FIELD.findall(line.split(marker, 1)[1]))
+
+
 @dataclass
 class _ModelLog:
     turns: int = 0
@@ -389,14 +410,49 @@ class _ModelLog:
     cached: int = 0
     written: int = 0
     ratios: list[float] = field(default_factory=list)
+    # What the provider charged over the catalog's price for the same tokens, on turns that
+    # read nothing from the cache and wrote nothing to it.
+    charged: list[float] = field(default_factory=list)
+
+
+@dataclass
+class _SideLog:
+    """One model's whole-response calls beside the reply (``call_cache`` lines)."""
+
+    calls: int = 0
+    input: int = 0
+    cached: int = 0
+    written: int = 0
+
+
+def read_side_calls(lines: Iterable[str]) -> dict[str, _SideLog]:
+    """Each model's side calls (reads, tool selection, lesson cards) from ``call_cache``."""
+    by_model: dict[str, _SideLog] = defaultdict(_SideLog)
+    for line in lines:
+        fields = _fields_after(line, "call_cache")
+        if fields is None or "input_tokens" not in fields:  # before input was logged
+            continue
+        entry = by_model[fields.get("model", "?")]
+        entry.calls += 1
+        for name, value in fields.items():
+            if not value.isdigit():
+                continue
+            if name == "input_tokens":
+                entry.input += int(value)
+            elif name == "cached_input_tokens":
+                entry.cached += int(value)
+            elif name == "cache_write_tokens":
+                entry.written += int(value)
+    return dict(by_model)
 
 
 def read_logs(lines: Iterable[str]) -> dict[str, _ModelLog]:
     by_model: dict[str, _ModelLog] = defaultdict(_ModelLog)
     for line in lines:
-        if "turn_cost " not in line:
+        found = _fields_after(line, "turn_cost")
+        if found is None:
             continue
-        fields = dict(_FIELD.findall(line.split("turn_cost ", 1)[1]))
+        fields = found
 
         def number(name: str, fields: dict[str, Any] = fields) -> int:
             value = fields.get(name, "0")
@@ -404,13 +460,34 @@ def read_logs(lines: Iterable[str]) -> dict[str, _ModelLog]:
 
         entry = by_model[fields.get("model", "?")]
         entry.turns += 1
-        entry.input += number("input_tokens")
+        # The reply's own input: the side calls' (``side_input_tokens``) is another model's,
+        # and neither its cache reads nor the prompt estimate are counted against it.
+        reply_input = max(0, number("input_tokens") - number("side_input_tokens"))
+        entry.input += reply_input
         entry.cached += number("cached_input_tokens")
         entry.written += number("cache_write_tokens")
         estimated = number("est_prompt_tokens")
-        if estimated and number("input_tokens"):
-            entry.ratios.append(estimated / number("input_tokens"))
+        if estimated and reply_input:
+            entry.ratios.append(estimated / reply_input)
+        # The reply's own charge and catalog price, one model's (``reply_cost_usd``; a line
+        # from before they were logged has neither and gives no ratio).
+        charged = _dollars(fields.get("reply_cost_usd"))
+        catalog = _dollars(fields.get("reply_catalog_cost_usd"))
+        # Only a turn whose reply used no cache: the charge prices cache reads and writes,
+        # the catalog cost raw tokens, so a cached turn's ratio would read as a price drift.
+        # And only one whose every call reported its cost: a catalog-priced call reads 1.00.
+        cache_used = number("cached_input_tokens") or number("cache_write_tokens")
+        catalog_priced = fields.get("reply_estimated_calls")
+        if charged is not None and catalog and not cache_used and catalog_priced == "0":
+            entry.charged.append(charged / catalog)
     return dict(by_model)
+
+
+def _dollars(value: str | None) -> float | None:
+    try:
+        return float(value) if value is not None else None
+    except ValueError:  # "unknown": the catalog has no price
+        return None
 
 
 def _share(part: int, whole: int) -> str:
@@ -423,14 +500,28 @@ def _print_logs(by_model: dict[str, _ModelLog]) -> None:
         return
     print(
         "| model | turns | input/turn | read from cache | written to cache | "
-        "estimate / provider (median) |"
+        "estimate / provider (median) | charged / catalog (median) |"
     )
-    print("|---|---|---|---|---|---|")
+    print("|---|---|---|---|---|---|---|")
     for model, e in sorted(by_model.items(), key=lambda item: -item[1].input):
         ratio = f"{statistics.median(e.ratios):.2f}" if e.ratios else "n/a"
+        charged = f"{statistics.median(e.charged):.2f}" if e.charged else "n/a"
         print(
             f"| {model} | {e.turns} | {e.input // max(1, e.turns):,} | "
-            f"{_share(e.cached, e.input)} | {_share(e.written, e.input)} | {ratio} |"
+            f"{_share(e.cached, e.input)} | {_share(e.written, e.input)} | {ratio} | {charged} |"
+        )
+
+
+def _print_side_calls(by_model: dict[str, _SideLog]) -> None:
+    if not by_model:
+        return
+    print("\nSide calls (call_cache lines):\n")
+    print("| model | calls | input/call | read from cache | written to cache |")
+    print("|---|---|---|---|---|")
+    for model, e in sorted(by_model.items(), key=lambda item: -item[1].input):
+        print(
+            f"| {model} | {e.calls} | {e.input // max(1, e.calls):,} | "
+            f"{_share(e.cached, e.input)} | {_share(e.written, e.input)} |"
         )
 
 
@@ -438,7 +529,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("sim", help="replay chats through each history policy")
-    logs = sub.add_parser("logs", help="read turn_cost lines from a log (or stdin)")
+    logs = sub.add_parser("logs", help="read turn_cost and call_cache lines from a log (or stdin)")
     logs.add_argument("path", nargs="?", help="log file; stdin when omitted")
     args = parser.parse_args(argv)
     if args.command == "sim":
@@ -448,7 +539,9 @@ def main(argv: list[str] | None = None) -> None:
         return
     stream = open(args.path, encoding="utf-8") if args.path else sys.stdin
     with stream:
-        _print_logs(read_logs(stream))
+        lines = stream.readlines()
+    _print_logs(read_logs(lines))
+    _print_side_calls(read_side_calls(lines))
 
 
 if __name__ == "__main__":

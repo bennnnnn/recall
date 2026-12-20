@@ -57,10 +57,10 @@ export default function SecuritySettingsScreen() {
       },
       {
         confirm: {
-          title: t("settings.revoke_session"),
-          message: t("settings.revoke_session_confirm"),
+          title: t("settings.revoke_session_confirm"),
+          message: t("settings.revoke_session_body"),
           cancelLabel: t("common.cancel"),
-          confirmLabel: t("settings.revoke_session"),
+          confirmLabel: t("settings.sign_out"),
           destructive: true,
         },
       },
@@ -79,10 +79,10 @@ export default function SecuritySettingsScreen() {
       },
       {
         confirm: {
-          title: t("settings.sign_out_all"),
-          message: t("settings.sign_out_all_confirm"),
+          title: t("settings.sign_out_all_confirm"),
+          message: t("settings.sign_out_all_body"),
           cancelLabel: t("common.cancel"),
-          confirmLabel: t("settings.sign_out_all"),
+          confirmLabel: t("settings.sign_out"),
           destructive: true,
         },
       },

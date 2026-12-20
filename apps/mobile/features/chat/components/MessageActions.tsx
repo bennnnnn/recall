@@ -228,7 +228,7 @@ function useReadAloud(messageId: string, markdown: string) {
         tap();
         void read(result.resume);
       };
-      const message = t(result.reason === "rate_limited" ? "chat.rate_limited" : "chat.read_aloud_rest_failed");
+      const message = t(result.reason === "rate_limited" ? "common.rate_limited" : "chat.read_aloud_rest_failed");
       if (feedbackApi) feedbackApi.error(message, { action: { label: t("common.retry"), onPress: retry } });
       else reportRecoverableError(null, message);
       return;

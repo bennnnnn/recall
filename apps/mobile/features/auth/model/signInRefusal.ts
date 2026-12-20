@@ -15,7 +15,7 @@ export class SignInRefusedError extends Error {
 
 export const SIGN_IN_GENERIC_KEY = "login.error_generic";
 
-const UNREACHABLE_KEY = "login.error_unreachable";
+const UNREACHABLE_KEY = "common.unreachable";
 
 /** No answer from the API (offline, a dropped connection, past the sign-in deadline). */
 export function signInUnreachable(): SignInRefusedError {
@@ -27,8 +27,8 @@ export function isSignInUnreachable(error: unknown): boolean {
   return error instanceof SignInRefusedError && error.key === UNREACHABLE_KEY;
 }
 const UNAVAILABLE_KEY = "login.error_unavailable";
-const RATE_LIMITED_KEY = "login.error_rate_limited";
-const TOKEN_INVALID_KEY = "login.error_token_invalid";
+const RATE_LIMITED_KEY = "common.rate_limited";
+const TOKEN_INVALID_KEY = "login.error_generic";
 
 /** The line for each code `/auth/google`, `/auth/apple`, `/auth/dev` and `/auth/email` refuse with. */
 const CODE_KEYS: Readonly<Record<string, string>> = {

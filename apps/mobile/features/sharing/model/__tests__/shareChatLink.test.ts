@@ -75,7 +75,7 @@ it("keeps Retry for the request limiter's minute, with the usual rate-limit line
   mockCreate.mockRejectedValueOnce(refused(429, "rate_limited"));
   const failing = report();
   await shareChatLink("tok", { id: "chat-1", title: "T" }, failing);
-  expect(failing.failed).toHaveBeenCalledWith("chat.rate_limited", expect.any(Function));
+  expect(failing.failed).toHaveBeenCalledWith("common.rate_limited", expect.any(Function));
 });
 
 it("says the chat is gone when its own read finds it gone too", async () => {

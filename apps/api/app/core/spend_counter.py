@@ -32,6 +32,7 @@ from redis.asyncio import Redis
 from app.core.config import Settings
 from app.core.readings import keep_for_turn, kept_for_turn
 from app.core.redis_counters import incr_with_ttl
+from app.core.turn_spend import add_to_turn_spend, nano_usd
 from app.exceptions import RedisUnavailableError
 
 MICRO_USD_PER_USD = 1_000_000
@@ -94,16 +95,30 @@ def usd_to_micro_usd(usd: float) -> int:
 
 
 async def record_global_spend(
-    redis: Redis, usd: float, *, day: date | None = None, user_id: UUID | str | None = None
+    redis: Redis,
+    usd: float,
+    *,
+    day: date | None = None,
+    user_id: UUID | str | None = None,
+    in_turn: bool = True,
 ) -> int:
     """Add estimated dollars to today's spend (or *day*'s): the global counter, and the
     counter of *user_id* or else of the bound spender, in one transaction.
+
+    Spent while a chat turn runs (a web search, a scan's OCR), it is also the turn's
+    (``core/turn_spend``), before the write, so a turn that settles while the write is in
+    flight still holds it; work started ``outside_turn`` (an answer photo, a picture beside
+    the reply) is not, and voice passes ``in_turn=False``. ``in_turn=False`` for a caller
+    that added it itself (a model call, ``gateways/llm_spend``, adds it as the call ends
+    and records it on its own task).
 
     Returns that day's global total in micro-USD.
     """
     amount = usd_to_micro_usd(usd)
     if amount <= 0:
         return await get_global_spend_micro_usd(redis)
+    if in_turn:
+        add_to_turn_spend(nano_usd(usd))
     spender = current_spender()
     owner = str(user_id) if user_id is not None else (spender.user_id if spender else None)
     if owner is None:

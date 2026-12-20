@@ -16,7 +16,7 @@ const VOICE_REFUSALS: Readonly<Record<string, string>> = {
   // Any request over a limit (the API's request limiter, a refused refresh): it said "Could
   // not transcribe your recording", and a retry within the minute failed too. Not the
   // recordings' own limit, so not "Too many recordings".
-  rate_limited: "chat.rate_limited",
+  rate_limited: "common.rate_limited",
   // Voice input switched off on the server (the mint's and the upload's 404): said at the mint,
   // before a whole clip is recorded for an upload refused the same way.
   not_available: "chat.voice_input_off",
