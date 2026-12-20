@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
+from app.modules.chat import service as chat_service
 from app.modules.conversation import chats_repository as chats_repo
 from app.modules.conversation import messages_repository as messages_repo
 from app.tests.api_support import api_user, app_with_user
@@ -625,7 +626,7 @@ def test_turn_lookup_uses_the_authenticated_user_and_both_route_ids():
     chat_id, client_id = uuid4(), uuid4()
     client = TestClient(app_with_user(user))
     status = AsyncMock(return_value={"state": "unknown", "messages": []})
-    with patch("app.modules.chat.service.turn_status", status):
+    with patch.object(chat_service, "turn_status", status):
         response = client.get(
             f"/chats/{chat_id}/turns/{client_id}", headers={"Authorization": "Bearer tok"}
         )
