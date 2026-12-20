@@ -1,4 +1,5 @@
-"""What one chat turn's model calls cost so far.
+"""What one chat turn's model calls cost so far, and the nano-dollar unit costs are kept in
+(``gateways/stream_usage`` counts a call's cost in it too).
 
 ``gateways/llm_spend`` adds every call it meters while a turn runs; the turn trace opens
 the turn's spend and finalize reads it. Kept apart from the gateway so the turn trace,
@@ -8,7 +9,16 @@ which the SymPy worker imports, pulls in no model client.
 from contextvars import ContextVar
 from dataclasses import dataclass
 
+# Dollars are counted in billionths: a call's cost to the nano-dollar, summed exactly.
 _NANO = 1_000_000_000
+
+
+def nano_usd(usd: float) -> int:
+    return round(usd * _NANO)
+
+
+def usd(nano: int) -> float:
+    return nano / _NANO
 
 
 @dataclass
@@ -40,4 +50,4 @@ def add_to_turn_spend(nano: int) -> None:
 def turn_spend_usd() -> float | None:
     """What the current turn's calls have cost so far; None outside a turn."""
     spend = _TURN_SPEND.get()
-    return spend.nano / _NANO if spend is not None else None
+    return usd(spend.nano) if spend is not None else None

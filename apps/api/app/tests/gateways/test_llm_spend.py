@@ -434,6 +434,23 @@ async def test_each_call_is_priced_from_the_catalog_at_its_own_models_rate(
     assert usage[CATALOG] != 2 * catalog("smart-chat")
 
 
+async def test_a_traced_turn_opens_its_own_spend(model_spend_redis) -> None:
+    """#3146 review: the turn's stream (``traced_turn``) opens the spend its calls add to, so
+    the read and side readers reach ``turn_cost_usd``; each turn starts from nothing."""
+    from collections.abc import AsyncIterator
+
+    from app.modules.chat.turn_trace import traced_turn
+
+    @traced_turn("new")
+    async def stream() -> AsyncIterator[str]:
+        llm_spend.meter_reported_cost("decider", 0.0002)
+        llm_spend.meter_reported_cost("smart-chat", 0.003)
+        yield f"{turn_spend.turn_spend_usd():.4f}"
+
+    assert [token async for token in stream()] == ["0.0032"]
+    assert [token async for token in stream()] == ["0.0032"]
+
+
 async def test_a_turns_spend_holds_every_call_its_task_and_its_tasks_meter(
     model_spend_redis,
 ) -> None:

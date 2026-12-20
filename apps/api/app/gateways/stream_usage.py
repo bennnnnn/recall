@@ -4,6 +4,9 @@ what the call was charged."""
 import math
 from typing import Any
 
+from app.core.turn_spend import nano_usd as nano_usd
+from app.core.turn_spend import usd as usd
+
 # Of the prompt tokens: those the provider read from its prompt cache, and those it
 # wrote to it (LiteLLM's names for OpenRouter's usage.prompt_tokens_details).
 CACHE_DETAILS = (("cached_input", "cached_tokens"), ("cache_write", "cache_write_tokens"))
@@ -20,7 +23,6 @@ ESTIMATED = "cost_estimated_calls"
 CATALOG = "catalog_nano_usd"
 # What a usage holds beside its token counts.
 COST_KEYS = (COST, ESTIMATED, CATALOG)
-_NANO = 1_000_000_000
 
 
 def reported_cost_usd(source: Any) -> float | None:
@@ -30,14 +32,6 @@ def reported_cost_usd(source: Any) -> float | None:
     if isinstance(cost, bool) or not isinstance(cost, int | float) or not math.isfinite(cost):
         return None
     return float(cost) if cost >= 0 else None
-
-
-def nano_usd(usd: float) -> int:
-    return round(usd * _NANO)
-
-
-def usd(nano: int) -> float:
-    return nano / _NANO
 
 
 def apply_usage(usage: dict[str, int] | None, source: Any) -> None:
