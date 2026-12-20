@@ -222,7 +222,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
         <ChatComposer
           visible={!drawerOpen}
           animatedContainerStyle={composer.keyboard?.style}
-          keyboardHeight={composer.keyboard?.height}
+          keyboardLift={composer.keyboard?.lift}
           streaming={composerShowsStop(composer)}
           attachPicking={composer.attachPicking}
           sendBusy={composer.sendBusy}

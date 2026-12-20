@@ -153,3 +153,13 @@ describe("correctedKeyboardHeight", () => {
     expect(correctedKeyboardHeight(-4, NO_KEYBOARD_CORRECTION, 0)).toBe(0);
   });
 });
+
+// Review of 2026-12-20: the composer sat on the raw keyboard height, so the last frames of a
+// close put it in the home-indicator strip (17, 8, 1 pt) and the closed frame jumped it up
+// to the pad. It now sits at the lift on its pad (`useKeyboardInset`), so its pill's bottom
+// edge is the pad or the keyboard, whichever is higher, every frame.
+describe("the composer on the lift", () => {
+  it.each([320, 100, 34, 17, 8, 1, 0])("never sinks below its pad (%p)", (height) => {
+    expect(keyboardLiftAbove(height, 34) + 34).toBe(Math.max(height, 34));
+  });
+});
