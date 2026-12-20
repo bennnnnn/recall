@@ -71,6 +71,8 @@ function restoredDraft(input: string): { math: boolean; caret: TextSelection; pi
 }
 
 /** The draft a pad paste makes: it replaces the selection, as the field's own paste does. */
+export type PastedDraft = { draft: string; caret: number };
+
 function splicePaste(draft: string, sel: TextSelection, text: string) {
   const before = draft.slice(0, sel.start) + normalizePastedMath(text);
   return { draft: before + draft.slice(sel.end), caret: before.length };
@@ -310,10 +312,10 @@ export function useMathKeyboardInsert(options: {
 
   const pastedDraft = useCallback(
     (text: string) => splicePaste(textRef.current, pinRef.current ?? selection, text), [selection, textRef]);
-  const pasteText = useCallback(async (text: string) => {
+  const pasteText = useCallback(async (text: string, made?: PastedDraft) => {
     if (!text) return;
     setPreview(true);
-    const { draft, caret } = pastedDraft(text);
+    const { draft, caret } = made ?? pastedDraft(text);
     commitMathEdit(draft, { start: caret, end: caret });
   }, [commitMathEdit, pastedDraft, setPreview]);
 

@@ -13,6 +13,18 @@ import { MESSAGE_MAX_CHARS } from "@/features/chat/model/messageLimit";
 import { DraftHarness } from "./DraftHarness";
 
 const mockError = jest.fn();
+// Counts how often a pad paste is rewritten (normalized), keeping what it does.
+const mockNormalize = jest.fn();
+jest.mock("@/lib/math/keyboard/pasteNormalize", () => {
+  const actual = jest.requireActual("@/lib/math/keyboard/pasteNormalize");
+  return {
+    ...actual,
+    normalizePastedMath: (text: string) => {
+      mockNormalize(text);
+      return actual.normalizePastedMath(text);
+    },
+  };
+});
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => ({ error: mockError }) }));
 jest.mock("expo-linear-gradient", () => {
   const { View } = jest.requireActual("react-native") as typeof import("react-native");
@@ -159,6 +171,59 @@ describe("the maths pad's Paste key", () => {
     await act(async () => {});
     expect(mockError).not.toHaveBeenCalled();
     expect(getByTestId("chat-composer-input").props.value).toBe(pasted);
+  });
+
+  // Review of #3154: the pad's refusal had no test, nor its edge.
+  it.each([
+    ["refuses one past the limit", MESSAGE_MAX_CHARS - 3_000 + 1, true],
+    ["keeps one exactly at the limit", MESSAGE_MAX_CHARS - 3_000, false],
+    ["refuses one well past it", MESSAGE_MAX_CHARS - 1_000, true],
+  ])("with an attachment held, a pad paste %s", async (_label, draftChars, refused) => {
+    const Clipboard = jest.requireMock("expo-clipboard") as { getStringAsync: jest.Mock };
+    const pasted = "p".repeat(3_000);
+    Clipboard.getStringAsync.mockResolvedValueOnce(pasted);
+    const draft = "d".repeat(draftChars);
+    const { getByLabelText, getByTestId } = await render(
+      <DraftHarness input={draft}>
+        <ChatComposer {...baseProps} pendingAttachment={{ uri: "file:///photo.jpg" } as never} />
+      </DraftHarness>,
+    );
+    await fireEvent(getByTestId("chat-composer-input"), "selectionChange", {
+      nativeEvent: { selection: { start: draft.length, end: draft.length } },
+    });
+    await act(async () => mathKeyboardRequests.emit());
+    await fireEvent.press(getByLabelText("chat.math_keyboard_paste"));
+    await act(async () => {});
+    const value = getByTestId("chat-composer-input").props.value;
+    if (refused) {
+      expect(mockError).toHaveBeenCalledWith("chat.message_too_long");
+      expect(value).toBe(draft);
+    } else {
+      expect(mockError).not.toHaveBeenCalled();
+      expect(value).toBe(draft + pasted);
+    }
+  });
+
+  // Review of #3154: the pad's Paste normalized the whole clipboard before the size check, so
+  // a clipboard refused or handed over as a file was rewritten for nothing, and a kept one twice.
+  it.each([
+    ["refused as too long", "x".repeat(200_001), 0, {}],
+    ["handed over as a file", "p".repeat(2_001), 0, { onPasteAsFile: jest.fn(() => true) }],
+    ["kept as text", "x^2 + 1", 1, {}],
+    ["long, kept as text beside an attachment", "p".repeat(3_000), 1, { pendingAttachment: { uri: "file:///photo.jpg" } as never }],
+  ])("rewrites a pad paste %s at most once", async (_label, pasted, times, props) => {
+    const Clipboard = jest.requireMock("expo-clipboard") as { getStringAsync: jest.Mock };
+    Clipboard.getStringAsync.mockResolvedValueOnce(pasted);
+    const { getByLabelText } = await render(
+      <DraftHarness input="">
+        <ChatComposer {...baseProps} {...props} />
+      </DraftHarness>,
+    );
+    await act(async () => mathKeyboardRequests.emit());
+    mockNormalize.mockClear();
+    await fireEvent.press(getByLabelText("chat.math_keyboard_paste"));
+    await act(async () => {});
+    expect(mockNormalize).toHaveBeenCalledTimes(times);
   });
 
   it("hands a long clipboard over as a file, as the field does", async () => {

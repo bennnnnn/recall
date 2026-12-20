@@ -610,3 +610,14 @@ it("measures the next draft afresh after a send, even at the last one's height",
   await measure(48);
   expect(JSON.stringify(input().props.style)).toBe(twoLines);
 });
+
+// Review of #3154: the maths pad opens the full-height editor too, on an empty draft.
+it("lets the full-height editor scroll when the maths pad opens it on an empty draft", async () => {
+  const view = await render(
+    <DraftHarness input="">
+      <ChatComposer {...baseProps} />
+    </DraftHarness>,
+  );
+  await openMathKeyboard();
+  expect(view.getByTestId("chat-composer-input").props.scrollEnabled).toBe(true);
+});

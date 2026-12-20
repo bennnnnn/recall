@@ -62,8 +62,8 @@ function ComposerNativeInput({
       onChangeText={onFieldChange}
       onLayout={onInputLayout}
       onContentSizeChange={onInputContentSizeChange}
-      // The full-height editor scrolls a draft taller than it: it is offered only once a
-      // draft overflows, and with scrolling off its hidden lines could not be read or edited.
+      // The full-height editor (opened by the expand control or the maths pad) scrolls a draft
+      // taller than it: with scrolling off its hidden lines could not be read or edited.
       scrollEnabled={fieldOverflows || composerExpanded}
       onSelectionChange={math.onSelectionChange}
       selection={

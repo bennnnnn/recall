@@ -75,7 +75,8 @@ describe("the composer's long pastes", () => {
   it("reads the maths pad's Paste key the same way", async () => {
     const { result, onPasteAsFile, insertText } = await setup("x");
     await act(() => result.current.onPadPaste("x^2"));
-    expect(insertText).toHaveBeenCalledWith("x^2");
+    // No pad draft to hand back here (`pastedDraft` absent): the text alone goes in.
+    expect(insertText).toHaveBeenCalledWith("x^2", undefined);
     await act(() => result.current.onPadPaste(long));
     expect(onPasteAsFile).toHaveBeenCalledWith(long);
     expect(insertText).toHaveBeenCalledTimes(1);

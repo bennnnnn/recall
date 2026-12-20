@@ -195,7 +195,7 @@ function useMeasuredDraftText(input: string, revision: number) {
     setMeasured(measuredRef.current);
   };
   return {
-    measuredHeight: input && measured?.revision === revision ? measured.height : 0,
+    measuredHeight: retainedComposerContentHeight(measured, revision, input),
     onTextMeasure,
     measureKey: `${revision}:${input ? "draft" : "empty"}`,
   };

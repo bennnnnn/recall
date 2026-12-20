@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { PASTE_MAX_PAGES } from "@/features/attachments/model/pastedText";
+import type { PastedDraft } from "@/features/chat/hooks/useMathKeyboardInsert";
 import { readComposerChange, readPastedText, type ComposerPaste } from "@/features/chat/model/composerPaste";
 import { MESSAGE_MAX_CHARS, messageChars, messageTooLong } from "@/features/chat/model/messageLimit";
 import { useLatestRef } from "@/lib/latestRef";
@@ -28,9 +29,10 @@ type Options = {
    */
   field: {
     onChangeText: (next: string) => void;
-    pasteText: (text: string) => unknown;
-    /** The draft `pasteText` would make of `text` (the selection replaced). */
-    pastedDraft?: (text: string) => { draft: string };
+    pasteText: (text: string, made?: PastedDraft) => unknown;
+    /** The draft `pasteText` would make of `text` (the selection replaced, the paste
+     * normalized), handed back to `pasteText` so it is made once. */
+    pastedDraft?: (text: string) => PastedDraft;
     /** The field's selection, as it last reported it: where a paste goes in. */
     selection?: TextSelection;
   };
@@ -53,9 +55,10 @@ export function useComposerPaste({ input, onPasteAsFile, onNotice, hasAttachment
   const pasteAsFileRef = useLatestRef(hasAttachment ? undefined : onPasteAsFile);
 
   /** True when `paste` was handled here; the field then holds what it should. `after`: the
-   * draft the paste makes, kept as text (a selection it replaces is gone from it). */
+   * draft the paste makes kept as text (a selection it replaces gone from it), made only
+   * when a long paste stays text. */
   const take = useCallback(
-    (paste: ComposerPaste, after: string): boolean => {
+    (paste: ComposerPaste, after: () => string): boolean => {
       if (paste.kind === "text") return false;
       const refuse = (message: string) => {
         if (onNotice) onNotice(message, "alert-circle", "error");
@@ -71,7 +74,7 @@ export function useComposerPaste({ input, onPasteAsFile, onNotice, hasAttachment
       // Kept as text (an attachment is held, or the file could not be made): one that would
       // make the draft too long to send adds nothing, rather than fill the field with up to
       // a paste's 200,000 characters that Send would hold back anyway.
-      const chars = messageChars(after);
+      const chars = messageChars(after());
       if (chars <= MESSAGE_MAX_CHARS) return false;
       return refuse(t("chat.message_too_long", { chars, max: MESSAGE_MAX_CHARS }));
     },
@@ -81,7 +84,7 @@ export function useComposerPaste({ input, onPasteAsFile, onNotice, hasAttachment
   /** The field's onChangeText: a long paste is taken out of it. */
   const onFieldChange = useCallback(
     (next: string) => {
-      if (!take(readComposerChange(inputRef.current, next, selectionRef.current), next)) onChangeText(next);
+      if (!take(readComposerChange(inputRef.current, next, selectionRef.current), () => next)) onChangeText(next);
     },
     [inputRef, onChangeText, selectionRef, take],
   );
@@ -89,8 +92,13 @@ export function useComposerPaste({ input, onPasteAsFile, onNotice, hasAttachment
   /** The maths pad's Paste key. */
   const onPadPaste = useCallback(
     (text: string) => {
-      const after = pastedDraftRef.current?.(text).draft ?? inputRef.current + text;
-      if (!take(readPastedText(text, inputRef.current), after)) insertText(text);
+      if (!text) return;
+      // The paste is normalized at most once, and only when it goes in as text: a clipboard
+      // refused or handed over as a file is never rewritten.
+      let made: PastedDraft | undefined;
+      const make = () => (made ??= pastedDraftRef.current?.(text));
+      if (take(readPastedText(text, inputRef.current), () => make()?.draft ?? inputRef.current + text)) return;
+      insertText(text, make());
     },
     [inputRef, insertText, pastedDraftRef, take],
   );
