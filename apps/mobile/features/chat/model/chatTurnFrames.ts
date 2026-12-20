@@ -96,13 +96,14 @@ function onDone(s: ChatTurnState, out: Out, payload: ChatSsePayload, now: number
   // The reply's photo still on its way: a placeholder holds its place (`answer_photo`).
   const photoUntil = payload.photo_pending ? now + ANSWER_PHOTO_WAIT_MS : undefined;
   messages(out, (previous) => markPhotoPending(mergeDoneIntoMessages(previous, done), done.messageId, photoUntil));
+  // The server can charge an undrawn Stop even when no reply is saved.
+  if (payload.usage) out.push({ type: "usage", usage: payload.usage });
   if (!done.messageId) return;
   if (!s.firstReply) {
     s.firstReply = true;
     out.push({ type: "first_reply", reply: { titleOnStream: payload.title_pending === true } });
   }
   out.push({ type: "reply_saved" });
-  if (payload.usage) out.push({ type: "usage", usage: payload.usage });
 }
 
 function onError(s: ChatTurnState, out: Out, payload: ChatSsePayload, ttftTurnId: string | null | undefined, now: number): void {
