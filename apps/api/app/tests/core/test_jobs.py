@@ -618,6 +618,38 @@ async def test_a_chained_failure_keeps_its_final_exception_past_the_cap(fake_red
 
 
 @pytest.mark.asyncio
+async def test_a_long_final_message_is_cut_and_its_frame_and_name_kept(fake_redis):
+    """Review of #3148: a final message longer than the kept tail (a ValueError quoting 60
+    lines of its input) left no frame in the tail, so the summary named a caller's frame and
+    a word of the message as the exception. The message is cut, never the frames."""
+    from app.modules.admin_console.dead_letters import error_summary
+
+    def inner() -> None:
+        raise ValueError(
+            "bad input:\n" + "\n".join(f"quoted: line {n} " + "z" * 40 for n in range(60))
+        )
+
+    def outer() -> None:
+        inner()
+
+    async def handler(_settings, _payload):
+        outer()
+
+    jobs.register("long-message-job", handler)
+    await worker._ensure_group(fake_redis)
+    fields = {"type": "long-message-job", "payload": "{}", "attempt": str(delayed.MAX_ATTEMPTS)}
+    entry_id = await fake_redis.xadd(jobs.JOBS_STREAM, fields)
+    await fake_redis.xreadgroup(jobs.JOBS_GROUP, "w", {jobs.JOBS_STREAM: ">"}, count=1)
+    await worker._process_entries(fake_redis, Settings(), [(entry_id, fields)])
+    [(_id, letter)] = await fake_redis.xrange(jobs.JOBS_DLQ_STREAM)
+    error = letter["error"] if isinstance(letter["error"], str) else letter["error"].decode()
+    assert len(error) <= 2000
+    summary = error_summary(error)
+    assert summary.startswith("ValueError at app/tests/core/test_jobs.py:")
+    assert summary.endswith(" in inner")
+
+
+@pytest.mark.asyncio
 async def test_process_entries_runs_batch_concurrently():
     """A batch of slow jobs must overlap — not drain strictly sequentially."""
     redis = redis_mock()

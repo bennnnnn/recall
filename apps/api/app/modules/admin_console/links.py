@@ -6,6 +6,7 @@ makes it: the page and the copy go together, exactly as when the sharer deletes 
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -36,16 +37,27 @@ class Link:
     email: str
 
 
-# What a link is pasted inside or ends a sentence with ("<https://…/s/id>", "(…/s/id).");
-# none of these is in a link id's alphabet (``sharing.service.is_share_id``).
-_AROUND = "<>()[]{}\"'`.,;:!? \t\r\n"
+def _around(char: str) -> bool:
+    """What a link is pasted inside or ends a sentence with: any space (a non-breaking one
+    included), punctuation (brackets, an email's curly quotes, a full stop) or symbol
+    (``<>``), but the ``-`` and ``_`` of a link id's alphabet (``sharing.is_share_id``)."""
+    return char.isspace() or (unicodedata.category(char)[0] in "PS" and char not in "-_")
+
+
+def _trimmed(text: str) -> str:
+    start, end = 0, len(text)
+    while start < end and _around(text[start]):
+        start += 1
+    while end > start and _around(text[end - 1]):
+        end -= 1
+    return text[start:end]
 
 
 def share_id_of(reported: str) -> str | None:
     """The id in what was reported: the link's URL (``…/s/<id>``, any host, a query or a
-    trailing slash after it) or the bare id, with the brackets, quotes or full stop it was
-    pasted in. None when it names no link."""
-    path = reported.strip(_AROUND).split("?", 1)[0].split("#", 1)[0].rstrip("/")
+    trailing slash after it) or the bare id, with the brackets, quotes, spaces or full stop it
+    was pasted in. None when it names no link."""
+    path = _trimmed(reported).split("?", 1)[0].split("#", 1)[0].rstrip("/")
     candidate = path.rsplit("/", 1)[-1]
     return candidate if sharing_service.is_share_id(candidate) else None
 

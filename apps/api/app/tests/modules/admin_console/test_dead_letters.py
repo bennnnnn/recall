@@ -8,6 +8,7 @@ from typing import Any, cast
 import fakeredis.aioredis
 
 from app.core import jobs
+from app.core.jobs.admin import ERROR_ELIDED
 from app.modules.admin_console import dead_letters
 
 _PRIVATE = "my landlord ernesto"
@@ -94,3 +95,17 @@ async def test_recent_reads_the_dead_letters_newest_first(
         ("memory", False, "", False),
     ]
     assert all(_PRIVATE not in repr(letter) for letter in letters)
+
+
+def test_a_letter_cut_after_its_last_frame_names_no_frame_and_no_message_word() -> None:
+    """Review of #3148: a letter stored when the cut fell inside its final message: the last
+    frame left is a caller's, and the line after the cut is message text."""
+    error = (
+        "Traceback (most recent call last):\n"
+        '  File "/app/app/core/jobs/worker.py", line 29, in outer\n'
+        "    inner()\n"
+        f"{ERROR_ELIDED}"
+        "quoted: line 41 zzzz\n"
+        "quoted: line 42 zzzz\n"
+    )
+    assert dead_letters.error_summary(error) == "an exception"

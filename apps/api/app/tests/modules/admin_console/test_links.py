@@ -28,6 +28,14 @@ _ID = "AbCdEfGhIjKlMnOpQrStUv"
         (f"(https://getraylem.com/s/{_ID})", _ID),
         (f'"{_ID}",', _ID),
         (f"https://getraylem.com/s/{_ID}).", _ID),
+        # Apple Mail's curly quotes, a guillemet, a non-breaking space (review of #3148).
+        (f"\u201chttps://getraylem.com/s/{_ID}\u201d", _ID),
+        (f"\u2018{_ID}\u2019", _ID),
+        (f"\u00abhttps://getraylem.com/s/{_ID}\u00bb", _ID),
+        (f"https://getraylem.com/s/{_ID}\u00a0", _ID),
+        # A link id may end in the "-" or "_" of its alphabet: those stay.
+        (f"{_ID[:-1]}-", f"{_ID[:-1]}-"),
+        (f"\u201c{_ID[:-1]}_\u201d", f"{_ID[:-1]}_"),
         ("https://getraylem.com/s/", None),
         ("https://getraylem.com", None),
         ("short", None),

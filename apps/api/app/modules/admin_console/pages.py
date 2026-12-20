@@ -155,9 +155,13 @@ def overview_page(
     dead_letters: Sequence[DeadLetter] | str,
 ) -> str:
     body = (
-        '<p class="note">Chat cost is <code>usage_daily.est_cost_usd</code>: chat turns only; '
-        "background calls, images and voice are on the Redis spend counter. Every figure "
-        "counts the rows there are now: a deleted chat or account leaves its past days.</p>"
+        '<p class="note">Chat cost is <code>usage_daily.est_cost_usd</code>: what each chat '
+        "turn spent before its reply saved, at what the providers charged (the reply, the "
+        "turn's read and side readers, and a search, photo lookup or scan read it waited "
+        "for). Follow-up questions, answer photos, pictures beside a reply, voice and "
+        "background jobs are on the Redis spend counter only. Days before the cost change "
+        "deployed (#3146) hold only the replies, at catalog prices. Every figure counts the "
+        "rows there are now: a deleted chat or account leaves its past days.</p>"
         f"<h2>Last {len(days)} days</h2>{_days_table(days)}"
         f"<h2>Top spenders today</h2>{_spenders_table(today_spenders)}"
         f"<h2>Top spenders, last {len(days)} days</h2>{_spenders_table(window_spenders)}"

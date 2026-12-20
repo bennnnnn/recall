@@ -15,6 +15,7 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.core import jobs
+from app.core.jobs.admin import ERROR_ELIDED
 
 LISTED = 50
 _TRACEBACK = "Traceback (most recent call last):"
@@ -46,6 +47,10 @@ def error_summary(error: str) -> str:
     if not frames:
         return "an exception"
     last = frames[-1]
+    # Cut after its last frame (an entry stored before the cap kept the frames): what follows
+    # is part of a message, and the last frame left may be a caller's, so neither is named.
+    if ERROR_ELIDED in error[last.end() :]:
+        return "an exception"
     # The exception's line is the first at the margin after the last frame and its code
     # (a message running onto more lines comes after it, and is not read).
     exception_line = next(

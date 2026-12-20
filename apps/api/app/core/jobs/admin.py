@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import time
 from collections.abc import Collection, Mapping
 from datetime import UTC, datetime
@@ -59,19 +60,43 @@ _AUTO_REPLAY_INTERVAL_S = 3_600
 _DISCARDED_FIELD = "discarded"
 
 
-# What a dead letter keeps of its error: a traceback's opening line and its end. A chained
-# traceback (SQLAlchemy's around asyncpg's) runs past the cap, and its end holds the final
-# exception and the frame that raised it (``admin_console.dead_letters.error_summary``).
+# What a dead letter keeps of its error: a traceback's opening line, its last frames and the
+# final exception's line. A chained traceback (SQLAlchemy's around asyncpg's) runs past the
+# cap; its end holds the final exception and the frame that raised it
+# (``admin_console.dead_letters.error_summary``). A final message too long to keep (a
+# ValueError quoting its input, a ValidationError's list) is cut, never the frames before it.
 _ERROR_CHARS = 2000
 _ERROR_HEAD_CHARS = 200
-_ELIDED = "\n  …\n"
+_MESSAGE_CHARS = 300
+# Where frames were left out; ``error_summary`` names no frame for an entry whose cut fell
+# after its last frame (one stored before the message was cut instead).
+ERROR_ELIDED = "\n  …\n"
+_FRAME_LINE = re.compile(r'^[ \t]*File "[^"\n]*", line \d+, in [^\n]*$', re.MULTILINE)
 
 
 def _capped(error: str) -> str:
     if len(error) <= _ERROR_CHARS:
         return error
-    tail = _ERROR_CHARS - _ERROR_HEAD_CHARS - len(_ELIDED)
-    return error[:_ERROR_HEAD_CHARS] + _ELIDED + error[-tail:]
+    frames = list(_FRAME_LINE.finditer(error))
+    if not frames:
+        tail = _ERROR_CHARS - _ERROR_HEAD_CHARS - len(ERROR_ELIDED)
+        return error[:_ERROR_HEAD_CHARS] + ERROR_ELIDED + error[-tail:]
+    # The final exception starts at the first line at the margin after the last frame.
+    start = len(error)
+    position = frames[-1].end()
+    for line in error[position:].splitlines(keepends=True):
+        if line.strip() and not line[0].isspace():
+            start = position
+            break
+        position += len(line)
+    message = error[start:]
+    if len(message) > _MESSAGE_CHARS:
+        message = message[:_MESSAGE_CHARS] + "…"
+    body = error[:start]
+    room = _ERROR_CHARS - len(message) - _ERROR_HEAD_CHARS - len(ERROR_ELIDED)
+    if len(body) > room + _ERROR_HEAD_CHARS:
+        body = body[:_ERROR_HEAD_CHARS] + ERROR_ELIDED + body[-room:]
+    return body + message
 
 
 async def _move_to_dlq(

@@ -11,7 +11,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import engine
-from app.models.orm import UsageDaily, User
+from app.models.orm import Message, UsageDaily, User
 from app.modules.admin_console import queries
 from app.modules.admin_console.database import asyncpg_url, read_session_of
 
@@ -36,6 +36,35 @@ async def test_days_count_sign_ups_senders_messages_and_cost_by_utc_day(
     last_month = next(day for day in days if day.day == TODAY.replace(day=1) - timedelta(days=1))
     assert last_month.cost_usd == Decimal("2")
     assert sum(day.messages for day in days) == 4
+
+
+async def test_days_are_utc_days_whatever_the_sessions_zone(db_session: AsyncSession) -> None:
+    """Review of #3148: every seeded row sat far from midnight UTC in a UTC session, so
+    dropping ``AT TIME ZONE 'UTC'`` passed. In Los Angeles' zone the Pro sign-up (01:00 UTC)
+    and a message sent at 02:00 UTC are yesterday's there, and still today's here."""
+    await db_session.execute(text("SET LOCAL TIME ZONE 'America/Los_Angeles'"))
+    seeded = await seed(db_session)
+    chat_id = (
+        await db_session.execute(
+            text("SELECT chat_id FROM messages WHERE user_id = :user LIMIT 1"),
+            {"user": seeded.pro_id},
+        )
+    ).scalar_one()
+    db_session.add(
+        Message(
+            chat_id=chat_id,
+            user_id=seeded.pro_id,
+            role="user",
+            content="x",
+            created_at=at(TODAY, 2),
+        )
+    )
+    await db_session.flush()
+
+    today, yesterday = (await queries.days(db_session, TODAY))[:2]
+
+    assert (today.signups, today.messages) == (1, 3)
+    assert (yesterday.signups, yesterday.messages) == (1, 2)
 
 
 async def test_top_spenders_sum_their_days_most_first(db_session: AsyncSession) -> None:
