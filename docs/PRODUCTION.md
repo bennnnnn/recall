@@ -1344,7 +1344,8 @@ table leaves them out. Apply migration
 **`usage_daily.est_cost_usd` changes meaning on the day #3146 deploys.** Before it, a day's
 row held its chat replies at the catalog's price; from it, the whole turn (the read and side
 readers, searches and OCR beside the reply) at what the providers reported charging. The
-daily spend query below steps up on that date: compare days on one side of it only.
+local admin's daily "Chat cost" column (`queries.SPEND_BY_DAY`), and every spend it shows,
+steps up on that date: compare days on one side of it only.
 
 The queries themselves (spend for one user this month, the top spenders over a span of
 days, daily platform spend, and the admin's other counts) live in one place,

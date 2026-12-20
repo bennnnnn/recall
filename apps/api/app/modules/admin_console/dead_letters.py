@@ -15,11 +15,10 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.core import jobs
-from app.core.jobs.admin import ERROR_ELIDED
+from app.core.jobs.admin import ERROR_ELIDED, FRAME_LINE, final_exception_start
 
 LISTED = 50
 _TRACEBACK = "Traceback (most recent call last):"
-_FRAME = re.compile(r'^\s*File "([^"\n]*)", line (\d+), in ([^\n]*)$', re.MULTILINE)
 # ``module.Class`` at the start of the exception line, before any ``: message``.
 _EXCEPTION_NAME = re.compile(r"[A-Za-z_][\w.]*")
 _APP_PATH = "/app/"
@@ -43,20 +42,17 @@ def error_summary(error: str) -> str:
     app/background/handlers.py:88 in run`` for a traceback."""
     if not error.startswith(_TRACEBACK):
         return error.strip().split("\n", 1)[0][:_LINE_CHARS]
-    frames = list(_FRAME.finditer(error))
+    frames = list(FRAME_LINE.finditer(error))
     if not frames:
         return "an exception"
     last = frames[-1]
-    # Cut after its last frame (an entry stored before the cap kept the frames): what follows
-    # is part of a message, and the last frame left may be a caller's, so neither is named.
+    # The cut fell after its last frame (that frame's display overflowed the letter, and the
+    # frame was cut away with it): the last one left is a caller's, so none is named.
     if ERROR_ELIDED in error[last.end() :]:
         return "an exception"
-    # The exception's line is the first at the margin after the last frame and its code
-    # (a message running onto more lines comes after it, and is not read).
-    exception_line = next(
-        (line for line in error[last.end() :].splitlines() if line and not line[0].isspace()),
-        "",
-    )
+    # Its first line only: a message running onto more lines is not read.
+    start = final_exception_start(error, last.end())
+    exception_line = (error[start:].splitlines() or [""])[0]
     match = _EXCEPTION_NAME.match(exception_line)
     if match is not None and exception_line[match.end() : match.end() + 1] in ("", ":"):
         name = match.group(0)

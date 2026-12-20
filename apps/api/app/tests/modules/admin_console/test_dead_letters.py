@@ -8,6 +8,7 @@ from typing import Any, cast
 import fakeredis.aioredis
 
 from app.core import jobs
+from app.core.jobs import admin
 from app.core.jobs.admin import ERROR_ELIDED
 from app.modules.admin_console import dead_letters
 
@@ -18,7 +19,7 @@ def _traceback_of(error: Exception) -> str:
     try:
         raise error
     except Exception:
-        return traceback.format_exc(limit=8)
+        return traceback.format_exc(limit=-8)
 
 
 def test_a_traceback_shows_its_exception_and_last_frame_never_its_message() -> None:
@@ -98,8 +99,9 @@ async def test_recent_reads_the_dead_letters_newest_first(
 
 
 def test_a_letter_cut_after_its_last_frame_names_no_frame_and_no_message_word() -> None:
-    """Review of #3148: a letter stored when the cut fell inside its final message: the last
-    frame left is a caller's, and the line after the cut is message text."""
+    """Review of #3148: a letter whose last frame's display (its source line) overflowed the
+    room the cap leaves, so the cut fell after the last frame it kept: that frame is a
+    caller's, and the line after the cut is not the exception's."""
     error = (
         "Traceback (most recent call last):\n"
         '  File "/app/app/core/jobs/worker.py", line 29, in outer\n'
@@ -109,3 +111,24 @@ def test_a_letter_cut_after_its_last_frame_names_no_frame_and_no_message_word() 
         "quoted: line 42 zzzz\n"
     )
     assert dead_letters.error_summary(error) == "an exception"
+
+
+def test_a_last_frame_whose_display_overflows_the_letter_is_named_by_none() -> None:
+    """The real shape behind the test above: the writer's own cut of a traceback whose last
+    frame shows a source line longer than the room left, so that frame is cut away."""
+    error = (
+        "Traceback (most recent call last):\n"
+        + "".join(
+            f'  File "/app/app/core/jobs/worker.py", line {n}, in step_{n}\n    step()\n'
+            for n in range(6)
+        )
+        + '  File "/app/app/background/handlers.py", line 88, in inner\n'
+        f"    send({'x' * 2500!r})\n"
+        "TimeoutError: slow\n"
+    )
+
+    stored = admin._capped(error)
+
+    assert len(stored) <= 2000
+    assert "handlers.py" not in stored
+    assert dead_letters.error_summary(stored) == "an exception"

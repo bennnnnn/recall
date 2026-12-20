@@ -78,8 +78,9 @@ class AnswerReadyBatch:
     # The unseen replies that owe no push (read, the user still in the app, pushes off, gone).
     settled: list[str] = field(default_factory=list)
     # Replies waiting through the user's quiet hours, each with the score it is due again at
-    # (their end), so it is not read again every minute until then. One behind another of
-    # theirs pushed this cycle is in none of these: it stays due for the next.
+    # (their end), so it is not read again every minute until then; and one behind another of
+    # theirs pushed this cycle, still due but behind the replies already due (``now`` less the
+    # wait).
     deferred: dict[str, float] = field(default_factory=dict)
 
 
@@ -152,7 +153,8 @@ async def answer_ready_pushes(
     session: AsyncSession, redis: Redis, *, now: datetime
 ) -> AnswerReadyBatch:
     """The pushes the unseen replies a minute old owe: one a user a cycle; another of
-    theirs due in the same cycle (two held through quiet hours) stays due for the next."""
+    theirs due in the same cycle (two held through quiet hours) stays due for the next, behind
+    the replies already due."""
     batch = AnswerReadyBatch()
     pushed: set[UUID] = set()
     for raw in await unseen_replies_due(redis, now=now, wait_seconds=ANSWER_READY_WAIT_SECONDS):
@@ -163,8 +165,10 @@ async def answer_ready_pushes(
             continue
         message = await conversation_history.message_by_id(session, message_id)
         if message is not None and message.user_id in pushed:
-            # Left as it is, already due: the next cycle takes it, however soon a peer runs
-            # it (a ran marker holds 54 s), where one rescored a minute on waited a cycle more.
+            # Still due, however soon a peer's cycle runs (a ran marker holds 54 s), but behind
+            # every reply already due: a user with a backlog past ``UNSEEN_BATCH`` never holds
+            # the batch, and another user's answer, up for a minute a cycle.
+            batch.deferred[raw] = now.timestamp() - ANSWER_READY_WAIT_SECONDS
             continue
         owed = await _answer_ready_for(session, redis, message, now)
         if isinstance(owed, datetime):
