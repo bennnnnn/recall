@@ -273,33 +273,19 @@ async def test_an_answer_saved_after_the_phone_left_is_pushed_a_minute_later(
     assert (await _answer_ready(db_session, fake_redis)).pushes == []  # not a minute yet
     batch = await _answer_ready(db_session, fake_redis, NOW + timedelta(minutes=1))
     [push] = batch.pushes
-    # The user's own question, in their words: never the reply's markdown or maths.
-    assert (push.title, push.body) == ("Your answer is ready", "Is there a night train to Porto?")
+    # No words from the chat: a lock screen would show them (owner, 2026-12-20).
+    assert (push.title, push.body) == ("Your answer is ready", "Open Raylem to read it.")
     assert push.data == {"kind": "answer_ready", "chat_id": str(chat.id)}
     # The push carries its entry: the cycle forgets it once the push was tried.
     assert (push.entry, batch.settled, batch.deferred) == (str(reply.id), [], {})
 
 
-async def test_a_private_chat_title_keeps_a_harmless_answer_off_the_lock_screen(
-    db_session, fake_redis
-):
-    """The chat's title is held to the sensitivity check too: the question may name nothing
-    private while the title does."""
-    user = await _user(db_session)
-    _chat_row, reply = await _chat(db_session, user, "My depression", idle=timedelta(minutes=3))
-    await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=2))
-    [push] = (await _answer_ready(db_session, fake_redis)).pushes
-    assert (push.title, push.body) == engagement_text("answer_ready", "en", detail=None)
-    assert "Porto" not in push.body
-
-
-async def _reply_after(db_session, fake_redis, *, title, question, answer):
+async def _reply_after(db_session, fake_redis, *, title, question):
     """A reply to ``question`` in a chat titled ``title``, unseen for two minutes."""
     user = await _user(db_session)
     chat, reply = await _chat(db_session, user, title, idle=timedelta(minutes=3))
     asked = (await conversation_history.messages_before(db_session, chat.id, reply, limit=1))[0]
     asked.content = question
-    reply.content = answer
     await db_session.flush()
     await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=2))
     [push] = (await _answer_ready(db_session, fake_redis)).pushes
@@ -307,67 +293,20 @@ async def _reply_after(db_session, fake_redis, *, title, question, answer):
 
 
 @pytest.mark.parametrize(
-    "title, question, answer",
+    "title, question",
     [
-        # All ASCII, but Spanish: the sensitivity check reads English only.
-        (
-            "Trains",
-            "Tienes depresion? Es normal sentirse asi a veces, y hablar ayuda",
-            "Si, es normal.",
-        ),
-        # A typed formula is markup on a lock screen.
-        ("Algebra", "Solve $x^2 + 1 = 5$ for x", "x = 2 or x = -2."),
-        # A harmless title and answer; the question is private.
-        (
-            "Weekend trip to Lisbon",
-            "I'm 8 weeks pregnant, can I drink port on the trip?",
-            "No, it's best to skip alcohol entirely while you're expecting, even one glass.",
-        ),
-        # No title yet, and a question that was only a photo: the subject is unknown.
-        (
-            None,
-            "[Image: /attachments/abc/photo.jpg]",
-            "Yes, that is a basil seedling, and it needs sun.",
-        ),
-        # A PDF sent with no caption: its header and text are the file's, never typed words.
-        (
-            "Rent letter",
-            "[File: /attachments/abc/file]\n[File (application/pdf)]\nDear Sam, your rent of"
-            " 1200 is overdue since March and we will start proceedings next week.",
-            "This is a late-rent notice.",
-        ),
-        # A follow-up too short to say anything alone.
-        ("Trip to Lisbon", "yes", "Here is the rest of the plan."),
-        ("Trip to Lisbon", "go on", "Here is the rest of the plan."),
-        ("Algebra", "2", "Then x = 4."),
+        ("Trip to Lisbon", "Is there a night train to Porto?"),  # harmless: still no words
+        ("My depression", "Is it normal to feel this way?"),
+        ("Rash", "Is my rash herpes or something else?"),  # what a sensitivity check missed
+        (None, "[File: /attachments/abc/file]\n[File (application/pdf)]\nDear Sam, rent"),
     ],
 )
-async def test_a_question_the_check_cannot_clear_shows_no_words(
-    db_session, fake_redis, title, question, answer
+async def test_an_answer_ready_push_names_nothing_from_the_chat(
+    db_session, fake_redis, title, question
 ):
-    push = await _reply_after(db_session, fake_redis, title=title, question=question, answer=answer)
+    push = await _reply_after(db_session, fake_redis, title=title, question=question)
     assert (push.title, push.body) == engagement_text("answer_ready", "en", detail=None)
-
-
-async def test_a_captioned_file_shows_only_the_caption(db_session, fake_redis):
-    """Review of #3145: a pasted file's header and text reached the lock screen after the
-    caption ("Can you check my essay? [File (text/plain; pasted)] My grandmother…")."""
-    asked = (
-        "Can you check my essay?\n\n[File: /attachments/abc/file]\n"
-        "[File (text/plain; pasted)]\nMy grandmother taught me to bake when I was seven."
-    )
-    push = await _reply_after(
-        db_session, fake_redis, title=None, question=asked, answer="Sure, here are my notes."
-    )
-    assert push.body == "Can you check my essay?"
-
-
-async def test_a_short_english_question_still_shows_its_words(db_session, fake_redis):
-    """Too short for the language read to name English, and nothing in it says otherwise."""
-    push = await _reply_after(
-        db_session, fake_redis, title=None, question="Is 17 prime?", answer="Yes, 17 is prime."
-    )
-    assert push.body == "Is 17 prime?"
+    assert all(word not in push.body for word in ("Porto", "herpes", "Sam", "Lisbon"))
 
 
 @pytest.mark.parametrize(

@@ -1358,24 +1358,21 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Engagement pushes** (owner, 2026-11-28; replaced the to-do reminder email) — four kinds,
   built from what the server already keeps, no model call (`modules/notifications/engagement*.py`,
   `background/engagement_push_scheduler.py`). **Your answer is ready**: a reply (or a picture)
-  that saved after the phone's stream had gone and that nobody read since, a minute later, showing
-  the user's own question as they typed it (never the reply, nor a file's header or text; a
-  typed formula, a follow-up under three words, a file or photo sent without a caption, a
-  question in another language or a private subject gets the plain line), at any hour but quiet hours and
-  whatever else went out that day (owner, 2026-12-19; the question, not the answer, 2026-12-20). **Pick up where you left off** (no turn for 2 days, the last chat's title), **Want
+  that saved after the phone's stream had gone and that nobody read since, a minute later, with
+  no words from the chat ("Open Raylem to read it."): a lock screen shows a push's text, and
+  neither the phone's settings nor a check of free text keeps a private question off it
+  (owner, 2026-12-20), at any hour but quiet hours and whatever else went out that day
+  (owner, 2026-12-19). **Pick up where you left off** (no turn for 2 days, the last chat's title), **Want
   to know more?** (4 days, the last reply's first follow-up question; tapping opens the chat with
   it in the composer, unsent) and **Keep learning** (3 days, a lesson in progress: "Ready for
   lesson N+1 of X?", memory on only). Nudges: one a day, two a week, only 10:00–20:00 on the
   user's clock and never in quiet hours; the most relevant nudge (lesson, then follow-up, then
   last chat) and never the chat the last one opened, but for a follow-up question after a pick-up
   there (owner, 2026-11-30); three in a row with no turn stop them until
-  the next turn. A sensitive question, chat title or subject gets the kind's plain line, and so
-  does any outside English (the check reads English words only). Every app
+  the next turn. A nudge's sensitive follow-up question, chat title or subject gets the kind's
+  plain line, and so does any outside English (the check reads English words only). Every app
   language; Settings → Notifications → Answers and suggestions (`push_engagement_enabled`); its
-  own Android channel, which keeps a push's text off a secure lock screen (`lockscreenVisibility`
-  private: the question, hidden on a locked screen; owner, 2026-12-20; iOS hides every push's
-  text while locked by default, "Show Previews: When Unlocked", and the sensitivity check above
-  stays as an extra); kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
+  own Android channel; kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
   are the only emails.
 - ✅ **Reminder delivery limits** — reminder pushes go `priority: high` with a `ttl`
   (`push_reminder_ttl_seconds`, 4 h: a phone off longer never shows it late). A push Expo may

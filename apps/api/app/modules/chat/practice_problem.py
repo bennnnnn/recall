@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+from app.modules.attachments import markers as attachment_markers
 from app.modules.chat.practice_offer_line import ends_on_practice_offer
 from app.modules.chat.prompt_constants.conversation import (
     PRACTISED_CARD_NOTE,
@@ -22,7 +23,6 @@ from app.modules.chat.prompt_constants.conversation import (
 )
 from app.modules.chat.quiz_cards import QUIZ_LANG, practice_cards
 from app.services.stem.answer_fence import ANSWER_FENCE_LANGS
-from app.services.text.attachment_refs import without_attachment_refs
 from app.services.text.md_fence_scan import iter_fences
 
 # A worked layout, an answer card or a practice card: a reply that worked or set a problem.
@@ -49,7 +49,7 @@ def _asked_before(rows: Sequence[Any], index: int) -> str | None:
     for row in reversed(rows[:index]):
         if getattr(row, "role", None) == "user":
             asked = _text(row)
-            if not asked or without_attachment_refs(asked) != asked:
+            if not asked or attachment_markers.without_attachment_refs(asked) != asked:
                 return None
             return asked[:_MAX_CHARS]
     return None

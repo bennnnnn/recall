@@ -18,7 +18,10 @@ from app.core.validation import (
 )
 from app.gateways import litellm_gateway, mock_llm
 from app.models.routing_lanes import ROUTING
-from app.modules.attachments.markers import image_attachment_ids_from_text
+from app.modules.attachments.markers import (
+    image_attachment_ids_from_text,
+    without_attachment_refs,
+)
 from app.modules.chat import title_placeholder
 from app.modules.chat.title_event import announce_title
 from app.modules.conversation import service as conversation_service
@@ -32,7 +35,6 @@ from app.modules.turn_reading.readable import (
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
 from app.services.stem.symbolic_text import fold_braced_powers, fold_latex_marks
 from app.services.subject_scan import words_after_scanner_caption
-from app.services.text.attachment_refs import without_attachment_refs
 from app.services.text.glyphs import TO_SUPERSCRIPT
 from app.services.text.text_normalize import collapse_ws
 

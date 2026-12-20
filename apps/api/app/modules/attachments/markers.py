@@ -9,10 +9,6 @@ from typing import Any
 from uuid import UUID
 
 from app.models.schemas.chats import MESSAGE_MAX_ATTACHMENTS
-from app.services.text.attachment_refs import (
-    is_file_ref_line,
-    is_image_marker_line,
-)
 
 _ATTACH_ID_PREFIX = "/attachments/"
 _ATTACH_ID_SUFFIX = "/file"
@@ -29,6 +25,16 @@ def image_marker(attachment_id: UUID | str) -> str:
     return f"[Image: {_ATTACH_ID_PREFIX}{attachment_id}{_ATTACH_ID_SUFFIX}]"
 
 
+def _is_image_marker_line(line: str) -> bool:
+    s = line.strip()
+    return s.startswith("[Image:") and s.endswith("]") and len(s) > len("[Image:]")
+
+
+def _is_file_ref_line(line: str) -> bool:
+    s = line.strip()
+    return s.startswith("[File:") and s.endswith("]") and len(s) > len("[File:]")
+
+
 def image_attachment_ids_from_text(content: str) -> list[UUID]:
     """Parse ``[Image: /attachments/{uuid}/file]`` markers with a linear scan: at most the
     photos one send may carry (``MESSAGE_MAX_ATTACHMENTS``), the first ones written.
@@ -40,7 +46,7 @@ def image_attachment_ids_from_text(content: str) -> list[UUID]:
     seen: set[UUID] = set()
     for line in content.splitlines():
         stripped = line.strip()
-        if not is_image_marker_line(stripped):
+        if not _is_image_marker_line(stripped):
             continue
         inner = stripped[len("[Image:") : -1].strip()
         start = inner.find(_ATTACH_ID_PREFIX)
@@ -143,17 +149,45 @@ def strip_attachment_from_content(content: str, attachment_id: UUID) -> str:
     for line in content.split("\n"):
         stripped = line.strip()
         if skipping_file_block:
-            if is_image_marker_line(stripped) or is_file_ref_line(stripped):
+            if _is_image_marker_line(stripped) or _is_file_ref_line(stripped):
                 skipping_file_block = False
             else:
                 continue
-        if needle in stripped and (is_image_marker_line(stripped) or is_file_ref_line(stripped)):
-            skipping_file_block = is_file_ref_line(stripped)
+        if needle in stripped and (_is_image_marker_line(stripped) or _is_file_ref_line(stripped)):
+            skipping_file_block = _is_file_ref_line(stripped)
             continue
         kept.append(line)
     return "\n".join(kept).strip()
 
 
 def _strip_image_markers(text: str) -> str:
-    lines = [line for line in text.splitlines() if not is_image_marker_line(line)]
+    lines = [line for line in text.splitlines() if not _is_image_marker_line(line)]
+    return "\n".join(lines).strip()
+
+
+# The server's own notes beside a file ("[File attached: application/zip. Recall can't read
+# this file type yet — tell the user…]", "[File note: only the first 30 pages…]"): words
+# for the model, never the user's.
+_SERVER_NOTE_PREFIXES = ("[File attached:", "[File note:")
+
+
+def _is_server_note_line(line: str) -> bool:
+    s = line.strip()
+    return s.startswith(_SERVER_NOTE_PREFIXES) and s.endswith("]")
+
+
+def without_attachment_refs(text: str) -> str:
+    """The message without its ``[Image: …]`` and ``[File: …]`` path lines and the server's
+    notes beside a file; a file's text stays.
+
+    A reader that wants what the message is about (the chat title) gets the file's words,
+    not a storage path in their place, nor a note that invites "Unsupported file".
+    """
+    lines = [
+        line
+        for line in text.splitlines()
+        if not (
+            _is_image_marker_line(line) or _is_file_ref_line(line) or _is_server_note_line(line)
+        )
+    ]
     return "\n".join(lines).strip()

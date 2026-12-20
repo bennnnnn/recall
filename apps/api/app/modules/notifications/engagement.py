@@ -11,7 +11,6 @@ sends them and records the delivered ones (``record_sent``).
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
@@ -27,7 +26,6 @@ from app.modules.memory import courses
 from app.modules.memory.switch import memory_switch_on
 from app.modules.notifications.engagement_copy import (
     engagement_text,
-    shows_on_lock_screen,
 )
 from app.modules.notifications.engagement_repository import nudge_candidates, record_push
 from app.modules.notifications.engagement_rules import (
@@ -48,7 +46,6 @@ from app.modules.notifications.engagement_state import (
     unseen_replies_due,
 )
 from app.modules.notifications.push import OutboundPush, append_outbound
-from app.services.text.attachment_refs import typed_words
 
 # An answer waits this long after it saved before its push: the phone may come back.
 ANSWER_READY_WAIT_SECONDS = 60
@@ -144,43 +141,11 @@ async def _answer_ready_for(
     chat = await conversation_history.get_chat(session, message.chat_id, user.id)
     if chat is None:
         return "drop"
-    # The push names the user's own question ("Is 17 prime?"): their plain words, never the
-    # reply's markdown or maths. A locked phone shows none of it: the Android channel is
-    # private on the lock screen and iOS shows previews only unlocked by default (owner,
-    # 2026-12-20); the checks below keep what they catch off an unlocked screen too. The
-    # chat's title is held to the same check, so "HIV test window" over a harmless question
-    # still gets the plain line, as does a question that holds markup (a typed formula), too
-    # few words to say anything alone ("yes", "go on", "2": a follow-up), or none at all (a
-    # photo or file sent without a caption).
-    question = await _question_of(session, message)
-    title = (chat.title or "").strip()
-    shown = len(question.split()) >= _SAYS_SOMETHING and not _MARKUP.search(question)
-    if shown:
-        shown = all(shows_on_lock_screen(line, user.locale) for line in (title, question) if line)
+    # No words from the chat: a lock screen would show them, and neither a phone's settings
+    # nor a check of free text keeps a private question off it (owner, 2026-12-20).
     return _push(
-        user,
-        "answer_ready",
-        chat.id,
-        detail=question if shown else None,
-        last_turn_at=message.created_at,
-        now=now,
+        user, "answer_ready", chat.id, detail=None, last_turn_at=message.created_at, now=now
     )
-
-
-# Words a question needs to say something on its own: "Is 17 prime?" does, "go on" does not.
-_SAYS_SOMETHING = 3
-
-# Characters a question holds only as markup or a typed formula ("$x^2$", "\\frac{1}{2}").
-_MARKUP = re.compile(r"[\\$`{}]")
-
-
-async def _question_of(session: AsyncSession, reply: Message) -> str:
-    """What the user typed for the reply to answer (``typed_words``: never a file's header or
-    text); "" when the line before it is not theirs or they typed nothing."""
-    before = await conversation_history.messages_before(session, reply.chat_id, reply, limit=1)
-    if not before or before[-1].role != "user":
-        return ""
-    return typed_words(before[-1].content or "")
 
 
 async def answer_ready_pushes(
