@@ -105,20 +105,33 @@ ACCOUNT_BY_ID = text(
     FROM users WHERE id = :user_id
     """
 )
+# Emails are unique only as written: "Bini@x.com" from Google and "bini@x.com" from Apple
+# are two accounts. The one written as asked comes first, then the oldest; two rows say the
+# page is showing one of several.
 ACCOUNT_BY_EMAIL = text(
     """
     SELECT id, email, plan, plan_trial, plan_period_started_at, created_at
     FROM users WHERE lower(email) = lower(:email)
+    ORDER BY (email = :email) DESC, created_at, id
+    LIMIT 2
     """
 )
 
+# One account's messages are read through ``ix_messages_user_id``. Its time is written as
+# ``created_at + interval '0'``, which no index holds: on ``created_at`` alone the planner may
+# walk ``ix_messages_sent_created`` back through everyone's messages until it reaches this
+# account's last one, which for an account quiet for months reads most of the index (review
+# of #3148).
 USER_LAST_MESSAGE = text(
-    "SELECT max(created_at) FROM messages WHERE user_id = :user_id AND role = 'user'"
+    """
+    SELECT max(created_at + interval '0') FROM messages
+    WHERE user_id = :user_id AND role = 'user'
+    """
 )
 USER_MESSAGES_SINCE = text(
     """
     SELECT count(*) FROM messages
-    WHERE user_id = :user_id AND role = 'user' AND created_at >= :since
+    WHERE user_id = :user_id AND role = 'user' AND created_at + interval '0' >= :since
     """
 )
 
@@ -163,6 +176,9 @@ class Account:
     trial: bool
     period_started_at: datetime | None
     created_at: datetime
+    # Another account has the same email in another case: this is the one written as asked,
+    # else the oldest.
+    others_share_email: bool = False
 
 
 @dataclass(frozen=True)
@@ -232,7 +248,8 @@ async def pro_accounts(session: AsyncSession, limit: int = PRO_LISTED) -> list[P
 
 
 async def find_account(session: AsyncSession, query: str) -> Account | None:
-    """The account a lookup names: its id, or its email in any case."""
+    """The account a lookup names: its id, or its email in any case (the one written as
+    asked first, ``others_share_email`` when another case names a second account)."""
     query = query.strip()
     try:
         user_id = UUID(query)
@@ -240,9 +257,10 @@ async def find_account(session: AsyncSession, query: str) -> Account | None:
         result = await session.execute(ACCOUNT_BY_EMAIL, {"email": query})
     else:
         result = await session.execute(ACCOUNT_BY_ID, {"user_id": user_id})
-    row = result.first()
-    if row is None:
+    rows = result.all()
+    if not rows:
         return None
+    row = rows[0]
     return Account(
         row.id,
         row.email,
@@ -250,6 +268,7 @@ async def find_account(session: AsyncSession, query: str) -> Account | None:
         bool(row.plan_trial),
         row.plan_period_started_at,
         row.created_at,
+        others_share_email=len(rows) > 1,
     )
 
 

@@ -553,6 +553,35 @@ async def test_the_last_attempt_goes_to_the_dlq(fake_redis):
 
 
 @pytest.mark.asyncio
+async def test_a_dead_letter_keeps_the_frame_that_failed(fake_redis):
+    """Review of #3148: the traceback kept the 8 outermost frames, so a failure deeper than
+    that named a caller; it keeps the innermost, where the job failed."""
+
+    def deep(depth: int) -> None:
+        if depth == 0:
+            raise RuntimeError("still down")
+        deep(depth - 1)
+
+    def innermost_frame_here() -> None:
+        deep(30)
+
+    async def handler(_settings, _payload):
+        innermost_frame_here()
+
+    jobs.register("deep-job", handler)
+    await worker._ensure_group(fake_redis)
+    fields = {"type": "deep-job", "payload": "{}", "attempt": str(delayed.MAX_ATTEMPTS)}
+    entry_id = await fake_redis.xadd(jobs.JOBS_STREAM, fields)
+    await fake_redis.xreadgroup(jobs.JOBS_GROUP, "w", {jobs.JOBS_STREAM: ">"}, count=1)
+    await worker._process_entries(fake_redis, Settings(), [(entry_id, fields)])
+    [(_id, letter)] = await fake_redis.xrange(jobs.JOBS_DLQ_STREAM)
+    error = letter["error"] if isinstance(letter["error"], str) else letter["error"].decode()
+    # The last frame shown is the one that raised, not a call 8 frames from the worker.
+    assert 'raise RuntimeError("still down")' in error.rsplit("File ", 1)[1]
+    assert "RuntimeError: still down" in error
+
+
+@pytest.mark.asyncio
 async def test_process_entries_runs_batch_concurrently():
     """A batch of slow jobs must overlap — not drain strictly sequentially."""
     redis = redis_mock()

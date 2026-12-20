@@ -11,7 +11,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import engine
-from app.models.orm import UsageDaily
+from app.models.orm import UsageDaily, User
 from app.modules.admin_console import queries
 from app.modules.admin_console.database import asyncpg_url, read_session_of
 
@@ -42,6 +42,10 @@ async def test_top_spenders_sum_their_days_most_first(db_session: AsyncSession) 
     seeded = await seed(db_session)
     # A day the Free account chatted for nothing: no spender.
     db_session.add(UsageDaily(user_id=seeded.free_id, date=TODAY, est_cost_usd=Decimal(0)))
+    # The window's first day counts, the day before it does not (review of #3148).
+    first, before = queries.window_start(TODAY), queries.window_start(TODAY) - timedelta(days=1)
+    db_session.add(UsageDaily(user_id=seeded.free_id, date=first, est_cost_usd=Decimal("0.5")))
+    db_session.add(UsageDaily(user_id=seeded.free_id, date=before, est_cost_usd=Decimal("9")))
     await db_session.flush()
 
     today = await queries.top_spenders(db_session, TODAY, TODAY)
@@ -52,8 +56,9 @@ async def test_top_spenders_sum_their_days_most_first(db_session: AsyncSession) 
     ]
     assert [(s.user_id, s.cost_usd, s.weighted_tokens) for s in window] == [
         (seeded.pro_id, Decimal("2.75"), 602),
-        (seeded.free_id, Decimal("0.125"), 100),
+        (seeded.free_id, Decimal("0.625"), 100),
     ]
+    assert first == TODAY - timedelta(days=queries.WINDOW_DAYS - 1)
     assert window[0].email == seeded.pro_email
     assert await queries.top_spenders(db_session, TODAY, TODAY, limit=0) == []
 
@@ -84,6 +89,29 @@ async def test_an_account_is_found_by_id_or_by_email_in_any_case(
     assert (by_id.user_id, by_id.plan, by_id.trial) == (seeded.pro_id, "pro", True)
     assert by_id.created_at == at(TODAY, 1)
     assert await queries.find_account(db_session, "nobody-admin@example.com") is None
+
+
+async def test_an_email_two_accounts_share_in_other_capitals_says_so(
+    db_session: AsyncSession,
+) -> None:
+    """Review of #3148: emails are unique only as written, and the lookup took whichever row
+    came first, silently. The one written as asked comes first, and the page is told."""
+    seeded = await seed(db_session)
+    other = User(email=seeded.pro_email.lower(), created_at=at(TODAY - timedelta(days=30)))
+    db_session.add(other)
+    await db_session.flush()
+
+    as_written = await queries.find_account(db_session, seeded.pro_email)
+    lower = await queries.find_account(db_session, seeded.pro_email.lower())
+    upper = await queries.find_account(db_session, seeded.pro_email.upper())
+
+    assert as_written is not None and as_written.user_id == seeded.pro_id
+    assert lower is not None and lower.user_id == other.id
+    # Neither written as asked: the oldest.
+    assert upper is not None and upper.user_id == other.id
+    assert as_written.others_share_email and lower.others_share_email
+    alone = await queries.find_account(db_session, str(seeded.pro_id))
+    assert alone is not None and not alone.others_share_email
 
 
 async def test_account_usage_reads_today_and_this_month(db_session: AsyncSession) -> None:

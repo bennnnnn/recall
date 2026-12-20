@@ -194,8 +194,14 @@ def account_page(
     links: Sequence[ShareRow],
 ) -> str:
     body = _lookup_form("/account", "q", query, "Email or account id")
-    if query and account is None:
+    # Only spaces is no lookup, as an empty one: the plain page (``app.py`` reads none).
+    if query.strip() and account is None:
         body += '<p class="warn">No account has that email or id.</p>'
+    if account is not None and account.others_share_email:
+        body += (
+            '<p class="warn">Another account has this email in other capitals. This is the '
+            "one written as asked, else the oldest; look the other up by its id.</p>"
+        )
     if account is not None and usage is not None:
         facts = (
             ("Account id", str(account.user_id)),
@@ -217,7 +223,7 @@ def account_page(
 def link_page(reported: str, link: Link | None, *, csrf: str | None) -> str:
     """A link someone reported. ``csrf`` None: no write URL, so no delete."""
     body = _lookup_form("/link", "id", reported, "Shared link or its id")
-    if reported and link is None:
+    if reported.strip() and link is None:
         body += '<p class="warn">No shared link has that id.</p>'
     if link is None:
         return layout("Shared links", body)

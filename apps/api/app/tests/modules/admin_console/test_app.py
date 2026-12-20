@@ -6,22 +6,24 @@ from __future__ import annotations
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import fakeredis.aioredis
+import pytest
 from httpx import ASGITransport, AsyncClient
 from redis import exceptions as redis_errors
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import jobs
-from app.models.orm import ChatShare
+from app.models.orm import ChatShare, User
 from app.modules.admin_console.app import build_app
 from app.modules.admin_console.database import SessionOpener, Sources
 from app.modules.sharing import service as sharing_service
 
-from .seed import SECRET, TODAY, seed
+from .seed import SECRET, TODAY, at, seed
 
 _MARKUP = '<b onclick="x()">Rent</b>'
 
@@ -73,6 +75,21 @@ async def test_the_overview_shows_the_days_spenders_plans_and_failed_jobs(
             "failed_at": "2001-03-05T10:00:00+00:00",
         },
     )
+    # Review of #3148: each of the three replay labels is read off a letter.
+    await fake_redis.xadd(
+        jobs.JOBS_DLQ_STREAM,
+        {"type": "attachment_index", "payload": "{}", "error": "x", "failed_at": "y"},
+    )
+    await fake_redis.xadd(
+        jobs.JOBS_DLQ_STREAM,
+        {
+            "type": "transactional_email",
+            "payload": "{}",
+            "error": "x",
+            "failed_at": "y",
+            "discarded": "1",
+        },
+    )
 
     with patch("app.modules.admin_console.app.utc_today", return_value=TODAY):
         async with _client(db_session, writes=False, redis=fake_redis) as client:
@@ -86,7 +103,13 @@ async def test_the_overview_shows_the_days_spenders_plans_and_failed_jobs(
     assert seeded.pro_email in page.text
     assert "<td>memory</td>" in page.text and "delivered 6 times" in page.text
     # The hourly pass never replays a memory job: the owner has to.
-    assert "<td>replay by hand</td>" in page.text and "replays hourly" not in page.text
+    assert re.search(r"<td>memory</td>.*?<td>replay by hand</td>", page.text, re.S)
+    assert re.search(r"<td>attachment_index</td>.*?<td>replays hourly</td>", page.text, re.S)
+    assert re.search(
+        r"<td>transactional_email</td>.*?<td>refused for good: replay by hand</td>",
+        page.text,
+        re.S,
+    )
     assert SECRET not in page.text
 
 
@@ -204,9 +227,30 @@ async def test_a_confirmed_delete_removes_the_link_through_sharing(
     assert "already gone" in again.text
 
 
-async def test_a_page_reached_by_another_host_name_is_refused(db_session: AsyncSession) -> None:
-    async with _client(db_session, writes=True, host="attacker.example:8077") as client:
+@pytest.mark.parametrize(
+    ("host", "status"),
+    [
+        ("127.0.0.1:8077", 200),
+        ("localhost:8077", 200),
+        ("127.0.0.1", 200),
+        ("attacker.example:8077", 400),
+        ("localhost.", 400),
+    ],
+)
+async def test_only_a_page_reached_by_its_own_host_names_is_served(
+    db_session: AsyncSession, host: str, status: int
+) -> None:
+    """Review of #3148: only a refusal was tested, so dropping "localhost" or allowing every
+    name failed nothing."""
+    async with _client(db_session, writes=True, host=host) as client:
         page = await client.get("/")
+
+    assert page.status_code == status
+
+
+async def test_a_request_with_no_host_is_refused(db_session: AsyncSession) -> None:
+    async with _client(db_session, writes=True) as client:
+        page = await client.get("/", headers={"host": ""})
 
     assert page.status_code == 400
 
@@ -233,3 +277,25 @@ async def test_a_lookup_echoes_its_query_as_text(db_session: AsyncSession) -> No
 
     assert "<script>" not in page.text
     assert "&quot;&gt;&lt;script&gt;" in page.text
+
+
+async def test_a_lookup_of_only_spaces_shows_the_plain_page(db_session: AsyncSession) -> None:
+    """Review of #3148: "  " was looked up and said no account had it."""
+    async with _client(db_session, writes=False) as client:
+        account = await client.get("/account", params={"q": "  "})
+        link = await client.get("/link", params={"id": " "})
+
+    assert "No account has that email or id." not in account.text
+    assert "No shared link has that id." not in link.text
+
+
+async def test_an_email_two_accounts_share_says_so_on_the_page(db_session: AsyncSession) -> None:
+    seeded = await seed(db_session)
+    db_session.add(User(email=seeded.pro_email.lower(), created_at=at(TODAY - timedelta(days=30))))
+    await db_session.flush()
+
+    async with _client(db_session, writes=False) as client:
+        page = await client.get("/account", params={"q": seeded.pro_email})
+
+    assert str(seeded.pro_id) in page.text
+    assert "Another account has this email in other capitals." in page.text
