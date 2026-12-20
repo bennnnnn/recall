@@ -41,7 +41,8 @@ jest.mock("@/lib/haptics", () => ({ selection: jest.fn(), tap: jest.fn(), notify
 const item = { id: "one", content_type: "image/png", download_url: "/attachments/one/file" } as AttachmentListItem;
 let library: ReturnType<typeof useGalleryLibrary>;
 function Probe() {
-  const result = useGalleryLibrary([item], jest.fn());
+  const [items, setItems] = React.useState([item]);
+  const result = useGalleryLibrary(items, (id) => setItems((current) => current.filter((listed) => listed.id !== id)));
   React.useLayoutEffect(() => { library = result; }, [result]);
   return <Text>Library</Text>;
 }
@@ -126,5 +127,29 @@ describe("found offline (review of #3145)", () => {
     expect(mockFeedback.error).not.toHaveBeenCalled();
     await act(async () => { found("no_internet"); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
     expect(mockFeedback.error).toHaveBeenCalledWith(hi["common.offline_try_again"]);
+  });
+
+  it("frees Delete before the check, and a retry that deleted the item leaves no toast", async () => {
+    let found!: (status: "no_internet") => void;
+    unregister = registerConnectionCheck(() => new Promise((resolve) => { found = resolve; }));
+    jest.mocked(api.deleteAttachment).mockRejectedValueOnce(new TypeError("Network request failed")).mockResolvedValueOnce(undefined as never);
+    await render(<Probe />);
+    await act(async () => { library.confirmDelete(item); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    await act(async () => { library.confirmDelete(item); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    expect(api.deleteAttachment).toHaveBeenCalledTimes(2);
+    await act(async () => { found("no_internet"); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    expect(mockFeedback.error).not.toHaveBeenCalled();
+  });
+
+  it("drops a failed share's toast once a later share began", async () => {
+    let found!: (status: "no_internet") => void;
+    unregister = registerConnectionCheck(() => new Promise((resolve) => { found = resolve; }));
+    jest.mocked(shareChatAttachment).mockRejectedValueOnce(new TypeError("Network request failed")).mockResolvedValueOnce(undefined as never);
+    await render(<Probe />);
+    await act(async () => { await library.shareFile(item); });
+    await act(async () => { await library.shareFile(item); });
+    expect(shareChatAttachment).toHaveBeenCalledTimes(2);
+    await act(async () => { found("no_internet"); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    expect(mockFeedback.error).not.toHaveBeenCalled();
   });
 });

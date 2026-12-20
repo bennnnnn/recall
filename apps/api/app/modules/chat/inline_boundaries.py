@@ -14,12 +14,12 @@ from __future__ import annotations
 import re
 from itertools import pairwise
 
-from app.modules.chat.display_dollars import display_dollar_pair_end
 from app.modules.chat.markdown_regions import (
     PRICE_TIER,
     leave_prose_line,
     map_prose_outside_fences,
 )
+from app.services.text.display_dollars import display_dollar_pair_end
 from app.services.text.inline_code import (
     code_span_opens_within,
     escaped_at,

@@ -157,6 +157,27 @@ describe("MemoryDocumentScreen", () => {
     let unregister: () => void = () => undefined;
     afterEach(() => unregister());
 
+    it("drops a failed save's toast once a later save began", async () => {
+      let found!: (status: "no_internet") => void;
+      unregister = registerConnectionCheck(() => new Promise((resolve) => { found = resolve; }));
+      mockEditFact.mockResolvedValueOnce({ ok: false, failure: "unreachable" }).mockResolvedValueOnce({ ok: true });
+      const ui = await render(<MemoryDocumentScreen />);
+      await fireEvent.press(ui.getByTestId("memory-edit"));
+      await fireEvent.changeText(ui.getByTestId("memory-field-f1"), "Builds Recall");
+      await act(async () => {
+        fireEvent.press(ui.getByTestId("memory-edit-save"));
+        await flush();
+      });
+      await act(async () => {
+        fireEvent.press(ui.getByTestId("memory-edit-save"));
+        await flush();
+      });
+      expect(mockEditFact).toHaveBeenCalledTimes(2);
+      expect(ui.queryByTestId("memory-edit-save")).toBeNull();
+      await act(async () => { found("no_internet"); await flush(); });
+      expect(mockFeedback.error).not.toHaveBeenCalled();
+    });
+
     it("says a page delete that got no answer is offline", async () => {
       unregister = registerConnectionCheck(async () => "no_internet");
       mockDeleteDocument.mockResolvedValue({ ok: false, failure: "unreachable" });

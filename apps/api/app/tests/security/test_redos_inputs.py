@@ -340,7 +340,7 @@ def test_a_bold_value_reads_a_run_of_spaces_once() -> None:
 )
 def test_display_dollars_read_runs_of_blanks_once(text):
     """CodeQL 287/288 (#2606): the bracketed tier and the line's start, read by loops."""
-    from app.modules.chat.display_dollars import find_display_dollars, scan_display_line
+    from app.services.text.display_dollars import find_display_dollars, scan_display_line
 
     find_display_dollars(text)
     scan_display_line(text, "$$ ")
@@ -359,9 +359,9 @@ def test_display_dollars_read_runs_of_blanks_once(text):
 def test_display_dollars_a_line_of_many_pairs_is_read_once(line):
     """Review #2606 round 2: each inline reader asked about every ``$$`` of a line, and each
     question read the line again from its start (k² · n)."""
-    from app.modules.chat.display_dollars import display_dollar_pair_end
     from app.modules.chat.inline_boundaries import repair_inline_token_boundaries
     from app.modules.chat.worked.calculation_layout import layout_calculations
+    from app.services.text.display_dollars import display_dollar_pair_end
 
     repair_inline_token_boundaries(line)
     layout_calculations(line)

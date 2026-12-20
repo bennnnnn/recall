@@ -11,6 +11,7 @@ import i18n, { ensureLocale } from "@/lib/i18n";
 import hi from "@/lib/i18n/hi.json";
 import fixture from "../../../../../../docs/fixtures/error_codes.json";
 import { reportFailure } from "@/lib/sentry";
+import { registerConnectionCheck } from "@/lib/network/connectionLine";
 
 jest.mock("@/lib/api", () => ({ api: { generateImage: jest.fn() } }));
 jest.mock("@/lib/api/client", () => ({
@@ -169,6 +170,17 @@ describe("a picture that failed before the API answered, on a Hindi phone", () =
   ])("says it got no answer (%s) in Hindi, with Retry", async (_label, error) => {
     const row = await failedRow(false, error, hindi);
     expect(row).toMatchObject({ image_gen_error: hi["common.unreachable"], image_gen_refused: undefined });
+  });
+
+  // Review of #3145: no answer and no connection says the phone is offline.
+  it("says it is offline when the connection check finds none, in Hindi", async () => {
+    const unregister = registerConnectionCheck(async () => "no_internet");
+    try {
+      const row = await failedRow(false, new TypeError("Network request failed"), hindi);
+      expect(row).toMatchObject({ image_gen_error: hi["common.offline_try_again"], image_gen_refused: undefined });
+    } finally {
+      unregister();
+    }
   });
 
   // The day's spend cap (modules/images/generation.py): its English showed on the card.

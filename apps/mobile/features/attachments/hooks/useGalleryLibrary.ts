@@ -3,7 +3,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { useAuthToken } from "@/contexts/AuthContext";
-import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
+import { type ActionFeedbackApi, useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { api, type AttachmentListItem } from "@/lib/api";
 import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
@@ -32,6 +32,15 @@ import { shareOneAtATime } from "@/lib/share/file";
 import { libraryFailureMessage } from "@/features/attachments/model/attachmentErrors";
 import { confirmDialog } from "@/ui/overlay/dialogs";
 import { useLatestRef } from "@/lib/latestRef";
+import { useLatestAttempt } from "@/hooks/useLatestAttempt";
+import type { Translate } from "@/lib/i18n/translate";
+
+/** Words a Library action's failure and shows it unless ``wanted()`` says it no longer
+ * applies; worded after the caller frees its busy state, as the connection check takes
+ * seconds (`noAnswerKey`), so a retry may have begun or done the job meanwhile. */
+function reportLibraryFailure(error: unknown, fallbackKey: string, t: Translate, feedback: ActionFeedbackApi | null, wanted: () => boolean) {
+  void libraryFailureMessage(error, fallbackKey, t).then((message) => wanted() && reportRecoverableError(feedback, message));
+}
 
 export function useGalleryLibrary(
   items: AttachmentListItem[],
@@ -56,6 +65,7 @@ export function useGalleryLibrary(
   const itemsRef = useLatestRef(items);
   const layoutEditedRef = useRef(false);
   const viewRef = useRef({ focused: true, version: 0 });
+  const beginShare = useLatestAttempt();
   useFocusEffect(useCallback(() => {
     viewRef.current.focused = true;
     return () => { viewRef.current.focused = false; viewRef.current.version++; };
@@ -94,6 +104,7 @@ export function useGalleryLibrary(
     async (item: AttachmentListItem) => {
       const version = viewRef.current.version;
       if (!token || !isCurrent(version)) return;
+      const isLatest = beginShare();
       const uri = resolveAttachmentUri({
         attachmentId: item.id,
         path: item.download_url,
@@ -115,11 +126,10 @@ export function useGalleryLibrary(
         });
         if (isCurrent(version)) setActionItem((current) => current?.id === item.id ? null : current);
       } catch (shareError) {
-        const message = await libraryFailureMessage(shareError, "common.share_failed", t);
-        if (isCurrent(version)) reportRecoverableError(feedback, message);
+        reportLibraryFailure(shareError, "common.share_failed", t, feedback, () => isCurrent(version) && isLatest());
       }
     },
-    [t, token, feedback, isCurrent],
+    [t, token, feedback, isCurrent, beginShare],
   );
 
   const openChat = useCallback(
@@ -148,7 +158,7 @@ export function useGalleryLibrary(
         else router.replace("/");
       } catch (attachError) {
         // Worded after the tile is free: its connection check takes seconds (`noAnswerKey`).
-        void libraryFailureMessage(attachError, "chat.attach_failed", t).then((message) => isCurrent(version) && reportRecoverableError(feedback, message));
+        reportLibraryFailure(attachError, "chat.attach_failed", t, feedback, () => isCurrent(version));
       } finally {
         attachingRef.current = false;
         setBusyItemId((current) => (current === item.id ? null : current));
@@ -177,8 +187,7 @@ export function useGalleryLibrary(
         setFileItem((current) => (current?.id === item.id ? null : current));
         setActionItem((current) => (current?.id === item.id ? null : current));
       } catch (deleteError) {
-        const message = await libraryFailureMessage(deleteError, "gallery.delete_failed", t);
-        if (isCurrent(version)) reportRecoverableError(feedback, message);
+        reportLibraryFailure(deleteError, "gallery.delete_failed", t, feedback, () => isCurrent(version) && itemsRef.current.some((listed) => listed.id === item.id));
       } finally {
         deletingRef.current.delete(item.id);
       }

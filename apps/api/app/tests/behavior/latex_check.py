@@ -27,10 +27,10 @@ import re
 from functools import cache
 from pathlib import Path
 
-from app.modules.chat.display_dollars import display_dollar_pair_end
 from app.modules.chat.markdown_regions import PRICE_TIER
 from app.modules.chat.maths_money import MONEY_GROUP
 from app.modules.chat.worked.tex_form import well_formed
+from app.services.text.display_dollars import display_dollar_pair_end
 from app.services.text.inline_code import escaped_at
 from app.services.text.inline_maths import maths_pair_end
 
@@ -39,7 +39,7 @@ FIXTURE = Path(__file__).resolve().parents[5] / "docs" / "fixtures" / "latex_com
 _FENCE = re.compile(r"^(`{3,}|~{3,})([^\n]*)\n(.*?)^\1[ \t]*$", re.DOTALL | re.MULTILINE)
 _MATH_FENCES = {"math", "latex", "tex", "answer"}
 # Inline maths may hold an escaped dollar (``$C = \\$0.90$``): the phone reads it as the sign.
-# Display dollars are read first, as every reader reads them (``chat.display_dollars``).
+# Display dollars are read first, as every reader reads them (``services.text.display_dollars``).
 _SPAN = re.compile(
     r"\\\((.+?)\\\)|\\\[(.+?)\\\]"
     r"|(?<![\\$])\$(?!\$)((?:\\\$|[^$\n])+?)(?<!\\)\$",

@@ -5,10 +5,10 @@
  * asks for it (todoReminders.permitted); neither does the launch (pushNotifications.ts).
  * Saving a reminder with a time is an explicit action, so that is when the phone's own Allow
  * prompt shows (`requestNotificationPermission`), with nothing of Recall's before it. A no on
- * that prompt is an answer and is left alone: no ask, here or from the Notifications switch or
- * a trial reminder, shows the prompt again until the next launch (`requestNotificationPermission`
- * keeps it). A phone that refused before shows no prompt: only then is the user told, once per
- * app launch, with Settings.
+ * that prompt is an answer and is left alone: no ask the user did not make (a reminder's save,
+ * a trial reminder) shows the prompt again until the next launch (`requestNotificationPermission`
+ * keeps it); the Notifications switch, which the user turns on, still may. A phone that refused
+ * before shows no prompt: only then is the user told, once per app launch, with Settings.
  */
 
 /** `declined`: the user said no just now. `off`: refused before, so only Settings can turn it on. */

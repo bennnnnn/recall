@@ -3,7 +3,7 @@
  * card (`convertBlockMath`), the presentation passes (`displayMathLines`), the inline
  * readers (`readInlineMathSpan`), the passes that leave maths alone (`codeNotation`,
  * `normalizeImplicitMath`) and the streaming scanners. The API's twin is
- * apps/api/app/modules/chat/display_dollars.py; docs/fixtures/display_math_cases.json holds
+ * apps/api/app/services/text/display_dollars.py; docs/fixtures/display_math_cases.json holds
  * the two to one answer.
  *
  * remark-math's rule, as a reader reads a price list:

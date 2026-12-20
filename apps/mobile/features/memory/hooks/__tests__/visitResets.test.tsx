@@ -63,3 +63,16 @@ it("says Clear all got no answer offline, its button free before the check ends 
   expect(reportRecoverableError).toHaveBeenCalledWith(mockFeedback, "common.offline_try_again");
   unregister();
 });
+
+it("drops a failed Clear all's toast once a later one began (review of #3145)", async () => {
+  let found!: (status: "no_internet") => void;
+  const unregister = registerConnectionCheck(() => new Promise((resolve) => { found = resolve; }));
+  (api.clearMemories as jest.Mock).mockRejectedValueOnce(new TypeError("Network request failed")).mockResolvedValueOnce(undefined);
+  const { result } = await renderHook(() => useClearAllMemories(isCurrentView));
+  let first!: Promise<boolean>;
+  await act(async () => { first = result.current.clearAll(); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+  await act(async () => { expect(await result.current.clearAll()).toBe(true); });
+  await act(async () => { found("no_internet"); await first; });
+  expect(reportRecoverableError).not.toHaveBeenCalled();
+  unregister();
+});

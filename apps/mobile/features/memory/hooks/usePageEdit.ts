@@ -1,10 +1,11 @@
-import { useCallback, useState } from "react";
 import type { TFunction } from "i18next";
+import { useCallback, useState } from "react";
 
 import type { ActionFeedbackApi } from "@/contexts/actionFeedbackCore";
 import { stripMemoryAsOf } from "@/features/memory/model/memoryFacts";
 import { type MemoryChange, memoryFailureKey, type MemoryFailure } from "@/features/memory/model/memoryFailure";
 import type { MemoryDocument } from "@/features/memory/types";
+import { useLatestAttempt } from "@/hooks/useLatestAttempt";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 
 type Draft = { texts: Record<string, string>; removed: ReadonlySet<string> };
@@ -31,6 +32,7 @@ type Params = {
 export function usePageEdit({ document, editFact, deleteFact, isCurrentView, feedback, t, onPageGone }: Params) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
+  const beginAttempt = useLatestAttempt();
 
   const start = useCallback(() => {
     if (!document) return;
@@ -53,6 +55,7 @@ export function usePageEdit({ document, editFact, deleteFact, isCurrentView, fee
 
   const save = useCallback(async () => {
     if (!draft || !document || saving) return;
+    const isLatest = beginAttempt();
     setSaving(true);
     let failure: MemoryFailure | null = null;
     let left = document.facts.length;
@@ -72,12 +75,12 @@ export function usePageEdit({ document, editFact, deleteFact, isCurrentView, fee
     setSaving(false);
     if (failure) {
       const failed = await memoryFailureKey(failure, "memory.save_failed");
-      if (isCurrentView()) reportRecoverableError(feedback, t(failed));
+      if (isCurrentView() && isLatest()) reportRecoverableError(feedback, t(failed));
       return;
     }
     setDraft(null);
     if (left === 0 && isCurrentView()) onPageGone();
-  }, [draft, document, saving, deleteFact, editFact, isCurrentView, feedback, t, onPageGone]);
+  }, [draft, document, saving, beginAttempt, deleteFact, editFact, isCurrentView, feedback, t, onPageGone]);
 
   return { draft, saving, start, cancel, change, remove, save };
 }

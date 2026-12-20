@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import re
 
-from app.modules.chat.display_dollars import display_dollar_pair_end
 from app.modules.chat.markdown_regions import (
     display_math_lines,
     leave_prose_line,
@@ -28,6 +27,7 @@ from app.modules.chat.worked.calculation_layout_tail import (
     list_prefix,
     reads_as_prose,
 )
+from app.services.text.display_dollars import display_dollar_pair_end
 from app.services.text.inline_code import (
     code_span_opens_within,
     escaped_at,

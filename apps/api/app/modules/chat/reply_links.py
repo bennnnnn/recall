@@ -32,10 +32,10 @@ from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
-from app.modules.chat.display_dollars import display_dollar_pair_end
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.name_links import Page, is_a_name, name_target, name_text, own_site
 from app.services.prompt_safety import text_before_attachment_markers
+from app.services.text.display_dollars import display_dollar_pair_end
 from app.services.text.inline_code import escaped_at, read_inline_code_span
 from app.services.text.inline_maths import maths_pair_end
 from app.services.text.md_fence_scan import iter_fences

@@ -191,3 +191,51 @@ def test_a_reply_cut_at_the_reading_limit_never_ends_on_half_a_sentence():
     assert len(reply) > 4_000
     # Only half its sentence is read, so nothing worth showing is left.
     assert reply_opening(reply, min_chars=120) == ""
+
+
+# Review of #3145: maths is unwrapped only where the phone's reader finds it, and markdown
+# escapes read as the phone draws them.
+@pytest.mark.parametrize(
+    ("reply", "opening"),
+    [
+        # Price tiers are no maths, with emphasis between them too.
+        (
+            "- **Cafe Rio** ($$): _cozy_ tacos.\n- **Bistro Lux** ($$$): fine dining.",
+            "Cafe Rio ($$): cozy tacos.",
+        ),
+        (
+            "- **Cafe Rio** ($$): *tacos* here.\n- **Bistro Lux** ($$$): fine dining.",
+            "Cafe Rio ($$): tacos here.",
+        ),
+        # A display formula with no LaTeX in it is still maths.
+        ("So $$(a+b)(a-b)$$ is the product. Next.", "So (a+b)(a-b) is the product."),
+        ("Use my\\_file\\_name here. It is fine.", "Use my_file_name here."),
+        ("Press \\* to continue. Then wait.", "Press * to continue."),
+        ("Item \\#1 is done. Good.", "Item #1 is done."),
+        # Code shows its backslash.
+        ("Run `a\\_b` now. Ok then.", "Run a\\_b now."),
+        ("Run `echo \\$HOME` now. Ok then.", "Run echo \\$HOME now."),
+        ("Go to <https://example.com> now. Ok.", "Go to example.com now."),
+    ],
+)
+def test_the_opening_reads_maths_and_escapes_as_the_phone_draws_them(reply, opening):
+    assert reply_opening(reply, min_chars=10) == opening
+
+
+# Review of #3145: lines that end on no mark are not run into one line.
+@pytest.mark.parametrize(
+    ("reply", "opening"),
+    [
+        (
+            "Here's a plan for your week:\n- Wake at 7 every day\n- Study maths for two hours\n"
+            "- Go for a run in the evening",
+            "Here's a plan for your week: Wake at 7 every day; Study maths for two hours",
+        ),
+        (
+            "## Kinetic energy\n\n**Given:** m = 2 kg, v = 3 m/s\n\n**Find:** KE\n\n**Answer:** 9 J",
+            "Given: m = 2 kg, v = 3 m/s; Find: KE; Answer: 9 J",
+        ),
+    ],
+)
+def test_the_opening_keeps_lines_apart(reply, opening):
+    assert reply_opening(reply, min_chars=60) == opening

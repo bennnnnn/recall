@@ -76,7 +76,7 @@ def _after_blanks(text: str, at: int = 0) -> int:
 
 
 def _after_list_marker(text: str, at: int) -> int:
-    """After a list marker at ``at`` and the blanks it needs (``-``, ``*``, ``+``, ``1.``); or -1."""
+    """After a list marker at ``at`` and its blanks (``-``, ``*``, ``+``, ``1.``); or -1."""
     end = at
     if end < len(text) and text[end] in "-*+":
         end += 1
@@ -380,7 +380,7 @@ def _reading(text: str) -> _Reading:
 
 
 def find_display_dollars(text: str) -> list[tuple[int, int]]:
-    """Each display formula in ``text`` (prose, no fences): its start and the end past its ``$$``."""
+    """Each display formula in ``text`` (prose, no fences): its start, and the end past ``$$``."""
     return list(_read_text(text).ends.items())
 
 
