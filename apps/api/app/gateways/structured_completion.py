@@ -21,8 +21,8 @@ from app.core.redis_counters import hincr_with_ttl
 from app.gateways import llm_spend, mock_llm, provider_call
 from app.gateways.content_filter import log_filtered
 from app.gateways.model_output import parse_model_json
+from app.gateways.prompt_cache import with_instructions_breakpoint
 from app.gateways.stream_signals import CONTENT_FILTER, provider_fault
-from app.gateways.stream_usage import apply_usage
 from app.models import model_catalog
 
 logger = logging.getLogger(__name__)
@@ -110,6 +110,7 @@ async def _complete_structured_once[T: BaseModel](
     max_tokens: int,
     timeout_seconds: float | None = None,
     usage: dict[str, int] | None = None,
+    fixed_instructions: bool = True,
 ) -> T | None:
     """One structured attempt. Raises on provider outage; returns None on bad output."""
     route = provider_call.resolve_route(model_alias)
@@ -123,13 +124,16 @@ async def _complete_structured_once[T: BaseModel](
     async with asyncio.timeout(timeout):
         response = await provider_call.acompletion(  # provider/network errors propagate for retry
             model=route.model,
-            messages=messages,
+            messages=with_instructions_breakpoint(
+                messages,
+                route,
+                enabled=settings.prompt_cache_breakpoints_enabled and fixed_instructions,
+            ),
             max_tokens=max_tokens,
             response_format={"type": "json_object"},
             **kwargs,
         )
-    apply_usage(usage, response)
-    llm_spend.meter_model_call(model_alias, response)
+    llm_spend.charge_response(model_alias, response, usage)
     choice = response.choices[0]
     content = choice.message.content or "{}"
     try:
@@ -180,8 +184,10 @@ async def complete_structured[T: BaseModel](
     fallback_on_invalid: bool = False,
     quiet_timeout: bool = False,
     refusal_fallback: bool = True,
+    fixed_instructions: bool = True,
 ) -> T | None:
     """One structured reply, validated against ``schema``; None when there is none.
+    ``fixed_instructions``: False when the system message is this call's own (no cache mark).
 
     ``allow_fallback``: a provider failure asks the background fallback model once.
     Off (a foreground caller keeps its own deadline), only a refusal does, in what is
@@ -207,6 +213,7 @@ async def complete_structured[T: BaseModel](
             max_tokens=max_tokens,
             timeout_seconds=seconds,
             usage=usage,
+            fixed_instructions=fixed_instructions,
         )
 
     async def ask_fallback(alias: str, seconds: float | None = timeout_seconds) -> T | None:

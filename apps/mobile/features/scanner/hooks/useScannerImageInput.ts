@@ -135,7 +135,7 @@ export function useScannerImageInput({
     } catch (caught) {
       if (!isCurrent()) return;
       if (caught instanceof NativePickerBusyError || caught instanceof NativePickerTimeoutError) {
-        setError(t("chat.picker_busy"));
+        setError(t(source === "files" ? "chat.files_picker_busy" : "chat.picker_busy"));
       } else {
         setError(t("chat.math_scan_failed"));
       }

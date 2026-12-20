@@ -68,14 +68,14 @@ describe("login errors", () => {
   it.each([502, 503, 504])("turns a gateway's codeless %s into no answer", async (status) => {
     jest.mocked(fetchWithTimeout).mockResolvedValueOnce(reply(status, "<html>Bad gateway</html>"));
     const error = await loginWithGoogle("id-token").catch((caught: unknown) => caught);
-    expect(error).toEqual(new SignInRefusedError("login.error_unreachable"));
+    expect(error).toEqual(new SignInRefusedError("common.unreachable"));
   });
 
   it.each([
-    ["Google", () => loginWithGoogle("id-token"), refusal(401, "google_token_invalid", "Invalid Google ID token"), "login.error_token_invalid"],
+    ["Google", () => loginWithGoogle("id-token"), refusal(401, "google_token_invalid", "Invalid Google ID token"), "login.error_generic"],
     ["Google", () => loginWithGoogle("id-token"), refusal(503, "google_unavailable", "Google sign-in is unavailable right now"), "login.error_unavailable"],
     ["Apple", () => loginWithApple("id-token", null, "nonce"), refusal(401, "apple_email_unverified", "Apple email address is not verified"), "login.error_apple_email_unverified"],
-    ["Apple", () => loginWithApple("id-token", null, "nonce"), refusal(429, "sign_in_rate_limited", "Too many login attempts. Try again shortly."), "login.error_rate_limited"],
+    ["Apple", () => loginWithApple("id-token", null, "nonce"), refusal(429, "sign_in_rate_limited", "Too many login attempts. Try again shortly."), "common.rate_limited"],
     ["dev", () => loginWithDev(), refusal(403, "dev_auth_disabled", "Dev auth disabled"), "login.error_dev_disabled"],
     ["dev", () => loginWithDev(), refusal(503, "sign_in_unavailable", "Sign-in is unavailable right now. Try again in a moment."), "login.error_unavailable"],
     // Dev login passes the request limiter: with Redis down it answers the API's own outage body.
@@ -122,7 +122,7 @@ describe("signInRefusalKey", () => {
     [401, { code: "google_token_expired", message: "Expired" }, "login.error_generic"],
     // No code: something in front of the API (a gateway's 503, the request limiter's 429).
     [503, "Service temporarily unavailable. Please retry shortly.", "login.error_unavailable"],
-    [429, "Too many requests. Please slow down.", "login.error_rate_limited"],
+    [429, "Too many requests. Please slow down.", "common.rate_limited"],
     [401, "Invalid Google ID token", "login.error_generic"],
     [404, "Not Found", "login.error_generic"],
     [422, [{ msg: "Field required" }], "login.error_generic"],
@@ -146,7 +146,7 @@ describe("sign-in deadline (NET-17)", () => {
     );
     const outcome = loginWithGoogle("id-token").catch((caught: unknown) => caught);
     await jest.advanceTimersByTimeAsync(15_000);
-    await expect(outcome).resolves.toEqual(new SignInRefusedError("login.error_unreachable"));
+    await expect(outcome).resolves.toEqual(new SignInRefusedError("common.unreachable"));
   });
 });
 
@@ -160,7 +160,7 @@ describe("a sign-in that gets no answer", () => {
     for (const failure of [new TypeError("Network request failed"), new Error("Could not reach the Raylem server.")]) {
       jest.mocked(fetchWithTimeout).mockRejectedValueOnce(failure);
       const error = await login().catch((caught: unknown) => caught);
-      expect(error).toEqual(new SignInRefusedError("login.error_unreachable"));
+      expect(error).toEqual(new SignInRefusedError("common.unreachable"));
     }
   });
 });

@@ -12,6 +12,7 @@ import { pendingFromLibraryItem } from "@/features/attachments/model/pendingFrom
 import { shareChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
 import { api, type AttachmentListItem } from "@/lib/api";
 import { serverUnreachableError } from "@/lib/api/deadline";
+import { registerConnectionCheck } from "@/lib/network/connectionLine";
 import { SharingUnavailableError } from "@/lib/share/unavailable";
 import { ensureLocale } from "@/lib/i18n";
 import hi from "@/lib/i18n/hi.json";
@@ -39,9 +40,11 @@ jest.mock("@/lib/haptics", () => ({ selection: jest.fn(), tap: jest.fn(), notify
 
 const item = { id: "one", content_type: "image/png", download_url: "/attachments/one/file" } as AttachmentListItem;
 let library: ReturnType<typeof useGalleryLibrary>;
+let showOnly: (items: AttachmentListItem[]) => void;
 function Probe() {
-  const result = useGalleryLibrary([item], jest.fn());
-  React.useLayoutEffect(() => { library = result; }, [result]);
+  const [items, setItems] = React.useState([item]);
+  const result = useGalleryLibrary(items, (id) => setItems((current) => current.filter((listed) => listed.id !== id)));
+  React.useLayoutEffect(() => { library = result; showOnly = setItems; }, [result]);
   return <Text>Library</Text>;
 }
 
@@ -59,14 +62,14 @@ it.each(NO_ANSWER)("says a delete got no answer (%s) in Hindi", async (_label, f
   await render(<Probe />);
   await act(async () => { library.confirmDelete(item); });
   await act(async () => { await Promise.resolve(); });
-  expect(mockFeedback.error).toHaveBeenCalledWith(hi["chat.error_unreachable"]);
+  expect(mockFeedback.error).toHaveBeenCalledWith(hi["common.unreachable"]);
 });
 
 it.each(NO_ANSWER)("says a share got no answer (%s) in Hindi", async (_label, failure) => {
   jest.mocked(shareChatAttachment).mockRejectedValueOnce(failure);
   await render(<Probe />);
   await act(async () => { await library.shareFile(item); });
-  expect(mockFeedback.error).toHaveBeenCalledWith(hi["chat.error_unreachable"]);
+  expect(mockFeedback.error).toHaveBeenCalledWith(hi["common.unreachable"]);
 });
 
 it.each([
@@ -90,4 +93,92 @@ it("says to update the app when this build cannot share files, in Hindi", async 
   await render(<Probe />);
   await act(async () => { await library.shareFile(item); });
   expect(mockFeedback.error).toHaveBeenCalledWith(hi["common.share_needs_update"]);
+});
+
+describe("found offline (review of #3145)", () => {
+  let unregister: () => void = () => undefined;
+  afterEach(() => unregister());
+
+  it.each(["a delete", "a share", "an attach"] as const)(
+    "says %s that got no answer is offline, in Hindi",
+    async (action) => {
+      unregister = registerConnectionCheck(async () => "no_internet");
+      const failure = new TypeError("Network request failed");
+      if (action === "a delete") jest.mocked(api.deleteAttachment).mockRejectedValueOnce(failure);
+      else if (action === "a share") jest.mocked(shareChatAttachment).mockRejectedValueOnce(failure);
+      else jest.mocked(pendingFromLibraryItem).mockRejectedValueOnce(failure);
+      await render(<Probe />);
+      await act(async () => {
+        if (action === "a delete") library.confirmDelete(item);
+        else if (action === "a share") await library.shareFile(item);
+        else await library.attachToComposer(item);
+      });
+      await act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+      expect(mockFeedback.error).toHaveBeenCalledWith(hi["common.offline_try_again"]);
+    },
+  );
+
+  it("frees the tile before the connection is checked, which takes seconds", async () => {
+    let found!: (status: "no_internet") => void;
+    unregister = registerConnectionCheck(() => new Promise((resolve) => { found = resolve; }));
+    jest.mocked(pendingFromLibraryItem).mockRejectedValueOnce(new TypeError("Network request failed"));
+    await render(<Probe />);
+    await act(async () => { await library.attachToComposer(item); });
+    expect(library.busyItemId).toBeNull();
+    expect(mockFeedback.error).not.toHaveBeenCalled();
+    await act(async () => { found("no_internet"); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    expect(mockFeedback.error).toHaveBeenCalledWith(hi["common.offline_try_again"]);
+  });
+
+  it("frees Delete before the check, and a retry that deleted the item leaves no toast", async () => {
+    let found!: (status: "no_internet") => void;
+    unregister = registerConnectionCheck(() => new Promise((resolve) => { found = resolve; }));
+    jest.mocked(api.deleteAttachment).mockRejectedValueOnce(new TypeError("Network request failed")).mockResolvedValueOnce(undefined as never);
+    await render(<Probe />);
+    await act(async () => { library.confirmDelete(item); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    await act(async () => { library.confirmDelete(item); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    expect(api.deleteAttachment).toHaveBeenCalledTimes(2);
+    await act(async () => { found("no_internet"); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    expect(mockFeedback.error).not.toHaveBeenCalled();
+  });
+
+  // Review of #3145: the item was looked for in the visible list, so a filter or search
+  // changed during the check hid the failure of a file that was never deleted.
+  it("still words a failed delete after the filter changed during the check", async () => {
+    let found!: (status: "no_internet") => void;
+    unregister = registerConnectionCheck(() => new Promise((resolve) => { found = resolve; }));
+    jest.mocked(api.deleteAttachment).mockRejectedValueOnce(new TypeError("Network request failed"));
+    await render(<Probe />);
+    await act(async () => { library.confirmDelete(item); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    await act(async () => { showOnly([]); });
+    await act(async () => { found("no_internet"); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    expect(mockFeedback.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a failed share's toast once a later share began", async () => {
+    let found!: (status: "no_internet") => void;
+    unregister = registerConnectionCheck(() => new Promise((resolve) => { found = resolve; }));
+    jest.mocked(shareChatAttachment).mockRejectedValueOnce(new TypeError("Network request failed")).mockResolvedValueOnce(undefined as never);
+    await render(<Probe />);
+    await act(async () => { await library.shareFile(item); });
+    await act(async () => { await library.shareFile(item); });
+    expect(shareChatAttachment).toHaveBeenCalledTimes(2);
+    await act(async () => { found("no_internet"); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    expect(mockFeedback.error).not.toHaveBeenCalled();
+  });
+
+  // Review of #3145: a second Share tapped while the first downloaded was refused at once,
+  // yet counted as the latest attempt, so the first's failure then showed nothing.
+  it("still words a share's failure after a second Share was refused while it downloaded", async () => {
+    let fail!: (error: Error) => void;
+    jest.mocked(shareChatAttachment).mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+    await render(<Probe />);
+    let first!: Promise<void>;
+    await act(async () => { first = library.shareFile(item); await Promise.resolve(); });
+    await act(async () => { await library.shareFile({ ...item, id: "two" }); });
+    expect(shareChatAttachment).toHaveBeenCalledTimes(1);
+    mockFeedback.error.mockClear();
+    await act(async () => { fail(new Error("Could not open this attachment.")); await first; });
+    expect(mockFeedback.error).toHaveBeenCalledTimes(1);
+  });
 });

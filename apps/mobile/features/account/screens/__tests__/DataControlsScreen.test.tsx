@@ -7,7 +7,7 @@ import { SharingUnavailableError } from "@/lib/share/unavailable";
 import { forgetAllChats, invalidateChatListCache } from "@/features/chat/model/chatListCache";
 
 const mockUpdateUser = jest.fn();
-const mockLocationLabel = jest.fn();
+const mockDeviceGeo = jest.fn();
 const mockConfirm = jest.fn();
 const mockExport = jest.fn();
 const mockCancelExport = jest.fn();
@@ -54,10 +54,9 @@ jest.mock("@/features/chat/model/chatListCache", () => ({
 jest.mock("@/lib/reportRecoverableError", () => ({
   reportRecoverableError: (...args: unknown[]) => mockReportError(...args),
 }));
-jest.mock("@/lib/deviceLocation", () => ({
-  getDeviceLocationLabel: (...args: unknown[]) => mockLocationLabel(...args),
-}));
+jest.mock("@/lib/deviceLocation", () => ({ requestDeviceGeo: () => mockDeviceGeo() }));
 jest.mock("@/lib/expoRuntime", () => ({ canUseDeviceLocation: () => true }));
+jest.mock("@/hooks/useAccountViewOwner", () => ({ useAccountViewOwner: () => ({ key: "k", isCurrent: () => true }) }));
 jest.mock("@/ui/controls/StackBackButton", () => ({
   StackBackButton: () => null,
   plainHeaderItems: () => [],
@@ -107,7 +106,7 @@ it("shows each search switch as the account saved it", async () => {
 });
 
 it("turns location on with the device's place", async () => {
-  mockLocationLabel.mockResolvedValue("Addis Ababa, Ethiopia");
+  mockDeviceGeo.mockResolvedValue({ status: "granted", geo: { label: "Addis Ababa, Ethiopia" } });
   const view = await render(<DataControlsScreen />);
   await fireEvent.press(view.getByRole("switch", { name: "settings.use_current_location" }));
   await waitFor(() =>
@@ -155,6 +154,13 @@ it("archives every chat and drops the rows the drawer shows with the list", asyn
   const view = await render(<DataControlsScreen />);
   await fireEvent.press(view.getByText("settings.archive_all_chats"));
   await waitFor(() => expect(invalidateChatListCache).toHaveBeenCalledWith({ rowsRemoved: true }));
+  expect(mockConfirm).toHaveBeenCalledWith(
+    expect.objectContaining({
+      title: "settings.archive_all_confirm",
+      message: "settings.archive_all_body",
+      confirmLabel: "chat.archive",
+    }),
+  );
 });
 
 it("keeps every chat when the clear is cancelled", async () => {

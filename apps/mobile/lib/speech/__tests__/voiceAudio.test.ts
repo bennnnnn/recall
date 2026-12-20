@@ -130,10 +130,16 @@ describe("the microphone permission", () => {
 
   it("asks when it can, and not once the user said never", async () => {
     const asked = mod({ granted: false, canAskAgain: true });
-    await expect(requestVoicePermission(asked.fake)).resolves.toMatchObject({ granted: true });
+    await expect(requestVoicePermission(asked.fake)).resolves.toEqual({ granted: true, askedNow: true });
     expect(asked.request).toHaveBeenCalledTimes(1);
     const refused = mod({ granted: false, canAskAgain: false });
-    await expect(requestVoicePermission(refused.fake)).resolves.toMatchObject({ granted: false });
+    await expect(requestVoicePermission(refused.fake)).resolves.toEqual({ granted: false, askedNow: false });
     expect(refused.request).not.toHaveBeenCalled();
+  });
+
+  it("says a no on the prompt just shown was asked now: the user's answer, not a Settings case", async () => {
+    const { fake, request } = mod({ granted: false, canAskAgain: true });
+    request.mockResolvedValueOnce({ granted: false, canAskAgain: false });
+    await expect(requestVoicePermission(fake)).resolves.toEqual({ granted: false, askedNow: true });
   });
 });

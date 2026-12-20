@@ -180,7 +180,7 @@ async def formal(settings: Any, alias: str, question: Question) -> dict[str, Any
     import time
 
     from app.core.sympy_executor import run_sympy
-    from app.models.model_catalog import estimate_cost_usd
+    from app.gateways import stream_usage
     from app.modules.physics.formal_read import read_physics_setup
     from app.services.formal.solve import solve_formal
 
@@ -188,10 +188,11 @@ async def formal(settings: Any, alias: str, question: Question) -> dict[str, Any
     started = time.monotonic()
     setup = await read_physics_setup(settings, question.prompt, model_alias=alias, usage=usage)
     seconds = time.monotonic() - started
-    cost = estimate_cost_usd(
-        alias, input_tokens=usage.get("input", 0), output_tokens=usage.get("output", 0)
-    )
-    timing = {"seconds": seconds, "cost": cost or 0.0, "tokens": dict(usage)}
+    # What the read was charged, as live counts it: the provider's ``usage.cost``, else the
+    # catalog's price for its tokens (``llm_spend.charge_response`` writes one or the other
+    # for every response; a read that got none, a timeout or a refusal, cost nothing).
+    cost = stream_usage.usd(usage.get(stream_usage.COST, 0))
+    timing = {"seconds": seconds, "cost": cost, "tokens": dict(usage)}
     if setup is None:
         return {"solved": False, "reason": "no read", **timing}
     try:

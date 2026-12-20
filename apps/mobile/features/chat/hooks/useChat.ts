@@ -152,7 +152,7 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
   const editThread = useThreadEdits({ chatId, isCurrentView, step, turn });
   useUnsentOfDeletedChats(turn, step);
 
-  const onUnreachable = useCallback(() => effects.current?.onError?.(t("chat.error_unreachable")), [effects, t]);
+  const onUnreachable = useCallback(() => effects.current?.onError?.(t("common.unreachable")), [effects, t]);
   const actions = useChatTurnActions({
     token, chatId, isCurrentView, turn, step, messagesRef, transport: { connect, sendViaSse, regenerateViaSse, currentSocket }, onUnreachable,
   });

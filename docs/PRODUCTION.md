@@ -1264,11 +1264,12 @@ counter (`spendu:<user>:<date>`): every cost below is added to the global counte
 the counter of the user it was spent for (the signed-in user of the request or turn, or
 the user a background job was queued for; `core/spend_counter.bind_spender`, carried on
 job entries). A user at their ceiling gets `user_spend_cap` on every paid action (the
-phone words it: "You've reached today's usage limit for your account…"); nobody else is
+phone words it: "You've hit today's limit. It resets at …"); nobody else is
 touched. What adds to them:
 
-- every model call, priced from its own tokens at its own model's price by the gateway
-  that makes it, whether or not a reply saves (`gateways/llm_spend.py`): a chat turn's
+- every model call, at what OpenRouter reports it charged (`usage.cost`, the serving
+  endpoint's price with its cache reads and writes), else its own tokens at its own model's
+  catalog price, by the gateway that makes it, whether or not a reply saves (`gateways/llm_spend.py`): a chat turn's
   reply stream (every attempt, and a stopped one from the text it sent) and its tool
   selection rounds, memory extraction and consolidation, titles,
   compression, follow-up questions, attachment OCR, embeddings,
@@ -1334,13 +1335,53 @@ PDF read from its text layer gets the slot back.
 
 ## Cost telemetry dashboard queries
 
-Each finalized chat turn logs `turn_cost … est_cost_usd=…` and accumulates
-`usage_daily.est_cost_usd` from catalog prices × **raw** input/output tokens
-(not quota-weighted). Apply migration `0061_usage_daily_est_cost_usd` before
-relying on the column. It holds chat turns only: background model calls,
-images and voice count on the Redis spend counter
-([Spend and daily tokens](#spend-and-daily-tokens)), live talk's transcription and voice
-among them, not here.
+Each finalized chat turn logs `turn_cost … cost_usd=… catalog_cost_usd=… turn_cost_usd=…`.
+`cost_usd` is the reply's own calls (the stream attempt it kept, the tool-selection rounds in
+`chat/tool_loop/rounds.py`, a lesson's calls in `chat/lesson/lesson_calls.py`, the claim check
+in `chat/claim_check.py`): what OpenRouter reported
+charging for each (`usage.cost`, the serving endpoint's own price with its cache reads and
+writes), or catalog prices × **raw** input/output tokens (not quota-weighted) for a call that
+reported none (`cost_estimated_calls` counts them). `catalog_cost_usd` is the catalog's price
+for those same calls, each at its own model's rate (`stream_usage.CATALOG`).
+`cached_input_tokens` and `cache_write_tokens` are the reply's own prompt cache, under the
+reply's model; the side calls' cache tokens (a tool selection on another model, a lesson
+card) are `side_cache_tokens`, and their input `side_input_tokens` (of `input_tokens`, which
+the token quota counts whole), so `context_cache_eval logs` reads the reply's cache share
+against the reply's own input; each such call logs a `call_cache model=…` line under its own
+model.
+`turn_cost_usd` is what the turn spent before its reply saved: every model call it made
+(the reply's, the turn's read `chat/decision/decider_read.py`, the side readers: formal,
+figure, chart and money; a scan's Mathpix OCR, metered as a reported cost) and the other
+paid calls it waited for (a web search, a photo lookup:
+`core/spend_counter.record_global_spend`), in whichever task resumed its stream
+(`core/turn_spend.spending`: a Stop on live talk resumes it in the socket's task). None of
+the side readers' tokens count on the user's quota. On the Redis spend counter only, never
+in a turn's cost, whatever the timing: the calls a turn does not wait for, started with
+`core/turn_spend.outside_turn` (its follow-up questions `chat/related/related_prompts.py`,
+an answer photo `images/answer_photo.py`, a picture beside the reply
+`images/reply_picture.py`, the memory cache warm `memory/retrieval.py`, and the query embed
+memory, past-chat and document search share, `gateways/embedding_gateway.get_or_embed_query`,
+which outlives its callers' waits), all voice (`services/quota/spend.record_voice_spend`: live talk's
+clips are spoken while and after its reply saves), and background jobs (memory, titles,
+summaries). A reader still running when the turn settles (one the reply stopped waiting for)
+is on the Redis counter only too. `usage_daily.est_cost_usd` accumulates `turn_cost_usd`.
+
+`reply_cost_usd`, `reply_catalog_cost_usd` and `reply_estimated_calls` are the reply's own
+calls alone, the side calls' share (`stream_usage.SIDE_COST`) taken out: one model's.
+`context_cache_eval logs` prints the ratio of `reply_cost_usd` to `reply_catalog_cost_usd`
+per model on turns whose reply read nothing from the cache and wrote nothing to it and whose
+every call reported its cost, so a catalog price that drifted shows, never blended with a
+side call's model (a line from before these fields gives no ratio). It also reads the `call_cache` line each structured
+side call logs (`charge_response`: structured and tool-selection calls, lesson cards among them; its
+input and what it read from or wrote to the cache) into a second table, each model's own
+cache hit rate. The Decider read and the vision, text and embedding calls log none, so that
+table leaves them out. Apply migration
+`0061_usage_daily_est_cost_usd` before relying on the column.
+
+**`usage_daily.est_cost_usd` changes meaning on the day #3146 deploys.** Before it, a day's
+row held its chat replies at the catalog's price; from it, the whole turn (the read and side
+readers, searches and OCR beside the reply) at what the providers reported charging. The
+daily spend query below steps up on that date: compare days on one side of it only.
 
 **Spend for one user in the current UTC month:**
 

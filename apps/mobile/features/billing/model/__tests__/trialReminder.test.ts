@@ -8,7 +8,7 @@ import {
   remindBeforeTrialEnds,
   trialAllowsReminder,
 } from "@/features/billing/model/trialReminder";
-import { ensureNotificationPermission } from "@/features/notifications/model/pushNotifications";
+import { ensureNotificationPermission, mayPromptUnasked } from "@/features/notifications/model/pushNotifications";
 import { reportFailure } from "@/lib/sentry";
 
 jest.mock("react-native", () => ({ Platform: { OS: "ios" } }));
@@ -21,6 +21,7 @@ jest.mock("expo-notifications", () => ({
 }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({
   ensureNotificationPermission: jest.fn(async () => true),
+  mayPromptUnasked: jest.fn(() => true),
 }));
 jest.mock("@/features/notifications/model/notificationChannels", () => ({
   AndroidNotificationChannel: { reminders: "recall-reminders-v2" },
@@ -81,6 +82,12 @@ describe("canRemindTrialEnd", () => {
   ])("answers %j with %s", async (permission, expected) => {
     jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce(permission as never);
     await expect(canRemindTrialEnd()).resolves.toBe(expected);
+  });
+
+  it("promises nothing after a no this launch, though Android could ask again", async () => {
+    jest.mocked(mayPromptUnasked).mockReturnValueOnce(false);
+    jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce({ status: "undetermined", canAskAgain: true } as never);
+    await expect(canRemindTrialEnd()).resolves.toBe(false);
   });
 
   it("promises nothing when the phone cannot say", async () => {

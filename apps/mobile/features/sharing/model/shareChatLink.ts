@@ -86,7 +86,7 @@ export async function shareChatLink(
       const title = chat.title?.trim() || i18n.t("share.default_title");
       await shareOneAtATime(() => presentLinkShareSheet({ url, title }));
     } catch (error) {
-      if (!isShareCancelled(error)) report.failed(shareFailureKey(error, "chat.share_failed"), null);
+      if (!isShareCancelled(error)) report.failed(shareFailureKey(error, "common.share_failed"), null);
     }
   };
   await attempt();

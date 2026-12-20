@@ -4,6 +4,7 @@ import { MAX_ATTACHMENT_MEGABYTES } from "@/features/attachments/model/attachmen
 import { PASTE_MAX_PAGES } from "@/features/attachments/model/pastedText";
 import { shareFailureKey } from "@/lib/share/unavailable";
 import type { Translate } from "@/lib/i18n/translate";
+import { noAnswerKey } from "@/lib/network/connectionLine";
 
 /** Why an attachment could not be picked or uploaded. Each reason has one message. */
 export type AttachmentFailure =
@@ -51,7 +52,7 @@ const MESSAGE_KEYS: Record<AttachmentFailure, string> = {
   // A plan whose uploads follow its messages: the day's messages are used up, the chat's own line.
   messages_used: "chat.quota_exceeded_free",
   // Over a request limit, or another upload of the account's still presigning.
-  rate_limited: "chat.rate_limited",
+  rate_limited: "common.rate_limited",
   storage_full: "chat.attach_storage_full",
   // Uploads switched off, or no storage behind them: no outage, so nothing to retry.
   attachments_off: "chat.attach_off",
@@ -66,7 +67,7 @@ const MESSAGE_KEYS: Record<AttachmentFailure, string> = {
  * untyped is the generic message, never raw text.
  */
 export function attachmentErrorMessage(error: unknown, t: Translate, plan?: { isPaid: boolean }): string {
-  if (isServerUnreachable(error)) return t("chat.error_unreachable");
+  if (isServerUnreachable(error)) return t("common.unreachable");
   if (!(error instanceof AttachmentError)) return t("chat.attach_failed");
   // A full Library on Free: the server's own words, which offer more room with an upgrade.
   if (error.reason === "storage_full" && plan?.isPaid === false) return t("chat.attach_storage_full_free");
@@ -98,13 +99,9 @@ export function profilePhotoFailureMessage(error: unknown, t: Translate, plan?: 
 
 /**
  * The toast for a file another app opened in Recall that could not be attached. Its own
- * words for a file too large or unreadable: "Choose a smaller one" and "Try choosing it
- * again" speak of a pick, and nothing here was picked.
+ * words for an unreadable one, "Try again from the other app": nothing here was picked.
  */
 export function openedFileErrorMessage(error: unknown, t: Translate): string {
-  if (error instanceof AttachmentError && error.reason === "too_large") {
-    return t("chat.opened_file_too_large", { limit: MAX_ATTACHMENT_MEGABYTES });
-  }
   if (error instanceof AttachmentError && error.reason === "unreadable") return t("chat.opened_file_unreadable");
   return attachmentErrorMessage(error, t);
 }
@@ -117,14 +114,27 @@ export function openedFileErrorMessage(error: unknown, t: Translate): string {
  * build that cannot share files says to update the app; any other failure on this phone
  * (a file it could not fetch, open or share) is the action's own. Their English showed too:
  * "Could not reach the Recall server…", "Could not attach", "Could not open this
- * attachment.", "Network request failed".
+ * attachment.", "Network request failed". `unreachableKey`: the no-answer line the caller
+ * found (`noAnswerKey`: offline or Raylem out of reach).
  */
-export function libraryActionMessage(error: unknown, fallbackKey: string, t: Translate): string {
+export function libraryActionMessage(
+  error: unknown,
+  fallbackKey: string,
+  t: Translate,
+  unreachableKey = "common.unreachable",
+): string {
   if (error instanceof ApiRequestError) {
-    if (error.code === "rate_limited") return t("chat.rate_limited");
+    if (error.code === "rate_limited") return t("common.rate_limited");
     return t(isServiceUnavailable(error) ? "common.service_unavailable" : fallbackKey);
   }
-  return t(shareFailureKey(error, isServerUnreachable(error) ? "chat.error_unreachable" : fallbackKey));
+  return t(shareFailureKey(error, isServerUnreachable(error) ? unreachableKey : fallbackKey));
+}
+
+/** `libraryActionMessage`, with a request that got no answer checked against the connection
+ * first (`noAnswerKey`): offline, it says so, not that Raylem could not be reached. */
+export async function libraryFailureMessage(error: unknown, fallbackKey: string, t: Translate): Promise<string> {
+  const noAnswer = !(error instanceof ApiRequestError) && isServerUnreachable(error);
+  return libraryActionMessage(error, fallbackKey, t, noAnswer ? await noAnswerKey() : undefined);
 }
 
 /**

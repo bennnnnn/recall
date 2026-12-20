@@ -1,7 +1,10 @@
-import { connectionLineKey, gotNoAnswer, registerConnectionCheck, sayUnlessOffline } from "@/lib/network/connectionLine";
+import { connectionLineKey, gotNoAnswer, noAnswerKey, registerConnectionCheck, sayUnlessOffline } from "@/lib/network/connectionLine";
 import { sendStatusLine } from "@/features/chat/model/sendUpload";
 import type { ConnectivityStatus } from "@/lib/network/probe";
 import type { Translate } from "@/lib/i18n/translate";
+import { reportFailure } from "@/lib/sentry";
+
+jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 
 const t = ((key: string) => key) as Translate;
 
@@ -79,4 +82,29 @@ it.each([
   [Object.assign(new Error("Not found"), { status: 404 }), false],
 ])("gotNoAnswer(%s) is %s", (error, expected) => {
   expect(gotNoAnswer(error)).toBe(expected);
+});
+
+// #3145 review: a Library or Memory action with no answer said "Couldn't reach Raylem" on a
+// phone with no internet at all. The connection is checked first.
+describe("noAnswerKey", () => {
+  let release: () => void = () => {};
+  afterEach(() => release());
+
+  it.each<[ConnectivityStatus, string]>([
+    ["no_internet", "common.offline_try_again"],
+    ["api_unreachable", "common.unreachable"],
+    ["online", "common.unreachable"],
+  ])("a check that finds %s says %s", async (status, key) => {
+    release = registerConnectionCheck(() => Promise.resolve(status));
+    await expect(noAnswerKey()).resolves.toBe(key);
+  });
+
+  it("says Raylem did not answer with no check mounted, or one that fails, which Sentry hears of", async () => {
+    await expect(noAnswerKey()).resolves.toBe("common.unreachable");
+    expect(reportFailure).not.toHaveBeenCalled();
+    const thrown = new Error("probe");
+    release = registerConnectionCheck(() => Promise.reject(thrown));
+    await expect(noAnswerKey()).resolves.toBe("common.unreachable");
+    expect(reportFailure).toHaveBeenCalledWith("connection_check", thrown);
+  });
 });
