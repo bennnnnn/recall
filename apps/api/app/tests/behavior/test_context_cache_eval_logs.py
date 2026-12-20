@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.tests.behavior.context_cache_eval import read_logs
+from app.tests.behavior.context_cache_eval import read_logs, read_side_calls
 
 _LINE = (
     "2026-12-19 12:00:00,000 INFO [app.modules.chat.turn_settle] turn_cost user_id=u "
@@ -70,3 +70,18 @@ def test_a_turn_whose_side_call_read_a_cache_has_no_ratio() -> None:
     by_model = read_logs([line])
     assert by_model["smart-chat"].charged == []
     assert by_model["smart-chat"].cached == 0
+
+
+def test_side_calls_read_each_models_cache_hit_rate() -> None:
+    """#3146 review: a Claude read's cache showed nowhere in ``logs``; each side call's
+    ``call_cache`` line is summed under its own model, misses included."""
+    lines = [
+        "x call_cache model=free-chat input_tokens=2000 cached_input_tokens=1500 cache_write_tokens=0",
+        "x call_cache model=free-chat input_tokens=2000 cached_input_tokens=0 cache_write_tokens=1800",
+        "x call_cache model=smart-chat cached_input_tokens=900 cache_write_tokens=0",  # an old line
+        "x turn_cost model=smart-chat input_tokens=5000",
+    ]
+    side = read_side_calls(lines)
+    assert set(side) == {"free-chat"}
+    assert (side["free-chat"].calls, side["free-chat"].input) == (2, 4000)
+    assert (side["free-chat"].cached, side["free-chat"].written) == (1500, 1800)

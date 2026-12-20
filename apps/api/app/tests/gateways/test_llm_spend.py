@@ -470,9 +470,24 @@ async def test_a_side_calls_cache_is_kept_apart_from_the_replys(
     assert "cache_write" not in usage
     assert usage[SIDE_CACHE] == 950
     assert usage["input"] == 1_000 and usage[COST] == nano_usd(0.002)
-    assert "call_cache model=free-chat cached_input_tokens=900 cache_write_tokens=50" in (
-        caplog.text
-    )
+    assert (
+        "call_cache model=free-chat input_tokens=1000 cached_input_tokens=900 cache_write_tokens=50"
+    ) in caplog.text
+
+
+async def test_a_side_call_that_missed_the_cache_still_logs_its_input(
+    model_spend_redis, caplog: pytest.LogCaptureFixture
+) -> None:
+    """#3146 review: only a hit or a write was logged, so a model's cache hit rate could not
+    be read; a miss logs its input too."""
+    import logging
+
+    with caplog.at_level(logging.INFO, logger="app.gateways.llm_spend"):
+        llm_spend.charge_response("free-chat", _charged(_completion("{}"), 0.002), {})
+
+    assert (
+        "call_cache model=free-chat input_tokens=1000 cached_input_tokens=0 cache_write_tokens=0"
+    ) in caplog.text
 
 
 async def test_every_paid_call_in_a_turn_is_the_turns_once(model_spend_redis) -> None:

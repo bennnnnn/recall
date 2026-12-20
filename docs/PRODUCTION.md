@@ -1319,10 +1319,13 @@ logs` prints the ratio of `cost_usd` to `catalog_cost_usd` per model on turns wi
 reads or writes, the side calls' included (the charge prices those, the catalog cost does
 not), and every call's cost reported, so a catalog price that drifted shows. Apply migration
 `0061_usage_daily_est_cost_usd` before
-relying on the column. It holds chat turns only: background model calls,
-images and voice count on the Redis spend counter
-([Spend and daily tokens](#spend-and-daily-tokens)), live talk's transcription and voice
-among them, not here.
+relying on the column. It holds what each chat turn spent while it ran: its model calls
+and the flat prices of the searches, photo lookups, pictures, OCR and voice clips it made.
+Background jobs (memory, titles, summaries) and calls that end after the turn settled count
+only on the Redis spend counter ([Spend and daily tokens](#spend-and-daily-tokens)).
+`context_cache_eval logs` also reads the `call_cache` line every side call logs (the reads,
+tool selection, lesson cards: its input and what it read from or wrote to the cache) into a
+second table, each model's own cache hit rate.
 
 **Spend for one user in the current UTC month:**
 

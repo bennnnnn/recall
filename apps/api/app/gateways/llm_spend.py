@@ -95,14 +95,17 @@ def charge_response(alias: str, response: object, usage: dict[str, int] | None) 
 
     A whole response is never the turn's reply (that one streams), so its prompt-cache
     counts go under ``SIDE_CACHE``, not the reply's ``cached_input``/``cache_write``, and
-    into one ``call_cache`` line under its own model."""
+    every such call logs one ``call_cache`` line under its own model, its input beside them."""
     call: dict[str, int] = {}
     apply_usage(call, response)
     cache = {key: call.pop(key) for key, _field in CACHE_DETAILS if key in call}
-    if cache:
+    # Every call, a miss included: ``context_cache_eval logs`` reads each model's share of
+    # input read from the cache only with the input beside it.
+    if call.get("input"):
         logger.info(
-            "call_cache model=%s cached_input_tokens=%s cache_write_tokens=%s",
+            "call_cache model=%s input_tokens=%s cached_input_tokens=%s cache_write_tokens=%s",
             alias,
+            call["input"],
             cache.get("cached_input", 0),
             cache.get("cache_write", 0),
         )

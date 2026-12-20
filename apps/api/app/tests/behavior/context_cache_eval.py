@@ -396,6 +396,39 @@ class _ModelLog:
     charged: list[float] = field(default_factory=list)
 
 
+@dataclass
+class _SideLog:
+    """One model's whole-response calls beside the reply (``call_cache`` lines)."""
+
+    calls: int = 0
+    input: int = 0
+    cached: int = 0
+    written: int = 0
+
+
+def read_side_calls(lines: Iterable[str]) -> dict[str, _SideLog]:
+    """Each model's side calls (reads, tool selection, lesson cards) from ``call_cache``."""
+    by_model: dict[str, _SideLog] = defaultdict(_SideLog)
+    for line in lines:
+        if "call_cache " not in line:
+            continue
+        fields = dict(_FIELD.findall(line.split("call_cache ", 1)[1]))
+        if "input_tokens" not in fields:  # a line from before input was logged
+            continue
+        entry = by_model[fields.get("model", "?")]
+        entry.calls += 1
+        for name, value in fields.items():
+            if not value.isdigit():
+                continue
+            if name == "input_tokens":
+                entry.input += int(value)
+            elif name == "cached_input_tokens":
+                entry.cached += int(value)
+            elif name == "cache_write_tokens":
+                entry.written += int(value)
+    return dict(by_model)
+
+
 def read_logs(lines: Iterable[str]) -> dict[str, _ModelLog]:
     by_model: dict[str, _ModelLog] = defaultdict(_ModelLog)
     for line in lines:
@@ -462,11 +495,24 @@ def _print_logs(by_model: dict[str, _ModelLog]) -> None:
         )
 
 
+def _print_side_calls(by_model: dict[str, _SideLog]) -> None:
+    if not by_model:
+        return
+    print("\nSide calls (call_cache lines):\n")
+    print("| model | calls | input/call | read from cache | written to cache |")
+    print("|---|---|---|---|---|")
+    for model, e in sorted(by_model.items(), key=lambda item: -item[1].input):
+        print(
+            f"| {model} | {e.calls} | {e.input // max(1, e.calls):,} | "
+            f"{_share(e.cached, e.input)} | {_share(e.written, e.input)} |"
+        )
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("sim", help="replay chats through each history policy")
-    logs = sub.add_parser("logs", help="read turn_cost lines from a log (or stdin)")
+    logs = sub.add_parser("logs", help="read turn_cost and call_cache lines from a log (or stdin)")
     logs.add_argument("path", nargs="?", help="log file; stdin when omitted")
     args = parser.parse_args(argv)
     if args.command == "sim":
@@ -476,7 +522,9 @@ def main(argv: list[str] | None = None) -> None:
         return
     stream = open(args.path, encoding="utf-8") if args.path else sys.stdin
     with stream:
-        _print_logs(read_logs(stream))
+        lines = stream.readlines()
+    _print_logs(read_logs(lines))
+    _print_side_calls(read_side_calls(lines))
 
 
 if __name__ == "__main__":
