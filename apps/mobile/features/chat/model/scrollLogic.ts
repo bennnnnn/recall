@@ -22,6 +22,13 @@ export function getScrollThresholds(options: {
   return { hideAtBottom, showWhenAway };
 }
 
+/**
+ * Whether the list is at its bottom: within `hideAtBottom`, or not yet `showWhenAway` and at
+ * the bottom before. That band keeps the arrow from flickering as a reply grows or the
+ * keyboard moves. Where the reader's own drag stops, the caller passes `currentlyAtBottom`
+ * false (`useChatScroll`): a drag up of up to ~280 pt was pulled back down by the next growth
+ * (review of 2026-12-20).
+ */
 export function resolveScrollAtBottom(options: {
   distanceFromBottom: number;
   hideAtBottom: number;
@@ -31,6 +38,31 @@ export function resolveScrollAtBottom(options: {
   if (options.distanceFromBottom <= options.hideAtBottom) return true;
   if (options.distanceFromBottom >= options.showWhenAway) return false;
   return options.currentlyAtBottom;
+}
+
+/**
+ * Where the list stands once it settles. `dragStart`: where a reader's finger took it, for
+ * a stop the reader made. Left a pin's reach above that, the reader chose to read and the
+ * pin lets go. A finger that held a pinned list while the reply grew under it (by any
+ * amount, a short thread included) chose nothing: the pin holds and pulls the list back
+ * to the end (`pull`).
+ */
+export function resolveSettledPlace(options: {
+  distanceFromBottom: number;
+  hideAtBottom: number;
+  showWhenAway: number;
+  atBottom: boolean;
+  offset: number;
+  dragStart?: number;
+}): { atBottom: boolean; pull: boolean } {
+  const { distanceFromBottom, hideAtBottom, dragStart } = options;
+  if (dragStart !== undefined && options.atBottom) {
+    if (dragStart - options.offset < hideAtBottom) {
+      return { atBottom: true, pull: distanceFromBottom > hideAtBottom };
+    }
+    return { atBottom: resolveScrollAtBottom({ ...options, currentlyAtBottom: false }), pull: false };
+  }
+  return { atBottom: resolveScrollAtBottom({ ...options, currentlyAtBottom: options.atBottom }), pull: false };
 }
 
 export function formatScrollAwayBadge(count: number): string | null {
@@ -55,6 +87,8 @@ export function resolveListAnchor(options: {
   scrollOffset: number;
   atBottom: boolean;
   pinnedOverflow: boolean;
+  /** The reader's finger or flick is moving the list: an overflow under it pins after. */
+  readerMoving?: boolean;
 }): { action: "top" | "end" | "none"; pinnedOverflow: boolean } {
   if (options.viewportHeight <= 0 || options.contentHeight <= 0) {
     return { action: "none", pinnedOverflow: options.pinnedOverflow };
@@ -66,7 +100,9 @@ export function resolveListAnchor(options: {
       pinnedOverflow: false,
     };
   }
-  if (options.pinnedOverflow || !options.atBottom) {
+  if (options.pinnedOverflow || !options.atBottom || options.readerMoving) {
+    // A thread that outgrew the screen under the reader's drag was scrolled mid-drag
+    // (review of 2026-12-20); left unpinned, the next growth after it pins.
     return { action: "none", pinnedOverflow: options.pinnedOverflow };
   }
   return { action: "end", pinnedOverflow: true };

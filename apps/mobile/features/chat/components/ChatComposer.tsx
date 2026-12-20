@@ -73,8 +73,8 @@ const COMPOSER_STATUS_LINE_HEIGHT = 18;
 type Props = {
   visible: boolean;
   animatedContainerStyle?: AnimatedStyle<ViewStyle>;
-  /** The keyboard's height, frame by frame (the chat's corrected keyboard). */
-  keyboardHeight?: SharedValue<number>;
+  /** How far the keyboard lifts the composer off its resting pad, frame by frame. */
+  keyboardLift?: SharedValue<number>;
   streaming: boolean;
   /** A picked file is still being prepared: Send and Attach wait for it. */
   attachPicking?: boolean;
@@ -131,7 +131,7 @@ function expandedTop(mathPad: boolean, insetTop: number) {
 export const ChatComposer = memo(function ChatComposer({
   visible,
   animatedContainerStyle,
-  keyboardHeight,
+  keyboardLift,
   streaming,
   attachPicking = false,
   sendBusy = false,
@@ -228,7 +228,7 @@ export const ChatComposer = memo(function ChatComposer({
     // The math pad fills the home-indicator gap. A scrim there would paint
     // across the keys instead of the messages above the pill.
     const pad =
-      (keyboardHeight?.value ?? 0) > 0 || composerExpanded || mathBarOpen ? 0 : bottomPad;
+      (keyboardLift?.value ?? 0) > 0 || composerExpanded || mathBarOpen ? 0 : bottomPad;
     // Inline the height. Calling an imported helper here runs on the UI
     // thread and aborts the app.
     const height = pad <= 0 ? 0 : pad * 2 + COMPOSER_GAP_FADE_OVERLAP;

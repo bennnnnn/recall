@@ -71,7 +71,7 @@ export interface ChatScreenListProps {
 }
 
 export interface ChatScreenComposerProps {
-  /** The composer's place on the keyboard and the keyboard's corrected height. */
+  /** The composer's place on the keyboard, and how far the keyboard lifts it off its pad. */
   keyboard?: ComposerKeyboard;
   streaming: boolean;
   /** The reply's text is all in and only its save is left: Send works, Stop is gone. */
@@ -222,7 +222,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
         <ChatComposer
           visible={!drawerOpen}
           animatedContainerStyle={composer.keyboard?.style}
-          keyboardHeight={composer.keyboard?.height}
+          keyboardLift={composer.keyboard?.lift}
           streaming={composerShowsStop(composer)}
           attachPicking={composer.attachPicking}
           sendBusy={composer.sendBusy}

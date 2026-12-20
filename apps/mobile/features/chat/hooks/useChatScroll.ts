@@ -14,7 +14,7 @@ import { useReaderTap } from "@/features/chat/hooks/useReaderTap";
 import {
   getScrollThresholds,
   resolveListAnchor,
-  resolveScrollAtBottom,
+  resolveSettledPlace,
   shouldScrollToEndWhenPinned,
 } from "@/features/chat/model/scrollLogic";
 import { clearScheduledTimeout, scheduleTimeout } from "@/lib/scheduleTimeout";
@@ -27,8 +27,10 @@ export type ChatListScroll = {
   onListLayout: (height: number) => void;
   /** FlashList measured and placed the rows: called before that frame is drawn. */
   onLayoutCommit: () => void;
-  /** The reader drags the list, or a flick carries on: the pin waits until the scroll ends. */
+  /** A momentum starts (a flick, or on Android an animated scroll): the pin waits for its end. */
   onReaderScrollBegin: () => void;
+  /** A finger started moving the list (a momentum's start is `onReaderScrollBegin`). */
+  onReaderDragBegin: () => void;
   /** The reader let go: with speed, the flick's momentum follows and the pin keeps waiting. */
   onReaderScrollEndDrag: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** A finger landed in, and lifted from, the thread: a tap's growth is left where it was tapped. */
@@ -49,10 +51,15 @@ type Options = {
 
 type ListPlace = { scrollY: number; viewportHeight: number; contentHeight: number };
 
-/** Where the list is: from its scroll event, else asked of it (none before its first layout). */
+/**
+ * Where the list is: from its scroll event, else asked of it (none before its first layout).
+ * Asked, FlashList gives its rows' height only, short of the header, padding and footer
+ * (the keyboard's lift): the scroll content's last height (`contentHeight`) holds them.
+ */
 function readListPlace(
   list: FlashListRef<Message> | null,
   event?: NativeSyntheticEvent<NativeScrollEvent>,
+  contentHeight = 0,
 ): ListPlace | null {
   if (event) {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
@@ -61,7 +68,8 @@ function readListPlace(
   if (!list) return null;
   try {
     const scrollY = list.getAbsoluteLastScrollOffset();
-    return { scrollY, viewportHeight: list.getWindowSize().height, contentHeight: list.getChildContainerDimensions().height };
+    const rows = list.getChildContainerDimensions().height;
+    return { scrollY, viewportHeight: list.getWindowSize().height, contentHeight: Math.max(rows, contentHeight) };
   } catch {
     return null;
   }
@@ -116,7 +124,7 @@ export function useChatScroll({
   }, [messagesLenRef]);
 
   const measureScrollMetrics = useCallback((event?: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const place = readListPlace(listRef.current, event);
+    const place = readListPlace(listRef.current, event, contentHeightRef.current);
     if (!place) return null;
     scrollOffsetRef.current = place.scrollY;
     if (place.viewportHeight > 0) viewportHeightRef.current = place.viewportHeight;
@@ -159,31 +167,23 @@ export function useChatScroll({
     [endOpening, openingRef],
   );
 
+  // `dragStart`: where the reader's finger took the list, for a stop the reader made.
   const syncScrollPosition = useCallback(
-    (event?: NativeSyntheticEvent<NativeScrollEvent>) => {
-      if (messagesLenRef.current === 0) {
-        updateAtBottom(true);
-        return;
-      }
+    (event?: NativeSyntheticEvent<NativeScrollEvent>, dragStart?: number) => {
+      if (messagesLenRef.current === 0) return updateAtBottom(true);
       const metrics = measureScrollMetrics(event);
       if (!metrics) return;
-      if (metrics.maxOffset <= 0) {
-        updateAtBottom(true);
-        return;
-      }
-      const { hideAtBottom, showWhenAway } = readScrollThresholds();
-      const nextAtBottom = resolveScrollAtBottom({
-        distanceFromBottom: metrics.distanceFromBottom,
-        hideAtBottom,
-        showWhenAway,
-        currentlyAtBottom: atBottomRef.current,
-      });
-      updateAtBottom(nextAtBottom);
+      if (metrics.maxOffset <= 0) return updateAtBottom(true);
+      const { distanceFromBottom } = metrics;
+      const { atBottom, pull } = resolveSettledPlace({ ...readScrollThresholds(), distanceFromBottom,
+        atBottom: atBottomRef.current, offset: scrollOffsetRef.current, dragStart });
+      updateAtBottom(atBottom);
+      if (pull && !heldRef.current) scrollToEndNow();
     },
-    [readScrollThresholds, measureScrollMetrics, updateAtBottom, messagesLenRef],
+    [readScrollThresholds, measureScrollMetrics, updateAtBottom, messagesLenRef, scrollToEndNow],
   );
 
-  const drag = useReaderDrag(syncScrollPosition);
+  const drag = useReaderDrag(syncScrollPosition, scrollOffsetRef);
   const readerMovingRef = drag.movingRef;
 
   const scrollToEndIfAtBottom = useCallback((animated: boolean) => {
@@ -249,9 +249,10 @@ export function useChatScroll({
   // No haptic: image generation and live talk call this after every picture and voice
   // turn. The scroll button plays its own on press (ChatScrollFab).
   const scrollToLatest = useCallback(() => {
+    drag.forget();
     listRef.current?.scrollToEnd({ animated: true });
     updateAtBottom(true);
-  }, [updateAtBottom]);
+  }, [updateAtBottom, drag]);
 
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -261,11 +262,7 @@ export function useChatScroll({
     [syncScrollPosition, settleOpening, measureScrollMetrics, openingRef],
   );
 
-  const {
-    begin: handleReaderScrollBegin,
-    endDrag: handleReaderScrollEndDrag,
-    end: handleScrollEnd,
-  } = drag;
+  const { begin: handleReaderScrollBegin, beginDrag: handleReaderDragBegin, endDrag: handleReaderScrollEndDrag, end: handleScrollEnd } = drag;
 
   const alignListToContent = useCallback(() => {
     if (messagesLenRef.current === 0) return;
@@ -275,6 +272,7 @@ export function useChatScroll({
       scrollOffset: scrollOffsetRef.current,
       atBottom: atBottomRef.current,
       pinnedOverflow: pinnedOverflowRef.current,
+      readerMoving: readerMovingRef.current,
     });
     pinnedOverflowRef.current = decision.pinnedOverflow;
     if (decision.action === "top") {
@@ -284,13 +282,10 @@ export function useChatScroll({
       return;
     }
     if (decision.action === "end" && !heldRef.current) {
-      scrollOffsetRef.current = Math.max(
-        0,
-        contentHeightRef.current - viewportHeightRef.current,
-      );
+      scrollOffsetRef.current = Math.max(0, contentHeightRef.current - viewportHeightRef.current);
       scrollToEndNow();
     }
-  }, [updateAtBottom, scrollToEndNow, messagesLenRef]);
+  }, [updateAtBottom, scrollToEndNow, messagesLenRef, readerMovingRef]);
 
   const handleContentSizeChange = useCallback(
     (_width: number, height: number) => {
@@ -349,6 +344,7 @@ export function useChatScroll({
       onListLayout: handleListLayout,
       onLayoutCommit: handleLayoutCommit,
       onReaderScrollBegin: handleReaderScrollBegin,
+      onReaderDragBegin: handleReaderDragBegin,
       onReaderScrollEndDrag: handleReaderScrollEndDrag,
       ...tapHandlers,
       hidden,
@@ -359,6 +355,7 @@ export function useChatScroll({
       handleListLayout,
       handleLayoutCommit,
       handleReaderScrollBegin,
+      handleReaderDragBegin,
       handleReaderScrollEndDrag,
       hidden,
     ],

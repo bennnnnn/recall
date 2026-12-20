@@ -148,7 +148,7 @@ function ChatMessageListComponent({
           getItemType={messageListItemType}
           renderItem={renderItem}
           onScroll={onScroll}
-          onScrollBeginDrag={scroll?.onReaderScrollBegin}
+          onScrollBeginDrag={scroll?.onReaderDragBegin}
           onMomentumScrollBegin={scroll?.onReaderScrollBegin}
           onScrollEndDrag={scroll?.onReaderScrollEndDrag ?? onScrollEnd}
           onMomentumScrollEnd={onScrollEnd}
