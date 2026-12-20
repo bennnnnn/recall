@@ -39,6 +39,25 @@ type RefetchOptions = {
   hasMoreNewer: boolean;
 };
 
+type Page = { messages: Message[]; has_more: boolean };
+
+/** Fill small gaps opened by another device. Beyond three extra reads, show
+ * a continuous, pageable recent window instead of splicing across a hole. */
+async function bridgeHistory(previous: Message[], newest: Page, stale: () => boolean, older: (before: string) => Promise<Page>) {
+  const shown = new Set(previous.map((row) => row.id));
+  let page = newest;
+  for (let i = 0; i < 3 && !stale() && shown.size && page.has_more && page.messages.length; i++) {
+    if (page.messages.some((row) => shown.has(row.id))) break;
+    const before = page.messages[0].id;
+    const prior = await older(before);
+    if (!prior.messages.length || prior.messages.some((row) => row.id === before)) break;
+    page = { messages: [...prior.messages, ...page.messages], has_more: prior.has_more };
+  }
+  const loaded = new Set(page.messages.map((row) => row.id));
+  const retainedPrefix = page.has_more && previous.findIndex((row) => loaded.has(row.id)) > 0;
+  return { ...page, retainedPrefix };
+}
+
 /**
  * Reads the open chat's newest page and merges it into the thread, unless it was read within
  * the stale window (`force` reads it anyway). The thread on screen stays as it is when the
@@ -50,7 +69,7 @@ export function useSilentRefetchChat({
   turnBusy, hasMoreNewer,
 }: RefetchOptions): Refetch {
   const session = getSessionGeneration();
-  const inFlight = useRef<{ id: string; version: number; rows: Message[]; signal?: AbortSignal } | null>(null);
+  const inFlight = useRef<{ id: string; version: number; rows: Message[]; stale: () => boolean } | null>(null);
   return useCallback(
     async (openChatId, cancelled, opts) => {
       if (!token || session !== getSessionGeneration() || openChatId !== activeChatRef.current || hasMoreNewer) return;
@@ -58,25 +77,28 @@ export function useSilentRefetchChat({
       const ownerSession = getSessionGeneration();
       const previousMessages = messagesRef.current;
       const stale = () =>
-        cancelled() || ownerSession !== getSessionGeneration() || version !== viewRef.current.version ||
+        cancelled() || opts?.signal?.aborted === true || ownerSession !== getSessionGeneration() || version !== viewRef.current.version ||
         turnBusy() || messagesRef.current !== previousMessages;
       if (await shouldSkipChatPageRead(openChatId, opts?.force)) return;
       if (stale()) return;
       const running = inFlight.current;
-      if (running?.id === openChatId && running.version === version && running.rows === previousMessages && !running.signal?.aborted) return;
-      const read = { id: openChatId, version, rows: previousMessages, signal: opts?.signal };
+      if (running?.id === openChatId && running.version === version && running.rows === previousMessages && !running.stale()) return;
+      const read = { id: openChatId, version, rows: previousMessages, stale };
       inFlight.current = read;
       try {
         const revision = getChatMutationRevision(openChatId);
-        const [chat, page] = await Promise.all([
+        const [chat, newest] = await Promise.all([
           getFetchedChat(openChatId) ?? api.getChat(token, openChatId, { signal: opts?.signal }),
           api.listMessages(token, openChatId, { limit: MESSAGE_PAGE_SIZE, signal: opts?.signal }),
         ]);
         if (stale()) return;
+        const page = await bridgeHistory(previousMessages, newest, stale, (before) =>
+          api.listMessages(token, openChatId, { limit: MESSAGE_PAGE_SIZE, before, signal: opts?.signal }));
+        if (stale()) return;
         setChatId(chat.id);
         applyMetadata(revision === getChatMutationRevision(openChatId) ? chat : getCachedChat(openChatId));
-        editThread((prev) => refreshThread(prev, page.messages, page.has_more), "page_refresh");
-        if (!page.has_more || previousMessages.length <= page.messages.length) setHasMoreOlder(page.has_more);
+        editThread((prev) => refreshThread(prev, page.messages, page.retainedPrefix), "page_refresh");
+        if (!page.retainedPrefix) setHasMoreOlder(page.has_more);
         notePageRead(openChatId);
       } catch (error) {
         // Deleted on another device: it goes, and the screen gives way to New chat.

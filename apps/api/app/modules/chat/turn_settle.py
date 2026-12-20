@@ -232,6 +232,7 @@ async def _write_reply_rows(
     deleted only after the commit.
     """
     pending_storage_keys: list[str] = []
+    replaced_client_id = None
     # Replace the prior assistant atomically with the new reply so a
     # crash cannot leave zero assistant messages after regenerate.
     if ctx.regenerate_backup is not None:
@@ -243,6 +244,7 @@ async def _write_reply_rows(
             pending_storage_keys = await deps.attachments.detach_attachments_for_messages(
                 session, [old.id], commit=False
             )
+            replaced_client_id = getattr(old, "client_message_id", None)
             await session.delete(old)
 
     assistant_message = await deps.messages.create(
@@ -259,6 +261,9 @@ async def _write_reply_rows(
         completion=outcome.completion if outcome is not None else None,
         commit=False,  # batch with touch + usage into one commit
     )
+    if replaced_client_id is not None:
+        # create(commit=False) has flushed the deletion. The unique ID is free now.
+        assistant_message.client_message_id = replaced_client_id
     if ctx.answer_photo_ids:
         # The reply's photo was stored while it streamed; it belongs to this row.
         await deps.attachment_links.link_to_message(

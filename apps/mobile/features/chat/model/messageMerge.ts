@@ -169,7 +169,7 @@ export function refreshThread(previous: Message[], page: Message[], hasOlder: bo
     Boolean(row.client_message_id && byClient.has(`${row.role}:${row.client_message_id}`)) ||
     Boolean(row.pendingSaveId && byId.has(row.pendingSaveId));
   const first = previous.findIndex(included);
-  const start = hasOlder ? (first < 0 ? previous.length : first) : 0;
+  const start = hasOlder && first > 0 ? first : 0;
   const older = previous.slice(0, start);
   const tail = previous.slice(start);
   const merged = mergeLocalAttachmentUris(tail, page);

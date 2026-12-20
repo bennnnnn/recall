@@ -71,6 +71,7 @@ class RegenerateTurn:
     # The model an everyday "Try again" runs on, thinking off, in place of ``model``'s
     # escalation; None keeps the escalation (``choice.resolve_regenerate_quick``).
     quick_model: str | None = None
+    client_message_id: UUID | None = None
 
     @property
     def before_line(self) -> list[Any]:
@@ -392,6 +393,7 @@ async def load_regenerate_turn(
         recent=recent,
         unhealthy=health.cooling,
         user_message_id=last_user.id,
+        client_message_id=getattr(last_user, "client_message_id", None),
         quick_model=quick,
     )
 

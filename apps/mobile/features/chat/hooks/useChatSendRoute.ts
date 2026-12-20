@@ -88,15 +88,9 @@ function dispatchGates(send: PaintedSend, sendStart: SendTurnStart): Promise<unk
   return Promise.all(gates);
 }
 
-function imageDelivery(id: string | undefined, release: ReturnType<typeof useComposerDraftApi>["release"], restore: () => void) {
-  if (!id) return { onPersistenceFailure: restore };
-  return {
-    onPersistenceFailure: () => { restore(); release(id, true); },
-    onSaved: () => release(id),
-  };
-}
-
 /**
+ * Queued text always uses chat's server-side picture intercept so the claim, adopted
+ * chat ID and both saved rows share its durable offline ID across restarts.
  * Where a send goes once its bubble is painted: the server reads whether it is a
  * picture (POST /images/intent) while the bubble is already up, then a picture is
  * handed to image generation under that bubble, and anything else goes to chat
@@ -124,7 +118,7 @@ export function useChatSendRoute({
   restoreFailedSend,
   sendToNewChat, reportUploadFailure,
 }: Options) {
-  const { release, setInput, inputRef, stashFailedDraftForThread, getThreadKey } = useComposerDraftApi();
+  const { setInput, inputRef, stashFailedDraftForThread, getThreadKey } = useComposerDraftApi();
   const feedback = useActionFeedbackOptional();
 
   /** A picture is drawn under the painted bubble; a request that fails to save comes back to the composer. */
@@ -154,7 +148,7 @@ export function useChatSendRoute({
         referenceAttachment: intercept.reference?.attachment,
         referenceAttachmentIds: intercept.reference?.ids,
         persistenceReady: drafts,
-        ...imageDelivery(send.offlineId, release, restoreImageDraft),
+        onPersistenceFailure: restoreImageDraft,
         userMessageId: send.optimisticId,
       });
       setPendingOutboundId(null);
@@ -162,7 +156,7 @@ export function useChatSendRoute({
       setSendPhase("idle");
     },
     [
-      release, getThreadKey, stashFailedDraftForThread, pendingAttachmentRef, inputRef, setInput, setPendingAttachment,
+      getThreadKey, stashFailedDraftForThread, pendingAttachmentRef, inputRef, setInput, setPendingAttachment,
       feedback, t, onGenerateImage, setPendingOutboundId, sendInFlightRef, setSendPhase,
     ],
   );
@@ -188,7 +182,7 @@ export function useChatSendRoute({
         attachment: attached,
         chatId,
         messages,
-        canGenerate: Boolean(onGenerateImage),
+        canGenerate: !send.offlineId && Boolean(onGenerateImage),
         imageGenerating,
         token,
         isCurrentView: send.isCurrentView,

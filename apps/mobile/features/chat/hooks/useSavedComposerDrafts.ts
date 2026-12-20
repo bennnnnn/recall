@@ -22,6 +22,21 @@ type Options = {
   restoreOpenDraft: (text: string) => void;
 };
 
+function restoreWaiting(drafts: Map<string, string>, queued: Outgoing[], openKey: string, open: string) {
+  // A restart never dispatches unseen work. Apply queued words *after* the
+  // newer typing wins over stale drafts, including when the user changed chats.
+  for (const item of queued) {
+    if (item.dispatched) continue;
+    if (item.key === openKey) open = joinWaitingWords(open, item.text);
+    else {
+      const combined = joinWaitingWords(drafts.get(item.key) ?? "", item.text);
+      drafts.delete(item.key);
+      drafts.set(item.key, combined);
+    }
+  }
+  return open;
+}
+
 /** Whose drafts the file holds now (and for which sign-in), and whether this run has read them yet. */
 type FileState = {
   owner: string | null;
@@ -100,12 +115,9 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     const queued: Outgoing[] = [];
     void draftFile().then((stored) => stored.readComposerDrafts(owner, (item) => queued.push(item))).then((saved) => {
       if (cancelled) return;
-      // A restart never dispatches unseen work. Unsent words return to the composer.
-      for (const item of queued) {
-        if (item.dispatched) outgoing.current.set(item.id, item);
-        else saved.set(item.key, joinWaitingWords(saved.get(item.key) ?? "", item.text));
-      }
-      setRestored(queued.filter((item) => item.dispatched));
+      const dispatched = queued.filter((item) => item.dispatched);
+      for (const item of dispatched) outgoing.current.set(item.id, item);
+      setRestored(dispatched);
       const openKey = threadKeyRef.current;
       // A thread this run wrote (typed, emptied, sent) keeps its text; the open one's is its field's.
       const kept = [...saved].filter(([key]) => key !== openKey && !edited.current.has(key));
@@ -117,13 +129,17 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
         drafts.delete(key);
         drafts.set(key, text);
       });
+      const typed = inputRef.current || (edited.current.has(openKey) ? "" : saved.get(openKey) ?? "");
+      const open = restoreWaiting(drafts, queued, openKey, typed);
       draftsRef.current.clear();
       drafts.forEach((text, key) => draftsRef.current.set(key, text));
-      const open = saved.get(openKey);
-      if (open && !edited.current.has(openKey) && !inputRef.current) restoreOpenDraft(open);
+      if (open !== inputRef.current) {
+        inputRef.current = open;
+        restoreOpenDraft(open);
+      }
       state.loaded = true;
       setLoaded(true);
-      if (outgoing.current.size > queued.filter((item) => item.dispatched).length) saveNow();
+      if (outgoing.current.size > dispatched.length) saveNow();
     });
     return () => { cancelled = true; };
   }, [account, getToken, draftsRef, threadKeyRef, inputRef, restoreOpenDraft, saveNow]);

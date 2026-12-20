@@ -18,6 +18,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import secrets
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -29,6 +31,7 @@ from app.core.background_tasks import create_background_task
 from app.core.redis_lock import refresh_lock, release_lock
 from app.exceptions import RedisUnavailableError
 from app.modules.chat.turn_outcome import TurnOutcome
+from app.modules.conversation.service import answering_saved_message
 
 logger = logging.getLogger(__name__)
 
@@ -149,3 +152,22 @@ async def claim_client_message(
         claim.settle_after(None, TurnOutcome())
         raise RedisUnavailableError() from exc
     return claim if claimed else None
+
+
+@asynccontextmanager
+async def regenerating_missing_reply(
+    redis: Redis, identity: tuple[UUID, UUID, UUID], outcome: TurnOutcome
+) -> AsyncIterator[None]:
+    """Under the chat prepare lock, supersede the failed claim for this saved question."""
+    key = claim_key(*identity)
+    claim = ClientMessageClaim(redis, key, secrets.token_hex(16), identity)
+    try:
+        await redis.set(key, claim.token, ex=CLAIM_RUNNING_TTL_SECONDS)
+    except (RedisError, OSError) as exc:
+        raise RedisUnavailableError() from exc
+    outcome.mark_user_message_saved()
+    try:
+        with answering_saved_message(identity):
+            yield
+    finally:
+        await claim.settle(outcome)

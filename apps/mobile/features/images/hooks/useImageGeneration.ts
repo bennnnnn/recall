@@ -83,7 +83,6 @@ export type ImageGenSubmit = {
   /** Already-running persistence gate; optimistic image UI does not wait on it. */
   persistenceReady?: Promise<boolean>;
   /** Restores the composer draft when the persistence gate rejects the turn. */
-  onSaved?: () => void;
   onPersistenceFailure?: () => void;
   /**
    * The composer already painted this request's bubble: the picture is drawn
@@ -236,7 +235,6 @@ export function useImageGeneration({
           { signal: abort.signal },
         );
         if (abort.signal.aborted) throw new Error("Image request cancelled");
-        input.onSaved?.();
         const shown = edit((prev) => applyImageGenSuccess(prev, optimisticUserId, [result.user_message, result.assistant_message]));
         emitAppEvent("attachmentAdded", { chatId: activeChatId });
         optimisticUserIdRef.current = null;

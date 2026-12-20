@@ -7,7 +7,8 @@ transaction (CLAUDE.md, "Transaction ownership").
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from contextvars import Context, copy_context
 from datetime import datetime
 from uuid import UUID
@@ -25,6 +26,16 @@ def producer_context(identity: tuple[UUID, UUID, UUID] | None) -> Context:
     context = copy_context()
     context.run(_messages.turn_identity.set, identity)
     return context
+
+
+@contextmanager
+def answering_saved_message(identity: tuple[UUID, UUID, UUID]) -> Iterator[None]:
+    """A missing reply and any child save task belong to the existing user row."""
+    token = _messages.turn_identity.set(identity)
+    try:
+        yield
+    finally:
+        _messages.turn_identity.reset(token)
 
 
 def current_turn_identity() -> tuple[UUID, UUID, UUID] | None:
