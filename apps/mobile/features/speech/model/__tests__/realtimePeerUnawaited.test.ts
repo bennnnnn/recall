@@ -62,3 +62,19 @@ it("lets a peer that fails before anyone awaits it fail quietly, still telling i
     process.off("unhandledRejection", unhandled);
   }
 });
+
+it("stops remaining tracks and releases the microphone even when native cleanup throws", () => {
+  const { pc, webrtc, stream } = fakeWebRtc();
+  const fail = () => { throw new Error("native close"); };
+  const stop = jest.fn();
+  const release = jest.fn();
+  pc.close.mockImplementation(fail);
+  const mic = { ...stream, getTracks: () => [{ stop: fail }, { stop }], release };
+  const peer = createRealtimePeer(webrtc as never, mic as never, {
+    onOpen: jest.fn(), onMessage: jest.fn(), onPeerFailed: jest.fn(), onChannelFailed: jest.fn(),
+  });
+  peer.close();
+  expect(stop).toHaveBeenCalledTimes(1);
+  expect(pc.close).toHaveBeenCalledTimes(1);
+  expect(release).toHaveBeenCalledTimes(1);
+});

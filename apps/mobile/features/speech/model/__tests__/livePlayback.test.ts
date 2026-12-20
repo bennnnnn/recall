@@ -135,3 +135,19 @@ describe("livePlayback", () => {
     expect(fake.played).toEqual(["file:///a", "file:///z"]);
   });
 });
+
+it("discards a rejected clip and drains the remaining queue", async () => {
+  const fake = fakePlayer();
+  const on = handlers();
+  jest.spyOn(fake.player, "play").mockRejectedValueOnce(new Error("native play"));
+  const queue = createLivePlayback(on, fake.player);
+  queue.enqueue("t", 0, "failed", "audio/mpeg");
+  queue.enqueue("t", 1, "next", "audio/mpeg");
+  queue.finishTurn("t");
+  await flush();
+  expect(fake.played).toEqual(["file:///next"]);
+  await fake.endClip();
+  expect(fake.discarded).toEqual(["file:///failed", "file:///next"]);
+  expect(on.onDrained).toHaveBeenCalledTimes(1);
+  expect(on.onPlayingChange).toHaveBeenLastCalledWith(false);
+});

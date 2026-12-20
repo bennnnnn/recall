@@ -1,5 +1,6 @@
 import { abortError } from "@/lib/api/deadline";
 import {
+  clearReadingCache,
   ensureChunk,
   ensurePrefetchState,
   prefetchChunk,
@@ -8,6 +9,8 @@ import {
   type ClipVoice,
 } from "@/features/speech/model/ttsClipFetch";
 
+let mockSession = 0;
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/lib/api/client", () => ({ requestRaw: jest.fn() }));
 jest.mock("@/lib/markdown/plain", () => ({ markdownToSpeechText: (text: string) => text }));
 jest.mock("@/features/speech/model/ttsLead", () => ({
@@ -48,6 +51,24 @@ describe("a clip fetched ahead of the reading", () => {
   afterEach(() => {
     jest.restoreAllMocks();
     delete build.__DEV__;
+  });
+
+  it("drops cached audio across sessions and rejects a late clip after sign-out", async () => {
+    const state = ensurePrefetchState("same text", VOICE);
+    const signal = new AbortController().signal;
+    requestRaw.mockResolvedValueOnce(clip("private"));
+    await ensureChunk(state, 0, "a", signal);
+    expect(state.clips[0]).not.toBeNull();
+    mockSession++;
+    const next = ensurePrefetchState("same text", VOICE);
+    expect(next).not.toBe(state);
+    expect(state.clips[0]).toBeNull();
+    requestRaw.mockResolvedValueOnce(clip("late"));
+    const pending = ensureChunk(next, 0, "b", signal);
+    clearReadingCache();
+    await expect(pending).resolves.toBeNull();
+    expect(next.clips[0]).toBeNull();
+    expect(requestRaw).toHaveBeenCalledTimes(2);
   });
 
   it("logs nothing in a release build when a download fails", async () => {

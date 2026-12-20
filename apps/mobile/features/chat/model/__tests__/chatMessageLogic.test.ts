@@ -1,7 +1,6 @@
 import {
   findLastAssistantId,
   isChatStreamActive,
-  neighbourSignature,
   nextUserTextFor,
   priorUserTextFor,
   rowNeighbours,
@@ -98,7 +97,7 @@ describe("chatMessageLogic", () => {
     });
   });
 
-  describe("rowNeighbours and neighbourSignature", () => {
+  describe("rowNeighbours", () => {
     const at = (id: string, role: Message["role"], content: string) => ({ id, role, content }) as Message;
     const thread = [at("u1", "user", "Plan a trip"), at("r1", "assistant", "Where to?"), at("u2", "user", "Rome")];
 
@@ -109,9 +108,13 @@ describe("chatMessageLogic", () => {
       });
     });
 
-    it("keep their signature while a reply's own text changes", () => {
+    it("reuse the same map while a reply's own text changes", () => {
       const rated = thread.map((m) => (m.id === "r1" ? { ...m, content: "Where to? (saved)" } : m));
-      expect(neighbourSignature(rated)).toBe(neighbourSignature(thread));
+      const original = rowNeighbours(thread);
+      expect(rowNeighbours(rated, original)).toBe(original);
+      const appended = rowNeighbours([...thread, at("r2", "assistant", "")], original);
+      expect(appended.get("r1")).toBe(original.get("r1"));
+      expect(rowNeighbours(thread, appended).has("r2")).toBe(false);
     });
 
     it.each([
@@ -119,8 +122,9 @@ describe("chatMessageLogic", () => {
       ["a message arrives", [...thread, at("r2", "assistant", "")]],
       ["the order changes", [thread[1]!, thread[0]!, thread[2]!]],
       ["another chat's ids", thread.map((m) => ({ ...m, id: `b-${m.id}` }))],
-    ])("change their signature when %s", (_label, changed) => {
-      expect(neighbourSignature(changed)).not.toBe(neighbourSignature(thread));
+    ])("update the relationships when %s", (_label, changed) => {
+      const original = rowNeighbours(thread);
+      expect(rowNeighbours(changed, original)).not.toBe(original);
     });
   });
 });

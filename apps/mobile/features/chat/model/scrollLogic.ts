@@ -40,6 +40,31 @@ export function resolveScrollAtBottom(options: {
   return options.currentlyAtBottom;
 }
 
+/**
+ * Where the list stands once it settles. `dragStart`: where a reader's finger took it, for
+ * a stop the reader made. Left a pin's reach above that, the reader chose to read and the
+ * pin lets go. A finger that held a pinned list while the reply grew under it (by any
+ * amount, a short thread included) chose nothing: the pin holds and pulls the list back
+ * to the end (`pull`).
+ */
+export function resolveSettledPlace(options: {
+  distanceFromBottom: number;
+  hideAtBottom: number;
+  showWhenAway: number;
+  atBottom: boolean;
+  offset: number;
+  dragStart?: number;
+}): { atBottom: boolean; pull: boolean } {
+  const { distanceFromBottom, hideAtBottom, dragStart } = options;
+  if (dragStart !== undefined && options.atBottom) {
+    if (dragStart - options.offset < hideAtBottom) {
+      return { atBottom: true, pull: distanceFromBottom > hideAtBottom };
+    }
+    return { atBottom: resolveScrollAtBottom({ ...options, currentlyAtBottom: false }), pull: false };
+  }
+  return { atBottom: resolveScrollAtBottom({ ...options, currentlyAtBottom: options.atBottom }), pull: false };
+}
+
 export function formatScrollAwayBadge(count: number): string | null {
   if (count <= 0) return null;
   return count > 9 ? "9+" : String(count);

@@ -10,6 +10,7 @@
  * same way and holds for the rest of the reading.
  */
 
+import { getSessionGeneration } from "@/lib/auth/session";
 import { requestRaw } from "@/lib/api/client";
 import { readErrorBody } from "@/lib/api/errorBody";
 import { readAloudPart } from "@/features/speech/model/readAloudLength";
@@ -65,9 +66,9 @@ export type ClipVoice = { voice: string | null; language: string };
 
 type PrefetchState = {
   key: string;
+  session: number;
   voice: ClipVoice;
   chunks: string[];
-  abort: AbortController;
   clips: (TtsClip | null)[];
   inflight: (Promise<TtsClip | null> | null)[];
   leadHash: string | null;
@@ -78,6 +79,13 @@ type PrefetchState = {
 };
 
 let prefetch: PrefetchState | null = null;
+
+export function clearReadingCache(): void {
+  const state = prefetch;
+  prefetch = null;
+  state?.inflight.fill(null);
+  state?.clips.fill(null);
+}
 
 function prefetchCacheKey(text: string, { voice, language }: ClipVoice): string {
   return [voice ?? "", language, text].join("\0");
@@ -143,18 +151,17 @@ function ttsPartForChunk(index: number, total: number): "full" | "lead" | "rest"
 
 export function ensurePrefetchState(text: string, voice: ClipVoice): PrefetchState {
   const key = prefetchCacheKey(text, voice);
-  if (prefetch?.key === key) {
+  if (prefetch?.session === getSessionGeneration() && prefetch?.key === key) {
     // Each reading asks again: yesterday's refusal (a spent budget) is not today's.
     prefetch.refusal = null;
     return prefetch;
   }
-  prefetch?.abort.abort();
+  clearReadingCache();
   const chunks = splitTtsChunks(text);
   const next: PrefetchState = {
-    key,
+    key, session: getSessionGeneration(),
     voice,
     chunks,
-    abort: new AbortController(),
     clips: chunks.map(() => null),
     inflight: chunks.map(() => null),
     leadHash: null,
@@ -171,6 +178,7 @@ export function ensureChunk(
   token: string,
   signal: AbortSignal,
 ): Promise<TtsClip | null> {
+  if (state.session !== getSessionGeneration() || state !== prefetch) return Promise.resolve(null);
   const cached = state.clips[index];
   if (cached) {
     keepReading(state, cached);
@@ -191,6 +199,7 @@ export function ensureChunk(
     state.reading,
   )
     .then((clip) => {
+      if (state.session !== getSessionGeneration() || state !== prefetch) return null;
       if (clip) keepReading(state, clip);
       if (state.clips[index] == null) state.clips[index] = clip;
       if (state.inflight[index] === request) state.inflight[index] = null;

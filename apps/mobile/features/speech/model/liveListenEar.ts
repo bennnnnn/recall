@@ -41,6 +41,7 @@ import {
   openRealtimeMicrophone,
   webRtcMicConstraints,
 } from "@/features/speech/model/realtimePeer";
+import { startMicMeter } from "@/features/speech/model/micMeter";
 import { meteringLevel } from "@/lib/speech/voiceAudio";
 import { sleep } from "@/lib/scheduleTimeout";
 
@@ -195,11 +196,11 @@ export async function openListenEar(options: {
       finish: (outcome) => void finish(current, outcome),
     });
 
-  const meter = setInterval(() => {
+  const meter = startMicMeter(LEVEL_POLL_MS, () => peer.micLevel(), () => {
     const current = take;
-    if (!current || current.done) return;
-    void peer.micLevel().then((level) => onLevel(current, listenLevel(level)));
-  }, LEVEL_POLL_MS);
+    if (!current || current.done) return null;
+    return (level) => { if (current === take && !current.done) onLevel(current, listenLevel(level)); };
+  });
 
   const close = async () => {
     if (closed) return;

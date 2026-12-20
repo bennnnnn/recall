@@ -243,6 +243,68 @@ describe("useChatScroll pins to the bottom from layout", () => {
     expect(fake.scroller.scrollToEnd).toHaveBeenCalledTimes(1);
   });
 
+  // Review of #3153: asked with no event, FlashList gives its rows only, short of the header,
+  // padding and footer (the keyboard's lift). A reader 150 pt up measured as at the end.
+  it("measures a stop with no event against the whole content, not the rows", async () => {
+    const fake = fakeList(1000); // rows; the content adds 200 pt of header, padding and footer
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onContentSizeChange(390, 1200);
+      result.current.listScroll.onLayoutCommit();
+      result.current.handleScroll(scrollEvent(600, 1200)); // at the end
+      result.current.listScroll.onReaderDragBegin();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(500, 1200, 600, 2)); // a flick up
+    });
+    fake.state.offset = 450;
+    await act(async () => {
+      jest.runOnlyPendingTimers(); // no momentum end came: the stop is measured without an event
+    });
+    expect(result.current.showScrollToBottom).toBe(true);
+    fake.scroller.scrollToEnd.mockClear();
+    await act(async () => {
+      result.current.listScroll.onContentSizeChange(390, 1300);
+    });
+    expect(fake.scroller.scrollToEnd).not.toHaveBeenCalled();
+  });
+
+  it("pulls a short thread that grew under a still finger back to its end", async () => {
+    const fake = fakeList(500);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onContentSizeChange(390, 500);
+      result.current.listScroll.onLayoutCommit();
+      result.current.handleScroll(scrollEvent(0, 500));
+      result.current.listScroll.onReaderDragBegin();
+    });
+    fake.state.rows = 1100; // the reply grew 600 pt under the finger
+    fake.scroller.scrollToEnd.mockClear();
+    await act(async () => {
+      result.current.listScroll.onContentSizeChange(390, 1100);
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(0, 1100));
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalled();
+    expect(result.current.showScrollToBottom).toBe(false);
+  });
+
+  it("counts an upward drag after a flick down was caught near the end", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+      result.current.handleScroll(scrollEvent(100, 1000)); // far up
+      result.current.listScroll.onReaderDragBegin();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(150, 1000, 600, -2)); // flick down
+      result.current.listScroll.onReaderScrollBegin();
+      result.current.handleScroll(scrollEvent(400, 1000)); // reached the end; caught there
+      result.current.listScroll.onReaderDragBegin();
+    });
+    fake.state.offset = 250;
+    await act(async () => {
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(250, 1000)); // 150 pt up, slow
+    });
+    expect(result.current.showScrollToBottom).toBe(true);
+  });
+
   it("keeps following after a drag the reader ends within reach of the bottom", async () => {
     const fake = fakeList(1000);
     const { result } = await mountScroll(fake, props);

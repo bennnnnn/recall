@@ -107,11 +107,8 @@ export const LiveMathScannerCameraNative = forwardRef<LiveScannerCameraHandle, L
     const roi = useMemo<RegionOfInterest>(
       () => ({
         ...viewRegionToImageRegion(
-          scanRegion,
-          frameSize.width,
-          frameSize.height,
-          viewSize.width,
-          viewSize.height,
+          scanRegion, frameSize.width, frameSize.height,
+          viewSize.width, viewSize.height,
         ),
         unit: "normalized",
       }),
@@ -136,6 +133,7 @@ export const LiveMathScannerCameraNative = forwardRef<LiveScannerCameraHandle, L
 
     const publishFrameText = useCallback(
       (rawText: string, frameWidth: number, frameHeight: number) => {
+        if (!active) return;
         const upright = uprightSize(frameWidth, frameHeight);
         setFrameSize((current) =>
           current.width === upright.width && current.height === upright.height ? current : upright,
@@ -147,7 +145,7 @@ export const LiveMathScannerCameraNative = forwardRef<LiveScannerCameraHandle, L
         lastDetectionKeyRef.current = key;
         onDetectionChange({ hasText, stable, text: rawText.trim() });
       },
-      [onDetectionChange, subject],
+      [active, onDetectionChange, subject],
     );
 
     const frameOutput = useFrameOutput({
@@ -158,6 +156,7 @@ export const LiveMathScannerCameraNative = forwardRef<LiveScannerCameraHandle, L
       onFrame(frame) {
         "worklet";
         try {
+          if (!active) return;
           const now = Date.now();
           if (!shouldReadFrame(lastReadAt.getDirty(), now, LIVE_READ_INTERVAL_MS)) return;
           lastReadAt.setBlocking(now);
@@ -215,7 +214,7 @@ export const LiveMathScannerCameraNative = forwardRef<LiveScannerCameraHandle, L
         constraints={constraints}
         orientationSource="interface"
         zoom={cameraZoom}
-        torchMode={torchOn && device.hasTorch ? "on" : "off"}
+        torchMode={active && torchOn && device.hasTorch ? "on" : "off"}
         enableSmoothAutoFocus
         onStarted={onReady}
         onError={onError}

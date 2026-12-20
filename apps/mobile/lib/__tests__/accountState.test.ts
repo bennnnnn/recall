@@ -57,6 +57,8 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "features/chat/model/messageCache.ts#unsavedChats": "clearAllCachedChatMessages",
   // A chat's file upload under way: its progress and Cancel (each also names its sign-in).
   "features/chat/model/sendUpload.ts#current": "hideSendUpload",
+  "lib/auth/accountTransfer.ts#active": "cancelAccountTransfers",
+  "features/speech/model/ttsClipFetch.ts#prefetch": "clearReadingCache",
   "features/chat/model/quotaNudgeDismissal.ts#dismissedDate": "resetQuotaNudgeDismissal",
   "features/memory/model/memoryListCache.ts#resource": "invalidateMemoriesCache",
   "features/todos/model/todoReminders.ts#pending": "cancelAllTodoReminders",
@@ -131,6 +133,7 @@ const SCOPED_TO_SESSION = [
 const IN_FLIGHT = [
   // The file statuses asked for this tick, by the token they go out with; sent at once.
   "features/attachments/model/attachmentStatusBatch.ts#queued",
+  "features/attachments/model/attachmentStatusBatch.ts#session",
   // What a reply's parsed markdown says about a node, kept with that parse's own nodes.
   "components/markdown/markdownAstHelpers.ts#OPEN_TASK_LISTS",
   "components/markdown/markdownAstHelpers.ts#SOURCES",
@@ -164,7 +167,6 @@ const IN_FLIGHT = [
   "features/speech/model/pronunciation.ts#ttsAbort",
   "features/speech/model/pronunciation.ts#ttsStartLoggedFor",
   "features/speech/model/pronunciation.ts#ttsTapAt",
-  "features/speech/model/ttsClipFetch.ts#prefetch",
   // An ended session's logout still owed to the server, keyed by its own tokens; the next
   // account never reads it, and it must outlive the sign-out that wrote it.
   "lib/auth/pendingLogout.ts#hasPending",

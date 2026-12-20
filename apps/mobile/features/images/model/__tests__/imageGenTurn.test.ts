@@ -47,8 +47,9 @@ describe("image gen failure card", () => {
     const failed = applyImageGenFailure(pending, "failed", "Couldn't create the image");
     const next = applyImageGenPending(failed, {
       priorUserId: "local-img-1", optimisticUserId: "local-img-1", userContent: "create a cat image",
-      createdAt: "2026-01-01T00:00:00.000Z",
+      createdAt: "2026-01-01T00:05:00.000Z",
     });
+    expect(next[1]?.created_at).toBe("2026-01-01T00:05:00.000Z");
     expect(next[0]?.content).toBe("create a cat image");
     expect(next[1]?.id).toBe(IMAGE_GEN_PENDING_ASSISTANT_ID);
     expect(next[1]?.image_gen_failure).toBeUndefined();

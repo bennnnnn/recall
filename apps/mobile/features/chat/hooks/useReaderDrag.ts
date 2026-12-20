@@ -25,7 +25,7 @@ export function useReaderDrag(
   begin: () => void;
   beginDrag: () => void;
   endDrag: (event: ScrollEvent) => void;
-  end: () => void;
+  end: (event?: ScrollEvent) => void;
   forget: () => void;
 } {
   const movingRef = useRef(false);
@@ -40,7 +40,9 @@ export function useReaderDrag(
   }, []);
 
   const beginDrag = useCallback(() => {
-    dragStartRef.current ??= offsetRef.current; // a grab mid-flick keeps the flick's start
+    // The gesture's lowest point: a grab mid-flick up keeps the flick's start, one after a
+    // flick down starts where the finger caught the list.
+    dragStartRef.current = Math.max(dragStartRef.current ?? -Infinity, offsetRef.current);
     begin();
   }, [begin, offsetRef]);
 
@@ -52,22 +54,24 @@ export function useReaderDrag(
   // `dragStart`: where the reader's finger took the list, when one did. Not an animated
   // scroll of the app's (the arrow, a send, the keyboard): on Android that sends a
   // momentum's begin and end too (review of 2026-12-20).
-  const end = useCallback(() => {
+  // The stop's own event, when it has one (a slow release, a momentum's end), measures the
+  // whole content; only the flick's fallback timer has none.
+  const end = useCallback((event?: ScrollEvent) => {
     clearScheduledTimeout(momentumWaitRef);
     const start = dragStartRef.current ?? undefined;
     movingRef.current = false;
     dragStartRef.current = null;
-    settle(undefined, start);
+    settle(event?.nativeEvent ? event : undefined, start);
   }, [settle]);
 
   const endDrag = useCallback(
     (event: ScrollEvent) => {
       if (Math.abs(event.nativeEvent.velocity?.y ?? 0) <= FLICK_VELOCITY) {
-        end();
+        end(event);
         return;
       }
-      settle(event, dragStartRef.current ?? undefined);
-      scheduleTimeout(momentumWaitRef, MOMENTUM_WAIT_MS, end);
+      settle(event); // where the flick let go; whether the reader left is its end's to say
+      scheduleTimeout(momentumWaitRef, MOMENTUM_WAIT_MS, () => end());
     },
     [end, settle],
   );

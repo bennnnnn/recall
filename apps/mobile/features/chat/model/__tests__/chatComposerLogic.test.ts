@@ -247,8 +247,9 @@ describe("chatComposerLogic", () => {
       messagesLength: 0,
       streaming: true,
     });
-    expect(keyboard.composerLift).toBe(300);
-    expect(keyboard.composerBottomPad).toBe(0);
+    expect(keyboard.composerLift).toBe(280); // the keyboard above the 20 pt pad
+    expect(keyboard.composerBottomPad).toBe(20);
+    expect(keyboard.composerClearance).toBe(144 + 300);
     expect(keyboard.composerBlockHeight).toBe(144);
 
     const withMathBar = computeChatLayoutMetrics({
@@ -333,6 +334,7 @@ describe("chatComposerLogic", () => {
 
   it.each([
     ["the keyboard down", 0, "msg-1"],
+    ["a keyboard lower than the pad (a drag-dismiss pausing)", 17, "msg-1"],
     ["the keyboard up", 336, "msg-1"],
     ["the keyboard up and a reply in flight", 336, "streaming"],
   ])("resting clearance plus the keyboard lift lands where the settled layout puts it, with %s", (_case, keyboardHeight, lastMessageId) => {

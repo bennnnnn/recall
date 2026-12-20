@@ -1,4 +1,5 @@
 import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
+import { keyboardLiftAbove } from "@/lib/keyboardInset";
 import { Space } from "@/lib/theme/space";
 import { Type } from "@/lib/theme/type";
 
@@ -321,12 +322,14 @@ export function computeChatLayoutMetrics(options: {
     options.fontScale,
   );
   const headerInset = Math.max(headerMinimumHeight, options.measuredHeaderHeight ?? 0);
+  // The composer rests on its pad, or on the keyboard once the keyboard is higher
+  // (`useKeyboardInset`): its lift is the keyboard above the pad, never the raw height.
+  const restingBottomPad = Math.max(options.insetsBottom, CHAT_COMPOSER_MIN_BOTTOM_PAD);
+  const composerBottomPad = restingBottomPad;
   const composerLift =
     options.keyboardHeight > 0
-      ? options.keyboardHeight + CHAT_KEYBOARD_LIFT_EXTRA
+      ? keyboardLiftAbove(options.keyboardHeight, restingBottomPad) + CHAT_KEYBOARD_LIFT_EXTRA
       : 0;
-  const restingBottomPad = Math.max(options.insetsBottom, CHAT_COMPOSER_MIN_BOTTOM_PAD);
-  const composerBottomPad = options.keyboardHeight > 0 ? 0 : restingBottomPad;
   const composerBlockHeight =
     options.composerHeight + options.attachmentExtra + (options.mathBarExtra ?? 0);
   const composerClearance = composerBlockHeight + composerBottomPad + composerLift;
