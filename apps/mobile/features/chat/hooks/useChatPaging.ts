@@ -100,6 +100,18 @@ async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<void>
   }
 }
 
+function useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder }:
+  Pick<Options, "chatLoading" | "messages" | "editThread" | "setHasMoreOlder"> & { hasMoreNewer: boolean }) {
+  // New turns and foreground refreshes can grow the live end without paging.
+  useLayoutEffect(() => {
+    if (chatLoading || hasMoreNewer || messages.length <= WINDOW_SIZE) return;
+    const window = boundedWindow(messages, false);
+    if (window === messages) return;
+    editThread((prev) => prev === messages ? window : prev, "newer_page");
+    setHasMoreOlder(true);
+  }, [chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder]);
+}
+
 /**
  * Paging within the open chat: older pages above the thread and, after a jump to a
  * highlighted message deep in it, a window around it with newer pages below until the
@@ -118,19 +130,17 @@ export function useChatPaging({
   const session = getSessionGeneration();
   const latest = useLatestRef(messages);
 
-  // New turns and foreground refreshes can grow the live end without paging.
-  useLayoutEffect(() => {
-    if (chatLoading || hasMoreNewer || messages.length <= WINDOW_SIZE) return;
-    const window = boundedWindow(messages, false);
-    if (window === messages) return;
-    editThread((prev) => prev === messages ? window : prev, "newer_page");
-    setHasMoreOlder(true);
-  }, [chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder]);
+  useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder });
 
   /** One paging read at a time, for the view that asked; null when it cannot start. */
-  const begin = useCallback(() => {
+  const begin = useCallback((jump = false) => {
     if (!token || !chatId || session !== getSessionGeneration() || chatId !== activeChatRef.current ||
-        requestRef.current) return null;
+        (requestRef.current && !jump)) return null;
+    if (jump) {
+      // A send takes precedence over a page still arriving for the older window.
+      setLoadingOlder(false);
+      setLoadingNewer(false);
+    }
     const request = {};
     const version = viewRef.current.version;
     requestRef.current = request;
@@ -140,7 +150,7 @@ export function useChatPaging({
 
   /** Back from a window to the newest page (a send goes to the end of the thread). */
   const jumpToLatest = useCallback(async (): Promise<void> => {
-    const read = begin();
+    const read = begin(true);
     if (read) await readLatestPage(read, { editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef });
   }, [begin, editThread, setHasMoreOlder, showActionBanner, t]);
 

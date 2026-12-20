@@ -1,6 +1,7 @@
 import { NativeModules, Platform, TurboModuleRegistry } from "react-native";
 
 import { exchangeRealtimeSdp, type SdpExchange } from "@/features/speech/model/realtimeSdp";
+import { reportFailure } from "@/lib/sentry";
 import { isPhysicalDevice } from "@/lib/expoRuntime";
 import { yieldMicToWebRtc } from "@/lib/speech/voiceAudio";
 import { markMicClosed, markMicOpen } from "@/features/speech/model/openMics";
@@ -233,13 +234,13 @@ export function closeRealtimeMicrophone(stream: WebRtcStream): void {
 function stopTracks(stream: WebRtcStream): void {
   try {
     for (const track of stream.getTracks()) {
-      try { track.stop(); } catch { /* one failed track cannot strand the others */ }
+      try { track.stop(); } catch (error) { reportFailure("live_talk", error); }
     }
-  } catch { /* the native stream may already be gone */ }
+  } catch (error) { reportFailure("live_talk", error); }
 }
 
 function closePeer(pc: WebRtcPeerConnection | null): void {
-  try { pc?.close(); } catch { /* still release the native microphone */ }
+  try { pc?.close(); } catch (error) { reportFailure("live_talk", error); }
 }
 
 /**

@@ -46,12 +46,13 @@ export function applyImageGenSuccess(
   return [...kept, ...saved.filter((row) => !shown.has(row.id))];
 }
 
-function restoreImageGenPending(messages: readonly Message[]): Message[] {
+function restoreImageGenPending(messages: readonly Message[], createdAt: string): Message[] {
   return messages.map((row) =>
     row.id === IMAGE_GEN_FAILED_ASSISTANT_ID
       ? {
           ...row,
           id: IMAGE_GEN_PENDING_ASSISTANT_ID,
+          created_at: createdAt,
           content: "",
           image_gen_failure: undefined,
           image_gen_error: undefined,
@@ -81,7 +82,7 @@ export function applyImageGenPending(messages: readonly Message[], {
     Boolean(priorUserId) &&
     messages.some((row) => row.id === priorUserId && row.content === userContent);
   if (retrySameTurn) {
-    return restoreImageGenPending(messages);
+    return restoreImageGenPending(messages, createdAt);
   }
   const adopted = adoptedId ? messages.find((row) => row.id === adoptedId) : undefined;
   const without = messages.filter(

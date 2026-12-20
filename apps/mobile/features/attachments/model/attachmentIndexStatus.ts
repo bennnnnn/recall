@@ -1,6 +1,7 @@
 import NetInfo from "@react-native-community/netinfo";
 
 import { getSessionGeneration } from "@/lib/auth/session";
+import { reportFailure } from "@/lib/sentry";
 import { isNetworkOffline } from "@/lib/network/status";
 import type { SettledStatus } from "@/features/attachments/model/attachmentStatusFile";
 import { forgetQueuedStatusReads, readAttachmentStatus } from "@/features/attachments/model/attachmentStatusBatch";
@@ -109,7 +110,10 @@ async function keepSettled(poller: Poller): Promise<void> {
     if (owner !== settledLoad || session !== getSessionGeneration()) return;
     owner.writing = false;
     return file.writeSettledStatuses(poller.token, statuses);
-  }).catch(() => { owner.writing = false; });
+  }).catch((error: unknown) => {
+    owner.writing = false;
+    reportFailure("durable_file", error);
+  });
 }
 
 function resume(poller: Poller): void {

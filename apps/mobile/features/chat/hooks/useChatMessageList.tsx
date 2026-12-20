@@ -33,6 +33,8 @@ function useRowNeighbours(messages: Message[]): ReadonlyMap<string, RowNeighbour
 
 type Options = {
   messages: Message[];
+  /** Regenerate edits the server's latest reply, never a historical window's last row. */
+  hasMoreNewer?: boolean;
   streaming: boolean;
   finalizing: boolean;
   selectedModel: string;
@@ -48,7 +50,7 @@ type Options = {
 };
 
 export function useChatMessageList({
-  messages,
+  messages, hasMoreNewer = false,
   streaming,
   finalizing,
   selectedModel,
@@ -70,8 +72,8 @@ export function useChatMessageList({
   const emojiUse = useAuthOptional()?.user?.emoji_use;
 
   const lastAssistantId = useMemo(
-    () => findLastAssistantId(messages),
-    [messages],
+    () => hasMoreNewer ? null : findLastAssistantId(messages),
+    [messages, hasMoreNewer],
   );
 
   const headerTitleLabel = null;

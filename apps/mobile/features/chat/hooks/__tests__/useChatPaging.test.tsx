@@ -216,6 +216,29 @@ it("pages through 2,000 messages in both directions within eight pages", async (
   expect(hook.result.current.paging.newerPage).toBeNull();
 });
 
+it.each(["older", "newer"])("prioritizes a send over an outstanding %s page read", async (direction) => {
+  const { hook } = await setup(range(680, 999));
+  list.mockResolvedValueOnce({ messages: range(640, 679), has_more: true });
+  await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+  let finish!: () => void;
+  list.mockImplementationOnce(() => new Promise((resolve) => {
+    finish = () => resolve({ messages: direction === "older" ? range(600, 639) : range(960, 999), has_more: true });
+  }));
+  let loading!: Promise<void>;
+  await act(async () => {
+    const { paging } = hook.result.current;
+    loading = direction === "older" ? paging.loadOlderMessages() : paging.newerPage!.load();
+  });
+  list.mockResolvedValueOnce({ messages: range(960, 999), has_more: true });
+  await act(async () => { await hook.result.current.paging.jumpToLatest(); });
+  expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40 });
+  expect(contents(hook.result.current.messages)).toEqual(contents(range(960, 999)));
+  await act(async () => { finish(); await loading; });
+  expect(contents(hook.result.current.messages)).toEqual(contents(range(960, 999)));
+  expect(hook.result.current.paging.newerPage).toBeNull();
+  expect(hook.result.current.paging.loadingOlder).toBe(false);
+});
+
 it("keeps the unsaved tail when older pages arrive", async () => {
   const pending = { ...msg(999), id: "local-reply" };
   const { hook } = await setup([...range(680, 998), pending]);

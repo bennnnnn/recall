@@ -188,7 +188,7 @@ function ChatScreen() {
     selectedModel,
   });
   const messageList = useChatMessageList({
-    messages, streaming, finalizing, selectedModel, highlightedMessageId, sendingMessageId: chat.sendingMessageId,
+    messages, streaming, finalizing, selectedModel, highlightedMessageId, sendingMessageId: chat.sendingMessageId, hasMoreNewer: Boolean(newerPage),
     setMenuVisible: chatActions.setMenuVisible, regenerateResponse: handleRegenerate, regenerating,
     handleFeedback: chatActions.handleFeedback,
     onSelectSuggestion: user?.follow_up_suggestions_enabled === false ? undefined : sendTappedLine,

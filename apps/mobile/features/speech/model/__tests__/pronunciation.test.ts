@@ -34,6 +34,8 @@ const mockPlayers: FakePlayer[] = [];
 let mockTtsModel = "cloud";
 const mockAppStateHandlers = new Set<(state: string) => void>();
 
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
+
 jest.mock("react-native", () => ({
   AppState: {
     addEventListener: (_event: string, handler: (state: string) => void) => {
