@@ -62,14 +62,15 @@ async def stream_chat_completion(
     tool_calls: list[dict[str, Any]] | None = None,
     require_tool: str | None = None,
     stem: bool = False,
+    stem_hosts_open: Callable[[str], Awaitable[bool]] | None = None,
 ) -> AsyncIterator[str]:
-    """Stream one reply, moving down ``fallback_aliases`` until a model answers.
-
-    ``attempts`` records each model tried: which failed (before its text, or partway) and
+    """Stream one reply, moving down ``fallback_aliases`` until a model answers. ``attempts``
+    records each model tried: which failed (before its text, or partway) and
     how fast it started. ``on_thinking`` runs when one reasons before its text; ``may_try``
     is asked before each but the last (False passes it by). ``tools`` go to a model that
     takes them, its calls land on ``tool_calls`` (a call answers too), and it must call
-    ``require_tool`` when one is named. ``stem``: a STEM reply (``provider_call.STEM_HOSTS``).
+    ``require_tool`` when one is named. ``stem``: a STEM reply (``provider_call.STEM_HOSTS``),
+    whose cheapest hosts ``stem_hosts_open`` may close to a model (``_StemHosts.ask``).
     """
     if mock_llm.should_mock_llm(settings):
         logger.info("Using mock LLM stream for alias=%s", model_alias)
@@ -82,12 +83,11 @@ async def stream_chat_completion(
     aliases = [model_alias, *(fallback_aliases or [])]
     shape = prompt_shape(messages)
     last_error: ModelUnavailableError | None = None
-    plan, hosts = ThinkingPlan(settings, thinking), _StemHosts(stem)
+    plan, hosts = ThinkingPlan(settings, thinking), _StemHosts(stem, stem_hosts_open)
 
     for index, alias in enumerate(aliases):
         has_next = index < len(aliases) - 1
-        if has_next and may_try is not None and not await may_try(alias):
-            logger.info("Chat stream %s passed over: another turn is probing it", alias)
+        if await _passed_over(alias, has_next, may_try, hosts):
             continue
         lead = _BlankLead()
         # Only a kept attempt merges into `usage`; a discarded one counts as global spend.
@@ -146,6 +146,21 @@ async def stream_chat_completion(
         raise last_error
 
 
+async def _passed_over(
+    alias: str,
+    has_next: bool,
+    may_try: Callable[[str], Awaitable[bool]] | None,
+    hosts: "_StemHosts",
+) -> bool:
+    """Whether ``alias`` is passed over (another turn holds its probe); else its STEM hosts
+    are settled for this attempt, after any probe it claimed (``_StemHosts.ask``)."""
+    if has_next and may_try is not None and not await may_try(alias):
+        logger.info("Chat stream %s passed over: another turn is probing it", alias)
+        return True
+    await hosts.ask(alias)
+    return False
+
+
 class _AttemptPlan(NamedTuple):
     route: ChatModel
     attempt: StreamAttempt
@@ -181,17 +196,40 @@ class _StemHosts:
     5xx): that model is asked once more, at once, on its usual hosts. A content filter or a
     question thought on without end would fail on any host, and hands on as it always does."""
 
-    def __init__(self, stem: bool) -> None:
+    def __init__(
+        self, stem: bool, open_for: Callable[[str], Awaitable[bool]] | None = None
+    ) -> None:
         self.stem = stem
+        self.open_for = open_for
         self.given_up: set[str] = set()
+        # Models whose cheapest hosts the caller closed to this call (``ask``).
+        self.closed: set[str] = set()
         # The places in the reply's model list whose attempt failed on the STEM hosts: no try
         # of the model's usual hosts, so no use of a one-model user's one retry (``_try_again``).
         self.failed_at: set[int] = set()
 
+    async def ask(self, alias: str) -> None:
+        """Before ``alias`` is tried: on a STEM reply, a model priced on the STEM hosts asks
+        the caller whether they are open to it (they rest after failing, and a recovering
+        model's probe is answered on its usual hosts: ``stream_health.stem_hosts_gate``). No
+        other model is asked about."""
+        if not self.stem or self.open_for is None or alias in self.given_up | self.closed:
+            return
+        if not provider_call.resolve_route(alias).stem_hosts_by_price:
+            return
+        if not await self.open_for(alias):
+            self.closed.add(alias)
+
     def wanted(self, alias: str, route: ChatModel) -> bool:
         """This attempt goes to the STEM hosts: a STEM reply, on a model priced there
-        (``stem_hosts_by_price``), not yet given up. Any other runs on its usual hosts."""
-        return self.stem and route.stem_hosts_by_price and alias not in self.given_up
+        (``stem_hosts_by_price``), neither given up nor closed to this call. Any other runs on
+        its usual hosts."""
+        return (
+            self.stem
+            and route.stem_hosts_by_price
+            and alias not in self.given_up
+            and alias not in self.closed
+        )
 
     def gave_up(
         self, exc: ModelUnavailableError, aliases: list[str], index: int, route: ChatModel
@@ -265,7 +303,6 @@ def _hands_on(
     hosts (``_StemHosts``) or without its thinking, to the next model, or to itself once more
     (``_try_again``)."""
     if hosts.gave_up(exc, aliases, index, route):
-        attempt.handed_to_usual_hosts = True
         return True
     has_next = index < len(aliases) - 1
     if exc.cause == THOUGHT_OUT and plan.drop(aliases, route, last=not has_next):

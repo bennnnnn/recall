@@ -86,7 +86,8 @@ Which host answers: a reply the user watches asks for the fastest (`"sort": "lat
 except a maths, physics or chemistry reply on a model marked `stem_hosts_by_price` (DeepSeek),
 which asks for the cheapest host at fp8 or better (`provider_call.STEM_HOSTS`: `"sort":
 "price"`, `quantizations` fp8/fp16/bf16/fp32; owner, 2026-12-19: "stem slow and chat fast").
-Any other model on a STEM turn (Free's maths model, a backup) runs on its usual hosts, and a
+Any model so marked goes there on a STEM turn, as the first model or a backup; any other
+(Free's maths model, a backup not so marked) runs on its usual hosts, and a
 spoken turn (live talk) is never sent there: the call would wait in silence for its first
 sentence. Nor is a held worked reply (`ctx.worked`, below): it runs on the fastest hosts
 (owner, 2026-12-20) (`turn_lane.stem_reply`). Measured that day on three long worked answers: fastest 1–3 s whole at $0.002–0.005, cheapest
@@ -102,14 +103,16 @@ thinking ceiling. If the cheap hosts fail before any text (a 404 "No endpoints f
 none matches the filter, a 429, a stall past the first-reply cap, a timeout, a 5xx), the same
 model is asked again at once on its usual hosts (the cheap attempt gets the first-reply cap,
 the short open wait and the thinking stall and ceiling of an attempt with a model after it),
-and that failure is not counted against the model's health, which chat's routing reads, nor
-spends a one-model user's one retry (`litellm_gateway._StemHosts`,
-`StreamAttempt.handed_to_usual_hosts`). A failure after text was shown asks no other host and
-counts as any failure does. A success there leaves no health sample either: routing and a
-recovering model's breaker go by the usual hosts. Once the cheap hosts failed, the reply's
-later calls (a tool round, a repair) and, for 3 minutes, every STEM turn on that model go
-straight to its usual hosts (`stream_health.stem_hosts_gate`, Redis key
-`stem_hosts:resting:<alias>`; Redis down asks the cheap hosts as before). Probe it too after a catalog change: the
+and that failure spends no one-model user's one retry (`litellm_gateway._StemHosts`). A
+failure after text was shown asks no other host and fails the turn. No try on the cheap hosts,
+failed or answered, leaves a health sample (`StreamAttempt.model_failed`): routing and the
+breaker, which chat shares, go by the usual hosts, which that try never asked. A failure there
+(before its text or after) rests the cheap hosts instead: the reply's later calls (a tool
+round, a repair) and, for 3 minutes, every STEM turn go straight to that model's usual hosts,
+asked model by model, a backup too (`stream_health.stem_hosts_gate`, Redis key
+`stem_hosts:resting:<alias>`; Redis down asks the cheap hosts as before). A turn that holds a
+recovering model's probe tries it on its usual hosts, so the probe's sample can close or reopen
+the breaker. Probe it too after a catalog change: the
 same tiny request with `"provider": {"sort": "price", "quantizations": ["fp8", "fp16",
 "bf16", "fp32"], "data_collection": "deny"}` to DeepSeek must answer. Background calls keep
 OpenRouter's default (price-weighted) routing.

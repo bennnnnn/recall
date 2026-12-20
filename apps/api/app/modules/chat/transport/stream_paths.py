@@ -379,7 +379,7 @@ async def run_llm_token_stream(
     requested_model = ctx.model
     health = ReplyHealth()
     may_try = probe_gate(redis, settings, ctx.probe_models)
-    stem_hosts_open = stem_hosts_gate(redis, health)
+    stem_hosts_open = stem_hosts_gate(redis, health, may_try)
     spare = name_to_spare(ctx.user, ctx.user_message_content or "", ctx.recent_messages or [])
     scaffold = ReplyFilter(accum, ctx.worked, spare_name=spare)
     accum.held_for_check = ctx.worked is not None
@@ -566,7 +566,8 @@ async def _stream_round(
         tools=reply_round.tools or None,
         tool_calls=reply_round.calls,
         require_tool=reply_round.require,
-        stem=stem_reply(ctx, settings) and await hooks.stem_hosts_open(ctx.model),
+        stem=stem_reply(ctx, settings),
+        stem_hosts_open=hooks.stem_hosts_open,
     )
     guarded = until_control_run(llm_stream, ctx.user_message_content or "")
     started = len(accum.parts)

@@ -1,5 +1,6 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import fakeredis
 import pytest
 
 from app.core.config import Settings
@@ -340,9 +341,11 @@ async def test_a_stem_hosts_failure_asks_the_usual_hosts_and_leaves_the_model_he
 
 
 @pytest.mark.asyncio
-async def test_a_stem_attempt_that_failed_after_its_text_counts_against_the_model() -> None:
+async def test_a_stem_attempt_that_failed_after_its_text_rests_the_hosts_not_the_model() -> None:
     """#3147 review: text already shown asks no other hosts, so the turn failed on the cheap
-    hosts alone, and that failure is the model's (only a handed-on try is exempt)."""
+    hosts alone. Counted against the model, it opened DeepSeek's breaker for chat turns too,
+    whose usual hosts never failed, while a success there counted nothing: a try on the cheap
+    hosts tells the breaker nothing either way, and rests those hosts instead."""
     attempts: list[StreamAttempt] = []
 
     class Partway:
@@ -380,9 +383,11 @@ async def test_a_stem_attempt_that_failed_after_its_text_counts_against_the_mode
             ):
                 pass
     assert len(attempts) == 1
-    assert (attempts[0].stem_hosts, attempts[0].failed, attempts[0].model_failed) == (
+    cheap = attempts[0]
+    assert (cheap.stem_hosts, cheap.failed, cheap.model_failed, cheap.stem_hosts_failed) == (
         True,
         True,
+        False,
         True,
     )
 
@@ -566,3 +571,84 @@ def _one_chunk(text: str):
             return chunk
 
     return OneChunk()
+
+
+class _Sorted:
+    """A provider that records each request's host sort (and model) and answers "ok", or
+    fails while ``failing`` names the model and the sort."""
+
+    def __init__(self, failing: set[tuple[str, str]] | None = None) -> None:
+        self.sent: list[tuple[str, str]] = []
+        self.failing = failing or set()
+
+    async def __call__(self, **kwargs):
+        sent = (kwargs["model"], kwargs["extra_body"]["provider"]["sort"])
+        self.sent.append(sent)
+        if sent in self.failing:
+            raise _ServerDown("upstream error")
+        return _one_chunk("ok")
+
+
+async def _stem_call(provider: _Sorted, model: str, fallbacks: list[str], **hooks) -> None:
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    with patch("app.gateways.provider_call.acompletion", provider):
+        async for _token in litellm_gateway.stream_chat_completion(
+            settings=settings,
+            model_alias=model,
+            messages=[{"role": "user", "content": "Solve 2x + 5 = 17"}],
+            max_tokens=10,
+            fallback_aliases=fallbacks,
+            stem=True,
+            **hooks,
+        ):
+            pass
+
+
+@pytest.mark.asyncio
+async def test_a_stem_reply_that_claims_a_recovering_models_probe_asks_its_usual_hosts() -> None:
+    """#3147 review: a STEM turn that claimed half-open DeepSeek's probe answered on the cheap
+    hosts, which leave no sample, so the breaker stayed half-open and every turn but the next
+    STEM one passed DeepSeek over. The probe's try goes to the usual hosts the breaker reads."""
+    from app.modules.chat.transport.stream_health import ProbeGate, ReplyHealth, stem_hosts_gate
+
+    deepseek = provider_call.resolve_route("smart-chat").model
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    probes = ProbeGate(MagicMock(), settings, frozenset({"smart-chat"}))
+    health = ReplyHealth()
+    gate = stem_hosts_gate(fakeredis.aioredis.FakeRedis(), health, probes)
+    provider = _Sorted()
+    with patch("app.services.model_health.claim_probe", AsyncMock(return_value=True)):
+        await _stem_call(
+            provider,
+            "smart-chat",
+            ["free-chat"],
+            may_try=probes,
+            stem_hosts_open=gate,
+            attempts=health.attempts,
+        )
+    assert provider.sent == [(deepseek, "latency")]
+    assert [(a.alias, a.stem_hosts) for a in health.attempts] == [("smart-chat", False)]
+
+
+@pytest.mark.asyncio
+async def test_a_resting_backup_skips_its_stem_hosts_whatever_model_leads() -> None:
+    """#3147 review: the rest was read for the turn's first model only, so DeepSeek as a
+    backup still went to its resting cheap hosts and waited out the cap there again. Each
+    model priced on them is asked about; a model that is not is never asked."""
+    from app.modules.chat.transport.stream_health import ReplyHealth, stem_hosts_gate
+
+    deepseek = provider_call.resolve_route("smart-chat").model
+    lead = provider_call.resolve_route("free-chat").model
+    redis = fakeredis.aioredis.FakeRedis()
+    await redis.set("stem_hosts:resting:smart-chat", "1")
+    gate = stem_hosts_gate(redis, ReplyHealth())
+    asked: list[str] = []
+
+    async def open_for(alias: str) -> bool:
+        asked.append(alias)
+        return await gate(alias)
+
+    provider = _Sorted(failing={(lead, "latency")})
+    await _stem_call(provider, "free-chat", ["smart-chat"], stem_hosts_open=open_for)
+    assert provider.sent == [(lead, "latency"), (deepseek, "latency")]
+    assert asked == ["smart-chat"]

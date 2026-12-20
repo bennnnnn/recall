@@ -365,6 +365,37 @@ def test_a_model_the_user_named_runs_without_a_probe() -> None:
     assert named.probe_models == {"hy4-flash"}
 
 
+@pytest.mark.parametrize("cause", ["timeout", "server", "request"])
+@pytest.mark.asyncio
+async def test_a_failure_on_the_stem_hosts_rests_them_and_leaves_no_sample(cause: str) -> None:
+    """#3147 review: a cheap host that dropped a reply after its text was a failure sample in
+    DeepSeek's breaker, which chat shares, while each success there counted nothing: enough
+    STEM traffic opened the breaker though the usual hosts never failed. Neither counts; the
+    failure rests the cheap hosts."""
+    from app.modules.chat.transport.stream_health import ReplyHealth
+
+    cheap = StreamAttempt("smart-chat", stem_hosts=True, first_delta_ms=200)
+    cheap.end(failed=True, cause=cause)
+    assert health_samples([cheap], _end(model="smart-chat", failed=True)) == []
+    redis = fakeredis.aioredis.FakeRedis()
+    health = ReplyHealth()
+    health.attempts.append(cheap)
+    await health.record(redis, "smart-chat", stopped=False)
+    assert await redis.exists("stem_hosts:resting:smart-chat")
+
+
+@pytest.mark.asyncio
+async def test_a_probe_this_turn_holds_closes_the_stem_hosts_to_it() -> None:
+    from app.modules.chat.transport.stream_health import ProbeGate, ReplyHealth, stem_hosts_gate
+
+    probes = ProbeGate(redis_mock(), Settings(), frozenset({"smart-chat"}))
+    gate = stem_hosts_gate(fakeredis.aioredis.FakeRedis(), ReplyHealth(), probes)
+    assert await gate("smart-chat") is True
+    with patch.object(model_health, "claim_probe", AsyncMock(return_value=True)):
+        assert await probes("smart-chat") is True
+    assert await gate("smart-chat") is False
+
+
 def test_a_success_on_the_stem_hosts_leaves_no_sample() -> None:
     """#3147 review: a STEM turn that claimed a half-open model's probe and answered on the
     cheap hosts closed its breaker, though the usual hosts chat uses were never asked."""
@@ -389,10 +420,11 @@ async def test_a_failed_stem_pool_rests_for_this_reply_and_later_turns() -> None
     health = ReplyHealth()
     gate = stem_hosts_gate(redis, health)
     assert await gate("smart-chat") is True
-    failed = StreamAttempt("smart-chat", stem_hosts=True, handed_to_usual_hosts=True)
+    failed = StreamAttempt("smart-chat", stem_hosts=True)
     failed.end(failed=True, cause="timeout")
     health.attempts.append(failed)
     assert await gate("smart-chat") is False  # this reply's next call
+    assert await gate("qwen-4") is True  # another model's pool did not fail
     await health.record(redis, "smart-chat", stopped=False)
     ttl = await redis.ttl("stem_hosts:resting:smart-chat")
     assert 0 < ttl <= STEM_HOSTS_REST_SECONDS
