@@ -272,7 +272,7 @@ export const MessageBubble = React.memo(function MessageBubble({
         </View>
       )}
 
-      {showActionSlot && actionsReady && !imageGenFailure ? (
+      {showActionSlot && actionsReady && !imageGenFailure && !message.pendingSaveId ? (
         <View style={b.actionRowSlot}>
           <AssistantActions
             messageId={message.id}

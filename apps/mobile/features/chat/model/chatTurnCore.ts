@@ -39,8 +39,12 @@ export type ChatTurnState = {
   attempt: number;
   /** The send in flight until the server answers it. */
   pending: PendingSend | null;
+  /** Survives the first token, until this turn settles. */
+  clientMessageId?: string;
   /** Sends the server never saved, per chat, kept until retried or stopped. */
   rejected: ReadonlyMap<string, readonly RejectedSend[]>;
+  /** Still awaiting proof of delivery after the foreground wait ended. */
+  checking: ReadonlyMap<string, PendingSend>;
   /** The reply streamed so far, and the streaming bubble's draft. */
   buffer: string;
   draft: StreamingDraft | null;
@@ -92,7 +96,7 @@ export type ChatTurnEvent =
   /** A reply past `stream_end` whose `done` never came (its connection gone quiet). */
   | { type: "unconfirmed_reply" }
   /** A page just read ends on the user's `messageId`, sent moments ago: its reply may still be coming. */
-  | { type: "follow_opened_turn"; messageId: string }
+  | { type: "follow_opened_turn"; messageId: string; clientMessageId?: string }
   | { type: "send_dispatched"; retrying?: RejectedSend }
   | { type: "fallback_armed"; fallback: AuthFallback }
   | { type: "regenerate_ui"; messages: Message[] }
@@ -105,6 +109,10 @@ export type ChatTurnEvent =
   | { type: "send_failed"; error: unknown; ttftTurnId: string | null }
   | { type: "regenerate_failed"; error?: unknown }
   | { type: "dropped_turn"; follow: DroppedTurnFollow; result: DroppedTurnResult }
+  | { type: "restore_outgoing"; id: string; text: string }
+  | { type: "delivery_timeout"; id: string }
+  | { type: "commit_confirmed" }
+  | { type: "confirmed"; ids: ReadonlySet<string> }
   | { type: "rejected_draft_restored" }
   /** The chat was deleted: its unsent sends went back to New chat's composer. */
   | { type: "rejected_dropped"; chatId: string }
@@ -168,7 +176,7 @@ export type Out = ChatTurnCommand[];
 export function initialChatTurnState(chatId: string | null, session: number): ChatTurnState {
   return {
     chatId, session, heldEdits: new Map(), phase: "idle", sendingMessageId: null, attempt: 0, pending: null,
-    rejected: new Map(),
+    rejected: new Map(), checking: new Map(),
     buffer: "", draft: null, retracted: "", stoppedStreamedId: null, regenerating: false, regenerateBackup: null,
     ttftTurnId: null, firstReply: false, authFallback: null, earlyDots: null, unanswered: new Set(), openedFollow: false,
   };

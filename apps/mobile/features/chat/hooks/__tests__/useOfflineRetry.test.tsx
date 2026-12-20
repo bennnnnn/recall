@@ -3,15 +3,21 @@ import { AccessibilityInfo, Platform } from "react-native";
 import { act, renderHook } from "@testing-library/react-native";
 
 import { AccountSessionContext } from "@/contexts/accountSession";
-import { ComposerDraftProvider } from "@/features/chat/context/ComposerDraftContext";
+import type { Outgoing } from "@/features/chat/model/composerDraftFile";
+import { ComposerDraftProvider, useComposerDraftApi } from "@/features/chat/context/ComposerDraftContext";
 import { useOfflineRetry, useSendWaiting, type OfflineQueued } from "@/features/chat/hooks/useOfflineRetry";
 import type { ConnectivityStatus } from "@/lib/network/probe";
 
 // The account's drafts file, in memory (thread key -> text), for the words kept on disk.
+let mockOutgoing: Outgoing[] = [];
 const mockStoredDrafts = new Map<string, string>();
 jest.mock("@/features/chat/model/composerDraftFile", () => ({
-  readComposerDrafts: jest.fn(async () => new Map(mockStoredDrafts)),
-  writeComposerDrafts: jest.fn(async (_owner: string, drafts: Map<string, string>) => {
+  readComposerDrafts: jest.fn(async (_owner, restore) => {
+    mockOutgoing.forEach(restore);
+    return new Map(mockStoredDrafts);
+  }),
+  writeComposerDrafts: jest.fn(async (_owner: string, drafts: Map<string, string>, outgoing: Outgoing[]) => {
+    mockOutgoing = outgoing;
     mockStoredDrafts.clear();
     drafts.forEach((text, key) => { if (text.trim()) mockStoredDrafts.set(key, text); });
   }),
@@ -175,7 +181,7 @@ describe("a message sent offline", () => {
   function queued(
     send: (text: string, onBusy: () => void) => Promise<unknown>, text = "Hi",
   ): OfflineQueued & { restore: jest.Mock; send: jest.Mock } {
-    return { text, threadKey: "chat-1", send: jest.fn(async (line: string, onBusy: () => void) => { await send(line, onBusy); }), restore: jest.fn() };
+    return { id: text, text, threadKey: "chat-1", send: jest.fn(async (line: string, onBusy: () => void) => { await send(line, onBusy); }), restore: jest.fn() };
   }
 
   async function withSender(ready = true) {
@@ -336,6 +342,19 @@ describe("a message sent offline", () => {
     expect(message.send).not.toHaveBeenCalled();
   });
 
+  it("returns the waiting text on Cancel and never sends it when the link comes back", async () => {
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    const hook = await withSender();
+    const message = queued(async () => true);
+    await act(async () => { hook.result.current.queueOfflineSend(message); });
+    await act(async () => { hook.result.current.offlineFoot?.onCancel?.(); });
+    expect(message.restore).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.offlineFoot).toBeNull();
+    goOnline();
+    await hook.rerender({ chatId: "chat-1", ready: true });
+    expect(message.send).not.toHaveBeenCalled();
+  });
+
   it("checks the connection again on Retry", async () => {
     mockNetwork.recheck.mockResolvedValue("no_internet");
     const hook = await withSender();
@@ -449,32 +468,47 @@ describe("words waiting to send, on disk", () => {
   }
   const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
-  beforeEach(() => mockStoredDrafts.clear());
+  beforeEach(() => { mockStoredDrafts.clear(); mockOutgoing = []; });
 
-  it("keeps them in their chat's saved draft until they are sent", async () => {
+  it("keeps the offline copy through dispatch and restart until the server confirms delivery", async () => {
     mockNetwork.recheck.mockResolvedValue("no_internet");
     const hook = await renderHook(
       ({ ready }: { ready: boolean }) => {
         const offline = useOfflineRetry("chat-1");
         useSendWaiting({ ...offline, isOffline: mockNetwork.isOffline, ready });
-        return offline;
+        return { ...offline, drafts: useComposerDraftApi() };
       },
       { initialProps: { ready: true }, wrapper: Account },
     );
     await settle();
     const send = jest.fn(async () => {});
     await act(async () => {
-      hook.result.current.queueOfflineSend({ text: "Plan a weekend in Rome", threadKey: "new", send, restore: jest.fn() });
+      hook.result.current.queueOfflineSend({ id: "queued", text: "Plan a weekend in Rome", threadKey: "new", send, restore: jest.fn() });
     });
     await settle();
-    expect(mockStoredDrafts.get("new")).toBe("Plan a weekend in Rome");
+    expect(mockOutgoing[0]?.text).toBe("Plan a weekend in Rome");
 
     mockNetwork.isOffline = false;
     mockNetwork.status = "online";
     await act(async () => hook.rerender({ ready: true }));
     await settle();
     expect(send).toHaveBeenCalledTimes(1);
-    expect(mockStoredDrafts.has("new")).toBe(false);
+    expect(mockOutgoing[0]?.text).toBe("Plan a weekend in Rome");
+    const sent = { ...mockOutgoing[0], key: "chat-1", dispatched: true };
+    await act(async () => {
+      hook.result.current.drafts.setInput("Next question");
+      hook.result.current.drafts.remember(sent);
+    });
+    await hook.unmount();
+    await settle();
+    const reopened = await renderHook(() => useComposerDraftApi(), { wrapper: Account });
+    await settle();
+    expect(reopened.result.current.restored).toEqual([sent]);
+    expect(reopened.result.current.inputRef.current).toBe("Next question");
+    await act(async () => reopened.result.current.release(sent.id));
+    await settle();
+    expect(mockOutgoing).toEqual([]);
+    expect(mockStoredDrafts.get("new")).toBe("Next question");
   });
 
   // The draft api changes once the file is read: no new message, and no chat left.
@@ -483,7 +517,7 @@ describe("words waiting to send, on disk", () => {
     const hook = await renderHook(() => useOfflineRetry("chat-1"), { wrapper: Account });
     const restore = jest.fn();
     await act(async () => {
-      hook.result.current.queueOfflineSend({ text: "Hi", threadKey: "new", send: jest.fn(async () => {}), restore });
+      hook.result.current.queueOfflineSend({ id: "queued", text: "Hi", threadKey: "new", send: jest.fn(async () => {}), restore });
     });
     await settle();
     expect(restore).not.toHaveBeenCalled();

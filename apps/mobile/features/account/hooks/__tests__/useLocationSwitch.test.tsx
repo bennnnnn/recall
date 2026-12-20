@@ -6,6 +6,7 @@ const mockSave = jest.fn();
 const mockGeo = jest.fn();
 const mockOfferSettings = jest.fn();
 const mockReportError = jest.fn();
+const mockAlert = jest.fn();
 let mockCurrent = true;
 
 jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { location_enabled: false } }) }));
@@ -20,7 +21,7 @@ jest.mock("@/lib/reportRecoverableError", () => ({
   reportRecoverableError: (...args: unknown[]) => mockReportError(...args),
 }));
 jest.mock("@/ui/overlay/dialogs", () => ({
-  alertDialog: jest.fn(),
+  alertDialog: (...args: unknown[]) => mockAlert(...args),
   offerSettings: (...args: unknown[]) => mockOfferSettings(...args),
 }));
 
@@ -47,6 +48,7 @@ it("says nothing after a no on the phone's own prompt", async () => {
   const hook = await turnOn({ status: "denied" });
   expect(mockOfferSettings).not.toHaveBeenCalled();
   expect(mockReportError).not.toHaveBeenCalled();
+  expect(mockAlert).not.toHaveBeenCalled();
   expect(hook.current.on).toBe(false);
 });
 

@@ -38,6 +38,7 @@ from app.modules.chat.client_message import (
 )
 from app.modules.chat.title_event import announce_title, title_event
 from app.modules.chat.turn_outcome import TurnOutcome
+from app.modules.conversation.service import current_turn_identity
 from app.tests.fakes import redis_mock
 from app.tests.modules.chat.chat_test_support import signed_in, ws_streams
 
@@ -230,8 +231,12 @@ async def test_claim_settle_after_waits_for_the_turn(fake_redis) -> None:
 _turns: list[str] = []
 
 
+_identities: list[tuple[UUID, UUID, UUID] | None] = []
+
+
 async def _counted_turn(*args: Any, outcome: TurnOutcome, content: str, **kwargs: Any):
     _turns.append(content)
+    _identities.append(current_turn_identity())
     if content == "over quota":
         raise QuotaExceededError("Daily limit reached.")
     if content == "slow":
@@ -248,6 +253,7 @@ async def _counted_turn(*args: Any, outcome: TurnOutcome, content: str, **kwargs
 @pytest.fixture(autouse=True)
 def _no_turns_yet():
     _turns.clear()
+    _identities.clear()
 
 
 def _socket_client(user_id: UUID, redis: Any) -> tuple[TestClient, ExitStack]:
@@ -342,6 +348,7 @@ def test_ws_resent_message_is_followed_not_run_twice() -> None:
             resend.send_json({"type": "message", "content": "next", "client_message_id": None})
             assert [resend.receive_json()["type"] for _ in range(4)] == _TURN
     assert _turns == ["hi", "next"]
+    assert _identities == [(user_id, chat_id, UUID(name)), None]
 
 
 def test_ws_refused_message_frees_its_name_for_the_resend() -> None:

@@ -307,3 +307,14 @@ describe("a stream's idle deadline (NET-17)", () => {
     await expect(outcome).resolves.toMatchObject({ name: "AbortError" });
   });
 });
+
+it("ignores a reader failure after done", async () => {
+  const bytes = new TextEncoder().encode('data: {"type":"done","message_id":"saved"}\n\n');
+  const read = jest.fn()
+    .mockResolvedValueOnce({ done: false, value: bytes })
+    .mockRejectedValueOnce(new Error("network lost"));
+  (requestSse as jest.Mock).mockResolvedValueOnce({ ok: true, body: { getReader: () => ({ releaseLock: jest.fn(), read }) } });
+  const onEvent = jest.fn();
+  await expect(streamChatMessageSse({ token: "tok", chatId: "chat-1", content: "hi", onEvent })).resolves.toBeUndefined();
+  expect(onEvent).toHaveBeenCalledWith({ type: "done", message_id: "saved" });
+});

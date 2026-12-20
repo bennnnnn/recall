@@ -165,11 +165,10 @@ describe("follow_opened_turn", () => {
   });
 
   it("reads the question on screen as the one awaited, so its reply counts as answered", () => {
-    // Every server row on screen is known, but the awaited question is taken back out of that set.
+    // Only the exact question on screen can be followed.
     const known = knownServerIds([...earlier, question]);
     expect(droppedTurnState([...earlier, question, msg(id(4), "assistant")], known)).toBe("missing");
-    known.delete(id(3));
-    expect(droppedTurnState([...earlier, question, msg(id(4), "assistant")], known)).toBe("answered");
-    expect(droppedTurnState([...earlier, question], known)).toBe("saved");
+    expect(droppedTurnState([...earlier, question, msg(id(4), "assistant")], known, question.id)).toBe("answered");
+    expect(droppedTurnState([...earlier, question], known, question.id)).toBe("saved");
   });
 });

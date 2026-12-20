@@ -33,14 +33,9 @@ export const DROPPED_TURN_POLLS = 6;
  * the network audit: the six polls ran out at about 40 s; fifteen once lasted about 80 s).
  */
 const REFUSED_POLLS_MAX = 15;
-/** A dropped SSE stream: the server stopped the turn and saved what it had at once. */
-export const SSE_DROPPED_TURN_POLLS = 3;
-/**
- * A resend the server answered `duplicate`: the turn it already took exists
- * and may be long (reasoning, tools, a picture), so it is followed for about
- * five minutes, polled less often as it goes (`duplicateTurnPollMs`).
- */
-export const DUPLICATE_TURN_POLLS = 24;
+/** One foreground budget for every transport. A slow turn can settle in the background. */
+export const SSE_DROPPED_TURN_POLLS = DROPPED_TURN_POLLS;
+export const DUPLICATE_TURN_POLLS = DROPPED_TURN_POLLS;
 const DUPLICATE_TURN_POLL_MAX_MS = 15_000;
 
 /**
@@ -58,8 +53,8 @@ export function duplicateTurnPollMs(poll: number): number {
  * saved within this long, and its reply is followed as a dropped turn's is.
  */
 export const OPENED_TURN_RECENT_MS = 2 * 60_000;
-/** About a minute of polls (`duplicateTurnPollMs`: 2 s, growing to 15 s); then the thread stays as it is. */
-export const OPENED_TURN_POLLS = 8;
+/** A reopened turn has the same foreground deadline. */
+export const OPENED_TURN_POLLS = DROPPED_TURN_POLLS;
 
 const SERVER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -79,12 +74,37 @@ export function awaitedReplyOf(messages: readonly Message[], now: number): strin
 }
 
 /** answered: the reply is saved. saved: the message is, its reply not yet. missing: neither. */
-type DroppedTurnState = "answered" | "saved" | "missing";
+type DroppedTurnState = "answered" | "saved" | "missing" | "processing";
+type TurnStatus = Awaited<ReturnType<typeof import("@/lib/api").api.turnStatus>>;
+
+/** A status response may finish only the named turn, even if the thread changed meanwhile. */
+export function matchedTurn(status: TurnStatus, clientId: string): Message[] | null {
+  const user = status.messages.find((row) => row.role === "user" && row.client_message_id === clientId);
+  const reply = status.messages.find((row) => row.role === "assistant" && row.client_message_id === clientId);
+  return user && reply ? [user, reply] : null;
+}
+
+/** Replace just the two local rows. Later turns and previously loaded pages stay in place. */
+export function mergeSavedTurn(previous: Message[], rows: Message[], streaming: boolean): Message[] {
+  const [user, reply] = rows;
+  const id = user.client_message_id;
+  const belongs = (row: Message) => row.client_message_id === id || row.id === user.id || row.id === reply.id;
+  const index = previous.findIndex(belongs);
+  if (index < 0) return previous;
+  const old = previous.filter(belongs);
+  const saved = mergeLocalAttachmentUris(old, rows).map((row) => {
+    const prior = old.find((item) => item.role === row.role);
+    return prior ? { ...row, renderKey: prior.renderKey ?? prior.id } : row;
+  });
+  const rest = previous.slice(index).filter((row) => !belongs(row) && !(streaming && row.id === "streaming"));
+  return [...previous.slice(0, index), ...saved, ...rest];
+}
 
 export type DroppedTurnResult = {
   /** "unknown" when no reload succeeded. */
   state: DroppedTurnState | "unknown";
   page: Message[] | null;
+  questionSaved?: boolean;
 };
 
 /** The server rows the phone shows already: everything from before the dropped turn. */
@@ -93,11 +113,14 @@ export function knownServerIds(messages: Message[]): Set<string> {
 }
 
 /** Where the dropped turn stands in the chat's newest page. */
-export function droppedTurnState(page: Message[], known: ReadonlySet<string>): DroppedTurnState {
-  const userIndex = page.findLastIndex((m) => m.role === "user" && !known.has(m.id));
-  if (userIndex < 0) return "missing";
-  const isNewReply = (m: Message) => m.role === "assistant" && !known.has(m.id);
-  return page.slice(userIndex + 1).some(isNewReply) ? "answered" : "saved";
+export function droppedTurnState(page: Message[], known: ReadonlySet<string>, awaiting?: string): DroppedTurnState {
+  if (awaiting) {
+    const index = page.findIndex((m) => m.id === awaiting && m.role === "user");
+    if (index < 0) return "missing";
+    const next = page[index + 1];
+    return next?.role === "assistant" && !next.client_message_id && !known.has(next.id) ? "answered" : "saved";
+  }
+  return "missing";
 }
 
 /**
@@ -106,6 +129,9 @@ export function droppedTurnState(page: Message[], known: ReadonlySet<string>): D
  * row), which the server has not seen yet.
  */
 export function mergeReconciledPage(previous: Message[], page: Message[]): Message[] {
+  if (page.length === 2 && page[0].client_message_id && page[0].client_message_id === page[1].client_message_id) {
+    return mergeSavedTurn(previous, page, true);
+  }
   const pageIds = new Set(page.map((message) => message.id));
   const firstShared = previous.findIndex((message) => pageIds.has(message.id));
   const older = firstShared > 0 ? previous.slice(0, firstShared) : [];
@@ -137,6 +163,8 @@ function askedWaitMs(error: unknown, random: () => number): number {
  */
 export async function pollDroppedTurn({
   fetchPage,
+  target,
+  awaiting,
   known,
   stillWaiting,
   polls = DROPPED_TURN_POLLS,
@@ -144,6 +172,8 @@ export async function pollDroppedTurn({
   wait = sleep,
   random = Math.random,
 }: {
+  target?: { clientId: string; read: () => Promise<TurnStatus> };
+  awaiting?: string;
   fetchPage: (limit: number) => Promise<Message[]>;
   known: ReadonlySet<string>;
   stillWaiting: () => boolean;
@@ -161,12 +191,24 @@ export async function pollDroppedTurn({
     asked = 0;
     if (!stillWaiting()) return null;
     try {
+      if (target) {
+        const status = await target.read();
+        if (!stillWaiting()) return null;
+        const page = matchedTurn(status, target.clientId);
+        if (page) return { state: "answered", page };
+        const questionSaved = status.messages.some((row) => row.role === "user" && row.client_message_id === target.clientId);
+        if (questionSaved && (status.state === "failed" || status.state === "cancelled")) return { state: "saved", page: null };
+        if (questionSaved || status.state === "processing") last = { state: "processing", page: null, questionSaved };
+        else if (!last.questionSaved) last = { state: "missing", page: null };
+        continue;
+      }
       const probe = await fetchPage(DROPPED_TURN_PROBE_ROWS);
       if (!stillWaiting()) return null;
-      const state = droppedTurnState(probe, known);
+      const state = droppedTurnState(probe, known, awaiting);
       if (state === "answered") {
         const page = await fetchPage(MESSAGE_PAGE_SIZE);
         if (!stillWaiting()) return null;
+        if (awaiting && droppedTurnState(page, known, awaiting) !== "answered") continue;
         return { state, page };
       }
       last = { state, page: null };

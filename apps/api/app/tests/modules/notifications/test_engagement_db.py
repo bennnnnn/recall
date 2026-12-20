@@ -357,8 +357,10 @@ async def test_an_answer_goes_at_any_hour_and_after_another_push(db_session, fak
     assert push.entry == str(reply.id)
 
 
-async def test_a_second_answer_due_in_the_same_minute_goes_the_next_minute(db_session, fake_redis):
-    """One push a user a minute: the other answer waits a minute, never dropped."""
+async def test_a_second_answer_due_in_the_same_minute_goes_the_next_cycle(db_session, fake_redis):
+    """One push a user a cycle: the other answer stays due, never dropped. Review of #3145: it
+    was rescored a minute on, so a peer worker's cycle 55 s later (the ran marker holds 54 s)
+    passed it by and it went a cycle late."""
     user = await _user(db_session)
     _trip, first = await _chat(db_session, user, "Trip", idle=timedelta(minutes=3))
     _food, second = await _chat(db_session, user, "Groceries", idle=timedelta(minutes=3))
@@ -366,15 +368,13 @@ async def test_a_second_answer_due_in_the_same_minute_goes_the_next_minute(db_se
         await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=2))
     batch = await _answer_ready(db_session, fake_redis)
     [push] = batch.pushes
-    [(waiting, due)] = batch.deferred.items()
-    assert {push.entry, waiting} == {str(first.id), str(second.id)}
-    assert due == NOW.timestamp() + 60 - engagement.ANSWER_READY_WAIT_SECONDS
-    assert batch.settled == []
-    # What the cycle does with the batch (engagement_push_scheduler), then a minute on.
+    assert (batch.deferred, batch.settled) == ({}, [])
+    waiting = ({str(first.id), str(second.id)} - {push.entry}).pop()
+    # What the cycle does with the batch (engagement_push_scheduler), then a peer's cycle.
     assert await engagement.record_sent(db_session, [push]) == 1
     await forget_unseen_replies(fake_redis, [push.entry])
     await defer_unseen_replies(fake_redis, batch.deferred)
-    later = await _answer_ready(db_session, fake_redis, NOW + timedelta(minutes=1))
+    later = await _answer_ready(db_session, fake_redis, NOW + timedelta(seconds=55))
     [next_push] = later.pushes
     assert (next_push.entry, later.deferred, later.settled) == (waiting, {}, [])
 

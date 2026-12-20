@@ -55,6 +55,8 @@ class TurnOutcome:
     # and Regenerate only when it is. A regenerate answers a saved message.
     user_message_saved: bool = False
     # The commit ``done`` waits on, and the post-turn jobs that follow it.
+    # Also retained after the transport consumes its wait handle, for claim settlement.
+    save_task: asyncio.Task[None] | None = None
     finalize_db_task: asyncio.Task[None] | None = None
     finalize_task: asyncio.Task[None] | None = None
     # The follow-up questions, sent after ``done``.

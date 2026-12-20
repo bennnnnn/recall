@@ -129,7 +129,7 @@ export function useChatSend({
   const { newMessageCountRef } = scroll;
 
   const {
-    setInput,
+    setInput, release,
     inputRef,
     switchThread,
     adoptComposerThread,
@@ -246,18 +246,18 @@ export function useChatSend({
   const restoreComposerDraft = useCallback((recovered: ComposerSendDraft): boolean => {
     if (session !== getSessionGeneration() || !owns() ||
         getThreadKey() !== composerThread || sendInFlightRef.current || streaming || attachPickInFlightRef.current) return false;
-    // A recovery action must never displace text or a file typed while the
-    // rejected send was in flight. The caller keeps its queue until accepted.
+    // Keep the queued send until the composer can take it without displacing newer work.
     if (inputRef.current.length > 0 || pendingAttachmentRef.current) {
       feedback?.error(t("chat.restore_draft_blocked"));
       return false;
     }
     setInput(recovered.text);
+    if (recovered.offlineId) release(recovered.offlineId, true);
     setPendingAttachment(recovered.attachment);
     return true;
   }, [
     session, owns, getThreadKey, composerThread, streaming, inputRef, pendingAttachmentRef, feedback, t,
-    setInput, setPendingAttachment, attachPickInFlightRef,
+    setInput, release, setPendingAttachment, attachPickInFlightRef,
   ]);
 
   const stashComposerDraft = useStashComposerDraft(stashFailedDraftForThread, stashAttachmentForThread, getThreadKey);

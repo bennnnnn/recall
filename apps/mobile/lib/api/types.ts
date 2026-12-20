@@ -22,6 +22,9 @@ export type MessagePage = ApiMessagePage<Message>;
 
 /** The API message plus this device's rendering and optimistic state. */
 export type Message = ApiMessage & {
+  /** The commit is still pending. Only an exact server match may replace this row. */
+  pendingSaveId?: string;
+  saveUnconfirmed?: boolean;
   local_image_uri?: string | null;
   local_file_uri?: string | null;
   local_file_name?: string | null;

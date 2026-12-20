@@ -26,6 +26,7 @@ from app.models.schemas import (
     PinUpdate,
     UsageOut,
 )
+from app.models.schemas.chats import TurnStatusOut
 from app.models.schemas.page import Page
 from app.modules.chat import service as chats_service
 
@@ -190,6 +191,17 @@ async def get_chat(
         return await chats_service.get_chat_awaiting_title(session, redis, user, chat_id)
     chat = await chats_service.get_chat(session, user, chat_id)
     return ChatOut.model_validate(chat)
+
+
+@router.get("/{chat_id}/turns/{client_message_id}")
+async def turn_status(
+    chat_id: UUID,
+    client_message_id: UUID,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
+) -> TurnStatusOut:
+    return await chats_service.turn_status(session, redis, user, chat_id, client_message_id)
 
 
 @router.get("/{chat_id}/messages", response_model=MessagePageOut)

@@ -48,7 +48,8 @@ FIRST_PUSH_HOUR = 10
 LAST_PUSH_HOUR = 20
 # Two nudges in any seven days: the one before the last is a week old.
 NUDGE_WEEK = timedelta(days=7)
-# Pushes in a row with no turn after them, past which none goes until the next turn.
+# Nudges in a row with no turn after them, past which no nudge goes until the next turn
+# (an answer-ready push neither counts toward it nor is held by it).
 UNANSWERED_STOP = 3
 
 

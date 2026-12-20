@@ -792,7 +792,7 @@ record in each questionnaire (owner submits; change this list if an answer chang
 | Parental controls | No | The app has none |
 | Age assurance | No | Age is not verified; the Terms set 13+ |
 | Unrestricted web access | No | Links open in the browser outside the app; the HTML preview is sandboxed and loads no site of the user's choosing |
-| User-generated content shared with others | No | Chats are private; Share sends the user's own copy through the OS share sheet |
+| User-generated content shared with others | Yes | Share makes a public link to a copy of the chat (`modules/sharing/`) that anyone holding it can read. An app user reports a link through Help (the support email), and the owner deletes it with the [local admin](#local-admin), as its sharer's own delete does. The public page (`GET /s/{id}`) has no report path, by the owner's choice (2026-12-20): it is there to spread the app; `SHARE_LINKS_ENABLED=false` turns every link off |
 | Messaging and chat with other people | No | The user chats with an AI only |
 | Advertising | No | |
 | Gambling (simulated or real), contests | No | |
@@ -1061,6 +1061,8 @@ host needs (`/s/*`, `/s/assets/*`, `/.well-known/apple-app-site-association`,
       page, with Get Raylem), and paste one in Messages and WhatsApp (the preview card).
 - [ ] `SHARE_LINKS_ENABLED=false` is the kill switch: every sharing route answers 404 and
       existing links show the "not available" page.
+- A reported link (it comes through Help, the support email): open it in the
+  [local admin](#local-admin) by its URL and delete it there.
 
 ---
 
@@ -1331,7 +1333,7 @@ is on the Redis counter only too. `usage_daily.est_cost_usd` accumulates `turn_c
 calls alone, the side calls' share (`stream_usage.SIDE_COST`) taken out: one model's.
 `context_cache_eval logs` prints the ratio of `reply_cost_usd` to `reply_catalog_cost_usd`
 per model on turns whose reply read nothing from the cache and wrote nothing to it and whose
-every call reported its cost, so a catalog price that drifted shows, never blended with a
+reply's every call reported its cost, so a catalog price that drifted shows, never blended with a
 side call's model (a line from before these fields gives no ratio). It also reads the `call_cache` line each structured
 side call logs (`charge_response`: structured and tool-selection calls, lesson cards among them; its
 input and what it read from or wrote to the cache) into a second table, each model's own
@@ -1344,42 +1346,78 @@ row held its chat replies at the catalog's price; from it, the whole turn (the r
 readers, searches and OCR beside the reply) at what the providers reported charging. The
 daily spend query below steps up on that date: compare days on one side of it only.
 
-**Spend for one user in the current UTC month:**
-
-```sql
-SELECT
-  user_id,
-  SUM(est_cost_usd) AS est_cost_usd,
-  SUM(input_tokens + output_tokens) AS weighted_tokens
-FROM usage_daily
-WHERE user_id = :user_id
-  AND date >= date_trunc('month', timezone('UTC', now()))::date
-GROUP BY user_id;
-```
-
-**Top spenders yesterday (UTC):**
-
-```sql
-SELECT user_id, est_cost_usd, input_tokens, output_tokens
-FROM usage_daily
-WHERE date = (timezone('UTC', now())::date - 1)
-ORDER BY est_cost_usd DESC
-LIMIT 50;
-```
-
-**Daily platform spend (last 14 days):**
-
-```sql
-SELECT date, SUM(est_cost_usd) AS est_cost_usd
-FROM usage_daily
-WHERE date >= (timezone('UTC', now())::date - 14)
-GROUP BY date
-ORDER BY date;
-```
+The queries themselves (spend for one user this month, the top spenders over a span of
+days, daily platform spend, and the admin's other counts) live in one place,
+`apps/api/app/modules/admin_console/queries.py`, and the [local admin](#local-admin) runs them.
 
 Note: `input_tokens` / `output_tokens` on `usage_daily` are **quota-weighted**;
 `est_cost_usd` is independent of the quota multiplier. Compare log lines
 (`turn_cost`) to catalog prices when validating the 3.5× R1 weight.
+
+---
+
+## Local admin
+
+A read-only dashboard on the owner's Mac (`apps/api/app/modules/admin_console/`), never in the
+app and never hosted: the last 14 days' sign-ups, active users, messages sent and chat cost,
+the top 10 spenders today and over the 14 days, Pro accounts and trials as the database holds
+them, failed background jobs, and an account by email or id (plan, created, last message,
+today's messages and cost, this month's cost, its shared links). It shows no message text: of
+what users wrote, only a shared link's title.
+
+```bash
+ADMIN_DATABASE_URL='postgresql://raylem_admin_read:<password>@<host>/<database>?sslmode=require' \
+  ./scripts/dev.sh admin          # http://127.0.0.1:8077
+```
+
+It listens on `127.0.0.1` only and refuses any other `--host`; it answers only a browser that
+calls it `127.0.0.1` or `localhost`, and reads every page in a read-only transaction, whatever
+the URL's role could do. The variables come from the environment, not `.env`: each run names its
+database. The development database works too:
+`ADMIN_DATABASE_URL="$(grep ^DATABASE_URL= apps/api/.env | cut -d= -f2-)" ./scripts/dev.sh admin`.
+
+- `ADMIN_REDIS_URL` (optional): the jobs Redis (`REDIS_URL`), which the admin only reads
+  (`XREVRANGE` of the dead letters). Failed jobs show as their type, time and exception, never
+  their payload, which holds chat text. Replay them with
+  `scripts/replay_dlq.py`.
+- `ADMIN_WRITE_DATABASE_URL` (optional): turns on the one write, deleting a shared link
+  someone reported. Without it the link page shows no Delete. The delete is sharing's own
+  (`sharing.service.delete_share`): the link's page and copy go, as when its sharer deletes it.
+  Set it only for the run that deletes.
+
+**The roles (owner, once, on the production branch).** In the Neon SQL Editor, as the
+database's owner role (the one `DATABASE_URL` names), with `<database>` the name at the end of
+`DATABASE_URL`. Neon refuses a weak password: use a long random one (`openssl rand -hex 24`: hex, so the URL needs no escaping).
+Each role reads only the columns the admin uses (`queries.py`, `links.py`, and the account
+page's shared links through sharing's own `repository.list_for_user`, which
+`test_grants.py` holds to the grant below); of `messages`, the author, role and time, never
+the text.
+
+```sql
+-- Reading: ADMIN_DATABASE_URL
+CREATE ROLE raylem_admin_read WITH LOGIN PASSWORD '<password>';
+ALTER ROLE raylem_admin_read SET default_transaction_read_only = on;
+GRANT CONNECT ON DATABASE <database> TO raylem_admin_read;
+GRANT USAGE ON SCHEMA public TO raylem_admin_read;
+GRANT SELECT (id, email, plan, plan_trial, plan_period_started_at, created_at)
+  ON users TO raylem_admin_read;
+GRANT SELECT (user_id, role, created_at) ON messages TO raylem_admin_read;
+GRANT SELECT (user_id, date, input_tokens, output_tokens, est_cost_usd)
+  ON usage_daily TO raylem_admin_read;
+GRANT SELECT (id, user_id, chat_id, title, created_at) ON chat_shares TO raylem_admin_read;
+
+-- Deleting a reported link: ADMIN_WRITE_DATABASE_URL
+CREATE ROLE raylem_admin_links WITH LOGIN PASSWORD '<another password>';
+GRANT CONNECT ON DATABASE <database> TO raylem_admin_links;
+GRANT USAGE ON SCHEMA public TO raylem_admin_links;
+GRANT SELECT (id, email) ON users TO raylem_admin_links;
+GRANT SELECT (id, user_id, title, created_at), DELETE ON chat_shares TO raylem_admin_links;
+```
+
+The URL is the production branch's connection string with the role and its password in
+place of the owner's. A page that fails, with "permission denied for table" in the terminal,
+reads a column the grants above do not cover: grant that column, never the whole table. To take
+a role's access away: `ALTER ROLE raylem_admin_links NOLOGIN;`.
 
 ---
 

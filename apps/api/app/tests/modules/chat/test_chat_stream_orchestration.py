@@ -974,7 +974,8 @@ async def test_image_regen_soft_fail_keeps_prior_assistant(status_code: int):
 
 
 @pytest.mark.asyncio
-async def test_image_regen_deletes_prior_assistant_only_after_success():
+@pytest.mark.parametrize("named", [False, True])
+async def test_image_regen_deletes_prior_assistant_only_after_success(named):
     from app.modules.chat.turn_intercepts import try_image_gen_for_turn
 
     user = MagicMock()
@@ -984,7 +985,9 @@ async def test_image_regen_deletes_prior_assistant_only_after_success():
     old = MagicMock()
     old.id = old_id
     old.role = "assistant"
-    asst_msg = MagicMock()
+    name = uuid4() if named else None
+    old.client_message_id = name
+    asst_msg = MagicMock(client_message_id=None)
     asst_msg.id = uuid4()
     asst_msg.content = "[Image: /attachments/x/file]"
     asst_msg.model = "image-gen-model"
@@ -1000,7 +1003,7 @@ async def test_image_regen_deletes_prior_assistant_only_after_success():
     async def purge_attachments_for_messages(_session, _settings, message_ids):
         order.append(f"purge:{message_ids[0]}")
 
-    get_by_id = AsyncMock(return_value=old)
+    get_by_id = AsyncMock(side_effect=[old, asst_msg])
     deps = _image_gen_deps(
         session_factory=_FakeSessionCM,
         messages={"get_by_id": get_by_id, "delete_message": delete_message},
@@ -1022,7 +1025,9 @@ async def test_image_regen_deletes_prior_assistant_only_after_success():
 
     assert handled is True
     assert order == ["generate", f"purge:{old_id}", f"delete:{old_id}"]
-    get_by_id.assert_awaited_once()
+    assert get_by_id.await_count == (2 if named else 1)
+    assert old.client_message_id is None
+    assert asst_msg.client_message_id == name
 
 
 @pytest.mark.asyncio

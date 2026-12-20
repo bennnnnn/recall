@@ -30,6 +30,7 @@ from app.modules.chat.client_message import (
 )
 from app.modules.chat.transport.stream_api import _stream_tokens_sse
 from app.modules.chat.turn_outcome import TurnOutcome
+from app.modules.conversation.service import current_turn_identity
 from app.tests.fakes import make_user
 from app.tests.modules.chat.test_client_message import SlowReply
 
@@ -75,6 +76,7 @@ def _turn(
     save: str = "first",
     hold: float = 0.0,
     refuse: bool = False,
+    identity: tuple[UUID, UUID, UUID] | None = None,
 ):
     """A turn that saves its message ``first``, ``never``, or ``late``: while it
     unwinds after the client left, as the real one's user-row save can."""
@@ -82,6 +84,8 @@ def _turn(
     def factory(outcome: TurnOutcome, *_args: Any) -> AsyncIterator[str]:
         async def turn() -> AsyncIterator[str]:
             runs.append("turn")
+            if identity:
+                assert current_turn_identity() == identity
             if refuse:
                 raise QuotaExceededError("Daily limit reached.")
             if save == "first":
@@ -107,7 +111,10 @@ async def test_sse_resend_of_a_taken_message_is_followed_not_run_twice(fake_redi
 
     first = await _events(
         _stream_tokens_sse(
-            chat_id=chat_id, stream_factory=_turn(runs), request=_request(), claim_message=claim
+            chat_id=chat_id,
+            stream_factory=_turn(runs, identity=(user_id, chat_id, name)),
+            request=_request(),
+            claim_message=claim,
         )
     )
     resend = await _events(
