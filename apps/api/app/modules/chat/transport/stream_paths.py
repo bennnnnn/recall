@@ -374,8 +374,9 @@ def _reply_gates(
     """What the reply's calls ask before they try a model: its probe (``probe_gate``),
     whether its cheapest hosts may answer a STEM reply (``stem_hosts_gate``), and whether it
     is one (``stem_reply``). A model whose breaker is not closed answers on its usual hosts,
-    the ones the breaker goes by. Read once, for every call of the reply: the turn's read may
-    settle between its rounds, and a reply's hosts never change under it."""
+    the ones the breaker goes by. Whether it is STEM is read once, for every call of the
+    reply: the turn's read may settle between its rounds. The gate asks at each call, so a
+    rest another turn starts meanwhile moves the reply's next call to the usual hosts."""
     may_try = probe_gate(redis, settings, ctx.probe_models)
     recovering = ctx.half_open_models | ctx.cooling_models
     return may_try, stem_hosts_gate(redis, health, recovering), stem_reply(ctx, settings)

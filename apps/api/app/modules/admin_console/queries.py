@@ -19,7 +19,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.admin_console.paste import trimmed
+from app.modules.admin_console.paste import address_trimmed
 
 # The overview's window, today included.
 WINDOW_DAYS = 14
@@ -255,14 +255,14 @@ async def pro_accounts(session: AsyncSession, limit: int = PRO_LISTED) -> list[P
 def lookup_address(query: str) -> str:
     """The address in what was pasted: as a mail client copies it (``Bini <bini@x.com>``,
     ``<bini@x.com>``, ``mailto:bini@x.com``, quoted), from a sentence (``bini@x.com.``), or
-    bare; trimmed as the link page trims a link (``paste.trimmed``)."""
+    bare (``paste.address_trimmed``)."""
     text_ = query.strip()
     if "<" in text_ and ">" in text_.split("<", 1)[1]:
         text_ = text_.split("<", 1)[1].split(">", 1)[0]
-    text_ = trimmed(text_)
+    text_ = address_trimmed(text_)
     if text_.lower().startswith("mailto:"):
         # A mailto link's ``?subject=…``; a bare address may hold a ``?`` of its own.
-        text_ = trimmed(text_[len("mailto:") :].split("?", 1)[0])
+        text_ = address_trimmed(text_[len("mailto:") :].split("?", 1)[0])
     return text_
 
 

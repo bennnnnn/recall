@@ -150,6 +150,25 @@ def test_a_bare_address_keeps_a_question_mark_of_its_own() -> None:
     assert queries.lookup_address("what?@x.com") == "what?@x.com"
 
 
+@pytest.mark.parametrize(
+    ("pasted", "address"),
+    [
+        ("+tag@x.com", "+tag@x.com"),
+        ("<+support@example.com>", "+support@example.com"),
+        ("mailto:+support@example.com", "+support@example.com"),
+        ("~x@x.com", "~x@x.com"),
+        ("#x@x.com", "#x@x.com"),
+        ("user@[1.2.3.4]", "user@[1.2.3.4]"),
+        ("user@[1.2.3.4].", "user@[1.2.3.4]"),
+        ("bini@x.com.", "bini@x.com"),
+    ],
+)
+def test_a_pasted_address_keeps_the_marks_an_address_may_hold(pasted: str, address: str) -> None:
+    """Review of #3159: the link page's trimming took a leading ``+``, ``~`` or ``#`` and a
+    domain literal's ``]`` off an address, which then named no account or another one."""
+    assert queries.lookup_address(pasted) == address
+
+
 async def test_an_account_is_found_by_an_address_pasted_with_its_name(
     db_session: AsyncSession,
 ) -> None:

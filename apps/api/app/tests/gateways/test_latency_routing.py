@@ -1,3 +1,4 @@
+import logging
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import fakeredis
@@ -792,7 +793,9 @@ async def test_a_reply_the_filter_withheld_with_no_error_rests_no_stem_hosts() -
 
 
 @pytest.mark.asyncio
-async def test_an_empty_stream_the_filter_ended_is_billed_and_leaves_no_breaker_sample() -> None:
+async def test_an_empty_stream_the_filter_ended_is_billed_and_leaves_no_breaker_sample(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """#3147 review: on any model, an empty stream ended at the content filter took
     ``CONTENT_FILTER``, a refusal's cause, so it went unbilled though the provider ran its
     prompt. It is withheld (no breaker sample, no second call), and billed at the prompt's
@@ -805,6 +808,7 @@ async def test_an_empty_stream_the_filter_ended_is_billed_and_leaves_no_breaker_
         return _withheld()
 
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    caplog.set_level(logging.WARNING)
     with patch("app.gateways.provider_call.acompletion", completion):
         with pytest.raises(ModelUnavailableError):
             async for _token in litellm_gateway.stream_chat_completion(
@@ -821,3 +825,5 @@ async def test_an_empty_stream_the_filter_ended_is_billed_and_leaves_no_breaker_
     assert (attempt.cause, attempt.stem_hosts, attempt.model_failed) == (FILTER_ENDED, False, False)
     assert billed_tokens({}, 4000, attempt.cause) == (1000, 0)
     assert billed_tokens({}, 4000, CONTENT_FILTER) is None
+    # The logs count it as a filter, as they count a filter's error (``log_filtered``).
+    assert "provider_content_filter alias=free-chat call=stream" in caplog.text

@@ -142,13 +142,15 @@ class StemHostsGate:
     tool round or a repair, goes to the usual hosts at once), nor while they rest after failing another turn
     (``STEM_HOSTS_REST_SECONDS``). Each model is asked about on its own. Redis down asks them,
     as before. ``rest`` starts a model's rest the moment the gateway finds its cheapest hosts
-    at fault (``litellm_gateway._StemHosts``), not when the reply ends. Only a rest is kept
-    for the reply: one another turn starts while this reply runs a tool reaches its next call."""
+    at fault (``litellm_gateway._StemHosts``), not when the reply ends. Only a rest, or Redis
+    failing to say, is kept for the reply: one another turn starts while this reply runs a
+    tool reaches its next call, and a Redis that hangs costs its timeout once a model."""
 
     redis: Redis
     health: ReplyHealth
     recovering: frozenset[str] = frozenset()
     _resting: set[str] = field(default_factory=set)
+    _unread: set[str] = field(default_factory=set)
 
     async def __call__(self, alias: str) -> bool:
         if alias in self.recovering:
@@ -157,10 +159,13 @@ class StemHostsGate:
             return False
         if alias in self._resting:
             return False
+        if alias in self._unread:
+            return True
         try:
             resting = bool(await self.redis.exists(_STEM_HOSTS_RESTING.format(alias=alias)))
         except REDIS_FAILURES:
             logger.debug("STEM hosts rest not read", exc_info=True)
+            self._unread.add(alias)
             return True
         if resting:
             self._resting.add(alias)
