@@ -5,7 +5,7 @@ import pytest
 from app.core.config import Settings
 from app.gateways import litellm_gateway, provider_call, stream_signals
 from app.gateways.provider_call import ModelUnavailableError
-from app.gateways.stream_signals import StreamAttempt
+from app.gateways.stream_signals import CONTENT_FILTER, THOUGHT_OUT, StreamAttempt
 
 
 def test_latency_sensitive_openrouter_kwargs_prefer_low_ttft_provider() -> None:
@@ -339,6 +339,70 @@ async def test_a_stem_hosts_failure_asks_the_usual_hosts_and_leaves_the_model_he
 
 
 @pytest.mark.asyncio
+async def test_a_stem_attempt_that_failed_after_its_text_counts_against_the_model() -> None:
+    """#3147 review: text already shown asks no other hosts, so the turn failed on the cheap
+    hosts alone, and that failure is the model's (only a handed-on try is exempt)."""
+    attempts: list[StreamAttempt] = []
+
+    class Partway:
+        """One chunk of text, then the host fails."""
+
+        def __init__(self) -> None:
+            self.first = _one_chunk("Given: a = 2 m/s². ")
+            self.sent = False
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            if not self.sent:
+                self.sent = True
+                chunk = await self.first.__anext__()
+                chunk.choices[0].finish_reason = None
+                return chunk
+            raise _ServerDown("upstream error")
+
+    async def completion(**kwargs):
+        return Partway()
+
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    with patch("app.gateways.provider_call.acompletion", completion):
+        with pytest.raises(ModelUnavailableError):
+            async for _token in litellm_gateway.stream_chat_completion(
+                settings=settings,
+                model_alias="smart-chat",
+                messages=[{"role": "user", "content": "Solve it"}],
+                max_tokens=10,
+                fallback_aliases=[],
+                attempts=attempts,
+                stem=True,
+            ):
+                pass
+    assert len(attempts) == 1
+    assert (attempts[0].stem_hosts, attempts[0].failed, attempts[0].model_failed) == (
+        True,
+        True,
+        True,
+    )
+
+
+@pytest.mark.parametrize("cause", [CONTENT_FILTER, THOUGHT_OUT])
+def test_a_filter_or_endless_thinking_keeps_the_stem_hosts(cause: str) -> None:
+    """#3147 review: a failure any host would repeat asks no usual hosts; it hands on as any
+    failure does (``_ANY_HOST_CAUSES``)."""
+    hosts = litellm_gateway._StemHosts(True)
+    route = provider_call.resolve_route("smart-chat")
+    aliases = ["smart-chat"]
+    exc = ModelUnavailableError.for_alias("smart-chat", cause=cause)
+    assert not hosts.gave_up(exc, aliases, 0, route)
+    assert aliases == ["smart-chat"]
+    assert hosts.gave_up(
+        ModelUnavailableError.for_alias("smart-chat", cause="server"), aliases, 0, route
+    )
+    assert aliases == ["smart-chat", "smart-chat"]
+
+
+@pytest.mark.asyncio
 async def test_a_model_not_priced_on_the_stem_hosts_counts_its_failure() -> None:
     """#3147 review: Free's maths model on a STEM turn runs on its usual hosts, so its
     failure is its own and counts against its health (no ``stem_hosts`` mark)."""
@@ -373,20 +437,30 @@ async def test_a_one_model_stem_attempt_gives_way_to_its_usual_hosts() -> None:
     first-reply cap and the last model's long open wait: a stalled cheap host held the
     student about 30 s. It gives way like an attempt with a model after it."""
     gives_way: list[bool] = []
+    opens: list[bool] = []
     real_cap = stream_signals.first_reply_cap
+    real_open_wait = litellm_gateway._open_wait
 
     def cap(*args, has_next: bool, **kwargs):
         gives_way.append(has_next)
         return real_cap(*args, has_next=has_next, **kwargs)
+
+    def open_wait(settings, *, has_next: bool) -> float:
+        opens.append(has_next)
+        return real_open_wait(settings, has_next=has_next)
 
     async def completion(**kwargs):
         if kwargs["extra_body"]["provider"].get("sort") == "price":
             raise _ServerDown("upstream error")
         return _one_chunk("ok")
 
-    with patch.object(litellm_gateway, "first_reply_cap", cap):
+    with (
+        patch.object(litellm_gateway, "first_reply_cap", cap),
+        patch.object(litellm_gateway, "_open_wait", open_wait),
+    ):
         assert await _stem_reply(completion, []) == ["ok"]
     assert gives_way == [True, False]
+    assert opens == [True, False]  # the short open wait, then the last model's
 
 
 def _one_chunk(text: str):

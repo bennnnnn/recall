@@ -35,8 +35,9 @@ class StreamEnd:
 def health_samples(attempts: Sequence[StreamAttempt], end: StreamEnd) -> list[HealthSample]:
     """A failed try is its own model's failure, whatever ended the turn; the model
     that answered is a success. A try the provider refused over the request (a
-    4xx: too large, a policy) says nothing about the model, nor does a Stop:
-    neither leaves a sample.
+    4xx: too large, a policy) says nothing about the model, nor does a Stop, nor a
+    try on a STEM reply's cheapest hosts that handed on to the model's usual ones
+    (``StreamAttempt.model_failed``): none leaves a sample.
 
     A model call that reports no tries (the mock model, a test double) counts as
     one try by the turn's model.

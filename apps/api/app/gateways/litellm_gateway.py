@@ -258,6 +258,7 @@ def _hands_on(
     hosts (``_StemHosts``) or without its thinking, to the next model, or to itself once more
     (``_try_again``)."""
     if hosts.gave_up(exc, aliases, index, route):
+        attempt.handed_to_usual_hosts = True
         return True
     has_next = index < len(aliases) - 1
     if exc.cause == THOUGHT_OUT and plan.drop(aliases, route, last=not has_next):
