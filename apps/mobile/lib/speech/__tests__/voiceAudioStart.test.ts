@@ -1,6 +1,7 @@
 import { startVoiceRecording } from "@/lib/speech/voiceAudio";
 
 const mockSetAudioModeAsync = jest.fn(async (_mode: unknown) => undefined);
+const mockStop = jest.fn();
 const mockRelease = jest.fn();
 const mockPrepare = jest.fn(async (_preset: unknown) => undefined);
 const mockRecord = jest.fn();
@@ -36,6 +37,7 @@ jest.mock("expo-audio", () => ({
       };
       getStatus = () => ({ metering: mockMetering.value });
       stop = async () => {
+        mockStop();
         this.isRecording = false;
       };
       uri = "";
@@ -68,6 +70,16 @@ describe("startVoiceRecording when the mic cannot start", () => {
       allowsRecording: false,
       playsInSilentMode: true,
     });
+  });
+
+  it("releases and restores playback even after repeated native stop failures", async () => {
+    for (let i = 0; i < 10; i++) {
+      const recorder = await startVoiceRecording();
+      mockStop.mockImplementationOnce(() => { throw new Error("stop failed"); });
+      await expect(recorder?.stop()).rejects.toThrow("stop failed");
+      expect(mockRelease).toHaveBeenCalledTimes(i + 1);
+      expect(mockSetAudioModeAsync).toHaveBeenLastCalledWith(expect.objectContaining({ allowsRecording: false }));
+    }
   });
 
   it("keeps the recorder when recording starts", async () => {

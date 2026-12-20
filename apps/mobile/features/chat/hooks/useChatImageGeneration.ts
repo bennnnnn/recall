@@ -1,4 +1,5 @@
-import { useCallback } from "react";
+import { PictureScreenActive } from "@/features/images/model/pictureVisibility";
+import { useCallback, useContext } from "react";
 
 import { useImageGeneration } from "@/features/images/hooks/useImageGeneration";
 import { uploadSendAttachment } from "@/features/chat/hooks/useSendAttachment";
@@ -30,8 +31,8 @@ async function localFailure(error: unknown, t: (key: string) => string): Promise
 
 /** Image generation on the chat screen: the chat uploads its reference photo and words its failures. */
 /** A picture's reference photo: no message goes with it, so none need be left. */
-function uploadReferencePhoto(token: string, attachment: PendingAttachment) {
-  return uploadSendAttachment(token, attachment, "reference");
+function uploadReferencePhoto(token: string, attachment: PendingAttachment, signal: AbortSignal) {
+  return uploadSendAttachment(token, attachment, "reference", { signal });
 }
 
 /**
@@ -69,5 +70,6 @@ export function useChatImageGeneration({ isPaid, t, onDayRefused, ...options }: 
     },
     [isPaid, refreshUser, t, onDayRefusedRef],
   );
-  return useImageGeneration({ ...options, t, uploadReference: uploadReferencePhoto, describeFailure });
+  const focused = useContext(PictureScreenActive);
+  return useImageGeneration({ ...options, visible: focused && options.visible, t, uploadReference: uploadReferencePhoto, describeFailure });
 }

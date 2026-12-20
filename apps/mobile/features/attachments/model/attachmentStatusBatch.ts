@@ -14,6 +14,7 @@ type Waiter = { id: string; resolve: (row: AttachmentIndexRow | null) => void; r
 const GATHER_MS = 25;
 
 /** The statuses asked for in this window, by the token they go out with. */
+let session = 0;
 const queued = new Map<string, Waiter[]>();
 
 /**
@@ -28,13 +29,16 @@ export function readAttachmentStatus(token: string, attachmentId: string): Promi
     if (!waiters) {
       waiters = [];
       queued.set(token, waiters);
-      setTimeout(() => void flush(token), GATHER_MS);
+      setTimeout(() => {
+        if (queued.get(token) === waiters) void flush(token);
+      }, GATHER_MS);
     }
     waiters.push({ id: attachmentId, resolve, reject });
   });
 }
 
 async function flush(token: string): Promise<void> {
+  const owner = session;
   const waiters = queued.get(token) ?? [];
   queued.delete(token);
   // The server answers a file under its lower-case id, and leaves out an id that names no file
@@ -45,6 +49,7 @@ async function flush(token: string): Promise<void> {
     const batch = new Set(ids.slice(start, start + STATUS_BATCH_MAX));
     const asking = waiters.filter((waiter) => batch.has(idOf(waiter)));
     try {
+      if (owner !== session) throw new Error("Attachment tracking ended");
       const rows = await readBatch(token, [...batch]);
       for (const waiter of asking) waiter.resolve(rows.get(idOf(waiter)) ?? null);
     } catch (error) {
@@ -58,7 +63,11 @@ async function readBatch(token: string, ids: string[]): Promise<Map<string, Atta
   return new Map(statuses.map((row) => [row.id.toLowerCase(), row]));
 }
 
-/** Test helper: a case that ends under fake timers leaves its gather timer unrun. */
-export function forgetQueuedStatusReadsForTest(): void {
+/** Sign-out must not dispatch reads still being gathered under the outgoing token. */
+export function forgetQueuedStatusReads(): void {
+  session++;
+  for (const group of queued.values()) {
+    for (const waiter of group) waiter.reject(new Error("Attachment tracking ended"));
+  }
   queued.clear();
 }

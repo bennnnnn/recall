@@ -20,7 +20,9 @@ jest.mock("@/contexts/AuthContext", () => ({ useAuthOptional: () => null }));
 jest.mock("@/features/chat/components/MessageActions", () => {
   const { View } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
-    AssistantActions: () => <View testID="assistant-actions" />,
+    AssistantActions: ({ onRegenerate }: { onRegenerate?: () => void }) => (
+      <View testID="assistant-actions">{onRegenerate ? <View testID="regenerate" /> : null}</View>
+    ),
     UserActions: () => null,
     MESSAGE_ACTION_ROW_HEIGHT: 44,
   };
@@ -78,10 +80,11 @@ const live = {
   created_at: "2026-10-01T10:00:01Z",
 } as Message;
 
-function Rows({ messages, streaming }: { messages: Message[]; streaming: boolean }) {
+function Rows({ messages, streaming, older }: { messages: Message[]; streaming: boolean; older?: boolean }) {
   const { renderItem } = useChatMessageList({
     messages,
     streaming,
+    hasMoreNewer: older,
     finalizing: false,
     selectedModel: "free-chat",
     highlightedMessageId: null,
@@ -109,6 +112,16 @@ beforeEach(() => {
 afterEach(() => {
   publishStreamingDraft(null);
   jest.useRealTimers();
+});
+
+it("offers Regenerate and suggestions only at the actual end of the chat", async () => {
+  const messages = [user, { ...live, id: "saved", content: "Done", related_prompts: ["More?"] }];
+  const view = await render(<Rows messages={messages} streaming={false} older />);
+  expect(view.queryByTestId("regenerate")).toBeNull();
+  expect(view.queryByTestId("related-prompts")).toBeNull();
+  await view.rerender(<Rows messages={messages} streaming={false} />);
+  expect(view.getByTestId("regenerate")).toBeOnTheScreen();
+  expect(view.getByTestId("related-prompts")).toBeOnTheScreen();
 });
 
 async function streamReply() {

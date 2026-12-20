@@ -266,28 +266,26 @@ export async function startVoiceRecording(): Promise<VoiceRecorder | null> {
     }
   }, 60);
 
-  exclusiveMicStop = async () => {
+  const stopMic = async () => {
     clearInterval(tick);
     if (recorder.isRecording) {
       await recorder.stop();
     }
   };
 
+  exclusiveMicStop = stopMic;
   return {
     stop: async (options?: StopOptions) => {
-      clearInterval(tick);
-      if (exclusiveMicStop) exclusiveMicStop = null;
+      if (exclusiveMicStop === stopMic) exclusiveMicStop = null;
+      let rawUri;
       try {
-        if (recorder.isRecording) {
-          await recorder.stop();
-        }
+        await stopMic();
+        rawUri = recorder.uri;
       } finally {
+        listeners.clear();
+        releaseRecorder(recorder);
         if (!options?.keepAudioMode) await preparePlaybackAudioMode();
       }
-      const rawUri = recorder.uri;
-      // The native recorder is done with; its file is the caller's to delete
-      // (deleteVoiceRecording): expo-audio keeps every one (code-health audit LEAK-04).
-      releaseRecorder(recorder);
       if (!rawUri) return null;
       const uri = normalizeRecordingUri(rawUri);
       const size = await waitForRecordingFile(uri);

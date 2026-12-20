@@ -19,6 +19,7 @@ import {
 } from "@/features/speech/model/realtimePeer";
 import { abortError, untilAborted } from "@/lib/api/deadline";
 import { isPhysicalDevice } from "@/lib/expoRuntime";
+import { startMicMeter } from "@/features/speech/model/micMeter";
 import { meteringLevel } from "@/lib/speech/voiceAudio";
 import { sleep } from "@/lib/scheduleTimeout";
 
@@ -217,11 +218,9 @@ export async function startLiveDictation(options: {
   }
   call.connected = true;
 
-  const meter = setInterval(() => {
-    void peer.micLevel().then((level) => {
-      if (level != null && !call.closed) handlers.onLevel(dictationMeterLevel(level));
-    });
-  }, LEVEL_POLL_MS);
+  const meter = startMicMeter(LEVEL_POLL_MS, () => peer.micLevel(), () => (level) => {
+    if (level != null && !call.closed) handlers.onLevel(dictationMeterLevel(level));
+  });
   let markClosed: () => void = () => undefined;
   const closed = new Promise<void>((resolve) => {
     markClosed = resolve;

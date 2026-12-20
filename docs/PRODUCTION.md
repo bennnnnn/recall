@@ -1333,7 +1333,7 @@ is on the Redis counter only too. `usage_daily.est_cost_usd` accumulates `turn_c
 calls alone, the side calls' share (`stream_usage.SIDE_COST`) taken out: one model's.
 `context_cache_eval logs` prints the ratio of `reply_cost_usd` to `reply_catalog_cost_usd`
 per model on turns whose reply read nothing from the cache and wrote nothing to it and whose
-every call reported its cost, so a catalog price that drifted shows, never blended with a
+reply's every call reported its cost, so a catalog price that drifted shows, never blended with a
 side call's model (a line from before these fields gives no ratio). It also reads the `call_cache` line each structured
 side call logs (`charge_response`: structured and tool-selection calls, lesson cards among them; its
 input and what it read from or wrote to the cache) into a second table, each model's own

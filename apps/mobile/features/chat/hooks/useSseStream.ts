@@ -25,12 +25,15 @@ export function useSseStream(chatId: string | null, getToken: () => string | nul
   const controllerRef = useRef<AbortController | null>(null);
   const chatIdRef = useRef<string | null>(null);
   const streamIdRef = useRef<string | null>(null);
+  const detached = useRef(new WeakMap<AbortSignal, AbortController>());
+  const accepted = useRef<AbortSignal | null>(null);
   /** A stream the user stopped, still open until the server hears the Stop. */
   const stoppingRef = useRef<AbortSignal | null>(null);
 
   /** A new stream for this chat; one still open for the same chat closes. */
   const begin = useCallback((): SseStream => {
     stoppingRef.current = null;
+    accepted.current = null;
     if (shouldAbortPriorSse(chatIdRef.current, chatId)) controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -46,7 +49,13 @@ export function useSseStream(chatId: string | null, getToken: () => string | nul
    * names the saved reply, as the socket's late `done` does). */
   const delivers = useCallback(
     (signal: AbortSignal, payload: { type: string }) => {
-      if (isCurrent(signal)) return true;
+      if (isCurrent(signal)) {
+        if (payload.type === "start" && streamIdRef.current) accepted.current = signal;
+        return true;
+      }
+      // Navigation may beat the first server frame. Disconnect as soon as
+      // the server accepts that named stream, even in a later chat.
+      if (payload.type === "start") detached.current.get(signal)?.abort();
       if (stoppingRef.current !== signal || payload.type !== "done") return false;
       stoppingRef.current = null;
       return true;
@@ -54,9 +63,15 @@ export function useSseStream(chatId: string | null, getToken: () => string | nul
     [isCurrent],
   );
 
-  /** Forget the stream in flight without closing it (leaving the chat lets it finish). */
+  /** A named stream that reached start finishes on the server after disconnect. */
   const forget = useCallback(() => {
     stoppingRef.current = null;
+    const current = controllerRef.current;
+    if (current && streamIdRef.current) {
+      if (current.signal === accepted.current) current.abort();
+      else detached.current.set(current.signal, current);
+    }
+    accepted.current = null;
     controllerRef.current = null;
     chatIdRef.current = null;
     streamIdRef.current = null;
@@ -65,6 +80,7 @@ export function useSseStream(chatId: string | null, getToken: () => string | nul
   /** The stream behind `signal` ended: false when another has taken its place. */
   const end = useCallback((signal: AbortSignal) => {
     if (!isCurrent(signal)) return false;
+    controllerRef.current = null;
     forget();
     return true;
   }, [forget, isCurrent]);
@@ -77,6 +93,7 @@ export function useSseStream(chatId: string | null, getToken: () => string | nul
     const streamId = streamIdRef.current;
     const token = getToken();
     controllerRef.current = null;
+    accepted.current = null;
     if (!controller) return;
     if (!stop || !sseChatId || !streamId || !token) {
       controller.abort();

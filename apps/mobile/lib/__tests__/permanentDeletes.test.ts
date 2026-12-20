@@ -1,7 +1,8 @@
 /**
  * Every confirm before something is deleted for good says so, in every language: "This can't
  * be undone." Review of #3145: the to-do, memory and shared-link deletes lost or never had
- * the line while chats, files and the account kept it.
+ * the line while chats, files and the account kept it; the Library's, the drawer's bulk and
+ * the all-chats deletes were held by nothing.
  */
 
 import am from "@/lib/i18n/am.json";
@@ -25,11 +26,17 @@ const CANT_UNDO = {
   am: [am, "ይህ ሊቀለበስ አይችልም።"],
 } as const;
 
-/** The body of every confirm whose delete has no undo and no way back. */
+/**
+ * The body of every confirm whose delete has no undo and no way back, as the code asks for it
+ * (a plural's base, whose every form in a language is held: `formsOf`).
+ */
 const PERMANENT = [
   "chat.delete_confirm_body",
   "delete.message",
+  "drawer.bulk_delete_confirm_body",
+  "gallery.delete_confirm_body",
   "memory.clear_page_body",
+  "settings.delete_all_chats_body",
   "settings.memory_clear_all_confirm_body",
   "settings.shared_link_delete_body",
   "settings.shared_links_delete_all_body",
@@ -57,9 +64,18 @@ function sources(dir: string): string[] {
   });
 }
 
+/** The key itself, or each plural form a language has of it (ru's `_few`, es's `_many`). */
+function formsOf(bundle: Record<string, string>, key: string): string[] {
+  if (key in bundle) return [key];
+  return Object.keys(bundle).filter((name) => /^(.*)_(zero|one|two|few|many|other)$/.exec(name)?.[1] === key);
+}
+
 describe.each(Object.entries(CANT_UNDO))("%s", (_locale, [bundle, line]) => {
   it.each(PERMANENT)("%s says it can't be undone", (key) => {
-    expect((bundle as Record<string, string>)[key]).toContain(line);
+    const strings = bundle as Record<string, string>;
+    const forms = formsOf(strings, key);
+    expect(forms.length).toBeGreaterThan(0);
+    for (const form of forms) expect([form, strings[form]]).toEqual([form, expect.stringContaining(line)]);
   });
 });
 

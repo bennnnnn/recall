@@ -2,6 +2,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { Directory, File, Paths } from "expo-file-system";
 
+import { accountTransfer } from "@/lib/auth/accountTransfer";
 import { api } from "@/lib/api";
 import { type AttachmentTransfer, uploadAttachmentBytes, type UploadPurpose } from "@/features/attachments/api";
 import { uploadAttachmentFile } from "@/features/attachments/model/uploadTransfer";
@@ -285,6 +286,18 @@ export async function uploadChatAttachment(
   purpose: UploadPurpose = "chat",
   transfer: AttachmentTransfer = {},
 ): Promise<string> {
+  // The composer and image generator already own cancellable transfers.
+  // Other callers, including profile photos, need sign-out cancellation too.
+  if (transfer.signal) return upload(token, pending, purpose, transfer);
+  const { controller, release } = accountTransfer();
+  try {
+    return await upload(token, pending, purpose, { ...transfer, signal: controller.signal });
+  } finally {
+    release();
+  }
+}
+
+async function upload(token: string, pending: PendingAttachment, purpose: UploadPurpose, transfer: AttachmentTransfer) {
   requireTokenSession(token);
   const generation = getSessionGeneration();
   // Every step after the presign stops on a sign-out, and on Cancel: one tapped after the
@@ -293,6 +306,7 @@ export async function uploadChatAttachment(
     if (generation !== getSessionGeneration()) throw new SessionChangedError();
     if (transfer.signal?.aborted) throw new UploadCancelledError();
   };
+  requireCurrent();
   if (pending.existingAttachmentId) return pending.existingAttachmentId;
 
   const sizeBytes = localFileSize(pending.localUri);

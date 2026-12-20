@@ -97,6 +97,24 @@ it("writes what is typed once typing settles, and at once when the app leaves th
   expect(mockWrites.at(-1)).toEqual(["user-1", { new: "Plan a weekend in Rome" }]);
 });
 
+it("retries a failed draft on background and skips subsequent unchanged saves", async () => {
+  const view = await render(<App />);
+  await settle();
+  const file = jest.requireMock("@/features/chat/model/composerDraftFile");
+  file.writeComposerDrafts.mockImplementationOnce(async (
+    _owner: string, _drafts: Map<string, string>, _outgoing: unknown[], onFailure?: () => void,
+  ) => onFailure?.());
+  await fireEvent.press(view.getByTestId("type"));
+  await act(async () => { jest.advanceTimersByTime(1_000); });
+  await settle();
+  expect(mockStored.has("user-1")).toBe(false);
+  for (const state of ["inactive", "background"]) {
+    await act(async () => { mockAppState.forEach((listener) => listener(state)); });
+    await settle();
+  }
+  expect(mockWrites).toEqual([["user-1", { new: "Plan a weekend in Rome" }]]);
+});
+
 it("drops a draft once it is sent, without waiting", async () => {
   mockStored.set("user-1", new Map([["new", "Plan a weekend"]]));
   const view = await render(<App />);

@@ -2,7 +2,8 @@ import { fireEvent, render } from "@testing-library/react-native";
 
 import { ComposerSendControls } from "@/features/chat/components/ComposerSendControls";
 import { makeChatComposerStyles } from "@/features/chat/components/chatComposerStyles";
-import { startSendUpload } from "@/features/chat/model/sendUpload";
+import { cancelAccountTransfers } from "@/lib/auth/accountTransfer";
+import { hideSendUpload, startSendUpload } from "@/features/chat/model/sendUpload";
 import { lightTheme } from "@/lib/theme/colors";
 
 function renderSend(quotaBlocked: boolean, isOffline = false) {
@@ -74,4 +75,16 @@ it("keeps Send pressable offline, dimmed, and says why", async () => {
   expect(button.props.accessibilityHint).toBe("chat.offline_body");
   fireEvent.press(button);
   expect(onSend).toHaveBeenCalledTimes(1);
+});
+
+it("sign-out cancels hidden transfers as well as the current upload", () => {
+  const old = startSendUpload();
+  hideSendUpload();
+  expect(old.signal.aborted).toBe(false);
+  const current = startSendUpload();
+  cancelAccountTransfers();
+  expect(old.signal.aborted).toBe(true);
+  expect(current.signal.aborted).toBe(true);
+  old.finish();
+  current.finish();
 });

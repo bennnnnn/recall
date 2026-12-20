@@ -1,6 +1,7 @@
 import { NativeModules, Platform, TurboModuleRegistry } from "react-native";
 
 import { exchangeRealtimeSdp, type SdpExchange } from "@/features/speech/model/realtimeSdp";
+import { reportFailure } from "@/lib/sentry";
 import { isPhysicalDevice } from "@/lib/expoRuntime";
 import { yieldMicToWebRtc } from "@/lib/speech/voiceAudio";
 import { markMicClosed, markMicOpen } from "@/features/speech/model/openMics";
@@ -226,8 +227,20 @@ function enableRemoteAudioTrack(track: WebRtcTrack | null | undefined): void {
 
 /** Stops the mic's tracks and frees its native stream. */
 export function closeRealtimeMicrophone(stream: WebRtcStream): void {
-  for (const track of stream.getTracks()) track.stop();
+  stopTracks(stream);
   releaseStream(stream);
+}
+
+function stopTracks(stream: WebRtcStream): void {
+  try {
+    for (const track of stream.getTracks()) {
+      try { track.stop(); } catch (error) { reportFailure("live_talk", error); }
+    }
+  } catch (error) { reportFailure("live_talk", error); }
+}
+
+function closePeer(pc: WebRtcPeerConnection | null): void {
+  try { pc?.close(); } catch (error) { reportFailure("live_talk", error); }
 }
 
 /**
@@ -392,7 +405,7 @@ export function createRealtimePeer(
     return buildRealtimePeer(webrtc, pc, localStream, handlers);
   } catch (error) {
     closeRealtimeMicrophone(localStream);
-    pc?.close();
+    closePeer(pc);
     throw error;
   }
 }
@@ -474,8 +487,8 @@ function buildRealtimePeer(
         }
       }
       remoteAudioTracks.clear();
-      for (const track of localStream.getTracks()) track.stop();
-      pc.close();
+      stopTracks(localStream);
+      closePeer(pc);
       releaseStream(localStream);
     },
   };

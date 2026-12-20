@@ -235,6 +235,11 @@ These need a **dev build on hardware**. Simulator FPS and memory are not evidenc
 | 15.8 | 10 minutes of mixed chat (send, scroll, open drawer, rotate if Android) | ☐ | ☐ | Thermal/jank after warmup. Stop if the OS kills the app. |
 | 15.9 | Stream a lesson with a quiz and a table | ☐ | ☐ | "Teach me Python dictionaries step by step" (answer "next" until a `Your turn` quiz), and ask for a comparison table. Watch every frame: no raw JSON (`"question"`, `"options"`) and no line of `\|` pipes ever shows; the quiz card appears once the reply settles (the server holds it to its key, shuffles and numbers it first), the table as a table once its header row is complete; the list does not jump at fence close or at done. |
 | 15.10 | Stop, then leave and come back | ☐ | ☐ | Stop mid-reply, wait 5 s, background the app and reopen the chat: the stopped text is identical at every step (no extra words, card or sources appear). |
+| 15.11 | Page through 2,000 saved messages in both directions | ☐ | ☐ | Check the visible anchor, no gaps or repeats, at most 320 saved rows retained once settled. Send from an older window and verify the new turn follows the latest reply. |
+| 15.12 | Stop a reference image during preparation and upload. Sign out during a hidden upload and read-aloud. | ☐ | ☐ | Inspect network activity. No upload starts after Stop. Active transfers end and a second account must fetch fresh audio. |
+| 15.13 | Background the scanner with torch on and a capture countdown. Open the system picker. | ☐ | ☐ | Check camera, recognition, torch and countdown stop while covered and require fresh recognition on return. |
+| 15.14 | Scroll a generating picture offscreen, switch chats, then return | ☐ | ☐ | Hidden effects pause, the estimate catches up, and a hidden chat or a wait over 150 seconds releases its screen lock. |
+| 15.15 | Profile 100 recorder starts and stops, 50 calls, 50 upload cancellations, 100 chat switches and 30 minutes idle | ☐ | ☐ | Record peak and settled memory, microphone streams, timers, active transfers, frame pacing and battery activity on both platforms. |
 
 **Pass bar:** the chat remains usable (scroll, send, stop) on the low-end Android. Cosmetic hitch on first WebView mount is OK; a multi-second freeze or crash is a blocker.
 
