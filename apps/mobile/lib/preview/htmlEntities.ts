@@ -19,6 +19,18 @@
  *   scheme check decides.
  */
 
+/**
+ * The other way: `text` written so HTML reads it back exactly, as element text or as a
+ * double-quoted attribute value (`&`, `<`, `>` and `"` as references).
+ */
+export function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 /** HTML §13.2.5.80: a numeric reference to 0x80–0x9F names a Windows-1252 character. */
 const WINDOWS_1252 =
   "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008DŽ\u008F" +

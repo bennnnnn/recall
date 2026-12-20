@@ -1,4 +1,5 @@
 import type { Chat, ChatList, Page } from "@/lib/api";
+import { startOfDay } from "@/lib/datetime/calendarGrid";
 
 /** Date buckets returned by GET /chats (matches backend RECENCY_BUCKETS). */
 export const CHAT_DATE_SECTIONS = [
@@ -59,9 +60,9 @@ export function removeChatFromGroups(groups: ChatList, chatId: string): ChatList
 
 /** The server's day buckets (`group_by_recency`), in the phone's zone, which its list reads send. */
 export function chatRecencySection(chat: Chat, now = new Date()): ChatDateSection {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
-  const week = new Date(today); week.setDate(today.getDate() - 7);
+  const today = startOfDay(now);
+  const yesterday = startOfDay(now, -1);
+  const week = startOfDay(now, -7);
   const month = new Date(now.getFullYear(), now.getMonth(), 1);
   const updated = new Date(chat.updated_at).getTime();
   if (updated >= today.getTime()) return "today";

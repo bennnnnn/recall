@@ -1,7 +1,7 @@
 import type { TodoDue } from "@/features/todos/model/dueDate";
 import { repeatMessageKey } from "@/features/todos/model/repeatLabel";
 import type { RecurrenceRule } from "@/lib/api";
-import { isSameDay } from "@/lib/datetime/calendarGrid";
+import { isSameDay, startOfDay } from "@/lib/datetime/calendarGrid";
 import { formatDate } from "@/lib/datetime/format";
 
 type Translate = (key: string) => string;
@@ -9,8 +9,7 @@ type Translate = (key: string) => string;
 /** A day's words: Today, Tomorrow, else the day ("Sat, Nov 29"), with its year when it is another. */
 export function dayLabel(date: Date, t: Translate, now: Date = new Date()): string {
   if (isSameDay(date, now)) return t("todos.group_today");
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  if (isSameDay(date, tomorrow)) return t("todos.group_tomorrow");
+  if (isSameDay(date, startOfDay(now, 1))) return t("todos.group_tomorrow");
   return formatDate(date, date.getFullYear() === now.getFullYear() ? "weekdayDate" : "monthDayYear");
 }
 

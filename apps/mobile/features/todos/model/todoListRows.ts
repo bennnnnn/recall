@@ -1,6 +1,7 @@
 import type { Todo } from "@/lib/api";
 import { localDayKey } from "@/lib/datetime/dayKey";
 import { dueOfTodo } from "@/features/todos/model/dueDate";
+import { startOfDay } from "@/lib/datetime/calendarGrid";
 
 export type TodoSection =
   | "overdue"
@@ -21,11 +22,8 @@ export function doneDay(iso: string | null | undefined, now: Date): DoneDay {
   const done = iso ? new Date(iso) : null;
   if (!done || Number.isNaN(done.getTime())) return "done_earlier";
   const key = localDayKey(done);
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (key === localDayKey(today)) return "done_today";
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-  return key === localDayKey(yesterday) ? "done_yesterday" : "done_earlier";
+  if (key === localDayKey(now)) return "done_today";
+  return key === localDayKey(startOfDay(now, -1)) ? "done_yesterday" : "done_earlier";
 }
 
 export type TodoListRow =
@@ -68,11 +66,8 @@ export function buildTodoListRows(
   now = new Date(),
   lingering: ReadonlySet<string> = new Set(),
 ): TodoListRow[] {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const tomorrow = new Date(today);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const todayKey = localDayKey(today);
-  const tomorrowKey = localDayKey(tomorrow);
+  const todayKey = localDayKey(now);
+  const tomorrowKey = localDayKey(startOfDay(now, 1));
   const overdue: Todo[] = [];
   const todayItems: Todo[] = [];
   const tomorrowItems: Todo[] = [];

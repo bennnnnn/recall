@@ -196,14 +196,15 @@ export function initMobileSentry(): void {
 
 /**
  * Where a boundary sits: a reply's markdown, its plain-text last resort, a chat row, the
- * follow-up questions under a reply, a route, the HTML preview, or one block of a reply
- * (reported by `reportFenceCrash`).
+ * follow-up questions under a reply, the composer's drawn maths draft and its live value, a
+ * route, the HTML preview, or one block of a reply (reported by `reportFenceCrash`).
  */
 export type BoundaryArea =
   | "markdown"
   | "markdown_fallback"
   | "message_row"
   | "related_prompts"
+  | "math_draft"
   | "screen"
   | "html_preview"
   | "fence";
@@ -341,6 +342,26 @@ function withoutMessage(error: unknown, label: string): Error {
   out.name = name;
   out.stack = [`${name}: ${label}`, ...(error instanceof Error ? stackFrames(error) : [])].join("\n");
   return out;
+}
+
+/** A maths draft's crash reports once per error class a minute, ten an hour in all. */
+const mathDraftCrashAllowed = reportLimit(60_000, 10);
+
+/**
+ * The composer's drawn maths or its live value threw (`MathDraftPreview`, `MathLiveAnswer`).
+ * The boundary resets on each key, so a draft that keeps throwing would report on every key:
+ * this sends one a minute per error class, ten an hour, without the message, which can quote
+ * the draft.
+ */
+export function reportMathDraftCrash(error: unknown, componentStack?: string | null): void {
+  const reported = withoutMessage(error, "Math draft render failed");
+  if (!mathDraftCrashAllowed(reported.name)) return;
+  report((Sentry) => {
+    Sentry.captureException(reported, {
+      tags: { boundary: "math_draft" },
+      contexts: componentStack ? { react: { componentStack } } : undefined,
+    });
+  });
 }
 
 /** A fence crash reports once per fence and error class a minute, twenty an hour in all. */

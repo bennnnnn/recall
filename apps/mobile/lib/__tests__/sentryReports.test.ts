@@ -204,6 +204,19 @@ describe("a fence that crashed", () => {
   });
 });
 
+describe("a maths draft the composer could not draw", () => {
+  it("reports one crash a minute without the draft, however many keys hit it", async () => {
+    jest.useFakeTimers({ now: new Date("2026-11-01T10:00:00Z") });
+    const { mod, sdk } = await freshSentry();
+    for (let i = 0; i < 12; i += 1) mod.reportMathDraftCrash(new TypeError(`bad token in x^{${i}} secret`));
+    expect(sdk().captureException).toHaveBeenCalledTimes(1);
+    const [reported, context] = sdk().captureException.mock.calls[0];
+    expect([reported.name, reported.message]).toEqual(["TypeError", "Math draft render failed"]);
+    expect(context.tags).toEqual({ boundary: "math_draft" });
+    expect(JSON.stringify(sdk().captureException.mock.calls)).not.toContain("secret");
+  });
+});
+
 describe("a LaTeX command the renderer has no entry for", () => {
   it("is reported by the native parser with its name alone, never the maths around it", async () => {
     const { mod, sdk } = await freshSentry();

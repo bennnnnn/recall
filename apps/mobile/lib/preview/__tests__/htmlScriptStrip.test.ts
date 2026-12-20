@@ -180,7 +180,8 @@ describe("stripScripts: bypass classes (A3)", () => {
     expect(shallow).toMatch(/^<a\s+>x<\/a>$/);
     // More levels than passes allowed: nothing comes back as markup.
     const deep = stripScripts(nested(40));
-    expect(deep).not.toMatch(/<a/);
+    expect(deep).not.toMatch(/[<>"]/);
     expect(deep).toContain("&lt;a");
+    expect(deep).toContain("&gt;x&lt;/a&gt;");
   });
 });
