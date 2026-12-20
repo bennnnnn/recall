@@ -36,13 +36,19 @@ REQUEST_FAULT = "request"
 # 403 ``data_inspection_failed``, ``content_filter``): neither our request nor the model's
 # health is at fault, and another model answers the same request.
 CONTENT_FILTER = "content_filter"
+# Why an attempt answered nothing when the provider ended its stream at its content filter
+# (finish_reason ``content_filter``, no error): withheld as ``CONTENT_FILTER`` is, but the
+# provider ran the prompt, so it is billed at the prompt's estimate (``llm_spend``).
+FILTER_ENDED = "filter_ended"
 # Why an attempt failed when its thinking ran out of time or tokens before any answer
 # (``stream_thinking``): the question's fault, not the model's.
 THOUGHT_OUT = "thought"
 # Failures another host of the same model would repeat: the reply's text was filtered, or
 # the model thought on without end. They neither close nor rest a STEM reply's cheapest
 # hosts (``StreamAttempt.stem_hosts_failed``, ``litellm_gateway._StemHosts``).
-ANY_HOST_CAUSES = frozenset({CONTENT_FILTER, THOUGHT_OUT})
+ANY_HOST_CAUSES = frozenset({CONTENT_FILTER, FILTER_ENDED, THOUGHT_OUT})
+# Failures that say nothing of the model's health: no breaker sample (``model_failed``).
+_NOT_THE_MODEL = frozenset({REQUEST_FAULT, THOUGHT_OUT, CONTENT_FILTER, FILTER_ENDED})
 
 
 def reasoning_delta(delta: Any) -> bool:
@@ -174,8 +180,8 @@ class StreamAttempt:
     alias: str
     failed: bool = False
     # Why it failed: a provider fault ("timeout", "server", …), "cap" (it showed
-    # nothing in time), "empty" (it answered nothing), ``THOUGHT_OUT``, ``CONTENT_FILTER``
-    # or ``REQUEST_FAULT``.
+    # nothing in time), "empty" (it answered nothing), ``THOUGHT_OUT``, ``CONTENT_FILTER``,
+    # ``FILTER_ENDED`` or ``REQUEST_FAULT``.
     cause: str | None = None
     # From the request to the provider's first reasoning or text; None if none came.
     first_delta_ms: int | None = None
@@ -197,12 +203,13 @@ class StreamAttempt:
 
     @property
     def model_failed(self) -> bool:
-        """It failed, and not over the request, a content filter or a question it thought
-        on without end, nor on a STEM reply's cheapest hosts (the breaker goes by the usual
-        hosts chat uses, which that try never asked): the failure counts against the model."""
+        """It failed, and not over the request, a content filter (its error or an empty
+        stream it ended) or a question it thought on without end, nor on a STEM reply's
+        cheapest hosts (the breaker goes by the usual hosts chat uses, which that try never
+        asked): the failure counts against the model."""
         if self.stem_hosts:
             return False
-        return self.failed and self.cause not in (REQUEST_FAULT, THOUGHT_OUT, CONTENT_FILTER)
+        return self.failed and self.cause not in _NOT_THE_MODEL
 
     @property
     def stem_hosts_failed(self) -> bool:

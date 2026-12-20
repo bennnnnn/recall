@@ -436,6 +436,22 @@ async def test_a_model_whose_breaker_is_not_closed_answers_on_its_usual_hosts(
 
 
 @pytest.mark.asyncio
+async def test_a_rest_another_turn_starts_mid_reply_reaches_the_reply_s_next_call() -> None:
+    """#3147 review: the gate kept its first "not resting" for the whole reply, so a rest
+    another turn's stall started while this reply ran a tool never reached its answer call,
+    which waited out the first-reply cap on the stalled pool. Only a rest is kept."""
+    from app.modules.chat.transport.stream_health import ReplyHealth, stem_hosts_gate
+
+    redis = fakeredis.aioredis.FakeRedis()
+    gate = stem_hosts_gate(redis, ReplyHealth())
+    assert await gate("smart-chat") is True  # the reply's first call
+    await stem_hosts_gate(redis, ReplyHealth()).rest("smart-chat")  # another turn's stall
+    assert await gate("smart-chat") is False  # the answer call after the tool
+    await redis.delete("stem_hosts:resting:smart-chat")
+    assert await gate("smart-chat") is False  # a rest seen stays for the reply
+
+
+@pytest.mark.asyncio
 async def test_the_stem_pool_is_asked_when_redis_is_down() -> None:
     from redis.exceptions import ConnectionError as RedisConnectionError
 

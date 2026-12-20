@@ -5,8 +5,9 @@ import pytest
 
 from app.core.config import Settings
 from app.gateways import litellm_gateway, provider_call, stream_signals
+from app.gateways.llm_spend import billed_tokens
 from app.gateways.provider_call import ModelUnavailableError
-from app.gateways.stream_signals import CONTENT_FILTER, THOUGHT_OUT, StreamAttempt
+from app.gateways.stream_signals import CONTENT_FILTER, FILTER_ENDED, THOUGHT_OUT, StreamAttempt
 from app.gateways.stream_thinking import AttemptThinking, ThinkingPlan
 
 
@@ -347,6 +348,10 @@ async def test_a_stem_attempt_that_failed_after_its_text_rests_the_hosts_not_the
     whose usual hosts never failed, while a success there counted nothing: a try on the cheap
     hosts tells the breaker nothing either way, and rests those hosts instead."""
     attempts: list[StreamAttempt] = []
+    rests: list[str] = []
+
+    async def rest(alias: str) -> None:
+        rests.append(alias)
 
     class Partway:
         """One chunk of text, then the host fails."""
@@ -380,8 +385,10 @@ async def test_a_stem_attempt_that_failed_after_its_text_rests_the_hosts_not_the
                 fallback_aliases=[],
                 attempts=attempts,
                 stem=True,
+                stem_hosts_rest=rest,
             ):
                 pass
+    assert rests == ["smart-chat"]
     assert len(attempts) == 1
     cheap = attempts[0]
     assert (cheap.stem_hosts, cheap.failed, cheap.model_failed, cheap.stem_hosts_failed) == (
@@ -392,7 +399,7 @@ async def test_a_stem_attempt_that_failed_after_its_text_rests_the_hosts_not_the
     )
 
 
-@pytest.mark.parametrize("cause", [CONTENT_FILTER, THOUGHT_OUT])
+@pytest.mark.parametrize("cause", [CONTENT_FILTER, FILTER_ENDED, THOUGHT_OUT])
 @pytest.mark.asyncio
 async def test_a_filter_or_endless_thinking_keeps_the_stem_hosts(cause: str) -> None:
     """#3147 review: a failure any host would repeat asks no usual hosts, closes no cheap
@@ -755,7 +762,7 @@ async def test_a_reply_the_filter_withheld_with_no_error_rests_no_stem_hosts() -
     """#3147 review: a provider that ended an empty stream at its content filter raised
     "empty", so the reply was asked again on the usual hosts (a second paid call the filter
     refuses too) and the cheap pool rested for every user. It is the filter's withholding
-    (``CONTENT_FILTER``), as a filter's error is."""
+    (``FILTER_ENDED``), as a filter's error is."""
     sent: list[bool] = []
     rests: list[str] = []
 
@@ -779,6 +786,38 @@ async def test_a_reply_the_filter_withheld_with_no_error_rests_no_stem_hosts() -
                 stem_hosts_rest=rest,
             ):
                 pass
-    assert failed.value.cause == CONTENT_FILTER
+    assert failed.value.cause == FILTER_ENDED
     assert sent == [True]
     assert rests == []
+
+
+@pytest.mark.asyncio
+async def test_an_empty_stream_the_filter_ended_is_billed_and_leaves_no_breaker_sample() -> None:
+    """#3147 review: on any model, an empty stream ended at the content filter took
+    ``CONTENT_FILTER``, a refusal's cause, so it went unbilled though the provider ran its
+    prompt. It is withheld (no breaker sample, no second call), and billed at the prompt's
+    estimate; a filter's refusal (its error, nothing run) stays unbilled."""
+    attempts: list[StreamAttempt] = []
+    calls: list[str] = []
+
+    async def completion(**kwargs):
+        calls.append(kwargs["model"])
+        return _withheld()
+
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    with patch("app.gateways.provider_call.acompletion", completion):
+        with pytest.raises(ModelUnavailableError):
+            async for _token in litellm_gateway.stream_chat_completion(
+                settings=settings,
+                model_alias="free-chat",
+                messages=[{"role": "user", "content": "Tell me a story"}],
+                max_tokens=10,
+                fallback_aliases=[],
+                attempts=attempts,
+            ):
+                pass
+    assert len(calls) == 1
+    [attempt] = attempts
+    assert (attempt.cause, attempt.stem_hosts, attempt.model_failed) == (FILTER_ENDED, False, False)
+    assert billed_tokens({}, 4000, attempt.cause) == (1000, 0)
+    assert billed_tokens({}, 4000, CONTENT_FILTER) is None
