@@ -1320,7 +1320,9 @@ the side readers' tokens count on the user's quota. On the Redis spend counter o
 in a turn's cost, whatever the timing: the calls a turn does not wait for, started with
 `core/turn_spend.outside_turn` (its follow-up questions `chat/related/related_prompts.py`,
 an answer photo `images/answer_photo.py`, a picture beside the reply
-`images/reply_picture.py`), all voice (`services/quota/spend.record_voice_spend`: live talk's
+`images/reply_picture.py`, the memory cache warm `memory/retrieval.py`, and the query embed
+memory, past-chat and document search share, `gateways/embedding_gateway.get_or_embed_query`,
+which outlives its callers' waits), all voice (`services/quota/spend.record_voice_spend`: live talk's
 clips are spoken while and after its reply saves), and background jobs (memory, titles,
 summaries). A reader still running when the turn settles (one the reply stopped waiting for)
 is on the Redis counter only too. `usage_daily.est_cost_usd` accumulates `turn_cost_usd`.

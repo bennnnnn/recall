@@ -120,3 +120,30 @@ def test_the_cache_share_is_the_replys_own_input() -> None:
     entry = read_logs([line])["smart-chat"]
     assert entry.input == 20_000
     assert entry.cached / entry.input == pytest.approx(0.9)
+
+
+def _json_line(msg: str, *, prefix: str = "") -> str:
+    """A production log line: one JSON object (``core/logging._JsonFormatter``), its fields
+    after the message, as ``fly logs`` prints it behind its own prefix."""
+    import json
+
+    record = {"ts": "2026-12-20T12:00:00+00:00", "level": "INFO", "logger": "app", "msg": msg}
+    return prefix + json.dumps({**record, "request_id": "r1"}, separators=(",", ":"))
+
+
+def test_a_production_json_line_keeps_its_last_field() -> None:
+    """Review of #3146: in a JSON line the last field ran into the closing quote and the keys
+    after it ("1800\\",\\"request_id\\"…"), so cache writes always read 0 on production logs."""
+    side = _json_line(
+        "call_cache model=free-chat input_tokens=2000 cached_input_tokens=0 cache_write_tokens=1800"
+    )
+    turn = _json_line(
+        "turn_cost user_id=u model=smart-chat input_tokens=4000 output_tokens=100 "
+        "cached_input_tokens=0 cache_write_tokens=0 cost_usd=0.002400 "
+        "catalog_cost_usd=0.000600 cost_estimated_calls=0",
+        prefix="2026-12-20T12:00:00Z app[abc] iad [info]",
+    )
+    assert read_side_calls([side])["free-chat"].written == 1800
+    by_model = read_logs([turn])
+    assert by_model["smart-chat"].charged == pytest.approx([4.0])
+    assert by_model["smart-chat"].turns == 1

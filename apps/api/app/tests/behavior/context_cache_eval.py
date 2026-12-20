@@ -384,6 +384,25 @@ def run_sim(policies: Iterable[Policy] = POLICIES) -> dict[str, list[Result]]:
 _FIELD = re.compile(r"(\w+)=(\S+)")
 
 
+def _fields_after(line: str, event: str) -> dict[str, str] | None:
+    """The ``name=value`` fields an ``event`` line logged, or None when it is not one. A
+    production line is one JSON object (``core/logging._JsonFormatter``), maybe after the
+    log drain's prefix: its fields are read from its ``msg``, so a value never runs into the
+    closing quote and the keys after it."""
+    start = line.find("{")
+    if start != -1:
+        try:
+            record = json.loads(line[start:])
+        except ValueError:
+            record = None
+        if isinstance(record, dict) and isinstance(record.get("msg"), str):
+            line = record["msg"]
+    marker = f"{event} "
+    if marker not in line:
+        return None
+    return dict(_FIELD.findall(line.split(marker, 1)[1]))
+
+
 @dataclass
 class _ModelLog:
     turns: int = 0
@@ -410,10 +429,8 @@ def read_side_calls(lines: Iterable[str]) -> dict[str, _SideLog]:
     """Each model's side calls (reads, tool selection, lesson cards) from ``call_cache``."""
     by_model: dict[str, _SideLog] = defaultdict(_SideLog)
     for line in lines:
-        if "call_cache " not in line:
-            continue
-        fields = dict(_FIELD.findall(line.split("call_cache ", 1)[1]))
-        if "input_tokens" not in fields:  # a line from before input was logged
+        fields = _fields_after(line, "call_cache")
+        if fields is None or "input_tokens" not in fields:  # before input was logged
             continue
         entry = by_model[fields.get("model", "?")]
         entry.calls += 1
@@ -432,9 +449,10 @@ def read_side_calls(lines: Iterable[str]) -> dict[str, _SideLog]:
 def read_logs(lines: Iterable[str]) -> dict[str, _ModelLog]:
     by_model: dict[str, _ModelLog] = defaultdict(_ModelLog)
     for line in lines:
-        if "turn_cost " not in line:
+        found = _fields_after(line, "turn_cost")
+        if found is None:
             continue
-        fields = dict(_FIELD.findall(line.split("turn_cost ", 1)[1]))
+        fields = found
 
         def number(name: str, fields: dict[str, Any] = fields) -> int:
             value = fields.get(name, "0")
