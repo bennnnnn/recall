@@ -1312,8 +1312,9 @@ against the reply's own input; each such call logs a `call_cache model=…` line
 model.
 `turn_cost_usd` is what the turn spent before its reply saved: every model call it made
 (the reply's, the turn's read `chat/decision/decider_read.py`, the side readers: formal,
-figure, chart and money) and the other paid calls it waited for (a web search, a scan's
-Mathpix OCR: `core/spend_counter.record_global_spend`), in whichever task resumed its stream
+figure, chart and money; a scan's Mathpix OCR, metered as a reported cost) and the other
+paid calls it waited for (a web search, a photo lookup:
+`core/spend_counter.record_global_spend`), in whichever task resumed its stream
 (`core/turn_spend.spending`: a Stop on live talk resumes it in the socket's task). None of
 the side readers' tokens count on the user's quota. On the Redis spend counter only, never
 in a turn's cost, whatever the timing: the calls a turn does not wait for, started with
@@ -1330,9 +1331,11 @@ calls alone, the side calls' share (`stream_usage.SIDE_COST`) taken out: one mod
 per model on turns whose reply read nothing from the cache and wrote nothing to it and whose
 every call reported its cost, so a catalog price that drifted shows, never blended with a
 side call's model (a line from before these fields reads `cost_usd`, and only when no side
-call touched a cache). It also reads the `call_cache` line every side call logs (the reads,
-tool selection, lesson cards: its input and what it read from or wrote to the cache) into a
-second table, each model's own cache hit rate. Apply migration
+call touched a cache). It also reads the `call_cache` line each structured
+side call logs (`charge_response`: structured and tool-selection calls, lesson cards among them; its
+input and what it read from or wrote to the cache) into a second table, each model's own
+cache hit rate. The Decider read and the vision, text and embedding calls log none, so that
+table leaves them out. Apply migration
 `0061_usage_daily_est_cost_usd` before relying on the column.
 
 **`usage_daily.est_cost_usd` changes meaning on the day #3146 deploys.** Before it, a day's

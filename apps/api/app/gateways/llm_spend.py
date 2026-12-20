@@ -16,8 +16,9 @@ Every call metered while a chat turn runs is also added to that turn's spend
 (``core/turn_spend``): its reply's calls, and the read and side readers (the Decider,
 the formal, figure, chart and money readers) that charge no usage of the turn's, so
 finalize can log and save what the whole turn cost without charging those calls'
-tokens to the user's quota. Other paid calls (a search, a photo lookup, OCR) join it in
-``core/spend_counter.record_global_spend``.
+tokens to the user's quota. A reported cost that is no model call (a scan's Mathpix OCR,
+``meter_reported_cost``) joins it here too; other paid calls (a search, a photo lookup, a
+picture) join it in ``core/spend_counter.record_global_spend``.
 
 The write runs on its own task, so it never adds latency to the call it
 measured or loses its result to the caller's deadline. Best-effort: a failed

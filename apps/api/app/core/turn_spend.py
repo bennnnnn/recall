@@ -1,9 +1,9 @@
 """What one chat turn has spent so far, and the nano-dollar unit costs are kept in
 (``gateways/stream_usage`` counts a call's cost in it too).
 
-``gateways/llm_spend`` adds every model call it meters while a turn runs, and
-``core/spend_counter.record_global_spend`` every other paid call it waits for (a search,
-OCR); the turn trace opens the turn's spend, binds it to each step of the turn's stream
+``gateways/llm_spend`` adds every model call and reported cost it meters while a turn runs
+(a scan's Mathpix OCR included), and ``core/spend_counter.record_global_spend`` every other
+paid call it waits for (a search, a photo lookup, a picture); the turn trace opens the turn's spend, binds it to each step of the turn's stream
 (``spending``), and finalize reads it. Calls the turn does not wait for run
 ``outside_turn``, and voice is never a turn's. Kept
 apart from the gateway so the turn trace, which the SymPy worker imports, pulls in no model
