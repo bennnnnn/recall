@@ -1,6 +1,7 @@
 import { useCallback, type RefObject } from "react";
 import { randomUUID } from "expo-crypto";
 
+import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import type { Message } from "@/lib/api";
 import { clientGeoWsFields, type ClientGeo } from "@/features/chat/model/clientGeo";
 import { canRegenerate, headRejectedSend, type ChatTurnEvent, type ChatTurnState } from "@/features/chat/model/chatTurnCore";
@@ -26,22 +27,10 @@ type Options = {
  * is not open, over SSE; an attempt the user has since replaced goes no further.
  */
 export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, messagesRef, transport, onUnreachable }: Options) {
+  const remember = useComposerDraftApiOptional()?.remember;
   const { connect, sendViaSse, regenerateViaSse, currentSocket } = transport;
 
-  /**
-   * Connect for a turn. A turn on a chat whose page is still being read waits for it
-   * (`openedPage.ts`; `turn` is the send, null for a regeneration): false when it must
-   * not go out.
-   */
-  const ensureConnected = useCallback(async (pending: PendingSend | null) => {
-    const opened = whenOpenedPageSettled(chatId, pending);
-    try {
-      await connect();
-    } catch {
-      onUnreachable();
-    }
-    return opened;
-  }, [chatId, connect, onUnreachable]);
+  const ensureConnected = useTurnConnection(chatId, connect, onUnreachable);
 
   /**
    * False when refused before anything showed, or stopped before it went out: the caller
@@ -58,13 +47,18 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
     const ownDots = current.earlyDots !== null && current.earlyDots === current.attempt;
     if (!token || !chatId || !isCurrentView() || (current.phase !== "idle" && !ownDots)) return false;
     // One name for every send of this message (a replay, Retry): the server runs it once.
-    const clientMessageId = retrying?.clientMessageId ?? randomUUID();
+    const clientMessageId = retrying?.clientMessageId ?? options?.offlineId ?? randomUUID();
     step({ type: "send", content, options, retrying, clientMessageId });
     const { attempt, ttftTurnId, pending } = turn.current;
     // It must not go: the opened-page read took it back (its chat is gone, or the view
     // left), or Stop did, and then the caller returns the draft (false).
     if (!(await ensureConnected(pending)) || !isCurrentView() || turn.current.attempt !== attempt) {
       return pending?.takenBack !== "stop";
+    }
+    if (options?.offlineId) {
+      // Save the adopted chat and this exact ID before the first network write.
+      await remember?.({ id: clientMessageId, key: chatId, text: content, dispatched: true });
+      if (!isCurrentView() || turn.current.attempt !== attempt) return pending?.takenBack !== "stop";
     }
     step({ type: "send_dispatched", retrying });
     const sseOptions = {
@@ -91,7 +85,7 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
       ...clientGeoWsFields(options?.clientGeo),
     });
     return true;
-  }, [token, chatId, isCurrentView, turn, step, ensureConnected, sendViaSse, currentSocket]);
+  }, [token, chatId, isCurrentView, turn, step, ensureConnected, sendViaSse, currentSocket, remember]);
 
   const sendMessage = useCallback(
     (content: string, options?: SendMessageOptions) => dispatchSend(content, options),
@@ -161,4 +155,21 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
     regenerateResponse,
     stopGeneration,
   };
+}
+
+function useTurnConnection(chatId: string | null, connect: Options["transport"]["connect"], onUnreachable: () => void) {
+  /**
+   * Connect for a turn. A turn on a chat whose page is still being read waits for it
+   * (`openedPage.ts`; `turn` is the send, null for a regeneration): false when it must
+   * not go out.
+   */
+  return useCallback(async (pending: PendingSend | null) => {
+    const opened = whenOpenedPageSettled(chatId, pending);
+    try {
+      await connect();
+    } catch {
+      onUnreachable();
+    }
+    return opened;
+  }, [chatId, connect, onUnreachable]);
 }

@@ -475,7 +475,8 @@ def read_logs(lines: Iterable[str]) -> dict[str, _ModelLog]:
         catalog = _dollars(fields.get("reply_catalog_cost_usd"))
         # Only a turn whose reply used no cache: the charge prices cache reads and writes,
         # the catalog cost raw tokens, so a cached turn's ratio would read as a price drift.
-        # And only one whose every call reported its cost: a catalog-priced call reads 1.00.
+        # And only one whose reply's every call reported its cost: a catalog-priced call
+        # reads 1.00 (a side call priced from the catalog is another model's).
         cache_used = number("cached_input_tokens") or number("cache_write_tokens")
         catalog_priced = fields.get("reply_estimated_calls")
         if charged is not None and catalog and not cache_used and catalog_priced == "0":

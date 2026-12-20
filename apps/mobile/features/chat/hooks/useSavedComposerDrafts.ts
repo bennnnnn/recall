@@ -4,13 +4,11 @@ import { useAccountSession } from "@/contexts/accountSession";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
+import type { Outgoing } from "@/features/chat/model/composerDraftFile";
 import { joinWaitingWords } from "@/features/chat/model/composerThreadDraft";
 
 /** The file layer loads expo-file-system: only a read or a write needs it. */
 const draftFile = () => import("@/features/chat/model/composerDraftFile");
-
-/** A message waiting to send (`useOfflineRetry`): its words, and the thread they were typed in. */
-export type WaitingWords = { key: string; text: string };
 
 /** Typing writes the file this long after the last key. */
 const SAVE_AFTER_MS = 800;
@@ -23,6 +21,21 @@ type Options = {
   /** Puts a saved draft in the open thread's empty field. */
   restoreOpenDraft: (text: string) => void;
 };
+
+function restoreWaiting(drafts: Map<string, string>, queued: Outgoing[], openKey: string, open: string) {
+  // A restart never dispatches unseen work. Apply queued words *after* the
+  // newer typing wins over stale drafts, including when the user changed chats.
+  for (const item of queued) {
+    if (item.dispatched) continue;
+    if (item.key === openKey) open = joinWaitingWords(open, item.text);
+    else {
+      const combined = joinWaitingWords(drafts.get(item.key) ?? "", item.text);
+      drafts.delete(item.key);
+      drafts.set(item.key, combined);
+    }
+  }
+  return open;
+}
 
 /** Whose drafts the file holds now (and for which sign-in), and whether this run has read them yet. */
 type FileState = {
@@ -48,10 +61,9 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
   const edited = useRef(new Set<string>());
   const noteEdited = useCallback((key: string) => { edited.current.add(key); }, []);
   const [loaded, setLoaded] = useState(false);
-  // Words that left the field to wait for the connection: in their thread's draft, first.
-  const waitingRef = useRef<WaitingWords | null>(null);
-
-  const saveNow = useCallback(() => {
+  const outgoing = useRef(new Map<string, Outgoing>());
+  const [restored, setRestored] = useState<Outgoing[]>([]);
+  const persist = useCallback(() => {
     const state = file.current;
     if (state.timer) clearTimeout(state.timer);
     state.timer = null;
@@ -61,12 +73,12 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     // The open thread's text is the field's, and the newest.
     drafts.delete(threadKeyRef.current);
     drafts.set(threadKeyRef.current, inputRef.current);
-    const waiting = waitingRef.current;
-    if (waiting) drafts.set(waiting.key, joinWaitingWords(drafts.get(waiting.key) ?? "", waiting.text));
     const owner = state.owner;
-    void draftFile().then((stored) => stored.writeComposerDrafts(owner, drafts));
+    const queued = [...outgoing.current.values()];
+    return draftFile().then((stored) => stored.writeComposerDrafts(owner, drafts, queued));
   }, [draftsRef, threadKeyRef, inputRef, accountRef]);
 
+  const saveNow = useCallback(() => { void persist(); }, [persist]);
   const saveSoon = useCallback((now = false) => {
     const state = file.current;
     if (state.timer) clearTimeout(state.timer);
@@ -74,13 +86,20 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     if (now) saveNow();
   }, [saveNow]);
 
-  /** Words waiting to send, or none once they go: written at once (`save: false` on a sign-out). */
-  const holdWaitingWords = useCallback((words: WaitingWords | null, { save = true } = {}) => {
-    const held = waitingRef.current;
-    waitingRef.current = words;
-    if (words) noteEdited(words.key);
-    if (save && (words || held)) saveSoon(true);
-  }, [noteEdited, saveSoon]);
+  const remember = useCallback((item: Outgoing) => {
+    outgoing.current.set(item.id, item);
+    return persist();
+  }, [persist]);
+
+  // A failed send put back in the composer must be written with the new field value.
+  const [returned, setReturned] = useState(0);
+  useEffect(() => { if (returned) saveNow(); }, [returned, saveNow]);
+  const release = useCallback((id: string, returnedToDraft = false) => {
+    if (!outgoing.current.delete(id)) return;
+    setRestored((items) => items.some((item) => item.id === id) ? items.filter((item) => item.id !== id) : items);
+    if (returnedToDraft) setReturned((n) => n + 1);
+    else saveNow();
+  }, [saveNow]);
 
   useEffect(() => {
     const token = account ? getToken() : null;
@@ -88,11 +107,17 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     const state = file.current;
     Object.assign(state, { owner, account, loaded: false });
     edited.current.clear();
+    outgoing.current.clear();
+    setRestored([]);
     setLoaded(false);
     if (!owner) return;
     let cancelled = false;
-    void draftFile().then((stored) => stored.readComposerDrafts(owner)).then((saved) => {
+    const queued: Outgoing[] = [];
+    void draftFile().then((stored) => stored.readComposerDrafts(owner, (item) => queued.push(item))).then((saved) => {
       if (cancelled) return;
+      const dispatched = queued.filter((item) => item.dispatched);
+      for (const item of dispatched) outgoing.current.set(item.id, item);
+      setRestored(dispatched);
       const openKey = threadKeyRef.current;
       // A thread this run wrote (typed, emptied, sent) keeps its text; the open one's is its field's.
       const kept = [...saved].filter(([key]) => key !== openKey && !edited.current.has(key));
@@ -104,15 +129,20 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
         drafts.delete(key);
         drafts.set(key, text);
       });
+      const typed = inputRef.current || (edited.current.has(openKey) ? "" : saved.get(openKey) ?? "");
+      const open = restoreWaiting(drafts, queued, openKey, typed);
       draftsRef.current.clear();
       drafts.forEach((text, key) => draftsRef.current.set(key, text));
-      const open = saved.get(openKey);
-      if (open && !edited.current.has(openKey) && !inputRef.current) restoreOpenDraft(open);
+      if (open !== inputRef.current) {
+        inputRef.current = open;
+        restoreOpenDraft(open);
+      }
       state.loaded = true;
       setLoaded(true);
+      if (outgoing.current.size > dispatched.length) saveNow();
     });
     return () => { cancelled = true; };
-  }, [account, getToken, draftsRef, threadKeyRef, inputRef, restoreOpenDraft]);
+  }, [account, getToken, draftsRef, threadKeyRef, inputRef, restoreOpenDraft, saveNow]);
 
   // The phone may close the app at any time once it leaves the screen: what was typed goes now.
   useEffect(() => onAppStateChange((state) => {
@@ -121,5 +151,5 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
   // So does leaving the chat screen.
   useEffect(() => saveNow, [saveNow]);
 
-  return { saveSoon, noteEdited, loaded, holdWaitingWords };
+  return { saveSoon, noteEdited, loaded, remember, release, restored };
 }

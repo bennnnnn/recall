@@ -52,6 +52,7 @@ from app.modules.chat.transport.ws_limits import (
     socket_error_payload,
 )
 from app.modules.chat.turn_outcome import TurnOutcome
+from app.modules.conversation.service import producer_context
 
 logger = logging.getLogger(__name__)
 
@@ -162,7 +163,8 @@ async def stream_over_ws(
     """
     text_complete = asyncio.Event()
     producer = asyncio.create_task(
-        _run_stream(websocket, stream, cancel_event, outcome, text_complete)
+        _run_stream(websocket, stream, cancel_event, outcome, text_complete),
+        context=producer_context(claim.identity),
     )
     heartbeat = asyncio.create_task(_keep_alive(websocket, producer))
 

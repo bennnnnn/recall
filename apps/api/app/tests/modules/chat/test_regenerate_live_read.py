@@ -19,12 +19,14 @@ import pytest
 from app.core.config import Settings
 from app.models.orm import Chat, User
 from app.modules.chat import turn_load
+from app.modules.chat.client_message import claim_key
 from app.modules.chat.decision import turn_decision
 from app.modules.chat.prompt.prompt_builder import PromptStats
 from app.modules.chat.transport import stream_entry
 from app.modules.chat.turn_load import RegenerateTurn
 from app.modules.chat.turn_prep.context import TurnPromptBundle
 from app.modules.chat.turn_prep.request import ClientGeoContext
+from app.modules.conversation.service import current_turn_identity
 from app.services import model_health
 from app.services.model_health import Breakers
 from app.tests.fakes import redis_mock
@@ -59,10 +61,17 @@ def test_the_read_sees_the_chat_before_the_line_answered_again(redone: bool) -> 
     assert _turn(earlier + line + reply).before_line == earlier
 
 
-async def _regenerate(window: list[Any], health: Breakers | None = None) -> dict[str, Any]:
+async def _regenerate(
+    window: list[Any],
+    health: Breakers | None = None,
+    *,
+    redis: Any = None,
+    ids: tuple[Any, Any] | None = None,
+    on_stream: Any = None,
+) -> dict[str, Any]:
     """Answer the window's line again, with every step but the read faked; what the turn
     built: its tokens, its request, its context and the read's start."""
-    owner, chat_id = uuid4(), uuid4()
+    owner, chat_id = ids or (uuid4(), uuid4())
     read = MagicMock(name="read")
     captured: dict[str, Any] = {"read": read, "start": MagicMock(return_value=read)}
     resource = SimpleNamespace(
@@ -99,6 +108,8 @@ async def _regenerate(window: list[Any], health: Breakers | None = None) -> dict
         )
 
     async def final_stream(_deps: Any, _redis: Any, _settings: Any, ctx: Any, **_kw: Any) -> Any:
+        if on_stream is not None:
+            await on_stream()
         captured["ctx"] = ctx
         yield "Speeds …"
 
@@ -129,17 +140,32 @@ async def _regenerate(window: list[Any], health: Breakers | None = None) -> dict
         captured["tokens"] = [
             token
             async for token in stream_entry.stream_regenerate_response(
-                deps, redis_mock(), Settings(), user_id=owner, chat_id=chat_id
+                deps, redis or redis_mock(), Settings(), user_id=owner, chat_id=chat_id
             )
         ]
     return captured
 
 
 @pytest.mark.asyncio
-async def test_a_regenerate_starts_the_read_and_hands_it_to_the_turn() -> None:
+@pytest.mark.parametrize("missing", [False, True])
+async def test_a_regenerate_starts_the_read_and_hands_it_to_the_turn(fake_redis, missing) -> None:
+    owner, chat_id = uuid4(), uuid4()
     earlier = [_row("user", "hi"), _row("assistant", "Hello!")]
     window = [*earlier, _row("user", _PROBLEM), _row("assistant", "Speeds: 8.33 m/s …")]
-    turn = await _regenerate(window)
+    identity = (owner, chat_id, uuid4())
+    key = claim_key(*identity)
+    if missing:
+        window.pop()
+        window[-1].client_message_id = identity[-1]
+        await fake_redis.mset({key: "failed", f"{key}:ended": "failed"})
+
+    async def on_stream() -> None:
+        if missing:
+            assert current_turn_identity() == identity
+            assert await fake_redis.get(key) not in (None, "failed")
+
+    turn = await _regenerate(window, redis=fake_redis, ids=(owner, chat_id), on_stream=on_stream)
+    assert current_turn_identity() is None
     assert turn["tokens"] == ["Speeds …"]
     assert turn["start"].call_args.args[1] == _PROBLEM
     assert turn["start"].call_args.kwargs["recent"] == earlier

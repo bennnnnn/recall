@@ -103,8 +103,23 @@ class Message(Base):
         # id tiebreaker makes the sort stable when two messages share a
         # millisecond timestamp. See migration 0063.
         Index("ix_messages_chat_created_id", "chat_id", "created_at", "id"),
+        Index(
+            "uq_messages_chat_client_role",
+            "chat_id",
+            "client_message_id",
+            "role",
+            unique=True,
+            postgresql_where=text("client_message_id IS NOT NULL"),
+        ),
         Index("ix_messages_chat_role", "chat_id", "role"),
         Index("ix_messages_user_id", "user_id"),
+        # The messages users sent, by time: the local admin's daily activity (migration 0151).
+        Index(
+            "ix_messages_sent_created",
+            "created_at",
+            "user_id",
+            postgresql_where=text("role = 'user'"),
+        ),
         # DB index (migration 0124) is actually:
         #   CREATE INDEX ix_messages_user_search_text_trgm ON messages
         #   USING gin (user_id, search_text gin_trgm_ops)
@@ -148,6 +163,7 @@ class Message(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
+    client_message_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     role: Mapped[str] = mapped_column(String, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     # Read-only: Postgres derives it from content (MESSAGE_SEARCH_TEXT_SQL).

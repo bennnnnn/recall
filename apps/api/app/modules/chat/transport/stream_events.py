@@ -25,6 +25,7 @@ from app.exceptions import (
     ChatNotFoundError,
     ChatServiceError,
     ConsentRequiredError,
+    DuplicateMessageError,
     QuotaExceededError,
     RedisUnavailableError,
     SpendCapReachedError,
@@ -214,6 +215,7 @@ class DoneEvent(BaseModel):
     type: Literal["done"] = "done"
     # None while the commit is still running: the client keeps its bubble and refetches.
     message_id: str | None = None
+    pending_message_id: str | None = None
     recalled: int = 0
     memory_hints: list[str] = []
     context_summarized: int = 0
@@ -234,10 +236,10 @@ class DoneEvent(BaseModel):
         cls, outcome: TurnOutcome, *, persisting: bool = False, title_follows: bool = False
     ) -> DoneEvent:
         """``persisting``: the commit outlived the wait. The event then carries no message
-        id, which is all a client reads of it (it was also sent as ``persisting: true``,
-        which no client read), and promises no title or photo after it."""
+        id confirming a save. The provisional ID lets a regeneration check for its own row."""
         return cls(
             message_id=None if persisting else outcome.message_id,
+            pending_message_id=outcome.message_id if persisting else None,
             recalled=outcome.recalled,
             memory_hints=outcome.memory_hints,
             context_summarized=outcome.context_summarized,
@@ -261,6 +263,8 @@ class DoneEvent(BaseModel):
         event: dict[str, Any] = {"type": self.type}
         if self.message_id:
             event["message_id"] = self.message_id
+        elif self.pending_message_id:
+            event["pending_message_id"] = self.pending_message_id
         if self.recalled:
             event["recalled"] = str(self.recalled)
         if self.memory_hints:
@@ -483,6 +487,8 @@ def turn_error_payload(
     say a failure that is not an exception (a reply that did not save, a restart);
     without a code it is ``failed``.
     """
+    if isinstance(exc, DuplicateMessageError):
+        return build_duplicate_event()
     payload: dict[str, Any] = (
         error_payload_for_exception(exc)
         if exc is not None

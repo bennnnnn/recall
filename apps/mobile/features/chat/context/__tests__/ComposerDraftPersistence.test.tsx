@@ -106,6 +106,26 @@ it("drops a draft once it is sent, without waiting", async () => {
   expect(mockStored.get("user-1")?.size).toBe(0);
 });
 
+it("keeps both the offline queue and newer typing when the file read lands late", async () => {
+  const file = jest.requireMock("@/features/chat/model/composerDraftFile");
+  let land!: () => void;
+  file.readComposerDrafts.mockImplementationOnce((_owner: string, restore: (item: unknown) => void) =>
+    new Promise((resolve) => {
+      land = () => {
+        restore({ id: "wait", key: "new", text: "Previous question" });
+        resolve(new Map([["new", "obsolete draft"]]));
+      };
+    }));
+  const view = await render(<App />);
+  await fireEvent.press(view.getByTestId("type"));
+  await act(async () => land());
+  const combined = "Previous question\n\nPlan a weekend in Rome";
+  expect(view.getByTestId("draft").props.children).toBe(combined);
+  await act(async () => { mockAppState.forEach((listener) => listener("background")); });
+  await settle();
+  expect(mockStored.get("user-1")?.get("new")).toBe(combined);
+});
+
 // The file is read just after launch: a draft typed and sent (emptied) before it landed came back.
 it("never brings back a draft this run emptied before the file was read", async () => {
   mockStored.set("user-1", new Map([["new", "Plan a weekend"]]));

@@ -51,10 +51,12 @@ function onSend(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type
   leaveStoppedTurn(s, out);
   // Its own bubble, or the one painted at the tap again if a reload took it away.
   const bubbleId = options?.skipUserBubble ? options.trackSendingMessageId : `local-${now}-${attempt}`;
+  s.clientMessageId = clientMessageId;
   const trackedId = bubbleId ?? null;
   if (bubbleId) {
     const bubble: Message = {
       id: bubbleId,
+      client_message_id: clientMessageId,
       role: "user",
       content,
       model: null,
@@ -64,7 +66,9 @@ function onSend(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type
       local_file_content_type: options?.localFileContentType ?? null,
       created_at: new Date(now).toISOString(),
     };
-    messages(out, (previous) => (previous.some((message) => message.id === bubbleId) ? previous : [...previous, bubble]));
+    messages(out, (previous) => previous.some((message) => message.id === bubbleId)
+      ? previous.map((row) => row.id === bubbleId ? { ...row, client_message_id: clientMessageId } : row)
+      : [...previous, bubble]);
   }
   const draft = options?.composerDraft;
   s.pending = {
@@ -80,7 +84,7 @@ function onSend(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type
       skipUserBubble: false,
       trackSendingMessageId: undefined,
       attachmentIds: options?.attachmentIds?.slice(),
-      composerDraft: draft ? { text: draft.text, attachment: draft.attachment ? { ...draft.attachment } : null } : undefined,
+      composerDraft: draft ? { ...draft, attachment: draft.attachment ? { ...draft.attachment } : null } : undefined,
       clientGeo: options?.clientGeo ? { ...options.clientGeo } : options?.clientGeo,
     },
   };
@@ -90,6 +94,8 @@ function onSend(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type
 
 function onRegenerateUi(s: ChatTurnState, out: Out, current: Message[]): void {
   s.attempt += 1;
+  leaveStoppedTurn(s, out);
+  s.clientMessageId = undefined;
   // A new reply is asked for: left mid-way, it may be followed again (review of #2838).
   clearUnanswered(s);
   s.pending = null;
@@ -107,6 +113,7 @@ function onStop(s: ChatTurnState, out: Out, now: number): void {
     return;
   }
   if (s.phase !== "idle") markUnanswered(s);
+  else if (s.chatId) setRejected(s, s.chatId, []);
   cue(out, "stopped");
   out.push({ type: "outcome", outcome: "report", completion: "stopped" });
   s.attempt += 1;
@@ -117,7 +124,6 @@ function onStop(s: ChatTurnState, out: Out, now: number): void {
   out.push({ type: "withdraw_unsent", chatId: s.chatId, pending: s.pending });
   if (unsent) messages(out, (previous) => previous.filter((message) => message.id !== unsent.messageId));
   s.pending = null;
-  if (s.chatId) setRejected(s, s.chatId, []);
   s.authFallback = null;
   s.regenerating = false;
   out.push({ type: "clear_ttft", turnId: s.ttftTurnId });
@@ -153,6 +159,8 @@ function onStop(s: ChatTurnState, out: Out, now: number): void {
 function onViewChanged(s: ChatTurnState, out: Out, chatId: string | null, session: number): void {
   s.authFallback = null;
   s.openedFollow = false;
+  s.checking = new Map();
+  s.clientMessageId = undefined;
   s.attempt += 1;
   dropUndispatchedRetry(s, out);
   s.pending = null;
@@ -204,7 +212,7 @@ function onThreadEdit(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, 
 
 /** The server took this send (`start`, or a token shown): a dropped connection is not a rejection. */
 function serverTookSend(s: ChatTurnState, pending: PendingSend | null): boolean {
-  return !s.regenerateBackup && (Boolean(pending?.accepted) || s.buffer.trim().length > 0);
+  return !s.regenerateBackup && (s.phase === "finalizing" || Boolean(pending?.accepted) || s.buffer.trim().length > 0);
 }
 
 function settleWithServerPage(s: ChatTurnState, out: Out, page: Message[]): void {
@@ -216,6 +224,10 @@ function settleWithServerPage(s: ChatTurnState, out: Out, page: Message[]): void
   s.draft = null;
   messages(out, (previous) => mergeReconciledPage(previous, page));
   cue(out, "complete");
+  onCommitConfirmed(s, out);
+}
+
+function onCommitConfirmed(s: ChatTurnState, out: Out) {
   if (!s.firstReply) {
     s.firstReply = true;
     // The reply came with a reload, not its stream: no title follows it.
@@ -320,6 +332,13 @@ function onSocketFallback(s: ChatTurnState, out: Out, transport: ChatWsTransport
     out.push({ type: "retry_fallback", fallback: armed });
     return;
   }
+  if (signal.reason === "first_event_timeout" && s.pending?.clientMessageId) {
+    const pending = s.pending;
+    s.pending = null;
+    s.authFallback = null;
+    out.push({ type: "follow_dropped_turn", follow: { via: "socket", pending } });
+    return;
+  }
   if (signal.reason === "first_event_timeout" || unacknowledged) {
     // No event does not prove the server missed the request: keep the bubble, never replay.
     s.authFallback = null;
@@ -348,7 +367,7 @@ function onSendFailed(s: ChatTurnState, out: Out, error: unknown, ttftTurnId: st
   const pending = s.pending;
   s.pending = null;
   if (!isAbortError(error) && serverTookSend(s, pending) && s.phase !== "idle") {
-    // A dropped SSE stream stops its turn on the server, which saves at once.
+    // Named SSE and socket producers both finish on the server after a drop.
     out.push({ type: "follow_dropped_turn", follow: { via: "sse", pending, error, ttftTurnId }, polls: SSE_DROPPED_TURN_POLLS });
     return;
   }
@@ -366,6 +385,7 @@ function onRegenerateFailed(s: ChatTurnState, out: Out, error: unknown, now: num
 function onDotsBegin(s: ChatTurnState, out: Out): void {
   if (s.phase !== "idle") return;
   s.attempt += 1;
+  s.clientMessageId = undefined;
   s.earlyDots = s.attempt;
   leaveStoppedTurn(s, out);
   openStream(s, out);
@@ -390,8 +410,8 @@ function onDotsCancelled(s: ChatTurnState, out: Out, attempt: number): void {
 function onUnconfirmedReply(s: ChatTurnState, out: Out, now: number): void {
   if (s.phase !== "finalizing") return;
   // A late `done` then reaches nothing: the socket and stream it would come on are closed.
-  out.push({ type: "drop_socket" });
   out.push({ type: "abort_sse" });
+  out.push({ type: "drop_socket" });
   if (s.regenerateBackup) {
     settleDroppedSocketTurn(s, out, null, true, now);
     return;
@@ -405,12 +425,13 @@ function onUnconfirmedReply(s: ChatTurnState, out: Out, now: number): void {
  * bubble shows while the chat is read again until the reply lands; Stop or another chat
  * ends the wait (the composer shows Stop, so no send can), and polls that run out leave the thread as it was, with no error.
  */
-function onFollowOpenedTurn(s: ChatTurnState, out: Out, messageId: string): void {
+function onFollowOpenedTurn(s: ChatTurnState, out: Out, messageId: string, clientMessageId?: string): void {
   if (s.phase !== "idle" || s.pending) return;
   // The question is this view's own, stopped or refused: no reply is coming.
   if (s.chatId && s.unanswered.has(s.chatId)) return;
   s.attempt += 1;
   s.openedFollow = true;
+  s.clientMessageId = clientMessageId;
   leaveStoppedTurn(s, out);
   openStream(s, out);
   out.push({
@@ -441,6 +462,24 @@ function onDroppedTurn(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent,
     settleWithServerPage(s, out, result.page);
     return;
   }
+  if (result.state === "processing" && s.clientMessageId) {
+    const id = s.clientMessageId;
+    if (follow.via !== "opened" && follow.pending && !result.questionSaved) {
+      s.checking = new Map(s.checking).set(id, follow.pending);
+    }
+    const draft = s.draft;
+    s.pending = null;
+    s.phase = "idle";
+    s.buffer = "";
+    s.draft = null;
+    s.sendingMessageId = null;
+    out.push({ type: "clear_ttft", turnId: s.ttftTurnId });
+    s.ttftTurnId = null;
+    messages(out, (previous) => previous.map((row) => row.id === "streaming"
+      ? { ...row, id: `streamed-${now}`, content: draft?.content ?? "", client_message_id: id, pendingSaveId: id }
+      : row));
+    return;
+  }
   if (follow.via === "opened") {
     // Nothing was this view's to lose: the typing bubble goes, quietly.
     clearStreamingBubble(s, out);
@@ -448,14 +487,37 @@ function onDroppedTurn(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent,
     return;
   }
   // Offer again only what a reload showed is not in the chat.
-  const messageSaved = result.state !== "missing";
-  if (follow.via === "duplicate") {
-    // Minutes without the message in the chat: that send never saved, and the server's
-    // hold on its name can outlive a machine that died. Retry sends it under a new name.
-    const renamed = follow.pending && { ...follow.pending, clientMessageId: undefined };
-    settleDroppedSocketTurn(s, out, messageSaved ? follow.pending : renamed, messageSaved, now);
-  } else if (follow.via === "socket") settleDroppedSocketTurn(s, out, follow.pending, messageSaved, now);
+  const messageSaved = result.state !== "missing" && !(result.state === "unknown" && follow.pending?.clientMessageId);
+  if (follow.via === "duplicate" || follow.via === "socket") settleDroppedSocketTurn(s, out, follow.pending, messageSaved, now);
   else settleFailedSend(s, out, { error: follow.error, ttftTurnId: follow.ttftTurnId, pending: follow.pending, messageSaved }, now);
+}
+
+/** Rebuild the retry list after launch and retire entries proven saved. */
+function reconcileDelivery(
+  s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type: "restore_outgoing" | "confirmed" | "delivery_timeout" }>,
+) {
+  if (!s.chatId) return;
+  const queue = s.rejected.get(s.chatId) ?? [];
+  if (event.type === "delivery_timeout") {
+    const pending = s.checking.get(event.id);
+    if (pending) {
+      queueUnsaved(s, out, pending, "send_rejected");
+      s.checking = new Map([...s.checking].filter(([id]) => id !== event.id));
+    }
+    return;
+  }
+  if (event.type === "confirmed") {
+    if (s.checking.size) s.checking = new Map([...s.checking].filter(([id]) => !event.ids.has(id)));
+    const kept = queue.filter((item) => !item.clientMessageId || !event.ids.has(item.clientMessageId));
+    if (kept.length !== queue.length) setRejected(s, s.chatId, kept);
+    return;
+  }
+  if (queue.some((item) => item.clientMessageId === event.id)) return;
+  const composerDraft = { text: event.text, attachment: null, offlineId: event.id };
+  setRejected(s, s.chatId, [...queue, {
+    content: event.text, options: { offlineId: event.id, composerDraft }, messageId: null,
+    retryingRejected: false, dispatched: true, clientMessageId: event.id, reason: "send_rejected",
+  }]);
 }
 
 /** One step of the chat turn at `now`: the next state and what useChat must do, in order. */
@@ -518,6 +580,14 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
     case "dropped_turn":
       onDroppedTurn(s, out, event, now);
       break;
+    case "commit_confirmed":
+      onCommitConfirmed(s, out);
+      break;
+    case "delivery_timeout":
+    case "restore_outgoing":
+    case "confirmed":
+      reconcileDelivery(s, out, event);
+      break;
     case "rejected_draft_restored":
       if (s.chatId) setRejected(s, s.chatId, (s.rejected.get(s.chatId) ?? []).slice(1));
       break;
@@ -537,11 +607,14 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
       onUnconfirmedReply(s, out, now);
       break;
     case "follow_opened_turn":
-      onFollowOpenedTurn(s, out, event.messageId);
+      onFollowOpenedTurn(s, out, event.messageId, event.clientMessageId);
       break;
     case "thread_edit":
       onThreadEdit(s, out, event);
       break;
+  }
+  if (s.draft && out.some((command) => command.type === "follow_dropped_turn")) {
+    s.draft = { ...s.draft, status: "recovering", statusDetail: undefined };
   }
   return { state: s, commands: out };
 }

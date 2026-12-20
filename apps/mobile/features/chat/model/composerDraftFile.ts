@@ -12,7 +12,8 @@ const draftsFile = durableFile("recall-composer-drafts.json", "recall-composer-d
 
 /** Tagged with the account that typed them, so another account's file is never used. `math`
  * names the drafts whose maths the math keyboard wrote. */
-type Stored = { user_id: string; drafts: Record<string, string>; math?: string[] };
+export type Outgoing = { id: string; key: string; text: string; dispatched?: boolean };
+type Stored = { outgoing?: Outgoing[]; user_id: string; drafts: Record<string, string>; math?: string[] };
 
 /**
  * An earlier version's drafts (`former`) joined into this version's file (`current`), written
@@ -28,43 +29,40 @@ function joinDrafts(current: string, former: string): string {
   const drafts = { ...oldDrafts, ...nowDrafts } as Record<string, string>;
   const fromOld = (Array.isArray(old.math) ? old.math : []).filter((key) => !(key in nowDrafts));
   const math = [...new Set([...(Array.isArray(now.math) ? now.math : []), ...fromOld])];
-  const joined: Stored = { user_id: String(now.user_id), drafts, ...(math.length ? { math } : {}) };
+  const joined: Stored = { user_id: String(now.user_id), drafts, ...(Array.isArray(now.outgoing) ? { outgoing: now.outgoing } : {}), ...(math.length ? { math } : {}) };
   return JSON.stringify(joined);
 }
 
 /** Drafts kept; the least recently written goes first. */
 const MAX_DRAFTS = 50;
-/** The most of one draft kept on disk (a pasted book is not a draft to bring back whole). */
-const MAX_DRAFT_CHARS = 20_000;
-
-/** `text` cut to the cap, on a character, never inside one. */
-function capped(text: string): string {
-  return text.length <= MAX_DRAFT_CHARS ? text : Array.from(text).slice(0, MAX_DRAFT_CHARS).join("");
-}
 
 /** This account's drafts by thread key; empty when there is none, it is unreadable or another account wrote it. */
-export async function readComposerDrafts(owner: string): Promise<Map<string, string>> {
+export async function readComposerDrafts(owner: string, restore?: (item: Outgoing) => void): Promise<Map<string, string>> {
   const drafts = new Map<string, string>();
   const raw = await draftsFile.read();
   const stored = raw === null ? null : parseJsonRecord(raw);
   const saved = stored?.user_id === owner ? stored.drafts : null;
   if (typeof saved !== "object" || saved === null) return drafts;
+  if (Array.isArray(stored?.outgoing)) {
+    for (const item of stored.outgoing) {
+      if (typeof item?.id === "string" && typeof item.key === "string" && typeof item.text === "string" && item.text.trim()) restore?.(item);
+    }
+  }
   const math = new Set(Array.isArray(stored?.math) ? stored.math : []);
   for (const [key, text] of Object.entries(saved)) {
     if (typeof text !== "string" || !text.trim()) continue;
-    drafts.set(key, capped(text));
-    if (math.has(key)) notePadMathDraft(capped(text));
+    drafts.set(key, text);
+    if (math.has(key)) notePadMathDraft(text);
   }
   return drafts;
 }
 
 /** Keep `drafts` (the least recently written first) for `owner`; with none left, the file goes. */
-export function writeComposerDrafts(owner: string, drafts: Map<string, string>): Promise<void> {
-  const kept = [...drafts].filter(([, text]) => text.trim()).slice(-MAX_DRAFTS)
-    .map(([key, text]) => [key, capped(text)] as const);
-  if (kept.length === 0) return draftsFile.clear();
+export function writeComposerDrafts(owner: string, drafts: Map<string, string>, outgoing: Outgoing[] = []): Promise<void> {
+  const kept = [...drafts].filter(([, text]) => text.trim()).slice(-MAX_DRAFTS);
+  if (!kept.length && !outgoing.length) return draftsFile.clear();
   const math = kept.filter(([, text]) => isPadMathDraft(text)).map(([key]) => key);
-  const stored: Stored = { user_id: owner, drafts: Object.fromEntries(kept), ...(math.length ? { math } : {}) };
+  const stored: Stored = { user_id: owner, ...(outgoing.length ? { outgoing } : {}), drafts: Object.fromEntries(kept), ...(math.length ? { math } : {}) };
   return draftsFile.write(JSON.stringify(stored));
 }
 
