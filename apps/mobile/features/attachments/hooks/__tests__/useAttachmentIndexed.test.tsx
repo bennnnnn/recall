@@ -5,7 +5,9 @@ import { act, render, waitFor } from "@testing-library/react-native";
 import { useAttachmentIndexed } from "@/features/attachments/hooks/useAttachmentIndexed";
 import {
   INDEX_POLL_MAX_MS,
-  resetAttachmentIndexStatusForTest,
+  readAttachmentIndexStatus,
+  subscribeAttachmentIndexStatus,
+  clearAttachmentTracking,
 } from "@/features/attachments/model/attachmentIndexStatus";
 import { ApiRequestError } from "@/lib/api/errorBody";
 
@@ -14,12 +16,14 @@ jest.mock("@/contexts/AuthContext", () => ({
   useAuthToken: () => mockToken,
 }));
 
+const mockWrite = jest.fn();
 const mockFiles = new Map<string, string>();
 jest.mock("expo-file-system/legacy", () => ({
   cacheDirectory: "file:///cache/",
   getInfoAsync: async (path: string) => ({ exists: mockFiles.has(path) }),
   readAsStringAsync: async (path: string) => mockFiles.get(path) ?? "",
   writeAsStringAsync: async (path: string, contents: string) => {
+    mockWrite();
     mockFiles.set(path, contents);
   },
   deleteAsync: async (path: string) => {
@@ -81,7 +85,7 @@ const GATHERED = 100;
 beforeEach(() => {
   mockFileStatus.mockReset();
   mockGetStatuses.mockReset().mockImplementation(statusesFromFiles);
-  resetAttachmentIndexStatusForTest();
+  clearAttachmentTracking();
   mockNetListeners.clear();
   mockFiles.clear();
   mockToken = "token";
@@ -421,7 +425,7 @@ it("stops polling when no row shows the attachment", async () => {
 describe("settled statuses across app runs", () => {
   async function showInNewRun(attachmentId: string) {
     // A new run: nothing in memory, the cache directory as the last run left it.
-    resetAttachmentIndexStatusForTest();
+    clearAttachmentTracking();
     fileName = undefined;
     indexed = false;
     const view = await render(<Probe attachmentId={attachmentId} />);
@@ -483,4 +487,35 @@ describe("settled statuses across app runs", () => {
     expect(indexed).toBe(false);
     await waitFor(() => expect(mockFileStatus).toHaveBeenCalledTimes(2));
   });
+});
+
+it("writes once per batch, releases unused pollers and bounds settled statuses", async () => {
+  jest.useFakeTimers();
+  try {
+    mockWrite.mockClear();
+    mockFileStatus.mockResolvedValue({ indexed: true });
+    const subscribe = (id: string) => subscribeAttachmentIndexStatus(id, tokenFor("owner"), () => {});
+    for (let i = 0; i < 30; i++) {
+      const leave = Array.from({ length: 20 }, (_, j) => subscribe("doc-" + (20 * i + j)));
+      await jest.advanceTimersByTimeAsync(GATHERED);
+      const first = "doc-" + i * 20;
+      expect(readAttachmentIndexStatus(first).indexed).toBe(true);
+      leave.forEach((stop) => stop());
+      expect(readAttachmentIndexStatus(first).indexed).toBe(false);
+      expect(mockWrite).toHaveBeenCalledTimes(i + 1);
+    }
+    expect(mockGetStatuses).toHaveBeenCalledTimes(30);
+    expect(mockNetListeners.size).toBe(0);
+    const stored = JSON.parse([...mockFiles.values()][0]);
+    expect(Object.keys(stored.statuses)).toHaveLength(500);
+    const recent = subscribe("doc-599");
+    const evicted = subscribe("doc-0");
+    await jest.advanceTimersByTimeAsync(GATHERED);
+    expect(mockGetStatuses).toHaveBeenLastCalledWith(tokenFor("owner"), ["doc-0"]);
+    recent();
+    evicted();
+  } finally {
+    clearAttachmentTracking();
+    jest.useRealTimers();
+  }
 });

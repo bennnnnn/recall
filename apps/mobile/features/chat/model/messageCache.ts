@@ -283,15 +283,6 @@ export function markCachedChatPagesStale(): void {
   for (const kept of keptPages.values()) kept.stale = true;
 }
 
-/** Every row is one the server holds: a saved row, or a sent message its saved reply confirms. */
-export function isSettledThread(messages: Message[]): boolean {
-  return messages.length > 0 && messages.every((message, index) => {
-    if (isServerId(message.id)) return true;
-    const next = messages[index + 1];
-    return message.role === "user" && next?.role === "assistant" && isServerId(next.id);
-  });
-}
-
 /** A row as the cache holds it: no list key, and no local preview on a saved row (its server copy draws it). */
 function cachedRow(message: Message): Message {
   const saved = isServerId(message.id);

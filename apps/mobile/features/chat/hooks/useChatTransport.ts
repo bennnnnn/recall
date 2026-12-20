@@ -257,8 +257,7 @@ export function useChatTransport({
     transport?.close();
   }, [sse]);
 
-  /** Close the socket and forget an in-flight SSE without aborting it.
-   * Stop is the only hard cancel; leaving a chat must let finalize drain.
+  /** Disconnect without sending Stop. A named SSE that reached start finishes server-side.
    * The next view tries the socket at once, whatever failed in this one. */
   const detach = useCallback(() => {
     dropSocket();

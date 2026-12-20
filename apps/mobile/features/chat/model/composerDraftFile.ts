@@ -1,3 +1,4 @@
+import { MAX_DRAFTS } from "@/features/chat/model/composerThreadDraft";
 import { forgetPadMathDrafts, isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { durableFile } from "@/lib/storage/durableFile";
 import { parseJsonRecord } from "@/lib/fence/json";
@@ -32,9 +33,6 @@ function joinDrafts(current: string, former: string): string {
   const joined: Stored = { user_id: String(now.user_id), drafts, ...(Array.isArray(now.outgoing) ? { outgoing: now.outgoing } : {}), ...(math.length ? { math } : {}) };
   return JSON.stringify(joined);
 }
-
-/** Drafts kept; the least recently written goes first. */
-const MAX_DRAFTS = 50;
 
 /** This account's drafts by thread key; empty when there is none, it is unreadable or another account wrote it. */
 export async function readComposerDrafts(owner: string, restore?: (item: Outgoing) => void): Promise<Map<string, string>> {

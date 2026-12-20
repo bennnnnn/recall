@@ -226,8 +226,20 @@ function enableRemoteAudioTrack(track: WebRtcTrack | null | undefined): void {
 
 /** Stops the mic's tracks and frees its native stream. */
 export function closeRealtimeMicrophone(stream: WebRtcStream): void {
-  for (const track of stream.getTracks()) track.stop();
+  stopTracks(stream);
   releaseStream(stream);
+}
+
+function stopTracks(stream: WebRtcStream): void {
+  try {
+    for (const track of stream.getTracks()) {
+      try { track.stop(); } catch { /* one failed track cannot strand the others */ }
+    }
+  } catch { /* the native stream may already be gone */ }
+}
+
+function closePeer(pc: WebRtcPeerConnection | null): void {
+  try { pc?.close(); } catch { /* still release the native microphone */ }
 }
 
 /**
@@ -392,7 +404,7 @@ export function createRealtimePeer(
     return buildRealtimePeer(webrtc, pc, localStream, handlers);
   } catch (error) {
     closeRealtimeMicrophone(localStream);
-    pc?.close();
+    closePeer(pc);
     throw error;
   }
 }
@@ -474,8 +486,8 @@ function buildRealtimePeer(
         }
       }
       remoteAudioTracks.clear();
-      for (const track of localStream.getTracks()) track.stop();
-      pc.close();
+      stopTracks(localStream);
+      closePeer(pc);
       releaseStream(localStream);
     },
   };

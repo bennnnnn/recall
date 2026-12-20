@@ -7,6 +7,7 @@
  * itself goes on, as the send does), and sign-out clears it. A hidden upload never shows
  * again, as only the upload the store holds may write to it.
  */
+import { accountTransfer } from "@/lib/auth/accountTransfer";
 import type { Translate } from "@/lib/i18n/translate";
 import { createValueStore } from "@/lib/listenerSet";
 
@@ -45,7 +46,7 @@ export function sendStatusLine(phase: string, upload: SendUpload | null, t: Tran
 
 /** Starts the one upload the composer shows; `finish` once it settles, however it ends. */
 export function startSendUpload(): UploadTransfer & { finish: () => void } {
-  const controller = new AbortController();
+  const { controller, release } = accountTransfer();
   const cancel = () => controller.abort();
   const mine = () => current.get()?.cancel === cancel;
   current.set({ progress: null, cancel });
@@ -60,6 +61,7 @@ export function startSendUpload(): UploadTransfer & { finish: () => void } {
       }
     },
     finish() {
+      release();
       if (mine()) current.set(null);
     },
   };

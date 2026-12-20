@@ -27,6 +27,16 @@ describe("takeThreadDraft", () => {
     expect(drafts.size).toBe(0);
   });
 
+  it("retains only the 50 most recent nonempty drafts and can open the oldest at capacity", () => {
+    const drafts = new Map<string, string>();
+    for (let i = 0; i < 500; i++) takeThreadDraft(drafts, String(i), "other", "");
+    expect(drafts.size).toBe(0);
+    for (let i = 0; i < 100; i++) takeThreadDraft(drafts, String(i), "other", String(i));
+    expect(drafts.size).toBe(50);
+    expect(takeThreadDraft(drafts, "next", "50", "more")).toBe("50");
+    expect(drafts.size).toBe(50);
+  });
+
   it("saves the leaving draft and restores the next thread", () => {
     const drafts = new Map<string, string>([["b", "from b"]]);
     expect(takeThreadDraft(drafts, "a", "b", "from a")).toBe("from b");
@@ -56,7 +66,7 @@ describe("adoptNewComposerThread", () => {
     expect(
       adoptNewComposerThread(drafts, COMPOSER_NEW_THREAD_KEY, "created", "follow-up"),
     ).toBe("created");
-    expect(drafts.get(COMPOSER_NEW_THREAD_KEY)).toBe("");
+    expect(drafts.has(COMPOSER_NEW_THREAD_KEY)).toBe(false);
     expect(drafts.get("created")).toBe("follow-up");
   });
 

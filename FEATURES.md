@@ -1405,6 +1405,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   window or after this phone changed a chat, a return from the background while the chat screen
   is in view, or a pull) shows
   the chat changed; rows the server's page left unchanged are not redrawn.
+- ✅ **Long chats** — Pages hold 40 messages. The app keeps up to eight pages of saved
+  history on screen, with earlier and newer pages available at either end. While a reply
+  is still local, the window can grow to protect unsaved content.
 - ✅ **Chat screen** — single-purpose composer, top-right `＋` (new) and `⋯` (Share / Rename /
   Pin / Delete).
 - ✅ **States** — login, loading, empty chat ("How can I help?"), empty memory, drawer offline/retry.

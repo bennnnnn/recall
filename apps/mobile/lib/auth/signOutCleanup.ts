@@ -1,3 +1,5 @@
+import { hideSendUpload } from "@/features/chat/model/sendUpload";
+import { cancelAccountTransfers } from "@/lib/auth/accountTransfer";
 import { resetComposerDraftsForAccount } from "@/features/chat/model/composerDraftReset";
 import { deleteAccountFiles } from "@/lib/accountFiles";
 import { clearCachedModels } from "@/lib/models/cache";
@@ -24,6 +26,8 @@ export async function clearSignedOutAccount(userId: string | undefined): Promise
   // The sign-in screen is drawn in the phone's language, as a launch with no account is: the
   // language was the account's. The next account's own comes with it (contexts/AuthContext.tsx).
   void ensureLocale(deviceLanguage());
+  cancelAccountTransfers();
+  hideSendUpload();
   resetComposerDraftsForAccount();
   clearQuizAttempts();
   clearCalculatorPositions();
@@ -48,8 +52,8 @@ export async function clearSignedOutAccount(userId: string | undefined): Promise
     import("@/features/attachments/model/openedDocument").then(({ clearOpenedDocument }) => clearOpenedDocument()),
     import("@/features/todos/model/todoReminders").then(({ cancelAllTodoReminders }) => cancelAllTodoReminders()),
     import("@/features/chat/model/messageCache").then(({ clearAllCachedChatMessages }) => clearAllCachedChatMessages()),
-    // A chat's file upload under way, its progress and Cancel.
-    import("@/features/chat/model/sendUpload").then(({ hideSendUpload }) => hideSendUpload()),
+    import("@/features/attachments/model/attachmentIndexStatus").then(({ clearAttachmentTracking }) => clearAttachmentTracking()),
+    import("@/features/speech/model/ttsClipFetch").then(({ clearReadingCache }) => clearReadingCache()),
     // The streaming draft's lines already given their emoji.
     import("@/features/chat/model/emojiPlacement").then(({ clearPlacedDraft }) => clearPlacedDraft()),
     // The unsent text of each chat's composer, kept for the next run.

@@ -37,7 +37,7 @@ export async function readSettledStatuses(token: string): Promise<Map<string, Se
     if (parsed.user_id !== account || typeof parsed.statuses !== "object" || parsed.statuses === null) {
       return settled;
     }
-    for (const [id, value] of Object.entries(parsed.statuses)) {
+    for (const [id, value] of Object.entries(parsed.statuses).slice(-MAX_SETTLED)) {
       const status = readStatus(value);
       if (status) settled.set(id, status);
     }
@@ -49,10 +49,10 @@ export async function readSettledStatuses(token: string): Promise<Map<string, Se
 
 /** Keep `settled` (the newest last) for the account `token` belongs to. */
 export function writeSettledStatuses(token: string, settled: Map<string, SettledStatus>): Promise<void> {
+  while (settled.size > MAX_SETTLED) settled.delete(settled.keys().next().value!);
   const account = tokenSubject(token);
   if (!account) return Promise.resolve();
-  const kept = [...settled].slice(-MAX_SETTLED);
-  const stored: Stored = { user_id: account, statuses: Object.fromEntries(kept) };
+  const stored: Stored = { user_id: account, statuses: Object.fromEntries(settled) };
   return settledFile.write(JSON.stringify(stored));
 }
 

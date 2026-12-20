@@ -5,7 +5,7 @@ import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
 import type { Outgoing } from "@/features/chat/model/composerDraftFile";
-import { joinWaitingWords } from "@/features/chat/model/composerThreadDraft";
+import { joinWaitingWords, trimDrafts } from "@/features/chat/model/composerThreadDraft";
 
 /** The file layer loads expo-file-system: only a read or a write needs it. */
 const draftFile = () => import("@/features/chat/model/composerDraftFile");
@@ -34,6 +34,25 @@ function restoreWaiting(drafts: Map<string, string>, queued: Outgoing[], openKey
       drafts.set(item.key, combined);
     }
   }
+  trimDrafts(drafts);
+  return open;
+}
+
+function mergeDrafts(
+  current: Map<string, string>, saved: Map<string, string>, edited: Set<string>,
+  openKey: string, input: string, queued: Outgoing[],
+): string {
+  // Typing, emptying or sending during startup wins over a saved draft.
+  const drafts = new Map([...saved].filter(([key]) => key !== openKey && !edited.has(key)));
+  current.forEach((text, key) => {
+    if (!text && drafts.has(key)) return;
+    drafts.delete(key);
+    drafts.set(key, text);
+  });
+  const typed = input || (edited.has(openKey) ? "" : saved.get(openKey) ?? "");
+  const open = restoreWaiting(drafts, queued, openKey, typed);
+  current.clear();
+  drafts.forEach((text, key) => current.set(key, text));
   return open;
 }
 
@@ -42,6 +61,8 @@ type FileState = {
   owner: string | null;
   account: string | null;
   loaded: boolean;
+  dirty?: boolean;
+  pending?: Promise<void>;
   timer: ReturnType<typeof setTimeout> | null;
 };
 
@@ -59,7 +80,7 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
   const accountRef = useLatestRef(account);
   const file = useRef<FileState>({ owner: null, account: null, loaded: false, timer: null });
   const edited = useRef(new Set<string>());
-  const noteEdited = useCallback((key: string) => { edited.current.add(key); }, []);
+  const noteEdited = useCallback((key: string) => { if (!file.current.loaded) edited.current.add(key); }, []);
   const [loaded, setLoaded] = useState(false);
   const outgoing = useRef(new Map<string, Outgoing>());
   const [restored, setRestored] = useState<Outgoing[]>([]);
@@ -69,25 +90,33 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     state.timer = null;
     // A sign-out since: the drafts were that account's, and its file is gone.
     if (!state.owner || !state.loaded || state.account !== accountRef.current) return;
+    if (!state.dirty) return state.pending;
+    state.dirty = false;
     const drafts = new Map(draftsRef.current);
     // The open thread's text is the field's, and the newest.
     drafts.delete(threadKeyRef.current);
-    drafts.set(threadKeyRef.current, inputRef.current);
+    if (inputRef.current.trim()) drafts.set(threadKeyRef.current, inputRef.current);
     const owner = state.owner;
     const queued = [...outgoing.current.values()];
-    return draftFile().then((stored) => stored.writeComposerDrafts(owner, drafts, queued));
+    const account = state.account;
+    state.pending = draftFile().then((stored) => {
+      if (account === accountRef.current) return stored.writeComposerDrafts(owner, drafts, queued);
+    });
+    return state.pending;
   }, [draftsRef, threadKeyRef, inputRef, accountRef]);
 
   const saveNow = useCallback(() => { void persist(); }, [persist]);
   const saveSoon = useCallback((now = false) => {
     const state = file.current;
     if (state.timer) clearTimeout(state.timer);
+    state.dirty = true;
     state.timer = now ? null : setTimeout(saveNow, SAVE_AFTER_MS);
     if (now) saveNow();
   }, [saveNow]);
 
   const remember = useCallback((item: Outgoing) => {
     outgoing.current.set(item.id, item);
+    file.current.dirty = true;
     return persist();
   }, [persist]);
 
@@ -96,6 +125,7 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
   useEffect(() => { if (returned) saveNow(); }, [returned, saveNow]);
   const release = useCallback((id: string, returnedToDraft = false) => {
     if (!outgoing.current.delete(id)) return;
+    file.current.dirty = true;
     setRestored((items) => items.some((item) => item.id === id) ? items.filter((item) => item.id !== id) : items);
     if (returnedToDraft) setReturned((n) => n + 1);
     else saveNow();
@@ -105,7 +135,7 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     const token = account ? getToken() : null;
     const owner = token ? tokenSubject(token) : null;
     const state = file.current;
-    Object.assign(state, { owner, account, loaded: false });
+    Object.assign(state, { owner, account, loaded: false, dirty: true, pending: undefined });
     edited.current.clear();
     outgoing.current.clear();
     setRestored([]);
@@ -119,24 +149,12 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
       for (const item of dispatched) outgoing.current.set(item.id, item);
       setRestored(dispatched);
       const openKey = threadKeyRef.current;
-      // A thread this run wrote (typed, emptied, sent) keeps its text; the open one's is its field's.
-      const kept = [...saved].filter(([key]) => key !== openKey && !edited.current.has(key));
-      // The file's drafts are older than this run's: they go first, and leave first at the cap. An
-      // empty slot this run left without writing it (the field was empty at a switch) takes the file's.
-      const drafts = new Map(kept);
-      draftsRef.current.forEach((text, key) => {
-        if (!text && drafts.has(key)) return;
-        drafts.delete(key);
-        drafts.set(key, text);
-      });
-      const typed = inputRef.current || (edited.current.has(openKey) ? "" : saved.get(openKey) ?? "");
-      const open = restoreWaiting(drafts, queued, openKey, typed);
-      draftsRef.current.clear();
-      drafts.forEach((text, key) => draftsRef.current.set(key, text));
+      const open = mergeDrafts(draftsRef.current, saved, edited.current, openKey, inputRef.current, queued);
       if (open !== inputRef.current) {
         inputRef.current = open;
         restoreOpenDraft(open);
       }
+      edited.current.clear();
       state.loaded = true;
       setLoaded(true);
       if (outgoing.current.size > dispatched.length) saveNow();

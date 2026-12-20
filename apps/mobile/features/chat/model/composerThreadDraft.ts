@@ -9,10 +9,17 @@ export function composerThreadKey(
     : COMPOSER_NEW_THREAD_KEY;
 }
 
-/** Each write moves its thread to the end: the map runs from the least recently written (kept on disk in that order). */
+export const MAX_DRAFTS = 50;
+
+export function trimDrafts(drafts: Map<string, string>) {
+  while (drafts.size > MAX_DRAFTS) drafts.delete(drafts.keys().next().value!);
+}
+
+/** The oldest draft leaves first. Updating an existing draft moves it to the end. */
 function writeDraft(drafts: Map<string, string>, key: string, text: string): void {
   drafts.delete(key);
-  drafts.set(key, text);
+  if (text.trim()) drafts.set(key, text);
+  trimDrafts(drafts);
 }
 
 /** Save the leaving thread's text and return the draft for `toKey`. Mutates `drafts`. */
@@ -23,8 +30,9 @@ export function takeThreadDraft(
   currentText: string,
 ): string {
   if (fromKey === toKey) return currentText;
+  const next = drafts.get(toKey) ?? "";
   writeDraft(drafts, fromKey, currentText);
-  return drafts.get(toKey) ?? "";
+  return next;
 }
 
 /**

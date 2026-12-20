@@ -144,6 +144,25 @@ describe("image generation queued state and cancellation", () => {
     expect(replay().at(-1)?.image_gen_failure).toBe("canceled");
   });
 
+  it.each(["persistence", "chat"] as const)("Stop while awaiting %s prevents the photo upload", async (stage) => {
+    let resume!: () => void;
+    const gate = new Promise<void>((resolve) => { resume = resolve; });
+    const ensureChatId = jest.fn(async () => { await gate; return "chat"; });
+    const { result } = await setup({ ensureChatId });
+    let pending!: Promise<void>;
+    await act(async () => {
+      pending = result.current.submitPrompt({
+        prompt: "cat", userMessage: "cat", persistenceReady: stage === "persistence" ? gate.then(() => true) : undefined,
+        referenceAttachment: { localUri: "file:///cat.png", kind: "image", contentType: "image/png", fileName: "cat.png" },
+      });
+    });
+    await act(async () => { result.current.cancel(); resume(); await pending; });
+    expect(ensureChatId).toHaveBeenCalledTimes(stage === "chat" ? 1 : 0);
+    expect(uploadChatAttachment).not.toHaveBeenCalled();
+    expect(api.generateImage).not.toHaveBeenCalled();
+    expect(result.current.generating).toBe(false);
+  });
+
   it("cancels during upload and retries with that same reference without another upload", async () => {
     let finishUpload!: (id: string) => void;
     (uploadChatAttachment as jest.Mock).mockImplementation(() => new Promise((resolve) => { finishUpload = resolve; }));
@@ -549,6 +568,31 @@ describe("a picture's wait keeps the screen on", () => {
   it.each(["drawn", "failed"] as const)("holds the screen on until the picture is %s", async (outcome) => {
     const { unmount } = await waitFor(outcome);
     await unmount();
+  });
+
+  it("releases a hidden or stalled picture without restarting the deadline", async () => {
+    jest.useFakeTimers();
+    try {
+      let finish!: () => void;
+      (api.generateImage as jest.Mock).mockImplementation(() => new Promise((_resolve, reject) => {
+        finish = () => reject(new Error("provider failed"));
+      }));
+      const view = await renderHook((visible: boolean) => useImageGeneration({
+        token: "tok", ...host(), visible, editThread: () => undefined,
+        streaming: false, isOffline: false, onOpenUpgrade: jest.fn(), onScrollToLatest: jest.fn(),
+        newMessageCountRef: { current: 0 }, t: (key) => key,
+      }), { initialProps: true });
+      await act(async () => { void view.result.current.submitPrompt({ prompt: "cat", userMessage: "cat" }); });
+      expect(pictureTags()).toHaveLength(1);
+      await view.rerender(false);
+      expect(pictureTags()).toHaveLength(0);
+      await act(async () => { jest.advanceTimersByTime(150_000); });
+      await view.rerender(true);
+      expect(pictureTags()).toHaveLength(0);
+      await act(async () => { finish(); });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("lets the screen sleep when the chat screen goes mid-wait", async () => {

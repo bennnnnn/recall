@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { isSettledThread } from "@/features/chat/model/historyWindow";
 import type { Message } from "@/lib/api";
 import { getCachedChat } from "@/features/chat/model/chatListCache";
 import {
-  isSettledThread,
   keepCachedChatPage,
   markCachedChatPageStale,
 } from "@/features/chat/model/messageCache";

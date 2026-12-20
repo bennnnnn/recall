@@ -196,3 +196,31 @@ it("opens no window, quietly, around a hit whose message is gone", async () => {
   expect(shown).toBe(false);
   expect(banner).not.toHaveBeenCalled();
 });
+
+it("pages through 2,000 messages in both directions within eight pages", async () => {
+  const { hook } = await setup(range(1960, 1999));
+  for (let end = 1959; end >= 39; end -= 40) {
+    list.mockResolvedValueOnce({ messages: range(end - 39, end), has_more: end > 39 });
+    await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+    expect(list).toHaveBeenLastCalledWith("token", "chat-1", { before: id(end + 1), limit: 40 });
+    expect(contents(hook.result.current.messages)).toEqual(contents(range(end - 39, Math.min(1999, end + 280))));
+  }
+  expect(hook.result.current.hasMoreOlder).toBe(false);
+  for (let start = 320; start < 2000; start += 40) {
+    list.mockResolvedValueOnce({ messages: range(start, start + 39), has_more: true, has_more_after: start < 1960 });
+    await act(async () => { await hook.result.current.paging.newerPage?.load(); });
+    expect(list).toHaveBeenLastCalledWith("token", "chat-1", { after: id(start - 1), limit: 40 });
+    expect(contents(hook.result.current.messages)).toEqual(contents(range(start - 280, start + 39)));
+    expect(hook.result.current.hasMoreOlder).toBe(true);
+  }
+  expect(hook.result.current.paging.newerPage).toBeNull();
+});
+
+it("keeps the unsaved tail when older pages arrive", async () => {
+  const pending = { ...msg(999), id: "local-reply" };
+  const { hook } = await setup([...range(680, 998), pending]);
+  list.mockResolvedValueOnce({ messages: range(640, 679), has_more: true });
+  await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+  expect(hook.result.current.messages.at(-1)).toBe(pending);
+  expect(hook.result.current.paging.newerPage).toBeNull();
+});

@@ -1,6 +1,7 @@
 import {
   useCallback,
   useMemo,
+  useLayoutEffect,
   useRef,
   useState,
   type Dispatch,
@@ -13,9 +14,11 @@ import { api, type Message } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { reportFailure } from "@/lib/sentry";
+import { useLatestRef } from "@/lib/latestRef";
 import { isServerId } from "@/lib/serverId";
 import { sayUnlessOffline } from "@/lib/network/connectionLine";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
+import { boundedWindow, WINDOW_SIZE } from "@/features/chat/model/historyWindow";
 import { writeCachedChatMessages } from "@/features/chat/model/messageCache";
 import { mergeLocalAttachmentUris } from "@/features/chat/model/messageMerge";
 import type { EditThread } from "@/features/chat/model/threadEdit";
@@ -113,6 +116,16 @@ export function useChatPaging({
   const [hasMoreNewer, setHasMoreNewer] = useState(false);
   const requestRef = useRef<object | null>(null);
   const session = getSessionGeneration();
+  const latest = useLatestRef(messages);
+
+  // New turns and foreground refreshes can grow the live end without paging.
+  useLayoutEffect(() => {
+    if (chatLoading || hasMoreNewer || messages.length <= WINDOW_SIZE) return;
+    const window = boundedWindow(messages, false);
+    if (window === messages) return;
+    editThread((prev) => prev === messages ? window : prev, "newer_page");
+    setHasMoreOlder(true);
+  }, [chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder]);
 
   /** One paging read at a time, for the view that asked; null when it cannot start. */
   const begin = useCallback(() => {
@@ -131,59 +144,40 @@ export function useChatPaging({
     if (read) await readLatestPage(read, { editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef });
   }, [begin, editThread, setHasMoreOlder, showActionBanner, t]);
 
-  const loadOlderMessages = useCallback(async () => {
-    const oldest = messages[0];
-    if (chatLoading || !hasMoreOlder || !oldest || !isServerId(oldest.id)) return;
+  const loadPage = useCallback(async (older: boolean) => {
+    const anchor = older ? messages[0] : messages.at(-1);
+    if (chatLoading || !(older ? hasMoreOlder : hasMoreNewer) || !anchor || !isServerId(anchor.id)) return;
     const read = begin();
     if (!read) return;
-    setLoadingOlder(true);
+    const setLoading = older ? setLoadingOlder : setLoadingNewer;
+    setLoading(true);
     let stale = false;
     try {
-      const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE, before: oldest.id });
-      if (!read.isCurrent()) return;
-      editThread((prev) => {
-        if (!read.inView()) return prev;
-        const knownIds = new Set(prev.map((message) => message.id));
-        return [...page.messages.filter((message) => !knownIds.has(message.id)), ...prev];
-      }, "older_page");
-      setHasMoreOlder(page.has_more);
+      const cursor = older ? { before: anchor.id } : { after: anchor.id };
+      const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE, ...cursor });
+      const rows = latest.current;
+      if (!read.isCurrent() || (older ? rows[0] : rows.at(-1))?.id !== anchor.id) return;
+      const known = new Set(rows.map((row) => row.id));
+      const fresh = page.messages.filter((row) => !known.has(row.id));
+      const joined = older ? [...fresh, ...rows] : [...rows, ...fresh];
+      const window = boundedWindow(joined, older);
+      editThread((prev) => read.inView() && prev === rows ? window : prev, older ? "older_page" : "newer_page");
+      if (older) setHasMoreOlder(page.has_more);
+      else setHasMoreNewer(page.has_more_after === true);
+      if (window !== joined) (older ? setHasMoreNewer : setHasMoreOlder)(true);
     } catch (error) {
-      stale = anchorGone(error, read, { showActionBanner, t }, read.chatId, "chat.load_older_failed");
+      stale = anchorGone(error, read, { showActionBanner, t }, read.chatId,
+        older ? "chat.load_older_failed" : "chat.load_newer_failed");
     } finally {
       if (read.isCurrent()) {
         requestRef.current = null;
-        setLoadingOlder(false);
+        setLoading(false);
       }
     }
     if (stale) await jumpToLatest();
-  }, [begin, chatLoading, hasMoreOlder, messages, editThread, setHasMoreOlder, showActionBanner, t, jumpToLatest]);
-
-  const loadNewerMessages = useCallback(async () => {
-    const newest = messages.at(-1);
-    if (chatLoading || !hasMoreNewer || !newest || !isServerId(newest.id)) return;
-    const read = begin();
-    if (!read) return;
-    setLoadingNewer(true);
-    let stale = false;
-    try {
-      const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE, after: newest.id });
-      if (!read.isCurrent()) return;
-      editThread((prev) => {
-        if (!read.inView()) return prev;
-        const knownIds = new Set(prev.map((message) => message.id));
-        return [...prev, ...page.messages.filter((message) => !knownIds.has(message.id))];
-      }, "newer_page");
-      setHasMoreNewer(page.has_more_after === true);
-    } catch (error) {
-      stale = anchorGone(error, read, { showActionBanner, t }, read.chatId, "chat.load_newer_failed");
-    } finally {
-      if (read.isCurrent()) {
-        requestRef.current = null;
-        setLoadingNewer(false);
-      }
-    }
-    if (stale) await jumpToLatest();
-  }, [begin, chatLoading, hasMoreNewer, messages, editThread, showActionBanner, t, jumpToLatest]);
+  }, [begin, chatLoading, hasMoreOlder, hasMoreNewer, messages, latest, editThread, setHasMoreOlder, showActionBanner, t, jumpToLatest]);
+  const loadOlderMessages = useCallback(() => loadPage(true), [loadPage]);
+  const loadNewerMessages = useCallback(() => loadPage(false), [loadPage]);
 
   /** Show the window around `messageId`; false when it could not be read. */
   const openAround = useCallback(async (messageId: string): Promise<boolean> => {
