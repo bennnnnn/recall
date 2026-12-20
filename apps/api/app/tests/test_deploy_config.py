@@ -80,3 +80,16 @@ def test_ci_tests_on_the_images_python() -> None:
     pinned = re.findall(r'python-version: "([^"]+)"', workflow)
     assert pinned and set(pinned) == {image.group(1)}
     assert workflow.count("astral-sh/setup-uv@") == len(pinned)
+
+
+def _vm_memory_mb(process: str) -> int:
+    (vm,) = [vm for vm in _FLY["vm"] if vm["processes"] == [process]]
+    size = str(vm["memory"]).lower()
+    return int(size[:-2]) * 1024 if size.endswith("gb") else int(size.removesuffix("mb"))
+
+
+def test_the_worker_has_room_for_the_api_and_its_document_processes() -> None:
+    """The worker imports the whole API (355 MB on Python 3.14) and runs two document
+    processes of about 70 MB: about 500 MB at peak, all of the 512 MB it had."""
+    assert _vm_memory_mb("worker") >= 1024
+    assert _vm_memory_mb("app") == 2048

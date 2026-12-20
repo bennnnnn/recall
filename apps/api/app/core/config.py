@@ -117,6 +117,13 @@ def _required_service_errors(settings: Settings) -> list[str]:
     # The privacy policy, terms and account-deletion pages name it as the contact.
     if not settings.support_email.strip():
         errors.append("SUPPORT_EMAIL is required in production (the /legal pages' contact)")
+    # A forced update with nowhere to update from would leave old phones with no way on.
+    stores = (settings.share_app_store_url, settings.share_play_store_url)
+    if settings.min_app_version and not all(url.strip().startswith("https://") for url in stores):
+        errors.append(
+            "SHARE_APP_STORE_URL and SHARE_PLAY_STORE_URL must be https:// store pages "
+            "while MIN_APP_VERSION is set (the update screen's links)"
+        )
     return errors
 
 

@@ -1,0 +1,94 @@
+/**
+ * A forced update: once the API stops serving this build (426 `update_required`), any call
+ * to it hands the refusal here and the root layout shows only "Update Raylem" with the
+ * store links the refusal carries (a build already on phones cannot learn them later).
+ */
+import fixture from "../../../../../docs/fixtures/error_codes.json";
+import { ApiRequestError, fetchWithTimeout, request } from "@/lib/api/client";
+import {
+  noteUpdateRequired,
+  resetUpdateRequired,
+  subscribeUpdateRequired,
+  UPDATE_REQUIRED_CODE,
+  updateRequiredLinks,
+} from "@/lib/api/updateRequired";
+
+jest.mock("@/lib/config", () => ({ getApiUrl: () => "http://test.local" }));
+jest.mock("@/lib/auth/session", () => ({
+  getSessionGeneration: () => 0,
+  requireTokenSession: () => {},
+  SessionChangedError: class extends Error {},
+  getRefreshToken: async () => null,
+  setTokenPair: async () => true,
+}));
+
+const refusal = fixture.update_required;
+const refusalBody = JSON.stringify({ detail: refusal.detail });
+
+function answering(status: number, body: string): void {
+  globalThis.fetch = jest.fn(async () => new Response(body, { status })) as typeof fetch;
+}
+
+/** The body is read off the caller's path: let it land. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+afterEach(() => resetUpdateRequired());
+
+it("keeps the store links the API's refusal carries", () => {
+  expect(refusal.status).toBe(426);
+  expect(refusal.detail.code).toBe(UPDATE_REQUIRED_CODE);
+  noteUpdateRequired(refusalBody);
+  expect(updateRequiredLinks()).toEqual({
+    appStore: refusal.detail.app_store_url,
+    playStore: refusal.detail.play_store_url,
+  });
+});
+
+it("takes only https store pages, and the first refusal", () => {
+  const listener = jest.fn();
+  const unsubscribe = subscribeUpdateRequired(listener);
+  noteUpdateRequired(
+    JSON.stringify({
+      detail: { code: "update_required", message: "old", app_store_url: "javascript:alert(1)" },
+    }),
+  );
+  expect(updateRequiredLinks()).toEqual({ appStore: null, playStore: null });
+  noteUpdateRequired(refusalBody);
+  expect(updateRequiredLinks()).toEqual({ appStore: null, playStore: null });
+  expect(listener).toHaveBeenCalledTimes(1);
+  unsubscribe();
+});
+
+it.each([
+  ["another code", JSON.stringify({ detail: { code: "unavailable", message: "down" } })],
+  ["no code", JSON.stringify({ detail: "Upgrade Required" })],
+  ["no JSON", "Upgrade Required"],
+])("shows nothing for a body with %s", (_case, body) => {
+  noteUpdateRequired(body);
+  expect(updateRequiredLinks()).toBeNull();
+});
+
+it("a refused call shows the update screen, and its caller still gets the error", async () => {
+  answering(426, refusalBody);
+  const failed = await request("/chats", "token").catch((error: unknown) => error);
+  await settle();
+  expect(failed).toBeInstanceOf(ApiRequestError);
+  expect((failed as ApiRequestError).code).toBe(UPDATE_REQUIRED_CODE);
+  expect(updateRequiredLinks()?.playStore).toBe(refusal.detail.play_store_url);
+});
+
+it("a refused sign-in shows it too", async () => {
+  answering(426, refusalBody);
+  const response = await fetchWithTimeout("http://test.local/auth/google", { method: "POST" });
+  await settle();
+  expect(response.status).toBe(426);
+  expect(await response.text()).toBe(refusalBody);
+  expect(updateRequiredLinks()?.appStore).toBe(refusal.detail.app_store_url);
+});
+
+it("any other answer shows nothing", async () => {
+  answering(503, JSON.stringify({ detail: { code: "update_required", message: "x" } }));
+  await request("/chats", "token").catch(() => undefined);
+  await settle();
+  expect(updateRequiredLinks()).toBeNull();
+});

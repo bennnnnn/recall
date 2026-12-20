@@ -1192,5 +1192,8 @@
   "chat.offline_waiting": "ለመላክ በመጠበቅ ላይ",
   "chat.offline_card": "ከመስመር ውጭ ይመስላሉ። መልዕክት ለመላክ እንደገና ይገናኙ።",
   "chat.unreachable_card": "አሁን Raylemን ማግኘት አልተቻለም። ግንኙነቱ ሲመለስ መልዕክትዎ ይላካል።",
-  "chat.unreachable_card_plain": "አሁን Raylemን ማግኘት አልተቻለም። ትንሽ ቆይተው እንደገና ይሞክሩ።"
+  "chat.unreachable_card_plain": "አሁን Raylemን ማግኘት አልተቻለም። ትንሽ ቆይተው እንደገና ይሞክሩ።",
+  "update_required.title": "Raylemን ያዘምኑ",
+  "update_required.body": "ይህ ስሪት ከእንግዲህ አይሰራም። Raylemን መጠቀም ለመቀጠል መተግበሪያውን ያዘምኑ።",
+  "update_required.action": "አዘምን"
 }

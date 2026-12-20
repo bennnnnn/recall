@@ -1,6 +1,8 @@
 """The HTTP edge: CORS, client IPs behind the proxy, rate limits, body caps, chat sockets."""
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
+
+from app.core.app_release import release_numbers
 
 
 class EdgeSettings(BaseModel):
@@ -34,3 +36,20 @@ class EdgeSettings(BaseModel):
     max_request_body_bytes: int = 1_048_576
     max_upload_request_body_bytes: int = 12 * 1024 * 1024
     support_email: str = ""  # contact on the /legal pages; production boot refuses it empty
+
+    # The oldest app version the API serves ("1.4.0"): a build naming an older one gets 426
+    # ``update_required`` on every call and shows only "Update Raylem"
+    # (core/app_version_gate.py). Empty serves every version. A build already on phones
+    # cannot learn a store address later, so the refusal carries both listings (the
+    # sharing section's SHARE_APP_STORE_URL and SHARE_PLAY_STORE_URL); production boot
+    # refuses MIN_APP_VERSION without them.
+    min_app_version: str = ""
+
+    @field_validator("min_app_version")
+    @classmethod
+    def _min_app_version_is_a_release(cls, value: str) -> str:
+        # A typo must stop the boot, never serve every version while looking switched on.
+        value = value.strip()
+        if value and (release_numbers(value) is None or "+" in value):
+            raise ValueError(f"MIN_APP_VERSION must be a release such as 1.4.0, got {value!r}")
+        return value

@@ -1,0 +1,133 @@
+"""The worker's beacon: what an outside monitor reads to page when the worker stops.
+
+The worker's own check lived on the worker Machine, where Fly showed it and no monitor
+outside read it, and the queue's backlog was reported by the worker alone: a worker that
+crashed or hung paged no one. Each jobs loop now writes the time to Redis, and the API's
+``/health/worker`` answers 503 when none wrote for three minutes or a job waited ten.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Iterator
+from typing import Any
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from app.core import jobs
+from app.core.config import Settings
+from app.core.jobs import beacon, worker
+from app.core.jobs.admin import BACKLOG_AGE_ALERT_S
+from app.routers import health
+from app.tests.fakes import redis_mock
+
+_NOW = 1_800_000_000.0
+
+
+async def _old_undelivered_job(redis: Any, waited_s: float) -> None:
+    """A job enqueued ``waited_s`` before ``_NOW`` that no worker took."""
+    await worker._ensure_group(redis)
+    await redis.xadd(jobs.JOBS_STREAM, {"type": "topic"}, id=f"{int((_NOW - waited_s) * 1000)}-0")
+
+
+async def test_the_jobs_loop_writes_the_beacon_before_it_reads(fake_redis: Any) -> None:
+    with (
+        patch.object(worker, "get_jobs_redis_client", return_value=fake_redis),
+        patch.object(fake_redis, "xreadgroup", AsyncMock(side_effect=asyncio.CancelledError)),
+        pytest.raises(asyncio.CancelledError),
+    ):
+        await worker._worker_loop(Settings())
+    assert float(await fake_redis.get(beacon.BEACON_KEY)) > 0
+    assert 0 < await fake_redis.ttl(beacon.BEACON_KEY) <= beacon.BEACON_STALE_S
+
+
+async def test_a_failed_beacon_write_never_reaches_the_loop() -> None:
+    redis = redis_mock()
+    redis.set.side_effect = ConnectionError("redis down")
+    await beacon.write_beacon(redis, _NOW)
+
+
+@pytest.mark.parametrize(
+    ("beacon_value", "waited_s", "problem"),
+    [
+        (None, None, "worker_silent"),
+        (str(_NOW - beacon.BEACON_STALE_S), None, "worker_silent"),
+        ("not a time", None, "worker_silent"),
+        (str(_NOW - 10), None, None),
+        (str(_NOW - 10), BACKLOG_AGE_ALERT_S - 60, None),
+        (str(_NOW - 10), BACKLOG_AGE_ALERT_S + 60, "jobs_waiting"),
+    ],
+)
+async def test_jobs_problem_reads_the_beacon_then_the_oldest_waiting_job(
+    fake_redis: Any, beacon_value: str | None, waited_s: float | None, problem: str | None
+) -> None:
+    if beacon_value is not None:
+        await fake_redis.set(beacon.BEACON_KEY, beacon_value)
+    if waited_s is not None:
+        await _old_undelivered_job(fake_redis, waited_s)
+    assert await beacon.jobs_problem(fake_redis, _NOW) == problem
+
+
+async def test_a_job_a_worker_took_is_no_waiting_job(fake_redis: Any) -> None:
+    await fake_redis.set(beacon.BEACON_KEY, str(_NOW - 10))
+    await _old_undelivered_job(fake_redis, BACKLOG_AGE_ALERT_S + 60)
+    await fake_redis.xreadgroup(jobs.JOBS_GROUP, "w", {jobs.JOBS_STREAM: ">"}, count=10)
+    assert await beacon.jobs_problem(fake_redis, _NOW) is None
+
+
+# ── /health/worker ─────────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def fresh_worker_check() -> Iterator[None]:
+    check = health.DependencyCheck(
+        health.worker_problem, ttl_seconds=health.WORKER_CHECK_TTL_SECONDS
+    )
+    with patch.object(health, "WORKER_CHECK", check):
+        yield
+
+
+async def _get_worker_health() -> Any:
+    from app.main import create_app
+
+    transport = ASGITransport(app=create_app())
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        return await client.get("/health/worker")
+
+
+@pytest.mark.usefixtures("fresh_worker_check")
+async def test_health_worker_answers_ok_while_a_jobs_loop_writes(fake_redis: Any) -> None:
+    await beacon.write_beacon(fake_redis)
+    response = await _get_worker_health()
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+    assert response.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.usefixtures("fresh_worker_check")
+async def test_health_worker_pages_when_no_jobs_loop_wrote(fake_redis: Any) -> None:
+    response = await _get_worker_health()
+    assert response.status_code == 503
+    assert response.json() == {"status": "down", "problem": "worker_silent"}
+
+
+@pytest.mark.usefixtures("fresh_worker_check")
+async def test_health_worker_pages_when_redis_does_not_answer() -> None:
+    redis = redis_mock()
+    redis.get.side_effect = ConnectionError("redis.internal:6379 refused")
+    with patch.object(health, "get_redis_client", return_value=redis):
+        response = await _get_worker_health()
+    assert response.status_code == 503
+    assert response.json() == {"status": "down", "problem": "redis_unreachable"}
+    assert "redis.internal" not in response.text
+
+
+@pytest.mark.usefixtures("fresh_worker_check")
+async def test_health_worker_reads_redis_once_per_window(fake_redis: Any) -> None:
+    await beacon.write_beacon(fake_redis)
+    with patch.object(health, "jobs_problem", AsyncMock(return_value=None)) as read:
+        for _ in range(5):
+            assert (await _get_worker_health()).status_code == 200
+    assert read.await_count == 1

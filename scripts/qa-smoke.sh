@@ -112,6 +112,17 @@ if [[ "$LIVE" -eq 1 ]]; then
     fail=1
   fi
 
+  # The worker has no public URL: every jobs loop writes the time to Redis, which this reads
+  # (core/jobs/beacon.py). 503 says why: worker_silent, jobs_waiting or redis_unreachable.
+  echo "==> Live worker: $API_URL/health/worker (a jobs loop ran in the last 3 minutes)"
+  WORKER_BODY="$(curl -s --max-time 10 "$API_URL/health/worker" || true)"
+  if grep -q '"status": *"ok"' <<<"$WORKER_BODY"; then
+    echo "    OK"
+  else
+    echo "    FAIL: GET /health/worker answered ${WORKER_BODY:-nothing}"
+    fail=1
+  fi
+
   for page in privacy terms; do
     echo "==> Live legal page: $API_URL/legal/$page"
     if curl -sf --max-time 10 "$API_URL/legal/$page" | grep -qi '<h1>'; then

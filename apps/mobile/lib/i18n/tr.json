@@ -1192,5 +1192,8 @@
   "chat.offline_waiting": "Gönderilmeyi bekliyor",
   "chat.offline_card": "Çevrimdışı görünüyorsunuz. Mesaj göndermek için yeniden bağlanın.",
   "chat.unreachable_card": "Şu anda Raylem'e ulaşılamıyor. Mesajınız bağlantı gelince gönderilecek.",
-  "chat.unreachable_card_plain": "Şu anda Raylem'e ulaşılamıyor. Birazdan tekrar deneyin."
+  "chat.unreachable_card_plain": "Şu anda Raylem'e ulaşılamıyor. Birazdan tekrar deneyin.",
+  "update_required.title": "Raylem'i güncelleyin",
+  "update_required.body": "Bu sürüm artık çalışmıyor. Raylem'i kullanmaya devam etmek için uygulamayı güncelleyin.",
+  "update_required.action": "Güncelle"
 }

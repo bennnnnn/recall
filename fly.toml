@@ -106,7 +106,10 @@ kill_timeout = 45
   processes = ["app"]
 
 [[vm]]
-  memory = "512mb"
+  # The worker imports the whole API (355 MB on Python 3.14) and parses documents in up
+  # to DOCUMENT_POOL_WORKERS (2) processes of about 70 MB each: about 500 MB at peak,
+  # the whole of a 512 MB machine without swap (docs/PRODUCTION.md, "Memory").
+  memory = "1gb"
   cpu_kind = "shared"
   cpus = 1
   processes = ["worker"]

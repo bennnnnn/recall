@@ -1232,5 +1232,8 @@
   "chat.offline_waiting": "Ожидает отправки",
   "chat.offline_card": "Похоже, нет подключения к интернету. Подключитесь, чтобы отправлять сообщения.",
   "chat.unreachable_card": "Сейчас не удаётся связаться с Raylem. Сообщение отправится, когда связь вернётся.",
-  "chat.unreachable_card_plain": "Сейчас не удаётся связаться с Raylem. Попробуйте ещё раз чуть позже."
+  "chat.unreachable_card_plain": "Сейчас не удаётся связаться с Raylem. Попробуйте ещё раз чуть позже.",
+  "update_required.title": "Обновите Raylem",
+  "update_required.body": "Эта версия больше не работает. Обновите приложение, чтобы продолжить пользоваться Raylem.",
+  "update_required.action": "Обновить"
 }

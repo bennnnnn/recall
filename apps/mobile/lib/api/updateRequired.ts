@@ -1,0 +1,49 @@
+/**
+ * A forced update: the API no longer serves this build. Once the owner sets the oldest
+ * version it serves, every call from an older one is refused with HTTP 426
+ * `{"detail": {"code": "update_required", "app_store_url", "play_store_url", …}}`
+ * (apps/api/app/core/app_version_gate.py). Every call to the API hands such an answer here
+ * (lib/api/client.ts), and the root layout then shows only "Update Raylem" with this
+ * phone's store link (components/UpdateRequired.tsx): nothing else this build does can work.
+ * It lasts until the app is closed; the next launch asks again.
+ */
+import { readErrorBody } from "@/lib/api/errorBody";
+import { createValueStore } from "@/lib/listenerSet";
+
+export const UPDATE_REQUIRED_STATUS = 426;
+export const UPDATE_REQUIRED_CODE = "update_required";
+
+/** Each store's listing, as the refusal names it; null when it names none. */
+export type StoreLinks = { appStore: string | null; playStore: string | null };
+
+const required = createValueStore<StoreLinks | null>(null);
+
+function storePage(value: unknown): string | null {
+  return typeof value === "string" && value.startsWith("https://") ? value : null;
+}
+
+/** A refused call's body: one naming `update_required` shows the update screen. */
+export function noteUpdateRequired(body: string): void {
+  const { code, fields } = readErrorBody(body);
+  if (code !== UPDATE_REQUIRED_CODE || required.get()) return;
+  required.set({
+    appStore: storePage(fields.app_store_url),
+    playStore: storePage(fields.play_store_url),
+  });
+}
+
+/** Reads a 426's body without taking the caller's: it is read again for the error it throws. */
+export async function readUpdateRequired(response: Response): Promise<void> {
+  if (response.status !== UPDATE_REQUIRED_STATUS) return;
+  try {
+    noteUpdateRequired(await response.clone().text());
+  } catch {
+    /* an unreadable body is an ordinary refusal */
+  }
+}
+
+/** The store links once the API refused this build, else null (read with useSyncExternalStore). */
+export const updateRequiredLinks = required.get;
+export const subscribeUpdateRequired = required.subscribe;
+/** Tests: back to a build the API serves. */
+export const resetUpdateRequired = required.reset;

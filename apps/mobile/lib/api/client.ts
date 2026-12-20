@@ -18,6 +18,7 @@ import { shareRefresh } from "@/lib/api/refreshFlight";
 import { accessTokenIssuedAtMs, accessTokenNeedsRefresh } from "@/lib/api/tokenExpiry";
 import { noteServerDateHeader, noteServerTime } from "@/lib/api/serverClock";
 import { CONSENT_REQUIRED_CODE, notifyConsentRequired } from "@/lib/api/consentRefusal";
+import { readUpdateRequired } from "@/lib/api/updateRequired";
 import type { AuthResult, User } from "@/lib/api/types";
 import { deviceSessionFields } from "@/lib/auth/deviceSession";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
@@ -93,6 +94,7 @@ export async function fetchWithTimeout(url: string, init: RequestInit): Promise<
   try {
     const response = await fetch(url, { ...init, headers, signal: controller.signal });
     noteServerDate(init, response);
+    void readUpdateRequired(response);
     return response;
   } catch (error) {
     if (isAbortError(cancelAsAbort(error, controller.signal))) throw serverUnreachableError();
@@ -344,6 +346,8 @@ async function fetchApi(path: string, init: RequestInit, generation: number): Pr
     };
     const response = await fetch(apiUrl(path), { ...init, headers });
     noteServerDate(init, response);
+    // A build the API no longer serves shows only "Update Raylem" (updateRequired.ts).
+    void readUpdateRequired(response);
     status = response.status;
     unreachable = UNAVAILABLE_STATUSES.has(response.status);
     answered = response.ok || response.status === 304;

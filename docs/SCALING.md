@@ -7,7 +7,7 @@ are in [PRODUCTION.md](./PRODUCTION.md#load-and-abuse-limits); where code lives 
 [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 Today: two `app` machines (`min_machines_running = 2`; each shared CPU, 2 GB, one uvicorn
-process, one event loop) and one `worker` (512 MB). Both talk to the same Neon Postgres (through its `-pooler` host),
+process, one event loop) and one `worker` (1 GB). Both talk to the same Neon Postgres (through its `-pooler` host),
 Upstash Redis and R2. Scale out by adding machines (`fly scale count app=N worker=M`),
 not uvicorn `--workers`: every per-process item below would multiply inside one machine
 (three more SymPy processes per uvicorn worker, a socket cap per process, one more

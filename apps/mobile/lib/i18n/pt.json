@@ -1212,5 +1212,8 @@
   "chat.offline_waiting": "Aguardando envio",
   "chat.offline_card": "Parece que você está offline. Reconecte-se para enviar mensagens.",
   "chat.unreachable_card": "Não foi possível acessar o Raylem agora. Sua mensagem será enviada quando ele voltar.",
-  "chat.unreachable_card_plain": "Não foi possível acessar o Raylem agora. Tente novamente em instantes."
+  "chat.unreachable_card_plain": "Não foi possível acessar o Raylem agora. Tente novamente em instantes.",
+  "update_required.title": "Atualize o Raylem",
+  "update_required.body": "Esta versão não funciona mais. Atualize o app para continuar usando o Raylem.",
+  "update_required.action": "Atualizar"
 }

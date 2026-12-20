@@ -2,6 +2,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import JSONResponse
@@ -9,6 +10,7 @@ from sqlalchemy import text
 
 from app.core.aio import gather_or_cancel
 from app.core.db import SessionLocal
+from app.core.jobs.beacon import JobsProblem, jobs_problem
 from app.core.redis import get_redis_client
 from app.core.unavailable import unavailable_response
 
@@ -28,6 +30,10 @@ DEPENDENCY_CHECK_TTL_SECONDS = 5.0
 # per call let anyone hold a pooled connection per request. Fly checks every 20 s (fly.toml), so an
 # answer at most this old still drains a Machine within one check.
 READY_CHECK_TTL_SECONDS = 3.0
+# /health/worker reads the worker's beacon and the oldest waiting job (a few Redis reads),
+# well inside a monitor's timeout, at most once per process per window.
+WORKER_CHECK_TIMEOUT_SECONDS = 2.0
+WORKER_CHECK_TTL_SECONDS = 15.0
 
 
 async def database_answers() -> bool:
@@ -59,8 +65,8 @@ async def both_answer() -> bool:
     return database and redis
 
 
-class DependencyCheck:
-    """Whether the API's dependencies answer, probed at most once per ``ttl_seconds``.
+class DependencyCheck[T]:
+    """A health probe's answer, probed at most once per ``ttl_seconds``.
 
     Each phone asks on launch, on each return and while its banner shows: a probe per
     request would take a pooled database connection per phone, most of all while the
@@ -70,7 +76,7 @@ class DependencyCheck:
 
     def __init__(
         self,
-        probe: Callable[[], Awaitable[bool]],
+        probe: Callable[[], Awaitable[T]],
         *,
         ttl_seconds: float,
         clock: Callable[[], float] = time.monotonic,
@@ -79,10 +85,10 @@ class DependencyCheck:
         self._ttl = ttl_seconds
         # A test sets its own clock here, never ``time.monotonic`` for the whole process.
         self._clock = clock
-        self._answer: tuple[float, bool] | None = None
-        self._running: asyncio.Task[bool] | None = None
+        self._answer: tuple[float, T] | None = None
+        self._running: asyncio.Task[T] | None = None
 
-    async def answers(self) -> bool:
+    async def answers(self) -> T:
         if self._answer is not None and self._clock() - self._answer[0] < self._ttl:
             return self._answer[1]
         if self._running is None:
@@ -90,7 +96,7 @@ class DependencyCheck:
         # A caller that hangs up does not cancel the probe the others wait for.
         return await asyncio.shield(self._running)
 
-    async def _run(self) -> bool:
+    async def _run(self) -> T:
         try:
             answer = await self._probe()
             self._answer = (self._clock(), answer)
@@ -99,11 +105,29 @@ class DependencyCheck:
             self._running = None
 
 
+async def worker_problem() -> JobsProblem | Literal["redis_unreachable"] | None:
+    """Why the worker is not running jobs, as Redis shows it; None when it is.
+
+    Read from Redis, not from the worker: a worker that died or hung answers nothing.
+    The error is never shown.
+    """
+    try:
+        async with asyncio.timeout(WORKER_CHECK_TIMEOUT_SECONDS):
+            problem = await jobs_problem(get_redis_client(), time.time())
+    except Exception as exc:
+        logger.warning("health: worker check could not read redis (%s)", type(exc).__name__)
+        return "redis_unreachable"
+    if problem is not None:
+        logger.warning("health: worker check failed (%s)", problem)
+    return problem
+
+
 DEPENDENCY_CHECK = DependencyCheck(both_answer, ttl_seconds=DEPENDENCY_CHECK_TTL_SECONDS)
 READY_CHECK = DependencyCheck(database_answers, ttl_seconds=READY_CHECK_TTL_SECONDS)
 # Its Redis half the same way: a probe, and while Redis is down a warning, per call of a
 # public route let anyone grow the log as fast as they asked (review of #2832).
 READY_REDIS_CHECK = DependencyCheck(redis_answers, ttl_seconds=READY_CHECK_TTL_SECONDS)
+WORKER_CHECK = DependencyCheck(worker_problem, ttl_seconds=WORKER_CHECK_TTL_SECONDS)
 
 
 @router.get("/health")
@@ -145,3 +169,20 @@ async def dependencies() -> JSONResponse:
     response = unavailable_response()
     response.headers.update(headers)
     return response
+
+
+@router.get("/health/worker")
+async def worker() -> JSONResponse:
+    """The worker runs jobs: what the outside monitor reads to page when it stops.
+
+    The worker has no public URL, and its own check (``app/worker_health.py``) only shows
+    in Fly. This reads what every jobs loop writes to Redis (``core/jobs/beacon.py``): 503
+    when none wrote for three minutes, when the oldest waiting job waited ten, or when
+    Redis does not answer. No Fly check reads it: a stopped worker must page someone,
+    never take the API's Machines out of service.
+    """
+    headers = {"Cache-Control": "no-store"}
+    problem = await WORKER_CHECK.answers()
+    if problem is None:
+        return JSONResponse({"status": "ok"}, headers=headers)
+    return JSONResponse({"status": "down", "problem": problem}, status_code=503, headers=headers)

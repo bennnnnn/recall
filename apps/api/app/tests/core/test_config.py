@@ -356,8 +356,14 @@ async def test_allow_request_sets_ttl_on_first_hit(fake_redis):
     assert await fake_redis.ttl("rate:ttl") == 90
 
 
+# A text setting its section checks the shape of: a value of that shape.
+_SHAPED_TEXT = {"min_app_version": "9.8.7"}
+
+
 def _env_value(name: str, annotation: object, default: object, index: int) -> tuple[str, object]:
     """A value unlike the default for one field: its env text and what it must parse to."""
+    if name in _SHAPED_TEXT:
+        return _SHAPED_TEXT[name], _SHAPED_TEXT[name]
     if annotation is bool:
         return ("false" if default else "true"), not default
     # A plan allowance may be None (no cap); its env text is still a number.

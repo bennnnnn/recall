@@ -18,6 +18,7 @@ from app.core.jobs.admin import (
     replay_safe_dlq_entries,
     report_queue_metrics,
 )
+from app.core.jobs.beacon import BEACON_INTERVAL_S, write_beacon
 from app.core.jobs.dedupe import (
     _claim_dedupe,
     _dedupe_is_complete,
@@ -369,6 +370,7 @@ async def _worker_loop(settings: Settings) -> None:
     pool = InFlight(redis, consumer, _concurrency(settings))
     loop = asyncio.get_running_loop()
     last_metrics_at = 0.0
+    last_beacon_at: float | None = None
     # Reclaim on startup (entries a crashed worker left pending), then on a
     # cadence, so a peer that dies mid-job has its entries picked up within
     # ~_CLAIM_IDLE_MS + _RECLAIM_INTERVAL_S instead of at the next restart.
@@ -377,6 +379,10 @@ async def _worker_loop(settings: Settings) -> None:
         while True:
             _touch_heartbeat()
             now = loop.time()
+            if last_beacon_at is None or now - last_beacon_at >= BEACON_INTERVAL_S:
+                # For the monitor outside the worker (beacon.py, /health/worker).
+                last_beacon_at = now
+                await write_beacon(redis)
             if now - last_metrics_at >= _METRICS_INTERVAL_S:
                 last_metrics_at = now
                 await report_queue_metrics(redis)
