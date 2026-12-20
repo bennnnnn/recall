@@ -208,3 +208,66 @@ async def test_a_late_read_with_no_effort_leaves_the_host_to_the_readers(
     ctx = _turn("What is 2 + 2?", read)
     monkeypatch.setattr(turn_lane, "current_turn_reading", lambda: None)
     assert turn_lane.stem_reply(ctx, _SETTINGS) is False
+
+
+@pytest.mark.asyncio
+async def test_the_reply_call_gets_the_rest_gate_built_on_the_turns_probe(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Review of #3147: the gate tests built the gate by hand, so a reply call that dropped
+    ``stem_hosts_open``, or a gate built without the turn's probe, failed nothing: the
+    3-minute rest would never apply and a claimed probe would go back to the cheap hosts."""
+    from collections.abc import AsyncIterator
+    from uuid import uuid4
+
+    from app.modules.chat.transport import stream_paths
+    from app.modules.chat.transport.stream_accum import StreamAccum
+    from app.modules.chat.turn_prep.context import StreamContext
+    from app.tests.fakes import isolated_settings, redis_mock
+    from app.tests.modules.chat.chat_test_support import turn_deps
+
+    probe, gate = object(), object()
+    built: list[object] = []
+    monkeypatch.setattr(stream_paths, "probe_gate", lambda *_a: probe)
+
+    def stem_hosts_gate(_redis: object, _health: object, may_try: object) -> object:
+        built.append(may_try)
+        return gate
+
+    monkeypatch.setattr(stream_paths, "stem_hosts_gate", stem_hosts_gate)
+    passed: list[tuple[object, object]] = []
+
+    async def stream_chat_completion(**kwargs: Any) -> AsyncIterator[str]:
+        passed.append((kwargs["may_try"], kwargs["stem_hosts_open"]))
+        kwargs["stream_meta"]["model_alias"] = kwargs["model_alias"]
+        yield "ok"
+
+    content = "Solve 2x + 5 = 17"
+    ctx = StreamContext(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        model="smart-chat",
+        prompt_messages=[{"role": "user", "content": content}],
+        run_title=False,
+        user_message_content=content,
+        reserved_tokens=100,
+        max_output_tokens=100,
+    )
+    llm = SimpleNamespace(stream_chat_completion=stream_chat_completion)
+    tokens = [
+        token
+        async for token in stream_paths.run_llm_token_stream(
+            turn_deps(llm=llm),
+            redis_mock(exists=0),
+            isolated_settings(),
+            ctx,
+            usage={},
+            outcome=None,
+            on_reasoning=None,
+            accum=StreamAccum(),
+            should_cancel=None,
+        )
+    ]
+    assert tokens == ["ok"]
+    assert built == [probe]
+    assert passed == [(probe, gate)]
