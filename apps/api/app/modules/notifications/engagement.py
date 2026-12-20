@@ -166,8 +166,9 @@ async def answer_ready_pushes(
         message = await conversation_history.message_by_id(session, message_id)
         if message is not None and message.user_id in pushed:
             # Still due, however soon a peer's cycle runs (a ran marker holds 54 s), but behind
-            # every reply already due: a user with a backlog past ``UNSEEN_BATCH`` never holds
-            # the batch, and another user's answer, up for a minute a cycle.
+            # every reply already due. Only the replies a cycle read move back: a backlog of
+            # n past ``UNSEEN_BATCH`` delays another user's answer about n / ``UNSEEN_BATCH``
+            # cycles (a minute each), where before every one of its replies cost one.
             batch.deferred[raw] = now.timestamp() - ANSWER_READY_WAIT_SECONDS
             continue
         owed = await _answer_ready_for(session, redis, message, now)
