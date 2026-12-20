@@ -1,4 +1,4 @@
-import { memo, ReactElement, ReactNode, RefObject, useMemo, useState } from "react";
+import { useCallback, memo, ReactElement, ReactNode, RefObject, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -11,6 +11,9 @@ import {
 import { FlashList, FlashListRef, ListRenderItemInfo } from "@shopify/flash-list";
 import { useTranslation } from "react-i18next";
 
+import { PictureVisibility } from "@/features/images/model/pictureVisibility";
+import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
+import { createValueStore } from "@/lib/listenerSet";
 import { HomeContent } from "@/features/home/components/HomeContent";
 import type { ChatListScroll } from "@/features/chat/hooks/useChatScroll";
 import { useWarmRenderers } from "@/features/chat/hooks/useWarmRenderers";
@@ -71,13 +74,18 @@ const LIST_WINDOW = { drawDistance: 280, maxItemsInRecyclePool: CHAT_RECYCLE_POO
 /** FlashList never scrolls to the bottom on its own: useChatScroll is the one writer. */
 const NO_AUTOSCROLL = -1;
 
+function usePictureVisibility(covered: boolean) {
+  const [picture] = useState(() => createValueStore(false));
+  const [hidden] = useState(() => createValueStore(false));
+  const visibility = useCallback(({ viewableItems }: { viewableItems: { item: Message }[] }) => {
+    picture.set(viewableItems.some(({ item }) => item.id === IMAGE_GEN_PENDING_ASSISTANT_ID || item.id === "streaming"));
+  }, [picture]);
+  return { visible: covered ? hidden : picture, visibility };
+}
+
 function ChatMessageListComponent({
-  listRef,
-  messages,
-  headerInset,
-  listBottomPad,
-  hasMoreOlder,
-  loadingOlder,
+  listRef, messages, headerInset, listBottomPad,
+  hasMoreOlder, loadingOlder,
   newerPage = null,
   chatLoading,
   routeChatId,
@@ -96,6 +104,7 @@ function ChatMessageListComponent({
   const { t } = useTranslation();
   const theme = useTheme();
   useWarmRenderers(messages);
+  const { visible, visibility } = usePictureVisibility(covered || Boolean(scroll?.hidden));
   const s = useMemo(() => makeStyles(theme), [theme]);
   const contentContainerStyle = useListContentStyle(s.listContent, headerInset, listBottomPad);
   // Latched per chat: a value kept from earlier renders, adjusted while rendering.
@@ -126,51 +135,54 @@ function ChatMessageListComponent({
       onTouchStart={scroll?.onReaderTouchStart}
       onTouchEnd={scroll?.onReaderTouchEnd}
     >
-      <FlashList
-        ref={listRef}
-        data={messages}
-        // An opened chat is drawn once it sits at its end, never top-then-jump.
-        style={scroll?.hidden || covered ? s.listHidden : s.list}
-        {...LIST_WINDOW}
-        maintainVisibleContentPosition={maintainVisibleContentPosition}
-        keyExtractor={messageListKey}
-        getItemType={messageListItemType}
-        renderItem={renderItem}
-        onScroll={onScroll}
-        onScrollBeginDrag={scroll?.onReaderScrollBegin}
-        onMomentumScrollBegin={scroll?.onReaderScrollBegin}
-        onScrollEndDrag={scroll?.onReaderScrollEndDrag ?? onScrollEnd}
-        onMomentumScrollEnd={onScrollEnd}
-        onContentSizeChange={scroll?.onContentSizeChange}
-        onCommitLayoutEffect={scroll?.onLayoutCommit}
-        scrollEventThrottle={16}
-        contentContainerStyle={contentContainerStyle}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        accessibilityElementsHidden={covered}
-        importantForAccessibility={covered ? "no-hide-descendants" : "auto"}
-        ListHeaderComponent={
-          hasMoreOlder ? (
-            <PageButton label={t("chat.load_earlier")} loadingLabel={t("chat.loading_earlier")}
-              loading={loadingOlder} onPress={onLoadOlder} styles={s} />
-          ) : null
-        }
-        ListFooterComponent={
-          newerPage || footer ? (
-            <>
-              {newerPage ? (
-                <PageButton label={t("chat.load_newer")} loadingLabel={t("chat.loading_newer")}
-                  loading={newerPage.loading} onPress={() => void newerPage.load()} styles={s} />
-              ) : null}
-              {footer}
-            </>
-          ) : null
-        }
-        ListEmptyComponent={
-          <EmptyChat height={emptyHeight} loading={chatLoading && Boolean(routeChatId)}
-            homeFoot={homeFoot} reply={emptyReply} hasMessage={emptyHasMessage} />
-        }
-      />
+      <PictureVisibility.Provider value={visible}>
+        <FlashList
+          onViewableItemsChanged={visibility}
+          ref={listRef}
+          data={messages}
+          // An opened chat is drawn once it sits at its end, never top-then-jump.
+          style={scroll?.hidden || covered ? s.listHidden : s.list}
+          {...LIST_WINDOW}
+          maintainVisibleContentPosition={maintainVisibleContentPosition}
+          keyExtractor={messageListKey}
+          getItemType={messageListItemType}
+          renderItem={renderItem}
+          onScroll={onScroll}
+          onScrollBeginDrag={scroll?.onReaderScrollBegin}
+          onMomentumScrollBegin={scroll?.onReaderScrollBegin}
+          onScrollEndDrag={scroll?.onReaderScrollEndDrag ?? onScrollEnd}
+          onMomentumScrollEnd={onScrollEnd}
+          onContentSizeChange={scroll?.onContentSizeChange}
+          onCommitLayoutEffect={scroll?.onLayoutCommit}
+          scrollEventThrottle={16}
+          contentContainerStyle={contentContainerStyle}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          accessibilityElementsHidden={covered}
+          importantForAccessibility={covered ? "no-hide-descendants" : "auto"}
+          ListHeaderComponent={
+            hasMoreOlder ? (
+              <PageButton label={t("chat.load_earlier")} loadingLabel={t("chat.loading_earlier")}
+                loading={loadingOlder} onPress={onLoadOlder} styles={s} />
+            ) : null
+          }
+          ListFooterComponent={
+            newerPage || footer ? (
+              <>
+                {newerPage ? (
+                  <PageButton label={t("chat.load_newer")} loadingLabel={t("chat.loading_newer")}
+                    loading={newerPage.loading} onPress={() => void newerPage.load()} styles={s} />
+                ) : null}
+                {footer}
+              </>
+            ) : null
+          }
+          ListEmptyComponent={
+            <EmptyChat height={emptyHeight} loading={chatLoading && Boolean(routeChatId)}
+              homeFoot={homeFoot} reply={emptyReply} hasMessage={emptyHasMessage} />
+          }
+        />
+      </PictureVisibility.Provider>
 
       {header}
     </View>

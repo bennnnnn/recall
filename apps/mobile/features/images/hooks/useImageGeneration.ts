@@ -8,6 +8,8 @@ import {
 } from "react";
 
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
+import { accountTransfer } from "@/lib/auth/accountTransfer";
+import { useAppActive } from "@/hooks/useAppActive";
 import { useKeepAwakeWhile } from "@/hooks/useKeepAwakeWhile";
 import { api, type Message } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/client";
@@ -38,7 +40,8 @@ type Options = {
   token: string | null;
   /** The open chat's id, or a new chat made the open one; throws when none can be made. */
   ensureChatId: () => Promise<string | null>;
-  uploadReference: (token: string, attachment: PendingAttachment) => Promise<{ ids: string[] }>;
+  visible?: boolean;
+  uploadReference: (token: string, attachment: PendingAttachment, signal: AbortSignal) => Promise<{ ids: string[] }>;
   /**
    * A failed request in the chat's words (its code, the plan's limits), and whether a
    * retry could go differently: the day's cap or a refused prompt fails again. `error` is
@@ -99,9 +102,25 @@ function takeCancel(cancel: { current: boolean }): boolean {
   return tapped;
 }
 
+function usePictureAwake(generating: boolean, visible: boolean) {
+  const active = useAppActive();
+  const [expired, setExpired] = useState(false);
+  useLayoutEffect(() => {
+    if (!generating) return;
+    setExpired(false);
+    const timer = setTimeout(() => setExpired(true), 150_000);
+    return () => clearTimeout(timer);
+  }, [generating]);
+  useKeepAwakeWhile("picture", generating && visible && active && !expired);
+}
+
+function checkCancelled(signal: AbortSignal) {
+  if (signal.aborted) throw new Error("Image request cancelled");
+}
+
 /** Pro image generation from composer text — no confirmation sheet. */
 export function useImageGeneration({
-  token,
+  token, visible = true,
   ensureChatId,
   uploadReference,
   describeFailure,
@@ -116,7 +135,7 @@ export function useImageGeneration({
 }: Options) {
   const feedback = useActionFeedbackOptional();
   const [generating, setGenerating] = useState(false);
-  useKeepAwakeWhile("picture", generating);
+  usePictureAwake(generating, visible);
   // Refs: submitPrompt never no-ops on a stale closure (a Fast Refresh, a turn just finished).
   const generatingRef = useLatestRef(generating);
   const streamingRef = useLatestRef(streaming);
@@ -158,7 +177,7 @@ export function useImageGeneration({
       lastSubmitRef.current = { ...input, prompt, userMessage: userContent, userMessageId: undefined };
       generatingRef.current = true;
       setGenerating(true);
-      const abort = new AbortController();
+      const { controller: abort, release } = accountTransfer();
       abortRef.current = abort;
       userCancelRef.current = false;
 
@@ -183,16 +202,14 @@ export function useImageGeneration({
         const persistenceReady = input.persistenceReady
           ? await input.persistenceReady.catch(() => false)
           : true;
+        checkCancelled(abort.signal);
         if (!persistenceReady) {
           editThread(
             (prev) => prev.filter((row) => row.id !== optimisticUserId && row.id !== IMAGE_GEN_PENDING_ASSISTANT_ID),
             "image_turn",
           );
           if (adoptedId || !priorUserId) {
-            newMessageCountRef.current = Math.max(
-              0,
-              newMessageCountRef.current - 2,
-            );
+            newMessageCountRef.current = Math.max(0, newMessageCountRef.current - 2);
           }
           optimisticUserIdRef.current = null;
           lastSubmitRef.current = null;
@@ -200,21 +217,19 @@ export function useImageGeneration({
           return;
         }
         const persistedInput = {
-          ...input,
-          persistenceReady: undefined,
-          onPersistenceFailure: undefined,
-          userMessageId: undefined,
+          ...input, persistenceReady: undefined, onPersistenceFailure: undefined, userMessageId: undefined,
         };
         lastSubmitRef.current = persistedInput;
 
         const activeChatId = await ensureChatId();
+        checkCancelled(abort.signal);
         if (!activeChatId) {
           edit((prev) => applyImageGenFailure(prev, "failed", t("chat.image_gen_failed")));
           return;
         }
         owner = activeChatId;
         const referenceIds = input.referenceAttachment
-          ? (await uploadReference(authToken, input.referenceAttachment)).ids
+          ? (await uploadReference(authToken, input.referenceAttachment, abort.signal)).ids
           : input.referenceAttachmentIds;
         // Retry the same upload/reference, not whatever image is newest later.
         lastSubmitRef.current = {
@@ -222,7 +237,7 @@ export function useImageGeneration({
           referenceAttachment: undefined,
           referenceAttachmentIds: referenceIds,
         };
-        if (abort.signal.aborted) throw new Error("Image request cancelled");
+        checkCancelled(abort.signal);
         const result = await api.generateImage(
           authToken,
           {
@@ -234,7 +249,7 @@ export function useImageGeneration({
           },
           { signal: abort.signal },
         );
-        if (abort.signal.aborted) throw new Error("Image request cancelled");
+        checkCancelled(abort.signal);
         const shown = edit((prev) => applyImageGenSuccess(prev, optimisticUserId, [result.user_message, result.assistant_message]));
         emitAppEvent("attachmentAdded", { chatId: activeChatId });
         optimisticUserIdRef.current = null;
@@ -245,6 +260,7 @@ export function useImageGeneration({
           edit((prev) => applyImageGenFailure(prev, "canceled"));
           return;
         }
+        if (abort.signal.aborted) return;
         const code = error instanceof ApiRequestError ? (error.code ?? undefined) : undefined;
         if (code === NOT_IN_PLAN_CODE || code === CONSENT_REQUIRED_CODE) {
           edit((prev) => applyImageGenFailure(prev, "failed"));
@@ -257,6 +273,7 @@ export function useImageGeneration({
         const late = takeCancel(userCancelRef);
         edit((prev) => late ? applyImageGenFailure(prev, "canceled") : applyImageGenFailure(prev, "failed", failure.message, !failure.retryable));
       } finally {
+        release();
         if (abortRef.current === abort) abortRef.current = null;
         generatingRef.current = false;
         setGenerating(false);

@@ -1,7 +1,9 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useSyncExternalStore, lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { useAppActive } from "@/hooks/useAppActive";
+import { PictureVisibility, PictureScreenActive } from "@/features/images/model/pictureVisibility";
 import { useThumbnailSize } from "@/features/attachments/components/ChatMessageImage";
 import {
   estimateImageGenPercent,
@@ -25,10 +27,19 @@ import { StageLine } from "./StageLine";
 
 const DotWaveCanvas = lazy(() => import("./DotWaveCanvas"));
 
+function useVisibleProgress(pending: boolean, startedAt?: number) {
+  const active = useAppActive();
+  const visibility = useContext(PictureVisibility);
+  const visible = useSyncExternalStore(visibility.subscribe, visibility.get);
+  const running = useContext(PictureScreenActive) && active && visible && pending;
+  return { running, percent: useEstimatedPercent(running, startedAt) };
+}
+
 /** How often the estimated percentage is recomputed. */
 const PROGRESS_TICK_MS = 250;
 
 type Props = {
+  startedAt?: number;
   /** Replaces the stage line, e.g. the failure message on a settled card. */
   statusText?: string | null;
   outcome?: "pending" | "canceled" | "failed";
@@ -45,7 +56,7 @@ type Props = {
  * Retry.
  */
 export const ImageGenPlaceholder = memo(function ImageGenPlaceholder({
-  statusText,
+  statusText, startedAt,
   outcome = "pending",
   onRetry,
 }: Props) {
@@ -56,9 +67,9 @@ export const ImageGenPlaceholder = memo(function ImageGenPlaceholder({
   const s = useMemo(() => makeStyles(C, width, height), [C, width, height]);
   const palette = useMemo(() => dotFieldPalette(C), [C]);
   const pending = outcome === "pending";
-  const percent = useEstimatedPercent(pending);
+  const { percent, running } = useVisibleProgress(pending, startedAt);
   const [playing, setPlaying] = useState(false);
-  const isPlaying = pending && playing;
+  const isPlaying = running && playing;
 
   const stages = useMemo(() => streamStatusLabels(t, "image_gen"), [t]);
   const fallback =
@@ -84,7 +95,7 @@ export const ImageGenPlaceholder = memo(function ImageGenPlaceholder({
 
   return (
     <View style={s.root}>
-      <StageLine label={stage} shimmer={pending} testID="image-gen-stage" />
+      <StageLine label={stage} shimmer={running} testID="image-gen-stage" />
       <View style={s.card} testID="image-gen-card">
         {isPlaying ? (
           <DotSnakePlay
@@ -110,7 +121,7 @@ export const ImageGenPlaceholder = memo(function ImageGenPlaceholder({
                 height={height}
                 palette={palette}
                 cardColor={C.surface}
-                animate={pending && !reduceMotion}
+                animate={running && !reduceMotion}
               />
             </View>
             {pending ? (
@@ -187,19 +198,20 @@ function DotField({ width, height, palette, cardColor, animate }: DotFieldProps)
  * Estimated percent since this card first went pending. The server sends no
  * progress, so this eases toward 95 (`estimateImageGenPercent`).
  */
-function useEstimatedPercent(active: boolean): number {
-  const startedAt = useRef<number | null>(null);
+function useEstimatedPercent(active: boolean, startedAt?: number): number {
+  const mountedAt = useRef<number | null>(null);
   const [percent, setPercent] = useState(() => estimateImageGenPercent(0));
 
   useEffect(() => {
+    mountedAt.current ??= Date.now();
+    const start = startedAt !== undefined && Number.isFinite(startedAt) ? startedAt : mountedAt.current;
     if (!active) return;
-    const start = startedAt.current ?? Date.now();
-    startedAt.current = start;
+    setPercent(estimateImageGenPercent(Date.now() - start));
     const id = setInterval(() => {
       setPercent(estimateImageGenPercent(Date.now() - start));
     }, PROGRESS_TICK_MS);
     return () => clearInterval(id);
-  }, [active]);
+  }, [active, startedAt]);
 
   return percent;
 }

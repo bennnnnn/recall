@@ -5,7 +5,7 @@ import {
   type HostInstance,
 } from "react-native";
 import { registerNewChat, setActiveChatIdGlobal } from "@/features/chat/drawer/drawer";
-import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { useIsFocused, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
@@ -52,6 +52,8 @@ import { useChatScreenBodyProps } from "@/features/chat/hooks/useChatScreenBodyP
 import { useWelcomePlans } from "@/features/billing/hooks/useWelcomePlans";
 import { isComposerMenuOverlayOpen, CHAT_COMPOSER_MIN_BOTTOM_PAD } from "@/features/chat/model/composerLogic";
 import { locationSwitchOf } from "@/features/chat/model/resolveClientGeoForQuery";
+import { PictureScreenActive } from "@/features/images/model/pictureVisibility";
+import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
 import { useChatImageGeneration } from "@/features/chat/hooks/useChatImageGeneration";
 import { useSendUpload } from "@/features/chat/hooks/useSendUpload";
 import { useScreenHeight } from "@/features/chat/hooks/useScreenHeight";
@@ -120,7 +122,7 @@ function ChatScreen() {
     chatId, selectedModel, draft, setChatId, setChatTitle: metadata.setChatTitle, router,
   });
   const imageGen = useChatImageGeneration({
-    token, ensureChatId, editThread, streaming: llmBusy, isPaid, isOffline, onOpenUpgrade: upgrade.open,
+    token, ensureChatId, editThread, visible: messages.some((m) => m.id === IMAGE_GEN_PENDING_ASSISTANT_ID), streaming: llmBusy, isPaid, isOffline, onOpenUpgrade: upgrade.open,
     onDayRefused: quotaNudge.markRefusedDay, onOfflineBlocked: offline.notifyOfflineBlocked,
     onScrollToLatest: scroll.scrollToLatest, newMessageCountRef: scroll.newMessageCountRef, t,
   });
@@ -186,7 +188,7 @@ function ChatScreen() {
     selectedModel,
   });
   const messageList = useChatMessageList({
-    messages, streaming, finalizing, selectedModel, highlightedMessageId, sendingMessageId: chat.sendingMessageId,
+    messages, streaming, finalizing, selectedModel, highlightedMessageId, sendingMessageId: chat.sendingMessageId, hasMoreNewer: Boolean(newerPage),
     setMenuVisible: chatActions.setMenuVisible, regenerateResponse: handleRegenerate, regenerating,
     handleFeedback: chatActions.handleFeedback,
     onSelectSuggestion: user?.follow_up_suggestions_enabled === false ? undefined : sendTappedLine,
@@ -234,11 +236,12 @@ function ChatScreen() {
 
 export default function HomeScreen() {
   const navigation = useNavigation();
+  const focused = useIsFocused();
   return (
     <AndroidBackScreen isOnTop={navigation.isFocused}>
       <DrawerShell>
         <ComposerDraftProvider>
-          <ChatScreen />
+          <PictureScreenActive.Provider value={focused}><ChatScreen /></PictureScreenActive.Provider>
         </ComposerDraftProvider>
       </DrawerShell>
     </AndroidBackScreen>

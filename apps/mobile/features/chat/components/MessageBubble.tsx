@@ -207,7 +207,7 @@ export const MessageBubble = React.memo(function MessageBubble({
               streamStatus === "image_gen" ? (
                 // The card owns its stage line, timed to its progress estimate.
                 <View style={b.imageGenWaitingWrap}>
-                  <ImageGenPlaceholder />
+                  <ImageGenPlaceholder startedAt={message.id === "streaming" ? streamStatusStartedAt : Date.parse(message.created_at)} />
                 </View>
               ) : (
                 <View style={b.waitingWrap}>

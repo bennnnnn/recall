@@ -1,3 +1,4 @@
+import { MAX_DRAFTS } from "@/features/chat/model/composerThreadDraft";
 import { forgetPadMathDrafts, isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { durableFile } from "@/lib/storage/durableFile";
 import { parseJsonRecord } from "@/lib/fence/json";
@@ -33,9 +34,6 @@ function joinDrafts(current: string, former: string): string {
   return JSON.stringify(joined);
 }
 
-/** Drafts kept; the least recently written goes first. */
-const MAX_DRAFTS = 50;
-
 /** This account's drafts by thread key; empty when there is none, it is unreadable or another account wrote it. */
 export async function readComposerDrafts(owner: string, restore?: (item: Outgoing) => void): Promise<Map<string, string>> {
   const drafts = new Map<string, string>();
@@ -58,12 +56,14 @@ export async function readComposerDrafts(owner: string, restore?: (item: Outgoin
 }
 
 /** Keep `drafts` (the least recently written first) for `owner`; with none left, the file goes. */
-export function writeComposerDrafts(owner: string, drafts: Map<string, string>, outgoing: Outgoing[] = []): Promise<void> {
+export function writeComposerDrafts(
+  owner: string, drafts: Map<string, string>, outgoing: Outgoing[] = [], onFailure?: () => void,
+): Promise<void> {
   const kept = [...drafts].filter(([, text]) => text.trim()).slice(-MAX_DRAFTS);
-  if (!kept.length && !outgoing.length) return draftsFile.clear();
+  if (!kept.length && !outgoing.length) return draftsFile.clear(onFailure);
   const math = kept.filter(([, text]) => isPadMathDraft(text)).map(([key]) => key);
   const stored: Stored = { user_id: owner, ...(outgoing.length ? { outgoing } : {}), drafts: Object.fromEntries(kept), ...(math.length ? { math } : {}) };
-  return draftsFile.write(JSON.stringify(stored));
+  return draftsFile.write(JSON.stringify(stored), onFailure);
 }
 
 /** Sign-out. */

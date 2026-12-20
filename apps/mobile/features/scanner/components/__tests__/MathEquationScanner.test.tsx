@@ -33,6 +33,9 @@ const mockCamera = { startsReady: true };
 /** The permission hook's read: what the phone's settings say now. */
 const mockReadPermission = jest.fn(async () => mockPermission);
 
+let mockActive = true;
+jest.mock("@/hooks/useAppActive", () => ({ useAppActive: () => mockActive }));
+
 jest.mock("expo-image-picker", () => ({
   useCameraPermissions: () => [mockPermission, jest.fn(), mockReadPermission],
 }));
@@ -70,6 +73,7 @@ jest.mock("@/features/scanner/components/LiveMathScannerCamera", () => {
       }, [props.active, props.onReady]);
       // The camera's callbacks ride on the host view, where the tests call them.
       const callbacks = {
+        active: props.active,
         torchOn: props.torchOn,
         onDetectionChange: props.onDetectionChange,
         onReady: props.onReady,
@@ -852,6 +856,24 @@ describe("MathEquationScanner", () => {
     expect(view.getByTestId("mock-live-scanner-camera")).toBeTruthy();
     expect(onCaptured).not.toHaveBeenCalled();
     expect(deletedFiles()).toEqual(expect.arrayContaining(["file:///shot.jpg", "file:///cropped.jpg"]));
+  });
+
+  it("suspends the live camera and torch while backgrounded", async () => {
+    const screen = () => <MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />;
+    const view = await render(screen());
+    const camera = () => view.getByTestId("mock-live-scanner-camera");
+    await fireEvent.press(view.getByTestId("math-scanner-torch"));
+    expect(camera().props.torchOn).toBe(true);
+    try {
+      mockActive = false;
+      await view.rerender(screen());
+      expect(camera().props.active).toBe(false);
+      expect(camera().props.torchOn).toBe(false);
+    } finally {
+      mockActive = true;
+    }
+    await view.rerender(screen());
+    expect(camera().props.active).toBe(true);
   });
 
   it("lights the torch again after Retake once the camera has restarted", async () => {

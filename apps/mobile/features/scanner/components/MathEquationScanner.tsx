@@ -26,6 +26,7 @@ import { useScannerCameraPermission } from "@/features/scanner/hooks/useScannerC
 import { useScannerCamera } from "@/features/scanner/hooks/useScannerCamera";
 import { useScannerImageInput, type ShotFile } from "@/features/scanner/hooks/useScannerImageInput";
 import { useScannerFocus } from "@/features/scanner/hooks/useScannerFocus";
+import { useAppActive } from "@/hooks/useAppActive";
 import { useLiveFrame } from "@/features/scanner/hooks/useLiveFrame";
 import type { ImageBox } from "@/features/scanner/model/contentFit";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
@@ -150,7 +151,8 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
   const [torchOn, setTorchOn] = useState(false);
   const [subject, setSubject] = useState<ScannerSubject>("math");
   const [files] = useState(() => new ScanFiles());
-  const camera = useScannerCamera({ live: granted && visible && !preview });
+  const live = useAppActive() && granted && visible && !preview && (!busy || capturing);
+  const camera = useScannerCamera({ live });
   const { cameraRef, resetCamera } = camera;
   const cameraStatus = camera.status;
   // Bumped on every open and close; work started in an older session is stale.
@@ -166,7 +168,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     setLiveRegion((current) => (current && regionsClose(current, region) ? current : region));
     resetLive();
   }, [resetLive]);
-  const focus = useScannerFocus(cameraRef, granted && visible && !preview && cameraStatus.kind === "ready", inset.top * view.height);
+  const focus = useScannerFocus(cameraRef, live && cameraStatus.kind === "ready", inset.top * view.height);
   const crop = useMathScannerCrop({
     windowWidth: view.width,
     windowHeight: view.height,
@@ -187,6 +189,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     [inset, preview, view.height, view.width],
   );
   useScanContentFit({ preview, previewFrame, crop });
+  useEffect(() => { if (!live) resetLive(); }, [live, resetLive]);
 
   useEffect(() => {
     sessionRef.current += 1;
@@ -255,10 +258,8 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
   // A problem held steady in the frame on a solving tab is taken by itself; Other waits for the
   // shutter, since any page there may be the one. Nothing is sent before Solve either way.
   const autoCapture = useAutoCapture({
-    enabled: granted && visible && !preview && !busy && cameraStatus.kind === "ready" && isSolveSubject(subject),
-    steadyText,
-    held: crop.gestureActive,
-    capture,
+    enabled: live && !busy && cameraStatus.kind === "ready" && isSolveSubject(subject),
+    steadyText, held: crop.gestureActive, capture,
     resetKey: `${visible ? "open" : "closed"}:${subject}`,
   });
 
@@ -330,8 +331,8 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
             {granted ? <View style={StyleSheet.absoluteFill} testID="math-scanner-camera" pointerEvents="none">
               <LiveMathScannerCamera
                 ref={cameraRef}
-                active={!preview && visible}
-                torchOn={torchOn && camera.cameraStarted}
+                active={live}
+                torchOn={live && torchOn && camera.cameraStarted}
                 zoom={zoom}
                 scanRegion={scanRegion}
                 viewSize={view}

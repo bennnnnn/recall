@@ -33,9 +33,10 @@ import { reportFailure } from "@/lib/sentry";
 type DurableFile = {
   /** The file's text; null when there is none or it cannot be read. */
   read: () => Promise<string | null>;
-  write: (contents: string) => Promise<void>;
+  /** Optional notification for callers that retry on the next lifecycle event. */
+  write: (contents: string, onFailure?: () => void) => Promise<void>;
   /** Deletes the file, its temp and any copy the cache directory still holds. */
-  clear: () => Promise<void>;
+  clear: (onFailure?: () => void) => Promise<void>;
 };
 
 const TEMP_SUFFIX = ".tmp";
@@ -88,10 +89,16 @@ export function durableFile(fileName: string, formerCacheName?: string, merge?: 
   const path = documentDirectory ? `${documentDirectory}${fileName}` : null;
   const cachePath = formerCacheName && cacheDirectory ? `${cacheDirectory}${formerCacheName}` : null;
   let pending: Promise<void> | null = null;
-  const enqueue = (change: (filePath: string) => Promise<void>): Promise<void> => {
-    if (!path) return Promise.resolve();
+  const enqueue = (change: (filePath: string) => Promise<void>, onFailure?: () => void): Promise<void> => {
+    if (!path) {
+      onFailure?.();
+      return Promise.resolve();
+    }
     pending ??= cachePath ? adoptCacheCopy(path, cachePath, merge).catch(reportFileFailure) : Promise.resolve();
-    const result = pending.then(() => change(path)).catch(reportFileFailure);
+    const result = pending.then(() => change(path)).catch((error: unknown) => {
+      reportFileFailure(error);
+      onFailure?.();
+    });
     pending = result;
     return result;
   };
@@ -106,11 +113,11 @@ export function durableFile(fileName: string, formerCacheName?: string, merge?: 
         return null;
       }
     },
-    write: (contents) => enqueue((filePath) => writeFileAtomically(filePath, contents)),
-    clear: () =>
+    write: (contents, onFailure) => enqueue((filePath) => writeFileAtomically(filePath, contents), onFailure),
+    clear: (onFailure) =>
       enqueue(async (filePath) => {
         const paths = [filePath, `${filePath}${TEMP_SUFFIX}`, ...(cachePath ? [cachePath] : [])];
         await Promise.all(paths.map((target) => deleteAsync(target, { idempotent: true })));
-      }),
+      }, onFailure),
   };
 }

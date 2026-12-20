@@ -1,5 +1,7 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 
+import { PictureVisibility } from "@/features/images/model/pictureVisibility";
+import { createValueStore } from "@/lib/listenerSet";
 import { ImageGenPlaceholder } from "@/features/images/components/ImageGenPlaceholder";
 
 /** The stage line and the pill are hidden from screen readers; the card label carries them. */
@@ -72,6 +74,16 @@ describe("ImageGenPlaceholder", () => {
     });
     expect(view.getByText("Almost there", hidden)).toBeOnTheScreen();
     expect(view.getByTestId("image-gen-progress", hidden)).toHaveTextContent("95%");
+  });
+
+  it("pauses hidden animation and catches up from elapsed time on return", async () => {
+    const visible = createValueStore(false);
+    const view = await render(<PictureVisibility.Provider value={visible}><ImageGenPlaceholder /></PictureVisibility.Provider>);
+    await act(async () => { jest.advanceTimersByTime(4_000); });
+    expect(view.getByTestId("image-gen-progress", hidden)).toHaveTextContent("1%");
+    expect(view.getByTestId("image-gen-dots-static")).toBeOnTheScreen();
+    await act(async () => { visible.set(true); });
+    expect(view.getByTestId("image-gen-progress", hidden)).toHaveTextContent("27%");
   });
 
   it("keeps still dots and no shimmer under Reduce Motion", async () => {

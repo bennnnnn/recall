@@ -35,29 +35,29 @@ export function nextUserTextFor(messages: Message[], index: number): string | nu
 /** A reply's neighbours: the question it answers and the message that came after it. */
 export type RowNeighbours = { prior: string | null; next: string | null };
 
-/**
- * What decides every reply's neighbours: each message's id and role, and a user message's
- * text. A reply's own text changing (saved, rated, given follow-ups) leaves it the same.
- */
-export function neighbourSignature(messages: readonly Message[]): string {
-  let signature = "";
-  for (const message of messages) {
-    signature += message.role === "user" ? `u:${message.id}\u0000${message.content}\u0001` : `${message.role}:${message.id}\u0001`;
-  }
-  return signature;
-}
-
-/** Each reply's neighbours, by message id: read from the list the rows are drawn in. */
-export function rowNeighbours(messages: Message[]): ReadonlyMap<string, RowNeighbours> {
-  const neighbours = new Map<string, RowNeighbours>();
+/** Reuse unchanged relationships and the map itself on reply-only edits. No
+ * signature copies user text, including long pastes, into a second string. */
+export function rowNeighbours(
+  messages: Message[], previous: ReadonlyMap<string, RowNeighbours> = new Map(),
+): ReadonlyMap<string, RowNeighbours> {
+  let changed: Map<string, RowNeighbours> | undefined;
+  let count = 0;
   messages.forEach((message, index) => {
     if (message.role !== "assistant") return;
-    neighbours.set(message.id, {
-      prior: priorUserTextFor(messages, index),
-      next: nextUserTextFor(messages, index),
-    });
+    count++;
+    const old = previous.get(message.id);
+    const prior = priorUserTextFor(messages, index);
+    const next = nextUserTextFor(messages, index);
+    if (old && old.prior === prior && old.next === next) return;
+    changed ??= new Map(previous);
+    changed.set(message.id, { prior, next });
   });
-  return neighbours;
+  if (count !== (changed ?? previous).size) {
+    const kept = new Set(messages.filter((row) => row.role === "assistant").map((row) => row.id));
+    changed ??= new Map(previous);
+    for (const id of changed.keys()) if (!kept.has(id)) changed.delete(id);
+  }
+  return changed ?? previous;
 }
 
 /** True while tokens are streaming or the server is persisting after stream_end. */

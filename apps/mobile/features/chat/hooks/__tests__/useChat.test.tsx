@@ -212,6 +212,30 @@ describe("useChat transport lifecycle", () => {
     expect(current.messages.filter((message) => message.role === "user")).toEqual([]);
   });
 
+  it.each([true, false])("disconnects a named SSE without Stop, accepted before leaving = %s", async (accepted) => {
+    (streamChatMessageSse as jest.Mock).mockImplementationOnce(({ signal, onEvent }) => new Promise((resolve) => {
+      signal.addEventListener("abort", () => resolve(undefined));
+      if (accepted) onEvent({ type: "start" });
+    }));
+    const view = await render(<Probe chatId="a" />);
+    let sending!: Promise<unknown>;
+    await act(async () => {
+      sending = current.sendMessage("question");
+      FakeSocket.instances[0].onerror();
+    });
+    const { signal } = (streamChatMessageSse as jest.Mock).mock.calls[0][0];
+    expect(signal.aborted).toBe(false);
+    await view.rerender(<Probe chatId="b" />);
+    if (!accepted) {
+      expect(signal.aborted).toBe(false);
+      (streamChatMessageSse as jest.Mock).mock.calls[0][0].onEvent({ type: "start" });
+    }
+    expect(signal.aborted).toBe(true);
+    await sending;
+    expect(stopChatStream).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it("surfaces an SSE transport AbortError without replaying uncertain delivery", async () => {
     const timeout = Object.assign(new Error("request timeout"), { name: "AbortError" });
     (streamChatMessageSse as jest.Mock).mockRejectedValueOnce(timeout);

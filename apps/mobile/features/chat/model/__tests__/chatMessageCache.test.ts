@@ -5,7 +5,6 @@ import {
   cachedChatPageFetchedAt,
   clearCachedChatMessages,
   isCachedChatPageFresh,
-  isSettledThread,
   keepCachedChatPage,
   markCachedChatPageStale,
   markCachedChatPagesStale,
@@ -15,6 +14,7 @@ import {
   sweepCachedChatPages,
   writeCachedChatMessages,
 } from "@/features/chat/model/messageCache";
+import { isSettledThread } from "@/features/chat/model/historyWindow";
 import type { Message } from "@/lib/api";
 import {
   deleteAsync,

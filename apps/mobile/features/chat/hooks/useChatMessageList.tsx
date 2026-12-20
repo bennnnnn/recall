@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 
 import { useAuthOptional } from "@/contexts/AuthContext";
@@ -8,7 +8,6 @@ import { asksWithCard } from "@/lib/clarify/clarifyCard";
 import type { Message } from "@/lib/api";
 import {
   findLastAssistantId,
-  neighbourSignature,
   rowNeighbours,
   streamVisualActiveForRow,
   type RowNeighbours,
@@ -26,13 +25,16 @@ const NO_NEIGHBOURS: RowNeighbours = { prior: null, next: null };
  * changes, so renderItem keeps its identity while a reply's own text changes.
  */
 function useRowNeighbours(messages: Message[]): ReadonlyMap<string, RowNeighbours> {
-  const signature = useMemo(() => neighbourSignature(messages), [messages]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on what decides the neighbours, which `messages` sets
-  return useMemo(() => rowNeighbours(messages), [signature]);
+  const [previous, setPrevious] = useState(() => rowNeighbours(messages));
+  const next = useMemo(() => rowNeighbours(messages, previous), [messages, previous]);
+  if (next !== previous) setPrevious(next);
+  return next;
 }
 
 type Options = {
   messages: Message[];
+  /** Regenerate edits the server's latest reply, never a historical window's last row. */
+  hasMoreNewer?: boolean;
   streaming: boolean;
   finalizing: boolean;
   selectedModel: string;
@@ -48,7 +50,7 @@ type Options = {
 };
 
 export function useChatMessageList({
-  messages,
+  messages, hasMoreNewer = false,
   streaming,
   finalizing,
   selectedModel,
@@ -70,8 +72,8 @@ export function useChatMessageList({
   const emojiUse = useAuthOptional()?.user?.emoji_use;
 
   const lastAssistantId = useMemo(
-    () => findLastAssistantId(messages),
-    [messages],
+    () => hasMoreNewer ? null : findLastAssistantId(messages),
+    [messages, hasMoreNewer],
   );
 
   const headerTitleLabel = null;
