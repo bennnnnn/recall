@@ -120,6 +120,8 @@ describe("liveTalkErrorGate", () => {
     expect(liveTalkGateMessageKey("limit")).toBe("chat.live_talk_limit_body");
     expect(liveTalkGateMessageKey("connect_failed")).toBe("chat.live_talk_connect_failed");
     expect(liveTalkGateMessageKey("outage")).toBe("common.service_unavailable");
+    // A chat deleted elsewhere: the plain failure, never the "update the app" line.
+    expect(liveTalkGateMessageKey("no_chat")).toBe("chat.live_talk_failed");
   });
 });
 

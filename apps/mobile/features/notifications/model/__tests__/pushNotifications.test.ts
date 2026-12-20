@@ -222,6 +222,22 @@ describe("push gating on user.push_notifications_enabled", () => {
     await expect(requestNotificationPermission()).resolves.toBe("granted"); // on in Settings since
   });
 
+  // Review of #3145: the no was kept after notifications were turned on in Settings, so
+  // turning them off again later made a reminder's save say nothing instead of offering
+  // Settings.
+  it("forgets this launch's no once notifications read on, so a later off is a block", async () => {
+    (Notifications.getPermissionsAsync as jest.Mock)
+      .mockResolvedValueOnce({ status: "undetermined", canAskAgain: true })
+      .mockResolvedValue({ status: "granted" });
+    (Notifications.requestPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: "denied" });
+    await expect(requestNotificationPermission()).resolves.toBe("declined");
+    expect(mayPromptUnasked()).toBe(false);
+    await expect(requestNotificationPermission()).resolves.toBe("granted"); // on in Settings
+    expect(mayPromptUnasked()).toBe(true);
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "denied", canAskAgain: false });
+    await expect(requestNotificationPermission()).resolves.toBe("blocked"); // off again
+  });
+
   it.each([
     // iOS: refused for good, so the switch offers Settings ("blocked").
     [{ status: "denied", canAskAgain: false }, "blocked", 1],

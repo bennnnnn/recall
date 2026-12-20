@@ -40,10 +40,11 @@ jest.mock("@/lib/haptics", () => ({ selection: jest.fn(), tap: jest.fn(), notify
 
 const item = { id: "one", content_type: "image/png", download_url: "/attachments/one/file" } as AttachmentListItem;
 let library: ReturnType<typeof useGalleryLibrary>;
+let showOnly: (items: AttachmentListItem[]) => void;
 function Probe() {
   const [items, setItems] = React.useState([item]);
   const result = useGalleryLibrary(items, (id) => setItems((current) => current.filter((listed) => listed.id !== id)));
-  React.useLayoutEffect(() => { library = result; }, [result]);
+  React.useLayoutEffect(() => { library = result; showOnly = setItems; }, [result]);
   return <Text>Library</Text>;
 }
 
@@ -139,6 +140,19 @@ describe("found offline (review of #3145)", () => {
     expect(api.deleteAttachment).toHaveBeenCalledTimes(2);
     await act(async () => { found("no_internet"); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
     expect(mockFeedback.error).not.toHaveBeenCalled();
+  });
+
+  // Review of #3145: the item was looked for in the visible list, so a filter or search
+  // changed during the check hid the failure of a file that was never deleted.
+  it("still words a failed delete after the filter changed during the check", async () => {
+    let found!: (status: "no_internet") => void;
+    unregister = registerConnectionCheck(() => new Promise((resolve) => { found = resolve; }));
+    jest.mocked(api.deleteAttachment).mockRejectedValueOnce(new TypeError("Network request failed"));
+    await render(<Probe />);
+    await act(async () => { library.confirmDelete(item); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    await act(async () => { showOnly([]); });
+    await act(async () => { found("no_internet"); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    expect(mockFeedback.error).toHaveBeenCalledTimes(1);
   });
 
   it("drops a failed share's toast once a later share began", async () => {

@@ -68,8 +68,10 @@ let declinedThisLaunch = false;
 export async function requestNotificationPermission(
   { userAsked = false }: { userAsked?: boolean } = {},
 ): Promise<NotificationAsk> {
-  if (!userAsked && declinedThisLaunch && (await notificationPermissionState()) !== "granted") {
-    return "declined";
+  if (!userAsked && declinedThisLaunch) {
+    if ((await notificationPermissionState()) !== "granted") return "declined";
+    // Turned on in Settings since the no: the no is spent, and a later off is a block.
+    declinedThisLaunch = false;
   }
   if (!nativeRequest) {
     nativeRequest = requestOnce().finally(() => { nativeRequest = null; });
@@ -80,7 +82,10 @@ export async function requestNotificationPermission(
 async function requestOnce(): Promise<NotificationAsk> {
   await ensureReminderChannel();
   const state = await notificationPermissionState();
-  if (state === "granted") return "granted";
+  if (state === "granted") {
+    declinedThisLaunch = false;
+    return "granted";
+  }
   if (state === "denied") return "blocked";
   const { status } = await Notifications.requestPermissionsAsync();
   trackProductEvent("push_permission", {

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -7,6 +7,7 @@ import { Icon } from "@/ui/icons/Icon";
 
 import { useAuthToken } from "@/contexts/AuthContext";
 import { useFileShare } from "@/hooks/useFileShare";
+import { useLatestAttempt } from "@/hooks/useLatestAttempt";
 import { useAttachmentIndexed } from "@/features/attachments/hooks/useAttachmentIndexed";
 import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
 import { downloadChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
@@ -49,17 +50,25 @@ export function ChatMessagePdf({
 
   // One share at a time: a second tap during the download was refused on Android.
   const { sharing, share } = useFileShare();
+  // The failure is worded after the button is free (the connection check takes seconds): a
+  // later share, or a card gone from the screen, drops it rather than alert over them.
+  const beginShare = useLatestAttempt();
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
   const handleShare = useCallback(async () => {
     if (!remoteUri) return;
+    let isLatest = () => true;
     try {
-      await share(() => downloadChatAttachment({ uri: remoteUri, token, fileName }));
-    } catch (error) {
-      void alertDialog({
-        title: t("common.download_failed"),
-        message: await libraryFailureMessage(error, "chat.pdf_export_failed", t),
+      await share(() => {
+        isLatest = beginShare();
+        return downloadChatAttachment({ uri: remoteUri, token, fileName });
       });
+    } catch (error) {
+      const message = await libraryFailureMessage(error, "chat.pdf_export_failed", t);
+      if (!mounted.current || !isLatest()) return;
+      void alertDialog({ title: t("common.download_failed"), message });
     }
-  }, [remoteUri, token, fileName, t, share]);
+  }, [remoteUri, token, fileName, t, share, beginShare]);
 
   if (!remoteUri) return null;
 

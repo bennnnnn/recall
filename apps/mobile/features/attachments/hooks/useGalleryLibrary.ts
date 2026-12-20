@@ -32,7 +32,7 @@ import { shareOneAtATime } from "@/lib/share/file";
 import { libraryFailureMessage } from "@/features/attachments/model/attachmentErrors";
 import { confirmDialog } from "@/ui/overlay/dialogs";
 import { useLatestRef } from "@/lib/latestRef";
-import { useLatestAttempt } from "@/hooks/useLatestAttempt";
+import { useLatestAttemptBy } from "@/hooks/useLatestAttempt";
 import type { Translate } from "@/lib/i18n/translate";
 
 /** Words a Library action's failure and shows it unless ``wanted()`` says it no longer
@@ -65,7 +65,8 @@ export function useGalleryLibrary(
   const itemsRef = useLatestRef(items);
   const layoutEditedRef = useRef(false);
   const viewRef = useRef({ focused: true, version: 0 });
-  const beginShare = useLatestAttempt();
+  // The latest attempt of each action ("share", app-wide like the share itself) or item's delete.
+  const beginAttempt = useLatestAttemptBy();
   useFocusEffect(useCallback(() => {
     viewRef.current.focused = true;
     return () => { viewRef.current.focused = false; viewRef.current.version++; };
@@ -81,9 +82,7 @@ export function useGalleryLibrary(
 
   useEffect(() => {
     let cancelled = false;
-    void getGalleryLayout().then((saved) => {
-      if (!cancelled && !layoutEditedRef.current) setLayoutState(saved);
-    });
+    void getGalleryLayout().then((saved) => { if (!cancelled && !layoutEditedRef.current) setLayoutState(saved); });
     return () => { cancelled = true; };
   }, []);
 
@@ -114,7 +113,7 @@ export function useGalleryLibrary(
       try {
         // One share at a time, app-wide; its tile shows a spinner meanwhile.
         await shareOneAtATime(async () => {
-          isLatest = beginShare();
+          isLatest = beginAttempt("share");
           setBusyItemId(item.id);
           await shareChatAttachment({
             uri,
@@ -128,7 +127,7 @@ export function useGalleryLibrary(
         reportLibraryFailure(shareError, "common.share_failed", t, feedback, () => isCurrent(version) && isLatest());
       }
     },
-    [t, token, feedback, isCurrent, beginShare],
+    [t, token, feedback, isCurrent, beginAttempt],
   );
 
   const openChat = useCallback(
@@ -156,7 +155,6 @@ export function useGalleryLibrary(
         if (router.canGoBack()) router.back();
         else router.replace("/");
       } catch (attachError) {
-        // Worded after the tile is free: its connection check takes seconds (`noAnswerKey`).
         reportLibraryFailure(attachError, "chat.attach_failed", t, feedback, () => isCurrent(version));
       } finally {
         attachingRef.current = false;
@@ -171,6 +169,7 @@ export function useGalleryLibrary(
       const version = viewRef.current.version;
       if (!token || !isCurrent(version) || deletingRef.current.has(item.id)) return;
       deletingRef.current.add(item.id);
+      const isLatest = beginAttempt(`delete:${item.id}`);
       try {
         await api.deleteAttachment(token, item.id);
         if (session !== getSessionGeneration()) return;
@@ -186,12 +185,12 @@ export function useGalleryLibrary(
         setFileItem((current) => (current?.id === item.id ? null : current));
         setActionItem((current) => (current?.id === item.id ? null : current));
       } catch (deleteError) {
-        reportLibraryFailure(deleteError, "gallery.delete_failed", t, feedback, () => isCurrent(version) && itemsRef.current.some((listed) => listed.id === item.id));
+        reportLibraryFailure(deleteError, "gallery.delete_failed", t, feedback, () => isCurrent(version) && isLatest());
       } finally {
         deletingRef.current.delete(item.id);
       }
     },
-    [token, removeItem, feedback, t, isCurrent, session, itemsRef],
+    [token, removeItem, feedback, t, isCurrent, session, itemsRef, beginAttempt],
   );
 
   const confirmDelete = useCallback(

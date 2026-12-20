@@ -14,3 +14,16 @@ export function useLatestAttempt(): () => () => boolean {
     return () => latest.current === mine;
   }, []);
 }
+
+/**
+ * `useLatestAttempt` per key (a Library item's id): an attempt is the latest only among
+ * attempts on the same key, so a retry of one item drops only that item's stale failure.
+ */
+export function useLatestAttemptBy(): (key: string) => () => boolean {
+  const latest = useRef(new Map<string, number>());
+  return useCallback((key: string) => {
+    const mine = (latest.current.get(key) ?? 0) + 1;
+    latest.current.set(key, mine);
+    return () => latest.current.get(key) === mine;
+  }, []);
+}
