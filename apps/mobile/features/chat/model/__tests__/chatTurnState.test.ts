@@ -179,6 +179,16 @@ describe("frames", () => {
     expect(run.messages).toEqual([expect.objectContaining({ id: "m-1", content: "Hello", generationStopped: true })]);
   });
 
+  it("updates the quota for a charged Stop without claiming the reply was saved", () => {
+    const usage = { used_tokens: 81_000, daily_limit: 100_000, messages_used: 10, daily_messages: 10 };
+    const run = play(idle({ stoppedStreamedId: "streamed-1" }), [
+      frame({ type: "done", completion: "user_stop", usage }),
+    ]);
+    expect(run.of("usage")).toEqual([{ type: "usage", usage }]);
+    expect(run.of("reply_saved")).toEqual([]);
+    expect(run.of("first_reply")).toEqual([]);
+  });
+
   it("done reports the day's usage", () => {
     const usage = { used_tokens: 81_000, daily_limit: 100_000 };
     const run = play(streaming(), [frame({ type: "done", message_id: "m-1", final_content: "Hello", usage })], [bubble]);

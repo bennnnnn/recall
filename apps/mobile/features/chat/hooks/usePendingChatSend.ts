@@ -39,7 +39,7 @@ export function usePendingChatSend({
   chatId, routeChatId, session, viewRef, sendMessage, setPendingOutboundId,
   sendInFlightRef, setSendPhase, stashAttachmentForThread, restoreFailedSend,
 }: Options): (send: PendingChatSend) => void {
-  const { stashFailedDraftForThread, getThreadKey } = useComposerDraftApi();
+  const { release, stashFailedDraftForThread, getThreadKey } = useComposerDraftApi();
   const [pendingSend, setPendingSend] = useState<PendingChatSend | null>(null);
   useEffect(() => {
     if (
@@ -53,6 +53,7 @@ export function usePendingChatSend({
         if (!pendingSend.leavesComposer) {
           if (pendingSend.waited) stashFailedDraftForThread(pendingSend.chatId, pendingSend.composerDraft.text, true);
           else stashFailedDraftForThread(pendingSend.chatId, pendingSend.composerDraft.text);
+          if (pendingSend.offlineId) release(pendingSend.offlineId, true);
           stashAttachmentForThread(pendingSend.chatId, getThreadKey(), pendingSend.composerDraft.attachment);
         }
       } else discardDraftAttachment(null, pendingSend.composerDraft.attachment);
@@ -78,10 +79,11 @@ export function usePendingChatSend({
         composerDraft,
         model,
         leavesComposer,
-        waited,
+        waited, offlineId,
       } = pendingSend;
       setPendingSend(null);
       const sending = sendMessage(text, {
+        ...(offlineId ? { offlineId } : {}),
         skipUserBubble,
         trackSendingMessageId,
         attachmentIds,
@@ -108,14 +110,14 @@ export function usePendingChatSend({
         isCurrentView: () => isCurrentSession() && getThreadKey() === chatId,
         isCurrentSend: pendingSend.isCurrentSend,
         leavesComposer,
-        waited,
+        waited, offlineId,
       };
       void sending.then((sent) => {
         if (!sent) restoreFailedSend(turn, trackSendingMessageId, composerDraft.attachment);
       });
     }
   }, [
-    chatId, routeChatId, session, pendingSend, sendMessage, stashFailedDraftForThread, stashAttachmentForThread,
+    release, chatId, routeChatId, session, pendingSend, sendMessage, stashFailedDraftForThread, stashAttachmentForThread,
     getThreadKey, restoreFailedSend, viewRef, setPendingOutboundId, sendInFlightRef, setSendPhase,
   ]);
   return setPendingSend;

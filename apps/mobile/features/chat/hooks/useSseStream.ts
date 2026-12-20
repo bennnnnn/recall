@@ -11,9 +11,6 @@ type SseStop = { shownChars?: number };
 /** How long a Stop waits for the server to hear it before the stream closes anyway. */
 export const SSE_STOP_SAY_MS = 2_000;
 
-/** The frames that end a turn. */
-const TERMINAL_FRAMES = new Set(["done", "error"]);
-
 /** One SSE stream: what closes it, and the name its Stop says it by. */
 type SseStream = { signal: AbortSignal; streamId: string };
 
@@ -33,6 +30,7 @@ export function useSseStream(chatId: string | null, getToken: () => string | nul
 
   /** A new stream for this chat; one still open for the same chat closes. */
   const begin = useCallback((): SseStream => {
+    stoppingRef.current = null;
     if (shouldAbortPriorSse(chatIdRef.current, chatId)) controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -47,13 +45,18 @@ export function useSseStream(chatId: string | null, getToken: () => string | nul
    * current stream, and the end of one stopped but still open (a `done` that beat the Stop
    * names the saved reply, as the socket's late `done` does). */
   const delivers = useCallback(
-    (signal: AbortSignal, payload: { type: string }) =>
-      isCurrent(signal) || (stoppingRef.current === signal && TERMINAL_FRAMES.has(payload.type)),
+    (signal: AbortSignal, payload: { type: string }) => {
+      if (isCurrent(signal)) return true;
+      if (stoppingRef.current !== signal || payload.type !== "done") return false;
+      stoppingRef.current = null;
+      return true;
+    },
     [isCurrent],
   );
 
   /** Forget the stream in flight without closing it (leaving the chat lets it finish). */
   const forget = useCallback(() => {
+    stoppingRef.current = null;
     controllerRef.current = null;
     chatIdRef.current = null;
     streamIdRef.current = null;

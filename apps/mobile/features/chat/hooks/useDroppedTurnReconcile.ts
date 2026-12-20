@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 
 import { api, type Message } from "@/lib/api";
+import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import { noteChatPageRead } from "@/features/chat/model/pageReads";
 import {
   knownServerIds,
@@ -15,6 +16,7 @@ type Options = {
   /** The messages on screen now. */
   messages: () => Message[];
   /** The turn's attempt number, and whether it is still streaming. */
+  clientMessageId: () => string | undefined;
   attempt: () => number;
   streaming: () => boolean;
 };
@@ -25,7 +27,8 @@ type Options = {
  * send or leaving the chat ends the wait without a settle. `awaiting` names the user's
  * message whose reply is followed when it is on screen already (a chat opened mid-turn).
  */
-export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages, attempt, streaming }: Options) {
+export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId }: Options) {
+  const release = useComposerDraftApiOptional()?.release;
   return useCallback(
     (
       settle: (result: DroppedTurnResult) => void,
@@ -38,20 +41,42 @@ export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages
         return;
       }
       const followed = attempt();
+      const clientId = awaiting ? messages().find((row) => row.id === awaiting)?.client_message_id : clientMessageId();
+      if (!clientId && !awaiting) {
+        settle({ state: "unknown", page: null });
+        return;
+      }
       const known = knownServerIds(messages());
-      if (awaiting) known.delete(awaiting);
+      const controller = new AbortController();
+      const current = () => isCurrentView() && attempt() === followed && streaming();
+      // Bound real elapsed time too, including slow reads and Retry-After.
+      let questionSaved = false;
+      const deadline = setTimeout(() => {
+        controller.abort();
+        if (current()) settle({ state: clientId ? "processing" : "unknown", page: null, questionSaved });
+      }, 55_000);
       void pollDroppedTurn({
-        fetchPage: async (limit) => (await api.listMessages(token, chatId, { limit })).messages,
+        target: clientId ? { clientId, read: async () => {
+          const status = await api.turnStatus(token, chatId, clientId, controller.signal);
+          if (current() && status.messages.some((row) => row.client_message_id === clientId)) {
+            questionSaved = true;
+            release?.(clientId);
+          }
+          return status;
+        } } : undefined,
+        awaiting,
+        fetchPage: async (limit) => (await api.listMessages(token, chatId, { limit, signal: controller.signal })).messages,
         known,
-        stillWaiting: () => isCurrentView() && attempt() === followed && streaming(),
+        stillWaiting: () => !controller.signal.aborted && current(),
         polls,
         pollMs,
       }).then((result) => {
-        // The answered turn settles with the chat's newest page: a read of it like any other.
-        if (result?.page) noteChatPageRead(chatId);
+        clearTimeout(deadline);
+        if (controller.signal.aborted || !current()) return;
+        if (!clientId && result?.page) noteChatPageRead(chatId);
         if (result) settle(result);
       });
     },
-    [token, chatId, isCurrentView, messages, attempt, streaming],
+    [release, token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId],
   );
 }

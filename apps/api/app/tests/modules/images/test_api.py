@@ -154,7 +154,7 @@ def test_generate_image_success():
     chat = MagicMock(spec=Chat)
     chat.id = chat_id
 
-    user_msg = MagicMock(spec=Message)
+    user_msg = Message()
     user_msg.id = uuid4()
     user_msg.role = "user"
     user_msg.content = "Generate image: a cat"
@@ -163,7 +163,7 @@ def test_generate_image_success():
     user_msg.completion = None
     user_msg.created_at = datetime.now()
 
-    assistant_msg = MagicMock(spec=Message)
+    assistant_msg = Message()
     assistant_msg.id = uuid4()
     assistant_msg.role = "assistant"
     assistant_msg.content = f"[Image: /attachments/{attachment_id}/file]"
@@ -248,7 +248,7 @@ def test_generate_image_passes_original_user_message(line: str, shape: str | Non
     chat_id = uuid4()
     app = _app_with_user(user)
 
-    user_msg = MagicMock(spec=Message)
+    user_msg = Message()
     user_msg.id = uuid4()
     user_msg.role = "user"
     user_msg.content = line
@@ -257,7 +257,7 @@ def test_generate_image_passes_original_user_message(line: str, shape: str | Non
     user_msg.completion = None
     user_msg.created_at = datetime.now()
 
-    assistant_msg = MagicMock(spec=Message)
+    assistant_msg = Message()
     assistant_msg.id = uuid4()
     assistant_msg.role = "assistant"
     assistant_msg.content = "[Image: /attachments/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/file]"

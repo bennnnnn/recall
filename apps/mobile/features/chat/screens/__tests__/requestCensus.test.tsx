@@ -327,6 +327,9 @@ function serverBody(method: string, path: string, body?: string): unknown {
       next_cursor: null, archived_next_cursor: null,
     };
   }
+  if (/^\/chats\/[^/]+\/turns\/[^/]+$/.test(p)) {
+    return { state: savedTurn.length ? "completed" : "processing", messages: savedTurn.map((row) => ({ ...row, client_message_id: p.split("/").at(-1) })) };
+  }
   if (/^\/chats\/[^/]+\/messages$/.test(p)) return { messages: [...MESSAGES, ...savedTurn], has_more: false };
   if (/^\/chats\/[^/]+$/.test(p)) {
     const id = p.split("/")[2];
@@ -1569,7 +1572,7 @@ it("clears the banner at the first 200 after an outage and reads the open chat o
   random.mockRestore();
   const { requests: back, sent } = steps[steps.length - 1];
   if (process.env.CENSUS) console.log(back);
-  // The reply's newest rows, then its page. The first 200 clears the banner, at once: no check.
+  // The individual turn lookup, then a reconnect refresh. The first 200 clears the banner, at once: no check.
   const first = sent.find((r) => r.status === 200);
   const cleared = statusChanges.slice(since).filter((c) => c.status === "online");
   expect(cleared).toHaveLength(1);
@@ -1577,7 +1580,8 @@ it("clears the banner at the first 200 after an outage and reads the open chat o
   expect(cleared[0].at - first!.at).toBeLessThan(50);
   expect(back.filter((r) => r.startsWith(`GET ${CHECK}`))).toEqual([]);
   expect(statusChanges[statusChanges.length - 1].status).toBe("online");
-  expect(listReads(back)).toEqual([`GET /chats/${chatId(1)}/messages?limit=4`, CHAT_1_PAGE]);
+  expect(back.filter((path) => path.includes("/turns/"))).toHaveLength(1);
+  expect(listReads(back)).toEqual([CHAT_1_PAGE]);
 });
 
 /**

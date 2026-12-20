@@ -19,9 +19,11 @@ from app.core.validation import normalize_stored_chat_title
 from app.exceptions import DomainError
 from app.models.orm import Chat, Message, User
 from app.models.schemas import ChatListOut, ChatOut, MessageOut, MessagePageOut, UsageOut
+from app.models.schemas.chats import TurnStatusOut
 from app.models.schemas.page import Page
 from app.modules.analytics import service as analytics_service
 from app.modules.chat import title_placeholder
+from app.modules.chat.client_message import claim_key
 from app.modules.chat.email_fence import rewrite_first_email_fence
 from app.modules.chat.finalize import finalize_registry
 from app.modules.chat.late_photo import drop_late_photos
@@ -323,6 +325,26 @@ async def reset_today_usage(
     # otherwise the UI still shows the DB-recorded total after reset.
     await usage_repo.reset_for_date(session, user.id, utc_today())
     return await today_usage(session, redis, settings, user)
+
+
+async def turn_status(
+    session: AsyncSession, redis: Redis, user: User, chat_id: UUID, client_message_id: UUID
+) -> TurnStatusOut:
+    """Read just the requested turn, even while another turn holds the chat lock."""
+    await get_chat(session, user, chat_id)
+    rows = await conversation_history.client_messages(session, user.id, chat_id, client_message_id)
+    messages = [MessageOut.model_validate(row) for row in rows]
+    reply = next((row for row in messages if row.role == "assistant"), None)
+    if reply is not None:
+        return TurnStatusOut(
+            state="cancelled" if reply.completion == "user_stop" else "completed", messages=messages
+        )
+    key = claim_key(user.id, chat_id, client_message_id)
+    await session.commit()
+    claim, ended = await redis.mget(key, f"{key}:ended")
+    if claim and claim != ended:
+        return TurnStatusOut(state="processing", messages=messages)
+    return TurnStatusOut(state="failed" if messages else "unknown", messages=messages)
 
 
 async def list_messages_page(

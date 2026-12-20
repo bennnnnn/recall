@@ -57,6 +57,7 @@ let mockThreadKey = "new";
 const mockResetForNewSession = jest.fn();
 jest.mock("@/features/chat/context/ComposerDraftContext", () => ({
   useComposerDraftApi: () => ({
+    release: jest.fn(),
     setInput: mockSetInput,
     inputRef,
     switchThread: mockSwitchThread,
@@ -287,6 +288,17 @@ describe("useChatSend", () => {
     return queued;
   }
 
+  it("uses the named chat picture intercept for a queued drawing even after reconnect", async () => {
+    mockThreadKey = "chat-1";
+    inputRef.current = "draw a cat";
+    mockImageIntent.mockResolvedValue(verdict({ generate_prompt: "a cat" }));
+    const sendMessage = sent();
+    const queued = await waitedInChat1({ sendMessage });
+    await act(async () => { await queued.send(queued.text, jest.fn()); });
+    expect(onGenerateImage).not.toHaveBeenCalled();
+    expect(sendMessage).toHaveBeenCalledWith("draw a cat", expect.objectContaining({ offlineId: expect.any(String) }));
+  });
+
   // Review 2 of #3132: a waited message the server refused unsaved (the day's limit used on
   // another phone) went as a tapped line, so its bubble went and its words with it.
   it("sends a waited message as the composer's words, so a refusal returns them", async () => {
@@ -301,7 +313,8 @@ describe("useChatSend", () => {
     expect(sendMessage).toHaveBeenCalledTimes(1);
     const options = (sendMessage.mock.calls as unknown as [string, Record<string, unknown>][])[0][1];
     expect(options.leavesComposer).toBeUndefined();
-    expect(options.composerDraft).toEqual({ text: "hello", attachment: null });
+    expect(options.offlineId).toEqual(expect.any(String));
+    expect(options.composerDraft).toEqual({ text: "hello", attachment: null, offlineId: options.offlineId });
   });
 
   // Review 2 of #3132: refused for good before it showed, the waited words come back once.

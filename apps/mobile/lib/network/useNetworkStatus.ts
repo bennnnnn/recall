@@ -172,24 +172,15 @@ export function useNetworkStatus(): NetworkStatus {
     // the internet is unreachable, is news; its reachability check settling
     // to "reachable" just after launch is not.
     let lastLink: string | null = null;
-    let lastOffline: boolean | null = null;
+
 
     const onNetInfo = (state: NetInfoState) => {
       const offline = isNetworkOffline(state);
       const link = `${state.type}:${offline}:${state.isInternetReachable === false}:${linkAddress(state)}`;
       if (link === lastLink) return;
-      // The link coming back up drops a stale "No internet" status at once (iOS
-      // often leaves isInternetReachable stuck false). A report on a link that
-      // stayed up does not: on Wi-Fi with no internet behind it, the probe that
-      // just found that sets it. Offline from NetInfo is often stale after
-      // reconnect, so it never sets the status by itself.
-      const cameUp = lastOffline === true && !offline;
+      // A new link alone does not prove the API is reachable.
       lastLink = link;
-      lastOffline = offline;
       setRetryEpoch((epoch) => epoch + 1);
-      if (cameUp) setStatus((prev) => (prev === "no_internet" ? "online" : prev));
-      // Still probe a new link: connected Wi-Fi can be a captive portal or the
-      // API can be down.
       runProbe(true);
     };
 

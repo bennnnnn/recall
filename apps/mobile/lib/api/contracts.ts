@@ -84,6 +84,7 @@ export type SearchSource = {
 
 /** A persisted message. The phone adds rendering and optimistic state in types.ts. */
 export type Message = {
+  client_message_id?: string | null;
   id: string;
   role: "user" | "assistant" | "system";
   content: string;

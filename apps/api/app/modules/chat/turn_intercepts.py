@@ -69,6 +69,7 @@ async def _replace_old_assistant(
     *,
     chat_id: UUID,
     replace_assistant_id: UUID | None,
+    replacement: Message,
 ) -> None:
     """Regenerate swaps the earlier reply only after the new one is stored."""
     if replace_assistant_id is None:
@@ -77,6 +78,15 @@ async def _replace_old_assistant(
         old = await deps.messages.get_by_id(session, replace_assistant_id, chat_id)
         if old is not None and old.role == "assistant":
             await deps.attachments.purge_attachments_for_messages(session, settings, [old.id])
+            if getattr(old, "client_message_id", None) is not None:
+                # The picture is already stored. Move the unique name in the same
+                # transaction that removes the prior answer.
+                saved = await deps.messages.get_by_id(session, replacement.id, chat_id)
+                if saved is not None:
+                    client_id = old.client_message_id
+                    old.client_message_id = None
+                    await session.flush()
+                    saved.client_message_id = client_id
             await deps.messages.delete_message(session, old)
 
 
@@ -224,7 +234,11 @@ async def try_image_gen_for_turn(
         raise TurnRefusedError(exc.detail, code="failed", feature="image_generation") from exc
 
     await _replace_old_assistant(
-        deps, settings, chat_id=chat_id, replace_assistant_id=replace_assistant_id
+        deps,
+        settings,
+        chat_id=chat_id,
+        replace_assistant_id=replace_assistant_id,
+        replacement=asst_msg,
     )
     _record(outcome, asst_msg, _IMAGE_GEN_MODEL)
     return True
@@ -323,7 +337,11 @@ async def try_image_lookup_for_turn(
         raise ChatServiceError(exc.detail) from exc
 
     await _replace_old_assistant(
-        deps, settings, chat_id=chat_id, replace_assistant_id=replace_assistant_id
+        deps,
+        settings,
+        chat_id=chat_id,
+        replace_assistant_id=replace_assistant_id,
+        replacement=asst_msg,
     )
     _record(outcome, asst_msg, _IMAGE_SEARCH_MODEL)
     return True
