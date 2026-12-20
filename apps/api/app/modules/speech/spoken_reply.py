@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.spoken.spoken_text import without_emoji
+from app.modules.speech.spoken_text import without_emoji
 
 _LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")
 _URL = re.compile(r"https?://\S+")

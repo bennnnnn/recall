@@ -1053,7 +1053,7 @@
   "todos.menu_select": "Select to-dos",
   "todos.menu_clear_done": "Clear all done to-dos",
   "todos.clear_done_confirm": "Clear done to-dos?",
-  "todos.clear_done_body": "All done to-dos will be deleted. Open ones stay.",
+  "todos.clear_done_body": "All done to-dos will be deleted. Open ones stay. This can't be undone.",
   "todos.clear_done_action": "Clear",
   "todos.detail_menu": "To-do actions",
   "todos.mark_open": "Mark not done",

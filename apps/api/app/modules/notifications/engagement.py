@@ -11,6 +11,7 @@ sends them and records the delivered ones (``record_sent``).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
@@ -25,7 +26,6 @@ from app.modules.conversation import history as conversation_history
 from app.modules.memory import courses
 from app.modules.memory.switch import memory_switch_on
 from app.modules.notifications.engagement_copy import (
-    DETAIL_MAX_CHARS,
     engagement_text,
     shows_on_lock_screen,
 )
@@ -48,9 +48,7 @@ from app.modules.notifications.engagement_state import (
     unseen_replies_due,
 )
 from app.modules.notifications.push import OutboundPush, append_outbound
-from app.modules.notifications.reply_opening import reply_opening
 from app.services.text.attachment_refs import without_attachment_refs
-from app.services.text.text_language import text_language
 
 # An answer waits this long after it saved before its push: the phone may come back.
 ANSWER_READY_WAIT_SECONDS = 60
@@ -146,27 +144,27 @@ async def _answer_ready_for(
     chat = await conversation_history.get_chat(session, message.chat_id, user.id)
     if chat is None:
         return "drop"
-    # The answer's subject is held to the same check as the answer: the chat's title ("HIV
-    # test window") and the question it answers ("I'm 8 weeks pregnant, can I drink port on
-    # the trip?" under "Weekend trip to Lisbon") make a harmless opening private too. With
-    # neither to read (an untitled chat asked only a photo), the subject is unknown: no words.
+    # The push names the user's own question ("Is 17 prime?"): their plain words, never the
+    # reply's markdown or maths. The chat's title is held to the same check, so "HIV test
+    # window" over a harmless question still gets the plain line, as does a question that
+    # holds markup (a typed formula) or none at all (an untitled chat asked only a photo).
+    question = await _question_of(session, message)
     title = (chat.title or "").strip()
-    subject = [line for line in (title, await _question_of(session, message)) if line]
-    private = not subject or not all(shows_on_lock_screen(line, user.locale) for line in subject)
-    opening = None if private else reply_opening(message.content or "", min_chars=DETAIL_MAX_CHARS)
-    # An opening with words enough to tell must read as English: the sensitivity check knows
-    # English words only, and "Oui, le train de nuit circule…" is all ASCII. A shorter one (a
-    # short reply: "Yes, 17 is prime.") is held to ``shows_on_lock_screen``'s own reading.
-    if opening and len(opening.split()) >= _TELLS_LANGUAGE and text_language(opening) != "en":
-        opening = None
+    shown = bool(question) and not _MARKUP.search(question)
+    if shown:
+        shown = all(shows_on_lock_screen(line, user.locale) for line in (title, question) if line)
     return _push(
-        user, "answer_ready", chat.id, detail=opening, last_turn_at=message.created_at, now=now
+        user,
+        "answer_ready",
+        chat.id,
+        detail=question if shown else None,
+        last_turn_at=message.created_at,
+        now=now,
     )
 
 
-# Words from which an answer's opening that does not read as English is taken for another
-# language (``text_language`` names nine in ten English openings of a push's length).
-_TELLS_LANGUAGE = 8
+# Characters a question holds only as markup or a typed formula ("$x^2$", "\\frac{1}{2}").
+_MARKUP = re.compile(r"[\\$`{}]")
 
 
 async def _question_of(session: AsyncSession, reply: Message) -> str:

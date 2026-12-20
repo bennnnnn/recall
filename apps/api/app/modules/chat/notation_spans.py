@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import re
 
+from app.modules.chat.display_dollars import math_spans
 from app.modules.chat.markdown_regions import map_prose_outside_fences
-from app.services.text.display_dollars import math_spans
 
 _CHARSET = re.compile(r"[A-Za-z0-9@+\-\[\]()=#%/\\.]+")
 _LETTERS = re.compile(r"[A-Za-z]+")

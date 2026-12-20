@@ -1097,7 +1097,7 @@
   "todos.menu_select": "Seleccionar tareas",
   "todos.menu_clear_done": "Borrar todas las tareas hechas",
   "todos.clear_done_confirm": "¿Borrar las tareas hechas?",
-  "todos.clear_done_body": "Se borrarán todas las tareas hechas. Las pendientes se quedan.",
+  "todos.clear_done_body": "Se borrarán todas las tareas hechas. Las pendientes se quedan. No se puede deshacer.",
   "todos.clear_done_action": "Borrar",
   "todos.detail_menu": "Acciones de la tarea",
   "todos.mark_open": "Marcar como pendiente",

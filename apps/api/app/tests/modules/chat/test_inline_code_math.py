@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.text.inline_code import code_span_opens_within, read_inline_code_span
+from app.modules.chat.inline_code import code_span_opens_within, read_inline_code_span
 
 
 def test_a_code_span_is_read_like_markdown_it() -> None:

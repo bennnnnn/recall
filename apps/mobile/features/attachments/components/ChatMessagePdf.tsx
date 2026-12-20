@@ -10,7 +10,7 @@ import { useFileShare } from "@/hooks/useFileShare";
 import { useAttachmentIndexed } from "@/features/attachments/hooks/useAttachmentIndexed";
 import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
 import { downloadChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
-import { libraryActionMessage } from "@/features/attachments/model/attachmentErrors";
+import { libraryFailureMessage } from "@/features/attachments/model/attachmentErrors";
 import { IconSize } from "@/ui/icons/sizes";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Radius } from "@/lib/theme/radius";
@@ -56,7 +56,7 @@ export function ChatMessagePdf({
     } catch (error) {
       void alertDialog({
         title: t("common.download_failed"),
-        message: libraryActionMessage(error, "chat.pdf_export_failed", t),
+        message: await libraryFailureMessage(error, "chat.pdf_export_failed", t),
       });
     }
   }, [remoteUri, token, fileName, t, share]);

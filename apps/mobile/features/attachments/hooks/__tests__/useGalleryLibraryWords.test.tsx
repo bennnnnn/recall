@@ -152,4 +152,19 @@ describe("found offline (review of #3145)", () => {
     await act(async () => { found("no_internet"); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
     expect(mockFeedback.error).not.toHaveBeenCalled();
   });
+
+  // Review of #3145: a second Share tapped while the first downloaded was refused at once,
+  // yet counted as the latest attempt, so the first's failure then showed nothing.
+  it("still words a share's failure after a second Share was refused while it downloaded", async () => {
+    let fail!: (error: Error) => void;
+    jest.mocked(shareChatAttachment).mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+    await render(<Probe />);
+    let first!: Promise<void>;
+    await act(async () => { first = library.shareFile(item); await Promise.resolve(); });
+    await act(async () => { await library.shareFile({ ...item, id: "two" }); });
+    expect(shareChatAttachment).toHaveBeenCalledTimes(1);
+    mockFeedback.error.mockClear();
+    await act(async () => { fail(new Error("Could not open this attachment.")); await first; });
+    expect(mockFeedback.error).toHaveBeenCalledTimes(1);
+  });
 });

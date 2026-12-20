@@ -1,4 +1,4 @@
-"""A text read aloud loses its emoji and keeps its sentences (``services.spoken.spoken_text``).
+"""A text read aloud loses its emoji and keeps its sentences (``speech.spoken_text``).
 
 ``docs/fixtures/spoken_emoji_cases.json`` holds the cases; the phone's
 ``lib/__tests__/spokenEmoji.test.ts`` holds ``lib/emoji.ts`` to the same ones, so the reply
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.spoken.spoken_text import without_emoji
+from app.modules.speech.spoken_text import without_emoji
 
 FIXTURE = Path(__file__).resolve().parents[6] / "docs" / "fixtures" / "spoken_emoji_cases.json"
 CASES = json.loads(FIXTURE.read_text(encoding="utf-8"))["cases"]

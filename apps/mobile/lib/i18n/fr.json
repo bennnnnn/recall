@@ -1097,7 +1097,7 @@
   "todos.menu_select": "Sélectionner",
   "todos.menu_clear_done": "Effacer toutes les tâches faites",
   "todos.clear_done_confirm": "Effacer les tâches faites ?",
-  "todos.clear_done_body": "Toutes les tâches faites seront supprimées. Celles à faire restent.",
+  "todos.clear_done_body": "Toutes les tâches faites seront supprimées. Celles à faire restent. Action irréversible.",
   "todos.clear_done_action": "Effacer",
   "todos.detail_menu": "Actions de la tâche",
   "todos.mark_open": "Marquer comme non terminé",

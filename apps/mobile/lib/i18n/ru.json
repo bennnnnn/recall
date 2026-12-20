@@ -1114,7 +1114,7 @@
   "todos.menu_select": "Выбрать задачи",
   "todos.menu_clear_done": "Очистить все выполненные",
   "todos.clear_done_confirm": "Очистить выполненные задачи?",
-  "todos.clear_done_body": "Все выполненные задачи будут удалены. Невыполненные останутся.",
+  "todos.clear_done_body": "Все выполненные задачи будут удалены. Невыполненные останутся. Это нельзя отменить.",
   "todos.clear_done_action": "Очистить",
   "todos.detail_menu": "Действия",
   "todos.mark_open": "Отметить как невыполненное",

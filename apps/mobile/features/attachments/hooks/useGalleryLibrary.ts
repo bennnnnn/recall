@@ -104,11 +104,9 @@ export function useGalleryLibrary(
     async (item: AttachmentListItem) => {
       const version = viewRef.current.version;
       if (!token || !isCurrent(version)) return;
-      const isLatest = beginShare();
-      const uri = resolveAttachmentUri({
-        attachmentId: item.id,
-        path: item.download_url,
-      });
+      // A share refused while another downloads never began: it is no attempt.
+      let isLatest = () => true;
+      const uri = resolveAttachmentUri({ attachmentId: item.id, path: item.download_url });
       if (!uri) {
         reportRecoverableError(feedback, t("common.share_failed"));
         return;
@@ -116,6 +114,7 @@ export function useGalleryLibrary(
       try {
         // One share at a time, app-wide; its tile shows a spinner meanwhile.
         await shareOneAtATime(async () => {
+          isLatest = beginShare();
           setBusyItemId(item.id);
           await shareChatAttachment({
             uri,

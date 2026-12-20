@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from app.services.text.display_dollars import Closer, scan_display_line
+from app.modules.chat.display_dollars import Closer, scan_display_line
 from app.services.text.md_fence_scan import FenceMarker, read_fence_marker
 
 # Restaurant price tiers, ($) to ($$$$), are not maths.

@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.markdown_regions import leave_prose_line, map_prose_outside_fences
-from app.services.text.inline_maths import maths_pairs
+from app.modules.chat.math_padding import maths_pairs
 
 # A word or bold group holding only an escaped dollar and an amount: "\textbf{\$773}",
 # "\mathbf{\$1{,}720.50}", "\text{ \$40,000 }". Linear: each piece is one character class.

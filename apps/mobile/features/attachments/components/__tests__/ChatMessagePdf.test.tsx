@@ -3,6 +3,7 @@ import { act, render } from "@testing-library/react-native";
 import { ChatMessagePdf } from "@/features/attachments/components/ChatMessagePdf";
 import { downloadChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
 import { serverUnreachableError } from "@/lib/api/deadline";
+import { registerConnectionCheck } from "@/lib/network/connectionLine";
 import { SharingUnavailableError } from "@/lib/share/unavailable";
 import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
 import { alertDialog } from "@/ui/overlay/dialogs";
@@ -75,6 +76,23 @@ it.each([
   await render(<ChatMessagePdf attachmentId="doc" fileName="lease-notes.pdf" />);
   await act(async () => { await mockShare?.(); });
   expect(alertDialog).toHaveBeenLastCalledWith({ title: "common.download_failed", message: key });
+});
+
+// The Library's Share said an offline phone was offline; this card's said it couldn't reach
+// Raylem. One file's Share words one failure the same way in both places.
+it("says a share that got no answer on an offline phone is offline, as the Library does", async () => {
+  const unregister = registerConnectionCheck(async () => "no_internet");
+  try {
+    jest.mocked(downloadChatAttachment).mockRejectedValueOnce(new TypeError("Network request failed"));
+    await render(<ChatMessagePdf attachmentId="doc" fileName="lease-notes.pdf" />);
+    await act(async () => { await mockShare?.(); });
+    expect(alertDialog).toHaveBeenLastCalledWith({
+      title: "common.download_failed",
+      message: "common.offline_try_again",
+    });
+  } finally {
+    unregister();
+  }
 });
 
 // A second tap on Share while the PDF downloaded reached Android's share module while the

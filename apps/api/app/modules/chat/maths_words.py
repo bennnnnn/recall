@@ -19,9 +19,9 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.markdown_regions import leave_prose_line, rewrite_fenced
+from app.modules.chat.math_padding import maths_pairs
 from app.services.latex_groups import group_end
 from app.services.stem.answer_fence import ANSWER_FENCE_LANGS, ANSWER_HEADER_LINES
-from app.services.text.inline_maths import maths_pairs
 from app.services.text.md_fence_scan import read_fence_marker
 
 # Commands whose brace groups hold no maths: words, units, names and settings.

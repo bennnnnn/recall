@@ -60,7 +60,13 @@ async def _chat(session, user: User, title: str | None, *, idle: timedelta) -> t
     await session.flush()
     asked = at - timedelta(seconds=5)
     session.add(
-        Message(chat_id=chat.id, user_id=user.id, role="user", content="Hi", created_at=asked)
+        Message(
+            chat_id=chat.id,
+            user_id=user.id,
+            role="user",
+            content="Is there a night train to Porto?",
+            created_at=asked,
+        )
     )
     reply = Message(
         chat_id=chat.id,
@@ -267,11 +273,8 @@ async def test_an_answer_saved_after_the_phone_left_is_pushed_a_minute_later(
     assert (await _answer_ready(db_session, fake_redis)).pushes == []  # not a minute yet
     batch = await _answer_ready(db_session, fake_redis, NOW + timedelta(minutes=1))
     [push] = batch.pushes
-    # The answer's opening in plain words, as ChatGPT's push shows it (owner, 2026-12-19).
-    assert (push.title, push.body) == (
-        "Your answer is ready",
-        "Yes, the night train to Porto runs daily.",
-    )
+    # The user's own question, in their words: never the reply's markdown or maths.
+    assert (push.title, push.body) == ("Your answer is ready", "Is there a night train to Porto?")
     assert push.data == {"kind": "answer_ready", "chat_id": str(chat.id)}
     # The push carries its entry: the cycle forgets it once the push was tried.
     assert (push.entry, batch.settled, batch.deferred) == (str(reply.id), [], {})
@@ -306,12 +309,14 @@ async def _reply_after(db_session, fake_redis, *, title, question, answer):
 @pytest.mark.parametrize(
     "title, question, answer",
     [
-        # All ASCII, and read as English by the title's check; too long not to name English.
+        # All ASCII, but Spanish: the sensitivity check reads English only.
         (
             "Trains",
-            "Is there a night train?",
-            "Oui, le train de nuit circule tous les jours entre Lisbonne et Porto.",
+            "Tienes depresion? Es normal sentirse asi a veces, y hablar ayuda",
+            "Si, es normal.",
         ),
+        # A typed formula is markup on a lock screen.
+        ("Algebra", "Solve $x^2 + 1 = 5$ for x", "x = 2 or x = -2."),
         # A harmless title and answer; the question is private.
         (
             "Weekend trip to Lisbon",
@@ -326,19 +331,19 @@ async def _reply_after(db_session, fake_redis, *, title, question, answer):
         ),
     ],
 )
-async def test_an_answer_whose_subject_or_language_the_check_cannot_clear_shows_no_words(
+async def test_a_question_the_check_cannot_clear_shows_no_words(
     db_session, fake_redis, title, question, answer
 ):
     push = await _reply_after(db_session, fake_redis, title=title, question=question, answer=answer)
     assert (push.title, push.body) == engagement_text("answer_ready", "en", detail=None)
 
 
-async def test_a_short_english_answer_still_shows_its_words(db_session, fake_redis):
+async def test_a_short_english_question_still_shows_its_words(db_session, fake_redis):
     """Too short for the language read to name English, and nothing in it says otherwise."""
     push = await _reply_after(
         db_session, fake_redis, title=None, question="Is 17 prime?", answer="Yes, 17 is prime."
     )
-    assert push.body == "Yes, 17 is prime."
+    assert push.body == "Is 17 prime?"
 
 
 @pytest.mark.parametrize(

@@ -1053,7 +1053,7 @@
   "todos.menu_select": "टास्क चुनें",
   "todos.menu_clear_done": "सभी पूरे हुए टू-डू हटाएँ",
   "todos.clear_done_confirm": "पूरे हुए टू-डू हटाएँ?",
-  "todos.clear_done_body": "सभी पूरे हुए टू-डू मिट जाएँगे। अधूरे बने रहेंगे।",
+  "todos.clear_done_body": "सभी पूरे हुए टू-डू मिट जाएँगे। अधूरे बने रहेंगे। इसे वापस नहीं किया जा सकता।",
   "todos.clear_done_action": "हटाएँ",
   "todos.detail_menu": "टू-डू के विकल्प",
   "todos.mark_open": "अधूरा मार्क करें",

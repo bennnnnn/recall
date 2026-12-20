@@ -11,9 +11,9 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.modules.speech.live_turn import SpokenReply
+from app.modules.speech.sentences import SentenceSplitter
 from app.modules.speech.speech_queue import Clip, SpeechQueue
-from app.services.spoken.sentences import SentenceSplitter
-from app.services.spoken.spoken_reply import spoken
+from app.modules.speech.spoken_reply import spoken
 
 
 def _split(text: str, step: int = 3) -> list[str]:

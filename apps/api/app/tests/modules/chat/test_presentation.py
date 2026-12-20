@@ -83,8 +83,7 @@ def test_plain_prose_is_copied_without_trying_each_reader(monkeypatch: pytest.Mo
     reader, and the display-maths scan, a character at a time (a 16,000-character reply's
     presentation took 10.7 ms, 5.2 ms now): only a character that may open a token is read,
     and a line with no ``$`` or backslash is not scanned for maths."""
-    from app.modules.chat import inline_boundaries
-    from app.services.text import display_dollars
+    from app.modules.chat import display_dollars, inline_boundaries
 
     tried: list[str] = []
     real_url = inline_boundaries._read_url

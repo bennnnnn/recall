@@ -18,8 +18,8 @@ from collections.abc import Callable
 
 import pytest
 
+from app.modules.chat.inline_code import read_inline_code_span
 from app.modules.chat.reply_links import place_marks_only
-from app.services.text.inline_code import read_inline_code_span
 
 pytestmark = pytest.mark.wall_clock
 

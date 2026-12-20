@@ -41,6 +41,16 @@ function Probe({ token = "token", open = true }: { token?: string; open?: boolea
 }
 beforeEach(() => { jest.clearAllMocks(); mockSession++; jest.spyOn(Alert, "alert").mockImplementation(() => {}); });
 
+// Review of #3145: a failed restore from the drawer said "Couldn't archive this chat".
+it("says a restore from the drawer that failed could not restore the chat", async () => {
+  (api.setArchive as jest.Mock).mockRejectedValueOnce(new Error("offline"));
+  await render(<Probe />);
+  await act(async () => { current.showRowMenu({ ...chat, pinned: false, archived: true }); });
+  await act(async () => { await current.toggleArchiveChat(); });
+  expect(patch).toHaveBeenLastCalledWith("one", { archived: true, pinned: false });
+  expect(mockError).toHaveBeenCalledWith("chat.unarchive_failed");
+});
+
 it("restores a pinned chat when optimistic archive fails", async () => {
   (api.setArchive as jest.Mock).mockRejectedValueOnce(new Error("offline"));
   await render(<Probe />);

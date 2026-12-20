@@ -51,26 +51,6 @@ def test_a_sensitive_detail_never_reaches_the_lock_screen(kind, detail):
     assert body == _COPY["en"][kind].plain
 
 
-@pytest.mark.parametrize(
-    "reply, body",
-    [
-        ("Answer: $\\alpha = 30^\\circ$ is the angle at the base.", "α = 30° is the angle"),
-        ("The speed is $v = 12 - 3t$, so it stops at $t = 4$ s.", "v = 12 - 3t"),
-        ("Water is H₂O: two hydrogen atoms and one oxygen atom.", "H₂O"),
-        ("The ticket costs £45 and the pass €30 for the week.", "£45"),
-        ("The change is $\\Delta x = -2$ m.", "Δx"),
-    ],
-)
-def test_a_stem_or_money_opening_reaches_the_lock_screen(reply, body):
-    """Review of #3145: an opening with a Greek letter, a subscript or a pound sign was
-    refused, so physics, chemistry and money answers all read "Open Raylem to read it." """
-    from app.modules.notifications.reply_opening import reply_opening
-
-    opening = reply_opening(reply, min_chars=DETAIL_MAX_CHARS)
-    _title, shown = engagement_text("answer_ready", "en", detail=opening)
-    assert body in shown
-
-
 @pytest.mark.parametrize("detail", ["Καλημέρα, τι κάνεις;", "αβγ is a word"])
 def test_a_word_of_greek_stays_off_the_lock_screen(detail):
     assert not shows_on_lock_screen(detail)

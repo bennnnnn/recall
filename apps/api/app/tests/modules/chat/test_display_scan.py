@@ -14,9 +14,9 @@ import random
 
 import pytest
 
-from app.services.text import display_dollars
-from app.services.text.display_dollars import Closer, scan_display_line
-from app.services.text.inline_code import read_inline_code_span
+from app.modules.chat import display_dollars
+from app.modules.chat.display_dollars import Closer, scan_display_line
+from app.modules.chat.inline_code import read_inline_code_span
 
 
 def _by_character(line: str, closer: Closer) -> Closer:

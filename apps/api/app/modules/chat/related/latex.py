@@ -19,9 +19,9 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
+from app.modules.chat.math_padding import maths_pair_end
 from app.services.stem.latex_markup import GREEK_LETTERS, SIGN_GLYPHS, without_markup
 from app.services.text.glyphs import SUBSCRIPT_GLYPHS, SUPERSCRIPT_GLYPHS
-from app.services.text.inline_maths import maths_pair_end
 
 # Commands that name one character, as a reader writes it; a bare ``\circ`` is a degree here.
 _SYMBOLS = {

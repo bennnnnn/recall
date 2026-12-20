@@ -1097,7 +1097,7 @@
   "todos.menu_select": "Selecionar tarefas",
   "todos.menu_clear_done": "Limpar todas as tarefas feitas",
   "todos.clear_done_confirm": "Limpar as tarefas feitas?",
-  "todos.clear_done_body": "Todas as tarefas feitas serão apagadas. As pendentes ficam.",
+  "todos.clear_done_body": "Todas as tarefas feitas serão apagadas. As pendentes ficam. Não dá para desfazer.",
   "todos.clear_done_action": "Limpar",
   "todos.detail_menu": "Ações da tarefa",
   "todos.mark_open": "Marcar como não concluído",

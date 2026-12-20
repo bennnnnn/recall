@@ -1080,7 +1080,7 @@
   "todos.menu_select": "Görev seç",
   "todos.menu_clear_done": "Tamamlananların hepsini temizle",
   "todos.clear_done_confirm": "Tamamlanan yapılacaklar temizlensin mi?",
-  "todos.clear_done_body": "Tamamlanan tüm yapılacaklar silinir. Açık olanlar kalır.",
+  "todos.clear_done_body": "Tamamlanan tüm yapılacaklar silinir. Açık olanlar kalır. Bu geri alınamaz.",
   "todos.clear_done_action": "Temizle",
   "todos.detail_menu": "Görev işlemleri",
   "todos.mark_open": "Tamamlanmadı olarak işaretle",

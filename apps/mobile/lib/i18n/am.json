@@ -1080,7 +1080,7 @@
   "todos.menu_select": "ተግባሮችን ምረጥ",
   "todos.menu_clear_done": "የተጠናቀቁትን ሁሉ አጽዳ",
   "todos.clear_done_confirm": "የተጠናቀቁ ተግባሮችን ያጽዱ?",
-  "todos.clear_done_body": "ሁሉም የተጠናቀቁ ተግባሮች ይሰረዛሉ። ያልተጠናቀቁት ይቆያሉ።",
+  "todos.clear_done_body": "ሁሉም የተጠናቀቁ ተግባሮች ይሰረዛሉ። ያልተጠናቀቁት ይቆያሉ። ይህ ሊቀለበስ አይችልም።",
   "todos.clear_done_action": "አጽዳ",
   "todos.detail_menu": "የተግባር እርምጃዎች",
   "todos.mark_open": "ያልተጠናቀቀ ምልክት አድርግ",

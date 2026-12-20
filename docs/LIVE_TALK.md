@@ -26,8 +26,8 @@ the live OpenAI model", and fast). It is Raylem's own chat turn, said aloud:
    place of the reply: `spoken_turn.spoken_settings`), nor the finalize passes that would
    rewrite words already said (a formal reading's value, a cut claim, a practice key): the
    saved reply is what was heard. What is checked before it speaks stays.
-4. **Speak** (server). The streamed reply is cut into sentences (`services/spoken/sentences.py`), each
-   said as words (`services/spoken/spoken_reply.py`) and sent to text-to-speech at once, up to
+4. **Speak** (server). The streamed reply is cut into sentences (`speech/sentences.py`), each
+   said as words (`speech/spoken_reply.py`) and sent to text-to-speech at once, up to
    `LIVE_TALK_TTS_PARALLEL` (3) side by side, the clips sent back in order
    (`speech/speech_queue.py`). Text-to-speech is Listen's one seam (`speech.service`), the
    engine per language a setting (`SPEECH_TTS_ENGINE_BY_LANGUAGE`): Kokoro for en/es/fr/hi/pt,

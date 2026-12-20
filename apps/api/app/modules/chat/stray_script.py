@@ -30,10 +30,10 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import TYPE_CHECKING
 
+from app.modules.chat.inline_code import read_inline_code_span
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.prompt_photos import holds_a_photo
 from app.modules.turn_reading.script_names import StrayScriptName, names_script_language
-from app.services.text.inline_code import read_inline_code_span
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState

@@ -14,18 +14,18 @@ from __future__ import annotations
 import re
 from itertools import pairwise
 
-from app.modules.chat.markdown_regions import (
-    PRICE_TIER,
-    leave_prose_line,
-    map_prose_outside_fences,
-)
-from app.services.text.display_dollars import display_dollar_pair_end
-from app.services.text.inline_code import (
+from app.modules.chat.display_dollars import display_dollar_pair_end
+from app.modules.chat.inline_code import (
     code_span_opens_within,
     escaped_at,
     is_bare_number,
     is_ratio,
     read_inline_code_span,
+)
+from app.modules.chat.markdown_regions import (
+    PRICE_TIER,
+    leave_prose_line,
+    map_prose_outside_fences,
 )
 
 _OPEN_PUNCT = set('([{"' + "\u201c\u2018\u00ab")
