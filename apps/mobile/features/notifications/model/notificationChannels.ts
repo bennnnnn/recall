@@ -1,5 +1,5 @@
 import * as Notifications from "expo-notifications";
-import { AndroidImportance } from "expo-notifications";
+import { AndroidImportance, AndroidNotificationVisibility } from "expo-notifications";
 
 import { isExpoGo } from "@/lib/expoRuntime";
 
@@ -44,6 +44,11 @@ export async function ensureAndroidNotificationChannels(names: {
   await Notifications.setNotificationChannelAsync(AndroidNotificationChannel.updates, {
     name: names.updates,
     importance: AndroidImportance.DEFAULT,
+    // "Your answer is ready" shows the question the user typed: on a secure lock screen only
+    // the app and the title show (owner, 2026-12-20). Android fixes this when the channel is
+    // created, so an install that made it earlier keeps its old setting until reinstalled.
+    // iOS hides every push's text while locked by default ("Show Previews: When Unlocked").
+    lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
     vibrationPattern: [...REMINDER_VIBRATION_MS],
     enableVibrate: true,
     sound,

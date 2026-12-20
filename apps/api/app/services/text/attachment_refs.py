@@ -2,8 +2,8 @@
 ``[Image: /attachments/<id>/file]``, ``[File: …]`` and the server's notes beside a file.
 
 Shared by the attachments module, which writes them, and by readers that want only what
-a message says (a chat title, the push that shows a reply's opening). Linear line scans,
-no regex on message bodies.
+a message says (a chat title; the answer-ready push, which shows only what the user typed).
+Linear line scans, no regex on message bodies.
 """
 
 from __future__ import annotations
@@ -42,4 +42,17 @@ def without_attachment_refs(text: str) -> str:
         for line in text.splitlines()
         if not (is_image_marker_line(line) or is_file_ref_line(line) or is_server_note_line(line))
     ]
+    return "\n".join(lines).strip()
+
+
+def typed_words(text: str) -> str:
+    """Only what the user typed: the caption, which a stored message holds before its first
+    ``[Image: …]`` or ``[File: …]`` line (``_with_attachment_markers``); "" for a picture or
+    file sent alone. A file's header and text, pasted or extracted, follow that line and are
+    never the user's typed words."""
+    lines: list[str] = []
+    for line in text.splitlines():
+        if is_image_marker_line(line) or is_file_ref_line(line):
+            break
+        lines.append(line)
     return "\n".join(lines).strip()

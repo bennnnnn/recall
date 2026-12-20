@@ -283,8 +283,8 @@ async def test_an_answer_saved_after_the_phone_left_is_pushed_a_minute_later(
 async def test_a_private_chat_title_keeps_a_harmless_answer_off_the_lock_screen(
     db_session, fake_redis
 ):
-    """The chat's subject is held to the sensitivity check too: its answer's opening may
-    name nothing private while the title does."""
+    """The chat's title is held to the sensitivity check too: the question may name nothing
+    private while the title does."""
     user = await _user(db_session)
     _chat_row, reply = await _chat(db_session, user, "My depression", idle=timedelta(minutes=3))
     await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=2))
@@ -329,6 +329,17 @@ async def _reply_after(db_session, fake_redis, *, title, question, answer):
             "[Image: /attachments/abc/photo.jpg]",
             "Yes, that is a basil seedling, and it needs sun.",
         ),
+        # A PDF sent with no caption: its header and text are the file's, never typed words.
+        (
+            "Rent letter",
+            "[File: /attachments/abc/file]\n[File (application/pdf)]\nDear Sam, your rent of"
+            " 1200 is overdue since March and we will start proceedings next week.",
+            "This is a late-rent notice.",
+        ),
+        # A follow-up too short to say anything alone.
+        ("Trip to Lisbon", "yes", "Here is the rest of the plan."),
+        ("Trip to Lisbon", "go on", "Here is the rest of the plan."),
+        ("Algebra", "2", "Then x = 4."),
     ],
 )
 async def test_a_question_the_check_cannot_clear_shows_no_words(
@@ -336,6 +347,19 @@ async def test_a_question_the_check_cannot_clear_shows_no_words(
 ):
     push = await _reply_after(db_session, fake_redis, title=title, question=question, answer=answer)
     assert (push.title, push.body) == engagement_text("answer_ready", "en", detail=None)
+
+
+async def test_a_captioned_file_shows_only_the_caption(db_session, fake_redis):
+    """Review of #3145: a pasted file's header and text reached the lock screen after the
+    caption ("Can you check my essay? [File (text/plain; pasted)] My grandmother…")."""
+    asked = (
+        "Can you check my essay?\n\n[File: /attachments/abc/file]\n"
+        "[File (text/plain; pasted)]\nMy grandmother taught me to bake when I was seven."
+    )
+    push = await _reply_after(
+        db_session, fake_redis, title=None, question=asked, answer="Sure, here are my notes."
+    )
+    assert push.body == "Can you check my essay?"
 
 
 async def test_a_short_english_question_still_shows_its_words(db_session, fake_redis):

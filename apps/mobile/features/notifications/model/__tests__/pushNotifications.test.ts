@@ -53,6 +53,7 @@ jest.mock("expo-notifications", () => ({
   getDevicePushTokenAsync: jest.fn().mockResolvedValue({ type: "ios", data: "apns-token-1" }),
   setNotificationHandler: jest.fn(),
   AndroidImportance: { HIGH: 4, DEFAULT: 3 },
+  AndroidNotificationVisibility: { PUBLIC: 1, PRIVATE: 2, SECRET: 3 },
 }));
 
 jest.mock("@/lib/expoRuntime", () => ({

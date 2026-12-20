@@ -2,7 +2,7 @@ import React from "react";
 import { AppState, type AppStateStatus, Dimensions, StyleSheet } from "react-native";
 import { deleteAsync } from "expo-file-system/legacy";
 
-import { pickFromPhotoLibrary, pickImageDocument } from "@/features/attachments/model/attachments";
+import { NativePickerBusyError, pickFromPhotoLibrary, pickImageDocument } from "@/features/attachments/model/attachments";
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react-native";
 
 import { MathEquationScanner } from "@/features/scanner/components/MathEquationScanner";
@@ -728,6 +728,22 @@ describe("MathEquationScanner", () => {
       fireEvent(view.getByTestId("math-scanner-photos"), "longPress");
     });
     expect(pickImageDocument).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of #3145: a busy picker on Files said "Couldn't open your photos".
+  it.each([
+    ["Photos", "press", "chat.picker_busy"],
+    ["Files", "longPress", "chat.files_picker_busy"],
+  ] as const)("names %s when its picker is busy", async (_source, gesture, key) => {
+    if (gesture === "press") jest.mocked(pickFromPhotoLibrary).mockRejectedValueOnce(new NativePickerBusyError());
+    else jest.mocked(pickImageDocument).mockRejectedValueOnce(new NativePickerBusyError());
+    const view = await render(
+      <MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />,
+    );
+    await act(async () => {
+      fireEvent(view.getByTestId("math-scanner-photos"), gesture);
+    });
+    expect(within(view.getByTestId("math-scanner-error")).getByText(key)).toBeTruthy();
   });
 
   it("cuts a capture to the live frame and holds it on the crop screen until Solve", async () => {

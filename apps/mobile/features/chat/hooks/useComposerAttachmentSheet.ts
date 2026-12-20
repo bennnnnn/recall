@@ -92,7 +92,7 @@ export function useComposerAttachmentSheet({
         // The composer's photos come from the system Photos picker, which asks no library
         // permission (only the profile photo's square crop does, `useProfileEditor`).
         if (error instanceof NativePickerBusyError || error instanceof NativePickerTimeoutError) {
-          feedback?.error(t("chat.picker_busy"));
+          feedback?.error(t(source === "photo" ? "chat.picker_busy" : "chat.files_picker_busy"));
         } else {
           feedback?.error(attachmentErrorMessage(error, t));
         }

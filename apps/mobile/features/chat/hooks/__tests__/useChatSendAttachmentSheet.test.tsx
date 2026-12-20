@@ -150,6 +150,17 @@ it.each([
   expect(current.pendingAttachment).toBeNull();
 });
 
+// Review of #3145: a busy picker on Files said "Couldn't open your photos".
+it.each([
+  ["a busy picker", new NativePickerBusyError()],
+  ["a picker timeout", new NativePickerTimeoutError()],
+] as const)("%s on Files names the files", async (_name, failure) => {
+  (pickDocument as jest.Mock).mockRejectedValueOnce(failure);
+  await render(<Probe />);
+  await select("file");
+  expect(mockFeedback.error).toHaveBeenCalledWith("chat.files_picker_busy");
+});
+
 it("a pick being prepared shows as attachPicking until it lands", async () => {
   let land: (value: typeof photo) => void = () => undefined;
   (pickFromPhotoLibrary as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
