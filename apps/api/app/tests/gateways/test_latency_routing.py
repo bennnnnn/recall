@@ -6,6 +6,7 @@ from app.core.config import Settings
 from app.gateways import litellm_gateway, provider_call, stream_signals
 from app.gateways.provider_call import ModelUnavailableError
 from app.gateways.stream_signals import CONTENT_FILTER, THOUGHT_OUT, StreamAttempt
+from app.gateways.stream_thinking import AttemptThinking, ThinkingPlan
 
 
 def test_latency_sensitive_openrouter_kwargs_prefer_low_ttft_provider() -> None:
@@ -432,35 +433,114 @@ async def test_a_model_not_priced_on_the_stem_hosts_counts_its_failure() -> None
 
 
 @pytest.mark.asyncio
-async def test_a_one_model_stem_attempt_gives_way_to_its_usual_hosts() -> None:
+async def test_a_one_model_stem_attempt_gives_way_to_its_usual_hosts(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     """#3147 review: a one-model user's STEM attempt was the list's last, so it got no
-    first-reply cap and the last model's long open wait: a stalled cheap host held the
-    student about 30 s. It gives way like an attempt with a model after it."""
+    first-reply cap, the last model's long open wait and thinking held to nothing: a stalled
+    cheap host held the student about 30 s. It gives way like an attempt with a model after
+    it: its cap, the connect wait for its stream to open, and its thinking's stall and
+    ceiling; the usual hosts' attempt, now the last, waits as the last does."""
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
     gives_way: list[bool] = []
-    opens: list[bool] = []
+    thoughts: list[AttemptThinking] = []
     real_cap = stream_signals.first_reply_cap
-    real_open_wait = litellm_gateway._open_wait
+    real_attempt = ThinkingPlan.attempt
 
     def cap(*args, has_next: bool, **kwargs):
         gives_way.append(has_next)
         return real_cap(*args, has_next=has_next, **kwargs)
 
-    def open_wait(settings, *, has_next: bool) -> float:
-        opens.append(has_next)
-        return real_open_wait(settings, has_next=has_next)
+    def attempt(self, route, *, has_next: bool) -> AttemptThinking:
+        thinking = real_attempt(self, route, has_next=has_next)
+        thoughts.append(thinking)
+        return thinking
 
     async def completion(**kwargs):
         if kwargs["extra_body"]["provider"].get("sort") == "price":
-            raise _ServerDown("upstream error")
+            raise TimeoutError  # the stream did not open in its wait
         return _one_chunk("ok")
 
     with (
         patch.object(litellm_gateway, "first_reply_cap", cap),
-        patch.object(litellm_gateway, "_open_wait", open_wait),
+        patch.object(ThinkingPlan, "attempt", attempt),
+        patch("app.gateways.provider_call.acompletion", completion),
+        caplog.at_level("WARNING", logger=litellm_gateway.logger.name),
     ):
-        assert await _stem_reply(completion, []) == ["ok"]
+        tokens = [
+            token
+            async for token in litellm_gateway.stream_chat_completion(
+                settings=settings,
+                model_alias="smart-chat",
+                messages=[{"role": "user", "content": "Solve 2x + 5 = 17"}],
+                max_tokens=10,
+                fallback_aliases=[],
+                thinking="hard",
+                stem=True,
+            )
+        ]
+    assert tokens == ["ok"]
     assert gives_way == [True, False]
-    assert opens == [True, False]  # the short open wait, then the last model's
+    connect = settings.chat_stream_connect_timeout_seconds
+    assert connect < settings.chat_stream_timeout_seconds
+    assert f"did not open: connect {connect}s" in caplog.text  # the short open wait
+    stem_try, usual_try = thoughts
+    assert (stem_try.held, stem_try.stall_within) == (
+        True,
+        settings.chat_stream_thought_idle_seconds,
+    )
+    assert usual_try.stall_within is None
+
+
+def _thought_out():
+    """A stream that thinks to the length limit and answers nothing (``THOUGHT_OUT``)."""
+    chunks = []
+    for reasoning, finish in (("thinking ", None), ("", "length")):
+        delta = MagicMock()
+        delta.content, delta.reasoning_content, delta.tool_calls = "", reasoning, None
+        choice = MagicMock()
+        choice.delta, choice.finish_reason = delta, finish
+        chunk = MagicMock()
+        chunk.choices, chunk.usage = [choice], None
+        chunks.append(chunk)
+
+    async def stream():
+        for chunk in chunks:
+            yield chunk
+
+    return stream()
+
+
+@pytest.mark.asyncio
+async def test_a_stem_try_after_thinking_ran_out_uses_no_second_retry() -> None:
+    """#3147 review: a one-model STEM reply thought out (its one retry, without thinking),
+    that retry failed on the STEM hosts and again on the usual ones. The STEM failure spends
+    no retry, but the drop already did: three calls, not a fourth."""
+    sent: list[tuple[dict[str, object], bool]] = []
+
+    async def completion(**kwargs):
+        provider = kwargs["extra_body"]["provider"]
+        sent.append((provider, provider.get("sort") == "price"))
+        if len(sent) == 1:
+            return _thought_out()
+        raise _ServerDown("upstream error")
+
+    settings = Settings(
+        mock_llm_enabled=False, openrouter_api_key="sk-or-test", chat_reasoning_budget_tokens=4096
+    )
+    with patch("app.gateways.provider_call.acompletion", completion):
+        with pytest.raises(ModelUnavailableError):
+            async for _token in litellm_gateway.stream_chat_completion(
+                settings=settings,
+                model_alias="smart-chat",
+                messages=[{"role": "user", "content": "Solve 2x + 5 = 17"}],
+                max_tokens=10,
+                fallback_aliases=[],
+                thinking="hard",
+                stem=True,
+            ):
+                pass
+    assert [on_stem for _provider, on_stem in sent] == [True, True, False]
 
 
 def _one_chunk(text: str):

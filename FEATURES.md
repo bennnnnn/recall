@@ -984,7 +984,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   over Redis rolling samples: every model a turn tried leaves one, blamed on the model that
   failed (partway through a reply too), with how fast its provider started. Timeouts, 5xx,
   rate limits, dropped connections, empty replies and first-reply caps count; a request the
-  provider refused (4xx) does not. All models, the photo lanes included, are read in one
+  provider refused (4xx) does not, nor does a STEM reply's try on the cheapest hosts that
+  failed before its text and was handed to the same model's usual hosts (docs/PRODUCTION.md,
+  "Which host answers"). All models, the photo lanes included, are read in one
   round trip per turn. An open model is skipped by Auto, fallbacks and the photo lane; after
   a 30 s cool-down a turn about to try it claims its one probe first, so only a turn that
   tries it uses the probe up. `GET /models` exposes `healthy`, `latency_p50_ms`, and sample
@@ -993,7 +995,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Fast failover** — a model that shows nothing gives way to the next in its chain after
   3 s on the everyday lane, or 8 s on a paid reasoning lane; its first text or reasoning ends the wait, and the idle and wall-clock caps still
   bound the rest. Prompts past ~24k characters get a second more per 40k; a request with an
-  image, and the last model in the chain, get no cap. Never once text or thinking has
+  image, and the last model in the chain, get no cap; a STEM reply's try on the cheapest
+  hosts gets one even as the last model, since its usual hosts follow it (docs/PRODUCTION.md,
+  "Which host answers"). Never once text or thinking has
   reached the phone.
 - 🔜 **User-tunable routing rules** (custom per-message heuristics beyond Auto + enabled set).
 

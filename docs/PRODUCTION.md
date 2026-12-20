@@ -97,10 +97,12 @@ questions with thinking on (low and high) began their answer text in 2–14 s th
 the fastest), about 135 reasoning tokens a second at the slowest host: far inside the 75 s
 thinking ceiling. If the cheap hosts fail before any text (a 404 "No endpoints found" when
 none matches the filter, a 429, a stall past the first-reply cap, a timeout, a 5xx), the same
-model is asked again at once on its usual hosts (the cheap attempt gets the first-reply cap
-and the short open wait of an attempt with a model after it), and that failure is not counted
-against the model's health, which chat's routing reads (`litellm_gateway._StemHosts`,
-`StreamAttempt.stem_hosts`). Probe it too after a catalog change: the
+model is asked again at once on its usual hosts (the cheap attempt gets the first-reply cap,
+the short open wait and the thinking stall and ceiling of an attempt with a model after it),
+and that failure is not counted against the model's health, which chat's routing reads, nor
+spends a one-model user's one retry (`litellm_gateway._StemHosts`,
+`StreamAttempt.handed_to_usual_hosts`). A failure after text was shown asks no other host and
+counts as any failure does. Probe it too after a catalog change: the
 same tiny request with `"provider": {"sort": "price", "quantizations": ["fp8", "fp16",
 "bf16", "fp32"], "data_collection": "deny"}` to DeepSeek must answer. Background calls keep
 OpenRouter's default (price-weighted) routing.

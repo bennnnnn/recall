@@ -207,6 +207,13 @@ class _StemHosts:
         )
         return True
 
+    def tried_before(self, aliases: list[str], alias: str) -> bool:
+        """Whether the last slot's model was already tried in the slot before it, passing over
+        each slot that failed on the STEM hosts: that try asked no usual hosts, so it is no
+        try of the model's own (a thinking drop or a retry before it still is)."""
+        earlier = [i for i in range(len(aliases) - 1) if i not in self.failed_at]
+        return bool(earlier) and aliases[earlier[-1]] == alias
+
 
 # Failures another host of the same model would repeat: the reply's text was filtered, or
 # the model thought on without end (``ThinkingPlan`` answers that).
@@ -306,10 +313,9 @@ def _try_again(
     as a one-model user has no backup. Not when the provider refused or rate-limited the
     request, ended the reply itself, a wait timed out past the connect timeout (a hung provider
     kept a one-model user 60 to 120 s, 2026-11-01), or it ran longer than a stalled start; nor
-    twice (a try before it, unless that one failed on the STEM hosts: ``_StemHosts``)."""
+    twice (a try before it; one that failed on the STEM hosts is none: ``_StemHosts``)."""
     alias = attempt.alias
-    tried = len(aliases) > 1 and aliases[-2] == alias and len(aliases) - 2 not in hosts.failed_at
-    if exc.cause in _NO_RETRY_CAUSES or tried:
+    if exc.cause in _NO_RETRY_CAUSES or hosts.tried_before(aliases, alias):
         return False
     if stream_meta is not None and stream_meta.get("finish_reason") in _FINAL_FINISH_REASONS:
         return False
