@@ -792,7 +792,7 @@ record in each questionnaire (owner submits; change this list if an answer chang
 | Parental controls | No | The app has none |
 | Age assurance | No | Age is not verified; the Terms set 13+ |
 | Unrestricted web access | No | Links open in the browser outside the app; the HTML preview is sandboxed and loads no site of the user's choosing |
-| User-generated content shared with others | Yes | Share makes a public link to a copy of the chat (`modules/sharing/`) that anyone holding it can read. An app user reports a link through Help (the support email), and the owner deletes it with the [local admin](#local-admin), as its sharer's own delete does. The public page (`GET /s/{id}`) names no report path, so a reader without the app has none yet: an open question for the owner, since a store's review of shared content can ask for one; `SHARE_LINKS_ENABLED=false` turns every link off |
+| User-generated content shared with others | Yes | Share makes a public link to a copy of the chat (`modules/sharing/`) that anyone holding it can read. An app user reports a link through Help (the support email), and the owner deletes it with the [local admin](#local-admin), as its sharer's own delete does. The public page (`GET /s/{id}`) has no report path, by the owner's choice (2026-12-20): it is there to spread the app; `SHARE_LINKS_ENABLED=false` turns every link off |
 | Messaging and chat with other people | No | The user chats with an AI only |
 | Advertising | No | |
 | Gambling (simulated or real), contests | No | |
