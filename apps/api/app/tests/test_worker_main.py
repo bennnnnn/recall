@@ -176,8 +176,9 @@ async def test_the_watchdog_notes_a_quiet_scheduler_and_clears_it():
             return []
 
     async def note(r, stale):
-        await beacon.write_stale_schedulers(r, stale)
+        landed = await beacon.write_stale_schedulers(r, stale)
         seen.append(await redis.get(beacon.STALE_SCHEDULERS_KEY))
+        return landed
 
     with (
         patch("app.worker_main.dead_loops", return_value=[]),
@@ -188,3 +189,33 @@ async def test_the_watchdog_notes_a_quiet_scheduler_and_clears_it():
 
     # Cleared on the first look, noted (and refreshed) while quiet, cleared once on recovery.
     assert seen == [None, "push-reminders", "push-reminders", None]
+
+
+async def test_a_clear_redis_lost_is_tried_again_on_the_next_look():
+    """Review of #3149: a scheduler recovered and the clear hit a Redis blip; the watchdog
+    took it as cleared, so the old note answered 503 for a healthy worker until it expired."""
+    stop = asyncio.Event()
+    looks = iter([["push-reminders"], [], [], []])
+    landed = iter([True, False, True])
+    wrote: list[list[str]] = []
+
+    def quiet() -> list[str]:
+        try:
+            return next(looks)
+        except StopIteration:
+            stop.set()
+            return []
+
+    async def note(_r, stale):
+        wrote.append(list(stale))
+        return next(landed)
+
+    with (
+        patch("app.worker_main.dead_loops", return_value=[]),
+        patch("app.worker_main.periodic.started_periodic_unhealthy", side_effect=quiet),
+        patch("app.worker_main.write_stale_schedulers", side_effect=note),
+    ):
+        assert await asyncio.wait_for(wait_for_stop_or_death(stop, 0.001), timeout=5) == []
+
+    # Noted, the clear lost, the clear again, then nothing more to write.
+    assert wrote == [["push-reminders"], [], []]

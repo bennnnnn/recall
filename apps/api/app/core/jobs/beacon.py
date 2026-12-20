@@ -43,8 +43,9 @@ async def write_beacon(redis: Redis, now: float | None = None) -> None:
         logger.log(redis_failure_level(exc), "worker beacon write failed", exc_info=True)
 
 
-async def write_stale_schedulers(redis: Redis, stale: Sequence[str]) -> None:
-    """Note the schedulers that went quiet, or that none did. Never raises into the watchdog.
+async def write_stale_schedulers(redis: Redis, stale: Sequence[str]) -> bool:
+    """Note the schedulers that went quiet, or that none did; whether Redis took it. Never
+    raises into the watchdog, which tries again on its next look when Redis did not.
 
     Kept as long as the beacon: a worker that stopped while one was quiet leaves it for at
     most ``BEACON_STALE_S``, by when the missing beacon says the worker is silent anyway.
@@ -56,6 +57,8 @@ async def write_stale_schedulers(redis: Redis, stale: Sequence[str]) -> None:
             await redis.delete(STALE_SCHEDULERS_KEY)
     except Exception as exc:
         logger.log(redis_failure_level(exc), "worker scheduler note failed", exc_info=True)
+        return False
+    return True
 
 
 async def beacon_age_s(redis: Redis, now: float) -> float | None:

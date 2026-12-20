@@ -54,10 +54,12 @@ async def wait_for_stop_or_death(stop: asyncio.Event, interval: float) -> list[s
             if dead:
                 return dead
             stale = periodic.started_periodic_unhealthy()
-            # Refreshed while any is quiet (the note expires); cleared once, then left.
-            if stale or noted != []:
-                await write_stale_schedulers(get_jobs_redis_client(), stale)
-            noted = stale
+            # Refreshed while any is quiet (the note expires); cleared once Redis took the
+            # clear, then left: a clear lost to a Redis blip is tried again on the next look.
+            if (stale or noted != []) and await write_stale_schedulers(
+                get_jobs_redis_client(), stale
+            ):
+                noted = stale
 
 
 async def _run_worker() -> int:
