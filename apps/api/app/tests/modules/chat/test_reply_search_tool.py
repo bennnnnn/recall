@@ -1027,3 +1027,29 @@ async def test_a_query_the_read_never_writes_leaves_the_search_to_the_reply() ->
         )
     answer.assert_not_awaited()
     assert ctx.reply_requires == "web_search"
+
+
+@pytest.mark.asyncio
+async def test_every_call_of_a_reply_goes_to_the_same_hosts(
+    web_search_tool: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#3147 review: whether a reply is STEM (``turn_lane.stem_reply``) was read again for
+    each of its calls, and the turn's read may settle between them, so a searched reply's
+    answer could go to other hosts than its first call. It is read once for the reply."""
+    from app.modules.chat.decision import turn_lane
+
+    claimed = SimpleNamespace(reads=lambda *_a, **_k: True, solve_subject=None, subject="math")
+    settled: list[bool] = []
+    monkeypatch.setattr(turn_lane, "current_turn_reading", lambda: claimed if settled else None)
+    ctx = _context("Solve 2x + 5 = 17")
+    ctx.reply_tools = [web_search_tool]
+    llm, seen = _model(([], [_SEARCH_CALL]), (["x = 6"], []))
+
+    async def search(*_args: Any, **_kwargs: Any) -> tuple[list[WebSearchHit], list[str]]:
+        settled.append(True)  # the read settles as STEM while the search runs
+        return [_HIT], ["q"]
+
+    with patch("app.modules.web_search.tool.run_cached_search", search):
+        assert await _reply(ctx, llm) == "x = 6"
+    assert settled
+    assert [call["stem"] for call in seen] == [False, False]

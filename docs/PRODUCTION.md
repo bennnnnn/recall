@@ -82,6 +82,48 @@ Re-run the probe after a catalog change: one tiny request per OpenRouter model w
 `"provider": {"data_collection": "deny"}`; a 404 "No endpoints found matching your data
 policy" means that model has no eligible host.
 
+Which host answers: a reply the user watches asks for the fastest (`"sort": "latency"`),
+except a maths, physics or chemistry reply on a model marked `stem_hosts_by_price` (DeepSeek),
+which asks for the cheapest host at fp8 or better (`provider_call.STEM_HOSTS`: `"sort":
+"price"`, `quantizations` fp8/fp16/bf16/fp32; owner, 2026-12-19: "stem slow and chat fast").
+Any model so marked goes there on a STEM turn, as the first model or a backup; any other
+(Free's maths model, a backup not so marked) runs on its usual hosts, and a
+spoken turn (live talk) is never sent there: the call would wait in silence for its first
+sentence. Nor is a held worked reply (`ctx.worked`, below): it runs on the fastest hosts
+(owner, 2026-12-20) (`turn_lane.stem_reply`). Measured that day on three long worked answers: fastest 1–3 s whole at $0.002–0.005, cheapest
+8–12 s at $0.0003–0.0008, the first word as soon (about 0.4 s) either way; half of DeepSeek's
+cheapest hosts ran fp4, which the filter leaves out. A worked reply (`ctx.worked`: a calculation
+nothing verified) is held until it ends and shown whole (`accum.held_for_check`), so on the
+cheap hosts its student saw only typing dots for the whole 8–12 s (and the formal reader's
+wait after it), against 1–3 s on the fastest: the owner moved those to the fastest hosts
+(2026-12-20), and only replies the phone shows as they are written stay cheap. Hard
+questions with thinking on (low and high) began their answer text in 2–14 s there (1–4 s on
+the fastest), about 135 reasoning tokens a second at the slowest host: far inside the 75 s
+thinking ceiling. If the cheap hosts fail before any text (a 404 "No endpoints found" when
+none matches the filter, a 429, a stall past the first-reply cap, a timeout, a 5xx), the same
+model is asked again at once on its usual hosts (the cheap attempt gets the first-reply cap,
+the short open wait and the thinking stall and ceiling of an attempt with a model after it),
+and that failure spends no one-model user's one retry (`litellm_gateway._StemHosts`). A
+failure after text was shown asks no other host and fails the turn. No try on the cheap hosts,
+failed or answered, leaves a health sample (`StreamAttempt.model_failed`): routing and the
+breaker, which chat shares, go by the usual hosts, which that try never asked. A failure there
+(before its text or after) closes the cheap hosts to the reply's later calls (a tool round, a
+repair), all of which go to the hosts its first call was routed to (whether a reply is STEM
+is read once), and, when the pool is at fault, rests them for 3 minutes for every STEM turn, from the
+moment the gateway sees it (`_StemHosts.failed`, not when the reply ends): a stall past the
+cap, a timeout, a 429, a 5xx at once; a refused request (a 4xx, the price filter's 404 "No
+endpoints found" among them) only once the model's usual hosts then answer it, since a request
+any host refuses (too large, a schema) is no fault of the pool. A content filter (its error,
+or an empty stream it ended) and thinking that ran out rest nothing and ask no usual hosts:
+any host would repeat them (`stream_signals.ANY_HOST_CAUSES`). A rest is read model by model,
+a backup too (`stream_health.StemHostsGate`, Redis key `stem_hosts:resting:<alias>`; Redis
+down asks the cheap hosts as before). A model whose breaker is open or half-open, the user's
+named model, a last slot's and a Try again's included, answers on its usual hosts, so its
+sample can close or reopen the breaker. Probe it too after a catalog change: the
+same tiny request with `"provider": {"sort": "price", "quantizations": ["fp8", "fp16",
+"bf16", "fp32"], "data_collection": "deny"}` to DeepSeek must answer. Background calls keep
+OpenRouter's default (price-weighted) routing.
+
 ---
 
 ## 1. Database (Neon Postgres + pgvector)

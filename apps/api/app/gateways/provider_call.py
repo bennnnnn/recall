@@ -52,6 +52,16 @@ _CHAT_MODEL_UNAVAILABLE_MSG = (
 )
 
 
+# A maths, physics or chemistry reply on a model that allows it (``stem_hosts_by_price``):
+# the cheapest host, never one serving the model at fp4 (or lower), which may slip on the
+# arithmetic a worked answer is about. Half of DeepSeek's cheapest hosts ran fp4 on
+# 2026-12-19 (GET /api/v1/models/…/endpoints).
+STEM_HOSTS: dict[str, object] = {
+    "sort": "price",
+    "quantizations": ["fp8", "fp16", "bf16", "fp32"],
+}
+
+
 def resolve_route(alias: str) -> ChatModel:
     """The catalog's route (provider model, key, capabilities) for one alias."""
     return model_catalog.get(alias)
@@ -63,6 +73,7 @@ def litellm_kwargs(
     *,
     latency_sensitive: bool = False,
     thinking: bool | str | None = None,
+    stem: bool = False,
 ) -> dict[str, Any]:
     # No retries inside LiteLLM or the provider SDK: the fallback policy here is the only one.
     kwargs: dict[str, Any] = {"num_retries": 0, "max_retries": 0}
@@ -86,7 +97,10 @@ def litellm_kwargs(
         # Background jobs keep the default routing; tool selection is also
         # on the critical path before the user-visible stream. Every call asks
         # for providers that keep no data (``openrouter_privacy``).
+        # A STEM reply on a model that allows it goes by price (``STEM_HOSTS``) instead.
         routing: dict[str, object] = {"sort": "latency"} if latency_sensitive else {}
+        if stem and route.stem_hosts_by_price:
+            routing = dict(STEM_HOSTS)
         kwargs["extra_body"] = {"provider": provider_preferences(**routing)}
     # Ordinary questions must not wait on a thinking pass; a hard one gets the
     # cheapest level that thinks, and a disputed answer one level more. Each

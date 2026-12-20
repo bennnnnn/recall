@@ -39,6 +39,10 @@ CONTENT_FILTER = "content_filter"
 # Why an attempt failed when its thinking ran out of time or tokens before any answer
 # (``stream_thinking``): the question's fault, not the model's.
 THOUGHT_OUT = "thought"
+# Failures another host of the same model would repeat: the reply's text was filtered, or
+# the model thought on without end. They neither close nor rest a STEM reply's cheapest
+# hosts (``StreamAttempt.stem_hosts_failed``, ``litellm_gateway._StemHosts``).
+ANY_HOST_CAUSES = frozenset({CONTENT_FILTER, THOUGHT_OUT})
 
 
 def reasoning_delta(delta: Any) -> bool:
@@ -182,6 +186,10 @@ class StreamAttempt:
     # The answer's text it streamed, in characters: its output when the provider reported
     # no usage (a Stop or a cut ends the stream before the usage chunk, ``llm_spend``).
     text_chars: int = 0
+    # It ran on a STEM reply's cheapest hosts (``provider_call.STEM_HOSTS``), not the model's
+    # usual ones that chat and routing use: it says nothing of the model's health either way
+    # (``model_failed``); a failure there closes those hosts instead (``stem_hosts_failed``).
+    stem_hosts: bool = False
     _started: float = field(default_factory=time.monotonic, init=False, repr=False)
 
     def _ms(self) -> int:
@@ -190,8 +198,19 @@ class StreamAttempt:
     @property
     def model_failed(self) -> bool:
         """It failed, and not over the request, a content filter or a question it thought
-        on without end: the failure counts against the model."""
+        on without end, nor on a STEM reply's cheapest hosts (the breaker goes by the usual
+        hosts chat uses, which that try never asked): the failure counts against the model."""
+        if self.stem_hosts:
+            return False
         return self.failed and self.cause not in (REQUEST_FAULT, THOUGHT_OUT, CONTENT_FILTER)
+
+    @property
+    def stem_hosts_failed(self) -> bool:
+        """It failed on a STEM reply's cheapest hosts, before its text or after, and not over a
+        content filter or a question thought on without end (any host would repeat those):
+        the reply's later calls ask the model's usual hosts. Whether the pool rests for other
+        turns too is the gateway's call (``litellm_gateway._StemHosts.failed``)."""
+        return self.stem_hosts and self.failed and self.cause not in ANY_HOST_CAUSES
 
     def delta(self) -> None:
         """The provider sent reasoning or text."""
