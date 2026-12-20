@@ -198,10 +198,11 @@ def account_page(
     # Only spaces is no lookup, as an empty one: the plain page (``app.py`` reads none).
     if query.strip() and account is None:
         body += '<p class="warn">No account has that email or id.</p>'
-    if account is not None and account.others_share_email:
+    if account is not None and account.same_email:
+        others = ", ".join(_account_link(user_id, email) for user_id, email in account.same_email)
         body += (
-            '<p class="warn">Another account has this email in other capitals. This is the '
-            "one written as asked, else the oldest; look the other up by its id.</p>"
+            '<p class="warn">Other accounts have this email in other capitals: '
+            f"{others}. This is the one written as asked, else the oldest.</p>"
         )
     if account is not None and usage is not None:
         facts = (
@@ -221,10 +222,13 @@ def account_page(
     return layout("Accounts", body)
 
 
-def link_page(reported: str, link: Link | None, *, csrf: str | None) -> str:
-    """A link someone reported. ``csrf`` None: no write URL, so no delete."""
+def link_page(reported: str, share_id: str | None, link: Link | None, *, csrf: str | None) -> str:
+    """A link someone reported; ``share_id`` the id read from it (None: it holds none).
+    ``csrf`` None: no write URL, so no delete."""
     body = _lookup_form("/link", "id", reported, "Shared link or its id")
-    if reported.strip() and link is None:
+    if reported.strip() and share_id is None:
+        body += '<p class="warn">That holds no shared link id: paste the link or its id.</p>'
+    elif reported.strip() and link is None:
         body += '<p class="warn">No shared link has that id.</p>'
     if link is None:
         return layout("Shared links", body)

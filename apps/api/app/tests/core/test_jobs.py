@@ -582,6 +582,42 @@ async def test_a_dead_letter_keeps_the_frame_that_failed(fake_redis):
 
 
 @pytest.mark.asyncio
+async def test_a_chained_failure_keeps_its_final_exception_past_the_cap(fake_redis):
+    """Review of #3148: a chained traceback (SQLAlchemy's around asyncpg's) runs past the
+    dead letter's 2000 characters, and the cut kept its head, dropping the final exception
+    and the frame that raised it. The letter keeps the opening line and the end."""
+    from app.modules.admin_console.dead_letters import error_summary
+
+    def deep(depth: int) -> None:
+        if depth == 0:
+            raise ConnectionResetError("the first failure, " + "x" * 1500)
+        deep(depth - 1)
+
+    def wraps_the_failure() -> None:
+        try:
+            deep(30)
+        except ConnectionResetError as exc:
+            raise LookupError("the final failure, " + "y" * 300) from exc
+
+    async def handler(_settings, _payload):
+        wraps_the_failure()
+
+    jobs.register("chained-job", handler)
+    await worker._ensure_group(fake_redis)
+    fields = {"type": "chained-job", "payload": "{}", "attempt": str(delayed.MAX_ATTEMPTS)}
+    entry_id = await fake_redis.xadd(jobs.JOBS_STREAM, fields)
+    await fake_redis.xreadgroup(jobs.JOBS_GROUP, "w", {jobs.JOBS_STREAM: ">"}, count=1)
+    await worker._process_entries(fake_redis, Settings(), [(entry_id, fields)])
+    [(_id, letter)] = await fake_redis.xrange(jobs.JOBS_DLQ_STREAM)
+    error = letter["error"] if isinstance(letter["error"], str) else letter["error"].decode()
+    assert len(error) <= 2000
+    assert error.startswith("Traceback (most recent call last):")
+    summary = error_summary(error)
+    assert summary.startswith("LookupError at app/tests/core/test_jobs.py:")
+    assert summary.endswith(" in wraps_the_failure")
+
+
+@pytest.mark.asyncio
 async def test_process_entries_runs_batch_concurrently():
     """A batch of slow jobs must overlap — not drain strictly sequentially."""
     redis = redis_mock()

@@ -1,4 +1,7 @@
-"""Every query the local admin runs, the cost queries docs/PRODUCTION.md points to included.
+"""Every query the local admin runs, the cost queries docs/PRODUCTION.md points to included,
+but two of other modules': a link's own read and delete (``links``) and the account page's
+shared links, sharing's ``repository.list_for_user`` (``test_grants.py`` holds its columns to
+the grant).
 
 Days are UTC, as ``usage_daily.date`` is. Each query reads only the columns the read-only
 role is granted (docs/PRODUCTION.md, "Local admin"): of ``messages`` the author, role and
@@ -113,7 +116,7 @@ ACCOUNT_BY_EMAIL = text(
     SELECT id, email, plan, plan_trial, plan_period_started_at, created_at
     FROM users WHERE lower(email) = lower(:email)
     ORDER BY (email = :email) DESC, created_at, id
-    LIMIT 2
+    LIMIT 6
     """
 )
 
@@ -176,9 +179,13 @@ class Account:
     trial: bool
     period_started_at: datetime | None
     created_at: datetime
-    # Another account has the same email in another case: this is the one written as asked,
-    # else the oldest.
-    others_share_email: bool = False
+    # The other accounts with this email in other capitals (id, email as written), up to
+    # five: this one is the one written as asked, else the oldest.
+    same_email: tuple[tuple[UUID, str], ...] = ()
+
+    @property
+    def others_share_email(self) -> bool:
+        return bool(self.same_email)
 
 
 @dataclass(frozen=True)
@@ -249,7 +256,7 @@ async def pro_accounts(session: AsyncSession, limit: int = PRO_LISTED) -> list[P
 
 async def find_account(session: AsyncSession, query: str) -> Account | None:
     """The account a lookup names: its id, or its email in any case (the one written as
-    asked first, ``others_share_email`` when another case names a second account)."""
+    asked first, ``same_email`` the accounts another case names)."""
     query = query.strip()
     try:
         user_id = UUID(query)
@@ -268,7 +275,7 @@ async def find_account(session: AsyncSession, query: str) -> Account | None:
         bool(row.plan_trial),
         row.plan_period_started_at,
         row.created_at,
-        others_share_email=len(rows) > 1,
+        same_email=tuple((other.id, other.email) for other in rows[1:]),
     )
 
 

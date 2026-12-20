@@ -36,10 +36,16 @@ class Link:
     email: str
 
 
+# What a link is pasted inside or ends a sentence with ("<https://…/s/id>", "(…/s/id).");
+# none of these is in a link id's alphabet (``sharing.service.is_share_id``).
+_AROUND = "<>()[]{}\"'`.,;:!? \t\r\n"
+
+
 def share_id_of(reported: str) -> str | None:
     """The id in what was reported: the link's URL (``…/s/<id>``, any host, a query or a
-    trailing slash after it) or the bare id. None when it names no link."""
-    path = reported.strip().split("?", 1)[0].split("#", 1)[0].rstrip("/")
+    trailing slash after it) or the bare id, with the brackets, quotes or full stop it was
+    pasted in. None when it names no link."""
+    path = reported.strip(_AROUND).split("?", 1)[0].split("#", 1)[0].rstrip("/")
     candidate = path.rsplit("/", 1)[-1]
     return candidate if sharing_service.is_share_id(candidate) else None
 

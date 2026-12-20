@@ -28,12 +28,15 @@ from .seed import SECRET, TODAY, at, seed
 _MARKUP = '<b onclick="x()">Rent</b>'
 
 
-def _opener(session: AsyncSession) -> SessionOpener:
+def _opener(session: AsyncSession, side: str, opened: list[str]) -> SessionOpener:
+    """The test session, noting which side (read or write) each page opened."""
+
     @asynccontextmanager
-    async def opened() -> AsyncIterator[AsyncSession]:
+    async def opener() -> AsyncIterator[AsyncSession]:
+        opened.append(side)
         yield session
 
-    return opened
+    return opener
 
 
 async def _closed() -> None:
@@ -46,10 +49,12 @@ def _client(
     writes: bool,
     redis: Redis | None = None,
     host: str = "127.0.0.1:8077",
+    opened: list[str] | None = None,
 ) -> AsyncClient:
+    sides: list[str] = [] if opened is None else opened
     sources = Sources(
-        read=_opener(session),
-        write=_opener(session) if writes else None,
+        read=_opener(session, "read", sides),
+        write=_opener(session, "write", sides) if writes else None,
         redis=redis,
         close=_closed,
     )
@@ -227,6 +232,28 @@ async def test_a_confirmed_delete_removes_the_link_through_sharing(
     assert "already gone" in again.text
 
 
+async def test_the_pages_read_through_the_read_side_and_only_the_delete_writes(
+    db_session: AsyncSession,
+) -> None:
+    """Review of #3148: both sides were one opener, so a page that opened the write role (no
+    READ ONLY) or a delete that opened the read one (refused in production) passed."""
+    seeded = await seed(db_session)
+    opened: list[str] = []
+
+    async with _client(db_session, writes=True, opened=opened) as client:
+        await client.get("/")
+        await client.get("/account", params={"q": seeded.pro_email})
+        page = await client.get("/link", params={"id": seeded.share_id})
+        assert opened and set(opened) == {"read"}
+        opened.clear()
+        await client.post(
+            "/link/delete",
+            data={"share_id": seeded.share_id, "csrf": _csrf(page.text), "confirm": "yes"},
+        )
+
+    assert opened == ["write"]
+
+
 @pytest.mark.parametrize(
     ("host", "status"),
     [
@@ -289,13 +316,30 @@ async def test_a_lookup_of_only_spaces_shows_the_plain_page(db_session: AsyncSes
     assert "No shared link has that id." not in link.text
 
 
+async def test_a_link_lookup_says_whether_it_held_no_id_or_no_link(
+    db_session: AsyncSession,
+) -> None:
+    """Review of #3148: text with no link id in it said "No shared link has that id."."""
+    async with _client(db_session, writes=False) as client:
+        no_id = await client.get("/link", params={"id": "the link from my email"})
+        no_link = await client.get("/link", params={"id": "AbCdEfGhIjKlMnOpQrStUv"})
+
+    assert "That holds no shared link id" in no_id.text
+    assert "No shared link has that id." not in no_id.text
+    assert "No shared link has that id." in no_link.text
+    assert "That holds no shared link id" not in no_link.text
+
+
 async def test_an_email_two_accounts_share_says_so_on_the_page(db_session: AsyncSession) -> None:
     seeded = await seed(db_session)
-    db_session.add(User(email=seeded.pro_email.lower(), created_at=at(TODAY - timedelta(days=30))))
+    other = User(email=seeded.pro_email.lower(), created_at=at(TODAY - timedelta(days=30)))
+    db_session.add(other)
     await db_session.flush()
 
     async with _client(db_session, writes=False) as client:
         page = await client.get("/account", params={"q": seeded.pro_email})
 
     assert str(seeded.pro_id) in page.text
-    assert "Another account has this email in other capitals." in page.text
+    assert "Other accounts have this email in other capitals" in page.text
+    # Review of #3148: the warning said to look the other up by its id, which no page showed.
+    assert f'<a href="/account?q={other.id}">{other.email}</a>' in page.text

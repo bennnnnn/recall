@@ -75,7 +75,7 @@ def build_app(sources: Sources) -> FastAPI:
             async with sources.read() as session:
                 found = await links.find_link(session, share_id)
         token = csrf if sources.write is not None else None
-        return _html(pages.link_page(reported, found, csrf=token))
+        return _html(pages.link_page(reported, share_id, found, csrf=token))
 
     if sources.write is not None:
         _add_delete(app, sources.write, csrf)

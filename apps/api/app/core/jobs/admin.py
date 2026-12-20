@@ -59,6 +59,21 @@ _AUTO_REPLAY_INTERVAL_S = 3_600
 _DISCARDED_FIELD = "discarded"
 
 
+# What a dead letter keeps of its error: a traceback's opening line and its end. A chained
+# traceback (SQLAlchemy's around asyncpg's) runs past the cap, and its end holds the final
+# exception and the frame that raised it (``admin_console.dead_letters.error_summary``).
+_ERROR_CHARS = 2000
+_ERROR_HEAD_CHARS = 200
+_ELIDED = "\n  …\n"
+
+
+def _capped(error: str) -> str:
+    if len(error) <= _ERROR_CHARS:
+        return error
+    tail = _ERROR_CHARS - _ERROR_HEAD_CHARS - len(_ELIDED)
+    return error[:_ERROR_HEAD_CHARS] + _ELIDED + error[-tail:]
+
+
 async def _move_to_dlq(
     redis: Redis,
     entry_id: str,
@@ -76,7 +91,7 @@ async def _move_to_dlq(
             "original_id": entry_id,
             "type": str(fields.get("type", "")),
             "payload": str(fields.get("payload", "{}")),
-            "error": error[:2000],
+            "error": _capped(error),
             "failed_at": datetime.now(UTC).isoformat(),
         }
         if discarded:

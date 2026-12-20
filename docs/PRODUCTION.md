@@ -792,7 +792,7 @@ record in each questionnaire (owner submits; change this list if an answer chang
 | Parental controls | No | The app has none |
 | Age assurance | No | Age is not verified; the Terms set 13+ |
 | Unrestricted web access | No | Links open in the browser outside the app; the HTML preview is sandboxed and loads no site of the user's choosing |
-| User-generated content shared with others | Yes | Share makes a public link to a copy of the chat (`modules/sharing/`) that anyone holding it can read. A link is reported through Help (the support email), and the owner deletes it with the [local admin](#local-admin), as its sharer's own delete does; `SHARE_LINKS_ENABLED=false` turns every link off |
+| User-generated content shared with others | Yes | Share makes a public link to a copy of the chat (`modules/sharing/`) that anyone holding it can read. An app user reports a link through Help (the support email), and the owner deletes it with the [local admin](#local-admin), as its sharer's own delete does. The public page (`GET /s/{id}`) names no report path, so a reader without the app has none yet: an open question for the owner, since a store's review of shared content can ask for one; `SHARE_LINKS_ENABLED=false` turns every link off |
 | Messaging and chat with other people | No | The user chats with an AI only |
 | Advertising | No | |
 | Gambling (simulated or real), contests | No | |
@@ -1347,8 +1347,10 @@ database. The development database works too:
 **The roles (owner, once, on the production branch).** In the Neon SQL Editor, as the
 database's owner role (the one `DATABASE_URL` names), with `<database>` the name at the end of
 `DATABASE_URL`. Neon refuses a weak password: use a long random one (`openssl rand -hex 24`: hex, so the URL needs no escaping).
-Each role reads only the columns the admin uses (`queries.py`, `links.py`); of `messages`, the
-author, role and time, never the text.
+Each role reads only the columns the admin uses (`queries.py`, `links.py`, and the account
+page's shared links through sharing's own `repository.list_for_user`, which
+`test_grants.py` holds to the grant below); of `messages`, the author, role and time, never
+the text.
 
 ```sql
 -- Reading: ADMIN_DATABASE_URL

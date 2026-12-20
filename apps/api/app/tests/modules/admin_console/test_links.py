@@ -22,6 +22,12 @@ _ID = "AbCdEfGhIjKlMnOpQrStUv"
         (f"  https://getraylem.com/s/{_ID}  ", _ID),
         (f"https://getraylem.com/s/{_ID}/", _ID),
         (f"https://api.example.com/s/{_ID}?ref=share_page#top", _ID),
+        # Pasted from an email or a message (review of #3148).
+        (f"<https://getraylem.com/s/{_ID}>", _ID),
+        (f"See https://getraylem.com/s/{_ID}.".split(" ", 1)[1], _ID),
+        (f"(https://getraylem.com/s/{_ID})", _ID),
+        (f'"{_ID}",', _ID),
+        (f"https://getraylem.com/s/{_ID}).", _ID),
         ("https://getraylem.com/s/", None),
         ("https://getraylem.com", None),
         ("short", None),
