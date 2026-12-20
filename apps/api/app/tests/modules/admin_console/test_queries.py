@@ -109,9 +109,9 @@ async def test_an_email_two_accounts_share_in_other_capitals_says_so(
     assert lower is not None and lower.user_id == other.id
     # Neither written as asked: the oldest.
     assert upper is not None and upper.user_id == other.id
-    assert as_written.others_share_email and lower.others_share_email
+    assert as_written.same_email and lower.same_email
     alone = await queries.find_account(db_session, str(seeded.pro_id))
-    assert alone is not None and not alone.others_share_email
+    assert alone is not None and not alone.same_email
 
 
 async def test_account_usage_reads_today_and_this_month(db_session: AsyncSession) -> None:

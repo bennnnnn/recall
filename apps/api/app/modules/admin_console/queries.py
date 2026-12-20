@@ -183,10 +183,6 @@ class Account:
     # five: this one is the one written as asked, else the oldest.
     same_email: tuple[tuple[UUID, str], ...] = ()
 
-    @property
-    def others_share_email(self) -> bool:
-        return bool(self.same_email)
-
 
 @dataclass(frozen=True)
 class AccountUsage:
