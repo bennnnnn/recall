@@ -46,3 +46,30 @@ it("keeps only a few rows mounted off screen for reuse", async () => {
   // The open thread decides which heavy renderers (MathJax, the figures) load ahead.
   expect(mockWarm).toHaveBeenLastCalledWith([message]);
 });
+
+// Review of #3153: only a finger's drag marks where the reader took the list; a momentum
+// (on Android also the app's own animated scroll) only pauses the pin.
+it("hands a drag's start and a momentum's start to their own handlers", async () => {
+  const onReaderDragBegin = jest.fn();
+  const onReaderScrollBegin = jest.fn();
+  await render(
+    <ChatMessageList
+      listRef={{ current: null }}
+      messages={[message]}
+      headerInset={0}
+      listBottomPad={0}
+      hasMoreOlder={false}
+      loadingOlder={false}
+      chatLoading={false}
+      emptyHeight={100}
+      renderItem={({ item }) => <Text>{item.content}</Text>}
+      onLoadOlder={() => undefined}
+      onScroll={() => undefined}
+      onScrollEnd={() => undefined}
+      scroll={{ onReaderDragBegin, onReaderScrollBegin } as never}
+    />,
+  );
+  const props = mockListProps.mock.lastCall?.[0] as { onScrollBeginDrag?: unknown; onMomentumScrollBegin?: unknown };
+  expect(props.onScrollBeginDrag).toBe(onReaderDragBegin);
+  expect(props.onMomentumScrollBegin).toBe(onReaderScrollBegin);
+});

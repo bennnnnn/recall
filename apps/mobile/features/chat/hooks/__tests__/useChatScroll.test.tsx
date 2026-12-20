@@ -157,9 +157,12 @@ describe("useChatScroll pins to the bottom from layout", () => {
       result.current.listScroll.onLayoutCommit();
     });
     fake.scroller.scrollToEnd.mockClear();
+    await act(async () => {
+      result.current.handleScroll(scrollEvent(400, 1000)); // at the end
+      result.current.listScroll.onReaderDragBegin();
+    });
     fake.state.offset = 400 - up;
     await act(async () => {
-      result.current.listScroll.onReaderDragBegin();
       result.current.listScroll.onReaderScrollEndDrag(scrollEvent(400 - up, 1000));
     });
     fake.state.rows = 1100;
@@ -168,6 +171,76 @@ describe("useChatScroll pins to the bottom from layout", () => {
     });
     expect(fake.scroller.scrollToEnd).not.toHaveBeenCalled();
     expect(result.current.showScrollToBottom).toBe(true);
+  });
+
+  // Review of #3153: growth under a finger that barely moved read as the reader scrolling up.
+  it("keeps following when the reply grew under a finger that barely moved", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+      result.current.handleScroll(scrollEvent(400, 1000));
+      result.current.listScroll.onReaderDragBegin();
+    });
+    fake.state.rows = 1100; // 100 pt streamed in while the finger held the list
+    fake.state.offset = 380;
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(380, 1100));
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    fake.state.rows = 1150;
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalledTimes(1);
+    expect(result.current.showScrollToBottom).toBe(false);
+  });
+
+  it("lets go after a flick up, once its momentum stops", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+      result.current.handleScroll(scrollEvent(400, 1000));
+      result.current.listScroll.onReaderDragBegin();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(350, 1000, 600, 2));
+      result.current.listScroll.onReaderScrollBegin(); // the flick's momentum
+    });
+    fake.state.offset = 200;
+    await act(async () => {
+      result.current.handleScrollEnd();
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    fake.state.rows = 1100;
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).not.toHaveBeenCalled();
+    expect(result.current.showScrollToBottom).toBe(true);
+  });
+
+  it("follows again when the arrow is tapped mid-flick", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+      result.current.handleScroll(scrollEvent(400, 1000));
+      result.current.listScroll.onReaderDragBegin();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(300, 1000, 600, 2));
+      result.current.listScroll.onReaderScrollBegin();
+      result.current.scrollToLatest();
+    });
+    fake.state.offset = 250; // the arrow's scroll ended short: the reply grew meanwhile
+    await act(async () => {
+      result.current.handleScrollEnd();
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    fake.state.rows = 1100;
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalledTimes(1);
   });
 
   it("keeps following after a drag the reader ends within reach of the bottom", async () => {

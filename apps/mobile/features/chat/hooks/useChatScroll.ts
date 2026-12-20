@@ -161,32 +161,28 @@ export function useChatScroll({
     [endOpening, openingRef],
   );
 
-  // `byReader`: the reader's drag left the list here; short of the bottom, the pin lets go.
+  // `dragStart`: where the reader's finger took the list. Left a pin's reach above it, the
+  // reader chose to read: the pin lets go. Growth under a still finger is no such choice.
   const syncScrollPosition = useCallback(
-    (event?: NativeSyntheticEvent<NativeScrollEvent>, byReader = false) => {
-      if (messagesLenRef.current === 0) {
-        updateAtBottom(true);
-        return;
-      }
+    (event?: NativeSyntheticEvent<NativeScrollEvent>, dragStart?: number) => {
+      if (messagesLenRef.current === 0) return updateAtBottom(true);
       const metrics = measureScrollMetrics(event);
       if (!metrics) return;
-      if (metrics.maxOffset <= 0) {
-        updateAtBottom(true);
-        return;
-      }
+      if (metrics.maxOffset <= 0) return updateAtBottom(true);
       const { hideAtBottom, showWhenAway } = readScrollThresholds();
+      const readUp = dragStart !== undefined && dragStart - scrollOffsetRef.current >= hideAtBottom;
       const nextAtBottom = resolveScrollAtBottom({
         distanceFromBottom: metrics.distanceFromBottom,
         hideAtBottom,
         showWhenAway,
-        currentlyAtBottom: atBottomRef.current && !byReader,
+        currentlyAtBottom: atBottomRef.current && !readUp,
       });
       updateAtBottom(nextAtBottom);
     },
     [readScrollThresholds, measureScrollMetrics, updateAtBottom, messagesLenRef],
   );
 
-  const drag = useReaderDrag(syncScrollPosition);
+  const drag = useReaderDrag(syncScrollPosition, scrollOffsetRef);
   const readerMovingRef = drag.movingRef;
 
   const scrollToEndIfAtBottom = useCallback((animated: boolean) => {
@@ -252,9 +248,10 @@ export function useChatScroll({
   // No haptic: image generation and live talk call this after every picture and voice
   // turn. The scroll button plays its own on press (ChatScrollFab).
   const scrollToLatest = useCallback(() => {
+    drag.forget();
     listRef.current?.scrollToEnd({ animated: true });
     updateAtBottom(true);
-  }, [updateAtBottom]);
+  }, [updateAtBottom, drag]);
 
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
