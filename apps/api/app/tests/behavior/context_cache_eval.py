@@ -442,12 +442,15 @@ def read_logs(lines: Iterable[str]) -> dict[str, _ModelLog]:
 
         entry = by_model[fields.get("model", "?")]
         entry.turns += 1
-        entry.input += number("input_tokens")
+        # The reply's own input: the side calls' (``side_input_tokens``) is another model's,
+        # and neither its cache reads nor the prompt estimate are counted against it.
+        reply_input = max(0, number("input_tokens") - number("side_input_tokens"))
+        entry.input += reply_input
         entry.cached += number("cached_input_tokens")
         entry.written += number("cache_write_tokens")
         estimated = number("est_prompt_tokens")
-        if estimated and number("input_tokens"):
-            entry.ratios.append(estimated / number("input_tokens"))
+        if estimated and reply_input:
+            entry.ratios.append(estimated / reply_input)
         # The reply's own charge and catalog price, one model's (``reply_cost_usd``); a line
         # from before they were logged holds the whole turn's, side calls' included, and
         # counts only when no side call touched a cache.

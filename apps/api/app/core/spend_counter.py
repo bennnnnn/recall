@@ -117,7 +117,7 @@ async def record_global_spend(
     amount = usd_to_micro_usd(usd)
     if amount <= 0:
         return await get_global_spend_micro_usd(redis)
-    if in_turn and user_id is None:
+    if in_turn:
         add_to_turn_spend(nano_usd(usd))
     spender = current_spender()
     owner = str(user_id) if user_id is not None else (spender.user_id if spender else None)

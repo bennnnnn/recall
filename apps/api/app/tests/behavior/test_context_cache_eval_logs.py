@@ -106,3 +106,17 @@ def test_a_reply_priced_from_the_catalog_has_no_ratio_even_with_its_own_fields()
         + " reply_cost_usd=0.000400 reply_catalog_cost_usd=0.000400 reply_estimated_calls=1"
     )
     assert read_logs([line])["free-chat"].charged == []
+
+
+def test_the_cache_share_is_the_replys_own_input() -> None:
+    """#3146 review: a searched turn's reply read 18k of its 20k from the cache, and the
+    claim check's 6k (another model's) read none; the turn's input holds both, so the share
+    read 69%. The side calls' input is logged apart and taken out: 90%."""
+    line = (
+        _LINE.format(model="smart-chat", cost="0.0", catalog="0.0", cached=18_000, estimated=0)
+        .replace("input_tokens=4000", "input_tokens=26000")
+        .replace("cache_write_tokens=0", "cache_write_tokens=0 side_input_tokens=6000")
+    )
+    entry = read_logs([line])["smart-chat"]
+    assert entry.input == 20_000
+    assert entry.cached / entry.input == pytest.approx(0.9)

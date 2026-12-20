@@ -117,6 +117,9 @@ class _TurnCharge:
     # The side calls' cache tokens (a tool selection, a lesson card): another model's, so
     # not the reply's above; a turn with any is no measure of the reply's price drift.
     side_cache_tokens: int = 0
+    # Of input_tokens: the side calls' (another model's), so the reply's own input, and the
+    # share of it read from the cache, can be read apart.
+    side_input_tokens: int = 0
     # The prompt's tokens as ``estimate_tokens`` counts them, logged beside the provider's
     # count so the estimate the history budget trusts can be checked (``context_cache_eval``).
     est_prompt_tokens: int = 0
@@ -172,6 +175,7 @@ def _turn_charge(ctx: StreamContext, assistant_text: str, usage: dict[str, int])
         cached_input_tokens=usage.get("cached_input", 0),
         cache_write_tokens=usage.get("cache_write", 0),
         side_cache_tokens=usage.get(stream_usage.SIDE_CACHE, 0),
+        side_input_tokens=usage.get(stream_usage.SIDE_INPUT, 0),
         est_prompt_tokens=est_prompt_tokens,
         estimated_calls=estimated_calls,
         reply_cost=None
@@ -190,7 +194,7 @@ def _log_turn_cost(ctx: StreamContext, charge: _TurnCharge) -> None:
 
     logger.info(
         "turn_cost user_id=%s model=%s input_tokens=%s output_tokens=%s "
-        "cached_input_tokens=%s cache_write_tokens=%s side_cache_tokens=%s "
+        "cached_input_tokens=%s cache_write_tokens=%s side_cache_tokens=%s side_input_tokens=%s "
         "est_prompt_tokens=%s cost_usd=%s "
         "catalog_cost_usd=%s cost_estimated_calls=%s reply_cost_usd=%s "
         "reply_catalog_cost_usd=%s reply_estimated_calls=%s turn_cost_usd=%s quota_multiplier=%s",
@@ -201,6 +205,7 @@ def _log_turn_cost(ctx: StreamContext, charge: _TurnCharge) -> None:
         charge.cached_input_tokens,
         charge.cache_write_tokens,
         charge.side_cache_tokens,
+        charge.side_input_tokens,
         charge.est_prompt_tokens,
         dollars(charge.est_cost),
         dollars(charge.catalog_cost),

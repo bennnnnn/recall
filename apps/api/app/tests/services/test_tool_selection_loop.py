@@ -69,6 +69,7 @@ async def test_truncated_complete_json_never_invokes_a_tool():
     assert {key: value for key, value in usage.items() if key not in stream_usage.COST_KEYS} == {
         "input": 100,
         "output": 2048,
+        stream_usage.SIDE_INPUT: 100,
     }
     assert usage[stream_usage.COST] > 0
     assert verified is terminal is None

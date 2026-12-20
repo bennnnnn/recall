@@ -26,6 +26,9 @@ CATALOG = "catalog_nano_usd"
 # which are the reply's: the turn's log names the reply's model, and another model's cache
 # under that name would read as the reply's.
 SIDE_CACHE = "side_cache_tokens"
+# Of ``input``: the side calls' share, so the reply's own input (and its cache share) can be
+# read apart; ``input`` keeps the whole turn's for the token quota.
+SIDE_INPUT = "side_input_tokens"
 # Of ``COST``, ``CATALOG`` and ``ESTIMATED``: the side calls' share, so the turn's log can
 # name the reply's own charge and catalog price, one model's, beside the whole turn's.
 SIDE_COST = "side_cost_nano_usd"

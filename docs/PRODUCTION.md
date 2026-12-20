@@ -1306,8 +1306,10 @@ reported none (`cost_estimated_calls` counts them). `catalog_cost_usd` is the ca
 for those same calls, each at its own model's rate (`stream_usage.CATALOG`).
 `cached_input_tokens` and `cache_write_tokens` are the reply's own prompt cache, under the
 reply's model; the side calls' cache tokens (a tool selection on another model, a lesson
-card) are `side_cache_tokens`, and each such call logs a `call_cache model=…` line under its
-own model.
+card) are `side_cache_tokens`, and their input `side_input_tokens` (of `input_tokens`, which
+the token quota counts whole), so `context_cache_eval logs` reads the reply's cache share
+against the reply's own input; each such call logs a `call_cache model=…` line under its own
+model.
 `turn_cost_usd` is what the turn spent before its reply saved: every model call it made
 (the reply's, the turn's read `chat/decision/decider_read.py`, the side readers: formal,
 figure, chart and money) and the other paid calls it waited for (a web search, a scan's

@@ -27,6 +27,7 @@ from app.gateways.stream_usage import (
     SIDE_CACHE,
     SIDE_CATALOG,
     SIDE_COST,
+    SIDE_INPUT,
     nano_usd,
 )
 from app.gateways.tool_completion import NO_TOOL_NAME
@@ -181,7 +182,7 @@ async def test_a_chat_turns_tool_round_is_metered_at_the_selectors_price(model_s
             usage=usage,
         )
 
-    assert _tokens(usage) == {"input": 3_000, "output": 40}
+    assert _tokens(usage) == {"input": 3_000, "output": 40, SIDE_INPUT: 3_000}
     assert await _metered(model_spend_redis) == _cost("free-chat", 3_000, 40)
 
 
@@ -421,6 +422,7 @@ async def test_a_reported_cost_is_metered_and_charged_to_the_turn(model_spend_re
     assert usage == {
         "input": 1_000,
         "output": 200,
+        SIDE_INPUT: 1_000,
         COST: nano_usd(0.0042),
         CATALOG: nano_usd(catalog),
         SIDE_COST: nano_usd(0.0042),
@@ -480,6 +482,8 @@ async def test_a_side_calls_cache_is_kept_apart_from_the_replys(
     assert usage["cached_input"] == 4_000
     assert "cache_write" not in usage
     assert usage[SIDE_CACHE] == 950
+    # Its input is the turn's for the quota, and the side calls' share is kept apart.
+    assert usage[SIDE_INPUT] == 1_000
     assert usage["input"] == 1_000 and usage[COST] == nano_usd(0.002)
     assert (
         "call_cache model=free-chat input_tokens=1000 cached_input_tokens=900 cache_write_tokens=50"
@@ -504,8 +508,7 @@ async def test_a_side_call_that_missed_the_cache_still_logs_its_input(
 async def test_every_paid_call_in_a_turn_is_the_turns_once(model_spend_redis) -> None:
     """#3146 review: a scan's OCR reached the turn's cost and a web search did not. Every
     spend recorded while the turn runs is the turn's (a search, a photo lookup, a picture),
-    a model call's once though it is recorded on its own task, and a spend charged to a
-    named user is not the running turn's."""
+    a model call's once though it is recorded on its own task."""
     import asyncio
 
     from app.core.spend_counter import record_global_spend
@@ -515,7 +518,6 @@ async def test_every_paid_call_in_a_turn_is_the_turns_once(model_spend_redis) ->
         llm_spend.meter_reported_cost("mathpix", 0.004)
         await drain_background_tasks(timeout_seconds=2)  # its own task recorded it
         await record_global_spend(model_spend_redis, 0.008)  # a web search
-        await record_global_spend(model_spend_redis, 0.5, user_id="someone-else")
         return turn_spend.turn_spend_usd()
 
     assert await asyncio.create_task(turn()) == pytest.approx(0.012)

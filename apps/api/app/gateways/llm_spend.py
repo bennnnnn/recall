@@ -44,6 +44,7 @@ from app.gateways.stream_usage import (
     SIDE_CATALOG,
     SIDE_COST,
     SIDE_ESTIMATED,
+    SIDE_INPUT,
     apply_usage,
     merge_attempt_usage,
     nano_usd,
@@ -117,6 +118,8 @@ def charge_response(alias: str, response: object, usage: dict[str, int] | None) 
             usage[key] = usage.get(key, 0) + count
         if cache:
             usage[SIDE_CACHE] = usage.get(SIDE_CACHE, 0) + sum(cache.values())
+        if call.get("input"):
+            usage[SIDE_INPUT] = usage.get(SIDE_INPUT, 0) + call["input"]
         cost = call.get(COST)
         if cost is None:
             cost = nano_usd(response_cost_usd(alias, response))
