@@ -16,21 +16,20 @@ export function ProfileHeader({ label, onPress }: { label: string; onPress: () =
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
 
+  const name = getDisplayName(user?.name, t("common.you"), i18n.language);
   return (
-    <>
-      <EditableProfileAvatar
-        name={user?.name ?? null}
-        uri={user?.avatar_url}
-        token={token}
-        size={88}
-        icon="pencil"
-        label={label}
-        onPress={onPress}
-      />
-      <Text style={s.name} accessibilityRole="header">
-        {getDisplayName(user?.name, t("common.you"), i18n.language)}
-      </Text>
-    </>
+    <EditableProfileAvatar
+      name={user?.name ?? null}
+      uri={user?.avatar_url}
+      token={token}
+      size={88}
+      icon="pencil"
+      label={label}
+      onPress={onPress}
+      nameLabel={name}
+    >
+      <Text style={s.name}>{name}</Text>
+    </EditableProfileAvatar>
   );
 }
 

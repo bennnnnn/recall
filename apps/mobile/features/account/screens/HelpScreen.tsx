@@ -5,10 +5,12 @@ import {
   SettingsGroup,
   SettingsLinkRow,
   SettingsPage,
+  SettingsValueRow,
   useSettingsAction,
 } from "@/features/account/components/settingsUi";
 import { openSettingsLink } from "@/features/account/model/openSettingsLink";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
+import { isPurchasesConfigured } from "@/features/billing/model/purchases";
 import { useAuth } from "@/contexts/AuthContext";
 import { appVersion, supportVersionText } from "@/lib/appVersion";
 import { planNameKey, planOf } from "@/lib/plan";
@@ -19,7 +21,7 @@ import { reportRecoverableWarning } from "@/lib/reportRecoverableError";
 import { useCopyText } from "@/ui/share/useCopyText";
 
 /**
- * Settings → Help: one way to reach help, Contact support, an email to the configured
+ * Settings → Help: questions and problem reports go to the configured
  * support address with the app's version, plan and language; a build without one says
  * so instead of opening a share sheet that reaches nobody. With no mail app, the address
  * is copied for any email app instead.
@@ -59,12 +61,22 @@ export default function HelpScreen() {
 
   return (
     <SettingsPage>
+      <SettingsGroup>
+        <SettingsValueRow title={t("upgrade.restore")} subtitle={t(isPurchasesConfigured() ? "settings.restore_help" : "upgrade.store_not_in_build")} />
+        <SettingsLinkRow title={t("settings.permissions")} href="/settings/permissions" />
+      </SettingsGroup>
       {supportEmail ? (
         <SettingsGroup>
           <SettingsLinkRow
             title={t("settings.contact_support")}
             value={supportEmail}
+            disabled={action.busy !== null}
             onPress={() => write(supportEmail, "settings.contact_support")}
+          />
+          <SettingsLinkRow
+            title={t("settings.report_problem")}
+            disabled={action.busy !== null}
+            onPress={() => write(supportEmail, "settings.report_problem")}
           />
         </SettingsGroup>
       ) : (

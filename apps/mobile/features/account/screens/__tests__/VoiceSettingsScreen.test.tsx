@@ -127,23 +127,17 @@ describe("on a plan without the paid voices", () => {
     expect(mockPreviewVoice).not.toHaveBeenCalled();
   });
 
-  it("lets the phone's own voice on, and opens the plans page to turn it off again", async () => {
+  it("shows the phone voice already in use and offers Pro when turning it off", async () => {
     const view = await render(<VoiceSettingsScreen />);
     await waitFor(() => expect(getTtsModel).toHaveBeenCalled());
     const phoneVoice = () => view.getByRole("switch", { name: "settings.voice_on_device" });
-    // On: the phone's own voice is every plan's.
-    await act(async () => {
-      fireEvent.press(phoneVoice());
-    });
-    expect(view.queryByTestId("plans-page")).toBeNull();
-    expect(mockSetTtsModel).toHaveBeenCalledTimes(1);
     expect(phoneVoice().props.accessibilityState.checked).toBe(true);
     // Off asks for the natural voice, a paid plan's: the switch stays on.
     await act(async () => {
       fireEvent.press(phoneVoice());
     });
     expect(view.getByTestId("plans-page")).toBeTruthy();
-    expect(mockSetTtsModel).toHaveBeenCalledTimes(1);
+    expect(mockSetTtsModel).not.toHaveBeenCalled();
     expect(phoneVoice().props.accessibilityState.checked).toBe(true);
   });
 });

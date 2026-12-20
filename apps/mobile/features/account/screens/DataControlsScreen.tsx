@@ -45,7 +45,7 @@ export default function DataControlsScreen() {
   }, [busy, navigation]);
 
   const doExport = async () => {
-    if (!token || busy) return;
+    if (!token || busy || action.busy !== null) return;
     const ok = await confirmDialog({
       title: t("settings.export_confirm_title"),
       message: t("settings.export_confirm_body"),
@@ -66,7 +66,7 @@ export default function DataControlsScreen() {
   };
 
   const confirmDeleteAccount = () => {
-    if (!token || busy) return;
+    if (!token || busy || action.busy !== null) return;
     void confirmDialog({
       title: t("delete.title"),
       message: t("delete.message"),
@@ -167,12 +167,12 @@ export default function DataControlsScreen() {
         />
       </SettingsGroup>
       <SettingsGroup label={t("settings.your_data")}>
-        <SettingsLinkRow title={t("settings.export")} onPress={() => void doExport()} />
+        <SettingsLinkRow title={t("settings.export")} disabled={action.busy !== null} onPress={() => void doExport()} />
       </SettingsGroup>
       <SettingsGroup label={t("settings.account")}>
         <SettingsLinkRow
           title={t("settings.delete")}
-          danger
+          danger disabled={action.busy !== null}
           onPress={confirmDeleteAccount}
         />
       </SettingsGroup>
@@ -188,7 +188,7 @@ function SearchAndLocationGroup() {
   const save = useSettingSave();
   const location = useLocationSwitch();
   return (
-    <SettingsGroup>
+    <SettingsGroup label={t("settings.search_location")}>
       <SettingsSwitchRow
         icon="search"
         title={t("settings.web_search")}

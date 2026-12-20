@@ -8,6 +8,7 @@ let mockUser: { email: string; plan: string; features?: string[] } = {
   plan: "free",
 };
 let mockUpgradeVisible = false;
+let mockUsage: { daily_limit: number; remaining: number } | null = null;
 
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -18,7 +19,7 @@ jest.mock("react-i18next", () => ({
 jest.mock("expo-router", () => ({ Redirect: () => null, useFocusEffect: () => {}, router: { push: jest.fn() } }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: mockUser, token: "tok" }) }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
-jest.mock("@/features/account/hooks/useUsage", () => ({ useUsage: () => ({ usage: null }) }));
+jest.mock("@/features/account/hooks/useUsage", () => ({ useUsage: () => ({ usage: mockUsage }) }));
 let mockStorage: { usedBytes: number; limitBytes: number } | null = null;
 jest.mock("@/features/account/hooks/useLibraryStorage", () => ({
   useLibraryStorage: () => mockStorage,
@@ -34,6 +35,7 @@ const mockManagementUrl = jest.fn(async (): Promise<string | null> => null);
 // Customer Center cannot open by default (Expo Go, no store): the store's page opens instead.
 const mockPresentCustomerCenter = jest.fn(async (): Promise<boolean> => false);
 jest.mock("@/features/billing/model/purchases", () => ({
+  isPurchasesConfigured: () => true,
   presentCustomerCenter: () => mockPresentCustomerCenter(),
   subscriptionManagementUrl: () => mockManagementUrl(),
 }));
@@ -44,12 +46,14 @@ beforeEach(() => {
   mockPresentCustomerCenter.mockClear();
   mockUpgradeVisible = false;
   mockStorage = null;
+  mockUsage = null;
 });
 
 it("free: names the plan and opens the plans sheet", async () => {
   mockUser = { email: "a@b.c", plan: "free", features: ["image_generation"] };
   const screen = await render(<AccountSettingsSection />);
   expect(screen.getByText("plans.free")).toBeOnTheScreen();
+  expect(screen.getByText(/upgrade\.subscribe_plan.*upgrade\.restore/)).toBeOnTheScreen();
   expect(screen.queryByText(/settings\.live_talk_minutes_left/)).toBeNull();
   await fireEvent.press(screen.getByText("plans.free"));
   expect(mockUpgradeVisible).toBe(true);
@@ -122,3 +126,14 @@ it("Storage shows no number before the server answers", async () => {
   expect(screen.getByText("settings.storage")).toBeOnTheScreen();
   expect(screen.queryByText(/settings\.storage_value/)).toBeNull();
 });
+
+it.each([[10, "settings.usage_low"], [0, "settings.usage_exhausted_paid"]] as const)(
+  "warns a paid user at %i remaining without showing a daily count",
+  async (remaining, label) => {
+    mockUser = { email: "a@b.c", plan: "pro", features: PAID };
+    mockUsage = { daily_limit: 100, remaining };
+    const view = await render(<AccountSettingsSection />);
+    expect(view.getByText(label)).toBeTruthy();
+    expect(view.queryByText("settings.usage_group")).toBeNull();
+  },
+);

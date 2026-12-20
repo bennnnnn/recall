@@ -42,6 +42,11 @@ async def update_account(
     fields: dict[str, Any],
 ) -> User:
     # An older app still sends default_model: it chooses through the same rule.
+    # The legacy combined switch sets both. Independent writes touch only their column.
+    if "push_engagement_enabled" in fields:
+        fields.setdefault("push_answers_enabled", fields["push_engagement_enabled"])
+    if "push_suggestions_enabled" in fields:
+        fields["push_engagement_enabled"] = fields.pop("push_suggestions_enabled")
     chosen = fields.pop("default_model", None)
     if chosen is not None and "enabled_models" not in fields:
         fields["enabled_models"] = plan_service.models_choosing(user, settings, chosen)

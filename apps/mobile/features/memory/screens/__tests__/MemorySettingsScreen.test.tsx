@@ -5,11 +5,13 @@ import { reportReconnected } from "@/lib/network/reconnectRefresh";
 let mockSession = 1;
 let mockToken: string | null = "token-a";
 let mockFocused = true;
+let mockMemory = true;
+let mockSensitive: { disabled?: boolean; subtitle?: string };
 const mockFetch = jest.fn();
 const mockUpdate = jest.fn();
 const mockFeedback = { error: jest.fn() };
 const mockRouter = { push: jest.fn() };
-const mockT = (key: string, args?: { count?: number }) => args?.count ? `${args.count} saved` : key;
+const mockT = (key: string, args?: { count?: number }) => args?.count != null ? `${args.count} saved` : key;
 let mockSwitch: { onValueChange: (next: boolean) => void; busy?: boolean };
 let mockLink: { onPress: () => void; value?: string };
 let mockRetry: () => void;
@@ -22,7 +24,7 @@ jest.mock("@/lib/api", () => ({
   api: { clearMemories: jest.fn() },
 }));
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
-jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ token: mockToken, user: { id: "user-a", memory_enabled: true }, updateUser: mockUpdate }) }));
+jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ token: mockToken, user: { id: "user-a", memory_enabled: mockMemory }, updateUser: mockUpdate }) }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => mockFeedback }));
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: mockT }) }));
 jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({}) }));
@@ -36,6 +38,7 @@ jest.mock("@/features/account/components/settingsUi", () => ({
   SettingsGroup: ({ children }: { children: React.ReactNode }) => children,
   SettingsSwitchRow: (props: typeof mockSwitch & { title: string }) => {
     if (props.title === "settings.memory") mockSwitch = props;
+    else mockSensitive = props;
     return null;
   },
   SettingsLinkRow: (props: typeof mockLink & { title: string }) => {
@@ -58,6 +61,7 @@ jest.mock("expo-router", () => ({
 }));
 beforeEach(() => {
   jest.clearAllMocks(); mockSession = 1; mockToken = "token-a"; mockFocused = true;
+  mockMemory = true;
   mockCached = undefined;
   mockFetch.mockResolvedValue(loaded([])); mockUpdate.mockResolvedValue(undefined);
 });
@@ -68,7 +72,7 @@ it("does not put an old account's count in the next account", async () => {
   const ui = await render(<MemorySettingsScreen />);
   mockSession++; mockToken = "token-b"; await ui.rerender(<MemorySettingsScreen />);
   await act(async () => { resolve(loaded([{}, {}, {}])); });
-  expect(mockLink.value).toBeUndefined();
+  expect(mockLink.value).toBe("0 saved");
 });
 
 it.each(["account", "blur-refocus", "unmount"])("rejects old toggle/navigation callbacks after %s", async (change) => {
@@ -109,7 +113,7 @@ it("saves every tap, in order, never holding one back while another saves", asyn
   mockUpdate.mockReturnValueOnce(new Promise<void>((done) => { resolve = done; }));
   await render(<MemorySettingsScreen />);
   await act(() => { mockSwitch.onValueChange(false); mockSwitch.onValueChange(true); });
-  expect(mockUpdate.mock.calls).toEqual([[{ memory_enabled: false }], [{ memory_enabled: true }]]);
+  expect(mockUpdate.mock.calls).toEqual([[{ memory_enabled: false }], [{ memory_enabled: mockMemory }]]);
   // Never a spinner in the switch's place.
   expect(mockSwitch.busy).toBeUndefined();
   await act(async () => { resolve(); });
@@ -138,7 +142,7 @@ it("offers retry when the memory count cannot load", async () => {
 it("updates the displayed count when a pending deletion rolls back after navigation", async () => {
   mockFetch.mockResolvedValueOnce(loaded([]));
   await render(<MemorySettingsScreen />);
-  expect(mockLink.value).toBeUndefined();
+  expect(mockLink.value).toBe("0 saved");
   await act(() => { mockCached = [{}]; mockCacheListeners.forEach((notify) => notify()); });
   expect(mockLink.value).toBe("1 saved");
 });
@@ -177,4 +181,10 @@ it("reads the count again when an edit drops the list, keeping it shown meanwhil
   expect(mockLink.value).toBe("2 saved");
   await act(async () => { resolve(loaded([{}])); });
   expect(mockLink.value).toBe("1 saved");
+});
+
+it("explains why the sensitive memory control is disabled while Memory is off", async () => {
+  mockMemory = false;
+  await render(<MemorySettingsScreen />);
+  expect(mockSensitive).toMatchObject({ disabled: true, subtitle: "settings.memory_paused" });
 });

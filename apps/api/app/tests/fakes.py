@@ -160,6 +160,7 @@ def make_user(**columns: Any) -> MagicMock:
         "push_notifications_enabled": False,
         "push_reminders_enabled": True,
         "push_engagement_enabled": True,
+        "push_answers_enabled": True,
         "engagement_pushed_at": None,
         "engagement_unanswered": 0,
         "nudge_pushed_at": None,

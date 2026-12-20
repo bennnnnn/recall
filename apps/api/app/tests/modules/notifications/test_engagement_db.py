@@ -313,7 +313,7 @@ async def test_an_answer_ready_push_names_nothing_from_the_chat(
     "columns, read, settled",
     [
         ({}, True, True),  # the phone read the chat since: seen
-        ({"push_engagement_enabled": False}, False, True),
+        ({"push_answers_enabled": False}, False, True),
         (QUIET, False, False),  # in quiet hours: waits for their end
     ],
 )

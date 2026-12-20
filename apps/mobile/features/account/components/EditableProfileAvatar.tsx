@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 import { Avatar } from "@/components/Avatar";
@@ -17,10 +17,12 @@ type Props = {
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
+  children?: ReactNode;
+  nameLabel?: string;
 };
 
 export function EditableProfileAvatar({
-  name, uri, token, size, icon, label, onPress, disabled, busy,
+  name, uri, token, size, icon, label, onPress, disabled, busy, children, nameLabel,
 }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
@@ -30,6 +32,7 @@ export function EditableProfileAvatar({
       disabled={disabled || busy}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityValue={nameLabel ? { text: nameLabel } : undefined}
       accessibilityState={{ disabled: Boolean(disabled || busy), busy: Boolean(busy) }}
       style={({ pressed }) => [s.avatar, pressed && s.pressed]}
     >
@@ -41,13 +44,14 @@ export function EditableProfileAvatar({
           )}
         </View>
       </View>
+      {children}
     </Pressable>
   );
 }
 
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
-    avatar: { alignSelf: "center" },
+    avatar: { alignSelf: "center", alignItems: "center" },
     pressed: { opacity: 0.65 },
     badge: {
       position: "absolute",

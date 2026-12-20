@@ -609,3 +609,34 @@ def test_revenuecat_webhook_rejects_oversized_body():
         },
     )
     assert r.status_code == 413
+
+
+@pytest.mark.parametrize(
+    "patch_body, stored",
+    [
+        ({"push_answers_enabled": False}, {"push_answers_enabled": False}),
+        ({"push_suggestions_enabled": False}, {"push_engagement_enabled": False}),
+        (
+            {"push_engagement_enabled": False},
+            {"push_engagement_enabled": False, "push_answers_enabled": False},
+        ),
+    ],
+)
+def test_answer_alerts_and_suggestions_can_be_saved_separately(patch_body, stored):
+    user = api_user()
+
+    async def save(_session, account, **kwargs):
+        assert kwargs == stored
+        for key, value in kwargs.items():
+            setattr(account, key, value)
+        return account
+
+    with patch("app.modules.account.lifecycle.users_repo.update", save):
+        response = TestClient(app_with_user(user)).patch(
+            "/auth/me", headers={"Authorization": "Bearer tok"}, json=patch_body
+        )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["push_answers_enabled"] is user.push_answers_enabled
+    assert body["push_suggestions_enabled"] is user.push_engagement_enabled
+    assert body["push_engagement_enabled"] is (user.push_answers_enabled or user.push_engagement_enabled)

@@ -1242,17 +1242,14 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Pro** — higher daily limits when entitled; see [§12 Monetization](#12-monetization).
 
 ## 10. Settings & profile
-- ✅ **Account settings** — the avatar at the top of Settings opens **Profile**: a centered
-  avatar with a pencil badge opens the name and photo editor (a camera badge picks and
-  previews a photo; Save profile persists both). Profile also holds age / country / job and
-  use current location. There is no username. Settings → Account shows the email (with how
-  you sign in under it), the plan (free opens the upgrade sheet, which also restores a
-  purchase; Pro manages the subscription in the store) and, on Free, today's usage. Age shows
-  13+, the app's minimum age, until the user enters their own (nothing is saved for it: the
-  server reads no age then). Persisted on
-  `users` and injected into the chat system prompt (see [§6](#6-memory-remembering-the-user)).
-- ✅ **Settings chrome** — Account / Experience / Assistant / Notifications & Connected apps /
-  Data & privacy / Help & about / Sign out. Every page builds from one kit in
+- ✅ **Account settings** — Tap the avatar or name to open Profile. The profile editor
+  saves the name and photo. Optional age, country and job can personalize replies.
+  A blank age reads “Not set”. The editor accepts whole ages from 13 through 120.
+  Account shows email, plan and Library storage. Free users can open the plans sheet to
+  upgrade or restore purchases and see today's usage. Pro users can manage their subscription
+  and see a warning when 10% or less of the daily budget remains.
+- ✅ **Settings chrome** — Account / App preferences / Assistant / Notifications and permissions /
+  Data & privacy / Help and support / Sign out. Every page builds from one kit in
   `features/account/components/settingsUi.tsx` (`SettingsPage`, `SettingsGroup`, link /
   value / switch / menu rows, `useSettingsAction` for confirm + busy + error) over the
   app's `ListRow` / `ListGroup`. Rows that open a page show a chevron. Groups carry
@@ -1260,9 +1257,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   stay in accessibility hints. Nested screens omit row icons except connected-app marks.
   Choice rows (appearance, accent, language, style, tone, voice, reminder lead)
   open a floating popup — they do **not** expand inside the gray card.
-- ✅ **Experience** — Appearance (System / Light / Dark), Accent color and Language, all on
-  the Settings page itself. Appearance and accent are saved on the device.
-- ✅ **Response preferences** (was Personalization) — tone labels, emoji frequency, Show suggested questions, Haptic feedback (saved on the device; off silences every `lib/haptics` call) and Instructions for Raylem. Stored tone ids stay
+- ✅ **App preferences** — Appearance (System / Light / Dark), Accent color, Language and Haptic feedback, all on
+  the Settings page itself. Appearance, accent and haptics are saved on the device.
+- ✅ **Response preferences** (was Personalization) — tone labels, emoji frequency, Show suggested questions and Custom instructions. Stored tone ids stay
   `soft` / `casual` / `professional` / `funny`. Emoji (`users.emoji_use`: `off` /
   `some` / `more`, a new account starts at `more`, "More", and the tone at `professional`,
   the owner's defaults of 2026-11-11, migration 0130) is the emoji rule in the prompt
@@ -1312,18 +1309,20 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   the speech rate limit.
 - ✅ **Memory** — on/off, Manage saved memories, clear all (`DELETE /memories`).
 - ✅ **Notifications** — push (On only if pref and OS permission) with its own switch per
-  kind under it: to-do reminders, and Answers and suggestions (the engagement pushes below)
+  kind under it, covering to-do reminders, completed answers and suggestions separately
   (`users.push_*_enabled`; the scheduler skips a kind that is off, and to-do reminders
   off also stops the on-device ones). Reminder lead, quiet hours. No email reminders: push
   took their place (2026-11-28).
-- ✅ **Models** — Auto and model toggles. Developer diagnostics are omitted from this screen.
+- ✅ **Device permissions** — Camera, microphone, photo library, location and notifications.
+  Opening this page reads access without prompting. Returning from device settings refreshes it.
+- ✅ **Models** — Auto and model toggles with the default identified when Auto is off. Developer diagnostics are omitted from this screen.
 - ✅ **Data controls** — Web search and Image search, two switches (`users.web_search_enabled`,
   `users.image_search_enabled`, split 2026-12-06, migration 0146; each narrows its own server
   switch for the user's turns, `account.settings_for_user`), Use my location, archived chats,
   archive all, delete all chats (Library stays), export, delete account.
 - ✅ **Security** — session list + revoke + sign out of all devices. Removing a device stops its
   access token at once (the session id is revoked), not when the token expires. No MFA.
-- ✅ **Help & about** — Contact support, the one way to reach help (an email with version,
+- ✅ **Help & about** — Restore guidance, device permissions, Contact support and Report a problem (email with version,
   plan and locale; only when `EXPO_PUBLIC_SUPPORT_EMAIL` is set),
   Privacy, Terms, Open-source licenses (`lib/licenses.generated.json`, rebuilt by
   `pnpm oss-licenses`; a test fails when it is stale) and the version. No fake Help Center URL.
@@ -1371,8 +1370,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   there (owner, 2026-11-30); three in a row with no turn stop them until
   the next turn. A nudge's sensitive follow-up question, chat title or subject gets the kind's
   plain line, and so does any outside English (the check reads English words only). Every app
-  language; Settings → Notifications → Answers and suggestions (`push_engagement_enabled`); its
-  own Android channel; kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
+  language. Settings → Notifications separates answers (`push_answers_enabled`) from suggestions
+  (`push_suggestions_enabled`, stored in `push_engagement_enabled`). Both share the
+  Android updates channel and the kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
   are the only emails.
 - ✅ **Reminder delivery limits** — reminder pushes go `priority: high` with a `ttl`
   (`push_reminder_ttl_seconds`, 4 h: a phone off longer never shows it late). A push Expo may

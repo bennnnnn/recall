@@ -151,6 +151,10 @@ export async function offerSettings(permission: SettingsPermission): Promise<boo
     confirmLabel: label("common.open_settings"),
   });
   if (!open) return false;
+  return openDeviceSettings();
+}
+
+export async function openDeviceSettings(): Promise<boolean> {
   try {
     await Linking.openSettings();
     return true;

@@ -7,8 +7,16 @@ import {
   SettingsGroup,
   SettingsLinkRow,
   SettingsValueRow,
+  useSettingsAction,
 } from "@/features/account/components/settingsUi";
+import {
+  isPurchasesConfigured,
+  presentCustomerCenter,
+  subscriptionManagementUrl,
+} from "@/features/billing/model/purchases";
 import { useAuth } from "@/contexts/AuthContext";
+import { useUsage } from "@/features/account/hooks/useUsage";
+import { usageRemainingPercent } from "@/lib/quota";
 import { useLibraryStorage } from "@/features/account/hooks/useLibraryStorage";
 import { storageUsedOfTotal } from "@/features/account/model/storageSize";
 import { planNameKey, planOf } from "@/lib/plan";
@@ -25,9 +33,6 @@ function platformSubscriptionsUrl(): string {
  * failed), the page of the store that billed the subscription (RevenueCat's `managementURL`: a
  * plan bought on Android is managed in Google Play, even from an iPhone), else this platform's. */
 async function openSubscriptionManagement(): Promise<void> {
-  const { presentCustomerCenter, subscriptionManagementUrl } = await import(
-    "@/features/billing/model/purchases"
-  );
   if (await presentCustomerCenter()) return;
   await Linking.openURL((await subscriptionManagementUrl()) ?? platformSubscriptionsUrl());
 }
@@ -46,6 +51,8 @@ export function AccountSettingsSection() {
   const plan = planOf(user);
   const planName = t(planNameKey(plan));
   const storage = useLibraryStorage();
+  const upgrade = t("upgrade.subscribe_plan", { plan: t(planNameKey("pro")) });
+  const action = useSettingsAction();
 
   return (
     <>
@@ -57,13 +64,19 @@ export function AccountSettingsSection() {
             <SettingsLinkRow
               icon="external-link"
               title={t("settings.manage_subscription")}
-              onPress={() => void openSubscriptionManagement()}
+              busy={action.busy === "manage"}
+              onPress={() => void action.run("manage", openSubscriptionManagement, {
+                errorKey: "settings.link_failed",
+              })}
             />
+            <PaidUsageNotice />
           </>
         ) : (
           <SettingsLinkRow
             icon="sparkles"
             title={t("settings.plan_label")}
+            subtitle={isPurchasesConfigured() ? [upgrade, t("upgrade.restore")].join(" · ") : upgrade}
+            chevron
             value={planName}
             onPress={() => setUpgradeVisible(true)}
             accent
@@ -94,5 +107,18 @@ export function AccountSettingsSection() {
         onClose={() => setUpgradeVisible(false)}
       />
     </>
+  );
+}
+
+/** Pro has no daily message count. Only warn near the daily usage limit. */
+function PaidUsageNotice() {
+  const { t } = useTranslation();
+  const { usage } = useUsage();
+  if (!usage || usage.daily_limit <= 0 || usageRemainingPercent(usage) > 10) return null;
+  return (
+    <SettingsValueRow
+      title={t("settings.usage_today")}
+      subtitle={t(usage.remaining <= 0 ? "settings.usage_exhausted_paid" : "settings.usage_low")}
+    />
   );
 }
