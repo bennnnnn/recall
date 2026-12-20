@@ -15,9 +15,9 @@ type ScrollEvent = NativeSyntheticEvent<NativeScrollEvent>;
  * its scroll. A drag that ends with speed is a flick whose momentum begins a
  * moment later; the reader is still moving the list in between, so it stays
  * moving until the momentum ends, or until none came. `settle` reads where
- * the list is (from the event, when there is one).
+ * the list is (from the event, when there is one), and whether the reader left it there.
  */
-export function useReaderDrag(settle: (event?: ScrollEvent) => void): {
+export function useReaderDrag(settle: (event?: ScrollEvent, byReader?: boolean) => void): {
   movingRef: MutableRefObject<boolean>;
   begin: () => void;
   endDrag: (event: ScrollEvent) => void;
@@ -31,10 +31,13 @@ export function useReaderDrag(settle: (event?: ScrollEvent) => void): {
     clearScheduledTimeout(momentumWaitRef);
   }, []);
 
+  // `byReader`: the list stopped where the reader left it, not where a programmatic scroll
+  // (the arrow, the pin) took it; a momentum end comes for both.
   const end = useCallback(() => {
     clearScheduledTimeout(momentumWaitRef);
+    const byReader = movingRef.current;
     movingRef.current = false;
-    settle();
+    settle(undefined, byReader);
   }, [settle]);
 
   const endDrag = useCallback(
@@ -43,7 +46,7 @@ export function useReaderDrag(settle: (event?: ScrollEvent) => void): {
         end();
         return;
       }
-      settle(event);
+      settle(event, true);
       scheduleTimeout(momentumWaitRef, MOMENTUM_WAIT_MS, end);
     },
     [end, settle],

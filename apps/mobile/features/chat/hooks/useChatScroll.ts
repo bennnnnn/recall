@@ -159,8 +159,9 @@ export function useChatScroll({
     [endOpening, openingRef],
   );
 
+  // `byReader`: the reader's drag left the list here; short of the bottom, the pin lets go.
   const syncScrollPosition = useCallback(
-    (event?: NativeSyntheticEvent<NativeScrollEvent>) => {
+    (event?: NativeSyntheticEvent<NativeScrollEvent>, byReader = false) => {
       if (messagesLenRef.current === 0) {
         updateAtBottom(true);
         return;
@@ -176,7 +177,7 @@ export function useChatScroll({
         distanceFromBottom: metrics.distanceFromBottom,
         hideAtBottom,
         showWhenAway,
-        currentlyAtBottom: atBottomRef.current,
+        currentlyAtBottom: atBottomRef.current && !byReader,
       });
       updateAtBottom(nextAtBottom);
     },
@@ -275,6 +276,7 @@ export function useChatScroll({
       scrollOffset: scrollOffsetRef.current,
       atBottom: atBottomRef.current,
       pinnedOverflow: pinnedOverflowRef.current,
+      readerMoving: readerMovingRef.current,
     });
     pinnedOverflowRef.current = decision.pinnedOverflow;
     if (decision.action === "top") {
@@ -284,13 +286,10 @@ export function useChatScroll({
       return;
     }
     if (decision.action === "end" && !heldRef.current) {
-      scrollOffsetRef.current = Math.max(
-        0,
-        contentHeightRef.current - viewportHeightRef.current,
-      );
+      scrollOffsetRef.current = Math.max(0, contentHeightRef.current - viewportHeightRef.current);
       scrollToEndNow();
     }
-  }, [updateAtBottom, scrollToEndNow, messagesLenRef]);
+  }, [updateAtBottom, scrollToEndNow, messagesLenRef, readerMovingRef]);
 
   const handleContentSizeChange = useCallback(
     (_width: number, height: number) => {

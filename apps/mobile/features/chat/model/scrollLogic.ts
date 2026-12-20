@@ -22,6 +22,13 @@ export function getScrollThresholds(options: {
   return { hideAtBottom, showWhenAway };
 }
 
+/**
+ * Whether the list is at its bottom: within `hideAtBottom`, or not yet `showWhenAway` and at
+ * the bottom before. That band keeps the arrow from flickering as a reply grows or the
+ * keyboard moves. Where the reader's own drag stops, the caller passes `currentlyAtBottom`
+ * false (`useChatScroll`): a drag up of up to ~280 pt was pulled back down by the next growth
+ * (review of 2026-12-20).
+ */
 export function resolveScrollAtBottom(options: {
   distanceFromBottom: number;
   hideAtBottom: number;
@@ -55,6 +62,8 @@ export function resolveListAnchor(options: {
   scrollOffset: number;
   atBottom: boolean;
   pinnedOverflow: boolean;
+  /** The reader's finger or flick is moving the list: an overflow under it pins after. */
+  readerMoving?: boolean;
 }): { action: "top" | "end" | "none"; pinnedOverflow: boolean } {
   if (options.viewportHeight <= 0 || options.contentHeight <= 0) {
     return { action: "none", pinnedOverflow: options.pinnedOverflow };
@@ -66,7 +75,9 @@ export function resolveListAnchor(options: {
       pinnedOverflow: false,
     };
   }
-  if (options.pinnedOverflow || !options.atBottom) {
+  if (options.pinnedOverflow || !options.atBottom || options.readerMoving) {
+    // A thread that outgrew the screen under the reader's drag was scrolled mid-drag
+    // (review of 2026-12-20); left unpinned, the next growth after it pins.
     return { action: "none", pinnedOverflow: options.pinnedOverflow };
   }
   return { action: "end", pinnedOverflow: true };

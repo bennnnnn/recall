@@ -148,6 +148,95 @@ describe("useChatScroll pins to the bottom from layout", () => {
     expect(fake.scroller.scrollToEnd).toHaveBeenCalledTimes(1);
   });
 
+  // Review of 2026-12-20: a drag up of up to ~280 pt (the arrow's band) left the reader "at
+  // the bottom", so the next growth of a streaming reply pulled them back down.
+  it.each([100, 200, 279])("lets go after the reader drags %p pt up, and shows the arrow", async (up) => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    fake.state.offset = 400 - up;
+    await act(async () => {
+      result.current.listScroll.onReaderScrollBegin();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(400 - up, 1000));
+    });
+    fake.state.rows = 1100;
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).not.toHaveBeenCalled();
+    expect(result.current.showScrollToBottom).toBe(true);
+  });
+
+  it("keeps following after a drag the reader ends within reach of the bottom", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    fake.state.offset = 360;
+    await act(async () => {
+      result.current.listScroll.onReaderScrollBegin();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(360, 1000));
+    });
+    fake.state.rows = 1100;
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not let go by a programmatic scroll's end in the band (the arrow, the pin)", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    fake.state.offset = 250;
+    await act(async () => {
+      result.current.handleScrollEnd();
+    });
+    fake.state.rows = 1100;
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of 2026-12-20: a short thread that grew past the screen under the reader's finger
+  // was scrolled to its end mid-drag (the overflow pin skipped the drag guard).
+  it("does not pin a thread that outgrew the screen while the reader drags it", async () => {
+    const fake = fakeList(590);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+      result.current.listScroll.onContentSizeChange(390, 590);
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    await act(async () => {
+      result.current.listScroll.onReaderScrollBegin();
+    });
+    fake.state.rows = 615;
+    await act(async () => {
+      result.current.listScroll.onContentSizeChange(390, 615);
+    });
+    expect(fake.scroller.scrollToEnd).not.toHaveBeenCalled();
+
+    fake.state.offset = 15;
+    await act(async () => {
+      result.current.handleScrollEnd();
+    });
+    fake.state.rows = 640;
+    await act(async () => {
+      result.current.listScroll.onContentSizeChange(390, 640);
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalled();
+  });
+
   it("stays put once the reader scrolled away from the bottom", async () => {
     const fake = fakeList(3000);
     const { result } = await mountScroll(fake, props);
