@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { PASTE_MAX_PAGES } from "@/features/attachments/model/pastedText";
 import { readComposerChange, readPastedText, type ComposerPaste } from "@/features/chat/model/composerPaste";
-import { messageTooLong } from "@/features/chat/model/messageLimit";
+import { MESSAGE_MAX_CHARS, messageChars, messageTooLong } from "@/features/chat/model/messageLimit";
 import { useLatestRef } from "@/lib/latestRef";
 import type { TextSelection } from "@/lib/math/keyboard/symbols";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
@@ -15,8 +15,8 @@ type Options = {
   /**
    * Makes a long paste the composer's attachment; false when it could not, and the paste
    * then stays text. Absent, or while the composer holds an attachment already (a message
-   * takes one), a long paste stays text in the field. One longer than a paste may be is
-   * refused either way.
+   * takes one), a long paste stays text in the field, unless it would make the draft longer
+   * than a message may be. One longer than a paste may be is refused either way.
    */
   onPasteAsFile?: (text: string) => boolean;
   /** Where a refusal is said; the app's toast when absent. */
@@ -53,16 +53,23 @@ export function useComposerPaste({ input, onPasteAsFile, onNotice, hasAttachment
   const take = useCallback(
     (paste: ComposerPaste): boolean => {
       if (paste.kind === "text") return false;
-      if (paste.kind === "too_long") {
-        const message = t("chat.paste_too_long", { pages: PASTE_MAX_PAGES });
+      const refuse = (message: string) => {
         if (onNotice) onNotice(message, "alert-circle", "error");
         else feedback?.error(message);
         return true;
+      };
+      if (paste.kind === "too_long") return refuse(t("chat.paste_too_long", { pages: PASTE_MAX_PAGES }));
+      if (pasteAsFileRef.current?.(paste.text)) {
+        // Left as it was, the field reverts to the draft by itself (a controlled TextInput).
+        if (paste.remaining !== inputRef.current) onChangeText(paste.remaining);
+        return true;
       }
-      if (!pasteAsFileRef.current?.(paste.text)) return false;
-      // Left as it was, the field reverts to the draft by itself (a controlled TextInput).
-      if (paste.remaining !== inputRef.current) onChangeText(paste.remaining);
-      return true;
+      // Kept as text (an attachment is held, or the file could not be made): one that would
+      // make the draft too long to send adds nothing, rather than fill the field with up to
+      // a paste's 200,000 characters that Send would hold back anyway.
+      const chars = messageChars(paste.remaining + paste.text);
+      if (chars <= MESSAGE_MAX_CHARS) return false;
+      return refuse(t("chat.message_too_long", { chars, max: MESSAGE_MAX_CHARS }));
     },
     [pasteAsFileRef, feedback, inputRef, onChangeText, onNotice, t],
   );

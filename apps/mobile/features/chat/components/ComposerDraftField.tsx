@@ -10,6 +10,7 @@ import { mathCardStyles } from "@/features/chat/components/MathLiveAnswer";
 import type { useComposerFieldLayout } from "@/features/chat/hooks/useComposerFieldLayout";
 import type { useComposerPaste } from "@/features/chat/hooks/useComposerPaste";
 import type { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboardInsert";
+import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import { composerNativeInputTraits } from "@/features/chat/model/composerLogic";
 import { caretAfterExpression, caretBeforeExpression } from "@/lib/math/keyboard/draftSlots";
 import { DYNAMIC_TYPE_MAX } from "@/lib/theme/type";
@@ -32,6 +33,7 @@ function ComposerNativeInput({
 }: Omit<Props, "stacked">) {
   const { composerExpanded, textBoxHeight, field, fieldOverflows, onInputLayout, onInputContentSizeChange } = layout;
   const { showMathPreview } = math;
+  const draftApi = useComposerDraftApiOptional();
   return (
     <TextInput
       ref={inputRef}
@@ -60,7 +62,9 @@ function ComposerNativeInput({
       onChangeText={onFieldChange}
       onLayout={onInputLayout}
       onContentSizeChange={onInputContentSizeChange}
-      scrollEnabled={fieldOverflows && !composerExpanded}
+      // The full-height editor scrolls a draft taller than it: it is offered only once a
+      // draft overflows, and with scrolling off its hidden lines could not be read or edited.
+      scrollEnabled={fieldOverflows || composerExpanded}
       onSelectionChange={math.onSelectionChange}
       selection={
         showMathPreview
@@ -71,6 +75,7 @@ function ComposerNativeInput({
       pointerEvents={showMathPreview || math.mathBarOpen ? "none" : "auto"}
       showSoftInputOnFocus={!math.resumeMathOnFocus}
       onFocus={() => {
+        draftApi?.noteFieldFocused();
         onCloseAttachSheet();
         math.onComposerFocus();
       }}
@@ -121,6 +126,7 @@ export function ComposerDraftField(props: Props) {
         />
       ) : null}
       <ComposerTextMeasure
+        key={layout.measureKey}
         text={input}
         width={inputContentWidth}
         onMeasure={onTextMeasure}

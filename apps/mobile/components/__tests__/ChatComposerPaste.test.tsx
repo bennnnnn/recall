@@ -79,6 +79,34 @@ describe("pasting into the composer", () => {
     expect(mockError).toHaveBeenCalledWith("chat.paste_too_long");
     expect(getByTestId("chat-composer-input").props.value).toBe("draft");
   });
+
+  // Review of 2026-12-20: with an attachment held, a long paste stays text, so a 200,000-
+  // character paste filled the field with a draft Send would never take.
+  it.each([
+    ["an attachment is held", { pendingAttachment: { uri: "file:///photo.jpg" } as never }],
+    ["the file could not be made", { onPasteAsFile: jest.fn(() => false) }],
+  ])("adds nothing from a paste too long to send when %s, and says why", async (_label, props) => {
+    const { getByTestId } = await render(
+      <DraftHarness input="draft">
+        <ChatComposer {...baseProps} {...props} />
+      </DraftHarness>,
+    );
+    await fireEvent.changeText(getByTestId("chat-composer-input"), `draft${"x".repeat(MESSAGE_MAX_CHARS)}`);
+    expect(mockError).toHaveBeenCalledWith("chat.message_too_long");
+    expect(getByTestId("chat-composer-input").props.value).toBe("draft");
+  });
+
+  it("still types in a long paste that fits a message while an attachment is held", async () => {
+    const pasted = "p".repeat(PASTE_ATTACH_MIN_CHARS + 1);
+    const { getByTestId } = await render(
+      <DraftHarness input="">
+        <ChatComposer {...baseProps} pendingAttachment={{ uri: "file:///photo.jpg" } as never} />
+      </DraftHarness>,
+    );
+    await fireEvent.changeText(getByTestId("chat-composer-input"), pasted);
+    expect(mockError).not.toHaveBeenCalled();
+    expect(getByTestId("chat-composer-input").props.value).toBe(pasted);
+  });
 });
 
 describe("a draft longer than a message", () => {

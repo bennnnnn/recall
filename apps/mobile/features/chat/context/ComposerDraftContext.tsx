@@ -29,6 +29,8 @@ type ComposerDraftApi = {
   setInput: Dispatch<SetStateAction<string>>;
   /** What the user typed; a cleared message autocorrect gives back is dropped. */
   typeInput: (text: string) => void;
+  /** The field took focus again: the send's autocorrect echo is over (`isSendEcho`). */
+  noteFieldFocused: () => void;
   inputRef: MutableRefObject<string>;
   switchThread: (nextKey: string) => void;
   adoptComposerThread: (nextKey: string) => void;
@@ -58,21 +60,16 @@ export function ComposerDraftProvider({ children }: { children: ReactNode }) {
   const [input, setInputState] = useState("");
   const [revision, setRevision] = useState(0);
   const inputRef = useLatestRef(input);
+  // What the chat's own clear of the open draft (a send) cleared, so the keyboard's late
+  // correction of it is dropped (`isSendEcho`). A thread switch or a new session is no send:
+  // the keyboard holds nothing of theirs, and arming there dropped the next chat's first key.
   const clearedRef = useRef<ClearedText | null>(null);
-  // A clear remembers what it cleared, so the keyboard's late correction of it is dropped.
-  const setInput = useCallback<Dispatch<SetStateAction<string>>>(
-    (next) => {
-      if (next === "" && inputRef.current) clearedRef.current = { text: inputRef.current, at: Date.now() };
-      setInputState(next);
-    },
-    [inputRef],
-  );
   const draftsRef = useRef(new Map<string, string>());
   const threadKeyRef = useRef(COMPOSER_NEW_THREAD_KEY);
   const restoreOpenDraft = useCallback((text: string) => {
-    setInput(text);
+    setInputState(text);
     setRevision((value) => value + 1);
-  }, [setInput]);
+  }, [setInputState]);
   // On disk too: the phone closing the app in the background took every draft with it.
   const { saveSoon: saveDraftsSoon, noteEdited, loaded: draftsLoaded, holdWaitingWords } = useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, restoreOpenDraft });
   useEffect(() => saveDraftsSoon(input === ""), [input, revision, saveDraftsSoon]);
@@ -88,8 +85,14 @@ export function ComposerDraftProvider({ children }: { children: ReactNode }) {
   // What the chat writes (a send's clear, a restored draft) is the open thread's edit, as typing is.
   const setOpenInput = useCallback<Dispatch<SetStateAction<string>>>((next) => {
     noteEdited(threadKeyRef.current);
-    setInput(next);
-  }, [noteEdited, setInput]);
+    if (next === "" && inputRef.current) clearedRef.current = { text: inputRef.current, at: Date.now() };
+    setInputState(next);
+  }, [noteEdited, setInputState, inputRef]);
+  // The user came back to the field: the keyboard went down after the send and gave back what
+  // it remembered then, so whatever comes now is typing.
+  const noteFieldFocused = useCallback(() => {
+    clearedRef.current = null;
+  }, []);
 
   const resetForNewSession = useCallback(() => {
     clearAllComposerDrafts(draftsRef.current);
@@ -98,9 +101,9 @@ export function ComposerDraftProvider({ children }: { children: ReactNode }) {
     // switchThread may run in the same tick (useChatSend on session change).
     // setInput("") does not update this ref until the next render.
     inputRef.current = "";
-    setInput("");
+    setInputState("");
     setRevision((value) => value + 1);
-  }, [inputRef, setInput, holdWaitingWords]);
+  }, [inputRef, setInputState, holdWaitingWords]);
 
   useEffect(() => subscribeComposerDraftReset(resetForNewSession), [resetForNewSession]);
 
@@ -108,13 +111,14 @@ export function ComposerDraftProvider({ children }: { children: ReactNode }) {
     () => ({
       setInput: setOpenInput,
       typeInput,
+      noteFieldFocused,
       inputRef,
       switchThread: (nextKey: string) => {
         const fromKey = threadKeyRef.current;
         const nextText = takeThreadDraft(draftsRef.current, fromKey, nextKey, inputRef.current);
         if (fromKey === nextKey) return;
         threadKeyRef.current = nextKey;
-        setInput(nextText);
+        setInputState(nextText);
         setRevision((value) => value + 1);
       },
       adoptComposerThread: (nextKey: string) => {
@@ -139,7 +143,7 @@ export function ComposerDraftProvider({ children }: { children: ReactNode }) {
       getThreadKey: () => threadKeyRef.current,
       draftsLoaded,
     }),
-    [resetForNewSession, inputRef, setInput, setOpenInput, typeInput, saveDraftsSoon, noteEdited, draftsLoaded, holdWaitingWords],
+    [resetForNewSession, inputRef, setInputState, setOpenInput, typeInput, noteFieldFocused, saveDraftsSoon, noteEdited, draftsLoaded, holdWaitingWords],
   );
   const value = useMemo<ComposerDraftValue>(() => ({ input, revision }), [input, revision]);
   const hasContent = input.length > 0;
