@@ -41,7 +41,7 @@ import { boundImageMemoryCache } from "@/lib/images/memoryCache";
 import { restoreLaunchPrefs } from "@/lib/launchPrefs";
 import { markLaunchReady } from "@/lib/launchSplash";
 import { LaunchReveal } from "@/components/LaunchReveal";
-import { UpdateRequired, useUpdateRequired } from "@/components/UpdateRequired";
+import { UnlessUpdateRequired } from "@/components/UpdateRequired";
 import { subscribeUnknownLatexCommands } from "@/lib/math/latexNames";
 import { reportUnknownLatexCommandName } from "@/lib/sentry";
 import { useTheme } from "@/lib/theme/colors";
@@ -98,9 +98,6 @@ function ServedApp({ fontsReady }: { fontsReady: boolean }) {
 
 export default function RootLayout() {
   const fontsReady = useLaunchFonts();
-  // The API no longer serves this build: only "Update Raylem", every screen and provider
-  // gone (lib/api/updateRequired.ts).
-  const updateLinks = useUpdateRequired();
 
   // Dates follow the phone's zone and 12/24-hour setting as they change.
   useEffect(() => watchPhoneClock(), []);
@@ -114,7 +111,10 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <AppearanceProvider>
-        {updateLinks ? <UpdateRequired links={updateLinks} /> : <ServedApp fontsReady={fontsReady} />}
+        {/* Once the API no longer serves this build: only "Update Raylem". */}
+        <UnlessUpdateRequired>
+          <ServedApp fontsReady={fontsReady} />
+        </UnlessUpdateRequired>
         <LaunchReveal />
       </AppearanceProvider>
     </GestureHandlerRootView>

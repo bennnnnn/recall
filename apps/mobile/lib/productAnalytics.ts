@@ -1,9 +1,9 @@
-import Constants from "expo-constants";
 import { AppState, Platform } from "react-native";
 
 import { api, type ProductEventName } from "@/lib/api";
 import { getSessionGeneration, getToken } from "@/lib/auth/session";
 import { getInstallationId } from "@/lib/installationId";
+import { appVersion as currentAppVersion } from "@/lib/appVersion";
 
 /**
  * Metadata-only product events, sent in batches. Each chat turn used to post its two
@@ -87,7 +87,8 @@ export async function flushProductEvents(): Promise<void> {
     const token = await getToken();
     if (!token || generation !== getSessionGeneration()) return;
     const installationId = (await getInstallationId()) ?? undefined;
-    const appVersion = Constants.expoConfig?.version;
+    // The installed binary's, as every call names it (lib/appVersion.ts).
+    const { version: appVersion } = currentAppVersion();
     for (let start = 0; start < events.length; start += PRODUCT_EVENT_BATCH) {
       await api.recordProductEvents(
         token,

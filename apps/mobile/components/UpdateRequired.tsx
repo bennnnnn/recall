@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 import { Linking, Platform, StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useTranslation } from "react-i18next";
@@ -13,10 +13,6 @@ import { reportFailure } from "@/lib/sentry";
 import { useTheme } from "@/lib/theme/colors";
 import { StateView } from "@/ui/feedback/StateView";
 
-/** The store links once the API stopped serving this build (lib/api/updateRequired.ts). */
-export function useUpdateRequired(): StoreLinks | null {
-  return useSyncExternalStore(subscribeUpdateRequired, updateRequiredLinks);
-}
 
 /** This phone's store: the App Store on iOS, Google Play elsewhere. */
 export function storeLinkFor(links: StoreLinks, os: typeof Platform.OS): string | null {
@@ -54,6 +50,13 @@ export function UpdateRequired({ links }: { links: StoreLinks }) {
       />
     </View>
   );
+}
+
+/** `children` while the API serves this build; once it refuses it (lib/api/updateRequired.ts),
+ * only the update screen: every screen and provider in `children` goes, so none asks again. */
+export function UnlessUpdateRequired({ children }: { children: ReactNode }) {
+  const links = useSyncExternalStore(subscribeUpdateRequired, updateRequiredLinks);
+  return links ? <UpdateRequired links={links} /> : children;
 }
 
 const s = StyleSheet.create({

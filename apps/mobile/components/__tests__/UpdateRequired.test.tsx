@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
-import { Linking, Platform } from "react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { Linking, Platform, Text } from "react-native";
 
-import { storeLinkFor, UpdateRequired } from "@/components/UpdateRequired";
+import { storeLinkFor, UnlessUpdateRequired, UpdateRequired } from "@/components/UpdateRequired";
+import { noteUpdateRequired, resetUpdateRequiredForTest } from "@/lib/api/updateRequired";
 import { markLaunchReady } from "@/lib/launchSplash";
 import { reportFailure } from "@/lib/sentry";
 
@@ -14,7 +15,26 @@ const links = {
   playStore: "https://play.google.com/store/apps/details?id=com.raylem.app",
 };
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  jest.restoreAllMocks();
+  resetUpdateRequiredForTest();
+});
+
+it("draws the app until the API refuses this build, then only the update screen", async () => {
+  await render(
+    <UnlessUpdateRequired>
+      <Text>the app</Text>
+    </UnlessUpdateRequired>,
+  );
+  expect(screen.getByText("the app")).toBeTruthy();
+  await act(async () => {
+    noteUpdateRequired(
+      JSON.stringify({ detail: { code: "update_required", message: "old", play_store_url: links.playStore } }),
+    );
+  });
+  expect(screen.queryByText("the app")).toBeNull();
+  expect(screen.getByTestId("update-required")).toBeTruthy();
+});
 
 it("sends each phone to its own store", () => {
   expect(storeLinkFor(links, "ios")).toBe(links.appStore);

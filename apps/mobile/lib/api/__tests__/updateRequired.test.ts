@@ -47,18 +47,24 @@ it("keeps the store links the API's refusal carries", () => {
   });
 });
 
-it("takes only https store pages, and the first refusal", () => {
+it("takes only https store pages, and keeps the first refusal that names one", () => {
   const listener = jest.fn();
   const unsubscribe = subscribeUpdateRequired(listener);
-  noteUpdateRequired(
-    JSON.stringify({
-      detail: { code: "update_required", message: "old", app_store_url: "javascript:alert(1)" },
-    }),
-  );
+  const noLinks = JSON.stringify({
+    detail: { code: "update_required", message: "old", app_store_url: "javascript:alert(1)" },
+  });
+  noteUpdateRequired(noLinks);
   expect(updateRequiredLinks()).toEqual({ appStore: null, playStore: null });
-  noteUpdateRequired(refusalBody);
-  expect(updateRequiredLinks()).toEqual({ appStore: null, playStore: null });
+  noteUpdateRequired(noLinks);
   expect(listener).toHaveBeenCalledTimes(1);
+  // A screen with no button takes a later refusal's links, then keeps them.
+  noteUpdateRequired(refusalBody);
+  expect(updateRequiredLinks()?.appStore).toBe(refusal.detail.app_store_url);
+  noteUpdateRequired(
+    JSON.stringify({ detail: { code: "update_required", message: "x", play_store_url: "https://other.test" } }),
+  );
+  expect(updateRequiredLinks()?.playStore).toBe(refusal.detail.play_store_url);
+  expect(listener).toHaveBeenCalledTimes(2);
   unsubscribe();
 });
 

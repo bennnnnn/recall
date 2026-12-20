@@ -15,6 +15,7 @@ type UpdatesModule = {
   channel: string | null;
 };
 
+// Already in every binary (expo-notifications depends on it): the guard below is for jest.
 type ApplicationModule = {
   nativeApplicationVersion: string | null;
   nativeBuildVersion: string | null;

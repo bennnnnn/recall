@@ -294,8 +294,9 @@ A bad native release must be replaced through App Store Connect and Play Console
    older build gets 426 `update_required`, and the phone shows only "Update Raylem" with
    a link to its store (`SHARE_APP_STORE_URL` / `SHARE_PLAY_STORE_URL`; production boot
    refuses the setting without both). Health routes, sign-out and calls naming no
-   version are still served. Remove the secret to serve every version again. Builds
-   from before the update screen existed show the 426 as an ordinary error.
+   version are still served. Remove the secret to serve every version again (a phone already showing the
+   update screen keeps it until the app is reopened). Builds from before the update
+   screen existed show the 426 as an ordinary error.
 
 Never rotate `JWT_SECRET` as a rollback shortcut; rotation signs every user out. Never
 force a database downgrade solely to match a mobile version.

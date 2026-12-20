@@ -24,14 +24,15 @@ function storePage(value: unknown): string | null {
   return typeof value === "string" && value.startsWith("https://") ? value : null;
 }
 
-/** A refused call's body: one naming `update_required` shows the update screen. */
+/** A refused call's body: one naming `update_required` shows the update screen. A later
+ * refusal changes nothing, unless the screen has no store link yet and it names one. */
 export function noteUpdateRequired(body: string): void {
   const { code, fields } = readErrorBody(body);
-  if (code !== UPDATE_REQUIRED_CODE || required.get()) return;
-  required.set({
-    appStore: storePage(fields.app_store_url),
-    playStore: storePage(fields.play_store_url),
-  });
+  if (code !== UPDATE_REQUIRED_CODE) return;
+  const shown = required.get();
+  if (shown && (shown.appStore || shown.playStore)) return;
+  const links = { appStore: storePage(fields.app_store_url), playStore: storePage(fields.play_store_url) };
+  if (!shown || links.appStore || links.playStore) required.set(links);
 }
 
 /** Reads a 426's body without taking the caller's: it is read again for the error it throws. */
