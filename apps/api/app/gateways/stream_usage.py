@@ -23,6 +23,11 @@ ESTIMATED = "cost_estimated_calls"
 CATALOG = "catalog_nano_usd"
 # What a usage holds beside its token counts.
 COST_KEYS = (COST, ESTIMATED, CATALOG)
+# The prompt-cache tokens (read and written) of a turn's side calls (a tool selection, a
+# lesson card, a formal reading), kept apart from ``cached_input`` and ``cache_write``,
+# which are the reply's: the turn's log names the reply's model, and another model's cache
+# under that name would read as the reply's.
+SIDE_CACHE = "side_cache_tokens"
 
 
 def reported_cost_usd(source: Any) -> float | None:

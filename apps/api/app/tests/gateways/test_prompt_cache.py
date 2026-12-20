@@ -371,11 +371,17 @@ def test_the_turn_cost_line_shows_the_cache(caplog: pytest.LogCaptureFixture) ->
     from app.modules.chat.turn_settle import _log_turn_cost, _turn_charge
 
     ctx = SimpleNamespace(user_id=uuid4(), model="free-chat", prompt_messages=[])
-    usage = {"input": 5000, "output": 40, "cached_input": 4096, "cache_write": 12}
+    usage = {
+        "input": 5000,
+        "output": 40,
+        "cached_input": 4096,
+        "cache_write": 12,
+        stream_usage.SIDE_CACHE: 700,
+    }
     with caplog.at_level(logging.INFO, logger="app.modules.chat.turn_settle"):
         _log_turn_cost(ctx, _turn_charge(ctx, "Hello", usage))  # type: ignore[arg-type]
     assert "input_tokens=5000 output_tokens=40" in caplog.text
-    assert "cached_input_tokens=4096 cache_write_tokens=12" in caplog.text
+    assert "cached_input_tokens=4096 cache_write_tokens=12 side_cache_tokens=700" in caplog.text
     # No call reported a cost: the whole turn was priced from the catalog.
     assert "cost_usd=0.000520 catalog_cost_usd=0.000520 cost_estimated_calls=1" in caplog.text
 

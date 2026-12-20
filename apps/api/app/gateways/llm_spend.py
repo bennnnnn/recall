@@ -16,7 +16,8 @@ Every call metered while a chat turn runs is also added to that turn's spend
 (``core/turn_spend``): its reply's calls, and the read and side readers (the Decider,
 the formal, figure, chart and money readers) that charge no usage of the turn's, so
 finalize can log and save what the whole turn cost without charging those calls'
-tokens to the user's quota.
+tokens to the user's quota. Other paid calls (a search, a photo lookup, OCR) join it in
+``core/spend_counter.record_global_spend``.
 
 The write runs on its own task, so it never adds latency to the call it
 measured or loses its result to the caller's deadline. Best-effort: a failed
@@ -35,9 +36,11 @@ from app.core.spend_counter import record_global_spend
 from app.core.turn_spend import add_to_turn_spend
 from app.gateways.stream_signals import CONTENT_FILTER, REQUEST_FAULT, StreamAttempt
 from app.gateways.stream_usage import (
+    CACHE_DETAILS,
     CATALOG,
     COST,
     ESTIMATED,
+    SIDE_CACHE,
     apply_usage,
     merge_attempt_usage,
     nano_usd,
@@ -88,9 +91,26 @@ def charge_response(alias: str, response: object, usage: dict[str, int] | None) 
     caller's ``usage`` (a turn's own: finalize logs it and adds it to ``usage_daily``), and
     the cost to today's spend, everyone's and the user's, as the call ends: through
     ``meter_model_call``, the one meter every whole response goes through (the evals patch it
-    to price a run without counting it)."""
-    apply_usage(usage, response)
+    to price a run without counting it).
+
+    A whole response is never the turn's reply (that one streams), so its prompt-cache
+    counts go under ``SIDE_CACHE``, not the reply's ``cached_input``/``cache_write``, and
+    into one ``call_cache`` line under its own model."""
+    call: dict[str, int] = {}
+    apply_usage(call, response)
+    cache = {key: call.pop(key) for key, _field in CACHE_DETAILS if key in call}
+    if cache:
+        logger.info(
+            "call_cache model=%s cached_input_tokens=%s cache_write_tokens=%s",
+            alias,
+            cache.get("cached_input", 0),
+            cache.get("cache_write", 0),
+        )
     if usage is not None:
+        for key, count in call.items():
+            usage[key] = usage.get(key, 0) + count
+        if cache:
+            usage[SIDE_CACHE] = usage.get(SIDE_CACHE, 0) + sum(cache.values())
         if reported_cost_usd(response) is None:
             usage[COST] = usage.get(COST, 0) + nano_usd(response_cost_usd(alias, response))
             usage[ESTIMATED] = usage.get(ESTIMATED, 0) + 1
@@ -175,6 +195,7 @@ def _meter(alias: str, cost: float) -> None:
 async def _record(alias: str, cost: float) -> None:
     try:
         async with asyncio.timeout(_RECORD_TIMEOUT_SECONDS):
-            await record_global_spend(get_redis_client(), cost)
+            # Already the turn's: ``_meter`` added it as the call ended.
+            await record_global_spend(get_redis_client(), cost, in_turn=False)
     except Exception:
         logger.warning("Model spend not recorded alias=%s usd=%.6f", alias, cost, exc_info=True)

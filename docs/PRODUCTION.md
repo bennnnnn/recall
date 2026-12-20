@@ -1304,14 +1304,20 @@ charging for each (`usage.cost`, the serving endpoint's own price with its cache
 writes), or catalog prices × **raw** input/output tokens (not quota-weighted) for a call that
 reported none (`cost_estimated_calls` counts them). `catalog_cost_usd` is the catalog's price
 for those same calls, each at its own model's rate (`stream_usage.CATALOG`).
-`turn_cost_usd` is every model call the turn made: the reply's, and the turn's read
-(`chat/decision/decider_read.py`) and the side readers (formal, figure, chart and money),
-whose tokens never count on the user's quota (`core/turn_spend.py`); a reader still
-running when the turn settles (one the reply stopped waiting for) is on the Redis spend counter
-only. `usage_daily.est_cost_usd` accumulates `turn_cost_usd`. `context_cache_eval logs` prints
-the ratio of `cost_usd` to `catalog_cost_usd` per model on turns with no cache reads or writes
-(the charge prices those, the catalog cost does not) and every call's cost reported, so a
-catalog price that drifted shows. Apply migration
+`cached_input_tokens` and `cache_write_tokens` are the reply's own prompt cache, under the
+reply's model; the side calls' cache tokens (a tool selection on another model, a lesson
+card) are `side_cache_tokens`, and each such call logs a `call_cache model=…` line under its
+own model.
+`turn_cost_usd` is everything the turn spent: every model call it made (the reply's, the
+turn's read `chat/decision/decider_read.py`, and the side readers: formal, figure, chart and
+money), and every other paid call recorded while it ran (a web search, a photo lookup, a
+picture, a scan's Mathpix OCR, voice: `core/spend_counter.record_global_spend`). None of the
+side readers' tokens count on the user's quota (`core/turn_spend.py`); a call still
+running when the turn settles (a reader the reply stopped waiting for) is on the Redis spend
+counter only. `usage_daily.est_cost_usd` accumulates `turn_cost_usd`. `context_cache_eval
+logs` prints the ratio of `cost_usd` to `catalog_cost_usd` per model on turns with no cache
+reads or writes, the side calls' included (the charge prices those, the catalog cost does
+not), and every call's cost reported, so a catalog price that drifted shows. Apply migration
 `0061_usage_daily_est_cost_usd` before
 relying on the column. It holds chat turns only: background model calls,
 images and voice count on the Redis spend counter

@@ -41,7 +41,7 @@ def _case(**overrides: Any) -> dict[str, Any]:
         "first_token_s": 0.8,
         "total_s": 2.0,
         "reply_chars": 400,
-        "est_cost_usd": 0.0001,
+        "catalog_cost_usd": 0.0001,
     }
     case.update(overrides)
     return case
@@ -79,10 +79,17 @@ def test_each_kind_of_regression_fails(new: dict[str, Any], expected: str) -> No
 def test_small_latency_wobbles_and_cost_changes_do_not_fail() -> None:
     result = compare_script.compare(
         _run(hi=_case(first_token_s=0.4)),
-        _run(hi=_case(first_token_s=1.9, est_cost_usd=0.0003)),
+        _run(hi=_case(first_token_s=1.9, catalog_cost_usd=0.0003)),
     )
     assert result.regressions == []
-    assert result.notes == ["hi: est. cost $0.00010 -> $0.00030"]
+    assert result.notes == ["hi: catalog cost $0.00010 -> $0.00030"]
+
+
+def test_a_record_from_before_the_rename_still_compares_its_cost() -> None:
+    old = _case()
+    old["est_cost_usd"] = old.pop("catalog_cost_usd")
+    result = compare_script.compare(_run(hi=old), _run(hi=_case(catalog_cost_usd=0.0003)))
+    assert result.notes == ["hi: catalog cost $0.00010 -> $0.00030"]
 
 
 def test_an_error_that_is_fixed_is_not_a_regression() -> None:
@@ -123,7 +130,7 @@ def test_the_battery_run_record_is_what_the_compare_reads() -> None:
     assert row["model"] == "qwen-4"
     assert row["first_token_s"] == 0.81
     assert row["reply_chars"] == len(turn.reply)
-    assert row["est_cost_usd"] == pytest.approx((1_000 * 0.06 + 200 * 0.36) / 1_000_000)
+    assert row["catalog_cost_usd"] == pytest.approx((1_000 * 0.06 + 200 * 0.36) / 1_000_000)
     assert row["misses"] == []
     assert record["meta"]["sha"] == "abc1234"
     assert not compare_script.compare(record, record).failed

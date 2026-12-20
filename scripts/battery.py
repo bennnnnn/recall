@@ -10,7 +10,9 @@ only routing (search, photos, solvers, instant replies) is worth reading.
 Each prompt gets a fresh chat on dedicated battery accounts (one free, one Pro),
 whose old chats are deleted first. The report lands in tmp/battery/, beside a run
 record, tmp/battery/<model>-<sha>.json: per case the routing, the model that
-answered, time to first token, reply length, tokens and estimated cost.
+answered, time to first token, reply length, tokens and their catalog price (the
+catalog's rate x the day's tokens, not what the providers charged: the API's turn_cost
+log line has that, cost_usd and turn_cost_usd).
 scripts/battery_compare.py diffs two records and fails on a regression.
 
 Usage (the API must be running: ./scripts/dev.sh up, or ./scripts/dev.sh api):
@@ -81,7 +83,9 @@ class Turn:
     output_tokens: int | None = None
 
     @property
-    def est_cost_usd(self) -> float | None:
+    def catalog_cost_usd(self) -> float | None:
+        """The catalog's price for the tokens, at the reply's model: a measure of the tokens,
+        not a bill (an endpoint may charge several times it; the turn_cost log has the bill)."""
         if not self.model or self.input_tokens is None or self.output_tokens is None:
             return None
         return estimate_cost_usd(
@@ -547,7 +551,7 @@ def run_record(
                 "sources": len(turn.sources),
                 "input_tokens": turn.input_tokens,
                 "output_tokens": turn.output_tokens,
-                "est_cost_usd": turn.est_cost_usd,
+                "catalog_cost_usd": turn.catalog_cost_usd,
             }
             for case, turn in results
         },

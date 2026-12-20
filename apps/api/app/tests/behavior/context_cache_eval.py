@@ -419,10 +419,14 @@ def read_logs(lines: Iterable[str]) -> dict[str, _ModelLog]:
             _dollars(fields.get("cost_usd")),
             _dollars(fields.get("catalog_cost_usd")),
         )
-        # Only a turn with no cache activity: the charge prices cache reads and writes, the
-        # catalog cost raw tokens, so a cached turn's ratio would read as a price drift.
+        # Only a turn with no cache activity, its side calls' included: the charge prices
+        # cache reads and writes, the catalog cost raw tokens, so a cached turn's ratio would read as a price drift.
         # And only a turn whose every call reported its cost: a catalog-priced call reads 1.00.
-        cache_used = number("cached_input_tokens") or number("cache_write_tokens")
+        cache_used = (
+            number("cached_input_tokens")
+            or number("cache_write_tokens")
+            or number("side_cache_tokens")
+        )
         all_reported = fields.get("cost_estimated_calls") == "0"
         if charged is not None and catalog and not cache_used and all_reported:
             entry.charged.append(charged / catalog)

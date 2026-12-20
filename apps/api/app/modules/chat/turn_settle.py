@@ -104,15 +104,18 @@ class _TurnCharge:
     # charge shows (``context_cache_eval logs``, on turns with no cache reads or writes,
     # which the charge prices and this does not).
     catalog_cost: float | None = None
-    # What the whole turn cost: its reply's calls and the read and side readers beside them
-    # (``core/turn_spend``), none of whose tokens count on the user's quota. What
-    # ``usage_daily.est_cost_usd`` adds.
+    # What the whole turn cost: its reply's calls, the read and side readers beside them,
+    # and its other paid calls (a search, a photo lookup, OCR: ``core/turn_spend``); none of
+    # the readers' tokens count on the user's quota. What ``usage_daily.est_cost_usd`` adds.
     turn_cost: float = 0.0
     # Of input_tokens: read from the provider's prompt cache, and written to it.
     # Logged so production can see cache hits. The token quota ignores them; a reported
     # cost (``est_cost``) already prices them.
     cached_input_tokens: int = 0
     cache_write_tokens: int = 0
+    # The side calls' cache tokens (a tool selection, a lesson card): another model's, so
+    # not the reply's above; a turn with any is no measure of the reply's price drift.
+    side_cache_tokens: int = 0
     # The prompt's tokens as ``estimate_tokens`` counts them, logged beside the provider's
     # count so the estimate the history budget trusts can be checked (``context_cache_eval``).
     est_prompt_tokens: int = 0
@@ -155,6 +158,7 @@ def _turn_charge(ctx: StreamContext, assistant_text: str, usage: dict[str, int])
         turn_cost=max(est_cost or 0.0, turn_spend.turn_spend_usd() or 0.0),
         cached_input_tokens=usage.get("cached_input", 0),
         cache_write_tokens=usage.get("cache_write", 0),
+        side_cache_tokens=usage.get(stream_usage.SIDE_CACHE, 0),
         est_prompt_tokens=est_prompt_tokens,
         estimated_calls=usage.get(stream_usage.ESTIMATED, 0)
         if stream_usage.COST in usage
@@ -168,7 +172,8 @@ def _log_turn_cost(ctx: StreamContext, charge: _TurnCharge) -> None:
 
     logger.info(
         "turn_cost user_id=%s model=%s input_tokens=%s output_tokens=%s "
-        "cached_input_tokens=%s cache_write_tokens=%s est_prompt_tokens=%s cost_usd=%s "
+        "cached_input_tokens=%s cache_write_tokens=%s side_cache_tokens=%s "
+        "est_prompt_tokens=%s cost_usd=%s "
         "catalog_cost_usd=%s cost_estimated_calls=%s turn_cost_usd=%s quota_multiplier=%s",
         ctx.user_id,
         ctx.model,
@@ -176,6 +181,7 @@ def _log_turn_cost(ctx: StreamContext, charge: _TurnCharge) -> None:
         charge.output_tokens,
         charge.cached_input_tokens,
         charge.cache_write_tokens,
+        charge.side_cache_tokens,
         charge.est_prompt_tokens,
         dollars(charge.est_cost),
         dollars(charge.catalog_cost),

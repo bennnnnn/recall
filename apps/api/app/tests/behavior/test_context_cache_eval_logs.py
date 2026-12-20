@@ -59,3 +59,14 @@ def test_a_turn_priced_from_the_catalog_has_no_ratio() -> None:
         model="smart-chat", cost="0.000600", catalog="0.000600", cached=0, estimated=1
     )
     assert read_logs([line])["smart-chat"].charged == []
+
+
+def test_a_turn_whose_side_call_read_a_cache_has_no_ratio() -> None:
+    """#3146 review: a side call's cache discount (a Claude tool selection) is in the
+    charge and not in the catalog price: that turn's ratio would read as a price drift."""
+    line = _LINE.format(
+        model="smart-chat", cost="0.000300", catalog="0.000600", cached=0, estimated=0
+    ).replace("cache_write_tokens=0", "cache_write_tokens=0 side_cache_tokens=2000")
+    by_model = read_logs([line])
+    assert by_model["smart-chat"].charged == []
+    assert by_model["smart-chat"].cached == 0

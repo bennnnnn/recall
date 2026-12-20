@@ -19,7 +19,7 @@ from app.core.background_tasks import drain_background_tasks
 from app.core.config import Settings
 from app.core.spend_counter import get_global_spend_micro_usd, usd_to_micro_usd
 from app.gateways import embedding_gateway, litellm_gateway, llm_spend, provider_call
-from app.gateways.stream_usage import CATALOG, COST, COST_KEYS, ESTIMATED, nano_usd
+from app.gateways.stream_usage import CATALOG, COST, COST_KEYS, ESTIMATED, SIDE_CACHE, nano_usd
 from app.gateways.tool_completion import NO_TOOL_NAME
 from app.models.model_catalog import estimate_cost_usd
 from app.models.schemas import ConversationReference
@@ -449,6 +449,50 @@ async def test_a_traced_turn_opens_its_own_spend(model_spend_redis) -> None:
 
     assert [token async for token in stream()] == ["0.0032"]
     assert [token async for token in stream()] == ["0.0032"]
+
+
+async def test_a_side_calls_cache_is_kept_apart_from_the_replys(
+    model_spend_redis, caplog: pytest.LogCaptureFixture
+) -> None:
+    """#3146 review: a Claude tool selection's cache counts landed in the turn's
+    ``cached_input``, logged under the reply's model (DeepSeek), so its cache rate and its
+    price drift read Claude's. A whole response is never the reply: its cache tokens are
+    the turn's ``side_cache_tokens``, and a ``call_cache`` line names its own model."""
+    import logging
+
+    response = _charged(_completion("{}"), 0.002)
+    response.usage.prompt_tokens_details = SimpleNamespace(cached_tokens=900, cache_write_tokens=50)
+    usage: dict[str, int] = {"cached_input": 4_000}  # the reply's own
+    with caplog.at_level(logging.INFO, logger="app.gateways.llm_spend"):
+        llm_spend.charge_response("free-chat", response, usage)
+
+    assert usage["cached_input"] == 4_000
+    assert "cache_write" not in usage
+    assert usage[SIDE_CACHE] == 950
+    assert usage["input"] == 1_000 and usage[COST] == nano_usd(0.002)
+    assert "call_cache model=free-chat cached_input_tokens=900 cache_write_tokens=50" in (
+        caplog.text
+    )
+
+
+async def test_every_paid_call_in_a_turn_is_the_turns_once(model_spend_redis) -> None:
+    """#3146 review: a scan's OCR reached the turn's cost and a web search did not. Every
+    spend recorded while the turn runs is the turn's (a search, a photo lookup, a picture),
+    a model call's once though it is recorded on its own task, and a spend charged to a
+    named user is not the running turn's."""
+    import asyncio
+
+    from app.core.spend_counter import record_global_spend
+
+    async def turn() -> float | None:
+        turn_spend.begin_turn_spend()
+        llm_spend.meter_reported_cost("mathpix", 0.004)
+        await drain_background_tasks(timeout_seconds=2)  # its own task recorded it
+        await record_global_spend(model_spend_redis, 0.008)  # a web search
+        await record_global_spend(model_spend_redis, 0.5, user_id="someone-else")
+        return turn_spend.turn_spend_usd()
+
+    assert await asyncio.create_task(turn()) == pytest.approx(0.012)
 
 
 async def test_a_turns_spend_holds_every_call_its_task_and_its_tasks_meter(
