@@ -109,7 +109,7 @@ def test_done_while_the_commit_runs_has_no_id() -> None:
     field no client read is not sent."""
     outcome = TurnOutcome(message_id="m1", resolved_model="free-chat")
     payload = DoneEvent.from_outcome(outcome, persisting=True).model_dump()
-    assert payload == {"type": "done", "resolved_model": "free-chat"}
+    assert payload == {"type": "done", "pending_message_id": "m1", "resolved_model": "free-chat"}
 
 
 def test_done_leaves_out_empty_fields() -> None:

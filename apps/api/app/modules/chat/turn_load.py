@@ -18,7 +18,7 @@ from app.core import consent, pool_liveness, user_cache
 from app.core.aio import gather_or_cancel
 from app.core.config import Settings
 from app.core.spend_counter import bind_spender
-from app.exceptions import ChatNotFoundError, ConsentRequiredError
+from app.exceptions import ChatNotFoundError, ConsentRequiredError, DuplicateMessageError
 from app.models import model_catalog
 from app.models.orm import Chat, User
 from app.modules.chat.finalize.finalize_registry import wait_for_pending_finalize
@@ -29,6 +29,8 @@ from app.modules.chat.turn_prep.mode import _TurnMode, classify_turn_mode
 from app.modules.chat.turn_prep.reading import read_turn_message
 from app.modules.chat.turn_settle import seed_usage_from_db
 from app.modules.chat.turn_timing import TurnTimingTracker
+from app.modules.conversation import history
+from app.modules.conversation import service as conversation
 from app.modules.turn_reading.lesson_flow import active_lesson_step
 from app.services import model_health
 
@@ -69,6 +71,7 @@ class RegenerateTurn:
     # The model an everyday "Try again" runs on, thinking off, in place of ``model``'s
     # escalation; None keeps the escalation (``choice.resolve_regenerate_quick``).
     quick_model: str | None = None
+    client_message_id: UUID | None = None
 
     @property
     def before_line(self) -> list[Any]:
@@ -223,6 +226,14 @@ async def _load_history_after_finalize(
 
     async def read(session: AsyncSession) -> tuple[list[Any], int]:
         recent = await deps.messages.list_recent(session, chat_id, limit=window)
+        # Redis may have evicted the original claim. Check before any model or tool runs.
+        identity = conversation.current_turn_identity()
+        if identity is not None and identity[1] == chat_id:
+            found = any(getattr(row, "client_message_id", None) == identity[2] for row in recent)
+            if found or (
+                len(recent) >= window and await history.client_messages(session, *identity)
+            ):
+                raise DuplicateMessageError("Message already saved")
         prior_count = await _prior_count_for_window(
             recent,
             window,
@@ -382,6 +393,7 @@ async def load_regenerate_turn(
         recent=recent,
         unhealthy=health.cooling,
         user_message_id=last_user.id,
+        client_message_id=getattr(last_user, "client_message_id", None),
         quick_model=quick,
     )
 

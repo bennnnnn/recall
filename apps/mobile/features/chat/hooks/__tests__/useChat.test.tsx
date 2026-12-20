@@ -4,11 +4,9 @@ import { act, cleanup, render } from "@testing-library/react-native";
 import { useChat } from "@/features/chat/hooks/useChat";
 import { streamChatMessageSse, streamChatRegenerateSse } from "@/features/chat/model/sse";
 import { SSE_STOP_SAY_MS } from "@/features/chat/hooks/useSseStream";
-import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
 import {
   DROPPED_TURN_POLL_MS,
   DROPPED_TURN_POLLS,
-  DROPPED_TURN_PROBE_ROWS,
   DUPLICATE_TURN_POLLS,
   duplicateTurnPollMs,
   OPENED_TURN_POLLS,
@@ -57,11 +55,18 @@ afterEach(() => { jest.mocked(Math.random).mockRestore(); });
 jest.mock("@/lib/api", () => ({
   chatWebSocketUrl: (id: string) => `wss://test/${id}`,
   api: {
-    listMessages: jest.fn(),
+    listMessages: jest.fn(), turnStatus: jest.fn(),
     generateImage: jest.fn(),
     stopChatStream: jest.fn(() => Promise.resolve()),
   },
 }));
+const turnStatus = jest.requireMock("@/lib/api").api.turnStatus as jest.Mock;
+function savedStatus(rows: object[]) {
+  turnStatus.mockImplementation(async (_token, _chat, id) => ({
+    state: rows.length === 2 ? "completed" : "failed",
+    messages: rows.map((row) => ({ ...row, client_message_id: id })),
+  }));
+}
 const listMessages = jest.requireMock("@/lib/api").api.listMessages as jest.Mock;
 const generateImage = jest.requireMock("@/lib/api").api.generateImage as jest.Mock;
 const stopChatStream = jest.requireMock("@/lib/api").api.stopChatStream as jest.Mock;
@@ -158,6 +163,7 @@ describe("useChat transport lifecycle", () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     listMessages.mockReset();
+    turnStatus.mockReset().mockResolvedValue({ state: "unknown", messages: [] });
     FakeSocket.instances = [];
     mockSessionGeneration = 0;
     globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;
@@ -341,34 +347,22 @@ describe("useChat transport lifecycle", () => {
     }
   });
 
-  it("bounds an OPEN silent socket without replaying or deleting an uncertain send", async () => {
+  it("replays a silent first socket with the same id and ignores late frames", async () => {
+    (streamChatMessageSse as jest.Mock).mockImplementationOnce(async ({ onEvent }) => {
+      onEvent({ type: "done", message_id: SERVER_REPLY_ID, final_content: "saved" });
+    });
     await render(<Probe chatId="a" />);
     const socket = await openSocket();
     await act(async () => {
       await current.sendMessage("possibly received");
-      jest.advanceTimersByTime(WS_FIRST_EVENT_TIMEOUT_MS - 1);
+      await jest.advanceTimersByTimeAsync(WS_ACK_PROBE_MS + WS_PROBE_TIMEOUT_MS);
     });
-    expect(current.streaming).toBe(true);
-    await act(async () => { jest.advanceTimersByTime(1); });
+    const original = socket.send.mock.calls.map(([raw]) => JSON.parse(raw)).find((frame) => frame.type === "message");
+    expect(streamChatMessageSse).toHaveBeenCalledWith(expect.objectContaining({ clientMessageId: original.client_message_id }));
+    await act(async () => { socket.emit({ type: "done", message_id: "late", final_content: "late" }); });
+    expect(current.messages.map((message) => message.content)).toEqual(["possibly received", "saved"]);
     expect(current.streaming).toBe(false);
-    expect(current.finalizing).toBe(false);
-    expect(current.messages.map((message) => message.content)).toEqual(["possibly received"]);
-    expect(current.rejectedSend).toBeNull();
-    expect(await current.retryRejectedSend()).toBe(false);
-    expect(socket.close).toHaveBeenCalledTimes(1);
-    expect(streamChatMessageSse).not.toHaveBeenCalled();
-    expect(onError).toHaveBeenCalledTimes(1);
-    expect(onError).toHaveBeenCalledWith("common.unreachable", undefined);
-    await act(async () => {
-      socket.emit({ type: "start" });
-      socket.emit({ type: "token", content: "late" });
-      socket.emit({ type: "done", message_id: "late", final_content: "late" });
-      socket.onerror();
-      socket.onclose();
-    });
-    expect(current.messages.map((message) => message.content)).toEqual(["possibly received"]);
-    expect(current.streaming).toBe(false);
-    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).not.toHaveBeenCalled();
   });
 
   it("restores the old answer when regeneration's OPEN socket stays silent", async () => {
@@ -415,8 +409,11 @@ describe("useChat transport lifecycle", () => {
     await act(async () => {
       await current.sendMessage("question");
       socket.onmessage({ data });
+      jest.advanceTimersByTime(WS_ACK_PROBE_MS);
+      socket.emit({ type: "pong" });
       jest.advanceTimersByTime(WS_FIRST_EVENT_TIMEOUT_MS);
     });
+    await waitOutReconcile();
     expect(current.streaming).toBe(false);
     expect(onError).toHaveBeenCalledTimes(1);
   });
@@ -511,7 +508,7 @@ describe("useChat transport lifecycle", () => {
   });
 
   it("preserves partial content when a dropped socket's reply never lands", async () => {
-    listMessages.mockRejectedValue(new Error("offline"));
+    turnStatus.mockRejectedValue(new Error("offline"));
     await render(<Probe chatId="a" />);
     const socket = await openSocket();
     await sendAndStream(socket, "partial reply");
@@ -519,7 +516,7 @@ describe("useChat transport lifecycle", () => {
     // The server keeps the turn: wait for its saved reply first.
     expect(current.streaming).toBe(true);
     await waitOutReconcile();
-    expect(listMessages).toHaveBeenCalledTimes(DROPPED_TURN_POLLS);
+    expect(turnStatus).toHaveBeenCalledTimes(DROPPED_TURN_POLLS);
     expect(current.streaming).toBe(false);
     expect(current.messages).toEqual(expect.arrayContaining([
       expect.objectContaining({ content: "partial reply", generationStopped: true }),
@@ -533,18 +530,15 @@ describe("useChat transport lifecycle", () => {
       { id: SERVER_USER_ID, role: "user" as const, content: "question", model: null, created_at: "t1" },
       { id: SERVER_REPLY_ID, role: "assistant" as const, content: "whole reply", model: "free-chat", created_at: "t2" },
     ];
-    listMessages.mockResolvedValue({ messages: saved, has_more: false });
+    savedStatus(saved);
     await render(<Probe chatId="a" />);
     const socket = await openSocket();
     await sendAndStream(socket, "partial");
     await act(async () => { socket.onclose(); });
     await act(async () => { await jest.advanceTimersByTimeAsync(DROPPED_TURN_MAX_WAIT_MS); });
     expect(current.streaming).toBe(false);
-    expect(current.messages).toEqual(saved);
-    // A few rows per poll; the whole page once, to settle.
-    expect(listMessages.mock.calls.map(([, , opts]) => opts.limit)).toEqual([
-      DROPPED_TURN_PROBE_ROWS, MESSAGE_PAGE_SIZE,
-    ]);
+    expect(current.messages).toMatchObject(saved);
+    expect(turnStatus).toHaveBeenCalledTimes(1);
     expect(current.rejectedSend).toBeNull();
     expect(onError).not.toHaveBeenCalled();
   });
@@ -554,7 +548,7 @@ describe("useChat transport lifecycle", () => {
       { id: SERVER_USER_ID, role: "user" as const, content: "question", model: null, created_at: "t1" },
       { id: SERVER_REPLY_ID, role: "assistant" as const, content: "whole reply", model: "free-chat", created_at: "t2" },
     ];
-    listMessages.mockResolvedValue({ messages: saved, has_more: false });
+    savedStatus(saved);
     await render(<Probe chatId="a" />);
     const socket = await openSocket();
     await sendAndStream(socket, "partial");
@@ -562,17 +556,14 @@ describe("useChat transport lifecycle", () => {
     expect(socket.close).toHaveBeenCalled();
     await act(async () => { await jest.advanceTimersByTimeAsync(DROPPED_TURN_MAX_WAIT_MS); });
     expect(current.streaming).toBe(false);
-    expect(current.messages).toEqual(saved);
+    expect(current.messages).toMatchObject(saved);
     expect(onError).not.toHaveBeenCalled();
   });
 
   it("never replays a send the server took when its socket drops before a token", async () => {
     // Regression: start, then a drop, used to queue the send as unsaved and offer
     // Retry while the server kept going: two identical turns, charged twice.
-    listMessages.mockResolvedValue({
-      messages: [{ id: SERVER_USER_ID, role: "user", content: "question", model: null, created_at: "t1" }],
-      has_more: false,
-    });
+    savedStatus([{ id: SERVER_USER_ID, role: "user", content: "question", model: null, created_at: "t1" }]);
     await render(<Probe chatId="a" />);
     const socket = await openSocket();
     await act(async () => {
@@ -590,7 +581,7 @@ describe("useChat transport lifecycle", () => {
   });
 
   it("offers Retry for a taken send only when a reload shows it is not in the chat", async () => {
-    listMessages.mockResolvedValue({ messages: [], has_more: false });
+    turnStatus.mockResolvedValue({ state: "unknown", messages: [] });
     await render(<Probe chatId="a" />);
     const socket = await openSocket();
     await act(async () => {
@@ -860,7 +851,7 @@ describe("useChat transport lifecycle", () => {
   });
 
   it("does not treat a partial SSE stream as an unsaved send", async () => {
-    listMessages.mockRejectedValue(new Error("offline"));
+    turnStatus.mockRejectedValue(new Error("offline"));
     (streamChatMessageSse as jest.Mock).mockImplementationOnce(async ({ onEvent }) => {
       onEvent({ type: "start" });
       onEvent({ type: "token", content: "partial reply" });
@@ -874,7 +865,7 @@ describe("useChat transport lifecycle", () => {
       await pending;
     });
     await waitOutReconcile(SSE_DROPPED_TURN_POLLS);
-    expect(listMessages).toHaveBeenCalledTimes(SSE_DROPPED_TURN_POLLS);
+    expect(turnStatus).toHaveBeenCalledTimes(SSE_DROPPED_TURN_POLLS);
     expect(current.rejectedSend).toBeNull();
     expect(current.messages).toEqual(expect.arrayContaining([
       expect.objectContaining({ content: "question", role: "user" }),
@@ -1426,7 +1417,7 @@ describe("useChat transport lifecycle", () => {
     });
 
     it("reloads a reply whose done never comes after the grace, then goes out on a new socket", async () => {
-      listMessages.mockResolvedValue({ messages: savedTurn, has_more: false });
+      savedStatus(savedTurn);
       await render(<Probe chatId="a" />);
       const old = await openSocket();
       const queued = await paintWhileSaving(old);
@@ -1438,10 +1429,7 @@ describe("useChat transport lifecycle", () => {
       expect(queued.settled()).toBe(false);
       await act(async () => { await jest.advanceTimersByTimeAsync(DROPPED_TURN_MAX_WAIT_MS); });
       await act(async () => { await queued.waiting; });
-      // A few rows find the saved reply; the whole page once, to settle.
-      expect(listMessages.mock.calls.map(([, , opts]) => opts.limit)).toEqual([
-        DROPPED_TURN_PROBE_ROWS, MESSAGE_PAGE_SIZE,
-      ]);
+      expect(turnStatus).toHaveBeenCalledTimes(1);
       expect(current.finalizing).toBe(false);
       // The saved reply (its checked text, not the raw stream) above the waiting bubble.
       expect(current.messages.map((message) => message.id)).toEqual([SERVER_USER_ID, SERVER_REPLY_ID, "local-2"]);
@@ -1466,7 +1454,7 @@ describe("useChat transport lifecycle", () => {
     });
 
     it("reloads a reply that streamed no text (a photo answer) rather than dropping it", async () => {
-      listMessages.mockResolvedValue({ messages: savedTurn, has_more: false });
+      savedStatus(savedTurn);
       await render(<Probe chatId="a" />);
       const socket = await openSocket();
       await act(async () => {
@@ -1487,7 +1475,7 @@ describe("useChat transport lifecycle", () => {
     });
 
     it("keeps the waiting bubble when the connection drops while the reply saves", async () => {
-      listMessages.mockResolvedValue({ messages: savedTurn, has_more: false });
+      savedStatus(savedTurn);
       await render(<Probe chatId="a" />);
       const socket = await openSocket();
       const queued = await paintWhileSaving(socket);
@@ -1614,6 +1602,7 @@ describe("useChat socket while the app is in the background", () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     listMessages.mockReset();
+    turnStatus.mockReset().mockResolvedValue({ state: "unknown", messages: [] });
     FakeSocket.instances = [];
     mockSessionGeneration = 0;
     globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;
@@ -1714,6 +1703,7 @@ describe("useChat socket recovery", () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     listMessages.mockReset();
+    turnStatus.mockReset().mockResolvedValue({ state: "unknown", messages: [] });
     FakeSocket.instances = [];
     mockSessionGeneration = 0;
     mockNetInfoListeners.clear();
@@ -1750,6 +1740,75 @@ describe("useChat socket recovery", () => {
     await act(async () => { socket.emit({ type: "pong" }); });
     return socket;
   }
+
+  it.each([
+    ["done", "SSE"], ["error", "SSE"], ["done", "WS"], ["error", "WS"],
+  ])("isolates a late SSE %s after Stop from a new %s question", async (type, transport) => {
+    await render(<Probe chatId="a" />);
+    await network(WIFI);
+    stopChatStream.mockImplementationOnce(() => new Promise(() => {}));
+    const streams = streamChatMessageSse as jest.Mock;
+    streams.mockImplementation(() => new Promise(() => {}));
+    await act(async () => { void current.sendMessage("A"); latestSocket().onerror(); });
+    const first = (streamChatMessageSse as jest.Mock).mock.calls[0][0];
+    await act(async () => {
+      first.onEvent({ type: "start" });
+      first.onEvent({ type: "token", content: "Partial A" });
+    });
+    await act(async () => { current.stopGeneration(); });
+    if (transport === "WS") await network(CELLULAR);
+    await act(async () => { void current.sendMessage("B"); });
+    expect(current.streaming).toBe(true);
+    await act(async () => {
+      first.onEvent({ type, message_id: SERVER_REPLY_ID, final_content: "Answer A", message: "A failed" });
+    });
+    expect(current.streaming).toBe(true);
+    expect(current.messages.map((m) => m.content)).toEqual(["A", "Partial A", "B", ""]);
+    expect(onError).not.toHaveBeenCalled();
+    if (transport === "WS") {
+      await act(async () => { latestSocket().open(); });
+      expect(frames(latestSocket())).toContainEqual(expect.objectContaining({ type: "message", content: "B" }));
+    } else expect(streams).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      const emit = transport === "WS" ? (frame: object) => latestSocket().emit(frame) : streams.mock.calls[1][0].onEvent;
+      emit({ type: "start" });
+      emit({ type: "done", message_id: "saved-B", final_content: "Answer B" });
+    });
+    expect(current.messages.map((m) => m.content)).toEqual(["A", "Partial A", "B", "Answer B"]);
+  });
+
+  it("retires Retry when a refresh proves that exact message was saved", async () => {
+    await render(<Probe chatId="a" />);
+    const socket = await openSocket();
+    await act(async () => { await current.sendMessage("A"); socket.onclose(); });
+    const id = current.rejectedSend?.clientMessageId;
+    expect(id).toBeDefined();
+    const user = { id: SERVER_USER_ID, role: "user" as const, content: "A", model: null, created_at: "t" };
+    await act(async () => { current.editThread([{ ...user, client_message_id: "elsewhere" }], "page_refresh"); });
+    expect(current.rejectedSend?.clientMessageId).toBe(id);
+    await act(async () => { current.editThread([{ ...user, client_message_id: id }], "page_refresh"); });
+    expect(current.rejectedSend).toBeNull();
+    expect(await current.retryRejectedSend()).toBe(false);
+  });
+
+  it("keeps an unstreamed final answer while the commit finishes and gives it the saved ID", async () => {
+    await render(<Probe chatId="a" />);
+    const socket = await openSocket();
+    await act(async () => {
+      await current.sendMessage("A");
+      socket.emit({ type: "start" });
+      socket.emit({ type: "stream_end" });
+      socket.emit({ type: "done", final_content: "Verified A" });
+    });
+    expect(current.messages.map((m) => m.content)).toEqual(["A", "Verified A"]);
+    expect(onFirstReply).not.toHaveBeenCalled();
+    savedStatus([{ ...current.messages[0], id: SERVER_USER_ID },
+      { id: SERVER_REPLY_ID, role: "assistant", content: "Verified A", model: null, created_at: "t" }]);
+    await act(async () => { await current.sendMessage("B"); await jest.advanceTimersByTimeAsync(2000); });
+    expect(current.messages[1].id).toBe(SERVER_REPLY_ID);
+    expect(current.messages[2].content).toBe("B");
+    expect(current.streaming).toBe(true);
+  });
 
   it("tells the server the phone's zone of the moment: on each turn, and on each socket it opens", async () => {
     mockZone = "America/New_York";
@@ -1838,14 +1897,14 @@ describe("useChat socket recovery", () => {
       { id: SERVER_USER_ID, role: "user" as const, content: "question", model: null, created_at: "t1" },
       { id: SERVER_REPLY_ID, role: "assistant" as const, content: "first turn's reply", model: null, created_at: "t2" },
     ];
-    listMessages.mockResolvedValue({ messages: saved, has_more: false });
+    savedStatus(saved);
     await render(<Probe chatId="a" />);
     await openProbedSocket();
     await act(async () => { await current.sendMessage("question"); });
     await act(async () => { jest.advanceTimersByTime(WS_ACK_PROBE_MS + WS_PROBE_TIMEOUT_MS); });
     expect(current.streaming).toBe(true);
     await act(async () => { await jest.advanceTimersByTimeAsync(DROPPED_TURN_MAX_WAIT_MS); });
-    expect(current.messages).toEqual(saved);
+    expect(current.messages).toMatchObject(saved);
     expect(current.streaming).toBe(false);
     expect(streamChatMessageSse).toHaveBeenCalledTimes(1);
     expect(current.rejectedSend).toBeNull();
@@ -1866,10 +1925,28 @@ describe("useChat socket recovery", () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
-  it("sends a Retry under a new name after a duplicate whose message never showed up", async () => {
+  it("frees the composer during slow recovery and settles only the corresponding pair", async () => {
+    turnStatus.mockResolvedValue({ state: "processing", messages: [] });
+    await render(<Probe chatId="a" />);
+    const socket = await openSocket();
+    await act(async () => { await current.sendMessage("A"); socket.emit({ type: "duplicate" }); });
+    const id = frames(socket).find((frame) => frame.type === "message")?.client_message_id;
+    await waitOutReconcile();
+    expect(current.streaming).toBe(false);
+    expect(current.messages[1].pendingSaveId).toBe(id);
+    await act(async () => { await current.sendMessage("B"); socket.emit({ type: "start" }); });
+    savedStatus([{ ...current.messages[0], id: SERVER_USER_ID },
+      { id: SERVER_REPLY_ID, role: "assistant", content: "Reply A", model: null, created_at: "t" }]);
+    await act(async () => { await jest.advanceTimersByTimeAsync(16000); });
+    expect(current.messages.map((row) => row.content)).toEqual(["A", "Reply A", "B", ""]);
+    expect(current.streaming).toBe(true);
+    expect(current.rejectedSend).toBeNull();
+  });
+
+  it("keeps the same request identity after duplicate recovery times out", async () => {
     // A held claim whose turn never saved: a machine that died mid-turn keeps
     // the name for 15 min, so the same name would be told duplicate again.
-    listMessages.mockResolvedValue({ messages: [], has_more: false });
+    turnStatus.mockResolvedValue({ state: "unknown", messages: [] });
     await render(<Probe chatId="a" />);
     const socket = await openSocket();
     await act(async () => {
@@ -1888,16 +1965,9 @@ describe("useChat socket recovery", () => {
     expect(current.rejectedSend?.content).toBe("question");
     expect(onError).toHaveBeenLastCalledWith("common.unreachable", "send_rejected");
 
-    // The socket was let go once the duplicate ended its turn: the Retry opens one.
-    let retrying!: Promise<unknown>;
-    await act(async () => { retrying = current.retryRejectedSend(); });
-    const next = latestSocket();
-    expect(next).not.toBe(socket);
-    await act(async () => { next.open(); await retrying; });
-    const resent = frames(next).filter((frame) => frame.type === "message");
-    expect(resent).toHaveLength(1);
-    expect(resent[0].client_message_id).not.toBe(sent()[0].client_message_id);
-    expect(current.messages.filter((message) => message.role === "user")).toHaveLength(1);
+    await act(async () => { await current.retryRejectedSend(); });
+    expect(sent()).toHaveLength(3);
+    expect(sent()[2].client_message_id).toBe(sent()[0].client_message_id);
   });
 
   it("sends over SSE while the dead socket's wait runs, then over a new socket", async () => {
@@ -2082,7 +2152,7 @@ describe("useChat socket recovery", () => {
       { id: SERVER_USER_ID, role: "user" as const, content: "question", model: null, created_at: "t1" },
       { id: SERVER_REPLY_ID, role: "assistant" as const, content: "whole reply", model: null, created_at: "t2" },
     ];
-    listMessages.mockResolvedValue({ messages: saved, has_more: false });
+    savedStatus(saved);
     await render(<Probe chatId="a" />);
     await network(WIFI);
     const socket = await openProbedSocket();
@@ -2094,7 +2164,7 @@ describe("useChat socket recovery", () => {
     await act(async () => { jest.advanceTimersByTime(WS_PROBE_TIMEOUT_MS); });
     expect(socket.close).toHaveBeenCalledTimes(1);
     await act(async () => { await jest.advanceTimersByTimeAsync(DROPPED_TURN_MAX_WAIT_MS); });
-    expect(current.messages).toEqual(saved);
+    expect(current.messages).toMatchObject(saved);
     expect(streamChatMessageSse).not.toHaveBeenCalled();
     expect(onError).not.toHaveBeenCalled();
   });
@@ -2122,6 +2192,7 @@ describe("useChat while the opened chat's page is read", () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     listMessages.mockReset();
+    turnStatus.mockReset().mockResolvedValue({ state: "unknown", messages: [] });
     FakeSocket.instances = [];
     mockSessionGeneration = 0;
     globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;
@@ -2448,6 +2519,7 @@ describe("useChat keeps the screen on while the stream draws a picture", () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     listMessages.mockReset();
+    turnStatus.mockReset().mockResolvedValue({ state: "unknown", messages: [] });
     FakeSocket.instances = [];
     mockSessionGeneration = 0;
     globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;
@@ -2514,6 +2586,7 @@ describe("useChat follows the reply of a chat opened mid-turn", () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     listMessages.mockReset();
+    turnStatus.mockReset().mockResolvedValue({ state: "unknown", messages: [] });
     FakeSocket.instances = [];
     mockSessionGeneration = 0;
     globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;

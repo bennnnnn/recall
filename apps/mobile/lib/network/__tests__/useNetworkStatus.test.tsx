@@ -321,7 +321,7 @@ describe("useNetworkStatus launch probe", () => {
     }
   });
 
-  it("drops the banner as soon as the link comes back up, before the probe answers", async () => {
+  it("keeps offline sends waiting until the new link passes its probe", async () => {
     const airplane = { type: "none", isConnected: false, isInternetReachable: false };
     (NetInfo.fetch as jest.Mock).mockResolvedValue(airplane);
     netInfoAdd.mockImplementation((listener: (state: object) => void) => {
@@ -335,7 +335,7 @@ describe("useNetworkStatus launch probe", () => {
 
     probe.mockImplementation(() => new Promise(() => {}));
     await emit({ type: "wifi", isConnected: true, isInternetReachable: null });
-    expect(status).toBe("online");
+    expect(status).toBe("no_internet");
   });
 
   it("probes a switch straight from one Wi-Fi network to another", async () => {

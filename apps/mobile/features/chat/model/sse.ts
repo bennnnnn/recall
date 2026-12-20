@@ -85,7 +85,7 @@ async function streamChatSseRequest(
     await readSseBody(response, options, awaitNextChunk, turn);
   } catch (error) {
     // After `done` or `error` the stream only carries follow-up questions.
-    if (wentQuiet && turn.ended) return;
+    if (turn.ended) return;
     if (wentQuiet) throw new Error("Chat stream went quiet");
     throw error;
   } finally {
@@ -116,6 +116,7 @@ async function readSseBody(
   const deliver = (events: ChatSsePayload[]) => {
     for (const event of events) {
       if (event.type === "keepalive") continue;
+      if (turn.ended && !["title", "related_prompts", "answer_photo"].includes(event.type)) continue;
       if (TERMINAL_EVENT_TYPES.has(event.type)) turn.ended = true;
       options.onEvent(event);
     }

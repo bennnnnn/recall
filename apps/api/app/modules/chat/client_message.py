@@ -18,6 +18,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import secrets
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -29,6 +31,7 @@ from app.core.background_tasks import create_background_task
 from app.core.redis_lock import refresh_lock, release_lock
 from app.exceptions import RedisUnavailableError
 from app.modules.chat.turn_outcome import TurnOutcome
+from app.modules.conversation.service import answering_saved_message
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +56,7 @@ class ClientMessageClaim:
     redis: Redis | None = None
     key: str | None = None
     token: str = ""
+    identity: tuple[UUID, UUID, UUID] | None = None
 
     async def settle(self, outcome: TurnOutcome) -> None:
         """Keep the name for a day when the turn saved its message or a reply; else free it.
@@ -84,10 +88,28 @@ class ClientMessageClaim:
 
         create_background_task(settle_when_done(), name="client_message_settle")
 
+    async def _mark_failed_save(self, redis: Redis, key: str, task: asyncio.Task[None]) -> None:
+        await asyncio.wait({task})
+        if task.cancelled() or task.exception():
+            try:
+                await redis.set(f"{key}:ended", self.token, ex=CLAIM_SAVED_TTL_SECONDS)
+            except Exception:
+                logger.warning("Could not mark failed message save", exc_info=True)
+
     async def _settle(self, redis: Redis, key: str, outcome: TurnOutcome) -> None:
         try:
             if outcome.user_message_saved or outcome.message_id is not None:
-                await refresh_lock(redis, key, self.token, CLAIM_SAVED_TTL_SECONDS)
+                held = await refresh_lock(redis, key, self.token, CLAIM_SAVED_TTL_SECONDS)
+                if held:
+                    task = outcome.save_task
+                    if task is not None and not task.done():
+                        create_background_task(
+                            self._mark_failed_save(redis, key, task), name="client_message_save"
+                        )
+                    elif outcome.message_id is None or (
+                        task and (task.cancelled() or task.exception())
+                    ):
+                        await redis.set(f"{key}:ended", self.token, ex=CLAIM_SAVED_TTL_SECONDS)
             else:
                 await release_lock(redis, key, self.token)
         except Exception:
@@ -114,7 +136,9 @@ async def claim_client_message(
     if client_message_id is None:
         return UNNAMED
     key = claim_key(user_id, chat_id, client_message_id)
-    claim = ClientMessageClaim(redis, key, secrets.token_hex(16))
+    claim = ClientMessageClaim(
+        redis, key, secrets.token_hex(16), (user_id, chat_id, client_message_id)
+    )
     setting = asyncio.ensure_future(
         redis.set(key, claim.token, nx=True, ex=CLAIM_RUNNING_TTL_SECONDS)
     )
@@ -128,3 +152,22 @@ async def claim_client_message(
         claim.settle_after(None, TurnOutcome())
         raise RedisUnavailableError() from exc
     return claim if claimed else None
+
+
+@asynccontextmanager
+async def regenerating_missing_reply(
+    redis: Redis, identity: tuple[UUID, UUID, UUID], outcome: TurnOutcome
+) -> AsyncIterator[None]:
+    """Under the chat prepare lock, supersede the failed claim for this saved question."""
+    key = claim_key(*identity)
+    claim = ClientMessageClaim(redis, key, secrets.token_hex(16), identity)
+    try:
+        await redis.set(key, claim.token, ex=CLAIM_RUNNING_TTL_SECONDS)
+    except (RedisError, OSError) as exc:
+        raise RedisUnavailableError() from exc
+    outcome.mark_user_message_saved()
+    try:
+        with answering_saved_message(identity):
+            yield
+    finally:
+        await claim.settle(outcome)

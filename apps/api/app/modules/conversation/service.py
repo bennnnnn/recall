@@ -7,7 +7,9 @@ transaction (CLAUDE.md, "Transaction ownership").
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import Context, copy_context
 from datetime import datetime
 from uuid import UUID
 
@@ -17,6 +19,27 @@ from app.models.orm import Chat, Message
 from app.modules.conversation import chats_repository as _chats
 from app.modules.conversation import messages_repository as _messages
 from app.modules.conversation.pins import MAX_PINNED_CHATS as MAX_PINNED_CHATS
+
+
+def producer_context(identity: tuple[UUID, UUID, UUID] | None) -> Context:
+    """Only the task producing this turn and its children may write rows under its ID."""
+    context = copy_context()
+    context.run(_messages.turn_identity.set, identity)
+    return context
+
+
+@contextmanager
+def answering_saved_message(identity: tuple[UUID, UUID, UUID]) -> Iterator[None]:
+    """A missing reply and any child save task belong to the existing user row."""
+    token = _messages.turn_identity.set(identity)
+    try:
+        yield
+    finally:
+        _messages.turn_identity.reset(token)
+
+
+def current_turn_identity() -> tuple[UUID, UUID, UUID] | None:
+    return _messages.turn_identity.get()
 
 
 async def create_chat(session: AsyncSession, *, user_id: UUID, model: str) -> Chat:

@@ -15,7 +15,6 @@ import {
 import { useSavedComposerDrafts } from "@/features/chat/hooks/useSavedComposerDrafts";
 import { subscribeComposerDraftReset } from "@/features/chat/model/composerDraftReset";
 import { isSendEcho, type ClearedText } from "@/features/chat/model/composerSendEcho";
-import type { WaitingWords } from "@/features/chat/hooks/useSavedComposerDrafts";
 import {
   COMPOSER_NEW_THREAD_KEY,
   adoptNewComposerThread,
@@ -25,7 +24,7 @@ import {
 } from "@/features/chat/model/composerThreadDraft";
 import { useLatestRef } from "@/lib/latestRef";
 
-type ComposerDraftApi = {
+type ComposerDraftApi = Pick<ReturnType<typeof useSavedComposerDrafts>, "remember" | "release" | "restored"> & {
   setInput: Dispatch<SetStateAction<string>>;
   /** What the user typed; a cleared message autocorrect gives back is dropped. */
   typeInput: (text: string) => void;
@@ -36,9 +35,6 @@ type ComposerDraftApi = {
   adoptComposerThread: (nextKey: string) => void;
   /** `join`: newer text in the slot keeps the failed words too (`stashFailedSendDraft`). */
   stashFailedDraftForThread: (key: string, failedText: string, join?: boolean) => void;
-  /** Words that left the composer to wait for the connection (`useOfflineRetry`), or none once
-   * they go: kept in their thread's draft on disk meanwhile, so the app closing never loses them. */
-  holdWaitingWords: (words: WaitingWords | null) => void;
   resetForNewSession: () => void;
   getThreadKey: () => string;
   /** This account's saved drafts are read: a draft from the last run is in its thread. */
@@ -71,7 +67,7 @@ export function ComposerDraftProvider({ children }: { children: ReactNode }) {
     setRevision((value) => value + 1);
   }, [setInputState]);
   // On disk too: the phone closing the app in the background took every draft with it.
-  const { saveSoon: saveDraftsSoon, noteEdited, loaded: draftsLoaded, holdWaitingWords } = useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, restoreOpenDraft });
+  const { saveSoon: saveDraftsSoon, noteEdited, loaded: draftsLoaded, remember, release, restored } = useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, restoreOpenDraft });
   useEffect(() => saveDraftsSoon(input === ""), [input, revision, saveDraftsSoon]);
   const typeInput = useCallback(
     (text: string) => {
@@ -96,14 +92,13 @@ export function ComposerDraftProvider({ children }: { children: ReactNode }) {
 
   const resetForNewSession = useCallback(() => {
     clearAllComposerDrafts(draftsRef.current);
-    holdWaitingWords(null, { save: false });
     threadKeyRef.current = COMPOSER_NEW_THREAD_KEY;
     // switchThread may run in the same tick (useChatSend on session change).
     // setInput("") does not update this ref until the next render.
     inputRef.current = "";
     setInputState("");
     setRevision((value) => value + 1);
-  }, [inputRef, setInputState, holdWaitingWords]);
+  }, [inputRef, setInputState]);
 
   useEffect(() => subscribeComposerDraftReset(resetForNewSession), [resetForNewSession]);
 
@@ -138,12 +133,12 @@ export function ComposerDraftProvider({ children }: { children: ReactNode }) {
         noteEdited(key);
         saveDraftsSoon();
       },
-      holdWaitingWords,
+      remember, release, restored,
       resetForNewSession,
       getThreadKey: () => threadKeyRef.current,
       draftsLoaded,
     }),
-    [resetForNewSession, inputRef, setInputState, setOpenInput, typeInput, noteFieldFocused, saveDraftsSoon, noteEdited, draftsLoaded, holdWaitingWords],
+    [resetForNewSession, inputRef, setInputState, setOpenInput, typeInput, noteFieldFocused, saveDraftsSoon, noteEdited, draftsLoaded, remember, release, restored],
   );
   const value = useMemo<ComposerDraftValue>(() => ({ input, revision }), [input, revision]);
   const hasContent = input.length > 0;

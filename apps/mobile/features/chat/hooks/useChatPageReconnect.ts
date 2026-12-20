@@ -1,3 +1,5 @@
+import { useCallback, useEffect, useRef } from "react";
+import { useFocusEffect } from "expo-router";
 import { isDrawerOpenGlobal } from "@/features/chat/drawer/drawer";
 import { chatPageReadAt } from "@/features/chat/model/pageReads";
 import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
@@ -18,7 +20,16 @@ type Options = {
  * back, before the check saw it) is that read: the page is not read again.
  */
 export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
+  const pending = useRef<string | null>(null);
+  useFocusEffect(useCallback(() => () => { if (pending.current === chatId) pending.current = null; }, [chatId]));
+  useEffect(() => {
+    if (!chatId || pending.current !== chatId || busy() || isDrawerOpenGlobal()) return;
+    pending.current = null;
+    void refetch(chatId, () => false);
+  });
   useReconnectRefresh(() => {
-    if (chatId && !busy()) void refetch(chatId, () => false);
+    if (!chatId) return;
+    if (busy()) pending.current = chatId;
+    else void refetch(chatId, () => false);
   }, { onScreen: () => !isDrawerOpenGlobal(), readAt: () => (chatId ? chatPageReadAt(chatId) : undefined) });
 }

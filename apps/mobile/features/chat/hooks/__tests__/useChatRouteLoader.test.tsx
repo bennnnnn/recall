@@ -1,3 +1,4 @@
+import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 import React, { memo, useLayoutEffect, useState } from "react";
 import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import { AppState, Text } from "react-native";
@@ -34,6 +35,7 @@ let mockRevision = 0;
 let mockChatChange: ((id: string, patch: Record<string, unknown> | null) => void) | undefined;
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/features/chat/drawer/drawer", () => ({
+  isDrawerOpenGlobal: () => false,
   getChatMutationRevision: () => mockRevision,
   subscribeChatChanges: (fn: typeof mockChatChange) => { mockChatChange = fn; return () => { mockChatChange = undefined; }; },
   removeChatGlobal: jest.fn(),
@@ -44,7 +46,7 @@ jest.mock("@/lib/api/client", () => ({
 }));
 
 jest.mock("expo-router", () => ({
-  useFocusEffect: () => undefined,
+  useFocusEffect: (effect: () => void) => jest.requireActual("react").useEffect(effect, [effect]),
   useRouter: () => ({}),
 }));
 jest.mock("@/lib/api", () => ({
@@ -632,6 +634,61 @@ function ListProbe({ routeId }: { routeId: string }) {
 }
 
 describe("opening a chat", () => {
+  it("fills the missing middle before joining a disjoint foreground page", async () => {
+    const rows = Array.from({ length: 200 }, (_, i) => message(uuid(i + 1), String(i)));
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    await act(async () => { setThread(rows.slice(0, 120)); });
+    (api.listMessages as jest.Mock).mockClear()
+      .mockResolvedValueOnce({ messages: rows.slice(160), has_more: true })
+      .mockResolvedValueOnce({ messages: rows.slice(120, 160), has_more: true })
+      .mockResolvedValueOnce({ messages: rows.slice(80, 120), has_more: true });
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        for (const listener of appStateHandlers) listener("background");
+        await jest.advanceTimersByTimeAsync(60_000);
+        for (const listener of appStateHandlers) listener("active");
+        await jest.advanceTimersByTimeAsync(30_000);
+      });
+      expect(visibleMessages.map((m) => m.id)).toEqual(rows.map((m) => m.id));
+      expect((api.listMessages as jest.Mock).mock.calls.slice(1).map((call) => call[2].before)).toEqual([uuid(161), uuid(121)]);
+    } finally {
+      jest.useRealTimers();
+      await view.unmount();
+    }
+  });
+
+  it.each([true, false])("merges a single deferred refresh on return and reconnect, streaming=%s", async (busy) => {
+    const rows = Array.from({ length: 120 }, (_, i) => i % 2 ? message(uuid(i + 1), "A") : userRow(uuid(i + 1), "Q"));
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    await act(async () => { setThread(rows); });
+    await view.rerender(<RouteProbe routeId="chat-a" streaming={busy} />);
+    const latest = [...rows.slice(-40, -1), message(uuid(120), "Updated")];
+    (api.listMessages as jest.Mock).mockClear().mockResolvedValue({ messages: latest, has_more: true });
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        for (const listener of appStateHandlers) listener("background");
+        await jest.advanceTimersByTimeAsync(60_000);
+        reportDisconnected();
+        for (const listener of appStateHandlers) listener("active");
+        reportReconnected();
+        await jest.advanceTimersByTimeAsync(11_000);
+      });
+      if (busy) expect(api.listMessages).not.toHaveBeenCalled();
+      await view.rerender(<RouteProbe routeId="chat-a" />);
+      await act(async () => { await jest.advanceTimersByTimeAsync(30_000); });
+      expect(visibleMessages).toHaveLength(120);
+      expect(visibleMessages[25]).toBe(rows[25]);
+      expect(visibleMessages[119].content).toBe("Updated");
+      expect(api.listMessages).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   const hello = userRow(uuid(1), "Hello");
   const answer = message(uuid(2), "Hi there");
   const sent = userRow("local-9", "Next question");
@@ -836,6 +893,32 @@ describe("opening a chat", () => {
       expect(api.listMessages).toHaveBeenCalledTimes(2);
       expect(visibleMessages.map((m) => m.id)).toEqual([uuid(1), uuid(2), uuid(3), uuid(4)]);
       expect(peekCachedChatPage("chat-a")?.messages.map((m) => m.id)).toEqual([uuid(1), uuid(2), uuid(3), uuid(4)]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("replaces the cancelled recovery read when the access token rotates", async () => {
+    jest.useFakeTimers();
+    try {
+      const page = deferred<Page>();
+      const first = deferred<Page>();
+      const view = await sendPastTheCap(page.promise);
+      await act(async () => { page.resolve({ messages: [hello, answer], has_more: false }); });
+      const reply = message(uuid(4), "Recovered");
+      (api.listMessages as jest.Mock).mockReturnValueOnce(first.promise)
+        .mockResolvedValueOnce({ messages: [hello, answer, reply], has_more: false });
+      await act(async () => {
+        setThread([hello, answer]);
+        view.rerender(<RouteProbe routeId="chat-a" />);
+      });
+      await settle();
+      expect(api.listMessages).toHaveBeenCalledTimes(2);
+      await view.rerender(<RouteProbe routeId="chat-a" token="refreshed" />);
+      await settle();
+      await act(async () => { first.resolve({ messages: [hello, answer], has_more: false }); });
+      expect(visibleMessages.at(-1)?.id).toBe(reply.id);
+      expect(api.listMessages).toHaveBeenCalledTimes(3);
     } finally {
       jest.useRealTimers();
     }

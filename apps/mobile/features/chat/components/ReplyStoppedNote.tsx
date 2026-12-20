@@ -20,6 +20,8 @@ type Props = {
 
 /** The line under a reply that did not finish: which way it ended. */
 function stoppedNoteKey(message: Message): string {
+  if (message.pendingSaveId) return "chat.status.recovering";
+  if (message.saveUnconfirmed) return "chat.save_unconfirmed";
   if (message.replyNotSaved) return "chat.reply_not_saved";
   return message.completion === "interrupted" ? "chat.reply_cut_off" : "chat.generation_stopped";
 }
@@ -37,7 +39,7 @@ export function ReplyStoppedNote({ message, latest = false, after = null }: Prop
   const s = useMemo(() => makeStyles(theme), [theme]);
   const actions = useClarifyActions();
   const [sent, setSent] = useState(false);
-  if (!message.generationStopped && !message.completion && !message.replyNotSaved) return null;
+  if (!message.generationStopped && !message.completion && !message.replyNotSaved && !message.pendingSaveId && !message.saveUnconfirmed) return null;
   const offer =
     message.completion === "interrupted" && latest && after == null && actions != null && !sent;
 

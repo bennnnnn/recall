@@ -21,6 +21,12 @@ from app.modules.conversation import messages_repository as _messages
 from app.modules.conversation.pins import MAX_PINNED_CHATS
 
 
+async def client_messages(
+    session: AsyncSession, user_id: UUID, chat_id: UUID, client_id: UUID
+) -> list[Message]:
+    return await _messages.by_client_id(session, user_id, chat_id, client_id)
+
+
 async def get_chat(session: AsyncSession, chat_id: UUID, user_id: UUID) -> Chat | None:
     """The user's chat, or None when it is not theirs or is gone."""
     return await _chats.get_by_id(session, chat_id, user_id)

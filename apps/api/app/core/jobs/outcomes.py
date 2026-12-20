@@ -35,7 +35,9 @@ async def retry_later(
         logger.exception(
             "Job failed after %s attempts id=%s type=%s", attempt, entry_id, fields.get("type")
         )
-        await _move_to_dlq(redis, entry_id, fields, traceback.format_exc(limit=8))
+        # The innermost frames: where the job failed, not the worker's own callers (a
+        # positive limit keeps the outermost, review of #3148).
+        await _move_to_dlq(redis, entry_id, fields, traceback.format_exc(limit=-8))
         return
     logger.warning(
         "Job failed attempt=%s/%s id=%s type=%s; retrying later",

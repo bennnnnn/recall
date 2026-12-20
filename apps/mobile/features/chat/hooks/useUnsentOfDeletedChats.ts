@@ -28,5 +28,8 @@ export function useUnsentOfDeletedChats(turn: RefObject<ChatTurnState>, step: (e
     // In the order they were sent, whichever chat: the newest file is the one kept.
     unsent.sort((a, b) => (a.sentAt ?? 0) - (b.sentAt ?? 0));
     if (unsent.length > 0) giveBackToNewChat(unsent, composer.current);
+    for (const item of unsent) {
+      if (item.options.offlineId) composer.current?.release(item.options.offlineId, true);
+    }
   }), [turn, step, composer]);
 }
