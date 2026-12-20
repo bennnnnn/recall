@@ -6,6 +6,7 @@ import { useClearAllMemories } from "@/features/memory/hooks/useClearAllMemories
 import { api } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
+import { registerConnectionCheck } from "@/lib/network/connectionLine";
 
 const mockFeedback = { success: jest.fn(), warning: jest.fn(), error: jest.fn() };
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => mockFeedback }));
@@ -47,4 +48,18 @@ it.each([
   const { result } = await renderHook(() => useClearAllMemories(isCurrentView));
   await act(async () => { expect(await result.current.clearAll()).toBe(false); });
   expect(reportRecoverableError).toHaveBeenCalledWith(mockFeedback, key);
+});
+
+it("says Clear all got no answer offline, its button free before the check ends (review of #3145)", async () => {
+  let found!: (status: "no_internet") => void;
+  const unregister = registerConnectionCheck(() => new Promise((resolve) => { found = resolve; }));
+  (api.clearMemories as jest.Mock).mockRejectedValue(new TypeError("Network request failed"));
+  const { result } = await renderHook(() => useClearAllMemories(isCurrentView));
+  let clearing!: Promise<boolean>;
+  await act(async () => { clearing = result.current.clearAll(); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+  expect(result.current.busy).toBe(false);
+  expect(reportRecoverableError).not.toHaveBeenCalled();
+  await act(async () => { found("no_internet"); await clearing; });
+  expect(reportRecoverableError).toHaveBeenCalledWith(mockFeedback, "common.offline_try_again");
+  unregister();
 });

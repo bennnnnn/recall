@@ -24,6 +24,7 @@ from app.services.spoken.sentences import SentenceSplitter
 from app.services.spoken.spoken_reply import spoken
 from app.services.stem.latex_markup import without_markup
 from app.services.text.attachment_refs import without_attachment_refs
+from app.services.text.inline_maths import maths_spans
 from app.services.text.md_fence_scan import line_fences
 
 _CHUNK = 400
@@ -37,15 +38,12 @@ _READ_AT_MOST = 4_000
 _HEADING = re.compile(r"^[ \t]*#{1,6}[ \t]")
 _RULE = re.compile(r"^[ \t]*(?:-{3,}|\*{3,}|_{3,}|={3,})[ \t]*$")
 _UNDERLINE = re.compile(r"^[ \t]*(?:=+|-{3,})[ \t]*$")
-# Maths in dollars, unwrapped before its LaTeX is written plainly, by pandoc's rule: no
-# space just inside either dollar and no digit just after the closing one ("Let $x$ be…",
-# "$2x + 3$", "$(2, -3)$", "$\\frac{1}{2}$"). "$5 and $10" (a space before the second dollar)
-# and "$5-$10" (a digit after it) stay money. A "$$" span is display maths only when it holds
-# a LaTeX mark: "($$) or ($$$)" is a price range.
-_DOLLAR_MATHS = re.compile(
-    r"\$\$([^$]*[\\^_{}=][^$]*)\$\$"
-    r"|(?<![\w$\\])\$([^$\s](?:[^$\n]*[^$\s\\])?)\$(?![\d$])"
-)
+# Display maths in "$$", unwrapped before its LaTeX is written plainly, only when it holds a
+# LaTeX mark: "($$) or ($$$)" is a price range. Inline maths is each span the phone draws as
+# maths (``inline_maths.maths_spans``: "$5 and $10" and "$5 per kg$" stay as written).
+_DISPLAY_MATHS = re.compile(r"\$\$([^$]*[\\^_{}=][^$]*)\$\$")
+# A sub- or superscript in braces, written as typed: "x^{2}" is "x^2", "x_{n+1}" "x_(n+1)".
+_BRACED_SCRIPT = re.compile(r"([\^_])\{([^{}]*)\}")
 # Held out of ``spoken``'s reach in private-use characters, put back at the end: a dollar
 # sign that is no maths, and each inline code span's words (``_CODE_BASE`` + its index).
 _DOLLAR = "\ue000"
@@ -63,9 +61,13 @@ _LINE_MARK = re.compile(r"^\s*(?:[-*+•]\s+|>\s?)")
 # An emphasis mark whose pair falls past the opening's end: "**Yes, you can," cut before
 # "**". Only one opening a word: "2**3" and "my__notes" are code and names.
 _LEFT_EMPHASIS = re.compile(r"(?<![\w*_])(?:\*\*|__)(?=\S)")
-# A LaTeX command no reader writes as a sign ("\int", "\sum", "\vec"): a sentence holding
-# one would show its source, so the opening ends before it (code spans are held apart).
-_LATEX_COMMAND = re.compile(r"\\[A-Za-z]+")
+# LaTeX no reader writes as a sign: a command ("\\int", "\\sum", "\\vec"), a braced script
+# left over or an escaped brace ("\\{1, 2\\}"), as ``latex_check`` counts LaTeX in prose. A
+# sentence holding one would show its source, so the opening ends before it (code spans are
+# held apart).
+_LATEX_SOURCE = re.compile(r"\\[A-Za-z]+|[\^_]\{|\\[{}]")
+# A piece that ends a sentence: the opening never stops on half of one ("To find the area,").
+_SENTENCE_END = re.compile("[.!?\u2026][\"'\u201d\u2019)\\]*]*$")
 
 
 def _without_titles(text: str) -> str:
@@ -93,8 +95,22 @@ def _without_titles(text: str) -> str:
     return "\n".join(kept)
 
 
-def _unwrapped(match: re.Match[str]) -> str:
-    return match.group(1) if match.group(1) is not None else match.group(2)
+def _maths_unwrapped(line: str) -> str:
+    """``line`` with each inline maths span the phone draws in place of its dollars."""
+    out: list[str] = []
+    at = 0
+    for start, end in maths_spans(line):
+        out.append(line[at:start] + line[start + 1 : end - 1])
+        at = end
+    return "".join(out) + line[at:]
+
+
+def _scripts_plain(maths: str) -> str:
+    def plain(match: re.Match[str]) -> str:
+        mark, body = match.groups()
+        return f"{mark}{body}" if len(body) == 1 or body.isalnum() else f"{mark}({body})"
+
+    return _BRACED_SCRIPT.sub(plain, maths)
 
 
 def _held_code(text: str, held: list[str]) -> str:
@@ -126,7 +142,9 @@ def _plain_head(text: str, held: list[str]) -> str:
     head = _HELD.sub("", text[:_READ_AT_MOST])
     head = _held_code(without_attachment_refs(head).replace("\\$", _DOLLAR), held)
     head = _BARE_URL.sub(r"\1", _MARKDOWN_LINK.sub(r"\1", _without_titles(head)))
-    return without_markup(_DOLLAR_MATHS.sub(_unwrapped, head)).replace("$", _DOLLAR)
+    lines = _DISPLAY_MATHS.sub(r"\1", head).split("\n")
+    head = "\n".join(_maths_unwrapped(line) for line in lines)
+    return _scripts_plain(without_markup(head)).replace("$", _DOLLAR)
 
 
 def reply_opening(text: str, *, min_chars: int) -> str:
@@ -149,8 +167,9 @@ def reply_opening(text: str, *, min_chars: int) -> str:
             # still one pair ("**Yes, you can bring it, but in your carry-on.**").
             raw = f"{raw} {_LINE_MARK.sub('', piece.strip())}".strip()
             plain = _LEFT_EMPHASIS.sub("", spoken(raw, None))
-            if _LATEX_COMMAND.search(plain):
-                return opening
+            # Checked before ``spoken`` too: it drops the commands inside a card's "\(…\)".
+            if _LATEX_SOURCE.search(raw) or _LATEX_SOURCE.search(plain):
+                return opening if _SENTENCE_END.search(opening) else ""
             opening = _restored(plain, held).strip()
             if len(opening) >= min_chars:
                 return opening

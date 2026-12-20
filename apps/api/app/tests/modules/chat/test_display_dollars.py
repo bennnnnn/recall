@@ -20,9 +20,9 @@ from app.modules.chat.display_dollars import (
 )
 from app.modules.chat.inline_boundaries import repair_inline_token_boundaries
 from app.modules.chat.markdown_regions import display_math_lines
-from app.modules.chat.math_padding import maths_pair_end
 from app.modules.chat.notation_spans import code_notation
 from app.modules.chat.worked.calculation_layout import layout_calculations
+from app.services.text.inline_maths import maths_pair_end
 from app.tests.behavior.latex_check import _maths_and_prose
 
 FIXTURE = Path(__file__).resolve().parents[6] / "docs" / "fixtures" / "display_math_cases.json"

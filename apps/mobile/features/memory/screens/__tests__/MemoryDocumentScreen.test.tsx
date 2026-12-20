@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
+import { registerConnectionCheck } from "@/lib/network/connectionLine";
 
 import MemoryDocumentScreen from "@/features/memory/screens/MemoryDocumentScreen";
 import type { MemoryDocument } from "@/features/memory/types";
@@ -150,6 +151,37 @@ describe("MemoryDocumentScreen", () => {
     expect(mockRouter.back).toHaveBeenCalled();
     // One destructive haptic once it is gone, as every delete plays.
     expect(mockDestructive).toHaveBeenCalledTimes(1);
+  });
+
+  describe("found offline (review of #3145)", () => {
+    let unregister: () => void = () => undefined;
+    afterEach(() => unregister());
+
+    it("says a page delete that got no answer is offline", async () => {
+      unregister = registerConnectionCheck(async () => "no_internet");
+      mockDeleteDocument.mockResolvedValue({ ok: false, failure: "unreachable" });
+      const ui = await render(<MemoryDocumentScreen />);
+      await fireEvent.press(ui.getByTestId("memory-document-delete"));
+      await flush();
+      expect(mockFeedback.error).toHaveBeenCalledWith("common.offline_try_again");
+    });
+
+    it("says a save that got no answer is offline, its buttons free before the check ends", async () => {
+      let found!: (status: "no_internet") => void;
+      unregister = registerConnectionCheck(() => new Promise((resolve) => { found = resolve; }));
+      mockEditFact.mockResolvedValue({ ok: false, failure: "unreachable" });
+      const ui = await render(<MemoryDocumentScreen />);
+      await fireEvent.press(ui.getByTestId("memory-edit"));
+      await fireEvent.changeText(ui.getByTestId("memory-field-f1"), "Builds Recall");
+      await act(async () => {
+        fireEvent.press(ui.getByTestId("memory-edit-save"));
+        await flush();
+      });
+      expect(ui.getByTestId("memory-edit-cancel").props.accessibilityState?.disabled).not.toBe(true);
+      expect(mockFeedback.error).not.toHaveBeenCalled();
+      await act(async () => { found("no_internet"); await flush(); });
+      expect(mockFeedback.error).toHaveBeenCalledWith("common.offline_try_again");
+    });
   });
 
   it("keeps the page when delete is cancelled", async () => {

@@ -11,12 +11,6 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.display_dollars import display_dollar_pair_end
-from app.modules.chat.inline_code import (
-    code_span_opens_within,
-    escaped_at,
-    is_bare_number,
-    read_inline_code_span,
-)
 from app.modules.chat.markdown_regions import (
     display_math_lines,
     leave_prose_line,
@@ -33,6 +27,12 @@ from app.modules.chat.worked.calculation_layout_tail import (
     keep_hard_break,
     list_prefix,
     reads_as_prose,
+)
+from app.services.text.inline_code import (
+    code_span_opens_within,
+    escaped_at,
+    is_bare_number,
+    read_inline_code_span,
 )
 from app.services.text.md_fence_scan import read_fence_marker
 

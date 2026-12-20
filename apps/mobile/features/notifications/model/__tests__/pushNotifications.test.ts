@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import {
   requestNotificationPermission,
   resetNotificationAskForTest,
+  mayPromptUnasked,
   attachPushForegroundSync,
   clearPushSyncRecord,
   ensureNotificationPermission,
@@ -219,6 +220,24 @@ describe("push gating on user.push_notifications_enabled", () => {
     expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
     (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "granted" });
     await expect(requestNotificationPermission()).resolves.toBe("granted"); // on in Settings since
+  });
+
+  it.each([
+    // iOS: refused for good, so the switch offers Settings ("blocked").
+    [{ status: "denied", canAskAgain: false }, "blocked", 1],
+    // Android 13+: still askable, so the switch the user turned on shows the prompt again.
+    [{ status: "undetermined", canAskAgain: true }, "granted", 2],
+  ])("after a no, the switch the user turns on still asks (%o)", async (after, answer, prompts) => {
+    (Notifications.getPermissionsAsync as jest.Mock)
+      .mockResolvedValueOnce({ status: "undetermined", canAskAgain: true })
+      .mockResolvedValue(after);
+    (Notifications.requestPermissionsAsync as jest.Mock)
+      .mockResolvedValueOnce({ status: "denied" })
+      .mockResolvedValueOnce({ status: "granted" });
+    await expect(requestNotificationPermission()).resolves.toBe("declined"); // a reminder's save
+    expect(mayPromptUnasked()).toBe(false);
+    await expect(requestNotificationPermission({ userAsked: true })).resolves.toBe(answer);
+    expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(prompts);
   });
 
   it("asks with the phone's own prompt and nothing of Recall's before it", async () => {

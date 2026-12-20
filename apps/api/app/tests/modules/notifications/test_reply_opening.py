@@ -132,6 +132,32 @@ def test_the_opening_is_plain_words(reply, opening):
         ("The integral is $\\int_0^1 x^2\\,dx = \\frac{1}{3}$, by the power rule.", ""),
         ("Good question. The sum is $\\sum_{k=1}^n k$.", "Good question."),
         ("Take $\\vec{v}$ along the slope.", ""),
+        # A card's line, which the splitter wraps in "\(…\)" and ``spoken`` empties of its
+        # commands ("x^2 dx = x^3/3 + C" is false maths), ends the opening too.
+        (
+            "Good question.\n\n```answer\n\\int x^2\\,dx = \\frac{x^3}{3} + C\n```\n\nThat is it.",
+            "Good question.",
+        ),
+        ("$$\\int x^2\\,dx = \\frac{x^3}{3} + C$$\n\nThat is the answer.", ""),
+        # An escaped brace or a script left in braces is LaTeX source too.
+        ("Good question. So $x = \\{1, 2\\}$ holds.", "Good question."),
+        ("Good question. Then $e^{x^{2}}$ grows fast.", "Good question."),
+        # A sentence cut at a clause before the LaTeX is no opening (review of #3145).
+        (
+            "To find the area under this curve, we evaluate $\\int_0^1 x^2\\,dx$ and get one third.",
+            "",
+        ),
+        ("Integrate:\n\n\\[\\int x^2\\,dx = \\frac{x^3}{3} + C\\]\n\nDone.", ""),
+        # A braced script is written as typed (review of #3145).
+        (
+            "The answer is $x^{2} + 1$, which you get by squaring.",
+            "The answer is x^2 + 1, which you get by squaring.",
+        ),
+        ("We need $x_{1}$ and $x_{n+1}$ here.", "We need x_1 and x_(n+1) here."),
+        # Prose between two dollars is text on the phone, and in the push
+        # (``inline_maths.maths_spans``, the phone's pairing).
+        ("The price is $5 per kg$ today.", "The price is $5 per kg$ today."),
+        ("Type $hello world$ to start the game now.", "Type $hello world$ to start the game now."),
         ("Paths like `C:\\Users\\me` are code.", "Paths like C:\\Users\\me are code."),
     ],
 )

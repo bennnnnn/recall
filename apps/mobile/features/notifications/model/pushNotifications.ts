@@ -54,9 +54,10 @@ async function notificationPermissionState(): Promise<"granted" | "denied" | "as
  */
 type NotificationAsk = "granted" | "declined" | "blocked";
 let nativeRequest: Promise<NotificationAsk> | null = null;
-// A no on the phone's prompt is an answer: no caller (a reminder's save, a trial reminder,
-// the Notifications switch) shows the prompt again until the next launch. Android 13+ would
-// show it again, and a second no there is for good; iOS would follow it with Settings.
+// A no on the phone's prompt is an answer: nothing the user did not ask for (a reminder's
+// save, a trial reminder) shows the prompt again until the next launch. Android 13+ would
+// show it again, and a second no there is for good; iOS would follow it with Settings. The
+// Notifications switch, turned on, is the user asking: it may prompt, or offer Settings.
 let declinedThisLaunch = false;
 
 /**
@@ -64,7 +65,12 @@ let declinedThisLaunch = false;
  * (saving a reminder with a time, a trial reminder, the Notifications switch): no dialog of
  * Recall's comes first (owner, 2026-12-19). Concurrent callers share one prompt.
  */
-export function requestNotificationPermission(): Promise<NotificationAsk> {
+export async function requestNotificationPermission(
+  { userAsked = false }: { userAsked?: boolean } = {},
+): Promise<NotificationAsk> {
+  if (!userAsked && declinedThisLaunch && (await notificationPermissionState()) !== "granted") {
+    return "declined";
+  }
   if (!nativeRequest) {
     nativeRequest = requestOnce().finally(() => { nativeRequest = null; });
   }
@@ -75,7 +81,6 @@ async function requestOnce(): Promise<NotificationAsk> {
   await ensureReminderChannel();
   const state = await notificationPermissionState();
   if (state === "granted") return "granted";
-  if (declinedThisLaunch) return "declined";
   if (state === "denied") return "blocked";
   const { status } = await Notifications.requestPermissionsAsync();
   trackProductEvent("push_permission", {
@@ -83,6 +88,12 @@ async function requestOnce(): Promise<NotificationAsk> {
   });
   declinedThisLaunch = status !== "granted";
   return status === "granted" ? "granted" : "declined";
+}
+
+/** Whether an ask the user did not make may still show the phone's prompt this launch: false
+ * after a no (the trial reminder is then not promised: nothing would ask). */
+export function mayPromptUnasked(): boolean {
+  return !declinedThisLaunch;
 }
 
 /** For tests: a new launch, whose prompt may be shown again. */

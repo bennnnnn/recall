@@ -105,7 +105,7 @@ export function usePushNotificationToggle({
         return;
       }
 
-      const answer = await requestNotificationPermission();
+      const answer = await requestNotificationPermission({ userAsked: true });
       if (!sameAccount()) return;
       if (answer !== "granted") {
         setDenied(answer === "blocked");

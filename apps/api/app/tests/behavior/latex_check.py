@@ -12,7 +12,7 @@ code or a picture's JSON, not TeX a reader sees. A word group's own text
 (``\\text{white\\_{pigment}}``, 2026-11-12) is source on screen. So is a dollar the phone
 pairs with no other: "$9: 12: 15 $ is the $ 3: 4: 5$" read its first dollar as a price's and
 showed the last one, the words between set as maths (2026-11-13). Dollars are paired here as
-the phone pairs them (``chat.math_padding.maths_pair_end``); a price's ("$5") stays a sign.
+the phone pairs them (``services.text.inline_maths.maths_pair_end``); a price's ("$5") stays a sign.
 A word command needs its group (``\\text%`` comments the rest out), and a backslash typed as
 a character (``\\textbackslash``) is one on screen (a chip, 2026-12-01). TeX itself refuses a
 group left open and a second script on one base (``v_A_{vec}``,
@@ -28,11 +28,11 @@ from functools import cache
 from pathlib import Path
 
 from app.modules.chat.display_dollars import display_dollar_pair_end
-from app.modules.chat.inline_code import escaped_at
 from app.modules.chat.markdown_regions import PRICE_TIER
-from app.modules.chat.math_padding import maths_pair_end
 from app.modules.chat.maths_money import MONEY_GROUP
 from app.modules.chat.worked.tex_form import well_formed
+from app.services.text.inline_code import escaped_at
+from app.services.text.inline_maths import maths_pair_end
 
 FIXTURE = Path(__file__).resolve().parents[5] / "docs" / "fixtures" / "latex_commands.json"
 

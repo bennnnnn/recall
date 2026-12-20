@@ -31,7 +31,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal
 
-from app.modules.chat.inline_code import escaped_at, read_inline_code_span
+from app.services.text.inline_code import escaped_at, read_inline_code_span
 
 # The closer a line leaves awaited, or none:
 # - "$$": a block nothing but its closer ends;

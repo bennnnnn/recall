@@ -31,9 +31,9 @@ from __future__ import annotations
 
 import re
 
-from app.modules.chat.inline_code import read_inline_code_span
 from app.modules.chat.markdown_regions import leave_prose_line, rewrite_fenced
-from app.modules.chat.math_padding import maths_span_end
+from app.services.text.inline_code import read_inline_code_span
+from app.services.text.inline_maths import maths_span_end
 from app.services.text.md_fence_scan import FenceMarker, fence_lang, read_fence_marker
 
 _PERCENT = re.compile(r"(?<!\\)%")

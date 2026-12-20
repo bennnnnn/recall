@@ -12,6 +12,7 @@ import { pendingFromLibraryItem } from "@/features/attachments/model/pendingFrom
 import { shareChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
 import { api, type AttachmentListItem } from "@/lib/api";
 import { serverUnreachableError } from "@/lib/api/deadline";
+import { registerConnectionCheck } from "@/lib/network/connectionLine";
 import { SharingUnavailableError } from "@/lib/share/unavailable";
 import { ensureLocale } from "@/lib/i18n";
 import hi from "@/lib/i18n/hi.json";
@@ -90,4 +91,40 @@ it("says to update the app when this build cannot share files, in Hindi", async 
   await render(<Probe />);
   await act(async () => { await library.shareFile(item); });
   expect(mockFeedback.error).toHaveBeenCalledWith(hi["common.share_needs_update"]);
+});
+
+describe("found offline (review of #3145)", () => {
+  let unregister: () => void = () => undefined;
+  afterEach(() => unregister());
+
+  it.each(["a delete", "a share", "an attach"] as const)(
+    "says %s that got no answer is offline, in Hindi",
+    async (action) => {
+      unregister = registerConnectionCheck(async () => "no_internet");
+      const failure = new TypeError("Network request failed");
+      if (action === "a delete") jest.mocked(api.deleteAttachment).mockRejectedValueOnce(failure);
+      else if (action === "a share") jest.mocked(shareChatAttachment).mockRejectedValueOnce(failure);
+      else jest.mocked(pendingFromLibraryItem).mockRejectedValueOnce(failure);
+      await render(<Probe />);
+      await act(async () => {
+        if (action === "a delete") library.confirmDelete(item);
+        else if (action === "a share") await library.shareFile(item);
+        else await library.attachToComposer(item);
+      });
+      await act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+      expect(mockFeedback.error).toHaveBeenCalledWith(hi["common.offline_try_again"]);
+    },
+  );
+
+  it("frees the tile before the connection is checked, which takes seconds", async () => {
+    let found!: (status: "no_internet") => void;
+    unregister = registerConnectionCheck(() => new Promise((resolve) => { found = resolve; }));
+    jest.mocked(pendingFromLibraryItem).mockRejectedValueOnce(new TypeError("Network request failed"));
+    await render(<Probe />);
+    await act(async () => { await library.attachToComposer(item); });
+    expect(library.busyItemId).toBeNull();
+    expect(mockFeedback.error).not.toHaveBeenCalled();
+    await act(async () => { found("no_internet"); for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    expect(mockFeedback.error).toHaveBeenCalledWith(hi["common.offline_try_again"]);
+  });
 });

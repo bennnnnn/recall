@@ -147,8 +147,8 @@ export function useGalleryLibrary(
         if (router.canGoBack()) router.back();
         else router.replace("/");
       } catch (attachError) {
-        const message = await libraryFailureMessage(attachError, "chat.attach_failed", t);
-        if (isCurrent(version)) reportRecoverableError(feedback, message);
+        // Worded after the tile is free: its connection check takes seconds (`noAnswerKey`).
+        void libraryFailureMessage(attachError, "chat.attach_failed", t).then((message) => isCurrent(version) && reportRecoverableError(feedback, message));
       } finally {
         attachingRef.current = false;
         setBusyItemId((current) => (current === item.id ? null : current));

@@ -32,6 +32,7 @@ export function useClearAllMemories(isCurrentView: () => boolean) {
     });
     if (!ok || !isCurrentView()) return false;
     setBusy(true);
+    let failure: unknown;
     try {
       await api.clearMemories(token);
       setMemoriesCache([]);
@@ -39,15 +40,16 @@ export function useClearAllMemories(isCurrentView: () => boolean) {
       notifyDestructive();
       return true;
     } catch (error) {
-      // Busy, over a limit or Recall down says so, as the page's other actions do; it said
-      // "Something went wrong" for each.
-      const failed = await memoryFailureKey(memoryFailure(error), "memory.clear_failed");
-      if (isCurrentView()) reportRecoverableError(feedback, t(failed));
-      return false;
+      failure = error;
     } finally {
       // Always: the page stays mounted across a blur, and a busy left set would block it.
       setBusy(false);
     }
+    // Busy, over a limit or Recall down says so, as the page's other actions do; worded once
+    // the button is free, as its connection check takes seconds (`noAnswerKey`).
+    const failed = await memoryFailureKey(memoryFailure(failure), "memory.clear_failed");
+    if (isCurrentView()) reportRecoverableError(feedback, t(failed));
+    return false;
   }, [token, isCurrentView, busy, t, feedback]);
 
   return { clearAll, busy };
