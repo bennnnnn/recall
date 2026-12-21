@@ -47,7 +47,6 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
     uri: remoteUri,
     fileName: chrome.fileName,
     enabled: visible && Boolean(remoteUri),
-    allPages: true,
   });
   // Each opening, and each file, starts with no losses counted: the viewer stays mounted.
   const recovery = useWebViewRecovery(visible && remoteUri ? remoteUri : "");

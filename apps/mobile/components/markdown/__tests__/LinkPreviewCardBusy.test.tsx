@@ -1,10 +1,13 @@
+import { View } from "react-native";
+import { RichViewportContext } from "@/lib/richViewport";
+import { createListenerSet } from "@/lib/listenerSet";
 import { act, render, screen } from "@testing-library/react-native";
 
 import { LinkPreviewCard, PREVIEW_SETTLE_MS } from "@/components/markdown/LinkPreviewCard";
 import { LinkPreviewTrust } from "@/components/markdown/LinkPreviewTrust";
 import { request } from "@/lib/api/client";
 import { ApiRequestError } from "@/lib/api/errorBody";
-import { clearLinkPreviewCache } from "@/lib/links/preview";
+import { clearLinkPreviewCache, fetchLinkPreview } from "@/lib/links/preview";
 
 jest.mock("@/lib/api/client", () => ({ request: jest.fn() }));
 jest.mock("@/lib/auth/session", () => ({ getToken: jest.fn(async () => "token") }));
@@ -206,4 +209,31 @@ it("shows every card of a twelve-link reply with one request each, never refused
   expect(screen.getAllByText(/^Title of /)).toHaveLength(12);
   expect(fetchPreview).toHaveBeenCalledTimes(12);
   expect(thisMinute).toBe(12);
+});
+
+it("only retries a shared busy request while its card is visible", async () => {
+  const moves = createListenerSet();
+  const measure = jest.spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow")
+    .mockImplementation((...args: unknown[]) =>
+      (args[0] as (x: number, y: number, width: number, height: number) => void)(0, 100, 300, 80));
+  try {
+    serveWithSlots((url) => asked(url) === 1);
+    const links = LINKS.slice(0, 2);
+    await Promise.allSettled(links.map(fetchLinkPreview));
+    await render(<>
+      {links.map((url, i) => (
+        <RichViewportContext.Provider key={url} value={{ subscribe: moves.subscribe, seen: () => null, active: i === 0 }}>
+          {reply([url])}
+        </RichViewportContext.Provider>
+      ))}
+    </>);
+    await act(async () => moves.emit());
+    await wait(0);
+    expect(links.map(asked)).toEqual([1, 1]);
+    await wait(BUSY_MS);
+    expect(links.map(asked)).toEqual([2, 1]);
+    expect(screen.getByText(`Title of ${links[0]}`)).toBeOnTheScreen();
+  } finally {
+    measure.mockRestore();
+  }
 });

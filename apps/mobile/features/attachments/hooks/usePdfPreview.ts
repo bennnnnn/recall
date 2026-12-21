@@ -39,9 +39,8 @@ export function usePdfPreview(options: {
   uri: string | null;
   fileName: string;
   enabled: boolean;
-  allPages: boolean;
 }): PdfPreview {
-  const { uri, fileName, enabled, allPages } = options;
+  const { uri, fileName, enabled } = options;
   const { account, getToken } = useAccountSession();
   const theme = useTheme();
   const [downloaded, setDownloaded] = useState<Downloaded | null>(null);
@@ -85,7 +84,7 @@ export function usePdfPreview(options: {
         const base64 = await readAsStringAsync(downloaded.path, { encoding: EncodingType.Base64 });
         // Closed, or the colours changed, while the file was read: no page is built.
         if (cancelled) return;
-        const html = pageFor(base64, theme, allPages, downloaded.sources);
+        const html = pageFor(base64, theme, downloaded.sources);
         setPage({ uri: downloaded.uri, colorKey, html });
       } catch (error) {
         reportFailure("pdf_preview", error);
@@ -95,7 +94,7 @@ export function usePdfPreview(options: {
     return () => {
       cancelled = true;
     };
-  }, [downloaded, enabled, uri, theme, colorKey, allPages]);
+  }, [downloaded, enabled, uri, theme, colorKey]);
 
   const current = page?.uri === uri ? page : null;
 
@@ -123,9 +122,9 @@ export function usePdfPreview(options: {
   };
 }
 
-function pageFor(base64: string, theme: Theme, allPages: boolean, sources: PdfSources): string | null {
+function pageFor(base64: string, theme: Theme, sources: PdfSources): string | null {
   try {
-    return buildPdfPreviewHtml(base64, theme, allPages, sources);
+    return buildPdfPreviewHtml(base64, theme, sources);
   } catch {
     return null;
   }

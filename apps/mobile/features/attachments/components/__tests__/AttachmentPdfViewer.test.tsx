@@ -108,7 +108,7 @@ it("carries the cached PDF inline in its page, every page", async () => {
   // The bytes come from the cached file, read here, not by the page.
   expect(readAsStringAsync).toHaveBeenCalledWith("file:///cache/att-1-2-doc.pdf", { encoding: "base64" });
   expect(html).toContain('<script type="application/pdf" id="pdf-data">QUJD</script>');
-  expect(html).toContain('"allPages":true');
+  expect(html).toContain("lazyPages(pdf, first)");
   expect(html).not.toContain("att-1-2-doc.pdf");
   // pdf.js rides in the page too, read from its vendored asset.
   expect(readVendorLibraries).toHaveBeenCalledWith(["pdf", "pdfWorker"]);
@@ -314,7 +314,7 @@ it("builds its page once, and keeps no copy of the PDF beside it", async () => {
   // With no copy kept, the new page is built from the file, read again; nothing is downloaded.
   expect(readAsStringAsync).toHaveBeenCalledTimes(2);
   expect(ensureLocalAttachmentFile).toHaveBeenCalledTimes(1);
-  expect(buildPdfPreviewHtml).toHaveBeenLastCalledWith("QUJD", darkTheme, true, expect.anything());
+  expect(buildPdfPreviewHtml).toHaveBeenLastCalledWith("QUJD", darkTheme, expect.anything());
   await waitFor(() => expect(mockWebViewMounts).toBe(2));
   // The one new mount starts on the dark page: the light one never remounts under the new key.
   expect(mockMountedPages[1]).toContain(darkTheme.bg);
@@ -339,7 +339,7 @@ it("goes on downloading through a theme change, and builds the page in the new c
   await act(async () => { finish("file:///cache/att-1-2-doc.pdf"); });
   await view.findByTestId("pdf-webview");
   expect(buildPdfPreviewHtml).toHaveBeenCalledTimes(1);
-  expect(buildPdfPreviewHtml).toHaveBeenLastCalledWith("QUJD", darkTheme, true, expect.anything());
+  expect(buildPdfPreviewHtml).toHaveBeenLastCalledWith("QUJD", darkTheme, expect.anything());
   expect(mockWebViewMounts).toBe(1);
 });
 
