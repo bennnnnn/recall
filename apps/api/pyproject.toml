@@ -36,7 +36,7 @@ dependencies = [
     "openpyxl>=3.1.5,<3.2",
     "python-pptx>=1.0.2,<1.1",
     "defusedxml>=0.7.1,<0.8",
-    "python-multipart>=0.0.20,<0.0.35",
+    "python-multipart>=0.0.20,<0.0.37",
     "pgvector>=0.5.0,<0.6",
     # A release (never a release candidate) and the mpmath it supports: SymPy 1.14
     # requires mpmath<1.4, and allowing 1.4 made the resolver fall back to 1.14.0rc1.
