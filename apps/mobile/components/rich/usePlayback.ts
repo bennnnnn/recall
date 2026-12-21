@@ -3,7 +3,7 @@
  * Play, pause and replay for a figure that walks sampled motion
  * (`SimulationBlock`, `TrajectoryChart`): one UI-thread clock from 0 to 1.
  */
-import { useCallback, useEffect, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { HostInstance } from "react-native";
 import {
   cancelAnimation,
@@ -16,7 +16,9 @@ import {
 } from "react-native-reanimated";
 
 import { useRichBlockPlace } from "@/components/rich/useRichBlockPlace";
+import { useAssistantMessageId } from "@/components/rich/messageScope";
 import {
+  lapsLeftAfterHold,
   playbackStart,
   playedThrough,
   remainingPlaybackDuration,
@@ -30,6 +32,9 @@ import { Motion, useReduceMotionSetting } from "@/lib/theme/motion";
  * mounted, seen or not: under Settings, or scrolled just out of view.
  */
 export const LOOP_LAPS = 3;
+
+/** The id a reply streams under, before it is saved. */
+const STREAMING_ID = "streaming";
 
 type Options = {
   /** One pass, start to end, in ms. */
@@ -71,13 +76,14 @@ type Playback = {
 
 /** Where the clock rests on a new figure, and whether it starts by itself once seen. */
 function restingPlace(
-  { animated, autoplay, restAtEnd = false, resetKey }: Options,
+  { animated, autoplay, restAtEnd = false }: Options,
   reduceMotion: boolean | null,
+  played: boolean,
 ): { start: number; autoplays: boolean } {
   const startsItself = animated && autoplay;
   // A figure played through before (a chat opened again, a row scrolled back into the
   // list) shows its last frame, with Play, instead of playing all over again.
-  if (startsItself && reduceMotion === false && playedThrough(resetKey)) return { start: 1, autoplays: false };
+  if (startsItself && reduceMotion === false && played) return { start: 1, autoplays: false };
   // `null` is "not known yet": starting on a guess and stopping a few frames
   // later is exactly the motion a Reduce Motion user asked not to see.
   if (startsItself && reduceMotion === false) return { start: 0, autoplays: true };
@@ -97,11 +103,22 @@ export function usePlayback(options: Options): Playback {
   const isPlaying = playing === figure;
   const place = useRichBlockPlace();
   const repeat = loop && reduceMotion === false;
+  // Played through is this reply's figure: a regenerated reply, or the same scene in a new
+  // chat, plays. A reply still streaming has no id of its own yet, so it is not remembered.
+  const messageId = useAssistantMessageId();
+  const memoryKey = messageId === STREAMING_ID ? null : `${messageId ?? ""}\u0000${resetKey}`;
+  const memoryKeyRef = useRef(memoryKey);
+  useEffect(() => {
+    memoryKeyRef.current = memoryKey;
+  }, [memoryKey]);
+  // The laps a looping figure has left, kept across a hold off screen, and the run in progress.
+  const lapsLeft = useRef(LOOP_LAPS);
+  const running = useRef<{ at: number; rest: number } | null>(null);
 
   const markPlayed = useCallback(() => {
-    rememberPlayedFigure(resetKey);
+    if (memoryKeyRef.current !== null) rememberPlayedFigure(memoryKeyRef.current);
     setPlaying(null);
-  }, [resetKey]);
+  }, []);
   /** Moves the clock on from where it is, from the top when it played through. */
   const run = useCallback(() => {
     cancelAnimation(progress);
@@ -109,13 +126,14 @@ export function usePlayback(options: Options): Playback {
     progress.value = start;
     const easing = Motion.easing.linear;
     const rest = remainingPlaybackDuration(duration, start);
-    if (repeat) {
+    running.current = { at: Date.now(), rest };
+    if (repeat && lapsLeft.current > 0) {
       // Finish this lap from where it was paused, then go round from the top.
       progress.value = withSequence(
         withTiming(1, { duration: rest, easing }),
         withRepeat(
           withSequence(withTiming(0, { duration: 0 }), withTiming(1, { duration, easing })),
-          LOOP_LAPS,
+          lapsLeft.current,
           false,
           (finished) => {
             if (finished) runOnJS(markPlayed)();
@@ -129,7 +147,10 @@ export function usePlayback(options: Options): Playback {
     });
   }, [duration, markPlayed, progress, repeat]);
 
-  const play = useCallback(() => setPlaying(figure), [figure]);
+  const play = useCallback(() => {
+    lapsLeft.current = LOOP_LAPS;
+    setPlaying(figure);
+  }, [figure]);
   const pause = useCallback(() => {
     cancelAnimation(progress);
     setPlaying(null);
@@ -137,7 +158,9 @@ export function usePlayback(options: Options): Playback {
 
   useEffect(() => {
     cancelAnimation(progress);
-    const { start, autoplays } = restingPlace({ duration, animated, autoplay, loop, resetKey, restAtEnd }, reduceMotion);
+    const played = memoryKeyRef.current !== null && playedThrough(memoryKeyRef.current);
+    const { start, autoplays } = restingPlace({ duration, animated, autoplay, loop, resetKey, restAtEnd }, reduceMotion, played);
+    lapsLeft.current = LOOP_LAPS;
     progress.value = start;
     setPlaying(autoplays ? figure : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new duration or loop goes on from where it is
@@ -149,8 +172,13 @@ export function usePlayback(options: Options): Playback {
   useEffect(() => {
     if (!moving) return;
     run();
-    return () => cancelAnimation(progress);
-  }, [moving, progress, run]);
+    return () => {
+      cancelAnimation(progress);
+      const held = running.current;
+      running.current = null;
+      if (held && repeat) lapsLeft.current = lapsLeftAfterHold(lapsLeft.current, Date.now() - held.at, held.rest, duration);
+    };
+  }, [moving, progress, run, repeat, duration]);
 
   return { progress, isPlaying, play, pause, reduceMotion, placeRef: place.ref };
 }

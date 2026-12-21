@@ -20,6 +20,16 @@ export function remainingPlaybackDuration(totalMs: number, start: number): numbe
   return Math.max(1, Math.round(duration * (1 - clampProgress(start))));
 }
 
+/**
+ * The laps a looping figure has left after it was held (off screen) `elapsedMs` into a run
+ * that first finished its current lap (`restMs`) and then went round `lapMs` at a time.
+ * The lap it was in counts as run: it goes on from there when it is back.
+ */
+export function lapsLeftAfterHold(lapsLeft: number, elapsedMs: number, restMs: number, lapMs: number): number {
+  if (!(elapsedMs > restMs) || !(lapMs > 0)) return lapsLeft;
+  return Math.max(0, lapsLeft - (Math.floor((elapsedMs - restMs) / lapMs) + 1));
+}
+
 /** How many played-through figures are remembered, newest kept. */
 const PLAYED_FIGURES_KEPT = 100;
 const playedFigures = new Set<string>();

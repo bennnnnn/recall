@@ -12,7 +12,13 @@ import { clearPlayedFigures } from "@/lib/animationPlayback";
 // Where the figure is: the chat list measures it; here the test says.
 const mockPlace = { onScreen: true };
 jest.mock("@/components/rich/useRichBlockPlace", () => ({
-  useRichBlockPlace: () => ({ ref: { current: null }, near: true, onScreen: mockPlace.onScreen }),
+  useRichBlockPlace: () => ({ ref: { current: null }, measured: true, near: true, onScreen: mockPlace.onScreen }),
+}));
+
+// The reply the figure is drawn in.
+const mockReply = { id: "reply-1" as string | null };
+jest.mock("@/components/rich/messageScope", () => ({
+  useAssistantMessageId: () => mockReply.id,
 }));
 
 jest.mock("react-native-reanimated", () => {
@@ -57,6 +63,7 @@ const BASE: Options = {
 beforeEach(() => {
   mockSetting.mockReturnValue(false);
   mockPlace.onScreen = true;
+  mockReply.id = "reply-1";
   clearPlayedFigures();
   jest.mocked(cancelAnimation).mockClear();
   jest.mocked(withRepeat).mockClear();
@@ -169,6 +176,8 @@ describe("usePlayback", () => {
     // Halfway through on the UI thread.
     hook.result.current.progress.value = 0.5;
     jest.mocked(withTiming).mockClear();
+    // Only the hold may stop it from here: the mount's own calls do not count.
+    jest.mocked(cancelAnimation).mockClear();
 
     mockPlace.onScreen = false;
     await hook.rerender(BASE);
@@ -227,5 +236,62 @@ describe("usePlayback", () => {
 
     const again = await renderHook(() => usePlayback(options));
     expect(again.result.current.isPlaying).toBe(true);
+  });
+
+  it("keeps the laps a loop has left across a hold off screen, never more than it had", async () => {
+    let now = 1_000_000;
+    const clock = jest.spyOn(Date, "now").mockImplementation(() => now);
+    const options = { ...BASE, loop: true };
+    const hook = await renderHook((props: Options) => usePlayback(props), { initialProps: options });
+    expect(jest.mocked(withRepeat).mock.calls.at(-1)?.[1]).toBe(LOOP_LAPS);
+
+    // Off screen a lap and a half after its first lap: two of its three laps are run.
+    now += 4000 + 6000;
+    mockPlace.onScreen = false;
+    await hook.rerender(options);
+    jest.mocked(withRepeat).mockClear();
+    mockPlace.onScreen = true;
+    await hook.rerender(options);
+    expect(jest.mocked(withRepeat).mock.calls.at(-1)?.[1]).toBe(1);
+
+    // Off again past its last lap: it only finishes the lap it is in.
+    now += 60_000;
+    mockPlace.onScreen = false;
+    await hook.rerender(options);
+    jest.mocked(withRepeat).mockClear();
+    jest.mocked(withTiming).mockClear();
+    mockPlace.onScreen = true;
+    await hook.rerender(options);
+    expect(withRepeat).not.toHaveBeenCalled();
+    expect(withTiming).toHaveBeenCalledTimes(1);
+
+    // Play, after Pause, counts its laps afresh.
+    await act(() => hook.result.current.pause());
+    await act(() => hook.result.current.play());
+    expect(jest.mocked(withRepeat).mock.calls.at(-1)?.[1]).toBe(LOOP_LAPS);
+    clock.mockRestore();
+  });
+
+  it("plays a regenerated reply's figure, or the same scene in another chat, though this one played through", async () => {
+    const first = await renderHook(() => usePlayback(BASE));
+    const [, , onDone] = jest.mocked(withTiming).mock.calls.at(-1)!;
+    await act(() => onDone?.(true));
+    await first.unmount();
+
+    mockReply.id = "reply-2";
+    const other = await renderHook(() => usePlayback(BASE));
+    expect(other.result.current.isPlaying).toBe(true);
+  });
+
+  it("does not remember a figure that played through while its reply was still streaming", async () => {
+    mockReply.id = "streaming";
+    const first = await renderHook(() => usePlayback(BASE));
+    const [, , onDone] = jest.mocked(withTiming).mock.calls.at(-1)!;
+    await act(() => onDone?.(true));
+    await first.unmount();
+
+    // The next reply streams under the same id: its figure plays.
+    const next = await renderHook(() => usePlayback(BASE));
+    expect(next.result.current.isPlaying).toBe(true);
   });
 });

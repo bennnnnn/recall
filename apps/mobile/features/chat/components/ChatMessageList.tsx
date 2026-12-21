@@ -78,16 +78,21 @@ const LIST_WINDOW = { drawDistance: 280, maxItemsInRecyclePool: CHAT_RECYCLE_POO
 const NO_AUTOSCROLL = -1;
 
 /** What the rows can see of the list: the picture in progress, and where each rich block is. */
-function useListVisibility(covered: boolean, onScroll: Props["onScroll"]) {
+function useListVisibility(
+  covered: boolean,
+  { onScroll, scroll, headerInset, listBottomPad }: Pick<Props, "onScroll" | "scroll" | "headerInset" | "listBottomPad">,
+) {
   const [picture] = useState(() => createValueStore(false));
   const [hidden] = useState(() => createValueStore(false));
-  const rich = useRichViewport(onScroll, covered);
+  const inset = useMemo(() => ({ top: headerInset, bottom: listBottomPad }), [headerInset, listBottomPad]);
+  const handlers = { onScroll, onContentSizeChange: scroll?.onContentSizeChange, onLayoutCommit: scroll?.onLayoutCommit };
+  const rich = useRichViewport(handlers, covered, inset);
   const { moved } = rich;
   const visibility = useCallback(({ viewableItems }: { viewableItems: { item: Message }[] }) => {
     picture.set(viewableItems.some(({ item }) => item.id === IMAGE_GEN_PENDING_ASSISTANT_ID || item.id === "streaming"));
     moved();
   }, [picture, moved]);
-  return { visible: covered ? hidden : picture, visibility, viewport: rich.viewport, onScroll: rich.onScroll };
+  return { visible: covered ? hidden : picture, visibility, viewport: rich.viewport, list: rich.list, areaRef: rich.areaRef };
 }
 
 function ChatMessageListComponent({
@@ -111,7 +116,7 @@ function ChatMessageListComponent({
   const { t } = useTranslation();
   const theme = useTheme();
   useWarmRenderers(messages);
-  const { visible, visibility, viewport, onScroll: watchScroll } = useListVisibility(covered || Boolean(scroll?.hidden), onScroll);
+  const { visible, visibility, viewport, list, areaRef } = useListVisibility(covered || Boolean(scroll?.hidden), { onScroll, scroll, headerInset, listBottomPad });
   const s = useMemo(() => makeStyles(theme), [theme]);
   const contentContainerStyle = useListContentStyle(s.listContent, headerInset, listBottomPad);
   // Latched per chat: a value kept from earlier renders, adjusted while rendering.
@@ -137,7 +142,7 @@ function ChatMessageListComponent({
 
   return (
     <View
-      style={s.messagesArea}
+      ref={areaRef} collapsable={false} style={s.messagesArea}
       onLayout={(event) => scroll?.onListLayout(event.nativeEvent.layout.height)}
       onTouchStart={scroll?.onReaderTouchStart}
       onTouchEnd={scroll?.onReaderTouchEnd}
@@ -154,13 +159,13 @@ function ChatMessageListComponent({
           keyExtractor={messageListKey}
           getItemType={messageListItemType}
           renderItem={renderItem}
-          onScroll={watchScroll}
+          onScroll={list.onScroll}
           onScrollBeginDrag={scroll?.onReaderDragBegin}
           onMomentumScrollBegin={scroll?.onReaderScrollBegin}
           onScrollEndDrag={scroll?.onReaderScrollEndDrag ?? onScrollEnd}
           onMomentumScrollEnd={onScrollEnd}
-          onContentSizeChange={scroll?.onContentSizeChange}
-          onCommitLayoutEffect={scroll?.onLayoutCommit}
+          onContentSizeChange={list.onContentSizeChange}
+          onCommitLayoutEffect={list.onLayoutCommit}
           scrollEventThrottle={16}
           contentContainerStyle={contentContainerStyle}
           keyboardShouldPersistTaps="handled"

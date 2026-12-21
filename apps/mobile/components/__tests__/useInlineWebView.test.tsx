@@ -9,8 +9,9 @@ import { useInlineWebView } from "@/components/rich/useInlineWebView";
 import { resetWebViewMountQueueForTest } from "@/lib/preview/webViewMountQueue";
 import { resetInlineWebViewsForTest } from "@/lib/preview/webViewResidency";
 
-// Each block's place, by the order it rendered in: the chat list measures it; here the test says.
-const mockNear: boolean[] = [];
+// Each block's place, by the order it rendered in: the chat list measures it; here the test
+// says (null: not measured yet).
+const mockNear: (boolean | null)[] = [];
 let mockRendering = 0;
 jest.mock("@/components/rich/useRichBlockPlace", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories cannot import
@@ -18,7 +19,8 @@ jest.mock("@/components/rich/useRichBlockPlace", () => {
   return {
     useRichBlockPlace: () => {
       const [index] = React.useState(() => mockRendering++);
-      return { ref: { current: null }, near: mockNear[index], onScreen: mockNear[index] };
+      const near = mockNear[index];
+      return { ref: { current: null }, measured: near !== null, near: near === true, onScreen: near === true };
     },
   };
 });
@@ -64,6 +66,30 @@ describe("useInlineWebView", () => {
     mockNear[0] = true;
     await blocks[0].rerender({});
     expect(blocks[0].result.current.canMount).toBe(true);
+  });
+
+  it("lets a block not yet measured take no WebView from the blocks just scrolled past", async () => {
+    const blocks = await mountBlocks(3);
+    for (let i = 0; i < 3; i += 1) {
+      mockNear[i] = false;
+      await blocks[i].rerender({});
+    }
+    // A tall reply mounts below: its charts are not laid out yet.
+    const fresh = [];
+    for (let i = 0; i < 4; i += 1) {
+      mockNear.push(null);
+      fresh.push(await renderHook(() => useInlineWebView(true)));
+    }
+    expect(fresh.map((b) => b.result.current.canMount)).toEqual([false, false, false, false]);
+    expect(blocks.map((b) => b.result.current.canMount)).toEqual([true, true, true]);
+
+    // Measured far below: still none of the kept places.
+    for (let i = 0; i < 4; i += 1) {
+      mockNear[3 + i] = false;
+      await fresh[i].rerender({});
+    }
+    expect(fresh.map((b) => b.result.current.canMount)).toEqual([false, false, false, false]);
+    expect(blocks.map((b) => b.result.current.canMount)).toEqual([true, true, true]);
   });
 
   it("never mounts a block that is not going to draw in a WebView", async () => {

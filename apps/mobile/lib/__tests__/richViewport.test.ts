@@ -11,8 +11,20 @@ describe("richBlockPlace", () => {
     ["a screen above", -1000, 200, { near: false, onScreen: false }],
     ["a screen below", 1300, 200, { near: false, onScreen: false }],
     ["taller than the screen, across it", -500, 2000, { near: true, onScreen: true }],
+  ])("%s, before the list has measured itself", (_label, top, height, place) => {
+    expect(richBlockPlace(top, height, WINDOW, null)).toEqual(place);
+  });
+
+  // The list shows 100–600: a header above it, the composer (or the keyboard) below.
+  const SEEN = { top: 100, bottom: 600 };
+
+  it.each([
+    ["in the band the list shows", 300, 100, { near: true, onScreen: true }],
+    ["behind the composer or the keyboard", 620, 150, { near: true, onScreen: false }],
+    ["under the header", -20, 100, { near: true, onScreen: false }],
+    ["a screen below the band", 1100, 100, { near: false, onScreen: false }],
   ])("%s", (_label, top, height, place) => {
-    expect(richBlockPlace(top, height, WINDOW)).toEqual(place);
+    expect(richBlockPlace(top, height, WINDOW, SEEN)).toEqual(place);
   });
 });
 
@@ -37,6 +49,15 @@ describe("createRichViewportFeed", () => {
 
     feed.moved();
     expect(listener).toHaveBeenCalledTimes(3);
+  });
+
+  it("lets the list measure its own band before its blocks measure theirs", () => {
+    const order: string[] = [];
+    const feed = createRichViewportFeed();
+    feed.measureFirst(() => order.push("list"));
+    feed.subscribe(() => order.push("block"));
+    feed.moved();
+    expect(order).toEqual(["list", "block"]);
   });
 
   it("stops its timer when the list goes", () => {

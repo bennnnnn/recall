@@ -88,7 +88,7 @@ jest.mock("@/features/chat/components/StreamProgressLabel", () => {
     ),
   };
 });
-jest.mock("@/features/drafts/context/emailDraftPersist", () => ({
+jest.mock("@/components/rich/messageScope", () => ({
   AssistantMessageScope: ({ children }: { children: React.ReactNode }) => children,
 }));
 let mockAuthUser: {

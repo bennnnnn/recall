@@ -20,12 +20,15 @@ export function useInlineWebView(active: boolean) {
   const id = useId();
   const place = useRichBlockPlace();
 
+  // Listed only once measured: a block not yet laid out never ranks as near or recently
+  // near, so it takes no other block's WebView.
+  const listed = active && place.measured;
   useEffect(() => {
-    if (active) setInlineWebViewNear(id, place.near);
-  }, [id, active, place.near]);
-  useEffect(() => (active ? () => forgetInlineWebView(id) : undefined), [id, active]);
+    if (listed) setInlineWebViewNear(id, place.near);
+  }, [id, listed, place.near]);
+  useEffect(() => (listed ? () => forgetInlineWebView(id) : undefined), [id, listed]);
 
   const resident = useSyncExternalStore(subscribeInlineWebViews, () => isInlineWebViewResident(id));
-  const mount = useDeferredWebViewMount(active && resident);
+  const mount = useDeferredWebViewMount(listed && resident);
   return { ...mount, placeRef: place.ref };
 }

@@ -9,11 +9,15 @@ const FIRST_MEASURES = 6;
 type RichBlockPlace = {
   /** Put on the block's root view. */
   ref: RefObject<HostInstance | null>;
-  /** Within half a screen of the visible part of the list. */
+  /** Measured at least once: until then `near` and `onScreen` say nothing. */
+  measured: boolean;
+  /** Within half a window of the part of the list that is seen. */
   near: boolean;
-  /** Seen: on the visible part of the list, and its screen showing. */
+  /** Seen: in the part of the list between its header and composer, its screen showing. */
   onScreen: boolean;
 };
+
+const UNMEASURED = { measured: false, near: false, onScreen: false };
 
 /**
  * Where a rich block is on the chat's screen, measured each time the list moves or lays
@@ -23,15 +27,15 @@ export function useRichBlockPlace(): RichBlockPlace {
   const viewport = useContext(RichViewportContext);
   const ref = useRef<HostInstance>(null);
   const { height: windowHeight } = useWindowDimensions();
-  const [place, setPlace] = useState({ near: true, onScreen: viewport === null });
+  const [place, setPlace] = useState(UNMEASURED);
 
   const measure = useCallback(() => {
     ref.current?.measureInWindow((_x, y, _width, height) => {
       if (height <= 0) return; // not laid out yet: the first frames below try again
-      const next = richBlockPlace(y, height, windowHeight);
-      setPlace((was) => (was.near === next.near && was.onScreen === next.onScreen ? was : next));
+      const next = { measured: true, ...richBlockPlace(y, height, windowHeight, viewport?.seen() ?? null) };
+      setPlace((was) => (was.near === next.near && was.onScreen === next.onScreen && was.measured ? was : next));
     });
-  }, [windowHeight]);
+  }, [viewport, windowHeight]);
 
   useEffect(() => {
     if (!viewport) return;
@@ -52,6 +56,6 @@ export function useRichBlockPlace(): RichBlockPlace {
     };
   }, [viewport, measure]);
 
-  if (!viewport) return { ref, near: true, onScreen: true };
-  return { ref, near: place.near, onScreen: place.onScreen && viewport.active };
+  if (!viewport) return { ref, measured: true, near: true, onScreen: true };
+  return { ref, ...place, onScreen: place.onScreen && viewport.active };
 }

@@ -46,9 +46,12 @@ export function Chemistry2DView({
   smiles,
   fence,
   name,
+  hidden = false,
 }: {
   smiles: string;
   fence: "chemistry" | "molecule";
+  /** Under another view (the 3D one): it holds no WebView while it cannot be seen. */
+  hidden?: boolean;
   /** What a screen reader calls the drawing: the molecule's name, else its SMILES. */
   name?: string | null;
 }) {
@@ -75,7 +78,7 @@ export function Chemistry2DView({
     onMessage: handleWebViewMessage,
   });
   const { canMount, onLoaded, placeRef } = useInlineWebView(
-    Boolean(WebView) && canRenderInline && preview.status === "ready",
+    Boolean(WebView) && canRenderInline && preview.status === "ready" && !hidden,
   );
   const drawError = failure?.smiles === smiles ? failure.code : null;
   const renderError = drawError ?? (preview.status === "failed" ? "unavailable" : null);

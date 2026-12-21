@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 
-import { useAssistantMessageId, useEmailDraftSave } from "@/features/drafts/context/emailDraftPersist";
+import { useAssistantMessageId } from "@/components/rich/messageScope";
+import { useEmailDraftSave } from "@/features/drafts/context/emailDraftPersist";
 import { fullEmailText } from "@/features/drafts/model/emailCompose";
 import { registerEmailDraftFlusher } from "@/features/drafts/model/emailDraftFlush";
 import type { EmailDraft } from "@/lib/richBlocks";

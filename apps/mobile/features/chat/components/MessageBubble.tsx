@@ -17,7 +17,7 @@ import { RecallTypingIndicator } from "@/features/chat/components/RecallTypingIn
 import { StreamProgressLabel } from "@/features/chat/components/StreamProgressLabel";
 import { MessageAuthorLabel } from "@/features/chat/components/MessageAuthorLabel";
 import { ReplyStoppedNote } from "@/features/chat/components/ReplyStoppedNote";
-import { AssistantMessageScope } from "@/features/drafts/context/emailDraftPersist";
+import { AssistantMessageScope } from "@/components/rich/messageScope";
 import {
   AssistantActions,
   MESSAGE_ACTION_ROW_HEIGHT,
