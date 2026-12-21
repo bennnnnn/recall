@@ -340,6 +340,8 @@ const routeDraft = {
 const banner = jest.fn();
 const translate = (key: string) => key;
 let setThread: React.Dispatch<React.SetStateAction<Message[]>>;
+const routeScroll = jest.fn();
+const routeList = { current: { scrollToIndex: routeScroll } as unknown as import("@shopify/flash-list").FlashListRef<Message> };
 function useRouteProbe(routeId: string, token: string, streaming: boolean, highlight?: string) {
   const [chatId, updateChatId] = useState<string | null>(null);
   const [messages, updateMessages] = useState<Message[]>([]);
@@ -351,7 +353,7 @@ function useRouteProbe(routeId: string, token: string, streaming: boolean, highl
     router: probeRouter as never,
     draft: routeDraft as never,
     chatId, setChatId: updateChatId, messages, editThread: updateMessages,
-    streaming, stopGeneration: jest.fn(), listRef: { current: null }, metadata, title,
+    streaming, stopGeneration: jest.fn(), listRef: routeList, metadata, title,
     showActionBanner: banner, t: translate,
   });
   useLayoutEffect(() => { routeState = { ...result, ...metadata }; visibleMessages = messages; });
@@ -496,13 +498,24 @@ describe("chat history navigation races", () => {
   });
 
   it("opens directly around a Library hit with newer history below it", async () => {
-    (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: [current], has_more: true, has_more_after: true });
-    await render(<RouteProbe routeId="chat-a" highlight={current.id} />);
-    expect(api.listMessages).toHaveBeenCalledTimes(1);
-    expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", expect.objectContaining({ around: current.id }));
-    expect(routeState.newerPage).not.toBeNull();
-    expect(visibleMessages).toEqual([current]);
-    expect(keepCachedChatPage).not.toHaveBeenCalled();
+    jest.useFakeTimers();
+    try {
+      const rows = [message(uuid(9), "Before"), current, message(uuid(11), "After")];
+      (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: rows, has_more: true, has_more_after: true });
+      await render(<RouteProbe routeId="chat-a" highlight={current.id} />);
+      expect(api.listMessages).toHaveBeenCalledTimes(1);
+      expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", expect.objectContaining({ around: current.id }));
+      expect(routeState.newerPage).not.toBeNull();
+      expect(visibleMessages).toEqual(rows);
+      expect(keepCachedChatPage).not.toHaveBeenCalled();
+      await act(async () => { await jest.advanceTimersByTimeAsync(32); });
+      expect(routeScroll).toHaveBeenCalledWith({ index: 1, animated: true, viewPosition: 0.5 });
+      expect(routeState.highlightedMessageId).toBe(current.id);
+      await act(async () => { await jest.advanceTimersByTimeAsync(3500); });
+      expect(routeState.highlightedMessageId).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it.each([false, true])("ignores older pages after navigation (return to A: %s)", async (returnToA) => {
@@ -971,6 +984,10 @@ describe("opening a chat", () => {
   it.each([uuid(30), undefined])("reconciles an early send once after streaming, client ID %s", async (clientMessageId) => {
     jest.useFakeTimers();
     try {
+      (getCachedChat as jest.Mock).mockReturnValue(undefined);
+      const metadata = deferred<unknown>();
+      const opening = deferred<unknown>();
+      (api.getChat as jest.Mock).mockReturnValueOnce(opening.promise).mockReturnValueOnce(metadata.promise);
       const page = deferred<Page>();
       const view = await sendBeforePage(page.promise, clientMessageId);
       // The page may already hold the turn that went out: it stays unmerged while that turn is out.
@@ -990,6 +1007,9 @@ describe("opening a chat", () => {
       expect(api.listMessages).toHaveBeenCalledTimes(2);
       expect(visibleMessages.map((m) => m.id)).toEqual([uuid(1), uuid(2), uuid(3), uuid(4)]);
       expect(peekCachedChatPage("chat-a")?.messages.map((m) => m.id)).toEqual([uuid(1), uuid(2), uuid(3), uuid(4)]);
+      await act(async () => metadata.resolve({ id: "chat-a", title: "After send", pinned: true, archived: true }));
+      await act(async () => opening.resolve({ id: "chat-a", title: "Old" }));
+      expect(routeState).toMatchObject({ chatTitle: "After send", pinned: true, archived: true });
     } finally {
       jest.useRealTimers();
     }

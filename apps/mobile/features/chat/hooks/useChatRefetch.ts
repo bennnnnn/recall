@@ -70,6 +70,9 @@ export function useSilentRefetchChat({
   turnBusy, hasMoreNewer, beginMetadataRead,
 }: RefetchOptions): Refetch {
   const session = getSessionGeneration();
+  // Page reconciliation ends as soon as its rows land. The independent metadata
+  // request stays valid until a newer read, a view change or unmount.
+  useEffect(() => () => { beginMetadataRead(); }, [beginMetadataRead]);
   const inFlight = useRef<{ id: string; version: number; rows: Message[]; stale: () => boolean } | null>(null);
   return useCallback(
     async (openChatId, cancelled, opts) => {
@@ -89,7 +92,7 @@ export function useSilentRefetchChat({
       try {
         const revision = getChatMutationRevision(openChatId);
         const latestMetadata = beginMetadataRead();
-        const currentRow = () => latestMetadata() && !cancelled() && !opts?.signal?.aborted &&
+        const currentRow = () => latestMetadata() && !opts?.signal?.aborted &&
           ownerSession === getSessionGeneration() && viewRef.current.version === version && activeChatRef.current === openChatId;
         // Recovery of an early send must not wait for an unrelated title read.
         const row = getFetchedChat(openChatId);
