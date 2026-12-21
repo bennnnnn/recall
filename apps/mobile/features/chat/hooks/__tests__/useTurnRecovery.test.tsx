@@ -1,6 +1,8 @@
 import { act, renderHook } from "@testing-library/react-native";
 import { useTurnRecovery } from "@/features/chat/hooks/useTurnRecovery";
 import type { ChatTurnEvent } from "@/features/chat/model/chatTurnCore";
+import { ApiRequestError } from "@/lib/api/errorBody";
+import type { Message } from "@/lib/api";
 import { recoveryPaused } from "@/lib/network/recovery";
 
 const mockRead = jest.fn();
@@ -73,4 +75,45 @@ it("ignores a delayed status after switching chats", async () => {
   await act(async () => { answer({ state: "failed", messages: [] }); });
   expect(mockRead.mock.calls[0][3].aborted).toBe(true);
   expect(step).not.toHaveBeenCalled();
+});
+
+it("keeps the named answer pending after acknowledging a restored question on an empty page", async () => {
+  const question: Message = { id: "0190a000-0000-7000-8000-000000000001", role: "user", content: "Q",
+    created_at: "t", client_message_id: "original", model: null };
+  const answer = { ...question, id: "0190a000-0000-7000-8000-000000000002", role: "assistant" as const, content: "A" };
+  mockRead.mockResolvedValueOnce({ state: "processing", messages: [] })
+    .mockResolvedValueOnce({ state: "processing", messages: [question] })
+    .mockResolvedValueOnce({ state: "completed", messages: [question, answer] });
+  let thread: Message[] = [];
+  const apply = (event: ChatTurnEvent) => {
+    if (event.type === "thread_edit" && typeof event.update === "function") thread = event.update(thread);
+  };
+  const original = mockDrafts.restored;
+  try {
+    const hook = await renderHook(() => useTurnRecovery({ ...options, step: apply, messages: thread }));
+    await act(async () => { await jest.advanceTimersByTimeAsync(2500); });
+    expect(mockRelease).toHaveBeenCalledWith("original");
+    expect(thread).toEqual([question, expect.objectContaining({ pendingSaveId: "original" })]);
+    mockDrafts.restored = [];
+    await hook.rerender({});
+    await act(async () => { await jest.advanceTimersByTimeAsync(2000); });
+    expect(thread).toEqual([expect.objectContaining(question), expect.objectContaining(answer)]);
+    expect(mockRead).toHaveBeenCalledTimes(3);
+  } finally {
+    mockDrafts.restored = original;
+  }
+});
+
+it("keeps Retry-After across a chat switch and a sibling release", async () => {
+  mockRead.mockRejectedValueOnce(new ApiRequestError(429, "", 60_000))
+    .mockResolvedValueOnce({ state: "cancelled", messages: [] });
+  const hook = await renderHook((chatId: string) => useTurnRecovery({ ...options, chatId }), { initialProps: "chat" });
+  await hook.rerender("other");
+  await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
+  mockDrafts.restored = [...mockDrafts.restored];
+  await hook.rerender("chat");
+  await act(async () => { await jest.advanceTimersByTimeAsync(49_999); });
+  expect(mockRead).toHaveBeenCalledTimes(1);
+  await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+  expect(mockRead).toHaveBeenCalledTimes(2);
 });

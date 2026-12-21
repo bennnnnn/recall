@@ -44,6 +44,7 @@ const resolveGeo = resolveClientGeoForQuery as jest.Mock;
 const needsGeo = queryNeedsClientGeo as jest.Mock;
 const uploadAttachment = uploadChatAttachment as jest.Mock;
 
+const mockEditRevision = { current: 0 };
 const inputRef = { current: "hello" };
 const mockSetInput = jest.fn();
 const mockSetParams = jest.fn();
@@ -59,7 +60,7 @@ jest.mock("@/features/chat/context/ComposerDraftContext", () => ({
   useComposerDraftApi: () => ({
     release: jest.fn(),
     setInput: mockSetInput,
-    inputRef,
+    inputRef, editRevision: mockEditRevision,
     switchThread: mockSwitchThread,
     adoptComposerThread: mockAdoptComposerThread,
     stashFailedDraftForThread: mockStashFailedDraftForThread,
@@ -452,6 +453,26 @@ describe("useChatSend", () => {
     expect(sendMessage).toHaveBeenCalled();
     expect(JSON.stringify(sendMessage.mock.calls[0])).toContain("Tell me more");
     expect(JSON.stringify(sendMessage.mock.calls[0])).not.toContain("an unrelated draft");
+  });
+
+  it("requires a new tap after editing and reverting an offline attachment caption", async () => {
+    const sendMessage = sent();
+    const view = await render(<Probe offline chatId="chat-1" sendMessage={sendMessage} />);
+    await act(async () => current.setPendingAttachment({
+      localUri: "file:///first.pdf", fileName: "a.pdf", contentType: "application/pdf", kind: "file",
+    }));
+    inputRef.current = "Solve this";
+    await act(async () => { await current.handleSend(); });
+    const retry = onOfflineBlocked.mock.calls[0][0] as () => void;
+    for (const text of ["Something else", "Solve this"]) {
+      inputRef.current = text;
+      mockEditRevision.current++;
+    }
+    await view.rerender(<Probe chatId="chat-1" sendMessage={sendMessage} />);
+    await act(async () => { retry(); });
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(uploadAttachment).not.toHaveBeenCalled();
+    expect(inputRef.current).toBe("Solve this");
   });
 
   it.each(["replace", "remove", "undo removal"])("does not retry after attachment change (%s)", async (change) => {

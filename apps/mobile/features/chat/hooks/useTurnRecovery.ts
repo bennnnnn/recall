@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import { useAccountSession } from "@/contexts/accountSession";
@@ -100,12 +100,31 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
   return { acknowledge, status: restoredStatus };
 }
 
+/** Hand a saved question to the pending-reply follower before releasing its draft.
+ * A later page may already have installed the answer while the lookup was in flight. */
+function restoreQuestion(previous: Message[], question: Message | undefined, processing: boolean): Message[] {
+  const id = question?.client_message_id;
+  if (!question || !id || previous.some((row) => row.role === "assistant" && row.client_message_id === id)) return previous;
+  const existing = previous.findIndex((row) => row.id === question.id || row.client_message_id === id);
+  const next = previous.findIndex((row) => row.created_at > question.created_at || row.id === "streaming");
+  const index = existing >= 0 ? existing : next >= 0 ? next : previous.length;
+  const rows = [question];
+  if (processing) rows.push({
+    id: "streamed-" + id, role: "assistant", content: "", created_at: question.created_at,
+    model: null, client_message_id: id, pendingSaveId: id,
+  });
+  return [...previous.slice(0, index), ...rows, ...previous.slice(index + Number(existing >= 0))];
+}
+
 /** Restore only the identified submission. A running claim can precede both database rows. */
 function useRestoredDelivery(
   chatId: string | null, restored: Outgoing[] | undefined, step: Options["step"],
   isCurrentView: Options["isCurrentView"], acknowledge: (id: string) => void,
 ) {
   const { account, getToken } = useAccountSession();
+  // Each restored object belongs to one account session. The draft provider
+  // preserves its identity when another submission is released or the chat changes.
+  const deadlines = useRef(new WeakMap<Outgoing, number>());
   const [status, setStatus] = useState<{ owner: string; chat: string; key: string } | null>(null);
   useEffect(() => {
     const items = restored?.filter((item) => item.key === chatId);
@@ -122,23 +141,27 @@ function useRestoredDelivery(
       if (current()) setStatus({ owner: account, chat: chatId,
         key: working.size ? "chat.delivery_processing" : "chat.delivery_checking" });
     };
-    const recover = async ({ id, text }: Outgoing) => {
-      let backoff = 0;
+    const recover = async (item: Outgoing) => {
+      const { id, text } = item;
       for (let poll = 0; current(); poll++) {
-        if (poll || recoveryPaused.get()) {
-          const delay = droppedTurnWaitMs(Math.random, duplicateTurnPollMs(Math.max(0, poll - 1)));
-          await waitForRecovery(delay, signal, backoff);
+        const remaining = (deadlines.current.get(item) ?? 0) - Date.now();
+        if (poll || remaining > 0 || recoveryPaused.get()) {
+          const delay = poll ? droppedTurnWaitMs(Math.random, duplicateTurnPollMs(poll - 1)) : 0;
+          await waitForRecovery(delay, signal, Math.max(0, remaining));
         }
         if (!current()) return;
         const token = getToken();
         if (!token) return;
-        backoff = 0;
+        deadlines.current.delete(item);
         try {
           const delivery = await api.turnStatus(token, chatId, id, signal);
           if (!current()) return;
           const pair = matchedTurn(delivery, id);
-          if (pair) {
+          const question = delivery.messages.find((row) =>
+            row.role === "user" && row.client_message_id === id && isServerId(row.id));
+          if (pair || question) {
             step({ type: "thread_edit", source: "page_refresh", update: (previous) => {
+              if (!pair) return restoreQuestion(previous, question, delivery.state === "processing");
               const merged = mergeSavedTurn(previous, pair, false);
               if (merged !== previous) return merged;
               // A cold open may have no local bubble. Never append an old pair under a newer turn.
@@ -146,8 +169,7 @@ function useRestoredDelivery(
               return index < 0 ? [...previous, ...pair] : [...previous.slice(0, index), ...pair, ...previous.slice(index)];
             } });
           }
-          const saved = delivery.messages.some((row) => row.client_message_id === id && isServerId(row.id));
-          if (pair || saved || delivery.state === "cancelled") {
+          if (pair || question || delivery.state === "cancelled") {
             step({ type: "confirmed", ids: new Set([id]) });
             acknowledge(id);
             return;
@@ -163,9 +185,11 @@ function useRestoredDelivery(
           if (!current()) return;
           working.delete(id);
           show();
-          if (error instanceof ApiRequestError) backoff = error.retryAfterMs ?? 0;
+          if (error instanceof ApiRequestError && error.retryAfterMs) {
+            deadlines.current.set(item, Date.now() + error.retryAfterMs);
+          }
         }
-        if (poll >= 5 && !working.has(id) && !backoff) {
+        if (poll >= 5 && !working.has(id) && !deadlines.current.has(item)) {
           step({ type: "restore_outgoing", id, text, uncertain: true });
           return;
         }
