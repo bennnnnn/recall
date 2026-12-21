@@ -1,3 +1,5 @@
+import { AUTO_CAPTURE_HOLD_MS } from "@/features/scanner/model/autoCapture";
+
 /**
  * How often the live scanner reads a camera frame. Read back to back, ML Kit ran text
  * recognition up to 30 times a second for as long as the scanner stayed open, warming
@@ -5,6 +7,46 @@
  * second.
  */
 export const LIVE_READ_INTERVAL_MS = 150;
+
+/**
+ * Slower once nothing changes: the read a student holds still on (the shot is taken, or on
+ * the Other tab waits for the shutter), and a frame with no text in it (the scanner put down
+ * or pointed away). Text that appears or changes reads at `LIVE_READ_INTERVAL_MS` again at
+ * the next read.
+ */
+export const STEADY_READ_INTERVAL_MS = 500;
+export const EMPTY_READ_INTERVAL_MS = 750;
+/** Steady this long first: past the auto-capture hold, so the shot never waits on it. */
+export const STEADY_SLOWDOWN_AFTER_MS = 4 * AUTO_CAPTURE_HOLD_MS;
+export const EMPTY_SLOWDOWN_AFTER_MS = 5000;
+
+/** Since when the reading held still and since when it found no text (ms), each if it does. */
+export type ReadPace = { steadySince: number | null; emptySince: number | null };
+
+export const FRESH_READ_PACE: ReadPace = { steadySince: null, emptySince: null };
+
+/**
+ * The pace after a read at ``now``: what it found (``hasText``, ``stable``: the live reading's
+ * own verdicts), and the interval to the next read. A changed reading is not stable, so it
+ * starts the steady clock over.
+ */
+export function nextReadPace(
+  pace: ReadPace,
+  read: { hasText: boolean; stable: boolean },
+  now: number,
+): { pace: ReadPace; intervalMs: number } {
+  const next: ReadPace = {
+    steadySince: read.stable ? (pace.steadySince ?? now) : null,
+    emptySince: read.hasText ? null : (pace.emptySince ?? now),
+  };
+  let intervalMs = LIVE_READ_INTERVAL_MS;
+  if (next.steadySince !== null && now - next.steadySince >= STEADY_SLOWDOWN_AFTER_MS) {
+    intervalMs = STEADY_READ_INTERVAL_MS;
+  } else if (next.emptySince !== null && now - next.emptySince >= EMPTY_SLOWDOWN_AFTER_MS) {
+    intervalMs = EMPTY_READ_INTERVAL_MS;
+  }
+  return { pace: next, intervalMs };
+}
 
 /** Whether a frame arriving at ``now`` (ms) is read; the last read was at ``lastReadAt``. */
 export function shouldReadFrame(lastReadAt: number, now: number, intervalMs: number): boolean {
