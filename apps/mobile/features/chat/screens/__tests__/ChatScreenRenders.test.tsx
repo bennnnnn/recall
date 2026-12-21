@@ -112,6 +112,7 @@ const mockChat = {
 const mockRouteLoader = {
   newerPage: null as { loading: boolean; load: () => Promise<void> } | null,
   jumpToLatest: async () => {},
+  preferLatest: jest.fn(),
   chatLoading: false,
   hasMoreOlder: false,
   loadingOlder: false,
@@ -477,6 +478,7 @@ describe("ChatScreen sends", () => {
     expect(beforeSend).toEqual(expect.any(Function));
     await act(async () => {
       await beforeSend?.();
+      expect(mockRouteLoader.preferLatest).toHaveBeenCalled();
     });
   });
 });

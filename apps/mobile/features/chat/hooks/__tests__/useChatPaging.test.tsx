@@ -453,7 +453,7 @@ describe("an older page at a full window with a row the server doesn't hold yet"
     }
   });
 
-  it("releases a stopped reply the server never confirms after the wait, and holds a later turn again", async () => {
+  it.each([true, false])("keeps the chosen end after late persistence, returning to latest: %s", async (returned) => {
     jest.useFakeTimers();
     try {
       const { hook } = await setup([...range(680, 999), sent, streaming]);
@@ -470,8 +470,14 @@ describe("an older page at a full window with a row the server doesn't hold yet"
       expect(list).toHaveBeenCalledTimes(1);
       expect(hook.result.current.messages).toHaveLength(362);
 
-      // Late persistence must not trim away the page the reader just requested.
+      if (returned) await act(async () => { hook.result.current.paging.preferLatest(); });
       await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1001)]); });
+      if (returned) {
+        expect(hook.result.current.messages.at(-1)?.id).toBe(id(1001));
+        expect(hook.result.current.messages).toHaveLength(320);
+        expect(hook.result.current.paging.newerPage).toBeNull();
+        return;
+      }
       expect(hook.result.current.messages).toEqual(range(640, 959));
       expect(hook.result.current.paging.newerPage).not.toBeNull();
       await act(async () => {

@@ -136,7 +136,7 @@ function ChatScreen() {
     streaming: llmBusy, imageGenerating: imageGen.generating, stopGeneration: stopTurn, listRef: scroll.listRef,
     metadata, title, showActionBanner, t, followOpenedTurn: chat.followOpenedTurn,
   });
-  const { historyPending, newerPage, jumpToLatest, highlightedMessageId, startNewChat } = routeLoader;
+  const { historyPending, newerPage, jumpToLatest, preferLatest, highlightedMessageId, startNewChat } = routeLoader;
   useScrollHoldForHighlight(scroll.holdForHighlight, highlightedMessageId !== null && !llmBusy);
 
   useChatStreamLifecycle({ streamActive, replySaving: finalizing, dismissChatError, dismissBusyNotice: errors.dismissBusyNotice,
@@ -150,7 +150,7 @@ function ChatScreen() {
     sendMessage: chat.sendMessage, sendStart: chat.sendStart, editThread, messages, selectedModel, updateUser,
     locationSwitch, t, onStreamBusy: errors.handleStreamBusy, onOfflineBlocked: offline.notifyOfflineBlocked, onOfflineQueued: offline.queueOfflineSend, isOffline, quotaBlocked: quotaNudge.outOfMessages,
     // A send shows the newest message, scrolled up or not; from an old highlighted message's window, the newest page first.
-    beforeSend: newerPage ? () => jumpToLatest().then(scroll.scrollToLatest) : async () => scroll.scrollToLatest(),
+    beforeSend: newerPage ? () => jumpToLatest().then(scroll.scrollToLatest) : async () => { preferLatest(); scroll.scrollToLatest(); },
     imageGenerating: imageGen.generating,
     onGenerateImage: (request) => void imageGen.submitPrompt(request), reportUploadFailure,
   });
@@ -171,7 +171,7 @@ function ChatScreen() {
     dismissChatError();
     startNewChat(opts);
   }), [startNewChat, dismissChatError]);
-  const scrollToLatest = newerPage ? () => void jumpToLatest().then(scroll.scrollToLatest) : scroll.scrollToLatest;
+  const scrollToLatest = newerPage ? () => void jumpToLatest().then(scroll.scrollToLatest) : () => { preferLatest(); scroll.scrollToLatest(); };
 
   const { regenerate: handleRegenerate, regenerating } = useChatRegenerate({
     token, messages, updateUser, locationSwitch, regenerateResponse: chat.regenerateResponse,

@@ -79,7 +79,7 @@ function Probe({ streaming, imageGenerating, route = "chat-1" }: Turn & { route?
 beforeEach(async () => {
   jest.clearAllMocks();
   await clearAllCachedChatMessages();
-  jest.mocked(getCachedChat).mockReturnValue({ id: "chat-1", title: "T", pinned: false, archived: false } as never);
+  jest.mocked(getCachedChat).mockImplementation((id) => ({ id, title: "T", pinned: false, archived: false } as never));
   jest.mocked(readCachedChatMessages).mockResolvedValue(null);
   jest.mocked(api.listMessages).mockResolvedValue({ messages: range(680, 999), has_more: true });
 });
@@ -125,5 +125,6 @@ it("drops a released older read on navigation and admits paging in the next chat
   expect(state.loadingOlder).toBe(false);
   list.mockResolvedValueOnce({ messages: range(1, 9), has_more: false });
   await act(async () => { await state.loadOlderMessages(); });
+  expect(list).toHaveBeenLastCalledWith("token", "chat-2", expect.objectContaining({ before: msg(10).id }));
   expect(state.messages).toEqual(range(1, 20));
 });
