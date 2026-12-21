@@ -3,7 +3,8 @@
  * Play, pause and replay for a figure that walks sampled motion
  * (`SimulationBlock`, `TrajectoryChart`): one UI-thread clock from 0 to 1.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type RefObject } from "react";
+import type { HostInstance } from "react-native";
 import {
   cancelAnimation,
   runOnJS,
@@ -14,7 +15,13 @@ import {
   type SharedValue,
 } from "react-native-reanimated";
 
-import { playbackStart, remainingPlaybackDuration } from "@/lib/animationPlayback";
+import { useRichBlockPlace } from "@/components/rich/useRichBlockPlace";
+import {
+  playbackStart,
+  playedThrough,
+  remainingPlaybackDuration,
+  rememberPlayedFigure,
+} from "@/lib/animationPlayback";
 import { Motion, useReduceMotionSetting } from "@/lib/theme/motion";
 
 /**
@@ -52,32 +59,54 @@ type Options = {
 
 type Playback = {
   progress: SharedValue<number>;
+  /** Whether it is meant to be moving: it holds still while off screen and goes on when back. */
   isPlaying: boolean;
   play: () => void;
   pause: () => void;
   /** The OS setting, `null` while it is still being read. */
   reduceMotion: boolean | null;
+  /** Put on the figure's root view: the clock runs only while it is on screen. */
+  placeRef: RefObject<HostInstance | null>;
 };
 
-export function usePlayback({
-  duration,
-  animated,
-  autoplay,
-  loop,
-  resetKey,
-  restAtEnd = false,
-}: Options): Playback {
+/** Where the clock rests on a new figure, and whether it starts by itself once seen. */
+function restingPlace(
+  { animated, autoplay, restAtEnd = false, resetKey }: Options,
+  reduceMotion: boolean | null,
+): { start: number; autoplays: boolean } {
+  const startsItself = animated && autoplay;
+  // A figure played through before (a chat opened again, a row scrolled back into the
+  // list) shows its last frame, with Play, instead of playing all over again.
+  if (startsItself && reduceMotion === false && playedThrough(resetKey)) return { start: 1, autoplays: false };
+  // `null` is "not known yet": starting on a guess and stopping a few frames
+  // later is exactly the motion a Reduce Motion user asked not to see.
+  if (startsItself && reduceMotion === false) return { start: 0, autoplays: true };
+  // While the setting is unknown a built figure waits empty, rather than
+  // show finished and then take itself apart to build again.
+  return { start: restAtEnd && !(startsItself && reduceMotion === null) ? 1 : 0, autoplays: false };
+}
+
+export function usePlayback(options: Options): Playback {
+  const { duration, animated, autoplay, loop, resetKey, restAtEnd = false } = options;
   const progress = useSharedValue(0);
-  const [isPlaying, setIsPlaying] = useState(false);
   const reduceMotion = useReduceMotionSetting();
+  // What is playing, by figure and setting: a new figure, or the setting changing, stops
+  // it in the same render, before any frame of the old clock runs on.
+  const figure = `${String(reduceMotion)}:${resetKey}`;
+  const [playing, setPlaying] = useState<string | null>(null);
+  const isPlaying = playing === figure;
+  const place = useRichBlockPlace();
   const repeat = loop && reduceMotion === false;
 
-  const markStopped = useCallback(() => setIsPlaying(false), []);
-  const play = useCallback(() => {
+  const markPlayed = useCallback(() => {
+    rememberPlayedFigure(resetKey);
+    setPlaying(null);
+  }, [resetKey]);
+  /** Moves the clock on from where it is, from the top when it played through. */
+  const run = useCallback(() => {
     cancelAnimation(progress);
     const start = playbackStart(progress.value);
     progress.value = start;
-    setIsPlaying(true);
     const easing = Motion.easing.linear;
     const rest = remainingPlaybackDuration(duration, start);
     if (repeat) {
@@ -89,38 +118,39 @@ export function usePlayback({
           LOOP_LAPS,
           false,
           (finished) => {
-            if (finished) runOnJS(markStopped)();
+            if (finished) runOnJS(markPlayed)();
           },
         ),
       );
       return;
     }
     progress.value = withTiming(1, { duration: rest, easing }, (finished) => {
-      if (finished) runOnJS(markStopped)();
+      if (finished) runOnJS(markPlayed)();
     });
-  }, [duration, markStopped, progress, repeat]);
+  }, [duration, markPlayed, progress, repeat]);
 
+  const play = useCallback(() => setPlaying(figure), [figure]);
   const pause = useCallback(() => {
     cancelAnimation(progress);
-    setIsPlaying(false);
+    setPlaying(null);
   }, [progress]);
 
   useEffect(() => {
     cancelAnimation(progress);
-    progress.value = 0;
-    setIsPlaying(false);
-    // `null` is "not known yet": starting on a guess and stopping a few frames
-    // later is exactly the motion a Reduce Motion user asked not to see.
-    const startsItself = animated && autoplay;
-    if (!startsItself || reduceMotion !== false) {
-      // While the setting is unknown a built figure waits empty, rather than
-      // show finished and then take itself apart to build again.
-      if (restAtEnd && !(startsItself && reduceMotion === null)) progress.value = 1;
-      return;
-    }
-    play();
-    return () => cancelAnimation(progress);
-  }, [animated, autoplay, play, progress, reduceMotion, resetKey, restAtEnd]);
+    const { start, autoplays } = restingPlace({ duration, animated, autoplay, loop, resetKey, restAtEnd }, reduceMotion);
+    progress.value = start;
+    setPlaying(autoplays ? figure : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new duration or loop goes on from where it is
+  }, [animated, autoplay, figure, progress, restAtEnd]);
 
-  return { progress, isPlaying, play, pause, reduceMotion };
+  // The UI thread draws only a figure someone can see: off screen, or under another
+  // screen, the clock holds where it is and goes on from there when it is back.
+  const moving = isPlaying && place.onScreen;
+  useEffect(() => {
+    if (!moving) return;
+    run();
+    return () => cancelAnimation(progress);
+  }, [moving, progress, run]);
+
+  return { progress, isPlaying, play, pause, reduceMotion, placeRef: place.ref };
 }

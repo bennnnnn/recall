@@ -3,8 +3,8 @@
  * the figure style, the canvas as one image for a screen reader, the label
  * font, and the fallback line a malformed fence shows instead.
  */
-import { useMemo, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useMemo, type ReactNode, type RefObject } from "react";
+import { StyleSheet, Text, View, type HostInstance } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Canvas, type SkFont } from "@shopify/react-native-skia";
 
@@ -68,6 +68,7 @@ export function DiagramFrame({
   markers,
   children,
   footer,
+  placeRef,
 }: {
   testID: string;
   title: string;
@@ -79,13 +80,15 @@ export function DiagramFrame({
   markers: string[];
   children: ReactNode;
   footer?: ReactNode;
+  /** A moving figure's place on screen (`usePlayback`). */
+  placeRef?: RefObject<HostInstance | null>;
 }) {
   const theme = useTheme();
   const styles = useMemo(() => makeFigureFrameStyles(theme), [theme]);
   // The face the diagram draws its labels in: once it is in, they are (`diagram-labels`).
   const labelled = useDiagramFont() !== null;
   return (
-    <View style={styles.wrap}>
+    <View ref={placeRef} collapsable={false} style={styles.wrap}>
       <Text style={styles.title}>{title}</Text>
       <View
         accessible

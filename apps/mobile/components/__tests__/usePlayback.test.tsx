@@ -4,9 +4,16 @@
  * recycled list cell starts over.
  */
 import { act, renderHook } from "@testing-library/react-native";
-import { withRepeat, withTiming } from "react-native-reanimated";
+import { cancelAnimation, withRepeat, withTiming } from "react-native-reanimated";
 
 import { LOOP_LAPS, usePlayback } from "@/components/rich/usePlayback";
+import { clearPlayedFigures } from "@/lib/animationPlayback";
+
+// Where the figure is: the chat list measures it; here the test says.
+const mockPlace = { onScreen: true };
+jest.mock("@/components/rich/useRichBlockPlace", () => ({
+  useRichBlockPlace: () => ({ ref: { current: null }, near: true, onScreen: mockPlace.onScreen }),
+}));
 
 jest.mock("react-native-reanimated", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories cannot import
@@ -49,6 +56,9 @@ const BASE: Options = {
 
 beforeEach(() => {
   mockSetting.mockReturnValue(false);
+  mockPlace.onScreen = true;
+  clearPlayedFigures();
+  jest.mocked(cancelAnimation).mockClear();
   jest.mocked(withRepeat).mockClear();
   jest.mocked(withTiming).mockClear();
 });
@@ -141,5 +151,81 @@ describe("usePlayback", () => {
     const hook = await renderHook(() => usePlayback({ ...BASE, restAtEnd: true }));
     expect(hook.result.current.progress.value).toBe(0);
     expect(hook.result.current.isPlaying).toBe(false);
+  });
+
+  it("waits off screen, and plays when it is first seen", async () => {
+    mockPlace.onScreen = false;
+    const hook = await renderHook((options: Options) => usePlayback(options), { initialProps: BASE });
+    expect(withTiming).not.toHaveBeenCalled();
+
+    mockPlace.onScreen = true;
+    await hook.rerender(BASE);
+    expect(withTiming).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.isPlaying).toBe(true);
+  });
+
+  it("holds where it is off screen, or under another screen, and goes on from there", async () => {
+    const hook = await renderHook((options: Options) => usePlayback(options), { initialProps: BASE });
+    // Halfway through on the UI thread.
+    hook.result.current.progress.value = 0.5;
+    jest.mocked(withTiming).mockClear();
+
+    mockPlace.onScreen = false;
+    await hook.rerender(BASE);
+    expect(cancelAnimation).toHaveBeenCalled();
+    expect(withTiming).not.toHaveBeenCalled();
+    // Still meant to play: the button shows Pause, not Play.
+    expect(hook.result.current.isPlaying).toBe(true);
+    expect(hook.result.current.progress.value).toBe(0.5);
+
+    mockPlace.onScreen = true;
+    await hook.rerender(BASE);
+    // The other half, at the same pace.
+    expect(jest.mocked(withTiming).mock.calls.at(-1)?.[1]).toMatchObject({ duration: 2000 });
+  });
+
+  it("does not play a figure again that was played through, and replays it on Play", async () => {
+    const first = await renderHook(() => usePlayback(BASE));
+    const [, , onDone] = jest.mocked(withTiming).mock.calls.at(-1)!;
+    await act(() => onDone?.(true));
+    await first.unmount();
+    jest.mocked(withTiming).mockClear();
+
+    // The row scrolled back into the list, or the chat opened again.
+    const again = await renderHook(() => usePlayback(BASE));
+    expect(again.result.current.isPlaying).toBe(false);
+    expect(again.result.current.progress.value).toBe(1);
+    expect(withTiming).not.toHaveBeenCalled();
+
+    await act(() => again.result.current.play());
+    expect(again.result.current.isPlaying).toBe(true);
+    expect(jest.mocked(withTiming).mock.calls.at(-1)?.[1]).toMatchObject({ duration: 4000 });
+
+    // Another figure still plays by itself.
+    jest.mocked(withTiming).mockClear();
+    const other = await renderHook(() => usePlayback({ ...BASE, resetKey: "scene-b" }));
+    expect(other.result.current.isPlaying).toBe(true);
+    expect(withTiming).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not count a figure paused before its end as played through", async () => {
+    const first = await renderHook(() => usePlayback(BASE));
+    await act(() => first.result.current.pause());
+    await first.unmount();
+
+    const again = await renderHook(() => usePlayback(BASE));
+    expect(again.result.current.isPlaying).toBe(true);
+  });
+
+  it("does not count a loop cut short, off screen, as played through", async () => {
+    const options = { ...BASE, loop: true };
+    const first = await renderHook(() => usePlayback(options));
+    const [, , , onDone] = jest.mocked(withRepeat).mock.calls.at(-1)!;
+    // Cancelled when it left the screen: Reanimated calls back unfinished.
+    await act(() => onDone?.(false));
+    await first.unmount();
+
+    const again = await renderHook(() => usePlayback(options));
+    expect(again.result.current.isPlaying).toBe(true);
   });
 });

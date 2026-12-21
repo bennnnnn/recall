@@ -48,7 +48,7 @@ export function SimulationBlock({ content }: Props) {
     play,
     pause,
     reduceMotion,
-    stages,
+    stages, placeRef,
   } = useSimulationScene(content);
 
   if (!spec || !transform || !layout) {
@@ -68,7 +68,7 @@ export function SimulationBlock({ content }: Props) {
   const solidFill = withAlpha(theme.textTertiary, 0.14);
 
   return (
-    <View style={styles.wrap}>
+    <View ref={placeRef} collapsable={false} style={styles.wrap}>
       <Text style={styles.title}>{title}</Text>
       <View
         accessible

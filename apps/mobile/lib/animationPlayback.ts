@@ -19,3 +19,26 @@ export function remainingPlaybackDuration(totalMs: number, start: number): numbe
   const duration = Number.isFinite(totalMs) ? Math.max(0, totalMs) : 0;
   return Math.max(1, Math.round(duration * (1 - clampProgress(start))));
 }
+
+/** How many played-through figures are remembered, newest kept. */
+const PLAYED_FIGURES_KEPT = 100;
+const playedFigures = new Set<string>();
+
+/**
+ * A figure that played to its end, by its content: scrolled back into the list, or its
+ * chat opened again, it shows its last frame with Play instead of playing all over again.
+ */
+export function rememberPlayedFigure(key: string): void {
+  playedFigures.delete(key);
+  playedFigures.add(key);
+  if (playedFigures.size > PLAYED_FIGURES_KEPT) playedFigures.delete(playedFigures.values().next().value!);
+}
+
+export function playedThrough(key: string): boolean {
+  return playedFigures.has(key);
+}
+
+/** The figures are the account's replies: sign-out forgets them (and tests start clean). */
+export function clearPlayedFigures(): void {
+  playedFigures.clear();
+}
