@@ -275,6 +275,15 @@ describe("ChatScreenBody", () => {
     expect(mockChatMessageList.mock.lastCall?.[0]).toMatchObject({ listBottomPad: 104, seenBottomPad: 380 });
   });
 
+  // Review of #3173: the maths scanner and the plans page are full-screen sheets over a chat that
+  // stays focused: the thread is told nobody sees it.
+  it.each(["mathScannerOpen", "upgradeVisible"] as const)("tells the thread it is unseen under %s", async (sheet) => {
+    await render(<ChatScreenBody {...baseProps} />);
+    expect(mockChatMessageList.mock.lastCall?.[0]).toMatchObject({ obscured: false });
+    await render(<ChatScreenBody {...baseProps} sheets={{ ...baseProps.sheets, [sheet]: true }} />);
+    expect(mockChatMessageList.mock.lastCall?.[0]).toMatchObject({ obscured: true });
+  });
+
   const quotaOutLabel = "You've used up your free messages for today. Upgrade for more, or come back after midnight.";
 
   // The owner, 2026-12-14: the day's messages used up are said in the chat, where the next
