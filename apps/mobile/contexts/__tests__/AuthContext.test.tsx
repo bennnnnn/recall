@@ -2,7 +2,7 @@ import React, { useLayoutEffect } from "react";
 import { Text } from "react-native";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
-import { AuthProvider, useAuth, useAuthUserReader } from "@/contexts/AuthContext";
+import { AuthProvider, readDevicePushToken, useAuth, useAuthUserReader } from "@/contexts/AuthContext";
 import { api, loginWithDev, loginWithEmail, logoutSession, setTokenRefreshHandler, type User } from "@/lib/api";
 import { clearOnboarded, clearToken, CorruptSessionError, getToken, setTokenPair } from "@/lib/auth/session";
 import { cachedUserMatchesToken, clearCachedUser, readCachedUser, writeCachedUser } from "@/lib/auth/cachedUser";
@@ -56,7 +56,6 @@ jest.mock("@/lib/auth/pendingLogout", () => ({
     const entry = await logout;
     await send(entry.accessToken, entry.refreshToken, entry.pushToken);
   },
-  watchPendingLogouts: jest.fn(() => () => {}),
 }));
 jest.mock("@/ui/overlay/dialogs", () => ({ confirmDialog: jest.fn(async () => true) }));
 
@@ -540,14 +539,10 @@ it("hands the server this device's push token with the logout", async () => {
   expect(logoutSession).toHaveBeenCalledWith("access-a", "refresh-a", "ExponentPushToken[this-phone]");
 });
 
-it("sends an owed logout at start, reading this device's push token on demand", async () => {
-  const { watchPendingLogouts } = jest.requireMock("@/lib/auth/pendingLogout");
+it("reads this device's push token on demand for an owed logout", async () => {
   const { devicePushToken } = jest.requireMock("@/features/notifications/model/pushNotifications");
   devicePushToken.mockResolvedValueOnce("ExponentPushToken[this-phone]");
-  await mount();
-  expect(watchPendingLogouts).toHaveBeenCalledTimes(1);
-  const readPushToken = watchPendingLogouts.mock.calls[0][0] as () => Promise<string | null>;
-  await expect(readPushToken()).resolves.toBe("ExponentPushToken[this-phone]");
+  await expect(readDevicePushToken()).resolves.toBe("ExponentPushToken[this-phone]");
 });
 
 it("still logs out when the push token cannot be read", async () => {

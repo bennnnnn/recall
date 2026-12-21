@@ -91,22 +91,35 @@ async def test_a_quiet_scheduler_is_a_problem_while_the_jobs_loop_runs(fake_redi
     """#3149 review: a hung reminder cycle kept the process up and the jobs loop writing
     the beacon, so /health/worker said ok and no one was paged."""
     await fake_redis.set(beacon.BEACON_KEY, str(_NOW - 10))
-    await beacon.write_stale_schedulers(fake_redis, ["push-reminders"])
+    await beacon.write_stale_schedulers(fake_redis, ["push-reminders"], now=_NOW)
     assert await beacon.jobs_problem(fake_redis, _NOW) == "schedulers_stale"
-    assert await fake_redis.ttl(beacon.STALE_SCHEDULERS_KEY) == beacon.BEACON_STALE_S
+    assert await fake_redis.ttl(beacon.STALE_WORKERS_KEY) == beacon.BEACON_STALE_S
     await beacon.write_stale_schedulers(fake_redis, [])
     assert await beacon.jobs_problem(fake_redis, _NOW) is None
 
 
+async def test_another_worker_cannot_clear_an_outage(fake_redis: Any) -> None:
+    await beacon.write_beacon(fake_redis, _NOW)
+    await beacon.write_stale_schedulers(fake_redis, ["push"], worker_id="blue", now=_NOW)
+    for stale in ([], ["billing"], []):
+        await beacon.write_stale_schedulers(fake_redis, stale, worker_id="green", now=_NOW)
+        assert await beacon.jobs_problem(fake_redis, _NOW) == "schedulers_stale"
+    later = _NOW + beacon.BEACON_STALE_S
+    await beacon.write_beacon(fake_redis, later)
+    assert await beacon.jobs_problem(fake_redis, later) is None
+    await fake_redis.set(beacon.STALE_SCHEDULERS_KEY, "legacy")
+    assert await beacon.jobs_problem(fake_redis, later) == "schedulers_stale"
+
+
 async def test_a_silent_worker_outranks_a_quiet_scheduler(fake_redis: Any) -> None:
-    await beacon.write_stale_schedulers(fake_redis, ["push-reminders"])
+    await beacon.write_stale_schedulers(fake_redis, ["push-reminders"], now=_NOW)
     assert await beacon.jobs_problem(fake_redis, _NOW) == "worker_silent"
 
 
 @pytest.mark.parametrize("stale", [["push-reminders"], []], ids=["write", "clear"])
 async def test_a_failed_scheduler_note_tells_the_watchdog_to_retry(stale: list[str]) -> None:
     redis = redis_mock()
-    operation = redis.set if stale else redis.delete
+    operation = redis.zadd if stale else redis.zrem
     operation.side_effect = ConnectionError("redis down")
     assert await beacon.write_stale_schedulers(redis, stale) is False
     operation.assert_awaited_once()
@@ -184,6 +197,28 @@ async def test_health_worker_pages_when_redis_does_not_answer() -> None:
     assert response.status_code == 503
     assert response.json() == {"status": "down", "problem": "redis_unreachable"}
     assert "redis.internal" not in response.text
+
+
+@pytest.mark.usefixtures("fresh_worker_check")
+async def test_worker_probe_cancels_a_hung_read() -> None:
+    cancelled = asyncio.Event()
+
+    async def stalled(*_args: object) -> None:
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cancelled.set()
+
+    redis = redis_mock()
+    redis.get.side_effect = stalled
+    with (
+        patch.object(health, "get_redis_client", return_value=redis),
+        patch.object(health, "WORKER_CHECK_TIMEOUT_SECONDS", 0.02),
+    ):
+        response = await asyncio.wait_for(_get_worker_health(), timeout=1)
+    assert cancelled.is_set()
+    assert response.status_code == 503
+    assert response.json() == {"status": "down", "problem": "redis_unreachable"}
 
 
 @pytest.mark.usefixtures("fresh_worker_check")

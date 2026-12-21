@@ -4,11 +4,14 @@
 import type { ReactNode } from "react";
 import { act, render, screen } from "@testing-library/react-native";
 
+import { readDevicePushToken } from "@/contexts/AuthContext";
+import { watchPendingLogouts } from "@/lib/auth/pendingLogout";
 import RootLayout from "@/app/_layout";
 import { noteUpdateRequired, resetUpdateRequiredForTest } from "@/lib/api/updateRequired";
 
 const pass = ({ children }: { children?: ReactNode }) => children ?? null;
 
+jest.mock("@/lib/auth/pendingLogout", () => ({ watchPendingLogouts: jest.fn() }));
 jest.mock("@/lib/sentryStart", () => ({}));
 jest.mock("@/lib/i18n", () => ({}));
 jest.mock("@/features/chat/model/messageCache", () => ({}));
@@ -20,6 +23,7 @@ jest.mock("@/features/chat/model/firstRunStarters", () => ({}));
 jest.mock("expo-status-bar", () => ({ StatusBar: () => null }));
 jest.mock("react-native-gesture-handler", () => ({ GestureHandlerRootView: pass }));
 jest.mock("@/contexts/AuthContext", () => ({
+  readDevicePushToken: jest.fn(),
   AuthProvider: ({ children }: { children: ReactNode }) => {
     const { Text: Shown } = jest.requireActual("react-native");
     return (
@@ -59,7 +63,9 @@ jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn(), reportUnknownLatexC
 afterEach(() => resetUpdateRequiredForTest());
 
 it("draws only the update screen, no provider, once the API refuses this build", async () => {
-  await render(<RootLayout />);
+  const stop = jest.fn();
+  jest.mocked(watchPendingLogouts).mockReturnValue(stop);
+  const view = await render(<RootLayout />);
   expect(screen.getByText("signed-in app")).toBeTruthy();
   await act(async () => {
     noteUpdateRequired(JSON.stringify({ detail: { code: "update_required", message: "old" } }));
@@ -67,4 +73,9 @@ it("draws only the update screen, no provider, once the API refuses this build",
   expect(screen.getByTestId("update-required")).toBeTruthy();
   // AuthProvider (and every provider inside the wrapper) is gone, so nothing asks again.
   expect(screen.queryByText("signed-in app")).toBeNull();
+  expect(watchPendingLogouts).toHaveBeenCalledTimes(1);
+  expect(watchPendingLogouts).toHaveBeenCalledWith(readDevicePushToken);
+  expect(stop).not.toHaveBeenCalled();
+  await view.unmount();
+  expect(stop).toHaveBeenCalledTimes(1);
 });

@@ -38,7 +38,7 @@ import {
 import { clearCachedUser } from "@/lib/auth/cachedUser";
 import { useCachedUserWriter } from "@/contexts/useCachedUserWriter";
 import { AccountSessionContext } from "@/contexts/accountSession";
-import { endServerSession, watchPendingLogouts } from "@/lib/auth/pendingLogout";
+import { endServerSession } from "@/lib/auth/pendingLogout";
 import { clearSignedOutAccount } from "@/lib/auth/signOutCleanup";
 import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 import { useBootstrapSync } from "@/contexts/useBootstrapSync";
@@ -90,7 +90,7 @@ type AuthProviderProps = {
 };
 
 /** This device's Expo push token, loaded on demand so startup does not load expo-notifications. */
-const readDevicePushToken = (): Promise<string | null> =>
+export const readDevicePushToken = (): Promise<string | null> =>
   import("@/features/notifications/model/pushNotifications")
     .then(({ devicePushToken }) => devicePushToken())
     .catch(() => null);
@@ -249,9 +249,6 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     });
     return () => setUnauthorizedHandler(null);
   }, [signOut]);
-
-  // A sign-out the server did not hear (offline) is sent at start and when the network returns.
-  useEffect(() => watchPendingLogouts(readDevicePushToken), []);
 
   useEffect(() => {
     setTokenRefreshHandler((accessToken, refreshedUser) => {

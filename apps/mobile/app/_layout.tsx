@@ -17,7 +17,8 @@ import { useEffect } from "react";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { watchPendingLogouts } from "@/lib/auth/pendingLogout";
+import { AuthProvider, readDevicePushToken, useAuth } from "@/contexts/AuthContext";
 import { AppStack } from "@/components/AppStack";
 import { AiConsentRedirect } from "@/features/auth/components/AiConsentRedirect";
 import { OpenedDocumentBootstrap } from "@/features/chat/components/OpenedDocumentBootstrap";
@@ -99,6 +100,9 @@ function ServedApp({ fontsReady }: { fontsReady: boolean }) {
 
 export default function RootLayout() {
   const fontsReady = useLaunchFonts();
+
+  // Server logout remains available even when a forced update unmounts AuthProvider.
+  useEffect(() => watchPendingLogouts(readDevicePushToken), []);
 
   // Dates follow the phone's zone and 12/24-hour setting as they change.
   useEffect(() => watchPhoneClock(), []);
