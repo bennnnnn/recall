@@ -393,6 +393,23 @@ describe("useVoiceInput when the app leaves the screen", () => {
     expect(reportRecoverableError).not.toHaveBeenCalled();
   });
 
+  it("ends a take whose start lands after the app left", async () => {
+    const recorder = speakingRecorder();
+    const start = deferred<VoiceRecorder>();
+    startMock.mockReturnValueOnce(start.promise);
+    (transcribeSpeech as jest.Mock).mockResolvedValueOnce("hi");
+    await render(<Probe />);
+    let started!: Promise<boolean>;
+    await act(async () => { started = voice.startRecording(); });
+    const was = AppState.currentState;
+    Object.defineProperty(AppState, "currentState", { value: "background", configurable: true, writable: true });
+    await act(async () => { emit("background"); });
+    await act(async () => { start.resolve(recorder); await started; });
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(transcribeSpeech).toHaveBeenCalledTimes(1);
+    Object.defineProperty(AppState, "currentState", { value: was, configurable: true, writable: true });
+  });
+
   it.each(["active", "inactive"])("goes on recording on %p", async (state) => {
     const recorder = speakingRecorder();
     startMock.mockResolvedValueOnce(recorder);

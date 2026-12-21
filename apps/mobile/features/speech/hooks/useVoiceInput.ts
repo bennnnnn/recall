@@ -41,7 +41,8 @@ type Options = {
  * Leaving the app ends a take as its time limit does: what was said is kept. On Android a
  * background app's mic hears silence until the limit, and that silence was transcribed and
  * counted. Only a take that records: the mic's permission prompt sends the app to the
- * background for a moment while a start awaits it.
+ * background for a moment while a start awaits it; a start that lands while the app is away
+ * ends at once.
  */
 function useFinishOnBackground(recording: boolean, finish: RefObject<() => Promise<string | null>>) {
   const recordingRef = useLatestRef(recording);
@@ -51,6 +52,11 @@ function useFinishOnBackground(recording: boolean, finish: RefObject<() => Promi
     });
     return () => sub.remove();
   }, [recordingRef, finish]);
+  // A start that resolved after the app left (a tap, then home within its few hundred ms)
+  // begins a take no "background" event will reach: it ends as it begins.
+  useEffect(() => {
+    if (recording && AppState.currentState === "background") void finish.current();
+  }, [recording, finish]);
 }
 
 /**
