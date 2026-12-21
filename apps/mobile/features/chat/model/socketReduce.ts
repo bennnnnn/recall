@@ -295,13 +295,17 @@ export function applyAnswerPhoto(messages: Message[], messageId: string, content
   );
 }
 
-/** Attach follow-up questions from the event that arrives after `done`. */
+/**
+ * Attach follow-up questions from the event that arrives after `done`. The server sends one
+ * for every saved reply; an empty list (`[]`) records that none come, so the reply is no
+ * longer waiting for them (`replySettling`).
+ */
 export function applyRelatedPrompts(
   messages: Message[],
   messageId: string,
   prompts: string[],
 ): Message[] {
-  if (!messageId || prompts.length === 0) return messages;
+  if (!messageId) return messages;
   let changed = false;
   const next = messages.map((message) => {
     if (message.id !== messageId) return message;

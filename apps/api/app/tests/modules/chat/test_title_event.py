@@ -27,6 +27,14 @@ from app.modules.chat.turn_outcome import TurnOutcome
 from app.tests.api_support import api_user, app_with_user
 from app.tests.fakes import FakeSessionCM
 
+# What follows every saved reply with no follow-up questions (``follow_ups_event``).
+_NO_FOLLOW_UPS = {"type": "related_prompts", "message_id": "reply", "prompts": []}
+
+
+def _by_type(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """After-done events land in whichever order they finish."""
+    return sorted(events, key=lambda event: str(event["type"]))
+
 
 def _redis() -> Any:
     return fakeredis.aioredis.FakeRedis(decode_responses=True)
@@ -120,11 +128,11 @@ async def test_after_done_waits_for_the_title_only_on_a_socket() -> None:
 
     await title_event.announce_title(redis, chat_id, "Lighthouse at sunset")
     first = TurnOutcome(message_id="reply", title_wait=wait)
-    # SSE: no wait, and nothing was polled for it.
-    assert [event async for event in after_done_events(first)] == []
+    # SSE: no wait, and nothing was polled for it (the reply's follow-ups, none, still come).
+    assert [event async for event in after_done_events(first)] == [_NO_FOLLOW_UPS]
     assert started == []
     events = [event async for event in after_done_events(first, title_wanted=lambda: True)]
-    assert events == [{"type": "title", "title": "Lighthouse at sunset"}]
+    assert _by_type(events) == [_NO_FOLLOW_UPS, {"type": "title", "title": "Lighthouse at sunset"}]
 
 
 @pytest.mark.asyncio
@@ -134,7 +142,7 @@ async def test_after_done_says_when_no_title_came() -> None:
             message_id="reply", title_wait=partial(title_event.title_event, _redis(), uuid4())
         )
         events = [event async for event in after_done_events(first, title_wanted=lambda: True)]
-    assert events == [{"type": "title", "title": None}]
+    assert _by_type(events) == [_NO_FOLLOW_UPS, {"type": "title", "title": None}]
 
 
 @pytest.mark.asyncio

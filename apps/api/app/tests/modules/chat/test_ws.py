@@ -3,6 +3,7 @@
 import asyncio
 import json
 import threading
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
@@ -19,6 +20,14 @@ from app.modules.chat.turn_outcome import TurnOutcome
 from app.services.quota.messages import QUOTA_EXCEEDED_MESSAGE_FREE
 from app.tests.fakes import redis_mock
 from app.tests.modules.chat.chat_test_support import access_for, signed_in, ws_streams
+
+
+def _turn_frame(ws: Any) -> dict[str, Any]:
+    """The socket's next frame of a turn: an earlier reply's follow-ups (``after_done_events``)
+    may land between them, in whichever turn is running."""
+    while (frame := ws.receive_json())["type"] == "related_prompts":
+        pass
+    return frame
 
 
 @pytest.fixture(autouse=True)
@@ -1093,11 +1102,11 @@ def test_ws_message_after_stream_end_runs_once_the_last_turn_is_done():
             ws.send_json({"type": "message", "content": "second"})
             _release_first_save(release)
             # One at a time: a busy refusal fails here instead of waiting forever.
-            assert ws.receive_json() == {"type": "done", "message_id": "id-first"}
-            assert ws.receive_json() == {"type": "start"}
-            assert ws.receive_json() == {"type": "token", "content": "reply to second"}
-            assert ws.receive_json()["type"] == "stream_end"
-            assert ws.receive_json() == {"type": "done", "message_id": "id-second"}
+            assert _turn_frame(ws) == {"type": "done", "message_id": "id-first"}
+            assert _turn_frame(ws) == {"type": "start"}
+            assert _turn_frame(ws) == {"type": "token", "content": "reply to second"}
+            assert _turn_frame(ws)["type"] == "stream_end"
+            assert _turn_frame(ws) == {"type": "done", "message_id": "id-second"}
 
     assert contents == ["first", "second"]
 
@@ -1177,12 +1186,12 @@ def test_ws_stop_after_a_waiting_message_stops_that_message_not_the_save(monkeyp
             ws.send_json({"type": "message", "content": "second"})
             ws.send_json({"type": "cancel"})
             _release_first_save(release)
-            assert ws.receive_json() == {"type": "done", "message_id": "id-first"}
-            assert ws.receive_json() == {"type": "start"}
+            assert _turn_frame(ws) == {"type": "done", "message_id": "id-first"}
+            assert _turn_frame(ws) == {"type": "start"}
             # The stopped turn sends nothing more (no token, stream_end or done
             # comes before this answer), and the socket still serves frames.
             assert reading_again.wait(5)
             ws.send_json({"type": "message", "content": ""})
-            assert ws.receive_json()["message"] == "Message cannot be empty."
+            assert _turn_frame(ws)["message"] == "Message cannot be empty."
 
     assert contents == ["first", "second"]

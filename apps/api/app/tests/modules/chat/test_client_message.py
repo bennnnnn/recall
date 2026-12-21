@@ -323,7 +323,10 @@ def test_ws_first_reply_is_followed_by_the_chat_title() -> None:
     with stack, client.websocket_connect(f"/ws/chats/{chat_id}") as socket:
         _auth(socket, user_id)
         socket.send_json({"type": "message", "content": "first reply"})
-        frames = [socket.receive_json() for _ in range(5)]
+        received = [socket.receive_json() for _ in range(6)]
+    # The reply's follow-ups (none here) land beside the title, in either order.
+    assert sum(frame["type"] == "related_prompts" for frame in received) == 1
+    frames = [frame for frame in received if frame["type"] != "related_prompts"]
     assert [frame["type"] for frame in frames] == [*_TURN, "title"]
     assert frames[3]["title_pending"] == "1"
     assert frames[4] == {"type": "title", "title": "Heater repair message"}

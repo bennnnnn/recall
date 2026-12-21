@@ -47,6 +47,8 @@ type Options = {
   windowHeight: number;
   /** The keyboard's steps while it moves (no React state); the thread follows them at the bottom. */
   keyboardSteps: KeyboardSteps;
+  /** The thread's newest message: whether the reply that just ended still grows (`replySettling`). */
+  lastMessage?: Message;
 };
 
 type ListPlace = { scrollY: number; viewportHeight: number; contentHeight: number };
@@ -86,13 +88,7 @@ function readListPlace(
  * and following the keyboard's spacer as it grew scrolled the greeting off the
  * top until the keyboard settled.
  */
-export function useChatScroll({
-  chatId,
-  messagesLength,
-  streamActive,
-  windowHeight,
-  keyboardSteps,
-}: Options) {
+export function useChatScroll({ chatId, messagesLength, streamActive, windowHeight, keyboardSteps, lastMessage }: Options) {
   const listRef = useRef<FlashListRef<Message>>(null);
   const atBottomRef = useRef(true);
   const newMessageCountRef = useRef(0);
@@ -112,7 +108,7 @@ export function useChatScroll({
   const [scrollAwayCount, setScrollAwayCount] = useState(0);
 
   const messagesLenRef = useLatestRef(messagesLength);
-  const { handlers: tapHandlers, claims: tapClaims } = useReaderTap(streamActive, messagesLength);
+  const { handlers: tapHandlers, claims: tapClaims } = useReaderTap(streamActive, messagesLength, lastMessage);
 
   const updateAtBottom = useCallback((atBottom: boolean) => {
     atBottomRef.current = atBottom;
