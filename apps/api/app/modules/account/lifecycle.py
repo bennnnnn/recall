@@ -19,6 +19,7 @@ from app.core.validation import normalize_avatar_url
 from app.exceptions import AuthenticationError, OpenCallsUnconfirmedError, RedisUnavailableError
 from app.gateways import apple_revoke
 from app.models.orm import User
+from app.models.schemas.auth import PUSH_SUGGESTIONS_COLUMN
 from app.modules import memory as memory_service
 from app.modules.account import quota_carryover
 from app.modules.account import tokens as tokens_service
@@ -41,12 +42,9 @@ async def update_account(
     settings: Settings,
     fields: dict[str, Any],
 ) -> User:
-    # An older app's combined switch (``push_engagement_enabled``) sets both kinds; a newer
-    # app's own field for a kind wins over it in the same body, and touches only its column.
-    if "push_engagement_enabled" in fields:
-        fields.setdefault("push_answers_enabled", fields["push_engagement_enabled"])
+    # The suggestions switch is stored in the nudges' indexed column.
     if "push_suggestions_enabled" in fields:
-        fields["push_engagement_enabled"] = fields.pop("push_suggestions_enabled")
+        fields[PUSH_SUGGESTIONS_COLUMN] = fields.pop("push_suggestions_enabled")
     # An older app still sends default_model: it chooses through the same rule.
     chosen = fields.pop("default_model", None)
     if chosen is not None and "enabled_models" not in fields:
