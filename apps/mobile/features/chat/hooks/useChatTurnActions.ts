@@ -95,7 +95,7 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
   const retryRejectedSend = useCallback(async (): Promise<boolean> => {
     if (!token || !chatId || !isCurrentView() || turn.current.phase !== "idle") return false;
     const rejected = headRejectedSend(turn.current);
-    if (!rejected || rejected.reason !== "send_rejected") return false;
+    if (!rejected || rejected.reason !== "send_rejected" || (rejected.retryAt ?? 0) > Date.now()) return false;
     const attempt = turn.current.attempt + 1;
     await dispatchSend(rejected.content, rejected.options, rejected);
     return isCurrentView() && turn.current.attempt === attempt;

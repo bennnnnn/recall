@@ -1,5 +1,6 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
+import { prioritizeRecovery, waitForRecovery } from "@/lib/network/recovery";
 import { api, type Message } from "@/lib/api";
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import { noteChatPageRead } from "@/features/chat/model/pageReads";
@@ -29,6 +30,9 @@ type Options = {
  */
 export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId }: Options) {
   const release = useComposerDraftApiOptional()?.release;
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => active.current?.abort(), [isCurrentView, chatId]);
+  useEffect(() => { if (!streaming()) active.current?.abort(); });
   return useCallback(
     (
       settle: (result: DroppedTurnResult) => void,
@@ -47,7 +51,9 @@ export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages
         return;
       }
       const known = knownServerIds(messages());
+      active.current?.abort();
       const controller = new AbortController();
+      active.current = controller;
       const current = () => isCurrentView() && attempt() === followed && streaming();
       // Bound real elapsed time too, including slow reads and Retry-After.
       let questionSaved = false;
@@ -55,7 +61,9 @@ export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages
         controller.abort();
         if (current()) settle({ state: clientId ? "processing" : "unknown", page: null, questionSaved });
       }, 55_000);
+      const endPriority = prioritizeRecovery(12_000);
       void pollDroppedTurn({
+        wait: (ms, minimum) => waitForRecovery(ms, controller.signal, minimum),
         target: clientId ? { clientId, read: async () => {
           const status = await api.turnStatus(token, chatId, clientId, controller.signal);
           if (current() && status.messages.some((row) => row.client_message_id === clientId)) {
@@ -71,6 +79,8 @@ export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages
         polls,
         pollMs,
       }).then((result) => {
+        if (active.current === controller) active.current = null;
+        endPriority();
         clearTimeout(deadline);
         if (controller.signal.aborted || !current()) return;
         if (!clientId && result?.page) noteChatPageRead(chatId);

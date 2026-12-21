@@ -105,6 +105,7 @@ let mockBytes: Record<string, Uint8Array> = {};
 const mockDeleted: string[] = [];
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.mocked(api.confirmAttachment).mockResolvedValue(undefined);
   mockGeneration = 0;
   mockDecoded = { width: 100, height: 100 };
   mockSizes = {};
@@ -147,14 +148,14 @@ it("never adds Recall authorization to a storage URL sharing only the API host p
   await uploadChatAttachment("token", pending);
   const remote = mockUpload.mock.calls.find(([, url]) => url === "https://api.test.external.test/upload");
   expect(remote?.[2].headers).not.toHaveProperty("Authorization");
-  expect(api.confirmAttachment).toHaveBeenCalledWith("token", "a1");
+  expect(api.confirmAttachment).toHaveBeenCalledWith("token", "a1", expect.any(AbortSignal));
 });
 
 describe("a file's upload to storage", () => {
   const storage = { attachment_id: "a1", upload_url: "https://r2.example/put", api_upload: false, headers: { "Content-Length": "3" } };
   beforeEach(() => {
     jest.mocked(api.presignAttachment).mockResolvedValue(storage);
-    jest.mocked(api.confirmAttachment).mockReset();
+    jest.mocked(api.confirmAttachment).mockReset().mockResolvedValue(undefined);
   });
 
   it("is the system's own upload of the file, with its progress, never one fetch of its bytes", async () => {
@@ -196,6 +197,7 @@ describe("a file's upload to storage", () => {
         await jest.advanceTimersByTimeAsync(20_000);
       }
       expect(settled).toBe(false);
+      tick({ bytesSent: 220, totalBytes: 10_000 }); // Repeated progress cannot rearm the timer.
       // 29 s since the last byte: still going. 31 s: stalled.
       await jest.advanceTimersByTimeAsync(9_000);
       expect(settled).toBe(false);
@@ -229,6 +231,16 @@ describe("a file's upload to storage", () => {
     expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
   });
 
+  it("stops during presign even when native cancellation is ignored", async () => {
+    const controller = new AbortController();
+    jest.mocked(api.presignAttachment).mockReturnValueOnce(new Promise(() => {}));
+    const job = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
+    controller.abort();
+    await expect(job).rejects.toBeInstanceOf(UploadCancelledError);
+    expect(api.presignAttachment).toHaveBeenCalledWith("token", expect.anything(), controller.signal);
+    expect(mockUpload).not.toHaveBeenCalled();
+  });
+
   it("still stops on Cancel once the file is up, while its confirm is on its way", async () => {
     const controller = new AbortController();
     let confirmed: () => void = () => undefined;
@@ -238,10 +250,11 @@ describe("a file's upload to storage", () => {
     const upload = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(api.confirmAttachment).toHaveBeenCalled();
-    // "Uploading… 100%": Cancel, then the confirm lands.
+    expect(api.confirmAttachment).toHaveBeenCalledWith("token", "a1", controller.signal);
+    jest.mocked(api.cancelAttachment).mockReturnValueOnce(new Promise(() => {}));
     controller.abort();
-    confirmed();
     await expect(upload).rejects.toBeInstanceOf(UploadCancelledError);
+    confirmed();
     expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
   });
 
@@ -489,7 +502,7 @@ it("reuploads a restored Library document after its rejected server ID is remove
   expect(File).toHaveBeenCalledWith("file:///cache/library-notes.pdf");
   expect(api.presignAttachment).toHaveBeenCalledWith("token", {
     content_type: "application/pdf", size_bytes: 3, filename: "notes.pdf", purpose: "chat",
-  });
+  }, expect.any(AbortSignal));
   expect(requestRaw).toHaveBeenCalledWith("/attachments/a1/upload", "token", expect.objectContaining({ method: "PUT", body: expect.any(ArrayBuffer) }), true, expect.any(Number));
 });
 
@@ -601,7 +614,7 @@ describe("every picked photo leaves without its metadata, as something the API t
     expect(jpegHasGps(sent)).toBe(false);
     expect(api.presignAttachment).toHaveBeenCalledWith("token", {
       content_type: "image/jpeg", size_bytes: reencoded.length, filename: "geotagged.jpg", purpose: "chat",
-    });
+    }, expect.any(AbortSignal));
   });
 
   it("sends a PNG too large as a PNG as a JPEG, and removes the PNG", async () => {

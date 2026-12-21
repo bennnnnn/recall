@@ -31,6 +31,11 @@ export function ChatOfflineFoot({ foot }: { foot: OfflineFoot }) {
   );
   return (
     <View style={styles.foot} testID="chat-offline-foot">
+      {foot.statusKey ? (
+        <Text accessibilityLiveRegion="polite" style={[styles.status, { color: theme.textSecondary }]}>
+          {t(foot.statusKey)}
+        </Text>
+      ) : null}
       {message ? (
         <View style={styles.waiting} testID="chat-offline-waiting-text">
           <UserMessageContent message={message} />

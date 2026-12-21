@@ -1,6 +1,6 @@
 import { act, render } from "@testing-library/react-native";
 
-import { registerDrawer } from "@/features/chat/drawer/drawer";
+import { drawerClosed, registerDrawer } from "@/features/chat/drawer/drawer";
 import { useChatPageReconnect } from "@/features/chat/hooks/useChatPageReconnect";
 import { noteChatPageRead } from "@/features/chat/model/pageReads";
 import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
@@ -50,7 +50,7 @@ it("reads the open chat's page once the API is back", async () => {
   await render(<Probe chatId="c1" />);
   await apiBack();
   expect(refetch).toHaveBeenCalledTimes(1);
-  expect(refetch).toHaveBeenCalledWith("c1", expect.any(Function));
+  expect(refetch).toHaveBeenCalledWith("c1", expect.any(Function), { force: true });
 });
 
 it("leaves a new chat, a page under the drawer, and a page a load or a turn is bringing", async () => {
@@ -91,4 +91,17 @@ it("leaves a page a read brought since the connection was lost, not one read bef
   noteChatPageRead("c1");
   await apiBack();
   expect(refetch).toHaveBeenCalledTimes(1);
+});
+
+it("forces a fresh page after the drawer closes even inside the stale window", async () => {
+  await render(<Probe chatId="recent" />);
+  noteChatPageRead("recent");
+  jest.advanceTimersByTime(1000);
+  reportDisconnected();
+  drawerOpen = true;
+  await apiBack();
+  expect(refetch).not.toHaveBeenCalled();
+  drawerOpen = false;
+  await act(async () => { drawerClosed.emit(); });
+  expect(refetch).toHaveBeenCalledWith("recent", expect.any(Function), { force: true });
 });

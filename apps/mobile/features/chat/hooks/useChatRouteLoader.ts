@@ -160,7 +160,7 @@ export function useChatRouteLoader({
     chatId, routeChatId, messages, busy: streaming, hasMoreOlder, hasMoreNewer, sync: pageSync,
     resync: silentRefetchChat,
   });
-  useChatPageReconnect({ chatId, busy: () => chatLoadingRef.current || turnBusy(), refetch: silentRefetchChat });
+  useChatPageReconnect({ chatId, busy: () => hasMoreNewer || chatLoadingRef.current || turnBusy(), refetch: silentRefetchChat });
   useChatPendingPhotoRead({ chatId, messages, busy: chatLoading || streaming || imageGenerating, refetch: silentRefetchChat });
 
   const { highlightedMessageId } = useChatHighlightScroll({

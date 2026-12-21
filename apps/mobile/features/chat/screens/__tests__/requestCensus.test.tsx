@@ -299,6 +299,7 @@ let created = 0;
 let profileZone = HOME_ZONE;
 
 function serverBody(method: string, path: string, body?: string): unknown {
+  if (path === CHECK || path === "/health") return { status: "ok" };
   const p = path.split("?")[0];
   if (p === "/auth/me" && method === "PATCH") {
     const patch = JSON.parse(body ?? "{}") as { timezone?: string };

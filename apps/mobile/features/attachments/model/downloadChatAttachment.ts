@@ -1,4 +1,5 @@
 import { copyAsync, deleteAsync, getInfoAsync, moveAsync } from "expo-file-system/legacy";
+import { createValueStore } from "@/lib/listenerSet";
 import { randomUUID } from "expo-crypto";
 import * as MediaLibrary from "expo-media-library";
 
@@ -26,6 +27,7 @@ type Download = {
   /** Callers still waiting; the last one to leave cancels the transfer. */
   waiters: number;
   controller: AbortController;
+  progress: ReturnType<typeof createValueStore<number | null>>;
 };
 
 const localFileCache = new Map<string, string>();
@@ -42,6 +44,7 @@ let swept = false;
 function scopeCacheToSession(): void {
   if (cacheGeneration === getSessionGeneration()) return;
   localFileCache.clear();
+  for (const download of downloadsInFlight.values()) download.controller.abort();
   downloadsInFlight.clear();
   downloadRevisions.clear();
   cacheGeneration = getSessionGeneration();
@@ -69,6 +72,7 @@ export function getCachedAttachmentFile(uri: string): string | null {
 /** Force Retry to fetch fresh bytes instead of reusing an unreadable cache file. */
 export function invalidateCachedAttachmentFile(uri: string): void {
   localFileCache.delete(uri);
+  downloadsInFlight.get(uri)?.controller.abort();
   downloadsInFlight.delete(uri);
   downloadRevisions.set(uri, (downloadRevisions.get(uri) ?? 0) + 1);
   refetch.add(uri);
@@ -93,6 +97,7 @@ export async function removeCachedAttachmentFiles(attachmentId: string): Promise
 /** Test helper — drop cache references between cases. */
 export function resetLocalAttachmentFileCache(): void {
   localFileCache.clear();
+  for (const download of downloadsInFlight.values()) download.controller.abort();
   downloadsInFlight.clear();
   downloadRevisions.clear();
   cachedFiles.clear();
@@ -140,6 +145,7 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
     }
   };
   const controller = new AbortController();
+  const progress = createValueStore<number | null>(null);
   const promise = (async () => {
     const cached = localFileCache.get(uri);
     if (cached) {
@@ -157,7 +163,7 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
     cachedFiles.set(partial, uri);
     let placed = false;
     try {
-      await downloadAttachmentFile(uri, partial, token, controller.signal);
+      await downloadAttachmentFile(uri, partial, token, controller.signal, progress.set);
       requireCurrentDownload();
       await deleteAsync(dest, { idempotent: true });
       await moveAsync({ from: partial, to: dest });
@@ -172,7 +178,7 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
       cachedFiles.delete(partial);
     }
   })();
-  return { uri, promise, waiters: 0, controller };
+  return { uri, promise, waiters: 0, controller, progress };
 }
 
 /** Wait for a shared download; an aborted caller stops waiting, and the last one stops the transfer. */
@@ -209,8 +215,10 @@ export async function ensureLocalAttachmentFile(options: {
   fileName?: string;
   /** Stop waiting (a closed viewer); the transfer stops when nobody else waits. */
   signal?: AbortSignal;
+  onProgress?: (percent: number) => void;
 }): Promise<string> {
   const { uri, token = null, fileName = "attachment.jpg", signal } = options;
+  if (signal?.aborted) throw abortError();
   const requireCurrent = attachmentSessionGuard(token);
   if (uri.startsWith("file://") || uri.startsWith("content://")) return uri;
   if (!uri.startsWith("http://") && !uri.startsWith("https://")) {
@@ -227,9 +235,20 @@ export async function ensureLocalAttachmentFile(options: {
       if (downloadsInFlight.get(uri) === started) downloadsInFlight.delete(uri);
     });
   }
-  const local = await joinDownload(download, signal);
-  requireCurrent();
-  return local;
+  const { progress } = download;
+  const notify = () => {
+    const percent = progress.get();
+    if (percent !== null && !signal?.aborted) options.onProgress?.(percent);
+  };
+  const stop = options.onProgress ? progress.subscribe(notify) : undefined;
+  try {
+    notify();
+    const local = await joinDownload(download, signal);
+    requireCurrent();
+    return local;
+  } finally {
+    stop?.();
+  }
 }
 
 /** Open the system share sheet for a local or remote attachment. */

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   StyleSheet,
@@ -7,6 +7,7 @@ import {
 } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { MediaLoadRetry } from "@/features/attachments/components/MediaLoadRetry";
 import { PreviewLostNote } from "@/components/rich/PreviewLostNote";
 import { useWebViewRecovery } from "@/components/rich/useWebViewRecovery";
 import {
@@ -43,7 +44,9 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
   );
 
   const WebView = getPreviewWebView()?.Component;
+  const [attempt, setAttempt] = useState(0);
   const preview = usePdfPreview({
+    attempt,
     uri: remoteUri,
     fileName: chrome.fileName,
     enabled: visible && Boolean(remoteUri),
@@ -61,9 +64,19 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
     >
       <View style={[s.body, (preview.status !== "ready" || !WebView) && s.centered]}>
         {preview.status === "loading" ? (
-          <ActivityIndicator color={theme.primary} size="large" />
+          <>
+            <ActivityIndicator color={theme.primary} size="large" />
+            {preview.progress !== null ? (
+              <Text accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: preview.progress }} style={s.error}>
+                {preview.progress}%
+              </Text>
+            ) : null}
+          </>
         ) : preview.status !== "ready" || !WebView ? (
-          <Text style={s.error}>{t("chat.pdf_preview_failed")}</Text>
+          <>
+            <Text style={s.error}>{t("chat.pdf_preview_failed")}</Text>
+            {WebView && remoteUri ? <MediaLoadRetry onRetry={() => setAttempt((value) => value + 1)} /> : null}
+          </>
         ) : recovery.lost ? (
           <PreviewLostNote onRetry={recovery.retry} style={s.lost} />
         ) : (

@@ -178,6 +178,11 @@ const IN_FLIGHT = [
 
 /** No account data: phone settings, native modules, players, listeners, counters, lookup tables. */
 const NO_ACCOUNT_DATA = [
+  // The device's connectivity and anonymous requests for a shorter probe interval.
+  "lib/network/recovery.ts#outage",
+  "lib/network/recovery.ts#demand",
+  "lib/network/recovery.ts#recoveryInterval",
+  "lib/network/recovery.ts#recoveryPaused",
   // Whether this phone is done with the home's first-run starters: a phone's state, no account's.
   "features/chat/model/firstRunStarters.ts#startersDone",
   // When this phone last changed Library: a time, read against the storage line's own read.

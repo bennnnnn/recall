@@ -454,6 +454,25 @@ describe("useChatSend", () => {
     expect(JSON.stringify(sendMessage.mock.calls[0])).not.toContain("an unrelated draft");
   });
 
+  it.each(["replace", "remove", "undo removal"])("does not retry after attachment change (%s)", async (change) => {
+    const sendMessage = sent();
+    const view = await render(<Probe offline chatId="chat-1" sendMessage={sendMessage} />);
+    inputRef.current = "Solve this";
+    const original = { localUri: "file:///first.pdf", fileName: "a.pdf", contentType: "application/pdf", kind: "file" as const };
+    await act(async () => current.setPendingAttachment(original));
+    await act(async () => { await current.handleSend(); });
+    const retry = onOfflineBlocked.mock.calls[0][0] as () => void;
+    await act(async () => {
+      current.setPendingAttachment(change === "replace" ? { ...original, localUri: "file:///private.pdf" } : null);
+      if (change === "undo removal") current.setPendingAttachment(original);
+    });
+    await view.rerender(<Probe chatId="chat-1" sendMessage={sendMessage} />);
+    await act(async () => { retry(); });
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(inputRef.current).toBe("Solve this");
+    expect(uploadAttachment).not.toHaveBeenCalled();
+  });
+
   // A scan's caption stays in the composer. The retry runs by itself once the connection is back
   // (no Retry tap since 2026-12-07): it sends the words tapped, never a draft edited since.
   it.each([

@@ -12,7 +12,7 @@
   "features/attachments/components/AttachmentImageStage.tsx": 1,
   "features/attachments/model/attachmentFileStore.ts": 1,
   "features/attachments/model/attachmentStatusFile.ts": 1,
-  "features/attachments/model/attachments.ts": 3,
+  "features/attachments/model/attachments.ts": 2,
   "features/attachments/model/downloadChatAttachment.ts": 4,
   "features/attachments/model/localAttachmentFile.ts": 1,
   "features/billing/model/purchases.ts": 1,

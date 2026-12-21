@@ -51,6 +51,7 @@ export const attachmentsApi = {
   presignAttachment: (
     token: string,
     body: { content_type: string; size_bytes: number; filename?: string; purpose?: UploadPurpose },
+    signal?: AbortSignal,
   ) =>
     stampLibraryChange(request<{
       attachment_id: string;
@@ -58,6 +59,7 @@ export const attachmentsApi = {
       headers: Record<string, string>;
       api_upload: boolean;
     }>("/attachments/presign", token, {
+      signal,
       method: "POST",
       body: JSON.stringify(body),
     })),
@@ -67,8 +69,9 @@ export const attachmentsApi = {
     request<{ used_bytes: number; limit_bytes: number }>("/attachments/storage", token),
   /** Composer cancel of an unlinked upload — same DELETE as Library delete. */
   cancelAttachment: deleteAttachment,
-  confirmAttachment: (token: string, attachmentId: string) =>
+  confirmAttachment: (token: string, attachmentId: string, signal?: AbortSignal) =>
     stampLibraryChange(request<void>(apiPath`/attachments/${attachmentId}/confirm`, token, {
+      signal,
       method: "POST",
     })),
   /**

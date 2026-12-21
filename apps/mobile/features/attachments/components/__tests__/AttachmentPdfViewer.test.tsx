@@ -244,3 +244,16 @@ it("opens again with no losses counted: the viewer stays mounted between files",
   await view.findByTestId("pdf-webview");
   expect(view.queryByTestId("preview-lost")).toBeNull();
 });
+
+it("shows download progress and retries a stalled transfer in place", async () => {
+  let fail!: (error: Error) => void;
+  jest.mocked(ensureLocalAttachmentFile).mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+  const view = await render(viewer(true));
+  const request = jest.mocked(ensureLocalAttachmentFile).mock.calls[0][0];
+  await act(async () => request.onProgress?.(47));
+  expect(view.getByText("47%")).toBeTruthy();
+  await act(async () => { fail(new Error("timeout")); });
+  await fireEvent.press(await view.findByTestId("media-load-retry"));
+  await view.findByTestId("pdf-webview");
+  expect(ensureLocalAttachmentFile).toHaveBeenCalledTimes(2);
+});

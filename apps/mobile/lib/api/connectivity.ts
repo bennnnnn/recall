@@ -1,5 +1,6 @@
 import { getApiUrl } from "@/lib/config";
 
+import { withDeadline } from "@/lib/api/deadline";
 import { apiUrl } from "@/lib/api/client";
 import { apiPath } from "@/lib/api/path";
 import { newRequestId, REQUEST_ID_HEADER } from "@/lib/api/requestId";
@@ -22,23 +23,21 @@ export function liveTalkWebSocketUrl(chatId: string) {
  * seconds, however many phones ask.
  */
 export async function checkHealth(timeoutMs = 4000): Promise<boolean> {
-  // AbortController + timeout so a hung network (e.g. a captive portal that
-  // holds the connection open without responding) doesn't pile up overlapping
-  // fetches when this is polled while the connection is down. The timer
-  // is cleared in `finally` so a rejected/aborted fetch never leaks it.
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(apiUrl("/health/dependencies"), {
-      signal: controller.signal,
-      headers: { [REQUEST_ID_HEADER]: newRequestId() },
+  return withDeadline(timeoutMs, undefined, async (signal) => {
+    const read = (path: string) => fetch(apiUrl(path), {
+      signal, cache: "no-store", headers: { [REQUEST_ID_HEADER]: newRequestId() },
     });
-    // An API from before this route (a rollback, or an app update shipped before the API's)
-    // answers 404: it is up, as /health would have said. Every phone showed the banner else.
-    return res.ok || res.status === 404;
-  } catch {
-    return false;
-  } finally {
-    clearTimeout(timer);
-  }
+    const redirected = (response: Response, path: string) =>
+      response.redirected || (!!response.url && response.url !== apiUrl(path));
+    let response = await read("/health/dependencies");
+    if (redirected(response, "/health/dependencies")) return false;
+    // Older deployments have only /health. A 404 by itself proves nothing.
+    if (response.status === 404 && !signal.aborted) {
+      response = await read("/health");
+      if (redirected(response, "/health")) return false;
+    }
+    if (response.status !== 200 || response.headers?.get("content-type")?.toLowerCase().includes("text/html")) return false;
+    const body: unknown = await response.json();
+    return !!body && typeof body === "object" && "status" in body && body.status === "ok";
+  }).catch(() => false);
 }

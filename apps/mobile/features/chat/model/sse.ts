@@ -4,7 +4,8 @@ import { markChatTtftTransport } from "@/features/chat/model/latency";
 import { getDeviceTimezone } from "@/lib/datetime/deviceTimezone";
 import { requestSse } from "@/lib/api/client";
 import { apiPath } from "@/lib/api/path";
-import { ApiRequestError } from "@/lib/api/errorBody";
+import { untilAborted } from "@/lib/api/deadline";
+import { ApiRequestError, readRetryAfter } from "@/lib/api/errorBody";
 import { responseRequestId } from "@/lib/api/requestId";
 import { parseChatWsPayload } from "@/features/chat/model/socketReduce";
 import { STREAM_IDLE_TIMEOUT_MS } from "@/features/chat/model/wsConnect";
@@ -80,7 +81,16 @@ async function streamChatSseRequest(
   const turn = { ended: false };
   try {
     const response = await requestSse(path, options.token, body, stream.signal);
-    await readSseBody(response, options, awaitNextChunk, turn);
+    if (!response.ok) {
+      idleTimer = setTimeout(forwardStop, 10_000);
+      const retryAfter = readRetryAfter(response.headers?.get?.("retry-after") ?? null);
+      const detail = await untilAborted(response.text(), stream.signal).catch((error: unknown) => {
+        if (options.signal?.aborted) throw error;
+        return ""; // Preserve the HTTP status even if the refusal body is unreadable.
+      });
+      throw new ApiRequestError(response.status, detail, retryAfter, responseRequestId(response));
+    }
+    await readSseBody(response, options, awaitNextChunk, turn, stream.signal);
   } catch (error) {
     // After `done` or `error` the stream only carries follow-up questions.
     if (turn.ended) return;
@@ -97,13 +107,8 @@ async function readSseBody(
   options: StreamChatSseClient,
   awaitNextChunk: () => void,
   turn: { ended: boolean },
+  signal: AbortSignal,
 ): Promise<void> {
-  // A refusal keeps its status and code (`unavailable`, `consent_required`): the chat says what
-  // the socket's error frame would, not "Couldn't reach the server".
-  if (!response.ok) {
-    throw new ApiRequestError(response.status, await response.text(), null, responseRequestId(response));
-  }
-
   if (!response.body) {
     throw new Error("SSE response has no body");
   }
@@ -124,7 +129,7 @@ async function readSseBody(
   try {
     while (!options.signal?.aborted) {
       awaitNextChunk();
-      const { done, value } = await reader.read();
+      const { done, value } = await untilAborted(reader.read(), signal);
       if (options.signal?.aborted) return;
       if (done) break;
       buffer += decoder.decode(value, { stream: true });

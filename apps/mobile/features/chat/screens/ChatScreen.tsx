@@ -208,7 +208,7 @@ function ChatScreen() {
     messages, chatTitle: metadata.chatTitle, titleGenerating: title.titleGenerating,
     routeLoader, messageList, chatActions, menuOverlayOpen, menuAnchorRef,
     handleSend: send.handleSend, wiring: composerWiring, quotaNudge, errors, retryChatError, upgrade, isPaid,
-    isOffline, onOfflineBlocked: offline.notifyOfflineTap, offlineFoot: offline.offlineFoot, quotaBlocked: quotaNudge.outOfMessages, streaming: streamActive, replySaving: finalizing, sendBusy: historyPending || sendPhase !== "idle",
+    isOffline, onOfflineBlocked: offline.notifyOfflineTap, offlineFoot: offline.offlineFoot ?? chat.deliveryFoot ?? null, quotaBlocked: quotaNudge.outOfMessages, streaming: streamActive, replySaving: finalizing, sendBusy: historyPending || sendPhase !== "idle",
     sendStatus: sendStatusLine(sendPhase, upload, t), stopGeneration: stopTurn,
     liveTalkActive: liveTalk.visible,
   });

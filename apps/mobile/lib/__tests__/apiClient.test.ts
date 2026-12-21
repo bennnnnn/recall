@@ -581,9 +581,9 @@ it("does not send or replay a retained previous-account token after switching ac
   expect(mockGetRefreshToken).not.toHaveBeenCalled();
 });
 
-it("keeps Stop connected to the SSE fetch after response headers arrive", async () => {
+it.each([200, 503])("keeps Stop connected to SSE after %d headers arrive", async (status) => {
   const controller = new AbortController();
-  mockFetch.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+  mockFetch.mockResolvedValueOnce({ ok: status === 200, status, body: {} });
   await requestSse("/chats/c1/messages/stream", "access", {}, controller.signal);
   const fetchSignal = mockFetch.mock.calls[0][1].signal as AbortSignal;
   expect(fetchSignal.aborted).toBe(false);

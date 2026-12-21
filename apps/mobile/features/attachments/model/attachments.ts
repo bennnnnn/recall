@@ -3,6 +3,8 @@ import * as ImagePicker from "expo-image-picker";
 import { Directory, File, Paths } from "expo-file-system";
 
 import { accountTransfer } from "@/lib/auth/accountTransfer";
+import { untilAborted } from "@/lib/api/deadline";
+import { ApiRequestError } from "@/lib/api/errorBody";
 import { api } from "@/lib/api";
 import { type AttachmentTransfer, uploadAttachmentBytes, type UploadPurpose } from "@/features/attachments/api";
 import { uploadAttachmentFile } from "@/features/attachments/model/uploadTransfer";
@@ -297,6 +299,19 @@ export async function uploadChatAttachment(
   }
 }
 
+/** Refund an unlinked upload outside the send path, scoped to the original account. */
+async function refundUpload(token: string, id: string, generation: number): Promise<void> {
+  for (let attempt = 0; attempt < 2 && generation === getSessionGeneration(); attempt++) {
+    try {
+      await api.cancelAttachment(token, id);
+      return;
+    } catch (error) {
+      if (attempt || (error instanceof ApiRequestError && error.status < 500 && error.status !== 429)) return;
+      await sleep(error instanceof ApiRequestError ? error.retryAfterMs ?? 2000 : 2000);
+    }
+  }
+}
+
 async function upload(token: string, pending: PendingAttachment, purpose: UploadPurpose, transfer: AttachmentTransfer) {
   requireTokenSession(token);
   const generation = getSessionGeneration();
@@ -312,22 +327,29 @@ async function upload(token: string, pending: PendingAttachment, purpose: Upload
   const sizeBytes = localFileSize(pending.localUri);
   // Picks are checked when chosen; a restored or Library draft is checked here, before presign.
   if (sizeBytes > MAX_ATTACHMENT_BYTES) throw new AttachmentError("too_large");
-  const presign = await api.presignAttachment(token, {
+  const { signal } = transfer;
+  const cancellable = <T>(job: Promise<T>) => signal ? untilAborted(job, signal) : job;
+  const request = api.presignAttachment(token, {
     content_type: pending.contentType,
     size_bytes: sizeBytes,
     filename: pending.fileName,
     // Only the composer's own paste is sent as one; a picked file is a document whatever its name.
     purpose: isPastedText(pending) ? "paste" : purpose,
-  }).catch((error: unknown) => {
+  }, signal).then((result) => {
+    if (signal?.aborted) void refundUpload(token, result.attachment_id, generation);
+    return result;
+  });
+  const presign = await cancellable(request).catch((error: unknown) => {
+    requireCurrent();
     throw presignFailure(error);
   });
   try {
     requireCurrent();
     if (presign.api_upload) {
-      const bytes = await new File(pending.localUri).arrayBuffer();
+      const bytes = await cancellable(new File(pending.localUri).arrayBuffer());
       requireCurrent();
       if (bytes.byteLength !== sizeBytes) throw new AttachmentError("changed");
-      await uploadAttachmentBytes(token, presign, pending.contentType, bytes, transfer.signal);
+      await cancellable(uploadAttachmentBytes(token, presign, pending.contentType, bytes, signal));
     } else {
       // The system reads the file as it sends it: one that changed since the presign is refused first.
       if (localFileSize(pending.localUri) !== sizeBytes) throw new AttachmentError("changed");
@@ -351,11 +373,8 @@ async function upload(token: string, pending: PendingAttachment, purpose: Upload
     requireCurrent();
     return presign.attachment_id;
   } catch (error) {
-    try {
-      await api.cancelAttachment(token, presign.attachment_id);
-    } catch {
-      /* best-effort refund */
-    }
+    void refundUpload(token, presign.attachment_id, generation);
+    requireCurrent();
     throw error;
   }
 }

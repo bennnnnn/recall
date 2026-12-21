@@ -170,9 +170,25 @@ describe("useNetworkStatus degraded backoff", () => {
       answerOlder("online");
       await older;
     });
-    // The older check still answers its caller, but the screen keeps the newer finding.
-    await expect(older).resolves.toBe("online");
+    // The caller and screen must agree even when the older result arrives last.
+    await expect(older).resolves.toBe("api_unreachable");
     expect(status).toBe("api_unreachable");
+  });
+
+  it("does not settle a shared waiter from a superseded Wi-Fi probe", async () => {
+    let old!: (result: "no_internet") => void;
+    let latest!: (result: "online") => void;
+    probe.mockImplementationOnce(() => new Promise((resolve) => { old = resolve; }))
+      .mockImplementationOnce(() => new Promise((resolve) => { latest = resolve; }));
+    await render(<Probe />);
+    const seen = jest.fn();
+    const waiting = values[values.length - 1].check().then(seen);
+    await act(async () => { onNetInfo?.({ ...connected, type: "cellular" }); });
+    await act(async () => { old("no_internet"); await flush(); });
+    expect(seen).not.toHaveBeenCalled();
+    await act(async () => { latest("online"); await waiting; });
+    expect(seen).toHaveBeenCalledWith("online");
+    expect(status).toBe("online");
   });
 
   it("backs off to a minute: ten minutes of an unreachable API cost at most 15 probes", async () => {
@@ -732,8 +748,9 @@ describe("retryDelayMs", () => {
     ]);
   });
 
-  it("spreads each wait by a fifth either way", () => {
+  it("spreads waits without exceeding the activity cap", () => {
     expect(retryDelayMs(6, () => 0)).toBe(48_000);
-    expect(retryDelayMs(6, () => 1)).toBe(72_000);
+    expect(retryDelayMs(6, () => 1)).toBe(60_000);
+    expect(retryDelayMs(6, () => 1, 10_000)).toBe(10_000);
   });
 });

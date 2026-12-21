@@ -22,12 +22,14 @@ import { reportFailure } from "@/lib/sentry";
  */
 export function useSendAttachment(token: string | null) {
   const [pendingAttachment, setPendingAttachmentState] = useState<PendingAttachment | null>(null);
+  const attachmentRevision = useRef(0);
   const pendingAttachmentRef = useRef<PendingAttachment | null>(null);
   const threadDraftsRef = useRef(new Map<string, PendingAttachment>());
   const tokenRef = useLatestRef(token);
 
   const setPendingAttachment = useCallback((value: SetStateAction<PendingAttachment | null>) => {
     const next = typeof value === "function" ? value(pendingAttachmentRef.current) : value;
+    if (next !== pendingAttachmentRef.current) attachmentRevision.current += 1;
     pendingAttachmentRef.current = next;
     setPendingAttachmentState(next);
   }, []);
@@ -103,7 +105,7 @@ export function useSendAttachment(token: string | null) {
 
   return {
     pendingAttachment,
-    pendingAttachmentRef,
+    pendingAttachmentRef, attachmentRevision,
     setPendingAttachment,
     replacePendingAttachment,
     attachPastedText,

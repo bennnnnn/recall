@@ -107,7 +107,7 @@ describe("ensureLocalAttachmentFile", () => {
     const uri = "https://api.test/attachments/abc/file";
     const local = await ensureLocalAttachmentFile({ uri, token: "tok", fileName: "cat.jpg" });
 
-    expect(downloadAttachmentFile).toHaveBeenCalledWith(uri, expect.stringMatching(/\.part$/), "tok", expect.any(AbortSignal));
+    expect(downloadAttachmentFile).toHaveBeenCalledWith(uri, expect.stringMatching(/\.part$/), "tok", expect.any(AbortSignal), expect.any(Function));
     expect(local).toMatch(/^file:\/\/\/cache\/att-[0-9a-f]{16}-[0-9a-f]{8}-cat\.jpg$/);
     expect(mockDisk.has(local)).toBe(true);
     expect(getCachedAttachmentFile(uri)).toBe(local);

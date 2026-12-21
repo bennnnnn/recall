@@ -34,6 +34,8 @@ function createInstanceStack<T>() {
 // Shared drawer control — avoids circular imports between DrawerShell and ConversationList
 const drawerControls = createInstanceStack<{ open: () => void; close: () => void; isOpen: () => boolean }>();
 
+export const drawerClosed = createListenerSet();
+
 export function registerDrawer(open: () => void, close: () => void, isOpen: () => boolean): () => void {
   return drawerControls.push({}, { open, close, isOpen });
 }

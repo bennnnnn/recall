@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Message } from "@/lib/api";
 import { getSessionGeneration } from "@/lib/auth/session";
-import { useTurnRecovery } from "@/features/chat/hooks/useTurnRecovery";
+import { useDeliveryNotice, useTurnRecovery } from "@/features/chat/hooks/useTurnRecovery";
 import { useChatTransport } from "@/features/chat/hooks/useChatTransport";
 import { useChatTurnActions } from "@/features/chat/hooks/useChatTurnActions";
 import { useDroppedTurnReconcile } from "@/features/chat/hooks/useDroppedTurnReconcile";
@@ -51,21 +51,15 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
   const [streaming, setStreaming] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
   const [sendingMessageId, setSendingMessageId] = useState<string | null>(null);
+  const [unacknowledged, setUnacknowledged] = useState<string | null>(null);
   const [rejectedSend, setRejectedSend] = useState<RejectedSend | null>(null);
   const [cue] = useState(createStreamCueGate);
   const publishDraft = useStreamingDraftPublisher();
-  const authenticated = token != null;
   const sessionGeneration = getSessionGeneration();
   const turn = useRef(initialChatTurnState(chatId, sessionGeneration));
   const messagesRef = useRef(messages);
-  // A -> B -> A is a new view: callbacks for the first A stay detached.
-  const viewIdentity = useMemo(() => ({ chatId, authenticated, sessionGeneration }), [chatId, authenticated, sessionGeneration]);
-  const view = useRef({ mounted: true, identity: viewIdentity });
   const [effects] = useState(() => createTurnEffectsSlot<ChatTurnEffects>(runChatTurnCommands));
-  const isCurrentView = useCallback(
-    () => view.current.mounted && view.current.identity === viewIdentity && getSessionGeneration() === viewIdentity.sessionGeneration,
-    [viewIdentity],
-  );
+  const { viewIdentity, isCurrentView } = useChatView(chatId, token != null, sessionGeneration);
 
   /** One step of the turn: reduce, run what it asks for, show what changed. */
   const step = useCallback((event: ChatTurnEvent) => {
@@ -79,12 +73,16 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
       setFinalizing(shown.phase === "finalizing");
     }
     if (shown.sendingMessageId !== previous.sendingMessageId) setSendingMessageId(shown.sendingMessageId);
+    if (shown.pending !== previous.pending) {
+      const send = shown.pending;
+      setUnacknowledged(send?.dispatched && !send.accepted ? send.clientMessageId ?? null : null);
+    }
     const head = headRejectedSend(shown);
     if (head !== headRejectedSend(previous)) setRejectedSend(head);
     if (shown.draft !== previous.draft) publishDraft(shown.draft);
   }, [effects, publishDraft]);
 
-  const acknowledge = useTurnRecovery({ chatId, isCurrentView, messages, step });
+  const { acknowledge, status } = useTurnRecovery({ chatId, isCurrentView, messages, step });
   const transport = useChatTransport({
     chatId,
     isCurrentView,
@@ -115,8 +113,7 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
   const popForRegenerate = useRegenerateBackup(messagesRef, setMessages, turn);
   useLayoutEffect(() => {
     messagesRef.current = messages;
-    view.current.identity = viewIdentity;
-  }, [messages, viewIdentity]);
+  }, [messages]);
   useLayoutEffect(() => {
     effects.attach({
       t,
@@ -135,7 +132,6 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
   ]);
 
   // Unmounted, the view's late callbacks change nothing.
-  useEffect(() => { const current = view.current; current.mounted = true; return () => { current.mounted = false; }; }, []);
 
   // A new chat or account: the transport detaches (SSE drains, as a WebSocket close would).
   useEffect(() => {
@@ -156,7 +152,26 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
   }), [step]);
   const sendStart = useTurnStart({ canStart: Boolean(token && chatId), isCurrentView, turn, step, streaming, finalizing });
 
-  return { messages, editThread, streaming, finalizing, sendingMessageId, rejectedSend, ...actions, sendStart, connect, followOpenedTurn };
+  const delivery = useDeliveryNotice(rejectedSend, status, unacknowledged);
+  return { messages, editThread, streaming, finalizing, sendingMessageId, ...delivery, ...actions, sendStart, connect, followOpenedTurn };
+}
+
+function useChatView(chatId: string | null, authenticated: boolean, sessionGeneration: number) {
+  // A -> B -> A is a new view: callbacks for the first A stay detached.
+  const viewIdentity = useMemo(() => ({ chatId, authenticated, sessionGeneration }), [chatId, authenticated, sessionGeneration]);
+  const view = useRef({ mounted: true, identity: viewIdentity });
+  const isCurrentView = useCallback(
+    () => view.current.mounted && view.current.identity === viewIdentity && getSessionGeneration() === viewIdentity.sessionGeneration,
+    [viewIdentity],
+  );
+
+  useLayoutEffect(() => { view.current.identity = viewIdentity; }, [viewIdentity]);
+  useEffect(() => {
+    const current = view.current;
+    current.mounted = true;
+    return () => { current.mounted = false; };
+  }, []);
+  return { viewIdentity, isCurrentView };
 }
 
 function useRegenerateBackup(

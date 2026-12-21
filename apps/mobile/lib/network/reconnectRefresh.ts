@@ -1,4 +1,5 @@
 import { onAppStateChange } from "@/lib/foregroundRefresh";
+import { beginOutage } from "@/lib/network/recovery";
 import { createListenerSet } from "@/lib/listenerSet";
 
 /**
@@ -6,7 +7,7 @@ import { createListenerSet } from "@/lib/listenerSet";
  * "No internet" or "Can't reach Recall" showed was read again only on the next return from the
  * background: the banner cleared over a stale or empty list. The connection check
  * (lib/network/useNetworkStatus.ts) now says when the API is back, and the list on screen, only that
- * one, is read again the way its screen reads it (its stale window still holds).
+ * one, decides whether it needs a fresh read. An open chat bypasses the ordinary stale window.
  *
  * The read waits a random 0–10 s: every phone the outage refused finds the API back within a
  * second or two of the others, and they must not all read again in the same second.
@@ -30,6 +31,7 @@ export function reportReconnected(): void {
 
 /** The connection check failed: a read waiting for the API is called off. */
 export function reportDisconnected(): void {
+  beginOutage();
   lostAt = Date.now();
   disconnected.emit();
 }

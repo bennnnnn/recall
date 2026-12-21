@@ -48,6 +48,11 @@ describe("checkPublicReachability", () => {
     await expect(checkPublicReachability()).resolves.toBe(true);
   });
 
+  it.each([{ status: 200 }, { status: 204, redirected: true }])("rejects portal responses %j", async (response) => {
+    mockFetch.mockResolvedValueOnce({ ok: true, ...response });
+    await expect(checkPublicReachability()).resolves.toBe(false);
+  });
+
   it("returns false when fetch fails", async () => {
     mockFetch.mockRejectedValueOnce(new Error("offline"));
     await expect(checkPublicReachability()).resolves.toBe(false);
@@ -138,9 +143,7 @@ describe("resolveConnectivity", () => {
       mockFetch.mockReturnValueOnce(new Promise(() => undefined));
       const result = resolveConnectivity();
 
-      await jest.advanceTimersByTimeAsync(1_000);
-      await jest.advanceTimersByTimeAsync(3_500);
-      await jest.advanceTimersByTimeAsync(3_500);
+      await jest.advanceTimersByTimeAsync(4_300);
 
       await expect(result).resolves.toBe("no_internet");
     } finally {

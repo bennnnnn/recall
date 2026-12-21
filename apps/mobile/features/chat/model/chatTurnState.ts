@@ -262,7 +262,7 @@ function settleDroppedSocketTurn(s: ChatTurnState, out: Out, pending: PendingSen
   } else if (!failedBackup) {
     if (pending && !messageSaved) {
       queueUnsaved(s, out, pending, "send_rejected");
-      reportError(out, { key: "common.unreachable", code: "send_rejected" });
+      reportError(out, { key: "common.unreachable", code: pending.uncertain ? "send_uncertain" : "send_rejected" });
     } else {
       reportError(out, { key: "chat.error_connection_lost" });
     }
@@ -291,11 +291,16 @@ function settleFailedSend(
   s.phase = "idle";
   if (!preservePartialStream(s, out, now)) {
     clearStreamingBubble(s, out);
-    // A private HTTP timeout may come after the server received the turn. Only caller
-    // cancellation is silent; uncertain delivery stays out of the unsaved queue.
-    if (pending && !messageSaved && !isAbortError(error)) {
+    if (pending && !messageSaved && (!isAbortError(error) || pending.clientMessageId)) {
+      if (error instanceof ApiRequestError && error.retryAfterMs) {
+        queueUnsaved(s, out, {
+          ...pending, retryAt: now + error.retryAfterMs,
+          retryNotice: error.status === 429 ? "common.rate_limited" : "common.service_unavailable",
+        }, "send_rejected");
+        return;
+      }
       queueUnsaved(s, out, pending, "send_rejected");
-      reportError(out, { key: "common.unreachable", code: "send_rejected" });
+      reportError(out, { key: "common.unreachable", code: pending.uncertain ? "send_uncertain" : "send_rejected" });
       return;
     }
   }
@@ -366,7 +371,10 @@ function onSocketFallback(s: ChatTurnState, out: Out, transport: ChatWsTransport
 function onSendFailed(s: ChatTurnState, out: Out, error: unknown, ttftTurnId: string | null, now: number): void {
   const pending = s.pending;
   s.pending = null;
-  if (!isAbortError(error) && serverTookSend(s, pending) && s.phase !== "idle") {
+  // Explicit Stop is consumed by useChatTransport. An internal abort or EOF before
+  // acknowledgement leaves the original request in doubt.
+  const uncertain = pending?.clientMessageId && !(error instanceof ApiRequestError);
+  if ((uncertain || serverTookSend(s, pending)) && s.phase !== "idle") {
     // Named SSE and socket producers both finish on the server after a drop.
     out.push({ type: "follow_dropped_turn", follow: { via: "sse", pending, error, ttftTurnId }, polls: SSE_DROPPED_TURN_POLLS });
     return;
@@ -486,10 +494,11 @@ function onDroppedTurn(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent,
     s.phase = "idle";
     return;
   }
-  // Offer again only what a reload showed is not in the chat.
+  // An inconclusive lookup keeps the same ID and gets distinct wording on Retry.
   const messageSaved = result.state !== "missing" && !(result.state === "unknown" && follow.pending?.clientMessageId);
-  if (follow.via === "duplicate" || follow.via === "socket") settleDroppedSocketTurn(s, out, follow.pending, messageSaved, now);
-  else settleFailedSend(s, out, { error: follow.error, ttftTurnId: follow.ttftTurnId, pending: follow.pending, messageSaved }, now);
+  const pending = follow.pending && result.state === "unknown" ? { ...follow.pending, uncertain: true } : follow.pending;
+  if (follow.via === "duplicate" || follow.via === "socket") settleDroppedSocketTurn(s, out, pending, messageSaved, now);
+  else settleFailedSend(s, out, { error: follow.error, ttftTurnId: follow.ttftTurnId, pending, messageSaved }, now);
 }
 
 /** Rebuild the retry list after launch and retire entries proven saved. */
@@ -501,7 +510,7 @@ function reconcileDelivery(
   if (event.type === "delivery_timeout") {
     const pending = s.checking.get(event.id);
     if (pending) {
-      queueUnsaved(s, out, pending, "send_rejected");
+      queueUnsaved(s, out, { ...pending, uncertain: event.uncertain }, "send_rejected");
       s.checking = new Map([...s.checking].filter(([id]) => id !== event.id));
     }
     return;
@@ -515,7 +524,7 @@ function reconcileDelivery(
   if (queue.some((item) => item.clientMessageId === event.id)) return;
   const composerDraft = { text: event.text, attachment: null, offlineId: event.id };
   setRejected(s, s.chatId, [...queue, {
-    content: event.text, options: { offlineId: event.id, composerDraft }, messageId: null,
+    uncertain: event.uncertain, content: event.text, options: { offlineId: event.id, composerDraft }, messageId: null,
     retryingRejected: false, dispatched: true, clientMessageId: event.id, reason: "send_rejected",
   }]);
 }

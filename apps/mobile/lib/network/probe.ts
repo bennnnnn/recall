@@ -1,11 +1,13 @@
-import NetInfo, { type NetInfoState } from "@react-native-community/netinfo";
+import NetInfo from "@react-native-community/netinfo";
 
+import { withDeadline } from "@/lib/api/deadline";
+import { reportFailure } from "@/lib/sentry";
 import { checkHealth } from "@/lib/api/connectivity";
 
 /** Tiny captive-portal style check — proves the device has a working uplink
  * even when our API host is unreachable (wrong LAN IP, API down, etc.). */
 const PUBLIC_REACHABILITY_URL = "https://clients3.google.com/generate_204";
-const NETINFO_REFRESH_TIMEOUT_MS = 1_000;
+const PUBLIC_PROBE_DELAY_MS = 800;
 const CONNECTIVITY_PROBE_TIMEOUT_MS = 3_500;
 
 export type ConnectivityStatus = "online" | "no_internet" | "api_unreachable";
@@ -20,37 +22,11 @@ export function configureNetInfo(): void {
   NetInfo.configure({ reachabilityShouldRun: () => false });
 }
 
-function settleWithin<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
-  return new Promise((resolve) => {
-    let settled = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const finish = (value: T) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve(value);
-    };
-    timer = setTimeout(() => finish(fallback), timeoutMs);
-    void promise.then(finish, () => finish(fallback));
-  });
-}
-
-export async function checkPublicReachability(timeoutMs = 3_000): Promise<boolean> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(PUBLIC_REACHABILITY_URL, {
-      method: "GET",
-      cache: "no-store",
-      signal: controller.signal,
-    });
-    // 204 is the ideal response; some networks rewrite to 200/204/redirect.
-    return res.status === 204 || res.ok;
-  } catch {
-    return false;
-  } finally {
-    clearTimeout(timer);
-  }
+export async function checkPublicReachability(timeoutMs = 3_000, stop?: AbortSignal): Promise<boolean> {
+  return withDeadline(timeoutMs, stop, async (signal) => {
+    const res = await fetch(PUBLIC_REACHABILITY_URL, { cache: "no-store", signal });
+    return res.status === 204 && !res.redirected && (!res.url || res.url === PUBLIC_REACHABILITY_URL);
+  }).catch(() => false);
 }
 
 /** API health wins: if Recall is up, we are online even when generate_204 is blocked. */
@@ -60,30 +36,19 @@ export function classifyConnectivity(apiOk: boolean, publicOk: boolean): Connect
   return "no_internet";
 }
 
-/**
- * Probe the API, then the public internet only if the API failed. Does not trust OS
- * "connected": that hid captive portals and API-down behind a missing banner.
- */
+/** Refresh the OS hint concurrently. Only slow or failed health checks need a public probe. */
 export async function resolveConnectivity(): Promise<ConnectivityStatus> {
-  // NetInfo.refresh can remain unresolved after an iOS/simulator reconnect.
-  // Give it a short chance, then probe regardless of the OS link report.
-  await settleWithin<NetInfoState | null>(
-    NetInfo.refresh(),
-    NETINFO_REFRESH_TIMEOUT_MS,
-    null,
-  );
-
-  const apiOk = await settleWithin(
-    checkHealth(CONNECTIVITY_PROBE_TIMEOUT_MS),
-    CONNECTIVITY_PROBE_TIMEOUT_MS,
-    false,
-  );
-  if (apiOk) return "online";
-  // Only now ask Google: is it our API, or the whole connection?
-  const publicOk = await settleWithin(
-    checkPublicReachability(CONNECTIVITY_PROBE_TIMEOUT_MS),
-    CONNECTIVITY_PROBE_TIMEOUT_MS,
-    false,
-  );
-  return classifyConnectivity(apiOk, publicOk);
+  void NetInfo.refresh().catch((error: unknown) => reportFailure("connection_check", error));
+  const stop = new AbortController();
+  let internet: Promise<boolean> | undefined;
+  const start = () => internet ??= checkPublicReachability(CONNECTIVITY_PROBE_TIMEOUT_MS, stop.signal);
+  const timer = setTimeout(start, PUBLIC_PROBE_DELAY_MS);
+  try {
+    if (await withDeadline(CONNECTIVITY_PROBE_TIMEOUT_MS, undefined,
+      () => checkHealth(CONNECTIVITY_PROBE_TIMEOUT_MS)).catch(() => false)) return "online";
+    return classifyConnectivity(false, await start());
+  } finally {
+    clearTimeout(timer);
+    stop.abort();
+  }
 }

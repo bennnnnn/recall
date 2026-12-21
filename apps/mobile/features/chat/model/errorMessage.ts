@@ -66,6 +66,9 @@ export function resolveChatError(options: {
   if (options.code === "attachment_rejected") {
     return { kind: "attachment_rejected", message: options.t("chat.attachment_rejected") };
   }
+  if (options.code === "send_uncertain") {
+    return { kind: "send_rejected", message: options.t("chat.delivery_uncertain") };
+  }
   if (options.code === "send_rejected") {
     return { kind: "send_rejected", message: options.t("chat.send_rejected") };
   }

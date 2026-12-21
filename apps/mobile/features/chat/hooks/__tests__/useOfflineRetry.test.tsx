@@ -162,6 +162,19 @@ it("shares one check between taps while it is on its way", async () => {
 
 // The loop found the connection back first and the line was tapped again (it went out): the
 // slow check's "online" runs nothing a second time.
+it("invalidates a blocked send when focus leaves even if the chat stays mounted", async () => {
+  const { retry, hook } = await setup();
+  mockNetwork.recheck.mockResolvedValue("online");
+  await act(async () => hook.result.current.notifyOfflineBlocked(retry));
+  mockFocused = false;
+  await act(async () => hook.rerender({ chatId: "chat-1" }));
+  mockNetwork.status = "online";
+  mockNetwork.isOffline = false;
+  mockFocused = true;
+  await act(async () => hook.rerender({ chatId: "chat-1" }));
+  expect(retry).not.toHaveBeenCalled();
+});
+
 it("drops a retry whose check answers after the screen saw the connection back", async () => {
   const { retry, hook } = await setup();
   let answer: (status: ConnectivityStatus) => void = () => {};

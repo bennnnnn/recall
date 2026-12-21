@@ -101,7 +101,7 @@ export function mergeSavedTurn(previous: Message[], rows: Message[], streaming: 
 }
 
 export type DroppedTurnResult = {
-  /** "unknown" when no reload succeeded. */
+  /** "unknown" when delivery could not be established, including an unknown server claim. */
   state: DroppedTurnState | "unknown";
   page: Message[] | null;
   questionSaved?: boolean;
@@ -180,14 +180,16 @@ export async function pollDroppedTurn({
   polls?: number;
   /** The wait before each poll (from 0), spread by ±25%. */
   pollMs?: (poll: number) => number;
-  wait?: (ms: number) => Promise<void>;
+  wait?: (ms: number, minimum?: number) => Promise<void>;
   random?: () => number;
 }): Promise<DroppedTurnResult | null> {
   let last: DroppedTurnResult = { state: "unknown", page: null };
   let asked = 0;
   let refused = 0;
   for (let poll = 0; poll < polls; poll += 1) {
-    await wait(Math.max(droppedTurnWaitMs(random, pollMs(poll)), asked));
+    const delay = droppedTurnWaitMs(random, pollMs(poll));
+    if (asked) await wait(Math.max(delay, asked), asked);
+    else await wait(delay);
     asked = 0;
     if (!stillWaiting()) return null;
     try {
@@ -197,9 +199,9 @@ export async function pollDroppedTurn({
         const page = matchedTurn(status, target.clientId);
         if (page) return { state: "answered", page };
         const questionSaved = status.messages.some((row) => row.role === "user" && row.client_message_id === target.clientId);
-        if (questionSaved && (status.state === "failed" || status.state === "cancelled")) return { state: "saved", page: null };
+        if (status.state === "cancelled" || (questionSaved && status.state === "failed")) return { state: "saved", page: null };
         if (questionSaved || status.state === "processing") last = { state: "processing", page: null, questionSaved };
-        else if (!last.questionSaved) last = { state: "missing", page: null };
+        else if (!last.questionSaved && status.state === "failed") return { state: "missing", page: null };
         continue;
       }
       const probe = await fetchPage(DROPPED_TURN_PROBE_ROWS);

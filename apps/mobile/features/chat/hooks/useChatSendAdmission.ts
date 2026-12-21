@@ -28,6 +28,8 @@ type Options = {
   session: number;
   viewRef: MutableRefObject<{ version: number }>;
   mounted: () => boolean;
+  editRevision: MutableRefObject<number>;
+  attachmentRevision: MutableRefObject<number>;
   inputRef: MutableRefObject<string>;
   getThreadKey: () => string;
   pendingAttachmentRef: MutableRefObject<PendingAttachment | null>;
@@ -106,7 +108,7 @@ function waitedTurn(text: string, threadKey: string, isCurrentSession: () => boo
 
 /** Owns tap admission, the frozen draft, send-attempt ownership and offline retry. */
 export function useChatSendAdmission({
-  session, viewRef, mounted, inputRef, getThreadKey, pendingAttachmentRef, sendInFlightRef,
+  session, viewRef, mounted, inputRef, editRevision, attachmentRevision, getThreadKey, pendingAttachmentRef, sendInFlightRef,
   creatingRef, attachPickInFlightRef, token, chatId, routeChatId, chatLoading, isOffline,
   quotaBlocked, streaming, onStreamBusy, onOfflineBlocked, onOfflineQueued, beforeSend, clearComposer,
   paintUserTurn, routeSend, restoreFailedSend, setSendPhase,
@@ -162,14 +164,23 @@ export function useChatSendAdmission({
       }
     }
     // Retry uses the latest handler, and only sends the same untouched draft or the tapped line.
-    if (verdict === "offline") notifyOfflineSendBlocked({
-      warn: notifyWarning,
-      onBlocked: () => onOfflineBlocked?.(() => {
-        if (leavesComposer || inputRef.current === composerText) {
+    if (verdict === "offline") {
+      const thread = getThreadKey();
+      const edit = editRevision?.current;
+      const selection = attachmentRevision?.current;
+      const attempt = sendAttemptRef.current;
+      notifyOfflineSendBlocked({
+        warn: notifyWarning,
+        onBlocked: () => onOfflineBlocked?.(() => {
+          if (!mounted() || !isCurrentSession() || viewRef.current.version !== version ||
+              getThreadKey() !== thread || sendAttemptRef.current !== attempt) return;
+          if (!leavesComposer && (inputRef.current !== composerText || edit !== editRevision?.current ||
+              pendingAttachmentRef.current !== attachment || selection !== attachmentRevision?.current ||
+              attachPickInFlightRef.current)) return;
           void retrySend.current(options?.leaveComposer ? overrideText : undefined, options);
-        }
-      }),
-    });
+        }),
+      });
+    }
     if (verdict === "streaming") onStreamBusy?.();
     if (verdict !== "send") return false;
     const attempt = ++sendAttemptRef.current;
@@ -185,7 +196,7 @@ export function useChatSendAdmission({
       beforeSend, clearComposer, sendInFlightRef, setSendPhase, restoreFailedSend, paintUserTurn, routeSend,
     });
   }, [
-    session, inputRef, chatLoading, chatId, routeChatId, isOffline, quotaBlocked, streaming, pendingAttachmentRef,
+    session, inputRef, editRevision, attachmentRevision, chatLoading, chatId, routeChatId, isOffline, quotaBlocked, streaming, pendingAttachmentRef,
     token, creatingRef, attachPickInFlightRef, onOfflineBlocked, onOfflineQueued, onStreamBusy, getThreadKey, paintUserTurn, routeSend,
     beforeSend, clearComposer, restoreFailedSend, viewRef, mounted, sendInFlightRef, setSendPhase,
   ]);

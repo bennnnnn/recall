@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Platform } from "react-native";
 import { useIsFocused } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDra
 import { notifyWarning } from "@/lib/haptics";
 import { useLatestRef } from "@/lib/latestRef";
 import { connectionLineKey, registerConnectionDownNotice } from "@/lib/network/connectionLine";
+import { prioritizeRecovery } from "@/lib/network/recovery";
 import type { ConnectivityStatus } from "@/lib/network/probe";
 
 /** A check that found the connection back hands its retry to the screen within this; past
@@ -34,6 +35,7 @@ export type OfflineQueued = {
 
 /** What the thread shows while a send or tap is stopped: the waiting message, why, and Retry. */
 export type OfflineFoot = {
+  statusKey?: string;
   /** The message waiting to send; none for a stopped tap (the mic, a picture). */
   text?: string;
   /** Which card: offline, or Raylem not answering; none while the connection is up (the message
@@ -69,27 +71,26 @@ export function useOfflineRetry(chatId: string | null, { onShow }: { onShow?: ()
   const { isOffline, status, recheck } = useNetwork();
   const { t } = useTranslation();
   const focused = useIsFocused();
-  const pending = useRef<{ retry?: () => void } | null>(null);
+  const pending = useRef<{ tappedAt: number; retry?: () => void } | null>(null);
   const checking = useRef<Promise<ConnectivityStatus> | null>(null);
   const offlineNow = useLatestRef(isOffline);
-  const [retryAt, setRetryAt] = useState(0);
-  const ranFor = useRef(0);
+  const [ready, setReady] = useState<typeof pending.current>(null);
   const [stopped, setStopped] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (retryAt === 0 || isOffline || ranFor.current === retryAt) return;
-    ranFor.current = retryAt;
-    const retry = pending.current?.retry;
+    if (!focused || !ready || isOffline || pending.current !== ready) return;
+    setReady(null);
     pending.current = null;
-    if (Date.now() - retryAt <= RETRY_WINDOW_MS) retry?.();
-  }, [retryAt, isOffline]);
+    if (Date.now() - ready.tappedAt <= RETRY_WINDOW_MS) ready.retry?.();
+  }, [ready, isOffline, focused]);
 
   // Another chat opened (or the screen gone): a stopped tap's card and retry go.
-  useEffect(() => () => {
+  useLayoutEffect(() => () => {
     pending.current = null;
+    setReady(null);
     setStopped(false);
-  }, [chatId]);
+  }, [chatId, focused]);
 
   // Back online, nothing waiting: a stopped tap's card goes.
   useEffect(() => {
@@ -116,16 +117,19 @@ export function useOfflineRetry(chatId: string | null, { onShow }: { onShow?: ()
 
   const { waiting, waits, queueOfflineSend, takeWaiting, putBack } = useWaitingMessage(chatId, announce, check);
 
+  const interval = !focused ? null : waiting ? 10_000 : chatId ? 30_000 : null;
+  useEffect(() => interval ? prioritizeRecovery(interval) : undefined, [interval]);
+
   const notifyOfflineBlocked = useCallback((retry?: () => void) => {
     announce(false);
     setStopped(true);
     onShow?.();
     // Run later, it would go before the message already waiting.
-    const mine = { retry: waits() ? undefined : retry };
+    const mine = { tappedAt: Date.now(), retry: waits() ? undefined : retry };
     pending.current = mine;
     void check().then((next) => {
       if (pending.current !== mine) return; // Another chat opened, or a newer tap, meanwhile.
-      if (next === "online" && offlineNow.current) setRetryAt(Date.now());
+      if (next === "online" && offlineNow.current) setReady(mine);
       else pending.current = null;
     });
   }, [announce, check, offlineNow, onShow, waits]);

@@ -130,7 +130,7 @@ export function useChatSend({
 
   const {
     setInput, release,
-    inputRef,
+    inputRef, editRevision,
     switchThread,
     adoptComposerThread,
     stashFailedDraftForThread,
@@ -138,7 +138,7 @@ export function useChatSend({
     getThreadKey,
   } = useComposerDraftApi();
   const feedback = useActionFeedbackOptional();
-  const { pendingAttachment, pendingAttachmentRef, setPendingAttachment, replacePendingAttachment, attachPastedText,
+  const { pendingAttachment, pendingAttachmentRef, attachmentRevision, setPendingAttachment, replacePendingAttachment, attachPastedText,
     switchAttachmentThread, stashAttachmentForThread, resetAttachmentDrafts } = useSendAttachment(token);
   const ensureChatId = useEnsureChatId({ chatId, selectedModel, draft, setChatId, setChatTitle, router });
   const [sendPhase, setSendPhase] = useState<ChatSendPhase>("idle");
@@ -235,7 +235,7 @@ export function useChatSend({
     restoreFailedSend, sendToNewChat, reportUploadFailure,
   });
   const { handleSend, sendTappedLine } = useChatSendAdmission({
-    session, viewRef, mounted, inputRef, getThreadKey, pendingAttachmentRef, sendInFlightRef,
+    session, viewRef, mounted, inputRef, editRevision, attachmentRevision, getThreadKey, pendingAttachmentRef, sendInFlightRef,
     creatingRef, attachPickInFlightRef, token, chatId, routeChatId, chatLoading, isOffline,
     quotaBlocked, streaming, onStreamBusy, onOfflineBlocked, onOfflineQueued, beforeSend, clearComposer,
     paintUserTurn, routeSend, restoreFailedSend, setSendPhase,

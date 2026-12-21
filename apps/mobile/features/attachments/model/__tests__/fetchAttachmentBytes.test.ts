@@ -44,7 +44,7 @@ it("uses the shared authenticated request boundary for Recall attachments", asyn
   rawMock.mockResolvedValueOnce({ ok: true, arrayBuffer: async () => bytes } as Response);
   await expect(fetchAttachmentBytes("https://api.test/v1/attachments/abc/file?download=1", "access"))
     .resolves.toBe(bytes);
-  expect(rawMock).toHaveBeenCalledWith("/attachments/abc/file?download=1", "access", { signal: undefined });
+  expect(rawMock).toHaveBeenCalledWith("/attachments/abc/file?download=1", "access", { signal: expect.any(AbortSignal) }, true, 30_000, true);
   expect(mockFetch).not.toHaveBeenCalled();
 });
 
@@ -56,7 +56,7 @@ it.each([
 ])("never sends credentials to a non-API attachment URI: %s", async (uri) => {
   mockFetch.mockResolvedValueOnce({ ok: true, arrayBuffer: async () => bytes } as Response);
   await expect(fetchAttachmentBytes(uri, "access")).resolves.toBe(bytes);
-  expect(mockFetch).toHaveBeenCalledWith(uri, { signal: undefined });
+  expect(mockFetch).toHaveBeenCalledWith(uri, { signal: expect.any(AbortSignal) });
   expect(rawMock).not.toHaveBeenCalled();
 });
 
@@ -83,9 +83,11 @@ it("rejects an attachment body that finishes after account change", async () => 
 
 it("passes a closed viewer's signal to the request", async () => {
   const controller = new AbortController();
-  rawMock.mockResolvedValueOnce({ ok: true, arrayBuffer: async () => bytes } as Response);
-  await fetchAttachmentBytes("https://api.test/v1/attachments/abc/file", "access", controller.signal);
-  expect(rawMock).toHaveBeenCalledWith("/attachments/abc/file", "access", { signal: controller.signal });
+  rawMock.mockReturnValueOnce(new Promise(() => {}));
+  const pending = fetchAttachmentBytes("https://api.test/v1/attachments/abc/file", "access", controller.signal);
+  controller.abort();
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  expect(rawMock.mock.calls[0][2]?.signal?.aborted).toBe(true);
 });
 
 describe("downloadAttachmentFile", () => {
@@ -95,8 +97,28 @@ describe("downloadAttachmentFile", () => {
     expect(mockDownloadFile).toHaveBeenCalledWith(
       "https://api.test/v1/attachments/abc/file",
       expect.objectContaining({ uri: "file:///cache/att-a.part" }),
-      { headers: { Authorization: "Bearer access" }, idempotent: true, signal: controller.signal },
+      { headers: { Authorization: "Bearer access" }, idempotent: true, signal: expect.any(AbortSignal), onProgress: expect.any(Function) },
     );
+  });
+
+  it("ends a hung download after 30 seconds without new bytes", async () => {
+    jest.useFakeTimers();
+    try {
+      mockDownloadFile.mockReturnValueOnce(new Promise(() => {}));
+      const job = downloadAttachmentFile("https://external.test/file", "file:///cache/x", null);
+      const failure = expect(job).rejects.toMatchObject({ name: "ServerUnreachableError" });
+      const { signal, onProgress } = mockDownloadFile.mock.calls[0][2];
+      await jest.advanceTimersByTimeAsync(20_000);
+      onProgress({ bytesWritten: 10 });
+      await jest.advanceTimersByTimeAsync(20_000);
+      expect(signal.aborted).toBe(false);
+      onProgress({ bytesWritten: 10 });
+      await jest.advanceTimersByTimeAsync(10_000);
+      await failure;
+      expect(signal.aborted).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("never sends credentials to another host", async () => {

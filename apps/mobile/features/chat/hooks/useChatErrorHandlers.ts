@@ -78,9 +78,9 @@ export function useChatErrorHandlers(isPaid: boolean, open?: { token: string | n
   const dismissBusyNotice = useCallback(() => {
     setRaw((current) => (current?.code === "busy" ? null : current));
   }, []);
-  const handleRejectedSendChange = useCallback((reason: "send_rejected" | "attachment_rejected" | null) => {
+  const handleRejectedSendChange = useCallback((reason: "send_rejected" | "attachment_rejected" | "send_uncertain" | null) => {
     if (reason) handleChatError("", reason);
-    else setRaw((current) => current?.code === "send_rejected" || current?.code === "attachment_rejected" ? null : current);
+    else setRaw((current) => current?.code === "send_rejected" || current?.code === "send_uncertain" || current?.code === "attachment_rejected" ? null : current);
   }, [handleChatError]);
 
   return {
@@ -144,7 +144,7 @@ type StreamLifecycleParams = {
    * clears its banner, once no turn is under way. Its identity counts: another chat's has the
    * same reason (review of #2835). */
   rejected?: RejectedSend | null;
-  onRejectedSendChange?: (reason: RejectedSend["reason"] | null) => void;
+  onRejectedSendChange?: (reason: RejectedSend["reason"] | "send_uncertain" | null) => void;
 };
 
 /** Clear the inline error once a reply starts streaming, and the busy notice once only its save is
@@ -158,7 +158,7 @@ export function useChatStreamLifecycle({
   onRejectedSendChange,
 }: StreamLifecycleParams) {
   useEffect(() => {
-    if (!streamActive) onRejectedSendChange?.(rejected?.reason ?? null);
+    if (!streamActive) onRejectedSendChange?.(rejected?.uncertain ? "send_uncertain" : rejected?.reason ?? null);
   }, [streamActive, rejected, onRejectedSendChange]);
 
   useEffect(() => {

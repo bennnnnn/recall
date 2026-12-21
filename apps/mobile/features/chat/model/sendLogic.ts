@@ -28,6 +28,10 @@ export type SendMessageOptions = {
 };
 
 export type PendingSend = {
+  /** Earliest retry permitted by the server. */
+  retryAt?: number;
+  retryNotice?: "common.rate_limited" | "common.service_unavailable";
+  uncertain?: boolean;
   content: string;
   options: SendMessageOptions;
   messageId: string | null;

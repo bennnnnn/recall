@@ -17,7 +17,8 @@ import { allowPdfPageNavigation, PDF_PAGE_ORIGIN_WHITELIST } from "@/lib/webView
 type Loaded = { uri: string; base64: string; sources: PdfSources };
 
 type PdfPreview =
-  | { status: "idle" | "loading" | "failed" }
+  | { status: "idle" | "failed" }
+  | { status: "loading"; progress: number | null }
   | { status: "ready"; webViewKey: string; webViewProps: Record<string, unknown> };
 
 /**
@@ -33,20 +34,24 @@ export function usePdfPreview(options: {
   fileName: string;
   enabled: boolean;
   allPages: boolean;
+  attempt?: number;
 }): PdfPreview {
-  const { uri, fileName, enabled, allPages } = options;
+  const { uri, fileName, enabled, allPages, attempt } = options;
   const { account, getToken } = useAccountSession();
   const theme = useTheme();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
   const [failedUri, setFailedUri] = useState<string | null>(null);
 
   useEffect(() => {
     if (!enabled || !uri) return;
     const controller = new AbortController();
     setFailedUri(null);
+    setProgress(null);
     void (async () => {
       try {
-        const pdf = await ensureLocalAttachmentFile({ uri, token: getToken(), fileName, signal: controller.signal });
+        const pdf = await ensureLocalAttachmentFile({ uri, token: getToken(), fileName, signal: controller.signal, onProgress: setProgress });
+        if (controller.signal.aborted) return;
         // The page holds the whole file, as base64, in memory: no preview past the upload cap.
         const info = await getInfoAsync(pdf);
         if (info.exists && info.size > MAX_ATTACHMENT_BYTES) throw new Error("PDF too large to preview");
@@ -64,7 +69,7 @@ export function usePdfPreview(options: {
       // A closed preview lets go of its copy of the PDF.
       setLoaded(null);
     };
-  }, [enabled, uri, account, getToken, fileName]);
+  }, [enabled, uri, account, getToken, fileName, attempt]);
 
   const current = loaded?.uri === uri ? loaded : null;
   const colors = pdfPreviewColors(theme);
@@ -80,7 +85,7 @@ export function usePdfPreview(options: {
 
   if (!enabled || !uri) return { status: "idle" };
   if (failedUri === uri && !current) return { status: "failed" };
-  if (!current) return { status: "loading" };
+  if (!current) return { status: "loading", progress };
   if (html === null) return { status: "failed" };
   return {
     status: "ready",
