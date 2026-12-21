@@ -120,6 +120,69 @@ export function appendOlderChats(groups: ChatList, older: ChatList): ChatList {
   return next;
 }
 
+/** The dated chats the server's first page holds (`DEFAULT_CHAT_LIST_LIMIT`), and its archived ones. */
+export const FIRST_PAGE_DATED_CHATS = 200;
+export const FIRST_PAGE_ARCHIVED_CHATS = 50;
+
+/**
+ * What a cold start paints: the list cut to the server's first page (the newest dated chats,
+ * every pinned one, the newest archived), with no cursor. Pages read further down stay in
+ * memory for the session and are read again from the server; writing them made each save
+ * copy every chat ever scrolled to. The same list back when nothing is cut.
+ */
+export function firstPageOf(groups: ChatList): ChatList {
+  const archivedCut = groups.archived.length > FIRST_PAGE_ARCHIVED_CHATS;
+  const next = datedCutAt(groups, FIRST_PAGE_DATED_CHATS);
+  if (next === groups && !archivedCut) return groups;
+  const stored: ChatList = { ...next, archived: groups.archived.slice(0, FIRST_PAGE_ARCHIVED_CHATS) };
+  delete stored.next_cursor;
+  delete stored.archived_next_cursor;
+  return stored;
+}
+
+/** The dated chats cut to the first ``count`` in order (sections in turn); the same list when none go. */
+function datedCutAt(groups: ChatList, count: number): ChatList {
+  let left = count;
+  let cut = false;
+  const next: ChatList = { ...groups };
+  for (const key of CHAT_DATE_SECTIONS) {
+    cut ||= groups[key].length > left;
+    next[key] = groups[key].slice(0, left);
+    left -= next[key].length;
+  }
+  return cut ? next : groups;
+}
+
+/** The dated chats a session holds in memory before a re-read drops the oldest pages read. */
+export const LOADED_DATED_CHATS_MAX = 1000;
+
+/**
+ * The list past ``max`` dated chats, cut where a page of older chats read this session began
+ * (``pageStarts``: a page's first chat, and the cursor that read it), at the last such start
+ * within ``max``: that cursor becomes the list's, so scrolling down reads those chats again.
+ * The same list when it is within ``max``, or no page it read starts within it.
+ */
+export function capLoadedPages(
+  groups: ChatList,
+  pageStarts: ReadonlyMap<string, string>,
+  max = LOADED_DATED_CHATS_MAX,
+): ChatList {
+  const rows = CHAT_DATE_SECTIONS.flatMap((key) => groups[key]);
+  if (rows.length <= max) return groups;
+  for (let at = max; at > 0; at -= 1) {
+    const cursor = pageStarts.get(rows[at].id);
+    if (cursor) return { ...datedCutAt(groups, at), next_cursor: cursor };
+  }
+  return groups;
+}
+
+/** Whether two lists hold the same rows, each the same object, in the same order. */
+export function sameChatRows(a: ChatList, b: ChatList): boolean {
+  return ([PINNED_CHAT_SECTION, ...CHAT_DATE_SECTIONS, ARCHIVED_CHAT_SECTION] as const).every(
+    (key) => a[key].length === b[key].length && a[key].every((chat, index) => chat === b[key][index]),
+  );
+}
+
 /** A page of archived chats joins the archived section below what it already shows. */
 export function appendArchivedChats(groups: ChatList, page: Page<Chat>): ChatList {
   const shown = new Set(groups.archived.map((chat) => chat.id));

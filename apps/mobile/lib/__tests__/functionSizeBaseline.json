@@ -73,7 +73,7 @@
   "features/images/hooks/useImageGeneration.ts::useImageGeneration": 201,
   "features/images/hooks/useImageGeneration.ts::useImageGeneration.submitPrompt": 132,
   "features/memory/screens/MemoryScreen.tsx::MemoryContent": 111,
-  "features/scanner/components/LiveMathScannerCameraNative.tsx::LiveMathScannerCameraNative": 145,
+  "features/scanner/components/LiveMathScannerCameraNative.tsx::LiveMathScannerCameraNative": 144,
   "features/scanner/components/MathEquationScanner.tsx::MathEquationScanner": 270,
   "features/scanner/components/MathScannerChrome.tsx::MathScannerChrome": 144,
   "features/scanner/components/MathScannerChrome.tsx::makeStyles": 142,

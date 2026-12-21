@@ -3,7 +3,7 @@ import {
   keepCachedChatPage,
   shouldSkipChatPageRead,
 } from "@/features/chat/model/messageCache";
-import { chatPageReadAt, noteChatPageRead } from "@/features/chat/model/pageReads";
+import { chatPageReadAt, noteChatPageRead, PAGE_READS_KEPT } from "@/features/chat/model/pageReads";
 import type { Message } from "@/lib/api";
 
 jest.mock("expo-file-system/legacy", () => ({ cacheDirectory: null }));
@@ -49,4 +49,18 @@ it("counts the page kept for the chat as this sign-in's read then", async () => 
   expect(chatPageReadAt("c")).toBeUndefined();
   expect(await shouldSkipChatPageRead("c")).toBe(true);
   expect(chatPageReadAt("c")).toBe(since + 1_000);
+});
+
+describe("the chats whose read is kept", () => {
+  it("keeps the most recently read, a chat read again counting as new", () => {
+    noteChatPageRead("first", 1);
+    noteChatPageRead("kept", 2);
+    for (let i = 0; i < PAGE_READS_KEPT - 2; i += 1) noteChatPageRead(`chat-${i}`, 3);
+    noteChatPageRead("kept", 4);
+    noteChatPageRead("newest", 5);
+    expect(chatPageReadAt("first")).toBeUndefined();
+    expect(chatPageReadAt("kept")).toBe(4);
+    expect(chatPageReadAt("newest")).toBe(5);
+    expect(chatPageReadAt("chat-0")).toBe(3);
+  });
 });

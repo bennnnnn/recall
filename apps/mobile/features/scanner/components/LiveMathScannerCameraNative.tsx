@@ -24,7 +24,12 @@ import { createSynchronizable, scheduleOnRN } from "react-native-worklets";
 
 import { type ScanRegion, viewRegionToImageRegion } from "@/features/scanner/model/scannerRegion";
 import type { ScannerSubject } from "@/lib/scanner/subjects";
-import { LIVE_READ_INTERVAL_MS, shouldReadFrame } from "@/features/scanner/model/frameThrottle";
+import {
+  FRESH_READ_PACE,
+  LIVE_READ_INTERVAL_MS,
+  nextReadPace,
+  shouldReadFrame,
+} from "@/features/scanner/model/frameThrottle";
 import { type LiveReadState, nextLiveRead } from "@/features/scanner/model/liveText";
 import { scanPhotoOptions } from "@/features/scanner/model/scanPhoto";
 
@@ -67,6 +72,33 @@ function uprightSize(width: number, height: number): Size {
   return { width: Math.min(width, height), height: Math.max(width, height) };
 }
 const MAX_SCANNER_ZOOM = 6;
+
+/**
+ * When the camera thread last read a frame (`lastReadAt`: it checks and sets this frame to
+ * frame, as VisionCamera's own async runner keeps its busy flag), and how long it waits
+ * between reads (`readInterval`, set here and read there):
+ * slower once the reading holds still or finds no text, back to full pace when it changes
+ * (`nextReadPace`, told each read by `notePace`), and at full pace whenever the scanner
+ * starts again (opened, back from a shot or the background).
+ */
+function useReadPace(readEpoch: number, active: boolean) {
+  const lastReadAt = useMemo(() => createSynchronizable(0), []);
+  const readInterval = useMemo(() => createSynchronizable(LIVE_READ_INTERVAL_MS), []);
+  const paceRef = useRef(FRESH_READ_PACE);
+  useEffect(() => {
+    paceRef.current = FRESH_READ_PACE;
+    readInterval.setBlocking(LIVE_READ_INTERVAL_MS);
+  }, [readEpoch, active, readInterval]);
+  const notePace = useCallback(
+    (hasText: boolean, stable: boolean) => {
+      const { pace, intervalMs } = nextReadPace(paceRef.current, { hasText, stable }, Date.now());
+      paceRef.current = pace;
+      if (intervalMs !== readInterval.getDirty()) readInterval.setBlocking(intervalMs);
+    },
+    [readInterval],
+  );
+  return { lastReadAt, readInterval, notePace };
+}
 
 /**
  * Native VisionCamera preview + low-resolution ML Kit frame OCR.
@@ -119,9 +151,7 @@ export const LiveMathScannerCameraNative = forwardRef<LiveScannerCameraHandle, L
       roi,
       scaleFactor: 0.92,
     });
-    // When the camera thread last read a frame; it checks and sets this frame to frame,
-    // as VisionCamera's own async runner keeps its busy flag.
-    const lastReadAt = useMemo(() => createSynchronizable(0), []);
+    const { lastReadAt, readInterval, notePace } = useReadPace(readEpoch, active);
     const readRef = useRef<LiveReadState>({ text: "", count: 0 });
     const lastDetectionKeyRef = useRef("");
     // The scanner's status started over (a moved frame, another subject, a retake): so does
@@ -140,12 +170,13 @@ export const LiveMathScannerCameraNative = forwardRef<LiveScannerCameraHandle, L
         );
         const { state, hasText, stable } = nextLiveRead(readRef.current, rawText, subject);
         readRef.current = state;
+        notePace(hasText, stable);
         const key = `${hasText ? 1 : 0}:${stable ? 1 : 0}`;
         if (key === lastDetectionKeyRef.current) return;
         lastDetectionKeyRef.current = key;
         onDetectionChange({ hasText, stable, text: rawText.trim() });
       },
-      [active, onDetectionChange, subject],
+      [active, notePace, onDetectionChange, subject],
     );
 
     const frameOutput = useFrameOutput({
@@ -158,7 +189,7 @@ export const LiveMathScannerCameraNative = forwardRef<LiveScannerCameraHandle, L
         try {
           if (!active) return;
           const now = Date.now();
-          if (!shouldReadFrame(lastReadAt.getDirty(), now, LIVE_READ_INTERVAL_MS)) return;
+          if (!shouldReadFrame(lastReadAt.getDirty(), now, readInterval.getDirty())) return;
           lastReadAt.setBlocking(now);
           const result = textRecognition(frame, { outputOrientation: "portrait" });
           scheduleOnRN(publishFrameText, result.text, frame.width, frame.height);

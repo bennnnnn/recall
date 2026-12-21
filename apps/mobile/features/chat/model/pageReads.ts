@@ -1,4 +1,5 @@
 import { getSessionGeneration } from "@/lib/auth/session";
+import { setRecent } from "@/lib/cache/recentEntries";
 
 /**
  * When this sign-in last had each chat's newest page from the server, by any path: the chat's
@@ -8,9 +9,12 @@ import { getSessionGeneration } from "@/lib/auth/session";
  */
 const pageReads = new Map<string, { session: number; at: number }>();
 
+/** The chats whose read is kept: a chat past them is read again when opened (a 304 when unchanged). */
+export const PAGE_READS_KEPT = 200;
+
 /** The chat's newest page landed from the server `at` (now). */
 export function noteChatPageRead(chatId: string, at = Date.now()): void {
-  pageReads.set(chatId, { session: getSessionGeneration(), at });
+  setRecent(pageReads, chatId, { session: getSessionGeneration(), at }, PAGE_READS_KEPT);
 }
 
 /** Sign-out (with the cached threads, `clearAllCachedChatMessages`): the session fence
