@@ -470,8 +470,10 @@ describe("an older page at a full window with a row the server doesn't hold yet"
       expect(list).toHaveBeenCalledTimes(1);
       expect(hook.result.current.messages).toHaveLength(362);
 
-      // The reply is saved at last; the thread settles and trims; a regenerate later holds again.
+      // Late persistence must not trim away the page the reader just requested.
       await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1001)]); });
+      expect(hook.result.current.messages).toEqual(range(640, 959));
+      expect(hook.result.current.paging.newerPage).not.toBeNull();
       await act(async () => {
         hook.result.current.setMessages((prev) => [...prev.slice(0, -1), { ...streaming, id: "streaming" }]);
       });

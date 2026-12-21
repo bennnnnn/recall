@@ -50,16 +50,16 @@ const msg = (n: number): Message => ({ id: id(n), role: n % 2 ? "assistant" : "u
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => msg(from + i));
 
 type Turn = { streaming: boolean; imageGenerating: boolean };
-const state = {} as { loadingOlder: boolean; loadOlderMessages: () => Promise<void>; messages: Message[];
+const state = {} as { setOlderSeen: (value: boolean) => void; loadingOlder: boolean; loadOlderMessages: () => Promise<void>; messages: Message[];
   setMessages: React.Dispatch<React.SetStateAction<Message[]>> };
 
-function Probe({ streaming, imageGenerating }: Turn) {
+function Probe({ streaming, imageGenerating, route = "chat-1" }: Turn & { route?: string }) {
   const metadata = useChatMetadata(null);
   const [chatId, setChatId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const view = useChatViewVersion("chat-1");
+  const view = useChatViewVersion(route);
   const result = useChatRouteLoader({
-    view, token: "token", routeChatId: "chat-1", routeHighlightMessage: undefined,
+    view, token: "token", routeChatId: route, routeHighlightMessage: undefined,
     router: { setParams: jest.fn() } as never,
     draft: {
       draftChatIdRef: { current: null }, draftProjectIdRef: { current: null }, draftQuizModeRef: { current: null },
@@ -71,8 +71,8 @@ function Probe({ streaming, imageGenerating }: Turn) {
     title: { awaitTitle: jest.fn(), handleFirstReply: jest.fn() }, showActionBanner: jest.fn(), t: (key) => key,
   });
   useLayoutEffect(() => {
-    Object.assign(state, { loadingOlder: result.loadingOlder, loadOlderMessages: result.loadOlderMessages, messages, setMessages });
-  }, [result.loadingOlder, result.loadOlderMessages, messages]);
+    Object.assign(state, { setOlderSeen: result.setOlderSeen, loadingOlder: result.loadingOlder, loadOlderMessages: result.loadOlderMessages, messages, setMessages });
+  }, [result.loadingOlder, result.loadOlderMessages, result.setOlderSeen, messages]);
   return <Text>{result.chatLoading ? "loading" : "ready"}</Text>;
 }
 
@@ -99,4 +99,31 @@ it.each([
   await act(async () => { await state.loadOlderMessages(); });
   expect(api.listMessages).toHaveBeenCalledTimes(opened);
   expect(state.loadingOlder).toBe(true);
+});
+
+it("drops a released older read on navigation and admits paging in the next chat", async () => {
+  const view = await render(<Probe streaming={false} imageGenerating={false} />);
+  await waitFor(() => expect(state.messages).toHaveLength(320));
+  const list = jest.mocked(api.listMessages);
+  let finish!: (page: { messages: Message[]; has_more: boolean }) => void;
+  const stalled = new Promise<{ messages: Message[]; has_more: boolean }>((resolve) => { finish = resolve; });
+  list.mockClear().mockReturnValueOnce(stalled);
+  await act(async () => {
+    state.setOlderSeen(true);
+    state.setMessages((prev) => [...prev, { ...msg(1001), id: "streaming" }]);
+  });
+  await act(async () => { await state.loadOlderMessages(); });
+  expect(state.loadingOlder).toBe(true);
+  expect(list).not.toHaveBeenCalled();
+  await act(async () => { state.setMessages((prev) => prev.slice(0, -1)); });
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+  list.mockResolvedValueOnce({ messages: range(10, 20), has_more: true });
+  await view.rerender(<Probe streaming={false} imageGenerating={false} route="chat-2" />);
+  await waitFor(() => expect(state.messages).toEqual(range(10, 20)));
+  await act(async () => { finish({ messages: range(640, 679), has_more: true }); });
+  expect(state.messages).toEqual(range(10, 20));
+  expect(state.loadingOlder).toBe(false);
+  list.mockResolvedValueOnce({ messages: range(1, 9), has_more: false });
+  await act(async () => { await state.loadOlderMessages(); });
+  expect(state.messages).toEqual(range(1, 20));
 });
