@@ -16,7 +16,7 @@ import { PreviewLostNote } from "@/components/rich/PreviewLostNote";
 import { usePreviewPage } from "@/components/rich/usePreviewPage";
 import { useWebPreviewHeight } from "@/components/rich/useWebPreviewHeight";
 import { VisualCard } from "@/components/rich/VisualCard";
-import { useDeferredWebViewMount } from "@/components/rich/useDeferredWebViewMount";
+import { useInlineWebView } from "@/components/rich/useInlineWebView";
 import { CHART_PAGE, chartPreviewConfig } from "@/lib/chart/previewHtml";
 import { CHART_HEIGHT_EPSILON_PX, CHART_PREVIEW_HEIGHT } from "@/lib/chart/previewHeight";
 import { readChart } from "@/lib/chart/spec";
@@ -56,7 +56,7 @@ export function ChartBlock({ content }: Props) {
     active: Boolean(WebView) && canRenderInlineChart && drawable,
     onMessage,
   });
-  const { canMount, onLoaded } = useDeferredWebViewMount(
+  const { canMount, onLoaded, placeRef } = useInlineWebView(
     Boolean(WebView) && canRenderInlineChart && drawable && preview.status === "ready",
   );
   const previewError = preview.status === "failed" ? t("rich.chart_error") : null;
@@ -89,7 +89,7 @@ export function ChartBlock({ content }: Props) {
         ) : null
       }
     >
-      <View style={[s.previewBox, undrawn ? null : { height }]}>
+      <View ref={placeRef} collapsable={false} style={[s.previewBox, undrawn ? null : { height }]}>
         {undrawn ? (
           <ChartFallback table={read.table} />
         ) : previewError ? (

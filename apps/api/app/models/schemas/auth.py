@@ -11,6 +11,7 @@ from pydantic import (
     ValidationInfo,
     computed_field,
     field_validator,
+    model_validator,
 )
 
 from app.core.delete_confirmation import DeleteConfirmation
@@ -46,6 +47,18 @@ def chosen_model_id(enabled_models: list[str] | None) -> str:
     return next((model for model in enabled_models if model != "auto"), "auto")
 
 
+def exposed_push_preferences(*, suggestions: bool, answers: bool) -> dict[str, bool]:
+    """The push switches a client reads, from the two stored columns: ``push_engagement_enabled``
+    holds suggestions, ``push_answers_enabled`` answers. An older app shows one combined
+    switch (``push_engagement_enabled``): on while either kind is on. The account response and
+    the data export both read through here."""
+    return {
+        "push_suggestions_enabled": suggestions,
+        "push_answers_enabled": answers,
+        "push_engagement_enabled": suggestions or answers,
+    }
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -66,7 +79,9 @@ class UserOut(BaseModel):
     ai_data_consent_at: datetime | None = None
     push_notifications_enabled: bool = True
     push_reminders_enabled: bool = True
-    # Engagement pushes (an answer ready, a nudge back), under the master switch above.
+    # Older apps show one combined switch. New apps patch each kind independently.
+    push_answers_enabled: bool = True
+    push_suggestions_enabled: bool | None = None
     push_engagement_enabled: bool = True
     reminder_lead_minutes: int = 10
     quiet_hours_enabled: bool = True
@@ -90,6 +105,18 @@ class UserOut(BaseModel):
     created_at: datetime
     google_sub: str | None = Field(default=None, exclude=True)
     apple_sub: str | None = Field(default=None, exclude=True)
+
+    @model_validator(mode="after")
+    def expose_push_preferences(self) -> "UserOut":
+        # Read from a row, ``push_engagement_enabled`` is the suggestions column.
+        suggestions = self.push_suggestions_enabled
+        exposed = exposed_push_preferences(
+            suggestions=self.push_engagement_enabled if suggestions is None else suggestions,
+            answers=self.push_answers_enabled,
+        )
+        for name, value in exposed.items():
+            setattr(self, name, value)
+        return self
 
     @field_validator("enabled_models")
     @classmethod
@@ -179,6 +206,8 @@ class UserUpdate(BaseModel):
     push_notifications_enabled: bool | None = None
     push_reminders_enabled: bool | None = None
     push_engagement_enabled: bool | None = None
+    push_answers_enabled: bool | None = None
+    push_suggestions_enabled: bool | None = None
     # A reply's voice (``voice_catalog``); null when never picked: the app language's first voice.
     reply_voice: ReplyVoice | None = None
     reminder_lead_minutes: int | None = Field(default=None, ge=5, le=60)
@@ -210,6 +239,8 @@ class UserUpdate(BaseModel):
         "push_notifications_enabled",
         "push_reminders_enabled",
         "push_engagement_enabled",
+        "push_answers_enabled",
+        "push_suggestions_enabled",
         "reminder_lead_minutes",
         "quiet_hours_enabled",
         "quiet_hours_start_minute",

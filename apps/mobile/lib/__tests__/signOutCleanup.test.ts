@@ -2,6 +2,7 @@
 import { request } from "@/lib/api/client";
 import { clearPushSyncRecord } from "@/features/notifications/model/pushNotifications";
 import { quizAttempt, saveQuizAttempt } from "@/lib/lesson/quizAttempts";
+import { playedThrough, rememberPlayedFigure } from "@/lib/animationPlayback";
 import { fetchLinkPreview } from "@/lib/links/preview";
 import { latexToSvgMath, peekSvgMath, setSvgMathRendererForTest } from "@/lib/math/svgMath";
 import { clearSignedOutAccount } from "@/lib/auth/signOutCleanup";
@@ -73,8 +74,9 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-it("forgets the quiz answers, link previews, maths and the reply still streaming", async () => {
+it("forgets the quiz answers, link previews, maths, played figures and the reply still streaming", async () => {
   saveQuizAttempt("quiz-fence", { picked: 2, checked: true });
+  rememberPlayedFigure("simulation-fence");
   await fetchLinkPreview("https://a.example");
   setSvgMathRendererForTest(() => "<mjx-container><svg width=\"1ex\" height=\"1ex\"></svg></mjx-container>");
   await latexToSvgMath("x^2", false);
@@ -84,6 +86,7 @@ it("forgets the quiz answers, link previews, maths and the reply still streaming
   await clearSignedOutAccount("user-1");
 
   expect(quizAttempt("quiz-fence")).toBeUndefined();
+  expect(playedThrough("simulation-fence")).toBe(false);
   expect(peekSvgMath("x^2", false)).toBeUndefined();
   expect(getStreamingDraft()).toBeNull();
   await fetchLinkPreview("https://a.example");

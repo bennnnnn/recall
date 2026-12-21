@@ -6,7 +6,7 @@
  */
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import type { ReactElement } from "react";
-import { Linking, Platform } from "react-native";
+import { Linking, Platform, View } from "react-native";
 
 import { ChartBlock } from "@/components/rich/ChartBlock";
 import { Chemistry2DView } from "@/components/rich/ChemistryBlock";
@@ -15,7 +15,15 @@ import { MermaidFullScreen } from "@/components/rich/MermaidFullScreen";
 import { CHART_PAGE } from "@/lib/chart/previewHtml";
 import { SMILES_DRAWER_PAGE } from "@/lib/chemistry/smilesDrawerHtml";
 import { MERMAID_PAGE } from "@/lib/mermaid/previewHtml";
+import { createListenerSet } from "@/lib/listenerSet";
 import type { PreviewPage } from "@/lib/preview/previewPage";
+import { resetWebViewMountQueueForTest } from "@/lib/preview/webViewMountQueue";
+import {
+  isInlineWebViewResident,
+  resetInlineWebViewsForTest,
+  setInlineWebViewNear,
+} from "@/lib/preview/webViewResidency";
+import { RichViewportContext } from "@/lib/richViewport";
 import {
   forgetPreviewPageFile,
   previewPageFile,
@@ -373,3 +381,57 @@ it("opens a full-screen diagram afresh after one that stopped was closed", async
   expect(await view.findByTestId("preview-webview")).toBeTruthy();
   expect(view.queryByTestId("preview-lost")).toBeNull();
 });
+
+describe.each(CASES)("%s in the chat thread", (_name, { element, data }) => {
+  const where = { top: 100 };
+  const moves = createListenerSet();
+  const viewport = { subscribe: moves.subscribe, seen: () => null, active: true };
+  const OTHERS = ["other-1", "other-2", "other-3"];
+
+  beforeEach(() => {
+    resetInlineWebViewsForTest();
+    resetWebViewMountQueueForTest();
+    where.top = 100;
+    jest
+      .spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow")
+      .mockImplementation((...args: unknown[]) =>
+        (args[0] as (x: number, y: number, width: number, height: number) => void)(0, where.top, 300, 200),
+      );
+  });
+
+  it("measures itself, lets its WebView go far off screen, loads it again when back, and frees its place", async () => {
+    const view = await render(<RichViewportContext.Provider value={viewport}>{element(data[0])}</RichViewportContext.Provider>);
+    // Its first frames measure where it is: on screen, it loads.
+    await view.findByTestId("preview-webview");
+    expect(View.prototype.measureInWindow).toHaveBeenCalled();
+    expect(mockWebView.mounts).toBe(1);
+
+    // Three other blocks near the screen, and this one scrolled far away: it lets its WebView go.
+    for (const id of OTHERS) setInlineWebViewNear(id, true);
+    where.top = 5000;
+    await act(async () => moves.emit());
+    await waitFor(() => expect(view.queryByTestId("preview-webview")).toBeNull());
+
+    // Scrolled back: it loads again.
+    where.top = 100;
+    await act(async () => moves.emit());
+    await view.findByTestId("preview-webview");
+    expect(mockWebView.mounts).toBe(2);
+
+    // Gone from the list: the other three keep their WebViews as they leave the screen.
+    await view.unmount();
+    for (const id of OTHERS) setInlineWebViewNear(id, false);
+    expect(OTHERS.map(isInlineWebViewResident)).toEqual([true, true, true]);
+  });
+});
+
+it("holds no WebView for a molecule's 2D drawing while its 3D view is shown", async () => {
+  const view = await render(<Chemistry2DView smiles="CCO" fence="molecule" hidden />);
+  await waitFor(() => expect(previewPageFile).toHaveBeenCalled());
+  await act(async () => undefined);
+  expect(view.queryByTestId("preview-webview")).toBeNull();
+
+  await view.rerender(<Chemistry2DView smiles="CCO" fence="molecule" />);
+  await view.findByTestId("preview-webview");
+});
+

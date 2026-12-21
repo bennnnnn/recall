@@ -48,6 +48,15 @@ Contracts waiting for a later release: none. The `embedding_json` columns,
 `users.response_style` and the retired `suggestions` table were dropped by migration
 `0134` before any release shipped, so no deployed image could still read them.
 
+Migration `0153` splits one push switch into two: `users.push_answers_enabled` (new)
+beside `users.push_engagement_enabled` (now suggestions only). It copies existing
+opt-outs once. An image from before it writes only `push_engagement_enabled`, so a user
+who turns the old combined switch off while such an image still serves (a blue-green
+window, or after a rollback) keeps answer-ready pushes on until they switch again. It
+shipped before Raylem's first release (no users, 2026-12-20), so no deployed image wrote
+the old shape; any later rollback past it should re-run its copy:
+`UPDATE users SET push_answers_enabled = false WHERE NOT push_engagement_enabled`.
+
 `app/tests/architecture/test_migration_safety.py` fails on a migration after
 `0111` whose `upgrade()` drops, renames or retypes without that comment, and on
 more than one alembic head. `0099` and `0106` dropped columns in the same

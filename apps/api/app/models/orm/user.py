@@ -113,7 +113,8 @@ class User(Base):
     push_reminders_enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default="true"
     )
-    # Engagement pushes (notifications.engagement), under the master switch too.
+    push_answers_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # The original indexed engagement column now controls only suggestions.
     push_engagement_enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default="true"
     )

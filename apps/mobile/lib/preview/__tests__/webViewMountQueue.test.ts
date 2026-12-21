@@ -5,7 +5,7 @@ import {
   requestMountTicket,
   resetWebViewMountQueueForTest,
   subscribeMountQueue,
-} from "@/lib/webViewMountQueue";
+} from "@/lib/preview/webViewMountQueue";
 
 describe("webViewMountQueue", () => {
   afterEach(() => {
