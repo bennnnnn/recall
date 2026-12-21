@@ -1,3 +1,4 @@
+import { useDroppedTurnReconcile } from "@/features/chat/hooks/useDroppedTurnReconcile";
 import { act, renderHook } from "@testing-library/react-native";
 import { useTurnRecovery } from "@/features/chat/hooks/useTurnRecovery";
 import type { ChatTurnEvent } from "@/features/chat/model/chatTurnCore";
@@ -5,6 +6,7 @@ import { ApiRequestError } from "@/lib/api/errorBody";
 import type { Message } from "@/lib/api";
 import { recoveryPaused } from "@/lib/network/recovery";
 
+jest.mock("@/features/chat/model/pageReads", () => ({ noteChatPageRead: jest.fn() }));
 const mockRead = jest.fn();
 const mockRelease = jest.fn();
 const mockAccount = { account: "one", getToken: () => "token" };
@@ -116,4 +118,58 @@ it("keeps Retry-After across a chat switch and a sibling release", async () => {
   expect(mockRead).toHaveBeenCalledTimes(1);
   await act(async () => { await jest.advanceTimersByTimeAsync(1); });
   expect(mockRead).toHaveBeenCalledTimes(2);
+});
+
+const savedQuestion: Message = { id: "0190a000-0000-7000-8000-000000000001", role: "user", content: "Q",
+  created_at: "t", client_message_id: "original", model: null };
+const savedAnswer = { ...savedQuestion, id: "0190a000-0000-7000-8000-000000000002", role: "assistant" as const, content: "A" };
+
+it("keeps a saved pair when the older question lookup arrives last", async () => {
+  let resolve!: (value: object) => void;
+  mockRead.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  let thread: Message[] = [];
+  const apply = (event: ChatTurnEvent) => {
+    if (event.type === "thread_edit" && typeof event.update === "function") thread = event.update(thread);
+  };
+  const hook = await renderHook(() => useTurnRecovery({ ...options, step: apply, messages: thread }));
+  const pair = [savedQuestion, savedAnswer];
+  thread = pair;
+  await hook.rerender({});
+  await act(async () => resolve({ state: "processing", messages: [savedQuestion] }));
+  expect(thread).toBe(pair);
+  await hook.rerender({});
+  await act(async () => { await jest.advanceTimersByTimeAsync(5000); });
+  expect(mockRead).toHaveBeenCalledTimes(1);
+});
+
+it("keeps following a long processing reply through a transient failure", async () => {
+  for (let i = 0; i < 13; i++) mockRead.mockResolvedValueOnce({ state: "processing", messages: [] });
+  mockRead.mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ state: "completed", messages: [savedQuestion, savedAnswer] });
+  const pending = { ...savedAnswer, content: "", pendingSaveId: "original" };
+  await renderHook(() => useTurnRecovery({ ...options, chatId: "long", messages: [savedQuestion, pending] }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(300_000); });
+  expect(mockRead).toHaveBeenCalledTimes(15);
+  expect(step).toHaveBeenCalledWith({ type: "commit_confirmed" });
+});
+
+it("shares the pending reply cooldown with the reopened chat follower", async () => {
+  mockRead.mockRejectedValueOnce(new ApiRequestError(429, "", 60_000))
+    .mockResolvedValueOnce({ state: "completed", messages: [savedQuestion, savedAnswer] });
+  const pending = { ...savedAnswer, content: "", pendingSaveId: "original" };
+  const hook = await renderHook(() => useTurnRecovery({ ...options, chatId: "reopen", messages: [savedQuestion, pending] }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(2000); });
+  await hook.unmount();
+  await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
+  const follower = await renderHook(() => useDroppedTurnReconcile({
+    token: "token", chatId: "reopen", isCurrentView: options.isCurrentView,
+    messages: () => [savedQuestion], attempt: () => 1, streaming: () => true, clientMessageId: () => undefined,
+  }));
+  const settle = jest.fn();
+  follower.result.current(settle, 2, () => 2000, savedQuestion.id);
+  await act(async () => { await jest.advanceTimersByTimeAsync(49_999); });
+  expect(mockRead).toHaveBeenCalledTimes(1);
+  await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+  expect(mockRead).toHaveBeenCalledTimes(2);
+  expect(settle).toHaveBeenCalledWith(expect.objectContaining({ state: "answered" }));
 });

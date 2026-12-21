@@ -1,3 +1,5 @@
+import { useAccountSession } from "@/contexts/accountSession";
+import { readTurnStatus } from "@/features/chat/model/turnStatusRead";
 import { useCallback, useEffect, useRef } from "react";
 
 import { prioritizeRecovery, waitForRecovery } from "@/lib/network/recovery";
@@ -29,6 +31,7 @@ type Options = {
  * message whose reply is followed when it is on screen already (a chat opened mid-turn).
  */
 export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId }: Options) {
+  const session = useAccountSession();
   const release = useComposerDraftApiOptional()?.release;
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), [isCurrentView, chatId]);
@@ -65,7 +68,7 @@ export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages
       void pollDroppedTurn({
         wait: (ms, minimum) => waitForRecovery(ms, controller.signal, minimum),
         target: clientId ? { clientId, read: async () => {
-          const status = await api.turnStatus(token, chatId, clientId, controller.signal);
+          const status = await readTurnStatus(session, token, chatId, clientId, controller.signal);
           if (current() && status.messages.some((row) => row.client_message_id === clientId)) {
             questionSaved = true;
             release?.(clientId);
@@ -87,6 +90,6 @@ export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages
         if (result) settle(result);
       });
     },
-    [release, token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId],
+    [session, release, token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId],
   );
 }

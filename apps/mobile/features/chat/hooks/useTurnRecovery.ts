@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { readTurnStatus } from "@/features/chat/model/turnStatusRead";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import { useAccountSession } from "@/contexts/accountSession";
@@ -21,7 +22,8 @@ type Options = {
 
 /** A saved question alone settles delivery. Its answer can still be in progress. */
 export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Options) {
-  const { account, getToken } = useAccountSession();
+  const session = useAccountSession();
+  const { account, getToken } = session;
   const drafts = useComposerDraftApiOptional();
   const release = drafts?.release;
   const acknowledge = useCallback((id: string) => release?.(id), [release]);
@@ -49,6 +51,7 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
     const done = prioritizeRecovery(12_000);
     let poll = 0;
     let delivered = false;
+    let processing = false;
     const finish = (rows: Message[], failed = false) => {
       if (signal.aborted || !isCurrentView()) return;
       const pair = client ? matchedTurn({ messages: rows, state: "completed" }, client) : null;
@@ -70,10 +73,9 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
       const token = getToken();
       if (!token) return;
       let backoff = 0;
-      let processing = false;
       try {
         if (client) {
-          const status = await api.turnStatus(token, chatId, client, signal);
+          const status = await readTurnStatus(session, token, chatId, client, signal);
           if (signal.aborted || !isCurrentView()) return;
           processing = status.state === "processing";
           if (!delivered && (status.state === "cancelled" || status.messages.some((row) => row.client_message_id === client && isServerId(row.id)))) {
@@ -90,13 +92,13 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
         if (error instanceof ApiRequestError) backoff = error.retryAfterMs ?? 0;
       }
       if (signal.aborted || !isCurrentView()) return;
-      if (poll >= 12 && !processing) return finish([]);
+      if (poll >= 12 && !processing && !backoff) return finish([]);
       await waitForRecovery(droppedTurnWaitMs(Math.random, duplicateTurnPollMs(poll++)), signal, backoff);
       if (!signal.aborted) void check();
     };
     void waitForRecovery(2000, signal).then(check);
     return () => { done(); controller.abort(); };
-  }, [account, getToken, chatId, id, client, step, isCurrentView, acknowledge]);
+  }, [session, account, getToken, chatId, id, client, step, isCurrentView, acknowledge]);
   return { acknowledge, status: restoredStatus };
 }
 
@@ -121,10 +123,8 @@ function useRestoredDelivery(
   chatId: string | null, restored: Outgoing[] | undefined, step: Options["step"],
   isCurrentView: Options["isCurrentView"], acknowledge: (id: string) => void,
 ) {
-  const { account, getToken } = useAccountSession();
-  // Each restored object belongs to one account session. The draft provider
-  // preserves its identity when another submission is released or the chat changes.
-  const deadlines = useRef(new WeakMap<Outgoing, number>());
+  const session = useAccountSession();
+  const { account, getToken } = session;
   const [status, setStatus] = useState<{ owner: string; chat: string; key: string } | null>(null);
   useEffect(() => {
     const items = restored?.filter((item) => item.key === chatId);
@@ -144,17 +144,15 @@ function useRestoredDelivery(
     const recover = async (item: Outgoing) => {
       const { id, text } = item;
       for (let poll = 0; current(); poll++) {
-        const remaining = (deadlines.current.get(item) ?? 0) - Date.now();
-        if (poll || remaining > 0 || recoveryPaused.get()) {
+        if (poll || recoveryPaused.get()) {
           const delay = poll ? droppedTurnWaitMs(Math.random, duplicateTurnPollMs(poll - 1)) : 0;
-          await waitForRecovery(delay, signal, Math.max(0, remaining));
+          await waitForRecovery(delay, signal);
         }
         if (!current()) return;
         const token = getToken();
         if (!token) return;
-        deadlines.current.delete(item);
         try {
-          const delivery = await api.turnStatus(token, chatId, id, signal);
+          const delivery = await readTurnStatus(session, token, chatId, id, signal);
           if (!current()) return;
           const pair = matchedTurn(delivery, id);
           const question = delivery.messages.find((row) =>
@@ -183,13 +181,10 @@ function useRestoredDelivery(
           show();
         } catch (error) {
           if (!current()) return;
-          working.delete(id);
           show();
-          if (error instanceof ApiRequestError && error.retryAfterMs) {
-            deadlines.current.set(item, Date.now() + error.retryAfterMs);
-          }
+          if (error instanceof ApiRequestError && error.retryAfterMs) continue;
         }
-        if (poll >= 5 && !working.has(id) && !deadlines.current.has(item)) {
+        if (poll >= 5 && !working.has(id)) {
           step({ type: "restore_outgoing", id, text, uncertain: true });
           return;
         }
@@ -201,7 +196,7 @@ function useRestoredDelivery(
       if (current()) setStatus(null);
     });
     return () => { controller.abort(); end(); };
-  }, [account, chatId, getToken, isCurrentView, restored, acknowledge, step]);
+  }, [session, account, chatId, getToken, isCurrentView, restored, acknowledge, step]);
   return status?.owner === account && status.chat === chatId ? status.key : null;
 }
 
