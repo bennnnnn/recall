@@ -11,11 +11,14 @@ import {
   type PdfSources,
 } from "@/features/attachments/model/pdfPreviewHtml";
 import { useTheme, type Theme } from "@/lib/theme/colors";
+import { reportFailure } from "@/lib/sentry";
 import { readVendorLibraries } from "@/lib/vendorAssets";
 import { allowPdfPageNavigation, PDF_PAGE_ORIGIN_WHITELIST } from "@/lib/webView";
 
-/** The viewer's page, built once: the PDF is held only inside it, never beside it. */
-type Loaded = { uri: string; html: string | null };
+/** The PDF, downloaded into the cache: its path, never its bytes. */
+type Downloaded = { uri: string; path: string; sources: PdfSources };
+/** The viewer's page, built for one set of colours: the PDF is held only inside it, never beside it. */
+type Page = { uri: string; colorKey: string; html: string | null };
 
 type PdfPreview =
   | { status: "idle" | "loading" | "failed" }
@@ -28,7 +31,9 @@ type PdfPreview =
  * (`source: { html }`): a PDF is untrusted content, so its page reads no file and has no
  * file access on either platform. The page is built as the file is read, and only it is
  * kept: a 10 MB PDF is about 13 MB of base64, and a second copy beside the page doubled
- * what the open viewer held (perf audit 2026-12-20).
+ * what the open viewer held (perf audit 2026-12-20). The download knows nothing of the
+ * theme: a colour change builds the page again from the cached file, keeping the old page on
+ * screen until the new one is ready, and never stops a download (review of #3166).
  */
 export function usePdfPreview(options: {
   uri: string | null;
@@ -39,8 +44,11 @@ export function usePdfPreview(options: {
   const { uri, fileName, enabled, allPages } = options;
   const { account, getToken } = useAccountSession();
   const theme = useTheme();
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [downloaded, setDownloaded] = useState<Downloaded | null>(null);
+  const [page, setPage] = useState<Page | null>(null);
   const [failedUri, setFailedUri] = useState<string | null>(null);
+  const colors = pdfPreviewColors(theme);
+  const colorKey = `${colors.bg}|${colors.text}|${colors.danger}`;
 
   useEffect(() => {
     if (!enabled || !uri) return;
@@ -48,15 +56,12 @@ export function usePdfPreview(options: {
     setFailedUri(null);
     void (async () => {
       try {
-        const pdf = await ensureLocalAttachmentFile({ uri, token: getToken(), fileName, signal: controller.signal });
+        const path = await ensureLocalAttachmentFile({ uri, token: getToken(), fileName, signal: controller.signal });
         // The page holds the whole file, as base64, in memory: no preview past the upload cap.
-        const info = await getInfoAsync(pdf);
+        const info = await getInfoAsync(path);
         if (info.exists && info.size > MAX_ATTACHMENT_BYTES) throw new Error("PDF too large to preview");
-        const [base64, sources] = await Promise.all([
-          readAsStringAsync(pdf, { encoding: EncodingType.Base64 }),
-          readVendorLibraries(PDF_LIBRARIES),
-        ]);
-        if (!controller.signal.aborted) setLoaded({ uri, html: pageFor(base64, theme, allPages, sources) });
+        const sources = await readVendorLibraries(PDF_LIBRARIES);
+        if (!controller.signal.aborted) setDownloaded({ uri, path, sources });
       } catch {
         if (!controller.signal.aborted) setFailedUri(uri);
       }
@@ -64,13 +69,30 @@ export function usePdfPreview(options: {
     return () => {
       controller.abort();
       // A closed preview lets go of its copy of the PDF.
-      setLoaded(null);
+      setDownloaded(null);
+      setPage(null);
     };
-  }, [enabled, uri, account, getToken, fileName, theme, allPages]);
+  }, [enabled, uri, account, getToken, fileName]);
 
-  const current = loaded?.uri === uri ? loaded : null;
-  const colors = pdfPreviewColors(theme);
-  const colorKey = `${colors.bg}|${colors.text}|${colors.danger}`;
+  useEffect(() => {
+    if (!downloaded) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const base64 = await readAsStringAsync(downloaded.path, { encoding: EncodingType.Base64 });
+        const html = pageFor(base64, theme, allPages, downloaded.sources);
+        if (!cancelled) setPage({ uri: downloaded.uri, colorKey, html });
+      } catch (error) {
+        reportFailure("pdf_preview", error);
+        if (!cancelled) setFailedUri(downloaded.uri);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [downloaded, theme, colorKey, allPages]);
+
+  const current = page?.uri === uri ? page : null;
 
   if (!enabled || !uri) return { status: "idle" };
   if (failedUri === uri && !current) return { status: "failed" };
@@ -79,7 +101,8 @@ export function usePdfPreview(options: {
   if (html === null) return { status: "failed" };
   return {
     status: "ready",
-    webViewKey: `${uri}|${colorKey}`,
+    // The page's own colours: a theme change keeps the shown page until its new one is built.
+    webViewKey: `${uri}|${current.colorKey}`,
     webViewProps: {
       // No allowFileAccess (react-native-webview leaves it off on Android), no
       // allowingReadAccessToURL (iOS loads the string with no file read access).

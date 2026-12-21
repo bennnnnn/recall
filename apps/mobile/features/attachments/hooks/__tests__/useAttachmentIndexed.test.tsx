@@ -454,6 +454,30 @@ it("keeps a waiting file's deadline and backoff when its row remounts", async ()
   }
 });
 
+// Review of #3166, round 3: a file that ran out of time is not in the settled file; its
+// failure went with its row, and a remount asked again under a fresh deadline.
+it("keeps a file that ran out of time failed when its row remounts, asking nothing more", async () => {
+  jest.useFakeTimers();
+  mockFileStatus.mockResolvedValue({ indexed: false, created_at: new Date().toISOString() });
+  try {
+    const first = await render(<Probe attachmentId="timed-out" />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(INDEX_POLL_MAX_MS + 60_000);
+    });
+    expect(failed).toBe(true);
+    const asked = mockFileStatus.mock.calls.length;
+    await first.unmount();
+    await render(<Probe attachmentId="timed-out" />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(60_000);
+    });
+    expect(failed).toBe(true);
+    expect(mockFileStatus).toHaveBeenCalledTimes(asked);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 describe("settled statuses across app runs", () => {
   async function showInNewRun(attachmentId: string) {
     // A new run: nothing in memory, the cache directory as the last run left it.

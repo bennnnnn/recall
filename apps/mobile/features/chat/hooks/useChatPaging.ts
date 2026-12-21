@@ -164,18 +164,40 @@ function useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setH
  * being made) waits, loading, for the turn to end, then runs once: the thread can't be trimmed
  * past a row the server can't give back yet, so each page read now would grow it 40 rows
  * (perf audit 2026-12-20). A row that stays unsettled (a send that failed offline, a stopped
- * reply kept) holds nothing: the reader pages on, one tap at a time.
+ * reply kept) holds nothing: the reader pages on, one tap at a time. Another view or a window
+ * around a hit drops the hold: its page was asked for above rows no longer shown.
  */
-function useResumeHeldOlder({ held, setHeld, turnBusy, setLoadingOlder, loadOlder }: {
-  held: boolean; setHeld: (held: boolean) => void; turnBusy: boolean;
-  setLoadingOlder: (loading: boolean) => void; loadOlder: () => Promise<void>;
-}) {
-  useEffect(() => {
-    if (!held || turnBusy) return;
+function useOlderHold(setLoadingOlder: (loading: boolean) => void) {
+  const [held, setHeld] = useState(false);
+  const hold = useCallback(() => {
+    setHeld(true);
+    setLoadingOlder(true);
+  }, [setLoadingOlder]);
+  const drop = useCallback(() => {
     setHeld(false);
     setLoadingOlder(false);
+  }, [setLoadingOlder]);
+  return { held, hold, drop };
+}
+
+/**
+ * The held page runs once the turn has ended and the live end is trimmed back to the window
+ * (`useBoundLiveEnd`, in the same render the reply is saved): read before the trim, its page
+ * would land on rows that are gone and be dropped (review of #3166).
+ */
+function useResumeHeldOlder({ held, drop, turnBusy, trimPending, loadOlder }: {
+  held: boolean; drop: () => void; turnBusy: boolean; trimPending: boolean; loadOlder: () => Promise<void>;
+}) {
+  useEffect(() => {
+    if (!held || turnBusy || trimPending) return;
+    drop();
     void loadOlder();
-  }, [held, setHeld, turnBusy, setLoadingOlder, loadOlder]);
+  }, [held, drop, turnBusy, trimPending, loadOlder]);
+}
+
+/** Whether `useBoundLiveEnd` is about to trim the thread: the same test it makes. */
+function liveEndTrimPending(chatLoading: boolean, hasMoreNewer: boolean, messages: Message[]): boolean {
+  return !chatLoading && !hasMoreNewer && messages.length > WINDOW_SIZE && boundedWindow(messages, false) !== messages;
 }
 
 /**
@@ -192,7 +214,7 @@ export function useChatPaging({
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [loadingNewer, setLoadingNewer] = useState(false);
   const [hasMoreNewer, setHasMoreNewer] = useState(false);
-  const [heldOlder, setHeldOlder] = useState(false);
+  const { held: heldOlder, hold: holdOlder, drop: dropHeldOlder } = useOlderHold(setLoadingOlder);
   const latest = useLatestRef(messages);
 
   useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder });
@@ -205,11 +227,7 @@ export function useChatPaging({
   const loadPage = useCallback(async (older: boolean) => {
     const anchor = older ? messages[0] : messages.at(-1);
     if (chatLoading || !(older ? hasMoreOlder : hasMoreNewer) || !anchor || !isServerId(anchor.id)) return;
-    if (older && turnBusy && messages.length >= WINDOW_SIZE && !isSettledThread(messages)) {
-      setHeldOlder(true);
-      setLoadingOlder(true);
-      return;
-    }
+    if (older && turnBusy && messages.length >= WINDOW_SIZE && !isSettledThread(messages)) return holdOlder();
     const read = begin();
     if (!read) return;
     const setLoading = older ? setLoadingOlder : setLoadingNewer;
@@ -238,15 +256,17 @@ export function useChatPaging({
       }
     }
     if (stale) await jumpToLatest();
-  }, [begin, requestRef, chatLoading, turnBusy, hasMoreOlder, hasMoreNewer, messages, latest, editThread, setHasMoreOlder, showActionBanner, t, jumpToLatest]);
+  }, [begin, requestRef, chatLoading, turnBusy, holdOlder, hasMoreOlder, hasMoreNewer, messages, latest, editThread, setHasMoreOlder, showActionBanner, t, jumpToLatest]);
   const loadOlderMessages = useCallback(() => loadPage(true), [loadPage]);
   const loadNewerMessages = useCallback(() => loadPage(false), [loadPage]);
-  useResumeHeldOlder({ held: heldOlder, setHeld: setHeldOlder, turnBusy, setLoadingOlder, loadOlder: loadOlderMessages });
+  useResumeHeldOlder({ held: heldOlder, drop: dropHeldOlder, turnBusy, loadOlder: loadOlderMessages,
+    trimPending: liveEndTrimPending(chatLoading, hasMoreNewer, messages) });
 
   /** Show the window around `messageId`; false when it could not be read. */
   const openAround = useCallback(async (messageId: string): Promise<boolean> => {
     const read = begin();
     if (!read) return false;
+    dropHeldOlder();
     try {
       const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE, around: messageId });
       if (!read.isCurrent() || page.messages.length === 0) return false;
@@ -261,16 +281,15 @@ export function useChatPaging({
     } finally {
       if (read.isCurrent()) requestRef.current = null;
     }
-  }, [begin, requestRef, editThread, setHasMoreOlder, showActionBanner, t]);
+  }, [begin, requestRef, dropHeldOlder, editThread, setHasMoreOlder, showActionBanner, t]);
 
   /** A new view (another chat, New chat): nothing in flight belongs to it. */
   const resetPaging = useCallback(() => {
     requestRef.current = null;
-    setHeldOlder(false);
-    setLoadingOlder(false);
+    dropHeldOlder();
     setLoadingNewer(false);
     setHasMoreNewer(false);
-  }, [requestRef]);
+  }, [requestRef, dropHeldOlder]);
 
   /** The thread ends before the newest message (a window): its "Load newer" page. */
   const newerPage = useMemo(

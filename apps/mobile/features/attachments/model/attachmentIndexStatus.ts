@@ -35,6 +35,8 @@ type Poller = {
   token: string;
   status: AttachmentIndexStatus;
   settled: boolean;
+  /** Its settled status is in the settled file: a later mount reads it there. */
+  kept: boolean;
   startedAt: number | null;
   delay: number;
   timer: ReturnType<typeof setTimeout> | undefined;
@@ -96,6 +98,7 @@ function settledStatuses(token: string): Promise<Map<string, SettledStatus>> {
 
 /** The server's final word on a file: later runs show it without asking. */
 async function keepSettled(poller: Poller): Promise<void> {
+  poller.kept = true;
   const session = getSessionGeneration();
   const statuses = await settledStatuses(poller.token);
   if (session !== getSessionGeneration()) return;
@@ -138,6 +141,7 @@ async function publishKept(poller: Poller): Promise<boolean> {
   if (session !== generation || pollers.get(poller.id) !== poller) return true;
   if (!kept) return false;
   publish(poller, kept, true);
+  poller.kept = true;
   watchNetwork();
   return true;
 }
@@ -219,7 +223,7 @@ export function subscribeAttachmentIndexStatus(
   let poller = map.get(attachmentId);
   if (!poller) {
     poller = {
-      id: attachmentId, token, status: INDEX_PENDING, settled: false, startedAt: null,
+      id: attachmentId, token, status: INDEX_PENDING, settled: false, kept: false, startedAt: null,
       delay: FIRST_POLL_DELAY_MS, timer: undefined, inFlight: false, listeners: new Set(),
     };
     map.set(attachmentId, poller);
@@ -233,10 +237,11 @@ export function subscribeAttachmentIndexStatus(
     subscribed.listeners.delete(listener);
     if (!subscribed.listeners.size) {
       pause(subscribed);
-      // A status still waiting keeps its poll's start and backoff, paused: a remount (a
-      // recycled row, a chat opened again) went on from a fresh deadline (perf audit
-      // 2026-12-20). A settled one is in the settled file; sign-out clears the rest.
-      if (subscribed.settled && map.get(attachmentId) === subscribed) map.delete(attachmentId);
+      // A status still waiting keeps its poll's start and backoff, paused, and one that ran
+      // out of time keeps its failure: a remount (a recycled row, a chat opened again) went
+      // on from a fresh deadline (perf audit 2026-12-20). Only one in the settled file goes;
+      // sign-out clears the rest.
+      if (subscribed.kept && map.get(attachmentId) === subscribed) map.delete(attachmentId);
     }
     watchNetwork();
   };

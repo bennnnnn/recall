@@ -338,3 +338,50 @@ it("pages on past a row that stays unsettled when no turn is running", async () 
   expect(hook.result.current.messages.at(-1)).toBe(failedSend);
   expect(hook.result.current.paging.loadingOlder).toBe(false);
 });
+
+// Review of #3166, round 3: the reply saved in one step trims the live end (322 → 320) in the
+// render the held page resumes in; read on the untrimmed rows, its page was dropped.
+describe("an older page held while a sent message's reply streams", () => {
+  const sent = { ...msg(1000), id: "local-1-1", role: "user" as const };
+  const streaming = { ...msg(1001), id: "streaming" };
+
+  async function heldAt322() {
+    const view = await setup([...range(680, 999), sent, streaming], true, true);
+    expect(view.hook.result.current.messages).toHaveLength(322);
+    await act(async () => { await view.hook.result.current.paging.loadOlderMessages(); });
+    expect(list).not.toHaveBeenCalled();
+    expect(view.hook.result.current.paging.loadingOlder).toBe(true);
+    return view;
+  }
+
+  it("is read on the trimmed window once the reply is saved, and lands", async () => {
+    const { hook } = await heldAt322();
+    list.mockResolvedValueOnce({ messages: range(642, 681), has_more: true });
+    await act(async () => {
+      hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1001)]);
+      hook.result.current.setTurnBusy(false);
+    });
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledWith("token", "chat-1", { limit: 40, before: id(682) });
+    expect(hook.result.current.messages[0].id).toBe(id(642));
+    expect(hook.result.current.messages).toHaveLength(320);
+    expect(hook.result.current.paging.loadingOlder).toBe(false);
+  });
+
+  it("is dropped by a window opened around a hit", async () => {
+    const { hook } = await heldAt322();
+    list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
+    await act(async () => { await hook.result.current.paging.openAround(id(100)); });
+    expect(hook.result.current.paging.loadingOlder).toBe(false);
+    await act(async () => { hook.result.current.setTurnBusy(false); });
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it("is dropped when the view moves on", async () => {
+    const { hook } = await heldAt322();
+    await act(async () => { hook.result.current.paging.resetPaging(); });
+    expect(hook.result.current.paging.loadingOlder).toBe(false);
+    await act(async () => { hook.result.current.setTurnBusy(false); });
+    expect(list).not.toHaveBeenCalled();
+  });
+});
