@@ -47,6 +47,18 @@ def chosen_model_id(enabled_models: list[str] | None) -> str:
     return next((model for model in enabled_models if model != "auto"), "auto")
 
 
+def exposed_push_preferences(*, suggestions: bool, answers: bool) -> dict[str, bool]:
+    """The push switches a client reads, from the two stored columns: ``push_engagement_enabled``
+    holds suggestions, ``push_answers_enabled`` answers. An older app shows one combined
+    switch (``push_engagement_enabled``): on while either kind is on. The account response and
+    the data export both read through here."""
+    return {
+        "push_suggestions_enabled": suggestions,
+        "push_answers_enabled": answers,
+        "push_engagement_enabled": suggestions or answers,
+    }
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -96,9 +108,14 @@ class UserOut(BaseModel):
 
     @model_validator(mode="after")
     def expose_push_preferences(self) -> "UserOut":
-        if self.push_suggestions_enabled is None:
-            self.push_suggestions_enabled = self.push_engagement_enabled
-        self.push_engagement_enabled = self.push_suggestions_enabled or self.push_answers_enabled
+        # Read from a row, ``push_engagement_enabled`` is the suggestions column.
+        suggestions = self.push_suggestions_enabled
+        exposed = exposed_push_preferences(
+            suggestions=self.push_engagement_enabled if suggestions is None else suggestions,
+            answers=self.push_answers_enabled,
+        )
+        for name, value in exposed.items():
+            setattr(self, name, value)
         return self
 
     @field_validator("enabled_models")

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { FieldSheet } from "@/ui/overlay/FieldSheet";
@@ -12,8 +12,6 @@ import {
 } from "@/features/account/components/settingsUi";
 import { useAuth } from "@/contexts/AuthContext";
 import { type User } from "@/lib/api";
-import { useTheme } from "@/lib/theme/colors";
-import { Type } from "@/lib/theme/type";
 import { Space } from "@/lib/theme/space";
 import { alertDialog } from "@/ui/overlay/dialogs";
 
@@ -42,8 +40,7 @@ function fieldPatch(user: User, field: AboutField, text: string): Partial<User> 
   const trimmed = text.trim();
   if (field === "age") {
     if (!trimmed) return user.age == null ? {} : { age: null };
-    if (!/^\d+$/.test(trimmed)) return null;
-    const age = Number(trimmed);
+    const age = Number.parseInt(trimmed, 10);
     if (!Number.isFinite(age) || age < MIN_AGE || age > 120) return null;
     return age === user.age ? {} : { age };
   }
@@ -57,7 +54,6 @@ function fieldPatch(user: User, field: AboutField, text: string): Partial<User> 
 export default function ProfileSettingsScreen() {
   const { user, updateUser } = useAuth();
   const { t } = useTranslation();
-  const theme = useTheme();
   const action = useSettingsAction();
   const [editField, setEditField] = useState<AboutField | null>(null);
   const [fieldText, setFieldText] = useState("");
@@ -94,7 +90,11 @@ export default function ProfileSettingsScreen() {
         <SettingsGroup label={t("settings.about_you")}>
           <SettingsLinkRow
             title={t("settings.age_label")}
-            value={user?.age != null ? String(user.age) : t("settings.not_set")}
+            // Never entered: the store rating's "13+" as the value (owner, 2026-12-06). Nothing
+            // is saved for it, so the server reads no age, as before.
+            value={
+              user?.age != null ? String(user.age) : t("settings.age_min_value", { min: MIN_AGE })
+            }
             onPress={() => openField("age")}
           />
           <SettingsLinkRow
@@ -108,13 +108,11 @@ export default function ProfileSettingsScreen() {
             onPress={() => openField("job")}
           />
         </SettingsGroup>
-        <Text style={{ ...Type.secondary, color: theme.textSecondary }}>{t("settings.profile_hint")}</Text>
       </SettingsPage>
 
       <FieldSheet
         visible={editField != null}
         title={t(copy.title)}
-        hint={editField === "age" ? t("settings.age_invalid") : undefined}
         value={fieldText}
         onChangeText={setFieldText}
         onClose={() => setEditField(null)}

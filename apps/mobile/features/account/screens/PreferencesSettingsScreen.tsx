@@ -11,6 +11,7 @@ import {
   useSettingSave,
   useSettingsAction,
 } from "@/features/account/components/settingsUi";
+import { useHaptics } from "@/contexts/AppearanceContext";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   DEFAULT_RESPONSE_TONE,
@@ -27,10 +28,10 @@ export default function PreferencesSettingsScreen() {
   const { t } = useTranslation();
   const action = useSettingsAction();
   const save = useSettingSave();
+  const haptics = useHaptics();
   const [instructionsOpen, setInstructionsOpen] = useState(false);
   const [instructionsText, setInstructionsText] = useState("");
 
-  const maxInstructions = 1000;
   const selectedTone = normalizeResponseTone(user?.response_tone ?? DEFAULT_RESPONSE_TONE);
   const selectedEmoji = normalizeEmojiUse(user?.emoji_use);
 
@@ -76,6 +77,14 @@ export default function PreferencesSettingsScreen() {
           />
         </SettingsGroup>
         <SettingsGroup>
+          <SettingsSwitchRow
+            icon="vibrate"
+            title={t("settings.haptics")}
+            value={haptics.enabled}
+            onValueChange={(next) => void haptics.setEnabled(next)}
+          />
+        </SettingsGroup>
+        <SettingsGroup>
           <SettingsLinkRow
             title={t("settings.custom_instructions")}
             value={
@@ -91,14 +100,14 @@ export default function PreferencesSettingsScreen() {
       <FieldSheet
         visible={instructionsOpen}
         title={t("settings.custom_instructions")}
-        hint={t("settings.custom_instructions_hint") + "  " + instructionsText.length + " / " + maxInstructions}
+        hint={t("settings.custom_instructions_hint")}
         value={instructionsText}
         onChangeText={setInstructionsText}
         onClose={() => setInstructionsOpen(false)}
         onSave={() => void saveInstructions()}
         saving={action.busy === "instructions"}
         multiline
-        maxLength={maxInstructions}
+        maxLength={1000}
         placeholder={t("settings.custom_instructions_placeholder")}
       />
     </>

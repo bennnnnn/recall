@@ -25,7 +25,6 @@ const SETTINGS_PAGES = [
   { name: "preferences", title: "settings.personalization" },
   { name: "memory-settings", title: "settings.memory" },
   { name: "notifications", title: "settings.notifications" },
-  { name: "permissions", title: "settings.permissions" },
   { name: "data-controls", title: "settings.data_controls" },
   { name: "archived-chats", title: "settings.archived_chats" },
   { name: "shared-links", title: "settings.shared_links" },

@@ -186,18 +186,6 @@ describe("models settings", () => {
     });
   });
 
-  it("does not count a stale unavailable model as the last usable model", async () => {
-    mockAutoEnabled = false;
-    mockEnabledModelIds = ["free-chat", "down"];
-    mockModels.push({ ...mockModels[0], id: "down", label: "Down", available: false });
-    const view = await render(<ModelsSettingsScreen />);
-    for (const name of ["Flash", "Down"]) {
-      expect(view.getByRole("switch", { name }).props.accessibilityState.disabled).toBe(true);
-    }
-    await fireEvent.press(view.getByText("settings.model_auto"));
-    expect(mockUpdateUser).toHaveBeenCalledWith({ enabled_models: ["free-chat"] });
-  });
-
   it("keeps Pro-locked model rows actionable for the upgrade sheet", async () => {
     mockIsPro = false;
     mockModels = [
@@ -262,7 +250,7 @@ describe("models settings", () => {
     expect(getByRole("switch", { name: "settings.model_auto" }).props.accessibilityState.checked).toBe(false);
   });
 
-  it("names the default and puts a newly enabled model first with Auto off", async () => {
+  it("shows no model-in-use row; with Auto off a model switched on goes first", async () => {
     mockAutoEnabled = false;
     mockEnabledModelIds = ["free-chat"];
     mockModels = [
@@ -270,7 +258,7 @@ describe("models settings", () => {
       { ...mockModels[0], id: "smart-chat", label: "Smart", plan_access: "free" },
     ];
     const view = await render(<ModelsSettingsScreen />);
-    expect(view.getByText("settings.model_default")).toBeTruthy();
+    expect(view.queryByText("settings.model_in_use")).toBeNull();
     await fireEvent.press(view.getByRole("switch", { name: "Smart" }));
     expect(mockUpdateUser).toHaveBeenCalledWith({ enabled_models: ["smart-chat", "free-chat"] });
   });

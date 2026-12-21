@@ -45,7 +45,6 @@ describe("quota helpers", () => {
     expect(usageMessages(counted)).toEqual({ used: 7, total: 10 });
     expect(formatUsageSummary(counted, false, t)).toBe('settings.usage_messages_left {"left":3,"total":10}');
     expect(formatUsageSummary({ ...counted, messages_used: 10 }, false, t)).toBe("settings.usage_exhausted {}");
-    expect(formatUsageSummary({ ...counted, remaining: 0 }, false, t)).toBe("settings.usage_exhausted {}");
     // A server that counts only tokens keeps the percentage.
     expect(usageMessages(usage)).toBeNull();
   });

@@ -30,7 +30,7 @@ export default function VoiceSettingsScreen() {
   const { t } = useTranslation();
   const action = useSettingsAction();
   const preview = useVoicePreview();
-  const [onDevice, setOnDevice] = useState<boolean | null>(null);
+  const [onDevice, setOnDevice] = useState(false);
   const [plansOpen, setPlansOpen] = useState(false);
   /** True when the plan has `feature`; otherwise the plans page opens instead. */
   const planAllows = (feature: PlanFeature): boolean => {
@@ -57,11 +57,9 @@ export default function VoiceSettingsScreen() {
           <ReplyVoiceRow action={action} preview={preview} planAllows={planAllows} />
           <SettingsSwitchRow
             title={t("settings.voice_on_device")}
-            subtitle={t(onDevice == null ? "common.loading" : "settings.voice_on_device_summary")}
-            disabled={onDevice == null}
-            value={!hasPlanFeature(user, "speech_tts") || (onDevice ?? false)}
+            subtitle={t("settings.voice_on_device_summary")}
+            value={onDevice}
             onValueChange={(next) => {
-              if (onDevice == null) return;
               // The phone's own voice is every plan's; turning it off asks for the natural one.
               if (!next && !planAllows("speech_tts")) return;
               setOnDevice(next);
@@ -104,7 +102,6 @@ function ReplyVoiceRow({
   return (
     <SettingsMenuRow
       title={t("settings.voice_reply")}
-      subtitle={hasPlanFeature(user, "speech_tts") ? undefined : t("plans.pro")}
       value={ticked ? replyVoiceLabel(ticked) : undefined}
       options={options}
       selectedKey={ticked}

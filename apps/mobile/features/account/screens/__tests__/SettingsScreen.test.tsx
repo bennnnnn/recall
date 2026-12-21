@@ -3,13 +3,8 @@ import { Alert } from "react-native";
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 
 import SettingsScreen from "@/features/account/screens/SettingsScreen";
-import { readPermission } from "@/features/account/model/permissions";
+import { getNotificationPermissionGranted } from "@/features/notifications/model/pushNotifications";
 
-const mockHaptics = jest.fn();
-const mockGetVoice = jest.fn(async () => "cloud");
-jest.mock("@/features/speech/model/ttsPreference", () => ({
-  getTtsModel: () => mockGetVoice(), TTS_DEVICE_MODEL: "device",
-}));
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockSetPreference = jest.fn();
@@ -52,13 +47,11 @@ jest.mock("@/contexts/AuthContext", () => ({
 jest.mock("@/hooks/useModels", () => ({
   useModels: () => ({
     isPaid: mockIsPro,
-    models: [{ id: "free-chat", available: true, plan_access: "free" }],
     autoEnabled: false,
     modelEnabledSet: new Set(["free-chat"]),
   }),
 }));
 jest.mock("@/contexts/AppearanceContext", () => ({
-  useHaptics: () => ({ enabled: true, setEnabled: mockHaptics }),
   useAppearance: () => ({ preference: "system", setPreference: mockSetPreference }),
   useAccent: () => ({ accent: "indigo", setAccent: mockSetAccent }),
 }));
@@ -67,14 +60,12 @@ jest.mock("@/features/account/hooks/useUsage", () => ({
     usage: { date: "2026-10-14", daily_limit: 100, remaining: 80 },
   }),
 }));
-jest.mock("@/features/account/model/permissions", () => ({
-  ...jest.requireActual("@/features/account/model/permissions"),
-  readPermission: jest.fn(async () => "granted"),
+jest.mock("@/features/notifications/model/pushNotifications", () => ({
+  getNotificationPermissionGranted: jest.fn(async () => true),
 }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({
   useActionFeedbackOptional: () => null,
 }));
-jest.mock("@/features/billing/model/purchases", () => ({ isPurchasesConfigured: () => false }));
 jest.mock("@/features/billing/components/UpgradeSheet", () => ({
   UpgradeSheet: () => null,
 }));
@@ -133,7 +124,6 @@ describe("settings home", () => {
     ["settings.voice", "/settings/voice"],
     ["settings.notifications", "/settings/notifications"],
     ["settings.data_controls", "/settings/data-controls"],
-    ["settings.permissions", "/settings/permissions"],
     ["settings.help", "/settings/help"],
     ["settings.about", "/settings/about"],
   ])("%s opens %s", async (title, href) => {
@@ -145,7 +135,7 @@ describe("settings home", () => {
   it("reads the notification permission once per visit", async () => {
     const { findByLabelText } = await render(<SettingsScreen />);
     await findByLabelText("settings.notifications, settings.on");
-    expect(readPermission).toHaveBeenCalledTimes(1);
+    expect(getNotificationPermissionGranted).toHaveBeenCalledTimes(1);
   });
 
   it("shows the reply voice, the one Listen plays, on the Voice row", async () => {
@@ -162,18 +152,9 @@ describe("settings home", () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it("changes device haptics from the main page", async () => {
-    const view = await render(<SettingsScreen />);
-    await fireEvent.press(view.getByRole("switch", { name: "settings.haptics" }));
-    expect(mockHaptics).toHaveBeenCalledWith(false);
-  });
-
-  it("opens the profile from the name and shows the device voice for Listen", async () => {
-    mockGetVoice.mockResolvedValueOnce("device");
-    const view = await render(<SettingsScreen />);
-    expect(await view.findByText("settings.voice_on_device")).toBeTruthy();
-    await fireEvent.press(view.getByText("Bini"));
-    expect(mockPush).toHaveBeenCalledWith("/settings/profile");
+  it("keeps haptics under Personalization, not on the home page", async () => {
+    const { queryByRole } = await render(<SettingsScreen />);
+    expect(queryByRole("switch", { name: "settings.haptics" })).toBeNull();
   });
 
   it("asks before signing out", async () => {
@@ -225,8 +206,6 @@ describe("settings home", () => {
     mockIsPro = false;
     const { getByText, queryByText } = await render(<SettingsScreen />);
     expect(getByText("plans.free")).toBeTruthy();
-    expect(getByText("upgrade.subscribe_plan")).toBeTruthy();
-    expect(queryByText(/upgrade\.restore/)).toBeNull();
     expect(queryByText("settings.manage_subscription")).toBeNull();
     expect(getByText("settings.usage_group")).toBeTruthy();
   });

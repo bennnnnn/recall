@@ -17,9 +17,14 @@ import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 import { planNameKey } from "@/lib/plan";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 
-function sameModelOrder(a: Set<string>, b: Set<string>): boolean {
-  const saved = [...b];
-  return a.size === b.size && [...a].every((id, index) => id === saved[index]);
+function sameIdSet(a: Set<string>, b: Set<string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const id of a) {
+    if (!b.has(id)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /** A model row's line under its name: why its switch cannot move, or that it is degraded. */
@@ -69,10 +74,7 @@ export default function ModelsSettingsScreen() {
   const feedback = useActionFeedbackOptional();
 
   const effectiveAuto = draft?.auto ?? autoEnabled;
-  const selected = draft?.models ?? modelEnabledSet;
-  const available = models.filter((m) => m.available && (isPaid || m.plan_access === "free"));
-  const effectiveModels = new Set([...selected].filter((id) => available.some((m) => m.id === id)));
-  const first = available.find((m) => m.id === selected.values().next().value);
+  const effectiveModels = draft?.models ?? modelEnabledSet;
   // Something must answer: Auto, or at least one model.
   const autoLocked = effectiveAuto && effectiveModels.size === 0;
   const catalogPending = awaitingCatalog(models);
@@ -81,7 +83,7 @@ export default function ModelsSettingsScreen() {
 
   useEffect(() => {
     if (!draft) return;
-    if (draft.auto === autoEnabled && sameModelOrder(draft.models, modelEnabledSet)) {
+    if (draft.auto === autoEnabled && sameIdSet(draft.models, modelEnabledSet)) {
       setDraft(null);
     }
   }, [autoEnabled, modelEnabledSet, draft]);
@@ -97,6 +99,11 @@ export default function ModelsSettingsScreen() {
       setDraft((current) => (current === pending ? null : current));
       reportRecoverableError(feedback, t("settings.setting_save_failed"));
     });
+  };
+
+  const toggleAuto = (enabled: boolean) => {
+    if (!enabled && effectiveModels.size === 0) return;
+    patchPreferences(enabled, effectiveModels);
   };
 
   const toggleModel = (modelId: string, enabled: boolean) => {
@@ -124,24 +131,23 @@ export default function ModelsSettingsScreen() {
             subtitle={t(catalogPending ? "common.loading" : autoLocked ? "settings.model_auto_needs_model" : "settings.model_auto_summary")}
             value={effectiveAuto}
             disabled={autoLocked || catalogPending}
-            onValueChange={(enabled) => patchPreferences(enabled, effectiveModels)}
+            onValueChange={toggleAuto}
           />
         </SettingsGroup>
 
-        <SettingsGroup label={!effectiveAuto && first && !catalogPending
-          ? t("settings.model_default", { name: first.label })
-          : t("settings.models_list")}>
+        <SettingsGroup label={t("settings.models_list")}>
           {models.map((option) => {
             const proLocked = !isPaid && option.plan_access === "pro";
             const enabled = effectiveModels.has(option.id) && !proLocked;
             const isLastModel = enabled && effectiveModels.size <= 1 && !effectiveAuto;
-            const switchDisabled = isLastModel || !option.available;
+            const switchDisabled =
+              isLastModel || (!enabled && !option.available && !proLocked);
 
             return (
               <SettingsSwitchRow
                 key={option.id}
                 title={option.label}
-                subtitle={modelRowNote(t, { proLocked, isLastModel, degraded: !option.available || option.healthy === false })}
+                subtitle={modelRowNote(t, { proLocked, isLastModel, degraded: option.healthy === false })}
                 value={enabled}
                 disabled={switchDisabled || catalogPending}
                 onValueChange={(value) => toggleModel(option.id, value)}

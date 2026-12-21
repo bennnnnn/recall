@@ -29,7 +29,7 @@ function MemorySettingsContent({ isCurrentView }: { isCurrentView: () => boolean
   const { token, user } = useAuth();
   const { t } = useTranslation();
   const router = useRouter();
-  const [memCount, setMemCount] = useState<number | null>(null);
+  const [memCount, setMemCount] = useState(0);
   const [loadError, setLoadError] = useState(false);
   const requestRef = useRef(0);
   const save = useSettingSave();
@@ -81,19 +81,18 @@ function MemorySettingsContent({ isCurrentView }: { isCurrentView: () => boolean
         <SettingsSwitchRow
           icon="shield"
           title={t("settings.memory_include_sensitive")}
-          disabled={user?.memory_enabled === false}
-          subtitle={t(user?.memory_enabled === false ? "settings.memory_paused" : "settings.memory_include_sensitive_desc")}
+          subtitle={t("settings.memory_include_sensitive_desc")}
           // Off for a new account (since 2026-11-30), as the server's default.
-          value={user?.memory_enabled !== false && Boolean(user?.memory_include_sensitive)}
+          value={user?.memory_include_sensitive ?? false}
           onValueChange={toggleSensitive}
         />
         <SettingsLinkRow
           icon="book"
           title={t("settings.memory_view")}
           value={
-            loadError ? undefined : memCount == null
-              ? t("common.loading")
-              : t("settings.memory_count", { count: memCount })
+            memCount > 0
+              ? t("settings.memory_count", { count: memCount })
+              : undefined
           }
           chevron
           onPress={() => {

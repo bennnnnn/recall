@@ -8,7 +8,6 @@ const mockReportWarning = jest.fn();
 const mockSetString = jest.fn(async (_text: string) => true);
 const mockConfig: { supportEmail: string | null } = { supportEmail: null };
 
-jest.mock("@/features/billing/model/purchases", () => ({ isPurchasesConfigured: () => true }));
 jest.mock("expo-constants", () => ({ expoConfig: { version: "2.3.4" } }));
 jest.mock("expo-router", () => ({ Redirect: () => null, useFocusEffect: () => {}, router: { push: jest.fn() } }));
 jest.mock("@/contexts/AuthContext", () => ({
@@ -40,14 +39,14 @@ beforeEach(() => {
   mockConfig.supportEmail = null;
 });
 
-it("sends questions and problem reports to the support address", async () => {
+it("has one way to reach help: Contact support, written to the support address", async () => {
   mockConfig.supportEmail = "help@recall.test";
   mockOpenUrl.mockResolvedValue(true);
   const view = await render(<HelpScreen />);
   expect(view.queryByText("privacy.title")).toBeNull();
-  expect(view.getByText("settings.restore_help")).toBeTruthy();
+  expect(view.queryByText("settings.report_problem")).toBeNull();
   expect(view.queryByText("settings.send_feedback")).toBeNull();
-  for (const row of ["settings.contact_support", "settings.report_problem"]) {
+  for (const row of ["settings.contact_support"]) {
     mockOpenUrl.mockClear();
     await act(async () => {
       fireEvent.press(view.getByText(row));

@@ -32,6 +32,7 @@ from app.models.orm import (
     TodoItem,
     User,
 )
+from app.models.schemas.auth import exposed_push_preferences
 from app.modules import memory as memory_service
 from app.modules.attachments import service as attachments_service
 from app.modules.conversation import history as chat_history
@@ -117,9 +118,11 @@ def _json_safe(value: Any) -> Any:
 
 def _user_payload(user: User) -> dict[str, Any]:
     profile = {name: _json_safe(getattr(user, name, None)) for name in _PROFILE_FIELDS}
-    profile["push_suggestions_enabled"] = profile["push_engagement_enabled"]
-    profile["push_engagement_enabled"] = (
-        profile["push_suggestions_enabled"] or profile["push_answers_enabled"]
+    profile.update(
+        exposed_push_preferences(
+            suggestions=bool(profile["push_engagement_enabled"]),
+            answers=bool(profile["push_answers_enabled"]),
+        )
     )
     return profile
 
