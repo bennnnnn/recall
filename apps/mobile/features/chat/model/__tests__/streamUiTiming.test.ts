@@ -5,9 +5,6 @@ import {
   streamUiInterval,
 } from "@/features/chat/model/streamUiTiming";
 
-let mockLowPower = false;
-jest.mock("@/lib/power/lowPower", () => ({ isLowPower: () => mockLowPower }));
-
 describe("nextStreamUiFlushDelay", () => {
   it("flushes immediately when enough time has elapsed", () => {
     expect(nextStreamUiFlushDelay(STREAM_UI_INTERVAL_MS)).toBe(0);
@@ -21,14 +18,9 @@ describe("nextStreamUiFlushDelay", () => {
 });
 
 describe("streamUiInterval", () => {
-  afterEach(() => {
-    mockLowPower = false;
-  });
-
   it("is the ~30fps cadence, and half that while the phone saves power", () => {
-    expect(streamUiInterval()).toBe(STREAM_UI_INTERVAL_MS);
-    mockLowPower = true;
-    expect(streamUiInterval()).toBe(LOW_POWER_STREAM_UI_INTERVAL_MS);
+    expect(streamUiInterval(false)).toBe(STREAM_UI_INTERVAL_MS);
+    expect(streamUiInterval(true)).toBe(LOW_POWER_STREAM_UI_INTERVAL_MS);
     expect(LOW_POWER_STREAM_UI_INTERVAL_MS).toBe(2 * STREAM_UI_INTERVAL_MS);
   });
 });

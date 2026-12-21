@@ -53,7 +53,7 @@ describe("useRichBlockPlace", () => {
 
     where.top = 100;
     await act(() => moves.emit());
-    expect(hook.result.current).toMatchObject({ near: true, onScreen: true });
+    expect(hook.result.current).toMatchObject({ near: true, onScreen: true, covered: false });
   });
 
   it("is not seen behind the composer: only the band the list shows counts", async () => {
@@ -69,7 +69,7 @@ describe("useRichBlockPlace", () => {
     const hook = await renderHook(() => useRichBlockPlace(), { wrapper: inList(viewport) });
     hook.result.current.ref.current = fakeNode({ top: 100 });
     await act(() => moves.emit());
-    expect(hook.result.current).toMatchObject({ near: true, onScreen: false });
+    expect(hook.result.current).toMatchObject({ near: true, onScreen: false, covered: true });
   });
 });
 

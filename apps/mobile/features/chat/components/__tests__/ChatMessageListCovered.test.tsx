@@ -43,7 +43,7 @@ function ViewportProbe() {
   return <Text>{viewport === null ? "no list" : viewport.active ? "seen" : "unseen"}</Text>;
 }
 
-function list(covered: boolean, row: (item: Message) => ReactNode = (item) => <Text>{item.content}</Text>) {
+function list(covered: boolean, row: (item: Message) => ReactNode = (item) => <Text>{item.content}</Text>, obscured = false) {
   return (
     <ChatMessageList
       listRef={{ current: null }}
@@ -60,6 +60,7 @@ function list(covered: boolean, row: (item: Message) => ReactNode = (item) => <T
       onScrollEnd={() => undefined}
       header={<Text>header</Text>}
       covered={covered}
+      obscured={obscured}
     />
   );
 }
@@ -90,4 +91,16 @@ it("tells the rows' rich blocks the thread is unseen while a call covers it, so 
   expect(screen.getByText("seen")).toBeTruthy();
   await screen.rerender(list(true, probe));
   expect(screen.getByText("unseen", { includeHiddenElements: true })).toBeTruthy();
+});
+
+// Review of #3173: the maths scanner and the plans page are full-screen sheets over a chat that
+// stays focused; the thread is drawn as it was, but its rich blocks are told nobody sees it.
+it("tells the rows' rich blocks the thread is unseen under a full-screen sheet, still drawing it", async () => {
+  const probe = () => <ViewportProbe />;
+  await render(list(false, probe));
+  expect(screen.getByText("seen")).toBeTruthy();
+  await screen.rerender(list(false, probe, true));
+  expect(screen.getByText("unseen")).toBeTruthy();
+  await screen.rerender(list(false, probe));
+  expect(screen.getByText("seen")).toBeTruthy();
 });
