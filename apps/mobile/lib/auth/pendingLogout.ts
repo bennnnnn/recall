@@ -8,6 +8,8 @@
  *
  * It holds tokens, so it lives in the secure store like the session itself (lib/auth/session.ts).
  */
+import { AppState } from "react-native";
+import { createListenerSet } from "@/lib/listenerSet";
 import { logoutSession } from "@/lib/api/client";
 import { onConnectionAnswered } from "@/lib/api/connectionFailures";
 import { getToken } from "@/lib/auth/session";
@@ -34,6 +36,7 @@ export const PENDING_LOGOUT_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
 let storage: Promise<unknown> = Promise.resolve();
 /** null until the store was read this run; false once nothing is owed. */
 let hasPending: boolean | null = null;
+const failedLogout = createListenerSet();
 let retrying: Promise<void> | null = null;
 
 /** One read-modify-write at a time, so a logout written down is never lost to another. */
@@ -102,7 +105,7 @@ export async function endServerSession(logout: Promise<ServerLogout>): Promise<v
   await serial(async () => writePending([...((await readPending()) ?? []), entry].slice(-MAX_PENDING)));
   if (await logoutSession(entry.accessToken, entry.refreshToken, entry.pushToken)) {
     await crossOff(new Set([entry.accessToken]));
-  }
+  } else failedLogout.emit();
 }
 
 /** Someone is signed in on this phone; a store that cannot say counts as yes. */
@@ -148,17 +151,44 @@ export function retryPendingLogouts(readPushToken: () => Promise<string | null>)
   return retrying;
 }
 
-/** Retry now, then on each return to the app and each answer from our API while one is owed. */
+/** The update screen can outlive every API caller. Back off while a logout is owed
+ * and foregrounded, without relying on another request to detect recovery. */
 export function watchPendingLogouts(readPushToken: () => Promise<string | null>): () => void {
-  const retry = () => {
-    if (hasPending !== false) void retryPendingLogouts(readPushToken);
+  let foreground = AppState.currentState !== "background";
+  let stopped = false;
+  let delay = 5000;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cancel = () => {
+    clearTimeout(timer);
+    timer = undefined;
   };
-  retry();
+  const schedule = () => {
+    if (stopped || !foreground || timer !== undefined || !hasPending) return;
+    timer = setTimeout(() => {
+      delay = Math.min(60_000, delay * 2);
+      retry();
+    }, delay);
+  };
+  const retry = () => {
+    cancel();
+    if (stopped || !foreground || hasPending === false) return;
+    void retryPendingLogouts(readPushToken).then(() => {
+      if (!hasPending) delay = 5000;
+      schedule();
+    });
+  };
+  const stopFailures = failedLogout.subscribe(schedule);
   const stopForeground = onAppStateChange((state) => {
-    if (state === "active") retry();
+    foreground = state === "active";
+    if (foreground) retry();
+    else cancel();
   });
   const stopAnswers = onConnectionAnswered(retry);
+  retry();
   return () => {
+    stopped = true;
+    cancel();
+    stopFailures();
     stopForeground();
     stopAnswers();
   };

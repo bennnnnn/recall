@@ -7,6 +7,8 @@ import {
   type ServerLogout,
 } from "@/lib/auth/pendingLogout";
 
+jest.mock("react-native", () => ({ AppState: { currentState: "active" } }));
+
 const mockStore = new Map<string, string>();
 const mockLogoutSession = jest.fn<Promise<boolean>, [string, string | null, string | null]>();
 const mockGetToken = jest.fn<Promise<string | null>, []>();
@@ -198,4 +200,48 @@ it("reads again on a return to the app when the store could not be read at start
   expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", "Expo[phone]");
   expect(owed()).toEqual([]);
   stop();
+});
+
+it("recovers on the update screen without another API caller or foreground transition", async () => {
+  jest.useFakeTimers();
+  const stop = watchPendingLogouts(async () => null);
+  try {
+    await jest.advanceTimersByTimeAsync(0);
+    mockLogoutSession.mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValue(true);
+    await endServerSession(Promise.resolve(LOGOUT_A));
+    await jest.advanceTimersByTimeAsync(4999);
+    expect(mockLogoutSession).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(mockLogoutSession).toHaveBeenCalledTimes(2);
+    await jest.advanceTimersByTimeAsync(10_000);
+    expect(owed()).toEqual([]);
+    await jest.advanceTimersByTimeAsync(120_000);
+    expect(mockLogoutSession).toHaveBeenCalledTimes(3);
+    expect(jest.getTimerCount()).toBe(0);
+  } finally {
+    stop();
+    jest.useRealTimers();
+  }
+});
+
+it("pauses timed retries offscreen and cancels them on disposal", async () => {
+  jest.useFakeTimers();
+  mockLogoutSession.mockResolvedValue(false);
+  const stop = watchPendingLogouts(async () => null);
+  try {
+    await jest.advanceTimersByTimeAsync(0);
+    await endServerSession(Promise.resolve(LOGOUT_A));
+    mockForeground?.("background");
+    await jest.advanceTimersByTimeAsync(120_000);
+    expect(mockLogoutSession).toHaveBeenCalledTimes(1);
+    mockForeground?.("active");
+    await jest.advanceTimersByTimeAsync(0);
+    expect(mockLogoutSession).toHaveBeenCalledTimes(2);
+    stop();
+    await jest.advanceTimersByTimeAsync(120_000);
+    expect(mockLogoutSession).toHaveBeenCalledTimes(2);
+  } finally {
+    stop();
+    jest.useRealTimers();
+  }
 });
