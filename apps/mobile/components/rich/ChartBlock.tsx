@@ -56,8 +56,9 @@ export function ChartBlock({ content }: Props) {
     active: Boolean(WebView) && canRenderInlineChart && drawable,
     onMessage,
   });
+  // A chart that failed to draw shows its fallback, no WebView: it holds no slot or ticket.
   const { canMount, onLoaded, placeRef } = useInlineWebView(
-    Boolean(WebView) && canRenderInlineChart && drawable && preview.status === "ready",
+    Boolean(WebView) && canRenderInlineChart && drawable && preview.status === "ready" && renderError === null,
   );
   const previewError = preview.status === "failed" ? t("rich.chart_error") : null;
   const undrawn = !drawable || renderError !== null;

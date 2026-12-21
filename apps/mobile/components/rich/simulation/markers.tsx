@@ -1,11 +1,11 @@
-/** The scene's test markers, one per drawn part, and the switch that renders them. */
+/** The scene's test markers, one per drawn part, and the switch every figure renders them by. */
 import { StyleSheet, View } from "react-native";
 
 import type { SceneLayout, SceneStages, SimulationSpec } from "@/lib/physics/simulation";
 
 /**
- * The invisible geometry markers exist for component tests, which cannot see
- * inside a Skia canvas. They are never shipped to a screen reader.
+ * The invisible geometry markers exist for component tests, which cannot see inside a Skia
+ * canvas (a scene's, a diagram's: `FigureFrame`). They are never shipped to a screen reader.
  */
 export const RENDER_TEST_MARKERS = process.env.NODE_ENV === "test";
 

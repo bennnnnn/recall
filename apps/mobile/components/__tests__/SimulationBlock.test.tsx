@@ -11,13 +11,16 @@
  * The geometry markers a test reads are hidden from screen readers, so every
  * marker query passes `HIDDEN`.
  */
-import { fireEvent, render } from "@testing-library/react-native";
-import { Dimensions, StyleSheet } from "react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
+import { Dimensions, StyleSheet, View } from "react-native";
+import * as Reanimated from "react-native-reanimated";
 
 import { simulationPlaceholderHeight } from "@/components/rich/simulationPlaceholder";
 import { RESOLVED } from "@/lib/__tests__/fixtures/stagedScenes";
 import { SimulationBlock } from "@/components/rich/SimulationBlock";
 import { Space } from "@/lib/theme/space";
+import { createListenerSet } from "@/lib/listenerSet";
+import { RichViewportContext } from "@/lib/richViewport";
 
 const HIDDEN = { includeHiddenElements: true };
 
@@ -692,5 +695,43 @@ describe("SimulationBlock: v2 scenes", () => {
       const canvas = view.getByTestId("simulation-canvas").props.style.height;
       expect(simulationPlaceholderHeight(content, screenWidth)).toBe(Space.xs * 2 + title + canvas);
     }
+  });
+});
+
+// Review of #3165: a figure learns where it is only through the view it puts `placeRef` on.
+// Without it, every scene in a chat sat still; no test rendered one in a thread.
+describe("a scene in the chat thread", () => {
+  const where = { top: 5000 };
+  const moves = createListenerSet();
+  const viewport = { subscribe: moves.subscribe, seen: () => null, active: true };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
+
+  beforeEach(() => {
+    where.top = 5000;
+    jest.spyOn(Reanimated, "withTiming");
+    jest
+      .spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow")
+      .mockImplementation((...args: unknown[]) =>
+        (args[0] as (x: number, y: number, width: number, height: number) => void)(0, where.top, 300, 200),
+      );
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it("waits while measured off screen, and plays once a move puts it on screen", async () => {
+    await render(
+      <RichViewportContext.Provider value={viewport}>
+        <SimulationBlock content={PROJECTILE} />
+      </RichViewportContext.Provider>,
+    );
+    await act(settle);
+    expect(View.prototype.measureInWindow).toHaveBeenCalled();
+    expect(Reanimated.withTiming).not.toHaveBeenCalled();
+
+    where.top = 100;
+    await act(async () => {
+      await settle();
+      moves.emit();
+    });
+    expect(Reanimated.withTiming).toHaveBeenCalled();
   });
 });
