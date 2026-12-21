@@ -1,6 +1,6 @@
 /**
  * When the phone warns that it is short of memory, the app lets go of what it can rebuild:
- * the WebViews of blocks away from the screen and the memos of drawn maths, read fences,
+ * the WebViews of blocks away from the screen, or on a chat another screen covers, and the memos of drawn maths, read fences,
  * laid-out replies and formula widths. Not the link previews: a few KB, and asked again in a
  * burst they pass the server's 20 a minute and show as plain links for five minutes. Never the user's data, drafts,
  * the session or anything kept on disk. What goes is read or drawn again when it is next

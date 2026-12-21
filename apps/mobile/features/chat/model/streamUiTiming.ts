@@ -1,5 +1,3 @@
-import { isLowPower } from "@/lib/power/lowPower";
-
 /**
  * Shared cadence for stream-time UI work (markdown parse, assistant fence
  * derive). Draft still coalesces on rAF (~60fps); these consumers flush at
@@ -10,9 +8,12 @@ import { isLowPower } from "@/lib/power/lowPower";
 export const STREAM_UI_INTERVAL_MS = 32;
 export const LOW_POWER_STREAM_UI_INTERVAL_MS = 64;
 
-/** The cadence now: read at each flush, so a change of power mode applies at the next. */
-export function streamUiInterval(): number {
-  return isLowPower() ? LOW_POWER_STREAM_UI_INTERVAL_MS : STREAM_UI_INTERVAL_MS;
+/**
+ * The cadence for the phone's power mode now (`isLowPower()`, read by the caller at each
+ * flush, so a change applies at the next). Pure, as the scanner's `nextReadPace` is.
+ */
+export function streamUiInterval(lowPower: boolean): number {
+  return lowPower ? LOW_POWER_STREAM_UI_INTERVAL_MS : STREAM_UI_INTERVAL_MS;
 }
 
 /** Remaining wait for a throttle flush; 0 means flush now. */
