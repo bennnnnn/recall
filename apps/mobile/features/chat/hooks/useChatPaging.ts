@@ -148,13 +148,22 @@ function sameEdges(before: Message[], after: Message[]) {
   return before[0]?.id === after[0]?.id && before.at(-1)?.id === after.at(-1)?.id;
 }
 
+/**
+ * The window the live end is to be trimmed back to now, or null: the one rule `useBoundLiveEnd`
+ * trims by and the "Load earlier" hold waits on.
+ */
+function liveEndTrim(chatLoading: boolean, hasMoreNewer: boolean, messages: Message[]): Message[] | null {
+  if (chatLoading || hasMoreNewer || messages.length <= WINDOW_SIZE) return null;
+  const window = boundedWindow(messages, false);
+  return window === messages ? null : window;
+}
+
 function useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder }:
   Pick<Options, "chatLoading" | "messages" | "editThread" | "setHasMoreOlder"> & { hasMoreNewer: boolean }) {
   // New turns and foreground refreshes can grow the live end without paging.
   useLayoutEffect(() => {
-    if (chatLoading || hasMoreNewer || messages.length <= WINDOW_SIZE) return;
-    const window = boundedWindow(messages, false);
-    if (window === messages) return;
+    const window = liveEndTrim(chatLoading, hasMoreNewer, messages);
+    if (window === null) return;
     editThread((prev) => prev === messages ? window : prev, "newer_page");
     setHasMoreOlder(true);
   }, [chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder]);
@@ -200,11 +209,6 @@ function useOlderHoldEvents({ held, step, rows, loadOlder }: {
     }, HELD_PAGE_WAIT_MS);
     return () => clearTimeout(timer);
   }, [held, live, progress, step, latest]);
-}
-
-/** Whether `useBoundLiveEnd` is about to trim the thread: the same test it makes. */
-function liveEndTrimPending(chatLoading: boolean, hasMoreNewer: boolean, messages: Message[]): boolean {
-  return !chatLoading && !hasMoreNewer && messages.length > WINDOW_SIZE && boundedWindow(messages, false) !== messages;
 }
 
 /**
@@ -267,7 +271,7 @@ export function useChatPaging({
   const loadOlderMessages = useCallback(() => loadPage(true), [loadPage]);
   const loadNewerMessages = useCallback(() => loadPage(false), [loadPage]);
   useOlderHoldEvents({ held: heldOlder, step: stepHold, loadOlder: loadOlderMessages,
-    rows: readHeldRows(messages, liveEndTrimPending(chatLoading, hasMoreNewer, messages)) });
+    rows: readHeldRows(messages, liveEndTrim(chatLoading, hasMoreNewer, messages) !== null) });
 
   /** Show the window around `messageId`; false when it could not be read. */
   const openAround = useCallback(async (messageId: string): Promise<boolean> => {
@@ -294,6 +298,7 @@ export function useChatPaging({
   const resetPaging = useCallback(() => {
     requestRef.current = null;
     stepHold({ type: "drop" });
+    setLoadingOlder(false);
     setLoadingNewer(false);
     setHasMoreNewer(false);
   }, [requestRef, stepHold]);

@@ -460,6 +460,36 @@ describe("an older page at a full window with a row the server doesn't hold yet"
     }
   });
 
+  // Review of #3166, round 6: a row the hold gave up on stays given up when a later turn comes
+  // above it, so the button is never dead 12 s twice for one row.
+  it("waits only for a later turn above a row it gave up on, not the 12 s again", async () => {
+    jest.useFakeTimers();
+    try {
+      const failedSend = { ...msg(1000), id: "local-1-1", role: "user" as const };
+      const { hook } = await setup([...range(681, 999), failedSend]);
+      await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+      list.mockResolvedValueOnce({ messages: range(641, 680), has_more: true });
+      await act(async () => { await jest.advanceTimersByTimeAsync(HELD_PAGE_WAIT_MS); });
+      expect(list).toHaveBeenCalledTimes(1);
+
+      // A later turn above it: held while its reply streams.
+      const nextSend = { ...msg(1002), id: "local-2-1", role: "user" as const };
+      await act(async () => { hook.result.current.setMessages((prev) => [...prev, nextSend, { ...msg(1003), id: "streaming" }]); });
+      await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+      expect(list).toHaveBeenCalledTimes(1);
+      expect(hook.result.current.paging.loadingOlder).toBe(true);
+
+      // The turn is saved: read at once, the failed send still unsaved below it.
+      list.mockResolvedValueOnce({ messages: range(601, 640), has_more: true });
+      await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -2), msg(1002), msg(1003)]); });
+      expect(list).toHaveBeenCalledTimes(2);
+      expect(hook.result.current.paging.loadingOlder).toBe(false);
+      expect(hook.result.current.messages).toContain(failedSend);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("holds below a full window when the page would take the thread past it", async () => {
     const { hook } = await setup([...range(702, 999), sent, streaming]);
     expect(hook.result.current.messages).toHaveLength(300);
@@ -474,6 +504,23 @@ describe("an older page at a full window with a row the server doesn't hold yet"
     await act(async () => { await hook.result.current.paging.openAround(id(100)); });
     expect(hook.result.current.paging.loadingOlder).toBe(false);
     expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of #3166, round 6: the next chat's header is never left on "Loading earlier…" by
+  // the last chat's read.
+  it("clears an older read in flight when the view moves on", async () => {
+    const { hook } = await setup(range(720, 999));
+    let finish!: () => void;
+    list.mockImplementationOnce(() => new Promise((resolve) => {
+      finish = () => resolve({ messages: range(680, 719), has_more: true });
+    }));
+    let loading!: Promise<void>;
+    await act(async () => { loading = hook.result.current.paging.loadOlderMessages(); });
+    expect(hook.result.current.paging.loadingOlder).toBe(true);
+    await act(async () => { hook.result.current.paging.resetPaging(); });
+    expect(hook.result.current.paging.loadingOlder).toBe(false);
+    await act(async () => { finish(); await loading; });
+    expect(hook.result.current.paging.loadingOlder).toBe(false);
   });
 
   it("is dropped when the view moves on", async () => {

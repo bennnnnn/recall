@@ -273,10 +273,18 @@ it("builds its page once, and keeps no copy of the PDF beside it", async () => {
   expect(mockWebViewMounts).toBe(1);
 
   // Review of #3166: a theme change rebuilds the page once, the shown page staying on screen
-  // (no spinner) until the new one mounts in its place: one more mount, not two.
+  // (no spinner) until the new one mounts in its place: one more mount, not two. The file read
+  // is held open, so the old page is seen while the new one is built.
+  let finishRead!: (base64: string) => void;
+  jest.mocked(readAsStringAsync).mockImplementationOnce(() => new Promise((resolve) => { finishRead = resolve; }));
   mockTheme.current = darkTheme;
   await view.rerender(viewer(true));
+  await waitFor(() => expect(readAsStringAsync).toHaveBeenCalledTimes(2));
   expect(view.getByTestId("pdf-webview")).toBeOnTheScreen();
+  expect(view.queryByTestId("pdf-loading")).toBeNull();
+  expect(mockWebViewMounts).toBe(1);
+  expect(buildPdfPreviewHtml).toHaveBeenCalledTimes(1);
+  await act(async () => { finishRead("QUJD"); });
   await waitFor(() => expect(buildPdfPreviewHtml).toHaveBeenCalledTimes(2));
   // With no copy kept, the new page is built from the file, read again; nothing is downloaded.
   expect(readAsStringAsync).toHaveBeenCalledTimes(2);

@@ -454,6 +454,69 @@ it("keeps a waiting file's deadline and backoff when its row remounts", async ()
   }
 });
 
+// Review of #3166, round 6: the backoff a waiting file grew is kept across a remount too, not
+// just its deadline: the remount asks at once, then waits the grown delay, not the first 2 s.
+it("keeps a waiting file's backoff when its row remounts", async () => {
+  jest.useFakeTimers();
+  mockFileStatus.mockResolvedValue({ indexed: false, created_at: new Date().toISOString() });
+  try {
+    const first = await render(<Probe attachmentId="backoff" />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(GATHERED);
+    });
+    expect(mockFileStatus).toHaveBeenCalledTimes(1);
+    await first.unmount();
+    await render(<Probe attachmentId="backoff" />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(GATHERED);
+    });
+    expect(mockFileStatus).toHaveBeenCalledTimes(2);
+    // The first poll's 2 s wait grew to 3 s: nothing at 2.5 s, the next ask by 3 s.
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2_500);
+    });
+    expect(mockFileStatus).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(500 + GATHERED);
+    });
+    expect(mockFileStatus).toHaveBeenCalledTimes(3);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+// Review of #3166, round 6: a row gone while its first poll was out left the answer, once
+// kept in the settled file, in memory until sign-out; it goes as soon as it is kept.
+it("lets go of a file whose row left during its first poll once the answer is kept", async () => {
+  jest.useFakeTimers();
+  try {
+    let answer!: (row: { indexed: boolean }) => void;
+    mockFileStatus.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const stop = subscribeAttachmentIndexStatus("left-early", tokenFor("owner"), () => {});
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(GATHERED);
+    });
+    expect(mockFileStatus).toHaveBeenCalledTimes(1);
+    stop();
+    await act(async () => {
+      answer({ indexed: true });
+      await jest.advanceTimersByTimeAsync(GATHERED);
+    });
+    expect(readAttachmentIndexStatus("left-early").indexed).toBe(false);
+    // A later row reads it from the settled file, asking nothing.
+    const again = subscribeAttachmentIndexStatus("left-early", tokenFor("owner"), () => {});
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(GATHERED);
+    });
+    expect(readAttachmentIndexStatus("left-early").indexed).toBe(true);
+    expect(mockFileStatus).toHaveBeenCalledTimes(1);
+    again();
+  } finally {
+    clearAttachmentTracking();
+    jest.useRealTimers();
+  }
+});
+
 // Review of #3166, round 3: a file that ran out of time is not in the settled file; its
 // failure went with its row, and a remount asked again under a fresh deadline.
 it("keeps a file that ran out of time failed when its row remounts, asking nothing more", async () => {
@@ -528,6 +591,23 @@ describe("settled statuses across app runs", () => {
     await showInNewRun("deleted");
     expect(indexed).toBe(true);
     expect(failed).toBe(false);
+    expect(mockFileStatus).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of #3166, round 6: the same for a row gone while the settled file was being read.
+  it("lets go of a file whose row left while its settled status was read", async () => {
+    mockToken = tokenFor("user-a");
+    mockFileStatus.mockResolvedValue({ indexed: true });
+    const first = await showInNewRun("read-late");
+    await waitFor(() => expect(indexed).toBe(true));
+    await first.unmount();
+
+    clearAttachmentTracking();
+    const stop = subscribeAttachmentIndexStatus("read-late", tokenFor("user-a"), () => {});
+    stop();
+    await act(async () => {});
+    await waitFor(() => expect(mockFiles.size).toBe(1));
+    expect(readAttachmentIndexStatus("read-late").indexed).toBe(false);
     expect(mockFileStatus).toHaveBeenCalledTimes(1);
   });
 

@@ -12,29 +12,31 @@ import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGen
  * read then grows the thread, and the trim that follows the save takes the page away again.
  * So a page that would take the thread past the window waits for the thread to settle.
  *
- * States:
- * - `idle`: no page waits. A tap reads at once unless the thread holds unsettled rows and the
- *   page would take it past the window: then it is `held`.
- * - `held`: one page waits, the list showing its loading state. It is read when the thread is
- *   settled and trimmed back to the window. A later tap changes nothing.
- * - `released`: the unsettled rows (by `key`) stalled: no change for `HELD_PAGE_WAIT_MS` while
- *   none was live. The held page was read, and taps for the same rows read at once, as before
- *   the hold existed, so the button is never dead.
+ * State: a phase, `idle` or `held`, and `stalled`: the rows (by id) the hold has given up
+ * waiting for, "" when none.
+ * - `idle`: no page waits. A tap reads at once unless rows other than the stalled ones are
+ *   unsettled and the page would take the thread past the window: then it is `held`.
+ * - `held`: one page waits, the list showing its loading state. It is read when every row but
+ *   the stalled ones is settled and no trim is pending. A later tap changes nothing.
+ * - `stalled` rows: unsettled rows that went `HELD_PAGE_WAIT_MS` with no change while none was
+ *   live (a failed send, a stopped reply never confirmed, a failed picture kept for retry).
+ *   They are never waited for again: a page waits only for the rows above them, so the
+ *   button is never dead twice for one row. Each is forgotten once it is no longer unsettled
+ *   (saved, or gone), and all of them on `drop`.
  *
- * Events and what they do:
- * - `tap` (Load earlier): idle reads or holds as above; held stays held; released reads at once
- *   while the unsettled rows are the ones it released, else is idle's tap.
- * - `rows` (the thread changed: rows settle, the trim is done, a stream grows, the key
- *   changes): held reads once the rows are settled and no trim is pending, else stays held;
- *   released goes idle once its rows are no longer the unsettled ones (they settled, or others
- *   came); idle is unchanged.
+ * Events and what they do (every one but `drop` first forgets `stalled` rows that settled):
+ * - `tap` (Load earlier): idle reads, or holds as above; held stays held.
+ * - `rows` (the thread changed: rows settle, the trim is done, a stream grows, other rows come):
+ *   held reads once only stalled rows are unsettled and no trim is pending, else stays held;
+ *   idle stays idle.
  * - `stalled` (the hook's timer: no change to the unsettled rows, content included, for
  *   `HELD_PAGE_WAIT_MS`, never while a row is live: `streaming`, or a picture being made):
- *   held, with rows still unsettled, is released and reads; otherwise nothing.
- * - `drop` (another view, or a window opened around a hit): any state goes idle, reading
+ *   held, with rows still waited for, takes all the unsettled rows as stalled and reads, idle;
+ *   otherwise nothing.
+ * - `drop` (another view, or a window opened around a hit): idle, nothing stalled, reading
  *   nothing: the page was asked for above rows no longer shown.
  */
-export type OlderHold = { phase: "idle" } | { phase: "held" } | { phase: "released"; key: string };
+export type OlderHold = { phase: "idle" | "held"; stalled: string };
 
 /** What the hold reads off the thread. */
 export type HeldRows = {
@@ -55,30 +57,39 @@ export type OlderHoldEvent =
 /** The next state, and whether the older page is read now. */
 type OlderHoldStep = { hold: OlderHold; read: boolean };
 
-export const HOLD_IDLE: OlderHold = Object.freeze({ phase: "idle" });
+export const HOLD_IDLE: OlderHold = Object.freeze({ phase: "idle", stalled: "" });
 
 /** The longest the unsettled rows may go unchanged, none live, before a held page is read. */
 export const HELD_PAGE_WAIT_MS = 12_000;
 
-function tapFromIdle(rows: HeldRows): OlderHoldStep {
-  const mustWait = rows.key !== "" && rows.overflows;
-  return mustWait ? { hold: { phase: "held" }, read: false } : { hold: HOLD_IDLE, read: true };
+const idsOf = (key: string): string[] => (key === "" ? [] : key.split(" "));
+
+/** The stalled rows still unsettled: one saved, or gone, is forgotten. */
+function stillStalled(stalled: string, key: string): string {
+  const unsettled = new Set(idsOf(key));
+  return idsOf(stalled).filter((rowId) => unsettled.has(rowId)).join(" ");
+}
+
+/** The unsettled rows a page waits for: all but the stalled ones. */
+function waitedFor(key: string, stalled: string): string {
+  const given = new Set(idsOf(stalled));
+  return idsOf(key).filter((rowId) => !given.has(rowId)).join(" ");
 }
 
 export function stepOlderHold(hold: OlderHold, event: OlderHoldEvent): OlderHoldStep {
   if (event.type === "drop") return { hold: HOLD_IDLE, read: false };
   const { rows } = event;
-  switch (hold.phase) {
-    case "idle":
-      return event.type === "tap" ? tapFromIdle(rows) : { hold, read: false };
-    case "held":
-      if (event.type === "rows" && rows.key === "" && !rows.trimPending) return { hold: HOLD_IDLE, read: true };
-      if (event.type === "stalled" && rows.key !== "") return { hold: { phase: "released", key: rows.key }, read: true };
-      return { hold, read: false };
-    case "released":
-      if (rows.key === hold.key) return { hold, read: event.type === "tap" };
-      return event.type === "tap" ? tapFromIdle(rows) : { hold: HOLD_IDLE, read: false };
+  const stalled = stillStalled(hold.stalled, rows.key);
+  const waiting = waitedFor(rows.key, stalled);
+  const idle = { phase: "idle" as const, stalled };
+  const held = { phase: "held" as const, stalled };
+  if (hold.phase === "idle") {
+    if (event.type !== "tap") return { hold: idle, read: false };
+    return waiting !== "" && rows.overflows ? { hold: held, read: false } : { hold: idle, read: true };
   }
+  if (event.type === "rows" && waiting === "" && !rows.trimPending) return { hold: idle, read: true };
+  if (event.type === "stalled" && waiting !== "") return { hold: { phase: "idle", stalled: rows.key }, read: true };
+  return { hold: held, read: false };
 }
 
 /** A row still being made: a reply streaming, or a picture. It settles by itself, never stalls. */

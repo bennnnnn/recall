@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon } from "@/ui/icons/Icon";
 import { useTranslation } from "react-i18next";
 
 import { useLinkPreviewAllowed } from "@/components/markdown/LinkPreviewTrust";
+import { useRichBlockPlace } from "@/components/rich/useRichBlockPlace";
 import { busyPreviewRetryAt, fetchLinkPreview, linkPreviewAsked, LinkPreview } from "@/lib/links/preview";
 import { openAllowedUrl } from "@/lib/links/schemePolicy";
 import { Theme, useTheme } from "@/lib/theme/colors";
@@ -23,8 +24,9 @@ type Props = { url: string };
  */
 const BUSY_RETRIES = 2;
 /**
- * A link not asked for yet is asked once its card has stayed this long: a card scrolled past
- * joined the shared queue and was fetched later all the same (perf audit 2026-12-20).
+ * A link not asked for yet is asked once its card has been on screen this long: a card scrolled
+ * past joined the shared queue and was fetched later all the same (perf audit 2026-12-20), and
+ * a row the list keeps drawn off screen asks nothing (review of #3166).
  */
 export const PREVIEW_SETTLE_MS = 300;
 
@@ -33,15 +35,18 @@ export function LinkPreviewCard({ url }: Props) {
   const { t } = useTranslation();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const mayFetch = useLinkPreviewAllowed(url);
+  const { ref: placeRef, onScreen } = useRichBlockPlace();
   const [preview, setPreview] = useState<LinkPreview | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     // A link the model wrote on its own: the server must not fetch it (its
     // URL can carry the user's data), so it stays a plain link card.
-    if (!mayFetch) return;
+    if (!mayFetch || !onScreen) return;
     let cancelled = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
+    // Counted each time the card comes on screen: a list row recycled for another link starts
+    // its own count.
     let retriesLeft = BUSY_RETRIES;
     // Cards showing the same link wait for the same moment and then share one request.
     const askAt = (at: number) => {
@@ -71,13 +76,25 @@ export function LinkPreviewCard({ url }: Props) {
       cancelled = true;
       clearTimeout(retry);
     };
-  }, [url, mayFetch]);
+  }, [url, mayFetch, onScreen]);
 
   const open = () => {
     void openAllowedUrl(url);
   };
 
-  if (failed || !mayFetch) {
+  // Measured where it is on the chat's screen (`useRichBlockPlace`); no list around it, it is.
+  return (
+    <View ref={placeRef} collapsable={false} style={s.place}>
+      {cardBody({ s, theme, t, url, open, preview, plain: failed || !mayFetch })}
+    </View>
+  );
+}
+
+function cardBody({ s, theme, t, url, open, preview, plain }: {
+  s: ReturnType<typeof makeStyles>; theme: Theme; t: (key: string) => string; url: string;
+  open: () => void; preview: LinkPreview | null; plain: boolean;
+}): ReactNode {
+  if (plain) {
     return (
       <Pressable
         style={s.wrap}
@@ -135,6 +152,7 @@ function makeStyles(theme: Theme) {
       marginBottom: PARAGRAPH_GAP,
       gap: Space.xxs,
     },
+    place: { alignSelf: "stretch" },
     loading: { opacity: 0.7 },
     loadingText: { ...Type.secondary, color: theme.textSecondary },
     title: { ...Type.callout, ...Weight.bold, color: theme.text },

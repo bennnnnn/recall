@@ -1,4 +1,5 @@
 import type React from "react";
+import { View } from "react-native";
 import { act, render } from "@testing-library/react-native";
 
 import fixture from "../../../../../docs/fixtures/error_codes.json";
@@ -6,6 +7,8 @@ import { LinkPreviewCard, PREVIEW_SETTLE_MS } from "@/components/markdown/LinkPr
 import { LinkPreviewTrust } from "@/components/markdown/LinkPreviewTrust";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { fetchLinkPreview } from "@/lib/links/preview";
+import { createListenerSet } from "@/lib/listenerSet";
+import { RichViewportContext } from "@/lib/richViewport";
 
 jest.mock("@/lib/links/preview", () => ({
   fetchLinkPreview: jest.fn(),
@@ -110,7 +113,7 @@ describe("LinkPreviewCard", () => {
 });
 
 // Perf audit 2026-12-20: a card scrolled past joined the shared queue and its link was
-// fetched later all the same. A new link is asked only once its card has stayed.
+// fetched later all the same. A new link is asked only once its card has stayed on screen.
 describe("LinkPreviewCard scrolled past", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -137,5 +140,60 @@ describe("LinkPreviewCard scrolled past", () => {
     await render(card());
     await act(async () => { await jest.advanceTimersByTimeAsync(PREVIEW_SETTLE_MS); });
     expect(fetchPreview).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of #3166, round 6: the list keeps rows drawn off screen (its recycle pool and draw
+  // distance); a card there is mounted but not seen, and asks nothing.
+  describe("in the chat thread", () => {
+    const OFF = 5000;
+    const ON = 100;
+    const where = { top: OFF };
+    const moves = createListenerSet();
+    const inThread = (active = true) => (
+      <RichViewportContext.Provider value={{ subscribe: moves.subscribe, seen: () => null, active }}>
+        {card()}
+      </RichViewportContext.Provider>
+    );
+    const scrollTo = async (top: number) => {
+      where.top = top;
+      await act(async () => moves.emit());
+    };
+
+    beforeEach(() => {
+      where.top = OFF;
+      jest
+        .spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow")
+        .mockImplementation((...args: unknown[]) =>
+          (args[0] as (x: number, y: number, width: number, height: number) => void)(0, where.top, 300, 80),
+        );
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it("asks nothing for a card drawn off screen", async () => {
+      await render(inThread());
+      await act(async () => { await jest.advanceTimersByTimeAsync(PREVIEW_SETTLE_MS * 10); });
+      expect(View.prototype.measureInWindow).toHaveBeenCalled();
+      expect(fetchPreview).not.toHaveBeenCalled();
+    });
+
+    it("asks once the card has been on screen the settle time, not for a pass under it", async () => {
+      await render(inThread());
+      await scrollTo(ON);
+      await act(async () => { await jest.advanceTimersByTimeAsync(PREVIEW_SETTLE_MS - 1); });
+      await scrollTo(OFF);
+      await act(async () => { await jest.advanceTimersByTimeAsync(PREVIEW_SETTLE_MS * 10); });
+      expect(fetchPreview).not.toHaveBeenCalled();
+
+      await scrollTo(ON);
+      await act(async () => { await jest.advanceTimersByTimeAsync(PREVIEW_SETTLE_MS); });
+      expect(fetchPreview).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks nothing while the thread is not seen", async () => {
+      where.top = ON;
+      await render(inThread(false));
+      await act(async () => { await jest.advanceTimersByTimeAsync(PREVIEW_SETTLE_MS * 10); });
+      expect(fetchPreview).not.toHaveBeenCalled();
+    });
   });
 });

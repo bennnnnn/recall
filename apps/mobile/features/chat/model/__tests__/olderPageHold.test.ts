@@ -4,17 +4,19 @@ import {
 } from "@/features/chat/model/olderPageHold";
 import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
 
-const HELD: OlderHold = { phase: "held" };
-const released = (key: string): OlderHold => ({ phase: "released", key });
+const HELD: OlderHold = { phase: "held", stalled: "" };
+const given = (stalled: string, phase: OlderHold["phase"] = "idle"): OlderHold => ({ phase, stalled });
 const rows = (key: string, more: Partial<HeldRows> = {}): HeldRows => ({ key, overflows: true, trimPending: false, ...more });
 const SETTLED = rows("");
 const STREAMING = rows("local-1 streaming");
 const STALLED = rows("local-1 streamed-1");
+// A later turn above the stalled rows: its message sent, its reply streaming.
+const ABOVE_STALLED = rows("local-1 streamed-1 local-2 streaming");
 
 // Every state × event of the "Load earlier" hold (review of #3166): the table is the contract
 // the comment in model/olderPageHold.ts writes down.
 it.each<[string, OlderHold, OlderHoldEvent, OlderHold, boolean]>([
-  // idle
+  // idle, nothing stalled
   ["idle, tap, settled: read", HOLD_IDLE, { type: "tap", rows: SETTLED }, HOLD_IDLE, true],
   ["idle, tap, unsettled, page fits: read", HOLD_IDLE, { type: "tap", rows: rows("streaming", { overflows: false }) }, HOLD_IDLE, true],
   ["idle, tap, unsettled, page overflows: held", HOLD_IDLE, { type: "tap", rows: STREAMING }, HELD, false],
@@ -27,18 +29,24 @@ it.each<[string, OlderHold, OlderHoldEvent, OlderHold, boolean]>([
   ["held, stream grows or key changes: held", HELD, { type: "rows", rows: STALLED }, HELD, false],
   ["held, settled, trim pending: held", HELD, { type: "rows", rows: rows("", { trimPending: true }) }, HELD, false],
   ["held, settled and trimmed: read", HELD, { type: "rows", rows: SETTLED }, HOLD_IDLE, true],
-  ["held, stalled: released and read", HELD, { type: "stalled", rows: STALLED }, released(STALLED.key), true],
+  ["held, stalled: rows stalled, read", HELD, { type: "stalled", rows: STALLED }, given(STALLED.key), true],
   ["held, stall timer after settle: held", HELD, { type: "stalled", rows: rows("", { trimPending: true }) }, HELD, false],
   ["held, drop (reset, window around a hit): idle", HELD, { type: "drop" }, HOLD_IDLE, false],
-  // released
-  ["released, tap, same rows: read", released(STALLED.key), { type: "tap", rows: STALLED }, released(STALLED.key), true],
-  ["released, tap, other rows overflowing: held", released(STALLED.key), { type: "tap", rows: STREAMING }, HELD, false],
-  ["released, tap, settled: read, idle", released(STALLED.key), { type: "tap", rows: SETTLED }, HOLD_IDLE, true],
-  ["released, rows unchanged: released", released(STALLED.key), { type: "rows", rows: STALLED }, released(STALLED.key), false],
-  ["released, rows settle: idle", released(STALLED.key), { type: "rows", rows: SETTLED }, HOLD_IDLE, false],
-  ["released, other rows (a new turn): idle", released(STALLED.key), { type: "rows", rows: STREAMING }, HOLD_IDLE, false],
-  ["released, stale stall: released", released(STALLED.key), { type: "stalled", rows: STALLED }, released(STALLED.key), false],
-  ["released, drop: idle", released(STALLED.key), { type: "drop" }, HOLD_IDLE, false],
+  // idle, rows stalled
+  ["stalled, tap, same rows: read", given(STALLED.key), { type: "tap", rows: STALLED }, given(STALLED.key), true],
+  ["stalled, tap, other rows overflowing: held", given(STALLED.key), { type: "tap", rows: STREAMING }, given("local-1", "held"), false],
+  ["stalled, tap, settled: read, forgotten", given(STALLED.key), { type: "tap", rows: SETTLED }, HOLD_IDLE, true],
+  ["stalled, rows unchanged: kept", given(STALLED.key), { type: "rows", rows: STALLED }, given(STALLED.key), false],
+  ["stalled, rows settle: forgotten", given(STALLED.key), { type: "rows", rows: SETTLED }, HOLD_IDLE, false],
+  ["stalled, one row settles: the other kept", given(STALLED.key), { type: "rows", rows: rows("streamed-1") }, given("streamed-1"), false],
+  ["stalled, a later turn above them: kept", given(STALLED.key), { type: "rows", rows: ABOVE_STALLED }, given(STALLED.key), false],
+  ["stalled, tap with a turn above them: held for it alone", given(STALLED.key), { type: "tap", rows: ABOVE_STALLED }, given(STALLED.key, "held"), false],
+  ["stalled, stale stall: kept", given(STALLED.key), { type: "stalled", rows: STALLED }, given(STALLED.key), false],
+  ["stalled, drop: forgotten", given(STALLED.key), { type: "drop" }, HOLD_IDLE, false],
+  // held, rows stalled: it waits only for the rows above them
+  ["held above stalled, that turn settles: read", given(STALLED.key, "held"), { type: "rows", rows: STALLED }, given(STALLED.key), true],
+  ["held above stalled, that turn still going: held", given(STALLED.key, "held"), { type: "rows", rows: ABOVE_STALLED }, given(STALLED.key, "held"), false],
+  ["held above stalled, it stalls too: all stalled, read", given(STALLED.key, "held"), { type: "stalled", rows: rows("local-1 streamed-1 local-2") }, given("local-1 streamed-1 local-2"), true],
 ])("%s", (_name, from, event, to, read) => {
   expect(stepOlderHold(from, event)).toEqual({ hold: to, read });
 });

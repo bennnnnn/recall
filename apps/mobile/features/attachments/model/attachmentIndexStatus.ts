@@ -96,6 +96,15 @@ function settledStatuses(token: string): Promise<Map<string, SettledStatus>> {
   return settledLoad.statuses;
 }
 
+/**
+ * A status in the settled file that no row shows goes: a later mount reads it there. Asked when
+ * the last row unmounts and when a status is kept, which may come after (a row gone while its
+ * first poll was out).
+ */
+function forgetIfUnshown(poller: Poller): void {
+  if (poller.kept && poller.listeners.size === 0 && pollers.get(poller.id) === poller) pollers.delete(poller.id);
+}
+
 /** The server's final word on a file: later runs show it without asking. */
 async function keepSettled(poller: Poller): Promise<void> {
   poller.kept = true;
@@ -105,6 +114,7 @@ async function keepSettled(poller: Poller): Promise<void> {
   const { indexed, failed, fileName } = poller.status;
   statuses.delete(poller.id);
   statuses.set(poller.id, { indexed, failed, fileName });
+  forgetIfUnshown(poller);
   // All waiters of a batch resume together. Serialize their final map just once.
   const owner = settledLoad;
   if (!owner || owner.writing) return;
@@ -142,6 +152,7 @@ async function publishKept(poller: Poller): Promise<boolean> {
   if (!kept) return false;
   publish(poller, kept, true);
   poller.kept = true;
+  forgetIfUnshown(poller);
   watchNetwork();
   return true;
 }
@@ -241,7 +252,7 @@ export function subscribeAttachmentIndexStatus(
       // out of time keeps its failure: a remount (a recycled row, a chat opened again) went
       // on from a fresh deadline (perf audit 2026-12-20). Only one in the settled file goes;
       // sign-out clears the rest.
-      if (subscribed.kept && map.get(attachmentId) === subscribed) map.delete(attachmentId);
+      forgetIfUnshown(subscribed);
     }
     watchNetwork();
   };
