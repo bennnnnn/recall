@@ -263,6 +263,22 @@ describe("ensureLocalAttachmentFile", () => {
 });
 
 describe("cache cleanup", () => {
+  it("evicts older files in the same run and keeps an active viewer", async () => {
+    const viewer = new AbortController();
+    jest.mocked(downloadAttachmentFile).mockImplementation(async (_uri, path) => {
+      mockDisk.set(path, { size: 10 * 1024 * 1024, mtime: nowSeconds() });
+    });
+    const opened = await ensureLocalAttachmentFile({ uri: "https://files.test/view", signal: viewer.signal });
+    for (let i = 0; i < 24; i++) {
+      await ensureLocalAttachmentFile({ uri: "https://files.test/doc" + i });
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(mockDisk.size).toBe(20);
+    expect(mockDisk.has(opened)).toBe(true);
+    expect(getCachedAttachmentFile("https://files.test/doc0")).toBeNull();
+    viewer.abort();
+  });
+
   it("removes tracked cache files during sign-out cleanup", async () => {
     const uri = "https://files.test/logout.jpg";
     const dest = await ensureLocalAttachmentFile({ uri, token: "tok" });
@@ -478,4 +494,22 @@ describe("share and save", () => {
     close();
     await open;
   });
+});
+
+it("cancels a pending share without canceling another viewer of that file", async () => {
+  const uri = "https://files.test/cancel.jpg";
+  const controller = new AbortController();
+  let finish!: () => void;
+  jest.mocked(downloadAttachmentFile).mockImplementationOnce(async (_uri, dest) => {
+    await new Promise<void>((resolve) => { finish = resolve; });
+    downloadWrites(dest);
+  });
+  const viewer = ensureLocalAttachmentFile({ uri });
+  const sharing = shareChatAttachment({ uri, signal: controller.signal });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  controller.abort();
+  await expect(sharing).rejects.toMatchObject({ name: "AbortError" });
+  finish();
+  await expect(viewer).resolves.toMatch(/^file:/);
+  expect(shareAsync).not.toHaveBeenCalled();
 });

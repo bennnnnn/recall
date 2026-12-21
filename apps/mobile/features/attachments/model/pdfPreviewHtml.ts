@@ -9,14 +9,9 @@ export type PdfSources = Readonly<Record<(typeof PDF_LIBRARIES)[number], string>
 type PdfPreviewConfig = {
   /** Every page, drawn as it scrolls near; otherwise page 1 only. */
   allPages: boolean;
+  size: number;
   colors: { bg: string; text: string; danger: string };
 };
-
-/**
- * Anything but base64 and the whitespace atob skips. The page holds its PDF in
- * the markup as is, so a character like this (`<`, say) must never reach it.
- */
-const NOT_BASE64 = /[^A-Za-z0-9+/=\t\n\f\r ]/;
 
 export function pdfPreviewColors(theme: Theme): PdfPreviewConfig["colors"] {
   return { bg: theme.bg, text: theme.text, danger: theme.danger };
@@ -31,21 +26,28 @@ const PAGE_SCRIPT = `(function () {
   if (colors.bg) style.setProperty('--bg', colors.bg);
   if (colors.text) style.setProperty('--text', colors.text);
   if (colors.danger) style.setProperty('--danger', colors.danger);
-  var errBox = document.getElementById('err');
   var pages = document.getElementById('pages');
+  function post(message) { window.ReactNativeWebView.postMessage(message); }
   function fail(err) {
-    errBox.textContent = 'PDF preview: ' + (err && err.message ? err.message : String(err));
-    errBox.style.display = 'block';
+    post(err && err.name === 'PasswordException' ? 'password' : 'failed');
   }
-  // The PDF is this page's own text, in a tag that never runs: nothing is fetched or read.
-  // The tag goes once decoded, so the page keeps no second copy of the file.
-  function readBytes() {
-    var tag = document.getElementById('pdf-data');
-    var raw = atob(tag.textContent);
-    tag.parentNode.removeChild(tag);
-    var bytes = new Uint8Array(raw.length);
-    for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-    return bytes;
+  var restore = 0;
+  function readBytes(resolve, reject) {
+    var bytes = new Uint8Array(cfg.size);
+    var offset = 0;
+    window.receivePdf = function (position, encoded, y) {
+      try {
+        if (position !== offset) throw Error();
+        var raw = atob(encoded);
+        if (!raw.length || raw.length + offset > cfg.size) throw Error();
+        for (var i = 0; i < raw.length; i++) bytes[offset++] = raw.charCodeAt(i);
+        if (offset < cfg.size) return post('read:' + offset);
+        delete window.receivePdf;
+        restore = y;
+        resolve(bytes);
+      } catch (error) { reject(error); }
+    };
+    post('read:0');
   }
   var ratio = Math.min(2, window.devicePixelRatio || 1);
   function fit(page) { return (window.innerWidth - 16) / page.getViewport({ scale: 1 }).width; }
@@ -59,7 +61,9 @@ const PAGE_SCRIPT = `(function () {
   }
   function draw(page, canvas) {
     var css = page.getViewport({ scale: fit(page) });
-    var viewport = page.getViewport({ scale: fit(page) * ratio });
+    // Limit backing pixels independently of the paper aspect ratio.
+    var density = Math.min(ratio, Math.sqrt(4000000 / (css.width * css.height)), 8192 / css.height);
+    var viewport = page.getViewport({ scale: fit(page) * density });
     canvas.width = viewport.width;
     canvas.height = viewport.height;
     canvas.style.width = css.width + 'px';
@@ -67,42 +71,74 @@ const PAGE_SCRIPT = `(function () {
     return page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport });
   }
   function lazyPages(pdf, first) {
-    var turns = {};
-    var tasks = {};
-    function show(n, canvas) {
-      if (turns[n]) return;
-      var turn = turns[n] = {};
-      pdf.getPage(n).then(function (page) {
-        if (turns[n] !== turn) return;
-        tasks[n] = draw(page, canvas);
-        return tasks[n].promise;
-      }).catch(function (err) {
-        if (!err || err.name !== 'RenderingCancelledException') fail(err);
+    // A fixed-height strip per page would distort mixed-size documents.
+    // Keep measured heights and attach only the canvases around the viewport.
+    var estimate = first.getViewport({ scale: fit(first) }).height + 8;
+    var heights = new Map();
+    var live = new Map();
+    var frame = 0;
+    var timer = 0;
+    pages.style.position = 'relative';
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(layout);
+    }
+    function show(n, top) {
+      var item = live.get(n);
+      if (!item) {
+        item = { canvas: slot(first) };
+        live.set(n, item);
+        item.canvas.style.position = 'absolute';
+        pdf.getPage(n).then(function (page) {
+          if (live.get(n) !== item) return;
+          item.page = page;
+          item.task = draw(page, item.canvas);
+          var height = page.getViewport({ scale: fit(page) }).height + 8;
+          if (height !== (heights.get(n) || estimate)) {
+            heights.set(n, height);
+            schedule();
+          }
+          return item.task.promise;
+        }).catch(function (error) {
+          if (live.get(n) === item) fail(error);
+        });
+      }
+      item.canvas.style.top = top + 'px';
+    }
+    function layout() {
+      frame = 0;
+      var y = window.scrollY;
+      var edge = window.innerHeight || 800;
+      var top = 0;
+      var keep = new Set();
+      for (var n = 1; n <= pdf.numPages; n++) {
+        var end = top + (heights.get(n) || estimate);
+        if (end >= y - edge && top <= y + 2 * edge) {
+          keep.add(n);
+          show(n, top);
+        }
+        top = end;
+      }
+      pages.style.height = top + 'px';
+      live.forEach(function (item, n) {
+        if (keep.has(n)) return;
+        live.delete(n);
+        if (item.task) item.task.cancel();
+        if (item.page) item.page.cleanup();
+        item.canvas.width = item.canvas.height = 0;
+        item.canvas.remove();
       });
     }
-    function hide(n, canvas) {
-      if (!turns[n]) return;
-      turns[n] = null;
-      if (tasks[n]) tasks[n].cancel();
-      tasks[n] = null;
-      canvas.width = 0;
-      canvas.height = 0;
-    }
-    var observer = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        var n = Number(entry.target.getAttribute('data-page'));
-        if (entry.isIntersecting) show(n, entry.target);
-        else hide(n, entry.target);
-      });
-    }, { rootMargin: '150% 0px' });
-    for (var n = 1; n <= pdf.numPages; n++) {
-      // Page 1's size stands in for the rest until each is drawn.
-      var canvas = slot(first);
-      canvas.setAttribute('data-page', String(n));
-      observer.observe(canvas);
-    }
+    window.addEventListener('scroll', function () {
+      schedule();
+      if (!timer) timer = setTimeout(function () {
+        timer = 0;
+        post('y:' + Math.max(0, Math.round(window.scrollY)));
+      }, 200);
+    }, { passive: true });
+    layout();
+    if (restore) { window.scrollTo(0, restore); schedule(); }
   }
-  new Promise(function (resolve) { resolve(readBytes()); }).then(function (bytes) {
+  new Promise(readBytes).then(function (bytes) {
     // No eval-compiled font paths: pdf.js 3.x runs a crafted font as script (CVE-2024-4367),
     // and a PDF is untrusted content.
     return pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise;
@@ -114,26 +150,15 @@ const PAGE_SCRIPT = `(function () {
   }).catch(fail);
 })();`;
 
-/**
- * The PDF's page, handed to the WebView whole (`source: { html }`): pdf.js, its
- * worker and the PDF itself all ride in it, so it fetches and reads nothing and
- * needs no file access. The worker runs in the page itself (it sets
- * `globalThis.pdfjsWorker`, which pdf.js uses in place of a Worker): the page's
- * sandbox gives it no origin, so a Worker from a `blob:null` URL never starts, and
- * pdf.js's fallback, loading that URL as a script, is one the CSP refuses. Every
- * preview said "Setting up fake worker failed: Cannot load script at: blob:null/…". `base64` is the PDF; the page holds it as text and
- * decodes it once (an attachment is at most MAX_ATTACHMENT_BYTES, so at most
- * about 13.4 MB of base64). The template is ours, so its CSP is written in
- * place rather than found by scanning the whole document (injectPreviewCsp).
- */
+/** Inline only the trusted libraries. The sandbox receives bounded chunks on demand. */
 export function buildPdfPreviewHtml(
-  base64: string,
+  size: number,
   theme: Theme,
   allPages: boolean,
   sources: PdfSources,
 ): string {
-  if (NOT_BASE64.test(base64)) throw new Error("The PDF is not base64.");
-  const config: PdfPreviewConfig = { allPages, colors: pdfPreviewColors(theme) };
+  if (!Number.isSafeInteger(size) || size <= 0) throw new Error("Invalid PDF size");
+  const config: PdfPreviewConfig = { allPages, size, colors: pdfPreviewColors(theme) };
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -143,17 +168,14 @@ export function buildPdfPreviewHtml(
 <script>${inlineScript(`window.RECALL_PDF = ${JSON.stringify(config)};`)}</script>
 <script>${inlineScript(sources.pdfWorker)}</script>
 <script>${inlineScript(sources.pdf)}</script>
-<script type="application/pdf" id="pdf-data">${base64}</script>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; padding: 8px; background: var(--bg, #fff); color: var(--text, #111); font-family: -apple-system, sans-serif; }
-  #err { color: var(--danger, #d92d20); font-size: 12px; display: none; white-space: pre-wrap; padding: 8px; }
   canvas { display: block; margin: 0 auto 8px; max-width: 100%; background: #fff; }
 </style>
 </head>
 <body>
 <div id="pages"></div>
-<div id="err"></div>
 <script>${PAGE_SCRIPT}</script>
 </body>
 </html>`;

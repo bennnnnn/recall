@@ -41,6 +41,7 @@ export function sendStatusLine(phase: string, upload: SendUpload | null, t: Tran
   if (phase === "locating") return t("chat.locating");
   if (!upload) return undefined;
   if (upload.progress === null) return t("chat.uploading");
+  if (upload.progress >= 1) return t("chat.checking_file");
   return t("chat.uploading_percent", { percent: Math.floor(upload.progress * 100) });
 }
 

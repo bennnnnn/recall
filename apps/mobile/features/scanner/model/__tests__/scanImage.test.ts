@@ -54,7 +54,7 @@ describe("cropScanImage", () => {
       width: 2048,
       height: 870,
     });
-    expect(ImageManipulator.manipulate).toHaveBeenCalledWith("file:///capture.jpg");
+    expect(ImageManipulator.manipulate).toHaveBeenCalledWith("file:///capture.jpg", { maxWidth: 4096, maxHeight: 4096 });
     expect(cropFor).toHaveBeenCalledWith({ width: 3024, height: 4032 });
     expect(mockContext.crop).toHaveBeenCalledWith({ originX: 10, originY: 1500, width: 2480, height: 1050 });
     expect(mockContext.resize).toHaveBeenCalledWith({ width: SCAN_MAX_EDGE });

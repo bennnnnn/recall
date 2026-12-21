@@ -8,7 +8,7 @@ import { pastedTextPreview } from "@/features/attachments/model/pastedText";
 import { charCount } from "@/lib/charCount";
 import { File } from "expo-file-system";
 
-/** Retain local bytes so a restored Library attachment can be uploaded again. */
+/** Images and pastes need their bytes in the composer. Documents travel by server id. */
 export async function pendingFromLibraryItem(
   item: Pick<AttachmentListItem, "id" | "content_type" | "original_filename" | "download_url"> &
     Partial<Pick<AttachmentListItem, "source" | "pasted">>,
@@ -23,6 +23,10 @@ export async function pendingFromLibraryItem(
   });
   if (!remoteUri) {
     throw new Error("Could not attach");
+  }
+  if (kind === "file" && !item.pasted) {
+    requireCurrent();
+    return { localUri: remoteUri, contentType: item.content_type, fileName, kind, existingAttachmentId: item.id };
   }
   const localUri = await ensureLocalAttachmentFile({ uri: remoteUri, token, fileName });
   requireCurrent();

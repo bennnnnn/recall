@@ -89,14 +89,13 @@ async def prepare_chat_turn(
         on_status=on_status,
         rows=attachment_rows,
     )
-    if attachments.resolved_attachment_ids is not None:
-        attachment_ids = attachments.resolved_attachment_ids
-    content = attachments.content
+    if (resolved := attachments.resolved_attachment_ids) is not None:
+        attachment_ids = resolved
     turn = UserTurn(
         user_id=user_id,
         chat_id=chat_id,
         message_id=uuid7(),
-        content=content,
+        content=attachments.content,
         stored_content=attachments.user_content,
         attachment_ids=attachment_ids,
         has_image_attachment=attachments.has_image_attachment,
@@ -110,13 +109,15 @@ async def prepare_chat_turn(
         turn_mode=turn_mode,
         unhealthy=unhealthy,
     )
-    history = await _history_or_saved(turn, settings, timing, on_user_saved)
+    history = await _history_or_saved(
+        turn, settings, timing, on_user_saved, attachments.pending_scans
+    )
     if turn.user is None or turn.model is None:
         raise ChatNotFoundError("User not found.")
     request = TurnRequest(
         user_id=user_id,
         chat_id=chat_id,
-        content=content,
+        content=attachments.content,
         model=turn.model,
         client_timezone=client_timezone,
         client_location=client_location,
@@ -185,12 +186,19 @@ async def _history_or_saved(
     settings: Settings,
     timing: TurnTimingTracker | None,
     on_user_saved: Callable[[], None] | None,
+    pending_scans: list[UUID] | None = None,
 ) -> list[Any] | None:
     """The history the prompt is built from beside the user's save, or None after saving.
 
     When the caller read everything the save would, the model is settled and the
     pending row closes the history; otherwise the save goes first and reads them.
     """
+    if pending_scans:
+        from app.modules.attachments import service as attachments_service
+
+        await _persist_and_report(turn, settings, timing, on_user_saved)
+        await attachments_service.wait_for_scans(turn.user_id, pending_scans)
+        return None
     if (
         turn.user is not None
         and turn.chat is not None

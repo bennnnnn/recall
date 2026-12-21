@@ -23,6 +23,7 @@ _WHEN = datetime(2026, 12, 1, tzinfo=UTC)
 def _row(content_type: str, *, verified: bool = True, name: str | None = None) -> SimpleNamespace:
     return SimpleNamespace(
         id=uuid4(),
+        index_coverage_json=None,
         content_type=content_type,
         verified_at=_WHEN if verified else None,
         created_at=_WHEN,
@@ -83,3 +84,14 @@ def test_status_route_reads_the_ids_and_bounds_them() -> None:
     assert statuses.await_args.args[2] == [first, second]
     assert too_many.status_code == 422
     assert none.status_code == 422
+
+
+def test_coverage_distinguishes_partial_and_unreadable_files() -> None:
+    from app.models.orm import Attachment
+
+    row = Attachment(id=uuid4(), content_type="application/pdf", created_at=_WHEN)
+    row.index_coverage_json = '{"state":"partial","pages_read":2,"total_pages":4}'
+    status = workflow._file_status(row, True)
+    assert status.state == "partial" and status.pages_read == 2 and status.total_pages == 4
+    row.index_coverage_json = '{"state":"failed"}'
+    assert workflow._file_status(row, False).state == "failed"

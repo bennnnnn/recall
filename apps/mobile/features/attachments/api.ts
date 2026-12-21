@@ -43,6 +43,9 @@ export type UploadPurpose = "chat" | "paste" | "avatar" | "reference";
 export type AttachmentIndexRow = {
   id: string;
   indexed?: boolean;
+  state?: "ready" | "processing" | "partial" | "failed";
+  pages_read?: number;
+  total_pages?: number;
   created_at: string;
   original_filename?: string | null;
 };

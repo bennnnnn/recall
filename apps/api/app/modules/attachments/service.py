@@ -208,3 +208,7 @@ async def delete_user_rows(session: AsyncSession, user_id: UUID) -> list[str]:
     row lock no attachment can be added between the read and the delete.
     """
     return await _account_rows.delete_all_for_user(session, user_id)
+
+
+async def wait_for_scans(user_id: UUID, ids: list[UUID]) -> None:
+    await _rag.wait_for_scans(user_id, ids)

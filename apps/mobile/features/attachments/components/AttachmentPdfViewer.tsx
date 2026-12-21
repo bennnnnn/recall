@@ -15,6 +15,7 @@ import {
   type AttachmentViewerProps,
 } from "@/features/attachments/components/AttachmentViewerChrome";
 import { usePdfPreview } from "@/features/attachments/hooks/usePdfPreview";
+import { invalidateCachedAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
 import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Space } from "@/lib/theme/space";
@@ -74,8 +75,13 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
           </>
         ) : preview.status !== "ready" || !WebView ? (
           <>
-            <Text style={s.error}>{t("chat.pdf_preview_failed")}</Text>
-            {WebView && remoteUri ? <MediaLoadRetry onRetry={() => setAttempt((value) => value + 1)} /> : null}
+            <Text style={s.error}>{t(preview.status === "password" ? "chat.pdf_password_required" : "chat.pdf_preview_failed")}</Text>
+            {WebView && remoteUri && preview.status !== "password" ? (
+              <MediaLoadRetry onRetry={() => {
+                if (/^https?:\/\//.test(remoteUri)) invalidateCachedAttachmentFile(remoteUri);
+                setAttempt((value) => value + 1);
+              }} />
+            ) : null}
           </>
         ) : recovery.lost ? (
           <PreviewLostNote onRetry={recovery.retry} style={s.lost} />

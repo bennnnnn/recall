@@ -1,13 +1,13 @@
 """A scanned PDF's vision OCR takes one of its owner's daily scanned-document slots.
 
-A PDF with no text layer is read page by page with vision (up to
+Pages without a usable text layer are read with vision (up to
 ``ATTACHMENT_OCR_INDEX_MAX_PAGES`` calls), so it costs like a stack of photos.
 The index job takes one ``document_ocr`` slot (``DAILY_SCANNED_DOCUMENT_LIMIT*``,
 Pro 100 a day) before it may OCR. Each file the job reads counts, a resend's copy
 of a Library file included: the copy is read again, and the copy never passes the
 presign's document count. At the cap the file stays attached and its text layer,
 if any, is still read; a scanned one is just not searchable that day. A PDF that
-turns out to have a text layer gets its slot back; one whose OCR found nothing
+needs no vision calls gets its slot back, one whose OCR found nothing
 keeps it spent, since its vision calls already ran.
 
 On a plan whose scanned documents follow its messages (``follow_messages``, Free)
@@ -51,7 +51,7 @@ def _slot_key(attachment_id: UUID) -> str:
 
 
 def _text_key(attachment_id: UUID) -> str:
-    return f"recall:attachment_ocr_text:{attachment_id}"
+    return f"recall:attachment_ocr_text:v2:{attachment_id}"
 
 
 def _as_day(raw: object) -> date | None:
@@ -113,23 +113,31 @@ async def release_unused_ocr(
 
 
 async def remember_ocr_text(attachment_id: UUID, details: ExtractedText) -> None:
-    """Keep OCR'd text for a retry of the same index job. Best-effort."""
-    if not details.via_ocr or not details.text:
+    """Share complete inline parses with indexing and OCR results with job retries."""
+    if not details.text or (
+        not details.via_ocr and (details.char_capped or details.page_capped or details.unread_pages)
+    ):
         return
     fields = {
         "text": details.text,
+        "via_ocr": details.via_ocr,
+        "total_pages": details.total_pages,
+        "pages_read": details.pages_read,
+        "unread_pages": details.unread_pages,
         "char_capped": details.char_capped,
         "page_capped": details.page_capped,
     }
     packed = base64.b64encode(zlib.compress(json.dumps(fields).encode())).decode("ascii")
     try:
-        await get_redis_client().set(_text_key(attachment_id), packed, ex=_TEXT_TTL_SECONDS)
+        await get_redis_client().set(
+            _text_key(attachment_id), packed, ex=_TEXT_TTL_SECONDS if details.via_ocr else 300
+        )
     except Exception:
         logger.warning("Could not keep OCR text attachment_id=%s", attachment_id, exc_info=True)
 
 
 async def recall_ocr_text(attachment_id: UUID) -> ExtractedText | None:
-    """OCR'd text an earlier run of this index job kept, if any."""
+    """Only after checking the immutable attachment row and its owner."""
     try:
         packed = await get_redis_client().get(_text_key(attachment_id))
         if not isinstance(packed, str) or not packed:
@@ -139,7 +147,10 @@ async def recall_ocr_text(attachment_id: UUID) -> ExtractedText | None:
             text=str(fields["text"]),
             char_capped=bool(fields.get("char_capped")),
             page_capped=bool(fields.get("page_capped")),
-            via_ocr=True,
+            via_ocr=bool(fields["via_ocr"]),
+            total_pages=int(fields["total_pages"]),
+            pages_read=int(fields["pages_read"]),
+            unread_pages=tuple(fields["unread_pages"]),
         )
     except Exception:
         logger.warning("Kept OCR text unreadable attachment_id=%s", attachment_id, exc_info=True)

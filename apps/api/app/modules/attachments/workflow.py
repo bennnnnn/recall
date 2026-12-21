@@ -1,5 +1,6 @@
 """Attachment gallery, upload verification, and download policy."""
 
+import json
 import logging
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -357,6 +358,31 @@ async def get_file_access(
     )
 
 
+def _file_status(row: Attachment, indexed: bool) -> AttachmentStatusOut:
+    try:
+        coverage = json.loads(row.index_coverage_json or "{}")
+        if not isinstance(coverage, dict):
+            coverage = {}
+    except (TypeError, ValueError):
+        coverage = {}
+    partial = (
+        coverage.get("state") == "partial"
+        or coverage.get("char_capped")
+        or coverage.get("page_capped")
+    )
+    return AttachmentStatusOut(
+        id=row.id,
+        indexed=indexed,
+        created_at=row.created_at,
+        original_filename=row.original_filename,
+        state=("partial" if partial else "ready")
+        if indexed
+        else ("failed" if coverage.get("state") == "failed" else "processing"),
+        pages_read=coverage.get("pages_read", 0),
+        total_pages=coverage.get("total_pages", 0),
+    )
+
+
 async def index_statuses(
     session: AsyncSession, user: User, attachment_ids: list[UUID]
 ) -> AttachmentStatusesOut:
@@ -377,12 +403,7 @@ async def index_statuses(
     by_id = {row.id: row for row in rows}
     return AttachmentStatusesOut(
         statuses=[
-            AttachmentStatusOut(
-                id=row.id,
-                indexed=is_image_content_type(row.content_type) or row.id in with_chunks,
-                created_at=row.created_at,
-                original_filename=row.original_filename,
-            )
+            _file_status(row, is_image_content_type(row.content_type) or row.id in with_chunks)
             for row in (by_id[attachment_id] for attachment_id in ids if attachment_id in by_id)
         ]
     )

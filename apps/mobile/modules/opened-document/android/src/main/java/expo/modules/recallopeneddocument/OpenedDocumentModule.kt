@@ -1,5 +1,7 @@
 package expo.modules.recallopeneddocument
 
+import android.net.Uri
+import java.io.File
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -28,6 +30,37 @@ class OpenedDocumentModule : Module() {
     // Off the main thread: the file's name and size are a query to the app that shared it.
     AsyncFunction("takeDocumentAsync") {
       OpenedDocuments.take(appContext.reactContext)
+    }
+
+    // Stream from a provider, including pipes with no advertised size. Never
+    // trust the provider's filename or expose a partial copy to the composer.
+    AsyncFunction("copyPickedFileAsync") { source: String, limit: Int ->
+      val context = requireNotNull(appContext.reactContext)
+      val uri = Uri.parse(source)
+      require(uri.scheme == "content" && limit in 1..(64 * 1024 * 1024))
+      val dir = File(context.cacheDir, "DocumentPicker").apply { mkdirs() }
+      val copy = File.createTempFile("picked-", ".tmp", dir)
+      var complete = false
+      try {
+        requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+          copy.outputStream().use { output ->
+            val buffer = ByteArray(64 * 1024)
+            var remaining = limit
+            while (true) {
+              val count = input.read(buffer, 0, minOf(buffer.size, remaining + 1))
+              if (count < 0) break
+              if (count > remaining) return@AsyncFunction null
+              check(count > 0)
+              output.write(buffer, 0, count)
+              remaining -= count
+            }
+          }
+        }
+        complete = true
+        Uri.fromFile(copy).toString()
+      } finally {
+        if (!complete) copy.delete()
+      }
     }
 
     AsyncFunction("markLaunchHandledAsync") { launch: String ->

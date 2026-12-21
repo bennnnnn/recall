@@ -589,3 +589,22 @@ async def test_a_file_not_read_in_time_is_not_called_a_scan(failure: str) -> Non
 
     assert "could not read it in time" in lines[1]
     assert "scanned" not in lines[1]
+
+
+def test_docx_keeps_tables_next_to_their_headings():
+    from docx import Document
+
+    document = Document()
+    for heading, value in [("January", "20"), ("February", "10")]:
+        document.add_paragraph(heading)
+        document.add_table(rows=1, cols=1).cell(0, 0).text = value
+    buf = io.BytesIO()
+    document.save(buf)
+    details = extract_text_details(_DOCX_CONTENT_TYPE, buf.getvalue())
+    assert details is not None
+    assert (
+        details.text.index("January")
+        < details.text.index("| 20 |")
+        < details.text.index("February")
+        < details.text.index("| 10 |")
+    )

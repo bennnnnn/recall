@@ -91,7 +91,7 @@ async def extract_text_details_async(
     adversarially crafted PDF/DOCX holds neither the event loop nor a thread
     (``core/document_executor.py``).
 
-    When a PDF has no text layer, fall through to vision OCR (scanned /
+    When a PDF has pages without usable text, fall through to vision OCR (scanned /
     photographed pages) using a separate network timeout — unless
     *allow_ocr* is False (turn prepare; OCR belongs on the index job).
     A CPU-extract timeout does not then spend another 30s on vision.
@@ -123,7 +123,7 @@ async def extract_text_details_async(
             raise ExtractTimeoutError(content_type) from exc
         timed_out = True
         details = None
-    if details:
+    if details and not details.unread_pages:
         return details
     if timed_out:
         return None
@@ -144,13 +144,14 @@ async def extract_text_details_async(
             data,
             max_chars=max_chars,
             max_pages=pages_for_ocr,
+            **({"layer": details} if details else {}),
         )
         if ocr_result is None:
-            return None
+            return details
         if isinstance(ocr_result, ExtractedText):
             return ocr_result
         return ExtractedText(text=ocr_result, via_ocr=True)
-    return None
+    return details
 
 
 async def read_attachment_bytes(gateway: StorageGateway, storage_key: str) -> bytes | None:
@@ -302,6 +303,7 @@ async def format_attachment_lines(
     settings: Settings,
     data: bytes | None = None,
     pasted: bool = False,
+    pending_scans: list[UUID] | None = None,
 ) -> tuple[list[str], bool]:
     """Return prompt lines and whether the attachment is an image.
 
@@ -334,12 +336,27 @@ async def format_attachment_lines(
         except (ExtractTimeoutError, WorkerBusyError):
             # Told "likely a scanned PDF" before: a slow parse is not a missing text layer.
             return [file_ref, _unread_in_time_note(content_type, settings)], False
-        if excerpt:
+        if pending_scans is not None and settings.attachment_rag_enabled and not pasted:
+            # Only the turn reader passes this, after checking ownership and bytes.
+            if content_type == "application/pdf" and (not excerpt or excerpt.unread_pages):
+                if settings.attachment_ocr_enabled:
+                    pending_scans.append(UUID(attachment_id))
+            elif excerpt and excerpt.text:
+                from app.modules.attachments.ocr_allowance import remember_ocr_text
+
+                await remember_ocr_text(UUID(attachment_id), excerpt)
+        if excerpt and excerpt.text:
             note = file_excerpt_limit_note(
                 char_capped=excerpt.char_capped,
                 page_capped=excerpt.page_capped,
                 max_chars=max_chars,
             )
+            if excerpt.unread_pages:
+                missing = ", ".join(map(str, excerpt.unread_pages))
+                note = (
+                    f"[File note: Pages {missing} could not be read fully. "
+                    "Tell the user the excerpt is incomplete. Do not guess.] " + (note or "")
+                )
             # Only a paste is the user's own words; a file's text never claims to be one.
             text = excerpt.text if pasted else without_pasted_header(excerpt.text)
             body = f"{note}\n{text}" if note else text

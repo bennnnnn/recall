@@ -14,28 +14,21 @@ function pageCsp(html: string): string {
 
 describe("buildPdfPreviewHtml", () => {
   it("uses the shared zoomable viewport", () => {
-    const html = buildPdfPreviewHtml("AAAA", theme, false, SOURCES);
+    const html = buildPdfPreviewHtml(3, theme, false, SOURCES);
     expect(html).toContain(`content="${PREVIEW_VIEWPORT}"`);
     expect(html).not.toContain("maximum-scale");
   });
 
-  it("carries the PDF inline as inert base64 text, beside the page mode and colors", () => {
-    const html = buildPdfPreviewHtml("QU JD\r\nRA==", theme, true, SOURCES);
-    expect(html).toContain('<script type="application/pdf" id="pdf-data">QU JD\r\nRA==</script>');
+  it("keeps the PDF out of the markup and rejects invalid sizes", () => {
+    const html = buildPdfPreviewHtml(5, theme, true, SOURCES);
+    expect(html).not.toContain("pdf-data");
     expect(html).toContain('"allPages":true');
     expect(html).toContain('"bg":"#FFFFFF"');
-    // The bytes are never JavaScript: not in the config the page runs.
-    expect(html).not.toContain('"data":');
-  });
-
-  it("refuses text that is not base64: the page's markup holds it as is", () => {
-    for (const bad of ["QUJD</script><script>alert(1)</script>", "QUJD<!--", "QUJD&amp;", "QUJD\"'"]) {
-      expect(() => buildPdfPreviewHtml(bad, theme, false, SOURCES)).toThrow();
-    }
+    expect(() => buildPdfPreviewHtml(-1, theme, false, SOURCES)).toThrow();
   });
 
   it("loads under a policy that fetches nothing: no file, no network", () => {
-    const html = buildPdfPreviewHtml("QUJD", theme, false, SOURCES);
+    const html = buildPdfPreviewHtml(3, theme, false, SOURCES);
     const csp = pageCsp(html);
     expect(csp).toBe(PDF_PREVIEW_CSP);
     // A meta CSP binds only what follows it: it leads the head, before any script.
@@ -45,14 +38,14 @@ describe("buildPdfPreviewHtml", () => {
     expect(csp).not.toMatch(/file:|https?:|\*/);
   });
 
-  it("reads no file and asks for nothing: the PDF is the page's own text", () => {
-    const html = buildPdfPreviewHtml("QUJD", theme, true, SOURCES);
+  it("has no file path or network request", () => {
+    const html = buildPdfPreviewHtml(3, theme, true, SOURCES);
     expect(html).not.toMatch(/XMLHttpRequest|fetch\(|cfg\.src|file:/);
   });
 
   it("runs pdf.js's worker in the page, before pdf.js, and starts no Worker", () => {
     expect(PDF_LIBRARIES).toEqual(["pdf", "pdfWorker"]);
-    const html = buildPdfPreviewHtml("QUJD", theme, false, SOURCES);
+    const html = buildPdfPreviewHtml(3, theme, false, SOURCES);
     const worker = html.indexOf(`<script>${SOURCES.pdfWorker}</script>`);
     expect(worker).toBeGreaterThan(-1);
     expect(html.indexOf(`<script>${SOURCES.pdf}</script>`)).toBeGreaterThan(worker);
@@ -61,48 +54,44 @@ describe("buildPdfPreviewHtml", () => {
   });
 
   it("draws every page lazily for the viewer and page 1 for the card", () => {
-    const html = buildPdfPreviewHtml("QUJD", theme, true, SOURCES);
-    expect(html).toContain("IntersectionObserver");
+    const html = buildPdfPreviewHtml(3, theme, true, SOURCES);
+    expect(html).toContain("item.canvas.remove()");
     expect(html).toContain("cfg.allPages");
   });
 
   it("loads the PDF with eval-compiled fonts off", () => {
-    const html = buildPdfPreviewHtml("QUJD", theme, false, SOURCES);
+    const html = buildPdfPreviewHtml(3, theme, false, SOURCES);
     expect(html).toContain("getDocument({ data: bytes, isEvalSupported: false })");
   });
 
-  it("hands pdf.js the bytes of its own PDF text, then drops the text", async () => {
-    // "%PDF-", as the page carries it.
-    const html = buildPdfPreviewHtml("JVBE\nRi0=", theme, false, SOURCES);
+  it("hands pdf.js the exact bytes reconstructed from chunks, dropping the receiver", async () => {
+    const html = buildPdfPreviewHtml(5, theme, false, SOURCES);
     const start = html.lastIndexOf("<script>") + "<script>".length;
     const body = html.slice(start, html.indexOf("</script>", start));
-    const removed: unknown[] = [];
-    const dataTag = {
-      textContent: /id="pdf-data">([^<]*)<\/script>/.exec(html)![1],
-      parentNode: { removeChild: (node: unknown) => removed.push(node) },
-    };
-    const elements: Record<string, unknown> = {
-      err: { textContent: "", style: {} },
-      pages: { appendChild: () => undefined },
-      "pdf-data": dataTag,
-    };
+    const elements: Record<string, unknown> = { pages: { appendChild: () => undefined } };
+    const postMessage = jest.fn();
     const getDocument = jest.fn(() => ({ promise: new Promise(() => undefined) }));
     const page = {
-      window: { RECALL_PDF: { allPages: false, colors: {} }, innerWidth: 320, devicePixelRatio: 2 },
+      window: { RECALL_PDF: { allPages: false, colors: {}, size: 5 }, ReactNativeWebView: { postMessage }, innerWidth: 320, devicePixelRatio: 2 },
       document: { documentElement: { style: { setProperty: () => undefined } }, getElementById: (id: string) => elements[id] },
       pdfjsLib: { getDocument },
     };
     new Function(...Object.keys(page), body)(...Object.values(page));
+    const receiver = page.window as unknown as { receivePdf: (offset: number, text: string) => void };
+    expect(postMessage).toHaveBeenCalledWith("read:0");
+    receiver.receivePdf(0, "JVBE");
+    expect(postMessage).toHaveBeenCalledWith("read:3");
+    receiver.receivePdf(3, "Ri0=");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(getDocument).toHaveBeenCalledWith({
       data: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
       isEvalSupported: false,
     });
-    expect(removed).toEqual([dataTag]);
+    expect(receiver.receivePdf).toBeUndefined();
   });
 
   it("ships a page script that parses", () => {
-    const html = buildPdfPreviewHtml("QUJD", theme, false, SOURCES);
+    const html = buildPdfPreviewHtml(3, theme, false, SOURCES);
     const start = html.lastIndexOf("<script>") + "<script>".length;
     const body = html.slice(start, html.indexOf("</script>", start));
     expect(() => new Function(body)).not.toThrow();

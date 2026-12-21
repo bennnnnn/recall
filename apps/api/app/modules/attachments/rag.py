@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from typing import Any
@@ -58,6 +59,8 @@ def _parse_index_coverage(raw: object) -> dict[str, Any] | None:
         return None
     return {
         "via_ocr": bool(data.get("via_ocr")),
+        "partial": data.get("state") == "partial",
+        "page_aware": bool(data.get("total_pages")),
         "max_pages": max_pages,
         "max_chars": max_chars,
     }
@@ -71,6 +74,17 @@ def _coverage_prefix_for(rows: list[Attachment]) -> str:
     max_pages = min(int(item["max_pages"]) for item in usable)
     max_chars = min(int(item["max_chars"]) for item in usable)
     via_ocr = any(bool(item["via_ocr"]) for item in usable)
+    if any(item["partial"] for item in usable):
+        return (
+            "Some file content was not indexed. Tell the user coverage is partial. "
+            "Do not infer missing content from the available excerpts.\n\n"
+        )
+    if via_ocr and any(item["page_aware"] for item in usable):
+        return (
+            "Excerpts include PDF text and page-specific optical transcriptions. "
+            "Page numbers refer to the original file. A retrieval miss does not prove "
+            "content is absent. Answer only from the available excerpts.\n\n"
+        )
     pages_bit = f"first {max_pages} OCR'd PDF pages" if via_ocr else f"first {max_pages} PDF pages"
     return (
         f"Indexed file text covers at most the {pages_bit} and the first "
@@ -89,6 +103,12 @@ def _index_coverage_payload(details: ExtractedText, settings: Settings) -> dict[
     )
     return {
         "via_ocr": details.via_ocr,
+        "pages_read": details.pages_read,
+        "total_pages": details.total_pages,
+        "unread_pages": details.unread_pages,
+        "state": "partial"
+        if details.unread_pages or details.page_capped or details.char_capped
+        else "ready",
         "max_pages": max_pages,
         "max_chars": attachment_content_service.MAX_INDEX_EXTRACT_CHARS,
         "page_capped": details.page_capped,
@@ -137,7 +157,7 @@ async def _extract_for_index(
     storage_key: str,
     content_type: str,
 ) -> ExtractedText | None:
-    """The whole file's text, OCR'd within the owner's allowance when it has no text layer.
+    """Read the whole file, using the owner's OCR allowance on pages that need it.
 
     A read failure or a parse past its budget raises :class:`AttachmentIndexError`
     (retried) and gives back an OCR slot no vision call used.
@@ -206,17 +226,24 @@ async def index_attachment(
 
     details = await ocr_allowance.recall_ocr_text(row_id)
     if details is None:
-        details = await _extract_for_index(settings, row_id, owner_id, storage_key, content_type)
+        try:
+            details = await _extract_for_index(
+                settings, row_id, owner_id, storage_key, content_type
+            )
+        except AttachmentUnreadableError:
+            await _record_unreadable(owner_id, row_id, None)
+            raise
     if details is None or not details.text:
-        # Legitimate "no text" — scanned PDF with no OCR, or genuinely empty doc.
-        # Not a transient failure; don't raise.
+        await _record_unreadable(owner_id, row_id, details)
         return 0
 
     pieces = chunk_text(
         details.text,
         chunk_chars=settings.attachment_rag_chunk_chars,
         overlap=settings.attachment_rag_chunk_overlap,
-    )[: settings.attachment_rag_max_chunks_per_file]
+    )
+    truncated = len(pieces) > settings.attachment_rag_max_chunks_per_file
+    pieces = pieces[: settings.attachment_rag_max_chunks_per_file]
     if not pieces:
         return 0
 
@@ -250,10 +277,42 @@ async def index_attachment(
         )
 
     coverage = _index_coverage_payload(details, settings)
+    if truncated or failed_count:
+        coverage["state"] = "partial"
     stored = await _store_index(owner_id, row_id, chat_id, successful, coverage)
     if stored and chat_id is not None:
         await presence_cache.mark_present(presence_cache.documents_key(chat_id))
     return len(successful) if stored else 0
+
+
+async def _record_unreadable(owner_id: UUID, row_id: UUID, details: ExtractedText | None) -> None:
+    async with SessionLocal() as session:
+        await attachments_repo.set_index_coverage(
+            session,
+            attachment_id=row_id,
+            user_id=owner_id,
+            coverage={
+                "state": "failed",
+                "pages_read": 0,
+                "total_pages": details.total_pages if details else 0,
+            },
+        )
+
+
+async def wait_for_scans(user_id: UUID, ids: list[UUID]) -> None:
+    """Allow the already queued, quota-checked index job a short head start on retrieval."""
+    try:
+        async with asyncio.timeout(6):
+            for delay in (0.5, 1, 1.5, 2.5):
+                await asyncio.sleep(delay)
+                async with SessionLocal() as session:
+                    found = await chunks_repo.attachments_with_chunks(session, user_id, ids)
+                if found.issuperset(ids):
+                    return
+    except TimeoutError:
+        return
+    except Exception:
+        logger.warning("Scan readiness check failed", exc_info=True)
 
 
 async def _store_index(

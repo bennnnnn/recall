@@ -76,3 +76,29 @@ async def test_delete_thumbnails_is_best_effort() -> None:
     await thumbnails.delete_thumbnails(gateway, "u/k")
 
     gateway.delete_prefix.assert_awaited_once_with("u/k.thumbs/")
+
+
+async def test_concurrent_cache_misses_share_the_original_read() -> None:
+    import asyncio
+
+    store = _Store({"u/k": _png(600)})
+    results = await asyncio.gather(
+        *(
+            thumbnails.thumbnail_bytes(store, Settings(), "u/k", 128)  # type: ignore[arg-type]
+            for _ in range(2)
+        )
+    )
+    assert results[0] and results[0] == results[1]
+    assert store.reads.count("u/k") == 1
+
+
+async def test_concurrent_misses_share_the_result_even_when_storage_writes_fail() -> None:
+    import asyncio
+
+    store = _Store({"u/k": _png(100)})
+    store.write_bytes = AsyncMock(side_effect=OSError("disk full"))  # type: ignore[method-assign]
+    results = await asyncio.gather(
+        *(thumbnails.thumbnail_bytes(store, Settings(), "u/k", 128) for _ in range(2))  # type: ignore[arg-type]
+    )
+    assert results[0] and results[0] == results[1]
+    assert store.reads.count("u/k") == 1

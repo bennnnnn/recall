@@ -140,28 +140,27 @@ describe("useAttachmentIndexed", () => {
     expect(failed).toBe(false);
   });
 
-  it("asks once about an old attachment that will never be indexed", async () => {
+  it("an older scan can finish after the first check", async () => {
     jest.useFakeTimers();
-    // A file with no extractable text stays `indexed: false` forever. Old
-    // chats with one polled every 2 seconds for 6 minutes, again on every
-    // visit and every time the list reused the row.
-    mockFileStatus.mockResolvedValue({
-      indexed: false,
-      created_at: new Date(Date.now() - 60 * 60_000).toISOString(),
-    });
+    mockFileStatus.mockResolvedValueOnce({
+      indexed: false, created_at: new Date(Date.now() - 60 * 60_000).toISOString(),
+    }).mockResolvedValue({ indexed: true });
     try {
-      await act(async () => {
-        render(<Probe attachmentId="old-scan" />);
-      });
-      await waitFor(() => expect(failed).toBe(true));
-      await act(async () => {
-        await jest.advanceTimersByTimeAsync(60_000);
-      });
-      expect(mockFileStatus).toHaveBeenCalledTimes(1);
+      await render(<Probe attachmentId="old-scan" />);
+      await act(async () => jest.advanceTimersByTimeAsync(GATHERED));
+      expect(failed).toBe(false);
       expect(indexed).toBe(false);
+      await act(async () => jest.advanceTimersByTimeAsync(3000));
+      expect(indexed).toBe(true);
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it("shows a server-confirmed failure", async () => {
+    mockFileStatus.mockResolvedValue({ state: "failed", indexed: false });
+    await render(<Probe attachmentId="server-failed" />);
+    await waitFor(() => expect(failed).toBe(true));
   });
 
   it("keeps polling a just-uploaded attachment", async () => {
@@ -184,7 +183,7 @@ describe("useAttachmentIndexed", () => {
     }
   });
 
-  it("keeps indexing through the job claim TTL, then marks failed", async () => {
+  it("keeps indexing through the job claim TTL, then pauses without reporting a failure", async () => {
     jest.useFakeTimers();
     mockFileStatus.mockResolvedValue({ indexed: false });
     try {
@@ -200,7 +199,7 @@ describe("useAttachmentIndexed", () => {
         await jest.advanceTimersByTimeAsync(INDEX_POLL_MAX_MS);
       });
       expect(indexed).toBe(false);
-      expect(failed).toBe(true);
+      expect(failed).toBe(false);
     } finally {
       jest.useRealTimers();
     }
@@ -218,8 +217,8 @@ it("stops asking about a file the server no longer has, and never says it failed
     });
     expect(mockFileStatus).toHaveBeenCalledTimes(1);
     expect(failed).toBe(false);
-    // No "Indexing…" either: there is nothing left to index.
-    expect(indexed).toBe(true);
+    expect(indexed).toBe(false);
+    expect(readAttachmentIndexStatus("deleted").missing).toBe(true);
   } finally {
     jest.useRealTimers();
   }
@@ -462,17 +461,15 @@ describe("settled statuses across app runs", () => {
     expect(mockFileStatus).toHaveBeenCalledTimes(2);
   });
 
-  it("does not ask again in a later run about a file the server no longer has", async () => {
+  it("rechecks missing files when reopened", async () => {
     mockToken = tokenFor("user-a");
-    mockFileStatus.mockRejectedValue(new ApiRequestError(404, ""));
+    mockFileStatus.mockRejectedValueOnce(new ApiRequestError(404, "")).mockResolvedValue({ indexed: true });
     const first = await showInNewRun("deleted");
-    await waitFor(() => expect(indexed).toBe(true));
+    await waitFor(() => expect(readAttachmentIndexStatus("deleted").missing).toBe(true));
     await first.unmount();
-
     await showInNewRun("deleted");
-    expect(indexed).toBe(true);
-    expect(failed).toBe(false);
-    expect(mockFileStatus).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(indexed).toBe(true));
+    expect(mockFileStatus).toHaveBeenCalledTimes(2);
   });
 
   it("keeps only the server's final word, not a file still indexing", async () => {

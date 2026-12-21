@@ -177,3 +177,31 @@ export function presignFailure(error: unknown): unknown {
   }
   return new AttachmentError("upload_failed");
 }
+
+export type AttachmentIndexStatus = {
+  indexed: boolean;
+  failed: boolean;
+  partial?: boolean;
+  checking?: boolean;
+  missing?: boolean;
+  pagesRead?: number;
+  totalPages?: number;
+  /** The name it was uploaded with, once the server has answered; a sent message links only the file. */
+  fileName?: string | null;
+};
+
+/** Only the server can say a document was unreadable or incompletely read. */
+export function documentStatusLabel(
+  status: AttachmentIndexStatus, label: string, t: Translate,
+): string {
+  if (status.missing) return t("chat.file_missing");
+  if (status.checking) return t("chat.checking_file");
+  if (status.failed) return t("chat.file_index_failed");
+  if (status.partial) {
+    const { pagesRead, totalPages } = status;
+    return pagesRead !== undefined && totalPages && pagesRead < totalPages
+      ? t("chat.file_partial_pages", { read: pagesRead, total: totalPages })
+      : t("chat.file_partial");
+  }
+  return status.indexed ? label : t("chat.file_indexing");
+}

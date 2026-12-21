@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import logging
 import math
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -72,15 +73,9 @@ def _render_with_pdfium(
         page_count = min(total, max_pages)
         for index in range(page_count):
             page = pdf[index]
-            width_pt, height_pt = page.get_size()
-            bitmap = page.render(scale=_page_scale(width_pt, height_pt, scale, max_pixels))
             try:
-                image = bitmap.to_pil().convert("RGB")
-                buf = io.BytesIO()
-                image.save(buf, format="JPEG", quality=_JPEG_QUALITY)
-                out.append(("image/jpeg", buf.getvalue()))
+                out.append(_jpeg(page, scale, max_pixels))
             finally:
-                bitmap.close()
                 page.close()
     finally:
         pdf.close()
@@ -125,3 +120,41 @@ def render_in_worker(
 ) -> tuple[list[tuple[str, bytes]], int]:
     """``render_pdf_pages_and_count`` with positional arguments, as a pool job takes them."""
     return render_pdf_pages_and_count(data, max_pages=max_pages, scale=scale, max_pixels=max_pixels)
+
+
+def render_selected(
+    data: bytes,
+    numbers: tuple[int, ...],
+    scale: float,
+    max_pixels: int,
+) -> dict[int, tuple[str, bytes]]:
+    """Render just the requested one-based pages, keeping holes on failures."""
+    import pypdfium2 as pdfium
+
+    pdf = pdfium.PdfDocument(data)
+    out = {}
+    try:
+        for number in numbers:
+            try:
+                page = pdf[number - 1]
+                try:
+                    out[number] = _jpeg(page, scale, max_pixels)
+                finally:
+                    page.close()
+            except Exception:
+                logger.warning("PDF render failed for page %s", number, exc_info=True)
+    finally:
+        pdf.close()
+    return out
+
+
+def _jpeg(page: Any, scale: float, max_pixels: int) -> tuple[str, bytes]:
+    width, height = page.get_size()
+    bitmap = page.render(scale=_page_scale(width, height, scale, max_pixels))
+    try:
+        image = bitmap.to_pil().convert("RGB")
+        buf = io.BytesIO()
+        image.save(buf, format="JPEG", quality=_JPEG_QUALITY)
+        return "image/jpeg", buf.getvalue()
+    finally:
+        bitmap.close()

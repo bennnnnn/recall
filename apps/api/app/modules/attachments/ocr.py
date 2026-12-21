@@ -1,4 +1,4 @@
-"""Vision OCR for image-only PDFs — same extract path as text-layer PDFs."""
+"""Selective vision OCR for the unread pages of a PDF."""
 
 from __future__ import annotations
 
@@ -13,13 +13,13 @@ from app.core.document_executor import run_document
 from app.gateways import litellm_gateway, mock_llm
 from app.gateways.model_output import unwrap_model_fence
 from app.models.model_catalog import vision_alias
-from app.modules.attachments.pdf_render import render_in_worker
+from app.modules.attachments.pdf_render import render_in_worker, render_selected
 
 # Re-exported: callers and tests render through this module.
 from app.modules.attachments.pdf_render import (
     render_pdf_pages_and_count as render_pdf_pages_and_count,
 )
-from app.modules.attachments.text_extract import MAX_EXTRACT_CHARS, ExtractedText
+from app.modules.attachments.text_extract import MAX_EXTRACT_CHARS, ExtractedText, pdf_excerpt
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +71,9 @@ async def _ocr_one_page(
         timeout_seconds=settings.attachment_ocr_page_timeout_seconds,
     )
     if response is None:
-        return None
+        # The gateway reports timeouts and provider outages as None. A real
+        # [empty] transcript is distinct and must not trigger another paid call.
+        raise RuntimeError("PDF transcription unavailable")
     return _page_text_from_response(response)
 
 
@@ -81,6 +83,7 @@ async def ocr_scanned_pdf(
     *,
     max_chars: int | None = None,
     max_pages: int | None = None,
+    layer: ExtractedText | None = None,
 ) -> ExtractedText | None:
     """Best-effort page OCR — never raises into the chat or index path."""
     if not data or not settings.attachment_ocr_enabled:
@@ -92,40 +95,76 @@ async def ocr_scanned_pdf(
     timeout = settings.attachment_ocr_timeout_seconds
     if pages_limit > settings.attachment_ocr_max_pages:
         timeout = max(timeout, settings.attachment_ocr_index_timeout_seconds)
+
+    results: dict[int, str] = {}
+    total = layer.total_pages if layer else 0
     try:
         async with asyncio.timeout(timeout):
-            # In a document worker, killed at the timeout: a render thread outlived it.
-            pages, total_pages = await run_document(
-                render_in_worker,
-                data,
-                pages_limit,
-                settings.attachment_ocr_render_scale,
-                settings.attachment_ocr_max_page_pixels,
-                timeout=timeout,
-            )
-            if not pages:
-                return None
-            sem = asyncio.Semaphore(_OCR_CONCURRENCY)
-
-            async def _one(item: tuple[str, bytes]) -> str | None:
-                async with sem:
-                    return await _ocr_one_page(settings, item[0], item[1])
-
-            texts = await gather_or_cancel(*(_one(page) for page in pages))
+            if layer:
+                images = await run_document(
+                    render_selected,
+                    data,
+                    layer.unread_pages[:pages_limit],
+                    settings.attachment_ocr_render_scale,
+                    settings.attachment_ocr_max_page_pixels,
+                    timeout=timeout,
+                )
+            else:
+                pages, total = await run_document(
+                    render_in_worker,
+                    data,
+                    pages_limit,
+                    settings.attachment_ocr_render_scale,
+                    settings.attachment_ocr_max_page_pixels,
+                    timeout=timeout,
+                )
+                images = dict(enumerate(pages, 1))
+            await _transcribe(settings, images, results, pages_limit)
     except TimeoutError:
         logger.warning("Scanned-PDF OCR timed out")
-        return None
     except Exception:
         logger.warning("Scanned-PDF OCR failed", exc_info=True)
-        return None
 
-    parts = [text.strip() for text in texts if text and text.strip()]
-    joined = "\n\n".join(parts).strip()
-    if not joined:
+    if layer:
+        return pdf_excerpt(
+            dict(layer.pdf_pages) | results,
+            set(layer.unread_pages) - results.keys(),
+            total,
+            chars,
+            char_capped=layer.char_capped,
+            page_capped=layer.page_capped or len(layer.unread_pages) > pages_limit,
+            via_ocr=True,
+        )
+    if not results:
         return None
-    return ExtractedText(
-        text=joined[:chars],
-        char_capped=len(joined) > chars,
-        page_capped=total_pages > pages_limit,
+    return pdf_excerpt(
+        results,
+        set(range(1, min(total, pages_limit) + 1)) - results.keys(),
+        total,
+        chars,
+        page_capped=total > pages_limit,
         via_ocr=True,
     )
+
+
+async def _transcribe(
+    settings: Settings, images: dict[int, tuple[str, bytes]], results: dict[int, str], budget: int
+) -> None:
+    """Publish each page as it finishes. Retry exceptions once within the same call cap."""
+    sem = asyncio.Semaphore(_OCR_CONCURRENCY)
+    failed: list[int] = []
+
+    async def read(number: int) -> None:
+        async with sem:
+            try:
+                async with asyncio.timeout(settings.attachment_ocr_page_timeout_seconds):
+                    text = await _ocr_one_page(settings, *images[number])
+                if text and (clean := text.replace("\x00", "").strip()):
+                    results[number] = clean
+            except Exception:
+                failed.append(number)
+                logger.warning("OCR failed for page %s", number, exc_info=True)
+
+    await gather_or_cancel(*(read(number) for number in images))
+    if failed and len(images) < budget:
+        await gather_or_cancel(*(read(number) for number in failed[: budget - len(images)]))

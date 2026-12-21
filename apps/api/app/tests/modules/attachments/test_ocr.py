@@ -83,7 +83,8 @@ async def test_ocr_scanned_pdf_concatenates_pages():
         text = await ocr.ocr_scanned_pdf(settings, b"%PDF-fake")
 
     assert text is not None
-    assert text.text == "Page one text"
+    assert text.text == "[page 1] Page one text"
+    assert text.unread_pages == (2,)
     assert text.via_ocr is True
     assert vision.await_count == 2
 
@@ -109,7 +110,7 @@ async def test_ocr_scanned_pdf_joins_nonempty_pages():
     ):
         text = await ocr.ocr_scanned_pdf(settings, b"%PDF-fake")
     assert text is not None
-    assert text.text == "Heading\n\nBody paragraph"
+    assert text.text == "[page 1] Heading\n\n[page 2] Body paragraph"
     assert text.via_ocr is True
 
 
@@ -220,7 +221,7 @@ async def test_ocr_scanned_pdf_uses_caller_char_cap():
 
     assert render.call_args.kwargs["max_pages"] == 20
     assert result is not None
-    assert result.text == "x" * 12
+    assert result.text == "[page 1] xxx"
     assert result.char_capped is True
     assert result.page_capped is True
     assert result.via_ocr is True
@@ -261,3 +262,119 @@ async def test_extract_async_ocr_index_uses_index_caps(monkeypatch):
     assert captured["max_chars"] == MAX_INDEX_EXTRACT_CHARS
     assert captured["max_pages"] == 20
     assert captured["max_chars"] != MAX_EXTRACT_CHARS
+
+
+def _mixed_pdf() -> bytes:
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    writer = PdfWriter()
+    for label in ("Workbook cover", "", "3", "Last typed page"):
+        page = writer.add_blank_page(width=200, height=200)
+        font = DictionaryObject(
+            {
+                NameObject("/Type"): NameObject("/Font"),
+                NameObject("/Subtype"): NameObject("/Type1"),
+                NameObject("/BaseFont"): NameObject("/Helvetica"),
+            }
+        )
+        page[NameObject("/Resources")] = DictionaryObject(
+            {NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})}
+        )
+        stream = DecodedStreamObject()
+        stream.set_data(f"BT /F1 12 Tf 10 50 Td ({label}) Tj ET".encode())
+        page[NameObject("/Contents")] = stream
+    buf = io.BytesIO()
+    writer.write(buf)
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize("failure", [TimeoutError(), None])
+async def test_mixed_pdf_keeps_positions_retries_only_failed_pages(failure):
+    from app.modules.attachments.content import extract_text_details_async
+
+    settings = Settings(
+        attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
+    )
+    data = _mixed_pdf()
+    inline = await extract_text_details_async("application/pdf", data, settings, allow_ocr=False)
+    assert inline is not None and inline.unread_pages == (2, 3)
+    assert inline.pages_read == 2
+    read = AsyncMock(side_effect=[_vision_response("middle"), failure, _vision_response("more")])
+    with patch.object(ocr.litellm_gateway, "vision_completion", read):
+        result = await extract_text_details_async("application/pdf", data, settings)
+    assert result is not None and result.pages_read == result.total_pages == 4
+    assert (
+        result.text
+        == "[page 1] Workbook cover\n\n[page 2] middle\n\n[page 3] more\n\n[page 4] Last typed page"
+    )
+    assert read.await_count == 3
+    assert read.await_args_list[1] == read.await_args_list[2]
+
+
+async def test_global_ocr_deadline_preserves_finished_pages():
+    import asyncio
+
+    from app.modules.attachments.content import extract_text_details_async
+
+    settings = Settings(
+        attachment_ocr_enabled=True,
+        mock_llm_enabled=False,
+        openrouter_api_key="test",
+        attachment_ocr_timeout_seconds=0.1,
+    )
+    first = True
+
+    async def delayed(**_kwargs):
+        nonlocal first
+        if first:
+            first = False
+            return _vision_response("middle")
+        await asyncio.sleep(10)
+
+    with (
+        patch.object(ocr.litellm_gateway, "vision_completion", delayed),
+        patch.object(
+            ocr, "render_selected", return_value={2: ("image/jpeg", b"x"), 3: ("image/jpeg", b"y")}
+        ),
+    ):
+        result = await extract_text_details_async("application/pdf", _mixed_pdf(), settings)
+    assert result is not None and result.unread_pages == (3,)
+    assert "[page 2] middle" in result.text and "[page 4] Last" in result.text
+
+
+async def test_selective_ocr_does_not_spend_beyond_the_page_budget():
+    from app.modules.attachments.content import extract_text_details_async
+
+    settings = Settings(
+        attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
+    )
+    read = AsyncMock(return_value=None)
+    with patch.object(ocr.litellm_gateway, "vision_completion", read):
+        result = await extract_text_details_async(
+            "application/pdf", _mixed_pdf(), settings, ocr_max_pages=1
+        )
+    assert result is not None and result.page_capped and result.unread_pages == (2, 3)
+    assert result.pages_read == 2 and "Last typed page" in result.text
+    assert read.await_count == 1
+
+
+async def test_inline_scan_discloses_the_holes_and_requests_index_wait():
+    from uuid import UUID, uuid4
+
+    from app.modules.attachments.content import format_attachment_lines
+
+    attachment = uuid4()
+    pending: list[UUID] = []
+    lines, _ = await format_attachment_lines(
+        MagicMock(),
+        attachment_id=str(attachment),
+        content_type="application/pdf",
+        data=_mixed_pdf(),
+        settings=Settings(attachment_rag_enabled=True, attachment_ocr_enabled=True),
+        size_bytes=1000,
+        storage_key="scan",
+        pending_scans=pending,
+    )
+    assert pending == [attachment]
+    assert "Pages 2, 3 could not be read fully" in lines[1]
+    assert "Workbook cover" in lines[1]

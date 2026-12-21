@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -46,26 +47,116 @@ class ExtractedText:
     char_capped: bool = False
     page_capped: bool = False
     via_ocr: bool = False
+    total_pages: int = 0
+    pages_read: int = 0
+    unread_pages: tuple[int, ...] = ()
+    # Only needed between text extraction and selective OCR. Never split on
+    # "[page N]" in untrusted document content to recover page boundaries.
+    pdf_pages: tuple[tuple[int, str], ...] = ()
 
 
-def _docx_tables_as_markdown(document: Any) -> list[str]:
-    """Keep table cell alignment as a markdown grid instead of flattening cells."""
-    blocks: list[str] = []
-    for table in document.tables:
-        rows_out: list[str] = []
-        for row in table.rows:
-            cells = [cell.text.strip().replace("|", "\\|") for cell in row.cells]
-            if not any(cells):
-                continue
-            rows_out.append("| " + " | ".join(cells) + " |")
-        if not rows_out:
+def pdf_excerpt(
+    pages: dict[int, str],
+    unread: set[int],
+    total: int,
+    limit: int,
+    *,
+    page_capped: bool,
+    char_capped: bool = False,
+    via_ocr: bool = False,
+) -> ExtractedText:
+    parts: list[str] = []
+    size = count = 0
+    for number, text in sorted(pages.items()):
+        line = f"[page {number}] {text}"
+        size += len(line) + (2 if parts else 0)
+        parts.append(line)
+        if size > limit:
+            char_capped = True
+            break
+        if number not in unread:
+            count += 1
+    return ExtractedText(
+        text="\n\n".join(parts)[:limit],
+        char_capped=char_capped,
+        page_capped=page_capped,
+        via_ocr=via_ocr,
+        total_pages=total,
+        pages_read=count,
+        unread_pages=tuple(sorted(unread)),
+        pdf_pages=tuple(pages.items()) if unread and not via_ocr else (),
+    )
+
+
+def _needs_ocr(page: Any, text: str) -> bool:
+    if not text or re.fullmatch(r"(?:page\s*)?\d+(?:\s*(?:of|/)\s*\d+)?", text, re.I):
+        return True
+    # A short caption over a scan is not a text layer. Inspect references
+    # without decoding images. Repeated margins are handled after the pass.
+    if len(text) > 160:
+        return False
+    resources = page.get("/Resources")
+    objects = resources.get_object().get("/XObject") if resources else None
+    return bool(
+        objects
+        and any(
+            obj.get_object().get("/Subtype") in {"/Image", "/Form"}
+            for obj in objects.get_object().values()
+        )
+    )
+
+
+def _pdf_text(data: bytes, limit: int) -> ExtractedText:
+    from pypdf import PdfReader
+
+    reader = PdfReader(io.BytesIO(data))
+    cap = PDF_INDEX_MAX_PAGES if limit > MAX_EXTRACT_CHARS else PDF_EXTRACT_MAX_PAGES
+    total = len(reader.pages)
+    pages: dict[int, str] = {}
+    unread: set[int] = set()
+    margins: dict[str, list[int]] = {}
+    size = 0
+    for number, page in enumerate(reader.pages[:cap], 1):
+        try:
+            text = page.extract_text().replace("\x00", "").strip()
+            if _needs_ocr(page, text):
+                unread.add(number)
+        except Exception:
+            logger.warning("Could not read PDF page %s", number, exc_info=True)
+            unread.add(number)
             continue
-        col_count = max(1, rows_out[0].count("|") - 1)
-        sep = "| " + " | ".join("---" for _ in range(col_count)) + " |"
-        if len(rows_out) == 1:
-            blocks.append(f"{rows_out[0]}\n{sep}")
-        else:
-            blocks.append(f"{rows_out[0]}\n{sep}\n" + "\n".join(rows_out[1:]))
+        if text:
+            if len(text) <= 100:
+                margins.setdefault(re.sub(r"\d+", "#", text), []).append(number)
+            pages[number] = text[:limit]
+            size += len(text) + len(f"[page {number}] ") + (2 if len(pages) > 1 else 0)
+            if size > limit:
+                break
+    for header, numbers in margins.items():
+        if "#" in header and len(numbers) >= 3 and re.search(r"\bpage\s*#", header, re.I):
+            unread.update(numbers)
+    return pdf_excerpt(pages, unread, total, limit, page_capped=total > cap)
+
+
+def _docx_blocks(document: Any) -> list[str]:
+    from docx.text.paragraph import Paragraph
+
+    blocks: list[str] = []
+    for item in document.iter_inner_content():
+        if isinstance(item, Paragraph):
+            if text := item.text.strip():
+                blocks.append(text)
+            continue
+        rows: list[str] = []
+        for row in item.rows:
+            cells = [cell.text.strip().replace("|", "\\|") for cell in row.cells]
+            if any(cells):
+                if not rows:
+                    columns = len(cells)
+                rows.append("| " + " | ".join(cells) + " |")
+        if rows:
+            rows.insert(1, "| " + " | ".join("---" for _ in range(columns)) + " |")
+            blocks.append("\n".join(rows))
     return blocks
 
 
@@ -88,32 +179,7 @@ def extract_text_details(
 
     if content_type == "application/pdf":
         try:
-            from pypdf import PdfReader
-
-            reader = PdfReader(io.BytesIO(data))
-            page_limit = (
-                PDF_INDEX_MAX_PAGES if max_chars > MAX_EXTRACT_CHARS else PDF_EXTRACT_MAX_PAGES
-            )
-            page_capped = len(reader.pages) > page_limit
-            parts: list[str] = []
-            size = 0
-            char_capped = False
-            for index, page in enumerate(reader.pages[:page_limit], start=1):
-                page_text = page.extract_text().replace("\x00", "")  # Postgres text rejects NUL
-                if page_text:
-                    parts.append(f"[page {index}] {page_text.strip()}")
-                    size += len(parts[-1]) + 2
-                    if size > max_chars:
-                        char_capped = True
-                        break
-            joined = "\n\n".join(parts).strip()
-            if not joined:
-                return None
-            return ExtractedText(
-                text=joined[:max_chars],
-                char_capped=char_capped or len(joined) > max_chars,
-                page_capped=page_capped,
-            )
+            return _pdf_text(data, max_chars)
         except Exception:
             logger.warning(
                 "PDF text extraction failed; the file has no text for search", exc_info=True
@@ -127,8 +193,7 @@ def extract_text_details(
             from docx import Document
 
             document = Document(io.BytesIO(data))
-            parts = [p.text.strip() for p in document.paragraphs if p.text.strip()]
-            parts.extend(_docx_tables_as_markdown(document))
+            parts = _docx_blocks(document)
             joined = "\n".join(parts).strip()
             if not joined:
                 return None

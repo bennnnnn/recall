@@ -25,7 +25,7 @@ def _user(plan: str = "pro") -> MagicMock:
 
 @asynccontextmanager
 async def _session(*_args, **_kwargs):
-    yield MagicMock()
+    yield MagicMock(execute=AsyncMock(), commit=AsyncMock())
 
 
 @contextmanager
@@ -207,7 +207,8 @@ async def test_refund_ocr_gives_the_slot_back_once(fake_redis) -> None:
     "details, kept",
     [
         (ExtractedText(text="scanned pages", page_capped=True, via_ocr=True), True),
-        (ExtractedText(text="typed pages"), False),  # a text layer is cheap to read again
+        (ExtractedText(text="typed pages"), True),
+        (ExtractedText(text="excerpt", char_capped=True), False),
         (ExtractedText(text="", via_ocr=True), False),
     ],
 )

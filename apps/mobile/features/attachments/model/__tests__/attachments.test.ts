@@ -45,6 +45,7 @@ jest.mock("expo-file-system", () => ({
   UploadType: { BINARY_CONTENT: 0, MULTIPART: 1 },
 }));
 jest.mock("expo-file-system/legacy", () => ({ getInfoAsync: jest.fn(async () => ({ exists: true, size: 3 })) }));
+jest.mock("expo-modules-core", () => ({ requireOptionalNativeModule: jest.fn() }));
 jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
 jest.mock("expo-image-picker", () => ({
   requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
@@ -373,7 +374,7 @@ it("converts a HEIC photo when the picker omits MIME metadata", async () => {
   });
   expect(mockSave).toHaveBeenCalledWith({ format: "jpeg", compress: 0.8 }, expect.anything());
   expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledWith({
-    mediaTypes: ["images"], quality: 0.85, allowsEditing: false,
+    mediaTypes: ["images"], quality: 1, allowsEditing: false,
   });
 });
 
@@ -581,7 +582,7 @@ describe("every picked photo leaves without its metadata, as something the API t
     if (decoded) mockDecoded = decoded;
     if (bytes) mockSizes[asset.uri] = bytes;
     const picked = await via(asset) as { localUri: string; contentType: string; fileName: string };
-    expect(ImageManipulator.manipulate).toHaveBeenCalledWith(asset.uri);
+    expect(ImageManipulator.manipulate).toHaveBeenCalledWith(asset.uri, { maxWidth: 2048, maxHeight: 2048 });
     expect(mockSave).toHaveBeenCalledTimes(1);
     expect(mockSave).toHaveBeenCalledWith({ format: saved, compress: IMAGE_JPEG_QUALITY }, expect.anything());
     expect(picked.contentType).toBe(contentType);
@@ -783,4 +784,23 @@ describe("discardDraftAttachment", () => {
     discardDraftAttachment(null, { ...draft });
     expect(mockDeleted).toEqual(["file:///cache/DocumentPicker/notes.pdf"]);
   });
+});
+
+it("checks Android picker metadata before copying and bounds unknown sizes", async () => {
+  const { boundedPickerCopy } = await import("@/features/attachments/model/pickerCopy");
+  const core = await import("expo-modules-core");
+  const reactNative = jest.requireMock("react-native") as { Platform?: { OS: string } };
+  reactNative.Platform = { OS: "android" };
+  const native = jest.fn().mockResolvedValue(null);
+  jest.mocked(core.requireOptionalNativeModule).mockReturnValue({ copyPickedFileAsync: native });
+  try {
+    const copy = boundedPickerCopy()!;
+    const uri = "content://files/notes";
+    await expect(copy({ uri, size: MAX_ATTACHMENT_BYTES + 1 }, false)).rejects.toMatchObject({ reason: "too_large" });
+    expect(native).not.toHaveBeenCalled();
+    await expect(copy({ uri }, false)).rejects.toMatchObject({ reason: "too_large" });
+    expect(native).toHaveBeenCalledWith(uri, MAX_ATTACHMENT_BYTES);
+  } finally {
+    delete reactNative.Platform;
+  }
 });

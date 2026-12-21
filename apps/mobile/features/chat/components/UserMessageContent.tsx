@@ -9,6 +9,7 @@ import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { LinkPreviewTrust } from "@/components/markdown/LinkPreviewTrust";
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
 import { sentMessageShowsMathPreview } from "@/lib/math/keyboard/draftText";
+import { documentStatusLabel } from "@/features/attachments/model/attachmentErrors";
 import { useAttachmentIndexed } from "@/features/attachments/hooks/useAttachmentIndexed";
 import { attachmentDisplayName, PASTED_TEXT_FILE_NAME } from "@/features/attachments/model/pastedText";
 import { Message } from "@/lib/api";
@@ -67,21 +68,13 @@ export function UserMessageContent({ message, actionsHint }: Props) {
     pdfUploadName ??
     guessFileNameFromCaption(parsed.caption, "document.pdf");
   const nonPdfFile = parsed.files.find((file) => !isPdfContentType(file.contentType));
-  const {
-    indexed: fileIndexed,
-    failed: fileIndexFailed,
-    fileName: fileUploadName,
-  } = useAttachmentIndexed(nonPdfFile?.attachmentId);
-  const nonPdfFileName = message.local_file_name ?? fileUploadName;
+  const fileStatus = useAttachmentIndexed(nonPdfFile?.attachmentId);
+  const nonPdfFileName = message.local_file_name ?? fileStatus.fileName;
   const nonPdfFileLabel =
     nonPdfFileName ? attachmentDisplayName(nonPdfFileName, t) : fileLabelFromContentType(nonPdfFile?.contentType, t);
   // A paste being sent has no marker in its text yet: it draws as its chip from the start.
   const fileChip = (parsed.hasFileAttachment || message.local_file_name === PASTED_TEXT_FILE_NAME) && !showPdf;
-  const nonPdfFileStatus = fileIndexFailed
-    ? t("chat.file_index_failed")
-    : fileIndexed
-      ? nonPdfFileLabel
-      : t("chat.file_indexing");
+  const nonPdfFileStatus = documentStatusLabel(fileStatus, nonPdfFileLabel, t);
   const showCaption =
     parsed.caption.length > 0 &&
     !(showPdf && (parsed.caption === pdfFileName || parsed.caption.endsWith(".pdf")));

@@ -39,11 +39,16 @@ const downloadRevisions = new Map<string, number>();
 const refetch = new Set<string>();
 let cacheGeneration: number | null = null;
 let cacheRevision = 0;
-let swept = false;
+const recent = new Map<string, number>();
+const readers = new Map<string, number>();
+let sweeping = false;
+let sweepPending = false;
 
 function scopeCacheToSession(): void {
   if (cacheGeneration === getSessionGeneration()) return;
   localFileCache.clear();
+  recent.clear();
+  readers.clear();
   for (const download of downloadsInFlight.values()) download.controller.abort();
   downloadsInFlight.clear();
   downloadRevisions.clear();
@@ -51,11 +56,44 @@ function scopeCacheToSession(): void {
   cacheRevision++;
 }
 
-/** Once per run, before the first download: earlier runs' copies are bounded here. */
-function sweepOnce(): void {
-  if (swept) return;
-  swept = true;
-  void sweepAttachmentFiles((path) => cachedFiles.has(path)).catch(() => undefined);
+/** Coalesce concurrent completions. Keep active readers and writers out of eviction. */
+async function sweep(): Promise<void> {
+  sweepPending = true;
+  if (sweeping) return;
+  sweeping = true;
+  try {
+    while (sweepPending) {
+      sweepPending = false;
+      const revision = cacheRevision;
+      const busy = (path: string) => {
+        const uri = cachedFiles.get(path);
+        return revision !== cacheRevision || Boolean(uri && (readers.has(uri) || downloadsInFlight.has(uri)));
+      };
+      await sweepAttachmentFiles(busy, Date.now(), recent, (path) => {
+        if (revision !== cacheRevision) return;
+        const uri = cachedFiles.get(path);
+        if (uri && localFileCache.get(uri) === path) localFileCache.delete(uri);
+        cachedFiles.delete(path);
+        recent.delete(path);
+      });
+    }
+  } finally {
+    sweeping = false;
+  }
+}
+
+function hold(uri: string, signal: AbortSignal): void {
+  const revision = cacheRevision;
+  readers.set(uri, (readers.get(uri) ?? 0) + 1);
+  signal.addEventListener("abort", () => {
+    if (revision !== cacheRevision) return;
+    const left = (readers.get(uri) ?? 1) - 1;
+    if (left) readers.set(uri, left);
+    else {
+      readers.delete(uri);
+      void sweep();
+    }
+  }, { once: true });
 }
 
 function abortError(): Error {
@@ -66,7 +104,9 @@ function abortError(): Error {
 
 export function getCachedAttachmentFile(uri: string): string | null {
   scopeCacheToSession();
-  return localFileCache.get(uri) ?? null;
+  const path = localFileCache.get(uri);
+  if (path) recent.set(path, Date.now());
+  return path ?? null;
 }
 
 /** Force Retry to fetch fresh bytes instead of reusing an unreadable cache file. */
@@ -91,12 +131,15 @@ export async function removeCachedAttachmentFiles(attachmentId: string): Promise
   await Promise.allSettled([...new Set([...remembered, ...onDisk])].map(async (path) => {
     await deleteAsync(path, { idempotent: true });
     cachedFiles.delete(path);
+    recent.delete(path);
   }));
 }
 
 /** Test helper — drop cache references between cases. */
 export function resetLocalAttachmentFileCache(): void {
   localFileCache.clear();
+  recent.clear();
+  readers.clear();
   for (const download of downloadsInFlight.values()) download.controller.abort();
   downloadsInFlight.clear();
   downloadRevisions.clear();
@@ -128,6 +171,7 @@ async function hasContent(path: string): Promise<boolean> {
 }
 
 function remember(uri: string, path: string): string {
+  recent.set(path, Date.now());
   localFileCache.set(uri, path);
   cachedFiles.set(path, uri);
   return path;
@@ -151,8 +195,10 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
     if (cached) {
       const exists = await hasContent(cached);
       requireCurrentDownload();
-      if (exists) return cached;
+      if (exists) return remember(uri, cached);
       localFileCache.delete(uri);
+      cachedFiles.delete(cached);
+      recent.delete(cached);
     }
     const dest = await attachmentFilePath(uri, fileName);
     if (!refetch.has(uri) && await hasContent(dest)) {
@@ -183,7 +229,7 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
 
 /** Wait for a shared download; an aborted caller stops waiting, and the last one stops the transfer. */
 function joinDownload(download: Download, signal?: AbortSignal): Promise<string> {
-  // A caller without a signal (share, save) always wants the file, so it never leaves.
+  // A caller without a signal waits for the entire transfer.
   download.waiters++;
   if (!signal) return download.promise;
   if (signal.aborted) {
@@ -225,14 +271,18 @@ export async function ensureLocalAttachmentFile(options: {
     throw new Error("Could not open this attachment.");
   }
   scopeCacheToSession();
-  sweepOnce();
+  if (signal) hold(uri, signal);
   let download = downloadsInFlight.get(uri);
   if (!download) {
+    const cached = localFileCache.get(uri);
     const started = startDownload(uri, token, fileName);
     download = started;
     downloadsInFlight.set(uri, started);
     void started.promise.catch(() => undefined).finally(() => {
-      if (downloadsInFlight.get(uri) === started) downloadsInFlight.delete(uri);
+      if (downloadsInFlight.get(uri) === started) {
+        downloadsInFlight.delete(uri);
+        if (!cached || localFileCache.get(uri) !== cached) void sweep();
+      }
     });
   }
   const { progress } = download;
@@ -256,13 +306,31 @@ export async function shareChatAttachment(options: {
   uri: string;
   token?: string | null;
   fileName?: string;
+  signal?: AbortSignal;
   /** MIME type for Android's share targets; guessed from the file name when missing. */
   contentType?: string | null;
 }): Promise<void> {
+  return duringExport(options.signal, (signal) => shareFile({ ...options, signal }));
+}
+
+async function duringExport<T>(cancel: AbortSignal | undefined, run: (signal: AbortSignal) => Promise<T>) {
+  if (cancel?.aborted) throw abortError();
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  cancel?.addEventListener("abort", stop);
+  try {
+    return await run(controller.signal);
+  } finally {
+    cancel?.removeEventListener("abort", stop);
+    stop();
+  }
+}
+
+async function shareFile(options: Parameters<typeof shareChatAttachment>[0]) {
   const { uri, token = null, fileName = "attachment.jpg", contentType } = options;
   const requireCurrent = attachmentSessionGuard(token);
   const safeName = safeFileName(fileName, `recall-${Date.now()}.jpg`);
-  const localUri = await ensureLocalAttachmentFile({ uri, token, fileName: safeName });
+  const localUri = await ensureLocalAttachmentFile({ uri, token, fileName: safeName, signal: options.signal });
   requireCurrent();
 
   const mimeType = contentType?.split(";")[0]?.trim() || contentTypeForFileName(safeName);
@@ -270,6 +338,7 @@ export async function shareChatAttachment(options: {
   const shared = await sharedCopy(localUri, name);
   try {
     requireCurrent();
+    if (options.signal?.aborted) throw abortError();
   } catch (error) {
     // Signed out during the copy: the copy is that account's file.
     if (shared.folder) await discardShareFolder(shared.folder);
@@ -343,10 +412,15 @@ export async function saveChatAttachmentToLibrary(options: {
   uri: string;
   token?: string | null;
   fileName?: string;
+  signal?: AbortSignal;
 }): Promise<"saved" | "shared"> {
+  return duringExport(options.signal, (signal) => saveFile({ ...options, signal }));
+}
+
+async function saveFile(options: Parameters<typeof saveChatAttachmentToLibrary>[0]): Promise<"saved" | "shared"> {
   const { uri, token = null, fileName = "image.jpg" } = options;
   const requireCurrent = attachmentSessionGuard(token);
-  const localUri = await ensureLocalAttachmentFile({ uri, token, fileName });
+  const localUri = await ensureLocalAttachmentFile({ uri, token, fileName, signal: options.signal });
   requireCurrent();
 
   let granted = false;
@@ -356,6 +430,7 @@ export async function saveChatAttachmentToLibrary(options: {
     // Missing Photos support still allows exporting through the share sheet.
   }
   requireCurrent();
+  if (options.signal?.aborted) throw abortError();
   if (granted) {
     try {
       await MediaLibrary.Asset.create(localUri);
@@ -366,7 +441,7 @@ export async function saveChatAttachmentToLibrary(options: {
     }
   }
   // A share sheet, like every other: one at a time.
-  await shareOneAtATime(() => shareChatAttachment({ uri: localUri, fileName }));
+  await shareOneAtATime(() => shareChatAttachment({ uri: localUri, token, fileName, signal: options.signal }));
   return "shared";
 }
 
@@ -375,6 +450,7 @@ export async function downloadChatAttachment(options: {
   uri: string;
   token?: string | null;
   fileName?: string;
+  signal?: AbortSignal;
 }): Promise<void> {
   await shareChatAttachment(options);
 }

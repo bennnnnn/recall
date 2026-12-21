@@ -50,3 +50,10 @@ it("reads a damaged file, or one without an account, as empty", async () => {
   await writeSettledStatuses("opaque", new Map([["c", ready]]));
   expect(mockFiles.has(FILE)).toBe(false);
 });
+
+it("drops failures written by older versions", async () => {
+  mockFiles.set(FILE, JSON.stringify({
+    user_id: "user-a", statuses: { old: { failed: true, indexed: false }, good: ready },
+  }));
+  expect([...(await readSettledStatuses(tokenFor("user-a"))).keys()]).toEqual(["good"]);
+});

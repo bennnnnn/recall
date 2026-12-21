@@ -1,12 +1,12 @@
 import { useCallback, useSyncExternalStore } from "react";
 
+import type { AttachmentIndexStatus } from "@/features/attachments/model/attachmentErrors";
 import { useAuthToken } from "@/contexts/AuthContext";
 import {
   INDEX_PENDING,
   INDEX_READY,
   readAttachmentIndexStatus,
   subscribeAttachmentIndexStatus,
-  type AttachmentIndexStatus,
 } from "@/features/attachments/model/attachmentIndexStatus";
 
 const unsubscribed = () => undefined;

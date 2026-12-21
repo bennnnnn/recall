@@ -119,6 +119,7 @@ function useLightStatusBarFirst(visible: boolean): boolean {
 }
 
 function ViewerContent({
+  visible,
   onClose,
   images,
   initialIndex = 0,
@@ -134,8 +135,6 @@ function ViewerContent({
   onNearEnd,
 }: Props) {
   const { t } = useTranslation();
-  const token = useAuthToken();
-  const feedback = useActionFeedback();
   const insets = useWindowInsets();
   const theme = useTheme();
   const { width: screenWidth } = useWindowDimensions();
@@ -146,7 +145,6 @@ function ViewerContent({
   // Fade/scale-in entrance (the Modal fade covers opacity; this adds the
   // scale). Reduce Motion skips it — content appears at final scale.
   const entrance = useSharedValue(reduceMotion ? 1 : 0);
-  const [busy, setBusy] = useState<"download" | "share" | null>(null);
   const [chromeVisible, setChromeVisible] = useState(true);
   const [overflowOpen, setOverflowOpen] = useState(false);
   const pagerRef = useRef<FlatList<AttachmentViewerImage>>(null);
@@ -234,39 +232,7 @@ function ViewerContent({
   const showOpenChat = Boolean(onOpenChat && currentItem?.chatId);
   const showDelete = Boolean(onDelete && currentItem);
 
-  const handleDownload = async () => {
-    if (!remoteUri || busy) return;
-    setBusy("download");
-    try {
-      const result = await saveChatAttachmentToLibrary({
-        uri: remoteUri,
-        token,
-        fileName: currentName,
-      });
-      if (result === "saved") feedback.success(t("common.saved_to_photos"));
-    } catch (error) {
-      // Photos refused falls back to the share sheet, which an old build may not have.
-      feedback.error(t(shareFailureKey(error, "common.download_image_error")));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const handleShare = async () => {
-    if (!remoteUri || busy) return;
-    setBusy("share");
-    try {
-      await shareOneAtATime(() => shareChatAttachment({
-        uri: remoteUri,
-        token,
-        fileName: currentName,
-      }));
-    } catch (error) {
-      feedback.error(t(shareFailureKey(error, "common.share_image_error")));
-    } finally {
-      setBusy(null);
-    }
-  };
+  const { busy, handleDownload, handleShare } = useImageExport(visible ? remoteUri : null, currentName);
 
   const onPageScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = Math.round(event.nativeEvent.contentOffset.x / screenWidth);
@@ -380,3 +346,52 @@ const s = StyleSheet.create({
     flex: 1,
   },
 });
+
+function useImageExport(remoteUri: string | null, currentName: string) {
+  const { t } = useTranslation();
+  const token = useAuthToken();
+  const feedback = useActionFeedback();
+  const [busy, setBusy] = useState<"download" | "share" | null>(null);
+  const current = useRef<AbortController | null>(null);
+  useEffect(() => () => current.current?.abort(), [remoteUri]);
+
+  const handleDownload = async () => {
+    if (!remoteUri || busy) return;
+    const controller = current.current = new AbortController();
+    setBusy("download");
+    try {
+      const result = await saveChatAttachmentToLibrary({
+        uri: remoteUri,
+        token,
+        signal: controller.signal,
+        fileName: currentName,
+      });
+      if (!controller.signal.aborted && result === "saved") feedback.success(t("common.saved_to_photos"));
+    } catch (error) {
+      // Photos refused falls back to the share sheet, which an old build may not have.
+      if (!controller.signal.aborted) feedback.error(t(shareFailureKey(error, "common.download_image_error")));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleShare = async () => {
+    if (!remoteUri || busy) return;
+    const controller = current.current = new AbortController();
+    setBusy("share");
+    try {
+      await shareOneAtATime(() => shareChatAttachment({
+        uri: remoteUri,
+        token,
+        signal: controller.signal,
+        fileName: currentName,
+      }));
+    } catch (error) {
+      if (!controller.signal.aborted) feedback.error(t(shareFailureKey(error, "common.share_image_error")));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return { busy, handleDownload, handleShare };
+}

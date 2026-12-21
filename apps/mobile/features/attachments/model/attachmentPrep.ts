@@ -1,3 +1,4 @@
+import { withImageDecoder } from "@/lib/images/decoder";
 import { File } from "expo-file-system";
 import { ImageManipulator, type ImageManipulatorContext, type ImageRef, SaveFormat } from "expo-image-manipulator";
 
@@ -95,30 +96,31 @@ async function savedWithoutMetadata(image: ImageRef, fileName: string, encoding:
  * HEIC, TIFF and the rest become JPEG.
  */
 async function reencoded(asset: PickedAsset): Promise<PreparedAttachment> {
-  const contexts: ImageManipulatorContext[] = [ImageManipulator.manipulate(asset.uri)];
-  const images: ImageRef[] = [];
+  const context: ImageManipulatorContext = ImageManipulator.manipulate(asset.uri, {
+    maxWidth: MAX_IMAGE_EDGE, maxHeight: MAX_IMAGE_EDGE,
+  });
+  let image: ImageRef | undefined;
   try {
-    let image = await contexts[0].renderAsync();
-    images.push(image);
+    image = await context.renderAsync();
+    // Keep the output cap even on builds with an older native decoder.
     if (Math.max(image.width, image.height) > MAX_IMAGE_EDGE) {
-      const resize = ImageManipulator.manipulate(image).resize(
+      const resized = await context.resize(
         image.width >= image.height ? { width: MAX_IMAGE_EDGE } : { height: MAX_IMAGE_EDGE },
-      );
-      contexts.push(resize);
-      image = await resize.renderAsync();
-      images.push(image);
+      ).renderAsync();
+      image.release();
+      image = resized;
     }
     return await savedWithoutMetadata(image, asset.fileName, KEPT_ENCODINGS[asset.contentType] ?? JPEG);
   } finally {
-    for (const image of images) image.release();
-    for (const context of contexts) context.release();
+    image?.release();
+    context.release();
   }
 }
 
 /** Every picked photo leaves here without its metadata, as something the API accepts. */
 async function prepareImage(asset: PickedAsset): Promise<PreparedAttachment> {
   try {
-    return (await strippedGif(asset)) ?? (await reencoded(asset));
+    return (await strippedGif(asset)) ?? (await withImageDecoder(() => reencoded(asset)));
   } catch (error) {
     if (error instanceof AttachmentError) throw error;
     // An allowed type that will not decode is damaged; anything else (SVG, RAW) is a type we cannot take.

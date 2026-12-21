@@ -229,7 +229,7 @@ export async function pickFromPhotoLibrary(
 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      quality: 0.85,
+      quality: options.squareCrop ? 0.85 : 1,
       allowsEditing: options.squareCrop ?? false,
       ...(options.squareCrop ? { aspect: [1, 1] as [number, number] } : {}),
     });
@@ -256,20 +256,21 @@ export async function pickFromPhotoLibrary(
 
 async function pickDocumentWithTypes(types: string[]): Promise<PendingAttachment | null> {
   return withNativePicker(async () => {
+    const { boundedPickerCopy } = await import("@/features/attachments/model/pickerCopy");
+    const copy = boundedPickerCopy();
     const result = await DocumentPicker.getDocumentAsync({
       type: types,
-      copyToCacheDirectory: true,
+      copyToCacheDirectory: !copy,
       multiple: false,
     });
 
     if (result.canceled || !result.assets[0]) return null;
 
     const asset = result.assets[0];
-    return await assetToPending({
-      uri: asset.uri,
-      contentType: asset.mimeType ?? "application/octet-stream",
-      fileName: asset.name ?? `file-${Date.now()}`,
-    });
+    const fileName = asset.name || "file";
+    const contentType = normalizeContentType(asset.mimeType, fileName);
+    const uri = copy ? await copy(asset, contentType.startsWith("image/")) : asset.uri;
+    return await preparePickedAsset({ uri, contentType, fileName });
   });
 }
 
@@ -324,6 +325,20 @@ async function upload(token: string, pending: PendingAttachment, purpose: Upload
   requireCurrent();
   if (pending.existingAttachmentId) return pending.existingAttachmentId;
 
+  // A rejected Library id was removed on restore. Only an explicit re-send
+  // needs local bytes, and the cached original may still be available.
+  if (pending.kind === "file" && /^https?:\/\//.test(pending.localUri)) {
+    const { ensureLocalAttachmentFile } = await import("@/features/attachments/model/downloadChatAttachment");
+    requireCurrent();
+    const localUri = await ensureLocalAttachmentFile({
+      uri: pending.localUri, token, fileName: pending.fileName, signal: transfer.signal,
+    }).catch((error: unknown) => {
+      requireCurrent();
+      throw error;
+    });
+    requireCurrent();
+    pending = { ...pending, localUri };
+  }
   const sizeBytes = localFileSize(pending.localUri);
   // Picks are checked when chosen; a restored or Library draft is checked here, before presign.
   if (sizeBytes > MAX_ATTACHMENT_BYTES) throw new AttachmentError("too_large");

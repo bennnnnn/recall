@@ -54,7 +54,7 @@ describe("pendingFromLibraryItem", () => {
     });
   });
 
-  it("retains a local document copy for draft recovery", async () => {
+  it("attaches a document by server id without downloading", async () => {
     const pending = await pendingFromLibraryItem(
       {
         id: "doc-1",
@@ -65,33 +65,31 @@ describe("pendingFromLibraryItem", () => {
       "tok",
     );
 
-    expect(ensureLocalAttachmentFile).toHaveBeenCalledWith({
-      uri: "http://api.test/attachments/doc-1/file", token: "tok", fileName: "notes.pdf",
-    });
+    expect(ensureLocalAttachmentFile).not.toHaveBeenCalled();
     expect(pending).toMatchObject({
       kind: "file",
       fileName: "notes.pdf",
       existingAttachmentId: "doc-1",
-      localUri: "file:///cache/notes.pdf",
+      localUri: "http://api.test/attachments/doc-1/file",
     });
   });
 });
 
 
-it.each(["image/jpeg", "application/pdf"])("does not return a previous account's Library selection after downloading %s", async (contentType) => {
+it.each(["image/jpeg", "text/plain"])("does not return a previous account's Library selection after downloading %s", async (contentType) => {
   jest.mocked(ensureLocalAttachmentFile).mockImplementationOnce(async () => {
     mockGeneration++;
     return "file:///old-account.jpg";
   });
   await expect(pendingFromLibraryItem({
-    id: "old-image", content_type: contentType, original_filename: "image.jpg", download_url: "/attachments/old-image/file",
+    id: "old-image", pasted: contentType === "text/plain", content_type: contentType, original_filename: "image.jpg", download_url: "/attachments/old-image/file",
   }, "old-token")).rejects.toThrow("Session changed");
 });
 
 
-it("surfaces a failed document download instead of retaining an unusable remote URI", async () => {
+it("surfaces a failed download when a paste needs its text", async () => {
   jest.mocked(ensureLocalAttachmentFile).mockRejectedValueOnce(new Error("Download offline"));
   await expect(pendingFromLibraryItem({
-    id: "doc-1", content_type: "application/pdf", original_filename: "notes.pdf", download_url: "/attachments/doc-1/file",
+    id: "doc-1", content_type: "text/plain", pasted: true, original_filename: "notes.txt", download_url: "/attachments/doc-1/file",
   }, "tok")).rejects.toThrow("Download offline");
 });

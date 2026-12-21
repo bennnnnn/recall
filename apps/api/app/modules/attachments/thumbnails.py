@@ -93,6 +93,12 @@ def _thumbnail_type(body: bytes) -> str:
     return "image/png" if body.startswith(_PNG_MAGIC) else "image/jpeg"
 
 
+# Only concurrent misses share work. Never keep completed images in process memory.
+_making: dict[
+    tuple[asyncio.AbstractEventLoop, int, str], asyncio.Task[tuple[bytes, str] | None]
+] = {}
+
+
 async def thumbnail_bytes(
     gateway: StorageGateway, settings: Settings, storage_key: str, edge: int
 ) -> tuple[bytes, str] | None:
@@ -104,6 +110,25 @@ async def thumbnail_bytes(
     cached = await gateway.read_bytes(key)
     if cached:
         return cached, _thumbnail_type(cached)
+    identity = (asyncio.get_running_loop(), id(gateway), key)
+    task = _making.get(identity)
+    if task is None:
+        task = asyncio.create_task(_make_thumbnail(gateway, settings, storage_key, edge, key))
+        _making[identity] = task
+
+        def finished(done: asyncio.Task[tuple[bytes, str] | None]) -> None:
+            _making.pop(identity, None)
+            # All callers may have disconnected before a resize failed.
+            if not done.cancelled():
+                done.exception()
+
+        task.add_done_callback(finished)
+    return await asyncio.shield(task)
+
+
+async def _make_thumbnail(
+    gateway: StorageGateway, settings: Settings, storage_key: str, edge: int, key: str
+) -> tuple[bytes, str] | None:
     async with _limiter(settings):
         # Another request may have made it while this one waited.
         cached = await gateway.read_bytes(key)

@@ -22,6 +22,7 @@ jest.mock("@/features/attachments/model/attachmentUri", () => ({
 }));
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({
   ensureLocalAttachmentFile: jest.fn(),
+  invalidateCachedAttachmentFile: jest.fn(),
 }));
 jest.mock("@/lib/vendorAssets", () => ({
   readVendorLibraries: jest.fn(async () => ({ pdf: "/*pdf.js*/", pdfWorker: "/*worker*/" })),
@@ -85,14 +86,21 @@ beforeEach(() => {
   jest.mocked(ensureLocalAttachmentFile).mockReset().mockResolvedValue("file:///cache/att-1-2-doc.pdf");
 });
 
-it("carries the cached PDF inline in its page, every page", async () => {
-  const { html } = await shownPage();
+it("reads the cached PDF in bounded chunks only when the viewer requests them", async () => {
+  const { html, props } = await shownPage();
   expect(ensureLocalAttachmentFile).toHaveBeenCalledWith(expect.objectContaining({
     uri: "https://api.test/attachments/doc/file", fileName: "doc.pdf", signal: expect.any(AbortSignal),
   }));
-  // The bytes come from the cached file, read here, not by the page.
-  expect(readAsStringAsync).toHaveBeenCalledWith("file:///cache/att-1-2-doc.pdf", { encoding: "base64" });
-  expect(html).toContain('<script type="application/pdf" id="pdf-data">QUJD</script>');
+  expect(readAsStringAsync).not.toHaveBeenCalled();
+  const injectJavaScript = jest.fn();
+  (props.ref as (view: unknown) => void)({ injectJavaScript });
+  const ask = props.onMessage as (event: unknown) => Promise<void>;
+  await ask({ nativeEvent: { data: "read:99999" } });
+  expect(readAsStringAsync).not.toHaveBeenCalled();
+  await ask({ nativeEvent: { data: "read:0" } });
+  expect(readAsStringAsync).toHaveBeenCalledWith("file:///cache/att-1-2-doc.pdf", { encoding: "base64", position: 0, length: 3 });
+  expect(injectJavaScript).toHaveBeenCalledWith(expect.stringContaining("QUJD"));
+  expect(html).not.toContain("QUJD");
   expect(html).toContain('"allPages":true');
   expect(html).not.toContain("att-1-2-doc.pdf");
   // pdf.js rides in the page too, read from its vendored asset.
@@ -183,9 +191,9 @@ it("lets go of the PDF when the viewer closes: opened again, it waits for a new 
   await view.findByTestId("pdf-webview");
   await view.rerender(viewer(false));
   expect(view.queryByTestId("pdf-webview")).toBeNull();
-  jest.mocked(readAsStringAsync).mockReturnValueOnce(new Promise(() => {}));
+  jest.mocked(ensureLocalAttachmentFile).mockReturnValueOnce(new Promise(() => {}));
   await view.rerender(viewer(true));
-  await waitFor(() => expect(readAsStringAsync).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(ensureLocalAttachmentFile).toHaveBeenCalledTimes(2));
   // Nothing of the last opening is kept to show.
   expect(view.queryByTestId("pdf-webview")).toBeNull();
 });
@@ -256,4 +264,29 @@ it("shows download progress and retries a stalled transfer in place", async () =
   await fireEvent.press(await view.findByTestId("media-load-retry"));
   await view.findByTestId("pdf-webview");
   expect(ensureLocalAttachmentFile).toHaveBeenCalledTimes(2);
+});
+
+it("shows the localized password requirement instead of PDF.js internals", async () => {
+  const view = await render(viewer(true));
+  await view.findByTestId("pdf-webview");
+  const props = lastProps();
+  (props.ref as (view: unknown) => void)({ injectJavaScript: jest.fn() });
+  await act(async () => {
+    await (props.onMessage as (event: unknown) => Promise<void>)({ nativeEvent: { data: "password" } });
+  });
+  await view.findByText("chat.pdf_password_required");
+});
+
+it("rejects a truncated cache entry and never sends the short chunk", async () => {
+  const view = await render(viewer(true));
+  await view.findByTestId("pdf-webview");
+  const props = lastProps();
+  const injectJavaScript = jest.fn();
+  (props.ref as (view: unknown) => void)({ injectJavaScript });
+  jest.mocked(readAsStringAsync).mockResolvedValueOnce("QQ==");
+  await act(async () => {
+    await (props.onMessage as (event: unknown) => Promise<void>)({ nativeEvent: { data: "read:0" } });
+  });
+  expect(injectJavaScript).not.toHaveBeenCalled();
+  await view.findByText("chat.pdf_preview_failed");
 });

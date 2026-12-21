@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { EncodingType, getInfoAsync, readAsStringAsync } from "expo-file-system/legacy";
+import { getInfoAsync } from "expo-file-system/legacy";
 
+import { pdfBridge } from "@/features/attachments/model/pdfBridge";
 import { useAccountSession } from "@/contexts/accountSession";
 import { MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLimits";
 import { ensureLocalAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
@@ -14,10 +15,10 @@ import { useTheme } from "@/lib/theme/colors";
 import { readVendorLibraries } from "@/lib/vendorAssets";
 import { allowPdfPageNavigation, PDF_PAGE_ORIGIN_WHITELIST } from "@/lib/webView";
 
-type Loaded = { uri: string; base64: string; sources: PdfSources };
+type Loaded = { uri: string; account: string | null; pdf: string; size: number; signal: AbortSignal; sources: PdfSources };
 
 type PdfPreview =
-  | { status: "idle" | "failed" }
+  | { status: "idle" | "failed" | "password" }
   | { status: "loading"; progress: number | null }
   | { status: "ready"; webViewKey: string; webViewProps: Record<string, unknown> };
 
@@ -25,9 +26,8 @@ type PdfPreview =
  * One PDF preview for the card (page 1) and the viewer (every page). The PDF
  * is downloaded natively into the attachment cache, shared with Share and with
  * other previews of the same file, and the download stops when the preview
- * closes. The WebView gets one page holding pdf.js and the PDF itself
- * (`source: { html }`): a PDF is untrusted content, so its page reads no file
- * and has no file access on either platform.
+ * closes. The sandboxed viewer asks for the next chunk after decoding the
+ * preceding one. It never gets a file URL or filesystem access.
  */
 export function usePdfPreview(options: {
   uri: string | null;
@@ -41,27 +41,24 @@ export function usePdfPreview(options: {
   const theme = useTheme();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
-  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const [failure, setFailure] = useState<"failed" | "password" | null>(null);
+  const position = useMemo(() => ({ account, uri, y: 0 }), [account, uri]);
 
   useEffect(() => {
     if (!enabled || !uri) return;
     const controller = new AbortController();
-    setFailedUri(null);
+    setFailure(null);
     setProgress(null);
     void (async () => {
       try {
         const pdf = await ensureLocalAttachmentFile({ uri, token: getToken(), fileName, signal: controller.signal, onProgress: setProgress });
         if (controller.signal.aborted) return;
-        // The page holds the whole file, as base64, in memory: no preview past the upload cap.
         const info = await getInfoAsync(pdf);
-        if (info.exists && info.size > MAX_ATTACHMENT_BYTES) throw new Error("PDF too large to preview");
-        const [base64, sources] = await Promise.all([
-          readAsStringAsync(pdf, { encoding: EncodingType.Base64 }),
-          readVendorLibraries(PDF_LIBRARIES),
-        ]);
-        if (!controller.signal.aborted) setLoaded({ uri, base64, sources });
+        if (!info.exists || !info.size || info.size > MAX_ATTACHMENT_BYTES) throw new Error("Invalid PDF size");
+        const sources = await readVendorLibraries(PDF_LIBRARIES);
+        if (!controller.signal.aborted) setLoaded({ uri, account, pdf, size: info.size, sources, signal: controller.signal });
       } catch {
-        if (!controller.signal.aborted) setFailedUri(uri);
+        if (!controller.signal.aborted) setFailure("failed");
       }
     })();
     return () => {
@@ -71,26 +68,28 @@ export function usePdfPreview(options: {
     };
   }, [enabled, uri, account, getToken, fileName, attempt]);
 
-  const current = loaded?.uri === uri ? loaded : null;
+  const current = loaded?.uri === uri && loaded.account === account ? loaded : null;
+  const bridge = useMemo(() => current && pdfBridge(current, position, setFailure), [current, position]);
   const colors = pdfPreviewColors(theme);
   const colorKey = `${colors.bg}|${colors.text}|${colors.danger}`;
   const html = useMemo(() => {
     if (!current) return null;
     try {
-      return buildPdfPreviewHtml(current.base64, theme, allPages, current.sources);
+      return buildPdfPreviewHtml(current.size, theme, allPages, current.sources);
     } catch {
       return null;
     }
   }, [current, allPages, theme]);
 
   if (!enabled || !uri) return { status: "idle" };
-  if (failedUri === uri && !current) return { status: "failed" };
+  if (failure) return { status: failure };
   if (!current) return { status: "loading", progress };
   if (html === null) return { status: "failed" };
   return {
     status: "ready",
     webViewKey: `${uri}|${colorKey}`,
     webViewProps: {
+      ...bridge,
       // No allowFileAccess (react-native-webview leaves it off on Android), no
       // allowingReadAccessToURL (iOS loads the string with no file read access).
       source: { html },

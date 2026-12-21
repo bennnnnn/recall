@@ -2,6 +2,7 @@ import { ApiRequestError } from "@/lib/api/client";
 import {
   AttachmentError,
   attachmentErrorMessage,
+  documentStatusLabel,
   profilePhotoFailureMessage,
   presignFailure,
   type AttachmentFailure,
@@ -84,4 +85,12 @@ describe("attachmentErrorMessage", () => {
     expect(profilePhotoFailureMessage(full, key, { isPaid: true })).toBe("chat.attach_storage_full");
     expect(attachmentErrorMessage(full, key)).toBe("chat.attach_storage_full");
   });
+});
+
+it("shows incomplete page counts even when searchable chunks exist", () => {
+  const partial = { partial: true, indexed: true, failed: false, totalPages: 12, pagesRead: 8 };
+  const t = jest.fn(translate);
+  expect(documentStatusLabel(partial, "PDF", t)).toBe("chat.file_partial_pages");
+  expect(t).toHaveBeenCalledWith("chat.file_partial_pages", { read: 8, total: 12 });
+  expect(documentStatusLabel({ ...partial, pagesRead: 12 }, "PDF", t)).toBe("chat.file_partial");
 });
