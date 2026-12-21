@@ -86,7 +86,6 @@ it("reads at full pace again as soon as the text changes", async () => {
   runFrames(start, STEADY_SLOWDOWN_AFTER_MS + 2_000);
   mockRecognize.mockImplementation(() => ({ text: "5y - 1 = 9" }));
   const after = runFrames(start + STEADY_SLOWDOWN_AFTER_MS + 2_000, 1_500);
-  // The first read after the change may wait out the slow interval; then full pace.
-  expect(gaps(after).slice(1, 4)).toEqual([LIVE_READ_INTERVAL_MS, LIVE_READ_INTERVAL_MS, LIVE_READ_INTERVAL_MS]);
+  expect(gaps(after).slice(0, 3)).toEqual([LIVE_READ_INTERVAL_MS, LIVE_READ_INTERVAL_MS, LIVE_READ_INTERVAL_MS]);
   mockRecognize.mockImplementation(() => ({ text: "2x + 3 = 7" }));
 });

@@ -78,7 +78,7 @@ type Params = {
   onOfflineBlocked?: () => void;
   /** A message waiting to send, or a stopped tap: the thread's offline card (`useOfflineRetry`). */
   offlineFoot: OfflineFoot | null;
-  /** The day's limit is reached (any plan by a refusal, Free by its count): Send is off. */
+  /** The day's limit is reached (any plan by a refusal, Free by its count or its spent tokens): Send is off. */
   quotaBlocked?: boolean;
   streaming: boolean;
   replySaving: boolean;

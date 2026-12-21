@@ -285,6 +285,13 @@ const NO_ACCOUNT_DATA = [
   // The phone's localization module and whether its failure was said: the same for every account.
   "lib/phoneLocalization.ts#failureSaid",
   "lib/phoneLocalization.ts#localization",
+  // Whether the phone saves power (Low Power Mode, Battery Saver), and its one native listener.
+  "lib/power/lowPower.ts#failureSaid",
+  "lib/power/lowPower.ts#lowPower",
+  "lib/power/lowPower.ts#sequence",
+  "lib/power/lowPower.ts#shownSequence",
+  "lib/power/lowPower.ts#started",
+  "lib/power/lowPower.ts#stops",
   "lib/productAnalytics.ts#flushOnBackground",
   "lib/productAnalytics.ts#flushTimer",
   "features/billing/model/purchases.ts#purchasesModule",

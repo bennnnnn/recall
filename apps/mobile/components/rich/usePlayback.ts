@@ -25,6 +25,7 @@ import {
   remainingPlaybackDuration,
   rememberPlayedFigure,
 } from "@/lib/animationPlayback";
+import { useLowPower } from "@/lib/power/lowPower";
 import { Motion, useReduceMotionSetting } from "@/lib/theme/motion";
 
 /**
@@ -44,7 +45,8 @@ type Options = {
   /**
    * Go round again while playing, for periodic motion (an orbit, a spring),
    * instead of holding the end state. Never under Reduce Motion: a user who
-   * asks for one pass gets one pass.
+   * asks for one pass gets one pass. Nor while the phone saves power (Low Power
+   * Mode, Battery Saver): one pass, then it rests on Play.
    */
   loop: boolean;
   /**
@@ -100,7 +102,8 @@ export function usePlayback(options: Options): Playback {
   const [playing, setPlaying] = useState<string | null>(null);
   const isPlaying = playing === figure;
   const place = useRichBlockPlace();
-  const repeat = loop && reduceMotion === false;
+  const lowPower = useLowPower();
+  const repeat = loop && reduceMotion === false && !lowPower;
   // Played through is this reply's figure: a regenerated reply, or the same scene in a new
   // chat, plays. Only a saved reply's figure is remembered, under the id the server gave it:
   // one still streaming, a stopped reply kept as `streamed-…` or live talk's growing row has an

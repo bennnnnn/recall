@@ -56,6 +56,21 @@ export function forgetInlineWebView(id: string): void {
   if (entries.delete(id)) settle();
 }
 
+/**
+ * The phone is short of memory: every block away from the screen lets its WebView go now
+ * (each holds a page of its own). Near blocks keep theirs; one let go loads again when it
+ * comes back, as one past the cap does.
+ */
+export function releaseAwayInlineWebViews(): void {
+  let changed = false;
+  for (const entry of entries.values()) {
+    if (entry.near || !entry.resident) continue;
+    entry.resident = false;
+    changed = true;
+  }
+  if (changed) changes.emit();
+}
+
 export function isInlineWebViewResident(id: string): boolean {
   return entries.get(id)?.resident ?? false;
 }

@@ -165,23 +165,40 @@ export const LOADED_DATED_CHATS_MAX = 1000;
  * The list past ``max`` dated chats, cut where a page of older chats read this session began
  * (``pageStarts``: a page's first chat, and the cursor that read it), at the last such start
  * within ``max``: that cursor becomes the list's, so scrolling down reads those chats again.
- * Never at or above ``keepThrough`` (the last dated chat on screen): the cut moves no row the
- * user is reading. The same list when it is within ``max``, or no page it read starts there.
+ * Never at or above ``keepThrough`` (the last dated chat on screen, in ``shown``, the list the
+ * drawer showed): the cut moves no row the user is reading. When that row has left the dated
+ * chats or moved up since (deleted, pinned, or written in elsewhere), the rows that were above
+ * it are no longer found by it, so every page stays. The same list when it is within ``max``,
+ * or no page it read starts there.
  */
 export function capLoadedPages(
   groups: ChatList,
   pageStarts: ReadonlyMap<string, string>,
   max = LOADED_DATED_CHATS_MAX,
   keepThrough: string | null = null,
+  shown: ChatList = groups,
 ): ChatList {
   const rows = CHAT_DATE_SECTIONS.flatMap((key) => groups[key]);
   if (rows.length <= max) return groups;
-  const floor = keepThrough ? rows.findIndex((chat) => chat.id === keepThrough) + 1 : 1;
-  for (let at = max; at >= Math.max(floor, 1); at -= 1) {
+  const floor = keepThrough === null ? 1 : floorBelow(rows, shown, keepThrough);
+  if (floor === null) return groups;
+  for (let at = max; at >= floor; at -= 1) {
     const cursor = pageStarts.get(rows[at].id);
     if (cursor) return { ...datedCutAt(groups, at), next_cursor: cursor };
   }
   return groups;
+}
+
+/**
+ * The first place a cut may fall: below ``keepThrough`` in ``rows``. Null (no cut) when it is
+ * gone from them, or stands higher than it did in ``shown``: the rows the user read above it
+ * have moved below it.
+ */
+function floorBelow(rows: readonly Chat[], shown: ChatList, keepThrough: string): number | null {
+  const at = rows.findIndex((chat) => chat.id === keepThrough);
+  const was = CHAT_DATE_SECTIONS.flatMap((key) => shown[key]).findIndex((chat) => chat.id === keepThrough);
+  if (at < 0 || at < was) return null;
+  return at + 1;
 }
 
 /** Whether two lists hold the same rows, each the same object, in the same order. */
