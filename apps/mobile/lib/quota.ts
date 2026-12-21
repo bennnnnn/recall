@@ -26,6 +26,15 @@ export function usageMessages(usage: DayCount): { used: number; total: number } 
   return total > 0 ? { used: Math.min(total, usage.messages_used ?? 0), total } : null;
 }
 
+/**
+ * The day's tokens are spent: the server refuses the next turn whatever message count is left
+ * (`reserve_turn_quota`). A turn's `done` has no `remaining`: its used tokens say it.
+ */
+export function dayTokensSpent(usage: DayCount): boolean {
+  if (usage.daily_limit <= 0) return false;
+  return usage.remaining !== undefined ? usage.remaining <= 0 : usageUsedTokens(usage) >= usage.daily_limit;
+}
+
 /** The share of the day used, a whole 0 to 100: by messages when the server counts them. */
 export function dayUsedPercent(usage: DayCount): number {
   const messages = usageMessages(usage);
@@ -45,7 +54,7 @@ export function formatUsageSummary(
   const exhausted = isPaid ? "settings.usage_exhausted_paid" : "settings.usage_exhausted";
   // The day's tokens stand behind its messages: once spent, the server refuses the next turn
   // whatever count is left (`reserve_turn_quota`), so "3 of 10 left" would be untrue.
-  if (usage.daily_limit > 0 && usage.remaining <= 0) return t(exhausted);
+  if (dayTokensSpent(usage)) return t(exhausted);
   const messages = usageMessages(usage);
   if (messages) {
     const left = messages.total - messages.used;

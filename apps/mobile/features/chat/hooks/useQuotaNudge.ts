@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useAccountSession } from "@/contexts/accountSession";
 import { useAuthOptional } from "@/contexts/AuthContext";
 import { fetchTodayUsage } from "@/lib/cache/usageCache";
-import { dayUsedPercent, usageMessages } from "@/lib/quota";
+import { dayTokensSpent, dayUsedPercent, usageMessages } from "@/lib/quota";
 import type { TurnUsage } from "@/features/chat/model/socketReduce";
 import {
   dismissQuotaNudgeToday,
@@ -53,13 +53,15 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
   const [dayCount, setDayCount] = useState<Counted | null>(null);
   // The UTC day Free's message count ran out: Send is off until the next one.
   const [exhaustedDay, setExhaustedDay] = useState<string | null>(null);
+  const [spentDay, setSpentDay] = useState<string | null>(null); // Free's tokens out, messages left
   // Turns at each UTC midnight passed while out, so the day's usage is read again.
   const [dayTurn, setDayTurn] = useState(0);
 
-  const applyPercent = useCallback((pct: number, counted: Counted | null = null) => {
+  const applyPercent = useCallback((pct: number, counted: Counted | null = null, spent = false) => {
     setUsedPct(pct);
-    setDayCount(counted);
+    setDayCount(spent ? null : counted);
     if (counted && counted.used >= counted.total) setExhaustedDay(utcDayKey(new Date()));
+    else if (spent) setSpentDay(utcDayKey(new Date()));
     if (pct >= QUOTA_NUDGE_THRESHOLD_PCT && !quotaNudgeDismissedToday()) {
       setShow(true);
     }
@@ -70,6 +72,7 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
     if (!account || !token || isPaid || !planKnown) {
       setShow(false);
       setExhaustedDay(null);
+      setSpentDay(null);
       setDayCount(null); // A paid plan's banner never counts Free's messages.
       setUsageAccount(null);
       return;
@@ -79,7 +82,7 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
       // After a midnight the cached count is yesterday's: read the new day's.
       const usage = dayTurn > 0 ? await fetchTodayUsage(account, token, { force: true }) : await fetchTodayUsage(account, token);
       if (cancelled || !usage) return;
-      applyPercent(dayUsedPercent(usage), usageMessages(usage));
+      applyPercent(dayUsedPercent(usage), usageMessages(usage), dayTokensSpent(usage));
       setUsageAccount(account);
     })();
     return () => {
@@ -95,11 +98,12 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
 
   // Out for the day: at the next UTC midnight Send comes back and the new day's count is read,
   // with the chat left open and nothing else re-rendering it.
-  const outDay = exhaustedDay ?? refusedDay;
+  const outDay = exhaustedDay ?? spentDay ?? refusedDay;
   useEffect(() => {
     if (!outDay) return;
     const timer = setTimeout(() => {
       setExhaustedDay(null);
+      setSpentDay(null);
       clearRefusal();
       setDayCount(null);
       setUsageAccount(null);
@@ -112,7 +116,7 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
   const applyTurnUsage = useCallback(
     (usage: TurnUsage) => {
       if (!account || isPaid || !planKnown || usage.daily_limit <= 0) return;
-      applyPercent(dayUsedPercent(usage), usageMessages(usage));
+      applyPercent(dayUsedPercent(usage), usageMessages(usage), dayTokensSpent(usage));
     },
     [account, isPaid, planKnown, applyPercent],
   );
@@ -125,7 +129,7 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
   // Out for today: Send is off until the next UTC day. Free runs out by its count or a refusal,
   // any plan by a refusal.
   const today = utcDayKey(new Date());
-  const outOfMessages = refusedDay === today || (!isPaid && planKnown && exhaustedDay === today);
+  const outOfMessages = refusedDay === today || (!isPaid && planKnown && [exhaustedDay, spentDay].includes(today));
   useDismissWhenBack(outOfMessages, refusedForDay, dismissChatError);
   // The banner is for running low; out, the chat's own line says it (`ChatQuotaReply`): Free's
   // count used up, with when it comes back, or a refusal with messages left (a spend ceiling).
