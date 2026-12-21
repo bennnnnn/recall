@@ -984,7 +984,13 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   over Redis rolling samples: every model a turn tried leaves one, blamed on the model that
   failed (partway through a reply too), with how fast its provider started. Timeouts, 5xx,
   rate limits, dropped connections, empty replies and first-reply caps count; a request the
-  provider refused (4xx) does not. All models, the photo lanes included, are read in one
+  provider refused (4xx) does not, nor a reply a content filter withheld (its error, or an
+  empty stream the provider ended at the filter, which is still billed), nor any STEM reply's
+  try on the cheapest hosts,
+  failed (before its text or after) or answered: it says nothing of the hosts chat uses, and a
+  failure there rests those hosts instead when they are at fault; a model whose breaker is
+  open or half-open always answers on its usual hosts (docs/PRODUCTION.md, "Which host
+  answers"). All models, the photo lanes included, are read in one
   round trip per turn. An open model is skipped by Auto, fallbacks and the photo lane; after
   a 30 s cool-down a turn about to try it claims its one probe first, so only a turn that
   tries it uses the probe up. `GET /models` exposes `healthy`, `latency_p50_ms`, and sample
@@ -993,7 +999,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Fast failover** — a model that shows nothing gives way to the next in its chain after
   3 s on the everyday lane, or 8 s on a paid reasoning lane; its first text or reasoning ends the wait, and the idle and wall-clock caps still
   bound the rest. Prompts past ~24k characters get a second more per 40k; a request with an
-  image, and the last model in the chain, get no cap. Never once text or thinking has
+  image, and the last model in the chain, get no cap; a STEM reply's try on the cheapest
+  hosts gets one even as the last model, since its usual hosts follow it (a held worked
+  reply, which the phone shows only once it ends, never goes there: it takes the fastest;
+  docs/PRODUCTION.md, "Which host answers"). Never once text or thinking has
   reached the phone.
 - 🔜 **User-tunable routing rules** (custom per-message heuristics beyond Auto + enabled set).
 
@@ -1622,7 +1631,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   before due). With push on, the server owns due-at (`server_todo_push_enabled` defaults
   true) and local scheduling is skipped so both do not fire. Turning push off cancels
   leftover local alerts then re-schedules them on-device.
-- ✅ **Follow-up questions** — up to three short questions (one line each, about 3–9 words) under the latest reply, about what the user just asked: a why, a what-if and a next step for a maths, physics or chemistry problem, and the next things a person would ask for any other real question with a full answer. Small talk, drafts, personal updates, to-do requests and settings get none, nor does a reply that waits for a tap or an answer: a clarify card, the Open To-do button, or a quiz question outside a lesson (a lesson, under its title, ending on its practice card keeps them). What a short line follows is the turn's one follow-up read (`modules/chat/follow_up_read.py`, the posed read begun as the turn loads): the reply is told beside the line which message it follows and the labelled part or step it names ("explain step 2", "and b?"), in every subject, and the questions stay on the problem it names, or on none when the turn's read says the line stands alone or is about no maths, physics or chemistry ("another one" after a joke); word rules decide only with no read. One `memory-model` call per eligible turn after `done` (`modules/chat/related/related_prompts.py`), cached per message for reopen; rows in `features/suggestions/components/RelatedPromptLines.tsx`. The old proactive chips built from other chats are gone from the app, and the `suggestions` job, its generator and the `/suggestions` routes are removed; stored rows stay in the data export until a later release drops the table.
+- ✅ **Follow-up questions** — up to three short questions (one line each, about 3–9 words) under the latest reply, about what the user just asked: a why, a what-if and a next step for a maths, physics or chemistry problem, and the next things a person would ask for any other real question with a full answer. Small talk, drafts, personal updates, to-do requests and settings get none, nor does a reply that waits for a tap or an answer: a clarify card, the Open To-do button, or a quiz question outside a lesson (a lesson, under its title, ending on its practice card keeps them). What a short line follows is the turn's one follow-up read (`modules/chat/follow_up_read.py`, the posed read begun as the turn loads): the reply is told beside the line which message it follows and the labelled part or step it names ("explain step 2", "and b?"), in every subject, and the questions stay on the problem it names, or on none when the turn's read says the line stands alone or is about no maths, physics or chemistry ("another one" after a joke); word rules decide only with no read. One `memory-model` call per eligible turn after `done` (`modules/chat/related/related_prompts.py`), cached per message for reopen; every saved reply then gets one `related_prompts` event, an empty list when it has none (`stream_events.follow_ups_event`), so the phone knows the reply has stopped growing and a quiz's Check tapped right after it stays in place (`scrollLogic.replySettling`; it waited a fixed 12 s before); rows in `features/suggestions/components/RelatedPromptLines.tsx`. The old proactive chips built from other chats are gone from the app, and the `suggestions` job, its generator and the `/suggestions` routes are removed; stored rows stay in the data export until a later release drops the table.
 - 🔜 1-hour-early **email/push** nudges beyond the local lead picker.
 
 ## 15. Code execution policy

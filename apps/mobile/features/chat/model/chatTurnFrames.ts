@@ -263,8 +263,8 @@ export function applyFrame(
     case "related_prompts": {
       if (typeof payload.message_id !== "string") return;
       const messageId = payload.message_id;
-      const prompts = relatedPromptsFromEvent(payload);
-      if (prompts) messages(out, (previous) => applyRelatedPrompts(previous, messageId, prompts));
+      const prompts = relatedPromptsFromEvent(payload) ?? [];
+      messages(out, (previous) => applyRelatedPrompts(previous, messageId, prompts));
       return;
     }
     case "answer_photo": {

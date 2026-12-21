@@ -344,8 +344,10 @@ async def test_ws_stop_after_stream_end_still_sends_done(
 
     rows = await chat.rows()
     assert rows[-1][0] == "assistant" and done["message_id"]
-    # A new chat's title may follow done (title_event); done follows stream_end.
-    assert [kind for kind in sock.kinds() if kind != "title"][-2:] == ["stream_end", "done"]
+    # A new chat's title and the reply's follow-ups may follow done (after_done_events); done
+    # follows stream_end.
+    after_done = ("title", "related_prompts")
+    assert [kind for kind in sock.kinds() if kind not in after_done][-2:] == ["stream_end", "done"]
     used, in_db, locked = await chat.settled()
     assert used == in_db > 0 and not locked
     await sock.close()

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from app.core.aio import settled_result
 from app.core.config import Settings
 from app.modules.billing import plan as plan_service
 from app.modules.billing.entitlements import has_strong_everyday_model
@@ -95,3 +96,26 @@ def move_the_lane(
     own = lane_backups(subject, lane, pool, ctx.cooling_models)
     backups = [a for a in dict.fromkeys([*own, ctx.model, *ctx.fallback_models]) if a != lane]
     ctx.model, ctx.fallback_models = lane, backups
+
+
+def stem_reply(ctx: StreamContext, settings: Settings) -> bool:
+    """A maths, physics or chemistry reply, which a model that allows it sends from its
+    cheapest full-precision host (owner, 2026-12-19: "stem slow and chat fast";
+    ``provider_call.STEM_HOSTS``): one a subject solver answered or declined, the read
+    routed as one (or, on a turn that did not wait for it, the read settled as one by the
+    time the reply starts), or the subject readers claimed when the read gave no answer.
+    Never a spoken turn: live talk waits on its first sentence in silence, and stays on the
+    fastest hosts ("chat fast"). Never a held worked reply either (``ctx.worked``: a
+    calculation nothing verified, kept from the phone until finalize settles it): the user
+    sees nothing until its last word, 8-12 s on the cheap hosts against 1-3 s on the fastest
+    (owner, 2026-12-20)."""
+    if settings.spoken_turn or ctx.worked is not None:
+        return False
+    if ctx.verified_subject is not None or ctx.unverified_subject is not None:
+        return True
+    subject = ctx.routed_subject
+    if subject is None and (read := settled_result(ctx.live_read)) is not None:
+        subject = routed_by(ctx, settings, read)[0] if read.effort is not None else None
+    if subject is not None:
+        return subject in READ_SUBJECTS
+    return _claimed_subject(ctx, settings, whole=True) is not None

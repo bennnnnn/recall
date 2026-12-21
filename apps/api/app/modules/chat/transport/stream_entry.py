@@ -569,6 +569,7 @@ async def _regenerate_context(
         recent_messages=turn.recent,
         prior_count=turn.prior_count,
         unhealthy_models=turn.unhealthy,
+        half_open_models=turn.half_open,
         search_budget=search_budget,
     )
     bundle = await build_stream_prompt_context(request, settings, redis)
@@ -579,7 +580,7 @@ async def _regenerate_context(
             user_id=user_id,
             attachment_ids=image_ids,
         )
-    return stream_context_from_bundle(
+    ctx = stream_context_from_bundle(
         bundle,
         user_id=user_id,
         chat_id=chat_id,
@@ -598,6 +599,9 @@ async def _regenerate_context(
         thinking=thinking_level(turn.content, regenerate=True, settings=settings),
         regenerate_quick=None if image_ids else turn.quick_model,
     )
+    # The models whose breaker is open, as a new turn's (``turn_prep.prepare``).
+    ctx.cooling_models = turn.unhealthy
+    return ctx
 
 
 @traced_turn("regenerate")

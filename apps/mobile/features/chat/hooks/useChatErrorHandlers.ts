@@ -93,10 +93,15 @@ export function useChatErrorHandlers(isPaid: boolean, open?: { token: string | n
   };
 }
 
-/** Keep unsaved-send recovery separate from regeneration of a saved reply. */
+/**
+ * Keep unsaved-send recovery separate from regeneration of a saved reply. A regenerate
+ * redoes the chat's latest reply on the server: on a window paged back from it the card's
+ * Regenerate first brings the latest page back (`toLatest`) and stays, so the tap that
+ * regenerates is made at the reply it redoes, as the reply's own Regenerate is.
+ */
 export function useChatErrorRecovery({
   error, blocked, dismiss, retryRejectedSend, restoreRejectedAttachmentDraft,
-  restoreComposerDraft, regenerate, selectedModel,
+  restoreComposerDraft, regenerate, selectedModel, toLatest,
 }: {
   error: ResolvedChatError | null;
   blocked: boolean;
@@ -106,6 +111,8 @@ export function useChatErrorRecovery({
   restoreComposerDraft: (draft: ComposerSendDraft) => boolean;
   regenerate: (model: string) => unknown;
   selectedModel: string;
+  /** The window ends short of the chat's latest reply: this brings it back. */
+  toLatest?: (() => void) | null;
 }) {
   return useCallback(() => {
     if (blocked) return;
@@ -119,11 +126,12 @@ export function useChatErrorRecovery({
       return;
     }
     if (error?.kind === "generic") {
+      if (toLatest) return toLatest();
       dismiss();
       void regenerate(selectedModel);
     }
   }, [blocked, error?.kind, dismiss, retryRejectedSend, restoreRejectedAttachmentDraft,
-    restoreComposerDraft, regenerate, selectedModel]);
+    restoreComposerDraft, regenerate, selectedModel, toLatest]);
 }
 
 type StreamLifecycleParams = {

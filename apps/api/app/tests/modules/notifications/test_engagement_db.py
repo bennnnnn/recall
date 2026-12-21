@@ -11,7 +11,7 @@ import pytest
 from app.models.orm import Chat, Message, PushToken, User
 from app.modules.conversation import history as conversation_history
 from app.modules.memory.models import Memory
-from app.modules.notifications import engagement
+from app.modules.notifications import engagement, engagement_state
 from app.modules.notifications.engagement_copy import engagement_text
 from app.modules.notifications.engagement_state import (
     defer_unseen_replies,
@@ -368,8 +368,9 @@ async def test_a_second_answer_due_in_the_same_minute_goes_the_next_cycle(db_ses
         await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=2))
     batch = await _answer_ready(db_session, fake_redis)
     [push] = batch.pushes
-    assert (batch.deferred, batch.settled) == ({}, [])
     waiting = ({str(first.id), str(second.id)} - {push.entry}).pop()
+    still_due = NOW.timestamp() - engagement.ANSWER_READY_WAIT_SECONDS
+    assert (batch.deferred, batch.settled) == ({waiting: still_due}, [])
     # What the cycle does with the batch (engagement_push_scheduler), then a peer's cycle.
     assert await engagement.record_sent(db_session, [push]) == 1
     await forget_unseen_replies(fake_redis, [push.entry])
@@ -377,6 +378,32 @@ async def test_a_second_answer_due_in_the_same_minute_goes_the_next_cycle(db_ses
     later = await _answer_ready(db_session, fake_redis, NOW + timedelta(seconds=55))
     [next_push] = later.pushes
     assert (next_push.entry, later.deferred, later.settled) == (waiting, {}, [])
+
+
+async def test_one_users_backlog_never_holds_another_users_answer(
+    db_session, fake_redis, monkeypatch
+):
+    """Review of #3151: a user's answers past what a cycle reads, each skipped one left at its
+    old score, were read first again every cycle, and another user's answer waited behind
+    them a minute an answer. A skipped one stays due, behind the answers already due."""
+    monkeypatch.setattr(engagement_state, "UNSEEN_BATCH", 2)
+    busy = await _user(db_session)
+    backlog = []
+    for n in range(3):
+        _chat_row, reply = await _chat(db_session, busy, f"Trip {n}", idle=timedelta(minutes=6))
+        await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=5 - n))
+        backlog.append(str(reply.id))
+    other = await _user(db_session)
+    _chat_row, theirs = await _chat(db_session, other, "Groceries", idle=timedelta(minutes=3))
+    await note_unseen_reply(fake_redis, str(theirs.id), now=NOW - timedelta(minutes=2))
+
+    batch = await _answer_ready(db_session, fake_redis)
+    assert [push.entry for push in batch.pushes] == [backlog[0]]
+    await forget_unseen_replies(fake_redis, [backlog[0]])
+    await defer_unseen_replies(fake_redis, batch.deferred)
+    later = await _answer_ready(db_session, fake_redis, NOW + timedelta(seconds=55))
+
+    assert [push.entry for push in later.pushes] == [backlog[2], str(theirs.id)]
 
 
 async def test_a_reply_in_quiet_hours_is_due_again_when_they_end(db_session, fake_redis):

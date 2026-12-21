@@ -369,6 +369,8 @@ async def test_shutdown_stops_an_sse_turn_and_still_tells_the_client(_turn_io, m
             monkeypatch.setattr(shutdown, "_stopping", True)
             finalize_registry.stop_inflight_streams()
 
+    # What follows done (the reply's follow-ups, none for a stopped reply) is not the turn's.
+    events = [event for event in events if event["type"] != "related_prompts"]
     types = [event["type"] for event in events]
     assert types[0] == "start"
     assert types[-2:] == ["stream_end", "done"]

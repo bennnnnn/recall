@@ -1,7 +1,9 @@
 """Rolling model health samples in Redis: a breaker per model (best-effort, never blocks chat).
 
 Every model call of a turn leaves one sample: whether that model answered, and how
-long its provider took to start (``latency_ms``). Samples are kept per provider
+long its provider took to start (``latency_ms``). Not a STEM reply's try on the model's
+cheapest hosts, which the breaker does not go by: a fault there rests those hosts instead
+(chat's ``StemHostsGate``). Samples are kept per provider
 model, so aliases that run the same model share one breaker. A model is open, so
 routing and fallbacks skip it, while half or more of its recent samples are bad
 (failed, or slower than ``_SLOW_MS`` to start) and its newest one is bad too, or its

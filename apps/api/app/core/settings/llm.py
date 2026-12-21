@@ -71,7 +71,8 @@ class LlmSettings(BaseModel):
     # Fail fast when the provider never opens an SSE stream (separate from read
     # timeout), soon enough for the model fallback chain to help. The last model in
     # the chain waits the idle timeout above instead: with no backup, failing at 5 s
-    # left a slow-opening reply empty.
+    # left a slow-opening reply empty. An attempt on a STEM reply's cheapest hosts is
+    # never last: its model's usual hosts follow it (``litellm_gateway._attempt_plan``).
     chat_stream_connect_timeout_seconds: int = 5
     # A paid reasoning lane may think silently before its first token. When a
     # fallback exists, an attempt that has sent neither text nor reasoning after

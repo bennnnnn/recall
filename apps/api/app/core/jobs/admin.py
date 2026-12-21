@@ -64,31 +64,42 @@ _DISCARDED_FIELD = "discarded"
 # final exception's line. A chained traceback (SQLAlchemy's around asyncpg's) runs past the
 # cap; its end holds the final exception and the frame that raised it
 # (``admin_console.dead_letters.error_summary``). A final message too long to keep (a
-# ValueError quoting its input, a ValidationError's list) is cut, never the frames before it.
+# ValueError quoting its input, a ValidationError's list) is cut to its first characters, and
+# the frames before it are kept from the last back to the cap. Only a last frame whose own
+# display (its source line and carets) runs past the room left, about 1.5k characters, is cut
+# away with the frames before it.
 _ERROR_CHARS = 2000
 _ERROR_HEAD_CHARS = 200
 _MESSAGE_CHARS = 300
-# Where frames were left out; ``error_summary`` names no frame for an entry whose cut fell
-# after its last frame (one stored before the message was cut instead).
+# Where frames were left out. Found after the last frame a letter kept, it says that frame's
+# display overflowed and the frame itself was cut: the last one left is a caller's, and
+# ``error_summary`` names none.
 ERROR_ELIDED = "\n  …\n"
-_FRAME_LINE = re.compile(r'^[ \t]*File "[^"\n]*", line \d+, in [^\n]*$', re.MULTILINE)
+# One frame of a traceback: its file, line and function. The writer cuts by it and the reader
+# names the last one by it, so the two never disagree on what a frame is.
+FRAME_LINE = re.compile(r'^[ \t]*File "([^"\n]*)", line (\d+), in ([^\n]*)$', re.MULTILINE)
+
+
+def final_exception_start(error: str, after: int) -> int:
+    """Where a traceback's final exception starts: the first line at the margin after
+    ``after``, the end of its last frame (the frame's code is indented under it, and a message
+    running onto more lines follows it). ``len(error)`` when no line is."""
+    position = after
+    for line in error[after:].splitlines(keepends=True):
+        if line.strip() and not line[0].isspace():
+            return position
+        position += len(line)
+    return len(error)
 
 
 def _capped(error: str) -> str:
     if len(error) <= _ERROR_CHARS:
         return error
-    frames = list(_FRAME_LINE.finditer(error))
+    frames = list(FRAME_LINE.finditer(error))
     if not frames:
         tail = _ERROR_CHARS - _ERROR_HEAD_CHARS - len(ERROR_ELIDED)
         return error[:_ERROR_HEAD_CHARS] + ERROR_ELIDED + error[-tail:]
-    # The final exception starts at the first line at the margin after the last frame.
-    start = len(error)
-    position = frames[-1].end()
-    for line in error[position:].splitlines(keepends=True):
-        if line.strip() and not line[0].isspace():
-            start = position
-            break
-        position += len(line)
+    start = final_exception_start(error, frames[-1].end())
     message = error[start:]
     if len(message) > _MESSAGE_CHARS:
         message = message[:_MESSAGE_CHARS] + "…"

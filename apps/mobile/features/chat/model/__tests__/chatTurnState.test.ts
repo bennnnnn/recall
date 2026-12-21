@@ -199,8 +199,11 @@ describe("frames", () => {
     const reply = answer("m-1", "Hi");
     const run = play(idle(), [frame({ type: "related_prompts", message_id: "m-1", prompts: ["One?", " ", 3, "Two?", "Three?", "Four?"] })], [reply]);
     expect(run.messages[0].related_prompts).toEqual(["One?", "Two?", "Three?"]);
-    const none = play(idle(), [frame({ type: "related_prompts", prompts: ["Lost?"] }), frame({ type: "related_prompts", message_id: "m-1", prompts: [] })]);
-    expect(none.commands).toEqual([]);
+    const lost = play(idle(), [frame({ type: "related_prompts", prompts: ["Lost?"] })]);
+    expect(lost.commands).toEqual([]);
+    // None for this reply: recorded, so the reply no longer waits for them (`replySettling`).
+    const none = play(idle(), [frame({ type: "related_prompts", message_id: "m-1", prompts: [] })], [reply]);
+    expect(none.messages[0].related_prompts).toEqual([]);
   });
 
   // 2026-11-09: "where is Ethiopia" showed "finding a photo", then a reply with no photo.

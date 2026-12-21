@@ -145,6 +145,24 @@ it("regenerates a saved reply without retrying an unsaved send", async () => {
   expect(retryRejectedSend).not.toHaveBeenCalled();
 });
 
+// Found while checking #3152: a failed regenerate restores the saved reply, so the thread is
+// all saved and paging back past the window drops its newest rows. The card's Regenerate then
+// redid the server's latest reply while the screen took the window's last one away.
+it("on a window paged back from the latest reply, brings it back and regenerates nothing yet", async () => {
+  const regenerate = jest.fn();
+  const dismiss = jest.fn();
+  const toLatest = jest.fn();
+  const { result } = await renderHook(() => useChatErrorRecovery({
+    error: { kind: "generic", message: "Connection lost" }, blocked: false,
+    dismiss, regenerate, retryRejectedSend: jest.fn(), restoreComposerDraft: jest.fn(),
+    restoreRejectedAttachmentDraft: jest.fn(), selectedModel: "smart-chat", toLatest,
+  }));
+  await act(async () => { result.current(); });
+  expect(toLatest).toHaveBeenCalledTimes(1);
+  expect(regenerate).not.toHaveBeenCalled();
+  expect(dismiss).not.toHaveBeenCalled(); // the card stays for the tap at the end
+});
+
 describe("the busy notice and its Stop", () => {
   function useScreenErrors({ streamActive, replySaving }: { streamActive: boolean; replySaving: boolean }) {
     const errors = useChatErrorHandlers(false);

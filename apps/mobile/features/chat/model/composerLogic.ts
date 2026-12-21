@@ -1,4 +1,5 @@
 import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
+import { keyboardLiftAbove } from "@/lib/keyboardInset";
 import { Space } from "@/lib/theme/space";
 import { Type } from "@/lib/theme/type";
 
@@ -7,7 +8,6 @@ const CHAT_HEADER_TITLE_LINE_HEIGHT_RATIO = 1.3;
 const CHAT_HEADER_TITLE_VERTICAL_AIR = 8;
 /** Matches the in-bubble action row (34px icons + 4px margin). */
 export const CHAT_ACTION_ROW_HEIGHT = 44;
-const CHAT_KEYBOARD_LIFT_EXTRA = 0;
 export const CHAT_COMPOSER_MIN_BOTTOM_PAD = 10;
 /**
  * The composer's button row (+, calculator, mic, live talk, send), under the
@@ -321,12 +321,11 @@ export function computeChatLayoutMetrics(options: {
     options.fontScale,
   );
   const headerInset = Math.max(headerMinimumHeight, options.measuredHeaderHeight ?? 0);
-  const composerLift =
-    options.keyboardHeight > 0
-      ? options.keyboardHeight + CHAT_KEYBOARD_LIFT_EXTRA
-      : 0;
+  // The composer rests on its pad, or on the keyboard once the keyboard is higher
+  // (`useKeyboardInset`): its lift is the keyboard above the pad, never the raw height.
   const restingBottomPad = Math.max(options.insetsBottom, CHAT_COMPOSER_MIN_BOTTOM_PAD);
-  const composerBottomPad = options.keyboardHeight > 0 ? 0 : restingBottomPad;
+  const composerBottomPad = restingBottomPad;
+  const composerLift = keyboardLiftAbove(options.keyboardHeight, restingBottomPad);
   const composerBlockHeight =
     options.composerHeight + options.attachmentExtra + (options.mathBarExtra ?? 0);
   const composerClearance = composerBlockHeight + composerBottomPad + composerLift;

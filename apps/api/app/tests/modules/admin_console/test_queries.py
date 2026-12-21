@@ -120,6 +120,63 @@ async def test_an_account_is_found_by_id_or_by_email_in_any_case(
     assert await queries.find_account(db_session, "nobody-admin@example.com") is None
 
 
+@pytest.mark.parametrize(
+    "pasted",
+    [
+        "Bini <bini@x.com>",
+        "<bini@x.com>",
+        "mailto:bini@x.com",
+        "MAILTO:bini@x.com?subject=Help",
+        '"bini@x.com"',
+        "“bini@x.com”",
+        " bini@x.com\u00a0",
+        '"Bini B" <mailto:bini@x.com>',
+        "bini@x.com",
+        # Copied with the end of a support email's sentence (review of #3157).
+        "bini@x.com.",
+        "bini@x.com,",
+        "bini@x.com;",
+        "(bini@x.com):",
+        "<bini@x.com>.",
+    ],
+)
+def test_a_pasted_address_is_read_as_a_mail_client_copies_it(pasted: str) -> None:
+    """Review of #3148: a reporter's address pasted as a mail client copies it found no
+    account, though it existed."""
+    assert queries.lookup_address(pasted) == "bini@x.com"
+
+
+def test_a_bare_address_keeps_a_question_mark_of_its_own() -> None:
+    assert queries.lookup_address("what?@x.com") == "what?@x.com"
+
+
+@pytest.mark.parametrize(
+    ("pasted", "address"),
+    [
+        ("+tag@x.com", "+tag@x.com"),
+        ("<+support@example.com>", "+support@example.com"),
+        ("mailto:+support@example.com", "+support@example.com"),
+        ("~x@x.com", "~x@x.com"),
+        ("#x@x.com", "#x@x.com"),
+        ("user@[1.2.3.4]", "user@[1.2.3.4]"),
+        ("user@[1.2.3.4].", "user@[1.2.3.4]"),
+        ("bini@x.com.", "bini@x.com"),
+    ],
+)
+def test_a_pasted_address_keeps_the_marks_an_address_may_hold(pasted: str, address: str) -> None:
+    """Review of #3159: the link page's trimming took a leading ``+``, ``~`` or ``#`` and a
+    domain literal's ``]`` off an address, which then named no account or another one."""
+    assert queries.lookup_address(pasted) == address
+
+
+async def test_an_account_is_found_by_an_address_pasted_with_its_name(
+    db_session: AsyncSession,
+) -> None:
+    seeded = await seed(db_session)
+    found = await queries.find_account(db_session, f"Pro Person <mailto:{seeded.pro_email}>")
+    assert found is not None and found.user_id == seeded.pro_id
+
+
 async def test_an_email_two_accounts_share_in_other_capitals_says_so(
     db_session: AsyncSession,
 ) -> None:

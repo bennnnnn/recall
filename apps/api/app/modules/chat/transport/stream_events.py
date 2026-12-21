@@ -430,17 +430,25 @@ async def take_related_prompts_event(
     return event
 
 
+async def follow_ups_event(message_id: str, task: asyncio.Task[Any] | None) -> dict[str, Any]:
+    """A saved reply's follow-up questions, always as one event: none, or none that came,
+    is an empty list. Until it lands the phone treats the reply as still growing (its
+    questions go under it), so a reply with none must say so rather than leave it waiting."""
+    event = await take_related_prompts_event(task)
+    return event if event is not None else build_related_prompts_event(message_id, [])
+
+
 async def after_done_events(
     outcome: TurnOutcome, *, title_wanted: Callable[[], bool] | None = None
 ) -> AsyncIterator[dict[str, Any]]:
-    """What follows ``done`` on its stream, each as it lands: the follow-up questions, a
-    photo that came after the reply (``photo_pending``), and with ``title_wanted`` a new
+    """What follows ``done`` on its stream, each as it lands: the follow-up questions (one
+    event for every saved reply, ``follow_ups_event``), a photo that came after the reply (``photo_pending``), and with ``title_wanted`` a new
     chat's title (``done`` said so: ``title_pending``), waited for while it says the socket
     is there. SSE ends without the title, and a phone on it reads the title once
     (``title_event``)."""
     waits: list[Coroutine[Any, Any, dict[str, Any] | None]] = []
-    if outcome.related_task is not None:
-        waits.append(take_related_prompts_event(outcome.related_task))
+    if outcome.message_id is not None:
+        waits.append(follow_ups_event(outcome.message_id, outcome.related_task))
     if outcome.photo_task is not None:
         waits.append(answer_photo_event(outcome.photo_task))
     if title_wanted is not None and outcome.title_wait is not None:

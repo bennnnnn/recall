@@ -135,6 +135,7 @@ const listScroll = {
   onListLayout: jest.fn(),
   onLayoutCommit: jest.fn(),
   onReaderScrollBegin: jest.fn(),
+  onReaderDragBegin: jest.fn(),
   onReaderScrollEndDrag: jest.fn(),
   onReaderTouchStart: jest.fn(),
   onReaderTouchEnd: jest.fn(),

@@ -1,4 +1,5 @@
 import { WS_FOLLOW_UPS_WAIT_MS } from "@/features/chat/model/wsConnect";
+import type { Message } from "@/lib/api";
 
 const SCROLL_HIDE_AT_BOTTOM = 64;
 const SCROLL_SHOW_MIN_AWAY = 280;
@@ -22,6 +23,14 @@ export function getScrollThresholds(options: {
   return { hideAtBottom, showWhenAway };
 }
 
+/**
+ * Whether the list is at its bottom: within `hideAtBottom`, or not yet `showWhenAway` and at
+ * the bottom before. That band keeps the arrow from flickering as a reply grows or the
+ * keyboard moves. Where a reader's drag stops (`resolveSettledPlace`), `currentlyAtBottom`
+ * is false only when the drag moved the list at least `hideAtBottom` up from where it took
+ * it: a drag up of up to ~280 pt was pulled back down by the next growth (review of
+ * 2026-12-20), and a still finger keeps the pin.
+ */
 export function resolveScrollAtBottom(options: {
   distanceFromBottom: number;
   hideAtBottom: number;
@@ -31,6 +40,31 @@ export function resolveScrollAtBottom(options: {
   if (options.distanceFromBottom <= options.hideAtBottom) return true;
   if (options.distanceFromBottom >= options.showWhenAway) return false;
   return options.currentlyAtBottom;
+}
+
+/**
+ * Where the list stands once it settles. `dragStart`: where a reader's finger took it, for
+ * a stop the reader made. Left a pin's reach above that, the reader chose to read and the
+ * pin lets go. A finger that held a pinned list while the reply grew under it (by any
+ * amount, a short thread included) chose nothing: the pin holds and pulls the list back
+ * to the end (`pull`).
+ */
+export function resolveSettledPlace(options: {
+  distanceFromBottom: number;
+  hideAtBottom: number;
+  showWhenAway: number;
+  atBottom: boolean;
+  offset: number;
+  dragStart?: number;
+}): { atBottom: boolean; pull: boolean } {
+  const { distanceFromBottom, hideAtBottom, dragStart } = options;
+  if (dragStart !== undefined && options.atBottom) {
+    if (dragStart - options.offset < hideAtBottom) {
+      return { atBottom: true, pull: distanceFromBottom > hideAtBottom };
+    }
+    return { atBottom: resolveScrollAtBottom({ ...options, currentlyAtBottom: false }), pull: false };
+  }
+  return { atBottom: resolveScrollAtBottom({ ...options, currentlyAtBottom: options.atBottom }), pull: false };
 }
 
 export function formatScrollAwayBadge(count: number): string | null {
@@ -55,6 +89,8 @@ export function resolveListAnchor(options: {
   scrollOffset: number;
   atBottom: boolean;
   pinnedOverflow: boolean;
+  /** The reader's finger or flick is moving the list: an overflow under it pins after. */
+  readerMoving?: boolean;
 }): { action: "top" | "end" | "none"; pinnedOverflow: boolean } {
   if (options.viewportHeight <= 0 || options.contentHeight <= 0) {
     return { action: "none", pinnedOverflow: options.pinnedOverflow };
@@ -66,7 +102,9 @@ export function resolveListAnchor(options: {
       pinnedOverflow: false,
     };
   }
-  if (options.pinnedOverflow || !options.atBottom) {
+  if (options.pinnedOverflow || !options.atBottom || options.readerMoving) {
+    // A thread that outgrew the screen under the reader's drag was scrolled mid-drag
+    // (review of 2026-12-20); left unpinned, the next growth after it pins.
     return { action: "none", pinnedOverflow: options.pinnedOverflow };
   }
   return { action: "end", pinnedOverflow: true };
@@ -94,10 +132,23 @@ export function opensChat(options: {
 /** How long after the reader's tap rows that grow are the tap's (a quiz's result, an expanded card). */
 export const TAP_GROWTH_MS = 1500;
 /**
- * A reply's settling growth (its follow-up questions) lands up to `WS_FOLLOW_UPS_WAIT_MS` after
- * its stream ends: a tap before then (Copy, Listen, a tap that hides the keyboard) owns none of it.
+ * How long after its stream ends a reply still waits for its follow-up questions when their
+ * event never comes (the connection dropped): the socket's own wait, and a little more.
  */
 export const REPLY_SETTLE_MS = WS_FOLLOW_UPS_WAIT_MS + 2000;
+
+/**
+ * Whether the reply that just ended is still growing: its follow-up questions are owed (the
+ * server sends one event for every saved reply, `[]` for none) or its photo is on its way. A
+ * tap then (Copy, Listen, a tap that hides the keyboard) owns none of that growth. Once both
+ * came, a tap's growth is the tap's: a quiz's Check right after a reply stays where it was
+ * tapped (it waited a fixed 12 s before).
+ */
+export function replySettling(last: Message | undefined, now: number, streamEndedAt: number): boolean {
+  if (last?.role !== "assistant") return false;
+  if (last.photo_pending_until !== undefined && now < last.photo_pending_until) return true;
+  return last.related_prompts == null && now - streamEndedAt < REPLY_SETTLE_MS;
+}
 /** A finger that lifts farther than this from where it landed dragged the list; it did not tap. */
 const TAP_SLOP = 10;
 

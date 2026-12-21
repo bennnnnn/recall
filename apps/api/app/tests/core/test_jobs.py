@@ -617,6 +617,21 @@ async def test_a_chained_failure_keeps_its_final_exception_past_the_cap(fake_red
     assert summary.endswith(" in wraps_the_failure")
 
 
+def test_a_long_error_with_no_frame_keeps_its_head_and_its_end():
+    """Review of #3148: an error over the cap with no frame (one the queue wrote, an
+    exception group's ``|`` lines) keeps its opening and its end, the cut marked between."""
+    from app.core.jobs import admin
+
+    error = "head " + "a" * 2400 + "b" * 2400 + " the end"
+
+    stored = admin._capped(error)
+
+    assert len(stored) <= 2000
+    assert stored.startswith("head " + "a" * 100)
+    assert admin.ERROR_ELIDED in stored
+    assert stored.endswith("b" * 1000 + " the end")
+
+
 @pytest.mark.asyncio
 async def test_a_long_final_message_is_cut_and_its_frame_and_name_kept(fake_redis):
     """Review of #3148: a final message longer than the kept tail (a ValueError quoting 60
