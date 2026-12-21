@@ -312,12 +312,12 @@ export function useMathKeyboardInsert(options: {
 
   const pastedDraft = useCallback(
     (text: string) => splicePaste(textRef.current, pinRef.current ?? selection, text), [selection, textRef]);
-  const pasteText = useCallback(async (text: string, made?: PastedDraft) => {
+  const pasteText = useCallback(async (text: string, made: PastedDraft) => {
     if (!text) return;
     setPreview(true);
-    const { draft, caret } = made ?? pastedDraft(text);
+    const { draft, caret } = made;
     commitMathEdit(draft, { start: caret, end: caret });
-  }, [commitMathEdit, pastedDraft, setPreview]);
+  }, [commitMathEdit, setPreview]);
 
   const stepCaret = useCallback(
     (direction: "left" | "right") => {

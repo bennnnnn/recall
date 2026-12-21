@@ -8,6 +8,9 @@ jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: (
 
 const long = "p".repeat(PASTE_ATTACH_MIN_CHARS + 1);
 
+/** The pad's draft for a paste with the caret at the end of `input` (the field supplies it). */
+const atEnd = (input: string) => (text: string) => ({ draft: input + text, caret: input.length + text.length });
+
 async function setup(input: string, options: { hasAttachment?: boolean; written?: boolean } = {}) {
   const onPasteAsFile = jest.fn((_text: string) => options.written ?? true);
   const onChangeText = jest.fn();
@@ -17,7 +20,7 @@ async function setup(input: string, options: { hasAttachment?: boolean; written?
       input,
       onPasteAsFile,
       hasAttachment: options.hasAttachment ?? false,
-      field: { onChangeText, pasteText: insertText },
+      field: { onChangeText, pasteText: insertText, pastedDraft: atEnd(input) },
     }),
   );
   return { result, onPasteAsFile, onChangeText, insertText };
@@ -75,8 +78,8 @@ describe("the composer's long pastes", () => {
   it("reads the maths pad's Paste key the same way", async () => {
     const { result, onPasteAsFile, insertText } = await setup("x");
     await act(() => result.current.onPadPaste("x^2"));
-    // No pad draft to hand back here (`pastedDraft` absent): the text alone goes in.
-    expect(insertText).toHaveBeenCalledWith("x^2", undefined);
+    // A paste kept as text hands the pad back the draft it made, so it is made once.
+    expect(insertText).toHaveBeenCalledWith("x^2", { draft: "xx^2", caret: 4 });
     await act(() => result.current.onPadPaste(long));
     expect(onPasteAsFile).toHaveBeenCalledWith(long);
     expect(insertText).toHaveBeenCalledTimes(1);
@@ -91,7 +94,7 @@ it("says a refusal in the chat's banner when the composer has one", async () => 
       onPasteAsFile: () => true,
       onNotice,
       hasAttachment: false,
-      field: { onChangeText: jest.fn(), pasteText: jest.fn() },
+      field: { onChangeText: jest.fn(), pasteText: jest.fn(), pastedDraft: atEnd("") },
     }),
   );
   await act(() => result.current.onFieldChange("x".repeat(200_001)));
@@ -100,7 +103,7 @@ it("says a refusal in the chat's banner when the composer has one", async () => 
 });
 
 it("tells when the draft is longer than a message may be", async () => {
-  const field = { onChangeText: jest.fn(), pasteText: jest.fn() };
+  const field = { onChangeText: jest.fn(), pasteText: jest.fn(), pastedDraft: atEnd("") };
   const { result, rerender } = await renderHook(
     ({ input }: { input: string }) => useComposerPaste({ input, hasAttachment: false, field }),
     { initialProps: { input: "a".repeat(32_000) } },
