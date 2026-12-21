@@ -85,10 +85,13 @@ def _is_stop(text: str, at: int) -> bool:
 class _Scan:
     """How far ``_cut`` has read the buffer's current piece, and what it read there."""
 
-    __slots__ = ("at", "in_display", "in_maths", "words", "written")
+    __slots__ = ("at", "in_display", "in_maths", "in_row", "words", "written")
 
     def __init__(self) -> None:
         self.at = 0
+        # The line being read is a table row (its first mark a "|"); None until that mark.
+        # A row is never spoken, so it is cut only at its end: cut inside it, its tail was said.
+        self.in_row: bool | None = None
         self.words = 0
         self.in_maths = False
         # Display maths ("$$" or "\\[" … "\\]"), which may run over lines.
@@ -174,6 +177,8 @@ class SentenceSplitter:
                 # "$$a = 1. B$$" was cut at its full stop.
                 scan.in_maths = scan.in_display = not scan.in_display
                 scan.written = True
+                if scan.in_row is None:
+                    scan.in_row = False
                 scan.at += 2
                 continue
             if char == "$" and (scan.in_maths or not text[i + 1].isdigit()):
@@ -186,8 +191,11 @@ class SentenceSplitter:
             elif char == "\n" and not scan.in_display:
                 # A newline inside display maths ("$$" or "\\[" on its own line) is no
                 # piece's end: cut there, "$$" and "\\frac{1}{2}" were said raw.
+                scan.in_row = None
                 if scan.written:
                     return i + 1
+            elif scan.in_row:
+                pass
             elif not scan.in_maths and self._fence is None and char in _STOPS | _CLAUSES:
                 end = i + 1
                 while end < len(text) and text[end] in _CLOSERS:
@@ -209,6 +217,8 @@ class SentenceSplitter:
                     return i + 1
             if not char.isspace():
                 scan.written = True
+                if scan.in_row is None:
+                    scan.in_row = char == "|"
             scan.at += 1
         return None
 

@@ -103,7 +103,7 @@ frame is JSON text.
 | `listen_offer` | `sdp` | The phone's WebRTC offer for the call's transcriber; answered `listen_answer` or `listen_failed`. One a call |
 | `turn` | `turn_id` (1-64 chars), `text` (the transcriber's words; only once it is open) or `audio_base64` + `filename` (a recorded clip), `speech_ms`, `ended_ms_ago` (VAD end of speech to send) | One utterance. A `turn` while a reply plays is a barge-in: the old turn is interrupted first, and the new one waits for it to save |
 | `interrupt` | | Stop the reply's voice now and the reply itself |
-| `heard` | `turn_id`, `first_audio_ms` | The phone's end of speech to first audio played, logged as `live_talk_heard` |
+| `heard` | `turn_id`, `first_audio_ms` | The phone's end of speech to first audio played, logged as `live_talk_heard`; it also sets when an interrupted reply's voice starts counting toward the month's minutes (at most 4 s after the first clip was sent) |
 | `end` | | Hang up: a turn still saving gets its `turn_end`, then a final `status`, then the server closes the socket. The phone keeps it open until that `status` (at most 45 s), so the turn's saved rows replace its lines |
 
 ### Server → phone
@@ -116,7 +116,7 @@ frame is JSON text.
 | `transcript` | `turn_id`, `text` | What the user said |
 | `no_speech` | `turn_id` | The clip held no words; nothing else follows for it |
 | `audio` | `turn_id`, `seq`, `audio_base64`, `content_type` (`audio/mpeg` or `audio/wav`), `text` | One spoken sentence, in `seq` order |
-| `turn_end` | `turn_id`, `interrupted`, `user_message`, `assistant_message` (saved rows; with no reply saved, the user's row only when this turn saved it), `remaining_seconds` (0 when the reply stopped at the month's minutes) | After the turn's last clip |
+| `turn_end` | `turn_id`, `interrupted`, `user_message`, `assistant_message` (saved rows; with no reply saved, the user's row only when this turn saved it), `remaining_seconds` (0 when the reply stopped at the month's minutes), `voice_cut_short` (a clip could not be made, so the voice stopped there and the phone says the rest is in the chat) | After the turn's last clip |
 | `status` | `remaining_seconds`, `limit_seconds` | After `end` |
 | `error` | `turn_id`, `code`, `message`, `ends_call` | A refusal; `ends_call` closes the call (`not_in_plan`, `consent_required`, `live_talk_minutes_used`, the spend caps, `quota_exceeded`, `not_found`, `unavailable`); others (`transcription_failed`, `failed`, `invalid_frame`, `speech_rate_limited`) end only the turn |
 

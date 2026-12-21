@@ -4,7 +4,9 @@ Each piece goes to text-to-speech as soon as the reply has written it (``add``),
 ``parallel`` at once, so a long sentence's clip never holds up the next one being made. The
 clips are sent in the order the pieces were written, each as soon as it and every clip
 before it are ready: a clip that finishes early waits for the ones before it. A clip the
-engines could not make is made once more; failing again, the voice stops there
+engines could not make is made once more when that failure came quickly (a dropped
+connection); one that took its time (the engines already tried every backup within their
+deadline) is not, so a hung provider never doubles the silence. Failing, the voice stops there
 (``cut_short``) rather than skip a sentence and say the ones after it: a worked answer heard
 without its middle step misleads. ``cancel`` (the user interrupted) stops every clip still
 being made, and nothing more is sent. A clip's audio is let go once it is sent.
@@ -20,6 +22,10 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 logger = logging.getLogger(__name__)
+
+# A clip that failed sooner than this is made once more; a later failure already used the
+# engines' own tries and backups (``service.LISTEN_CLIP_DEADLINE_SECONDS``).
+RETRY_FAILED_WITHIN_SECONDS = 10.0
 
 
 @dataclass(frozen=True)
@@ -67,6 +73,7 @@ class SpeechQueue:
 
     async def _make(self, text: str) -> tuple[bytes, str] | None:
         async with self._slots:
+            started = time.monotonic()
             for attempt in range(2):
                 try:
                     audio = await self._synthesize(text)
@@ -75,6 +82,8 @@ class SpeechQueue:
                     audio = None
                 if audio is not None:
                     return audio
+                if time.monotonic() - started >= RETRY_FAILED_WITHIN_SECONDS:
+                    break
             return None
 
     async def _send_in_order(self) -> None:
@@ -100,7 +109,8 @@ class SpeechQueue:
             await self._more.wait()
 
     async def finish(self) -> None:
-        """No more pieces: wait until every clip added has been sent (or skipped)."""
+        """No more pieces: wait until every clip added has been sent, or the voice stopped at
+        one that could not be made (``cut_short``) or was interrupted (``cancel``)."""
         self._closed = True
         self._more.set()
         if self._sender is not None:

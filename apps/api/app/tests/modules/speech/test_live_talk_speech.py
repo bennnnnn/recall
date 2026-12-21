@@ -98,6 +98,15 @@ def test_sentence_splitter_says_a_reply_without_stops_as_it_streams() -> None:
     assert splitter.flush() == [" ".join(words[MAX_WORDS * 2 :])]
 
 
+@pytest.mark.parametrize("step", [1, 7, 10_000])
+def test_sentence_splitter_never_says_part_of_a_long_table_row(step: int) -> None:
+    """A row is never spoken: cut inside it (at its word cap, or a full stop in a cell), the
+    tail of the row was said aloud. It is cut only at its line's end."""
+    long_cell = " ".join(f"w{n}" for n in range(MAX_WORDS + 15))
+    text = f"Compare them:\n| Option | {long_cell} |\n| B | Cheap. Fast, too. |\nPick one."
+    assert _split(text, step) == ["Compare them:", "Pick one."]
+
+
 def test_sentence_splitter_never_cuts_display_maths_at_its_word_cap() -> None:
     splitter = SentenceSplitter()
     maths = "$$" + " + ".join(f"x_{n}" for n in range(MAX_WORDS)) + "$$"
@@ -208,6 +217,28 @@ async def test_speech_queue_makes_a_failed_clip_again() -> None:
     await queue.finish()
     assert sent == ["0:a", "1:flaky", "2:b"]
     assert not queue.cut_short
+
+
+async def test_speech_queue_does_not_make_a_slowly_failed_clip_again(monkeypatch) -> None:
+    """A failure that took its time already used the engines' own tries and backups: made
+    again, a hung provider kept the call silent twice as long (review of #3194)."""
+    from app.modules.speech import speech_queue
+
+    monkeypatch.setattr(speech_queue, "RETRY_FAILED_WITHIN_SECONDS", 0.0)
+    tries: list[str] = []
+
+    async def synthesize(text: str) -> tuple[bytes, str] | None:
+        tries.append(text)
+        return None
+
+    async def send(clip: Clip) -> None:
+        return None
+
+    queue = SpeechQueue(synthesize, send)
+    queue.add("slow")
+    await queue.finish()
+    assert tries == ["slow"]
+    assert queue.cut_short
 
 
 async def test_speech_queue_stops_at_a_clip_no_engine_made_rather_than_skip_it() -> None:
