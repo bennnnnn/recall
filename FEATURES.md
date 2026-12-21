@@ -1260,7 +1260,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   13+, the app's minimum age, until the user enters their own (nothing is saved for it: the
   server reads no age then). Persisted on
   `users` and injected into the chat system prompt (see [§6](#6-memory-remembering-the-user)).
-- ✅ **Settings chrome** — Account / Experience / Assistant / Notifications & Connected apps /
+- ✅ **Settings chrome** — Account / App preferences / Assistant / Notifications & Connected apps /
   Data & privacy / Help & about / Sign out. Every page builds from one kit in
   `features/account/components/settingsUi.tsx` (`SettingsPage`, `SettingsGroup`, link /
   value / switch / menu rows, `useSettingsAction` for confirm + busy + error) over the
@@ -1269,9 +1269,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   stay in accessibility hints. Nested screens omit row icons except connected-app marks.
   Choice rows (appearance, accent, language, style, tone, voice, reminder lead)
   open a floating popup — they do **not** expand inside the gray card.
-- ✅ **Experience** — Appearance (System / Light / Dark), Accent color and Language, all on
+- ✅ **App preferences** (was Experience) — Appearance (System / Light / Dark), Accent color and Language, all on
   the Settings page itself. Appearance and accent are saved on the device.
-- ✅ **Response preferences** (was Personalization) — tone labels, emoji frequency, Show suggested questions, Haptic feedback (saved on the device; off silences every `lib/haptics` call) and Instructions for Raylem. Stored tone ids stay
+- ✅ **Response preferences** (was Personalization) — tone labels, emoji frequency, Show suggested questions, Haptic feedback (saved on the device; off silences every `lib/haptics` call) and Custom instructions (was Instructions for Raylem). Stored tone ids stay
   `soft` / `casual` / `professional` / `funny`. Emoji (`users.emoji_use`: `off` /
   `some` / `more`, a new account starts at `more`, "More", and the tone at `professional`,
   the owner's defaults of 2026-11-11, migration 0130) is the emoji rule in the prompt
@@ -1321,7 +1321,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   the speech rate limit.
 - ✅ **Memory** — on/off, Manage saved memories, clear all (`DELETE /memories`).
 - ✅ **Notifications** — push (On only if pref and OS permission) with its own switch per
-  kind under it: to-do reminders, and Answers and suggestions (the engagement pushes below)
+  kind under it: to-do reminders, When an answer is ready, and Suggestions to resume a chat
+  (the engagement pushes below; separate switches, owner 2026-12-20: one switch turned all
+  of them off; an older app still shows the one combined switch)
   (`users.push_*_enabled`; the scheduler skips a kind that is off, and to-do reminders
   off also stops the on-device ones). Reminder lead, quiet hours. No email reminders: push
   took their place (2026-11-28).
@@ -1380,8 +1382,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   there (owner, 2026-11-30); three in a row with no turn stop them until
   the next turn. A nudge's sensitive follow-up question, chat title or subject gets the kind's
   plain line, and so does any outside English (the check reads English words only). Every app
-  language; Settings → Notifications → Answers and suggestions (`push_engagement_enabled`); its
-  own Android channel; kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
+  language; Settings → Notifications → When an answer is ready (`push_answers_enabled`) and
+  Suggestions to resume a chat (`push_suggestions_enabled`, stored in `push_engagement_enabled`;
+  an older app's combined switch sets both, migration `0153`); its own Android channel; kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
   are the only emails.
 - ✅ **Reminder delivery limits** — reminder pushes go `priority: high` with a `ttl`
   (`push_reminder_ttl_seconds`, 4 h: a phone off longer never shows it late). A push Expo may

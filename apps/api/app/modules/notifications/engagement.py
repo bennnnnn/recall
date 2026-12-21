@@ -109,7 +109,7 @@ def _reaches(user: User | None) -> bool:
     return (
         user is not None
         and user.push_notifications_enabled is not False
-        and user.push_engagement_enabled is not False
+        and user.push_answers_enabled is not False
     )
 
 

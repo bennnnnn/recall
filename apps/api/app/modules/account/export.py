@@ -32,6 +32,7 @@ from app.models.orm import (
     TodoItem,
     User,
 )
+from app.models.schemas.auth import exposed_push_preferences
 from app.modules import memory as memory_service
 from app.modules.attachments import service as attachments_service
 from app.modules.conversation import history as chat_history
@@ -87,6 +88,7 @@ _PROFILE_FIELDS = (
     "push_notifications_enabled",
     "push_reminders_enabled",
     "push_engagement_enabled",
+    "push_answers_enabled",
     "reminder_lead_minutes",
     "quiet_hours_enabled",
     "quiet_hours_start_minute",
@@ -115,7 +117,14 @@ def _json_safe(value: Any) -> Any:
 
 
 def _user_payload(user: User) -> dict[str, Any]:
-    return {name: _json_safe(getattr(user, name, None)) for name in _PROFILE_FIELDS}
+    profile = {name: _json_safe(getattr(user, name, None)) for name in _PROFILE_FIELDS}
+    profile.update(
+        exposed_push_preferences(
+            suggestions=bool(profile["push_engagement_enabled"]),
+            answers=bool(profile["push_answers_enabled"]),
+        )
+    )
+    return profile
 
 
 def _chat_header(chat: Chat) -> dict[str, Any]:
