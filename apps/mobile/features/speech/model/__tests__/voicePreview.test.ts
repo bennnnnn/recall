@@ -40,3 +40,19 @@ it("plays nothing, and keeps nothing, when the server has no clip", async () => 
   expect(await previewVoice("tok", "af_heart", "en")).toBe(true);
   expect(mockVoicePreview).toHaveBeenCalledTimes(2);
 });
+
+it("plays only the latest pick when an earlier pick's clip arrives after it", async () => {
+  let answerA: (clip: unknown) => void = () => undefined;
+  mockVoicePreview.mockImplementation((_token: string, voice: string) =>
+    voice === "voice_a"
+      ? new Promise((resolve) => { answerA = resolve; })
+      : Promise.resolve({ audio_base64: "QkJC", content_type: "audio/mpeg" }));
+  const first = previewVoice("tok", "voice_a", "en");
+  expect(await previewVoice("tok", "voice_b", "en")).toBe(true);
+  answerA({ audio_base64: "QUFB", content_type: "audio/mpeg" });
+  expect(await first).toBe(false);
+  expect(mockPlay.mock.calls).toEqual([["QkJC", "audio/mpeg"]]);
+  // Its clip is kept: picked again, it plays at once.
+  expect(await previewVoice("tok", "voice_a", "en")).toBe(true);
+  expect(mockVoicePreview).toHaveBeenCalledTimes(2);
+});

@@ -60,7 +60,16 @@ export type VoiceRecorder = {
   /** Stops recording; the clip's file, which the caller deletes (`deleteVoiceRecording`). */
   stop: (options?: StopOptions) => Promise<string | null>;
   subscribeMetering: (listener: MeterListener) => () => void;
+  /**
+   * The recorder stopped by itself, or never started: a call came in, another app took the
+   * mic, a headset went. Its levels stop with it, so a listener waiting on them would wait for
+   * ever. Said once.
+   */
+  subscribeEnded?: (listener: () => void) => () => void;
 };
+
+/** A recorder not recording this long after its start never started. */
+const RECORDER_START_GRACE_MS = 2_000;
 
 /**
  * What a recorder's `metering` measures, in dBFS (-160 is no reading). iOS reports the
@@ -255,8 +264,19 @@ export async function startVoiceRecording(): Promise<VoiceRecorder | null> {
   }
 
   const listeners = new Set<MeterListener>();
+  const ended = new Set<() => void>();
+  const startedAt = Date.now();
+  let sawRecording = false;
+  let stopping = false;
   const tick = setInterval(() => {
-    if (!recorder.isRecording) return;
+    if (!recorder.isRecording) {
+      if (stopping || !(sawRecording || Date.now() - startedAt >= RECORDER_START_GRACE_MS)) return;
+      clearInterval(tick);
+      ended.forEach((listener) => listener());
+      ended.clear();
+      return;
+    }
+    sawRecording = true;
     try {
       const db = recorder.getStatus().metering;
       const level = meteringLevel(db);
@@ -267,6 +287,8 @@ export async function startVoiceRecording(): Promise<VoiceRecorder | null> {
   }, 60);
 
   const stopMic = async () => {
+    stopping = true;
+    ended.clear();
     clearInterval(tick);
     if (recorder.isRecording) {
       await recorder.stop();
@@ -299,6 +321,12 @@ export async function startVoiceRecording(): Promise<VoiceRecorder | null> {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
+      };
+    },
+    subscribeEnded: (listener) => {
+      ended.add(listener);
+      return () => {
+        ended.delete(listener);
       };
     },
   };
