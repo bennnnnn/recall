@@ -1,7 +1,7 @@
-import { render } from "@testing-library/react-native";
+import { act, render } from "@testing-library/react-native";
 
 import fixture from "../../../../../docs/fixtures/error_codes.json";
-import { LinkPreviewCard } from "@/components/markdown/LinkPreviewCard";
+import { LinkPreviewCard, PREVIEW_SETTLE_MS } from "@/components/markdown/LinkPreviewCard";
 import { LinkPreviewTrust } from "@/components/markdown/LinkPreviewTrust";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { fetchLinkPreview } from "@/lib/links/preview";
@@ -9,6 +9,7 @@ import { fetchLinkPreview } from "@/lib/links/preview";
 jest.mock("@/lib/links/preview", () => ({
   fetchLinkPreview: jest.fn(),
   busyPreviewRetryAt: jest.fn(() => null),
+  linkPreviewAsked: jest.fn(() => false),
 }));
 jest.mock("@/lib/links/schemePolicy", () => ({
   openAllowedUrl: jest.fn(),
@@ -87,5 +88,36 @@ describe("LinkPreviewCard", () => {
     const { findByRole } = await render(<LinkPreviewCard url={DOCS} />);
     expect(await findByRole("link", { name: DOCS })).toBeOnTheScreen();
     expect(fetchPreview).not.toHaveBeenCalled();
+  });
+});
+
+// Perf audit 2026-12-20: a card scrolled past joined the shared queue and its link was
+// fetched later all the same. A new link is asked only once its card has stayed.
+describe("LinkPreviewCard scrolled past", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+    fetchPreview.mockResolvedValue({ url: DOCS, title: "Example Docs", description: null, domain: "example.com" });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  const card = () => (
+    <LinkPreviewTrust userText={DOCS}>
+      <LinkPreviewCard url={DOCS} />
+    </LinkPreviewTrust>
+  );
+
+  it("never asks for a link whose card left before it settled", async () => {
+    const view = await render(card());
+    await act(async () => { await jest.advanceTimersByTimeAsync(PREVIEW_SETTLE_MS - 1); });
+    await act(async () => view.unmount());
+    await act(async () => { await jest.advanceTimersByTimeAsync(PREVIEW_SETTLE_MS * 10); });
+    expect(fetchPreview).not.toHaveBeenCalled();
+  });
+
+  it("asks once the card has stayed", async () => {
+    await render(card());
+    await act(async () => { await jest.advanceTimersByTimeAsync(PREVIEW_SETTLE_MS); });
+    expect(fetchPreview).toHaveBeenCalledTimes(1);
   });
 });

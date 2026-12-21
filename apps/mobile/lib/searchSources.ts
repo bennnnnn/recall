@@ -67,16 +67,30 @@ export function resolveSearchSources(
   return parseSearchSources(content);
 }
 
+/**
+ * A sources fence is ```sources, or a bare fence of JSON rows with a "title" or "url". A
+ * reply with neither word holds none: no fence scan. It runs on every streamed frame, and a
+ * long code reply was scanned whole each time (perf audit 2026-12-20).
+ */
+function mayHoldSources(content: string): boolean {
+  return content.includes("```") && (/sources/i.test(content) || content.includes('"url"') || content.includes('"title"'));
+}
+
+/** A bare fence that could be source rows: a JSON array, nothing else is parsed. */
+function isSourceRows(body: string): boolean {
+  return body.trimStart().startsWith("[") && parseSearchSourcesJson(body).length > 0;
+}
+
 /** Remove ```sources fences and unlabeled source-JSON fences from visible markdown. */
 export function stripSearchSourcesFromContent(content: string): string {
   // One scan: dropping a closed fence leaves how the rest of the text reads unchanged.
-  const text = dropFences(
-    content,
-    (span) =>
-      span.closed &&
-      (parseFenceLang(span.info) === "sources" ||
-        (span.info === "" && parseSearchSourcesJson(span.body).length > 0)),
-  );
+  const text = !mayHoldSources(content)
+    ? content
+    : dropFences(
+        content,
+        (span) =>
+          span.closed && (parseFenceLang(span.info) === "sources" || (span.info === "" && isSourceRows(span.body))),
+      );
   return text.replace(SOURCES_LABEL_RE, "").trimEnd();
 }
 

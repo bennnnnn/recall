@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react-native";
 
-import { LinkPreviewCard } from "@/components/markdown/LinkPreviewCard";
+import { LinkPreviewCard, PREVIEW_SETTLE_MS } from "@/components/markdown/LinkPreviewCard";
 import { LinkPreviewTrust } from "@/components/markdown/LinkPreviewTrust";
 import { request } from "@/lib/api/client";
 import { ApiRequestError } from "@/lib/api/errorBody";
@@ -79,6 +79,7 @@ it("shows a 4-link reply's busy card again after the server's wait, asking once 
   serveWithSlots();
 
   const first = await render(reply());
+  await wait(PREVIEW_SETTLE_MS); // a new link is asked once its card stays
   expect(await screen.findAllByText(/^Title of /)).toHaveLength(SLOTS);
   expect(screen.getByRole("link", { name: LINKS[3] })).toBeOnTheScreen();
   expect(fetchPreview).toHaveBeenCalledTimes(4);
@@ -108,7 +109,7 @@ it("shows a 4-link reply's busy card again after the server's wait, asking once 
 it("turns a busy card that stays on screen into its preview after the wait, with one more request", async () => {
   serveWithSlots();
   await render(reply());
-  await wait(0);
+  await wait(PREVIEW_SETTLE_MS); // a new link is asked once its card stays
   expect(screen.getAllByText(/^Title of /)).toHaveLength(SLOTS);
   expect(screen.getByRole("link", { name: LINKS[3] })).toBeOnTheScreen();
   expect(fetchPreview).toHaveBeenCalledTimes(4);
@@ -129,7 +130,7 @@ it("turns a busy card that stays on screen into its preview after the wait, with
 it("lets two cards of the same busy link share the first request and the retry", async () => {
   serveWithSlots();
   await render(reply([...LINKS, LINKS[3]]));
-  await wait(0);
+  await wait(PREVIEW_SETTLE_MS); // a new link is asked once its card stays
   expect(screen.getAllByRole("link", { name: LINKS[3] })).toHaveLength(2);
   expect(fetchPreview).toHaveBeenCalledTimes(4);
 
@@ -141,7 +142,7 @@ it("lets two cards of the same busy link share the first request and the retry",
 it("asks nothing for a busy card that left the screen", async () => {
   serveWithSlots();
   const view = await render(reply());
-  await wait(0);
+  await wait(PREVIEW_SETTLE_MS); // a new link is asked once its card stays
   expect(fetchPreview).toHaveBeenCalledTimes(4);
   await act(async () => view.unmount());
 
@@ -152,7 +153,7 @@ it("asks nothing for a busy card that left the screen", async () => {
 it("asks a card refused busy again at most twice more, then leaves it the plain link", async () => {
   serveWithSlots((url) => url === LINKS[3]);
   await render(reply());
-  await wait(0);
+  await wait(PREVIEW_SETTLE_MS); // a new link is asked once its card stays
   expect(asked(LINKS[3])).toBe(1);
 
   await wait(BUSY_MS);
@@ -173,7 +174,7 @@ it("never asks again for a preview that really failed while its card is shown", 
     return { url, title: `Title of ${url}`, description: null, domain: new URL(url).host };
   });
   await render(reply());
-  await wait(0);
+  await wait(PREVIEW_SETTLE_MS); // a new link is asked once its card stays
   expect(screen.getByRole("link", { name: LINKS[3] })).toBeOnTheScreen();
 
   await wait(10 * 60_000);
@@ -201,7 +202,7 @@ it("shows every card of a twelve-link reply with one request each, never refused
       ))}
     </LinkPreviewTrust>,
   );
-  await wait(0);
+  await wait(PREVIEW_SETTLE_MS); // a new link is asked once its card stays
   expect(screen.getAllByText(/^Title of /)).toHaveLength(12);
   expect(fetchPreview).toHaveBeenCalledTimes(12);
   expect(thisMinute).toBe(12);

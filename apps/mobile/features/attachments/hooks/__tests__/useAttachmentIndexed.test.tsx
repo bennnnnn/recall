@@ -422,6 +422,38 @@ it("stops polling when no row shows the attachment", async () => {
   }
 });
 
+// Perf audit 2026-12-20: a row recycled or a chat opened again started a fresh six-minute
+// deadline and a fresh 2 s backoff, so a file that never indexed was asked about without end.
+it("keeps a waiting file's deadline and backoff when its row remounts", async () => {
+  jest.useFakeTimers();
+  mockFileStatus.mockResolvedValue({ indexed: false, created_at: new Date().toISOString() });
+  try {
+    const first = await render(<Probe attachmentId="remount" />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(GATHERED);
+    });
+    expect(mockFileStatus).toHaveBeenCalledTimes(1);
+    await first.unmount();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(INDEX_POLL_MAX_MS);
+    });
+    expect(mockFileStatus).toHaveBeenCalledTimes(1);
+    await render(<Probe attachmentId="remount" />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(GATHERED);
+    });
+    // One more ask, past the first one's deadline: it failed, and nothing is asked again.
+    expect(mockFileStatus).toHaveBeenCalledTimes(2);
+    expect(failed).toBe(true);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(60_000);
+    });
+    expect(mockFileStatus).toHaveBeenCalledTimes(2);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 describe("settled statuses across app runs", () => {
   async function showInNewRun(attachmentId: string) {
     // A new run: nothing in memory, the cache directory as the last run left it.

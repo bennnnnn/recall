@@ -233,7 +233,10 @@ export function subscribeAttachmentIndexStatus(
     subscribed.listeners.delete(listener);
     if (!subscribed.listeners.size) {
       pause(subscribed);
-      if (map.get(attachmentId) === subscribed) map.delete(attachmentId);
+      // A status still waiting keeps its poll's start and backoff, paused: a remount (a
+      // recycled row, a chat opened again) went on from a fresh deadline (perf audit
+      // 2026-12-20). A settled one is in the settled file; sign-out clears the rest.
+      if (subscribed.settled && map.get(attachmentId) === subscribed) map.delete(attachmentId);
     }
     watchNetwork();
   };

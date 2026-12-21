@@ -297,9 +297,27 @@ it("keeps a newly completed turn when the older read predates the send", async (
 
 it("keeps the unsaved tail when older pages arrive", async () => {
   const pending = { ...msg(999), id: "local-reply" };
-  const { hook } = await setup([...range(680, 998), pending]);
+  const { hook } = await setup([...range(700, 998), pending]);
   list.mockResolvedValueOnce({ messages: range(640, 679), has_more: true });
   await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
   expect(hook.result.current.messages.at(-1)).toBe(pending);
   expect(hook.result.current.paging.newerPage).toBeNull();
+});
+
+// Perf audit 2026-12-20: a row the server can't give back (an unsaved reply, a failed
+// picture, a reply streaming) stops the window trimming, so every older page grew the thread.
+it("reads no older page past the window while a row is unsettled, and reads once it settles", async () => {
+  const pending = { ...msg(999), id: "streamed-1" };
+  const { hook } = await setup([...range(680, 998), pending]);
+  expect(hook.result.current.messages).toHaveLength(320);
+  await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+  expect(list).not.toHaveBeenCalled();
+  expect(hook.result.current.paging.loadingOlder).toBe(false);
+  expect(hook.result.current.hasMoreOlder).toBe(true);
+
+  await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(999)]); });
+  list.mockResolvedValueOnce({ messages: range(640, 679), has_more: true });
+  await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+  expect(list).toHaveBeenCalledWith("token", "chat-1", { limit: 40, before: id(680) });
+  expect(hook.result.current.messages).toHaveLength(320);
 });

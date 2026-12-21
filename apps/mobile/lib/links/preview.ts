@@ -124,6 +124,11 @@ export function busyPreviewRetryAt(url: string): number | null {
   return entry?.state === "failed" && entry.busy ? entry.until : null;
 }
 
+/** Whether `url` was asked for already: its preview (or its refusal) is shared, not a new request. */
+export function linkPreviewAsked(url: string): boolean {
+  return cache.has(url);
+}
+
 /** Sign-out: the next account fetches its own previews. */
 export function clearLinkPreviewCache(): void {
   cache.clear();

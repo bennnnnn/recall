@@ -18,7 +18,7 @@ import { useLatestRef } from "@/lib/latestRef";
 import { isServerId } from "@/lib/serverId";
 import { sayUnlessOffline } from "@/lib/network/connectionLine";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
-import { boundedWindow, WINDOW_SIZE } from "@/features/chat/model/historyWindow";
+import { boundedWindow, isSettledThread, WINDOW_SIZE } from "@/features/chat/model/historyWindow";
 import { writeCachedChatMessages } from "@/features/chat/model/messageCache";
 import { mergeLocalAttachmentUris } from "@/features/chat/model/messageMerge";
 import type { EditThread } from "@/features/chat/model/threadEdit";
@@ -182,6 +182,9 @@ export function useChatPaging({
   const loadPage = useCallback(async (older: boolean) => {
     const anchor = older ? messages[0] : messages.at(-1);
     if (chatLoading || !(older ? hasMoreOlder : hasMoreNewer) || !anchor || !isServerId(anchor.id)) return;
+    // A row the server can't give back (a reply streaming or unsaved, a failed picture) keeps
+    // the window from trimming: no older page past it until the thread settles (perf audit).
+    if (older && messages.length >= WINDOW_SIZE && !isSettledThread(messages)) return;
     const read = begin();
     if (!read) return;
     const setLoading = older ? setLoadingOlder : setLoadingNewer;

@@ -4,7 +4,7 @@ import { Icon } from "@/ui/icons/Icon";
 import { useTranslation } from "react-i18next";
 
 import { useLinkPreviewAllowed } from "@/components/markdown/LinkPreviewTrust";
-import { busyPreviewRetryAt, fetchLinkPreview, LinkPreview } from "@/lib/links/preview";
+import { busyPreviewRetryAt, fetchLinkPreview, linkPreviewAsked, LinkPreview } from "@/lib/links/preview";
 import { openAllowedUrl } from "@/lib/links/schemePolicy";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
@@ -22,6 +22,11 @@ type Props = { url: string };
  * deadline. Bounded, since every request counts against the server's 20 a minute.
  */
 const BUSY_RETRIES = 2;
+/**
+ * A link not asked for yet is asked once its card has stayed this long: a card scrolled past
+ * joined the shared queue and was fetched later all the same (perf audit 2026-12-20).
+ */
+export const PREVIEW_SETTLE_MS = 300;
 
 export function LinkPreviewCard({ url }: Props) {
   const theme = useTheme();
@@ -60,7 +65,8 @@ export function LinkPreviewCard({ url }: Props) {
         },
       );
     };
-    load();
+    if (linkPreviewAsked(url)) load();
+    else retry = setTimeout(load, PREVIEW_SETTLE_MS);
     return () => {
       cancelled = true;
       clearTimeout(retry);
