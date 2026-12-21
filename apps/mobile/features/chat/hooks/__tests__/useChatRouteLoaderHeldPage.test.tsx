@@ -79,13 +79,13 @@ function Probe({ streaming, imageGenerating }: Turn) {
 beforeEach(async () => {
   jest.clearAllMocks();
   await clearAllCachedChatMessages();
-  jest.mocked(getCachedChat).mockReturnValue({ id: "chat-1", title: "T", pinned: false, archived: false, project_id: null });
+  jest.mocked(getCachedChat).mockReturnValue({ id: "chat-1", title: "T", pinned: false, archived: false } as never);
   jest.mocked(readCachedChatMessages).mockResolvedValue(null);
   jest.mocked(api.listMessages).mockResolvedValue({ messages: range(680, 999), has_more: true });
 });
 
-// Review of #3166, round 3: the route loader names the turns that hold an older page. A reply
-// streaming or a picture being made leaves its row unsettled until the turn ends.
+// Review of #3166: through the route loader, a reply streaming and a picture being made each
+// hold an older page at a full window: their rows are not the server's until the turn saves.
 it.each([
   ["a reply streaming", { streaming: true, imageGenerating: false }, "streaming"],
   ["a picture being made", { streaming: false, imageGenerating: true }, IMAGE_GEN_PENDING_ASSISTANT_ID],

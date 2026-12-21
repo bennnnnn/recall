@@ -8,6 +8,7 @@ import { MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLim
 import { ensureLocalAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
 import { buildPdfPreviewHtml } from "@/features/attachments/model/pdfPreviewHtml";
 import { darkTheme, lightTheme as mockLightTheme } from "@/lib/theme/colors";
+import { reportFailure } from "@/lib/sentry";
 import { readVendorLibraries } from "@/lib/vendorAssets";
 
 // One object, as the provider keeps it: a new getter per render re-runs every effect.
@@ -33,6 +34,7 @@ jest.mock("expo-file-system/legacy", () => ({
   getInfoAsync: jest.fn(),
   readAsStringAsync: jest.fn(async () => "QUJD"),
 }));
+jest.mock("@/lib/sentry", () => ({ ...jest.requireActual("@/lib/sentry"), reportFailure: jest.fn() }));
 const mockTheme = { current: mockLightTheme };
 jest.mock("@/lib/theme/colors", () => ({
   ...jest.requireActual("@/lib/theme/colors"),
@@ -306,4 +308,15 @@ it("goes on downloading through a theme change, and builds the page in the new c
   expect(buildPdfPreviewHtml).toHaveBeenCalledTimes(1);
   expect(buildPdfPreviewHtml).toHaveBeenLastCalledWith("QUJD", darkTheme, true, expect.anything());
   expect(mockWebViewMounts).toBe(1);
+});
+
+// Review of #3166: the page is built from the cached file in its own step; a file that can't
+// be read back says so, and is reported.
+it("says the preview failed, and reports it, when the cached file can't be read", async () => {
+  const unreadable = new Error("file gone");
+  jest.mocked(readAsStringAsync).mockRejectedValueOnce(unreadable);
+  const { findByText, queryByTestId } = await render(viewer(true));
+  await findByText("chat.pdf_preview_failed");
+  expect(queryByTestId("pdf-webview")).toBeNull();
+  expect(reportFailure).toHaveBeenCalledWith("pdf_preview", unreadable);
 });

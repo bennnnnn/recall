@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { act, renderHook } from "@testing-library/react-native";
 
-import { useChatPaging } from "@/features/chat/hooks/useChatPaging";
+import { HELD_PAGE_WAIT_MS, useChatPaging } from "@/features/chat/hooks/useChatPaging";
 import { api, type Message } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { writeCachedChatMessages } from "@/features/chat/model/messageCache";
@@ -17,19 +17,18 @@ const msg = (n: number): Message => ({ id: id(n), role: n % 2 ? "assistant" : "u
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => msg(from + i));
 const list = jest.mocked(api.listMessages);
 
-async function setup(initial: Message[] = range(960, 999), more = true, busy = false) {
+async function setup(initial: Message[] = range(960, 999), more = true) {
   const viewRef = { current: { version: 0 } };
   const activeChatRef = { current: "chat-1" as string | null };
   const banner = jest.fn();
   const hook = await renderHook(() => {
     const [messages, setMessages] = useState(initial);
     const [hasMoreOlder, setHasMoreOlder] = useState(more);
-    const [turnBusy, setTurnBusy] = useState(busy);
     const paging = useChatPaging({
-      token: "token", chatId: "chat-1", chatLoading: false, turnBusy, messages, editThread: setMessages, hasMoreOlder,
+      token: "token", chatId: "chat-1", chatLoading: false, messages, editThread: setMessages, hasMoreOlder,
       setHasMoreOlder, viewRef, activeChatRef, showActionBanner: banner, t: (key) => key,
     });
-    return { paging, messages, hasMoreOlder, setMessages, setTurnBusy };
+    return { paging, messages, hasMoreOlder, setMessages };
   });
   return { hook, viewRef, banner };
 }
@@ -305,48 +304,15 @@ it("keeps the unsaved tail when older pages arrive", async () => {
   expect(hook.result.current.paging.newerPage).toBeNull();
 });
 
-// Perf audit 2026-12-20: a row the server can't give back stops the window trimming, so each
-// older page read while it is in the thread grows the thread by 40 rows.
-it("holds an older page while the turn's reply streams, loading, and reads it once the reply settles", async () => {
-  const { hook } = await setup([...range(681, 999), { ...msg(1000), id: "streaming" }], true, true);
-  expect(hook.result.current.messages).toHaveLength(320);
-  await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
-  expect(list).not.toHaveBeenCalled();
-  // The tap is kept: the list shows its loading state, as for any page on its way.
-  expect(hook.result.current.paging.loadingOlder).toBe(true);
-
-  list.mockResolvedValueOnce({ messages: range(641, 680), has_more: true });
-  await act(async () => {
-    hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1000)]);
-    hook.result.current.setTurnBusy(false);
-  });
-  expect(list).toHaveBeenCalledTimes(1);
-  expect(list).toHaveBeenCalledWith("token", "chat-1", { limit: 40, before: id(681) });
-  expect(hook.result.current.messages).toHaveLength(320);
-  expect(hook.result.current.paging.loadingOlder).toBe(false);
-});
-
-// Review of #3166: a row that stays unsettled (a send that failed offline) must not leave
-// "Load earlier" a button that does nothing.
-it("pages on past a row that stays unsettled when no turn is running", async () => {
-  const failedSend = { ...msg(1000), id: "local-1-1", role: "user" as const };
-  const { hook } = await setup([...range(681, 999), failedSend]);
-  list.mockResolvedValueOnce({ messages: range(641, 680), has_more: true });
-  await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
-  expect(list).toHaveBeenCalledWith("token", "chat-1", { limit: 40, before: id(681) });
-  expect(hook.result.current.messages).toHaveLength(360);
-  expect(hook.result.current.messages.at(-1)).toBe(failedSend);
-  expect(hook.result.current.paging.loadingOlder).toBe(false);
-});
-
-// Review of #3166, round 3: the reply saved in one step trims the live end (322 → 320) in the
-// render the held page resumes in; read on the untrimmed rows, its page was dropped.
-describe("an older page held while a sent message's reply streams", () => {
+// Perf audit 2026-12-20, review of #3166: a row the server doesn't hold yet stops the window
+// trimming, so an older page read then grows the thread 40 rows, and one read just before the
+// row settles is trimmed away again. One rule: the page waits for the thread to settle.
+describe("an older page at a full window with a row the server doesn't hold yet", () => {
   const sent = { ...msg(1000), id: "local-1-1", role: "user" as const };
   const streaming = { ...msg(1001), id: "streaming" };
 
   async function heldAt322() {
-    const view = await setup([...range(680, 999), sent, streaming], true, true);
+    const view = await setup([...range(680, 999), sent, streaming]);
     expect(view.hook.result.current.messages).toHaveLength(322);
     await act(async () => { await view.hook.result.current.paging.loadOlderMessages(); });
     expect(list).not.toHaveBeenCalled();
@@ -354,18 +320,65 @@ describe("an older page held while a sent message's reply streams", () => {
     return view;
   }
 
-  it("is read on the trimmed window once the reply is saved, and lands", async () => {
-    const { hook } = await heldAt322();
-    list.mockResolvedValueOnce({ messages: range(642, 681), has_more: true });
-    await act(async () => {
-      hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1001)]);
-      hook.result.current.setTurnBusy(false);
-    });
+  /** The page the held tap reads once the thread is trimmed back to 682..1001. */
+  function landsOnTrimmed(hook: Awaited<ReturnType<typeof heldAt322>>["hook"]) {
     expect(list).toHaveBeenCalledTimes(1);
     expect(list).toHaveBeenCalledWith("token", "chat-1", { limit: 40, before: id(682) });
     expect(hook.result.current.messages[0].id).toBe(id(642));
     expect(hook.result.current.messages).toHaveLength(320);
     expect(hook.result.current.paging.loadingOlder).toBe(false);
+  }
+
+  it("waits while the reply streams, and is read on the trimmed window once it is saved", async () => {
+    const { hook } = await heldAt322();
+    await act(async () => {
+      hook.result.current.setMessages((prev) => [...prev.slice(0, -1), { ...streaming, content: "more" }]);
+    });
+    expect(list).not.toHaveBeenCalled();
+    list.mockResolvedValueOnce({ messages: range(642, 681), has_more: true });
+    await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1001)]); });
+    landsOnTrimmed(hook);
+  });
+
+  it("waits through a Stop for the reply's late save, then lands and stays", async () => {
+    const { hook } = await heldAt322();
+    // Stop: the turn is over, the partial reply is kept until the server's `done`.
+    await act(async () => {
+      hook.result.current.setMessages((prev) => [...prev.slice(0, -1), { ...streaming, id: "streamed-1" }]);
+    });
+    expect(list).not.toHaveBeenCalled();
+    expect(hook.result.current.paging.loadingOlder).toBe(true);
+    list.mockResolvedValueOnce({ messages: range(642, 681), has_more: true });
+    await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1001)]); });
+    landsOnTrimmed(hook);
+    // Nothing trims it away again.
+    await act(async () => { hook.result.current.setMessages((prev) => [...prev]); });
+    expect(hook.result.current.messages[0].id).toBe(id(642));
+  });
+
+  it("is read anyway when the rows stay unsettled past the wait, and the next tap goes at once", async () => {
+    jest.useFakeTimers();
+    try {
+      const failedSend = { ...msg(1000), id: "local-1-1", role: "user" as const };
+      const { hook } = await setup([...range(681, 999), failedSend]);
+      await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+      expect(list).not.toHaveBeenCalled();
+      expect(hook.result.current.paging.loadingOlder).toBe(true);
+
+      list.mockResolvedValueOnce({ messages: range(641, 680), has_more: true });
+      await act(async () => { await jest.advanceTimersByTimeAsync(HELD_PAGE_WAIT_MS); });
+      expect(list).toHaveBeenCalledWith("token", "chat-1", { limit: 40, before: id(681) });
+      expect(hook.result.current.messages).toHaveLength(360);
+      expect(hook.result.current.messages.at(-1)).toBe(failedSend);
+      expect(hook.result.current.paging.loadingOlder).toBe(false);
+
+      list.mockResolvedValueOnce({ messages: range(601, 640), has_more: true });
+      await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+      expect(list).toHaveBeenCalledTimes(2);
+      expect(hook.result.current.messages).toHaveLength(400);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("is dropped by a window opened around a hit", async () => {
@@ -373,7 +386,6 @@ describe("an older page held while a sent message's reply streams", () => {
     list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
     await act(async () => { await hook.result.current.paging.openAround(id(100)); });
     expect(hook.result.current.paging.loadingOlder).toBe(false);
-    await act(async () => { hook.result.current.setTurnBusy(false); });
     expect(list).toHaveBeenCalledTimes(1);
   });
 
@@ -381,7 +393,7 @@ describe("an older page held while a sent message's reply streams", () => {
     const { hook } = await heldAt322();
     await act(async () => { hook.result.current.paging.resetPaging(); });
     expect(hook.result.current.paging.loadingOlder).toBe(false);
-    await act(async () => { hook.result.current.setTurnBusy(false); });
+    await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1001)]); });
     expect(list).not.toHaveBeenCalled();
   });
 });
