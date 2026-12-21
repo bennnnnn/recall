@@ -6,6 +6,7 @@ import {
   forgetInlineWebView,
   isInlineWebViewResident,
   MAX_RESIDENT_INLINE_WEBVIEWS,
+  releaseAwayInlineWebViews,
   resetInlineWebViewsForTest,
   setInlineWebViewNear,
   subscribeInlineWebViews,
@@ -30,6 +31,25 @@ describe("webViewResidency", () => {
 
     setInlineWebViewNear("e", true);
     expect(resident("a", "b", "c", "d", "e")).toEqual(["c", "d", "e"]);
+  });
+
+  it("lets every block away from the screen go on a memory warning, and loads one again when it comes back", () => {
+    for (const id of ["a", "b", "c"]) setInlineWebViewNear(id, true);
+    for (const id of ["a", "b"]) setInlineWebViewNear(id, false);
+    expect(resident("a", "b", "c")).toEqual(["a", "b", "c"]);
+    const heard = jest.fn();
+    subscribeInlineWebViews(heard);
+    releaseAwayInlineWebViews();
+    expect(resident("a", "b", "c")).toEqual(["c"]);
+    expect(heard).toHaveBeenCalledTimes(1);
+    // A later move keeps them gone until they come near again.
+    setInlineWebViewNear("d", false);
+    expect(resident("a", "b", "c", "d")).toEqual(["c"]);
+    setInlineWebViewNear("a", true);
+    expect(resident("a", "b", "c")).toEqual(["a", "c"]);
+    // Nothing away to let go: no one is told.
+    releaseAwayInlineWebViews();
+    expect(heard).toHaveBeenCalledTimes(2);
   });
 
   it("never takes a WebView from a block near the screen, however many there are", () => {

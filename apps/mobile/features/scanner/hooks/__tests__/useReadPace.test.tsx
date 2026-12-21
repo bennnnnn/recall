@@ -5,6 +5,7 @@ import {
   EMPTY_READ_INTERVAL_MS,
   EMPTY_SLOWDOWN_AFTER_MS,
   LIVE_READ_INTERVAL_MS,
+  LOW_POWER_READ_INTERVAL_MS,
   STEADY_READ_INTERVAL_MS,
   STEADY_SLOWDOWN_AFTER_MS,
 } from "@/features/scanner/model/frameThrottle";
@@ -17,6 +18,9 @@ jest.mock("react-native-worklets", () => ({
   },
 }));
 
+let mockLowPower = false;
+jest.mock("@/lib/power/lowPower", () => ({ isLowPower: () => mockLowPower }));
+
 type Props = { readEpoch: number; active: boolean };
 
 async function setup() {
@@ -28,6 +32,7 @@ async function setup() {
 let clock = 10_000;
 beforeEach(() => {
   clock = 10_000;
+  mockLowPower = false;
   jest.spyOn(Date, "now").mockImplementation(() => clock);
 });
 afterEach(() => jest.restoreAllMocks());
@@ -35,6 +40,22 @@ afterEach(() => jest.restoreAllMocks());
 const later = (ms: number) => { clock += ms; };
 
 describe("useReadPace", () => {
+  it("reads at the slow pace while the phone saves power, from the start and as text changes", async () => {
+    mockLowPower = true;
+    const hook = await setup();
+    const { readInterval, notePace } = hook.result.current;
+    expect(readInterval.getDirty()).toBe(LOW_POWER_READ_INTERVAL_MS);
+    await act(() => notePace(true, false));
+    expect(readInterval.getDirty()).toBe(LOW_POWER_READ_INTERVAL_MS);
+    // Power to spare again: the next read is back at full pace, and so is a fresh start.
+    mockLowPower = false;
+    await act(() => notePace(true, false));
+    expect(readInterval.getDirty()).toBe(LIVE_READ_INTERVAL_MS);
+    mockLowPower = true;
+    await act(() => hook.rerender({ readEpoch: 1, active: true }));
+    expect(readInterval.getDirty()).toBe(LOW_POWER_READ_INTERVAL_MS);
+  });
+
   it("reads at full pace, slows once the reading holds still, and is back at full pace when it changes", async () => {
     const hook = await setup();
     const { readInterval, notePace } = hook.result.current;
