@@ -50,17 +50,16 @@ Contracts waiting for a later release: none. The `embedding_json` columns,
 
 Migration `0153` splits one push switch into two: `users.push_answers_enabled` (new)
 beside `users.push_engagement_enabled` (now suggestions only; clients call it
-`push_suggestions_enabled`). It copies existing opt-outs once, and the API keeps no
-combined switch, since none shipped before it (2026-12-20). An image from before it
-differs both ways: its API writes only `push_engagement_enabled` (a combined switch
-turned off leaves `push_answers_enabled` on), and its worker sends answer-ready pushes by
-`push_engagement_enabled` (a user with answers off and suggestions on still gets them).
-Rolling back past it is safe for the schema; to carry choices made on the old image
-forward again, re-run its copy:
-`UPDATE users SET push_answers_enabled = false WHERE NOT push_engagement_enabled`.
-That also turns answers off for anyone who chose "answers on, suggestions off" on the new
-image before the rollback: limit it to rows the old image wrote (`updated_at` after the
-rollback) when that matters.
+`push_suggestions_enabled`). It copies existing opt-outs once, and neither the API nor the
+app keeps a combined switch, since none shipped before it (2026-12-20). Rolling back past it
+is safe for the schema, but the image from before it differs both ways:
+
+- **Settings:** the current app sends only the two split fields, which that image's API
+  ignores. It shows both switches on, and a tap saves nothing and says nothing: on the
+  rolled-back image the current app cannot change these two switches. No client writes the
+  old combined field, so rolling forward again needs no copy.
+- **Pushes:** that image's worker sends answer-ready pushes by `push_engagement_enabled`, so
+  a user with answers off and suggestions on still gets them until it rolls forward.
 
 `app/tests/architecture/test_migration_safety.py` fails on a migration after
 `0111` whose `upgrade()` drops, renames or retypes without that comment, and on

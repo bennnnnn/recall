@@ -17,6 +17,7 @@ import {
 
 import { useRichBlockPlace } from "@/components/rich/useRichBlockPlace";
 import { useAssistantMessageId } from "@/components/rich/messageScope";
+import { isServerId } from "@/lib/serverId";
 import {
   lapsLeftAfterHold,
   playbackStart,
@@ -32,9 +33,6 @@ import { Motion, useReduceMotionSetting } from "@/lib/theme/motion";
  * mounted, seen or not: under Settings, or scrolled just out of view.
  */
 export const LOOP_LAPS = 3;
-
-/** The id a reply streams under, before it is saved. */
-const STREAMING_ID = "streaming";
 
 type Options = {
   /** One pass, start to end, in ms. */
@@ -104,10 +102,11 @@ export function usePlayback(options: Options): Playback {
   const place = useRichBlockPlace();
   const repeat = loop && reduceMotion === false;
   // Played through is this reply's figure: a regenerated reply, or the same scene in a new
-  // chat, plays. Only a saved reply's figure is remembered: one still streaming has no id of
-  // its own yet, and one outside a reply (a shared chat's page) none at all.
+  // chat, plays. Only a saved reply's figure is remembered, under the id the server gave it:
+  // one still streaming, a stopped reply kept as `streamed-…` or live talk's growing row has an
+  // id about to change, and one outside a reply (a shared chat's page) none at all.
   const messageId = useAssistantMessageId();
-  const memoryKey = messageId && messageId !== STREAMING_ID ? `${messageId}\u0000${resetKey}` : null;
+  const memoryKey = isServerId(messageId) ? `${messageId}\u0000${resetKey}` : null;
   const memoryKeyRef = useRef(memoryKey);
   useEffect(() => {
     memoryKeyRef.current = memoryKey;

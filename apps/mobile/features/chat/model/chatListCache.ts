@@ -13,6 +13,7 @@ import {
   keepLoadedPages,
   regroupChatsByRecency,
   sameChatRows,
+  type PageTrim,
 } from "@/features/chat/model/listSections";
 import {
   SessionResourceCache,
@@ -283,12 +284,13 @@ export function chatListRowsRemoved(): boolean {
 }
 
 /**
- * Read the list's first page. The pages this session read below it stay; with `trimPages` (the
- * drawer closed, so no one is scrolling them) only up to `LOADED_DATED_CHATS_MAX`.
+ * Read the list's first page. The pages this session read below it stay; with `trimPages` only
+ * up to `LOADED_DATED_CHATS_MAX`, and only as it answers when the read lands (the drawer may
+ * have opened meanwhile): null keeps every page.
  */
 export async function fetchChatList(
   token: string,
-  opts?: { force?: boolean; report?: FailureReporter; trimPages?: boolean },
+  opts?: { force?: boolean; report?: FailureReporter; trimPages?: () => PageTrim | null },
 ): Promise<ResourceResult<ChatList>> {
   const result = await resource.fetch(LIST, token, async () => {
     // This account's session state: a read that lands after a switch edits nothing of the next one's.
@@ -302,7 +304,8 @@ export async function fetchChatList(
     const shown = resource.fetchedAt(LIST) === undefined ? undefined : resource.get(LIST);
     if (!shown) return fresh;
     const kept = keepLoadedPages(shown, fresh);
-    return opts?.trimPages ? keepPagesWithin(kept, state) : kept;
+    const trim = opts?.trimPages?.() ?? null;
+    return trim ? keepPagesWithin(kept, state, trim.keepThrough) : kept;
   }, opts);
   if (!result.error) ownerOf(token);
   return result;
@@ -312,10 +315,10 @@ export async function fetchChatList(
  * ``list`` within the session's bound (the oldest pages read past it go, read again on
  * scrolling down), and the page starts it no longer holds forgotten.
  */
-function keepPagesWithin(list: ChatList, state: ListSession): ChatList {
+function keepPagesWithin(list: ChatList, state: ListSession, keepThrough: string | null): ChatList {
   const starts = state.pageStarts;
   if (!starts?.size) return list;
-  const capped = capLoadedPages(list, starts);
+  const capped = capLoadedPages(list, starts, undefined, keepThrough);
   const held = new Set(allChatsFromGroups(capped).map((chat) => chat.id));
   for (const id of starts.keys()) if (!held.has(id)) starts.delete(id);
   return capped;

@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { RefreshControl } from "react-native";
-import { FlashList } from "@shopify/flash-list";
+import { FlashList, type ViewToken } from "@shopify/flash-list";
 import { useTranslation } from "react-i18next";
 
 import { StateView } from "@/ui/feedback/StateView";
@@ -19,9 +19,10 @@ import {
   type ChatListSectionKey,
 } from "@/features/chat/model/listSections";
 import { isChatTitleGenerating } from "@/features/chat/drawer/drawer";
-import type { DrawerChatListItem } from "@/features/chat/drawer/drawerListItems";
+import { drawerListView, type DrawerChatListItem, type DrawerListView } from "@/features/chat/drawer/drawerListItems";
 import type { DrawerPaging } from "@/features/chat/drawer/useDrawerPaging";
 import { Chat, ChatList } from "@/lib/api";
+import { useLatestRef } from "@/lib/latestRef";
 import { useTheme } from "@/lib/theme/colors";
 
 type Props = {
@@ -47,7 +48,17 @@ type Props = {
   /** Read more archived chats; omitted when the archived section holds them all. */
   onLoadMoreArchived?: () => void;
   archivedPaging?: DrawerPaging;
+  /** Where the list is scrolled to, as it moves: a re-read never cuts the rows on screen. */
+  onListView?: (view: DrawerListView) => void;
 };
+
+/** The list's viewability callback, which FlashList reads once: it says where the list is. */
+function useListViewReport(onListView: ((view: DrawerListView) => void) | undefined) {
+  const listViewRef = useLatestRef(onListView);
+  return useCallback(({ viewableItems }: { viewableItems: ViewToken<DrawerChatListItem>[] }) => {
+    listViewRef.current?.(drawerListView(viewableItems.map((token) => token.item)));
+  }, [listViewRef]);
+}
 
 export function DrawerChatFlashList({
   groups,
@@ -69,6 +80,7 @@ export function DrawerChatFlashList({
   olderPaging = "idle",
   onLoadMoreArchived,
   archivedPaging = "idle",
+  onListView,
 }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -95,7 +107,7 @@ export function DrawerChatFlashList({
         first: !items.some((item) => item.type === "sectionHeader"),
       });
       for (const chat of section.chats) {
-        items.push({ type: "row", key: chat.id, chat });
+        items.push({ type: "row", key: chat.id, chat, section: section.key });
       }
       if (section.key === ARCHIVED_CHAT_SECTION && onLoadMoreArchived) {
         items.push({ type: "archivedMore", key: "archived-more" });
@@ -158,10 +170,7 @@ export function DrawerChatFlashList({
     ) : null;
 
   const contentContainerStyle = useMemo(
-    () => ({
-      paddingTop: contentPaddingTop,
-      paddingBottom: contentPaddingBottom,
-    }),
+    () => ({ paddingTop: contentPaddingTop, paddingBottom: contentPaddingBottom }),
     [contentPaddingTop, contentPaddingBottom],
   );
 
@@ -177,14 +186,13 @@ export function DrawerChatFlashList({
     [refreshing, onRefresh, theme.primary],
   );
 
+  const onViewable = useListViewReport(onListView);
   return (
     <FlashList
       style={s.list}
       data={chatItems}
       renderItem={renderChatItem}
-      keyExtractor={(item) =>
-        item.type === "sectionHeader" ? `section-${item.key}` : item.key
-      }
+      keyExtractor={(item) => (item.type === "sectionHeader" ? `section-${item.key}` : item.key)}
       getItemType={(item) => item.type}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={contentContainerStyle}
@@ -193,6 +201,7 @@ export function DrawerChatFlashList({
       ListEmptyComponent={listEmpty}
       refreshControl={refreshControl}
       onEndReached={onLoadOlderChats}
+      onViewableItemsChanged={onViewable}
       onEndReachedThreshold={0.5}
     />
   );

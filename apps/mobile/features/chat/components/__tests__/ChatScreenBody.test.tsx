@@ -268,10 +268,6 @@ describe("ChatScreenBody", () => {
     );
   });
 
-  const quotaOutLabel = "You've used up your free messages for today. Upgrade for more, or come back after midnight.";
-
-  // The owner, 2026-12-14: the day's messages used up are said in the chat, where the next
-  // reply would appear, with Upgrade on Free; never a banner over the chat.
   // Review of #3165: the list keeps its resting pad, but a block behind the keyboard is unseen.
   it("gives the list the resting pad to lay out by and the live pad to see by", async () => {
     const layout = { ...baseProps.layout, listBottomPad: 380 };
@@ -279,6 +275,10 @@ describe("ChatScreenBody", () => {
     expect(mockChatMessageList.mock.lastCall?.[0]).toMatchObject({ listBottomPad: 104, seenBottomPad: 380 });
   });
 
+  const quotaOutLabel = "You've used up your free messages for today. Upgrade for more, or come back after midnight.";
+
+  // The owner, 2026-12-14: the day's messages used up are said in the chat, where the next
+  // reply would appear, with Upgrade on Free; never a banner over the chat.
   it("says the day's messages are used up under the thread, with Upgrade", async () => {
     const onQuotaUpgrade = jest.fn();
     const out = { ...baseProps.chrome, quotaOut: true, quotaOutLabel, onQuotaUpgrade };

@@ -15,8 +15,9 @@ jest.mock("@/components/rich/useRichBlockPlace", () => ({
   useRichBlockPlace: () => ({ ref: { current: null }, measured: true, near: true, onScreen: mockPlace.onScreen }),
 }));
 
-// The reply the figure is drawn in.
-const mockReply = { id: "reply-1" as string | null };
+// The reply the figure is drawn in: saved replies have the server's ids.
+const SAVED = "1d2e3f40-0000-4000-8000-000000000001";
+const mockReply = { id: SAVED as string | null };
 jest.mock("@/components/rich/messageScope", () => ({
   useAssistantMessageId: () => mockReply.id,
 }));
@@ -63,7 +64,7 @@ const BASE: Options = {
 beforeEach(() => {
   mockSetting.mockReturnValue(false);
   mockPlace.onScreen = true;
-  mockReply.id = "reply-1";
+  mockReply.id = SAVED;
   clearPlayedFigures();
   jest.mocked(cancelAnimation).mockClear();
   jest.mocked(withRepeat).mockClear();
@@ -278,7 +279,7 @@ describe("usePlayback", () => {
     await act(() => onDone?.(true));
     await first.unmount();
 
-    mockReply.id = "reply-2";
+    mockReply.id = "1d2e3f40-0000-4000-8000-000000000002";
     const other = await renderHook(() => usePlayback(BASE));
     expect(other.result.current.isPlaying).toBe(true);
   });
@@ -294,6 +295,21 @@ describe("usePlayback", () => {
     const next = await renderHook(() => usePlayback(BASE));
     expect(next.result.current.isPlaying).toBe(true);
   });
+
+  // Review of #3169: a stopped reply kept as `streamed-…`, and live talk's growing row, have
+  // ids about to change; remembered, each took a slot of the kept figures for nothing.
+  it.each(["streamed-1766300000000", "local-live-assistant-turn-1"])(
+    "does not remember a figure in a reply not saved yet (%s)",
+    async (id) => {
+      mockReply.id = id;
+      const first = await renderHook(() => usePlayback(BASE));
+      const [, , onDone] = jest.mocked(withTiming).mock.calls.at(-1)!;
+      await act(() => onDone?.(true));
+      await first.unmount();
+      const next = await renderHook(() => usePlayback(BASE));
+      expect(next.result.current.isPlaying).toBe(true);
+    },
+  );
 
   // Review of #3165: a shared chat's page draws its figures outside any reply, so with no
   // viewport each played through at mount, seen or not, and the next shared chat showed the
