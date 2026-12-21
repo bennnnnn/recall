@@ -25,7 +25,7 @@ describe("useMathKeyboardInsert", () => {
   it("normalizes an explicit math-bar paste", async () => {
     const { result } = await renderHook(() => useHarness());
     await act(async () => {
-      await result.current.math.pasteText("2 × 3");
+      await result.current.math.pasteText("2 × 3", result.current.math.pastedDraft("2 × 3"));
     });
     expect(result.current.input).toBe("$2 \\times 3$");
   });
@@ -99,7 +99,7 @@ describe("useMathKeyboardInsert", () => {
       } as Parameters<typeof result.current.math.onSelectionChange>[0]);
     });
     await act(async () => {
-      await result.current.math.pasteText("2 × 3");
+      await result.current.math.pasteText("2 × 3", result.current.math.pastedDraft("2 × 3"));
     });
     expect(result.current.input).toBe("$2 \\times 3$");
   });

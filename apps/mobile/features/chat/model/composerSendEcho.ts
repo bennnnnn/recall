@@ -18,6 +18,13 @@ function words(text: string): string[] {
   return normalized ? normalized.split(/\s+/) : [];
 }
 
+/**
+ * Longer than any word a keyboard corrects: autocorrect offers dictionary words (the longest
+ * in common use run under 30 letters), never a rewrite of a pasted run of characters. Past it
+ * no edit distance is counted, so the check stays a few hundred steps whatever was sent.
+ */
+const MAX_CORRECTED_WORD = 32;
+
 /** Edits between two words (insert, delete, replace), or more than ``cap`` once past it. */
 function editsBetween(a: string, b: string, cap: number): number {
   if (Math.abs(a.length - b.length) > cap) return cap + 1;
@@ -32,8 +39,13 @@ function editsBetween(a: string, b: string, cap: number): number {
   return row[b.length];
 }
 
-/** ``fixed`` reads as autocorrect's fix of ``typed`` ("teh" → "the", "thanx" → "thanks"). */
+/**
+ * ``fixed`` reads as autocorrect's fix of ``typed`` ("teh" → "the", "thanx" → "thanks"). The
+ * start of the sent word is no fix of it: that is the user typing it again ("h" after "hey").
+ */
 function correctionOf(typed: string, fixed: string): boolean {
+  if (typed.length > MAX_CORRECTED_WORD || fixed.length > MAX_CORRECTED_WORD) return false;
+  if (typed.startsWith(fixed)) return false;
   const cap = Math.max(2, Math.ceil(typed.length / 3));
   return typed[0] === fixed[0] && editsBetween(typed, fixed, cap) <= cap;
 }

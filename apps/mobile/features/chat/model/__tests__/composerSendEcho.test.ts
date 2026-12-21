@@ -57,6 +57,24 @@ describe("isSendEcho", () => {
     expect(isSendEcho(SENT, text, SENT.at + 200)).toBe(false);
   });
 
+  // Review of #3160: after a one-word send, its first letter typed again read as a fix.
+  it.each([
+    ["hey", "h"],
+    ["ok", "o"],
+    ["yes", "ye"],
+    ["thx teh", "thx t"],
+  ])("keeps the start of a sent word typed again (%p, then %p)", (sent, text) => {
+    expect(isSendEcho({ text: sent, at: 0 }, text, 100)).toBe(false);
+  });
+
+  // Review of #3160: the edit distance ran on whole tokens; a 32,000-letter one took over a
+  // minute on the JS thread. A word past any a keyboard corrects is never measured.
+  it("never measures a token longer than a corrected word", () => {
+    const sent = `${"a".repeat(31_997)}b`;
+    const echo = `${"a".repeat(31_997)}c`;
+    expect(isSendEcho({ text: sent, at: 0 }, echo, 100)).toBe(false);
+  });
+
   it("keeps everything when nothing was cleared", () => {
     expect(isSendEcho(null, "I'm in Indianapolis", 0)).toBe(false);
   });

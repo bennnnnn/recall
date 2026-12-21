@@ -29,7 +29,7 @@ type Options = {
    */
   field: {
     onChangeText: (next: string) => void;
-    pasteText: (text: string, made?: PastedDraft) => unknown;
+    pasteText: (text: string, made: PastedDraft) => unknown;
     /** The draft `pasteText` would make of `text` (the selection replaced, the paste
      * normalized), handed back to `pasteText` so it is made once. */
     pastedDraft: (text: string) => PastedDraft;
