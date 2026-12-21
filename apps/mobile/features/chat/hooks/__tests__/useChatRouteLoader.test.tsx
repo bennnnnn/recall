@@ -480,6 +480,19 @@ describe("chat history navigation races", () => {
     expect(routeState.newerPage).toBeNull();
   });
 
+  it("clears the previous thread while a Library destination is still loading", async () => {
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    expect(visibleMessages).toEqual([current]);
+    const page = deferred<{ messages: Message[]; has_more: boolean }>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(page.promise);
+    await view.rerender(<RouteProbe routeId="chat-b" highlight={uuid(60)} />);
+    expect(visibleMessages).toEqual([]);
+    expect(routeState.chatTitle).not.toBe("chat-a");
+    expect(routeState.historyPending).toBe(true);
+    await act(async () => page.resolve({ messages: [message(uuid(60), "Library")], has_more: false }));
+    expect(visibleMessages.map((row) => row.content)).toEqual(["Library"]);
+  });
+
   it("opens directly around a Library hit with newer history below it", async () => {
     (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: [current], has_more: true, has_more_after: true });
     await render(<RouteProbe routeId="chat-a" highlight={current.id} />);

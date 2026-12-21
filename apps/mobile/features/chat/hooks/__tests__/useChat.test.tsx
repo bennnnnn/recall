@@ -2282,12 +2282,35 @@ describe("useChat while the opened chat's page is read", () => {
     expect(stash).toHaveBeenCalledWith("new", "question");
   });
 
+  it.each(["retry", "offline"])("holds a %s send even on a painted page", async (kind) => {
+    await render(<Probe chatId="a" />);
+    const socket = await openSocket();
+    if (kind === "retry") {
+      await act(async () => {
+        await current.sendMessage("question");
+        socket.emit({ type: "error", code: "busy", message: "Busy" });
+      });
+      expect(current.rejectedSend?.content).toBe("question");
+      socket.send.mockClear();
+    }
+    const read = beginOpenedPageRead("a");
+    read.painted();
+    let sending!: Promise<boolean>;
+    await act(async () => {
+      sending = kind === "retry" ? current.retryRejectedSend() : current.sendMessage("question", { offlineId: "offline" });
+    });
+    expect(sentTypes(socket)).not.toContain("message");
+    await act(async () => { read.release(); await sending; });
+    expect(sentTypes(socket)).toContain("message");
+  });
+
   it("holds a regeneration until the page is in", async () => {
     await render(<Probe chatId="a" />);
     const socket = await openSocket();
     await sendAndStream(socket);
     await act(async () => { socket.emit({ type: "done", message_id: "saved", final_content: "original" }); });
     const read = beginOpenedPageRead("a");
+    read.painted();
     let regenerating!: Promise<void>;
     await act(async () => { current.beginRegenerateUi(); regenerating = current.regenerateResponse(); });
     expect(sentTypes(socket)).not.toContain("regenerate");
@@ -2352,6 +2375,7 @@ describe("useChat while the opened chat's page is read", () => {
     await sendAndStream(socket);
     await act(async () => { socket.emit({ type: "done", message_id: "saved", final_content: "original" }); });
     const read = beginOpenedPageRead("a");
+    read.painted();
     let regenerating!: Promise<void>;
     await act(async () => { current.beginRegenerateUi(); regenerating = current.regenerateResponse(); });
     let over = false;

@@ -14,7 +14,7 @@ type Props = {
   failed: boolean;
   onRetry: () => void;
   /** Leaves the account the launch could not restore, as Settings' Sign out does. */
-  onSignOut: () => Promise<void>;
+  onSignOut?: () => Promise<void>;
 };
 
 /**
@@ -54,7 +54,7 @@ export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
       confirmLabel: t("settings.sign_out"),
       destructive: true,
     });
-    if (!confirmed || !mounted.current) return;
+    if (!confirmed || !mounted.current || !onSignOut) return;
     await onSignOut().catch(() => {
       console.warn("[auth] could not clear saved credentials");
     });
@@ -64,7 +64,7 @@ export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
       {failed || slow ? <>
         <Text accessibilityRole="alert" style={styles.message}>{failed ? t("login.error_generic") : t("login.slow_restore")}</Text>
         <Button title={t("common.retry")} onPress={onRetry} />
-        <Button title={t("settings.sign_out")} variant="ghost" onPress={() => void signOut()} />
+        {onSignOut && <Button title={t("settings.sign_out")} variant="ghost" onPress={() => void signOut()} />}
       </> : <ActivityIndicator size="large" color={theme.primary} />}
     </View>
   );

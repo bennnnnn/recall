@@ -191,7 +191,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     return endSession(userId, accessToken);
   }, [endSession]);
 
-  const { hydrationAttempt, retryStartup } = useAuthRestore({
+  const { hydrationAttempt, retryStartup, sessionRead } = useAuthRestore({
     isCurrent, mountedRef, launchSessionRef, revisionRef: updateUserGenRef,
     setOnboarded: setOnboardedState, setCurrentToken, setCurrentUser, setLoading, setStartupFailed,
     endSession, markRead,
@@ -335,7 +335,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
           <AuthContext.Provider value={value}>
             <ProfileRereadContext.Provider value={rereadProfile}>
               {loading || startupFailed
-                ? <AuthLoadingShell key={hydrationAttempt} failed={startupFailed} onRetry={retryStartup} onSignOut={signOutFromLaunch} />
+                ? <AuthLoadingShell key={hydrationAttempt} failed={startupFailed} onRetry={retryStartup} onSignOut={sessionRead || startupFailed ? signOutFromLaunch : undefined} />
                 : children}
             </ProfileRereadContext.Provider>
           </AuthContext.Provider>

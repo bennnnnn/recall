@@ -8,6 +8,8 @@ const mockLast = jest.fn().mockReturnValue(null);
 const mockClear = jest.fn();
 let mockToken: string | null = "token";
 let mockReady = true;
+let mockPath = "/";
+let mockConsent: string | null = "granted";
 const mockAddNotificationResponseReceivedListener = jest
   .fn()
   .mockReturnValue({ remove: jest.fn() });
@@ -24,11 +26,11 @@ jest.mock("expo-notifications", () => ({
 }));
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
-  usePathname: () => "/",
+  usePathname: () => mockPath,
   useRootNavigationState: () => mockReady ? { key: "root" } : undefined,
 }));
 jest.mock("@/contexts/AuthContext", () => ({
-  useAuthOptional: () => ({ token: mockToken, user: mockToken ? { id: mockToken } : null, loading: false }),
+  useAuthOptional: () => ({ token: mockToken, user: mockToken ? { id: mockToken, ai_data_consent_at: mockConsent } : null, loading: false }),
 }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({
   configurePushNotificationHandler: jest.fn(),
@@ -44,6 +46,8 @@ describe("PushNotificationBootstrap", () => {
     mockLast.mockReset().mockReturnValue(null);
     mockClear.mockClear();
     mockReady = true;
+    mockPath = "/";
+    mockConsent = "granted";
     mockToken = "token";
     mockAddNotificationResponseReceivedListener.mockClear();
     mockAddNotificationReceivedListener.mockClear();
@@ -60,8 +64,8 @@ describe("PushNotificationBootstrap", () => {
     expect(handlePushNotificationResponse).not.toHaveBeenCalled();
   });
 
-  const tap = (identifier: string) => ({
-    notification: { request: { identifier, content: { data: { type: "todo_due", todo_id: identifier } } } },
+  const tap = (identifier: string, date = 1) => ({
+    notification: { date, request: { identifier, content: { data: { type: "todo_due", todo_id: identifier } } } },
   });
 
   it("consumes one tap delivered at launch and through the live listener", async () => {
@@ -70,6 +74,27 @@ describe("PushNotificationBootstrap", () => {
     await act(async () => mockAddNotificationResponseReceivedListener.mock.calls[0][0](tap("a")));
     expect(handlePushNotificationResponse).toHaveBeenCalledTimes(1);
     expect(mockClear).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a rescheduled reminder with the same request ID and a new delivery date", async () => {
+    mockLast.mockReturnValue(tap("a"));
+    await render(<PushNotificationBootstrap />);
+    const listener = mockAddNotificationResponseReceivedListener.mock.calls[0][0];
+    await act(async () => { listener(tap("a", 2)); listener(tap("a", 2)); });
+    expect(handlePushNotificationResponse).toHaveBeenCalledTimes(2);
+    expect(mockClear).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["/login", "/onboarding", "/consent", "/"])("holds a protected tap on %s until ready", async (path) => {
+    mockLast.mockReturnValue(tap("a"));
+    mockPath = path;
+    if (path === "/") mockConsent = null;
+    const screen = await render(<PushNotificationBootstrap />);
+    expect(handlePushNotificationResponse).not.toHaveBeenCalled();
+    mockConsent = "granted";
+    mockPath = "/";
+    await screen.rerender(<PushNotificationBootstrap />);
+    expect(handlePushNotificationResponse).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the newest tap through sign-in and navigator readiness", async () => {

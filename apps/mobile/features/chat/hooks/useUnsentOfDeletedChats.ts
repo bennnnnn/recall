@@ -2,7 +2,8 @@ import { useEffect, type RefObject } from "react";
 
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import type { ChatTurnEvent, ChatTurnState } from "@/features/chat/model/chatTurnCore";
-import type { RejectedSend } from "@/features/chat/model/sendLogic";
+import { serverTookSend } from "@/features/chat/model/chatTurnState";
+import type { PendingSend } from "@/features/chat/model/sendLogic";
 import { giveBackToNewChat } from "@/features/chat/model/openedPage";
 import { onAppEvent } from "@/lib/appEvents";
 import { useLatestRef } from "@/lib/latestRef";
@@ -18,7 +19,15 @@ import { useLatestRef } from "@/lib/latestRef";
 export function useUnsentOfDeletedChats(turn: RefObject<ChatTurnState>, step: (event: ChatTurnEvent) => void): void {
   const composer = useLatestRef(useComposerDraftApiOptional());
   useEffect(() => onAppEvent("chatsDeleted", ({ chatIds }) => {
-    const unsent: RejectedSend[] = [];
+    const unsent: PendingSend[] = [];
+    // An early send can leave the page waiter before a 404 arrives. Use the live
+    // turn here, before the forced Stop, so a start frame or token counts.
+    const state = turn.current;
+    const pending = state.pending;
+    if (state.chatId && (chatIds === "all" || chatIds.includes(state.chatId)) &&
+      pending?.dispatched && !pending.takenBack && !serverTookSend(state, pending)) {
+      unsent.push(pending);
+    }
     for (const chatId of chatIds === "all" ? [...turn.current.rejected.keys()] : chatIds) {
       const turns = turn.current.rejected.get(chatId);
       if (!turns?.length) continue;

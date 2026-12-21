@@ -66,8 +66,10 @@ export function useWelcomePlans({ user, busy, blocked = false, outOfCredit, usag
       const allowed = () => live && attempt === revision.current && !unavailable.current &&
         !navigation.pending() && AppState.currentState === "active";
       if (!allowed()) return;
-      void takePlansOffer(moment, Date.now(), allowed).then((offer) => {
-        if (offer && allowed()) openRef.current(offer);
+      void takePlansOffer(moment, Date.now(), (offer) => {
+        if (!allowed()) return false;
+        openRef.current(offer);
+        return true;
       });
     };
     offerAt.current("open");

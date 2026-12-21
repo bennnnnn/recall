@@ -20,10 +20,16 @@ import { useLatestRef } from "@/lib/latestRef";
 type Response = Notifications.NotificationResponse;
 type Tap = { response: Response; account?: string };
 
+// Recurring local reminders reuse the same request identifier for later deliveries.
+function delivery(response: Response) {
+  const { date, request } = response.notification;
+  return JSON.stringify([request.identifier, date]);
+}
+
 function consume(response: Response) {
   try {
     const latest = Notifications.getLastNotificationResponse();
-    if (latest?.notification.request.identifier === response.notification.request.identifier) {
+    if (latest && delivery(latest) === delivery(response)) {
       Notifications.clearLastNotificationResponse();
     }
   } catch {
@@ -43,7 +49,7 @@ function useNotificationTap(account?: string) {
     let received = false;
     const accept = (response: Response) => {
       if (!active) return;
-      const id = response.notification.request.identifier;
+      const id = delivery(response);
       if (seen.current.has(id)) return;
       seen.current.add(id);
       if (seen.current.size > 32) seen.current.delete(Array.from(seen.current)[0]);

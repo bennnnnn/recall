@@ -44,6 +44,7 @@ export function useAuthRestore({
 }: Options) {
   const [hydrationAttempt, setHydrationAttempt] = useState(0);
   const attempt = useRef(0);
+  const [sessionRead, setSessionRead] = useState(false);
   useEffect(() => {
     mountedRef.current = true;
     const generation = getSessionGeneration();
@@ -55,6 +56,7 @@ export function useAuthRestore({
       try {
         const read = await readStoredSession();
         if (!current()) return;
+        setSessionRead(true);
         const stored = read.token;
         if (stored) {
           launchSessionRef.current = { userId: tokenSubject(stored) ?? undefined, accessToken: stored };
@@ -102,6 +104,7 @@ export function useAuthRestore({
         const refreshed = accessTokenNeedsRefresh(stored) ? await freshAccessToken(stored) : null;
         if (!current()) return;
         const me = refreshedAccount(refreshed) ?? await api.me(stored);
+        if (!current()) return;
         // /me may have rotated credentials. Never put the startup token back.
         const currentToken = await getToken();
         if (!current() || !currentToken) return;
@@ -127,9 +130,10 @@ export function useAuthRestore({
   // Fence an outstanding read at the tap, before React runs effect cleanups.
   const retryStartup = () => {
     attempt.current = hydrationAttempt + 1;
+    setSessionRead(false);
     setStartupFailed(false);
     setLoading(true);
     setHydrationAttempt(hydrationAttempt + 1);
   };
-  return { hydrationAttempt, retryStartup };
+  return { hydrationAttempt, retryStartup, sessionRead };
 }

@@ -234,6 +234,7 @@ async function readOpenedChat(
   }
   // Do not briefly show the tail, or enable Send on it, on the way to an older window.
   const cache = () => kept ? Promise.resolve(kept) : readCachedChatMessages(chatId);
+  if (around) paint(null);
   const disk = around ? null : cache();
   if (disk) void disk.then(paint);
   try {
@@ -254,7 +255,10 @@ async function readOpenedChat(
     if (!isCurrent()) return;
     if (isGone(error)) return gone();
     reportFailure("chat_load", error);
-    if (!shown) paint(await (disk ?? cache()));
+    if (around) {
+      const fallback = await cache();
+      if (isCurrent() && fallback) showCachedPage(open, fallback, chat ?? getCachedChat(chatId));
+    } else if (!shown && disk) paint(await disk);
     if (isCurrent()) sayUnlessOffline(error, () => {
       if (isCurrent()) options.showActionBanner(options.t("chat.load_failed"), "alert-circle", "error");
     });

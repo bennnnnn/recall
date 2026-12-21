@@ -31,7 +31,7 @@ jest.mock("@/features/billing/model/purchases", () => ({
 }));
 
 jest.mock("@/features/billing/model/welcomePlans", () => ({
-  takePlansOffer: jest.fn(async () => "nudge"),
+  takePlansOffer: jest.fn(async (_moment, _now, present) => present("nudge") ? "nudge" : null),
 }));
 
 const cachedPro = { id: "u1", plan: "free" } as User;
@@ -100,25 +100,31 @@ it("keeps automatic offers away when the daily limit is reached", async () => {
 it("discards an automatic offer that resolves after the limit is reached", async () => {
   mockProfileValidated = true;
   mockStore.ready = true;
-  let resolve!: (offer: "nudge") => void;
-  jest.mocked(takePlansOffer).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  let present!: (offer: "nudge") => boolean;
+  jest.mocked(takePlansOffer).mockImplementationOnce(async (_moment, _now, show) => {
+    present = show!;
+    return null;
+  });
   const { open, hook } = await mountHook(freeUser);
   await hook.rerender({ user: freeUser, outOfCredit: true });
-  await act(async () => { resolve("nudge"); });
+  expect(present("nudge")).toBe(false);
   expect(open).not.toHaveBeenCalled();
 });
 
 it("discards a pending automatic offer when a reply starts", async () => {
   mockProfileValidated = true;
   mockStore.ready = true;
-  let resolve!: (offer: "nudge") => void;
-  jest.mocked(takePlansOffer).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  let present!: (offer: "nudge") => boolean;
+  jest.mocked(takePlansOffer).mockImplementationOnce(async (_moment, _now, show) => {
+    present = show!;
+    return null;
+  });
   const open = jest.fn();
   const hook = await renderHook(({ busy }: { busy: boolean }) => useWelcomePlans({
     user: freeUser, busy, outOfCredit: false, usageReady: true, open,
   }), { initialProps: { busy: false } });
   await hook.rerender({ busy: true });
-  await act(async () => { resolve("nudge"); });
+  expect(present("nudge")).toBe(false);
   expect(open).not.toHaveBeenCalled();
 });
 

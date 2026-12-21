@@ -77,6 +77,10 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
+async function settle() {
+  for (let i = 0; i < 10; i += 1) await Promise.resolve();
+}
+
 async function mount() {
   return render(<AuthProvider><Probe /></AuthProvider>);
 }
@@ -446,6 +450,26 @@ describe("launch restore", () => {
     expect(readCachedUser).not.toHaveBeenCalled();
   });
 
+  it("offers Retry alone until the slow credential read can identify the session to revoke", async () => {
+    jest.useFakeTimers();
+    try {
+      const stored = deferred<string>();
+      (getToken as jest.Mock).mockReturnValueOnce(stored.promise);
+      (readCachedUser as jest.Mock).mockResolvedValue(null);
+      (api.me as jest.Mock).mockReturnValueOnce(deferred<User>().promise);
+      const screen = await mount();
+      await act(async () => jest.advanceTimersByTime(4000));
+      expect(screen.getByRole("button", { name: "common.retry" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "settings.sign_out" })).toBeNull();
+      await act(async () => stored.resolve("access-a"));
+      await fireEvent.press(screen.getByRole("button", { name: "settings.sign_out" }));
+      await act(settle);
+      expect(logoutSession).toHaveBeenCalledWith("access-a", "refresh-a", null);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("offers recovery during a slow validation and ignores the first answer after Retry", async () => {
     jest.useFakeTimers();
     try {
@@ -455,9 +479,16 @@ describe("launch restore", () => {
       const screen = await mount();
       await act(async () => jest.advanceTimersByTime(4000));
       expect(screen.getByText("login.slow_restore")).toBeTruthy();
-      await fireEvent.press(screen.getByRole("button", { name: "common.retry" }));
-      expect(current.user).toEqual(userA);
-      await act(async () => old.resolve(userB));
+      const retry = screen.getByRole("button", { name: "common.retry" });
+      await act(async () => {
+        const pressed = fireEvent.press(retry);
+        old.resolve(userB);
+        await pressed;
+        await settle();
+      });
+      // First read, Retry read, Retry validation. The obsolete validation must
+      // already be fenced at the tap, before cleanup of the previous effect.
+      expect(getToken).toHaveBeenCalledTimes(3);
       expect(current.user).toEqual(userA);
     } finally {
       jest.useRealTimers();
@@ -675,10 +706,6 @@ it("announces the profile fields the server saved, after it saved them", async (
 });
 
 describe("the stored sign-in at launch", () => {
-  const settle = async () => {
-    for (let i = 0; i < 10; i += 1) await Promise.resolve();
-  };
-
   it("is cleared when the record is corrupt, and the app opens on sign-in", async () => {
     (getToken as jest.Mock).mockRejectedValue(new CorruptSessionError());
     const rendered = await mount();

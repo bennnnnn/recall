@@ -66,7 +66,7 @@ disk for a cold start (the drawer's chats, `lib/cache/chatListFile.ts`) goes bac
 that wrote it. An open chat's settled thread is kept by `features/chat/model/messageCache.ts`
 (memory at once, the file when idle) so the next open paints it, and a reopen within the stale
 window skips the read. A new send on that painted page can pass the refresh once connected
-(\`releaseConnectedSend\`, \`features/chat/model/openedPage.ts\`). A page overtaken by a send is
+(`releaseConnectedSend`, `features/chat/model/openedPage.ts`). A page overtaken by a send is
 reconciled after the turn settles. A screen showing a list reads it again once the API answers after an outage
 with `useReconnectRefresh(refresh, { readAt })` (`lib/network/useReconnectRefresh.ts`): its usual read, a
 random 0–10 s later, only while it has focus, and none when `readAt` (its cache's fetch time) says a

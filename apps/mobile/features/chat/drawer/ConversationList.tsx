@@ -120,7 +120,7 @@ export function ConversationList() {
   });
 
   const { unseenCount, showIndicator } = useReminderBadgeCount({
-    enabled: isOpen && Boolean(token),
+    enabled: Boolean(token),
   });
 
   const openChat = useCallback(
