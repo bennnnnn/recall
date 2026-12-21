@@ -107,12 +107,12 @@ def test_request_schema_stores_lone_surrogate_as_replacement(
     "page_text, excerpt",
     [
         ("Invoice\x00 total\x00", "[page 1] Invoice total"),
-        ("\x00\x00", None),  # nothing left: no text layer
+        ("\x00\x00", ""),  # Keep the page for OCR without putting NUL in the prompt.
         ("plain", "[page 1] plain"),
     ],
 )
 def test_pdf_excerpt_drops_nul_before_it_reaches_the_user_bubble(
-    page_text: str, excerpt: str | None
+    page_text: str, excerpt: str
 ) -> None:
     """A document's excerpt is saved in the user's message, so it must be storable too."""
     from unittest.mock import MagicMock, patch
@@ -126,7 +126,9 @@ def test_pdf_excerpt_drops_nul_before_it_reaches_the_user_bubble(
     with patch("pypdf.PdfReader", return_value=reader):
         details = extract_text_details("application/pdf", b"%PDF-1.7")
 
-    assert (details.text if details else None) == excerpt
+    assert details is not None and details.text == excerpt
+    if not excerpt:
+        assert details.unread_pages == (1,) and details.pages_read == 0
 
 
 def test_chat_stream_rejects_nul_with_422_before_any_turn() -> None:

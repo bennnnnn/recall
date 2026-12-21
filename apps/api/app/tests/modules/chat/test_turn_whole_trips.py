@@ -186,7 +186,9 @@ CEILINGS: dict[str, Ceiling] = {
         _FIRST_UNTOLD,
     ),
     "attachment question": Ceiling(
-        Counts(sql=13, checkouts=8, transactions=4, redis=27, models=2, embeds=1),
+        # Share a complete inline parse with the indexing worker. One Redis SET
+        # saves a full object-store read and a second parse on a cache hit.
+        Counts(sql=13, checkouts=8, transactions=4, redis=28, models=2, embeds=1),
         Counts(sql=14, checkouts=6, transactions=6, redis=29, models=2, embeds=1),
         ("attachment_index", *_FIRST),
     ),
