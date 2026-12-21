@@ -16,6 +16,12 @@ export const LIVE_READ_INTERVAL_MS = 150;
  */
 export const STEADY_READ_INTERVAL_MS = 500;
 export const EMPTY_READ_INTERVAL_MS = 750;
+/**
+ * Never faster while the phone saves power (Low Power Mode, Battery Saver), even as the text
+ * changes: three equal reads still settle it, in about a second and a half instead of half a
+ * second, and auto-capture still takes the shot.
+ */
+export const LOW_POWER_READ_INTERVAL_MS = STEADY_READ_INTERVAL_MS;
 /** Steady this long first: past the auto-capture hold, so the shot never waits on it. */
 export const STEADY_SLOWDOWN_AFTER_MS = 4 * AUTO_CAPTURE_HOLD_MS;
 export const EMPTY_SLOWDOWN_AFTER_MS = 5000;
@@ -25,21 +31,28 @@ export type ReadPace = { steadySince: number | null; emptySince: number | null }
 
 export const FRESH_READ_PACE: ReadPace = { steadySince: null, emptySince: null };
 
+/** The interval to the first read, when the scanner starts (again). */
+export function firstReadInterval(lowPower: boolean): number {
+  return lowPower ? LOW_POWER_READ_INTERVAL_MS : LIVE_READ_INTERVAL_MS;
+}
+
 /**
  * The pace after a read at ``now``: what it found (``hasText``, ``stable``: the live reading's
  * own verdicts), and the interval to the next read. A changed reading is not stable, so it
- * starts the steady clock over.
+ * starts the steady clock over. While the phone saves power (``lowPower``) it is never under
+ * `LOW_POWER_READ_INTERVAL_MS`.
  */
 export function nextReadPace(
   pace: ReadPace,
   read: { hasText: boolean; stable: boolean },
   now: number,
+  lowPower = false,
 ): { pace: ReadPace; intervalMs: number } {
   const next: ReadPace = {
     steadySince: read.stable ? (pace.steadySince ?? now) : null,
     emptySince: read.hasText ? null : (pace.emptySince ?? now),
   };
-  let intervalMs = LIVE_READ_INTERVAL_MS;
+  let intervalMs = firstReadInterval(lowPower);
   if (next.steadySince !== null && now - next.steadySince >= STEADY_SLOWDOWN_AFTER_MS) {
     intervalMs = STEADY_READ_INTERVAL_MS;
   } else if (next.emptySince !== null && now - next.emptySince >= EMPTY_SLOWDOWN_AFTER_MS) {

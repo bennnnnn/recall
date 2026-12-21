@@ -50,6 +50,10 @@ jest.mock("@/lib/theme/motion", () => ({
   useReduceMotionSetting: () => mockSetting(),
 }));
 
+// Low Power Mode or Battery Saver.
+const mockPower = { low: false };
+jest.mock("@/lib/power/lowPower", () => ({ useLowPower: () => mockPower.low }));
+
 type Options = Parameters<typeof usePlayback>[0];
 
 const BASE: Options = {
@@ -62,6 +66,7 @@ const BASE: Options = {
 
 beforeEach(() => {
   mockSetting.mockReturnValue(false);
+  mockPower.low = false;
   mockPlace.onScreen = true;
   mockReply.id = "reply-1";
   clearPlayedFigures();
@@ -109,6 +114,19 @@ describe("usePlayback", () => {
     const [, , , onDone] = jest.mocked(withRepeat).mock.calls.at(-1)!;
     await act(() => onDone?.(true));
     expect(hook.result.current.isPlaying).toBe(false);
+  });
+
+  it("plays periodic motion once while the phone saves power, then rests on Play", async () => {
+    mockPower.low = true;
+    const hook = await renderHook(() => usePlayback({ ...BASE, loop: true }));
+    expect(hook.result.current.isPlaying).toBe(true);
+    expect(withRepeat).not.toHaveBeenCalled();
+    const [, , onDone] = jest.mocked(withTiming).mock.calls.at(-1)!;
+    await act(() => onDone?.(true));
+    expect(hook.result.current.isPlaying).toBe(false);
+    // Asked again, still one pass.
+    await act(() => hook.result.current.play());
+    expect(withRepeat).not.toHaveBeenCalled();
   });
 
   it("holds the end state otherwise, and shows Play again when it gets there", async () => {

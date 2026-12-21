@@ -3,7 +3,9 @@ import {
   EMPTY_READ_INTERVAL_MS,
   EMPTY_SLOWDOWN_AFTER_MS,
   FRESH_READ_PACE,
+  firstReadInterval,
   LIVE_READ_INTERVAL_MS,
+  LOW_POWER_READ_INTERVAL_MS,
   nextReadPace,
   type ReadPace,
   shouldReadFrame,
@@ -88,5 +90,23 @@ describe("nextReadPace", () => {
   it("never reads slower than once in under a second", () => {
     expect(Math.max(STEADY_READ_INTERVAL_MS, EMPTY_READ_INTERVAL_MS)).toBeLessThan(1_000);
     expect(LIVE_READ_INTERVAL_MS).toBe(150);
+  });
+});
+
+// Low Power Mode or Battery Saver: never faster than the slow pace, even as the text changes.
+describe("while the phone saves power", () => {
+  it("starts at the slow pace and stays there while the reading changes", () => {
+    expect(firstReadInterval(true)).toBe(LOW_POWER_READ_INTERVAL_MS);
+    expect(firstReadInterval(false)).toBe(LIVE_READ_INTERVAL_MS);
+    expect(LOW_POWER_READ_INTERVAL_MS).toBeGreaterThan(LIVE_READ_INTERVAL_MS);
+    const changing = nextReadPace(FRESH_READ_PACE, { hasText: true, stable: false }, 1_000, true);
+    expect(changing.intervalMs).toBe(LOW_POWER_READ_INTERVAL_MS);
+    expect(nextReadPace(FRESH_READ_PACE, { hasText: true, stable: false }, 1_000).intervalMs).toBe(LIVE_READ_INTERVAL_MS);
+  });
+
+  it("still slows further with no text in view", () => {
+    const first = nextReadPace(FRESH_READ_PACE, { hasText: false, stable: false }, 1_000, true);
+    const later = nextReadPace(first.pace, { hasText: false, stable: false }, 1_000 + EMPTY_SLOWDOWN_AFTER_MS, true);
+    expect(later.intervalMs).toBe(EMPTY_READ_INTERVAL_MS);
   });
 });

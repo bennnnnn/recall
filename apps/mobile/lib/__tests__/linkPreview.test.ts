@@ -1,6 +1,6 @@
 import { request } from "@/lib/api/client";
 import { ApiRequestError } from "@/lib/api/errorBody";
-import { clearLinkPreviewCache, fetchLinkPreview } from "@/lib/links/preview";
+import { clearLinkPreviewCache, dropReadyLinkPreviews, fetchLinkPreview } from "@/lib/links/preview";
 
 jest.mock("@/lib/api/client", () => ({ request: jest.fn() }));
 jest.mock("@/lib/auth/session", () => ({ getToken: jest.fn(async () => "token") }));
@@ -40,6 +40,25 @@ it("does not ask again for a link that failed, until a while has passed", async 
   clock.mockReturnValue(now + 5 * 60_000);
   await expect(fetchLinkPreview("https://a.example")).resolves.toEqual(preview);
   expect(fetchPreview).toHaveBeenCalledTimes(2);
+});
+
+it("on a memory warning lets go of the previews shown, keeping a refusal and a request on its way", async () => {
+  fetchPreview.mockResolvedValueOnce(preview).mockRejectedValueOnce(new Error("dead"));
+  await fetchLinkPreview("https://a.example");
+  await expect(fetchLinkPreview("https://b.example")).rejects.toThrow();
+  let answer!: (value: typeof preview) => void;
+  fetchPreview.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  const onItsWay = fetchLinkPreview("https://c.example");
+  await Promise.resolve();
+  dropReadyLinkPreviews();
+  // The shown one is asked again; the refused one still waits; the loading one is shared.
+  fetchPreview.mockResolvedValue(preview);
+  await fetchLinkPreview("https://a.example");
+  await expect(fetchLinkPreview("https://b.example")).rejects.toThrow("preview failed");
+  const again = fetchLinkPreview("https://c.example");
+  answer(preview);
+  await expect(Promise.all([onItsWay, again])).resolves.toEqual([preview, preview]);
+  expect(fetchPreview).toHaveBeenCalledTimes(4);
 });
 
 /** The server's busy refusal (modules/link_preview/api.py): 429 `link_preview_busy`. */
