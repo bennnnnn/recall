@@ -15,8 +15,12 @@ import { reportFailure } from "@/lib/sentry";
 import { readVendorLibraries } from "@/lib/vendorAssets";
 import { allowPdfPageNavigation, PDF_PAGE_ORIGIN_WHITELIST } from "@/lib/webView";
 
-/** The PDF, downloaded into the cache: its path, never its bytes. */
-type Downloaded = { uri: string; path: string; sources: PdfSources };
+/**
+ * The PDF, downloaded into the cache: its path, never its bytes, and the download's signal. A
+ * closed viewer aborts it at once, before its page's read sees a new render: a read that ends
+ * then keeps nothing (review of #3166).
+ */
+type Downloaded = { uri: string; path: string; sources: PdfSources; signal: AbortSignal };
 /** The viewer's page, built for one set of colours: the PDF is held only inside it, never beside it. */
 type Page = { uri: string; colorKey: string; html: string | null };
 
@@ -61,7 +65,7 @@ export function usePdfPreview(options: {
         const info = await getInfoAsync(path);
         if (info.exists && info.size > MAX_ATTACHMENT_BYTES) throw new Error("PDF too large to preview");
         const sources = await readVendorLibraries(PDF_LIBRARIES);
-        if (!controller.signal.aborted) setDownloaded({ uri, path, sources });
+        if (!controller.signal.aborted) setDownloaded({ uri, path, sources, signal: controller.signal });
       } catch {
         if (!controller.signal.aborted) setFailedUri(uri);
       }
@@ -77,14 +81,15 @@ export function usePdfPreview(options: {
   useEffect(() => {
     if (!downloaded) return;
     let cancelled = false;
+    const gone = () => cancelled || downloaded.signal.aborted;
     void (async () => {
       try {
         const base64 = await readAsStringAsync(downloaded.path, { encoding: EncodingType.Base64 });
         const html = pageFor(base64, theme, allPages, downloaded.sources);
-        if (!cancelled) setPage({ uri: downloaded.uri, colorKey, html });
+        if (!gone()) setPage({ uri: downloaded.uri, colorKey, html });
       } catch (error) {
         reportFailure("pdf_preview", error);
-        if (!cancelled) setFailedUri(downloaded.uri);
+        if (!gone()) setFailedUri(downloaded.uri);
       }
     })();
     return () => {

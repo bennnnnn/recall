@@ -15,9 +15,14 @@ export function isSettledThread(messages: Message[]): boolean {
   return messages.length > 0 && messages.every((_, index) => isSettledRow(messages, index));
 }
 
-/** The rows the server does not hold yet, by id: "" when there are none. */
-export function unsettledKey(messages: Message[]): string {
-  return messages.filter((_, index) => !isSettledRow(messages, index)).map((message) => message.id).join(" ");
+/** The rows the server does not hold yet. */
+export function unsettledRows(messages: Message[]): Message[] {
+  return messages.filter((_, index) => !isSettledRow(messages, index));
+}
+
+/** Rows by id: the key the "Load earlier" hold knows its unsettled rows by. */
+export function keyOf(rows: Message[]): string {
+  return rows.map((message) => message.id).join(" ");
 }
 
 export const WINDOW_SIZE = 8 * MESSAGE_PAGE_SIZE;

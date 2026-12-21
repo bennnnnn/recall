@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { act, renderHook } from "@testing-library/react-native";
 
-import { HELD_PAGE_WAIT_MS, useChatPaging } from "@/features/chat/hooks/useChatPaging";
+import { useChatPaging } from "@/features/chat/hooks/useChatPaging";
+import { HELD_PAGE_WAIT_MS } from "@/features/chat/model/olderPageHold";
+import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
 import { api, type Message } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { writeCachedChatMessages } from "@/features/chat/model/messageCache";
@@ -34,7 +36,11 @@ async function setup(initial: Message[] = range(960, 999), more = true) {
 }
 const contents = (messages: Message[]) => messages.map((m) => m.content);
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  // A page a test queued and never read must not reach the next test.
+  list.mockReset();
+});
 
 it("shows the window around a hit, with newer pages to follow (NET-18)", async () => {
   const { hook } = await setup();
@@ -296,10 +302,12 @@ it("keeps a newly completed turn when the older read predates the send", async (
 });
 
 it("keeps the unsaved tail when older pages arrive", async () => {
+  // Below the window by more than a page: read at once (a fuller thread waits, below).
   const pending = { ...msg(999), id: "local-reply" };
-  const { hook } = await setup([...range(700, 998), pending]);
-  list.mockResolvedValueOnce({ messages: range(640, 679), has_more: true });
+  const { hook } = await setup([...range(760, 998), pending]);
+  list.mockResolvedValueOnce({ messages: range(720, 759), has_more: true });
   await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+  expect(hook.result.current.messages).toHaveLength(280);
   expect(hook.result.current.messages.at(-1)).toBe(pending);
   expect(hook.result.current.paging.newerPage).toBeNull();
 });
@@ -379,6 +387,85 @@ describe("an older page at a full window with a row the server doesn't hold yet"
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  // Review of #3166, round 5: the wait measures time with no change, and never runs while a
+  // row is live, so a long reply or a picture stays held and only a stalled row is released.
+  it.each([
+    ["a reply that streams for a minute", "streaming"],
+    ["a picture that takes a minute", IMAGE_GEN_PENDING_ASSISTANT_ID],
+  ])("keeps waiting through %s", async (_name, liveId) => {
+    jest.useFakeTimers();
+    try {
+      const { hook } = await setup([...range(680, 999), sent, { ...streaming, id: liveId }]);
+      await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+      for (let second = 0; second < 60; second += 10) {
+        await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
+      }
+      expect(list).not.toHaveBeenCalled();
+      expect(hook.result.current.paging.loadingOlder).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("releases a stopped reply the server never confirms after the wait, and holds a later turn again", async () => {
+    jest.useFakeTimers();
+    try {
+      const { hook } = await setup([...range(680, 999), sent, streaming]);
+      await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+      await act(async () => { await jest.advanceTimersByTimeAsync(30_000); });
+      // Stop: the kept reply is not live; from here the wait counts.
+      await act(async () => {
+        hook.result.current.setMessages((prev) => [...prev.slice(0, -1), { ...streaming, id: "streamed-1" }]);
+      });
+      await act(async () => { await jest.advanceTimersByTimeAsync(HELD_PAGE_WAIT_MS - 1); });
+      expect(list).not.toHaveBeenCalled();
+      list.mockResolvedValueOnce({ messages: range(640, 679), has_more: true });
+      await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+      expect(list).toHaveBeenCalledTimes(1);
+      expect(hook.result.current.messages).toHaveLength(362);
+
+      // The reply is saved at last; the thread settles and trims; a regenerate later holds again.
+      await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1001)]); });
+      await act(async () => {
+        hook.result.current.setMessages((prev) => [...prev.slice(0, -1), { ...streaming, id: "streaming" }]);
+      });
+      await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+      expect(list).toHaveBeenCalledTimes(1);
+      expect(hook.result.current.paging.loadingOlder).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("counts the wait again from each change to the unsettled rows", async () => {
+    jest.useFakeTimers();
+    try {
+      const failedSend = { ...msg(1000), id: "local-1-1", role: "user" as const };
+      const { hook } = await setup([...range(681, 999), failedSend]);
+      await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+      await act(async () => { await jest.advanceTimersByTimeAsync(HELD_PAGE_WAIT_MS - 4_000); });
+      // Sent again: other rows wait now, and the wait starts over.
+      await act(async () => {
+        hook.result.current.setMessages((prev) => [...prev.slice(0, -1), { ...failedSend, id: "local-2-1" }]);
+      });
+      await act(async () => { await jest.advanceTimersByTimeAsync(HELD_PAGE_WAIT_MS - 1); });
+      expect(list).not.toHaveBeenCalled();
+      list.mockResolvedValueOnce({ messages: range(641, 680), has_more: true });
+      await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+      expect(list).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("holds below a full window when the page would take the thread past it", async () => {
+    const { hook } = await setup([...range(702, 999), sent, streaming]);
+    expect(hook.result.current.messages).toHaveLength(300);
+    await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+    expect(list).not.toHaveBeenCalled();
+    expect(hook.result.current.paging.loadingOlder).toBe(true);
   });
 
   it("is dropped by a window opened around a hit", async () => {

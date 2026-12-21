@@ -26,6 +26,14 @@ it("still strips a sources fence, labelled or bare", () => {
   expect(scans).toHaveBeenCalledTimes(2);
 });
 
+// Review of #3166: tildes open a fence too.
+it("strips a sources fence written with tildes, labelled or bare", () => {
+  const labelled = 'Answer.\n\n~~~sources\n[{"title":"AP","url":"https://apnews.com/a"}]\n~~~';
+  const bare = 'Answer.\n\n~~~\n[{"title":"AP","url":"https://apnews.com/a"}]\n~~~';
+  expect(stripSearchSourcesFromContent(labelled)).toBe("Answer.");
+  expect(stripSearchSourcesFromContent(bare)).toBe("Answer.");
+});
+
 it("parses no bare fence that is not a JSON array", () => {
   const parse = jest.spyOn(JSON, "parse");
   try {

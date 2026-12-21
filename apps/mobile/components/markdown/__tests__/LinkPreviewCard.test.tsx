@@ -1,3 +1,4 @@
+import type React from "react";
 import { act, render } from "@testing-library/react-native";
 
 import fixture from "../../../../../docs/fixtures/error_codes.json";
@@ -73,21 +74,38 @@ describe("LinkPreviewCard", () => {
     expect(await findByRole("link", { name: "Docs" })).toBeOnTheScreen();
   });
 
+  // A card asks only once it has stayed (PREVIEW_SETTLE_MS): each test waits past that, so a
+  // fetch it must never make would have been made (review of #3166).
+  async function afterSettle(element: React.ReactElement) {
+    jest.useFakeTimers();
+    const view = await render(element);
+    await act(async () => { await jest.advanceTimersByTimeAsync(PREVIEW_SETTLE_MS * 2); });
+    return view;
+  }
+
   it("never fetches a link the model wrote on its own", async () => {
-    const exfil = "https://evil.test/p?d=dentist-tuesday";
-    const { findByRole } = await render(
-      <LinkPreviewTrust userText={`read ${DOCS} please`}>
-        <LinkPreviewCard url={exfil} />
-      </LinkPreviewTrust>,
-    );
-    expect(await findByRole("link", { name: exfil })).toBeOnTheScreen();
-    expect(fetchPreview).not.toHaveBeenCalled();
+    try {
+      const exfil = "https://evil.test/p?d=dentist-tuesday";
+      const { getByRole } = await afterSettle(
+        <LinkPreviewTrust userText={`read ${DOCS} please`}>
+          <LinkPreviewCard url={exfil} />
+        </LinkPreviewTrust>,
+      );
+      expect(getByRole("link", { name: exfil })).toBeOnTheScreen();
+      expect(fetchPreview).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("fetches nothing outside a LinkPreviewTrust", async () => {
-    const { findByRole } = await render(<LinkPreviewCard url={DOCS} />);
-    expect(await findByRole("link", { name: DOCS })).toBeOnTheScreen();
-    expect(fetchPreview).not.toHaveBeenCalled();
+    try {
+      const { getByRole } = await afterSettle(<LinkPreviewCard url={DOCS} />);
+      expect(getByRole("link", { name: DOCS })).toBeOnTheScreen();
+      expect(fetchPreview).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 

@@ -68,12 +68,15 @@ export function resolveSearchSources(
 }
 
 /**
- * A sources fence is ```sources, or a bare fence of JSON rows with a "title" or "url". A
- * reply with neither word holds none: no fence scan. It runs on every streamed frame, and a
- * long code reply was scanned whole each time (perf audit 2026-12-20).
+ * A sources fence (backticks or tildes, as `dropFences` reads them and the server's
+ * `without_source_fences` gates them) is labelled sources, or is a bare fence of JSON rows with
+ * a "title" or "url". A reply with no fence, or none of those words, holds none: no fence scan.
+ * It runs on every streamed frame, and a long code reply was scanned whole each time (perf
+ * audit 2026-12-20).
  */
 function mayHoldSources(content: string): boolean {
-  return content.includes("```") && (/sources/i.test(content) || content.includes('"url"') || content.includes('"title"'));
+  const fenced = content.includes("```") || content.includes("~~~");
+  return fenced && (/sources/i.test(content) || content.includes('"url"') || content.includes('"title"'));
 }
 
 /** A bare fence that could be source rows: a JSON array, nothing else is parsed. */

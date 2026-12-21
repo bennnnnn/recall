@@ -19,7 +19,10 @@ import { useLatestRef } from "@/lib/latestRef";
 import { isServerId } from "@/lib/serverId";
 import { sayUnlessOffline } from "@/lib/network/connectionLine";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
-import { boundedWindow, unsettledKey, WINDOW_SIZE } from "@/features/chat/model/historyWindow";
+import { boundedWindow, WINDOW_SIZE } from "@/features/chat/model/historyWindow";
+import {
+  HELD_PAGE_WAIT_MS, HOLD_IDLE, readHeldRows, stepOlderHold, type OlderHold, type OlderHoldEvent,
+} from "@/features/chat/model/olderPageHold";
 import { writeCachedChatMessages } from "@/features/chat/model/messageCache";
 import { mergeLocalAttachmentUris } from "@/features/chat/model/messageMerge";
 import type { EditThread } from "@/features/chat/model/threadEdit";
@@ -157,68 +160,46 @@ function useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setH
   }, [chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder]);
 }
 
-/**
- * The longest an older page waits for the thread to settle. A row that is still unsettled by
- * then is one that stays so (a send that failed offline, a stopped reply the server never
- * confirms): the page is read, and later ones for the same rows go at once.
- */
-export const HELD_PAGE_WAIT_MS = 12_000;
-
-/**
- * One rule for an older page at a full window (perf audit 2026-12-20; review of #3166): the
- * thread can't be trimmed past a row the server doesn't hold yet (a reply streaming, a stopped
- * one waiting for its `done`, a picture being made, a sent message), so a page read then grows
- * it 40 rows, and a page read just before the row settles is trimmed away again. The page
- * waits, loading, until the thread is settled and trimmed, then is read once. Rows still
- * unsettled after `HELD_PAGE_WAIT_MS` are released: the page is read as before, never a dead
- * button. Another view or a window around a hit drops the wait: its page was asked for above
- * rows no longer shown.
- */
+/** This view's "Load earlier" hold: the state machine in `model/olderPageHold.ts`. */
 function useOlderHold(setLoadingOlder: (loading: boolean) => void) {
+  const hold = useRef<OlderHold>(HOLD_IDLE);
   const [held, setHeld] = useState(false);
-  const [expired, setExpired] = useState(false);
-  const released = useRef("");
-  useEffect(() => {
-    if (!held) return;
-    const timer = setTimeout(() => setExpired(true), HELD_PAGE_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, [held]);
-  const hold = useCallback(() => {
-    setHeld(true);
-    setExpired(false);
-    setLoadingOlder(true);
+  /** Steps the hold; true when the older page is read now. */
+  const step = useCallback((event: OlderHoldEvent): boolean => {
+    const wasHeld = hold.current.phase === "held";
+    const next = stepOlderHold(hold.current, event);
+    hold.current = next.hold;
+    const isHeld = next.hold.phase === "held";
+    if (isHeld !== wasHeld) {
+      setHeld(isHeld);
+      setLoadingOlder(isHeld);
+    }
+    return next.read;
   }, [setLoadingOlder]);
-  const drop = useCallback(() => {
-    setHeld(false);
-    setExpired(false);
-    setLoadingOlder(false);
-  }, [setLoadingOlder]);
-  /** Whether an older page read now must wait: the window is full and holds rows not yet released. */
-  const mustWait = useCallback((messages: Message[]) => {
-    const unsettled = messages.length >= WINDOW_SIZE ? unsettledKey(messages) : "";
-    return unsettled !== "" && unsettled !== released.current;
-  }, []);
-  const release = useCallback((messages: Message[]) => {
-    released.current = unsettledKey(messages);
-  }, []);
-  return { held, expired, hold, drop, mustWait, release };
+  return { held, step };
 }
 
-type OlderHold = ReturnType<typeof useOlderHold>;
-
-/** Reads the held page once the thread is settled and trimmed, or once its wait is over. */
-function useResumeHeldOlder({ hold, messages, trimPending, loadOlder }: {
-  hold: OlderHold; messages: Message[]; trimPending: boolean; loadOlder: () => Promise<void>;
+/**
+ * Feeds the hold the thread's changes and its stall timer, and reads the page it lets go. The
+ * timer measures time with no change to the unsettled rows, a stream's words included, and
+ * never runs while one is live: only a stalled row is released (review of #3166).
+ */
+function useOlderHoldEvents({ held, step, rows, loadOlder }: {
+  held: boolean; step: (event: OlderHoldEvent) => boolean; rows: ReturnType<typeof readHeldRows>;
+  loadOlder: () => Promise<void>;
 }) {
-  const { held, expired, drop, release } = hold;
+  const latest = useLatestRef({ rows, loadOlder });
+  const { key, overflows, trimPending, live, progress } = rows;
   useEffect(() => {
-    if (!held) return;
-    const settled = unsettledKey(messages) === "";
-    if (settled ? trimPending : !expired) return;
-    if (!settled) release(messages);
-    drop();
-    void loadOlder();
-  }, [held, expired, drop, release, messages, trimPending, loadOlder]);
+    if (step({ type: "rows", rows: { key, overflows, trimPending } })) void latest.current.loadOlder();
+  }, [step, key, overflows, trimPending, latest]);
+  useEffect(() => {
+    if (!held || live) return;
+    const timer = setTimeout(() => {
+      if (step({ type: "stalled", rows: latest.current.rows })) void latest.current.loadOlder();
+    }, HELD_PAGE_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [held, live, progress, step, latest]);
 }
 
 /** Whether `useBoundLiveEnd` is about to trim the thread: the same test it makes. */
@@ -240,8 +221,7 @@ export function useChatPaging({
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [loadingNewer, setLoadingNewer] = useState(false);
   const [hasMoreNewer, setHasMoreNewer] = useState(false);
-  const olderHold = useOlderHold(setLoadingOlder);
-  const { hold: holdOlder, drop: dropHeldOlder, mustWait } = olderHold;
+  const { held: heldOlder, step: stepHold } = useOlderHold(setLoadingOlder);
   const latest = useLatestRef(messages);
 
   useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder });
@@ -254,7 +234,7 @@ export function useChatPaging({
   const loadPage = useCallback(async (older: boolean) => {
     const anchor = older ? messages[0] : messages.at(-1);
     if (chatLoading || !(older ? hasMoreOlder : hasMoreNewer) || !anchor || !isServerId(anchor.id)) return;
-    if (older && mustWait(messages)) return holdOlder();
+    if (older && !stepHold({ type: "tap", rows: readHeldRows(messages, false) })) return;
     const read = begin();
     if (!read) return;
     const setLoading = older ? setLoadingOlder : setLoadingNewer;
@@ -283,17 +263,17 @@ export function useChatPaging({
       }
     }
     if (stale) await jumpToLatest();
-  }, [begin, requestRef, chatLoading, mustWait, holdOlder, hasMoreOlder, hasMoreNewer, messages, latest, editThread, setHasMoreOlder, showActionBanner, t, jumpToLatest]);
+  }, [begin, requestRef, chatLoading, stepHold, hasMoreOlder, hasMoreNewer, messages, latest, editThread, setHasMoreOlder, showActionBanner, t, jumpToLatest]);
   const loadOlderMessages = useCallback(() => loadPage(true), [loadPage]);
   const loadNewerMessages = useCallback(() => loadPage(false), [loadPage]);
-  useResumeHeldOlder({ hold: olderHold, messages, loadOlder: loadOlderMessages,
-    trimPending: liveEndTrimPending(chatLoading, hasMoreNewer, messages) });
+  useOlderHoldEvents({ held: heldOlder, step: stepHold, loadOlder: loadOlderMessages,
+    rows: readHeldRows(messages, liveEndTrimPending(chatLoading, hasMoreNewer, messages)) });
 
   /** Show the window around `messageId`; false when it could not be read. */
   const openAround = useCallback(async (messageId: string): Promise<boolean> => {
     const read = begin();
     if (!read) return false;
-    dropHeldOlder();
+    stepHold({ type: "drop" });
     try {
       const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE, around: messageId });
       if (!read.isCurrent() || page.messages.length === 0) return false;
@@ -308,15 +288,15 @@ export function useChatPaging({
     } finally {
       if (read.isCurrent()) requestRef.current = null;
     }
-  }, [begin, requestRef, dropHeldOlder, editThread, setHasMoreOlder, showActionBanner, t]);
+  }, [begin, requestRef, stepHold, editThread, setHasMoreOlder, showActionBanner, t]);
 
   /** A new view (another chat, New chat): nothing in flight belongs to it. */
   const resetPaging = useCallback(() => {
     requestRef.current = null;
-    dropHeldOlder();
+    stepHold({ type: "drop" });
     setLoadingNewer(false);
     setHasMoreNewer(false);
-  }, [requestRef, dropHeldOlder]);
+  }, [requestRef, stepHold]);
 
   /** The thread ends before the newest message (a window): its "Load newer" page. */
   const newerPage = useMemo(
