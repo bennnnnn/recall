@@ -31,7 +31,13 @@ settings are **Automatic review: on**, **Review: All PRs**, **Trigger: On PR ope
 [Code Review settings](https://chatgpt.com/settings/code-review), with **Exhaustive review: On**
 explicitly selected for this repository. These settings live outside
 the repository; no Actions API key or review label is needed. Open a non-draft PR to start a
-review. To review a later revision, comment `@codex review` on the PR.
+review. After pushing a revision, check `python3 scripts/check_codex_review.py NUMBER --request`
+with authenticated GitHub CLI. Without `--request` this is read-only. A missing, running, stale,
+incomplete or unresolved review exits nonzero. Check the reviewed commit against the PR head
+and inspect inline threads before reporting readiness. If GitHub ignores a bot request, request
+`@codex review` from the author's account. For large changes, ask for a second pass focused
+on the riskiest subsystem and check all new findings against the code. Require passing tests
+and leave final review to Claude when available. Never merge without explicit owner authorization.
 
 The `review` label requests Nemotron's optional second opinion (`openrouter-review.yml`).
 Claude is optional on `review-claude` (`claude-review.yml`) and requires available Claude
@@ -42,6 +48,17 @@ credits. Remove and re-add the relevant label to repeat either label-triggered r
 Use the same substantive checks as the existing Claude review in
 `.github/workflows/claude-review.yml`. Complete the checks below before declaring the
 review complete; finding no high-severity bug alone does not complete this review.
+
+### Regressions to look for
+
+- For offline sends, follow the original submission through a saved question without an
+  answer, recovery after switching chats, and an edit followed by undo before reconnection.
+- At a paging cap, check that Load earlier still acts, the newly visible page survives
+  late settlement, and a stale completion cannot block a new chat's first request.
+- For reminders, distinguish the same delivery arriving twice from a rescheduled delivery
+  that reuses an identifier. For overlays, check dismissal and memory pressure together.
+- For distributed health checks, exercise two overlapping workers and a dependency that
+  stalls instead of raising immediately. Verify the deadline with the actual probe.
 
 ### Read and exercise the affected paths
 

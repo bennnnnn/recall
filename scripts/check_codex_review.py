@@ -1,0 +1,106 @@
+"""Check a PR's Codex review against the current head. Use --request to ask for a missing pass."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+from typing import Any
+
+BOT = "chatgpt-codex-connector[bot]"
+STATE = re.compile(r"<!-- codex-review-state:v1 (.*?) -->")
+FOCUS = {
+    "chat": "Trace sends, retries, deletion, pagination at the cap, and reordered reads across chat switches.",
+    "attachments": "Follow file ownership, cache eviction, cancellation, partial extraction and viewer recovery.",
+    "auth": "Follow startup, token rotation, logout and late results across account switches.",
+    "todos": "Distinguish repeated delivery of one alert from separate alerts with the same reminder ID.",
+    "jobs": "Exercise overlapping workers, deadlines, stale state and failed writes.",
+}
+
+
+def review_status(comments: list[dict], head: str) -> str:
+    for comment in reversed(comments):
+        if comment["user"]["login"] != BOT:
+            continue
+        match = STATE.search(comment.get("body") or "")
+        if not match:
+            continue
+        try:
+            review = json.loads(match[1])["code_review"]
+            if review["commit_sha"] != head:
+                return "stale"
+            if review["status"] != "completed":
+                return "running" if review["status"] == "running" else "incomplete"
+            if review["has_unresolved_findings"] is False:
+                return "reviewed"
+            return "findings" if review["has_unresolved_findings"] else "incomplete"
+        except (ValueError, KeyError, TypeError):
+            return "incomplete"
+    return "missing"
+
+
+def request_text(head: str, files: list[dict], changes: int) -> str:
+    areas = {part.lower() for file in files for part in file["filename"].split("/")}
+    focus = " ".join(line for name, line in FOCUS.items() if name in areas)
+    large = len(files) > 6 or changes > 400
+    depth = (
+        "Review each subsystem separately, then check their boundaries."
+        if large
+        else ""
+    )
+    return " ".join(
+        filter(
+            None,
+            (
+                f"@codex review the complete diff at {head}.",
+                depth,
+                focus,
+                "Follow AGENTS.md. Check real callers and tests for missing assertions, including concrete P2 and P3 defects. State any coverage gaps. Review only.",
+            ),
+        )
+    )
+
+
+def gh(path: str, *args: str) -> Any:
+    result = subprocess.check_output(["gh", "api", path, *args], text=True)
+    return json.loads(result)
+
+
+def check(repo: str, number: int, request: bool) -> str:
+    base = f"repos/{repo}"
+    path = f"{base}/pulls/{number}"
+    pr = gh(path)
+    if pr["state"] != "open" or pr["draft"]:
+        return "not ready"
+    head = pr["head"]["sha"]
+    discussion = f"{base}/issues/{number}/comments"
+    pages = gh(discussion + "?per_page=100", "--paginate", "--slurp")
+    comments = [c for page in pages for c in page]
+    status = review_status(comments, head)
+    if request and status in ("stale", "missing"):
+        pages = gh(path + "/files?per_page=100", "--paginate", "--slurp")
+        files = [f for page in pages for f in page]
+        text = request_text(head, files, pr["additions"] + pr["deletions"])
+        if not any(c.get("body") == text for c in comments):
+            if gh(path)["head"]["sha"] != head:
+                return "changed during check"
+            gh(discussion, "-f", "body=" + text)
+            status = "requested"
+    return status
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("number", type=int)
+    parser.add_argument("--repo", default="bennnnnn/recall")
+    parser.add_argument("--request", action="store_true")
+    args = parser.parse_args()
+    status = check(args.repo, args.number, args.request)
+    print(f"#{args.number} Codex review is {status}.")
+    if status != "reviewed":
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
