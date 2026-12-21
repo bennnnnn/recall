@@ -1,7 +1,8 @@
 /**
  * When the phone warns that it is short of memory, the app lets go of what it can rebuild:
- * the WebViews of blocks away from the screen, the link previews already shown, and the
- * memos of drawn maths, read fences and laid-out replies. Never the user's data, drafts,
+ * the WebViews of blocks away from the screen and the memos of drawn maths, read fences,
+ * laid-out replies and formula widths. Not the link previews: a few KB, and asked again in a
+ * burst they pass the server's 20 a minute and show as plain links for five minutes. Never the user's data, drafts,
  * the session or anything kept on disk. What goes is read or drawn again when it is next
  * needed, a little slower once.
  *
@@ -11,27 +12,29 @@
  */
 import { AppState } from "react-native";
 
-import { clearFormulaWidthCache } from "@/components/rich/mathColumn";
 import { clearFenceScanMemo } from "@/lib/fence/scan";
-import { dropReadyLinkPreviews } from "@/lib/links/preview";
 import { clearDisplayDollarsMemo } from "@/lib/markdown/displayDollars";
 import { clearSettledMarkdownMemo } from "@/lib/markdown/preprocessStream";
 import { clearSvgMathCache } from "@/lib/math/svgMath";
 import { releaseAwayInlineWebViews } from "@/lib/preview/webViewResidency";
 
-/** Lets go of every in-memory store that can be rebuilt. */
-export function relieveMemory(): void {
+/**
+ * Lets go of every in-memory store that can be rebuilt. The formula widths are the maths
+ * column's, a component: reached as sign-out reaches them, on first use, so `lib/` imports
+ * no presentation module at launch.
+ */
+export async function relieveMemory(): Promise<void> {
   releaseAwayInlineWebViews();
-  dropReadyLinkPreviews();
   clearSvgMathCache();
   clearSettledMarkdownMemo();
   clearFenceScanMemo();
   clearDisplayDollarsMemo();
+  const { clearFormulaWidthCache } = await import("@/components/rich/mathColumn");
   clearFormulaWidthCache();
 }
 
 /** Listens for the system's memory warnings for as long as the app runs; returns the stop. */
 export function watchMemoryWarnings(): () => void {
-  const subscription = AppState.addEventListener("memoryWarning", relieveMemory);
+  const subscription = AppState.addEventListener("memoryWarning", () => void relieveMemory());
   return () => subscription.remove();
 }

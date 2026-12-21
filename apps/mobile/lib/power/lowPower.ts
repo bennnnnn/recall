@@ -4,28 +4,31 @@
  * at its slow pace, a looping figure plays once, a streaming reply paints a little less often.
  * Nothing stops working.
  *
- * Read through `requireOptionalNativeModule`, as `lib/phoneLocalization.ts` reads its module: a
- * build made before the module was added (a development client, or an update reaching an older
- * binary) has none, and the package's own JS throws on import there. With none, on the web, or
- * on an Android too old to say, the phone is taken to have power to spare.
+ * expo-battery's JS loads only once `requireOptionalNativeModule` finds its native module, as
+ * `loadExpoAudio` loads expo-audio: a build made before the module was added (a development
+ * client, or an update reaching an older binary) has none, and the package throws on import
+ * there. With none, on the web, or on an Android too old to say, the phone is taken to have
+ * power to spare.
+ *
+ * The change event is lost while the app is away (Android unregisters its receiver in the
+ * background; iOS tells a suspended app nothing), and the mode often changes then (iOS turns
+ * Low Power Mode off past 80% charge; Battery Saver turns itself on): each return to the app
+ * reads it again.
  */
 import { useSyncExternalStore } from "react";
 
+import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { createValueStore } from "@/lib/listenerSet";
 
-/** The parts of expo-battery's native module read here. */
-type BatteryModule = {
-  isLowPowerModeEnabledAsync?: () => Promise<boolean>;
-  addListener?: (event: string, listener: (event: { lowPowerMode?: boolean }) => void) => { remove: () => void };
-};
-
-/** expo-battery's own event name (`addLowPowerModeListener`). */
-const POWER_MODE_EVENT = "Expo.powerModeDidChange";
+type Battery = Pick<typeof import("expo-battery"), "isLowPowerModeEnabledAsync" | "addLowPowerModeListener">;
 
 const lowPower = createValueStore(false);
-let watch: { remove: () => void } | null = null;
+let stops: (() => void)[] = [];
 let started = false;
 let failureSaid = false;
+/** Each read and event in the order it began: an answer older than the newest is dropped. */
+let sequence = 0;
+let shownSequence = 0;
 
 /** A build with the module that could not be asked: said once in the log, as phoneLocalization does. */
 function sayFailure(error: unknown): void {
@@ -34,37 +37,47 @@ function sayFailure(error: unknown): void {
   console.warn("[power] the phone's power-saving mode could not be read", error);
 }
 
-function loadBattery(): BatteryModule | null {
+function loadBattery(): Battery | null {
   try {
     const { requireOptionalNativeModule } =
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy: Node tests and older builds have no native module
       require("expo-modules-core") as typeof import("expo-modules-core");
-    return requireOptionalNativeModule<BatteryModule>("ExpoBattery");
+    if (!requireOptionalNativeModule("ExpoBattery")) return null;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- sync, only once its native module is in this build
+    return require("expo-battery") as Battery;
   } catch (error) {
     sayFailure(error);
     return null;
   }
 }
 
-/** Reads the mode once and follows it from then on: one native listener for the app's life. */
+/** The mode as of the step numbered `step`, unless a later read or event already said it. */
+function show(step: number, on: boolean): void {
+  if (step < shownSequence) return;
+  shownSequence = step;
+  lowPower.set(on);
+}
+
+function read(battery: Battery): void {
+  const step = ++sequence;
+  battery.isLowPowerModeEnabledAsync().then((on) => show(step, on === true), sayFailure);
+}
+
+/** Reads the mode, follows its event, and reads it again on each return to the app. */
 function start(): void {
   if (started) return;
   started = true;
   const battery = loadBattery();
-  if (!battery?.isLowPowerModeEnabledAsync || !battery.addListener) return;
-  let heard = false;
+  if (!battery) return;
   try {
-    watch = battery.addListener(POWER_MODE_EVENT, (event) => {
-      heard = true;
-      lowPower.set(event?.lowPowerMode === true);
-    });
-    // A change heard before the first read answers is newer than that answer.
-    battery.isLowPowerModeEnabledAsync().then(
-      (on) => {
-        if (!heard) lowPower.set(on === true);
-      },
-      sayFailure,
-    );
+    const subscription = battery.addLowPowerModeListener((event) => show(++sequence, event?.lowPowerMode === true));
+    stops = [
+      () => subscription.remove(),
+      onAppStateChange((_state, returned) => {
+        if (returned) read(battery);
+      }),
+    ];
+    read(battery);
   } catch (error) {
     // The module could not be asked: the phone is taken to have power to spare.
     sayFailure(error);
@@ -89,9 +102,11 @@ export function useLowPower(): boolean {
 
 /** Test-only: forget the module and its state, so the next read loads it again. */
 export function resetLowPowerForTest(): void {
-  watch?.remove();
-  watch = null;
+  for (const stop of stops) stop();
+  stops = [];
   started = false;
   failureSaid = false;
+  sequence = 0;
+  shownSequence = 0;
   lowPower.reset();
 }

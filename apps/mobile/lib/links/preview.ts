@@ -124,14 +124,6 @@ export function busyPreviewRetryAt(url: string): number | null {
   return entry?.state === "failed" && entry.busy ? entry.until : null;
 }
 
-/**
- * The phone is short of memory: the previews already shown go, and a card that comes back
- * asks again. A refusal stays (its wait still holds), and so does a request on its way.
- */
-export function dropReadyLinkPreviews(): void {
-  for (const [url, entry] of cache) if (entry.state === "ready") cache.delete(url);
-}
-
 /** Sign-out: the next account fetches its own previews. */
 export function clearLinkPreviewCache(): void {
   cache.clear();

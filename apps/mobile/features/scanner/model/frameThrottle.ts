@@ -12,14 +12,14 @@ export const LIVE_READ_INTERVAL_MS = 150;
  * Slower once nothing changes: the read a student holds still on (the shot is taken, or on
  * the Other tab waits for the shutter), and a frame with no text in it (the scanner put down
  * or pointed away). Text that appears or changes reads at `LIVE_READ_INTERVAL_MS` again at
- * the next read.
+ * the next read (at `LOW_POWER_READ_INTERVAL_MS` while the phone saves power).
  */
 export const STEADY_READ_INTERVAL_MS = 500;
 export const EMPTY_READ_INTERVAL_MS = 750;
 /**
  * Never faster while the phone saves power (Low Power Mode, Battery Saver), even as the text
- * changes: three equal reads still settle it, in about a second and a half instead of half a
- * second, and auto-capture still takes the shot.
+ * changes. Three equal reads still settle it, the first at once: in about a second instead of
+ * 0.3 s, and auto-capture takes the shot about 1.6 s in instead of 0.9 s.
  */
 export const LOW_POWER_READ_INTERVAL_MS = STEADY_READ_INTERVAL_MS;
 /** Steady this long first: past the auto-capture hold, so the shot never waits on it. */
