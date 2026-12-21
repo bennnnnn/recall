@@ -62,13 +62,7 @@ export function ConversationList() {
   const insets = useSafeAreaInsets();
 
   const {
-    loading,
-    error,
-    refreshing,
-    groups,
-    allChats,
-    load,
-    handleRefresh,
+    loading, error, refreshing, groups, allChats, load, handleRefresh, noteListView,
     patchChatInGroups,
     insertChatInGroups,
     removeChatFromGroupsById,
@@ -248,6 +242,7 @@ export function ConversationList() {
           onRefresh={handleRefresh}
           onLoadOlderChats={hasOlderChats ? loadOlderChats : undefined}
           olderPaging={olderPaging}
+          onListView={noteListView}
           onLoadMoreArchived={hasMoreArchived ? loadMoreArchivedChats : undefined}
           archivedPaging={archivedPaging}
         />

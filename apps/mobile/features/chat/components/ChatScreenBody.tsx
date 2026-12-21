@@ -44,6 +44,8 @@ export interface ChatScreenLayoutProps {
   headerInset: number;
   /** The list's bottom pad with the keyboard down; a spacer under the list adds `keyboardLift`. */
   restingListBottomPad: number;
+  /** The list's bottom pad as it is now, the keyboard or maths pad up included. */
+  listBottomPad: number;
   /** How far the keyboard lifts the composer, frame by frame on the UI thread. */
   keyboardLift: SharedValue<number>;
   emptyHeight: number;
@@ -200,6 +202,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
             messages={messages}
             headerInset={layout.headerInset}
             listBottomPad={layout.restingListBottomPad}
+            seenBottomPad={layout.listBottomPad}
             hasMoreOlder={list.hasMoreOlder}
             loadingOlder={list.loadingOlder}
             newerPage={list.newerPage}
@@ -214,6 +217,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
             header={list.header}
             footer={listFooter}
             covered={composer.liveTalkActive}
+            obscured={sheets.mathScannerOpen || sheets.upgradeVisible}
             homeFoot={homeFoot}
             emptyReply={emptyReply}
             emptyHasMessage={emptyHasMessage}

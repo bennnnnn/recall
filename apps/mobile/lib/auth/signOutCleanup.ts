@@ -9,6 +9,7 @@ import { deviceLanguage } from "@/lib/i18n/deviceLanguage";
 import { clearImageCaches } from "@/lib/images/imageCaches";
 import { releaseAllScreenAwake } from "@/lib/keepAwake";
 import { clearQuizAttempts } from "@/lib/lesson/quizAttempts";
+import { clearPlayedFigures } from "@/lib/animationPlayback";
 import { clearCalculatorPositions } from "@/lib/money/calculatorPositions";
 import { clearLinkPreviewCache } from "@/lib/links/preview";
 import { clearSvgMathCache } from "@/lib/math/svgMath";
@@ -30,6 +31,8 @@ export async function clearSignedOutAccount(userId: string | undefined): Promise
   hideSendUpload();
   resetComposerDraftsForAccount();
   clearQuizAttempts();
+  // The figures of this account's replies that played through.
+  clearPlayedFigures();
   clearCalculatorPositions();
   clearLinkPreviewCache();
   clearSvgMathCache();

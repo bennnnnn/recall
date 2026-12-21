@@ -13,7 +13,7 @@ import { PreviewLostNote } from "@/components/rich/PreviewLostNote";
 import { usePreviewPage } from "@/components/rich/usePreviewPage";
 import { imageLabelProps } from "@/components/rich/imageLabel";
 import { VisualCard } from "@/components/rich/VisualCard";
-import { useDeferredWebViewMount } from "@/components/rich/useDeferredWebViewMount";
+import { useInlineWebView } from "@/components/rich/useInlineWebView";
 import { parseChemistryFence } from "@/lib/chemistry/fence";
 import {
   readSmilesDrawerError,
@@ -46,9 +46,12 @@ export function Chemistry2DView({
   smiles,
   fence,
   name,
+  hidden = false,
 }: {
   smiles: string;
   fence: "chemistry" | "molecule";
+  /** Under another view (the 3D one): it holds no WebView while it cannot be seen. */
+  hidden?: boolean;
   /** What a screen reader calls the drawing: the molecule's name, else its SMILES. */
   name?: string | null;
 }) {
@@ -74,10 +77,11 @@ export function Chemistry2DView({
     active: Boolean(WebView) && canRenderInline,
     onMessage: handleWebViewMessage,
   });
-  const { canMount, onLoaded } = useDeferredWebViewMount(
-    Boolean(WebView) && canRenderInline && preview.status === "ready",
-  );
   const drawError = failure?.smiles === smiles ? failure.code : null;
+  // The error box replaces the WebView's view: a drawing that failed holds no slot.
+  const { canMount, onLoaded, placeRef } = useInlineWebView(
+    Boolean(WebView) && canRenderInline && preview.status === "ready" && !hidden && !drawError,
+  );
   const renderError = drawError ?? (preview.status === "failed" ? "unavailable" : null);
   useFenceRefused(fence, smiles, drawError === "render", undefined, "draw_failed");
 
@@ -91,24 +95,25 @@ export function Chemistry2DView({
     );
   }
   if (canRenderInline && WebView) {
-    if (!canMount || preview.status !== "ready") {
-      return (
-        <View style={s.loadingWrap}>
-          <ActivityIndicator color={theme.primary} />
-        </View>
-      );
-    }
     return (
-      <View style={s.webWrap} {...imageLabelProps(t("rich.chemistry_2d_a11y", { name: name?.trim() || smiles }))}>
-        <WebView
-          key={preview.webViewKey}
-          {...preview.webViewProps}
-          scrollEnabled={false}
-          style={s.webview}
-          javaScriptEnabled
-          domStorageEnabled={false}
-          onLoadEnd={onLoaded}
-        />
+      <View ref={placeRef} collapsable={false}>
+        {canMount && preview.status === "ready" ? (
+          <View style={s.webWrap} {...imageLabelProps(t("rich.chemistry_2d_a11y", { name: name?.trim() || smiles }))}>
+            <WebView
+              key={preview.webViewKey}
+              {...preview.webViewProps}
+              scrollEnabled={false}
+              style={s.webview}
+              javaScriptEnabled
+              domStorageEnabled={false}
+              onLoadEnd={onLoaded}
+            />
+          </View>
+        ) : (
+          <View style={s.loadingWrap}>
+            <ActivityIndicator color={theme.primary} />
+          </View>
+        )}
       </View>
     );
   }

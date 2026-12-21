@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import {
+  chatListPageStartsForTest,
   chatListRowsRemoved,
   fetchChatList,
   forgetAllChats,
@@ -28,6 +29,7 @@ import {
   shouldProbePreviousChat,
 } from "@/features/chat/model/draftLogic";
 import type { ChatList } from "@/lib/api";
+import { allChatsFromGroups } from "@/features/chat/model/listSections";
 
 jest.mock("@/lib/api", () => ({
   api: {
@@ -376,6 +378,30 @@ describe("the list kept on disk", () => {
     await invalidateChatListCache();
     expect(clearStoredChatList).toHaveBeenCalled();
   });
+
+  it("keeps only the first page on disk: older pages read below it write nothing", async () => {
+    const page = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) => ({ ...sample.today[0]!, id: `c${from + i}` }));
+    const first = page(0, 200);
+    (api.listChats as jest.Mock).mockResolvedValueOnce({ ...sample, today: first, next_cursor: "after-200" });
+    await fetchChatList(token);
+    await idle();
+    expect(writeStoredChatList).toHaveBeenCalledTimes(1);
+    (writeStoredChatList as jest.Mock).mockClear();
+
+    (api.listOlderChats as jest.Mock).mockResolvedValueOnce({ ...sample, today: [], older: page(200, 200), next_cursor: "after-400" });
+    await fetchOlderChats(token);
+    await idle();
+    expect(getCachedChatList()?.older).toHaveLength(200);
+    expect(writeStoredChatList).not.toHaveBeenCalled();
+
+    updateChatListCache((groups) => ({ ...groups, today: [{ ...first[0]!, title: "Renamed" }, ...groups.today.slice(1)] }));
+    await idle();
+    const written = (writeStoredChatList as jest.Mock).mock.calls[0]?.[1] as ChatList;
+    expect(written.today.map((chat) => chat.id)).toEqual(first.map((chat) => chat.id));
+    expect(written.today[0]?.title).toBe("Renamed");
+    expect(written.older).toEqual([]);
+  });
 });
 
 describe("older chats (CLAR-12)", () => {
@@ -391,6 +417,73 @@ describe("older chats (CLAR-12)", () => {
     const list = getCachedChatList();
     expect(list?.older.map((chat) => chat.id)).toEqual(["o1", "o2"]);
     expect(list?.next_cursor).toBeNull();
+  });
+
+  const page = (from: number) => Array.from({ length: 200 }, (_, i) => row(`c${from + i}`));
+  /** The first page and five older ones: 1,200 dated chats, the last page read to the end. */
+  async function readTo1200(): Promise<void> {
+    (api.listChats as jest.Mock).mockResolvedValue({ ...sample, today: page(0), archived: [row("a1")], next_cursor: "p200" });
+    await fetchChatList("token");
+    for (const from of [200, 400, 600, 800, 1000]) {
+      listOlderChats.mockResolvedValueOnce({ ...sample, today: [], older: page(from), next_cursor: from === 1000 ? null : `p${from + 200}` });
+      await fetchOlderChats("token");
+    }
+    expect(getCachedChatList()?.older).toHaveLength(1000);
+  }
+
+  it("past the bound, a re-read with the drawer open keeps every row, the end and the archived", async () => {
+    await readTo1200();
+    await fetchChatList("token", { force: true });
+    const kept = getCachedChatList();
+    expect(kept?.older).toHaveLength(1000);
+    expect(kept?.next_cursor).toBeNull();
+    expect(kept?.archived.map((chat) => chat.id)).toEqual(["a1"]);
+    expect(chatListPageStartsForTest()).toEqual(["c200", "c400", "c600", "c800", "c1000"]);
+    (api.listChats as jest.Mock).mockReset();
+  });
+
+  it("a list read for the last account edits nothing of the next one's pages", async () => {
+    let finish!: (value: ChatList) => void;
+    (api.listChats as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const lastAccount = fetchChatList("token", { force: true, trimPages: () => ({ keepThrough: null }) });
+    mockSession++;
+    await readTo1200();
+    finish({ ...sample, today: page(0), next_cursor: "p200" });
+    expect((await lastAccount).data).toBeNull();
+    expect(chatListPageStartsForTest()).toEqual(["c200", "c400", "c600", "c800", "c1000"]);
+    await fetchChatList("token", { force: true, trimPages: () => ({ keepThrough: null }) });
+    expect(getCachedChatList()?.next_cursor).toBe("p1000");
+    (api.listChats as jest.Mock).mockReset();
+  });
+
+  it("past the bound, a re-read with the drawer closed drops the oldest pages read and scrolling reads them again", async () => {
+    await readTo1200();
+    await fetchChatList("token", { force: true, trimPages: () => ({ keepThrough: null }) });
+    const kept = getCachedChatList();
+    expect(kept?.today).toHaveLength(200);
+    expect(kept?.older.map((chat) => chat.id)).toEqual([200, 400, 600, 800].flatMap((from) => page(from).map((chat) => chat.id)));
+    expect(kept?.next_cursor).toBe("p1000");
+    expect(chatListPageStartsForTest()).toEqual(["c200", "c400", "c600", "c800"]);
+
+    listOlderChats.mockResolvedValueOnce({ ...sample, today: [], older: page(1000), next_cursor: null });
+    await fetchOlderChats("token");
+    expect(listOlderChats).toHaveBeenLastCalledWith("token", "p1000");
+    expect(getCachedChatList()?.older).toHaveLength(1000);
+    expect(chatListPageStartsForTest()).toEqual(["c200", "c400", "c600", "c800", "c1000"]);
+    (api.listChats as jest.Mock).mockReset();
+  });
+
+  // Review of #3170: the drawer closed at c1040 to c1050, then c1050 written in on another
+  // device; the re-read brings it to the top, and the rows read above it must stay.
+  it("past the bound, keeps every page when the last row on screen has moved up since", async () => {
+    await readTo1200();
+    const top = [row("c1050"), ...page(0).slice(0, 199)];
+    (api.listChats as jest.Mock).mockResolvedValue({ ...sample, today: top, archived: [row("a1")], next_cursor: "p200" });
+    await fetchChatList("token", { force: true, trimPages: () => ({ keepThrough: "c1050" }) });
+    const ids = allChatsFromGroups(getCachedChatList()!).map((chat) => chat.id);
+    expect(ids).toEqual(expect.arrayContaining(["c1040", "c1049", "c1199"]));
+    expect(getCachedChatList()?.next_cursor).toBeNull();
+    (api.listChats as jest.Mock).mockReset();
   });
 
   it("reads nothing once the list holds every chat", async () => {

@@ -1,5 +1,6 @@
 import type { Chat, ChatList } from "@/lib/api";
-import { emptyChatList, insertNewChatsByRecency } from "@/features/chat/model/listSections";
+import { emptyChatList, insertNewChatsByRecency, type PageTrim } from "@/features/chat/model/listSections";
+import type { DrawerListView } from "@/features/chat/drawer/drawerListItems";
 import { FOREGROUND_STALE_MS } from "@/lib/cache/freshness";
 
 /** How long a GET /chats response stays fresh for drawer paint / prefetch. */
@@ -37,6 +38,15 @@ export function shouldWarmClosedDrawerChatList(opts: {
 /** Insert a chat into drawer groups if it is not already listed. */
 export function insertChatIntoGroups(groups: ChatList, chat: Chat): ChatList {
   return insertNewChatsByRecency(groups, [chat]);
+}
+
+/**
+ * How a re-read landing now may cut the list's older pages: not at all while the drawer is open
+ * or its list shows the end (the cut would move the rows on screen), else below the last dated
+ * chat it shows. The list stays mounted when the drawer closes, scroll and all.
+ */
+export function drawerPageTrim(open: boolean, view: DrawerListView): PageTrim | null {
+  return open || view.atEnd ? null : { keepThrough: view.lastDated };
 }
 
 export { emptyChatList };

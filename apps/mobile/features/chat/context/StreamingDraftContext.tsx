@@ -5,10 +5,8 @@ import {
   subscribeStreamingDraft,
   type StreamingDraft,
 } from "@/features/chat/model/streamingDraftStore";
-import {
-  nextStreamUiFlushDelay,
-  STREAM_UI_INTERVAL_MS,
-} from "@/features/chat/model/streamUiTiming";
+import { nextStreamUiFlushDelay, streamUiInterval } from "@/features/chat/model/streamUiTiming";
+import { isLowPower } from "@/lib/power/lowPower";
 
 /** Optional tree marker; draft state lives in the module store. */
 export function StreamingDraftProvider({ children }: { children: React.ReactNode }) {
@@ -17,7 +15,8 @@ export function StreamingDraftProvider({ children }: { children: React.ReactNode
 
 /**
  * The single throttle at the draft→UI boundary. The store publishes per rAF
- * (~60fps); consumers re-render at the shared ~30fps stream cadence instead,
+ * (~60fps); consumers re-render at the shared ~30fps stream cadence instead
+ * (~15fps while the phone saves power, `streamUiInterval`),
  * and downstream (row, markdown) parse immediately off this snapshot. A null
  * draft (stream end/reset) flushes immediately so the tail never lags.
  *
@@ -58,7 +57,7 @@ export function useStreamingDraft(enabled = true): StreamingDraft | null {
       }
       if (timer) return; // one trailing flush already scheduled
       const elapsed = Date.now() - lastFlushRef.current;
-      const wait = nextStreamUiFlushDelay(elapsed, STREAM_UI_INTERVAL_MS);
+      const wait = nextStreamUiFlushDelay(elapsed, streamUiInterval(isLowPower()));
       if (wait === 0) {
         lastFlushRef.current = Date.now();
         setSnapshot(next);

@@ -5,10 +5,15 @@ import { clearKnownAssistantChats } from "@/features/chat/model/draftLogic";
 import {
   allChatsFromGroups,
   appendArchivedChats,
+  CHAT_DATE_SECTIONS,
   appendOlderChats,
+  capLoadedPages,
   emptyChatList,
+  firstPageOf,
   keepLoadedPages,
   regroupChatsByRecency,
+  sameChatRows,
+  type PageTrim,
 } from "@/features/chat/model/listSections";
 import {
   SessionResourceCache,
@@ -25,7 +30,7 @@ type ListSession = {
   createdChat?: Chat;
   /** The signed-in account; the file is written for it. */
   owner?: string;
-  /** The list the file holds now: read back from it, or last written to it. */
+  /** The list the file holds now: read back from it, or last written to it (its first page). */
   stored?: ChatList;
   restore?: Promise<boolean>;
   saveQueued?: boolean;
@@ -39,6 +44,8 @@ type ListSession = {
   changesRead?: number;
   /** New chats whose title this phone waited for and did not get, each until when it is read for. */
   untitled?: Map<string, number>;
+  /** Each page of older chats read this session: its first chat, and the cursor that read it. */
+  pageStarts?: Map<string, string>;
 };
 
 const LIST = "chats";
@@ -69,9 +76,10 @@ function ownerOf(token: string): string | null {
 }
 
 /**
- * Write the list to disk once the phone is idle, for a cold start to paint: a
- * list this session read, or restored and then edited. A list that only holds
- * edits made before any read is not the account's list and is never written.
+ * Write the list's first page (`firstPageOf`) to disk once the phone is idle, for a cold
+ * start to paint: a list this session read, or restored and then edited. A list that only
+ * holds edits made before any read is not the account's list and is never written, and a
+ * page of older chats read below the first changes nothing the file holds.
  */
 function saveSoon(): void {
   const state = resource.state();
@@ -80,9 +88,11 @@ function saveSoon(): void {
   const current = resource.lease();
   scheduleIdleTask(() => {
     state.saveQueued = false;
-    const list = resource.get(LIST);
-    if (!current() || !state.owner || !list || list === state.stored) return;
+    const whole = resource.get(LIST);
+    if (!current() || !state.owner || !whole) return;
     if (resource.fetchedAt(LIST) === undefined && state.stored === undefined) return;
+    const list = firstPageOf(whole);
+    if (state.stored && sameChatRows(list, state.stored)) return;
     state.stored = list;
     const owner = state.owner;
     void listFile().then((file) => file.writeStoredChatList(owner, list)).catch(() => {});
@@ -174,6 +184,11 @@ export function isChatListFresh(): boolean {
 /** Tests only: a completed read of `data`, already in the cache. The app fills it with `fetchChatList`. */
 export function seedChatListCacheForTest(data: ChatList): void {
   resource.set(LIST, data);
+}
+
+/** Tests only: the first chat of each older page this session still holds. */
+export function chatListPageStartsForTest(): string[] {
+  return [...(resource.state().pageStarts?.keys() ?? [])];
 }
 
 /**
@@ -268,11 +283,17 @@ export function chatListRowsRemoved(): boolean {
   return isChatListDropped() && resource.state().dropped === "rows-removed";
 }
 
+/**
+ * Read the list's first page. The pages this session read below it stay; with `trimPages` only
+ * up to `LOADED_DATED_CHATS_MAX`, and only as it answers when the read lands (the drawer may
+ * have opened meanwhile): null keeps every page.
+ */
 export async function fetchChatList(
   token: string,
-  opts?: { force?: boolean; report?: FailureReporter },
+  opts?: { force?: boolean; report?: FailureReporter; trimPages?: () => PageTrim | null },
 ): Promise<ResourceResult<ChatList>> {
   const result = await resource.fetch(LIST, token, async () => {
+    // This account's session state: a read that lands after a switch edits nothing of the next one's.
     const state = resource.state();
     // A change made while this read runs may not be in it: it stays to read.
     const changes = state.changes ?? 0;
@@ -281,10 +302,35 @@ export async function fetchChatList(
     const fresh = { ...data, archived: data.archived ?? [] };
     // GET /chats is the first page: the pages this session read below it stay (a restored list's do not).
     const shown = resource.fetchedAt(LIST) === undefined ? undefined : resource.get(LIST);
-    return shown ? keepLoadedPages(shown, fresh) : fresh;
+    if (!shown) return fresh;
+    const kept = keepLoadedPages(shown, fresh);
+    const trim = opts?.trimPages?.() ?? null;
+    return trim ? keepPagesWithin(kept, state, trim.keepThrough, shown) : kept;
   }, opts);
   if (!result.error) ownerOf(token);
   return result;
+}
+
+/**
+ * ``list`` within the session's bound (the oldest pages read past it go, read again on
+ * scrolling down), and the page starts it no longer holds forgotten.
+ */
+function keepPagesWithin(list: ChatList, state: ListSession, keepThrough: string | null, shown: ChatList): ChatList {
+  const starts = state.pageStarts;
+  if (!starts?.size) return list;
+  const capped = capLoadedPages(list, starts, undefined, keepThrough, shown);
+  const held = new Set(allChatsFromGroups(capped).map((chat) => chat.id));
+  for (const id of starts.keys()) if (!held.has(id)) starts.delete(id);
+  return capped;
+}
+
+/** Where a page read with ``cursor`` begins, for `capLoadedPages` to cut there. */
+function notePageStart(older: ChatList, cursor: string): void {
+  const first = CHAT_DATE_SECTIONS.map((key) => older[key][0]).find(Boolean);
+  if (!first) return;
+  const state = resource.state();
+  state.pageStarts ??= new Map();
+  state.pageStarts.set(first.id, cursor);
 }
 
 /**
@@ -297,8 +343,11 @@ export async function fetchOlderChats(token: string): Promise<ChatList | null> {
   const session = getSessionGeneration();
   const older = await api.listOlderChats(token, cursor);
   // Another account signed in meanwhile: the page is not theirs.
-  return resource.update(LIST, (current) =>
-    current.next_cursor === cursor ? appendOlderChats(current, older) : current, session) ?? null;
+  return resource.update(LIST, (current) => {
+    if (current.next_cursor !== cursor) return current;
+    notePageStart(older, cursor);
+    return appendOlderChats(current, older);
+  }, session) ?? null;
 }
 
 /**

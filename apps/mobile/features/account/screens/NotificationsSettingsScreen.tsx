@@ -33,7 +33,8 @@ const DEFAULT_QUIET_END = 420;
 const PUSH_KINDS = [
   { field: "push_reminders_enabled", title: "settings.push_reminders" },
   // An answer that finished after the phone left, and a nudge back after a few quiet days.
-  { field: "push_engagement_enabled", title: "settings.push_engagement" },
+  { field: "push_answers_enabled", title: "settings.push_answers" },
+  { field: "push_suggestions_enabled", title: "settings.push_suggestions" },
 ] as const satisfies readonly { field: keyof User; title: string }[];
 
 let pending: { session: number; action: string } | null = null;

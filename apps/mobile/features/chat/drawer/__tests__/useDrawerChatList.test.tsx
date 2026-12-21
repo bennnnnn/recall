@@ -5,6 +5,8 @@ import { useDrawerChatList } from "@/features/chat/drawer/useDrawerChatList";
 import { useDrawerChatSelection } from "@/features/chat/drawer/useDrawerChatSelection";
 import { api, type Chat, type ChatList } from "@/lib/api";
 import {
+  fetchChatList,
+  fetchOlderChats,
   getCachedChat,
   getCachedChatList,
   invalidateChatListCache,
@@ -771,5 +773,82 @@ describe("editing many chats at once (audit MX-5)", () => {
     const list = getCachedChatList()!;
     expect(list.pinned.map((row) => row.id)).toEqual(["pinned"]);
     expect(list.older.map((row) => row.id)).toEqual(["other", "old"]);
+  });
+});
+
+// Review of #3168: the cut to 1,000 loaded chats is decided as the read lands, and never moves
+// the rows the drawer's list shows (it stays mounted, scroll and all, when the drawer closes).
+describe("the cut of older pages a re-read makes", () => {
+  // Newest first, a minute apart: the drawer regroups rows by their dates, in that order.
+  const row = (n: number) => {
+    const at = new Date(Date.UTC(2026, 0, 1) - n * 60_000).toISOString();
+    return { ...chat, id: `c${n}`, title: `c${n}`, updated_at: at, created_at: at };
+  };
+  const page = (from: number) => Array.from({ length: 200 }, (_, i) => row(from + i));
+  const listChats = api.listChats as jest.Mock;
+  const listOlderChats = api.listOlderChats as jest.Mock;
+  /** The first page and five older ones: 1,200 dated chats, read to the end. */
+  async function readTo1200(): Promise<void> {
+    listChats.mockResolvedValueOnce({ ...emptyChatList(), today: page(0), next_cursor: "p200" });
+    await fetchChatList("token");
+    for (const from of [200, 400, 600, 800, 1000]) {
+      listOlderChats.mockResolvedValueOnce({ ...emptyChatList(), older: page(from), next_cursor: from === 1000 ? null : `p${from + 200}` });
+      await fetchOlderChats("token");
+    }
+  }
+  const dated = () => { const list = getCachedChatList()!; return list.today.length + list.older.length; };
+  function deferredList() {
+    let land!: () => void;
+    listChats.mockReturnValueOnce(new Promise((resolve) => {
+      land = () => resolve({ ...emptyChatList(), today: page(0), next_cursor: "p200" });
+    }));
+    return () => land();
+  }
+
+  it("cuts with the drawer closed and the list at its top", async () => {
+    await readTo1200();
+    await render(<Probe open={false} />);
+    listChats.mockResolvedValueOnce({ ...emptyChatList(), today: page(0), next_cursor: "p200" });
+    await act(async () => { await current.load(true, true); });
+    expect(dated()).toBe(1000);
+    expect(getCachedChatList()?.next_cursor).toBe("p1000");
+  });
+
+  it("keeps every page with the drawer open", async () => {
+    await readTo1200();
+    await render(<Probe open />);
+    listChats.mockResolvedValueOnce({ ...emptyChatList(), today: page(0), next_cursor: "p200" });
+    await act(async () => { await current.load(true, true); });
+    expect(dated()).toBe(1200);
+    expect(getCachedChatList()?.next_cursor).toBeNull();
+  });
+
+  it("keeps every page when the drawer opens while the read runs", async () => {
+    await readTo1200();
+    const view = await render(<Probe open={false} />);
+    const land = deferredList();
+    let read!: Promise<void>;
+    await act(async () => { read = current.load(true, true); });
+    await view.rerender(<Probe open />);
+    await act(async () => { land(); await read; });
+    expect(dated()).toBe(1200);
+  });
+
+  it("keeps the rows the closed drawer's list was scrolled to", async () => {
+    await readTo1200();
+    await render(<Probe open={false} />);
+    current.noteListView({ lastDated: "c1050", atEnd: false });
+    listChats.mockResolvedValueOnce({ ...emptyChatList(), today: page(0), next_cursor: "p200" });
+    await act(async () => { await current.load(true, true); });
+    expect(dated()).toBe(1200);
+    current.noteListView({ lastDated: null, atEnd: true });
+    listChats.mockResolvedValueOnce({ ...emptyChatList(), today: page(0), next_cursor: "p200" });
+    await act(async () => { await current.load(true, true); });
+    expect(dated()).toBe(1200);
+    // Scrolled above the cut: the pages below it go.
+    current.noteListView({ lastDated: "c500", atEnd: false });
+    listChats.mockResolvedValueOnce({ ...emptyChatList(), today: page(0), next_cursor: "p200" });
+    await act(async () => { await current.load(true, true); });
+    expect(dated()).toBe(1000);
   });
 });

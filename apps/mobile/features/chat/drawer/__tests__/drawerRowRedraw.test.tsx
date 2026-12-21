@@ -8,7 +8,13 @@ import { ConversationList } from "@/features/chat/drawer/ConversationList";
 import type { DrawerChatListItem } from "@/features/chat/drawer/drawerListItems";
 import type { Chat } from "@/lib/api";
 
-type ListProps = { data: DrawerChatListItem[]; renderItem: unknown; extraData?: unknown };
+type ListProps = {
+  data: DrawerChatListItem[];
+  renderItem: unknown;
+  extraData?: unknown;
+  onViewableItemsChanged?: (info: { viewableItems: { item: DrawerChatListItem }[] }) => void;
+};
+const mockNoteListView = jest.fn();
 const mockLists: ListProps[] = [];
 const mockRouter = { setParams: jest.fn(), push: jest.fn() };
 const mockUser = { id: "u1", name: "Ann", email: "a@b.c", plan: "free" };
@@ -32,7 +38,7 @@ jest.mock("@/features/chat/hooks/useChatMenuActions", () => ({ useChatMenuAction
 jest.mock("@/features/chat/drawer/useDrawerChatList", () => {
   const noop = () => undefined;
   return { useDrawerChatList: () => ({ groups: mockGroups, allChats: mockAllChats, load: noop, loading: false,
-    error: false, refreshing: false }) };
+    error: false, refreshing: false, noteListView: mockNoteListView }) };
 });
 
 // The select handler is renewed with each selection and each drawer open; a row only
@@ -46,4 +52,14 @@ it("hands rows the select handler only while selecting", async () => {
   expect(element.props.selectionMode).toBe(false);
   expect(element.props.onToggleSelect).toBeUndefined();
   expect(element.props.onOpen).toEqual(expect.any(Function));
+});
+
+// Review of #3170: where the list is scrolled reaches the chat list's hook, whose re-read
+// then never cuts the rows on screen (`useDrawerChatList`'s tests hold that half).
+it("tells the chat list where the drawer is scrolled", async () => {
+  await render(<ConversationList />);
+  const { data, onViewableItemsChanged } = mockLists.at(-1)!;
+  const rows = data.filter((item) => item.type === "row" && item.section === "today");
+  onViewableItemsChanged?.({ viewableItems: rows.slice(4, 9).map((item) => ({ item })) });
+  expect(mockNoteListView).toHaveBeenLastCalledWith({ lastDated: "chat-11", atEnd: false });
 });

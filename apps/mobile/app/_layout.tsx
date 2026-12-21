@@ -42,6 +42,7 @@ import { watchPhoneClock } from "@/lib/datetime/phoneClockSync";
 import { boundImageMemoryCache } from "@/lib/images/memoryCache";
 import { restoreLaunchPrefs } from "@/lib/launchPrefs";
 import { markLaunchReady } from "@/lib/launchSplash";
+import { watchMemoryWarnings } from "@/lib/power/memoryRelief";
 import { LaunchReveal } from "@/components/LaunchReveal";
 import { subscribeUnknownLatexCommands } from "@/lib/math/latexNames";
 import { reportUnknownLatexCommandName } from "@/lib/sentry";
@@ -81,6 +82,9 @@ export default function RootLayout() {
 
   // Dates follow the phone's zone and 12/24-hour setting as they change.
   useEffect(() => watchPhoneClock(), []);
+
+  // The system short of memory: what the app can rebuild goes (lib/power/memoryRelief.ts).
+  useEffect(() => watchMemoryWarnings(), []);
 
   // A LaTeX command a reply used that the renderer has no entry for: reported by name.
   useEffect(() => subscribeUnknownLatexCommands(reportUnknownLatexCommandName), []);

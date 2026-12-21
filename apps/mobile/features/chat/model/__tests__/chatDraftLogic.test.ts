@@ -7,6 +7,7 @@ import {
   shouldProbePreviousChat,
   markChatHasAssistant,
   clearKnownAssistantChats,
+  KNOWN_ASSISTANT_CHATS_KEPT,
 } from "@/features/chat/model/draftLogic";
 
 describe("chatDraftLogic", () => {
@@ -57,6 +58,20 @@ describe("chatDraftLogic", () => {
     expect(
       shouldProbePreviousChat({ chatId: "chat-2", messagesHadAssistant: false }),
     ).toBe(true);
+    clearKnownAssistantChats();
+  });
+
+  it("remembers the most recent chats with a reply, a chat marked again counting as new", () => {
+    const known = (chatId: string) => !shouldProbePreviousChat({ chatId, messagesHadAssistant: false });
+    markChatHasAssistant("first");
+    markChatHasAssistant("kept");
+    for (let i = 0; i < KNOWN_ASSISTANT_CHATS_KEPT - 2; i += 1) markChatHasAssistant(`chat-${i}`);
+    markChatHasAssistant("kept");
+    markChatHasAssistant("newest");
+    expect(known("first")).toBe(false);
+    expect(known("kept")).toBe(true);
+    expect(known("newest")).toBe(true);
+    expect(known("chat-0")).toBe(true);
     clearKnownAssistantChats();
   });
 });
