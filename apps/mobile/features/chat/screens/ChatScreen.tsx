@@ -185,7 +185,7 @@ function ChatScreen() {
     restoreRejectedAttachmentDraft: chat.restoreRejectedAttachmentDraft,
     restoreComposerDraft: send.restoreComposerDraft,
     regenerate: handleRegenerate,
-    selectedModel,
+    selectedModel, toLatest: newerPage ? scrollToLatest : null,
   });
   const messageList = useChatMessageList({
     messages, streaming, finalizing, selectedModel, highlightedMessageId, sendingMessageId: chat.sendingMessageId, hasMoreNewer: Boolean(newerPage),
