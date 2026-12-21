@@ -103,10 +103,13 @@ async def test_a_silent_worker_outranks_a_quiet_scheduler(fake_redis: Any) -> No
     assert await beacon.jobs_problem(fake_redis, _NOW) == "worker_silent"
 
 
-async def test_a_failed_scheduler_note_never_reaches_the_watchdog() -> None:
+@pytest.mark.parametrize("stale", [["push-reminders"], []], ids=["write", "clear"])
+async def test_a_failed_scheduler_note_tells_the_watchdog_to_retry(stale: list[str]) -> None:
     redis = redis_mock()
-    redis.set.side_effect = ConnectionError("redis down")
-    await beacon.write_stale_schedulers(redis, ["push-reminders"])
+    operation = redis.set if stale else redis.delete
+    operation.side_effect = ConnectionError("redis down")
+    assert await beacon.write_stale_schedulers(redis, stale) is False
+    operation.assert_awaited_once()
 
 
 async def test_the_waiting_age_reads_one_entry_however_long_the_backlog(fake_redis: Any) -> None:

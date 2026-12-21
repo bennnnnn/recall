@@ -1,7 +1,6 @@
 const mockConstants: {
   expoConfig?: { version?: string };
   platform?: Record<string, unknown>;
-  appOwnership?: string;
 } = {};
 // One object the mocks read when called, so every load sees the current test's value.
 const mockState: {
@@ -9,6 +8,8 @@ const mockState: {
   application: { nativeApplicationVersion: string | null; nativeBuildVersion: string | null } | null;
 } = { updates: null, application: null };
 
+let mockExpoGo = false;
+jest.mock("@/lib/expoRuntime", () => ({ isExpoGo: () => mockExpoGo }));
 jest.mock("expo-constants", () => ({ __esModule: true, default: mockConstants }));
 jest.mock("expo-modules-core", () => ({
   requireOptionalNativeModule: (name: string) =>
@@ -54,7 +55,7 @@ function load() {
 beforeEach(() => {
   mockConstants.expoConfig = { version: "1.4.0" };
   mockConstants.platform = undefined;
-  mockConstants.appOwnership = undefined;
+  mockExpoGo = false;
   mockState.updates = null;
   mockState.application = null;
 });
@@ -69,7 +70,7 @@ it("names the installed binary's version, not the one an over-the-air update was
 
 it("reads the project's config in Expo Go, whose own version is Expo Go's", () => {
   mockState.application = { nativeApplicationVersion: "2.33.0", nativeBuildVersion: "300" };
-  mockConstants.appOwnership = "expo";
+  mockExpoGo = true;
   expect(load().appVersion()).toMatchObject({ version: "1.4.0", build: null });
 });
 

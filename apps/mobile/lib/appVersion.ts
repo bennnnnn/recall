@@ -1,5 +1,7 @@
 import Constants from "expo-constants";
 
+import { isExpoGo } from "@/lib/expoRuntime";
+
 /**
  * Which app this is, for About, support reports and the API (which refuses a version below
  * its MIN_APP_VERSION, apps/api/app/core/app_version_gate.py): the binary's own version and
@@ -48,7 +50,7 @@ export function appVersion(): AppVersion {
   // The binary's own, read from it: `expoConfig` is the config an over-the-air update was
   // published from, which may name another release than the one installed. Expo Go's own
   // are Expo Go's, so there the project's config names the version.
-  const binary = Constants.appOwnership === "expo" ? null : loadApplication();
+  const binary = isExpoGo() ? null : loadApplication();
   const ios = Constants.platform?.ios?.buildNumber ?? null;
   const androidCode = (Constants.platform?.android as { versionCode?: number | null } | undefined)?.versionCode;
   const updates = loadUpdates();
