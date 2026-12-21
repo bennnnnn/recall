@@ -61,10 +61,21 @@ describe("isSendEcho", () => {
   it.each([
     ["hey", "h"],
     ["ok", "o"],
-    ["yes", "ye"],
     ["thx teh", "thx t"],
-  ])("keeps the start of a sent word typed again (%p, then %p)", (sent, text) => {
+  ])("keeps the first letter of a sent word typed again (%p, then %p)", (sent, text) => {
     expect(isSendEcho({ text: sent, at: 0 }, text, 100)).toBe(false);
+  });
+
+  // Review of #3160: a fix that cuts a word down to its start ("yess" → "Yes") is the
+  // keyboard's; only a one-letter start can be the user's (each kept key ends the window).
+  it.each([
+    ["yess", "Yes"],
+    ["okk", "Ok"],
+    ["thankss", "Thanks"],
+    ["helloo", "Hello"],
+    ["yes", "ye"],
+  ])("drops a fix that cuts a sent word to its start (%p, then %p)", (sent, text) => {
+    expect(isSendEcho({ text: sent, at: 0 }, text, 100)).toBe(true);
   });
 
   // Review of #3160: the edit distance ran on whole tokens; a 32,000-letter one took over a

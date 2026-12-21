@@ -40,12 +40,14 @@ function editsBetween(a: string, b: string, cap: number): number {
 }
 
 /**
- * ``fixed`` reads as autocorrect's fix of ``typed`` ("teh" → "the", "thanx" → "thanks"). The
- * start of the sent word is no fix of it: that is the user typing it again ("h" after "hey").
+ * ``fixed`` reads as autocorrect's fix of ``typed`` ("teh" → "the", "thanx" → "thanks", "yess"
+ * → "yes"). Its first letter alone is no fix: that is the user typing it again ("h" after
+ * "hey"). Only one letter can be: every key the user types and keeps ends the echo's window
+ * (`typeInput`), so a longer start of the word is the keyboard's.
  */
 function correctionOf(typed: string, fixed: string): boolean {
   if (typed.length > MAX_CORRECTED_WORD || fixed.length > MAX_CORRECTED_WORD) return false;
-  if (typed.startsWith(fixed)) return false;
+  if (fixed.length === 1 && typed.startsWith(fixed)) return false;
   const cap = Math.max(2, Math.ceil(typed.length / 3));
   return typed[0] === fixed[0] && editsBetween(typed, fixed, cap) <= cap;
 }
