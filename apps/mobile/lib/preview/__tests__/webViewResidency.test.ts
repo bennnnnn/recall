@@ -52,6 +52,28 @@ describe("webViewResidency", () => {
     expect(heard).toHaveBeenCalledTimes(2);
   });
 
+  it("lets near blocks go on a memory warning only while their chat is covered", () => {
+    setInlineWebViewNear("a", true);
+    setInlineWebViewNear("b", true, true);
+    releaseAwayInlineWebViews();
+    expect(resident("a", "b")).toEqual(["a"]);
+    // Another block's move does not hand it back while the chat stays covered.
+    setInlineWebViewNear("c", false);
+    expect(resident("a", "b", "c")).toEqual(["a"]);
+    // The chat shows again: it loads again.
+    setInlineWebViewNear("b", true, false);
+    expect(resident("a", "b")).toEqual(["a", "b"]);
+  });
+
+  it("counts a near block let go while covered as holding no WebView", () => {
+    setInlineWebViewNear("covered", true, true);
+    releaseAwayInlineWebViews();
+    // Another screen's blocks come and go: all three slots are theirs to keep.
+    for (const id of ["p", "q", "r"]) setInlineWebViewNear(id, true);
+    for (const id of ["p", "q", "r"]) setInlineWebViewNear(id, false);
+    expect(resident("covered", "p", "q", "r")).toEqual(["p", "q", "r"]);
+  });
+
   it("never takes a WebView from a block near the screen, however many there are", () => {
     for (const id of ["a", "b", "c", "d", "e"]) setInlineWebViewNear(id, true);
     expect(resident("a", "b", "c", "d", "e")).toHaveLength(5);

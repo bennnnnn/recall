@@ -24,8 +24,8 @@ export function useInlineWebView(active: boolean) {
   // near, so it takes no other block's WebView.
   const listed = active && place.measured;
   useEffect(() => {
-    if (listed) setInlineWebViewNear(id, place.near);
-  }, [id, listed, place.near]);
+    if (listed) setInlineWebViewNear(id, place.near, place.covered);
+  }, [id, listed, place.near, place.covered]);
   useEffect(() => (listed ? () => forgetInlineWebView(id) : undefined), [id, listed]);
 
   const resident = useSyncExternalStore(subscribeInlineWebViews, () => isInlineWebViewResident(id));

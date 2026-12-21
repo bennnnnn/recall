@@ -145,3 +145,18 @@ it("lets the newest read or event win over an older read still on its way", asyn
   await settle();
   expect(power.isLowPower()).toBe(true);
 });
+
+// Review of #3171: the case above fails at the listener, so its read never runs; here the
+// listener works and every read fails.
+it("keeps power to spare when every read fails, saying so once in the log", async () => {
+  const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+  const phone = battery([Promise.reject(new Error("launch")), Promise.reject(new Error("back"))]);
+  const { power, appState } = onPhone({ native: true, battery: phone.module });
+  await settle();
+  appState.forEach((listener) => listener("active", true));
+  await settle();
+  expect(phone.module.isLowPowerModeEnabledAsync).toHaveBeenCalledTimes(2);
+  expect(power.isLowPower()).toBe(false);
+  expect(warn).toHaveBeenCalledTimes(1);
+  warn.mockRestore();
+});

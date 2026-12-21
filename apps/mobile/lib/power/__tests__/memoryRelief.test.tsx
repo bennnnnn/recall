@@ -44,6 +44,15 @@ it("imports no presentation module at launch", () => {
   expect(source).not.toMatch(/^import[^;]*from "@\/components\//m);
 });
 
+// Review of #3171: nothing failed with the root layout's watch deleted. The layout mounts
+// the whole app (fonts, auth, navigation), so its text is held to the call instead.
+it("is watched by the root layout, in an effect that stops it on unmount", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- the layout's own text
+  const layout = require("fs").readFileSync(`${__dirname}/../../../app/_layout.tsx`, "utf8") as string;
+  expect(layout).toMatch(/^import \{ watchMemoryWarnings \} from "@\/lib\/power\/memoryRelief";$/m);
+  expect(layout).toMatch(/^\s*useEffect\(\(\) => watchMemoryWarnings\(\), \[\]\);$/m);
+});
+
 it("relieves memory on each warning while it watches, and not after", async () => {
   let warn: () => void = () => undefined;
   const remove = jest.fn();

@@ -15,6 +15,8 @@ type RichBlockPlace = {
   near: boolean;
   /** Seen: in the part of the list between its header and composer, its screen showing. */
   onScreen: boolean;
+  /** Its chat is under another screen (unfocused, or something over it): nobody sees it. */
+  covered: boolean;
 };
 
 const UNMEASURED = { measured: false, near: false, onScreen: false };
@@ -56,6 +58,6 @@ export function useRichBlockPlace(): RichBlockPlace {
     };
   }, [viewport, measure]);
 
-  if (!viewport) return { ref, measured: true, near: true, onScreen: true };
-  return { ref, ...place, onScreen: place.onScreen && viewport.active };
+  if (!viewport) return { ref, measured: true, near: true, onScreen: true, covered: false };
+  return { ref, ...place, onScreen: place.onScreen && viewport.active, covered: !viewport.active };
 }

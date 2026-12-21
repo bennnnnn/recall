@@ -6,6 +6,7 @@ import {
   type StreamingDraft,
 } from "@/features/chat/model/streamingDraftStore";
 import { nextStreamUiFlushDelay, streamUiInterval } from "@/features/chat/model/streamUiTiming";
+import { isLowPower } from "@/lib/power/lowPower";
 
 /** Optional tree marker; draft state lives in the module store. */
 export function StreamingDraftProvider({ children }: { children: React.ReactNode }) {
@@ -56,7 +57,7 @@ export function useStreamingDraft(enabled = true): StreamingDraft | null {
       }
       if (timer) return; // one trailing flush already scheduled
       const elapsed = Date.now() - lastFlushRef.current;
-      const wait = nextStreamUiFlushDelay(elapsed, streamUiInterval());
+      const wait = nextStreamUiFlushDelay(elapsed, streamUiInterval(isLowPower()));
       if (wait === 0) {
         lastFlushRef.current = Date.now();
         setSnapshot(next);

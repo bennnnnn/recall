@@ -7,11 +7,12 @@ import { act, renderHook } from "@testing-library/react-native";
 
 import { useInlineWebView } from "@/components/rich/useInlineWebView";
 import { resetWebViewMountQueueForTest } from "@/lib/preview/webViewMountQueue";
-import { resetInlineWebViewsForTest } from "@/lib/preview/webViewResidency";
+import { releaseAwayInlineWebViews, resetInlineWebViewsForTest } from "@/lib/preview/webViewResidency";
 
 // Each block's place, by the order it rendered in: the chat list measures it; here the test
 // says (null: not measured yet).
 const mockNear: (boolean | null)[] = [];
+let mockCovered = false;
 let mockRendering = 0;
 jest.mock("@/components/rich/useRichBlockPlace", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories cannot import
@@ -20,7 +21,13 @@ jest.mock("@/components/rich/useRichBlockPlace", () => {
     useRichBlockPlace: () => {
       const [index] = React.useState(() => mockRendering++);
       const near = mockNear[index];
-      return { ref: { current: null }, measured: near !== null, near: near === true, onScreen: near === true };
+      return {
+        ref: { current: null },
+        measured: near !== null,
+        near: near === true,
+        onScreen: near === true && !mockCovered,
+        covered: mockCovered,
+      };
     },
   };
 });
@@ -29,6 +36,7 @@ beforeEach(() => {
   resetInlineWebViewsForTest();
   resetWebViewMountQueueForTest();
   mockNear.length = 0;
+  mockCovered = false;
   mockRendering = 0;
 });
 
@@ -90,6 +98,23 @@ describe("useInlineWebView", () => {
     }
     expect(fresh.map((b) => b.result.current.canMount)).toEqual([false, false, false, false]);
     expect(blocks.map((b) => b.result.current.canMount)).toEqual([true, true, true]);
+  });
+
+  // Review of #3171: a memory warning while the scanner or Settings covers the chat kept the
+  // near blocks' pages, though nobody could see them.
+  it("lets a near block go on a memory warning while its chat is covered, and loads it when it shows", async () => {
+    const [block] = await mountBlocks(1);
+    releaseAwayInlineWebViews();
+    expect(block.result.current.canMount).toBe(true); // the chat in front keeps it
+    mockCovered = true;
+    await block.rerender({});
+    expect(block.result.current.canMount).toBe(true); // covered alone lets nothing go
+    releaseAwayInlineWebViews();
+    await block.rerender({});
+    expect(block.result.current.canMount).toBe(false);
+    mockCovered = false;
+    await block.rerender({});
+    expect(block.result.current.canMount).toBe(true);
   });
 
   it("never mounts a block that is not going to draw in a WebView", async () => {
