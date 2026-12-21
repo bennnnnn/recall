@@ -20,11 +20,12 @@ import {
   useTextRecognition,
   type RegionOfInterest,
 } from "react-native-vision-camera-mlkit";
-import { createSynchronizable, scheduleOnRN } from "react-native-worklets";
+import { scheduleOnRN } from "react-native-worklets";
 
 import { type ScanRegion, viewRegionToImageRegion } from "@/features/scanner/model/scannerRegion";
 import type { ScannerSubject } from "@/lib/scanner/subjects";
-import { LIVE_READ_INTERVAL_MS, shouldReadFrame } from "@/features/scanner/model/frameThrottle";
+import { shouldReadFrame } from "@/features/scanner/model/frameThrottle";
+import { useReadPace } from "@/features/scanner/hooks/useReadPace";
 import { type LiveReadState, nextLiveRead } from "@/features/scanner/model/liveText";
 import { scanPhotoOptions } from "@/features/scanner/model/scanPhoto";
 
@@ -119,9 +120,7 @@ export const LiveMathScannerCameraNative = forwardRef<LiveScannerCameraHandle, L
       roi,
       scaleFactor: 0.92,
     });
-    // When the camera thread last read a frame; it checks and sets this frame to frame,
-    // as VisionCamera's own async runner keeps its busy flag.
-    const lastReadAt = useMemo(() => createSynchronizable(0), []);
+    const { lastReadAt, readInterval, notePace } = useReadPace(readEpoch, active);
     const readRef = useRef<LiveReadState>({ text: "", count: 0 });
     const lastDetectionKeyRef = useRef("");
     // The scanner's status started over (a moved frame, another subject, a retake): so does
@@ -140,12 +139,13 @@ export const LiveMathScannerCameraNative = forwardRef<LiveScannerCameraHandle, L
         );
         const { state, hasText, stable } = nextLiveRead(readRef.current, rawText, subject);
         readRef.current = state;
+        notePace(hasText, stable);
         const key = `${hasText ? 1 : 0}:${stable ? 1 : 0}`;
         if (key === lastDetectionKeyRef.current) return;
         lastDetectionKeyRef.current = key;
         onDetectionChange({ hasText, stable, text: rawText.trim() });
       },
-      [active, onDetectionChange, subject],
+      [active, notePace, onDetectionChange, subject],
     );
 
     const frameOutput = useFrameOutput({
@@ -158,7 +158,7 @@ export const LiveMathScannerCameraNative = forwardRef<LiveScannerCameraHandle, L
         try {
           if (!active) return;
           const now = Date.now();
-          if (!shouldReadFrame(lastReadAt.getDirty(), now, LIVE_READ_INTERVAL_MS)) return;
+          if (!shouldReadFrame(lastReadAt.getDirty(), now, readInterval.getDirty())) return;
           lastReadAt.setBlocking(now);
           const result = textRecognition(frame, { outputOrientation: "portrait" });
           scheduleOnRN(publishFrameText, result.text, frame.width, frame.height);

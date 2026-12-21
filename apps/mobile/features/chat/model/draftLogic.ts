@@ -1,3 +1,5 @@
+import { addRecent } from "@/lib/cache/recentEntries";
+
 const emptyChatChecks = new Map<string, Promise<void>>();
 
 /** One empty-check per chat — New chat + route-clear used to list twice. */
@@ -41,8 +43,11 @@ export function shouldProbeEmptyChat(hasThreadContent: boolean): boolean {
 /** New chat clears messages before the route effect runs — remember replies. */
 const knownAssistantChats = new Set<string>();
 
+/** The chats remembered: one past them is only probed once more when it opens empty. */
+export const KNOWN_ASSISTANT_CHATS_KEPT = 200;
+
 export function markChatHasAssistant(chatId: string): void {
-  knownAssistantChats.add(chatId);
+  addRecent(knownAssistantChats, chatId, KNOWN_ASSISTANT_CHATS_KEPT);
 }
 
 function chatHasKnownAssistant(chatId: string): boolean {
