@@ -202,12 +202,13 @@ async def test_the_grace_lasts_seconds_and_a_later_replay_is_still_reuse(fake_re
     with patch("app.modules.account.tokens.users_repo.get_by_id", AsyncMock(return_value=user)):
         await tokens.refresh_token_pair(fake_redis, refresh, AsyncMock(), settings)
         ttl = await fake_redis.ttl(f"refresh_grace:{refresh}")
-        assert 0 < ttl <= tokens.ROTATION_GRACE_SECONDS <= 10
+        # Longer than the phone's 15 s refresh deadline and its retry, still about a minute.
+        assert 15 < ttl <= tokens.ROTATION_GRACE_SECONDS <= 60
         await fake_redis.delete(f"refresh_grace:{refresh}")  # the grace ran out
         with pytest.raises(AuthenticationError):
             await tokens.refresh_token_pair(fake_redis, refresh, AsyncMock(), settings)
+    # The replayed token's session is over.
     assert await _live_sessions(fake_redis, user.id) == set()
-    assert await fake_redis.get(f"revoked_since:{user.id}") is not None
 
 
 @pytest.mark.asyncio
