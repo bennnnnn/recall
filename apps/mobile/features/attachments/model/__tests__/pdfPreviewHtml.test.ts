@@ -106,3 +106,41 @@ describe("pdfPreviewHtml exports", () => {
     }
   });
 });
+
+it("keeps the restored page in view as taller pages above it finish measuring", async () => {
+  const html = buildPdfPreviewHtml(3, theme, true, SOURCES);
+  const start = html.lastIndexOf("<script>") + "<script>".length;
+  const body = html.slice(start, html.indexOf("</script>", start));
+  const pages = { style: { height: "" }, appendChild: jest.fn() };
+  const frames: (() => void)[] = [];
+  const target = { page: 29, fraction: 0.75 };
+  const viewport = {
+    RECALL_PDF: { size: 3, allPages: true }, innerWidth: 416, innerHeight: 800, scrollY: 0,
+    addEventListener: jest.fn(), ReactNativeWebView: { postMessage: jest.fn() },
+    scrollTo: (_x: number, y: number) => { viewport.scrollY = Math.min(y, parseFloat(pages.style.height) - 800); },
+    receivePdf: jest.fn(),
+  };
+  const getPage = jest.fn(async (n: number) => ({
+    getViewport: () => ({ width: 400, height: n === 1 ? 120 : 900 }),
+    render: () => ({ promise: Promise.resolve(), cancel: jest.fn() }), cleanup: jest.fn(),
+  }));
+  const sandbox = {
+    window: viewport,
+    document: {
+      documentElement: { style: {} }, getElementById: () => pages,
+      createElement: () => ({ style: {}, remove: jest.fn(), getContext: jest.fn() }),
+    },
+    pdfjsLib: { getDocument: () => ({ promise: Promise.resolve({ numPages: 30, getPage }) }) },
+    requestAnimationFrame: (f: () => void) => frames.push(f),
+  };
+  new Function(...Object.keys(sandbox), body)(...Object.values(sandbox));
+  viewport.receivePdf(0, "QUJD", target);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(getPage).toHaveBeenCalledWith(29);
+  expect(viewport.scrollY).toBe(28 * 128 + 0.75 * 908);
+  expect(frames.length).toBeGreaterThan(0);
+  frames.shift()?.();
+  const above = getPage.mock.calls.filter(([n]) => n > 1 && n < 29).length;
+  expect(above).toBeGreaterThan(0);
+  expect(viewport.scrollY).toBe(28 * 128 + above * (908 - 128) + 0.75 * 908);
+});

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { useAuthToken } from "@/contexts/AuthContext";
 import { type ActionFeedbackApi, useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
+import { discardLocalCopy } from "@/features/attachments/model/localAttachmentFile";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { api, type AttachmentListItem } from "@/lib/api";
 import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
@@ -146,7 +147,7 @@ export function useGalleryLibrary(
       setBusyItemId(item.id);
       try {
         const pending = await pendingFromLibraryItem(item, token);
-        if (!isCurrent(version)) return;
+        if (!isCurrent(version)) return discardLocalCopy(pending.localUri);
         queueComposerAttachment(pending, targetThread);
         setActionItem(null);
         setViewerId(null);

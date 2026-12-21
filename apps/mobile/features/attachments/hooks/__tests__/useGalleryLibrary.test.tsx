@@ -1,3 +1,4 @@
+import { discardLocalCopy } from "@/features/attachments/model/localAttachmentFile";
 import React from "react";
 import { Text } from "react-native";
 import { act, render } from "@testing-library/react-native";
@@ -14,6 +15,7 @@ const mockBack = jest.fn();
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
 const mockDismissTo = jest.fn();
+jest.mock("@/features/attachments/model/localAttachmentFile", () => ({ discardLocalCopy: jest.fn() }));
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuthToken: () => "token" }));
 const mockFeedback = { error: jest.fn(), success: jest.fn(), info: jest.fn(), warning: jest.fn(), show: jest.fn(), dismiss: jest.fn() };
@@ -70,6 +72,7 @@ it("does not navigate or queue a Library attachment after leaving", async () => 
   await view.unmount();
   await act(async () => { finish(pending); await selecting; });
   expect(queueComposerAttachment).not.toHaveBeenCalled();
+  expect(discardLocalCopy).toHaveBeenCalledWith(pending.localUri);
   expect(mockBack).not.toHaveBeenCalled();
   expect(mockReplace).not.toHaveBeenCalled();
 });
@@ -84,6 +87,7 @@ it("does not deliver a previous account's pending Library attachment", async () 
   await view.rerender(<Probe />);
   await act(async () => { finish(pending); await selecting; });
   expect(queueComposerAttachment).not.toHaveBeenCalled();
+  expect(discardLocalCopy).toHaveBeenCalledWith(pending.localUri);
   expect(mockBack).not.toHaveBeenCalled();
 });
 

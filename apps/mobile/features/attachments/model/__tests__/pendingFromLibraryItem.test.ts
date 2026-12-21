@@ -1,6 +1,8 @@
 import { ensureLocalAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
 import { pendingFromLibraryItem } from "@/features/attachments/model/pendingFromLibraryItem";
 
+const mockCopy = jest.fn();
+const mockDelete = jest.fn();
 let mockGeneration = 0;
 jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockGeneration,
@@ -8,8 +10,14 @@ jest.mock("@/lib/auth/session", () => ({
   SessionChangedError: class extends Error { constructor() { super("Session changed"); } },
 }));
 
+jest.mock("expo-file-system/legacy", () => ({ cacheDirectory: "file:///cache/" }));
 jest.mock("expo-file-system", () => ({
-  File: jest.fn().mockImplementation(() => ({ text: async () => "Dear Sam,\n\nthe pasted   words" })),
+  Paths: { cache: { uri: "file:///cache/" } },
+  Directory: jest.fn().mockImplementation(() => ({ uri: "file:///cache/OpenedFiles/", create: jest.fn() })),
+  File: jest.fn().mockImplementation((from, name) => ({
+    uri: name ? from.uri + name : from, copy: mockCopy, exists: true, delete: mockDelete,
+    text: async () => "Dear Sam,\n\nthe pasted   words",
+  })),
 }));
 
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({
@@ -23,6 +31,8 @@ jest.mock("@/features/attachments/model/attachmentUri", () => ({
 
 beforeEach(() => {
   mockGeneration = 0;
+  mockCopy.mockReset();
+  mockDelete.mockReset();
   jest.mocked(ensureLocalAttachmentFile).mockReset().mockImplementation(async ({ fileName }) => `file:///cache/${fileName}`);
 });
 
@@ -46,7 +56,9 @@ describe("pendingFromLibraryItem", () => {
       "tok",
     );
 
-    expect(ensureLocalAttachmentFile).toHaveBeenCalled();
+    expect(pending.localUri).toMatch(/^file:\/\/\/cache\/OpenedFiles\/opened-.*\.png$/);
+    expect(mockCopy).toHaveBeenCalledWith(expect.objectContaining({ uri: pending.localUri }));
+    expect(jest.mocked(ensureLocalAttachmentFile).mock.calls[0][0].signal?.aborted).toBe(true);
     expect(pending).toMatchObject({
       kind: "image",
       fileName: "cat.png",
@@ -92,4 +104,17 @@ it("surfaces a failed download when a paste needs its text", async () => {
   await expect(pendingFromLibraryItem({
     id: "doc-1", content_type: "text/plain", pasted: true, original_filename: "notes.txt", download_url: "/attachments/doc-1/file",
   }, "tok")).rejects.toThrow("Download offline");
+});
+
+it("holds the shared file through copying and drops the private copy if the session changes", async () => {
+  const signal = () => jest.mocked(ensureLocalAttachmentFile).mock.calls[0][0].signal;
+  mockCopy.mockImplementationOnce(async () => {
+    expect(signal()?.aborted).toBe(false);
+    mockGeneration++;
+  });
+  await expect(pendingFromLibraryItem({
+    id: "img", content_type: "image/png", original_filename: "cat.png", download_url: "/attachments/img/file",
+  }, "tok")).rejects.toThrow("Session changed");
+  expect(signal()?.aborted).toBe(true);
+  expect(mockDelete).toHaveBeenCalledTimes(1);
 });

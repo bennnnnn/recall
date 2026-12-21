@@ -5,6 +5,7 @@ import {
   subscribeComposerAttachmentQueue,
   takeQueuedComposerAttachment,
 } from "@/features/attachments/model/pendingComposerAttachment";
+jest.mock("@/features/attachments/model/localAttachmentFile", () => ({ discardLocalCopy: jest.fn() }));
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: jest.fn(() => 0) }));
 beforeEach(() => { (getSessionGeneration as jest.Mock).mockReturnValue(0); });
 

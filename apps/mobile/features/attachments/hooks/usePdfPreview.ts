@@ -42,7 +42,7 @@ export function usePdfPreview(options: {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [failure, setFailure] = useState<"failed" | "password" | null>(null);
-  const position = useMemo(() => ({ account, uri, y: 0 }), [account, uri]);
+  const position = useMemo(() => ({ account, uri, page: 1, fraction: 0 }), [account, uri]);
 
   useEffect(() => {
     if (!enabled || !uri) return;

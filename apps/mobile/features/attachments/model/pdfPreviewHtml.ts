@@ -31,11 +31,11 @@ const PAGE_SCRIPT = `(function () {
   function fail(err) {
     post(err && err.name === 'PasswordException' ? 'password' : 'failed');
   }
-  var restore = 0;
+  var restore;
   function readBytes(resolve, reject) {
     var bytes = new Uint8Array(cfg.size);
     var offset = 0;
-    window.receivePdf = function (position, encoded, y) {
+    window.receivePdf = function (position, encoded, anchor) {
       try {
         if (position !== offset) throw Error();
         var raw = atob(encoded);
@@ -43,7 +43,7 @@ const PAGE_SCRIPT = `(function () {
         for (var i = 0; i < raw.length; i++) bytes[offset++] = raw.charCodeAt(i);
         if (offset < cfg.size) return post('read:' + offset);
         delete window.receivePdf;
-        restore = y;
+        restore = anchor;
         resolve(bytes);
       } catch (error) { reject(error); }
     };
@@ -75,6 +75,20 @@ const PAGE_SCRIPT = `(function () {
     // Keep measured heights and attach only the canvases around the viewport.
     var estimate = first.getViewport({ scale: fit(first) }).height + 8;
     var heights = new Map();
+    var measured = new Map();
+    // Snapshot a page, not the sum of all the preceding pages' estimated heights.
+    function heightOf(n) { return heights.get(n) || estimate; }
+    function locate() {
+      var y = Math.max(0, window.scrollY);
+      var n = 1;
+      while (n < pdf.numPages && y >= heightOf(n)) y -= heightOf(n++);
+      return { page: n, fraction: Math.min(0.999999, y / heightOf(n)) };
+    }
+    function offset(anchor) {
+      var y = anchor.fraction * heightOf(anchor.page);
+      for (var n = 1; n < anchor.page; n++) y += heightOf(n);
+      return y;
+    }
     var live = new Map();
     var frame = 0;
     var timer = 0;
@@ -93,8 +107,8 @@ const PAGE_SCRIPT = `(function () {
           item.page = page;
           item.task = draw(page, item.canvas);
           var height = page.getViewport({ scale: fit(page) }).height + 8;
-          if (height !== (heights.get(n) || estimate)) {
-            heights.set(n, height);
+          if (height !== heightOf(n)) {
+            measured.set(n, height);
             schedule();
           }
           return item.task.promise;
@@ -106,12 +120,17 @@ const PAGE_SCRIPT = `(function () {
     }
     function layout() {
       frame = 0;
-      var y = window.scrollY;
+      // Apply asynchronous measurements together, preserving the reader's anchor.
+      var anchor = restore || (measured.size ? locate() : null);
+      restore = null;
+      measured.forEach(function (height, n) { heights.set(n, height); });
+      measured.clear();
+      var y = anchor ? offset(anchor) : window.scrollY;
       var edge = window.innerHeight || 800;
       var top = 0;
       var keep = new Set();
       for (var n = 1; n <= pdf.numPages; n++) {
-        var end = top + (heights.get(n) || estimate);
+        var end = top + heightOf(n);
         if (end >= y - edge && top <= y + 2 * edge) {
           keep.add(n);
           show(n, top);
@@ -119,6 +138,7 @@ const PAGE_SCRIPT = `(function () {
         top = end;
       }
       pages.style.height = top + 'px';
+      if (anchor && Math.abs(window.scrollY - y) >= 0.5) window.scrollTo(0, y);
       live.forEach(function (item, n) {
         if (keep.has(n)) return;
         live.delete(n);
@@ -129,14 +149,30 @@ const PAGE_SCRIPT = `(function () {
       });
     }
     window.addEventListener('scroll', function () {
+      if (restore) return;
       schedule();
       if (!timer) timer = setTimeout(function () {
         timer = 0;
-        post('y:' + Math.max(0, Math.round(window.scrollY)));
+        var anchor = locate();
+        post('page:' + anchor.page + ':' + Math.floor(anchor.fraction * 1000000));
       }, 200);
     }, { passive: true });
-    layout();
-    if (restore) { window.scrollTo(0, restore); schedule(); }
+    if (!restore || restore.page > pdf.numPages || (restore.page === 1 && !restore.fraction)) {
+      restore = null;
+      return layout();
+    }
+    // Measure the destination before scrolling. A short cover would otherwise
+    // clamp an offset near the end of a taller page to the initial estimate.
+    function measure(n, remaining) {
+      return pdf.getPage(n).then(function (page) {
+        var height = page.getViewport({ scale: fit(page) }).height + 8;
+        heights.set(n, height);
+        remaining -= height * (n === restore.page ? 1 - restore.fraction : 1);
+        if (remaining > 0 && n < pdf.numPages) return measure(n + 1, remaining);
+        layout();
+      });
+    }
+    return measure(restore.page, window.innerHeight || 800);
   }
   new Promise(readBytes).then(function (bytes) {
     // No eval-compiled font paths: pdf.js 3.x runs a crafted font as script (CVE-2024-4367),

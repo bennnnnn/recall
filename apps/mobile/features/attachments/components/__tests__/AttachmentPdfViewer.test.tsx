@@ -290,3 +290,19 @@ it("rejects a truncated cache entry and never sends the short chunk", async () =
   expect(injectJavaScript).not.toHaveBeenCalled();
   await view.findByText("chat.pdf_preview_failed");
 });
+
+it("passes the last valid page anchor to a replacement WebView", async () => {
+  const { props } = await shownPage();
+  const attach = props.ref as (view: unknown) => void;
+  const ask = props.onMessage as (event: unknown) => Promise<void>;
+  const send = (data: string) => ask({ nativeEvent: { data } });
+  attach({ injectJavaScript: jest.fn() });
+  await send("read:0");
+  await send("page:29:750000");
+  await send("page:1:invalid");
+  attach(null);
+  const injectJavaScript = jest.fn();
+  attach({ injectJavaScript });
+  await send("read:0");
+  expect(injectJavaScript).toHaveBeenCalledWith(expect.stringContaining('{"page":29,"fraction":0.75}'));
+});
