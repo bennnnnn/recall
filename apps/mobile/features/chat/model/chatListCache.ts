@@ -305,7 +305,7 @@ export async function fetchChatList(
     if (!shown) return fresh;
     const kept = keepLoadedPages(shown, fresh);
     const trim = opts?.trimPages?.() ?? null;
-    return trim ? keepPagesWithin(kept, state, trim.keepThrough) : kept;
+    return trim ? keepPagesWithin(kept, state, trim.keepThrough, shown) : kept;
   }, opts);
   if (!result.error) ownerOf(token);
   return result;
@@ -315,10 +315,10 @@ export async function fetchChatList(
  * ``list`` within the session's bound (the oldest pages read past it go, read again on
  * scrolling down), and the page starts it no longer holds forgotten.
  */
-function keepPagesWithin(list: ChatList, state: ListSession, keepThrough: string | null): ChatList {
+function keepPagesWithin(list: ChatList, state: ListSession, keepThrough: string | null, shown: ChatList): ChatList {
   const starts = state.pageStarts;
   if (!starts?.size) return list;
-  const capped = capLoadedPages(list, starts, undefined, keepThrough);
+  const capped = capLoadedPages(list, starts, undefined, keepThrough, shown);
   const held = new Set(allChatsFromGroups(capped).map((chat) => chat.id));
   for (const id of starts.keys()) if (!held.has(id)) starts.delete(id);
   return capped;

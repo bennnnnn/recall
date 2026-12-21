@@ -29,6 +29,7 @@ import {
   shouldProbePreviousChat,
 } from "@/features/chat/model/draftLogic";
 import type { ChatList } from "@/lib/api";
+import { allChatsFromGroups } from "@/features/chat/model/listSections";
 
 jest.mock("@/lib/api", () => ({
   api: {
@@ -469,6 +470,19 @@ describe("older chats (CLAR-12)", () => {
     expect(listOlderChats).toHaveBeenLastCalledWith("token", "p1000");
     expect(getCachedChatList()?.older).toHaveLength(1000);
     expect(chatListPageStartsForTest()).toEqual(["c200", "c400", "c600", "c800", "c1000"]);
+    (api.listChats as jest.Mock).mockReset();
+  });
+
+  // Review of #3170: the drawer closed at c1040 to c1050, then c1050 written in on another
+  // device; the re-read brings it to the top, and the rows read above it must stay.
+  it("past the bound, keeps every page when the last row on screen has moved up since", async () => {
+    await readTo1200();
+    const top = [row("c1050"), ...page(0).slice(0, 199)];
+    (api.listChats as jest.Mock).mockResolvedValue({ ...sample, today: top, archived: [row("a1")], next_cursor: "p200" });
+    await fetchChatList("token", { force: true, trimPages: () => ({ keepThrough: "c1050" }) });
+    const ids = allChatsFromGroups(getCachedChatList()!).map((chat) => chat.id);
+    expect(ids).toEqual(expect.arrayContaining(["c1040", "c1049", "c1199"]));
+    expect(getCachedChatList()?.next_cursor).toBeNull();
     (api.listChats as jest.Mock).mockReset();
   });
 

@@ -179,8 +179,25 @@ describe("the list's bounds", () => {
     expect(capLoadedPages(list, starts, 12, "o5")).toBe(list);
     expect(capLoadedPages(list, starts, 9, "t1").next_cursor).toBe("at-o0");
     expect(capLoadedPages(list, starts, 9, "o0")).toBe(list);
-    // A row no longer in the list keeps nothing.
-    expect(capLoadedPages(list, starts, 12, "gone").next_cursor).toBe("at-o5");
+  });
+
+  // Review of #3170: the row on screen judged in the list the drawer showed, not the re-read's.
+  it("capLoadedPages keeps every page when the row on screen is gone or has moved up", () => {
+    const list = { ...emptyChatList(), today: chats("t", 5), older: chats("o", 10), next_cursor: "end" };
+    const starts = new Map([["o0", "at-o0"], ["o5", "at-o5"], ["o9", "at-o9"]]);
+    // Deleted or pinned since: the rows read above it are no longer found by it.
+    expect(capLoadedPages(list, starts, 12, "gone")).toBe(list);
+    // Written in on another device: the re-read brings it to the top; the rows the user read
+    // above it (o0 to o3) are now below it, and stay.
+    const o4 = list.older[4]!;
+    const bumped = { ...list, today: [o4, ...list.today], older: list.older.filter((c) => c !== o4) };
+    expect(capLoadedPages(bumped, starts, 12, "o4", list)).toBe(bumped);
+    // Moved down (new chats above it): cut below where it stands now.
+    const pushed = { ...list, today: [chat("n0"), ...list.today] };
+    const cut = capLoadedPages(pushed, starts, 12, "o4", list);
+    expect(cut.next_cursor).toBe("at-o5");
+    expect(cut.older.at(-1)?.id).toBe("o4");
+    expect(capLoadedPages(pushed, starts, 11, "o5", list)).toBe(pushed);
   });
 
   it("capLoadedPages leaves a list within the bound, or with no page start within it", () => {
