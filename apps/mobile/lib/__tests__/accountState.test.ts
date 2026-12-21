@@ -35,6 +35,8 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "features/attachments/model/downloadChatAttachment.ts#localFileCache": "clearLocalAttachmentFileCache",
   "features/attachments/model/downloadChatAttachment.ts#refetch": "clearLocalAttachmentFileCache",
   "features/attachments/model/galleryListCache.ts#resource": "invalidateGalleryCache",
+  // The figures of the account's replies that played through, by their content.
+  "lib/animationPlayback.ts#playedFigures": "clearPlayedFigures",
   // A file opened in Recall while an account was signed in goes with that account; one that came
   // while no one was signed in is no account's and waits for the next sign-in (openedDocument.ts).
   "features/attachments/model/openedDocument.ts#held": "clearOpenedDocument",
@@ -314,9 +316,12 @@ const NO_ACCOUNT_DATA = [
   "lib/speech/voiceAudio.ts#exclusiveMicStop",
   "lib/theme/colors.ts#accented",
   "lib/webView.ts#cachedPreviewWebView",
-  "lib/webViewMountQueue.ts#grantedTickets",
-  "lib/webViewMountQueue.ts#listeners",
-  "lib/webViewMountQueue.ts#nextTicketId",
+  "lib/preview/webViewMountQueue.ts#grantedTickets",
+  "lib/preview/webViewMountQueue.ts#listeners",
+  "lib/preview/webViewMountQueue.ts#nextTicketId",
+  // Which mounted blocks keep a WebView, by React ids: no content.
+  "lib/preview/webViewResidency.ts#entries",
+  "lib/preview/webViewResidency.ts#clock",
   "lib/datetime/zoneReport.ts#inFlight",
   "ui/overlay/dialogs.ts#host",
   // The mounted NetworkProvider's connection check: the phone's connection, not an account's.

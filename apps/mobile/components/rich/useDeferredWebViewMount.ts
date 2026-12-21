@@ -6,7 +6,7 @@ import {
   requestMountTicket,
   subscribeMountQueue,
   type MountTicket,
-} from "@/lib/webViewMountQueue";
+} from "@/lib/preview/webViewMountQueue";
 
 // Safety net: if a granted WebView never reports load completion (e.g. a
 // CDN request hangs on a bad connection), release its slot anyway after
@@ -21,13 +21,14 @@ type DeferredWebViewMount = {
    * Call from the WebView's onLoad/onLoadEnd handler once content has
    * finished loading. Frees this block's queue slot for the next waiting
    * block *without* unmounting the already-loaded WebView — `canMount`
-   * stays true for the remainder of this component's lifetime. Idempotent.
+   * stays true until `active` turns false (`useInlineWebView` turns it off
+   * for a block far off screen). Idempotent.
    */
   onLoaded: () => void;
 };
 
 /**
- * React wiring for lib/webViewMountQueue.ts: gates WebView mounts for a
+ * React wiring for lib/preview/webViewMountQueue.ts: gates WebView mounts for a
  * single rich block (chart, mermaid diagram, heavy math) so that several
  * such blocks within one message don't all mount — and start fetching
  * CDN JS — in the same frame.

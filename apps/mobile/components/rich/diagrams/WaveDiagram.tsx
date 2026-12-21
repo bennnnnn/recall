@@ -79,7 +79,7 @@ export function WaveDiagram({ spec, content }: { spec: WaveDiagramSpec; content:
   );
   const paths = useMemo(() => scenePaths(scene), [scene]);
 
-  const { progress, isPlaying, play, pause, reduceMotion } = usePlayback({
+  const { progress, isPlaying, play, pause, reduceMotion, placeRef } = usePlayback({
     duration: WAVE_LOOP_MS,
     animated: true,
     autoplay: true,
@@ -112,7 +112,7 @@ export function WaveDiagram({ spec, content }: { spec: WaveDiagramSpec; content:
   ];
 
   return (
-    <DiagramFrame
+    <DiagramFrame placeRef={placeRef}
       testID="wave-canvas"
       title={title}
       description={description}
