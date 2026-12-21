@@ -48,8 +48,13 @@ type CallOptions = {
 
 let live!: ReturnType<typeof useLiveTalk>;
 let thread: Message[] = [];
+/** The chat on screen: an edit naming another waits for it, as the chat's writer does. */
+let screenChat = "chat-1";
+const heldEdits: { chatId: string; update: unknown }[] = [];
 const onUpgrade = jest.fn();
 const onFirstReply = jest.fn();
+const onScrollToLatest = jest.fn();
+const newMessageCountRef = { current: 0 };
 
 function Harness({ chatId = "chat-1" }: { chatId?: string }) {
   const value = useLiveTalk({
@@ -57,13 +62,18 @@ function Harness({ chatId = "chat-1" }: { chatId?: string }) {
     chatId,
     model: "hy4-flash",
     ensureChatId: async () => chatId,
-    editThread: (update) => {
+    editThread: (update, _source, belongsTo) => {
+      if (belongsTo !== undefined && belongsTo !== screenChat) {
+        heldEdits.push({ chatId: belongsTo, update });
+        return false;
+      }
       thread = typeof update === "function" ? update(thread) : update;
+      return true;
     },
     isOffline: false,
     onUpgrade,
-    onScrollToLatest: jest.fn(),
-    newMessageCountRef: { current: 0 },
+    onScrollToLatest,
+    newMessageCountRef,
     onFirstReply,
     t: (key) => key,
   });
@@ -80,6 +90,9 @@ function fakeCall() {
 beforeEach(() => {
   jest.clearAllMocks();
   thread = [];
+  screenChat = "chat-1";
+  heldEdits.length = 0;
+  newMessageCountRef.current = 0;
   mockStatus.mockResolvedValue(READY);
   mockPermission.mockResolvedValue({ granted: true });
 });
@@ -136,6 +149,30 @@ describe("useLiveTalk", () => {
       options.onThread("c-1", { type: "done", user_message: saved("u1", "user"), assistant_message: saved("a1", "assistant") });
     });
     expect(thread.map((row) => row.id)).toEqual(["u1", "a1"]);
+    expect(onFirstReply).toHaveBeenCalledWith("chat-1");
+  });
+
+  it("keeps a turn that ends after the user opened another chat out of that chat", async () => {
+    mockStart.mockResolvedValue(fakeCall());
+    await openCall();
+    const options = mockStart.mock.calls[0]?.[0] as CallOptions;
+    const saved = (id: string, role: "user" | "assistant"): Message => ({
+      id, role, content: id, model: null, created_at: "2026-12-15T00:00:00Z",
+    });
+    await act(async () => live.close());
+    // Chat B is on screen when chat A's late transcript and saved turn arrive.
+    screenChat = "chat-2";
+    thread = [saved("b1", "user")];
+    await act(async () => {
+      options.onThread("c-1", { type: "user", text: "Late question" });
+      options.onThread("c-1", { type: "assistant", text: "Late answer." });
+      options.onThread("c-1", { type: "done", user_message: saved("u1", "user"), assistant_message: saved("a1", "assistant") });
+    });
+    expect(thread.map((row) => row.id)).toEqual(["b1"]);
+    expect(heldEdits.map((edit) => edit.chatId)).toEqual(["chat-1", "chat-1", "chat-1"]);
+    // Chat B neither scrolls nor counts chat A's rows; chat A still hears of its first reply.
+    expect(onScrollToLatest).not.toHaveBeenCalled();
+    expect(newMessageCountRef.current).toBe(0);
     expect(onFirstReply).toHaveBeenCalledWith("chat-1");
   });
 

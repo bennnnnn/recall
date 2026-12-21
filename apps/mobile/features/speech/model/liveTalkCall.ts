@@ -68,8 +68,18 @@ type Pending = { utterance: Utterance | null };
 /** The transcriber's session opens within this, or the call starts with the clip ear. */
 const LISTEN_OPEN_TIMEOUT_MS = 6_000;
 
-/** Runs a command; the ear's are queued one after another (a stop before the next listen). */
-function runner(parts: Parts, options: CallOptions, pending: Pending, dispatch: (event: LiveCallEvent) => void) {
+/**
+ * Runs a command; the ear's are queued one after another (a stop before the next listen).
+ * `turnOpen` says whether a turn is still the call's own: a tap or a hang-up while its clip
+ * was read sends nothing.
+ */
+function runner(
+  parts: Parts,
+  options: CallOptions,
+  pending: Pending,
+  dispatch: (event: LiveCallEvent) => void,
+  turnOpen: (turnId: string) => boolean,
+) {
   let earWork: Promise<void> = Promise.resolve();
   const onEar = (work: () => Promise<void> | void) => {
     earWork = earWork.then(work).catch((error: unknown) => reportFailure("live_talk", error));
@@ -84,6 +94,8 @@ function runner(parts: Parts, options: CallOptions, pending: Pending, dispatch: 
     } else if (utterance) {
       const audioBase64 = await readRecordingBase64(utterance.file);
       await deleteVoiceRecording(utterance.file);
+      // Interrupted or hung up while the clip was read: the turn is over, nothing to say.
+      if (!turnOpen(command.turnId)) return;
       sent = audioBase64 != null && Boolean(parts.connection?.sendTurn({
         ...turn,
         audioBase64,
@@ -228,7 +240,7 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
     }),
     connection: null,
   };
-  run = runner(parts, options, pending, dispatch);
+  run = runner(parts, options, pending, dispatch, (turnId) => state.phase !== "closed" && state.turnId === turnId);
   // An hour-old token is refreshed first, as the chat socket's is (NET-12): sent as it was, the
   // server refused the call with "unauthorized" and the phone said it couldn't connect.
   const token = (await freshAccessToken(options.token)) ?? options.token;

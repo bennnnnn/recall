@@ -51,7 +51,8 @@ type Options = {
   /** The open chat's id, or a new chat made the open one; null when none could be made (no call then). */
   ensureChatId: () => Promise<string | null>;
   /** Changes the thread on screen, which the chat owns: live talk's turns, named "live_talk". */
-  editThread: (update: SetStateAction<Message[]>, source: "live_talk") => void;
+  /** Names the call's chat: a turn that ends after the user left it waits for that chat. */
+  editThread: (update: SetStateAction<Message[]>, source: "live_talk", chatId?: string) => boolean | void;
   isOffline: boolean;
   onUpgrade: () => void;
   onScrollToLatest: () => void;
@@ -153,12 +154,12 @@ export function useLiveTalk({
   );
 
   const applyEvent = useCallback(
-    (event: LiveTalkSpeakEvent, turnId: string) =>
-      editThread((prev) => applyLiveTalkChatEvent(prev, turnId, event), "live_talk"),
+    (event: LiveTalkSpeakEvent, turnId: string, callChatId: string) =>
+      editThread((prev) => applyLiveTalkChatEvent(prev, turnId, event), "live_talk", callChatId),
     [editThread],
   );
   const settle = useLiveTalkPersistence({
-    turnChatIdRef, newMessageCountRef, onScrollToLatest, onFirstReply, applyEvent,
+    newMessageCountRef, onScrollToLatest, onFirstReply, applyEvent,
   });
   const { onView, onThread } = useLiveTalkEvents({ visibleRef, applyEvent, settle, setPhase, setVoicePlaying });
 
@@ -234,7 +235,7 @@ export function useLiveTalk({
         signal: connecting.signal,
         mutedAtStart: () => mutedNow.current,
         onView,
-        onThread,
+        onThread: (turnId, event) => onThread(turnId, event, activeChatId), // its chat's, even once left
         onSay: (key) => reportRecoverableError(feedback, t(key)),
         onClosed: (closedGate) => {
           if (!current()) return;
