@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { createValueStore } from "@/lib/listenerSet";
 
 /**
- * How many `FullScreenModal`s are open now. A full-screen page (the scanner, the plans page, a
+ * How many open modals hide the screen. A full-screen page (the scanner, the plans page, a
  * full-screen diagram, the HTML preview, an attachment viewer) covers a chat that keeps its
  * focus, so the chat asks this to know nobody sees its thread: its figures hold still and a
  * memory warning lets its WebViews go (review of #3173). A count, as pages can stack.

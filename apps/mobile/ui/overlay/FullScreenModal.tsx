@@ -13,13 +13,15 @@ import { useCountFullScreenOpen } from "./fullScreenOpen";
  * (see the math-scanner lesson in .cursor/rules/lessons.mdc).
  */
 type Props = Omit<ModalProps, "onRequestClose"> & {
+  /** A translucent overlay can leave the underlying thread visible. */
+  coversScreen?: boolean;
   /** Android back, and VoiceOver's two-finger scrub. */
   onRequestClose: () => void;
 };
 
-export function FullScreenModal({ animationType = "slide", children, ...props }: Props) {
+export function FullScreenModal({ animationType = "slide", coversScreen = true, children, ...props }: Props) {
   // The screen under it is unseen while it shows (`fullScreenOpen`).
-  useCountFullScreenOpen(props.visible ?? true);
+  useCountFullScreenOpen(coversScreen && (props.visible ?? true));
   return (
     <Modal animationType={animationType} {...props}>
       <View
