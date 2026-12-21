@@ -61,7 +61,7 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
     setUsedPct(pct);
     setDayCount(spent ? null : counted);
     if (counted && counted.used >= counted.total) setExhaustedDay(utcDayKey(new Date()));
-    else if (spent) setSpentDay(utcDayKey(new Date()));
+    else setSpentDay(spent ? utcDayKey(new Date()) : null); // tokens handed back reopen the day
     if (pct >= QUOTA_NUDGE_THRESHOLD_PCT && !quotaNudgeDismissedToday()) {
       setShow(true);
     }

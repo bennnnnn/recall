@@ -170,6 +170,21 @@ describe("out of messages for today", () => {
     expect(result.current.outLabel).toBe("chat.quota_exceeded_pro");
   });
 
+  // Review of #3167: another turn's reservation clipped this one at the limit; when it settles
+  // and hands tokens back, a later turn's usage turns Send back on.
+  it("turns Send back on when a later turn's usage has tokens left", async () => {
+    fetchUsage.mockResolvedValue(messages(7));
+    const { result } = await setup();
+    await act(async () => {
+      result.current.applyTurnUsage({ used_tokens: 100_000, daily_limit: 100_000, messages_used: 8, daily_messages: 10 });
+    });
+    expect(result.current.outOfMessages).toBe(true);
+    await act(async () => {
+      result.current.applyTurnUsage({ used_tokens: 90_000, daily_limit: 100_000, messages_used: 8, daily_messages: 10 });
+    });
+    expect(result.current.outOfMessages).toBe(false);
+  });
+
   it("is not out with tokens left, nor once the plan moves up to paid", async () => {
     fetchUsage.mockResolvedValue({ ...messages(8), used_tokens: 99_000, remaining: 1_000 });
     const view = await setup();
