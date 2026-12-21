@@ -33,6 +33,16 @@ export function sayLiveVoiceLevel(level: number): void {
   for (const listener of listeners) listener(level);
 }
 
+/**
+ * The level of the samples just played, said to whoever listens. Worked out only when
+ * someone does: with Reduce Motion, or no face on screen, nothing reads it, and each clip
+ * sends ten to forty runs of samples a second.
+ */
+export function sayLiveVoiceLevelOf(frames: readonly number[]): void {
+  if (listeners.size === 0) return;
+  sayLiveVoiceLevel(voiceLevelOf(frames));
+}
+
 /** Hears every level said from now on; the returned function stops it. */
 export function onLiveVoiceLevel(listener: Listener): () => void {
   listeners.add(listener);

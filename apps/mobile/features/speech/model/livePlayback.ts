@@ -12,7 +12,7 @@ import { newAccountFile } from "@/lib/accountFiles";
 import { reportFailure } from "@/lib/sentry";
 import { loadExpoAudio } from "@/lib/speech/voiceAudio";
 import { PLAYBACK_POLL_MS, PLAYBACK_STATUS_MS, playbackStatusFinished } from "@/features/speech/model/cloudPlayback";
-import { sayLiveVoiceLevel, voiceLevelOf } from "@/features/speech/model/liveVoiceLevel";
+import { sayLiveVoiceLevel, sayLiveVoiceLevelOf } from "@/features/speech/model/liveVoiceLevel";
 
 /** Writes and plays clips; the queue's only contact with the audio system. */
 type ClipPlayer = {
@@ -165,7 +165,7 @@ function listenToLevels(player: Player): { remove: () => void } | null {
   try {
     player.setAudioSamplingEnabled(true);
     return player.addListener("audioSampleUpdate", (sample) => {
-      sayLiveVoiceLevel(voiceLevelOf(sample.channels[0]?.frames ?? []));
+      sayLiveVoiceLevelOf(sample.channels[0]?.frames ?? []);
     });
   } catch (error) {
     reportFailure("live_talk", error);

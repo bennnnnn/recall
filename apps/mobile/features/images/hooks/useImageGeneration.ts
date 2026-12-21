@@ -9,8 +9,7 @@ import {
 
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { accountTransfer } from "@/lib/auth/accountTransfer";
-import { useAppActive } from "@/hooks/useAppActive";
-import { useKeepAwakeWhile } from "@/hooks/useKeepAwakeWhile";
+import { usePictureAwake } from "@/hooks/usePictureAwake";
 import { api, type Message } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/client";
 import { CONSENT_REQUIRED_CODE } from "@/lib/api/consentRefusal";
@@ -100,18 +99,6 @@ function takeCancel(cancel: { current: boolean }): boolean {
   const tapped = cancel.current;
   cancel.current = false;
   return tapped;
-}
-
-function usePictureAwake(generating: boolean, visible: boolean) {
-  const active = useAppActive();
-  const [expired, setExpired] = useState(false);
-  useLayoutEffect(() => {
-    if (!generating) return;
-    setExpired(false);
-    const timer = setTimeout(() => setExpired(true), 150_000);
-    return () => clearTimeout(timer);
-  }, [generating]);
-  useKeepAwakeWhile("picture", generating && visible && active && !expired);
 }
 
 function checkCancelled(signal: AbortSignal) {

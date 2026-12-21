@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { AppState } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 
 import { transcribeSpeech } from "@/lib/api";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { useKeepAwakeWhile } from "@/hooks/useKeepAwakeWhile";
+import { useLatestRef } from "@/lib/latestRef";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { stopReadAloud } from "@/features/speech/model/readAloudSession";
 import { sayDictationFailure, useLiveTake } from "@/features/speech/hooks/useLiveTake";
@@ -42,6 +44,22 @@ type Options = {
  * recording's words go before the call's; elsewhere, when that call cannot be made, or when
  * the stop comes before it is up, the recording is the take and is uploaded at the stop.
  */
+/**
+ * Leaving the app ends a take as its time limit does: what was said is kept. On Android a
+ * background app's mic hears silence until the limit, and that silence was transcribed and
+ * counted. Only a take that records: the mic's permission prompt sends the app to the
+ * background for a moment while a start awaits it.
+ */
+function useFinishOnBackground(recording: boolean, finish: RefObject<() => Promise<string | null>>) {
+  const recordingRef = useLatestRef(recording);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "background" && recordingRef.current) void finish.current();
+    });
+    return () => sub.remove();
+  }, [recordingRef, finish]);
+}
+
 export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Options) {
   const feedback = useActionFeedbackOptional();
   const [tap] = useState(createTapRecorder);
@@ -97,9 +115,7 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
     token, meterLevel, setRecording, setTranscribing, onTranscript, onPlanRequired, feedback, t, recorder,
   });
 
-  useEffect(() => {
-    setVoiceInputAvailable(isVoiceInputAvailable());
-  }, []);
+  useEffect(() => { setVoiceInputAvailable(isVoiceInputAvailable()); }, []);
 
   const showUnavailable = useCallback(() => {
     reportRecoverableError(feedback, t("chat.voice_unavailable_body"));
@@ -191,6 +207,7 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
   }, [token, live, stopRecording, onTranscript, onPlanRequired, feedback, t, tap]);
 
   useLayoutEffect(() => { finishRecordingRef.current = finishRecording; }); // the time limit calls it
+  useFinishOnBackground(recording, finishRecordingRef);
 
   const cancelVoiceInput = useCallback(() => {
     captureGenRef.current += 1;
