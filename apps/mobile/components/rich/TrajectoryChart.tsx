@@ -92,7 +92,7 @@ export function TrajectoryChart({ spec, chartWidth, styles, theme }: Props) {
   // Not autoplayed: a projectile or spring reply also carries a scene, which
   // is the one moving picture. The graph plays when asked.
   const resetKey = useMemo(() => JSON.stringify(spec.points), [spec.points]);
-  const { progress, isPlaying, play, pause } = usePlayback({
+  const { progress, isPlaying, play, pause, placeRef } = usePlayback({
     duration: Motion.duration.trajectory,
     animated: screenPoints.length > 1,
     autoplay: false,
@@ -122,7 +122,7 @@ export function TrajectoryChart({ spec, chartWidth, styles, theme }: Props) {
   );
 
   return (
-    <View style={styles.wrap}>
+    <View ref={placeRef} collapsable={false} style={styles.wrap}>
       <Text style={styles.title}>{title}</Text>
       <View
         accessible

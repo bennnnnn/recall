@@ -609,3 +609,77 @@ def test_revenuecat_webhook_rejects_oversized_body():
         },
     )
     assert r.status_code == 413
+
+
+@pytest.mark.parametrize(
+    "patch_body, stored",
+    [
+        ({"push_answers_enabled": False}, {"push_answers_enabled": False}),
+        ({"push_suggestions_enabled": False}, {"push_engagement_enabled": False}),
+        (
+            {"push_engagement_enabled": False},
+            {"push_engagement_enabled": False, "push_answers_enabled": False},
+        ),
+        (
+            {"push_engagement_enabled": True},
+            {"push_engagement_enabled": True, "push_answers_enabled": True},
+        ),
+        # Review of #3156: the combined switch and a kind's own field in one body; the
+        # kind's own field wins for its column.
+        (
+            {"push_engagement_enabled": True, "push_answers_enabled": False},
+            {"push_engagement_enabled": True, "push_answers_enabled": False},
+        ),
+        (
+            {"push_engagement_enabled": False, "push_suggestions_enabled": True},
+            {"push_engagement_enabled": True, "push_answers_enabled": False},
+        ),
+        (
+            {"push_answers_enabled": True, "push_suggestions_enabled": False},
+            {"push_answers_enabled": True, "push_engagement_enabled": False},
+        ),
+    ],
+)
+def test_answer_alerts_and_suggestions_can_be_saved_separately(patch_body, stored):
+    user = api_user()
+
+    async def save(_session, account, **kwargs):
+        assert kwargs == stored
+        for key, value in kwargs.items():
+            setattr(account, key, value)
+        return account
+
+    with patch("app.modules.account.lifecycle.users_repo.update", save):
+        response = TestClient(app_with_user(user)).patch(
+            "/auth/me", headers={"Authorization": "Bearer tok"}, json=patch_body
+        )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["push_answers_enabled"] is user.push_answers_enabled
+    assert body["push_suggestions_enabled"] is user.push_engagement_enabled
+    assert body["push_engagement_enabled"] is (
+        user.push_answers_enabled or user.push_engagement_enabled
+    )
+
+
+@pytest.mark.parametrize("suggestions", [True, False])
+@pytest.mark.parametrize("answers", [True, False])
+def test_the_account_and_its_export_show_the_same_push_switches(suggestions, answers):
+    """Review of #3156: the account response and the data export each worked the combined
+    switch out on their own; both read ``exposed_push_preferences`` now."""
+    from app.models.schemas.auth import UserOut
+    from app.modules.account.export import _user_payload
+
+    user = api_user()
+    user.push_engagement_enabled = suggestions  # the suggestions column
+    user.push_answers_enabled = answers
+    names = ("push_suggestions_enabled", "push_answers_enabled", "push_engagement_enabled")
+    shown = UserOut.model_validate(user).model_dump()
+    exported = _user_payload(user)
+    expected = {
+        "push_suggestions_enabled": suggestions,
+        "push_answers_enabled": answers,
+        "push_engagement_enabled": suggestions or answers,
+    }
+    assert {name: shown[name] for name in names} == expected
+    assert {name: exported[name] for name in names} == expected

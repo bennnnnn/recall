@@ -23,6 +23,8 @@ let mockUser: {
   quiet_hours_start_minute?: number;
   quiet_hours_end_minute?: number;
   push_engagement_enabled?: boolean;
+  push_answers_enabled?: boolean;
+  push_suggestions_enabled?: boolean;
 } = { id: "user", reminder_lead_minutes: 10, push_notifications_enabled: false };
 jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ token: "token", user: mockUser, updateUser: mockUpdate }) }));
 jest.mock("@/features/todos/context/TodosContext", () => ({ useTodos: () => ({ todos: [{ id: "stale-row" }] }) }));
@@ -313,7 +315,22 @@ it("shows each push kind under the master switch and saves it alone", async () =
   expect(mockUpdate).toHaveBeenCalledWith({ push_reminders_enabled: false });
 });
 
-it("shows the suggestions and updates switch on for a new account, and saves it alone", async () => {
+it("saves answer alerts and suggestions independently on a supporting server", async () => {
+  mockUser = {
+    ...mockUser, push_notifications_enabled: true,
+    push_answers_enabled: true, push_suggestions_enabled: false,
+  };
+  await render(<NotificationsSettingsScreen />);
+  expect(mockSwitches["settings.push_answers"].value).toBe(true);
+  expect(mockSwitches["settings.push_suggestions"].value).toBe(false);
+  await act(async () => { await mockSwitches["settings.push_answers"].onValueChange(false); });
+  await act(async () => { await mockSwitches["settings.push_suggestions"].onValueChange(true); });
+  expect(mockUpdate.mock.calls).toEqual([
+    [{ push_answers_enabled: false }], [{ push_suggestions_enabled: true }],
+  ]);
+});
+
+it("keeps the combined switch on an older server", async () => {
   mockUser = { id: "user", reminder_lead_minutes: 10, push_notifications_enabled: true };
   await render(<NotificationsSettingsScreen />);
   await act(async () => {

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useContext, useEffect, useRef, useSyncExternalStore } from "react";
 
-import { useKeepAwakeWhile } from "@/hooks/useKeepAwakeWhile";
+import { usePictureAwake } from "@/hooks/usePictureAwake";
+import { PictureScreenActive } from "@/features/images/model/pictureVisibility";
 import {
   getStreamingDraft,
   publishStreamingDraft,
@@ -16,12 +17,13 @@ function drawingPicture(): boolean {
 /**
  * Publishes the streaming bubble's draft at most once a frame, so a burst of tokens
  * paints once; null clears it at once, and so does unmounting. While the draft says a
- * picture is being drawn (30 s to 2 minutes), the screen stays on, as it does for one the
- * composer asked for (review H4); the chat renders again only when that changes.
+ * picture is being drawn (30 s to 2 minutes), the screen stays on by the composer's picture
+ * rule (`usePictureAwake`, review H4): only while the chat is in front and the app active,
+ * at most 150 s. The chat renders again only when that changes.
  */
 export function useStreamingDraftPublisher(): (draft: StreamingDraft | null) => void {
   const frame = useRef<{ id: number | null; draft: StreamingDraft | null }>({ id: null, draft: null });
-  useKeepAwakeWhile("picture", useSyncExternalStore(subscribeStreamingDraft, drawingPicture));
+  usePictureAwake(useSyncExternalStore(subscribeStreamingDraft, drawingPicture), useContext(PictureScreenActive));
   const publish = useCallback((draft: StreamingDraft | null) => {
     const next = frame.current;
     next.draft = draft;

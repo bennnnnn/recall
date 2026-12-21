@@ -4,11 +4,12 @@
  * jest mock drops them, so this one keeps them.
  */
 import { render, screen } from "@testing-library/react-native";
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import { StyleSheet, Text } from "react-native";
 
 import { ChatMessageList } from "@/features/chat/components/ChatMessageList";
 import type { Message } from "@/lib/api";
+import { RichViewportContext } from "@/lib/richViewport";
 
 jest.mock("@shopify/flash-list", () => {
   const { View: MockView } = jest.requireActual("react-native") as typeof import("react-native");
@@ -36,7 +37,13 @@ jest.mock("@/features/chat/components/LastChatCard", () => ({ LastChatCard: () =
 
 const message: Message = { id: "m1", role: "user", content: "hello", model: null, created_at: "t" };
 
-function list(covered: boolean) {
+/** What a rich block in a row is told: whether anyone sees the thread. */
+function ViewportProbe() {
+  const viewport = useContext(RichViewportContext);
+  return <Text>{viewport === null ? "no list" : viewport.active ? "seen" : "unseen"}</Text>;
+}
+
+function list(covered: boolean, row: (item: Message) => ReactNode = (item) => <Text>{item.content}</Text>) {
   return (
     <ChatMessageList
       listRef={{ current: null }}
@@ -47,7 +54,7 @@ function list(covered: boolean) {
       loadingOlder={false}
       chatLoading={false}
       emptyHeight={100}
-      renderItem={({ item }) => <Text>{item.content}</Text>}
+      renderItem={({ item }) => <>{row(item)}</>}
       onLoadOlder={() => undefined}
       onScroll={() => undefined}
       onScrollEnd={() => undefined}
@@ -75,4 +82,12 @@ it("does not draw the thread under a call: the header strip above it is see-thro
   expect(opacity()).toBe(0);
   await screen.rerender(list(false));
   expect(opacity()).not.toBe(0);
+});
+
+it("tells the rows' rich blocks the thread is unseen while a call covers it, so their figures hold still", async () => {
+  const probe = () => <ViewportProbe />;
+  await render(list(false, probe));
+  expect(screen.getByText("seen")).toBeTruthy();
+  await screen.rerender(list(true, probe));
+  expect(screen.getByText("unseen", { includeHiddenElements: true })).toBeTruthy();
 });
