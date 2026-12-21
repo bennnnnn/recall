@@ -444,20 +444,20 @@ describe("older chats (CLAR-12)", () => {
   it("a list read for the last account edits nothing of the next one's pages", async () => {
     let finish!: (value: ChatList) => void;
     (api.listChats as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
-    const lastAccount = fetchChatList("token", { force: true, trimPages: true });
+    const lastAccount = fetchChatList("token", { force: true, trimPages: () => ({ keepThrough: null }) });
     mockSession++;
     await readTo1200();
     finish({ ...sample, today: page(0), next_cursor: "p200" });
     expect((await lastAccount).data).toBeNull();
     expect(chatListPageStartsForTest()).toEqual(["c200", "c400", "c600", "c800", "c1000"]);
-    await fetchChatList("token", { force: true, trimPages: true });
+    await fetchChatList("token", { force: true, trimPages: () => ({ keepThrough: null }) });
     expect(getCachedChatList()?.next_cursor).toBe("p1000");
     (api.listChats as jest.Mock).mockReset();
   });
 
   it("past the bound, a re-read with the drawer closed drops the oldest pages read and scrolling reads them again", async () => {
     await readTo1200();
-    await fetchChatList("token", { force: true, trimPages: true });
+    await fetchChatList("token", { force: true, trimPages: () => ({ keepThrough: null }) });
     const kept = getCachedChatList();
     expect(kept?.today).toHaveLength(200);
     expect(kept?.older.map((chat) => chat.id)).toEqual([200, 400, 600, 800].flatMap((from) => page(from).map((chat) => chat.id)));

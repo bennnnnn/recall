@@ -1,5 +1,6 @@
 import {
   drawerChatFetchMode,
+  drawerPageTrim,
   insertChatIntoGroups,
   shouldWarmClosedDrawerChatList,
 } from "@/features/chat/drawer/drawerChatList";
@@ -10,7 +11,9 @@ import {
   regroupChatsByRecency,
   removeChatFromGroups,
   removeChatsFromGroups,
+  type ChatListSectionKey,
 } from "@/features/chat/model/listSections";
+import { drawerListView, type DrawerChatListItem } from "@/features/chat/drawer/drawerListItems";
 import type { Chat, ChatList } from "@/lib/api";
 
 const empty: ChatList = {
@@ -312,5 +315,27 @@ describe("editing many chats at once (audit MX-5)", () => {
     expect(insertNewChatsByRecency(removed, back)).toEqual(
       back.reduce((groups, row) => referenceInsertIfNew(groups, row), removed),
     );
+  });
+});
+
+// Review of #3168: a re-read's cut never moves the rows the drawer's list shows.
+describe("the drawer's view and the cut it allows", () => {
+  const at = (id: string, section: ChatListSectionKey): DrawerChatListItem =>
+    ({ type: "row", key: id, section, chat: { id } as Chat });
+
+  it("drawerListView names the last dated chat on screen and whether the end is", () => {
+    expect(drawerListView([])).toEqual({ lastDated: null, atEnd: false });
+    expect(drawerListView([at("p", "pinned"), at("a", "today"), at("b", "older")])).toEqual({ lastDated: "b", atEnd: false });
+    expect(drawerListView([at("p", "pinned")])).toEqual({ lastDated: null, atEnd: false });
+    expect(drawerListView([at("b", "older"), { type: "olderMore", key: "older-more", cursor: "c" }])).toEqual({ lastDated: "b", atEnd: true });
+    expect(drawerListView([at("b", "older"), at("x", "archived")]).atEnd).toBe(true);
+    expect(drawerListView([{ type: "archivedMore", key: "archived-more" }]).atEnd).toBe(true);
+  });
+
+  it("drawerPageTrim cuts only closed and away from the end, below the rows on screen", () => {
+    expect(drawerPageTrim(true, { lastDated: null, atEnd: false })).toBeNull();
+    expect(drawerPageTrim(false, { lastDated: "b", atEnd: true })).toBeNull();
+    expect(drawerPageTrim(false, { lastDated: "b", atEnd: false })).toEqual({ keepThrough: "b" });
+    expect(drawerPageTrim(false, { lastDated: null, atEnd: false })).toEqual({ keepThrough: null });
   });
 });

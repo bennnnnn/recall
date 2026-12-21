@@ -170,6 +170,19 @@ describe("the list's bounds", () => {
     expect(capLoadedPages(list, starts, 9).next_cursor).toBe("at-o0");
   });
 
+  // Review of #3168: the cut never takes a row the drawer's list shows.
+  it("capLoadedPages cuts only below the last dated chat on screen", () => {
+    const list = { ...emptyChatList(), today: chats("t", 5), older: chats("o", 10), next_cursor: "end" };
+    const starts = new Map([["o0", "at-o0"], ["o5", "at-o5"], ["o9", "at-o9"]]);
+    expect(capLoadedPages(list, starts, 12, "o2").next_cursor).toBe("at-o5");
+    expect(capLoadedPages(list, starts, 12, "o4").next_cursor).toBe("at-o5");
+    expect(capLoadedPages(list, starts, 12, "o5")).toBe(list);
+    expect(capLoadedPages(list, starts, 9, "t1").next_cursor).toBe("at-o0");
+    expect(capLoadedPages(list, starts, 9, "o0")).toBe(list);
+    // A row no longer in the list keeps nothing.
+    expect(capLoadedPages(list, starts, 12, "gone").next_cursor).toBe("at-o5");
+  });
+
   it("capLoadedPages leaves a list within the bound, or with no page start within it", () => {
     const list = { ...emptyChatList(), today: chats("t", 5), older: chats("o", 10) };
     expect(capLoadedPages(list, new Map([["o0", "c"]]), 15)).toBe(list);
