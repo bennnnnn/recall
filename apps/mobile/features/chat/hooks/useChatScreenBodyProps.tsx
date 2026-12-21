@@ -222,10 +222,10 @@ export function useChatScreenBodyProps(p: Params): ChatScreenBodyProps {
 
   const layout = useMemo(
     (): ChatScreenLayoutProps => ({
-      styles, theme, restingComposerClearance, headerInset, restingListBottomPad, keyboardLift,
+      styles, theme, restingComposerClearance, headerInset, restingListBottomPad, listBottomPad, keyboardLift,
       emptyHeight, onBannerExtraChange,
     }),
-    [styles, theme, restingComposerClearance, headerInset, restingListBottomPad, keyboardLift,
+    [styles, theme, restingComposerClearance, headerInset, restingListBottomPad, listBottomPad, keyboardLift,
       emptyHeight, onBannerExtraChange],
   );
   const header = useHeader(p);

@@ -1,6 +1,9 @@
 import {
+  clearPlayedFigures,
   lapsLeftAfterHold,
   playbackStart,
+  playedThrough,
+  rememberPlayedFigure,
   remainingPlaybackDuration,
 } from "@/lib/animationPlayback";
 
@@ -32,5 +35,25 @@ describe("lapsLeftAfterHold", () => {
     ["held past every lap", 60_000, 0],
   ])("%s", (_label, elapsed, left) => {
     expect(lapsLeftAfterHold(3, elapsed, 1000, 4000)).toBe(left);
+  });
+});
+
+// Review of #3165: the remembered figures are bounded, the least recently played going first.
+describe("played-through figures", () => {
+  beforeEach(() => clearPlayedFigures());
+
+  it("keeps the newest hundred", () => {
+    for (let i = 0; i < 101; i += 1) rememberPlayedFigure(`f${i}`);
+    expect(playedThrough("f0")).toBe(false);
+    expect(playedThrough("f1")).toBe(true);
+    expect(playedThrough("f100")).toBe(true);
+  });
+
+  it("counts a figure played again as new", () => {
+    for (let i = 0; i < 100; i += 1) rememberPlayedFigure(`f${i}`);
+    rememberPlayedFigure("f0");
+    rememberPlayedFigure("f100");
+    expect(playedThrough("f0")).toBe(true);
+    expect(playedThrough("f1")).toBe(false);
   });
 });

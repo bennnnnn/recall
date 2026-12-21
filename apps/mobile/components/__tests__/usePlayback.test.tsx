@@ -312,4 +312,18 @@ describe("usePlayback", () => {
     const next = await renderHook(() => usePlayback(BASE));
     expect(next.result.current.isPlaying).toBe(true);
   });
+
+  // Review of #3165: a shared chat's page draws its figures outside any reply, so with no
+  // viewport each played through at mount, seen or not, and the next shared chat showed the
+  // same server-drawn scene finished.
+  it("does not remember a figure drawn outside a reply", async () => {
+    mockReply.id = null;
+    const first = await renderHook(() => usePlayback(BASE));
+    const [, , onDone] = jest.mocked(withTiming).mock.calls.at(-1)!;
+    await act(() => onDone?.(true));
+    await first.unmount();
+
+    const next = await renderHook(() => usePlayback(BASE));
+    expect(next.result.current.isPlaying).toBe(true);
+  });
 });

@@ -22,7 +22,6 @@ let mockUser: {
   quiet_hours_enabled?: boolean;
   quiet_hours_start_minute?: number;
   quiet_hours_end_minute?: number;
-  push_engagement_enabled?: boolean;
   push_answers_enabled?: boolean;
   push_suggestions_enabled?: boolean;
 } = { id: "user", reminder_lead_minutes: 10, push_notifications_enabled: false };
@@ -315,7 +314,7 @@ it("shows each push kind under the master switch and saves it alone", async () =
   expect(mockUpdate).toHaveBeenCalledWith({ push_reminders_enabled: false });
 });
 
-it("saves answer alerts and suggestions independently on a supporting server", async () => {
+it("saves answer alerts and suggestions independently", async () => {
   mockUser = {
     ...mockUser, push_notifications_enabled: true,
     push_answers_enabled: true, push_suggestions_enabled: false,
@@ -330,38 +329,30 @@ it("saves answer alerts and suggestions independently on a supporting server", a
   ]);
 });
 
-it("keeps the combined switch on an older server", async () => {
+it("starts a new account with answers and suggestions on", async () => {
   mockUser = { id: "user", reminder_lead_minutes: 10, push_notifications_enabled: true };
   await render(<NotificationsSettingsScreen />);
-  await act(async () => {
-    await Promise.resolve();
-  });
-
-  expect(mockSwitches["settings.push_engagement"].value).toBe(true);
-  await act(async () => {
-    await mockSwitches["settings.push_engagement"].onValueChange(false);
-  });
-  expect(mockUpdate.mock.calls).toEqual([[{ push_engagement_enabled: false }]]);
-});
-
-it("shows the suggestions and updates switch off when the account turned it off", async () => {
-  mockUser = { id: "user", reminder_lead_minutes: 10, push_notifications_enabled: true, push_engagement_enabled: false };
-  await render(<NotificationsSettingsScreen />);
-  await act(async () => {
-    await Promise.resolve();
-  });
-  expect(mockSwitches["settings.push_engagement"].value).toBe(false);
+  expect(mockSwitches["settings.push_answers"].value).toBe(true);
+  expect(mockSwitches["settings.push_suggestions"].value).toBe(true);
+  // Review of #3156: nothing shipped with the combined switch, so no screen shows it.
+  expect(mockSwitches["settings.push_engagement"]).toBeUndefined();
 });
 
 it("hides the push kinds while push is off", async () => {
   for (const key of Object.keys(mockSwitches)) delete mockSwitches[key];
+  // Review of #3156: the split kinds too, with both of their fields set.
+  mockUser = {
+    ...mockUser, push_notifications_enabled: false,
+    push_answers_enabled: true, push_suggestions_enabled: true,
+  };
   await render(<NotificationsSettingsScreen />);
   await act(async () => {
     await Promise.resolve();
   });
   expect(mockSwitches["settings.push_notifications"].value).toBe(false);
   expect(mockSwitches["settings.push_reminders"]).toBeUndefined();
-  expect(mockSwitches["settings.push_engagement"]).toBeUndefined();
+  expect(mockSwitches["settings.push_answers"]).toBeUndefined();
+  expect(mockSwitches["settings.push_suggestions"]).toBeUndefined();
 });
 
 it("starts a new account with quiet hours, 10 pm to 7 am, on", async () => {
@@ -380,14 +371,14 @@ it("saves quick taps on two switches at once, without locking either", async () 
   });
   mockUpdate.mockReturnValue(new Promise(() => {}));
   await act(async () => {
-    void mockSwitches["settings.push_engagement"].onValueChange(false);
+    void mockSwitches["settings.push_suggestions"].onValueChange(false);
     void mockSwitches["settings.quiet_hours"].onValueChange(false);
   });
   expect(mockUpdate.mock.calls).toEqual([
-    [{ push_engagement_enabled: false }],
+    [{ push_suggestions_enabled: false }],
     [{ quiet_hours_enabled: false }],
   ]);
-  expect(mockSwitches["settings.push_engagement"].disabled).toBeFalsy();
+  expect(mockSwitches["settings.push_suggestions"].disabled).toBeFalsy();
 });
 
 describe("back from the phone's Settings", () => {

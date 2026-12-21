@@ -25,8 +25,8 @@ const MODE_TOGGLE_WIDTH = 116;
 export function MoleculeCard({ content }: { content: string }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<Mode>("2d");
-  // Once 3D has been shown it stays mounted, so flipping back keeps its angle and style, and
-  // the 2D WebView is never torn down and reloaded.
+  // Once 3D has been shown it stays mounted, so flipping back keeps its angle and style. The 2D
+  // drawing lets its WebView go while hidden and loads it again when shown.
   const [seen3d, setSeen3d] = useState(false);
 
   const parsed = useMemo(() => parseMoleculeFence(content), [content]);

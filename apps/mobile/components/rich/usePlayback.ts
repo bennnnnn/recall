@@ -107,9 +107,10 @@ export function usePlayback(options: Options): Playback {
   const lowPower = useLowPower();
   const repeat = loop && reduceMotion === false && !lowPower;
   // Played through is this reply's figure: a regenerated reply, or the same scene in a new
-  // chat, plays. A reply still streaming has no id of its own yet, so it is not remembered.
+  // chat, plays. Only a saved reply's figure is remembered: one still streaming has no id of
+  // its own yet, and one outside a reply (a shared chat's page) none at all.
   const messageId = useAssistantMessageId();
-  const memoryKey = messageId === STREAMING_ID ? null : `${messageId ?? ""}\u0000${resetKey}`;
+  const memoryKey = messageId && messageId !== STREAMING_ID ? `${messageId}\u0000${resetKey}` : null;
   const memoryKeyRef = useRef(memoryKey);
   useEffect(() => {
     memoryKeyRef.current = memoryKey;

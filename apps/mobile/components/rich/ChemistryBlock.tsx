@@ -77,10 +77,11 @@ export function Chemistry2DView({
     active: Boolean(WebView) && canRenderInline,
     onMessage: handleWebViewMessage,
   });
-  const { canMount, onLoaded, placeRef } = useInlineWebView(
-    Boolean(WebView) && canRenderInline && preview.status === "ready" && !hidden,
-  );
   const drawError = failure?.smiles === smiles ? failure.code : null;
+  // The error box replaces the WebView's view: a drawing that failed holds no slot.
+  const { canMount, onLoaded, placeRef } = useInlineWebView(
+    Boolean(WebView) && canRenderInline && preview.status === "ready" && !hidden && !drawError,
+  );
   const renderError = drawError ?? (preview.status === "failed" ? "unavailable" : null);
   useFenceRefused(fence, smiles, drawError === "render", undefined, "draw_failed");
 

@@ -16,7 +16,7 @@ import { VisualCard } from "@/components/rich/VisualCard";
 import { useInlineWebView } from "@/components/rich/useInlineWebView";
 import { CODE_FACE } from "@/lib/theme/fonts";
 import { mermaidSpokenParts, mermaidTitleKey } from "@/lib/mermaid/kind";
-import { MERMAID_MIN_HEIGHT, MERMAID_PREVIEW_HEIGHT } from "@/lib/mermaid/previewHeight";
+import { MERMAID_PREVIEW_HEIGHT } from "@/lib/mermaid/previewHeight";
 import { MERMAID_PAGE, mermaidPreviewConfig } from "@/lib/mermaid/previewHtml";
 import { mermaidDisplaySource } from "@/lib/mermaid/displayLabels";
 import { sanitizeMermaidNodeLabels } from "@/lib/mermaid/sanitize";
@@ -50,8 +50,8 @@ export function MermaidBlock({ content }: Props) {
     active: Boolean(WebView) && canRenderInline,
     onMessage,
   });
-  const { canMount, onLoaded, placeRef } = useInlineWebView(
-    Boolean(WebView) && canRenderInline && preview.status === "ready",
+  const { canMount, onLoaded, placeRef } = useInlineWebView( // the error and source views hold no slot
+    Boolean(WebView) && canRenderInline && preview.status === "ready" && !renderError && !showSource,
   );
   const previewError = preview.status === "failed" ? t("rich.diagram_error") : null;
   const { title, spoken } = useMermaidTitles(drawn);
@@ -115,7 +115,7 @@ export function MermaidBlock({ content }: Props) {
             />
           </View>
         ) : (
-          <View style={[s.loadingWrap, { height }]}>
+          <View testID="mermaid-loading" style={[s.loadingWrap, { height }]}>
             <ActivityIndicator color={theme.primary} />
           </View>
         )}</View>
@@ -217,8 +217,8 @@ function makeStyles(t: Theme) {
     // Clips the WebView, which is the diagram's whole height, to the card's.
     webWrap: { backgroundColor: t.bg, overflow: "hidden" },
     webview: { backgroundColor: "transparent" },
+    // Its height is the diagram's (`height`), so a WebView let go leaves no jump.
     loadingWrap: {
-      height: MERMAID_MIN_HEIGHT,
       backgroundColor: t.bg,
       alignItems: "center",
       justifyContent: "center",
