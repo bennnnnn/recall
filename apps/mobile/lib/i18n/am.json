@@ -112,6 +112,7 @@
   "chat.live_talk_speaking_a11y": "Live talk፣ Raylem እየተናገረ ነው",
   "chat.live_talk_thinking_a11y": "Live talk፣ በማሰብ ላይ",
   "chat.live_talk_turn_failed": "መመለስ አልተቻለም። እባክዎ እንደገና ይናገሩ።",
+  "chat.live_talk_voice_cut_short": "የመልሱን ቀሪ ክፍል መናገር አልተቻለም። በውይይቱ ውስጥ ይገኛል።",
   "chat.live_talk_unavailable_body": "Live talkን ለመጠቀም መተግበሪያውን ያዘምኑ።",
   "chat.live_talk_unmute_a11y": "ማይክሮፎኑን አብራ",
   "chat.load_earlier": "የቀድሞ መልእክቶችን ጫን",

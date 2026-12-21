@@ -112,6 +112,7 @@
   "chat.live_talk_speaking_a11y": "Live talk, Raylem बोल रहा है",
   "chat.live_talk_thinking_a11y": "Live talk, सोच रहा है",
   "chat.live_talk_turn_failed": "जवाब नहीं दे पाया। कृपया फिर से बोलें।",
+  "chat.live_talk_voice_cut_short": "जवाब का बाकी हिस्सा बोला नहीं जा सका। वह चैट में है।",
   "chat.live_talk_unavailable_body": "Live talk इस्तेमाल करने के लिए ऐप अपडेट करें।",
   "chat.live_talk_unmute_a11y": "माइक्रोफ़ोन अनम्यूट करें",
   "chat.load_earlier": "पुराने मैसेज लोड करें",

@@ -40,6 +40,8 @@ export type LiveTalkFrame =
       user_message: Message | null;
       assistant_message: Message | null;
       remaining_seconds: number;
+      /** A sentence could not be voiced: the voice stopped there, and the rest is written. */
+      voice_cut_short?: boolean;
     }
   | { type: "status"; remaining_seconds: number; limit_seconds: number }
   | { type: "error"; turn_id?: string | null; code: string; message?: string; ends_call: boolean }

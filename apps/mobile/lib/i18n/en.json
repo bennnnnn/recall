@@ -112,6 +112,7 @@
   "chat.live_talk_speaking_a11y": "Live talk, Raylem is speaking",
   "chat.live_talk_thinking_a11y": "Live talk, thinking",
   "chat.live_talk_turn_failed": "Couldn't answer that. Please say it again.",
+  "chat.live_talk_voice_cut_short": "Couldn't say the rest of the reply. It's in the chat.",
   "chat.live_talk_unavailable_body": "Update the app to use live talk.",
   "chat.live_talk_unmute_a11y": "Unmute microphone",
   "chat.load_earlier": "Load earlier messages",

@@ -44,15 +44,21 @@ the live OpenAI model", and fast). It is Raylem's own chat turn, said aloud:
 Minutes are the call's audio: each turn charges the user's speech and the reply spoken
 (`services/quota/live_talk.charge_live_talk_seconds`), whether the turn finishes or fails. The
 server sends clips far ahead of the phone, so an interrupted reply charges no more of its voice
-than has played since its first clip went out (`SpokenReply.spoken_seconds`); a reply already
-sent and charged whole gets the rest back when the user cuts it off
-(`quota.refund_live_talk_seconds`). A reply the minutes stopped plays out, and is charged, whole. A
+than has played since it began: when the phone says its first clip started (`heard`), held
+between that clip's sending and 4 s after it, or the sending without word from the phone
+(`SpokenReply.spoken_seconds`). A reply already sent and charged whole gets the rest back when
+the user cuts it off (`quota.refund_live_talk_seconds`), one the minutes stopped included. A
 reply never runs past the month's minutes: the clip that would pass them is not sent and the
 reply stops there, as a typed Stop, and the call ends once its voice has played. A turn whose
 speech alone uses the rest is refused (`live_talk_minutes_used`). A clip's speech is the
 phone's length held to what its size allows; a text turn's, the phone's length held to at
 least what its words take to say (25 characters a second) and at most the time since the turn
 before it (and two minutes).
+
+A clip the engines could not make is made once more; failing again, the voice stops there
+rather than skip a sentence and say the ones after it (a worked answer heard without its middle
+step misleads), and `turn_end` carries `voice_cut_short`, so the phone says the rest is in the
+chat. A clip's audio is let go as soon as it is sent (`speech_queue.py`).
 
 ## The call's transcriber
 

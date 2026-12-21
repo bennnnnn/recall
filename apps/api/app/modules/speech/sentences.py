@@ -12,7 +12,13 @@ first sentence, not the whole reply (``speech.live_turn``). A piece ends:
 * at a line's end, where a heading or a list item ends without a stop;
 * at a clause's mark (, ; : and the Ethiopic comma ``፣``) in two cases: the reply's first
   piece once it has ``FIRST_CLAUSE_WORDS`` words, so the first audio starts sooner, and any
-  piece past ``LONG_WORDS`` words, so no one clip takes long to make.
+  piece past ``LONG_WORDS`` words, so no one clip takes long to make;
+* at a space once a piece has ``MAX_WORDS`` words with no mark at all, so a reply written
+  without stops is still said as it streams.
+
+Each character is read once: a feed goes on from where the last one stopped (a character
+whose meaning waits on the next one is read again with it), so a long reply costs its length,
+never its length squared.
 
 What is never spoken is left out here: a fenced code block (the thread shows it) and a
 table's rows. A checked answer's card (an ``answer`` fence) is said: its value, as maths. Maths
@@ -28,6 +34,7 @@ from app.services.text.md_fence_scan import FenceMarker, read_fence_marker
 
 FIRST_CLAUSE_WORDS = 6
 LONG_WORDS = 28
+MAX_WORDS = 60
 
 _STOPS = frozenset(".!?…。！？።।")
 _CLAUSES = frozenset(",;:፣،")
@@ -37,7 +44,8 @@ _ABBREVIATIONS = frozenset(
     """e.g i.e etc vs dr mr mrs ms st no fig approx ca cf al jr sr prof mt ft""".split()
 )
 _WORD_BEFORE = re.compile(r"([^\W\d_]+(?:\.[^\W\d_]+)*)\.$")
-_LIST_NUMBER = re.compile(r"^\s*\d+\.$")
+# Matched over one line's start up to its stop (``fullmatch`` with bounds, so no anchors).
+_LIST_NUMBER = re.compile(r"\s*\d+\.")
 _TABLE_ROW = re.compile(r"^\s*\|")
 # An answer card's own lines that are no value: whether the server checked it, and every
 # header the card reader knows ("notation: chemistry" was said aloud, review of #3111).
@@ -54,19 +62,39 @@ def _is_stop(text: str, at: int) -> bool:
     char = text[at]
     if char != ".":
         return True
-    before = text[: at + 1]
-    line_start = before.rfind("\n") + 1
-    if _LIST_NUMBER.match(before[line_start:]):
+    # Only the stop's own word and line are read: never the whole text before it.
+    line_start = text.rfind("\n", 0, at) + 1
+    if _LIST_NUMBER.fullmatch(text, line_start, at + 1):
         return False
-    word = _WORD_BEFORE.search(before)
+    word_start = max(line_start, at - 64)
+    for space in (" ", "\t"):
+        word_start = max(word_start, text.rfind(space, word_start, at) + 1)
+    word = _WORD_BEFORE.search(text, word_start, at + 1)
     if word is not None:
         letters = word.group(1)
         if len(letters) == 1 and letters.isupper():
             return False
         if letters.lower() in _ABBREVIATIONS or "." in letters:
             return False
-    after = text[at + 1 :].lstrip(" \t")
-    return not (after[:1].islower())
+    after = at + 1
+    while after < len(text) and text[after] in " \t":
+        after += 1
+    return not text[after : after + 1].islower()
+
+
+class _Scan:
+    """How far ``_cut`` has read the buffer's current piece, and what it read there."""
+
+    __slots__ = ("at", "in_display", "in_maths", "words", "written")
+
+    def __init__(self) -> None:
+        self.at = 0
+        self.words = 0
+        self.in_maths = False
+        # Display maths ("$$" or "\\[" … "\\]"), which may run over lines.
+        self.in_display = False
+        # Something other than space came before: a newline here ends a piece.
+        self.written = False
 
 
 class SentenceSplitter:
@@ -80,6 +108,7 @@ class SentenceSplitter:
         # The open fence's opening line, and its language ("" for none); None outside one.
         self._opener: FenceMarker | None = None
         self._fence: str | None = None
+        self._scan = _Scan()
 
     def feed(self, text: str) -> list[str]:
         self._buffer += text
@@ -95,6 +124,7 @@ class SentenceSplitter:
             if cut is None:
                 break
             piece, self._buffer = self._buffer[:cut], self._buffer[cut:]
+            self._scan = _Scan()
             spoken = self._spoken_lines(piece)
             if spoken:
                 out.append(spoken)
@@ -102,6 +132,7 @@ class SentenceSplitter:
         if final:
             rest = self._spoken_lines(self._buffer)
             self._buffer = ""
+            self._scan = _Scan()
             if rest:
                 out.append(rest)
                 self._pieces += 1
@@ -129,51 +160,56 @@ class SentenceSplitter:
 
     def _cut(self) -> int | None:
         """Where the buffer's first whole piece ends (an index past its last character),
-        or None while it is still being written."""
+        or None while it is still being written. Reads on from where the last call stopped."""
         text = self._buffer
-        words = 0
-        in_maths = False
-        # Display maths ("$$" or "\\[" … "\\]"), which may run over lines.
-        in_display = False
-        i = 0
-        while i < len(text):
+        scan = self._scan
+        while scan.at < len(text):
+            i = scan.at
             char = text[i]
+            if char in "$\\" and i + 1 >= len(text):
+                # "$$", "$5", "\\(" are told apart by the next character: read it with that.
+                return None
             if text.startswith("$$", i):
                 # Display maths' "$$" is one mark: toggled twice, it protected nothing, and
                 # "$$a = 1. B$$" was cut at its full stop.
-                in_maths = in_display = not in_display
-                i += 2
+                scan.in_maths = scan.in_display = not scan.in_display
+                scan.written = True
+                scan.at += 2
                 continue
-            if char == "$" and (in_maths or not text[i + 1 : i + 2].isdigit()):
+            if char == "$" and (scan.in_maths or not text[i + 1].isdigit()):
                 # "$5" is money, not maths: a "$" before a digit opens nothing.
-                in_maths = not in_maths
+                scan.in_maths = not scan.in_maths
             elif text.startswith(("\\(", "\\)"), i):
-                in_maths = text[i + 1] == "("
+                scan.in_maths = text[i + 1] == "("
             elif text.startswith(("\\[", "\\]"), i):
-                in_maths = in_display = text[i + 1] == "["
-            elif char == "\n" and not in_display:
+                scan.in_maths = scan.in_display = text[i + 1] == "["
+            elif char == "\n" and not scan.in_display:
                 # A newline inside display maths ("$$" or "\\[" on its own line) is no
                 # piece's end: cut there, "$$" and "\\frac{1}{2}" were said raw.
-                if text[:i].strip():
+                if scan.written:
                     return i + 1
-            elif not in_maths and self._fence is None and char in _STOPS | _CLAUSES:
+            elif not scan.in_maths and self._fence is None and char in _STOPS | _CLAUSES:
                 end = i + 1
                 while end < len(text) and text[end] in _CLOSERS:
                     end += 1
                 if end >= len(text):
                     # Whether it ends a sentence waits for the character after it (at the
-                    # reply's end, ``flush`` takes the rest whole).
+                    # reply's end, ``flush`` takes the rest whole): read it again then.
                     return None
-                if not text[end].isspace():
-                    i += 1
-                    continue
-                if char in _STOPS and _is_stop(text, i):
-                    return end
-                if char in _CLAUSES and self._clause_ends(words):
-                    return end
+                if text[end].isspace():
+                    if char in _STOPS and _is_stop(text, i):
+                        return end
+                    if char in _CLAUSES and self._clause_ends(scan.words):
+                        return end
             elif char.isspace() and i and not text[i - 1].isspace():
-                words += 1
-            i += 1
+                scan.words += 1
+                in_maths = scan.in_maths or scan.in_display or self._fence is not None
+                if scan.words >= MAX_WORDS and not in_maths:
+                    # A run with no mark at all: said in pieces, not held to the reply's end.
+                    return i + 1
+            if not char.isspace():
+                scan.written = True
+            scan.at += 1
         return None
 
     def _clause_ends(self, words: int) -> bool:

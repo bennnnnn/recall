@@ -137,9 +137,10 @@ function onTurnEnd(state: LiveCallState, frame: Extract<LiveTalkFrame, { type: "
     // An interrupted turn's rows still land in the thread; its voice is long gone.
     return timeUp && state.phase === "listening" ? closed(state, "limit") : { state, commands: [thread] };
   }
+  const said: LiveCallCommand[] = frame.voice_cut_short ? [{ type: "say", key: "chat.live_talk_voice_cut_short" }] : [];
   return {
     state: { ...state, turnEnded: true, timeUp },
-    commands: [thread, { type: "finish_playback", turnId: frame.turn_id }],
+    commands: [thread, { type: "finish_playback", turnId: frame.turn_id }, ...said],
   };
 }
 
