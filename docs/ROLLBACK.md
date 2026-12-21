@@ -58,8 +58,10 @@ is safe for the schema, but the image from before it differs both ways:
   ignores. It shows both switches on, and a tap saves nothing and says nothing: on the
   rolled-back image the current app cannot change these two switches. No client writes the
   old combined field, so rolling forward again needs no copy.
-- **Pushes:** that image's worker sends answer-ready pushes by `push_engagement_enabled`, so
-  a user with answers off and suggestions on still gets them until it rolls forward.
+- **Pushes:** that image's worker sends every engagement push, answer-ready included, by
+  `push_engagement_enabled` alone, both ways: a user with answers off and suggestions on
+  still gets answer-ready pushes, and one with answers on and suggestions off gets none,
+  until it rolls forward.
 
 `app/tests/architecture/test_migration_safety.py` fails on a migration after
 `0111` whose `upgrade()` drops, renames or retypes without that comment, and on
