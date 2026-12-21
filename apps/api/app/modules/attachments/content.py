@@ -47,6 +47,10 @@ from app.services.prompt_safety import PASTED_TEXT_HEADER, without_pasted_header
 logger = logging.getLogger(__name__)
 
 
+class OcrRenderUnavailable(Exception):
+    """No vision call started. The indexer can retry with its OCR allowance intact."""
+
+
 class ExtractTimeoutError(TimeoutError):
     """The file could not be read in time: the parse ran past its budget (or its worker
     died on it). The file may still have text; it is not a scan."""
@@ -139,13 +143,18 @@ async def extract_text_details_async(
                 else settings.attachment_ocr_max_pages
             )
         )
-        ocr_result = await ocr_scanned_pdf(
-            settings,
-            data,
-            max_chars=max_chars,
-            max_pages=pages_for_ocr,
-            **({"layer": details} if details else {}),
-        )
+        try:
+            ocr_result = await ocr_scanned_pdf(
+                settings,
+                data,
+                max_chars=max_chars,
+                max_pages=pages_for_ocr,
+                **({"layer": details} if details else {}),
+            )
+        except (TimeoutError, BrokenProcessPool) as exc:
+            if raise_on_timeout:
+                raise OcrRenderUnavailable from exc
+            return details
         if ocr_result is None:
             return details
         if isinstance(ocr_result, ExtractedText):

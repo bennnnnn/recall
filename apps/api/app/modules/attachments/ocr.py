@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import logging
+from concurrent.futures.process import BrokenProcessPool
 from typing import Any
 
 from app.core.aio import gather_or_cancel
@@ -40,9 +41,9 @@ def _page_text_from_response(response: Any) -> str | None:
         return None
     raw = unwrap_model_fence(raw, "text")
     lowered = raw.lower()
-    if not raw or lowered in {"[empty]", "empty", "(empty)"}:
-        return None
-    return raw
+    if lowered in {"[empty]", "empty", "(empty)"}:
+        return ""
+    return raw or None
 
 
 async def _ocr_one_page(
@@ -85,7 +86,7 @@ async def ocr_scanned_pdf(
     max_pages: int | None = None,
     layer: ExtractedText | None = None,
 ) -> ExtractedText | None:
-    """Best-effort page OCR — never raises into the chat or index path."""
+    """Keep completed pages. Propagate transient render failures before vision starts."""
     if not data or not settings.attachment_ocr_enabled:
         return None
     if mock_llm.should_mock_llm(settings):
@@ -97,6 +98,7 @@ async def ocr_scanned_pdf(
         timeout = max(timeout, settings.attachment_ocr_index_timeout_seconds)
 
     results: dict[int, str] = {}
+    rendered = False
     total = layer.total_pages if layer else 0
     try:
         async with asyncio.timeout(timeout):
@@ -119,11 +121,18 @@ async def ocr_scanned_pdf(
                     timeout=timeout,
                 )
                 images = dict(enumerate(pages, 1))
+            if not images:
+                return layer
+            rendered = True
             await _transcribe(settings, images, results, pages_limit)
-    except TimeoutError:
+    except (TimeoutError, BrokenProcessPool):
+        if not rendered:
+            raise
         logger.warning("Scanned-PDF OCR timed out")
     except Exception:
         logger.warning("Scanned-PDF OCR failed", exc_info=True)
+        if not rendered:
+            return layer
 
     if layer:
         return pdf_excerpt(
@@ -159,7 +168,9 @@ async def _transcribe(
             try:
                 async with asyncio.timeout(settings.attachment_ocr_page_timeout_seconds):
                     text = await _ocr_one_page(settings, *images[number])
-                if text and (clean := text.replace("\x00", "").strip()):
+                if text == "":
+                    results[number] = ""  # Explicit blank, distinct from a missing response.
+                elif text and (clean := text.replace("\x00", "").strip()):
                     results[number] = clean
             except Exception:
                 failed.append(number)

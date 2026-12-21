@@ -800,6 +800,15 @@ it("checks Android picker metadata before copying and bounds unknown sizes", asy
     expect(native).not.toHaveBeenCalled();
     await expect(copy({ uri }, false)).rejects.toMatchObject({ reason: "too_large" });
     expect(native).toHaveBeenCalledWith(uri, MAX_ATTACHMENT_BYTES);
+    const localUri = "file:///cache/DocumentPicker/bounded.pdf";
+    native.mockResolvedValueOnce(localUri);
+    mockSizes[localUri] = 120;
+    jest.mocked(DocumentPicker.getDocumentAsync).mockResolvedValueOnce({
+      canceled: false, assets: [{ uri, name: "notes.pdf", mimeType: "application/pdf", lastModified: 0 }],
+    });
+    await expect(pickDocument()).resolves.toMatchObject({ localUri, fileName: "notes.pdf" });
+    expect(DocumentPicker.getDocumentAsync).toHaveBeenLastCalledWith(expect.objectContaining({ copyToCacheDirectory: false }));
+    expect(native).toHaveBeenCalledTimes(2);
   } finally {
     delete reactNative.Platform;
   }

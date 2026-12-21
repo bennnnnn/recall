@@ -107,13 +107,14 @@ describe("pdfPreviewHtml exports", () => {
   });
 });
 
-it("keeps the restored page in view as taller pages above it finish measuring", async () => {
+it.each([true, false])("measures the visible pages before rendering a mixed PDF, restoring %s", async (restore) => {
   const html = buildPdfPreviewHtml(3, theme, true, SOURCES);
   const start = html.lastIndexOf("<script>") + "<script>".length;
   const body = html.slice(start, html.indexOf("</script>", start));
   const pages = { style: { height: "" }, appendChild: jest.fn() };
   const frames: (() => void)[] = [];
-  const target = { page: 29, fraction: 0.75 };
+  const target = restore ? { page: 29, fraction: 0.75 } : null;
+  const render = jest.fn(() => ({ promise: Promise.resolve(), cancel: jest.fn() }));
   const viewport = {
     RECALL_PDF: { size: 3, allPages: true }, innerWidth: 416, innerHeight: 800, scrollY: 0,
     addEventListener: jest.fn(), ReactNativeWebView: { postMessage: jest.fn() },
@@ -121,8 +122,8 @@ it("keeps the restored page in view as taller pages above it finish measuring", 
     receivePdf: jest.fn(),
   };
   const getPage = jest.fn(async (n: number) => ({
-    getViewport: () => ({ width: 400, height: n === 1 ? 120 : 900 }),
-    render: () => ({ promise: Promise.resolve(), cancel: jest.fn() }), cleanup: jest.fn(),
+    getViewport: () => ({ width: 400, height: restore ? (n === 1 ? 120 : 900) : (n === 1 ? 10 : 4000) }),
+    render, cleanup: jest.fn(),
   }));
   const sandbox = {
     window: viewport,
@@ -136,6 +137,14 @@ it("keeps the restored page in view as taller pages above it finish measuring", 
   new Function(...Object.keys(sandbox), body)(...Object.values(sandbox));
   viewport.receivePdf(0, "QUJD", target);
   await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(render).not.toHaveBeenCalled();
+  if (!restore) {
+    expect(getPage.mock.calls.length).toBeGreaterThan(20);
+    frames.shift()?.();
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(pages.appendChild).toHaveBeenCalledTimes(2);
+    return;
+  }
   expect(getPage).toHaveBeenCalledWith(29);
   expect(viewport.scrollY).toBe(28 * 128 + 0.75 * 908);
   expect(frames.length).toBeGreaterThan(0);

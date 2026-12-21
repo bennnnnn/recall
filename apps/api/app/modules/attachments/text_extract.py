@@ -68,6 +68,10 @@ def pdf_excerpt(
     parts: list[str] = []
     size = count = 0
     for number, text in sorted(pages.items()):
+        if not text:
+            # A successfully transcribed blank contributes coverage but no prompt text.
+            count += int(number not in unread)
+            continue
         line = f"[page {number}] {text}"
         size += len(line) + (2 if parts else 0)
         parts.append(line)

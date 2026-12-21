@@ -99,22 +99,29 @@ const PAGE_SCRIPT = `(function () {
     function show(n, top) {
       var item = live.get(n);
       if (!item) {
-        item = { canvas: slot(first) };
+        item = {};
         live.set(n, item);
-        item.canvas.style.position = 'absolute';
         pdf.getPage(n).then(function (page) {
           if (live.get(n) !== item) return;
           item.page = page;
-          item.task = draw(page, item.canvas);
-          var height = page.getViewport({ scale: fit(page) }).height + 8;
-          if (height !== heightOf(n)) {
-            measured.set(n, height);
-            schedule();
-          }
-          return item.task.promise;
+          measured.set(n, page.getViewport({ scale: fit(page) }).height + 8);
+          schedule();
         }).catch(function (error) {
           if (live.get(n) === item) fail(error);
         });
+      }
+      // An unusually short cover can put dozens of tall pages in the estimated
+      // window. Allocate pixels only after applying their actual measurements.
+      if (!item.page) return;
+      if (!item.canvas) {
+        try {
+          item.canvas = slot(item.page);
+          item.canvas.style.position = 'absolute';
+          item.task = draw(item.page, item.canvas);
+          item.task.promise.catch(function (error) {
+            if (live.get(n) === item) fail(error);
+          });
+        } catch (error) { fail(error); return; }
       }
       item.canvas.style.top = top + 'px';
     }
@@ -144,6 +151,7 @@ const PAGE_SCRIPT = `(function () {
         live.delete(n);
         if (item.task) item.task.cancel();
         if (item.page) item.page.cleanup();
+        if (!item.canvas) return;
         item.canvas.width = item.canvas.height = 0;
         item.canvas.remove();
       });

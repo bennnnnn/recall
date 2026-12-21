@@ -47,9 +47,9 @@ def test_render_pdf_pages_invalid_bytes_returns_empty():
     assert ocr.render_pdf_pages_and_count(b"not-a-pdf", max_pages=2, scale=1.5)[0] == []
 
 
-def test_page_text_from_response_skips_empty_marker():
-    assert ocr._page_text_from_response(_vision_response("[empty]")) is None
-    assert ocr._page_text_from_response(_vision_response("```text\n[empty]\n```")) is None
+def test_page_text_from_response_recognizes_blank_pages():
+    assert ocr._page_text_from_response(_vision_response("[empty]")) == ""
+    assert ocr._page_text_from_response(_vision_response("```text\n[empty]\n```")) == ""
     assert ocr._page_text_from_response(_vision_response("Homework: 2x + 3 = 7")) == (
         "Homework: 2x + 3 = 7"
     )
@@ -84,7 +84,8 @@ async def test_ocr_scanned_pdf_concatenates_pages():
 
     assert text is not None
     assert text.text == "[page 1] Page one text"
-    assert text.unread_pages == (2,)
+    assert text.unread_pages == ()
+    assert text.pages_read == text.total_pages == 2
     assert text.via_ocr is True
     assert vision.await_count == 2
 
@@ -378,3 +379,55 @@ async def test_inline_scan_discloses_the_holes_and_requests_index_wait():
     assert pending == [attachment]
     assert "Pages 2, 3 could not be read fully" in lines[1]
     assert "Workbook cover" in lines[1]
+
+
+async def test_blank_scans_are_counted_without_inventing_text():
+    from app.modules.attachments.content import extract_text_details_async
+
+    settings = Settings(
+        attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
+    )
+    read = AsyncMock(return_value=_vision_response("[empty]"))
+    with patch.object(ocr.litellm_gateway, "vision_completion", read):
+        result = await extract_text_details_async("application/pdf", _mixed_pdf(), settings)
+    assert result is not None and result.pages_read == result.total_pages == 4
+    assert result.unread_pages == ()
+    assert result.text == "[page 1] Workbook cover\n\n[page 4] Last typed page"
+    assert read.await_count == 2
+
+
+@pytest.mark.parametrize("busy", [True, False])
+async def test_transient_render_failure_refunds_unused_slot_and_retries(busy):
+    from datetime import date
+    from uuid import uuid4
+
+    from app.core.sympy_executor import WorkerBusyError
+    from app.modules.attachments import ocr_allowance, rag
+
+    settings = Settings(
+        attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
+    )
+    day = date(2026, 10, 16)
+    owner, attachment = uuid4(), uuid4()
+    with (
+        patch.object(rag, "get_storage_gateway"),
+        patch.object(
+            rag.attachment_content_service,
+            "read_attachment_bytes",
+            AsyncMock(return_value=_mixed_pdf()),
+        ),
+        patch.object(ocr_allowance, "reserve_ocr", AsyncMock(return_value=day)),
+        patch.object(ocr_allowance, "refund_ocr", AsyncMock()) as refund,
+        patch.object(ocr_allowance, "remember_ocr_text", AsyncMock()) as remember,
+        patch.object(
+            ocr,
+            "run_document",
+            AsyncMock(side_effect=WorkerBusyError() if busy else TimeoutError()),
+        ),
+        patch.object(ocr.litellm_gateway, "vision_completion", AsyncMock()) as vision,
+        pytest.raises(rag.AttachmentIndexError),
+    ):
+        await rag._extract_for_index(settings, attachment, owner, "key", "application/pdf")
+    refund.assert_awaited_once_with(owner, attachment, day)
+    vision.assert_not_called()
+    remember.assert_not_called()

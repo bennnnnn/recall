@@ -179,9 +179,9 @@ async def _extract_for_index(
             timeout_seconds=settings.attachment_index_extract_timeout_seconds,
             raise_on_timeout=True,
         )
-    except WorkerBusyError as exc:
+    except (WorkerBusyError, attachment_content_service.OcrRenderUnavailable) as exc:
         await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
-        raise AttachmentIndexError(f"No document worker free for {attachment_id}") from exc
+        raise AttachmentIndexError(f"Document worker unavailable for {attachment_id}") from exc
     except ExtractTimeoutError as exc:
         await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
         raise AttachmentUnreadableError(f"Could not read {attachment_id} in time") from exc
