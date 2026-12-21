@@ -35,22 +35,34 @@ export const PREVIEW_SETTLE_MS = 300;
  * new card, never showing the last link's title over the new one's address (review of #3166).
  */
 export function LinkPreviewCard({ url }: Props) {
-  return <LinkCard key={url} url={url} />;
-}
-
-function LinkCard({ url }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const mayFetch = useLinkPreviewAllowed(url);
+  const card = { s, theme, t, url, open: () => { void openAllowedUrl(url); } };
+  // Untrusted links never fetch, measure or subscribe to viewport changes.
+  if (!mayFetch) return cardBody({ ...card, preview: null, plain: true });
+  return <LinkCard key={url} {...card} />;
+}
+
+type CardProps = {
+  s: ReturnType<typeof makeStyles>;
+  theme: Theme;
+  t: (key: string) => string;
+  url: string;
+  open: () => void;
+};
+
+function LinkCard(props: CardProps) {
+  const { url, s } = props;
   const { ref: placeRef, onScreen } = useRichBlockPlace();
   const [preview, setPreview] = useState<LinkPreview | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    // A link the model wrote on its own: the server must not fetch it (its
-    // URL can carry the user's data), so it stays a plain link card.
-    if (!mayFetch || !onScreen) return;
+    // A cached or in-flight answer can populate an offscreen row before it scrolls into view.
+    const asked = linkPreviewAsked(url);
+    if (!asked && !onScreen) return;
     let cancelled = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     // Counted each time the card comes on screen: a list row recycled for another link starts
@@ -72,35 +84,30 @@ function LinkCard({ url }: Props) {
           setFailed(true);
           // Only a busy refusal is asked again while the card is shown; any other failure never is.
           const at = busyPreviewRetryAt(url);
-          if (at === null || retriesLeft === 0) return;
+          if (!onScreen || at === null || retriesLeft === 0) return;
           retriesLeft -= 1;
           askAt(at);
         },
       );
     };
-    if (linkPreviewAsked(url)) load();
+    if (asked) load();
     else retry = setTimeout(load, PREVIEW_SETTLE_MS);
     return () => {
       cancelled = true;
       clearTimeout(retry);
     };
-  }, [url, mayFetch, onScreen]);
-
-  const open = () => {
-    void openAllowedUrl(url);
-  };
+  }, [url, onScreen]);
 
   // Measured where it is on the chat's screen (`useRichBlockPlace`); no list around it, it is.
   return (
     <View ref={placeRef} collapsable={false} style={s.place}>
-      {cardBody({ s, theme, t, url, open, preview, plain: failed || !mayFetch })}
+      {cardBody({ ...props, preview, plain: failed })}
     </View>
   );
 }
 
-function cardBody({ s, theme, t, url, open, preview, plain }: {
-  s: ReturnType<typeof makeStyles>; theme: Theme; t: (key: string) => string; url: string;
-  open: () => void; preview: LinkPreview | null; plain: boolean;
+function cardBody({ s, theme, t, url, open, preview, plain }: CardProps & {
+  preview: LinkPreview | null; plain: boolean;
 }): ReactNode {
   if (plain) {
     return (

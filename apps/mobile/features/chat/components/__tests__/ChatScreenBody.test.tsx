@@ -239,6 +239,7 @@ describe("ChatScreenBody", () => {
       expect.objectContaining({
         renderItem,
         onLoadOlder,
+        onOlderSeen: baseProps.list.onOlderSeen,
         onScroll,
         onScrollEnd,
         scroll: listScroll,
@@ -263,6 +264,7 @@ describe("ChatScreenBody", () => {
       expect.objectContaining({
         renderItem,
         onLoadOlder,
+        onOlderSeen: baseProps.list.onOlderSeen,
         onScroll,
         onScrollEnd,
       }),

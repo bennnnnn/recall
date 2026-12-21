@@ -44,3 +44,8 @@ it("parses no bare fence that is not a JSON array", () => {
     parse.mockRestore();
   }
 });
+
+it.each(['{"url":"https://x.test"}', '{"title":"Example"}'])("strips a bare fence with only %s", (row) => {
+  const content = "Answer.\n\n~~~\n[" + row + "]\n~~~";
+  expect(stripSearchSourcesFromContent(content)).toBe("Answer.");
+});

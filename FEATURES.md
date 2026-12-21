@@ -1421,10 +1421,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   history on screen, with earlier and newer pages available at either end. The window is
   never trimmed past a message the server doesn't hold yet (a reply streaming, a picture being
   made, a send waiting for its save), so "Load earlier" waits, showing "Loading earlier…", while
-  an earlier page would take the thread past eight pages, and reads it once those rows are
-  saved and the window trimmed. A row that goes 12 s with no change while nothing streams or
-  draws (a failed send, a stopped reply never confirmed) is given up on: the page is read
-  anyway, and that row is never waited for again (`features/chat/model/olderPageHold.ts`).
+  an earlier page would take the thread past eight pages. The wait ends once the rows are saved
+  and the window trimmed, or after 12 s without progress while nothing streams or draws. The
+  page loads only if "Load earlier" is still on screen. Otherwise the button returns for a new
+  tap. A row that timed out does not hold up that tap (`features/chat/model/olderPageHold.ts`).
 - ✅ **Chat screen** — single-purpose composer, top-right `＋` (new) and `⋯` (Share / Rename /
   Pin / Delete).
 - ✅ **States** — login, loading, empty chat ("How can I help?"), empty memory, drawer offline/retry.

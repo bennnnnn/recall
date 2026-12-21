@@ -12,7 +12,7 @@ import { PictureVisibility } from "@/features/images/model/pictureVisibility";
 import { useRichViewport } from "@/features/chat/hooks/useRichViewport";
 import { OlderPageButton, PageButton } from "@/features/chat/components/PageButton";
 import { RichViewportContext } from "@/lib/richViewport";
-import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
+import { isLiveRowId } from "@/features/chat/model/liveRow";
 import { createValueStore } from "@/lib/listenerSet";
 import { HomeContent } from "@/features/home/components/HomeContent";
 import type { ChatListScroll } from "@/features/chat/hooks/useChatScroll";
@@ -95,7 +95,7 @@ function useListVisibility(
   const rich = useRichViewport(handlers, covered, inset);
   const { moved } = rich;
   const visibility = useCallback(({ viewableItems }: { viewableItems: { item: Message }[] }) => {
-    picture.set(viewableItems.some(({ item }) => item.id === IMAGE_GEN_PENDING_ASSISTANT_ID || item.id === "streaming"));
+    picture.set(viewableItems.some(({ item }) => isLiveRowId(item.id)));
     moved();
   }, [picture, moved]);
   return { visible: covered ? hidden : picture, visibility, viewport: rich.viewport, list: rich.list, areaRef: rich.areaRef };

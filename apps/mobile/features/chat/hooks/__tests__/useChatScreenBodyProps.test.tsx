@@ -191,6 +191,7 @@ describe("useChatScreenBodyProps", () => {
       { initialProps: { streaming: false, messages: firstMessages } },
     );
     const initial = result.current.bodyProps;
+    expect(initial.list.onOlderSeen).toBe(setOlderSeen);
     const initialListCallbacks = {
       renderItem: initial.list.renderItem,
       onLoadOlder: initial.list.onLoadOlder,

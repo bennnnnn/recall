@@ -6,7 +6,7 @@ import fixture from "../../../../../docs/fixtures/error_codes.json";
 import { LinkPreviewCard, PREVIEW_SETTLE_MS } from "@/components/markdown/LinkPreviewCard";
 import { LinkPreviewTrust } from "@/components/markdown/LinkPreviewTrust";
 import { ApiRequestError } from "@/lib/api/errorBody";
-import { fetchLinkPreview } from "@/lib/links/preview";
+import { fetchLinkPreview, linkPreviewAsked } from "@/lib/links/preview";
 import { createListenerSet } from "@/lib/listenerSet";
 import { RichViewportContext } from "@/lib/richViewport";
 
@@ -118,7 +118,7 @@ describe("LinkPreviewCard scrolled past", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers();
-    fetchPreview.mockResolvedValue({ url: DOCS, title: "Example Docs", description: null, domain: "example.com" });
+    fetchPreview.mockReset().mockResolvedValue({ url: DOCS, title: "Example Docs", description: null, domain: "example.com" });
   });
   afterEach(() => jest.useRealTimers());
 
@@ -187,6 +187,25 @@ describe("LinkPreviewCard scrolled past", () => {
         );
     });
     afterEach(() => jest.restoreAllMocks());
+
+    it("fills a remembered card before it scrolls into view", async () => {
+      jest.mocked(linkPreviewAsked).mockReturnValueOnce(true);
+      const view = await render(inThread());
+      expect(fetchPreview).toHaveBeenCalledTimes(1);
+      expect(await view.findByText("Example Docs")).toBeOnTheScreen();
+    });
+
+    it("never measures a plain link or checks its cache", async () => {
+      await render(
+        <RichViewportContext.Provider value={{ subscribe: moves.subscribe, seen: () => null, active: true }}>
+          <LinkPreviewTrust userText="unrelated"><LinkPreviewCard url={DOCS} /></LinkPreviewTrust>
+        </RichViewportContext.Provider>,
+      );
+      await scrollTo(ON);
+      await act(async () => { await jest.advanceTimersByTimeAsync(PREVIEW_SETTLE_MS); });
+      expect(View.prototype.measureInWindow).not.toHaveBeenCalled();
+      expect(linkPreviewAsked).not.toHaveBeenCalled();
+    });
 
     it("asks nothing for a card drawn off screen", async () => {
       await render(inThread());

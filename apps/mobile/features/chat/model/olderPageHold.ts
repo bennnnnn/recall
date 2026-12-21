@@ -1,7 +1,7 @@
 import type { Message } from "@/lib/api";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
 import { keyOf, unsettledRows, WINDOW_SIZE } from "@/features/chat/model/historyWindow";
-import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
+import { isLiveRowId } from "@/features/chat/model/liveRow";
 
 /**
  * When "Load earlier" reads its page (perf audit 2026-12-20; review of #3166).
@@ -100,11 +100,6 @@ export function stepOlderHold(hold: OlderHold, event: OlderHoldEvent): OlderHold
   return { hold: held, read: false };
 }
 
-/** A row still being made: a reply streaming, or a picture. It settles by itself, never stalls. */
-function isLiveRow(message: Message): boolean {
-  return message.id === "streaming" || message.id === IMAGE_GEN_PENDING_ASSISTANT_ID;
-}
-
 /** What the hold reads off the thread, and what its stall timer watches. */
 export function readHeldRows(messages: Message[], trimPending: boolean): HeldRows & { live: boolean; progress: string } {
   const unsettled = unsettledRows(messages);
@@ -112,7 +107,7 @@ export function readHeldRows(messages: Message[], trimPending: boolean): HeldRow
     key: keyOf(unsettled),
     overflows: messages.length + MESSAGE_PAGE_SIZE > WINDOW_SIZE,
     trimPending,
-    live: unsettled.some(isLiveRow),
+    live: unsettled.some((message) => isLiveRowId(message.id)),
     // Any change to the unsettled rows, a stream's words included, is progress.
     progress: unsettled.map((message) => `${message.id}:${message.content.length}`).join(" "),
   };
