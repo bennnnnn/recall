@@ -329,3 +329,94 @@ describe("useVoiceInput keeps the screen on", () => {
     expect(dictationTags()).toEqual([]);
   });
 });
+
+// Audit of 2026-12-20: a take went on in the background; on Android the mic heard silence
+// until the 45 s limit, and that silence was transcribed and counted.
+describe("useVoiceInput when the app leaves the screen", () => {
+  const { AppState } = jest.requireActual("react-native") as typeof import("react-native");
+  const { requestVoicePermission } = jest.requireMock("@/lib/speech/voiceAudio") as {
+    requestVoicePermission: jest.Mock;
+  };
+  const { reportRecoverableError } = jest.requireMock("@/lib/reportRecoverableError") as {
+    reportRecoverableError: jest.Mock;
+  };
+  let emit: (state: string) => void;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(AppState, "addEventListener").mockImplementation(((_type: string, handler: (state: string) => void) => {
+      emit = handler;
+      return { remove: jest.fn() };
+    }) as never);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  function speakingRecorder() {
+    return {
+      stop: jest.fn(async () => "file:///rec.m4a"),
+      subscribeMetering: jest.fn((listener: (level: number) => void) => {
+        listener(0.9);
+        listener(0.9);
+        return () => {};
+      }),
+    } satisfies VoiceRecorder;
+  }
+
+  it("finishes the take once, keeping what was said", async () => {
+    const recorder = speakingRecorder();
+    startMock.mockResolvedValueOnce(recorder);
+    (transcribeSpeech as jest.Mock).mockResolvedValueOnce("hello");
+    await render(<Probe />);
+    await act(async () => { await voice.startRecording(); });
+    await act(async () => { emit("background"); });
+    await act(async () => { emit("active"); emit("background"); });
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(transcribeSpeech).toHaveBeenCalledTimes(1);
+    expect(voice.voiceRecording).toBe(false);
+  });
+
+  it("does not abort a start whose permission prompt sent the app away", async () => {
+    const permission = deferred<{ granted: boolean }>();
+    requestVoicePermission.mockReturnValueOnce(permission.promise);
+    const recorder = speakingRecorder();
+    startMock.mockResolvedValueOnce(recorder);
+    await render(<Probe />);
+    let started!: Promise<boolean>;
+    await act(async () => { started = voice.startRecording(); });
+    await act(async () => { emit("background"); emit("active"); });
+    await act(async () => { permission.resolve({ granted: true }); });
+    expect(await started).toBe(true);
+    expect(voice.voiceRecording).toBe(true);
+    expect(voice.voiceTranscribing).toBe(false);
+    expect(recorder.stop).not.toHaveBeenCalled();
+    // No take had begun: nothing to finish, and no "heard nothing" to say.
+    expect(reportRecoverableError).not.toHaveBeenCalled();
+  });
+
+  it("ends a take whose start lands after the app left", async () => {
+    const recorder = speakingRecorder();
+    const start = deferred<VoiceRecorder>();
+    startMock.mockReturnValueOnce(start.promise);
+    (transcribeSpeech as jest.Mock).mockResolvedValueOnce("hi");
+    await render(<Probe />);
+    let started!: Promise<boolean>;
+    await act(async () => { started = voice.startRecording(); });
+    const was = AppState.currentState;
+    Object.defineProperty(AppState, "currentState", { value: "background", configurable: true, writable: true });
+    await act(async () => { emit("background"); });
+    await act(async () => { start.resolve(recorder); await started; });
+    expect(recorder.stop).toHaveBeenCalledTimes(1);
+    expect(transcribeSpeech).toHaveBeenCalledTimes(1);
+    Object.defineProperty(AppState, "currentState", { value: was, configurable: true, writable: true });
+  });
+
+  it.each(["active", "inactive"])("goes on recording on %p", async (state) => {
+    const recorder = speakingRecorder();
+    startMock.mockResolvedValueOnce(recorder);
+    await render(<Probe />);
+    await act(async () => { await voice.startRecording(); });
+    await act(async () => { emit(state); });
+    expect(voice.voiceRecording).toBe(true);
+    expect(recorder.stop).not.toHaveBeenCalled();
+  });
+});
