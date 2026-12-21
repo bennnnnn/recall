@@ -38,14 +38,19 @@ function onPhone(phone: Phone): { power: Lowpower; appState: AppStateListener[];
 }
 
 /** expo-battery whose reads answer in turn from `answers` (each a promise the test settles). */
-function battery(answers: Promise<boolean>[]) {
+/** Each answer is a promise, or a function making one when the read is asked (a rejection made
+ * early would be unhandled until then). */
+function battery(answers: (Promise<boolean> | (() => Promise<boolean>))[]) {
   const listeners: PowerListener[] = [];
   const remove = jest.fn();
   return {
     listeners,
     remove,
     module: {
-      isLowPowerModeEnabledAsync: jest.fn(() => answers.shift() ?? Promise.resolve(false)),
+      isLowPowerModeEnabledAsync: jest.fn(() => {
+        const answer = answers.shift();
+        return typeof answer === "function" ? answer() : (answer ?? Promise.resolve(false));
+      }),
       addLowPowerModeListener: jest.fn((listener: PowerListener) => {
         listeners.push(listener);
         return { remove };
@@ -150,7 +155,7 @@ it("lets the newest read or event win over an older read still on its way", asyn
 // listener works and every read fails.
 it("keeps power to spare when every read fails, saying so once in the log", async () => {
   const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
-  const phone = battery([Promise.reject(new Error("launch")), Promise.reject(new Error("back"))]);
+  const phone = battery([() => Promise.reject(new Error("launch")), () => Promise.reject(new Error("back"))]);
   const { power, appState } = onPhone({ native: true, battery: phone.module });
   await settle();
   appState.forEach((listener) => listener("active", true));

@@ -2,7 +2,8 @@
  * Which inline WebView blocks (a chart, a Mermaid diagram, a molecule's 2D drawing) may
  * keep a WebView mounted. `webViewMountQueue` only staggers their loading; once loaded, a
  * block kept its WebView for as long as its row stayed mounted, so a reply drawing five
- * molecules held five. A block near the screen always holds one; of the blocks that left
+ * molecules held five. A block near the screen holds one while its chat is in front (a memory
+ * warning lets a covered chat's blocks go, `letGo`); of the blocks that left
  * it, only the most recently near keep theirs, up to `MAX_RESIDENT_INLINE_WEBVIEWS` in all,
  * so a short scroll back finds them still drawn. The rest show their loading placeholder,
  * at the same height, and load again when they come back.
