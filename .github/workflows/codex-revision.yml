@@ -31,4 +31,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-        run: python3 scripts/check_codex_review.py "$PR" --repo "$GITHUB_REPOSITORY" --request --request-only
+        run: |
+          if [ ! -f scripts/check_codex_review.py ]; then
+            echo "::notice::The base branch does not contain the review checker yet. Request review manually."
+            exit 0
+          fi
+          python3 scripts/check_codex_review.py "$PR" --repo "$GITHUB_REPOSITORY" --request --request-only

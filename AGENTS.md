@@ -31,7 +31,9 @@ settings are **Automatic review: on**, **Review: All PRs**, **Trigger: On PR ope
 [Code Review settings](https://chatgpt.com/settings/code-review), with **Exhaustive review: On**
 explicitly selected for this repository. These settings live outside
 the repository; no Actions API key or review label is needed. Open a non-draft PR to start a
-review. After pushing a revision, check `python3 scripts/check_codex_review.py NUMBER --request`
+review. Once the checker is on the base branch, codex-revision.yml requests a fresh pass
+for subsequent pushes to same-repository, non-draft PRs except Dependabot.
+After pushing a revision, check `python3 scripts/check_codex_review.py NUMBER --request`
 with authenticated GitHub CLI. Without `--request` this is read-only. A missing, running, stale,
 incomplete or unresolved review exits nonzero. Check the reviewed commit against the PR head
 and inspect inline threads before reporting readiness. If GitHub ignores a bot request, request

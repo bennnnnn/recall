@@ -9,7 +9,7 @@ Two uses, one prompt:
   Whole-code audit, run by hand a module at a time:
     openrouter_review.py paths --model google/gemini-4-carbon apps/api/app/modules/money --out money.md
 
-The model gets the project's rules (CLAUDE.md, docs/ENGINEERING_STANDARDS.md) and the code,
+The model gets the project's rules (AGENTS.md, CLAUDE.md, docs/ENGINEERING_STANDARDS.md) and the code,
 and answers with findings in JSON, each one a concrete input or sequence that breaks the
 code. Findings are advice: a model on its own gets many wrong, so every one is checked
 against the code before anything is changed. Standard library only, so the workflow installs
@@ -61,7 +61,7 @@ SKIP_PARTS = (
 TIMEOUT_SECONDS = 600
 MAX_OUTPUT_TOKENS = 64_000
 NEMOTRON = "nvidia/nemotron-3-ultra-550b-a55b:free"
-NEMOTRON_FALLBACK = "nvidia/nemotron-3-super-120b-a12b:free"
+NEMOTRON_FALLBACK = "nvidia/nemotron-3.5-lightning:free"
 # How each model reasons. DeepSeek V4 Pro on OpenRouter spent 109,002 of 131,072 output tokens
 # reasoning over one small module and never wrote its answer, and it overshot every cap tried
 # (24,550 of a 16,000-token cap; 62k at "medium", 58k at "low"): it answers with reasoning off.
@@ -212,17 +212,15 @@ def ask(
 def _complete(body: dict, key: str, *, free_review: bool) -> dict:
     # Free upstream routes have returned both 400 and 404. Limit the retry to
     # the same vendor's free endpoints. Never retry billable or editing calls.
+    retryable = (400, 404, 408, 500, 502, 503, 504)
     attempts = 2 if free_review else 1
     for attempt in range(attempts):
         payload = body.copy()
-        if free_review:
-            payload["max_tokens"] = 16_384
-            if attempt:
-                # Some upstreams reject optional JSON and reasoning controls.
-                payload.pop("response_format")
-                payload.pop("reasoning")
-                payload.pop("model")
-                payload["models"] = [NEMOTRON, NEMOTRON_FALLBACK]
+        if attempt:
+            # Keep the output budget for reasoning. Omit optional controls on fallback.
+            payload.pop("response_format", None)
+            payload.pop("reasoning", None)
+            payload["model"] = NEMOTRON_FALLBACK
         request = urllib.request.Request(
             API,
             data=json.dumps(payload).encode(),
@@ -234,11 +232,18 @@ def _complete(body: dict, key: str, *, free_review: bool) -> dict:
         try:
             timeout = 480 if free_review else TIMEOUT_SECONDS
             with urllib.request.urlopen(request, timeout=timeout) as response:
-                return json.load(response)
+                result = json.load(response)
+            if not isinstance(result, dict) or "error" not in result:
+                return result
+            error = result["error"]
+            code = error.get("code") if isinstance(error, dict) else None
+            if code not in retryable:
+                raise SystemExit("OpenRouter reported a non-retryable provider error")
+            failure = f"OpenRouter provider error {code}"
         except urllib.error.HTTPError as exc:
             # Never echo provider metadata or a request excerpt in Actions logs.
             failure = f"OpenRouter answered HTTP {exc.code}"
-            if exc.code not in (400, 404, 408, 502, 503, 504, 500):
+            if exc.code not in retryable:
                 raise SystemExit(failure) from None
         except (urllib.error.URLError, TimeoutError) as exc:
             failure = f"OpenRouter could not be reached ({type(exc).__name__})"
@@ -268,7 +273,7 @@ def markdown(model: str, found: dict) -> str:
         f"{len(findings)} finding(s); every one is checked against the code before any change.",
         "",
     ]
-    order = {"high": 0, "medium": 1, "low": 2}
+    order = {"critical": -1, "high": 0, "medium": 1, "low": 2}
     for item in sorted(findings, key=lambda f: order.get(str(f.get("severity")), 3)):
         where = f"`{item.get('file', '?')}:{item.get('line', '?')}`"
         lines += [
@@ -310,22 +315,25 @@ def main() -> None:
         else paths_material(args.targets)
     )
     found = ask(args.model, material)
-    if found.get("unparsed") or any(
+    incomplete = "unparsed" in found or any(
         not all(
-            str(item.get(field) or "").strip()
+            item.get(field) is not None and str(item[field]).strip()
             for field in ("file", "line", "title", "trigger", "why", "fix")
         )
-        or item.get("severity") not in ("high", "medium", "low")
+        or item.get("severity") not in ("critical", "high", "medium", "low")
         for item in found["findings"]
-    ):
-        raise SystemExit("Review incomplete. No clean result can be reported.")
+    )
     model = found.get("review_model", args.model)
     report = markdown(model, found)
+    if incomplete:
+        report = "Review incomplete. Check the raw output.\n\n" + report
     if args.mode == "pr":
         report += f"\n\nReviewed commit `{args.head}`."
     Path(args.out).write_text(report, encoding="utf-8")
     if args.json:
         Path(args.json).write_text(json.dumps(found, indent=1), encoding="utf-8")
+    if incomplete:
+        raise SystemExit("Review incomplete. No clean result can be reported.")
     print(
         f"{len(found.get('findings') or [])} findings from {args.model}",
         file=sys.stderr,

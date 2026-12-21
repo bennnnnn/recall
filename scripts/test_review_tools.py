@@ -3,6 +3,8 @@
 import io
 import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.error import HTTPError
 
@@ -53,29 +55,71 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("subsystem", text)
         self.assertIn("pagination", text)
         gh.side_effect = [pr, [[{"user": {"login": "owner"}, "body": text}]], files]
-        self.assertEqual(codex.check("owner/repo", 1, True), "missing")
+        self.assertEqual(codex.check("owner/repo", 1, True), "requested")
+
+    @patch.object(codex, "gh")
+    def test_push_during_review_check(self, gh):
+        pr = {"state": "open", "draft": False, "head": {"sha": "abc"}}
+        data = json.dumps(
+            {
+                "code_review": {
+                    "commit_sha": "abc",
+                    "status": "completed",
+                    "has_unresolved_findings": False,
+                }
+            }
+        )
+        comments = [
+            [
+                {
+                    "user": {"login": codex.BOT},
+                    "body": f"<!-- codex-review-state:v1 {data} -->",
+                }
+            ]
+        ]
+        for request in (True, False):
+            gh.side_effect = [pr, comments, {**pr, "head": {"sha": "def"}}]
+            self.assertEqual(codex.check("repo", 1, request), "changed during check")
+            gh.side_effect = [pr, comments, pr]
+            self.assertEqual(codex.check("repo", 1, request), "reviewed")
+
+    @patch.object(codex, "check")
+    def test_request_only_exit_codes(self, check):
+        with patch("sys.argv", ["checker", "1", "--request", "--request-only"]):
+            for status in ("reviewed", "requested", "running", "findings"):
+                check.return_value = status
+                codex.main()
+            for status in ("incomplete", "changed during check", "missing", "stale"):
+                check.return_value = status
+                with self.assertRaises(SystemExit):
+                    codex.main()
 
     @patch.object(review.time, "sleep")
     @patch.object(review.urllib.request, "urlopen")
     def test_nemotron_provider_errors_retry_only_on_free_routes(self, urlopen, sleep):
-        for code in (400, 404):
+        for code in (400, 404, 502):
             urlopen.side_effect = [
-                HTTPError("url", code, "provider", {}, None),
+                HTTPError("url", code, "provider", {}, None)
+                if code != 502
+                else io.BytesIO(b'{"error":{"code":502}}'),
                 io.BytesIO(b'{"ok":true}'),
             ]
             response = review._complete(
-                {"model": review.NEMOTRON, "response_format": {}, "reasoning": {}},
+                {
+                    "model": review.NEMOTRON,
+                    "max_tokens": review.MAX_OUTPUT_TOKENS,
+                    "response_format": {},
+                    "reasoning": {},
+                },
                 "test",
                 free_review=True,
             )
             self.assertTrue(response["ok"])
             retry = json.loads(urlopen.call_args.args[0].data)
-            self.assertTrue(
-                all(
-                    model.startswith("nvidia/") and model.endswith(":free")
-                    for model in retry["models"]
-                )
-            )
+            self.assertEqual(retry["model"], review.NEMOTRON_FALLBACK)
+            self.assertTrue(retry["model"].endswith(":free"))
+            self.assertTrue(retry["model"].startswith("nvidia/"))
+            self.assertEqual(retry["max_tokens"], review.MAX_OUTPUT_TOKENS)
             self.assertNotIn("reasoning", retry)
             self.assertNotIn("response_format", retry)
 
@@ -88,25 +132,50 @@ class ReviewTests(unittest.TestCase):
                 review._complete({}, "test", free_review=free)
             urlopen.assert_called_once()
 
-    @patch.object(review, "ask", return_value={"findings": [], "unparsed": "bad"})
+    @patch.object(review, "ask")
     @patch.object(review, "pr_material", return_value="diff")
-    def test_incomplete_review_cannot_pass_as_clean(self, material, ask):
-        with (
-            patch(
-                "sys.argv",
-                [
-                    "review",
-                    "pr",
-                    "--model",
-                    "m",
-                    "--base",
-                    "a",
-                    "--head",
-                    "b",
-                    "--out",
-                    "unused",
-                ],
-            ),
-            self.assertRaisesRegex(SystemExit, "incomplete"),
-        ):
-            review.main()
+    def test_incomplete_review_keeps_report_and_usage(self, material, ask):
+        with TemporaryDirectory() as folder:
+            report = Path(folder) / "out.md"
+            raw = Path(folder) / "raw.json"
+            args = [
+                "review",
+                "pr",
+                "--base",
+                "a",
+                "--head",
+                "b",
+                "--model",
+                "m",
+                "--out",
+                str(report),
+                "--json",
+                str(raw),
+            ]
+            with patch("sys.argv", args):
+                ask.return_value = {
+                    "findings": [],
+                    "unparsed": "bad",
+                    "usage": {"cost": 0.95},
+                }
+                with self.assertRaisesRegex(SystemExit, "incomplete"):
+                    review.main()
+                self.assertEqual(json.loads(raw.read_text()), ask.return_value)
+                self.assertIn("Review incomplete", report.read_text())
+                item = {
+                    "file": "a",
+                    "line": 0,
+                    "severity": "critical",
+                    "title": "a",
+                    "trigger": "b",
+                    "why": "c",
+                    "fix": "d",
+                }
+                ask.return_value = {"findings": [item], "review_model": "fallback"}
+                review.main()
+                self.assertIn("Reviewed commit `b`", report.read_text())
+                self.assertIn("fallback review", report.read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

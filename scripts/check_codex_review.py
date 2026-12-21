@@ -82,11 +82,21 @@ def check(repo: str, number: int, request: bool) -> str:
         pages = gh(path + "/files?per_page=100", "--paginate", "--slurp")
         files = [f for page in pages for f in page]
         text = request_text(head, files, pr["additions"] + pr["deletions"])
-        if not any(c.get("body") == text for c in comments):
+        if any(c.get("body") == text for c in comments):
+            status = "requested"
+        else:
             if gh(path)["head"]["sha"] != head:
                 return "changed during check"
             gh(discussion, "-f", "body=" + text)
             status = "requested"
+    if status == "reviewed":
+        latest = gh(path)
+        if (
+            latest["head"]["sha"] != head
+            or latest["state"] != "open"
+            or latest["draft"]
+        ):
+            return "changed during check"
     return status
 
 
