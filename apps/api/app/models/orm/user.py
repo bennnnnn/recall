@@ -39,7 +39,7 @@ class User(Base):
             "age IS NULL OR (age >= 13 AND age <= 120)",
             name="ck_users_age_range",
         ),
-        # The nudge cycle's scan reads only users the engagement pushes reach (0140).
+        # The nudge cycle's scan reads only users the nudges reach (0140).
         Index(
             "ix_users_engagement_scan",
             "id",
@@ -113,8 +113,9 @@ class User(Base):
     push_reminders_enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default="true"
     )
+    # Answer-ready pushes, under the master switch above.
     push_answers_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
-    # The original indexed engagement column now controls only suggestions.
+    # The suggestions switch (``push_suggestions_enabled`` to clients): the nudges back.
     push_engagement_enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default="true"
     )

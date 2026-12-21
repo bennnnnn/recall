@@ -110,6 +110,8 @@ const mockChat = {
   connect: mockNoop,
 };
 const mockRouteLoader = {
+  newerPage: null as { loading: boolean; load: () => Promise<void> } | null,
+  jumpToLatest: async () => {},
   chatLoading: false,
   hasMoreOlder: false,
   loadingOlder: false,
@@ -283,9 +285,11 @@ jest.mock("@/features/chat/hooks/useDraftChat", () => ({ useDraftChat: () => moc
 jest.mock("@/hooks/useModels", () => ({ useModels: () => mockModels }));
 jest.mock("@/contexts/NetworkContext", () => ({ useNetwork: () => ({ isOffline: false }) }));
 const mockErrorHandlersCalls = jest.fn((..._args: unknown[]) => mockErrorHandlers);
+/** The card's Try again: a no-op unless a test runs the real one. */
+const mockErrorRecovery = jest.fn((..._args: unknown[]) => mockNoop);
 jest.mock("@/features/chat/hooks/useChatErrorHandlers", () => ({
   useChatErrorHandlers: (...args: unknown[]) => mockErrorHandlersCalls(...args),
-  useChatErrorRecovery: () => mockNoop,
+  useChatErrorRecovery: (...args: unknown[]) => mockErrorRecovery(...args),
   useChatStreamLifecycle: () => undefined,
 }));
 jest.mock("@/features/chat/hooks/useQuotaNudge", () => ({ useQuotaNudge: () => mockQuotaNudge }));
@@ -756,6 +760,26 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
       await act(async () => mockSendOptions.at(-1)?.reportUploadFailure?.(new AttachmentError("messages_used")));
       expect(handleChatError).toHaveBeenCalledWith("", "quota_exceeded");
     } finally {
+      jest.restoreAllMocks();
+    }
+  });
+
+  // Review of #3161: on a window paged back from the latest reply, the error card's Try again
+  // brings the latest page back first (the hook's choice, useChatErrorHandlers.test), and the
+  // tap after it regenerates. The screen hands it the jump only while a newer page exists.
+  it("hands the error card's Try again the jump to the latest page while one is paged back", async () => {
+    const jump = jest.spyOn(mockRouteLoader, "jumpToLatest");
+    const recovery = () => mockErrorRecovery.mock.lastCall?.[0] as { toLatest: (() => void) | null };
+    try {
+      await render(<HomeScreen />);
+      expect(recovery().toLatest).toBeNull();
+
+      mockRouteLoader.newerPage = { loading: false, load: mockAsyncNoop };
+      await render(<HomeScreen />);
+      await act(async () => recovery().toLatest?.());
+      expect(jump).toHaveBeenCalledTimes(1);
+    } finally {
+      mockRouteLoader.newerPage = null;
       jest.restoreAllMocks();
     }
   });

@@ -30,23 +30,12 @@ const DEFAULT_QUIET_START = 1320;
 const DEFAULT_QUIET_END = 420;
 
 /** Each push kind's switch, shown under the master switch while it is on. */
-const LEGACY_KINDS = [
+const PUSH_KINDS = [
   { field: "push_reminders_enabled", title: "settings.push_reminders" },
   // An answer that finished after the phone left, and a nudge back after a few quiet days.
-  { field: "push_engagement_enabled", title: "settings.push_engagement" },
-] as const satisfies readonly { field: keyof User; title: string }[];
-
-const SPLIT_KINDS = [
-  LEGACY_KINDS[0],
   { field: "push_answers_enabled", title: "settings.push_answers" },
   { field: "push_suggestions_enabled", title: "settings.push_suggestions" },
 ] as const satisfies readonly { field: keyof User; title: string }[];
-
-function pushKinds(user: User | null | undefined) {
-  return user?.push_answers_enabled != null && user.push_suggestions_enabled != null
-    ? SPLIT_KINDS
-    : LEGACY_KINDS;
-}
 
 let pending: { session: number; action: string } | null = null;
 const listeners = createListenerSet();
@@ -184,7 +173,7 @@ function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => 
             onValueChange={pushToggle.toggle}
           />
           {pushToggle.value
-            ? pushKinds(user).map((kind) => (
+            ? PUSH_KINDS.map((kind) => (
                 <SettingsSwitchRow
                   key={kind.field}
                   title={t(kind.title)}

@@ -39,6 +39,11 @@ type Props = {
   messages: Message[];
   headerInset: number;
   listBottomPad: number;
+  /**
+   * What the composer covers now, the keyboard or maths pad up included: a rich block under
+   * it is not seen (a scene there holds still). `listBottomPad` when not given.
+   */
+  seenBottomPad?: number;
   hasMoreOlder: boolean;
   loadingOlder: boolean;
   /** A window around a highlighted message ends before the newest message: its next page. */
@@ -80,11 +85,12 @@ const NO_AUTOSCROLL = -1;
 /** What the rows can see of the list: the picture in progress, and where each rich block is. */
 function useListVisibility(
   covered: boolean,
-  { onScroll, scroll, headerInset, listBottomPad }: Pick<Props, "onScroll" | "scroll" | "headerInset" | "listBottomPad">,
+  { onScroll, scroll, headerInset, listBottomPad, seenBottomPad = listBottomPad }:
+    Pick<Props, "onScroll" | "scroll" | "headerInset" | "listBottomPad" | "seenBottomPad">,
 ) {
   const [picture] = useState(() => createValueStore(false));
   const [hidden] = useState(() => createValueStore(false));
-  const inset = useMemo(() => ({ top: headerInset, bottom: listBottomPad }), [headerInset, listBottomPad]);
+  const inset = useMemo(() => ({ top: headerInset, bottom: seenBottomPad }), [headerInset, seenBottomPad]);
   const handlers = { onScroll, onContentSizeChange: scroll?.onContentSizeChange, onLayoutCommit: scroll?.onLayoutCommit };
   const rich = useRichViewport(handlers, covered, inset);
   const { moved } = rich;
@@ -96,7 +102,7 @@ function useListVisibility(
 }
 
 function ChatMessageListComponent({
-  listRef, messages, headerInset, listBottomPad,
+  listRef, messages, headerInset, listBottomPad, seenBottomPad,
   hasMoreOlder, loadingOlder,
   newerPage = null,
   chatLoading,
@@ -116,7 +122,7 @@ function ChatMessageListComponent({
   const { t } = useTranslation();
   const theme = useTheme();
   useWarmRenderers(messages);
-  const { visible, visibility, viewport, list, areaRef } = useListVisibility(covered || Boolean(scroll?.hidden), { onScroll, scroll, headerInset, listBottomPad });
+  const { visible, visibility, viewport, list, areaRef } = useListVisibility(covered || Boolean(scroll?.hidden), { onScroll, scroll, headerInset, listBottomPad, seenBottomPad });
   const s = useMemo(() => makeStyles(theme), [theme]);
   const contentContainerStyle = useListContentStyle(s.listContent, headerInset, listBottomPad);
   // Latched per chat: a value kept from earlier renders, adjusted while rendering.
