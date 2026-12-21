@@ -11,6 +11,7 @@ type Router = ReturnType<typeof useRouter>;
 type ViewOwner = { session: number; chatId: string | null };
 type HighlightRequest = { owner: ViewOwner; id: string; loading?: boolean; windowed?: boolean };
 type Options = {
+  initialWindowRef?: React.MutableRefObject<string | undefined>;
   routeChatId?: string;
   routeHighlightMessage: string | undefined;
   router: Router;
@@ -32,7 +33,7 @@ const HIGHLIGHT_MS = 3500;
  * at a time (code-health audit NET-18).
  */
 export function useChatHighlightScroll({
-  routeChatId, routeHighlightMessage, router, messages, hasMoreOlder, hasMoreNewer, chatLoading = false,
+  initialWindowRef, routeChatId, routeHighlightMessage, router, messages, hasMoreOlder, hasMoreNewer, chatLoading = false,
   token, chatId, openAround, listRef,
 }: Options) {
   const session = getSessionGeneration();
@@ -72,11 +73,14 @@ export function useChatHighlightScroll({
   useEffect(() => {
     if (!routeHighlightMessage || !owner.chatId || !current()) return;
     cancelScheduled();
-    const request = { owner, id: routeHighlightMessage };
+    // A window already requested on route open (including a missing anchor)
+    // must not be requested again when the fallback page arrives.
+    const request = { owner, id: routeHighlightMessage, windowed: initialWindowRef?.current === routeHighlightMessage };
+    if (initialWindowRef) initialWindowRef.current = undefined;
     pending.current = request;
     setHighlight(request);
     router.setParams({ highlightMessage: undefined });
-  }, [routeHighlightMessage, owner, current, router, cancelScheduled]);
+  }, [initialWindowRef, routeHighlightMessage, owner, current, router, cancelScheduled]);
 
   useEffect(() => {
     const request = pending.current;
@@ -103,6 +107,7 @@ export function useChatHighlightScroll({
     if (request.loading || chatLoading) return;
     if (request.windowed) {
       pending.current = null;
+      setHighlight((value) => value === request ? null : value);
       return;
     }
     if (!hasMoreOlder && !hasMoreNewer) return;

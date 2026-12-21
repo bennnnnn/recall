@@ -196,6 +196,9 @@ describe("cachedUser", () => {
     expect(readCachedLocaleSync()).toBeNull();
     mockSyncFiles.set("/mock-cache/cached-user.json", written);
     expect(readCachedLocaleSync()).toBe("es");
+    const reads = jest.mocked(readAsStringAsync).mock.calls.length;
+    await expect(readCachedUser()).resolves.toMatchObject({ id: user.id, locale: "es" });
+    expect(readAsStringAsync).toHaveBeenCalledTimes(reads);
     mockSyncFiles.set("/mock-cache/cached-user.json", JSON.stringify({ id: "u1", plan: "free" }));
     expect(readCachedLocaleSync()).toBeNull();
     mockSyncFiles.set("/mock-cache/cached-user.json", "{half a file");

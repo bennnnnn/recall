@@ -69,6 +69,7 @@ export function useSilentRefetchChat({
   turnBusy, hasMoreNewer,
 }: RefetchOptions): Refetch {
   const session = getSessionGeneration();
+  const metadataRead = useRef(0);
   const inFlight = useRef<{ id: string; version: number; rows: Message[]; stale: () => boolean } | null>(null);
   return useCallback(
     async (openChatId, cancelled, opts) => {
@@ -87,16 +88,25 @@ export function useSilentRefetchChat({
       inFlight.current = read;
       try {
         const revision = getChatMutationRevision(openChatId);
-        const [chat, newest] = await Promise.all([
-          getFetchedChat(openChatId) ?? api.getChat(token, openChatId, { signal: opts?.signal }),
-          api.listMessages(token, openChatId, { limit: MESSAGE_PAGE_SIZE, signal: opts?.signal }),
-        ]);
+        const rowVersion = ++metadataRead.current;
+        const currentRow = () => rowVersion === metadataRead.current && !cancelled() && !opts?.signal?.aborted &&
+          ownerSession === getSessionGeneration() && viewRef.current.version === version && activeChatRef.current === openChatId;
+        // Recovery of an early send must not wait for an unrelated title read.
+        const row = getFetchedChat(openChatId);
+        if (row) applyMetadata(row);
+        else void api.getChat(token, openChatId, { signal: opts?.signal }).then((chat) => {
+          if (currentRow() && chat.id === openChatId) {
+            applyMetadata(revision === getChatMutationRevision(openChatId) ? chat : getCachedChat(openChatId));
+          }
+        }).catch((error) => {
+          if (currentRow() && !forgetChatIfGone(openChatId, error)) reportFailure("chat_refresh", error);
+        });
+        const newest = await api.listMessages(token, openChatId, { limit: MESSAGE_PAGE_SIZE, signal: opts?.signal });
         if (stale()) return;
         const page = await bridgeHistory(previousMessages, newest, stale, (before) =>
           api.listMessages(token, openChatId, { limit: MESSAGE_PAGE_SIZE, before, signal: opts?.signal }));
         if (stale()) return;
-        setChatId(chat.id);
-        applyMetadata(revision === getChatMutationRevision(openChatId) ? chat : getCachedChat(openChatId));
+        setChatId(openChatId);
         editThread((prev) => refreshThread(prev, page.messages, page.retainedPrefix), "page_refresh");
         if (!page.retainedPrefix) setHasMoreOlder(page.has_more);
         notePageRead(openChatId);

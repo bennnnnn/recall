@@ -153,7 +153,8 @@ export function useChatRouteLoader({
     setHasMoreOlder, applyMetadata, notePageRead, turnBusy, hasMoreNewer });
   useForegroundRefetch({ token, chatId, routeChatId, streamingRef, chatLoadingRef, imageGeneratingRef,
     refetch: silentRefetchChat });
-  useChatRouteOpen({ token, routeChatId, viewRef, draft, messagesRef, setChatId, setChatLoading, setHasMoreOlder,
+  const initialWindowRef = useChatRouteOpen({ token, routeChatId, routeHighlightMessage, setHasMoreNewer: paging.setHasMoreNewer,
+    viewRef, draft, messagesRef, setChatId, setChatLoading, setHasMoreOlder,
     editThread, applyMetadata, resetMetadata, clearView, notePageRead, notePageUnmerged, clearPageSync, resetPaging,
     awaitTitle, startNewChat, showActionBanner, t });
   useChatPageCacheWriter({
@@ -164,7 +165,7 @@ export function useChatRouteLoader({
   useChatPendingPhotoRead({ chatId, messages, busy: chatLoading || streaming || imageGenerating, refetch: silentRefetchChat });
 
   const { highlightedMessageId } = useChatHighlightScroll({
-    chatLoading, routeChatId, routeHighlightMessage, router, messages, hasMoreOlder, hasMoreNewer,
+    initialWindowRef, chatLoading, routeChatId, routeHighlightMessage, router, messages, hasMoreOlder, hasMoreNewer,
     token, chatId, openAround: paging.openAround, listRef,
   });
 

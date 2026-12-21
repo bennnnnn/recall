@@ -20,7 +20,7 @@ import {
   peekCachedChatPage,
   readCachedChatMessages,
 } from "@/features/chat/model/messageCache";
-import { OPENED_PAGE_WAIT_MS, whenOpenedPageSettled, withdrawFromOpenedPage } from "@/features/chat/model/openedPage";
+import { OPENED_PAGE_WAIT_MS, releaseConnectedSend, whenOpenedPageSettled, withdrawFromOpenedPage } from "@/features/chat/model/openedPage";
 import {
   resetComposerAttachmentQueueForTest,
   takeQueuedComposerAttachment,
@@ -341,14 +341,14 @@ const routeDraft = {
 const banner = jest.fn();
 const translate = (key: string) => key;
 let setThread: React.Dispatch<React.SetStateAction<Message[]>>;
-function useRouteProbe(routeId: string, token: string, streaming: boolean) {
+function useRouteProbe(routeId: string, token: string, streaming: boolean, highlight?: string) {
   const [chatId, updateChatId] = useState<string | null>(null);
   const [messages, updateMessages] = useState<Message[]>([]);
   const metadata = useChatMetadata(chatId);
   const chatView = useChatViewVersion(routeId);
   const result = useChatRouteLoader({
     view: chatView,
-    token, routeChatId: routeId, routeHighlightMessage: undefined,
+    token, routeChatId: routeId, routeHighlightMessage: highlight,
     router: { setParams: jest.fn() } as never,
     draft: routeDraft as never,
     chatId, setChatId: updateChatId, messages, editThread: updateMessages,
@@ -359,12 +359,13 @@ function useRouteProbe(routeId: string, token: string, streaming: boolean) {
   useLayoutEffect(() => { setThread = updateMessages; }, [updateMessages]);
   return { result, messages };
 }
-function RouteProbe({ routeId, token = "token", streaming = false }: {
+function RouteProbe({ routeId, highlight, token = "token", streaming = false }: {
+  highlight?: string;
   routeId: string;
   token?: string;
   streaming?: boolean;
 }) {
-  const { result } = useRouteProbe(routeId, token, streaming);
+  const { result } = useRouteProbe(routeId, token, streaming, highlight);
   return <Text>{result.chatLoading ? "loading" : "ready"}</Text>;
 }
 
@@ -434,6 +435,59 @@ describe("chat history navigation races", () => {
       id, title: id, pinned: false, archived: false, project_id: null,
     }));
     (api.listMessages as jest.Mock).mockResolvedValue({ messages: [current], has_more: true });
+  });
+
+  it("shows server history before disk or details and ignores the late file", async () => {
+    const disk = deferred<{ messages: Message[]; has_more: boolean }>();
+    const details = deferred<unknown>();
+    (readCachedChatMessages as jest.Mock).mockReturnValueOnce(disk.promise);
+    (api.getChat as jest.Mock).mockReturnValueOnce(details.promise);
+    await render(<RouteProbe routeId="chat-a" />);
+    expect(visibleMessages).toEqual([current]);
+    expect(routeState.chatLoading).toBe(false);
+    await act(async () => {
+      disk.resolve({ messages: [message("old", "Old")], has_more: false });
+      details.resolve({ id: "chat-a", title: "Arrived later" });
+    });
+    expect(visibleMessages).toEqual([current]);
+    expect(routeState.chatTitle).toBe("Arrived later");
+  });
+
+  it("keeps authorized messages on a details failure", async () => {
+    (api.getChat as jest.Mock).mockRejectedValueOnce(new Error("slow metadata"));
+    await render(<RouteProbe routeId="chat-a" />);
+    expect(visibleMessages).toEqual([current]);
+    expect(banner).not.toHaveBeenCalled();
+  });
+
+  it("does not let late details delete a different chat", async () => {
+    const old = deferred<unknown>();
+    (api.getChat as jest.Mock).mockReturnValueOnce(old.promise);
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await view.rerender(<RouteProbe routeId="chat-b" />);
+    await act(async () => old.reject(new ApiRequestError(404, "Gone")));
+    expect(routeState.chatTitle).toBe("chat-b");
+    expect(visibleMessages).toEqual([current]);
+  });
+
+  it("falls back to the newest page for a replaced Library anchor", async () => {
+    const error = new ApiRequestError(422, JSON.stringify({ detail: { code: "invalid_cursor" } }));
+    (api.listMessages as jest.Mock).mockRejectedValueOnce(error);
+    await render(<RouteProbe routeId="chat-a" highlight={uuid(60)} />);
+    expect(api.listMessages).toHaveBeenCalledTimes(2);
+    expect(api.listMessages).toHaveBeenLastCalledWith("token", "chat-a", { limit: 40, signal: expect.any(AbortSignal) });
+    expect(visibleMessages).toEqual([current]);
+    expect(routeState.newerPage).toBeNull();
+  });
+
+  it("opens directly around a Library hit with newer history below it", async () => {
+    (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: [current], has_more: true, has_more_after: true });
+    await render(<RouteProbe routeId="chat-a" highlight={current.id} />);
+    expect(api.listMessages).toHaveBeenCalledTimes(1);
+    expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", expect.objectContaining({ around: current.id }));
+    expect(routeState.newerPage).not.toBeNull();
+    expect(visibleMessages).toEqual([current]);
+    expect(keepCachedChatPage).not.toHaveBeenCalled();
   });
 
   it.each([false, true])("ignores older pages after navigation (return to A: %s)", async (returnToA) => {
@@ -855,29 +909,35 @@ describe("opening a chat", () => {
     expect(takeQueuedComposerAttachment("chat-a")).toBeNull();
   });
 
-  /** Paints chat-a from cache, sends a turn and lets the cap send it before `page` lands (fake timers). */
-  async function sendPastTheCap(page: Promise<Page>) {
+  /** An identified send goes on connection. Other turns still wait for the cap. */
+  async function sendBeforePage(page: Promise<Page>, clientMessageId?: string) {
     (api.listMessages as jest.Mock).mockReturnValueOnce(page);
     const view = await render(<RouteProbe routeId="chat-a" />);
+    const turn = { ...heldTurn(), clientMessageId };
     let verdict: boolean | undefined;
     await act(async () => {
-      setThread((prev) => [...prev, sent, streamingRow]);
+      const local = clientMessageId ? { ...sent, client_message_id: clientMessageId } : sent;
+      setThread((prev) => [...prev, local, streamingRow]);
       view.rerender(<RouteProbe routeId="chat-a" streaming />);
-      void whenOpenedPageSettled("chat-a", heldTurn()).then((go) => { verdict = go; });
+      void whenOpenedPageSettled("chat-a", turn).then((go) => { verdict = go; });
+      releaseConnectedSend("chat-a", turn);
     });
-    await act(async () => { await jest.advanceTimersByTimeAsync(OPENED_PAGE_WAIT_MS); });
+    if (!clientMessageId) {
+      expect(verdict).toBeUndefined();
+      await act(async () => { await jest.advanceTimersByTimeAsync(OPENED_PAGE_WAIT_MS); });
+    }
     expect(verdict).toBe(true);
     return view;
   }
   const settle = () => act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); });
 
-  it("leaves a page that lands while a turn that went first is out unmerged, and reads the chat once it is over", async () => {
+  it.each([uuid(30), undefined])("reconciles an early send once after streaming, client ID %s", async (clientMessageId) => {
     jest.useFakeTimers();
     try {
       const page = deferred<Page>();
-      const view = await sendPastTheCap(page.promise);
+      const view = await sendBeforePage(page.promise, clientMessageId);
       // The page may already hold the turn that went out: it stays unmerged while that turn is out.
-      const saved = userRow(uuid(3), "Next question");
+      const saved = { ...userRow(uuid(3), "Next question"), client_message_id: clientMessageId };
       await act(async () => { page.resolve({ messages: [hello, answer, saved], has_more: false }); });
       expect(visibleMessages.map((m) => m.id)).toEqual([uuid(1), uuid(2), "local-9", "streaming"]);
       expect(routeState.chatLoading).toBe(false);
@@ -903,7 +963,7 @@ describe("opening a chat", () => {
     try {
       const page = deferred<Page>();
       const first = deferred<Page>();
-      const view = await sendPastTheCap(page.promise);
+      const view = await sendBeforePage(page.promise);
       await act(async () => { page.resolve({ messages: [hello, answer], has_more: false }); });
       const reply = message(uuid(4), "Recovered");
       (api.listMessages as jest.Mock).mockReturnValueOnce(first.promise)
@@ -928,7 +988,7 @@ describe("opening a chat", () => {
     jest.useFakeTimers();
     try {
       const page = deferred<Page>();
-      const view = await sendPastTheCap(page.promise);
+      const view = await sendBeforePage(page.promise);
       // The reply the chat was left on still streams: the turn is refused, its bubble and dots go, Retry shows.
       await act(async () => {
         setThread((prev) => prev.filter((m) => m.id !== "local-9" && m.id !== "streaming"));
@@ -950,7 +1010,7 @@ describe("opening a chat", () => {
     jest.useFakeTimers();
     try {
       const page = deferred<Page>();
-      const view = await sendPastTheCap(page.promise);
+      const view = await sendBeforePage(page.promise);
       const saved = userRow(uuid(3), "Next question");
       await act(async () => { page.resolve({ messages: [hello, answer, saved], has_more: false }); });
       const reply = message(uuid(4), "Reply");

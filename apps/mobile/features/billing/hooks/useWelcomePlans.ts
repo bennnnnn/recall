@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
+import { useNavigationActions } from "@/contexts/NavigationActions";
+import { useOnForeground } from "@/lib/foregroundRefresh";
+
 import { useAuthOptional } from "@/contexts/AuthContext";
 import type { UpgradeSource } from "@/features/billing/components/UpgradeSheet";
 import { isStoreReady, subscribeStoreReady } from "@/features/billing/model/purchases";
@@ -15,6 +18,8 @@ type Options = {
   user: User | null;
   /** A reply is being written: no offer covers it; its end is the "chatted" moment. */
   busy: boolean;
+  /** Hidden chat, active composition or other UI already using the screen. */
+  blocked?: boolean;
   /** Today's limit is reached: the chat explains it, so no automatic offer covers it. */
   outOfCredit: boolean;
   /** Initial usage has returned for this account: an exhausted day never gets an offer first. */
@@ -31,19 +36,23 @@ type Options = {
  * so nothing is offered until the server has said the plan, nor before the store can sell: RevenueCat answers no read
  * before it is set up for the account, and the sheet said "store unavailable".
  */
-export function useWelcomePlans({ user, busy, outOfCredit, usageReady, open }: Options) {
+export function useWelcomePlans({ user, busy, blocked = false, outOfCredit, usageReady, open }: Options) {
   const openRef = useRef(open);
-  const busyRef = useRef(busy);
-  const outOfCreditRef = useRef(outOfCredit);
+  const navigation = useNavigationActions();
+  const revision = useRef(0);
+  const unavailable = useRef(true);
   const wasBusy = useRef(busy);
   const planKnown = useAuthOptional()?.profileValidated ?? false;
   const storeReady = useSyncExternalStore(subscribeStoreReady, isStoreReady);
   const free = planKnown && storeReady && usageReady && user !== null && planOf(user) === "free";
   useLayoutEffect(() => {
     openRef.current = open;
-    busyRef.current = busy;
-    outOfCreditRef.current = outOfCredit;
+    unavailable.current = !free || busy || outOfCredit || blocked;
   });
+
+  useLayoutEffect(() => {
+    revision.current++;
+  }, [user?.id, free, busy, outOfCredit, blocked]);
 
   const offerAt = useRef<(moment: OfferMoment) => void>(() => {});
   useEffect(() => {
@@ -53,20 +62,18 @@ export function useWelcomePlans({ user, busy, outOfCredit, usageReady, open }: O
     }
     let live = true;
     offerAt.current = (moment) => {
-      if (busyRef.current || outOfCreditRef.current) return;
-      void takePlansOffer(moment).then((offer) => {
-        if (live && offer && !busyRef.current && !outOfCreditRef.current) openRef.current(offer);
+      const attempt = ++revision.current;
+      const allowed = () => live && attempt === revision.current && !unavailable.current &&
+        !navigation.pending() && AppState.currentState === "active";
+      if (!allowed()) return;
+      void takePlansOffer(moment, Date.now(), allowed).then((offer) => {
+        if (offer && allowed()) openRef.current(offer);
       });
     };
     offerAt.current("open");
-    const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") offerAt.current("open");
-    });
-    return () => {
-      live = false;
-      sub.remove();
-    };
-  }, [free]);
+    return () => { live = false; };
+  }, [free, navigation, user?.id]);
+  useOnForeground(() => offerAt.current("open"), free);
 
   // A reply that just finished.
   useEffect(() => {

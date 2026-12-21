@@ -5,7 +5,7 @@ import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDra
 import type { Message } from "@/lib/api";
 import { clientGeoWsFields, type ClientGeo } from "@/features/chat/model/clientGeo";
 import { canRegenerate, headRejectedSend, type ChatTurnEvent, type ChatTurnState } from "@/features/chat/model/chatTurnCore";
-import { whenOpenedPageSettled } from "@/features/chat/model/openedPage";
+import { releaseConnectedSend, whenOpenedPageSettled } from "@/features/chat/model/openedPage";
 import type { ComposerSendDraft, PendingSend, RejectedSend, SendMessageOptions } from "@/features/chat/model/sendLogic";
 import type { useChatTransport } from "@/features/chat/hooks/useChatTransport";
 
@@ -159,7 +159,7 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
 
 function useTurnConnection(chatId: string | null, connect: Options["transport"]["connect"], onUnreachable: () => void) {
   /**
-   * Connect for a turn. A turn on a chat whose page is still being read waits for it
+   * Connect while the page loads. A new, identified send can pass the refresh
    * (`openedPage.ts`; `turn` is the send, null for a regeneration): false when it must
    * not go out.
    */
@@ -170,6 +170,7 @@ function useTurnConnection(chatId: string | null, connect: Options["transport"][
     } catch {
       onUnreachable();
     }
+    releaseConnectedSend(chatId, pending);
     return opened;
   }, [chatId, connect, onUnreachable]);
 }

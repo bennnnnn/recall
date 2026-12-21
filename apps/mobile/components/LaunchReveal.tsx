@@ -3,7 +3,7 @@
  * colour, `app.json`'s expo-splash-screen), so when the native splash goes the app takes
  * over without a jump. Then the icon breathes in, grows and fades while the page fades, and
  * the app shows through: the user asked for an icon animation on the first paint
- * (2026-11-07). Reduce Motion: a short fade. Touches pass through while it plays.
+ * (2026-11-07). Reduce Motion: a short fade. The cover intercepts touches until it leaves.
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Image, StyleSheet, useColorScheme } from "react-native";
@@ -14,7 +14,6 @@ import Animated, {
   type SharedValue,
   useAnimatedStyle,
   useSharedValue,
-  withDelay,
   withSequence,
   withTiming,
 } from "react-native-reanimated";
@@ -31,12 +30,6 @@ export const SPLASH_BACKGROUND = { light: "#FCFCFC", dark: "#0F0F10" } as const;
 export const SPLASH_ICON_SIZE = 100;
 /** Reduce Motion's reveal: the page fades out over this long. */
 export const REDUCED_FADE_MS = 200;
-/**
- * The OS answers Reduce Motion long before the splash goes. If it has not by this long
- * after, the reveal takes the short fade rather than staying over the app.
- */
-export const SETTING_WAIT_MS = 250;
-
 /**
  * Once per process: the root error boundary's Try again remounts the layout after the
  * splash went, and the app must not open a second time.
@@ -60,13 +53,13 @@ function playReveal(values: RevealValues, reduced: boolean, finish: (finished?: 
     page.value = withTiming(0, { duration: REDUCED_FADE_MS, reduceMotion: ReduceMotion.Never }, finish);
     return;
   }
-  // Breathe in, then grow while still solid, so the pop reads before the fade.
+  // Animate the logo during the fade so the ready screen shows immediately.
   scale.value = withSequence(
-    withTiming(0.88, { duration: 200, easing: Easing.out(Easing.quad) }),
-    withTiming(1.3, { duration: 360, easing: Easing.out(Easing.cubic) }),
+    withTiming(0.88, { duration: 80, easing: Easing.out(Easing.quad) }),
+    withTiming(1.3, { duration: 140, easing: Easing.out(Easing.cubic) }),
   );
-  icon.value = withDelay(320, withTiming(0, { duration: 260 }));
-  page.value = withDelay(340, withTiming(0, { duration: 320, easing: Easing.out(Easing.quad) }, finish));
+  icon.value = withTiming(0, { duration: 180 });
+  page.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.quad) }, finish);
 }
 
 export function LaunchReveal() {
@@ -86,16 +79,8 @@ export function LaunchReveal() {
       "worklet";
       if (finished) runOnJS(setDone)(true);
     };
-    const play = (reduced: boolean) => {
-      played = true;
-      playReveal({ page, icon, scale }, reduced, finish);
-    };
-    if (reduceMotion !== null) {
-      play(reduceMotion);
-      return undefined;
-    }
-    const wait = setTimeout(() => play(true), SETTING_WAIT_MS);
-    return () => clearTimeout(wait);
+    played = true;
+    playReveal({ page, icon, scale }, reduceMotion ?? true, finish);
   }, [icon, page, reduceMotion, scale, splashGone]);
 
   const pageStyle = useAnimatedStyle(() => ({ opacity: page.value }));
@@ -104,7 +89,7 @@ export function LaunchReveal() {
   if (done) return null;
   return (
     <Animated.View
-      pointerEvents="none"
+      pointerEvents="box-only"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={[StyleSheet.absoluteFill, styles.page, { backgroundColor: SPLASH_BACKGROUND[scheme] }, pageStyle]}

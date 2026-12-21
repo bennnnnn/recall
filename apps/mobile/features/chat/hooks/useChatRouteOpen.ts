@@ -4,6 +4,7 @@ import type { IconName } from "@/ui/icons/names";
 
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import { api, type Chat, type Message } from "@/lib/api";
+import { isStaleAnchor } from "@/features/chat/hooks/useChatPaging";
 import { isGone } from "@/lib/api/gone";
 import { forgetGoneChat } from "@/features/chat/model/chatGone";
 import { getSessionGeneration } from "@/lib/auth/session";
@@ -31,6 +32,8 @@ type Composer = ReturnType<typeof useComposerDraftApiOptional>;
 type Options = {
   token: string | null;
   routeChatId: string | undefined;
+  routeHighlightMessage: string | undefined;
+  setHasMoreNewer: (value: boolean) => void;
   /** The route loader's view: a read that finishes after it moved on is dropped. */
   viewRef: MutableRefObject<{ version: number }>;
   draft: Pick<
@@ -66,7 +69,8 @@ type Open = { options: Options; chatId: string; token: string; isCurrent: () => 
  * as it is, a page kept moments ago at once, any other from the cached page and then the
  * server's. A rotated token or a recreated callback does not open it again.
  */
-export function useChatRouteOpen(options: Options): void {
+export function useChatRouteOpen(options: Options) {
+  const initialWindowRef = useRef<string | undefined>(undefined);
   const { token, routeChatId } = options;
   const composer = useComposerDraftApiOptional();
   const session = getSessionGeneration();
@@ -74,6 +78,7 @@ export function useChatRouteOpen(options: Options): void {
   const priorRouteChatIdRef = useRef<string | null>(null);
   useEffect(() => {
     const { viewRef, draft, messagesRef } = options;
+    initialWindowRef.current = undefined;
     options.resetPaging();
     options.clearPageSync();
     if (!token) {
@@ -111,13 +116,15 @@ export function useChatRouteOpen(options: Options): void {
       const open: Open = { options, chatId: openChatId, token, isCurrent, signal: reads.signal };
       if (openCreatedChat(open)) return;
       const kept = peekCachedChatPage(openChatId);
-      if (openKeptPage(open, kept)) return;
+      const target = options.routeHighlightMessage;
+      const around = target && !kept?.messages.some((row) => row.id === target) ? target : undefined;
+      if (!around && openKeptPage(open, kept)) return;
+      initialWindowRef.current = around;
       options.setChatLoading(true);
       options.setHasMoreOlder(false);
-      // Send works once the cached page is painted; a turn sent before the page lands waits for it.
       const read = beginOpenedPageRead(openChatId);
       opened = read;
-      await readOpenedChat(open, read, kept, composer);
+      await readOpenedChat(open, read, kept, composer, around);
     })();
     return () => {
       cancelled = true;
@@ -127,6 +134,7 @@ export function useChatRouteOpen(options: Options): void {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload for a new route chat or account, not a rotated token or a recreated callback
   }, [signedIn, session, routeChatId]);
+  return initialWindowRef;
 }
 
 /** Paints a cached page (none: an empty thread) under the chat's drawer row, if it has one. */
@@ -169,59 +177,91 @@ function openKeptPage(open: Open, kept: CachedChatPage | null): boolean {
   return true;
 }
 
-/** Paints the cached page, then merges the server's page and the chat's row once both land. */
+/** A Library destination goes directly to its window. A replaced anchor falls back
+ * to the latest page. The highlight effect handles later jumps within this chat. */
+async function openingPage({ token, chatId, signal }: Open, around?: string) {
+  const opts = { limit: MESSAGE_PAGE_SIZE, signal };
+  if (around) {
+    try {
+      const window = await api.listMessages(token, chatId, { ...opts, around });
+      if (window.messages.some((row) => row.id === around)) return window;
+    } catch (error) {
+      if (!isStaleAnchor(error)) throw error;
+    }
+  }
+  return api.listMessages(token, chatId, opts);
+}
+
+/** Start all reads together. Only the first paint may replace the old thread;
+ * a late disk result can never replace server messages or an optimistic send. */
 async function readOpenedChat(
-  open: Open,
-  read: OpenedPageRead,
-  kept: CachedChatPage | null,
-  composer: Composer,
+  open: Open, read: OpenedPageRead, kept: CachedChatPage | null, composer: Composer, around?: string,
 ): Promise<void> {
   const { options, chatId, token, isCurrent, signal } = open;
-  try {
-    // Stale-while-revalidate: keep the previous thread painted during the
-    // (fast) cache read, then swap in one shot — no blank flash on open.
-    // The old thread's pending work still cannot paint into this route
-    // because every set below is guarded by isCurrent().
-    const cached = kept ?? await readCachedChatMessages(chatId);
-    if (!isCurrent()) return;
+  const revision = getChatMutationRevision(chatId);
+  const painted = new Set<string>();
+  let shown = false;
+  let chat = getFetchedChat(chatId);
+  let hasMessages = false;
+  const applyRow = () => {
+    if (!isCurrent() || !shown || chat?.id !== chatId) return;
+    const row = revision === getChatMutationRevision(chatId) ? chat : getCachedChat(chatId);
+    options.applyMetadata(row);
+    if (row && !row.title && hasMessages) options.awaitTitle(token, chatId);
+  };
+  const paint = (cached: CachedChatPage | null) => {
+    if (!isCurrent() || shown) return;
+    shown = true;
+    cached?.messages.forEach((m) => painted.add(m.id));
     showCachedPage(open, cached);
-    const painted = new Set(cached?.messages.map((m) => m.id));
-    const revision = getChatMutationRevision(chatId);
-    const [chat, page] = await Promise.all([
-      getFetchedChat(chatId) ?? api.getChat(token, chatId, { signal }),
-      api.listMessages(token, chatId, { limit: MESSAGE_PAGE_SIZE, signal }),
-    ]);
+    if (painted.size) read.painted();
+    applyRow();
+  };
+  const gone = () => {
+    read.chatGone(composer);
+    forgetGoneChat(chatId);
+    options.startNewChat({ force: true });
+  };
+  if (!chat) {
+    void api.getChat(token, chatId, { signal }).then((row) => {
+      chat = row;
+      applyRow();
+    }).catch((error) => {
+      if (!isCurrent()) return;
+      if (isGone(error)) gone();
+      else reportFailure("chat_load", error);
+    });
+  }
+  // Do not briefly show the tail, or enable Send on it, on the way to an older window.
+  const cache = () => kept ? Promise.resolve(kept) : readCachedChatMessages(chatId);
+  const disk = around ? null : cache();
+  if (disk) void disk.then(paint);
+  try {
+    const page = await openingPage(open, around);
     if (!isCurrent()) return;
-    options.setChatId(chat.id);
-    const currentChat = revision === getChatMutationRevision(chatId) ? chat : getCachedChat(chatId);
-    options.applyMetadata(currentChat);
-    // A turn that went out before the page may be in it: merge once nothing of it is on screen, else reread later.
+    paint(null);
+    // A connected send may now be in this response. Preserve the active rows
+    // and let the settled refresh match the server copies by client_message_id.
     if (read.release() || !addedSincePaint(options.messagesRef.current, page.messages, painted)) {
       options.editThread((prev) => mergeOpenedPage(prev, page.messages, painted), "opened_page");
       options.setHasMoreOlder(page.has_more);
+      options.setHasMoreNewer(page.has_more_after === true);
       options.notePageRead(chatId);
     } else options.notePageUnmerged(chatId);
-    if (currentChat && !currentChat.title && page.messages.length > 0) {
-      options.awaitTitle(token, chatId);
-    }
+    hasMessages = page.messages.length > 0;
+    applyRow();
   } catch (error) {
-    if (isCurrent()) {
-      if (isGone(error)) {
-        // Deleted on another device: its row, thread and files go, it is said once, and the
-        // screen is New chat.
-        read.chatGone(composer);
-        forgetGoneChat(chatId);
-        options.startNewChat({ force: true });
-      } else {
-        reportFailure("chat_load", error);
-        // No answer with the connection down is no popup: the chat's offline card says it, and the
-        // chat is read again once the API answers (useChatPageReconnect).
-        sayUnlessOffline(error, () => { if (isCurrent()) options.showActionBanner(options.t("chat.load_failed"), "alert-circle", "error"); });
-      }
-    }
+    if (!isCurrent()) return;
+    if (isGone(error)) return gone();
+    reportFailure("chat_load", error);
+    if (!shown) paint(await (disk ?? cache()));
+    if (isCurrent()) sayUnlessOffline(error, () => {
+      if (isCurrent()) options.showActionBanner(options.t("chat.load_failed"), "alert-circle", "error");
+    });
   } finally {
-    // A read that failed lets a turn waiting for it go out.
-    if (isCurrent()) read.release();
-    if (isCurrent()) options.setChatLoading(false);
+    if (isCurrent()) {
+      read.release();
+      options.setChatLoading(false);
+    }
   }
 }

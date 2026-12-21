@@ -85,47 +85,27 @@ export function DrawerShell({ children }: { children: ReactNode }) {
     }
   }, [drawerWidth, translateX, widthSV, drawerOpenRef]);
 
-  useEffect(() => {
-    isOpenSV.value = drawerOpen ? 1 : 0;
-  }, [drawerOpen, isOpenSV]);
+  const syncDrawer = useCallback((open: boolean, withHaptic: boolean) => {
+    drawerOpenRef.current = open;
+    setDrawerOpen(open);
+    if (open && withHaptic) tap();
+    if (open) Keyboard.dismiss();
+  }, [drawerOpenRef]);
 
-  const settleTo = useCallback(
-    (open: boolean, withHaptic: boolean) => {
-      const w = widthSV.value;
-      setDrawerOpen(open);
-      drawerOpenRef.current = open;
-      isOpenSV.value = open ? 1 : 0;
-      if (withHaptic && open) tap();
-      if (open) Keyboard.dismiss();
-      if (reduceMotion) {
-        translateX.value = open ? 0 : -w;
-        overlayOpacity.value = open ? 1 : 0;
-      } else {
-        translateX.value = withSpring(open ? 0 : -w, SPRING);
-        if (open) {
-          // Cover chat immediately — a 200ms scrim fade lets the screen show
-          // through while the panel is still sliding in.
-          overlayOpacity.value = 1;
-        } else {
-          overlayOpacity.value = withTiming(0, { duration: 150 });
-        }
-      }
-    },
-    [isOpenSV, overlayOpacity, reduceMotion, translateX, widthSV, drawerOpenRef],
-  );
+  // Gesture callbacks run this on the UI thread before notifying React. Buttons
+  // use the same targets from JS, including the reduced-motion path.
+  const animateTo = useCallback((open: boolean) => {
+    "worklet";
+    isOpenSV.value = open ? 1 : 0;
+    const x = open ? 0 : -widthSV.value;
+    translateX.value = reduceMotion ? x : withSpring(x, SPRING);
+    overlayOpacity.value = open ? 1 : reduceMotion ? 0 : withTiming(0, { duration: 150 });
+  }, [isOpenSV, widthSV, translateX, overlayOpacity, reduceMotion]);
 
-  const settleToRef = useLatestRef(settleTo);
-
-  const settleFromGesture = useCallback((openNext: boolean, withHaptic: boolean) => {
-    settleToRef.current(openNext, withHaptic);
-  }, [settleToRef]);
-
-  const markOpen = useCallback(() => {
-    setDrawerOpen(true);
-    drawerOpenRef.current = true;
-    isOpenSV.value = 1;
-    Keyboard.dismiss();
-  }, [isOpenSV, drawerOpenRef]);
+  const settleToRef = useLatestRef((open: boolean, withHaptic: boolean) => {
+    animateTo(open);
+    syncDrawer(open, withHaptic);
+  });
 
   const open = useCallback(() => settleToRef.current(true, true), [settleToRef]);
   const close = useCallback(() => settleToRef.current(false, false), [settleToRef]);
@@ -179,7 +159,8 @@ export function DrawerShell({ children }: { children: ReactNode }) {
           // Inline, not an imported helper: worklets cannot close over
           // imported helpers without a Hermes "Property doesn't exist" crash.
           // A short slide on a row is a press, not a drawer drag.
-          const onPanel = openNow && touchStartX.value < w && Math.abs(dx) >= PANEL_DRAG;
+          const onPanel = openNow && touchStartX.value < w && dx < 0;
+          if (onPanel && -dx < PANEL_DRAG) return;
           const onScrimClose = openNow && touchStartX.value >= w && dx < 0;
           const onEdgeOpen = !openNow && touchStartX.value <= EDGE_WIDTH && dx > 0;
           if (onPanel || onScrimClose || onEdgeOpen) {
@@ -198,7 +179,8 @@ export function DrawerShell({ children }: { children: ReactNode }) {
           didActivate.value = 1;
           dragStartX.value = translateX.value;
           if (isOpenSV.value < 0.5) {
-            runOnJS(markOpen)();
+            isOpenSV.value = 1;
+            runOnJS(syncDrawer)(true, false);
           }
         })
         .onUpdate((e) => {
@@ -207,21 +189,24 @@ export function DrawerShell({ children }: { children: ReactNode }) {
           translateX.value = next;
           overlayOpacity.value = 1 + next / w;
         })
-        .onEnd((e) => {
+        .onEnd((e, success) => {
+          if (!success) return;
           const w = widthSV.value;
           const next = Math.max(-w, Math.min(0, dragStartX.value + e.translationX));
           const progress = 1 + next / w;
           const flingOpen = e.velocityX > FLING_VX;
           const flingClose = e.velocityX < -FLING_VX;
           const shouldOpen = flingOpen || (!flingClose && progress >= OPEN_PROGRESS);
-          runOnJS(settleFromGesture)(shouldOpen, shouldOpen && progress < 1);
+          animateTo(shouldOpen);
+          runOnJS(syncDrawer)(shouldOpen, shouldOpen && progress < 1);
         })
         .onFinalize((_e, success) => {
           // Only settle cancelled *active* drags — never after a failed claim,
           // or a header menu tap would race settle(false) against open().
           if (!success && didActivate.value) {
             const progress = 1 + translateX.value / widthSV.value;
-            runOnJS(settleFromGesture)(progress >= OPEN_PROGRESS, false);
+            animateTo(progress >= OPEN_PROGRESS);
+            runOnJS(syncDrawer)(progress >= OPEN_PROGRESS, false);
           }
           didActivate.value = 0;
         }),
@@ -229,9 +214,9 @@ export function DrawerShell({ children }: { children: ReactNode }) {
       didActivate,
       dragStartX,
       isOpenSV,
-      markOpen,
+      animateTo,
       overlayOpacity,
-      settleFromGesture,
+      syncDrawer,
       touchStartX,
       touchStartY,
       translateX,

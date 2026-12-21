@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { useActionFeedbackOptional } from "@/contexts/ActionFeedbackContext";
 import { useAuthOptional } from "@/contexts/AuthContext";
+import { useNavigationActions } from "@/contexts/NavigationActions";
 import { useNetwork } from "@/contexts/NetworkContext";
 import { watchAndroidOpenedDocuments } from "@/features/attachments/model/androidOpenedDocuments";
 import { openedFileErrorMessage } from "@/features/attachments/model/attachmentErrors";
@@ -61,6 +62,7 @@ function showNewChat(router: Router, { pathname, chatId }: Place): boolean {
 export function OpenedDocumentBootstrap() {
   const { t } = useTranslation();
   const router = useRouter();
+  const navigation = useNavigationActions();
   const pathname = usePathname();
   const { chatId } = useGlobalSearchParams<{ chatId?: string }>();
   const auth = useAuthOptional();
@@ -84,6 +86,7 @@ export function OpenedDocumentBootstrap() {
     claimOpenedDocument().then(
       (pending) => {
         if (!pending) return;
+        navigation.external();
         // A file still waiting for New chat's composer gives way to the newer one, and its copy goes.
         const waiting = takeQueuedComposerAttachment(COMPOSER_NEW_THREAD_KEY);
         if (waiting) discardLocalCopy(waiting.localUri);
@@ -92,7 +95,7 @@ export function OpenedDocumentBootstrap() {
       },
       (error: unknown) => feedback?.error(openedFileErrorMessage(error, t)),
     );
-  }, [signedIn, signInConfirmed, arrivals, router, place, feedback, t]);
+  }, [signedIn, signInConfirmed, arrivals, router, navigation, place, feedback, t]);
 
   useEffect(() => {
     if (leftRef.current === null || pathname === leftRef.current) return;

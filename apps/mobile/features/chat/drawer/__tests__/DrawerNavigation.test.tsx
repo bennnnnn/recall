@@ -1,5 +1,6 @@
 import { act, render } from "@testing-library/react-native";
 
+import { NavigationActionsProvider } from "@/contexts/NavigationActions";
 import { ConversationList } from "@/features/chat/drawer/ConversationList";
 
 const mockSetParams = jest.fn();
@@ -80,4 +81,31 @@ it("opens a chat with no message highlighted, clearing the last one", async () =
   closedFirst(mockSetParams);
   expect(mockSetParams).toHaveBeenCalledWith({ chatId: "chat", highlightMessage: undefined });
   expect(mockClearHighlight).toHaveBeenCalledTimes(1);
+});
+
+it("only closes and pushes once when tapped twice before navigation commits", async () => {
+  await render(<ConversationList />);
+  await act(async () => { mockFooter.onSettings(); mockFooter.onSettings(); });
+  closedFirst(mockPush);
+});
+
+it("releases the navigation guard on route commit, push failure or silent cancellation", async () => {
+  const now = jest.spyOn(Date, "now").mockReturnValue(100);
+  const screen = (path: string) => (
+    <NavigationActionsProvider path={path}><ConversationList /></NavigationActionsProvider>
+  );
+  try {
+    const view = await render(screen("/"));
+    await act(async () => mockFooter.onSettings());
+    await view.rerender(screen("/settings"));
+    mockPush.mockImplementationOnce(() => { throw new Error("unavailable"); });
+    expect(() => mockFooter.onSettings()).toThrow("unavailable");
+    await act(async () => { mockFooter.onSettings(); mockFooter.onSettings(); });
+    expect(mockPush).toHaveBeenCalledTimes(3);
+    now.mockReturnValue(800);
+    await act(async () => mockFooter.onSettings());
+    expect(mockPush).toHaveBeenCalledTimes(4);
+  } finally {
+    now.mockRestore();
+  }
 });

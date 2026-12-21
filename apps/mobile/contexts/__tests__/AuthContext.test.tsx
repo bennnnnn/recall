@@ -438,6 +438,32 @@ it("restores an unvalidated cache flag when a failed edit rolls back after token
 });
 
 describe("launch restore", () => {
+  it("does not wait on the profile file when signed out", async () => {
+    (getToken as jest.Mock).mockResolvedValueOnce(null);
+    (readCachedUser as jest.Mock).mockReturnValue(new Promise(() => {}));
+    const screen = await mount();
+    expect(screen.getByText("signed-out")).toBeTruthy();
+    expect(readCachedUser).not.toHaveBeenCalled();
+  });
+
+  it("offers recovery during a slow validation and ignores the first answer after Retry", async () => {
+    jest.useFakeTimers();
+    try {
+      const old = deferred<User>();
+      (readCachedUser as jest.Mock).mockResolvedValue(null);
+      (api.me as jest.Mock).mockReturnValueOnce(old.promise);
+      const screen = await mount();
+      await act(async () => jest.advanceTimersByTime(4000));
+      expect(screen.getByText("login.slow_restore")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "common.retry" }));
+      expect(current.user).toEqual(userA);
+      await act(async () => old.resolve(userB));
+      expect(current.user).toEqual(userA);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("reports the restore from the cache before /auth/me answers", async () => {
     const me = deferred<User>();
     (api.me as jest.Mock).mockReturnValue(me.promise);

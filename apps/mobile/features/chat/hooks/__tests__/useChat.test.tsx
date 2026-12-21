@@ -2229,6 +2229,19 @@ describe("useChat while the opened chat's page is read", () => {
     globalThis.WebSocket = originalSocket;
   });
 
+  it("dispatches an identified turn on a painted chat while its refresh is still in flight", async () => {
+    await render(<Probe chatId="a" />);
+    const socket = await openSocket();
+    const read = beginOpenedPageRead("a");
+    read.painted();
+    await act(async () => { await current.sendMessage("question"); });
+    const sent = socket.send.mock.calls.map(([data]) => JSON.parse(data)).filter((frame) => frame.type === "message");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].client_message_id).toBeTruthy();
+    expect(sent[0].client_message_id).toBe(current.messages[0].client_message_id);
+    expect(read.release()).toBe(false);
+  });
+
   it("paints the turn on the tap and sends it once the page is in", async () => {
     await render(<Probe chatId="a" />);
     const socket = await openSocket();

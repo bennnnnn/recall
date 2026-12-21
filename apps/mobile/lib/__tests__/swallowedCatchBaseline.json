@@ -58,7 +58,7 @@
   "lib/api/connectivity.ts": 1,
   "lib/api/errorBody.ts": 1,
   "lib/appVersion.ts": 1,
-  "lib/auth/cachedUser.ts": 2,
+  "lib/auth/cachedUser.ts": 1,
   "lib/auth/deviceSession.ts": 1,
   "lib/auth/session.ts": 1,
   "lib/auth/tokenSubject.ts": 1,

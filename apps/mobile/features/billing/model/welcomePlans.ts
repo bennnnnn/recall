@@ -72,19 +72,23 @@ export async function offerPlansAfterSignIn(): Promise<void> {
 export function takePlansOffer(
   moment: OfferMoment,
   now: number = Date.now(),
+  allowed: () => boolean = () => true,
 ): Promise<PlansOffer | null> {
-  return inTurn(() => nextPlansOffer(moment, now));
+  return inTurn(() => nextPlansOffer(moment, now, allowed));
 }
 
 async function nextPlansOffer(
   moment: OfferMoment,
   now: number,
+  allowed: () => boolean,
 ): Promise<PlansOffer | null> {
   const welcome = prefFilePath(WELCOME_FILE);
   const stored = await readOffers();
   const day = localDayKey(new Date(now));
   const offers = stored.day === day ? stored : { ...stored, day, shown: 0 };
-  if ((await readPrefFile(welcome)) === "1") {
+  const firstReply = (await readPrefFile(welcome)) === "1";
+  if (!allowed()) return null;
+  if (firstReply) {
     // Before the first answer, nothing is offered: no plans ahead of any value.
     if (moment !== "chatted") return null;
     await Promise.all([

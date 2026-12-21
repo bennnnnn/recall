@@ -19,8 +19,9 @@ type Waiter = {
 };
 
 type OpenedRead = {
+  cached: boolean;
   waiting: Waiter[];
-  /** A turn stopped waiting (the cap ran out) and went out before the page landed. */
+  /** An identified send was ready or the cap ran out and went out before the page landed. */
   overtaken: boolean;
 };
 
@@ -44,6 +45,8 @@ function discardLocalCopy(uri: string | undefined): void {
 }
 
 export type OpenedPageRead = {
+  /** This chat's own cached history is on screen, so a new identified send can proceed. */
+  painted: () => void;
   /** The page landed or the read failed: held turns go out. False when one went first, so the page may hold it. */
   release: () => boolean;
   /** The view moved on: held turns stay unsent and go back to this chat's composer. */
@@ -113,13 +116,11 @@ export function giveBackToNewChat(turns: PendingSend[], home: NewChatHome | null
 }
 
 /**
- * The route loader reads a chat's newest page while the cached page is on
- * screen and Send already works. A turn sent meanwhile is painted at once but
- * waits here before it goes out, so the page can never hold it and merges
- * without guessing which of its rows are the turn's.
+ * Keep the send cancellable until its connection is ready. If it leaves before the
+ * page arrives, the loader reconciles the saved rows after the turn settles.
  */
 export function beginOpenedPageRead(chatId: string): OpenedPageRead {
-  const read: OpenedRead = { waiting: [], overtaken: false };
+  const read: OpenedRead = { cached: false, waiting: [], overtaken: false };
   openReads.set(chatId, read);
   const end = (sendable: boolean) => {
     if (openReads.get(chatId) === read) openReads.delete(chatId);
@@ -128,6 +129,7 @@ export function beginOpenedPageRead(chatId: string): OpenedPageRead {
     return ended.flatMap((waiter) => (waiter.turn ? [waiter.turn] : []));
   };
   return {
+    painted: () => { read.cached = true; },
     release: () => {
       end(true);
       return !read.overtaken;
@@ -139,7 +141,7 @@ export function beginOpenedPageRead(chatId: string): OpenedPageRead {
 
 /**
  * Whether `turn` may go out on `chatId`: at once when no page is being read for
- * the chat, else when the read ends, or after the cap. False when the chat is
+ * the chat, else when connected on a painted page, the read ends or the cap elapses. False when the chat is
  * gone or the view moved on (the turn then comes back as a draft), or when Stop
  * withdrew it.
  */
@@ -165,4 +167,16 @@ export function withdrawFromOpenedPage(chatId: string | null, turn: PendingSend 
   const read = chatId ? openReads.get(chatId) : undefined;
   const waiter = read?.waiting.find((candidate) => candidate.turn === turn);
   if (read && waiter) settle(read, waiter, false);
+}
+
+/** Regenerations depend on the newest answer and retries may already be in the page.
+ * Only a new turn with a stable identity can safely pass the background refresh. */
+export function releaseConnectedSend(chatId: string | null, turn: PendingSend | null): void {
+  if (!chatId || !turn?.clientMessageId || !turn.messageId || turn.retryingRejected || turn.options.offlineId) return;
+  const read = openReads.get(chatId);
+  if (!read?.cached) return;
+  const waiter = read.waiting.find((candidate) => candidate.turn === turn);
+  if (!waiter) return;
+  read.overtaken = true;
+  settle(read, waiter, true);
 }

@@ -4,6 +4,7 @@ import { type Href, router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
+import { useNavigationActions } from "@/contexts/NavigationActions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { SETTINGS_PROFILE_STALE_MS, useRereadProfile } from "@/contexts/profileReread";
@@ -134,6 +135,7 @@ export function SettingsLinkRow({
   danger?: boolean;
   accent?: boolean;
 }) {
+  const navigation = useNavigationActions();
   return (
     <ListRow
       {...row}
@@ -142,8 +144,11 @@ export function SettingsLinkRow({
       accessory={href || chevron ? "chevron" : undefined}
       accessibilityLabel={rowLabel(row.title, row.value)}
       onPress={() => {
-        onPress?.();
-        if (href) router.push(href);
+        if (!href) return onPress?.();
+        navigation.run(() => {
+          onPress?.();
+          router.push(href);
+        });
       }}
     />
   );

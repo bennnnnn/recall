@@ -1,3 +1,4 @@
+import { AppState } from "react-native";
 import { act, renderHook } from "@testing-library/react-native";
 
 import { useWelcomePlans } from "@/features/billing/hooks/useWelcomePlans";
@@ -55,6 +56,7 @@ async function mountHook(user: User, outOfCredit = false) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  AppState.currentState = "active";
   mockProfileValidated = false;
   mockStore.ready = false;
   mockStore.listeners.clear();
@@ -83,7 +85,7 @@ it("offers a free account the plans only once the store can sell them", async ()
   await act(async () => {
     setStoreReady(true);
   });
-  expect(takePlansOffer).toHaveBeenCalledWith("open");
+  expect(takePlansOffer).toHaveBeenCalledWith("open", expect.any(Number), expect.any(Function));
   expect(open).toHaveBeenCalledWith("nudge");
 });
 
@@ -138,4 +140,35 @@ it.each([0, 10])("waits for usage before an immediate local offer (messages used
   expect(hook.result.current.outOfMessages).toBe(messagesUsed === 10);
   if (messagesUsed === 10) expect(open).not.toHaveBeenCalled();
   else expect(open).toHaveBeenCalledWith("nudge");
+});
+
+it("does not offer over a hidden chat or reopen an offer when typing ends", async () => {
+  mockStore.ready = true;
+  mockProfileValidated = true;
+  const open = jest.fn();
+  const hook = await renderHook(({ blocked }: { blocked: boolean }) => useWelcomePlans({
+    user: freeUser, busy: false, blocked, usageReady: true, outOfCredit: false, open,
+  }), { initialProps: { blocked: true } });
+  await hook.rerender({ blocked: false });
+  expect(takePlansOffer).not.toHaveBeenCalled();
+  expect(open).not.toHaveBeenCalled();
+});
+
+it("only checks again after background, never after a temporary inactive state", async () => {
+  mockStore.ready = true;
+  mockProfileValidated = true;
+  let change!: (state: "active" | "inactive" | "background") => void;
+  const spy = jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
+    change = listener;
+    return { remove: jest.fn() };
+  });
+  try {
+    await mountHook(freeUser);
+    await act(async () => { change("inactive"); change("active"); });
+    expect(takePlansOffer).toHaveBeenCalledTimes(1);
+    await act(async () => { change("background"); change("active"); });
+    expect(takePlansOffer).toHaveBeenCalledTimes(2);
+  } finally {
+    spy.mockRestore();
+  }
 });

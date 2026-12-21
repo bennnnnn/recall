@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -7,6 +7,8 @@ import { confirmDialog } from "@/ui/overlay/dialogs";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
+
+const RECOVERY_DELAY_MS = 4_000;
 
 type Props = {
   failed: boolean;
@@ -21,6 +23,16 @@ type Props = {
  * comes back (a server that stays unreachable).
  */
 export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
+  const [slow, setSlow] = useState(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    const timer = setTimeout(() => setSlow(true), RECOVERY_DELAY_MS);
+    return () => {
+      mounted.current = false;
+      clearTimeout(timer);
+    };
+  }, []);
   const theme = useTheme();
   const { t } = useTranslation();
   const styles = useMemo(() => StyleSheet.create({
@@ -42,15 +54,15 @@ export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
       confirmLabel: t("settings.sign_out"),
       destructive: true,
     });
-    if (!confirmed) return;
+    if (!confirmed || !mounted.current) return;
     await onSignOut().catch(() => {
       console.warn("[auth] could not clear saved credentials");
     });
   };
   return (
     <View style={styles.shell}>
-      {failed ? <>
-        <Text accessibilityRole="alert" style={styles.message}>{t("login.error_generic")}</Text>
+      {failed || slow ? <>
+        <Text accessibilityRole="alert" style={styles.message}>{failed ? t("login.error_generic") : t("login.slow_restore")}</Text>
         <Button title={t("common.retry")} onPress={onRetry} />
         <Button title={t("settings.sign_out")} variant="ghost" onPress={() => void signOut()} />
       </> : <ActivityIndicator size="large" color={theme.primary} />}

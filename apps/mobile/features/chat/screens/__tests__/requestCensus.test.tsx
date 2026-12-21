@@ -50,6 +50,7 @@ function mockNativeModule(name: string): unknown {
 
 type Logged = { method: string; path: string; status: number; at: number };
 const mockLog: Logged[] = [];
+const analyticsBatches: string[][] = [];
 const mockSecure = new Map<string, string>();
 const mockFiles = new Map<string, string>();
 let mockParams: Record<string, string | undefined> = {};
@@ -93,6 +94,7 @@ jest.mock("expo-router", () => {
     usePreventRemove: () => () => {},
     useGlobalSearchParams: () => mockParams,
     usePathname: () => "/",
+    useRootNavigationState: () => ({ key: "root" }),
     useSegments: () => [],
     useFocusEffect: (effect: () => void | (() => void)) => {
       const focused = React.useContext(Focus);
@@ -229,7 +231,7 @@ jest.mock("expo-notifications", () => ({
   requestPermissionsAsync: async () => ({ status: "granted" }),
   getExpoPushTokenAsync: async () => ({ data: "ExponentPushToken[abc]" }),
   getDevicePushTokenAsync: async () => ({ data: "apns-token", type: "ios" }),
-  getLastNotificationResponseAsync: async () => null,
+  getLastNotificationResponse: () => null,
   addNotificationResponseReceivedListener: () => ({ remove: () => {} }),
   addNotificationReceivedListener: () => ({ remove: () => {} }),
   setNotificationHandler: () => {},
@@ -485,6 +487,9 @@ function installServer(): void {
     if (method === "POST" && /^\/chats\/[^/]+\/messages\/stream$/.test(path)) {
       mockLog.push({ method, path, status: 200, at: Date.now() });
       return new Response(sseReply(path.split("/")[2]), { status: 200, headers: { "content-type": "text/event-stream" } });
+    }
+    if (path === "/analytics/events" && typeof init?.body === "string") {
+      analyticsBatches.push(JSON.parse(init.body).events.map((event: { name: string }) => event.name));
     }
     const body = JSON.stringify(serverBody(method, path, typeof init?.body === "string" ? init.body : undefined));
     const etag = revalidated(method, path) ? `W/"${body.length}:${body.slice(-24)}"` : null;
@@ -762,8 +767,9 @@ const CEILINGS: Record<string, number> = {
   // until the topic job wrote it, three reads here). Each screen opened since closed the last.
   "send in a new chat": 2,
   "20 s after the new chat's reply": 0,
-  // No push registration this time: the last one is under 12 hours old.
-  "cold start again": 5,
+  // The simulated trip crossed midnight. The first offer remained open throughout
+  // the trip, so the new local day's offer is first shown on relaunch (asserted below).
+  "cold start again": 6,
   // The page; the files' statuses the first run settled come from disk.
   "open chat 1 after the relaunch": 1,
   // The token has expired: one refresh, which answers with the account (no /auth/me),
@@ -889,9 +895,12 @@ it("keeps every step of an everyday session within its requests", async () => {
   await settle(100);
   mark = mockLog.length;
   mockParams = {};
+  const batchesBeforeRelaunch = analyticsBatches.length;
   app = await launch();
   await settle(10_000);
   step("cold start again");
+  expect(analyticsBatches.slice(batchesBeforeRelaunch)).toEqual([["paywall_viewed"]]);
+  expect(steps.at(-1)?.requests.filter((r) => r !== "POST /analytics/events").length).toBeLessThanOrEqual(5);
   await openChat(app, 1);
   step("open chat 1 after the relaunch");
 

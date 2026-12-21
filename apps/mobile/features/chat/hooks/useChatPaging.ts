@@ -63,7 +63,7 @@ function pageReadFailed(
  * replaced that reply): the thread on screen is stale, so the newest page is read again. */
 const INVALID_CURSOR_CODE = "invalid_cursor";
 
-function isStaleAnchor(error: unknown): boolean {
+export function isStaleAnchor(error: unknown): boolean {
   return error instanceof ApiRequestError && error.code === INVALID_CURSOR_CODE;
 }
 
@@ -250,7 +250,7 @@ export function useChatPaging({
 
   return {
     loadingOlder, loadOlderMessages,
-    hasMoreNewer, newerPage,
+    hasMoreNewer, setHasMoreNewer, newerPage,
     openAround, jumpToLatest, resetPaging,
   };
 }

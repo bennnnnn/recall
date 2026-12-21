@@ -13,11 +13,13 @@ import "@/features/memory/model/memoryDocumentsCache";
 import "@/features/chat/model/firstRunStarters";
 
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { usePathname } from "expo-router";
+import { useEffect, type ReactNode } from "react";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { AuthProvider, useAuthToken } from "@/contexts/AuthContext";
+import { NavigationActionsProvider } from "@/contexts/NavigationActions";
 import { AppStack } from "@/components/AppStack";
 import { AiConsentRedirect } from "@/features/auth/components/AiConsentRedirect";
 import { OpenedDocumentBootstrap } from "@/features/chat/components/OpenedDocumentBootstrap";
@@ -56,9 +58,13 @@ nameThisBuild(appVersion());
 
 const markSessionRestored = () => markLaunchReady("session");
 
+function NavigationScope({ children }: { children: ReactNode }) {
+  return <NavigationActionsProvider path={usePathname()}>{children}</NavigationActionsProvider>;
+}
+
 function RootNavigator() {
   const theme = useTheme();
-  const { token } = useAuth();
+  const token = useAuthToken();
 
   return (
     <>
@@ -90,15 +96,17 @@ export default function RootLayout() {
             {fontsReady ? (
               <ModelsProvider>
                 <TodosProvider>
-                  <NetworkProvider>
-                    <PushNotificationBootstrap />
-                    <OpenedDocumentBootstrap />
-                    <ChatGoneNotice />
-                    <AiConsentRedirect />
-                    <RootNavigator />
-                    <ProWelcome />
-                    <DialogHost />
-                  </NetworkProvider>
+                  <NavigationScope>
+                    <NetworkProvider>
+                      <PushNotificationBootstrap />
+                      <OpenedDocumentBootstrap />
+                      <ChatGoneNotice />
+                      <AiConsentRedirect />
+                      <RootNavigator />
+                      <ProWelcome />
+                      <DialogHost />
+                    </NetworkProvider>
+                  </NavigationScope>
                 </TodosProvider>
               </ModelsProvider>
             ) : null}

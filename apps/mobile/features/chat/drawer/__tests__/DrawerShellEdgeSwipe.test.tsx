@@ -5,9 +5,10 @@
  * gesture. Android cancels a failed active gesture; iOS ignores it. A claimed drag stays
  * claimed.
  */
-import { render } from "@testing-library/react-native";
+import { act, render } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 
+import { openDrawer, isDrawerOpenGlobal } from "@/features/chat/drawer/drawer";
 import { DrawerShell } from "@/features/chat/drawer/DrawerShell";
 
 type Handlers = {
@@ -16,6 +17,7 @@ type Handlers = {
     event: { changedTouches: { absoluteX: number; absoluteY: number }[] },
     manager: { activate: () => void; fail: () => void },
   ) => void;
+  onEnd: (event: { translationX: number; velocityX: number }, success: boolean) => void;
   onStart: (event: object) => void;
 };
 
@@ -76,4 +78,20 @@ it("still lets a tap or a vertical scroll go to what is under it", async () => {
 
   expect(manager.activate).not.toHaveBeenCalled();
   expect(manager.fail).toHaveBeenCalledTimes(1);
+});
+
+it("waits through short leftward moves before claiming and settling a panel drag", async () => {
+  await render(<DrawerShell>{null}</DrawerShell>);
+  await act(async () => openDrawer());
+  const handlers = captured.gesture!.handlers;
+  const manager = { activate: jest.fn(), fail: jest.fn() };
+  handlers.onBegin({ absoluteX: 150, absoluteY: 400 });
+  for (const dx of [5, 11, 23]) handlers.onTouchesMove(move(150 - dx), manager);
+  expect(manager.activate).not.toHaveBeenCalled();
+  handlers.onTouchesMove(move(125), manager);
+  expect(manager.fail).not.toHaveBeenCalled();
+  expect(manager.activate).toHaveBeenCalledTimes(1);
+  handlers.onStart({});
+  await act(async () => handlers.onEnd({ translationX: -100, velocityX: -900 }, true));
+  expect(isDrawerOpenGlobal()).toBe(false);
 });

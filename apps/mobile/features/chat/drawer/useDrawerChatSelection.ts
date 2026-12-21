@@ -43,7 +43,7 @@ export function useDrawerChatSelection({ token, isDrawerOpen, listedChats, selec
 
   // Preserve intent through optimistic removal, so failed rows regain their
   // checkmark on rollback. Missing rows never inflate the actionable count.
-  const selectedIds = useMemo(() => new Set(
+  const selectedIds = useMemo(() => requestedIds.size === 0 ? requestedIds : new Set(
     listedChats.filter((chat) => requestedIds.has(chat.id)).map((chat) => chat.id),
   ), [listedChats, requestedIds]);
 

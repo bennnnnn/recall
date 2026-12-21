@@ -23,6 +23,7 @@ import { composerAttachmentExtra } from "@/features/attachments/components/Compo
 import { DrawerShell } from "@/features/chat/drawer/DrawerShell";
 import { ComposerDraftProvider, useComposerDraftActivity } from "@/features/chat/context/ComposerDraftContext";
 import { ChatReplyProviders } from "@/features/chat/components/ChatReplyProviders";
+import { useDrawerOpen } from "@/contexts/DrawerContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useChat } from "@/features/chat/hooks/useChat";
 import { useChatActions } from "@/features/chat/hooks/useChatActions";
@@ -73,6 +74,31 @@ function useChatRouteState() {
     routeChatId, view,
     routeHighlightMessage: routeServerId(params.highlightMessage),
   };
+}
+
+function useChatNavigation(
+  chatId: string | null,
+  startNewChat: ReturnType<typeof useChatRouteLoader>["startNewChat"],
+  dismissChatError: () => void,
+) {
+  useEffect(() => setActiveChatIdGlobal(chatId), [chatId]);
+  useEffect(() => registerNewChat((opts) => {
+    dismissChatError();
+    startNewChat(opts);
+  }), [startNewChat, dismissChatError]);
+}
+
+// Only this side effect subscribes to drawer and focus changes.
+function AutomaticPlans(props: Parameters<typeof useWelcomePlans>[0]) {
+  const focused = useIsFocused();
+  const drawer = useDrawerOpen();
+  useWelcomePlans({ ...props, blocked: props.blocked || !focused || drawer });
+  return null;
+}
+
+function useStopTurn(cancelImage: () => void, stopGeneration: () => void, dismissChatError: () => void) {
+  const stop = useLatestRef(() => { cancelImage(); stopGeneration(); dismissChatError(); });
+  return useCallback(() => stop.current(), [stop]);
 }
 
 function ChatScreen() {
@@ -127,9 +153,7 @@ function ChatScreen() {
     onScrollToLatest: scroll.scrollToLatest, newMessageCountRef: scroll.newMessageCountRef, t,
   });
   const streamActive = llmBusy || imageGen.generating;
-  // Stop ends what is under way when it is tapped: a picture, the reply, and its error.
-  const stopTurnRef = useLatestRef(() => { imageGen.cancel(); stopGeneration(); dismissChatError(); });
-  const stopTurn = useCallback(() => stopTurnRef.current(), [stopTurnRef]);
+  const stopTurn = useStopTurn(imageGen.cancel, stopGeneration, dismissChatError);
 
   const routeLoader = useChatRouteLoader({
     token, routeChatId, routeHighlightMessage, view, router, draft, chatId, setChatId, editThread, messages,
@@ -166,11 +190,7 @@ function ChatScreen() {
   });
   const { liveTalk } = composerWiring;
 
-  useEffect(() => setActiveChatIdGlobal(chatId), [chatId]);
-  useEffect(() => registerNewChat((opts) => {
-    dismissChatError();
-    startNewChat(opts);
-  }), [startNewChat, dismissChatError]);
+  useChatNavigation(chatId, startNewChat, dismissChatError);
   const scrollToLatest = newerPage ? () => void jumpToLatest().then(scroll.scrollToLatest) : scroll.scrollToLatest;
 
   const { regenerate: handleRegenerate, regenerating } = useChatRegenerate({
@@ -212,8 +232,6 @@ function ChatScreen() {
     sendStatus: sendStatusLine(sendPhase, upload, t), stopGeneration: stopTurn,
     liveTalkActive: liveTalk.visible,
   });
-  useWelcomePlans({ user, busy: streamActive || regenerating, usageReady: quotaNudge.usageReady, outOfCredit: quotaNudge.outOfMessages || chatError?.outOfMessages === true, open: upgrade.open });
-
   if (!token) return null;
 
   const { chatTitle, pinned, archived } = metadata;
@@ -221,12 +239,17 @@ function ChatScreen() {
     <ChatReplyProviders saveEmailDraft={chatActions.handleSaveEmailDraft} send={sendTappedLine} busy={streamActive || regenerating}>
       <View style={{ flex: 1 }}>
         <ChatScreenBody {...bodyProps} />
-        <LazyLiveTalkOverlay
-          visible={liveTalk.visible}
-          call={liveTalk}
-          headerInset={layout.headerInset}
-          bottomInset={idleComposerBottomPad}
+        <AutomaticPlans
+          user={user} busy={streamActive || regenerating} usageReady={quotaNudge.usageReady} open={upgrade.open}
+          outOfCredit={quotaNudge.outOfMessages || chatError?.outOfMessages === true}
+          blocked={composerActive || keyboard.keyboardHeight > 0 || sendPhase !== "idle" || routeLoader.chatLoading ||
+            Boolean(routeHighlightMessage || highlightedMessageId || newerPage || send.pendingAttachment) ||
+            send.attachPicking || send.attachSheetOpen || send.mathScannerOpen || liveTalk.visible || upgrade.visible ||
+            chatActions.menuVisible || chatActions.renameVisible || composerWiring.voice.voiceRecording ||
+            composerWiring.voice.voiceTranscribing || composerWiring.voice.voiceSending}
         />
+        <LazyLiveTalkOverlay visible={liveTalk.visible} call={liveTalk}
+          headerInset={layout.headerInset} bottomInset={idleComposerBottomPad} />
 
         <ChatScreenMenuSheets menuAnchorRef={menuAnchorRef} {...chatMenuSheetProps(chatActions, { chatTitle, pinned, archived })} />
       </View>

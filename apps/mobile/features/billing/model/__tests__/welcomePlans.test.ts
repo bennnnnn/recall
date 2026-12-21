@@ -65,3 +65,9 @@ it("keeps the day as every other day key on the phone spells it", async () => {
   await takePlansOffer("open", new Date(2027, 0, 3, 8).getTime());
   expect(mockFiles.get("recall.plans_offers.txt")?.split("|")[0]).toBe("2027-01-03");
 });
+
+it("does not consume a welcome offer when the screen becomes unavailable during the read", async () => {
+  await offerPlansAfterSignIn();
+  expect(await takePlansOffer("chatted", morning, () => false)).toBeNull();
+  expect(await takePlansOffer("chatted", morning)).toBe("welcome");
+});

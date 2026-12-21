@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as Notifications from "expo-notifications";
-import { usePathname, useRouter } from "expo-router";
+import { usePathname, useRootNavigationState, useRouter } from "expo-router";
 
+import { useNavigationActions } from "@/contexts/NavigationActions";
 import { useAuthOptional } from "@/contexts/AuthContext";
 import {
   configurePushNotificationHandler,
@@ -16,51 +17,46 @@ import {
 } from "@/features/todos/model/todoReminderPush";
 import { useLatestRef } from "@/lib/latestRef";
 
-/** Handles push notification taps and configures foreground display. */
-export function PushNotificationBootstrap() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const auth = useAuthOptional();
-  const authLoading = auth?.loading ?? true;
-  const coldStartHandledRef = useRef(false);
-  // Read the current route without re-attaching listeners on every nav.
-  const pathnameRef = useLatestRef(pathname);
+type Response = Notifications.NotificationResponse;
+type Tap = { response: Response; account?: string };
 
+function consume(response: Response) {
+  try {
+    const latest = Notifications.getLastNotificationResponse();
+    if (latest?.notification.request.identifier === response.notification.request.identifier) {
+      Notifications.clearLastNotificationResponse();
+    }
+  } catch {
+    console.warn("[notifications] Could not clear startup notification");
+  }
+}
+
+/** Register before reading the SDK's synchronous launch response. Both sources
+ * enter one queue, where a more recent tap supersedes a pending destination. */
+function useNotificationTap(account?: string) {
+  const owner = useLatestRef(account);
+  const [tap, setTap] = useState<Tap | null>(null);
+  const seen = useRef(new Set<string>());
   useEffect(() => {
     configurePushNotificationHandler();
-  }, []);
-
-  useEffect(() => {
     let active = true;
-
-    const navigate = (data: Record<string, unknown> | undefined) => {
+    let received = false;
+    const accept = (response: Response) => {
       if (!active) return;
-      void handlePushNotificationResponse(
-        router as Parameters<typeof handlePushNotificationResponse>[0],
-        data as never,
-        pathnameRef.current,
-      ).catch(() => {
-        if (active) console.warn("[notifications] Could not open notification");
-      });
+      const id = response.notification.request.identifier;
+      if (seen.current.has(id)) return;
+      seen.current.add(id);
+      if (seen.current.size > 32) seen.current.delete(Array.from(seen.current)[0]);
+      received = true;
+      setTap({ response, account: owner.current });
     };
-
-    // Cold-start tap: wait until auth has settled (token restored or known
-    // logged-out) so the target route doesn't mount before the session it
-    // needs — and only ever consume the launch response once.
-    if (!authLoading && !coldStartHandledRef.current) {
-      coldStartHandledRef.current = true;
-      void Notifications.getLastNotificationResponseAsync().then((response) => {
-        if (response) {
-          navigate(response.notification.request.content.data as Record<string, unknown>);
-        }
-      }).catch(() => {
-        if (active) console.warn("[notifications] Could not restore startup notification");
-      });
+    const responseSub = Notifications.addNotificationResponseReceivedListener(accept);
+    try {
+      const startup = Notifications.getLastNotificationResponse();
+      if (!received && startup) accept(startup);
+    } catch {
+      console.warn("[notifications] Could not restore startup notification");
     }
-
-    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
-      navigate(response.notification.request.content.data as Record<string, unknown>);
-    });
     const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
       if (!active) return;
       if (!isRemotePushTrigger(notification.request.trigger)) return;
@@ -76,7 +72,41 @@ export function PushNotificationBootstrap() {
       responseSub.remove();
       receivedSub.remove();
     };
-  }, [router, authLoading, pathnameRef]);
+  }, [owner]);
+  return { tap, setTap };
+}
+
+/** Protected routes are available only after sign-in and any required consent. */
+export function PushNotificationBootstrap() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const ready = Boolean(useRootNavigationState()?.key);
+  const auth = useAuthOptional();
+  const navigation = useNavigationActions();
+  const account = auth?.user?.id;
+  const { tap, setTap } = useNotificationTap(account);
+
+  useEffect(() => {
+    if (!tap) return;
+    if (tap.account && tap.account !== account) {
+      consume(tap.response);
+      setTap((pending) => pending === tap ? null : pending);
+      return;
+    }
+    if (!ready || auth?.loading || !auth?.token || !account || auth.user?.ai_data_consent_at === null ||
+      pathname === "/login" || pathname === "/onboarding" || pathname === "/consent") {
+      // Bind a signed-out tap to the first account, even while waiting for consent.
+      if (account && !tap.account) setTap((pending) => pending === tap ? { ...tap, account } : pending);
+      return;
+    }
+    setTap((pending) => pending === tap ? null : pending);
+    navigation.external();
+    const data = tap.response.notification.request.content.data;
+    void handlePushNotificationResponse(router, data, pathname).then(
+      () => consume(tap.response),
+      () => console.warn("[notifications] Could not open notification"),
+    );
+  }, [account, auth, navigation, pathname, ready, router, setTap, tap]);
 
   return null;
 }

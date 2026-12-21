@@ -440,6 +440,7 @@
   "login.error_account_exists_google": "በGoogle ተመዝግበዋል። በGoogle ይቀጥሉ።",
   "login.error_android_google": "በAndroid ላይ በGoogle ለመግባት በGoogle Cloud ውስጥ com.raylem.app ጥቅልና የእርስዎ debug SHA-1 ያለው OAuth client ያስፈልጋል። ያሂዱ፦ ./scripts/android-debug-sha1.sh",
   "login.error_bundle": "ዴቭ ቢልዱ ከMetro ጋር ያለው ግንኙነት ተቋርጧል። `pnpm expo start` እየሰራ ይቆይ፣ መተግበሪያውን እንደገና ይጫኑ (⌘R)፣ ወይም የDev መግቢያን ይጠቀሙ።",
+  "login.slow_restore": "ከተጠበቀው በላይ ጊዜ እየወሰደ ነው። ግንኙነትዎን ይፈትሹና እንደገና ይሞክሩ።",
   "login.error_generic": "መግባት አልተቻለም። እንደገና ይሞክሩ።",
   "login.error_native_module": "የGoogle መግቢያ native ኮድ የለም። መተግበሪያውን እንደገና ይገንቡ፦\n\ncd apps/mobile && pnpm expo run:ios",
   "login.error_not_configured": "Google OAuth አልተዋቀረም። EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID እና EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ወደ apps/mobile/.env ያክሉና እንደገና ይገንቡ፣ ወይም የDev መግቢያን ይጠቀሙ (EXPO_PUBLIC_DEV_AUTH_ENABLED=true እና በAPI ላይ DEV_AUTH_ENABLED=true ያድርጉ)።",
