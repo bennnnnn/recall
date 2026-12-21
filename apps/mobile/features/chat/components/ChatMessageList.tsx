@@ -1,9 +1,6 @@
 import { useCallback, memo, ReactElement, ReactNode, RefObject, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
-  Pressable,
   StyleSheet,
-  Text,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -13,6 +10,7 @@ import { useTranslation } from "react-i18next";
 
 import { PictureVisibility } from "@/features/images/model/pictureVisibility";
 import { useRichViewport } from "@/features/chat/hooks/useRichViewport";
+import { OlderPageButton, PageButton } from "@/features/chat/components/PageButton";
 import { RichViewportContext } from "@/lib/richViewport";
 import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
 import { createValueStore } from "@/lib/listenerSet";
@@ -28,9 +26,6 @@ import {
   messageListItemType,
   messageListKey,
 } from "@/lib/messageListLayout";
-import { Theme, useTheme } from "@/lib/theme/colors";
-import { Type } from "@/lib/theme/type";
-import { Radius } from "@/lib/theme/radius";
 import { useListContentStyle } from "@/features/chat/hooks/useReadingColumn";
 import { Space } from "@/lib/theme/space";
 
@@ -53,6 +48,11 @@ type Props = {
   emptyHeight: number;
   renderItem: (info: ListRenderItemInfo<Message>) => ReactElement | null;
   onLoadOlder: () => void;
+  /**
+   * Whether the "Load earlier" row is on screen, measured as rich blocks are
+   * (`useRichBlockPlace`): a page held for unsaved rows is read by itself only then.
+   */
+  onOlderSeen?: (seen: boolean) => void;
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** A momentum's end: its event measures the whole content (`useReaderDrag`). */
   onScrollEnd: (event?: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -109,7 +109,7 @@ function ChatMessageListComponent({
   routeChatId,
   emptyHeight,
   renderItem,
-  onLoadOlder,
+  onLoadOlder, onOlderSeen,
   onScroll,
   onScrollEnd,
   scroll,
@@ -120,10 +120,8 @@ function ChatMessageListComponent({
   emptyReply, emptyHasMessage = false,
 }: Props) {
   const { t } = useTranslation();
-  const theme = useTheme();
   useWarmRenderers(messages);
   const { visible, visibility, viewport, list, areaRef } = useListVisibility(covered || Boolean(scroll?.hidden), { onScroll, scroll, headerInset, listBottomPad, seenBottomPad });
-  const s = useMemo(() => makeStyles(theme), [theme]);
   const contentContainerStyle = useListContentStyle(s.listContent, headerInset, listBottomPad);
   // Latched per chat: a value kept from earlier renders, adjusted while rendering.
   const [startLatch, setStartLatch] = useState({ chatKey: "", value: false });
@@ -180,8 +178,8 @@ function ChatMessageListComponent({
           importantForAccessibility={covered ? "no-hide-descendants" : "auto"}
           ListHeaderComponent={
             hasMoreOlder ? (
-              <PageButton label={t("chat.load_earlier")} loadingLabel={t("chat.loading_earlier")}
-                loading={loadingOlder} onPress={onLoadOlder} styles={s} />
+              <OlderPageButton label={t("chat.load_earlier")} loadingLabel={t("chat.loading_earlier")}
+                loading={loadingOlder} onPress={onLoadOlder} onSeen={onOlderSeen} />
             ) : null
           }
           ListFooterComponent={
@@ -189,7 +187,7 @@ function ChatMessageListComponent({
               <>
                 {newerPage ? (
                   <PageButton label={t("chat.load_newer")} loadingLabel={t("chat.loading_newer")}
-                    loading={newerPage.loading} onPress={() => void newerPage.load()} styles={s} />
+                    loading={newerPage.loading} onPress={() => void newerPage.load()} />
                 ) : null}
                 {footer}
               </>
@@ -224,60 +222,9 @@ function EmptyChat({ height, loading, homeFoot, reply, hasMessage }: {
 
 const emptyStyle = { flexGrow: 1, alignItems: "stretch", justifyContent: "flex-start", paddingTop: Space.xxs } as const;
 
-/**
- * Load earlier (or newer) messages. While the page loads it says so, with a spinner, and a
- * screen reader hears it busy: it showed "…" and kept its old name.
- */
-function PageButton({
-  label,
-  loadingLabel,
-  loading,
-  onPress,
-  styles: s,
-}: {
-  label: string;
-  loadingLabel: string;
-  loading: boolean;
-  onPress: () => void;
-  styles: ReturnType<typeof makeStyles>;
-}) {
-  const theme = useTheme();
-  const shown = loading ? loadingLabel : label;
-  return (
-    <Pressable
-      style={s.loadEarlier}
-      hitSlop={{ top: 5, bottom: 5 }}
-      onPress={onPress}
-      disabled={loading}
-      accessibilityRole="button"
-      accessibilityLabel={shown}
-      accessibilityState={{ busy: loading, disabled: loading }}
-    >
-      {loading ? <ActivityIndicator size="small" color={theme.primary} /> : null}
-      <Text style={s.loadEarlierText}>{shown}</Text>
-    </Pressable>
-  );
-}
-
-function makeStyles(theme: Theme) {
-  return StyleSheet.create({
-    messagesArea: { flex: 1 },
-    list: { flex: 1 },
-    listHidden: { flex: 1, opacity: 0 },
-    listContent: { paddingVertical: Space.xs },
-    loadEarlier: {
-      alignSelf: "center",
-      flexDirection: "row",
-      alignItems: "center",
-      gap: Space.xs,
-      marginVertical: Space.sm,
-      paddingHorizontal: Space.md,
-      paddingVertical: Space.xs,
-      borderRadius: Radius.full,
-      backgroundColor: theme.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.border,
-    },
-    loadEarlierText: { ...Type.label, color: theme.primary },
-  });
-}
+const s = StyleSheet.create({
+  messagesArea: { flex: 1 },
+  list: { flex: 1 },
+  listHidden: { flex: 1, opacity: 0 },
+  listContent: { paddingVertical: Space.xs },
+});

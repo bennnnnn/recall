@@ -7,6 +7,7 @@ import {
   useState,
   type Dispatch,
   type MutableRefObject,
+  type RefObject,
   type SetStateAction,
 } from "react";
 
@@ -185,30 +186,36 @@ function useOlderHold(setLoadingOlder: (loading: boolean) => void) {
     }
     return next.read;
   }, [setLoadingOlder]);
-  return { held, step };
+  // Whether the list's "Load earlier" row is on screen, as the list last said (`setOlderSeen`).
+  const topSeen = useRef(false);
+  const setOlderSeen = useCallback((seen: boolean) => { topSeen.current = seen; }, []);
+  return { held, step, topSeen, setOlderSeen };
 }
 
 /**
  * Feeds the hold the thread's changes and its stall timer, and reads the page it lets go. The
  * timer measures time with no change to the unsettled rows, a stream's words included, and
- * never runs while one is live: only a stalled row is released (review of #3166).
+ * never runs while one is live: only a stalled row is released (review of #3166). `topSeen` is
+ * what the list last said of its "Load earlier" row; a change to it alone steps nothing, so
+ * scrolling up never reads a page by itself.
  */
-function useOlderHoldEvents({ held, step, rows, loadOlder }: {
+function useOlderHoldEvents({ held, step, rows, loadOlder, topSeen }: {
   held: boolean; step: (event: OlderHoldEvent) => boolean; rows: ReturnType<typeof readHeldRows>;
-  loadOlder: () => Promise<void>;
+  loadOlder: () => Promise<void>; topSeen: RefObject<boolean>;
 }) {
   const latest = useLatestRef({ rows, loadOlder });
   const { key, overflows, trimPending, live, progress } = rows;
   useEffect(() => {
-    if (step({ type: "rows", rows: { key, overflows, trimPending } })) void latest.current.loadOlder();
-  }, [step, key, overflows, trimPending, latest]);
+    const read = step({ type: "rows", rows: { key, overflows, trimPending }, topSeen: topSeen.current });
+    if (read) void latest.current.loadOlder();
+  }, [step, key, overflows, trimPending, latest, topSeen]);
   useEffect(() => {
     if (!held || live) return;
     const timer = setTimeout(() => {
-      if (step({ type: "stalled", rows: latest.current.rows })) void latest.current.loadOlder();
+      if (step({ type: "stalled", rows: latest.current.rows, topSeen: topSeen.current })) void latest.current.loadOlder();
     }, HELD_PAGE_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [held, live, progress, step, latest]);
+  }, [held, live, progress, step, latest, topSeen]);
 }
 
 /**
@@ -225,7 +232,7 @@ export function useChatPaging({
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [loadingNewer, setLoadingNewer] = useState(false);
   const [hasMoreNewer, setHasMoreNewer] = useState(false);
-  const { held: heldOlder, step: stepHold } = useOlderHold(setLoadingOlder);
+  const { held: heldOlder, step: stepHold, topSeen, setOlderSeen } = useOlderHold(setLoadingOlder);
   const latest = useLatestRef(messages);
 
   useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder });
@@ -270,7 +277,7 @@ export function useChatPaging({
   }, [begin, requestRef, chatLoading, stepHold, hasMoreOlder, hasMoreNewer, messages, latest, editThread, setHasMoreOlder, showActionBanner, t, jumpToLatest]);
   const loadOlderMessages = useCallback(() => loadPage(true), [loadPage]);
   const loadNewerMessages = useCallback(() => loadPage(false), [loadPage]);
-  useOlderHoldEvents({ held: heldOlder, step: stepHold, loadOlder: loadOlderMessages,
+  useOlderHoldEvents({ held: heldOlder, step: stepHold, loadOlder: loadOlderMessages, topSeen,
     rows: readHeldRows(messages, liveEndTrim(chatLoading, hasMoreNewer, messages) !== null) });
 
   /** Show the window around `messageId`; false when it could not be read. */
@@ -310,7 +317,7 @@ export function useChatPaging({
   );
 
   return {
-    loadingOlder, loadOlderMessages,
+    loadingOlder, loadOlderMessages, setOlderSeen,
     hasMoreNewer, newerPage,
     openAround, jumpToLatest, resetPaging,
   };

@@ -205,6 +205,31 @@ it("lets go of the PDF when the viewer closes: opened again, it waits for a new 
   expect(view.queryByTestId("pdf-webview")).toBeNull();
 });
 
+// Review of #3166, round 7: a read that lands after the viewer closed builds and keeps no page.
+// It lands as the close aborts the download, before the page's own step has re-run.
+it("builds no page from a read that lands as the viewer closes", async () => {
+  let signal!: AbortSignal;
+  jest.mocked(ensureLocalAttachmentFile).mockImplementationOnce(async (options) => {
+    signal = options.signal as AbortSignal;
+    return "file:///cache/att-1-2-doc.pdf";
+  });
+  jest.mocked(readAsStringAsync).mockImplementationOnce(() => new Promise((resolve) => {
+    signal.addEventListener("abort", () => resolve("QUJD"));
+  }));
+  const view = await render(viewer(true));
+  await waitFor(() => expect(readAsStringAsync).toHaveBeenCalledTimes(1));
+  await view.rerender(viewer(false));
+  await act(async () => {});
+  expect(buildPdfPreviewHtml).not.toHaveBeenCalled();
+
+  // Opened again, nothing of it shows while the new read is out.
+  jest.mocked(readAsStringAsync).mockReturnValueOnce(new Promise(() => {}));
+  await view.rerender(viewer(true));
+  await waitFor(() => expect(readAsStringAsync).toHaveBeenCalledTimes(2));
+  expect(view.queryByTestId("pdf-webview")).toBeNull();
+  expect(buildPdfPreviewHtml).not.toHaveBeenCalled();
+});
+
 it("stops the download when the viewer closes", async () => {
   jest.mocked(ensureLocalAttachmentFile).mockReturnValueOnce(new Promise(() => {}));
   const view = await render(viewer(true));

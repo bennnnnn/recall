@@ -175,6 +175,7 @@ export function useChatRouteLoader({
     hasMoreOlder,
     loadingOlder: paging.loadingOlder,
     loadOlderMessages: paging.loadOlderMessages,
+    setOlderSeen: paging.setOlderSeen,
     newerPage: paging.newerPage,
     jumpToLatest: paging.jumpToLatest,
     highlightedMessageId,

@@ -30,7 +30,15 @@ const BUSY_RETRIES = 2;
  */
 export const PREVIEW_SETTLE_MS = 300;
 
+/**
+ * A link's card. Its state belongs to its link: a list row recycled for another link starts a
+ * new card, never showing the last link's title over the new one's address (review of #3166).
+ */
 export function LinkPreviewCard({ url }: Props) {
+  return <LinkCard key={url} url={url} />;
+}
+
+function LinkCard({ url }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
   const s = useMemo(() => makeStyles(theme), [theme]);

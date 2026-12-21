@@ -35,6 +35,7 @@ const message: Message = {
 
 const renderItem = jest.fn(({ item }: { item: Message }) => <Text>{item.content}</Text>);
 const loadOlderMessages = jest.fn(async () => undefined);
+const setOlderSeen = jest.fn();
 const handleScroll = jest.fn();
 const handleScrollEnd = jest.fn();
 const handleSend = jest.fn();
@@ -116,6 +117,7 @@ function useHarness(
       newerPage: null,
       chatLoading: false,
       loadOlderMessages,
+      setOlderSeen,
     },
     messageList: { headerTitleLabel: "Trip", renderItem },
     chatActions: { setMenuVisible, actionBanner: null, dismissActionBanner, showActionBanner },

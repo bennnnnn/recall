@@ -168,6 +168,7 @@ const baseProps: ChatScreenBodyProps = {
     routeChatId: "chat-1",
     renderItem,
     onLoadOlder,
+    onOlderSeen: jest.fn(),
     onScroll,
     onScrollEnd,
     scroll: listScroll,

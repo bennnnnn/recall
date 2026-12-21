@@ -142,6 +142,25 @@ describe("LinkPreviewCard scrolled past", () => {
     expect(fetchPreview).toHaveBeenCalledTimes(1);
   });
 
+  // Review of #3166, round 7: a list row recycled for another link kept the last link's title
+  // and domain, a tap opening the new link.
+  it("shows nothing of the last link when its row is reused for another", async () => {
+    const other = "https://example.org/guide";
+    const trusted = (url: string) => (
+      <LinkPreviewTrust userText={`${DOCS} ${other}`}>
+        <LinkPreviewCard url={url} />
+      </LinkPreviewTrust>
+    );
+    const view = await render(trusted(DOCS));
+    await act(async () => { await jest.advanceTimersByTimeAsync(PREVIEW_SETTLE_MS); });
+    expect(view.getByText("Example Docs")).toBeTruthy();
+
+    fetchPreview.mockReturnValueOnce(new Promise(() => {}));
+    await view.rerender(trusted(other));
+    expect(view.queryByText("Example Docs")).toBeNull();
+    expect(view.queryByText("example.com")).toBeNull();
+  });
+
   // Review of #3166, round 6: the list keeps rows drawn off screen (its recycle pool and draw
   // distance); a card there is mounted but not seen, and asks nothing.
   describe("in the chat thread", () => {

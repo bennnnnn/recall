@@ -19,7 +19,8 @@ const msg = (n: number): Message => ({ id: id(n), role: n % 2 ? "assistant" : "u
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => msg(from + i));
 const list = jest.mocked(api.listMessages);
 
-async function setup(initial: Message[] = range(960, 999), more = true) {
+/** `topSeen`: the list's "Load earlier" row on screen, the reader waiting at the top. */
+async function setup(initial: Message[] = range(960, 999), more = true, topSeen = true) {
   const viewRef = { current: { version: 0 } };
   const activeChatRef = { current: "chat-1" as string | null };
   const banner = jest.fn();
@@ -32,6 +33,7 @@ async function setup(initial: Message[] = range(960, 999), more = true) {
     });
     return { paging, messages, hasMoreOlder, setMessages };
   });
+  hook.result.current.paging.setOlderSeen(topSeen);
   return { hook, viewRef, banner };
 }
 const contents = (messages: Message[]) => messages.map((m) => m.content);
@@ -328,11 +330,15 @@ describe("an older page at a full window with a row the server doesn't hold yet"
     return view;
   }
 
-  /** The page the held tap reads once the thread is trimmed back to 682..1001. */
+  /**
+   * The page the held tap reads once the thread is trimmed back to 682..1001, the reader at the
+   * top: the window keeps the page and the oldest rows, 642..961, "Load newer" below them.
+   */
   function landsOnTrimmed(hook: Awaited<ReturnType<typeof heldAt322>>["hook"]) {
     expect(list).toHaveBeenCalledTimes(1);
     expect(list).toHaveBeenCalledWith("token", "chat-1", { limit: 40, before: id(682) });
     expect(hook.result.current.messages[0].id).toBe(id(642));
+    expect(hook.result.current.messages.at(-1)?.id).toBe(id(961));
     expect(hook.result.current.messages).toHaveLength(320);
     expect(hook.result.current.paging.loadingOlder).toBe(false);
   }
@@ -346,6 +352,24 @@ describe("an older page at a full window with a row the server doesn't hold yet"
     list.mockResolvedValueOnce({ messages: range(642, 681), has_more: true });
     await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1001)]); });
     landsOnTrimmed(hook);
+  });
+
+  // Review of #3166, round 7: read by itself with the reader gone down to the reply, the page
+  // took the place of the newest rows, the reply just saved among them. The hold just ends.
+  it("ends without reading when the reader left the top, keeping the saved reply, and a tap reads", async () => {
+    const { hook } = await heldAt322();
+    await act(async () => { hook.result.current.paging.setOlderSeen(false); });
+    await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1001)]); });
+    expect(list).not.toHaveBeenCalled();
+    expect(hook.result.current.paging.loadingOlder).toBe(false);
+    expect(hook.result.current.messages.at(-1)?.id).toBe(id(1001));
+    expect(hook.result.current.paging.newerPage).toBeNull();
+    // Scrolling back up reads nothing by itself; "Load earlier" is tapped again.
+    await act(async () => { hook.result.current.paging.setOlderSeen(true); });
+    expect(list).not.toHaveBeenCalled();
+    list.mockResolvedValueOnce({ messages: range(642, 681), has_more: true });
+    await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+    expect(list).toHaveBeenCalledWith("token", "chat-1", { limit: 40, before: id(682) });
   });
 
   it("waits through a Stop for the reply's late save, then lands and stays", async () => {
@@ -384,6 +408,26 @@ describe("an older page at a full window with a row the server doesn't hold yet"
       await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
       expect(list).toHaveBeenCalledTimes(2);
       expect(hook.result.current.messages).toHaveLength(400);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("gives up on a stalled row without reading when the reader left the top; a tap reads at once", async () => {
+    jest.useFakeTimers();
+    try {
+      const failedSend = { ...msg(1000), id: "local-1-1", role: "user" as const };
+      const { hook } = await setup([...range(681, 999), failedSend]);
+      await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+      await act(async () => { hook.result.current.paging.setOlderSeen(false); });
+      await act(async () => { await jest.advanceTimersByTimeAsync(HELD_PAGE_WAIT_MS); });
+      expect(list).not.toHaveBeenCalled();
+      expect(hook.result.current.paging.loadingOlder).toBe(false);
+
+      list.mockResolvedValueOnce({ messages: range(641, 680), has_more: true });
+      await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+      expect(list).toHaveBeenCalledTimes(1);
+      expect(hook.result.current.messages).toHaveLength(360);
     } finally {
       jest.useRealTimers();
     }
