@@ -57,11 +57,22 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        run: python3 scripts/openrouter_review.py pr --model "$MODEL" --base "$BASE" --head "$HEAD" --out review.md
+        run: python3 scripts/openrouter_review.py pr --model "$MODEL" --base "$BASE" --head "$HEAD" --out "$RUNNER_TEMP/review.md" --json "$RUNNER_TEMP/review.json"
+
+      - name: Keep incomplete reviews for diagnosis
+        if: failure() && env.HAS_KEY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: incomplete-review-${{ github.event.label.name }}
+          path: |
+            ${{ runner.temp }}/review.md
+            ${{ runner.temp }}/review.json
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Post the findings
         if: env.HAS_KEY == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-        run: gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file review.md
+        run: gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/review.md"

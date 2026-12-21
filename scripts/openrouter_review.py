@@ -19,6 +19,7 @@ nothing. The key is read from OPENROUTER_API_KEY and never written anywhere.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -188,9 +189,13 @@ def ask(
         raise SystemExit("OpenRouter returned no review choices")
     choice = reply["choices"][0]
     text = choice["message"].get("content") or ""
+    attribution = (
+        {"review_model": reply.get("model") or model} if model == NEMOTRON else {}
+    )
     if not text.strip() or choice.get("finish_reason") == "length":
         # Out of output before the answer: say so, never "0 findings".
         return {
+            **attribution,
             listed: [],
             "unparsed": f"(no answer: finish_reason {choice.get('finish_reason')})",
             "usage": reply.get("usage", {}),
@@ -203,8 +208,7 @@ def ask(
     items = found.get(listed) if isinstance(found, dict) else None
     if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
         found = {listed: [], "unparsed": text[:20000]}
-    if model == NEMOTRON:
-        found["review_model"] = reply.get("model") or model
+    found.update(attribution)
     found["usage"] = reply.get("usage", {})
     return found
 
@@ -241,11 +245,12 @@ def _complete(body: dict, key: str, *, free_review: bool) -> dict:
                 raise SystemExit("OpenRouter reported a non-retryable provider error")
             failure = f"OpenRouter provider error {code}"
         except urllib.error.HTTPError as exc:
+            exc.close()
             # Never echo provider metadata or a request excerpt in Actions logs.
             failure = f"OpenRouter answered HTTP {exc.code}"
             if exc.code not in retryable:
                 raise SystemExit(failure) from None
-        except (urllib.error.URLError, TimeoutError) as exc:
+        except (OSError, http.client.HTTPException) as exc:
             failure = f"OpenRouter could not be reached ({type(exc).__name__})"
         except json.JSONDecodeError:
             failure = "OpenRouter's answer was not JSON"

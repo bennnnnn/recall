@@ -1,5 +1,6 @@
 """Run with python3 -m unittest discover -s scripts -p test_review_tools.py."""
 
+import http.client
 import io
 import json
 import unittest
@@ -131,6 +132,35 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 review._complete({}, "test", free_review=free)
             urlopen.assert_called_once()
+
+    @patch.dict(review.os.environ, {"OPENROUTER_API_KEY": "test"})
+    @patch.object(review, "_rules", return_value="rules")
+    @patch.object(review.time, "sleep")
+    @patch.object(review.urllib.request, "urlopen")
+    def test_only_free_findings_retry_an_incomplete_read(self, urlopen, sleep, rules):
+        for model, listed in [("paid", "findings"), (review.NEMOTRON, "edits")]:
+            urlopen.reset_mock()
+            urlopen.side_effect = http.client.IncompleteRead(b"part")
+            with self.assertRaises(SystemExit):
+                review.ask(model, "diff", listed=listed)
+            urlopen.assert_called_once()
+        urlopen.reset_mock()
+        fallback = {
+            "model": review.NEMOTRON_FALLBACK,
+            "choices": [{"finish_reason": "length", "message": {"content": "part"}}],
+        }
+        urlopen.side_effect = [
+            http.client.IncompleteRead(b"part"),
+            io.BytesIO(json.dumps(fallback).encode()),
+        ]
+        result = review.ask(review.NEMOTRON, "diff")
+        self.assertEqual(urlopen.call_count, 2)
+        self.assertIn("unparsed", result)
+        self.assertEqual(result["review_model"], review.NEMOTRON_FALLBACK)
+        self.assertEqual(
+            json.loads(urlopen.call_args.args[0].data)["model"],
+            review.NEMOTRON_FALLBACK,
+        )
 
     @patch.object(review, "ask")
     @patch.object(review, "pr_material", return_value="diff")
