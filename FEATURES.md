@@ -984,7 +984,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   over Redis rolling samples: every model a turn tried leaves one, blamed on the model that
   failed (partway through a reply too), with how fast its provider started. Timeouts, 5xx,
   rate limits, dropped connections, empty replies and first-reply caps count; a request the
-  provider refused (4xx) does not, nor does any STEM reply's try on the cheapest hosts,
+  provider refused (4xx) does not, nor a reply a content filter withheld (its error, or an
+  empty stream the provider ended at the filter, which is still billed), nor any STEM reply's
+  try on the cheapest hosts,
   failed (before its text or after) or answered: it says nothing of the hosts chat uses, and a
   failure there rests those hosts instead when they are at fault; a model whose breaker is
   open or half-open always answers on its usual hosts (docs/PRODUCTION.md, "Which host

@@ -14,6 +14,7 @@ from app.gateways.provider_call import ModelUnavailableError as ModelUnavailable
 from app.gateways.stream_signals import (
     ANY_HOST_CAUSES,
     CONTENT_FILTER,
+    FILTER_ENDED,
     REQUEST_FAULT,
     THOUGHT_OUT,
     FirstReplyWatch,
@@ -351,7 +352,7 @@ async def _attempt_failed(
     attempt.end(failed=True, cause=exc.cause)
     if attempt.stem_hosts:
         await hosts.failed(attempt.alias, exc.cause)
-    if exc.cause == CONTENT_FILTER:
+    if exc.cause in (CONTENT_FILTER, FILTER_ENDED):
         _note_filtered(attempt.alias, started=started, has_next=has_next)
 
 
@@ -381,7 +382,9 @@ _FILTER_FINISH_REASON = "content_filter"
 # A retry gives a reply that never got going a second chance, not a second full reply.
 # Thinking that ran out was already tried again without (``ThinkingPlan.drop``).
 # A content filter reads the same request the same way.
-_NO_RETRY_CAUSES = frozenset({REQUEST_FAULT, "rate_limit", THOUGHT_OUT, CONTENT_FILTER})
+_NO_RETRY_CAUSES = frozenset(
+    {REQUEST_FAULT, "rate_limit", THOUGHT_OUT, CONTENT_FILTER, FILTER_ENDED}
+)
 
 
 def _try_again(
@@ -426,7 +429,8 @@ def _answered_nothing(
     """No text came. When the attempt thought and the provider ended it at the length limit,
     its thinking used the reply's tokens: the next attempt goes without (``THOUGHT_OUT``).
     When the provider ended it at its content filter, the filter withheld it, as a filter's
-    error does (``CONTENT_FILTER``): any host would, so no STEM pool rests over it."""
+    error does, but after running the prompt (``FILTER_ENDED``): any host would, so no STEM
+    pool rests over it, and it is billed, unlike a filter's refusal."""
     filtered = attempt.finish_reason == _FILTER_FINISH_REASON
     thought_out = think.budget > 0 and attempt.finish_reason in _LENGTH_FINISH_REASONS
     logger.warning(
@@ -435,7 +439,7 @@ def _answered_nothing(
         " (content filter)" if filtered else " (thinking used its tokens)" if thought_out else "",
         f"; retrying with fallback {fallback}" if fallback else "",
     )
-    cause = CONTENT_FILTER if filtered else THOUGHT_OUT if thought_out else "empty"
+    cause = FILTER_ENDED if filtered else THOUGHT_OUT if thought_out else "empty"
     return ModelUnavailableError.for_alias(alias, cause=cause)
 
 

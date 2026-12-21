@@ -115,8 +115,9 @@ cap, a timeout, a 429, a 5xx at once; a refused request (a 4xx, the price filter
 endpoints found" among them) only once the model's usual hosts then answer it, since a request
 any host refuses (too large, a schema) is no fault of the pool. A content filter (its error,
 or an empty stream it ended) and thinking that ran out rest nothing and ask no usual hosts:
-any host would repeat them (`stream_signals.ANY_HOST_CAUSES`). A rest is read model by model,
-a backup too (`stream_health.StemHostsGate`, Redis key `stem_hosts:resting:<alias>`; Redis
+any host would repeat them (`stream_signals.ANY_HOST_CAUSES`); the empty stream is still
+billed, as the provider ran its prompt (`FILTER_ENDED`). A rest is read model by model, a
+backup too, at each of the reply's calls until one is seen (`stream_health.StemHostsGate`, Redis key `stem_hosts:resting:<alias>`; Redis
 down asks the cheap hosts as before). A model whose breaker is open or half-open, the user's
 named model, a last slot's and a Try again's included, answers on its usual hosts, so its
 sample can close or reopen the breaker. Probe it too after a catalog change: the

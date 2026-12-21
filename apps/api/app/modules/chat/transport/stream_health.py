@@ -1,6 +1,7 @@
-"""What one turn's model stream tells model health: a sample for each model it tried
-(recorded once the reply ends, over every model call it made), and the probe it claims
-before it tries a recovering model."""
+"""What one turn's model stream tells model health: a sample for each model it tried on its
+usual hosts (recorded once the reply ends, over every model call it made; a STEM reply's try
+on the cheapest hosts leaves none), the probe it claims before it tries a recovering model,
+and the gate over those cheapest hosts (``StemHostsGate``), with their rest after a fault."""
 
 from __future__ import annotations
 
@@ -141,29 +142,37 @@ class StemHostsGate:
     tool round or a repair, goes to the usual hosts at once), nor while they rest after failing another turn
     (``STEM_HOSTS_REST_SECONDS``). Each model is asked about on its own. Redis down asks them,
     as before. ``rest`` starts a model's rest the moment the gateway finds its cheapest hosts
-    at fault (``litellm_gateway._StemHosts``), not when the reply ends."""
+    at fault (``litellm_gateway._StemHosts``), not when the reply ends. Only a rest, or Redis
+    failing to say, is kept for the reply: one another turn starts while this reply runs a
+    tool reaches its next call, and a Redis that hangs costs its timeout once a model."""
 
     redis: Redis
     health: ReplyHealth
     recovering: frozenset[str] = frozenset()
-    _resting: dict[str, bool] = field(default_factory=dict)
+    _resting: set[str] = field(default_factory=set)
+    _unread: set[str] = field(default_factory=set)
 
     async def __call__(self, alias: str) -> bool:
         if alias in self.recovering:
             return False
         if any(a.alias == alias and a.stem_hosts_failed for a in self.health.attempts):
             return False
-        if alias not in self._resting:
-            try:
-                key = _STEM_HOSTS_RESTING.format(alias=alias)
-                self._resting[alias] = bool(await self.redis.exists(key))
-            except REDIS_FAILURES:
-                logger.debug("STEM hosts rest not read", exc_info=True)
-                self._resting[alias] = False
-        return not self._resting[alias]
+        if alias in self._resting:
+            return False
+        if alias in self._unread:
+            return True
+        try:
+            resting = bool(await self.redis.exists(_STEM_HOSTS_RESTING.format(alias=alias)))
+        except REDIS_FAILURES:
+            logger.debug("STEM hosts rest not read", exc_info=True)
+            self._unread.add(alias)
+            return True
+        if resting:
+            self._resting.add(alias)
+        return not resting
 
     async def rest(self, alias: str) -> None:
-        self._resting[alias] = True
+        self._resting.add(alias)
         try:
             key = _STEM_HOSTS_RESTING.format(alias=alias)
             await self.redis.set(key, "1", ex=STEM_HOSTS_REST_SECONDS)
