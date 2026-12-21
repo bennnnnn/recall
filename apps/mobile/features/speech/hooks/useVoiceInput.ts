@@ -38,13 +38,6 @@ type Options = {
 };
 
 /**
- * The composer mic. It records from the tap (owner, 2026-12-05: no "Starting…", and nothing
- * said while a call connects is lost). Where the app has WebRTC (a dev build) a live call
- * opens beside the recording and takes the mic once it is up (`useLiveTake`), and the
- * recording's words go before the call's; elsewhere, when that call cannot be made, or when
- * the stop comes before it is up, the recording is the take and is uploaded at the stop.
- */
-/**
  * Leaving the app ends a take as its time limit does: what was said is kept. On Android a
  * background app's mic hears silence until the limit, and that silence was transcribed and
  * counted. Only a take that records: the mic's permission prompt sends the app to the
@@ -60,6 +53,13 @@ function useFinishOnBackground(recording: boolean, finish: RefObject<() => Promi
   }, [recordingRef, finish]);
 }
 
+/**
+ * The composer mic. It records from the tap (owner, 2026-12-05: no "Starting…", and nothing
+ * said while a call connects is lost). Where the app has WebRTC (a dev build) a live call
+ * opens beside the recording and takes the mic once it is up (`useLiveTake`), and the
+ * recording's words go before the call's; elsewhere, when that call cannot be made, or when
+ * the stop comes before it is up, the recording is the take and is uploaded at the stop.
+ */
 export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Options) {
   const feedback = useActionFeedbackOptional();
   const [tap] = useState(createTapRecorder);
