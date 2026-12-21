@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLatestAttempt } from "@/hooks/useLatestAttempt";
 import type { FlashListRef } from "@shopify/flash-list";
 import type { useRouter } from "expo-router";
 
@@ -149,11 +150,12 @@ export function useChatRouteLoader({
     [advance, leaveOpenChat, resetPaging, clearView, routeChatId, router],
   );
 
-  const silentRefetchChat = useSilentRefetchChat({ token, viewRef, activeChatRef, messagesRef, setChatId, editThread,
+  const beginMetadataRead = useLatestAttempt();
+  const silentRefetchChat = useSilentRefetchChat({ beginMetadataRead, token, viewRef, activeChatRef, messagesRef, setChatId, editThread,
     setHasMoreOlder, applyMetadata, notePageRead, turnBusy, hasMoreNewer });
   useForegroundRefetch({ token, chatId, routeChatId, streamingRef, chatLoadingRef, imageGeneratingRef,
     refetch: silentRefetchChat });
-  const initialWindowRef = useChatRouteOpen({ token, routeChatId, routeHighlightMessage, setHasMoreNewer: paging.setHasMoreNewer,
+  const initialWindowRef = useChatRouteOpen({ beginMetadataRead, token, routeChatId, routeHighlightMessage, setHasMoreNewer: paging.setHasMoreNewer,
     viewRef, draft, messagesRef, setChatId, setChatLoading, setHasMoreOlder,
     editThread, applyMetadata, resetMetadata, clearView, notePageRead, notePageUnmerged, clearPageSync, resetPaging,
     awaitTitle, startNewChat, showActionBanner, t });

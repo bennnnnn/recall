@@ -31,6 +31,7 @@ type RefetchOptions = {
   setChatId: Dispatch<SetStateAction<string | null>>;
   editThread: EditThread;
   setHasMoreOlder: Dispatch<SetStateAction<boolean>>;
+  beginMetadataRead: () => () => boolean;
   applyMetadata: (chat: Chat | undefined) => void;
   notePageRead: (chatId: string) => void;
   /** A reply streams or a picture is being made: its own end brings the page. */
@@ -66,10 +67,9 @@ async function bridgeHistory(previous: Message[], newest: Page, stale: () => boo
  */
 export function useSilentRefetchChat({
   token, viewRef, activeChatRef, messagesRef, setChatId, editThread, setHasMoreOlder, applyMetadata, notePageRead,
-  turnBusy, hasMoreNewer,
+  turnBusy, hasMoreNewer, beginMetadataRead,
 }: RefetchOptions): Refetch {
   const session = getSessionGeneration();
-  const metadataRead = useRef(0);
   const inFlight = useRef<{ id: string; version: number; rows: Message[]; stale: () => boolean } | null>(null);
   return useCallback(
     async (openChatId, cancelled, opts) => {
@@ -88,8 +88,8 @@ export function useSilentRefetchChat({
       inFlight.current = read;
       try {
         const revision = getChatMutationRevision(openChatId);
-        const rowVersion = ++metadataRead.current;
-        const currentRow = () => rowVersion === metadataRead.current && !cancelled() && !opts?.signal?.aborted &&
+        const latestMetadata = beginMetadataRead();
+        const currentRow = () => latestMetadata() && !cancelled() && !opts?.signal?.aborted &&
           ownerSession === getSessionGeneration() && viewRef.current.version === version && activeChatRef.current === openChatId;
         // Recovery of an early send must not wait for an unrelated title read.
         const row = getFetchedChat(openChatId);
@@ -120,7 +120,7 @@ export function useSilentRefetchChat({
     },
     [
       token, session, viewRef, activeChatRef, messagesRef, setChatId, editThread, setHasMoreOlder, applyMetadata,
-      notePageRead, turnBusy, hasMoreNewer,
+      notePageRead, turnBusy, hasMoreNewer, beginMetadataRead,
     ],
   );
 }

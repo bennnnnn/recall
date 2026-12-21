@@ -45,6 +45,7 @@ type Options = {
   setChatLoading: Dispatch<SetStateAction<boolean>>;
   setHasMoreOlder: Dispatch<SetStateAction<boolean>>;
   editThread: EditThread;
+  beginMetadataRead: () => () => boolean;
   applyMetadata: (chat: Chat | undefined) => void;
   resetMetadata: () => void;
   /** No chat on screen: the thread, its title and flags, as New chat leaves them. */
@@ -199,12 +200,13 @@ async function readOpenedChat(
 ): Promise<void> {
   const { options, chatId, token, isCurrent, signal } = open;
   const revision = getChatMutationRevision(chatId);
+  const latestMetadata = options.beginMetadataRead();
   const painted = new Set<string>();
   let shown = false;
   let chat = getFetchedChat(chatId);
   let hasMessages = false;
   const applyRow = () => {
-    if (!isCurrent() || !shown || chat?.id !== chatId) return;
+    if (!isCurrent() || !latestMetadata() || !shown || chat?.id !== chatId) return;
     const row = revision === getChatMutationRevision(chatId) ? chat : getCachedChat(chatId);
     options.applyMetadata(row);
     if (row && !row.title && hasMessages) options.awaitTitle(token, chatId);
@@ -227,7 +229,7 @@ async function readOpenedChat(
       chat = row;
       applyRow();
     }).catch((error) => {
-      if (!isCurrent()) return;
+      if (!isCurrent() || !latestMetadata()) return;
       if (isGone(error)) gone();
       else reportFailure("chat_load", error);
     });

@@ -35,6 +35,7 @@ let mockRevision = 0;
 let mockChatChange: ((id: string, patch: Record<string, unknown> | null) => void) | undefined;
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/features/chat/drawer/drawer", () => ({
+  registerChatHighlightClearer: () => () => {},
   isDrawerOpenGlobal: () => false,
   getChatMutationRevision: () => mockRevision,
   subscribeChatChanges: (fn: typeof mockChatChange) => { mockChatChange = fn; return () => { mockChatChange = undefined; }; },
@@ -75,9 +76,7 @@ jest.mock("@/features/chat/model/messageCache", () => {
   };
 });
 
-jest.mock("@/features/chat/hooks/useChatHighlightScroll", () => ({
-  useChatHighlightScroll: () => ({ highlightedMessageId: null }),
-}));
+const probeRouter = { setParams: jest.fn() };
 const mockComposer = { stashFailedDraftForThread: jest.fn() };
 jest.mock("@/features/chat/context/ComposerDraftContext", () => ({ useComposerDraftApiOptional: () => mockComposer }));
 
@@ -349,7 +348,7 @@ function useRouteProbe(routeId: string, token: string, streaming: boolean, highl
   const result = useChatRouteLoader({
     view: chatView,
     token, routeChatId: routeId, routeHighlightMessage: highlight,
-    router: { setParams: jest.fn() } as never,
+    router: probeRouter as never,
     draft: routeDraft as never,
     chatId, setChatId: updateChatId, messages, editThread: updateMessages,
     streaming, stopGeneration: jest.fn(), listRef: { current: null }, metadata, title,
@@ -472,8 +471,11 @@ describe("chat history navigation races", () => {
 
   it("falls back to the newest page for a replaced Library anchor", async () => {
     const error = new ApiRequestError(422, JSON.stringify({ detail: { code: "invalid_cursor" } }));
-    (api.listMessages as jest.Mock).mockRejectedValueOnce(error);
+    (api.listMessages as jest.Mock).mockRejectedValueOnce(error)
+      .mockResolvedValueOnce({ messages: [current], has_more: true });
     await render(<RouteProbe routeId="chat-a" highlight={uuid(60)} />);
+    expect(probeRouter.setParams).toHaveBeenCalledWith({ highlightMessage: undefined });
+    expect(routeState.highlightedMessageId).toBeNull();
     expect(api.listMessages).toHaveBeenCalledTimes(2);
     expect(api.listMessages).toHaveBeenLastCalledWith("token", "chat-a", { limit: 40, signal: expect.any(AbortSignal) });
     expect(visibleMessages).toEqual([current]);
@@ -701,6 +703,28 @@ function ListProbe({ routeId }: { routeId: string }) {
 }
 
 describe("opening a chat", () => {
+  it("keeps the newer foreground title when opening metadata lands last", async () => {
+    (getCachedChat as jest.Mock).mockReturnValue(undefined);
+    const old = deferred<unknown>();
+    (api.getChat as jest.Mock).mockReturnValueOnce(old.promise).mockResolvedValueOnce({ id: "chat-a", title: "New" });
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        for (const listener of appStateHandlers) listener("background");
+        await jest.advanceTimersByTimeAsync(60_000);
+        for (const listener of appStateHandlers) listener("active");
+        await jest.advanceTimersByTimeAsync(30_000);
+      });
+      expect(routeState.chatTitle).toBe("New");
+      await act(async () => old.resolve({ id: "chat-a", title: "Old" }));
+      expect(routeState.chatTitle).toBe("New");
+    } finally {
+      jest.useRealTimers();
+      await view.unmount();
+    }
+  });
+
   it("fills the missing middle before joining a disjoint foreground page", async () => {
     const rows = Array.from({ length: 200 }, (_, i) => message(uuid(i + 1), String(i)));
     const view = await render(<RouteProbe routeId="chat-a" />);
