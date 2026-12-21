@@ -439,6 +439,50 @@ describe.each(CASES)("%s in the chat thread", (_name, { element, data, drawError
   });
 });
 
+// Review of #3169: showing a diagram's source lets its WebView go, and showing the diagram again
+// asks for a place and a ticket again.
+it("lets a Mermaid diagram's WebView go while its source shows, and loads it again", async () => {
+  resetInlineWebViewsForTest();
+  resetWebViewMountQueueForTest();
+  const moves = createListenerSet();
+  const viewport = { subscribe: moves.subscribe, seen: () => null, active: true };
+  jest
+    .spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow")
+    .mockImplementation((...args: unknown[]) =>
+      (args[0] as (x: number, y: number, width: number, height: number) => void)(0, 100, 300, 200),
+    );
+  const others = ["other-1", "other-2", "other-3"];
+  const view = await render(
+    <RichViewportContext.Provider value={viewport}>
+      <MermaidBlock content="graph TD; A-->B" />
+    </RichViewportContext.Provider>,
+  );
+  await view.findByTestId("preview-webview");
+  await act(async () => fireEvent.press(view.getByLabelText("rich.source")));
+  expect(view.queryByTestId("preview-webview")).toBeNull();
+  // Its place is free: three others near the screen, then away, all keep theirs.
+  for (const id of others) setInlineWebViewNear(id, true);
+  for (const id of others) setInlineWebViewNear(id, false);
+  expect(others.map(isInlineWebViewResident)).toEqual([true, true, true]);
+
+  await act(async () => fireEvent.press(view.getByLabelText("rich.diagram")));
+  await view.findByTestId("preview-webview");
+});
+
+// Review of #3169: a drawing that failed takes a place and a ticket again for a new SMILES.
+it("draws again after a molecule failed to draw, for a new SMILES", async () => {
+  resetInlineWebViewsForTest();
+  resetWebViewMountQueueForTest();
+  const view = await render(<Chemistry2DView smiles="C1CC" fence="chemistry" />);
+  await view.findByTestId("preview-webview");
+  await post({ kind: "chemistry-error", code: "render" });
+  await view.findByText("rich.chemistry_invalid");
+  expect(view.queryByTestId("preview-webview")).toBeNull();
+
+  await view.rerender(<Chemistry2DView smiles="CCO" fence="chemistry" />);
+  await view.findByTestId("preview-webview");
+});
+
 /** The height set on the nearest sized view above `node`: the card's frame around a WebView. */
 function heightAbove(node: { props: { style?: unknown }; parent: unknown } | null): number | undefined {
   for (let at = node?.parent as typeof node; at; at = at.parent as typeof node) {
