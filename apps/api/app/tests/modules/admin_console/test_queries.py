@@ -146,6 +146,12 @@ async def test_an_account_is_found_by_id_or_by_email_in_any_case(
         "bini@x.com…",
         "（bini@x.com）",
         "bini@x.com！",
+        # Review of #3169: the Hindi and Ethiopic full stops, and a low opening quote.
+        "bini@x.com।",
+        "bini@x.com።",
+        "„bini@x.com“",
+        "‚bini@x.com‘",
+        "„bini@x.com“.",
     ],
 )
 def test_a_pasted_address_is_read_as_a_mail_client_copies_it(pasted: str) -> None:

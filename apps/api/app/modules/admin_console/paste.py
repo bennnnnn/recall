@@ -28,18 +28,25 @@ def trimmed(text: str) -> str:
 
 
 # What a mail client or a sentence wraps an address in when it is copied: quotes (straight,
-# curly, double and single guillemets, corner brackets), brackets (full-width ones too) and a
-# space (a non-breaking or an ideographic one).
+# curly, low ones, double and single guillemets, corner brackets), brackets (full-width ones
+# too) and a space (a non-breaking or an ideographic one).
 _ADDRESS_WRAP = (
-    "\"'\u201c\u201d\u2018\u2019<>() \t\r\n\u00a0"
+    "\"'\u201c\u201d\u201e\u2018\u2019\u201a<>() \t\r\n\u00a0"
     "\u00ab\u00bb\u2039\u203a\u300c\u300d\u300e\u300f\u3008\u3009\uff08\uff09\u3000"
 )
-# What a sentence ends on after an address copied from it, in any of the app's languages and
-# others: an ellipsis, and the ideographic and full-width stops, commas and marks.
-_SENTENCE_END = ".,;:!?\u2026\u3002\u3001\uff0c\uff1b\uff1a\uff01\uff1f\uff0e"
+
+
+def _after_address(char: str) -> bool:
+    """What follows an address copied from a sentence: any space, punctuation or symbol (a
+    closing quote, a full stop in any script: ``.`` ``。`` ``।`` ``።``, an ellipsis), but a domain
+    literal's ``]``, which ends the address itself."""
+    return char.isspace() or (unicodedata.category(char)[0] in "PS" and char != "]")
 
 
 def address_trimmed(text: str) -> str:
-    """``text`` without a mail client's wrapping at either end, nor a sentence's punctuation
+    """``text`` without a mail client's wrapping before it, nor what wraps or ends a sentence
     after it; never a mark an address may start with, nor a domain literal's ``]``."""
-    return text.lstrip(_ADDRESS_WRAP).rstrip(_ADDRESS_WRAP + _SENTENCE_END)
+    start, end = len(text) - len(text.lstrip(_ADDRESS_WRAP)), len(text)
+    while end > start and _after_address(text[end - 1]):
+        end -= 1
+    return text[start:end]

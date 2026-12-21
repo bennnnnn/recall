@@ -34,11 +34,13 @@ import {
 } from "@/features/chat/drawer/drawer";
 import {
   drawerChatFetchMode,
+  drawerPageTrim,
   emptyChatList,
   insertChatIntoGroups,
   shouldWarmClosedDrawerChatList,
 } from "@/features/chat/drawer/drawerChatList";
 import { useDrawerPaging } from "@/features/chat/drawer/useDrawerPaging";
+import type { DrawerListView } from "@/features/chat/drawer/drawerListItems";
 import { Chat, ChatList } from "@/lib/api";
 import { onAppEvent } from "@/lib/appEvents";
 import { getSessionGeneration } from "@/lib/auth/session";
@@ -73,6 +75,13 @@ function useMountedRef(): RefObject<boolean> {
   return mounted;
 }
 
+/** Where the drawer's list is scrolled to: a re-read's cut, decided as it lands, spares it. */
+function useListView() {
+  const viewRef = useRef<DrawerListView>({ lastDated: null, atEnd: false });
+  const noteListView = useCallback((view: DrawerListView) => { viewRef.current = view; }, []);
+  return { viewRef, noteListView };
+}
+
 /** The drawer's chats, kept per account: the hourly token rotation reads nothing (NET-11). */
 export function useDrawerChatList({ isDrawerOpen }: Params) {
   const { account, getToken } = useAccountSession();
@@ -93,16 +102,13 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     loadIdRef.current++;
   }, [session]);
   const current = useCallback(() => mountedRef.current && session === getSessionGeneration(), [session, mountedRef]);
-  useEffect(() => {
-    setLoading(false);
-    setRefreshing(false);
-    setError(false);
-  }, [session]);
+  useEffect(() => { setLoading(false); setRefreshing(false); setError(false); }, [session]);
   const { paging: olderPaging, readPage: readOlderPage, settleAfterFreshList: settleOlder } =
     useDrawerPaging({ session, current });
   const { paging: archivedPaging, readPage: readArchivedPage, settleAfterFreshList: settleArchived } =
     useDrawerPaging({ session, current });
   const openRef = useLatestRef(isDrawerOpen);
+  const { viewRef, noteListView } = useListView();
   const allChats = useMemo(() => activeChatsFromGroups(groups), [groups]);
 
   const applyChatList = useCallback((data: ChatList | ResourceUpdate<ChatList>, fetched = true) => {
@@ -127,7 +133,7 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     const loadId = ++loadIdRef.current;
     if (!background) setLoading(true);
     setError(false);
-    const result = await fetchChatList(token, { force, report: quiet ? undefined : reportFailure, trimPages: !openRef.current });
+    const result = await fetchChatList(token, { force, report: quiet ? undefined : reportFailure, trimPages: () => drawerPageTrim(openRef.current, viewRef.current) });
     if (!current() || loadId !== loadIdRef.current) return;
     // A failed read hands back the list already shown (one restored from disk, say): not loaded yet.
     if (result.data) applyChatList(getCachedChatList() ?? result.data, !result.error);
@@ -136,7 +142,7 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     // The latest read ends the spinner, a background one too: it can overtake the drawer's own
     // (the read after Settings dropped the list), which then returns above and leaves it on.
     setLoading(false);
-  }, [account, getToken, current, hydrateFromCache, applyChatList, reportFailure, settleOlder, settleArchived, openRef]);
+  }, [account, getToken, current, hydrateFromCache, applyChatList, reportFailure, settleOlder, settleArchived, openRef, viewRef]);
 
   /** Reads one page through `fetchPage` and shows the list it grew to. */
   const pageReader = useCallback(
@@ -204,7 +210,7 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
   useEffect(() => subscribeChatTitleGenerating(() => setTitlePendingTick((n) => n + 1)), []);
 
   return {
-    loading, error, refreshing, groups, allChats, load, handleRefresh,
+    loading, error, refreshing, groups, allChats, load, handleRefresh, noteListView,
     hasOlderChats: Boolean(groups.next_cursor), loadOlderChats, olderPaging,
     hasMoreArchived: Boolean(groups.archived_next_cursor), loadMoreArchivedChats, archivedPaging,
     patchChatInGroups, insertChatInGroups,

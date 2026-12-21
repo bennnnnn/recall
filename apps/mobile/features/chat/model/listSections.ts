@@ -152,6 +152,12 @@ function datedCutAt(groups: ChatList, count: number): ChatList {
   return cut ? next : groups;
 }
 
+/**
+ * How a re-read may cut the pages read below its first: through `keepThrough`, the last dated
+ * chat the drawer's list shows (null: none), never above it.
+ */
+export type PageTrim = { keepThrough: string | null };
+
 /** The dated chats a session holds in memory before a re-read drops the oldest pages read. */
 export const LOADED_DATED_CHATS_MAX = 1000;
 
@@ -159,16 +165,19 @@ export const LOADED_DATED_CHATS_MAX = 1000;
  * The list past ``max`` dated chats, cut where a page of older chats read this session began
  * (``pageStarts``: a page's first chat, and the cursor that read it), at the last such start
  * within ``max``: that cursor becomes the list's, so scrolling down reads those chats again.
- * The same list when it is within ``max``, or no page it read starts within it.
+ * Never at or above ``keepThrough`` (the last dated chat on screen): the cut moves no row the
+ * user is reading. The same list when it is within ``max``, or no page it read starts there.
  */
 export function capLoadedPages(
   groups: ChatList,
   pageStarts: ReadonlyMap<string, string>,
   max = LOADED_DATED_CHATS_MAX,
+  keepThrough: string | null = null,
 ): ChatList {
   const rows = CHAT_DATE_SECTIONS.flatMap((key) => groups[key]);
   if (rows.length <= max) return groups;
-  for (let at = max; at > 0; at -= 1) {
+  const floor = keepThrough ? rows.findIndex((chat) => chat.id === keepThrough) + 1 : 1;
+  for (let at = max; at >= Math.max(floor, 1); at -= 1) {
     const cursor = pageStarts.get(rows[at].id);
     if (cursor) return { ...datedCutAt(groups, at), next_cursor: cursor };
   }
