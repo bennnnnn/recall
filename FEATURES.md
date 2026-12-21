@@ -387,7 +387,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   last audio is committed, and once the whole take's words land, about half a second later,
   the draft (typed text first, then the words) is sent, once; Send shows busy meanwhile. A take
   that heard nothing sends nothing, a failed transcription or a refused send says why and sends
-  nothing, and a take whose start was lost lands in the draft to be checked. The time limit or
+  nothing, and a take with words missing (its start lost, a stretch failed, or the stop's last
+  words never came) lands in the draft to be checked, saying so. The time limit or
   a dropped call ends a take without sending: its words land in the draft (after the draft,
   never over typed text). A cancelled take, a chat left mid-take or a failed send restored
   never finds half-heard words in a draft. The server mints the session and

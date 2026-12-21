@@ -269,7 +269,10 @@ export async function startLiveDictation(options: {
     for (const track of audioTracks) track.enabled = false;
     await commitAndWait(call, peer);
     hangUp();
-    return { text: transcriptText(call.transcript), complete: transcriptComplete(call.transcript) };
+    // Complete only once the server answered the stop: a stretch still being spoken when it
+    // stopped has no item yet, so the items alone cannot say nothing is missing.
+    const complete = call.commitSeen && transcriptComplete(call.transcript);
+    return { text: transcriptText(call.transcript), complete };
   };
   return {
     callId: session.call_id,

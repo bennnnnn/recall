@@ -29,7 +29,8 @@ type Options = {
   token: string | null;
   /**
    * The take's whole text, once: at the stop, or as a dropped live call ends the take.
-   * `landing.cut`: its start was lost (said so already), so it must not go out unread.
+   * `landing.cut`: words may be missing (its start was lost, a stretch failed or its final
+   * text never came; said so already), so it must not go out unread.
    */
   onTranscript: (text: string, landing?: TakeLanding) => void;
   t: (key: string) => string;
