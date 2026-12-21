@@ -95,9 +95,16 @@ def main() -> None:
     parser.add_argument("number", type=int)
     parser.add_argument("--repo", default="bennnnnn/recall")
     parser.add_argument("--request", action="store_true")
+    parser.add_argument(
+        "--request-only",
+        action="store_true",
+        help="Only check whether a review was requested",
+    )
     args = parser.parse_args()
     status = check(args.repo, args.number, args.request)
     print(f"#{args.number} Codex review is {status}.")
+    if args.request_only and status in ("requested", "running", "findings"):
+        return
     if status != "reviewed":
         raise SystemExit(1)
 
