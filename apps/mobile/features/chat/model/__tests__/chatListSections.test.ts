@@ -2,10 +2,16 @@ import {
   activeChatsFromGroups,
   appendArchivedChats,
   appendOlderChats,
+  capLoadedPages,
   drawerSectionTitleKey,
   emptyChatList,
+  FIRST_PAGE_ARCHIVED_CHATS,
+  FIRST_PAGE_DATED_CHATS,
+  firstPageOf,
   keepLoadedPages,
+  LOADED_DATED_CHATS_MAX,
   removeChatFromGroups,
+  sameChatRows,
 } from "@/features/chat/model/listSections";
 
 describe("chatListSections", () => {
@@ -113,5 +119,92 @@ describe("keepLoadedPages", () => {
     expect(keepLoadedPages(shown, pushed)).toEqual(pushed);
     const whole = { ...emptyChatList(), today: [row("new")], older: [row("b")], next_cursor: null };
     expect(keepLoadedPages(shown, whole)).toEqual(whole);
+  });
+});
+
+describe("the list's bounds", () => {
+  const chat = (id: string) => ({ id, title: id, model: "free-chat", pinned: false, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" });
+  const chats = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => chat(`${prefix}${i}`));
+
+  it("firstPageOf keeps the first page's dated and archived chats, in order across sections", () => {
+    const list = {
+      ...emptyChatList(),
+      pinned: chats("p", 3),
+      today: chats("t", 150),
+      older: chats("o", 100),
+      archived: chats("a", 60),
+      next_cursor: "after",
+      archived_next_cursor: "after-archived",
+    };
+    const stored = firstPageOf(list);
+    expect(stored.pinned).toBe(list.pinned);
+    expect(stored.today).toEqual(list.today);
+    expect(stored.older.map((c) => c.id)).toEqual(list.older.slice(0, FIRST_PAGE_DATED_CHATS - 150).map((c) => c.id));
+    expect(stored.archived).toHaveLength(FIRST_PAGE_ARCHIVED_CHATS);
+  });
+
+  it("firstPageOf gives the same list back when it is the first page, cursors kept", () => {
+    const list = { ...emptyChatList(), today: chats("t", 200), archived: chats("a", 50), next_cursor: "after" };
+    expect(firstPageOf(list)).toBe(list);
+    const archivedOnly = { ...emptyChatList(), archived: chats("a", 51), archived_next_cursor: "x" };
+    expect(firstPageOf(archivedOnly).archived).toHaveLength(50);
+  });
+
+  it("sameChatRows compares rows by object, section by section", () => {
+    const list = { ...emptyChatList(), today: chats("t", 2) };
+    expect(sameChatRows(list, { ...list, today: [...list.today] })).toBe(true);
+    expect(sameChatRows(list, { ...list, today: [list.today[0]!, { ...list.today[1]! }] })).toBe(false);
+    expect(sameChatRows(list, { ...list, today: list.today.slice(0, 1) })).toBe(false);
+    expect(sameChatRows(list, { ...list, today: [], yesterday: list.today })).toBe(false);
+    expect(sameChatRows(list, { ...list, archived: [chat("a")] })).toBe(false);
+  });
+
+  it("capLoadedPages cuts at the last page start within the bound and takes its cursor", () => {
+    const list = { ...emptyChatList(), today: chats("t", 5), older: chats("o", 10), next_cursor: "end" };
+    const starts = new Map([["o0", "at-o0"], ["o5", "at-o5"], ["o9", "at-o9"]]);
+    const capped = capLoadedPages(list, starts, 12);
+    expect(capped.today).toEqual(list.today);
+    expect(capped.older.map((c) => c.id)).toEqual(["o0", "o1", "o2", "o3", "o4"]);
+    expect(capped.next_cursor).toBe("at-o5");
+    expect(capLoadedPages(list, starts, 10).next_cursor).toBe("at-o5");
+    expect(capLoadedPages(list, starts, 9).next_cursor).toBe("at-o0");
+  });
+
+  // Review of #3168: the cut never takes a row the drawer's list shows.
+  it("capLoadedPages cuts only below the last dated chat on screen", () => {
+    const list = { ...emptyChatList(), today: chats("t", 5), older: chats("o", 10), next_cursor: "end" };
+    const starts = new Map([["o0", "at-o0"], ["o5", "at-o5"], ["o9", "at-o9"]]);
+    expect(capLoadedPages(list, starts, 12, "o2").next_cursor).toBe("at-o5");
+    expect(capLoadedPages(list, starts, 12, "o4").next_cursor).toBe("at-o5");
+    expect(capLoadedPages(list, starts, 12, "o5")).toBe(list);
+    expect(capLoadedPages(list, starts, 9, "t1").next_cursor).toBe("at-o0");
+    expect(capLoadedPages(list, starts, 9, "o0")).toBe(list);
+  });
+
+  // Review of #3170: the row on screen judged in the list the drawer showed, not the re-read's.
+  it("capLoadedPages keeps every page when the row on screen is gone or has moved up", () => {
+    const list = { ...emptyChatList(), today: chats("t", 5), older: chats("o", 10), next_cursor: "end" };
+    const starts = new Map([["o0", "at-o0"], ["o5", "at-o5"], ["o9", "at-o9"]]);
+    // Deleted or pinned since: the rows read above it are no longer found by it.
+    expect(capLoadedPages(list, starts, 12, "gone")).toBe(list);
+    // Written in on another device: the re-read brings it to the top; the rows the user read
+    // above it (o0 to o3) are now below it, and stay.
+    const o4 = list.older[4]!;
+    const bumped = { ...list, today: [o4, ...list.today], older: list.older.filter((c) => c !== o4) };
+    expect(capLoadedPages(bumped, starts, 12, "o4", list)).toBe(bumped);
+    // Moved down (new chats above it): cut below where it stands now.
+    const pushed = { ...list, today: [chat("n0"), ...list.today] };
+    const cut = capLoadedPages(pushed, starts, 12, "o4", list);
+    expect(cut.next_cursor).toBe("at-o5");
+    expect(cut.older.at(-1)?.id).toBe("o4");
+    expect(capLoadedPages(pushed, starts, 11, "o5", list)).toBe(pushed);
+  });
+
+  it("capLoadedPages leaves a list within the bound, or with no page start within it", () => {
+    const list = { ...emptyChatList(), today: chats("t", 5), older: chats("o", 10) };
+    expect(capLoadedPages(list, new Map([["o0", "c"]]), 15)).toBe(list);
+    expect(capLoadedPages(list, new Map([["o9", "c"]]), 8)).toBe(list);
+    expect(capLoadedPages(list, new Map([["t0", "c"]]), 8)).toBe(list);
+    expect(LOADED_DATED_CHATS_MAX).toBeGreaterThan(FIRST_PAGE_DATED_CHATS);
   });
 });

@@ -26,6 +26,7 @@ from app.models.orm import User
 from app.modules.chat import tool_loop
 from app.modules.chat.control_tokens import until_control_run
 from app.modules.chat.decision.turn_decision import drop_read, stop_query_read
+from app.modules.chat.decision.turn_lane import stem_reply
 from app.modules.chat.emoji_placement import reply_takes_no_emoji
 from app.modules.chat.name_use import name_to_spare
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user, with_note_in_user_line
@@ -37,7 +38,13 @@ from app.modules.chat.tool_loop.rounds import ToolRoundsOutcome
 from app.modules.chat.tool_verified import with_tool_verified
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.transport.stream_events import clear_task_cancellation
-from app.modules.chat.transport.stream_health import ReplyHealth, probe_gate
+from app.modules.chat.transport.stream_health import (
+    ProbeGate,
+    ReplyHealth,
+    StemHostsGate,
+    probe_gate,
+    stem_hosts_gate,
+)
 from app.modules.chat.transport.stream_status import (
     StreamReasoningFn,
     StreamStatusFn,
@@ -361,6 +368,20 @@ async def _announce_composing(
         await on_status("composing")
 
 
+def _reply_gates(
+    redis: Redis, settings: Settings, ctx: StreamContext, health: ReplyHealth
+) -> tuple[ProbeGate | None, StemHostsGate, bool]:
+    """What the reply's calls ask before they try a model: its probe (``probe_gate``),
+    whether its cheapest hosts may answer a STEM reply (``stem_hosts_gate``), and whether it
+    is one (``stem_reply``). A model whose breaker is not closed answers on its usual hosts,
+    the ones the breaker goes by. Whether it is STEM is read once, for every call of the
+    reply: the turn's read may settle between its rounds. The gate asks at each call, so a
+    rest another turn starts meanwhile moves the reply's next call to the usual hosts."""
+    may_try = probe_gate(redis, settings, ctx.probe_models)
+    recovering = ctx.half_open_models | ctx.cooling_models
+    return may_try, stem_hosts_gate(redis, health, recovering), stem_reply(ctx, settings)
+
+
 async def run_llm_token_stream(
     deps: ChatTurnDeps,
     redis: Redis,
@@ -377,7 +398,7 @@ async def run_llm_token_stream(
     """The model's reply. A call it makes to its tool runs, and one more call answers."""
     requested_model = ctx.model
     health = ReplyHealth()
-    may_try = probe_gate(redis, settings, ctx.probe_models)
+    may_try, stem_hosts, stem = _reply_gates(redis, settings, ctx, health)
     spare = name_to_spare(ctx.user, ctx.user_message_content or "", ctx.recent_messages or [])
     scaffold = ReplyFilter(accum, ctx.worked, spare_name=spare)
     accum.held_for_check = ctx.worked is not None
@@ -397,7 +418,7 @@ async def run_llm_token_stream(
                     settings,
                     ctx,
                     reply_round,
-                    _RoundHooks(health, may_try, on_reasoning, on_status),
+                    _RoundHooks(health, may_try, on_reasoning, on_status, stem_hosts, stem),
                     usage=usage,
                     should_cancel=should_cancel,
                     accum=accum,
@@ -527,6 +548,11 @@ class _RoundHooks:
     may_try: Callable[[str], Awaitable[bool]] | None
     on_reasoning: StreamReasoningFn | None
     on_status: StreamStatusFn | None
+    # Whether a STEM reply may still ask a model's cheapest hosts, and their rest once they
+    # fail (``stem_hosts_gate``).
+    stem_hosts: StemHostsGate
+    # A STEM reply (``stem_reply``), read once for all its calls.
+    stem: bool
 
 
 async def _stream_round(
@@ -562,6 +588,9 @@ async def _stream_round(
         tools=reply_round.tools or None,
         tool_calls=reply_round.calls,
         require_tool=reply_round.require,
+        stem=hooks.stem,
+        stem_hosts_open=hooks.stem_hosts,
+        stem_hosts_rest=hooks.stem_hosts.rest,
     )
     guarded = until_control_run(llm_stream, ctx.user_message_content or "")
     started = len(accum.parts)

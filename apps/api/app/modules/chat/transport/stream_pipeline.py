@@ -163,6 +163,7 @@ async def register_and_enqueue_finalize(
     )
     if outcome is not None:
         outcome.finalize_task = jobs_task
+        outcome.save_task = finalize_db_task
         outcome.finalize_db_task = finalize_db_task
 
 

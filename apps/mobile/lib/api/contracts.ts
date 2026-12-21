@@ -37,7 +37,8 @@ export type User = {
   /** Each push kind's own switch, under the master one: to-do reminders, and the engagement
    * pushes (an answer that finished after the phone left, a nudge back after a quiet spell). */
   push_reminders_enabled?: boolean;
-  push_engagement_enabled?: boolean;
+  push_answers_enabled?: boolean;
+  push_suggestions_enabled?: boolean;
   /**
    * The voice the user picked for Listen and live talk, one of `replyVoicesFor(locale)`
    * (features/speech/model/voices.ts); null when they never did (the language's first voice).
@@ -84,6 +85,7 @@ export type SearchSource = {
 
 /** A persisted message. The phone adds rendering and optimistic state in types.ts. */
 export type Message = {
+  client_message_id?: string | null;
   id: string;
   role: "user" | "assistant" | "system";
   content: string;

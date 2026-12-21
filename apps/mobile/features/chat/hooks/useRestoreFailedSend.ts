@@ -23,6 +23,7 @@ export type SendTurn = {
    * next one. Its words exist nowhere else, so refused they come back, and a newer draft keeps
    * them too, joined to it, never dropped (`joinWaitingWords`). */
   waited?: boolean;
+  offlineId?: string;
 };
 
 type Options = {
@@ -56,7 +57,7 @@ export function useRestoreFailedSend({
   setSendPhase,
   t,
 }: Options) {
-  const { setInput, inputRef, stashFailedDraftForThread, getThreadKey } = useComposerDraftApi();
+  const { release, setInput, inputRef, stashFailedDraftForThread, getThreadKey } = useComposerDraftApi();
   const feedback = useActionFeedbackOptional();
   return useCallback(
     (turn: SendTurn, optimisticId: string, attached: PendingAttachment | null) => {
@@ -89,6 +90,7 @@ export function useRestoreFailedSend({
         discardDraftAttachment(token, attached);
         feedback?.error(t("chat.restore_draft_blocked"));
       }
+      if (turn.offlineId) release(turn.offlineId, true);
       if (turn.isCurrentSend()) {
         setPendingOutboundId(null);
         sendInFlightRef.current = false;
@@ -96,7 +98,7 @@ export function useRestoreFailedSend({
       }
     },
     [
-      stashFailedDraftForThread, stashAttachmentForThread, editThread, newMessageCountRef, getThreadKey,
+      release, stashFailedDraftForThread, stashAttachmentForThread, editThread, newMessageCountRef, getThreadKey,
       pendingAttachmentRef, inputRef, setInput, setPendingAttachment, token, setPendingOutboundId,
       sendInFlightRef, setSendPhase, feedback, t,
     ],

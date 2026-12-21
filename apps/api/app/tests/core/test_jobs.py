@@ -553,6 +553,118 @@ async def test_the_last_attempt_goes_to_the_dlq(fake_redis):
 
 
 @pytest.mark.asyncio
+async def test_a_dead_letter_keeps_the_frame_that_failed(fake_redis):
+    """Review of #3148: the traceback kept the 8 outermost frames, so a failure deeper than
+    that named a caller; it keeps the innermost, where the job failed."""
+
+    def deep(depth: int) -> None:
+        if depth == 0:
+            raise RuntimeError("still down")
+        deep(depth - 1)
+
+    def innermost_frame_here() -> None:
+        deep(30)
+
+    async def handler(_settings, _payload):
+        innermost_frame_here()
+
+    jobs.register("deep-job", handler)
+    await worker._ensure_group(fake_redis)
+    fields = {"type": "deep-job", "payload": "{}", "attempt": str(delayed.MAX_ATTEMPTS)}
+    entry_id = await fake_redis.xadd(jobs.JOBS_STREAM, fields)
+    await fake_redis.xreadgroup(jobs.JOBS_GROUP, "w", {jobs.JOBS_STREAM: ">"}, count=1)
+    await worker._process_entries(fake_redis, Settings(), [(entry_id, fields)])
+    [(_id, letter)] = await fake_redis.xrange(jobs.JOBS_DLQ_STREAM)
+    error = letter["error"] if isinstance(letter["error"], str) else letter["error"].decode()
+    # The last frame shown is the one that raised, not a call 8 frames from the worker.
+    assert 'raise RuntimeError("still down")' in error.rsplit("File ", 1)[1]
+    assert "RuntimeError: still down" in error
+
+
+@pytest.mark.asyncio
+async def test_a_chained_failure_keeps_its_final_exception_past_the_cap(fake_redis):
+    """Review of #3148: a chained traceback (SQLAlchemy's around asyncpg's) runs past the
+    dead letter's 2000 characters, and the cut kept its head, dropping the final exception
+    and the frame that raised it. The letter keeps the opening line and the end."""
+    from app.modules.admin_console.dead_letters import error_summary
+
+    def deep(depth: int) -> None:
+        if depth == 0:
+            raise ConnectionResetError("the first failure, " + "x" * 1500)
+        deep(depth - 1)
+
+    def wraps_the_failure() -> None:
+        try:
+            deep(30)
+        except ConnectionResetError as exc:
+            raise LookupError("the final failure, " + "y" * 300) from exc
+
+    async def handler(_settings, _payload):
+        wraps_the_failure()
+
+    jobs.register("chained-job", handler)
+    await worker._ensure_group(fake_redis)
+    fields = {"type": "chained-job", "payload": "{}", "attempt": str(delayed.MAX_ATTEMPTS)}
+    entry_id = await fake_redis.xadd(jobs.JOBS_STREAM, fields)
+    await fake_redis.xreadgroup(jobs.JOBS_GROUP, "w", {jobs.JOBS_STREAM: ">"}, count=1)
+    await worker._process_entries(fake_redis, Settings(), [(entry_id, fields)])
+    [(_id, letter)] = await fake_redis.xrange(jobs.JOBS_DLQ_STREAM)
+    error = letter["error"] if isinstance(letter["error"], str) else letter["error"].decode()
+    assert len(error) <= 2000
+    assert error.startswith("Traceback (most recent call last):")
+    summary = error_summary(error)
+    assert summary.startswith("LookupError at app/tests/core/test_jobs.py:")
+    assert summary.endswith(" in wraps_the_failure")
+
+
+def test_a_long_error_with_no_frame_keeps_its_head_and_its_end():
+    """Review of #3148: an error over the cap with no frame (one the queue wrote, an
+    exception group's ``|`` lines) keeps its opening and its end, the cut marked between."""
+    from app.core.jobs import admin
+
+    error = "head " + "a" * 2400 + "b" * 2400 + " the end"
+
+    stored = admin._capped(error)
+
+    assert len(stored) <= 2000
+    assert stored.startswith("head " + "a" * 100)
+    assert admin.ERROR_ELIDED in stored
+    assert stored.endswith("b" * 1000 + " the end")
+
+
+@pytest.mark.asyncio
+async def test_a_long_final_message_is_cut_and_its_frame_and_name_kept(fake_redis):
+    """Review of #3148: a final message longer than the kept tail (a ValueError quoting 60
+    lines of its input) left no frame in the tail, so the summary named a caller's frame and
+    a word of the message as the exception. The message is cut, never the frames."""
+    from app.modules.admin_console.dead_letters import error_summary
+
+    def inner() -> None:
+        raise ValueError(
+            "bad input:\n" + "\n".join(f"quoted: line {n} " + "z" * 40 for n in range(60))
+        )
+
+    def outer() -> None:
+        inner()
+
+    async def handler(_settings, _payload):
+        outer()
+
+    jobs.register("long-message-job", handler)
+    await worker._ensure_group(fake_redis)
+    fields = {"type": "long-message-job", "payload": "{}", "attempt": str(delayed.MAX_ATTEMPTS)}
+    entry_id = await fake_redis.xadd(jobs.JOBS_STREAM, fields)
+    await fake_redis.xreadgroup(jobs.JOBS_GROUP, "w", {jobs.JOBS_STREAM: ">"}, count=1)
+    await worker._process_entries(fake_redis, Settings(), [(entry_id, fields)])
+    [(_id, letter)] = await fake_redis.xrange(jobs.JOBS_DLQ_STREAM)
+    error = letter["error"] if isinstance(letter["error"], str) else letter["error"].decode()
+    assert len(error) <= 2000
+    summary = error_summary(error)
+    assert summary.startswith("ValueError at app/tests/core/test_jobs.py:")
+    assert summary.endswith(" in inner")
+
+
+@pytest.mark.asyncio
 async def test_process_entries_runs_batch_concurrently():
     """A batch of slow jobs must overlap — not drain strictly sequentially."""
     redis = redis_mock()

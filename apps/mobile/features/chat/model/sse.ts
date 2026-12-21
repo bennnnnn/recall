@@ -11,10 +11,8 @@ import { STREAM_IDLE_TIMEOUT_MS } from "@/features/chat/model/wsConnect";
 
 export type ChatSsePayload = NonNullable<ReturnType<typeof parseChatWsPayload>>;
 
-/** Abort the previous SSE only when replacing a stream in the same chat.
- * New chat / leave must not abort: Stop is the only hard cancel. A named stream's Stop is
- * said to the server (`useSseStream`) and a stream that only closes finishes and saves; an
- * unnamed one stops when it closes, so a chat switch leaves the fetch running. */
+/** A superseded turn in the same chat can disconnect immediately. On
+ * navigation the hook waits for acceptance of a named stream first. */
 export function shouldAbortPriorSse(
   previousChatId: string | null,
   nextChatId: string | null,
@@ -85,7 +83,7 @@ async function streamChatSseRequest(
     await readSseBody(response, options, awaitNextChunk, turn);
   } catch (error) {
     // After `done` or `error` the stream only carries follow-up questions.
-    if (wentQuiet && turn.ended) return;
+    if (turn.ended) return;
     if (wentQuiet) throw new Error("Chat stream went quiet");
     throw error;
   } finally {
@@ -115,27 +113,32 @@ async function readSseBody(
   let buffer = "";
   const deliver = (events: ChatSsePayload[]) => {
     for (const event of events) {
+      if (options.signal?.aborted) return;
       if (event.type === "keepalive") continue;
+      if (turn.ended && !["title", "related_prompts", "answer_photo"].includes(event.type)) continue;
       if (TERMINAL_EVENT_TYPES.has(event.type)) turn.ended = true;
       options.onEvent(event);
     }
   };
 
   try {
-    while (true) {
+    while (!options.signal?.aborted) {
       awaitNextChunk();
       const { done, value } = await reader.read();
+      if (options.signal?.aborted) return;
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
       const parsed = parseSseChunk(buffer);
       buffer = parsed.rest;
       deliver(parsed.events);
+      if (options.signal?.aborted) return;
     }
 
     buffer += decoder.decode();
     if (buffer.trim()) {
       deliver(parseSseChunk(`${buffer}\n\n`).events);
     }
+    if (options.signal?.aborted) return;
     // EOF only closes the transport. Without done/error the turn may have
     // been cut off before persistence, and the UI must recover its busy state.
     if (!turn.ended) throw new Error("Chat stream ended before completion");

@@ -3,8 +3,8 @@
  * the figure style, the canvas as one image for a screen reader, the label
  * font, and the fallback line a malformed fence shows instead.
  */
-import { useMemo, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useMemo, type ReactNode, type RefObject } from "react";
+import { StyleSheet, Text, View, type HostInstance } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Canvas, type SkFont } from "@shopify/react-native-skia";
 
@@ -18,12 +18,7 @@ import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
 import { useReadingWidth } from "@/hooks/useReadingWidth";
-
-/**
- * The invisible markers exist for component tests, which cannot see inside a
- * Skia canvas. They are never shipped to a screen reader.
- */
-const RENDER_TEST_MARKERS = process.env.NODE_ENV === "test";
+import { RENDER_TEST_MARKERS } from "@/components/rich/simulation/markers";
 
 /**
  * Source Sans 3, the diagrams' face (the UI draws in the system face, which Skia
@@ -59,33 +54,31 @@ export function useDiagramTitle(spec: PhysicsDiagramSpec): string {
     : fallback;
 }
 
-export function DiagramFrame({
-  testID,
-  title,
-  description,
-  width,
-  height,
-  markers,
-  children,
-  footer,
-}: {
+type FrameProps = {
   testID: string;
   title: string;
   /** The fence's `alt`, or a description built from the diagram. */
   description: string;
   width: number;
   height: number;
-  /** Test-only ids for what the canvas drew; see `RENDER_TEST_MARKERS`. */
-  markers: string[];
   children: ReactNode;
   footer?: ReactNode;
-}) {
+  /** A moving figure's place on screen (`usePlayback`). */
+  placeRef?: RefObject<HostInstance | null>;
+};
+
+/**
+ * A figure's title, its canvas (one image to a screen reader) and what sits under it: the
+ * frame of every diagram and physics scene. `testMarkers` is drawn over the canvas only
+ * in render tests (`RENDER_TEST_MARKERS`).
+ */
+export function FigureFrame({
+  testID, title, description, width, height, children, footer, placeRef, testMarkers,
+}: FrameProps & { testMarkers: ReactNode }) {
   const theme = useTheme();
   const styles = useMemo(() => makeFigureFrameStyles(theme), [theme]);
-  // The face the diagram draws its labels in: once it is in, they are (`diagram-labels`).
-  const labelled = useDiagramFont() !== null;
   return (
-    <View style={styles.wrap}>
+    <View ref={placeRef} collapsable={false} style={styles.wrap}>
       <Text style={styles.title}>{title}</Text>
       <View
         accessible
@@ -96,22 +89,39 @@ export function DiagramFrame({
         <Canvas testID={testID} style={{ width, height }}>
           {children}
         </Canvas>
-        {RENDER_TEST_MARKERS ? (
-          <View
-            pointerEvents="none"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={StyleSheet.absoluteFill}
-          >
-            {markers.map((id, index) => (
-              <View key={`${id}-${index}`} testID={id} style={markerStyle} />
-            ))}
-            {labelled ? <View testID="diagram-labels" style={markerStyle} /> : null}
-          </View>
-        ) : null}
+        {RENDER_TEST_MARKERS ? testMarkers : null}
       </View>
       {footer}
     </View>
+  );
+}
+
+export function DiagramFrame({
+  markers,
+  ...frame
+}: FrameProps & {
+  /** Test-only ids for what the canvas drew; see `RENDER_TEST_MARKERS`. */
+  markers: string[];
+}) {
+  // The face the diagram draws its labels in: once it is in, they are (`diagram-labels`).
+  const labelled = useDiagramFont() !== null;
+  return (
+    <FigureFrame
+      {...frame}
+      testMarkers={
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={StyleSheet.absoluteFill}
+        >
+          {markers.map((id, index) => (
+            <View key={`${id}-${index}`} testID={id} style={markerStyle} />
+          ))}
+          {labelled ? <View testID="diagram-labels" style={markerStyle} /> : null}
+        </View>
+      }
+    />
   );
 }
 

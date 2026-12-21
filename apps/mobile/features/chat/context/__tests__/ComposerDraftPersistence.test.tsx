@@ -97,6 +97,24 @@ it("writes what is typed once typing settles, and at once when the app leaves th
   expect(mockWrites.at(-1)).toEqual(["user-1", { new: "Plan a weekend in Rome" }]);
 });
 
+it("retries a failed draft on background and skips subsequent unchanged saves", async () => {
+  const view = await render(<App />);
+  await settle();
+  const file = jest.requireMock("@/features/chat/model/composerDraftFile");
+  file.writeComposerDrafts.mockImplementationOnce(async (
+    _owner: string, _drafts: Map<string, string>, _outgoing: unknown[], onFailure?: () => void,
+  ) => onFailure?.());
+  await fireEvent.press(view.getByTestId("type"));
+  await act(async () => { jest.advanceTimersByTime(1_000); });
+  await settle();
+  expect(mockStored.has("user-1")).toBe(false);
+  for (const state of ["inactive", "background"]) {
+    await act(async () => { mockAppState.forEach((listener) => listener(state)); });
+    await settle();
+  }
+  expect(mockWrites).toEqual([["user-1", { new: "Plan a weekend in Rome" }]]);
+});
+
 it("drops a draft once it is sent, without waiting", async () => {
   mockStored.set("user-1", new Map([["new", "Plan a weekend"]]));
   const view = await render(<App />);
@@ -104,6 +122,26 @@ it("drops a draft once it is sent, without waiting", async () => {
   await fireEvent.press(view.getByTestId("send"));
   await settle();
   expect(mockStored.get("user-1")?.size).toBe(0);
+});
+
+it("keeps both the offline queue and newer typing when the file read lands late", async () => {
+  const file = jest.requireMock("@/features/chat/model/composerDraftFile");
+  let land!: () => void;
+  file.readComposerDrafts.mockImplementationOnce((_owner: string, restore: (item: unknown) => void) =>
+    new Promise((resolve) => {
+      land = () => {
+        restore({ id: "wait", key: "new", text: "Previous question" });
+        resolve(new Map([["new", "obsolete draft"]]));
+      };
+    }));
+  const view = await render(<App />);
+  await fireEvent.press(view.getByTestId("type"));
+  await act(async () => land());
+  const combined = "Previous question\n\nPlan a weekend in Rome";
+  expect(view.getByTestId("draft").props.children).toBe(combined);
+  await act(async () => { mockAppState.forEach((listener) => listener("background")); });
+  await settle();
+  expect(mockStored.get("user-1")?.get("new")).toBe(combined);
 });
 
 // The file is read just after launch: a draft typed and sent (emptied) before it landed came back.

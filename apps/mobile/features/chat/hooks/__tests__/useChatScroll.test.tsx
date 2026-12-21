@@ -3,6 +3,7 @@ import type { GestureResponderEvent, NativeScrollEvent, NativeSyntheticEvent } f
 
 import { useChatScroll } from "@/features/chat/hooks/useChatScroll";
 import { MOMENTUM_WAIT_MS } from "@/features/chat/hooks/useReaderDrag";
+import type { Message } from "@/lib/api";
 import { tap } from "@/lib/haptics";
 
 /** The keyboard never moves in these tests. */
@@ -36,7 +37,7 @@ function scrollEvent(offset: number, content: number, viewport = 600, velocity =
   } as NativeSyntheticEvent<NativeScrollEvent>;
 }
 
-type Props = { chatId: string | null; messagesLength: number; streamActive: boolean };
+type Props = { chatId: string | null; messagesLength: number; streamActive: boolean; lastMessage?: Message };
 
 async function mountScroll(fake: ReturnType<typeof fakeList>, initial: Props) {
   const hook = await renderHook((props: Props) => useChatScroll({ ...props, windowHeight: 800, keyboardSteps: NO_KEYBOARD_STEPS }), {
@@ -146,6 +147,299 @@ describe("useChatScroll pins to the bottom from layout", () => {
       result.current.listScroll.onLayoutCommit();
     });
     expect(fake.scroller.scrollToEnd).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of 2026-12-20: a drag up of up to ~280 pt (the arrow's band) left the reader "at
+  // the bottom", so the next growth of a streaming reply pulled them back down.
+  it.each([100, 200, 279])("lets go after the reader drags %p pt up, and shows the arrow", async (up) => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    await act(async () => {
+      result.current.handleScroll(scrollEvent(400, 1000)); // at the end
+      result.current.listScroll.onReaderDragBegin();
+    });
+    fake.state.offset = 400 - up;
+    await act(async () => {
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(400 - up, 1000));
+    });
+    fake.state.rows = 1100;
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).not.toHaveBeenCalled();
+    expect(result.current.showScrollToBottom).toBe(true);
+  });
+
+  // Review of #3153: growth under a finger that barely moved read as the reader scrolling up.
+  it("keeps following when the reply grew under a finger that barely moved", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+      result.current.handleScroll(scrollEvent(400, 1000));
+      result.current.listScroll.onReaderDragBegin();
+    });
+    fake.state.rows = 1100; // 100 pt streamed in while the finger held the list
+    fake.state.offset = 380;
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(380, 1100));
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    fake.state.rows = 1150;
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalledTimes(1);
+    expect(result.current.showScrollToBottom).toBe(false);
+  });
+
+  it("lets go after a flick up, once its momentum stops", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+      result.current.handleScroll(scrollEvent(400, 1000));
+      result.current.listScroll.onReaderDragBegin();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(350, 1000, 600, 2));
+      result.current.listScroll.onReaderScrollBegin(); // the flick's momentum
+    });
+    fake.state.offset = 200;
+    await act(async () => {
+      result.current.handleScrollEnd();
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    fake.state.rows = 1100;
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).not.toHaveBeenCalled();
+    expect(result.current.showScrollToBottom).toBe(true);
+  });
+
+  it("follows again when the arrow is tapped mid-flick", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+      result.current.handleScroll(scrollEvent(400, 1000));
+      result.current.listScroll.onReaderDragBegin();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(300, 1000, 600, 2));
+      result.current.listScroll.onReaderScrollBegin();
+      result.current.scrollToLatest();
+    });
+    fake.state.offset = 250; // the arrow's scroll ended short: the reply grew meanwhile
+    await act(async () => {
+      result.current.handleScrollEnd();
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    fake.state.rows = 1100;
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of #3153: asked with no event, FlashList gives its rows only, short of the header,
+  // padding and footer (the keyboard's lift). A reader 150 pt up measured as at the end.
+  it("measures a stop with no event against the whole content, not the rows", async () => {
+    const fake = fakeList(1000); // rows; the content adds 200 pt of header, padding and footer
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onContentSizeChange(390, 1200);
+      result.current.listScroll.onLayoutCommit();
+      result.current.handleScroll(scrollEvent(600, 1200)); // at the end
+      result.current.listScroll.onReaderDragBegin();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(500, 1200, 600, 2)); // a flick up
+    });
+    fake.state.offset = 450;
+    await act(async () => {
+      jest.runOnlyPendingTimers(); // no momentum end came: the stop is measured without an event
+    });
+    expect(result.current.showScrollToBottom).toBe(true);
+    fake.scroller.scrollToEnd.mockClear();
+    await act(async () => {
+      result.current.listScroll.onContentSizeChange(390, 1300);
+    });
+    expect(fake.scroller.scrollToEnd).not.toHaveBeenCalled();
+  });
+
+  it("pulls a short thread that grew under a still finger back to its end", async () => {
+    const fake = fakeList(500);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onContentSizeChange(390, 500);
+      result.current.listScroll.onLayoutCommit();
+      result.current.handleScroll(scrollEvent(0, 500));
+      result.current.listScroll.onReaderDragBegin();
+    });
+    fake.state.rows = 1100; // the reply grew 600 pt under the finger
+    fake.scroller.scrollToEnd.mockClear();
+    await act(async () => {
+      result.current.listScroll.onContentSizeChange(390, 1100);
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(0, 1100));
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalled();
+    expect(result.current.showScrollToBottom).toBe(false);
+  });
+
+  // Review of #3153: a grab mid-flick up keeps the flick's start, so the slow release that
+  // follows counts the whole way up, not just the last few points from the grab.
+  it("lets go after a flick up that a finger caught and then let go slowly", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+      result.current.handleScroll(scrollEvent(400, 1000)); // at the end
+      result.current.listScroll.onReaderDragBegin();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(380, 1000, 600, 2)); // flick up
+      result.current.listScroll.onReaderScrollBegin();
+      result.current.handleScroll(scrollEvent(350, 1000));
+      result.current.listScroll.onReaderDragBegin(); // caught at 350
+    });
+    fake.state.offset = 300;
+    fake.scroller.scrollToEnd.mockClear();
+    await act(async () => {
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(300, 1000)); // slow, 50 pt more
+    });
+    expect(fake.scroller.scrollToEnd).not.toHaveBeenCalled();
+    expect(result.current.showScrollToBottom).toBe(true);
+  });
+
+  // Review of #3153: a momentum's end settles with its own event, which holds the content the
+  // reply grew to before the list reported it.
+  it("settles a momentum's end by its own event, not the last reported content", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onContentSizeChange(390, 1000);
+      result.current.listScroll.onLayoutCommit();
+      result.current.handleScroll(scrollEvent(400, 1000));
+      result.current.listScroll.onReaderDragBegin();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(390, 1000, 600, 2));
+      result.current.listScroll.onReaderScrollBegin();
+    });
+    fake.state.offset = 380; // the flick moved 20 pt; the reply grew 300 pt under it
+    fake.scroller.scrollToEnd.mockClear();
+    await act(async () => {
+      result.current.handleScrollEnd(scrollEvent(380, 1300));
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalled(); // the pin held: back to the end
+    expect(result.current.showScrollToBottom).toBe(false);
+  });
+
+  it("counts an upward drag after a flick down was caught near the end", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+      result.current.handleScroll(scrollEvent(100, 1000)); // far up
+      result.current.listScroll.onReaderDragBegin();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(150, 1000, 600, -2)); // flick down
+      result.current.listScroll.onReaderScrollBegin();
+      result.current.handleScroll(scrollEvent(400, 1000)); // reached the end; caught there
+      result.current.listScroll.onReaderDragBegin();
+    });
+    fake.state.offset = 250;
+    await act(async () => {
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(250, 1000)); // 150 pt up, slow
+    });
+    expect(result.current.showScrollToBottom).toBe(true);
+  });
+
+  it("keeps following after a drag the reader ends within reach of the bottom", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    fake.state.offset = 360;
+    await act(async () => {
+      result.current.listScroll.onReaderDragBegin();
+      result.current.listScroll.onReaderScrollEndDrag(scrollEvent(360, 1000));
+    });
+    fake.state.rows = 1100;
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of 2026-12-20: on Android the app's own animated scroll (the arrow, a send, the
+  // keyboard) sends a momentum's begin and end too; that end is not where the reader stopped.
+  it("is not let go by an animated scroll's momentum (Android)", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    await act(async () => {
+      result.current.listScroll.onReaderScrollBegin();
+    });
+    fake.state.offset = 250;
+    await act(async () => {
+      result.current.handleScrollEnd();
+    });
+    fake.state.rows = 1100;
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalledTimes(1);
+    expect(result.current.showScrollToBottom).toBe(false);
+  });
+
+  it("is not let go by a programmatic scroll's end in the band (the arrow, the pin)", async () => {
+    const fake = fakeList(1000);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    fake.state.offset = 250;
+    await act(async () => {
+      result.current.handleScrollEnd();
+    });
+    fake.state.rows = 1100;
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of 2026-12-20: a short thread that grew past the screen under the reader's finger
+  // was scrolled to its end mid-drag (the overflow pin skipped the drag guard).
+  it("does not pin a thread that outgrew the screen while the reader drags it", async () => {
+    const fake = fakeList(590);
+    const { result } = await mountScroll(fake, props);
+    await act(async () => {
+      result.current.listScroll.onLayoutCommit();
+      result.current.listScroll.onContentSizeChange(390, 590);
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    await act(async () => {
+      result.current.listScroll.onReaderScrollBegin();
+    });
+    fake.state.rows = 615;
+    await act(async () => {
+      result.current.listScroll.onContentSizeChange(390, 615);
+    });
+    expect(fake.scroller.scrollToEnd).not.toHaveBeenCalled();
+
+    fake.state.offset = 15;
+    await act(async () => {
+      result.current.handleScrollEnd();
+    });
+    fake.state.rows = 640;
+    await act(async () => {
+      result.current.listScroll.onContentSizeChange(390, 640);
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalled();
   });
 
   it("stays put once the reader scrolled away from the bottom", async () => {
@@ -281,19 +575,45 @@ describe("useChatScroll leaves what the reader tapped in place", () => {
     expect(fake.scroller.scrollToEnd).toHaveBeenCalledWith({ animated: false });
   });
 
-  it("follows follow-up questions that land after a tap just after the reply ended", async () => {
-    // Copy or Listen tapped as the reply finished; its follow-up questions land after done.
-    const { fake, hook } = await atEnd({ ...idle, streamActive: true });
-    await hook.rerender(idle);
+  const reply = (fields: Partial<Message> = {}): Message =>
+    ({ id: "m-4", role: "assistant", content: "Answer", model: null, created_at: "t", ...fields }) as Message;
+
+  /** A reply ends, `seconds` pass with `lastMessage` as the thread's newest, the reader taps, rows grow. */
+  async function tapAfterReply(lastMessage: Message, seconds: number) {
+    const { fake, hook } = await atEnd({ ...idle, streamActive: true, lastMessage: reply() });
+    await hook.rerender({ ...idle, lastMessage });
     await act(async () => {
-      jest.advanceTimersByTime(2000);
+      jest.advanceTimersByTime(seconds * 1000);
     });
     await touch(hook.result.current.listScroll, 520);
     fake.state.rows = 1180;
     await act(async () => {
       hook.result.current.listScroll.onLayoutCommit();
     });
-    expect(fake.scroller.scrollToEnd).toHaveBeenCalledWith({ animated: false });
+    return fake.scroller.scrollToEnd;
+  }
+
+  it("follows follow-up questions that land after a tap just after the reply ended", async () => {
+    // Copy or Listen tapped as the reply finished; its follow-up questions land after done.
+    expect(await tapAfterReply(reply(), 2)).toHaveBeenCalledWith({ animated: false });
+  });
+
+  it("follows a photo still on its way after a tap", async () => {
+    const pending = reply({ related_prompts: [], photo_pending_until: Date.now() + 20_000 });
+    expect(await tapAfterReply(pending, 2)).toHaveBeenCalledWith({ animated: false });
+  });
+
+  // Audit 1.5 (2026-12-20): a quiz's Check within 12 s of its reply jumped the list to the end,
+  // though nothing of the reply was left to land.
+  it.each([
+    ["its follow-up questions came", reply({ related_prompts: ["Why?"] })],
+    ["it has none (the server said so)", reply({ related_prompts: [] })],
+  ])("leaves a quiz's result in place 3 s after a reply once %s", async (_case, settled) => {
+    expect(await tapAfterReply(settled, 3)).not.toHaveBeenCalled();
+  });
+
+  it("gives up waiting for follow-ups that never came (a dropped connection)", async () => {
+    expect(await tapAfterReply(reply(), 13)).not.toHaveBeenCalled();
   });
 
   it("follows the keyboard's spacer after a tap (content, not rows)", async () => {

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
@@ -9,7 +10,9 @@ from uuid import uuid4
 
 import pytest
 
+from app.core import turn_spend
 from app.core.config import Settings
+from app.gateways.stream_usage import COST
 from app.modules.chat import turn_settle
 from app.modules.chat.turn_outcome import TurnUsage
 from app.tests.fakes import redis_mock
@@ -83,7 +86,12 @@ async def test_the_saved_reply_keeps_whether_it_finished(completion: Any) -> Non
         token_day=None,
     )
     charge = SimpleNamespace(
-        input_tokens=10, output_tokens=5, weighted_input=10, weighted_output=5, est_cost=0
+        input_tokens=10,
+        output_tokens=5,
+        weighted_input=10,
+        weighted_output=5,
+        est_cost=0,
+        turn_cost=0.0,
     )
     await turn_settle._write_reply_rows(
         deps,
@@ -155,23 +163,38 @@ async def test_a_turn_past_midnight_writes_its_usage_row_on_the_day_it_reserved(
         token_day=reserved_on,
     )
     charge = SimpleNamespace(
-        input_tokens=10, output_tokens=5, weighted_input=10, weighted_output=5, est_cost=0
+        input_tokens=10,
+        output_tokens=5,
+        weighted_input=10,
+        weighted_output=5,
+        est_cost=0.001,
+        turn_cost=0.0025,  # the reply's calls and the read and side readers beside them
     )
     if write == "saved":
         await turn_settle._write_reply_rows(
             deps, MagicMock(), cast(Any, ctx), "Answer", cast(Any, charge), TurnOutcome()
         )
     else:
-        await turn_settle.charge_unsent_reply(
-            deps,
-            redis_mock(),
-            Settings(),
-            cast(Any, ctx),
-            sent_text="Ans",
-            usage={"input": 10, "output": 5},
-        )
+
+        async def unsent() -> None:
+            # A turn whose read and reply calls were metered at 0.0025 in all, the reply's
+            # own usage reporting 0.001 of it: the row holds the whole turn's cost.
+            turn_spend.begin_turn_spend()
+            turn_spend.add_to_turn_spend(turn_spend.nano_usd(0.0025))
+            await turn_settle.charge_unsent_reply(
+                deps,
+                redis_mock(),
+                Settings(),
+                cast(Any, ctx),
+                sent_text="Ans",
+                usage={"input": 10, "output": 5, COST: turn_spend.nano_usd(0.001)},
+            )
+
+        await asyncio.create_task(unsent())  # its own context: the turn spend stays in it
     assert add_tokens.await_args is not None
     assert add_tokens.await_args.args[2] == reserved_on
+    # The whole turn's cost, not the reply's alone (#3146 review), however the turn ended.
+    assert add_tokens.await_args.kwargs["est_cost_usd"] == pytest.approx(0.0025)
 
 
 @pytest.mark.asyncio

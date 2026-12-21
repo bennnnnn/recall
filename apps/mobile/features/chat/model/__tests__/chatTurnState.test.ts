@@ -179,6 +179,16 @@ describe("frames", () => {
     expect(run.messages).toEqual([expect.objectContaining({ id: "m-1", content: "Hello", generationStopped: true })]);
   });
 
+  it("updates the quota for a charged Stop without claiming the reply was saved", () => {
+    const usage = { used_tokens: 81_000, daily_limit: 100_000, messages_used: 10, daily_messages: 10 };
+    const run = play(idle({ stoppedStreamedId: "streamed-1" }), [
+      frame({ type: "done", completion: "user_stop", usage }),
+    ]);
+    expect(run.of("usage")).toEqual([{ type: "usage", usage }]);
+    expect(run.of("reply_saved")).toEqual([]);
+    expect(run.of("first_reply")).toEqual([]);
+  });
+
   it("done reports the day's usage", () => {
     const usage = { used_tokens: 81_000, daily_limit: 100_000 };
     const run = play(streaming(), [frame({ type: "done", message_id: "m-1", final_content: "Hello", usage })], [bubble]);
@@ -189,8 +199,11 @@ describe("frames", () => {
     const reply = answer("m-1", "Hi");
     const run = play(idle(), [frame({ type: "related_prompts", message_id: "m-1", prompts: ["One?", " ", 3, "Two?", "Three?", "Four?"] })], [reply]);
     expect(run.messages[0].related_prompts).toEqual(["One?", "Two?", "Three?"]);
-    const none = play(idle(), [frame({ type: "related_prompts", prompts: ["Lost?"] }), frame({ type: "related_prompts", message_id: "m-1", prompts: [] })]);
-    expect(none.commands).toEqual([]);
+    const lost = play(idle(), [frame({ type: "related_prompts", prompts: ["Lost?"] })]);
+    expect(lost.commands).toEqual([]);
+    // None for this reply: recorded, so the reply no longer waits for them (`replySettling`).
+    const none = play(idle(), [frame({ type: "related_prompts", message_id: "m-1", prompts: [] })], [reply]);
+    expect(none.messages[0].related_prompts).toEqual([]);
   });
 
   // 2026-11-09: "where is Ethiopia" showed "finding a photo", then a reply with no photo.
@@ -566,7 +579,7 @@ describe("dropped connections", () => {
     expect(run.of("retry_fallback")).toEqual([]);
     expect(headRejectedSend(run.state)).toBeNull();
     expect(run.state).toMatchObject({ phase: "idle", pending: null });
-    expect(run.of("report_error")[0]).toMatchObject({ key: "chat.error_unreachable" });
+    expect(run.of("report_error")[0]).toMatchObject({ key: "common.unreachable" });
   });
 
   it("replays a named message when a probe finds its socket dead before start", () => {
@@ -584,7 +597,7 @@ describe("dropped connections", () => {
       [dropped(signal("unresponsive"))], [bubble]);
     expect(run.of("retry_fallback")).toEqual([]);
     expect(run.messages).toEqual([old]);
-    expect(run.of("report_error")[0]).toMatchObject({ key: "chat.error_unreachable" });
+    expect(run.of("report_error")[0]).toMatchObject({ key: "common.unreachable" });
   });
 
   it("follows the earlier send on duplicate, for minutes, instead of asking for a second turn", () => {
@@ -617,7 +630,7 @@ describe("dropped connections", () => {
     const [follow] = followed.of("follow_dropped_turn");
     const missing = play(followed.state, [{ type: "dropped_turn", follow: follow.follow, result: { state: "missing", page: null } }], [bubble]);
     expect(headRejectedSend(missing.state)?.reason).toBe("send_rejected");
-    expect(missing.of("report_error")[0]).toMatchObject({ key: "chat.error_unreachable", code: "send_rejected" });
+    expect(missing.of("report_error")[0]).toMatchObject({ key: "common.unreachable", code: "send_rejected" });
   });
 
   it("keeps a partial reply when a socket drops before the server took the send", () => {
@@ -673,7 +686,7 @@ describe("dropped connections", () => {
     const run = play(streaming({ regenerateBackup: old, regenerating: true }), [event], [bubble]);
     const lines = run.of("report_error").map((report) =>
       resolveChatError({ message: report.message ?? report.key, code: report.code, isPaid: false, t: (key) => key }).message);
-    expect(lines).toEqual(["chat.rate_limited"]);
+    expect(lines).toEqual(["common.rate_limited"]);
     expect(run.messages).toEqual([old]);
   });
 

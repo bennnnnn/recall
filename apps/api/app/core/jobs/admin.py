@@ -2,8 +2,9 @@
 
 import json
 import logging
+import re
 import time
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from datetime import UTC, datetime
 from typing import Any, TypedDict, cast
 from uuid import UUID
@@ -59,6 +60,56 @@ _AUTO_REPLAY_INTERVAL_S = 3_600
 _DISCARDED_FIELD = "discarded"
 
 
+# What a dead letter keeps of its error: a traceback's opening line, its last frames and the
+# final exception's line. A chained traceback (SQLAlchemy's around asyncpg's) runs past the
+# cap; its end holds the final exception and the frame that raised it
+# (``admin_console.dead_letters.error_summary``). A final message too long to keep (a
+# ValueError quoting its input, a ValidationError's list) is cut to its first characters, and
+# the frames before it are kept from the last back to the cap. Only a last frame whose own
+# display (its source line and carets) runs past the room left, about 1.5k characters, is cut
+# away with the frames before it.
+_ERROR_CHARS = 2000
+_ERROR_HEAD_CHARS = 200
+_MESSAGE_CHARS = 300
+# Where frames were left out. Found after the last frame a letter kept, it says that frame's
+# display overflowed and the frame itself was cut: the last one left is a caller's, and
+# ``error_summary`` names none.
+ERROR_ELIDED = "\n  …\n"
+# One frame of a traceback: its file, line and function. The writer cuts by it and the reader
+# names the last one by it, so the two never disagree on what a frame is.
+FRAME_LINE = re.compile(r'^[ \t]*File "([^"\n]*)", line (\d+), in ([^\n]*)$', re.MULTILINE)
+
+
+def final_exception_start(error: str, after: int) -> int:
+    """Where a traceback's final exception starts: the first line at the margin after
+    ``after``, the end of its last frame (the frame's code is indented under it, and a message
+    running onto more lines follows it). ``len(error)`` when no line is."""
+    position = after
+    for line in error[after:].splitlines(keepends=True):
+        if line.strip() and not line[0].isspace():
+            return position
+        position += len(line)
+    return len(error)
+
+
+def _capped(error: str) -> str:
+    if len(error) <= _ERROR_CHARS:
+        return error
+    frames = list(FRAME_LINE.finditer(error))
+    if not frames:
+        tail = _ERROR_CHARS - _ERROR_HEAD_CHARS - len(ERROR_ELIDED)
+        return error[:_ERROR_HEAD_CHARS] + ERROR_ELIDED + error[-tail:]
+    start = final_exception_start(error, frames[-1].end())
+    message = error[start:]
+    if len(message) > _MESSAGE_CHARS:
+        message = message[:_MESSAGE_CHARS] + "…"
+    body = error[:start]
+    room = _ERROR_CHARS - len(message) - _ERROR_HEAD_CHARS - len(ERROR_ELIDED)
+    if len(body) > room + _ERROR_HEAD_CHARS:
+        body = body[:_ERROR_HEAD_CHARS] + ERROR_ELIDED + body[-room:]
+    return body + message
+
+
 async def _move_to_dlq(
     redis: Redis,
     entry_id: str,
@@ -76,7 +127,7 @@ async def _move_to_dlq(
             "original_id": entry_id,
             "type": str(fields.get("type", "")),
             "payload": str(fields.get("payload", "{}")),
-            "error": error[:2000],
+            "error": _capped(error),
             "failed_at": datetime.now(UTC).isoformat(),
         }
         if discarded:
@@ -434,17 +485,28 @@ async def replay_safe_dlq_entries(
     return replayed
 
 
-async def _auto_replay(redis: Redis, entry_id: str, entry: dict[str, Any]) -> bool:
-    """Re-enqueue one dead letter when its type is safe to run again, it has replays left
-    and its handler did not refuse it for good; whether it went back."""
+def replays_by_itself(entry: Mapping[str, Any]) -> bool:
+    """Whether the hourly pass will replay this dead letter: its type is safe to run again,
+    it has replays left and its handler did not refuse it for good. Otherwise only a replay
+    by hand (``scripts/replay_dlq.py``) runs it again."""
     if entry.get("type") not in _AUTO_REPLAY_TYPES or entry.get(_DISCARDED_FIELD):
         return False
+    return _replays_of(entry) < _MAX_AUTO_REPLAYS
+
+
+def _replays_of(entry: Mapping[str, Any]) -> int:
     try:
-        replays = int(entry.get("replays") or 0)
+        return int(entry.get("replays") or 0)
     except (TypeError, ValueError):
-        replays = 0
-    if replays >= _MAX_AUTO_REPLAYS:
+        return 0
+
+
+async def _auto_replay(redis: Redis, entry_id: str, entry: dict[str, Any]) -> bool:
+    """Re-enqueue one dead letter the hourly pass replays (``replays_by_itself``); whether
+    it went back."""
+    if not replays_by_itself(entry):
         return False
+    replays = _replays_of(entry)
     fields: dict[str, str] = {
         "type": str(entry["type"]),
         "payload": str(entry.get("payload", "{}")),

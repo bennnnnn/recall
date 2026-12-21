@@ -31,6 +31,7 @@ export function ComposerTextMeasure({ text, width, onMeasure }: Props) {
       importantForAccessibility="no-hide-descendants"
     >
       <Text
+        testID="composer-text-measure"
         style={[styles.text, { width }]}
         maxFontSizeMultiplier={DYNAMIC_TYPE_MAX}
         onLayout={(e) => {

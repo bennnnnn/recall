@@ -78,7 +78,7 @@ type Params = {
   onOfflineBlocked?: () => void;
   /** A message waiting to send, or a stopped tap: the thread's offline card (`useOfflineRetry`). */
   offlineFoot: OfflineFoot | null;
-  /** The day's limit is reached (any plan by a refusal, Free by its count): Send is off. */
+  /** The day's limit is reached (any plan by a refusal, Free by its count or its spent tokens): Send is off. */
   quotaBlocked?: boolean;
   streaming: boolean;
   replySaving: boolean;
@@ -222,10 +222,10 @@ export function useChatScreenBodyProps(p: Params): ChatScreenBodyProps {
 
   const layout = useMemo(
     (): ChatScreenLayoutProps => ({
-      styles, theme, restingComposerClearance, headerInset, restingListBottomPad, keyboardLift,
+      styles, theme, restingComposerClearance, headerInset, restingListBottomPad, listBottomPad, keyboardLift,
       emptyHeight, onBannerExtraChange,
     }),
-    [styles, theme, restingComposerClearance, headerInset, restingListBottomPad, keyboardLift,
+    [styles, theme, restingComposerClearance, headerInset, restingListBottomPad, listBottomPad, keyboardLift,
       emptyHeight, onBannerExtraChange],
   );
   const header = useHeader(p);

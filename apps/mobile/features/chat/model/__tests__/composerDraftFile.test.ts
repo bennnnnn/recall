@@ -25,6 +25,22 @@ const CACHE_PATH = "/mock-cache/recall-composer-drafts.json";
 
 beforeEach(() => mockFiles.clear());
 
+it("reports failed writes and deletions to the draft owner while preserving the queue", async () => {
+  const failed = jest.fn();
+  const fs = jest.requireMock("expo-file-system/legacy");
+  const drafts = new Map([["new", "unsent"]]);
+  fs.writeAsStringAsync.mockRejectedValueOnce(new Error("storage unavailable"));
+  await writeComposerDrafts("user-1", drafts, [], failed);
+  expect(failed).toHaveBeenCalledTimes(1);
+  await writeComposerDrafts("user-1", drafts, [], failed);
+  expect((await readComposerDrafts("user-1")).get("new")).toBe("unsent");
+  fs.deleteAsync.mockRejectedValueOnce(new Error("cannot delete"));
+  await writeComposerDrafts("user-1", new Map(), [], failed);
+  expect(failed).toHaveBeenCalledTimes(2);
+  await writeComposerDrafts("user-1", new Map(), [], failed);
+  expect(mockFiles.has(PATH)).toBe(false);
+});
+
 it("reads back each chat's draft this account wrote, and leaves out empty ones", async () => {
   await writeComposerDrafts("user-1", new Map([["new", "Plan a trip"], ["chat-1", "  "], ["chat-2", "and the second"]]));
   const drafts = await readComposerDrafts("user-1");
@@ -70,12 +86,15 @@ it("keeps the newest fifty", async () => {
   expect(drafts.get("chat-59")).toBe("draft 59");
 });
 
-it("keeps the first 20,000 characters of a longer draft, never half a character", async () => {
-  const pasted = `${"a".repeat(19_999)}😀${"b".repeat(5_000)}`;
-  await writeComposerDrafts("user-1", new Map([["new", pasted]]));
-  const kept = (await readComposerDrafts("user-1")).get("new");
-  expect(Array.from(kept ?? "")).toHaveLength(20_000);
-  expect(kept?.endsWith("😀")).toBe(true);
+it("preserves all 32,000 characters and keeps outgoing text separate", async () => {
+  const pasted = `${"a".repeat(19_999)}😀${"b".repeat(12_000)}`;
+  const item = { id: "unique", key: "new", text: "q".repeat(32000), dispatched: true };
+  await writeComposerDrafts("user-1", new Map([["new", pasted]]), [item]);
+  const restore = jest.fn();
+  await readComposerDrafts("another-account", restore);
+  expect(restore).not.toHaveBeenCalled();
+  expect((await readComposerDrafts("user-1", restore)).get("new")).toBe(pasted);
+  expect(restore).toHaveBeenCalledWith(item);
 });
 
 it("reads an unreadable file as no drafts", async () => {

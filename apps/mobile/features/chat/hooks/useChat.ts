@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type Dispatch, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Message } from "@/lib/api";
 import { getSessionGeneration } from "@/lib/auth/session";
+import { useTurnRecovery } from "@/features/chat/hooks/useTurnRecovery";
 import { useChatTransport } from "@/features/chat/hooks/useChatTransport";
 import { useChatTurnActions } from "@/features/chat/hooks/useChatTurnActions";
 import { useDroppedTurnReconcile } from "@/features/chat/hooks/useDroppedTurnReconcile";
@@ -83,12 +84,16 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
     if (shown.draft !== previous.draft) publishDraft(shown.draft);
   }, [effects, publishDraft]);
 
+  const acknowledge = useTurnRecovery({ chatId, isCurrentView, messages, step });
   const transport = useChatTransport({
     chatId,
     isCurrentView,
     ttftTurnId: () => turn.current.ttftTurnId,
     onPayload: (boundChatId, payload, ttftTurnId) => {
-      if (isCurrentView() && boundChatId === chatId) step({ type: "frame", payload, ttftTurnId });
+      if (!isCurrentView() || boundChatId !== chatId) return;
+      const id = turn.current.clientMessageId;
+      if (id && (payload.user_message_saved === true || (payload.type === "done" && payload.message_id))) acknowledge(id);
+      step({ type: "frame", payload, ttftTurnId });
     },
     onFallback: (socket, signal) => {
       if (!isCurrentView() || transport.currentSocket() !== socket || signal.reason === "connect_timeout") return;
@@ -103,22 +108,11 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
     chatId,
     isCurrentView,
     messages: () => messagesRef.current,
-    attempt: () => turn.current.attempt,
+    attempt: () => turn.current.attempt, clientMessageId: () => turn.current.clientMessageId,
     streaming: () => turn.current.phase !== "idle",
   });
 
-  /** Regenerate pops the last answer; a newer list's answer is the one kept to restore. */
-  const popForRegenerate = useCallback(() => {
-    messagesRef.current = popLastAssistantMessage(messagesRef.current).messages;
-    setMessages((previous) => {
-      const latest = popLastAssistantMessage(previous);
-      const backup = latest.backup;
-      if (backup) turn.current = reduceChatTurn(turn.current, { type: "regenerate_backup", backup }, Date.now()).state;
-      messagesRef.current = latest.messages;
-      return latest.messages;
-    });
-  }, []);
-
+  const popForRegenerate = useRegenerateBackup(messagesRef, setMessages, turn);
   useLayoutEffect(() => {
     messagesRef.current = messages;
     view.current.identity = viewIdentity;
@@ -152,13 +146,33 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
   const editThread = useThreadEdits({ chatId, isCurrentView, step, turn });
   useUnsentOfDeletedChats(turn, step);
 
-  const onUnreachable = useCallback(() => effects.current?.onError?.(t("chat.error_unreachable")), [effects, t]);
+  const onUnreachable = useCallback(() => effects.current?.onError?.(t("common.unreachable")), [effects, t]);
   const actions = useChatTurnActions({
     token, chatId, isCurrentView, turn, step, messagesRef, transport: { connect, sendViaSse, regenerateViaSse, currentSocket }, onUnreachable,
   });
   /** A page just read ends on the user's message, sent moments ago: follow its reply (chatTurnState). */
-  const followOpenedTurn = useCallback((messageId: string) => step({ type: "follow_opened_turn", messageId }), [step]);
+  const followOpenedTurn = useCallback((messageId: string) => step({
+    type: "follow_opened_turn", messageId, clientMessageId: messagesRef.current.find((row) => row.id === messageId)?.client_message_id ?? undefined,
+  }), [step]);
   const sendStart = useTurnStart({ canStart: Boolean(token && chatId), isCurrentView, turn, step, streaming, finalizing });
 
   return { messages, editThread, streaming, finalizing, sendingMessageId, rejectedSend, ...actions, sendStart, connect, followOpenedTurn };
+}
+
+function useRegenerateBackup(
+  messagesRef: RefObject<Message[]>,
+  setMessages: Dispatch<SetStateAction<Message[]>>,
+  turn: RefObject<ReturnType<typeof initialChatTurnState>>,
+) {
+  /** Regenerate pops the last answer; a newer list's answer is the one kept to restore. */
+  return useCallback(() => {
+    messagesRef.current = popLastAssistantMessage(messagesRef.current).messages;
+    setMessages((previous) => {
+      const latest = popLastAssistantMessage(previous);
+      const backup = latest.backup;
+      if (backup) turn.current = reduceChatTurn(turn.current, { type: "regenerate_backup", backup }, Date.now()).state;
+      messagesRef.current = latest.messages;
+      return latest.messages;
+    });
+  }, [messagesRef, setMessages, turn]);
 }

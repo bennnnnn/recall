@@ -12,14 +12,19 @@ type ListProps = {
   data: DrawerChatListItem[];
   renderItem: (info: { item: DrawerChatListItem }) => React.ReactElement;
   keyExtractor: (item: DrawerChatListItem) => string;
+  onViewableItemsChanged?: (info: { viewableItems: { item: DrawerChatListItem }[] }) => void;
 };
 
+/** The list as last drawn, and its viewability callback: a test says which items are on screen. */
+const mockList: { data: DrawerChatListItem[]; onViewable?: ListProps["onViewableItemsChanged"] } = { data: [] };
 jest.mock("@shopify/flash-list", () => {
   const { View } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
-    FlashList: ({ data, renderItem, keyExtractor }: ListProps) => (
-      <View>{data.map((item) => <View key={keyExtractor(item)}>{renderItem({ item })}</View>)}</View>
-    ),
+    FlashList: ({ data, renderItem, keyExtractor, onViewableItemsChanged }: ListProps) => {
+      mockList.data = data;
+      mockList.onViewable = onViewableItemsChanged;
+      return <View>{data.map((item) => <View key={keyExtractor(item)}>{renderItem({ item })}</View>)}</View>;
+    },
   };
 });
 jest.mock("@/lib/api", () => ({}));
@@ -127,4 +132,15 @@ it("sets each heading off from the chats: smaller, semibold, and a line before e
   // The nav's own line sets off the first group; each later one opens on a hairline.
   expect(headings[0].borderTopWidth).toBeUndefined();
   for (const style of headings.slice(1)) expect(style.borderTopWidth).toBeGreaterThan(0);
+});
+
+// Review of #3168: a re-read's cut spares the rows on screen, so the list says where it is.
+it("tells where it is scrolled to: the last dated chat on screen, and whether the end is", async () => {
+  const onListView = jest.fn();
+  await drawer({ groups: { ...groups, next_cursor: "more" }, onListView });
+  const shown = (keys: string[]) => mockList.data.filter((item) => keys.includes(item.key)).map((item) => ({ item }));
+  mockList.onViewable?.({ viewableItems: shown(["p", "t1", "y"]) });
+  expect(onListView).toHaveBeenLastCalledWith({ lastDated: "y", atEnd: false });
+  mockList.onViewable?.({ viewableItems: shown(["o3", "older-more"]) });
+  expect(onListView).toHaveBeenLastCalledWith({ lastDated: "o3", atEnd: true });
 });

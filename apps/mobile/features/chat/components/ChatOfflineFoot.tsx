@@ -34,6 +34,7 @@ export function ChatOfflineFoot({ foot }: { foot: OfflineFoot }) {
       {message ? (
         <View style={styles.waiting} testID="chat-offline-waiting-text">
           <UserMessageContent message={message} />
+          {foot.onCancel ? <IconButton name="close" onPress={foot.onCancel} accessibilityLabel={t("common.cancel")} /> : null}
           <Text style={[styles.status, { color: theme.textSecondary }]}>{t("chat.offline_waiting")}</Text>
         </View>
       ) : null}

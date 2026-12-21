@@ -2,6 +2,10 @@ import { act, renderHook } from "@testing-library/react-native";
 
 import { useStreamingDraft } from "@/features/chat/context/StreamingDraftContext";
 import { publishStreamingDraft } from "@/features/chat/model/streamingDraftStore";
+import { LOW_POWER_STREAM_UI_INTERVAL_MS, STREAM_UI_INTERVAL_MS } from "@/features/chat/model/streamUiTiming";
+
+let mockLowPower = false;
+jest.mock("@/lib/power/lowPower", () => ({ isLowPower: () => mockLowPower }));
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -9,6 +13,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   publishStreamingDraft(null);
+  mockLowPower = false;
   jest.useRealTimers();
 });
 
@@ -25,6 +30,28 @@ describe("useStreamingDraft", () => {
     });
     expect(hook.result.current).toBeNull();
     expect(renders).toBe(1);
+  });
+
+  it.each([
+    [false, STREAM_UI_INTERVAL_MS],
+    [true, LOW_POWER_STREAM_UI_INTERVAL_MS],
+  ])("re-renders a burst once its cadence has passed (saving power: %p)", async (lowPower, interval) => {
+    mockLowPower = lowPower;
+    const hook = await renderHook(() => useStreamingDraft(true));
+    await act(async () => {
+      publishStreamingDraft({ content: "a" });
+    });
+    // The first flush is at once; the next waits the cadence.
+    expect(hook.result.current?.content).toBe("a");
+    await act(async () => {
+      publishStreamingDraft({ content: "ab" });
+      jest.advanceTimersByTime(interval - 1);
+    });
+    expect(hook.result.current?.content).toBe("a");
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(hook.result.current?.content).toBe("ab");
   });
 
   it("starts from the current draft in the render a row goes live again", async () => {

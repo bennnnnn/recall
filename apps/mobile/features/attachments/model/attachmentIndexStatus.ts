@@ -1,9 +1,10 @@
 import NetInfo from "@react-native-community/netinfo";
 
 import { getSessionGeneration } from "@/lib/auth/session";
+import { reportFailure } from "@/lib/sentry";
 import { isNetworkOffline } from "@/lib/network/status";
 import type { SettledStatus } from "@/features/attachments/model/attachmentStatusFile";
-import { forgetQueuedStatusReadsForTest, readAttachmentStatus } from "@/features/attachments/model/attachmentStatusBatch";
+import { forgetQueuedStatusReads, readAttachmentStatus } from "@/features/attachments/model/attachmentStatusBatch";
 
 export type AttachmentIndexStatus = {
   indexed: boolean;
@@ -44,7 +45,7 @@ type Poller = {
 const pollers = new Map<string, Poller>();
 let generation: number | null = null;
 /** The statuses earlier runs settled (`attachmentStatusFile.ts`), read once per sign-in session. */
-let settledLoad: { session: number; statuses: Promise<Map<string, SettledStatus>> } | null = null;
+let settledLoad: { session: number; writing?: boolean; statuses: Promise<Map<string, SettledStatus>> } | null = null;
 /** The file layer loads expo-file-system: only the first status a run shows needs it. */
 const statusFile = () => import("@/features/attachments/model/attachmentStatusFile");
 let offline = false;
@@ -59,8 +60,7 @@ function settledByAge(createdAt: string | undefined): boolean {
 function current(): Map<string, Poller> {
   const session = getSessionGeneration();
   if (generation !== session) {
-    pollers.forEach(pause);
-    pollers.clear();
+    clearAttachmentTracking();
     generation = session;
   }
   return pollers;
@@ -102,7 +102,18 @@ async function keepSettled(poller: Poller): Promise<void> {
   const { indexed, failed, fileName } = poller.status;
   statuses.delete(poller.id);
   statuses.set(poller.id, { indexed, failed, fileName });
-  await statusFile().then((file) => file.writeSettledStatuses(poller.token, statuses)).catch(() => undefined);
+  // All waiters of a batch resume together. Serialize their final map just once.
+  const owner = settledLoad;
+  if (!owner || owner.writing) return;
+  owner.writing = true;
+  await statusFile().then((file) => {
+    if (owner !== settledLoad || session !== getSessionGeneration()) return;
+    owner.writing = false;
+    return file.writeSettledStatuses(poller.token, statuses);
+  }).catch((error: unknown) => {
+    owner.writing = false;
+    reportFailure("durable_file", error);
+  });
 }
 
 function resume(poller: Poller): void {
@@ -124,7 +135,7 @@ async function publishKept(poller: Poller): Promise<boolean> {
   const session = generation;
   const kept = (await settledStatuses(poller.token)).get(poller.id);
   // Signed out meanwhile: this poller is gone with its session.
-  if (session !== generation) return true;
+  if (session !== generation || pollers.get(poller.id) !== poller) return true;
   if (!kept) return false;
   publish(poller, kept, true);
   watchNetwork();
@@ -149,7 +160,7 @@ async function poll(poller: Poller): Promise<void> {
   try {
     // Read with every other status asked for this tick, in one request.
     const row = await readAttachmentStatus(poller.token, poller.id);
-    if (session !== generation) return;
+    if (session !== generation || pollers.get(poller.id) !== poller) return;
     if (row === null) throw goneFile;
     const fileName = row.original_filename?.trim() || null;
     const named = (status: AttachmentIndexStatus) => (fileName ? { ...status, fileName } : status);
@@ -220,19 +231,26 @@ export function subscribeAttachmentIndexStatus(
   resume(subscribed);
   return () => {
     subscribed.listeners.delete(listener);
-    if (!subscribed.listeners.size) pause(subscribed);
+    if (!subscribed.listeners.size) {
+      pause(subscribed);
+      if (map.get(attachmentId) === subscribed) map.delete(attachmentId);
+    }
     watchNetwork();
   };
 }
 
-/** Test helper — forget every status between cases. */
-export function resetAttachmentIndexStatusForTest(): void {
-  pollers.forEach(pause);
+/** End the session even when no row ever mounts again. */
+export function clearAttachmentTracking(): void {
+  pollers.forEach((poller) => {
+    pause(poller);
+    poller.listeners.clear();
+    poller.token = "";
+  });
   pollers.clear();
   generation = null;
   settledLoad = null;
   stopWatchingNetwork?.();
   stopWatchingNetwork = null;
   offline = false;
-  forgetQueuedStatusReadsForTest();
+  forgetQueuedStatusReads();
 }

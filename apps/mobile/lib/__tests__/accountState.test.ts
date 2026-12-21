@@ -35,6 +35,8 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "features/attachments/model/downloadChatAttachment.ts#localFileCache": "clearLocalAttachmentFileCache",
   "features/attachments/model/downloadChatAttachment.ts#refetch": "clearLocalAttachmentFileCache",
   "features/attachments/model/galleryListCache.ts#resource": "invalidateGalleryCache",
+  // The figures of the account's replies that played through, by their content.
+  "lib/animationPlayback.ts#playedFigures": "clearPlayedFigures",
   // A file opened in Recall while an account was signed in goes with that account; one that came
   // while no one was signed in is no account's and waits for the next sign-in (openedDocument.ts).
   "features/attachments/model/openedDocument.ts#held": "clearOpenedDocument",
@@ -57,6 +59,8 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "features/chat/model/messageCache.ts#unsavedChats": "clearAllCachedChatMessages",
   // A chat's file upload under way: its progress and Cancel (each also names its sign-in).
   "features/chat/model/sendUpload.ts#current": "hideSendUpload",
+  "lib/auth/accountTransfer.ts#active": "cancelAccountTransfers",
+  "features/speech/model/ttsClipFetch.ts#prefetch": "clearReadingCache",
   "features/chat/model/quotaNudgeDismissal.ts#dismissedDate": "resetQuotaNudgeDismissal",
   "features/memory/model/memoryListCache.ts#resource": "invalidateMemoriesCache",
   "features/todos/model/todoReminders.ts#pending": "cancelAllTodoReminders",
@@ -131,6 +135,7 @@ const SCOPED_TO_SESSION = [
 const IN_FLIGHT = [
   // The file statuses asked for this tick, by the token they go out with; sent at once.
   "features/attachments/model/attachmentStatusBatch.ts#queued",
+  "features/attachments/model/attachmentStatusBatch.ts#session",
   // What a reply's parsed markdown says about a node, kept with that parse's own nodes.
   "components/markdown/markdownAstHelpers.ts#OPEN_TASK_LISTS",
   "components/markdown/markdownAstHelpers.ts#SOURCES",
@@ -164,7 +169,6 @@ const IN_FLIGHT = [
   "features/speech/model/pronunciation.ts#ttsAbort",
   "features/speech/model/pronunciation.ts#ttsStartLoggedFor",
   "features/speech/model/pronunciation.ts#ttsTapAt",
-  "features/speech/model/ttsClipFetch.ts#prefetch",
   // An ended session's logout still owed to the server, keyed by its own tokens; the next
   // account never reads it, and it must outlive the sign-out that wrote it.
   "lib/auth/pendingLogout.ts#hasPending",
@@ -231,7 +235,6 @@ const NO_ACCOUNT_DATA = [
   "features/speech/model/ttsPreference.ts#ttsModelPref",
   "features/todos/hooks/useLingeringTicks.ts#NONE",
   "features/todos/model/optimisticTodo.ts#optimisticTodoSeq",
-  "features/todos/model/reminderAlerts.ts#saidNotNow",
   "features/todos/model/reminderAlerts.ts#toldAlertsOff",
   // A counter naming checklist lines made on this phone before the server ids them.
   "features/todos/model/subtasks.ts#nextKey",
@@ -284,12 +287,20 @@ const NO_ACCOUNT_DATA = [
   // The phone's localization module and whether its failure was said: the same for every account.
   "lib/phoneLocalization.ts#failureSaid",
   "lib/phoneLocalization.ts#localization",
+  // Whether the phone saves power (Low Power Mode, Battery Saver), and its one native listener.
+  "lib/power/lowPower.ts#failureSaid",
+  "lib/power/lowPower.ts#lowPower",
+  "lib/power/lowPower.ts#sequence",
+  "lib/power/lowPower.ts#shownSequence",
+  "lib/power/lowPower.ts#started",
+  "lib/power/lowPower.ts#stops",
   "lib/productAnalytics.ts#flushOnBackground",
   "lib/productAnalytics.ts#flushTimer",
   "features/billing/model/purchases.ts#purchasesModule",
   "features/notifications/model/pushNotifications.ts#androidChannelReady",
+  // The phone's own no to its notification prompt this launch: the phone's, as its permission is.
+  "features/notifications/model/pushNotifications.ts#declinedThisLaunch",
   // The phone's permission ask on screen: the same for every account.
-  "features/notifications/model/pushNotifications.ts#asking",
   "features/notifications/model/pushNotifications.ts#nativeRequest",
   "features/notifications/model/pushNotifications.ts#pushTokenFailureReported",
   "lib/network/reconnectRefresh.ts#lostAt",
@@ -314,9 +325,12 @@ const NO_ACCOUNT_DATA = [
   "lib/speech/voiceAudio.ts#exclusiveMicStop",
   "lib/theme/colors.ts#accented",
   "lib/webView.ts#cachedPreviewWebView",
-  "lib/webViewMountQueue.ts#grantedTickets",
-  "lib/webViewMountQueue.ts#listeners",
-  "lib/webViewMountQueue.ts#nextTicketId",
+  "lib/preview/webViewMountQueue.ts#grantedTickets",
+  "lib/preview/webViewMountQueue.ts#listeners",
+  "lib/preview/webViewMountQueue.ts#nextTicketId",
+  // Which mounted blocks keep a WebView, by React ids: no content.
+  "lib/preview/webViewResidency.ts#entries",
+  "lib/preview/webViewResidency.ts#clock",
   "lib/datetime/zoneReport.ts#inFlight",
   "ui/overlay/dialogs.ts#host",
   // The mounted NetworkProvider's connection check: the phone's connection, not an account's.

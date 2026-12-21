@@ -563,13 +563,10 @@ describe("ChatWsTransport", () => {
     expect(onFallback).toHaveBeenCalledWith({ reason: "first_event_timeout", duringTurn: true });
   });
 
-  it("probes a quiet send on a fresh socket as soon as its late connect pong comes", async () => {
+  it("detects a dead named send within six seconds even without a connect pong", async () => {
     const { socket, transport, onFallback } = await openTransport();
     transport.sendMessage(MESSAGE);
     jest.advanceTimersByTime(WS_ACK_PROBE_MS);
-    expect(sentFrames(socket).at(-1)).toMatchObject({ type: "message" });
-
-    socket.emit({ type: "pong" });
     expect(sentFrames(socket).at(-1)).toEqual({ type: "ping" });
     jest.advanceTimersByTime(WS_PROBE_TIMEOUT_MS);
     expect(onFallback).toHaveBeenCalledWith({ reason: "unresponsive", duringTurn: true });
@@ -583,7 +580,7 @@ describe("ChatWsTransport", () => {
     socket.emit({ type: "pong" });
     jest.advanceTimersByTime(WS_PROBE_TIMEOUT_MS);
 
-    expect(sentFrames(socket).at(-1)).toMatchObject({ type: "message" });
+    expect(sentFrames(socket).slice(-2)).toEqual([expect.objectContaining({ type: "message" }), { type: "ping" }]);
     expect(onFallback).not.toHaveBeenCalled();
   });
 

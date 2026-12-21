@@ -1,3 +1,4 @@
+import { randomUUID } from "expo-crypto";
 import { useCallback, useLayoutEffect, useRef, type MutableRefObject } from "react";
 
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
@@ -18,6 +19,7 @@ type SendLineOptions = {
   /** A message that waited offline (`SendTurn.waited`): it leaves the composer as a tapped line
    * does, and its words come back as a composer send's do. */
   waited?: boolean;
+  offlineId?: string;
   /** Called, and nothing else done, when the refusal passes by itself (`refusalPasses`). */
   onBusy?: () => void;
 };
@@ -134,7 +136,7 @@ export function useChatSendAdmission({
     const isCurrentSession = () => session === getSessionGeneration();
     if (verdict !== "send" && waited) {
       // Refused for good before it showed (the day's messages used up): its words come back.
-      restoreFailedSend(waitedTurn(text, getThreadKey(), isCurrentSession), `local-${tappedAt}`, null);
+      restoreFailedSend({ ...waitedTurn(text, getThreadKey(), isCurrentSession), offlineId: options.offlineId }, `local-${tappedAt}`, null);
       return false;
     }
     // The composer's words wait in the thread and go out by themselves once the connection is
@@ -143,11 +145,12 @@ export function useChatSendAdmission({
     // and neither goes later ahead of the waiting one (`useOfflineRetry`).
     if (verdict === "offline" && text && !attachment && !leavesComposer && onOfflineQueued) {
       const threadKey = getThreadKey();
-      const back = waitedTurn(text, threadKey, isCurrentSession);
+      const offlineId = randomUUID();
+      const back = { ...waitedTurn(text, threadKey, isCurrentSession), offlineId };
       const queued = onOfflineQueued({
-        text,
+        id: offlineId, text,
         threadKey,
-        send: async (line, onBusy) => { await retrySend.current(line, { waited: true, onBusy }); },
+        send: async (line, onBusy) => { await retrySend.current(line, { waited: true, offlineId, onBusy }); },
         restore: () => restoreFailedSend(back, `local-${tappedAt}`, null),
       });
       if (queued) {
@@ -174,7 +177,7 @@ export function useChatSendAdmission({
     const turn: SendTurn = {
       text, composerText, attachment, threadKey: getThreadKey(), isCurrentSession,
       // A waited message's words were the composer's: refused anywhere on, they come back.
-      leavesComposer: leavesComposer && !waited, ...(waited ? { waited } : {}),
+      leavesComposer: leavesComposer && !waited, ...(waited ? { waited, offlineId: options.offlineId } : {}),
       isCurrentView: () => isCurrentSession() && viewRef.current.version === version,
       isCurrentSend: () => mounted() && sendAttemptRef.current === attempt,
     };

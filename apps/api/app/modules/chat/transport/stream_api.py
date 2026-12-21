@@ -51,6 +51,7 @@ from app.modules.chat.transport.stream_events import (
 from app.modules.chat.transport.stream_status import StreamReasoningFn, StreamStatusFn
 from app.modules.chat.turn_deps import default_deps
 from app.modules.chat.turn_outcome import TurnOutcome
+from app.modules.conversation.service import producer_context
 
 # What the stream's producer puts for the SSE writer: an event (kind, text, status
 # detail, status elapsed ms), or None when done.
@@ -227,6 +228,12 @@ class _SseTurn:
         """Whether the user's Stop (or a shutdown) asked the turn to end."""
         return self.cancel_event.is_set()
 
+    def start(self, stream_factory: _TokenStream, claim: ClientMessageClaim) -> asyncio.Task[None]:
+        self.producer = asyncio.create_task(
+            self.produce_tokens(stream_factory), context=producer_context(claim.identity)
+        )
+        return self.producer
+
     async def produce_tokens(self, stream_factory: _TokenStream) -> None:
         """Run the turn's stream, each token onto the queue; None on it once it ends."""
         stream = stream_factory(self.outcome, self.on_status, self.on_reasoning, self.should_cancel)
@@ -295,7 +302,7 @@ async def _turn_sse_lines(
         raise
 
     turn = _SseTurn(outcome, event_queue, cancel_event, stop)
-    producer = turn.producer = asyncio.create_task(turn.produce_tokens(stream_factory))
+    producer = turn.start(stream_factory, claim)
     if stop is not None:
         producer.add_done_callback(stop.clear_soon)  # a Stop said late is the stream's alone
     register_inflight_stream(chat_id, producer, stop=turn.stop_reply)

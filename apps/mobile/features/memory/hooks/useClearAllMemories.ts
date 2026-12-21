@@ -6,6 +6,7 @@ import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { invalidateMemoryDocuments } from "@/features/memory/model/memoryDocumentsCache";
 import { memoryFailure, memoryFailureKey } from "@/features/memory/model/memoryFailure";
 import { setMemoriesCache } from "@/features/memory/model/memoryListCache";
+import { useLatestAttempt } from "@/hooks/useLatestAttempt";
 import { api } from "@/lib/api";
 import { notifyDestructive } from "@/lib/haptics";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
@@ -20,6 +21,7 @@ export function useClearAllMemories(isCurrentView: () => boolean) {
   const { t } = useTranslation();
   const feedback = useActionFeedbackOptional();
   const [busy, setBusy] = useState(false);
+  const beginAttempt = useLatestAttempt();
 
   const clearAll = useCallback(async (): Promise<boolean> => {
     if (!token || !isCurrentView() || busy) return false;
@@ -31,7 +33,9 @@ export function useClearAllMemories(isCurrentView: () => boolean) {
       destructive: true,
     });
     if (!ok || !isCurrentView()) return false;
+    const isLatest = beginAttempt();
     setBusy(true);
+    let failure: unknown;
     try {
       await api.clearMemories(token);
       setMemoriesCache([]);
@@ -39,15 +43,17 @@ export function useClearAllMemories(isCurrentView: () => boolean) {
       notifyDestructive();
       return true;
     } catch (error) {
-      // Busy, over a limit or Recall down says so, as the page's other actions do; it said
-      // "Something went wrong" for each.
-      if (isCurrentView()) reportRecoverableError(feedback, t(memoryFailureKey(memoryFailure(error), "memory.clear_failed")));
-      return false;
+      failure = error;
     } finally {
       // Always: the page stays mounted across a blur, and a busy left set would block it.
       setBusy(false);
     }
-  }, [token, isCurrentView, busy, t, feedback]);
+    // Busy, over a limit or Recall down says so, as the page's other actions do; worded once
+    // the button is free, as its connection check takes seconds (`noAnswerKey`).
+    const failed = await memoryFailureKey(memoryFailure(failure), "memory.clear_failed");
+    if (isCurrentView() && isLatest()) reportRecoverableError(feedback, t(failed));
+    return false;
+  }, [token, isCurrentView, busy, beginAttempt, t, feedback]);
 
   return { clearAll, busy };
 }

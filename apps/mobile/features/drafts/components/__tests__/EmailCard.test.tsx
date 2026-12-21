@@ -2,10 +2,8 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { flushEmailDrafts } from "@/features/drafts/model/emailDraftFlush";
 
 import { EmailCard } from "@/features/drafts/components/EmailCard";
-import {
-  AssistantMessageScope,
-  EmailDraftPersistProvider,
-} from "@/features/drafts/context/emailDraftPersist";
+import { AssistantMessageScope } from "@/components/rich/messageScope";
+import { EmailDraftPersistProvider } from "@/features/drafts/context/emailDraftPersist";
 
 jest.mock("react-native-svg", () => {
   const { View } = jest.requireActual("react-native") as typeof import("react-native");

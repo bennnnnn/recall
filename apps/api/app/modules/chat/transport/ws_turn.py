@@ -52,6 +52,7 @@ from app.modules.chat.transport.ws_limits import (
     socket_error_payload,
 )
 from app.modules.chat.turn_outcome import TurnOutcome
+from app.modules.conversation.service import producer_context
 
 logger = logging.getLogger(__name__)
 
@@ -162,7 +163,8 @@ async def stream_over_ws(
     """
     text_complete = asyncio.Event()
     producer = asyncio.create_task(
-        _run_stream(websocket, stream, cancel_event, outcome, text_complete)
+        _run_stream(websocket, stream, cancel_event, outcome, text_complete),
+        context=producer_context(claim.identity),
     )
     heartbeat = asyncio.create_task(_keep_alive(websocket, producer))
 
@@ -380,7 +382,7 @@ async def run_chat_stream(
 def schedule_after_done(websocket: WebSocket, outcome: TurnOutcome) -> None:
     """Send what follows ``done`` (follow-up questions, a late photo, a new chat's title) as
     it lands, without holding the next message."""
-    if outcome.related_task is None and outcome.title_wait is None and outcome.photo_task is None:
+    if outcome.message_id is None and outcome.title_wait is None and outcome.photo_task is None:
         return
 
     def connected() -> bool:

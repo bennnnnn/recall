@@ -73,6 +73,10 @@ class ChatModel:
     # (Anthropic's prompt-caching docs: Haiku 5.5 from 512 tokens). Providers that cache
     # an identical prefix on their own need no mark (OpenRouter's prompt-caching guide).
     cache_breakpoints: bool = False
+    # A maths, physics or chemistry reply goes to the cheapest host at full or fp8 precision
+    # (``provider_call.STEM_HOSTS``), not the fastest: its words come as soon, the whole answer
+    # slower, at a fraction of the price (owner, 2026-12-19: "stem slow and chat fast").
+    stem_hosts_by_price: bool = False
     # A voice model (Listen): the languages it reads well, as ISO 639-1 codes; empty when it
     # reads any. Listen gives a text to the first model of its lane that speaks its language.
     speaks_languages: frozenset[str] = frozenset()
@@ -101,6 +105,7 @@ def _or(
     json_mode: bool = False,
     context_tokens: int = 0,
     cache_breakpoints: bool = False,
+    stem_hosts_by_price: bool = False,
 ) -> ChatModel:
     """OpenRouter-backed catalog entry (``openrouter_slug`` = OpenRouter model id)."""
     return ChatModel(
@@ -125,6 +130,7 @@ def _or(
         json_mode=json_mode,
         context_tokens=context_tokens,
         cache_breakpoints=cache_breakpoints,
+        stem_hosts_by_price=stem_hosts_by_price,
     )
 
 
@@ -180,6 +186,12 @@ CATALOG: tuple[ChatModel, ...] = (
         supports_tools=True,
         json_mode=True,
         context_tokens=128_000,
+        # 60 hosts on OpenRouter, $0.05 to $1.20 per 1M input. Measured 2026-12-19 on three
+        # long worked answers: the fastest (latency sort) 1-3 s whole, $0.002-0.005; the
+        # cheapest at fp8 or better 8-12 s, $0.0003-0.0008, its first word as soon (0.4 s).
+        # A held worked reply, shown only once it ends, takes the fastest (owner, 2026-12-20;
+        # ``turn_lane.stem_reply``, docs/PRODUCTION.md).
+        stem_hosts_by_price=True,
     ),
     # The everyday lane on Free (``ROUTING.everyday``). Measured 2026-11-20 against
     # Qwen3.7 Flash and GLM 5.3 Flash on 54 battery prompts judged blind: 6.6 of 10 with no

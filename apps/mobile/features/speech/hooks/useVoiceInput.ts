@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { AppState } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 
 import { transcribeSpeech } from "@/lib/api";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { useKeepAwakeWhile } from "@/hooks/useKeepAwakeWhile";
+import { useLatestRef } from "@/lib/latestRef";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { stopReadAloud } from "@/features/speech/model/readAloudSession";
 import { sayDictationFailure, useLiveTake } from "@/features/speech/hooks/useLiveTake";
@@ -34,6 +36,28 @@ type Options = {
   /** The server said the plan has no voice input (403 `not_in_plan`): show the plans. */
   onPlanRequired?: () => void;
 };
+
+/**
+ * Leaving the app ends a take as its time limit does: what was said is kept. On Android a
+ * background app's mic hears silence until the limit, and that silence was transcribed and
+ * counted. Only a take that records: the mic's permission prompt sends the app to the
+ * background for a moment while a start awaits it; a start that lands while the app is away
+ * ends at once.
+ */
+function useFinishOnBackground(recording: boolean, finish: RefObject<() => Promise<string | null>>) {
+  const recordingRef = useLatestRef(recording);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "background" && recordingRef.current) void finish.current();
+    });
+    return () => sub.remove();
+  }, [recordingRef, finish]);
+  // A start that resolved after the app left (a tap, then home within its few hundred ms)
+  // begins a take no "background" event will reach: it ends as it begins.
+  useEffect(() => {
+    if (recording && AppState.currentState === "background") void finish.current();
+  }, [recording, finish]);
+}
 
 /**
  * The composer mic. It records from the tap (owner, 2026-12-05: no "Starting…", and nothing
@@ -97,9 +121,7 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
     token, meterLevel, setRecording, setTranscribing, onTranscript, onPlanRequired, feedback, t, recorder,
   });
 
-  useEffect(() => {
-    setVoiceInputAvailable(isVoiceInputAvailable());
-  }, []);
+  useEffect(() => { setVoiceInputAvailable(isVoiceInputAvailable()); }, []);
 
   const showUnavailable = useCallback(() => {
     reportRecoverableError(feedback, t("chat.voice_unavailable_body"));
@@ -123,8 +145,8 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
       const permission = await requestVoicePermission(mod);
       if (gen !== captureGenRef.current) return false;
       if (!permission.granted) {
-        // The OS asks only once; after a denial only Settings can turn it on.
-        void offerSettings("microphone");
+        // A no on the phone's prompt just now is an answer; only an earlier one needs Settings.
+        if (!permission.askedNow) void offerSettings("microphone");
         return false;
       }
       const next = await startVoiceRecording();
@@ -191,6 +213,7 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
   }, [token, live, stopRecording, onTranscript, onPlanRequired, feedback, t, tap]);
 
   useLayoutEffect(() => { finishRecordingRef.current = finishRecording; }); // the time limit calls it
+  useFinishOnBackground(recording, finishRecordingRef);
 
   const cancelVoiceInput = useCallback(() => {
     captureGenRef.current += 1;

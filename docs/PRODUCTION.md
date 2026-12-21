@@ -82,6 +82,49 @@ Re-run the probe after a catalog change: one tiny request per OpenRouter model w
 `"provider": {"data_collection": "deny"}`; a 404 "No endpoints found matching your data
 policy" means that model has no eligible host.
 
+Which host answers: a reply the user watches asks for the fastest (`"sort": "latency"`),
+except a maths, physics or chemistry reply on a model marked `stem_hosts_by_price` (DeepSeek),
+which asks for the cheapest host at fp8 or better (`provider_call.STEM_HOSTS`: `"sort":
+"price"`, `quantizations` fp8/fp16/bf16/fp32; owner, 2026-12-19: "stem slow and chat fast").
+Any model so marked goes there on a STEM turn, as the first model or a backup; any other
+(Free's maths model, a backup not so marked) runs on its usual hosts, and a
+spoken turn (live talk) is never sent there: the call would wait in silence for its first
+sentence. Nor is a held worked reply (`ctx.worked`, below): it runs on the fastest hosts
+(owner, 2026-12-20) (`turn_lane.stem_reply`). Measured that day on three long worked answers: fastest 1–3 s whole at $0.002–0.005, cheapest
+8–12 s at $0.0003–0.0008, the first word as soon (about 0.4 s) either way; half of DeepSeek's
+cheapest hosts ran fp4, which the filter leaves out. A worked reply (`ctx.worked`: a calculation
+nothing verified) is held until it ends and shown whole (`accum.held_for_check`), so on the
+cheap hosts its student saw only typing dots for the whole 8–12 s (and the formal reader's
+wait after it), against 1–3 s on the fastest: the owner moved those to the fastest hosts
+(2026-12-20), and only replies the phone shows as they are written stay cheap. Hard
+questions with thinking on (low and high) began their answer text in 2–14 s there (1–4 s on
+the fastest), about 135 reasoning tokens a second at the slowest host: far inside the 75 s
+thinking ceiling. If the cheap hosts fail before any text (a 404 "No endpoints found" when
+none matches the filter, a 429, a stall past the first-reply cap, a timeout, a 5xx), the same
+model is asked again at once on its usual hosts (the cheap attempt gets the first-reply cap,
+the short open wait and the thinking stall and ceiling of an attempt with a model after it),
+and that failure spends no one-model user's one retry (`litellm_gateway._StemHosts`). A
+failure after text was shown asks no other host and fails the turn. No try on the cheap hosts,
+failed or answered, leaves a health sample (`StreamAttempt.model_failed`): routing and the
+breaker, which chat shares, go by the usual hosts, which that try never asked. A failure there
+(before its text or after) closes the cheap hosts to the reply's later calls (a tool round, a
+repair), all of which go to the hosts its first call was routed to (whether a reply is STEM
+is read once), and, when the pool is at fault, rests them for 3 minutes for every STEM turn, from the
+moment the gateway sees it (`_StemHosts.failed`, not when the reply ends): a stall past the
+cap, a timeout, a 429, a 5xx at once; a refused request (a 4xx, the price filter's 404 "No
+endpoints found" among them) only once the model's usual hosts then answer it, since a request
+any host refuses (too large, a schema) is no fault of the pool. A content filter (its error,
+or an empty stream it ended) and thinking that ran out rest nothing and ask no usual hosts:
+any host would repeat them (`stream_signals.ANY_HOST_CAUSES`); the empty stream is still
+billed, as the provider ran its prompt (`FILTER_ENDED`). A rest is read model by model, a
+backup too, at each of the reply's calls until one is seen (`stream_health.StemHostsGate`, Redis key `stem_hosts:resting:<alias>`; Redis
+down asks the cheap hosts as before). A model whose breaker is open or half-open, the user's
+named model, a last slot's and a Try again's included, answers on its usual hosts, so its
+sample can close or reopen the breaker. Probe it too after a catalog change: the
+same tiny request with `"provider": {"sort": "price", "quantizations": ["fp8", "fp16",
+"bf16", "fp32"], "data_collection": "deny"}` to DeepSeek must answer. Background calls keep
+OpenRouter's default (price-weighted) routing.
+
 ---
 
 ## 1. Database (Neon Postgres + pgvector)
@@ -795,7 +838,7 @@ record in each questionnaire (owner submits; change this list if an answer chang
 | Parental controls | No | The app has none |
 | Age assurance | No | Age is not verified; the Terms set 13+ |
 | Unrestricted web access | No | Links open in the browser outside the app; the HTML preview is sandboxed and loads no site of the user's choosing |
-| User-generated content shared with others | No | Chats are private; Share sends the user's own copy through the OS share sheet |
+| User-generated content shared with others | Yes | Share makes a public link to a copy of the chat (`modules/sharing/`) that anyone holding it can read. An app user reports a link through Help (the support email), and the owner deletes it with the [local admin](#local-admin), as its sharer's own delete does. The public page (`GET /s/{id}`) has no report path, by the owner's choice (2026-12-20): it is there to spread the app; `SHARE_LINKS_ENABLED=false` turns every link off |
 | Messaging and chat with other people | No | The user chats with an AI only |
 | Advertising | No | |
 | Gambling (simulated or real), contests | No | |
@@ -1066,6 +1109,8 @@ host needs (`/s/*`, `/s/assets/*`, `/.well-known/apple-app-site-association`,
       page, with Get Raylem), and paste one in Messages and WhatsApp (the preview card).
 - [ ] `SHARE_LINKS_ENABLED=false` is the kill switch: every sharing route answers 404 and
       existing links show the "not available" page.
+- A reported link (it comes through Help, the support email): open it in the
+  [local admin](#local-admin) by its URL and delete it there.
 
 ---
 
@@ -1247,11 +1292,12 @@ counter (`spendu:<user>:<date>`): every cost below is added to the global counte
 the counter of the user it was spent for (the signed-in user of the request or turn, or
 the user a background job was queued for; `core/spend_counter.bind_spender`, carried on
 job entries). A user at their ceiling gets `user_spend_cap` on every paid action (the
-phone words it: "You've reached today's usage limit for your account…"); nobody else is
+phone words it: "You've hit today's limit. It resets at …"); nobody else is
 touched. What adds to them:
 
-- every model call, priced from its own tokens at its own model's price by the gateway
-  that makes it, whether or not a reply saves (`gateways/llm_spend.py`): a chat turn's
+- every model call, at what OpenRouter reports it charged (`usage.cost`, the serving
+  endpoint's price with its cache reads and writes), else its own tokens at its own model's
+  catalog price, by the gateway that makes it, whether or not a reply saves (`gateways/llm_spend.py`): a chat turn's
   reply stream (every attempt, and a stopped one from the text it sent) and its tool
   selection rounds, memory extraction and consolidation, titles,
   compression, follow-up questions, attachment OCR, embeddings,
@@ -1317,50 +1363,127 @@ PDF read from its text layer gets the slot back.
 
 ## Cost telemetry dashboard queries
 
-Each finalized chat turn logs `turn_cost … est_cost_usd=…` and accumulates
-`usage_daily.est_cost_usd` from catalog prices × **raw** input/output tokens
-(not quota-weighted). Apply migration `0061_usage_daily_est_cost_usd` before
-relying on the column. It holds chat turns only: background model calls,
-images and voice count on the Redis spend counter
-([Spend and daily tokens](#spend-and-daily-tokens)), live talk's transcription and voice
-among them, not here.
+Each finalized chat turn logs `turn_cost … cost_usd=… catalog_cost_usd=… turn_cost_usd=…`.
+`cost_usd` is the reply's own calls (the stream attempt it kept, the tool-selection rounds in
+`chat/tool_loop/rounds.py`, a lesson's calls in `chat/lesson/lesson_calls.py`, the claim check
+in `chat/claim_check.py`): what OpenRouter reported
+charging for each (`usage.cost`, the serving endpoint's own price with its cache reads and
+writes), or catalog prices × **raw** input/output tokens (not quota-weighted) for a call that
+reported none (`cost_estimated_calls` counts them). `catalog_cost_usd` is the catalog's price
+for those same calls, each at its own model's rate (`stream_usage.CATALOG`).
+`cached_input_tokens` and `cache_write_tokens` are the reply's own prompt cache, under the
+reply's model; the side calls' cache tokens (a tool selection on another model, a lesson
+card) are `side_cache_tokens`, and their input `side_input_tokens` (of `input_tokens`, which
+the token quota counts whole), so `context_cache_eval logs` reads the reply's cache share
+against the reply's own input; each such call logs a `call_cache model=…` line under its own
+model.
+`turn_cost_usd` is what the turn spent before its reply saved: every model call it made
+(the reply's, the turn's read `chat/decision/decider_read.py`, the side readers: formal,
+figure, chart and money; a scan's Mathpix OCR, metered as a reported cost) and the other
+paid calls it waited for (a web search, a photo lookup:
+`core/spend_counter.record_global_spend`), in whichever task resumed its stream
+(`core/turn_spend.spending`: a Stop on live talk resumes it in the socket's task). None of
+the side readers' tokens count on the user's quota. On the Redis spend counter only, never
+in a turn's cost, whatever the timing: the calls a turn does not wait for, started with
+`core/turn_spend.outside_turn` (its follow-up questions `chat/related/related_prompts.py`,
+an answer photo `images/answer_photo.py`, a picture beside the reply
+`images/reply_picture.py`, the memory cache warm `memory/retrieval.py`, and the query embed
+memory, past-chat and document search share, `gateways/embedding_gateway.get_or_embed_query`,
+which outlives its callers' waits), all voice (`services/quota/spend.record_voice_spend`: live talk's
+clips are spoken while and after its reply saves), and background jobs (memory, titles,
+summaries). A reader still running when the turn settles (one the reply stopped waiting for)
+is on the Redis counter only too. `usage_daily.est_cost_usd` accumulates `turn_cost_usd`.
 
-**Spend for one user in the current UTC month:**
+`reply_cost_usd`, `reply_catalog_cost_usd` and `reply_estimated_calls` are the reply's own
+calls alone, the side calls' share (`stream_usage.SIDE_COST`) taken out: one model's.
+`context_cache_eval logs` prints the ratio of `reply_cost_usd` to `reply_catalog_cost_usd`
+per model on turns whose reply read nothing from the cache and wrote nothing to it and whose
+reply's every call reported its cost, so a catalog price that drifted shows, never blended with a
+side call's model (a line from before these fields gives no ratio). It also reads the `call_cache` line each structured
+side call logs (`charge_response`: structured and tool-selection calls, lesson cards among them; its
+input and what it read from or wrote to the cache) into a second table, each model's own
+cache hit rate. The Decider read and the vision, text and embedding calls log none, so that
+table leaves them out. Apply migration
+`0061_usage_daily_est_cost_usd` before relying on the column.
 
-```sql
-SELECT
-  user_id,
-  SUM(est_cost_usd) AS est_cost_usd,
-  SUM(input_tokens + output_tokens) AS weighted_tokens
-FROM usage_daily
-WHERE user_id = :user_id
-  AND date >= date_trunc('month', timezone('UTC', now()))::date
-GROUP BY user_id;
-```
+**`usage_daily.est_cost_usd` changes meaning on the day #3146 deploys.** Before it, a day's
+row held its chat replies at the catalog's price; from it, the whole turn (the read and side
+readers, searches and OCR beside the reply) at what the providers reported charging. The
+local admin's daily "Chat cost" column (`queries.SPEND_BY_DAY`), and every spend it shows,
+steps up on that date: compare days on one side of it only.
 
-**Top spenders yesterday (UTC):**
-
-```sql
-SELECT user_id, est_cost_usd, input_tokens, output_tokens
-FROM usage_daily
-WHERE date = (timezone('UTC', now())::date - 1)
-ORDER BY est_cost_usd DESC
-LIMIT 50;
-```
-
-**Daily platform spend (last 14 days):**
-
-```sql
-SELECT date, SUM(est_cost_usd) AS est_cost_usd
-FROM usage_daily
-WHERE date >= (timezone('UTC', now())::date - 14)
-GROUP BY date
-ORDER BY date;
-```
+The queries themselves (spend for one user this month, the top spenders over a span of
+days, daily platform spend, and the admin's other counts) live in one place,
+`apps/api/app/modules/admin_console/queries.py`, and the [local admin](#local-admin) runs them.
 
 Note: `input_tokens` / `output_tokens` on `usage_daily` are **quota-weighted**;
 `est_cost_usd` is independent of the quota multiplier. Compare log lines
 (`turn_cost`) to catalog prices when validating the 3.5× R1 weight.
+
+---
+
+## Local admin
+
+A read-only dashboard on the owner's Mac (`apps/api/app/modules/admin_console/`), never in the
+app and never hosted: the last 14 days' sign-ups, active users, messages sent and chat cost,
+the top 10 spenders today and over the 14 days, Pro accounts and trials as the database holds
+them, failed background jobs, and an account by email or id (plan, created, last message,
+today's messages and cost, this month's cost, its shared links). It shows no message text: of
+what users wrote, only a shared link's title.
+
+```bash
+ADMIN_DATABASE_URL='postgresql://raylem_admin_read:<password>@<host>/<database>?sslmode=require' \
+  ./scripts/dev.sh admin          # http://127.0.0.1:8077
+```
+
+It listens on `127.0.0.1` only and refuses any other `--host`; it answers only a browser that
+calls it `127.0.0.1` or `localhost`, and reads every page in a read-only transaction, whatever
+the URL's role could do. The variables come from the environment, not `.env`: each run names its
+database. The development database works too:
+`ADMIN_DATABASE_URL="$(grep ^DATABASE_URL= apps/api/.env | cut -d= -f2-)" ./scripts/dev.sh admin`.
+
+- `ADMIN_REDIS_URL` (optional): the jobs Redis (`REDIS_URL`), which the admin only reads
+  (`XREVRANGE` of the dead letters). Failed jobs show as their type, time and exception, never
+  their payload, which holds chat text. Replay them with
+  `scripts/replay_dlq.py`.
+- `ADMIN_WRITE_DATABASE_URL` (optional): turns on the one write, deleting a shared link
+  someone reported. Without it the link page shows no Delete. The delete is sharing's own
+  (`sharing.service.delete_share`): the link's page and copy go, as when its sharer deletes it.
+  Set it only for the run that deletes.
+
+**The roles (owner, once, on the production branch).** In the Neon SQL Editor, as the
+database's owner role (the one `DATABASE_URL` names), with `<database>` the name at the end of
+`DATABASE_URL`. Neon refuses a weak password: use a long random one (`openssl rand -hex 24`: hex, so the URL needs no escaping).
+Each role reads only the columns the admin uses (`queries.py`, `links.py`, and the account
+page's shared links through sharing's own `repository.list_for_user`, which
+`test_grants.py` holds to the grant below); of `messages`, the author, role and time, never
+the text.
+
+```sql
+-- Reading: ADMIN_DATABASE_URL
+CREATE ROLE raylem_admin_read WITH LOGIN PASSWORD '<password>';
+ALTER ROLE raylem_admin_read SET default_transaction_read_only = on;
+GRANT CONNECT ON DATABASE <database> TO raylem_admin_read;
+GRANT USAGE ON SCHEMA public TO raylem_admin_read;
+GRANT SELECT (id, email, plan, plan_trial, plan_period_started_at, created_at)
+  ON users TO raylem_admin_read;
+GRANT SELECT (user_id, role, created_at) ON messages TO raylem_admin_read;
+GRANT SELECT (user_id, date, input_tokens, output_tokens, est_cost_usd)
+  ON usage_daily TO raylem_admin_read;
+GRANT SELECT (id, user_id, chat_id, title, created_at) ON chat_shares TO raylem_admin_read;
+
+-- Deleting a reported link: ADMIN_WRITE_DATABASE_URL
+CREATE ROLE raylem_admin_links WITH LOGIN PASSWORD '<another password>';
+GRANT CONNECT ON DATABASE <database> TO raylem_admin_links;
+GRANT USAGE ON SCHEMA public TO raylem_admin_links;
+GRANT SELECT (id, email) ON users TO raylem_admin_links;
+GRANT SELECT (id, user_id, title, created_at), DELETE ON chat_shares TO raylem_admin_links;
+```
+
+The URL is the production branch's connection string with the role and its password in
+place of the owner's. A page that fails, with "permission denied for table" in the terminal,
+reads a column the grants above do not cover: grant that column, never the whole table. To take
+a role's access away: `ALTER ROLE raylem_admin_links NOLOGIN;`.
 
 ---
 

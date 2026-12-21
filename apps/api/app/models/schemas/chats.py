@@ -141,6 +141,7 @@ class MessageOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
+    client_message_id: UUID | None = None
     role: MessageRole
     content: str
     model: str | None
@@ -149,6 +150,11 @@ class MessageOut(BaseModel):
     completion: Literal["interrupted", "user_stop"] | None = None
     related_prompts: list[str] | None = None
     created_at: datetime
+
+
+class TurnStatusOut(BaseModel):
+    state: Literal["processing", "completed", "failed", "cancelled", "unknown"]
+    messages: list[MessageOut] = Field(max_length=2)
 
 
 class MessagePageOut(BaseModel):

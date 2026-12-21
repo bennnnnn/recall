@@ -4,6 +4,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import (
+    AliasChoices,
     BaseModel,
     ConfigDict,
     Field,
@@ -46,6 +47,12 @@ def chosen_model_id(enabled_models: list[str] | None) -> str:
     return next((model for model in enabled_models if model != "auto"), "auto")
 
 
+# The column the suggestions switch (``push_suggestions_enabled``) is stored in: the nudges'
+# indexed scan reads it (``ix_users_engagement_scan``). The account response, its update and
+# the data export all name the switch, never the column.
+PUSH_SUGGESTIONS_COLUMN = "push_engagement_enabled"
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -66,8 +73,13 @@ class UserOut(BaseModel):
     ai_data_consent_at: datetime | None = None
     push_notifications_enabled: bool = True
     push_reminders_enabled: bool = True
-    # Engagement pushes (an answer ready, a nudge back), under the master switch above.
-    push_engagement_enabled: bool = True
+    # An answer ready after the phone left, and a nudge back after a few quiet days: one
+    # switch each, under the master switch above.
+    push_answers_enabled: bool = True
+    push_suggestions_enabled: bool = Field(
+        default=True,
+        validation_alias=AliasChoices("push_suggestions_enabled", PUSH_SUGGESTIONS_COLUMN),
+    )
     reminder_lead_minutes: int = 10
     quiet_hours_enabled: bool = True
     quiet_hours_start_minute: int = 1320
@@ -178,7 +190,8 @@ class UserUpdate(BaseModel):
     ai_data_consent: bool | None = None
     push_notifications_enabled: bool | None = None
     push_reminders_enabled: bool | None = None
-    push_engagement_enabled: bool | None = None
+    push_answers_enabled: bool | None = None
+    push_suggestions_enabled: bool | None = None
     # A reply's voice (``voice_catalog``); null when never picked: the app language's first voice.
     reply_voice: ReplyVoice | None = None
     reminder_lead_minutes: int | None = Field(default=None, ge=5, le=60)
@@ -209,7 +222,8 @@ class UserUpdate(BaseModel):
         "image_search_enabled",
         "push_notifications_enabled",
         "push_reminders_enabled",
-        "push_engagement_enabled",
+        "push_answers_enabled",
+        "push_suggestions_enabled",
         "reminder_lead_minutes",
         "quiet_hours_enabled",
         "quiet_hours_start_minute",

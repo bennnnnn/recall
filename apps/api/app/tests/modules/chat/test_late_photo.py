@@ -107,12 +107,14 @@ async def test_a_late_photo_is_put_on_the_saved_reply_and_sent_after_done() -> N
         assert DoneEvent.from_outcome(outcome).model_dump()["photo_pending"] == "1"
         events = [event async for event in after_done_events(outcome)]
 
-    assert events == [
+    # The reply had no follow-up questions: it says so (``follow_ups_event``), beside the photo.
+    assert sorted(events, key=lambda event: str(event["type"]), reverse=True) == [
+        {"type": "related_prompts", "message_id": "reply", "prompts": []},
         {
             "type": "answer_photo",
             "message_id": str(ctx.assistant_message_id),
             "content": f"{MARKER}\n\n{TEXT}",
-        }
+        },
     ]
     deps.messages.put_above.assert_awaited_once_with(
         session, ctx.assistant_message_id, ctx.chat_id, MARKER
@@ -275,7 +277,12 @@ async def test_the_socket_sends_the_late_photo_after_done() -> None:
     await asyncio.wait_for(task, 1.0)
     for _ in range(5):
         await asyncio.sleep(0)
-    socket.send_json.assert_awaited_once_with(landed)
+    # Its follow-up questions (none) are sent too, beside the photo.
+    sent = [call.args[0] for call in socket.send_json.await_args_list]
+    assert sorted(sent, key=lambda event: str(event["type"]), reverse=True) == [
+        {"type": "related_prompts", "message_id": "reply", "prompts": []},
+        landed,
+    ]
 
 
 def test_a_reply_still_saving_says_no_photo_follows() -> None:

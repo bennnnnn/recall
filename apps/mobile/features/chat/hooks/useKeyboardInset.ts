@@ -40,8 +40,8 @@ const KEYBOARD_STILL_MS = 100;
 export type ComposerKeyboard = {
   /** Its position: on the keyboard, or on the idle bottom pad with the keyboard down. */
   style: AnimatedStyle<ViewStyle>;
-  /** The keyboard's height this frame, corrected on Android (`useKeyboardCorrection`). */
-  height: SharedValue<number>;
+  /** How far the keyboard lifts it off its resting pad this frame (`keyboardLiftAbove`). */
+  lift: SharedValue<number>;
 };
 
 /** The keyboard's steps as plain events, for the thread to follow while the keyboard moves. */
@@ -119,17 +119,19 @@ export function useKeyboardInset({ idleBottomPad }: Options) {
     () => keyboardLiftAbove(height.value, idleBottomPad),
   );
 
-  const composerAnimatedStyle = useAnimatedStyle(() => {
-    const open = height.value > 0;
-    return {
-      bottom: height.value,
-      paddingBottom: open ? 0 : idleBottomPad,
-    };
-  });
+  // Lifted off its resting pad as the list, the floating buttons and the banners are. On the
+  // raw keyboard height with no pad it sank into the home-indicator strip while the keyboard
+  // was lower than it (a close's last frames, an open's first, a slow drag-dismiss) and then
+  // jumped up by the pad (about 33 pt on a Face ID iPhone). Its pill's bottom edge is
+  // max(keyboard, pad) (`keyboardLiftAbove`).
+  const composerAnimatedStyle = useAnimatedStyle(() => ({
+    bottom: keyboardLift.value,
+    paddingBottom: idleBottomPad,
+  }));
 
   const composerKeyboard = useMemo(
-    (): ComposerKeyboard => ({ style: composerAnimatedStyle, height }),
-    [composerAnimatedStyle, height],
+    (): ComposerKeyboard => ({ style: composerAnimatedStyle, lift: keyboardLift }),
+    [composerAnimatedStyle, keyboardLift],
   );
   const keyboardSteps: KeyboardSteps = steps;
   return { keyboardHeight, keyboardLift, keyboardSteps, composerKeyboard };

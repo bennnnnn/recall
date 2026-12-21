@@ -1,4 +1,5 @@
 from collections.abc import Collection, Sequence
+from contextvars import ContextVar
 from datetime import datetime
 from typing import NamedTuple
 from uuid import UUID
@@ -8,6 +9,27 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.orm import Message
 from app.repositories.keyset import InvalidCursorError
+
+# The producer task and its child writes (including photo and image intercepts) inherit
+# the same identity. Scope it to the account and chat even inside that task.
+turn_identity: ContextVar[tuple[UUID, UUID, UUID] | None] = ContextVar(
+    "turn_identity", default=None
+)
+
+
+async def by_client_id(
+    session: AsyncSession, user_id: UUID, chat_id: UUID, client_id: UUID
+) -> list[Message]:
+    rows = await session.scalars(
+        select(Message)
+        .where(
+            Message.chat_id == chat_id,
+            Message.user_id == user_id,
+            Message.client_message_id == client_id,
+        )
+        .order_by(Message.created_at, Message.id)
+    )
+    return list(rows)
 
 
 class _AnchorKey(NamedTuple):
@@ -41,6 +63,9 @@ async def create(
         output_tokens=output_tokens,
         completion=completion,
     )
+    identity = turn_identity.get()
+    if identity and identity[:2] == (user_id, chat_id):
+        message.client_message_id = identity[2]
     if message_id is not None:
         message.id = message_id
     session.add(message)

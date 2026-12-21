@@ -290,12 +290,12 @@ export class ChatWsTransport {
   /**
    * Ask the server to answer at once while a turn waits on this socket. No
    * frame within WS_PROBE_TIMEOUT_MS means the socket is dead: it is dropped
-   * with `unresponsive`. Only a socket whose server answered the connect ping
-   * is probed; an older server never answers, and that silence proves nothing.
+   * with `unresponsive`. Named sends can safely check delivery even before the first pong.
+   * A regeneration on a legacy socket still needs evidence of ping support.
    */
-  probe(): void {
+  probe(namedSend = false): void {
     const socket = this.socket;
-    if (!socket || !this.isOpen() || !this.turnActive || !this.answersPing || this.probeTimer) return;
+    if (!socket || !this.isOpen() || !this.turnActive || (!this.answersPing && !namedSend) || this.probeTimer) return;
     const seen = this.framesSeen;
     const sentAt = Date.now();
     this.sendFrame({ type: "ping" });
@@ -304,7 +304,7 @@ export class ChatWsTransport {
       if (!this.isCurrentSocket(socket) || this.framesSeen !== seen) return;
       // Timers stop while the app is suspended; a deadline that fired late proves nothing.
       if (Date.now() - sentAt > 2 * WS_PROBE_TIMEOUT_MS) {
-        this.probe();
+        this.probe(namedSend);
         return;
       }
       this.dropUnresponsive(socket);
@@ -369,8 +369,8 @@ export class ChatWsTransport {
     // before the deadline above (a half-open socket used to mean 30 s of dots).
     this.ackProbeTimer = setTimeout(() => {
       this.ackProbeTimer = null;
-      // A fresh socket's connect pong can still be on its way.
-      if (this.answersPing) this.probe();
+      // A named message can be reconciled by ID even when the connect pong was lost.
+      if (this.answersPing || (frame.type === "message" && frame.client_message_id)) this.probe(true);
       else this.probeOnPong = true;
     }, WS_ACK_PROBE_MS);
     this.sendFrame(frame);

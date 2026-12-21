@@ -51,7 +51,9 @@ jest.mock("@/features/attachments/components/ChatMessageImageStrip", () => ({
 }));
 jest.mock("@/features/images/components/ImageGenPlaceholder", () => {
   const { View: MockView } = jest.requireActual("react-native") as typeof import("react-native");
-  return { ImageGenPlaceholder: () => <MockView testID="image-gen-placeholder" /> };
+  return { ImageGenPlaceholder: ({ startedAt }: { startedAt?: number }) => (
+    <MockView testID="image-gen-placeholder" accessibilityLabel={String(startedAt)} />
+  ) };
 });
 jest.mock("@/ui/feedback/ActionShimmer", () => ({
   ActionShimmer: () => null,
@@ -86,7 +88,7 @@ jest.mock("@/features/chat/components/StreamProgressLabel", () => {
     ),
   };
 });
-jest.mock("@/features/drafts/context/emailDraftPersist", () => ({
+jest.mock("@/components/rich/messageScope", () => ({
   AssistantMessageScope: ({ children }: { children: React.ReactNode }) => children,
 }));
 let mockAuthUser: {
@@ -194,9 +196,12 @@ describe("MessageBubble tool status (S7.9)", () => {
     await photo.unmount();
 
     const generating = await render(
-      <MessageBubble message={waiting} isGenerating streamStatus="image_gen" />,
+      <MessageBubble message={waiting} isGenerating streamStatus="image_gen" streamStatusStartedAt={30_000} />,
     );
-    expect(generating.getByTestId("image-gen-placeholder")).toBeTruthy();
+    expect(generating.getByTestId("image-gen-placeholder").props.accessibilityLabel).toBe("30000");
+    const picture = { ...waiting, id: "image-gen-pending", created_at: "2026-01-01T00:05:00Z" };
+    await generating.rerender(<MessageBubble message={picture} isGenerating streamStatus="image_gen" />);
+    expect(generating.getByTestId("image-gen-placeholder").props.accessibilityLabel).toBe(String(Date.parse(picture.created_at)));
   });
 
   it("counts thinking from its start under the typing indicator", async () => {
@@ -481,7 +486,7 @@ describe("MessageBubble copy feedback timers", () => {
       mockReading = Promise.resolve({ ok: false, reason: "rate_limited", resume });
       const view = await render(<MessageBubble message={assistantMessage} />);
       await fireEvent.press(view.getByLabelText("chat.read_aloud_a11y"));
-      expect(mockFeedback.error).toHaveBeenCalledWith("chat.rate_limited", {
+      expect(mockFeedback.error).toHaveBeenCalledWith("common.rate_limited", {
         action: { label: "common.retry", onPress: expect.any(Function) },
       });
 

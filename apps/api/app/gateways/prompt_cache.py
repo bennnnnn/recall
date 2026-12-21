@@ -11,7 +11,18 @@ The rules message is not marked: it differs between a slim and a rich turn, and 
 that is not read again pays the cache write (1.25x) for nothing. The last reply before the
 turn's line is marked too (``prompt_cache_history_breakpoint_enabled``, on): the next turn
 repeats the history up to it, and measured on Claude through OpenRouter the mark is read
-(46% of input from the cache, 16% without it; 2026-12-09).
+(46% of input from the cache, 16% without it; 2026-12-09). A turn's tool-selection call
+sends the same prompt with its stable message marked and its history not: its tools differ
+from the reply's, and Anthropic's cached prefix opens with the tools.
+
+A one-shot read (``structured_completion``: a word problem, a figure, a chart, a money
+request written down) sends its fixed instructions as a lone system message and the text
+it reads as the user's: the instructions are fixed per read (a dated read's per day: the
+turn read's backup on Claude opens with "Today is …", memory's fallback has its dates
+rule), so they are marked (``with_instructions_breakpoint``) and read from the cache by
+the next call of that read within the cache's five minutes, whoever's turn it is. A read
+whose system message holds its own call's text (a practice card's replacement, the forget
+lines' restatement check) is not marked (``complete_structured(fixed_instructions=False)``).
 """
 
 from __future__ import annotations
@@ -57,6 +68,22 @@ def with_cache_breakpoint(
         if reply is not None:
             out[last_reply] = reply
     return out
+
+
+def with_instructions_breakpoint(
+    messages: list[dict[str, Any]], route: ChatModel, *, enabled: bool = True
+) -> list[dict[str, Any]]:
+    """``messages`` with a one-shot read's instructions marked, when ``route`` needs the
+    mark: a system message followed by the text it reads (a user message). Anything else
+    is sent as it is. ``enabled`` is the ``prompt_cache_breakpoints_enabled`` setting. The
+    messages are not changed in place."""
+    if not enabled or not route.cache_breakpoints or len(messages) < 2:
+        return messages
+    instructions, asked = messages[0], messages[1]
+    if instructions.get("role") != "system" or asked.get("role") != "user":
+        return messages
+    marked = _marked(instructions)
+    return messages if marked is None else [marked, *messages[1:]]
 
 
 def _marked(message: dict[str, Any]) -> dict[str, Any] | None:

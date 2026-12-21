@@ -206,15 +206,9 @@ export function useChatTransport({
       const turnId = options?.ttftTurnId ?? null;
       try {
         await streamChatMessageSse({
-          token,
-          chatId,
-          content,
-          attachmentIds: options?.attachmentIds,
-          model: options?.model,
-          clientGeo: options?.clientGeo,
+          ...options,
+          token, chatId, content, signal, streamId,
           ttftTurnId: turnId,
-          clientMessageId: options?.clientMessageId,
-          signal, streamId,
           onEvent: (payload) => {
             if (!signal.aborted && sse.delivers(signal, payload)) onPayloadRef.current(chatId, payload, turnId);
           },
@@ -256,19 +250,19 @@ export function useChatTransport({
   const currentSocket = useCallback(() => wsTransportRef.current, []);
 
   const dropSocket = useCallback(() => {
+    // A new turn can begin on a socket while the previous SSE Stop is still in flight.
+    sse.forget();
     const transport = wsTransportRef.current;
     wsTransportRef.current = null;
     transport?.close();
-  }, []);
+  }, [sse]);
 
-  /** Close the socket and forget an in-flight SSE without aborting it.
-   * Stop is the only hard cancel; leaving a chat must let finalize drain.
+  /** Disconnect without sending Stop. A named SSE that reached start finishes server-side.
    * The next view tries the socket at once, whatever failed in this one. */
   const detach = useCallback(() => {
     dropSocket();
     backoffRef.current = createWsBackoff();
-    sse.forget();
-  }, [dropSocket, sse]);
+  }, [dropSocket]);
 
   /** `shownChars`: how much of the reply the phone kept on screen (see ChatWsTransport.cancel). */
   const cancelSocket = useCallback((shownChars?: number) => {

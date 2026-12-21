@@ -25,6 +25,7 @@ from app.exceptions import (
     ChatNotFoundError,
     ChatServiceError,
     ConsentRequiredError,
+    DuplicateMessageError,
     QuotaExceededError,
     RedisUnavailableError,
     SpendCapReachedError,
@@ -214,6 +215,7 @@ class DoneEvent(BaseModel):
     type: Literal["done"] = "done"
     # None while the commit is still running: the client keeps its bubble and refetches.
     message_id: str | None = None
+    pending_message_id: str | None = None
     recalled: int = 0
     memory_hints: list[str] = []
     context_summarized: int = 0
@@ -234,10 +236,10 @@ class DoneEvent(BaseModel):
         cls, outcome: TurnOutcome, *, persisting: bool = False, title_follows: bool = False
     ) -> DoneEvent:
         """``persisting``: the commit outlived the wait. The event then carries no message
-        id, which is all a client reads of it (it was also sent as ``persisting: true``,
-        which no client read), and promises no title or photo after it."""
+        id confirming a save. The provisional ID lets a regeneration check for its own row."""
         return cls(
             message_id=None if persisting else outcome.message_id,
+            pending_message_id=outcome.message_id if persisting else None,
             recalled=outcome.recalled,
             memory_hints=outcome.memory_hints,
             context_summarized=outcome.context_summarized,
@@ -261,6 +263,8 @@ class DoneEvent(BaseModel):
         event: dict[str, Any] = {"type": self.type}
         if self.message_id:
             event["message_id"] = self.message_id
+        elif self.pending_message_id:
+            event["pending_message_id"] = self.pending_message_id
         if self.recalled:
             event["recalled"] = str(self.recalled)
         if self.memory_hints:
@@ -426,17 +430,25 @@ async def take_related_prompts_event(
     return event
 
 
+async def follow_ups_event(message_id: str, task: asyncio.Task[Any] | None) -> dict[str, Any]:
+    """A saved reply's follow-up questions, always as one event: none, or none that came,
+    is an empty list. Until it lands the phone treats the reply as still growing (its
+    questions go under it), so a reply with none must say so rather than leave it waiting."""
+    event = await take_related_prompts_event(task)
+    return event if event is not None else build_related_prompts_event(message_id, [])
+
+
 async def after_done_events(
     outcome: TurnOutcome, *, title_wanted: Callable[[], bool] | None = None
 ) -> AsyncIterator[dict[str, Any]]:
-    """What follows ``done`` on its stream, each as it lands: the follow-up questions, a
-    photo that came after the reply (``photo_pending``), and with ``title_wanted`` a new
+    """What follows ``done`` on its stream, each as it lands: the follow-up questions (one
+    event for every saved reply, ``follow_ups_event``), a photo that came after the reply (``photo_pending``), and with ``title_wanted`` a new
     chat's title (``done`` said so: ``title_pending``), waited for while it says the socket
     is there. SSE ends without the title, and a phone on it reads the title once
     (``title_event``)."""
     waits: list[Coroutine[Any, Any, dict[str, Any] | None]] = []
-    if outcome.related_task is not None:
-        waits.append(take_related_prompts_event(outcome.related_task))
+    if outcome.message_id is not None:
+        waits.append(follow_ups_event(outcome.message_id, outcome.related_task))
     if outcome.photo_task is not None:
         waits.append(answer_photo_event(outcome.photo_task))
     if title_wanted is not None and outcome.title_wait is not None:
@@ -483,6 +495,8 @@ def turn_error_payload(
     say a failure that is not an exception (a reply that did not save, a restart);
     without a code it is ``failed``.
     """
+    if isinstance(exc, DuplicateMessageError):
+        return build_duplicate_event()
     payload: dict[str, Any] = (
         error_payload_for_exception(exc)
         if exc is not None

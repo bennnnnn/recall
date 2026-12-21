@@ -17,7 +17,7 @@ import { RecallTypingIndicator } from "@/features/chat/components/RecallTypingIn
 import { StreamProgressLabel } from "@/features/chat/components/StreamProgressLabel";
 import { MessageAuthorLabel } from "@/features/chat/components/MessageAuthorLabel";
 import { ReplyStoppedNote } from "@/features/chat/components/ReplyStoppedNote";
-import { AssistantMessageScope } from "@/features/drafts/context/emailDraftPersist";
+import { AssistantMessageScope } from "@/components/rich/messageScope";
 import {
   AssistantActions,
   MESSAGE_ACTION_ROW_HEIGHT,
@@ -207,7 +207,7 @@ export const MessageBubble = React.memo(function MessageBubble({
               streamStatus === "image_gen" ? (
                 // The card owns its stage line, timed to its progress estimate.
                 <View style={b.imageGenWaitingWrap}>
-                  <ImageGenPlaceholder />
+                  <ImageGenPlaceholder startedAt={message.id === "streaming" ? streamStatusStartedAt : Date.parse(message.created_at)} />
                 </View>
               ) : (
                 <View style={b.waitingWrap}>
@@ -272,7 +272,7 @@ export const MessageBubble = React.memo(function MessageBubble({
         </View>
       )}
 
-      {showActionSlot && actionsReady && !imageGenFailure ? (
+      {showActionSlot && actionsReady && !imageGenFailure && !message.pendingSaveId ? (
         <View style={b.actionRowSlot}>
           <AssistantActions
             messageId={message.id}

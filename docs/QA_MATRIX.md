@@ -46,6 +46,10 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 | 2.9 | Full named-duration learning roadmap | ☐ | ☐ | Try “Create a 70-day Python plan”, “70-day roadmap for Python”, and “Teach me Python over the next 70 days.” Result is a complete mobile-scannable progression (`Foundations → Core skills → Projects`) with explicit ordered `Day 1` through `Day 70` entries, compact `Topic → Practice/build → Done when` lines, 4–6 tagged runnable examples across phases, checkpoints, milestones, and an honest production-experience caveat. First useful text should normally arrive in the app’s under-6-second telemetry bands. “I studied Python for 70 days and now plan to apply for jobs” must not trigger a new roadmap. |
 | 2.10 | Composer typing | ☐ | ☐ | Empty: “Reply to Raylem”, caret level with the middle of + and send. Type a long message: at each wrap the box grows upward by one line and the line being typed stays level with the buttons, with no up-and-down jumps. Delete back to one line, or send: the box returns to one line. Largest text size: nothing clips. |
 | 2.11 | A reply that stalls mid-stream | ☐ | ☐ | Hold the provider stream after the first words (a proxy breakpoint between the API and OpenRouter; the phone's own network stays up): after 20 s without new text, "Still working on it… Tap Stop to end the reply." shows under the reply; VoiceOver/TalkBack reads it. Stop works. New text clears it. The server gives up after its idle limit (30 s in production) and keeps what arrived. |
+| 2.12 | Stop on SSE and send again immediately | ☐ | ☐ | Delay the Stop response for two seconds. Deliver the first reply's final event or error after the second question. Only the second reply should appear under that question. Repeat after switching to cellular. |
+| 2.13 | Close the app during offline delivery | ☐ | ☐ | Queue 32,000 typed characters and begin another draft. A Wi-Fi sign-in page must leave the first message waiting. Restore API access and terminate the app before the acknowledgement. Reopen and check both texts. Retry must use the original ID and produce at most one saved exchange. Repeat with Cancel and confirm nothing sends. |
+| 2.14 | Return while a reply is in progress | ☐ | ☐ | Load three pages and scroll to an older answer. Lock the screen during a reply, change networks, then unlock. Check the reading position and older rows. Compare the recovered answer with the original request, including when another device has sent a newer question. |
+| 2.15 | Late save and connection loss | ☐ | ☐ | Hold a verified answer's commit for over ten seconds. Its final text should remain visible and acquire its saved ID in place. Drop the connection after a successful save and check that no failure banner appears. |
 
 ---
 
@@ -77,7 +81,7 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 | 4.7 | Export learning topic as PDF | ☐ | ☐ | Vocab words / trivia facts from project screen |
 | 4.8 | Upload limits | ☐ | ☐ | Free: a chat photo or file with none of the day's messages left is refused with the quota line; a profile photo or a picture's reference photo still uploads. Pro: photos have no daily count; the 101st document of the day is refused ("file uploads"). |
 | 4.9 | Daily speech STT / TTS caps | ☐ | ☐ | Free: no voice input (the mic opens the plans) and read-aloud uses the phone's voice only. Pro: 100 dictations a day (`core/settings/plans.py`); read-aloud has no count, each clip takes its text's tokens from the day's budget; over either shows the limit message. |
-| 4.10 | Dictation with the microphone denied | ☐ | ☐ | Turn Raylem's microphone off in system Settings, tap the mic: "Microphone access needed" alert; no recording starts and nothing uploads. Airplane mode after recording: "network" message, not a transcription failure. |
+| 4.10 | Dictation with the microphone denied | ☐ | ☐ | Turn Raylem's microphone off in system Settings, tap the mic: "Microphone is off" with Open Settings; no recording starts and nothing uploads. Airplane mode after recording: "network" message, not a transcription failure. |
 | 4.11 | A geotagged photo leaves without its location | ☐ | ☐ | Attach a photo with GPS (taken with camera location tagging on), small (a screenshot-sized crop under 2048 px) and full size, from the library and Files, and a camera shot through the scanner's Other tab (the attach menu has no Camera row); also a solving scanner capture and a profile photo. Download each stored file (Library → ⋮ → Save, or `GET /attachments/{id}/file`) and run `exiftool -gps:all -xmp:all <file>`: nothing. Portrait photos stay upright; a PNG with transparency keeps it; an animated GIF still animates. |
 
 ---
@@ -169,7 +173,7 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 | 11.1 | Settings proposal card appears (e.g. "switch to dark mode") | ☐ | ☐ | Accept applies; reject dismisses. Only the theme: "use the pro model", "be funnier" or "reply in Spanish from now on" get no card and the reply names the Settings page |
 | 11.2 | Appearance change via chat (dark/light/system incl. "default") | ☐ | ☐ | "default" → system; no "could not update" error |
 | 11.3 | Follow-up questions appear under a real question's answer | ☐ | ☐ | Up to three one-line questions on the same topic; none after small talk, a draft or a reminder; tap sends it |
-| 11.4 | Instructions for Raylem in Settings → Response preferences applied to prompts | ☐ | ☐ | Verify via a prompt that reflects them |
+| 11.4 | Custom instructions in Settings → Response preferences applied to prompts | ☐ | ☐ | Verify via a prompt that reflects them |
 
 ---
 
@@ -231,6 +235,11 @@ These need a **dev build on hardware**. Simulator FPS and memory are not evidenc
 | 15.8 | 10 minutes of mixed chat (send, scroll, open drawer, rotate if Android) | ☐ | ☐ | Thermal/jank after warmup. Stop if the OS kills the app. |
 | 15.9 | Stream a lesson with a quiz and a table | ☐ | ☐ | "Teach me Python dictionaries step by step" (answer "next" until a `Your turn` quiz), and ask for a comparison table. Watch every frame: no raw JSON (`"question"`, `"options"`) and no line of `\|` pipes ever shows; the quiz card appears once the reply settles (the server holds it to its key, shuffles and numbers it first), the table as a table once its header row is complete; the list does not jump at fence close or at done. |
 | 15.10 | Stop, then leave and come back | ☐ | ☐ | Stop mid-reply, wait 5 s, background the app and reopen the chat: the stopped text is identical at every step (no extra words, card or sources appear). |
+| 15.11 | Page through 2,000 saved messages in both directions | ☐ | ☐ | Check the visible anchor, no gaps or repeats, at most 320 saved rows retained once settled. Send from an older window and verify the new turn follows the latest reply. |
+| 15.12 | Stop a reference image during preparation and upload. Sign out during a hidden upload and read-aloud. | ☐ | ☐ | Inspect network activity. No upload starts after Stop. Active transfers end and a second account must fetch fresh audio. |
+| 15.13 | Background the scanner with torch on and a capture countdown. Open the system picker. | ☐ | ☐ | Check camera, recognition, torch and countdown stop while covered and require fresh recognition on return. |
+| 15.14 | Scroll a generating picture offscreen, switch chats, then return | ☐ | ☐ | Hidden effects pause, the estimate catches up, and a hidden chat or a wait over 150 seconds releases its screen lock. |
+| 15.15 | Profile 100 recorder starts and stops, 50 calls, 50 upload cancellations, 100 chat switches and 30 minutes idle | ☐ | ☐ | Record peak and settled memory, microphone streams, timers, active transfers, frame pacing and battery activity on both platforms. |
 
 **Pass bar:** the chat remains usable (scroll, send, stop) on the low-end Android. Cosmetic hitch on first WebView mount is OK; a multi-second freeze or crash is a blocker.
 
@@ -337,7 +346,7 @@ sentence. Read `live_talk_turn` and `live_talk_heard` in the API log for each tu
 | 21.3b | Languages | ☐ | ☐ | Speak one turn each in English, Spanish, Portuguese, Russian and Amharic: the transcript line shows your words in that language and script (Amharic in Ethiopic letters), and Raylem answers in it. The reply starts about 1.5–2 s after you stop. |
 | 21.3a | End of turn | ☐ | ☐ | Pause mid-sentence for under half a second: the turn is not cut. Stop talking: the turn ends after about 0.7 s. Tap the face while talking: the turn ends at once. |
 | 21.4 | Airplane mode mid-session | ☐ | ☐ | Turn airplane mode on while Raylem talks: the call ends, the chat's offline card ("Looks like you're offline…") shows at the thread's end, and no audio keeps playing. Back online: the turns so far are in the chat, and Settings → Account minutes dropped only by the audio of those turns. |
-| 21.5 | Microphone denied | ☐ | ☐ | Turn Raylem's microphone off in system Settings, start Live Talk: "Microphone access needed" with Open Settings; no minutes are used. |
+| 21.5 | Microphone denied | ☐ | ☐ | Turn Raylem's microphone off in system Settings, start Live Talk: "Microphone is off" with Open Settings; no minutes are used. A "Don't Allow" on the phone's own prompt (first ask) shows nothing after it. |
 | 21.6 | VoiceOver / TalkBack | ☐ | ☐ | The orb reads "Live talk, listening" / "Live talk, thinking" / "Live talk, Raylem is speaking", and each change is announced. There is still no Listening/Speaking text on screen. |
 | 21.7 | Amharic, Russian | ☐ | ☐ | App in Amharic: ask a question in Amharic; Raylem answers aloud in Amharic (Gemini voice) at the same loudness as an English reply. Listen on an Amharic reply plays too. |
 

@@ -159,7 +159,7 @@ describe("a native download that got no answer", () => {
     const error = await downloadAttachmentFile("https://api.test/v1/attachments/abc/file", "file:///cache/x", "access")
       .then(() => null, (failure: unknown) => failure);
     expect(isServerUnreachable(error)).toBe(true);
-    expect(libraryActionMessage(error, "common.share_failed", t)).toBe("chat.error_unreachable");
+    expect(libraryActionMessage(error, "common.share_failed", t)).toBe("common.unreachable");
   });
 
   it.each([

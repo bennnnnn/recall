@@ -68,7 +68,7 @@ describe("GeometryBlock", () => {
 
   it("renders the fallback message for unparseable content", async () => {
     const { getByText } = await render(<GeometryBlock content="not json" />);
-    expect(getByText("Could not render geometry diagram.")).toBeOnTheScreen();
+    expect(getByText("Couldn't draw this diagram.")).toBeOnTheScreen();
   });
 
   it("renders a triangle-by-sides (SSS) diagram with side labels", async () => {
@@ -131,7 +131,7 @@ describe("GeometryBlock", () => {
       unit: "cm",
     });
     const { getByText } = await render(<GeometryBlock content={content} />);
-    expect(getByText("Could not render geometry diagram.")).toBeOnTheScreen();
+    expect(getByText("Couldn't draw this diagram.")).toBeOnTheScreen();
   });
 
   it("renders a trapezoid diagram with top/bottom/height labels", async () => {
@@ -175,7 +175,7 @@ describe("GeometryBlock", () => {
       unit: "cm",
     });
     const { getByText } = await render(<GeometryBlock content={content} />);
-    expect(getByText("Could not render geometry diagram.")).toBeOnTheScreen();
+    expect(getByText("Couldn't draw this diagram.")).toBeOnTheScreen();
   });
 
   it("renders a circle sector diagram with an angle label", async () => {

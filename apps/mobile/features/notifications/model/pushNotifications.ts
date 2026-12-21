@@ -17,7 +17,6 @@ import {
 } from "@/features/notifications/model/notificationChannels";
 import { isEngagementPush, openEngagementPush } from "@/features/notifications/model/engagementPush";
 import { reportRecoverableWarning } from "@/lib/reportRecoverableError";
-import { confirmDialog } from "@/ui/overlay/dialogs";
 import { reportFailure } from "@/lib/sentry";
 import { devicePushTokenFingerprint } from "@/features/notifications/model/devicePushToken";
 import { forgetSyncRecords, recentSyncAt, recordSync } from "@/lib/storage/syncRecords";
@@ -42,77 +41,74 @@ export async function getNotificationPermissionGranted(): Promise<boolean> {
  * Where the permission stands, read without asking: allowed; refused for good (`denied`: only
  * Settings can turn it on); or `askable`, the phone's prompt still unspent.
  */
-export async function notificationPermissionState(): Promise<"granted" | "denied" | "askable"> {
+async function notificationPermissionState(): Promise<"granted" | "denied" | "askable"> {
   const { status, canAskAgain } = await Notifications.getPermissionsAsync();
   if (status === "granted") return "granted";
   return canAskAgain === false ? "denied" : "askable";
 }
 
 /**
- * What asking for notifications came to: allowed; refused by the phone, so only Settings can
- * turn it on; or `not_now`, the user's answer to Recall's explanation, with the phone's own
- * prompt still unspent.
+ * What asking came to: allowed; `declined`, the user said no on the phone's own prompt just now
+ * (an answer, never followed by a Settings dialog); or `blocked`, refused before, so the phone
+ * shows no prompt and only Settings can turn it on.
  */
-type NotificationAsk = "granted" | "denied" | "not_now";
-
-/** The ask on screen: a second one while it is answered (two cards tapped quickly) shares it. */
-let asking: Promise<NotificationAsk> | null = null;
+type NotificationAsk = "granted" | "declined" | "blocked";
+let nativeRequest: Promise<NotificationAsk> | null = null;
+// A no on the phone's prompt is an answer: nothing the user did not ask for (a reminder's
+// save, a trial reminder) shows the prompt again until the next launch. Android 13+ would
+// show it again, and a second no there is for good; iOS would follow it with Settings. The
+// Notifications switch, turned on, is the user asking: it may prompt, or offer Settings.
+let declinedThisLaunch = false;
 
 /**
- * Asks when saving a reminder or requesting a trial reminder. iOS shows its prompt once, so Recall says
- * why first (`confirmDialog`) and the phone asks only on Continue. Granted already, or
- * refused for good (`canAskAgain` false), asks nothing. Asks made together share one answer.
+ * Asks with the phone's own Allow prompt, at the moment the user does something that needs it
+ * (saving a reminder with a time, a trial reminder, the Notifications switch): no dialog of
+ * Recall's comes first (owner, 2026-12-19). Concurrent callers share one prompt.
  */
-export function askNotificationPermission(): Promise<NotificationAsk> {
-  if (!asking) {
-    asking = askOnce().finally(() => {
-      asking = null;
-    });
+export async function requestNotificationPermission(
+  { userAsked = false }: { userAsked?: boolean } = {},
+): Promise<NotificationAsk> {
+  if (!userAsked && declinedThisLaunch) {
+    if ((await notificationPermissionState()) !== "granted") return "declined";
+    // Turned on in Settings since the no: the no is spent, and a later off is a block.
+    declinedThisLaunch = false;
   }
-  return asking;
-}
-
-async function askOnce(): Promise<NotificationAsk> {
-  await ensureReminderChannel();
-  const state = await notificationPermissionState();
-  if (state !== "askable") return state;
-  const proceed = await confirmDialog({
-    title: i18n.t("permissions.notifications_ask_title"),
-    message: i18n.t("permissions.notifications_ask_body"),
-    cancelLabel: i18n.t("common.not_now"),
-    confirmLabel: i18n.t("permissions.notifications_ask_continue"),
-  });
-  if (!proceed) return "not_now";
-  const result = await requestNotificationPermission();
-  return result === "granted" ? "granted" : "denied";
-}
-
-type NativePermissionResult = "granted" | "declined" | "blocked";
-let nativeRequest: Promise<NativePermissionResult> | null = null;
-
-/** An explicit opt-in goes straight to the system prompt. Concurrent callers share it. */
-export function requestNotificationPermission(): Promise<NativePermissionResult> {
   if (!nativeRequest) {
     nativeRequest = requestOnce().finally(() => { nativeRequest = null; });
   }
   return nativeRequest;
 }
 
-async function requestOnce(): Promise<NativePermissionResult> {
+async function requestOnce(): Promise<NotificationAsk> {
   await ensureReminderChannel();
   const state = await notificationPermissionState();
-  if (state === "granted") return "granted";
+  if (state === "granted") {
+    declinedThisLaunch = false;
+    return "granted";
+  }
   if (state === "denied") return "blocked";
   const { status } = await Notifications.requestPermissionsAsync();
   trackProductEvent("push_permission", {
     status: status === "granted" ? "granted" : "denied",
   });
+  declinedThisLaunch = status !== "granted";
   return status === "granted" ? "granted" : "declined";
 }
 
-/** `askNotificationPermission`, for a caller that needs only whether alerts can show. */
+/** Whether an ask the user did not make may still show the phone's prompt this launch: false
+ * after a no (the trial reminder is then not promised: nothing would ask). */
+export function mayPromptUnasked(): boolean {
+  return !declinedThisLaunch;
+}
+
+/** For tests: a new launch, whose prompt may be shown again. */
+export function resetNotificationAskForTest(): void {
+  declinedThisLaunch = false;
+}
+
+/** `requestNotificationPermission`, for a caller that needs only whether alerts can show. */
 export async function ensureNotificationPermission(): Promise<boolean> {
-  return (await askNotificationPermission()) === "granted";
+  return (await requestNotificationPermission()) === "granted";
 }
 
 /** The reminders channel push and local reminders share, and the engagement pushes' own,
@@ -194,7 +190,7 @@ type PushRegisterResult = "registered" | "skipped" | "no_permission";
  * without this gate, the backend would hold a live push token for a user who
  * opted out and keep sending them notifications.
  *
- * It never asks for the OS permission: that is `askNotificationPermission`, on the user's own
+ * It never asks for the OS permission: that is `requestNotificationPermission`, on the user's own
  * step. Without the permission it registers nothing and leaves the account's switch alone
  * (`no_permission`): a cold prompt at launch spent iOS's one ask, and a "Don't allow" there
  * turned reminders off on the server, so allowing them later in Settings brought nothing

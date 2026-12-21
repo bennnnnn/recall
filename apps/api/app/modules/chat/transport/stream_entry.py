@@ -10,6 +10,7 @@ outside the chat module (``turn_deps``); the transports pass ``default_deps()``.
 import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable
+from contextlib import AsyncExitStack
 from uuid import UUID
 
 from redis.asyncio import Redis
@@ -25,6 +26,7 @@ from app.modules.attachments.markers import image_attachment_ids_from_text
 from app.modules.billing import plan as plan_service
 from app.modules.chat import shown_pictures
 from app.modules.chat.chart_turn import start_chart
+from app.modules.chat.client_message import regenerating_missing_reply
 from app.modules.chat.decision import turn_decision
 from app.modules.chat.decision.forget_read import start_forget_read
 from app.modules.chat.decision.posed_read import start_posed_read, stop_posed_read
@@ -567,6 +569,7 @@ async def _regenerate_context(
         recent_messages=turn.recent,
         prior_count=turn.prior_count,
         unhealthy_models=turn.unhealthy,
+        half_open_models=turn.half_open,
         search_budget=search_budget,
     )
     bundle = await build_stream_prompt_context(request, settings, redis)
@@ -577,7 +580,7 @@ async def _regenerate_context(
             user_id=user_id,
             attachment_ids=image_ids,
         )
-    return stream_context_from_bundle(
+    ctx = stream_context_from_bundle(
         bundle,
         user_id=user_id,
         chat_id=chat_id,
@@ -596,6 +599,9 @@ async def _regenerate_context(
         thinking=thinking_level(turn.content, regenerate=True, settings=settings),
         regenerate_quick=None if image_ids else turn.quick_model,
     )
+    # The models whose breaker is open, as a new turn's (``turn_prep.prepare``).
+    ctx.cooling_models = turn.unhealthy
+    return ctx
 
 
 @traced_turn("regenerate")
@@ -617,10 +623,17 @@ async def stream_regenerate_response(
     on_reasoning: StreamReasoningFn | None = None,
 ) -> AsyncIterator[str]:
     timing, status = _begin_turn(on_status)
-    async with turn_resources(deps, redis, user_id=user_id, chat_id=chat_id) as res:
+    async with (
+        turn_resources(deps, redis, user_id=user_id, chat_id=chat_id) as res,
+        AsyncExitStack() as scope,
+    ):
         turn = await load_regenerate_turn(
             deps, redis, settings, user_id=user_id, chat_id=chat_id, model_alias=model_alias
         )
+        if turn.backup is None and turn.client_message_id is not None:
+            identity = (user_id, chat_id, turn.client_message_id)
+            outcome = outcome or TurnOutcome()
+            await scope.enter_async_context(regenerating_missing_reply(redis, identity, outcome))
         if outcome is not None:
             outcome.mark_user_message_saved()  # The message answered again just loaded.
         await _refuse_a_spent_regenerate(deps, settings, res, turn)

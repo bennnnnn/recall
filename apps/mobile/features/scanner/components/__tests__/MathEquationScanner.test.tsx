@@ -2,7 +2,7 @@ import React from "react";
 import { AppState, type AppStateStatus, Dimensions, StyleSheet } from "react-native";
 import { deleteAsync } from "expo-file-system/legacy";
 
-import { pickFromPhotoLibrary, pickImageDocument } from "@/features/attachments/model/attachments";
+import { NativePickerBusyError, pickFromPhotoLibrary, pickImageDocument } from "@/features/attachments/model/attachments";
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react-native";
 
 import { MathEquationScanner } from "@/features/scanner/components/MathEquationScanner";
@@ -32,6 +32,9 @@ const mockCamera = { startsReady: true };
 
 /** The permission hook's read: what the phone's settings say now. */
 const mockReadPermission = jest.fn(async () => mockPermission);
+
+let mockActive = true;
+jest.mock("@/hooks/useAppActive", () => ({ useAppActive: () => mockActive }));
 
 jest.mock("expo-image-picker", () => ({
   useCameraPermissions: () => [mockPermission, jest.fn(), mockReadPermission],
@@ -70,6 +73,7 @@ jest.mock("@/features/scanner/components/LiveMathScannerCamera", () => {
       }, [props.active, props.onReady]);
       // The camera's callbacks ride on the host view, where the tests call them.
       const callbacks = {
+        active: props.active,
         torchOn: props.torchOn,
         onDetectionChange: props.onDetectionChange,
         onReady: props.onReady,
@@ -730,6 +734,22 @@ describe("MathEquationScanner", () => {
     expect(pickImageDocument).toHaveBeenCalledTimes(1);
   });
 
+  // Review of #3145: a busy picker on Files said "Couldn't open your photos".
+  it.each([
+    ["Photos", "press", "chat.picker_busy"],
+    ["Files", "longPress", "chat.files_picker_busy"],
+  ] as const)("names %s when its picker is busy", async (_source, gesture, key) => {
+    if (gesture === "press") jest.mocked(pickFromPhotoLibrary).mockRejectedValueOnce(new NativePickerBusyError());
+    else jest.mocked(pickImageDocument).mockRejectedValueOnce(new NativePickerBusyError());
+    const view = await render(
+      <MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />,
+    );
+    await act(async () => {
+      fireEvent(view.getByTestId("math-scanner-photos"), gesture);
+    });
+    expect(within(view.getByTestId("math-scanner-error")).getByText(key)).toBeTruthy();
+  });
+
   it("cuts a capture to the live frame and holds it on the crop screen until Solve", async () => {
     const onCaptured = jest.fn();
     const view = await render(
@@ -836,6 +856,24 @@ describe("MathEquationScanner", () => {
     expect(view.getByTestId("mock-live-scanner-camera")).toBeTruthy();
     expect(onCaptured).not.toHaveBeenCalled();
     expect(deletedFiles()).toEqual(expect.arrayContaining(["file:///shot.jpg", "file:///cropped.jpg"]));
+  });
+
+  it("suspends the live camera and torch while backgrounded", async () => {
+    const screen = () => <MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />;
+    const view = await render(screen());
+    const camera = () => view.getByTestId("mock-live-scanner-camera");
+    await fireEvent.press(view.getByTestId("math-scanner-torch"));
+    expect(camera().props.torchOn).toBe(true);
+    try {
+      mockActive = false;
+      await view.rerender(screen());
+      expect(camera().props.active).toBe(false);
+      expect(camera().props.torchOn).toBe(false);
+    } finally {
+      mockActive = true;
+    }
+    await view.rerender(screen());
+    expect(camera().props.active).toBe(true);
   });
 
   it("lights the torch again after Retake once the camera has restarted", async () => {

@@ -16,6 +16,7 @@ export type ChatWsPayload = {
   content?: string | null;
   message?: string;
   message_id?: string;
+  pending_message_id?: string;
   code?: string;
   phase?: string;
   /** Optional activity context for a `status` event (e.g. the search query). */
@@ -136,7 +137,9 @@ export function relatedPromptsFromEvent(payload: ChatWsPayload): string[] | unde
 
 type DoneMergeInput = {
   finalId: string;
+  clientMessageId?: string;
   messageId?: string;
+  pendingMessageId?: string;
   draftContent: string;
   finalContent?: string;
   search_sources?: SearchSource[];
@@ -190,7 +193,7 @@ export function mergeDoneIntoMessages(
   }
 
   if (prev.some((m) => m.id === "streaming")) {
-    if (!messageId && !draftContent.trim()) {
+    if (!messageId && !(finalContent ?? draftContent).trim()) {
       return prev.filter((m) => m.id !== "streaming");
     }
     return prev.map((m) =>
@@ -198,6 +201,8 @@ export function mergeDoneIntoMessages(
         ? {
             ...m,
             id: finalId,
+            ...(input.clientMessageId ? { client_message_id: input.clientMessageId } : {}),
+            ...(!messageId ? { pendingSaveId: input.clientMessageId ?? input.pendingMessageId ?? finalId } : {}),
             renderKey: m.renderKey,
             content: stripSearchSourcesFromContent(
               finalContent ?? (draftContent || m.content),
@@ -214,12 +219,8 @@ export function mergeDoneIntoMessages(
     );
   }
 
-  // User stopped generation: the streaming bubble was already committed
-  // locally as `stoppedStreamedId`. Reconcile it in place (the real id)
-  // instead of appending. A stopped answer never changes past what the user
-  // saw: it takes the server's text only when the server saved it as stopped
-  // (the text this phone drew, made safe); a reply the server finished anyway,
-  // with cards or a tail the user never saw, keeps the bubble's own text.
+  // Only a server-confirmed stop may replace the text the user saw at Stop.
+  // A reply that finished anyway can contain an unseen tail or cards.
   if (stoppedStreamedId) {
     const stopped = prev.find((m) => m.id === stoppedStreamedId);
     if (!stopped) {
@@ -294,13 +295,17 @@ export function applyAnswerPhoto(messages: Message[], messageId: string, content
   );
 }
 
-/** Attach follow-up questions from the event that arrives after `done`. */
+/**
+ * Attach follow-up questions from the event that arrives after `done`. The server sends one
+ * for every saved reply; an empty list (`[]`) records that none come, so the reply is no
+ * longer waiting for them (`replySettling`).
+ */
 export function applyRelatedPrompts(
   messages: Message[],
   messageId: string,
   prompts: string[],
 ): Message[] {
-  if (!messageId || prompts.length === 0) return messages;
+  if (!messageId) return messages;
   let changed = false;
   const next = messages.map((message) => {
     if (message.id !== messageId) return message;
@@ -333,6 +338,7 @@ export function buildDoneMergeInput(
   return {
     finalId: payload.message_id ?? `streamed-${now}`,
     messageId: payload.message_id,
+    pendingMessageId: payload.pending_message_id,
     draftContent: draft?.content ?? "",
     finalContent,
     search_sources: payload.search_sources,

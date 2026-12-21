@@ -215,6 +215,11 @@ case "${1:-}" in
     shift
     (cd "$ROOT/apps/api" && uv run python "$ROOT/scripts/battery.py" "$@")
     ;;
+  admin)
+    shift
+    cd "$ROOT/apps/api"
+    uv run python -m app.modules.admin_console "$@"
+    ;;
   verify-production)
     shift
     "$ROOT/scripts/verify-production.sh" "$@"
@@ -237,7 +242,7 @@ case "${1:-}" in
     echo "Optional local DB: ./scripts/dev.sh infra  (requires Docker)"
     ;;
   *)
-    echo "Usage: scripts/dev.sh {up|setup|migrate|api|watch-errors|mobile|mobile-sim|mobile-tunnel|web|kill-metro|kill-all|test-api|check|battery|qa-smoke|verify-production|infra}"
+    echo "Usage: scripts/dev.sh {up|setup|migrate|api|watch-errors|mobile|mobile-sim|mobile-tunnel|web|kill-metro|kill-all|test-api|check|battery|qa-smoke|verify-production|admin|infra}"
     echo ""
     echo "  up [sim|phone] API + app in one terminal, kept on the latest main (default: sim)"
     echo "  setup          Install deps, copy .env (no Docker)"
@@ -249,6 +254,8 @@ case "${1:-}" in
     echo "                 (--category teaching, --only map-where-is,search-ai-news, --pro)"
     echo "  qa-smoke       Backend smoke checks (add --live when API running)"
     echo "  verify-production  Production readiness report (add --live for deployed API)"
+    echo "  admin          Local admin at http://127.0.0.1:8077 (read-only; ADMIN_DATABASE_URL=…)"
+    echo "                 (setup and the link delete: docs/PRODUCTION.md, \"Local admin\")"
     echo "  api            Run FastAPI on :8000"
     echo "  web            Run the web client (Vite) on :5173"
     echo "  mobile         Run Expo (LAN — same Wi‑Fi, unplug USB if adb errors)"

@@ -33,7 +33,8 @@ const DEFAULT_QUIET_END = 420;
 const PUSH_KINDS = [
   { field: "push_reminders_enabled", title: "settings.push_reminders" },
   // An answer that finished after the phone left, and a nudge back after a few quiet days.
-  { field: "push_engagement_enabled", title: "settings.push_engagement" },
+  { field: "push_answers_enabled", title: "settings.push_answers" },
+  { field: "push_suggestions_enabled", title: "settings.push_suggestions" },
 ] as const satisfies readonly { field: keyof User; title: string }[];
 
 let pending: { session: number; action: string } | null = null;
@@ -125,7 +126,7 @@ function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => 
       await updateUser({ reminder_lead_minutes: normalized });
     } catch {
       if (sameAccount()) setReminderLeadMinutesState(previous);
-      reportError("settings.proposal_failed");
+      reportError("settings.setting_save_failed");
     } finally { finish(request); }
   }, [begin, reminderLeadMinutes, updateUser, sameAccount, reportError, finish]);
 
@@ -152,7 +153,7 @@ function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => 
           await updateUser({ quiet_hours_end_minute: minutes });
         }
       } catch {
-        reportError("settings.proposal_failed");
+        reportError("settings.setting_save_failed");
       } finally {
         finish(request);
       }

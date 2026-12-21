@@ -135,16 +135,16 @@ describe("i18n runtime", () => {
 
   it("counts selected chats and to-dos in each language's forms, one included", async () => {
     await ensureLocale("en");
-    expect(i18n.t("drawer.bulk_archive_confirm_body", { count: 1 })).toBe("Archive 1 chat?");
+    expect(i18n.t("drawer.bulk_archive_confirm_body", { count: 1 })).toBe("1 chat will move to Archived chats.");
     expect(i18n.t("drawer.bulk_deleted_toast", { count: 3 })).toBe("Deleted 3 chats");
     expect(i18n.t("todos.delete_selected", { count: 1 })).toBe("Delete 1 to-do?");
     await ensureLocale("ru");
     const ruArchive = [1, 3, 5, 21].map((count) => i18n.t("drawer.bulk_archive_confirm_body", { count }));
     expect(ruArchive).toEqual([
-      "Переместить 1 чат в архив?",
-      "Переместить 3 чата в архив?",
-      "Переместить 5 чатов в архив?",
-      "Переместить 21 чат в архив?",
+      "1 чат перейдёт в архив.",
+      "3 чата перейдут в архив.",
+      "5 чатов перейдут в архив.",
+      "21 чат перейдёт в архив.",
     ]);
     await ensureLocale("en");
   });

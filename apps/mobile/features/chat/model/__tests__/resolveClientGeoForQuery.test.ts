@@ -1,3 +1,4 @@
+import { waitFor } from "@testing-library/react-native";
 import { Alert, Linking } from "react-native";
 
 import { locationSwitchOf, resolveClientGeoForQuery } from "@/features/chat/model/resolveClientGeoForQuery";
@@ -112,7 +113,8 @@ describe("resolveClientGeoForQuery", () => {
       "never_chosen",
     );
 
-    expect(result).toEqual({ ok: false });
+    // Refused before: Settings offered, and the turn still goes, as after a fresh no.
+    expect(result).toEqual({ ok: true, clientGeo: null });
     expect(Alert.alert).toHaveBeenCalledWith(
       "permissions.location_title",
       "permissions.location_body",
@@ -129,7 +131,7 @@ describe("resolveClientGeoForQuery", () => {
     expect(Linking.openSettings).toHaveBeenCalled();
   });
 
-  it("does not alert when the user soft-denies the system sheet", async () => {
+  it("sends the turn without a place, and says nothing, when the user says no on the system sheet", async () => {
     (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "denied" });
 
     const result = await resolveClientGeoForQuery(
@@ -140,8 +142,24 @@ describe("resolveClientGeoForQuery", () => {
       "never_chosen",
     );
 
-    expect(result).toEqual({ ok: false });
+    expect(result).toEqual({ ok: true, clientGeo: null });
     expect(Alert.alert).not.toHaveBeenCalled();
+    expect(persistLocation).not.toHaveBeenCalled();
+  });
+
+  it("says the place could not be found when the phone fails to read it", async () => {
+    (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "error" });
+
+    const result = await resolveClientGeoForQuery(
+      "tok",
+      "Best coffee shops near me",
+      t,
+      persistLocation,
+      "never_chosen",
+    );
+
+    expect(result).toEqual({ ok: false });
+    expect((Alert.alert as jest.Mock).mock.calls[0][0]).toBe("settings.location_not_found");
   });
 
   it("alerts in Expo Go instead of sending without a fix", async () => {
@@ -357,7 +375,45 @@ describe("resolveClientGeoForQuery", () => {
       (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "blocked" });
       const result = await resolveClientGeoForQuery(token, "What's the weather tomorrow?", t, persistLocation, "on");
       expect(requestDeviceGeo).toHaveBeenCalled();
-      expect(result).toEqual({ ok: false });
+      expect(result).toEqual({ ok: true, clientGeo: null });
+    });
+
+    it.each([
+      ["denied", "on"],
+      ["blocked", "on"],
+      ["denied", "unknown"],
+      ["blocked", "unknown"],
+    ] as const)(
+      "a %s phone with Location %s clears the saved place before the turn goes",
+      async (status, locationSwitch) => {
+        // A lapsed one-time grant: the server would answer from the place just refused.
+        (requestDeviceGeo as jest.Mock).mockResolvedValue({ status });
+        let saved: () => void = () => undefined;
+        persistLocation.mockImplementationOnce(
+          () =>
+            new Promise<void>((resolve) => {
+              saved = resolve;
+            }),
+        );
+        let settled = false;
+        const turn = resolveClientGeoForQuery(token, "restaurants near me", t, persistLocation, locationSwitch).then(
+          (result) => {
+            settled = true;
+            return result;
+          },
+        );
+        await waitFor(() => expect(persistLocation).toHaveBeenCalledWith({ location: null }));
+        // The turn waits for the place to be cleared.
+        expect(settled).toBe(false);
+        saved();
+        expect(await turn).toEqual({ ok: true, clientGeo: null });
+      },
+    );
+
+    it("with Location never chosen, a no clears nothing", async () => {
+      (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "denied" });
+      await resolveClientGeoForQuery(token, "restaurants near me", t, persistLocation, "never_chosen");
+      expect(persistLocation).not.toHaveBeenCalled();
     });
 
     it("notes a place name that came after the turn once it is saved", async () => {

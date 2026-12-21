@@ -92,15 +92,18 @@ function onDone(s: ChatTurnState, out: Out, payload: ChatSsePayload, now: number
   const draft = s.draft;
   s.draft = null;
   const done = buildDoneMergeInput(payload, draft, now, stoppedId);
+  done.clientMessageId = s.clientMessageId;
   // The reply's photo still on its way: a placeholder holds its place (`answer_photo`).
   const photoUntil = payload.photo_pending ? now + ANSWER_PHOTO_WAIT_MS : undefined;
   messages(out, (previous) => markPhotoPending(mergeDoneIntoMessages(previous, done), done.messageId, photoUntil));
+  // The server can charge an undrawn Stop even when no reply is saved.
+  if (payload.usage) out.push({ type: "usage", usage: payload.usage });
+  if (!done.messageId) return;
   if (!s.firstReply) {
     s.firstReply = true;
     out.push({ type: "first_reply", reply: { titleOnStream: payload.title_pending === true } });
   }
   out.push({ type: "reply_saved" });
-  if (payload.usage) out.push({ type: "usage", usage: payload.usage });
 }
 
 function onError(s: ChatTurnState, out: Out, payload: ChatSsePayload, ttftTurnId: string | null | undefined, now: number): void {
@@ -155,8 +158,7 @@ function onError(s: ChatTurnState, out: Out, payload: ChatSsePayload, ttftTurnId
 
 /**
  * `duplicate`: an earlier send of this message reached the server, which runs that
- * turn. Follow it until its reply lands (minutes, for a long turn); no second turn
- * is asked for. Not found in the chat, it is offered again under a new name.
+ * turn. Follow the original request. A retry keeps its identity.
  */
 function onDuplicate(s: ChatTurnState, out: Out): void {
   if (s.phase === "idle") return;
@@ -261,8 +263,8 @@ export function applyFrame(
     case "related_prompts": {
       if (typeof payload.message_id !== "string") return;
       const messageId = payload.message_id;
-      const prompts = relatedPromptsFromEvent(payload);
-      if (prompts) messages(out, (previous) => applyRelatedPrompts(previous, messageId, prompts));
+      const prompts = relatedPromptsFromEvent(payload) ?? [];
+      messages(out, (previous) => applyRelatedPrompts(previous, messageId, prompts));
       return;
     }
     case "answer_photo": {

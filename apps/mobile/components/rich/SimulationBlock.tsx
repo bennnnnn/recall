@@ -1,13 +1,14 @@
 /** Native Skia renderer for verified physics simulation scenes. */
 import { Text, View } from "react-native";
-import { Canvas, Circle, DashPathEffect, Path } from "@shopify/react-native-skia";
+import { Circle, DashPathEffect, Path } from "@shopify/react-native-skia";
 
 import { FLUID_TINT, SIMULATION_PAD } from "@/lib/physics/simulation";
 import { withAlpha } from "@/lib/theme/colors";
 import { PlaybackButton } from "@/components/rich/PlaybackButton";
 import { linePath } from "@/components/rich/skia/paths";
 import { planetFill, SceneLabels } from "@/components/rich/simulation/labels";
-import { RENDER_TEST_MARKERS, SceneMarkers } from "@/components/rich/simulation/markers";
+import { SceneMarkers } from "@/components/rich/simulation/markers";
+import { FigureFrame } from "@/components/rich/diagrams/DiagramFrame";
 import {
   BodyMarks,
   PulleyWheel,
@@ -48,7 +49,7 @@ export function SimulationBlock({ content }: Props) {
     play,
     pause,
     reduceMotion,
-    stages,
+    stages, placeRef,
   } = useSimulationScene(content);
 
   if (!spec || !transform || !layout) {
@@ -68,204 +69,203 @@ export function SimulationBlock({ content }: Props) {
   const solidFill = withAlpha(theme.textTertiary, 0.14);
 
   return (
-    <View style={styles.wrap}>
-      <Text style={styles.title}>{title}</Text>
-      <View
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={description}
-        style={{ width, height }}
-      >
-        <Canvas testID="simulation-canvas" style={{ width, height }}>
-          {/* Solids and fluids sit behind everything else. */}
-          {layout.solids.map((solid, index) => (
-            <SolidShape
-              key={`solid-${index}`}
-              layout={solid}
-              fill={
-                solid.solid.kind === "fluid"
-                  ? withAlpha(fluid, theme.isDark ? 0.22 : 0.16)
-                  : solidFill
-              }
-              edge={solid.solid.kind === "fluid" ? fluid : theme.textTertiary}
-            />
-          ))}
-          {layout.planet ? (
-            <>
-              <Circle
-                cx={layout.planet.centre.px}
-                cy={layout.planet.centre.py}
-                r={layout.planet.radius}
-                color={planetFill(theme)}
-              />
-              <Circle
-                cx={layout.planet.centre.px}
-                cy={layout.planet.centre.py}
-                r={layout.planet.radius}
-                color={withAlpha(theme.textTertiary, 0.55)}
-                style="stroke"
-                strokeWidth={1}
-              />
-            </>
-          ) : null}
-          {wedge ? <Path path={polygonPath(wedge)} color={solidFill} /> : null}
-          {trackPaths.map((path, index) => (
-            <Path
-              key={`track-${index}`}
-              path={path}
-              color={theme.textTertiary}
-              style="stroke"
-              strokeWidth={ARROW_STROKE}
-            >
-              <DashPathEffect intervals={[4, 4]} />
-            </Path>
-          ))}
-          {surface ? (
-            <Path
-              path={linePath(surface.x1, surface.y1, surface.x2, surface.y2)}
-              color={theme.textSecondary}
-              style="stroke"
-              strokeWidth={ARROW_STROKE}
-            />
-          ) : null}
-          {spec.ground ? (
-            <Path
-              path={linePath(SIMULATION_PAD / 2, groundY, width - SIMULATION_PAD / 2, groundY)}
-              color={theme.textSecondary}
-              style="stroke"
-              strokeWidth={ARROW_STROKE}
-            />
-          ) : null}
-          {beam ? (
-            <Path
-              path={linePath(beam.a.px, beam.a.py, beam.b.px, beam.b.py)}
-              color={theme.textSecondary}
-              style="stroke"
-              strokeWidth={3}
-              strokeCap="round"
-            />
-          ) : null}
-          {pivot ? <Path path={pivotPath(pivot)} color={theme.textSecondary} /> : null}
-          {ceiling ? <Support layout={ceiling} theme={theme} /> : null}
-          {anchor && !ceiling ? (
-            <Path
-              path={wallPath(anchor, spec.ground ? groundY : null)}
-              color={theme.textSecondary}
-              style="stroke"
-              strokeWidth={2}
-            />
-          ) : null}
-          {anchor && tracks[0] ? (
-            <SpringCoil
-              anchor={anchor}
-              track={tracks[0]}
-              progress={progress}
-              color={theme.textSecondary}
-            />
-          ) : null}
-          {layout.pulley ? <PulleyWheel layout={layout.pulley} theme={theme} /> : null}
-          {layout.tethers.map((tether, index) =>
-            tether.support ? (
-              <Support key={`support-${index}`} layout={tether.support} theme={theme} />
-            ) : null,
-          )}
-          <SceneAxes axes={layout.axes} font={font} fallbacks={fallbacks} theme={theme} />
-          <SceneArrows
-            layout={layout}
-            stages={stages}
-            progress={progress}
-            wheel={wheel}
-            theme={theme}
-            canvasWidth={width}
-            canvasHeight={height}
+    <FigureFrame
+      placeRef={placeRef}
+      testID="simulation-canvas"
+      title={title}
+      description={description}
+      width={width}
+      height={height}
+      testMarkers={
+        <SceneMarkers
+          spec={spec}
+          layout={layout}
+          surface={surface !== null}
+          centre={centre !== null}
+          beam={beam !== null}
+          pivot={pivot !== null}
+          spring={anchor !== null}
+          ceiling={ceiling !== null}
+          reduceMotion={reduceMotion === true}
+          stages={stages}
+        />
+      }
+      footer={
+        animated ? (
+          <PlaybackButton
+            testID="simulation"
+            isPlaying={isPlaying}
+            onPlay={play}
+            onPause={pause}
+            playLabel={t("rich.simulation_play_a11y")}
+            pauseLabel={t("rich.simulation_pause_a11y")}
           />
-          {centre && !layout.planet ? (
-            <Circle cx={centre.px} cy={centre.py} r={CENTRE_DOT_RADIUS} color={theme.textSecondary} />
-          ) : null}
-          <StrobeCopies spec={spec} layout={layout} bodyColor={bodyColor} />
-          {layout.restLines.map((line, index) => (
-            <Path
-              key={`rest-${index}`}
-              path={linePath(line.x1, line.y1, line.x2, line.y2)}
-              color={theme.textTertiary}
-              style="stroke"
-              strokeWidth={1}
-            >
-              <DashPathEffect intervals={[3, 3]} />
-            </Path>
-          ))}
-          {layout.tethers.map((tether, index) => (
-            <Tether
-              key={`tether-${index}`}
-              anchor={tether.anchor}
-              track={tracks[tether.body]}
-              radius={layout.radii[tether.body]}
-              boxAngle={layout.boxAngles[tether.body]}
-              progress={progress}
-              color={theme.textSecondary}
-            />
-          ))}
-          {spec.bodies.map((body, index) => (
-            <BodyMarks
-              key={`body-${index}`}
-              track={tracks[index]}
-              closed={closed[index]}
-              maxSpeed={maxSpeed}
-              radius={layout.radii[index]}
-              boxAngle={layout.boxAngles[index]}
-              color={bodyColor(body.role)}
-              arrows={spec.arrows}
-              centre={centre}
-              slope={slope}
-              floorY={floorY}
-              obstacles={obstacles}
-              progress={progress}
-              theme={theme}
-              canvasWidth={width}
-              canvasHeight={height}
-            />
-          ))}
-          {/* Labels last, over every line, each with a halo so nothing strikes it through. */}
-          <SceneLabels
-            spec={spec}
-            layout={layout}
-            font={font}
-            fallbacks={fallbacks}
-            wheel={wheel}
-            theme={theme}
-            progress={progress}
-            stages={stages}
-            centre={centre}
-            slope={slope}
-            canvasWidth={width}
-            canvasHeight={height}
+        ) : null
+      }
+    >
+      {/* Solids and fluids sit behind everything else. */}
+      {layout.solids.map((solid, index) => (
+        <SolidShape
+          key={`solid-${index}`}
+          layout={solid}
+          fill={
+            solid.solid.kind === "fluid"
+              ? withAlpha(fluid, theme.isDark ? 0.22 : 0.16)
+              : solidFill
+          }
+          edge={solid.solid.kind === "fluid" ? fluid : theme.textTertiary}
+        />
+      ))}
+      {layout.planet ? (
+        <>
+          <Circle
+            cx={layout.planet.centre.px}
+            cy={layout.planet.centre.py}
+            r={layout.planet.radius}
+            color={planetFill(theme)}
           />
-        </Canvas>
-        {RENDER_TEST_MARKERS ? (
-          <SceneMarkers
-            spec={spec}
-            layout={layout}
-            surface={surface !== null}
-            centre={centre !== null}
-            beam={beam !== null}
-            pivot={pivot !== null}
-            spring={anchor !== null}
-            ceiling={ceiling !== null}
-            reduceMotion={reduceMotion === true}
-            stages={stages}
+          <Circle
+            cx={layout.planet.centre.px}
+            cy={layout.planet.centre.py}
+            r={layout.planet.radius}
+            color={withAlpha(theme.textTertiary, 0.55)}
+            style="stroke"
+            strokeWidth={1}
           />
-        ) : null}
-      </View>
-      {animated ? (
-        <PlaybackButton
-          testID="simulation"
-          isPlaying={isPlaying}
-          onPlay={play}
-          onPause={pause}
-          playLabel={t("rich.simulation_play_a11y")}
-          pauseLabel={t("rich.simulation_pause_a11y")}
+        </>
+      ) : null}
+      {wedge ? <Path path={polygonPath(wedge)} color={solidFill} /> : null}
+      {trackPaths.map((path, index) => (
+        <Path
+          key={`track-${index}`}
+          path={path}
+          color={theme.textTertiary}
+          style="stroke"
+          strokeWidth={ARROW_STROKE}
+        >
+          <DashPathEffect intervals={[4, 4]} />
+        </Path>
+      ))}
+      {surface ? (
+        <Path
+          path={linePath(surface.x1, surface.y1, surface.x2, surface.y2)}
+          color={theme.textSecondary}
+          style="stroke"
+          strokeWidth={ARROW_STROKE}
         />
       ) : null}
-    </View>
+      {spec.ground ? (
+        <Path
+          path={linePath(SIMULATION_PAD / 2, groundY, width - SIMULATION_PAD / 2, groundY)}
+          color={theme.textSecondary}
+          style="stroke"
+          strokeWidth={ARROW_STROKE}
+        />
+      ) : null}
+      {beam ? (
+        <Path
+          path={linePath(beam.a.px, beam.a.py, beam.b.px, beam.b.py)}
+          color={theme.textSecondary}
+          style="stroke"
+          strokeWidth={3}
+          strokeCap="round"
+        />
+      ) : null}
+      {pivot ? <Path path={pivotPath(pivot)} color={theme.textSecondary} /> : null}
+      {ceiling ? <Support layout={ceiling} theme={theme} /> : null}
+      {anchor && !ceiling ? (
+        <Path
+          path={wallPath(anchor, spec.ground ? groundY : null)}
+          color={theme.textSecondary}
+          style="stroke"
+          strokeWidth={2}
+        />
+      ) : null}
+      {anchor && tracks[0] ? (
+        <SpringCoil
+          anchor={anchor}
+          track={tracks[0]}
+          progress={progress}
+          color={theme.textSecondary}
+        />
+      ) : null}
+      {layout.pulley ? <PulleyWheel layout={layout.pulley} theme={theme} /> : null}
+      {layout.tethers.map((tether, index) =>
+        tether.support ? (
+          <Support key={`support-${index}`} layout={tether.support} theme={theme} />
+        ) : null,
+      )}
+      <SceneAxes axes={layout.axes} font={font} fallbacks={fallbacks} theme={theme} />
+      <SceneArrows
+        layout={layout}
+        stages={stages}
+        progress={progress}
+        wheel={wheel}
+        theme={theme}
+        canvasWidth={width}
+        canvasHeight={height}
+      />
+      {centre && !layout.planet ? (
+        <Circle cx={centre.px} cy={centre.py} r={CENTRE_DOT_RADIUS} color={theme.textSecondary} />
+      ) : null}
+      <StrobeCopies spec={spec} layout={layout} bodyColor={bodyColor} />
+      {layout.restLines.map((line, index) => (
+        <Path
+          key={`rest-${index}`}
+          path={linePath(line.x1, line.y1, line.x2, line.y2)}
+          color={theme.textTertiary}
+          style="stroke"
+          strokeWidth={1}
+        >
+          <DashPathEffect intervals={[3, 3]} />
+        </Path>
+      ))}
+      {layout.tethers.map((tether, index) => (
+        <Tether
+          key={`tether-${index}`}
+          anchor={tether.anchor}
+          track={tracks[tether.body]}
+          radius={layout.radii[tether.body]}
+          boxAngle={layout.boxAngles[tether.body]}
+          progress={progress}
+          color={theme.textSecondary}
+        />
+      ))}
+      {spec.bodies.map((body, index) => (
+        <BodyMarks
+          key={`body-${index}`}
+          track={tracks[index]}
+          closed={closed[index]}
+          maxSpeed={maxSpeed}
+          radius={layout.radii[index]}
+          boxAngle={layout.boxAngles[index]}
+          color={bodyColor(body.role)}
+          arrows={spec.arrows}
+          centre={centre}
+          slope={slope}
+          floorY={floorY}
+          obstacles={obstacles}
+          progress={progress}
+          theme={theme}
+          canvasWidth={width}
+          canvasHeight={height}
+        />
+      ))}
+      {/* Labels last, over every line, each with a halo so nothing strikes it through. */}
+      <SceneLabels
+        spec={spec}
+        layout={layout}
+        font={font}
+        fallbacks={fallbacks}
+        wheel={wheel}
+        theme={theme}
+        progress={progress}
+        stages={stages}
+        centre={centre}
+        slope={slope}
+        canvasWidth={width}
+        canvasHeight={height}
+      />
+    </FigureFrame>
   );
 }

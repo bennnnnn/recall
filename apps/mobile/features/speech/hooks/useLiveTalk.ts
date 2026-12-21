@@ -85,8 +85,9 @@ function showLiveTalkGate(
     onUpgrade();
     return;
   }
-  // The API client already sent the account to the consent step.
-  if (gate === "consent") return;
+  // The API client already sent the account to the consent step; a no on the phone's microphone
+  // prompt just now is the user's answer.
+  if (gate === "consent" || gate === "mic_declined") return;
   if (gate === "mic_permission") {
     // The OS asks only once; after a denial only Settings can turn it on.
     void offerSettings("microphone");
@@ -105,7 +106,8 @@ async function micGate(): Promise<LiveTalkGate> {
   if (!mod) return "unavailable";
   try {
     const permission = await requestVoicePermission(mod);
-    return permission.granted ? "ok" : "mic_permission";
+    if (permission.granted) return "ok";
+    return permission.askedNow ? "mic_declined" : "mic_permission";
   } catch (error) {
     reportFailure("live_talk", error);
     return "unavailable";

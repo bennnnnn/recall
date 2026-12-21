@@ -57,17 +57,17 @@ it("offers the earlier way to sign in", () => {
 });
 
 it.each([
-  ["sign_in_rate_limited", "login.error_rate_limited"],
+  ["sign_in_rate_limited", "common.rate_limited"],
   // Dev login passes the request limiter: over its minute is the API's own coded 429.
-  ["rate_limited", "login.error_rate_limited"],
+  ["rate_limited", "common.rate_limited"],
   ["sign_in_unavailable", "login.error_unavailable"],
   // Dev login passes the request limiter: Redis down there is the API's own outage body.
   ["service_unavailable", "login.error_unavailable"],
   ["google_unavailable", "login.error_unavailable"],
   ["apple_unavailable", "login.error_unavailable"],
-  ["google_token_invalid", "login.error_token_invalid"],
-  ["apple_token_invalid", "login.error_token_invalid"],
-  ["apple_key_unknown", "login.error_token_invalid"],
+  ["google_token_invalid", "login.error_generic"],
+  ["apple_token_invalid", "login.error_generic"],
+  ["apple_key_unknown", "login.error_generic"],
   ["google_email_unverified", "login.error_google_email_unverified"],
   ["apple_email_unverified", "login.error_apple_email_unverified"],
   ["google_email_missing", "login.error_google_email_missing"],
@@ -133,8 +133,8 @@ it.each([
   ["service_unavailable", "common.service_unavailable"],
   // The request limiter's 429 and a refused refresh said "Could not transcribe your
   // recording": a retry within the minute failed too.
-  ["rate_limited", "chat.rate_limited"],
-  ["refresh_rate_limited", "chat.rate_limited"],
+  ["rate_limited", "common.rate_limited"],
+  ["refresh_rate_limited", "common.rate_limited"],
   // Voice input off: a codeless 404 the phone said as a failed recording.
   ["dictation_not_available", "chat.voice_input_off"],
 ])("words a refused dictation: %s", (name, words) => {
@@ -195,9 +195,15 @@ it.each([
   ["memory_rate_limited", "limited", "memory.limited"],
   // A fact edited down to no words: it said "Could not save memory. Try again." forever.
   ["memory_empty", "empty", "memory.edit_empty"],
-])("words a refused memory edit: %s", (name, failure, words) => {
+])("words a refused memory edit: %s", async (name, failure, words) => {
   expect(memoryFailure(refused(name))).toBe(failure);
-  expect(memoryFailureKey(memoryFailure(refused(name)), "memory.edit_failed")).toBe(words);
+  await expect(memoryFailureKey(memoryFailure(refused(name)), "memory.save_failed")).resolves.toBe(words);
+});
+
+it("words a memory edit that never reached the server as no connection, not a server fault", async () => {
+  expect(memoryFailure(new Error("Network request failed"))).toBe("unreachable");
+  await expect(memoryFailureKey("unreachable", "memory.save_failed")).resolves.toBe("common.unreachable");
+  await expect(memoryFailureKey("failed", "memory.save_failed")).resolves.toBe("memory.save_failed");
 });
 
 it("words a chat turn the API could not serve", () => {
@@ -212,7 +218,7 @@ it("words a chat turn the API could not serve", () => {
 it.each(["rate_limited", "chat_rate_limited", "refresh_rate_limited"])("words a chat turn over a limit: %s", (name) => {
   const error = refused(name);
   expect(resolveChatError({ message: error.detail, code: error.code ?? undefined, isPaid: false, t }))
-    .toEqual({ kind: "generic", message: "chat.rate_limited" });
+    .toEqual({ kind: "generic", message: "common.rate_limited" });
 });
 
 // The account delete refused while Redis is down (the usage carry-over, the session purge)
@@ -233,5 +239,5 @@ it("asks an upload's confirm again while the server is still checking it, after 
 it("says why a link was not made, with Retry only where asking again can work", () => {
   expect(shareRefusal(refused("share_limit"))).toEqual({ key: "share.link_limit", retry: false });
   expect(shareRefusal(refused("share_rate_limited"))).toEqual({ key: "share.link_rate_limited", retry: false });
-  expect(shareRefusal(refused("rate_limited"))).toEqual({ key: "chat.rate_limited", retry: true });
+  expect(shareRefusal(refused("rate_limited"))).toEqual({ key: "common.rate_limited", retry: true });
 });

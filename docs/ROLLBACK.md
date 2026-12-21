@@ -48,6 +48,21 @@ Contracts waiting for a later release: none. The `embedding_json` columns,
 `users.response_style` and the retired `suggestions` table were dropped by migration
 `0134` before any release shipped, so no deployed image could still read them.
 
+Migration `0153` splits one push switch into two: `users.push_answers_enabled` (new)
+beside `users.push_engagement_enabled` (now suggestions only; clients call it
+`push_suggestions_enabled`). It copies existing opt-outs once, and neither the API nor the
+app keeps a combined switch, since none shipped before it (2026-12-20). Rolling back past it
+is safe for the schema, but the image from before it differs both ways:
+
+- **Settings:** the current app sends only the two split fields, which that image's API
+  ignores. It shows both switches on, and a tap saves nothing and says nothing: on the
+  rolled-back image the current app cannot change these two switches. No client writes the
+  old combined field, so rolling forward again needs no copy.
+- **Pushes:** that image's worker sends every engagement push, answer-ready included, by
+  `push_engagement_enabled` alone, both ways: a user with answers off and suggestions on
+  still gets answer-ready pushes, and one with answers on and suggestions off gets none,
+  until it rolls forward.
+
 `app/tests/architecture/test_migration_safety.py` fails on a migration after
 `0111` whose `upgrade()` drops, renames or retypes without that comment, and on
 more than one alembic head. `0099` and `0106` dropped columns in the same

@@ -1,6 +1,7 @@
 import { isServerUnreachable } from "@/lib/api/deadline";
 import { UNAVAILABLE_STATUSES } from "@/lib/api/errorBody";
 import type { ConnectivityStatus } from "@/lib/network/probe";
+import { reportFailure } from "@/lib/sentry";
 
 /**
  * Why the connection is down, for the login screen's quiet line and the chat's offline card
@@ -74,4 +75,20 @@ export function sayUnlessConnectionDown(say: () => void, where: SayWhere = { inP
     if (status === "online") say();
     else sayDown?.(status, where);
   }, say);
+}
+
+/**
+ * The words for a request that got no answer where no offline card says it (the Library, the
+ * Memory pages, a picture's failure): the connection is checked first, so an offline phone is
+ * told it is offline ("No internet connection…"), and only an online one that Raylem did not
+ * answer.
+ */
+export async function noAnswerKey(): Promise<"common.offline_try_again" | "common.unreachable"> {
+  let status: ConnectivityStatus = "online";
+  try {
+    if (check) status = await check();
+  } catch (error) {
+    reportFailure("connection_check", error);
+  }
+  return status === "no_internet" ? "common.offline_try_again" : "common.unreachable";
 }

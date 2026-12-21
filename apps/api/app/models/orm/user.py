@@ -39,7 +39,7 @@ class User(Base):
             "age IS NULL OR (age >= 13 AND age <= 120)",
             name="ck_users_age_range",
         ),
-        # The nudge cycle's scan reads only users the engagement pushes reach (0140).
+        # The nudge cycle's scan reads only users the nudges reach (0140).
         Index(
             "ix_users_engagement_scan",
             "id",
@@ -113,13 +113,16 @@ class User(Base):
     push_reminders_enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default="true"
     )
-    # Engagement pushes (notifications.engagement), under the master switch too.
+    # Answer-ready pushes, under the master switch above.
+    push_answers_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # The suggestions switch (``push_suggestions_enabled`` to clients): the nudges back.
     push_engagement_enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default="true"
     )
     # The engagement pushes sent (notifications.engagement_rules): when the last one of any
-    # kind went out (one a day), how many in a row no turn followed (three stop them until
-    # the next turn), the last two nudges back (two a week), and the chat and kind of the last.
+    # kind went out, how many nudges in a row no turn followed (three stop them until the next
+    # turn; an answer-ready push never counts), the last two nudges back (one a day, two a
+    # week), and the chat and kind of the last.
     engagement_pushed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

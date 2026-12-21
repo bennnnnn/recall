@@ -8,7 +8,7 @@ import { uploadSendAttachment } from "@/features/chat/hooks/useSendAttachment";
 import { buildPendingSendAfterCreate, type SendMessageOptions } from "@/features/chat/model/sendLogic";
 import { clearPendingChatTtft } from "@/features/chat/model/latency";
 import { resolveSendIntercept, type SendIntercept } from "@/features/chat/model/sendIntercept";
-import { shouldRestoreFailedSend } from "@/features/chat/model/composerThreadDraft";
+import { joinWaitingWords, shouldRestoreFailedSend } from "@/features/chat/model/composerThreadDraft";
 import { attachmentErrorMessage, isUploadCancelled } from "@/features/attachments/model/attachmentErrors";
 import { startSendUpload } from "@/features/chat/model/sendUpload";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
@@ -89,6 +89,8 @@ function dispatchGates(send: PaintedSend, sendStart: SendTurnStart): Promise<unk
 }
 
 /**
+ * Queued text always uses chat's server-side picture intercept so the claim, adopted
+ * chat ID and both saved rows share its durable offline ID across restarts.
  * Where a send goes once its bubble is painted: the server reads whether it is a
  * picture (POST /images/intent) while the bubble is already up, then a picture is
  * handed to image generation under that bubble, and anything else goes to chat
@@ -133,7 +135,8 @@ export function useChatSendRoute({
           setPendingAttachment(send.attachment);
           return;
         }
-        feedback?.error(t("chat.restore_draft_blocked"));
+        if (send.waited) setInput(joinWaitingWords(inputRef.current, send.composerText));
+        else feedback?.error(t("chat.restore_draft_blocked"));
       };
       send.dots?.cancel();
       // A picture has no first token: its time-to-first-token sample is dropped.
@@ -161,7 +164,6 @@ export function useChatSendRoute({
   return useCallback(
     async (send: PaintedSend) => {
       const drafts = flushEmailDrafts();
-      // Started now, so a bubble that waits says "Sending" from the first beat.
       const gates = dispatchGates(send, sendStart);
       let attached = send.attachment;
       const giveBack = () => {
@@ -180,7 +182,7 @@ export function useChatSendRoute({
         attachment: attached,
         chatId,
         messages,
-        canGenerate: Boolean(onGenerateImage),
+        canGenerate: !send.offlineId && Boolean(onGenerateImage),
         imageGenerating,
         token,
         isCurrentView: send.isCurrentView,
@@ -213,7 +215,7 @@ export function useChatSendRoute({
 
       const pending = buildPendingSendAfterCreate({
         text: send.text,
-        composerText: send.composerText, leavesComposer: send.leavesComposer,
+        offlineId: send.offlineId, composerText: send.composerText, leavesComposer: send.leavesComposer,
         attached,
         attachmentIds,
         optimisticId: send.optimisticId,

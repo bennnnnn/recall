@@ -236,7 +236,7 @@ describe("location label", () => {
     expect(getDeviceLocationLabel).toHaveBeenCalledTimes(2);
     expect(api.updateMe).toHaveBeenLastCalledWith("a", { location: "New York, NY" });
     // Opening the app never shows the permission sheet (Android's settings dialog: deviceLocation).
-    for (const args of (getDeviceLocationLabel as jest.Mock).mock.calls) expect(args).toEqual([{ ask: false }]);
+    for (const args of (getDeviceLocationLabel as jest.Mock).mock.calls) expect(args).toEqual([]);
   });
 
   it("saves the place even when it has not changed: the server dates the place it reads", async () => {

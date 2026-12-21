@@ -19,13 +19,11 @@ const BUNDLES: Record<string, string>[] = [en, am, es, fr, hi, pt, ru, tr];
 /** Keys with one text in every language that stay apart, and why. */
 const KEPT_APART: Record<string, string> = {
   "chat.attach_file chat.title_file": "the attach sheet's row, and a chat a file opened is titled with",
-  "chat.delete chat.delete_confirm_title": "an action, and the title of the dialog it opens",
   "chat.email_card_subject chat.email_card_subject_placeholder": "a field's label, and its placeholder",
   "chat.status.answer_photo chat.status.finding_photo": "a status line per step, named by its id",
   "chat.status.chemistry_1 chat.status.physics_1": "each subject's own steps",
   "chat.status.chemistry_2 chat.status.physics_2": "each subject's own steps",
   "common.you share.role_user": "the profile, a transcript speaker",
-  "drawer.reminders notifications.todo_reminder_title": "the drawer's row, and a reminder notification's title",
   "drawer.today picker.today settings.usage_today": "the drawer's day heading, the date picker's button, a usage row",
   "memory.doc.profile.title settings.profile": "a memory page named by its id, and a Settings page",
   "memory.title settings.memory": "the Memory screen, and Settings → Memory",
@@ -35,7 +33,6 @@ const KEPT_APART: Record<string, string> = {
   "chat.math_converter_cat_time rich.motion_quantity_time": "a converter's unit group, and a motion graph's axis the server names by its key",
   "settings.appearance settings.field_appearance": "a Settings row, and a field a settings card names by its id",
   "settings.chat share.default_title": "a Settings section, and a shared chat's default title",
-  "notifications.updates_channel settings.push_engagement": "the Android channel's name, and its switch in Settings",
   "chat.math_converter_ask chat.math_scan_ask": "the converter's Ask key, and the scanner's button that attaches an Other photo",
 };
 

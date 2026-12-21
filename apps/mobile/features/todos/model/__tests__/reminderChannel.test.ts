@@ -31,6 +31,7 @@ jest.mock("expo-notifications", () => ({
   cancelScheduledNotificationAsync: jest.fn(),
   scheduleNotificationAsync: jest.fn(async () => "id"),
   AndroidImportance: { HIGH: 4, DEFAULT: 3 },
+  AndroidNotificationVisibility: { PUBLIC: 1, PRIVATE: 2, SECRET: 3 },
   SchedulableTriggerInputTypes: { DATE: "date" },
 }));
 

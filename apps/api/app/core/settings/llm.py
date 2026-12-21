@@ -38,9 +38,11 @@ class LlmSettings(BaseModel):
     # (``stream_thinking``), and to the ceiling below.
     # Sized from api.log: hard turns think ~3.7k tokens at p95 (DeepSeek), ~3.3k (Qwen).
     chat_reasoning_budget_tokens: int = 4096
-    # Send the chat prompt's stable system message with a cache_control mark to the
-    # models that cache only a marked prefix (catalog cache_breakpoints: Claude). Off
-    # sends it unmarked; providers that reuse a repeated prefix on their own still do.
+    # Send the chat prompt's stable system message (the reply's and the tool selection's),
+    # and a one-shot read's fixed instructions (``structured_completion``), with a
+    # cache_control mark to the models that cache only a marked prefix (catalog
+    # cache_breakpoints: Claude). Off sends them unmarked; providers that reuse a repeated
+    # prefix on their own still do.
     prompt_cache_breakpoints_enabled: bool = True
     # Also mark the end of the history (the last reply before the turn's line), so a Claude
     # prompt's history is cached between folds. Measured (2026-12-09, 12 everyday Pro turns
@@ -69,7 +71,8 @@ class LlmSettings(BaseModel):
     # Fail fast when the provider never opens an SSE stream (separate from read
     # timeout), soon enough for the model fallback chain to help. The last model in
     # the chain waits the idle timeout above instead: with no backup, failing at 5 s
-    # left a slow-opening reply empty.
+    # left a slow-opening reply empty. An attempt on a STEM reply's cheapest hosts is
+    # never last: its model's usual hosts follow it (``litellm_gateway._attempt_plan``).
     chat_stream_connect_timeout_seconds: int = 5
     # A paid reasoning lane may think silently before its first token. When a
     # fallback exists, an attempt that has sent neither text nor reasoning after

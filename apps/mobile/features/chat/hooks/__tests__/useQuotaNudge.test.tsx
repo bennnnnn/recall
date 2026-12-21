@@ -149,6 +149,54 @@ describe("out of messages for today", () => {
     expect(result.current.outLabel).toBe("chat.quota_exceeded_free");
   });
 
+  // Review of #3167: the day's tokens spent with messages left, Settings said used up while the
+  // banner said "2 left" and Send stayed on until the server refused the turn.
+  it("turns Send off when the day's tokens are spent with messages left, saying the day's limit", async () => {
+    fetchUsage.mockResolvedValue({ ...messages(8), used_tokens: 100_000, remaining: 0 });
+    const { result } = await setup();
+    expect(result.current.outOfMessages).toBe(true);
+    expect(result.current.show).toBe(false);
+    expect(result.current.outLabel).toBe("chat.quota_exceeded_pro");
+  });
+
+  it("turns Send off when a turn's usage spends the day's tokens", async () => {
+    fetchUsage.mockResolvedValue(messages(7));
+    const { result } = await setup();
+    expect(result.current.outOfMessages).toBe(false);
+    await act(async () => {
+      result.current.applyTurnUsage({ used_tokens: 100_000, daily_limit: 100_000, messages_used: 8, daily_messages: 10 });
+    });
+    expect(result.current.outOfMessages).toBe(true);
+    expect(result.current.outLabel).toBe("chat.quota_exceeded_pro");
+  });
+
+  // Review of #3167: another turn's reservation clipped this one at the limit; when it settles
+  // and hands tokens back, a later turn's usage turns Send back on.
+  it("turns Send back on when a later turn's usage has tokens left", async () => {
+    fetchUsage.mockResolvedValue(messages(7));
+    const { result } = await setup();
+    await act(async () => {
+      result.current.applyTurnUsage({ used_tokens: 100_000, daily_limit: 100_000, messages_used: 8, daily_messages: 10 });
+    });
+    expect(result.current.outOfMessages).toBe(true);
+    await act(async () => {
+      result.current.applyTurnUsage({ used_tokens: 90_000, daily_limit: 100_000, messages_used: 8, daily_messages: 10 });
+    });
+    expect(result.current.outOfMessages).toBe(false);
+  });
+
+  it("is not out with tokens left, nor once the plan moves up to paid", async () => {
+    fetchUsage.mockResolvedValue({ ...messages(8), used_tokens: 99_000, remaining: 1_000 });
+    const view = await setup();
+    expect(view.result.current.outOfMessages).toBe(false);
+    await act(async () => {
+      view.result.current.applyTurnUsage({ used_tokens: 100_000, daily_limit: 100_000, messages_used: 8, daily_messages: 10 });
+    });
+    expect(view.result.current.outOfMessages).toBe(true);
+    await act(async () => { view.rerender({ paid: true }); });
+    expect(view.result.current.outOfMessages).toBe(false);
+  });
+
   it("counts the messages left, not those used", async () => {
     fetchUsage.mockResolvedValue(messages(7));
     const { result } = await setup();

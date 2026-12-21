@@ -28,9 +28,9 @@ async def nudge_candidates(
 ) -> list[tuple[User, datetime]]:
     """Users a nudge might reach now, each with their last turn, by id after ``after``.
 
-    The cheap rules are read here: push and engagement pushes on, a device, quiet long
+    The cheap rules are read here: push and suggestions on, a device, quiet long
     enough for the shortest nudge, under two nudges this week, not stopped by three
-    unanswered pushes, and not done: a user never nudged since their last turn is read
+    unanswered nudges, and not done: a user never nudged since their last turn is read
     however long quiet; one already nudged since it only while a later nudge could still
     follow (``NEW_NUDGE_HORIZON``) and not after a follow-up question. So a user who left
     drops out of the scan until their next turn. The hour, the day and the nudge itself

@@ -31,9 +31,12 @@ function ActivityProbe() {
 }
 
 function TypingProbe() {
-  const { setInput, typeInput } = useComposerDraftApi();
+  const { setInput, typeInput, noteFieldFocused, switchThread } = useComposerDraftApi();
   return (
     <>
+      <Pressable testID="focus" onPress={noteFieldFocused} />
+      <Pressable testID="switch" onPress={() => switchThread("other-chat")} />
+      <Pressable testID="first" onPress={() => typeInput("im")} />
       <Pressable testID="type" onPress={() => typeInput("im in indianapolis")} />
       <Pressable testID="send" onPress={() => setInput("")} />
       <Pressable testID="echo" onPress={() => typeInput("I\u2019m in Indianapolis")} />
@@ -64,6 +67,29 @@ describe("ComposerDraftContext", () => {
     now.mockReturnValue(12_000);
     await act(async () => fireEvent.press(view.getByTestId("new")));
     expect(draft()).toBe("h");
+    now.mockRestore();
+  });
+
+  // Review of 2026-12-20: the filter stayed armed after the field took focus again, and a
+  // thread switch armed it with the last chat's draft, so the next message's first key (a
+  // whole word of the cleared text) vanished.
+  it.each([
+    ["the field took focus again after a send", ["type", "send", "focus"]],
+    ["the chat switched away from an unsent draft", ["type", "switch"]],
+  ])("takes typing at once when %s", async (_label, steps) => {
+    const now = jest.spyOn(Date, "now").mockReturnValue(10_000);
+    const view = await act(async () =>
+      render(
+        <ComposerDraftProvider>
+          <ValueProbe />
+          <TypingProbe />
+        </ComposerDraftProvider>,
+      ),
+    );
+    for (const step of steps) await act(async () => fireEvent.press(view.getByTestId(step)));
+    now.mockReturnValue(10_300);
+    await act(async () => fireEvent.press(view.getByTestId("first")));
+    expect(view.getByTestId("draft").props.children).toBe("im");
     now.mockRestore();
   });
 

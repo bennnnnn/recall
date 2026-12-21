@@ -34,11 +34,13 @@ import {
 } from "@/features/chat/drawer/drawer";
 import {
   drawerChatFetchMode,
+  drawerPageTrim,
   emptyChatList,
   insertChatIntoGroups,
   shouldWarmClosedDrawerChatList,
 } from "@/features/chat/drawer/drawerChatList";
 import { useDrawerPaging } from "@/features/chat/drawer/useDrawerPaging";
+import type { DrawerListView } from "@/features/chat/drawer/drawerListItems";
 import { Chat, ChatList } from "@/lib/api";
 import { onAppEvent } from "@/lib/appEvents";
 import { getSessionGeneration } from "@/lib/auth/session";
@@ -73,6 +75,13 @@ function useMountedRef(): RefObject<boolean> {
   return mounted;
 }
 
+/** Where the drawer's list is scrolled to: a re-read's cut, decided as it lands, spares it. */
+function useListView() {
+  const viewRef = useRef<DrawerListView>({ lastDated: null, atEnd: false });
+  const noteListView = useCallback((view: DrawerListView) => { viewRef.current = view; }, []);
+  return { viewRef, noteListView };
+}
+
 /** The drawer's chats, kept per account: the hourly token rotation reads nothing (NET-11). */
 export function useDrawerChatList({ isDrawerOpen }: Params) {
   const { account, getToken } = useAccountSession();
@@ -93,16 +102,13 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     loadIdRef.current++;
   }, [session]);
   const current = useCallback(() => mountedRef.current && session === getSessionGeneration(), [session, mountedRef]);
-  useEffect(() => {
-    setLoading(false);
-    setRefreshing(false);
-    setError(false);
-  }, [session]);
+  useEffect(() => { setLoading(false); setRefreshing(false); setError(false); }, [session]);
   const { paging: olderPaging, readPage: readOlderPage, settleAfterFreshList: settleOlder } =
     useDrawerPaging({ session, current });
   const { paging: archivedPaging, readPage: readArchivedPage, settleAfterFreshList: settleArchived } =
     useDrawerPaging({ session, current });
-
+  const openRef = useLatestRef(isDrawerOpen);
+  const { viewRef, noteListView } = useListView();
   const allChats = useMemo(() => activeChatsFromGroups(groups), [groups]);
 
   const applyChatList = useCallback((data: ChatList | ResourceUpdate<ChatList>, fetched = true) => {
@@ -127,7 +133,7 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     const loadId = ++loadIdRef.current;
     if (!background) setLoading(true);
     setError(false);
-    const result = await fetchChatList(token, { force, report: quiet ? undefined : reportFailure });
+    const result = await fetchChatList(token, { force, report: quiet ? undefined : reportFailure, trimPages: () => drawerPageTrim(openRef.current, viewRef.current) });
     if (!current() || loadId !== loadIdRef.current) return;
     // A failed read hands back the list already shown (one restored from disk, say): not loaded yet.
     if (result.data) applyChatList(getCachedChatList() ?? result.data, !result.error);
@@ -136,7 +142,7 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     // The latest read ends the spinner, a background one too: it can overtake the drawer's own
     // (the read after Settings dropped the list), which then returns above and leaves it on.
     setLoading(false);
-  }, [account, getToken, current, hydrateFromCache, applyChatList, reportFailure, settleOlder, settleArchived]);
+  }, [account, getToken, current, hydrateFromCache, applyChatList, reportFailure, settleOlder, settleArchived, openRef, viewRef]);
 
   /** Reads one page through `fetchPage` and shows the list it grew to. */
   const pageReader = useCallback(
@@ -189,7 +195,7 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     return () => { cancelled = true; cancelIdle(); };
   }, [account, getToken, isDrawerOpen, current, hydrateFromCache, applyChatList]);
 
-  const openRef = useListRereads({ isDrawerOpen, account, load, hydrateFromCache, hasLoadedOnceRef });
+  useListRereads({ isDrawerOpen, openRef, account, load, hydrateFromCache, hasLoadedOnceRef });
 
   const { patchChatInGroups, insertChatInGroups, removeChatFromGroupsById, ...bulkEdits } = useListEdits({ account, current, applyChatList, load, openRef });
 
@@ -204,7 +210,7 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
   useEffect(() => subscribeChatTitleGenerating(() => setTitlePendingTick((n) => n + 1)), []);
 
   return {
-    loading, error, refreshing, groups, allChats, load, handleRefresh,
+    loading, error, refreshing, groups, allChats, load, handleRefresh, noteListView,
     hasOlderChats: Boolean(groups.next_cursor), loadOlderChats, olderPaging,
     hasMoreArchived: Boolean(groups.archived_next_cursor), loadMoreArchivedChats, archivedPaging,
     patchChatInGroups, insertChatInGroups,
@@ -214,6 +220,8 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
 
 type RereadDeps = {
   isDrawerOpen: boolean;
+  /** Whether the drawer is open now (`isDrawerOpen`, read in callbacks). */
+  openRef: RefObject<boolean>;
   account: string | null;
   load: (background?: boolean, force?: boolean, quiet?: boolean) => Promise<void>;
   hydrateFromCache: () => boolean;
@@ -230,10 +238,9 @@ type RereadDeps = {
  * screen coming back over a screen that covered it after a return that skipped that read, and
  * the API back
  * after an outage while it is open. A read behind the rows warns of nothing when it fails, as
- * the closed drawer's warm-up: the user did not ask for it, and the rows stay. Returns whether
- * the drawer is open, as a ref.
+ * the closed drawer's warm-up: the user did not ask for it, and the rows stay.
  */
-function useListRereads({ isDrawerOpen, account, load, hydrateFromCache, hasLoadedOnceRef }: RereadDeps) {
+function useListRereads({ isDrawerOpen, openRef, account, load, hydrateFromCache, hasLoadedOnceRef }: RereadDeps) {
   // A read that just failed is not tried again for 20 s (an outage sent one per open).
   const failedAt = useRef<number | undefined>(undefined);
   const readBehind = useCallback((force: boolean) => {
@@ -243,7 +250,6 @@ function useListRereads({ isDrawerOpen, account, load, hydrateFromCache, hasLoad
       if (getChatListFetchedAt() === readAt) failedAt.current = Date.now();
     });
   }, [load]);
-  const openRef = useLatestRef(isDrawerOpen);
   // A return past FOREGROUND_STALE_MS.chatList reads the list only while the chat screen, which
   // shows it, is in view: not under To-do, Settings, Memory or Library. The chat screen coming
   // back reads it then, if nothing has since the return.
@@ -279,7 +285,6 @@ function useListRereads({ isDrawerOpen, account, load, hydrateFromCache, hasLoad
   useOnForeground(rereadStale, Boolean(account));
   // The API back after an outage: the open drawer's chats, read as opening it reads them.
   useReconnectRefresh(() => void load(), { onScreen: () => openRef.current, readAt: getChatListFetchedAt });
-  return openRef;
 }
 
 /** What an inserted row tells others: a row with no title yet tells no one its title is gone

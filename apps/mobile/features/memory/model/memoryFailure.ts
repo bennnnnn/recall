@@ -1,5 +1,6 @@
 import { ApiRequestError, isServiceUnavailable } from "@/lib/api/errorBody";
 import { isGone } from "@/lib/api/gone";
+import { noAnswerKey } from "@/lib/network/connectionLine";
 
 /** Why a memory change did not happen, in the terms the person who asked needs. */
 export type MemoryFailure =
@@ -32,16 +33,17 @@ export function memoryFailure(error: unknown): MemoryFailure {
   return "failed";
 }
 
-const FAILURE_KEYS: Record<Exclude<MemoryFailure, "failed">, string> = {
+const FAILURE_KEYS: Record<Exclude<MemoryFailure, "failed" | "unreachable">, string> = {
   busy: "memory.busy",
   empty: "memory.edit_empty",
   gone: "memory.document_gone",
   limited: "memory.limited",
   unavailable: "common.service_unavailable",
-  unreachable: "common.api_unreachable",
 };
 
-/** What to say: the failure's own words, else the action's ("Couldn't delete. Try again."). */
-export function memoryFailureKey(failure: MemoryFailure, actionKey: string): string {
+/** What to say: the failure's own words, else the action's ("Couldn't clear this page. Try
+ * again."). No answer checks the connection first (`noAnswerKey`): offline, the page says so. */
+export async function memoryFailureKey(failure: MemoryFailure, actionKey: string): Promise<string> {
+  if (failure === "unreachable") return noAnswerKey();
   return failure === "failed" ? actionKey : FAILURE_KEYS[failure];
 }

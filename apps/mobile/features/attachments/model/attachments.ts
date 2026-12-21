@@ -2,6 +2,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { Directory, File, Paths } from "expo-file-system";
 
+import { accountTransfer } from "@/lib/auth/accountTransfer";
 import { api } from "@/lib/api";
 import { type AttachmentTransfer, uploadAttachmentBytes, type UploadPurpose } from "@/features/attachments/api";
 import { uploadAttachmentFile } from "@/features/attachments/model/uploadTransfer";
@@ -205,12 +206,13 @@ export function pastedTextAttachment(text: string): PendingAttachment {
 }
 
 async function ensureSquareCropPermission(): Promise<void> {
-  let permission = await ImagePicker.getMediaLibraryPermissionsAsync();
-  if (!permission.granted && !cameraPermissionNeedsSettings(permission)) {
-    permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  }
-  if (!permission.granted) {
-    throw new PhotoLibraryPermissionError(cameraPermissionNeedsSettings(permission));
+  const current = await ImagePicker.getMediaLibraryPermissionsAsync();
+  if (current.granted) return;
+  // Refused before: the phone shows no prompt, and only Settings can allow it.
+  if (cameraPermissionNeedsSettings(current)) throw new PhotoLibraryPermissionError(true);
+  // A no on the phone's prompt just now is the user's answer: nothing more is said.
+  if (!(await ImagePicker.requestMediaLibraryPermissionsAsync()).granted) {
+    throw new PhotoLibraryPermissionError(false);
   }
 }
 
@@ -284,6 +286,18 @@ export async function uploadChatAttachment(
   purpose: UploadPurpose = "chat",
   transfer: AttachmentTransfer = {},
 ): Promise<string> {
+  // The composer and image generator already own cancellable transfers.
+  // Other callers, including profile photos, need sign-out cancellation too.
+  if (transfer.signal) return upload(token, pending, purpose, transfer);
+  const { controller, release } = accountTransfer();
+  try {
+    return await upload(token, pending, purpose, { ...transfer, signal: controller.signal });
+  } finally {
+    release();
+  }
+}
+
+async function upload(token: string, pending: PendingAttachment, purpose: UploadPurpose, transfer: AttachmentTransfer) {
   requireTokenSession(token);
   const generation = getSessionGeneration();
   // Every step after the presign stops on a sign-out, and on Cancel: one tapped after the
@@ -292,6 +306,7 @@ export async function uploadChatAttachment(
     if (generation !== getSessionGeneration()) throw new SessionChangedError();
     if (transfer.signal?.aborted) throw new UploadCancelledError();
   };
+  requireCurrent();
   if (pending.existingAttachmentId) return pending.existingAttachmentId;
 
   const sizeBytes = localFileSize(pending.localUri);

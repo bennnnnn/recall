@@ -202,6 +202,7 @@ async def _apply_the_read(
         work=None if read.work is None else ("yes" if read.work else "no"),
     )
     subject, effort = routed_by(ctx, settings, read)
+    ctx.routed_subject = subject
     effort = fast_effort(subject, effort, fast=settings.spoken_turn)
     ctx.thinking = _level(ctx, read, subject, effort)
     parts = "parts." if subject != read.subject else ""

@@ -149,6 +149,10 @@ export const chatsApi = {
   /** Archived chats past the drawer's first page; `cursor` is `archived_next_cursor`. */
   listArchivedChats: (token: string, cursor: string) =>
     request<Page<Chat>>(withQuery("/chats/archived", { cursor }), token),
+  turnStatus: (token: string, chatId: string, clientId: string, signal?: AbortSignal) =>
+    request<{ state: "processing" | "completed" | "failed" | "cancelled" | "unknown"; messages: Message[] }>(
+      apiPath`/chats/${chatId}/turns/${clientId}`, token, { signal },
+    ),
   listMessages,
   listAllMessages,
   setMessageFeedback: (

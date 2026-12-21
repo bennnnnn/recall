@@ -50,12 +50,10 @@ export function useComposerFieldLayout({
   const [inputHeight, setInputHeight] = useState<number>(COMPOSER_CONTROL_SIZE);
   const [inputContentWidth, setInputContentWidth] = useState(0);
   const [composerExpanded, setComposerExpanded] = useState(false);
-  // The off-screen copy's height at the field width: only another line renders again.
-  const [measuredHeight, setMeasuredHeight] = useState(0);
+  const { measuredHeight, onTextMeasure, measureKey } = useMeasuredDraftText(input, draftRevision ?? 0);
   // Copies of state for the setters below, which skip a value React already
   // has (setting even an unchanged value right after a render renders again).
   const inputHeightRef = useRef(inputHeight);
-  const measuredHeightRef = useRef(measuredHeight);
   const [measuredContent, setMeasuredContent] = useState<{ revision: number; height: number } | null>(null);
   // The effect below runs on the draft, not on each measurement: it reads the latest one.
   const measuredContentRef = useLatestRef(measuredContent);
@@ -100,12 +98,6 @@ export function useComposerFieldLayout({
     );
     commitInputHeight(frame.height);
   }, [commitInputHeight, draftRevision, estimatedLines, fontScale, input, inputContentWidth, mathPadOpen, measuredContentRef]);
-
-  const onTextMeasure = (size: ComposerTextSize) => {
-    if (measuredHeightRef.current === size.height) return;
-    measuredHeightRef.current = size.height;
-    setMeasuredHeight(size.height);
-  };
 
   // Only hard returns move the thread. A soft wrap grows the field in place;
   // pushing list padding here is what yanks the chat up on every line.
@@ -167,6 +159,7 @@ export function useComposerFieldLayout({
     toggleExpanded: () => setComposerExpanded((expanded) => !expanded),
     inputContentWidth,
     onTextMeasure,
+    measureKey,
     field,
     fieldHeight,
     // Text box matches the lines. Centering slack stays on the wrapper so one
@@ -176,5 +169,26 @@ export function useComposerFieldLayout({
     showExpandControl: fieldOverflows || composerExpanded || mathPadOpen,
     onInputLayout,
     onInputContentSizeChange,
+  };
+}
+
+/**
+ * The off-screen copy's height at the field width (`ComposerTextMeasure`), for the draft it
+ * measured: only another line renders again. A sent or switched-away draft's height is never
+ * the next one's: a six-line draft's 144 sized the next draft's first letter until it was
+ * measured. `measureKey` starts the copy afresh for each draft and after each clear (its last
+ * height skips an equal measure), so a new draft as tall as the last one is measured too.
+ */
+function useMeasuredDraftText(input: string, revision: number) {
+  const [measured, setMeasured] = useState<{ revision: number; height: number } | null>(null);
+  useEffect(() => {
+    if (!input) setMeasured(null);
+  }, [input]);
+  // The copy drops an equal measure itself, and starts afresh only for a new draft.
+  const onTextMeasure = (size: ComposerTextSize) => setMeasured({ revision, height: size.height });
+  return {
+    measuredHeight: retainedComposerContentHeight(measured, revision, input),
+    onTextMeasure,
+    measureKey: `${revision}:${input ? "draft" : "empty"}`,
   };
 }

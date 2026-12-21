@@ -8,7 +8,10 @@ import {
   resolveListAnchor,
   shouldScrollToEndWhenPinned,
   TAP_GROWTH_MS,
+  replySettling,
+  REPLY_SETTLE_MS,
 } from "@/features/chat/model/scrollLogic";
+import type { Message } from "@/lib/api";
 
 describe("chatScrollLogic", () => {
   it("getScrollThresholds scales with viewport and composer pad", () => {
@@ -143,5 +146,24 @@ describe("a reader's tap", () => {
     expect(grewFromReaderTap({ tap, now, messages: 5, streaming: false })).toBe(false);
     expect(grewFromReaderTap({ tap, now, messages: 4, streaming: true })).toBe(false);
     expect(grewFromReaderTap({ tap: null, now, messages: 4, streaming: false })).toBe(false);
+  });
+});
+
+describe("replySettling", () => {
+  const ended = 1_000_000;
+  const reply = (fields: Partial<Message> = {}): Message =>
+    ({ id: "m", role: "assistant", content: "A", model: null, created_at: "t", ...fields }) as Message;
+
+  it.each([
+    ["follow-ups owed", reply(), ended + 3000, true],
+    ["follow-ups came", reply({ related_prompts: ["Why?"] }), ended + 3000, false],
+    ["none, said so", reply({ related_prompts: [] }), ended + 3000, false],
+    ["owed past the wait", reply(), ended + REPLY_SETTLE_MS, false],
+    ["photo on its way", reply({ related_prompts: [], photo_pending_until: ended + 20_000 }), ended + 15_000, true],
+    ["photo's wait over", reply({ related_prompts: [], photo_pending_until: ended + 20_000 }), ended + 20_000, false],
+    ["the user's own line", { ...reply(), role: "user" } as Message, ended + 1000, false],
+    ["no message", undefined, ended + 1000, false],
+  ])("%s", (_case, last, now, settling) => {
+    expect(replySettling(last, now, ended)).toBe(settling);
   });
 });

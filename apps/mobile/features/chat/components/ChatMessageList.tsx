@@ -1,4 +1,4 @@
-import { memo, ReactElement, ReactNode, RefObject, useMemo, useState } from "react";
+import { useCallback, memo, ReactElement, ReactNode, RefObject, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -11,6 +11,11 @@ import {
 import { FlashList, FlashListRef, ListRenderItemInfo } from "@shopify/flash-list";
 import { useTranslation } from "react-i18next";
 
+import { PictureVisibility } from "@/features/images/model/pictureVisibility";
+import { useRichViewport } from "@/features/chat/hooks/useRichViewport";
+import { RichViewportContext } from "@/lib/richViewport";
+import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
+import { createValueStore } from "@/lib/listenerSet";
 import { HomeContent } from "@/features/home/components/HomeContent";
 import type { ChatListScroll } from "@/features/chat/hooks/useChatScroll";
 import { useWarmRenderers } from "@/features/chat/hooks/useWarmRenderers";
@@ -34,6 +39,11 @@ type Props = {
   messages: Message[];
   headerInset: number;
   listBottomPad: number;
+  /**
+   * What the composer covers now, the keyboard or maths pad up included: a rich block under
+   * it is not seen (a scene there holds still). `listBottomPad` when not given.
+   */
+  seenBottomPad?: number;
   hasMoreOlder: boolean;
   loadingOlder: boolean;
   /** A window around a highlighted message ends before the newest message: its next page. */
@@ -44,7 +54,8 @@ type Props = {
   renderItem: (info: ListRenderItemInfo<Message>) => ReactElement | null;
   onLoadOlder: () => void;
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
-  onScrollEnd: () => void;
+  /** A momentum's end: its event measures the whole content (`useReaderDrag`). */
+  onScrollEnd: (event?: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** useChatScroll's wiring: it alone pins the list to the bottom. */
   scroll?: ChatListScroll;
   header?: ReactElement | null;
@@ -57,6 +68,12 @@ type Props = {
    * 2026-12-18). It stays mounted, so it is where it was when the call ends.
    */
   covered?: boolean;
+  /**
+   * A full-screen sheet is over the thread (the maths scanner, the plans page): the thread is
+   * drawn and read as it was, but nobody sees it, so its figures hold still and a memory
+   * warning lets its WebViews go (review of #3173).
+   */
+  obscured?: boolean;
   /** What sits under the home's greeting: the screen's `HomeFoot`. */
   homeFoot?: ReactNode;
   /** A reply on an empty thread, visible even while the composer holds a draft. */
@@ -71,13 +88,29 @@ const LIST_WINDOW = { drawDistance: 280, maxItemsInRecyclePool: CHAT_RECYCLE_POO
 /** FlashList never scrolls to the bottom on its own: useChatScroll is the one writer. */
 const NO_AUTOSCROLL = -1;
 
+/** What the rows can see of the list: the picture in progress, and where each rich block is. */
+function useListVisibility(
+  covered: boolean,
+  obscured: boolean,
+  { onScroll, scroll, headerInset, listBottomPad, seenBottomPad = listBottomPad }:
+    Pick<Props, "onScroll" | "scroll" | "headerInset" | "listBottomPad" | "seenBottomPad">,
+) {
+  const [picture] = useState(() => createValueStore(false));
+  const [hidden] = useState(() => createValueStore(false));
+  const inset = useMemo(() => ({ top: headerInset, bottom: seenBottomPad }), [headerInset, seenBottomPad]);
+  const handlers = { onScroll, onContentSizeChange: scroll?.onContentSizeChange, onLayoutCommit: scroll?.onLayoutCommit };
+  const rich = useRichViewport(handlers, covered || obscured, inset);
+  const { moved } = rich;
+  const visibility = useCallback(({ viewableItems }: { viewableItems: { item: Message }[] }) => {
+    picture.set(viewableItems.some(({ item }) => item.id === IMAGE_GEN_PENDING_ASSISTANT_ID || item.id === "streaming"));
+    moved();
+  }, [picture, moved]);
+  return { visible: covered ? hidden : picture, visibility, viewport: rich.viewport, list: rich.list, areaRef: rich.areaRef };
+}
+
 function ChatMessageListComponent({
-  listRef,
-  messages,
-  headerInset,
-  listBottomPad,
-  hasMoreOlder,
-  loadingOlder,
+  listRef, messages, headerInset, listBottomPad, seenBottomPad,
+  hasMoreOlder, loadingOlder,
   newerPage = null,
   chatLoading,
   routeChatId,
@@ -89,13 +122,14 @@ function ChatMessageListComponent({
   scroll,
   header,
   footer,
-  covered = false,
+  covered = false, obscured = false,
   homeFoot,
   emptyReply, emptyHasMessage = false,
 }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   useWarmRenderers(messages);
+  const { visible, visibility, viewport, list, areaRef } = useListVisibility(covered || Boolean(scroll?.hidden), obscured, { onScroll, scroll, headerInset, listBottomPad, seenBottomPad });
   const s = useMemo(() => makeStyles(theme), [theme]);
   const contentContainerStyle = useListContentStyle(s.listContent, headerInset, listBottomPad);
   // Latched per chat: a value kept from earlier renders, adjusted while rendering.
@@ -121,56 +155,59 @@ function ChatMessageListComponent({
 
   return (
     <View
-      style={s.messagesArea}
+      ref={areaRef} collapsable={false} style={s.messagesArea}
       onLayout={(event) => scroll?.onListLayout(event.nativeEvent.layout.height)}
       onTouchStart={scroll?.onReaderTouchStart}
       onTouchEnd={scroll?.onReaderTouchEnd}
     >
-      <FlashList
-        ref={listRef}
-        data={messages}
-        // An opened chat is drawn once it sits at its end, never top-then-jump.
-        style={scroll?.hidden || covered ? s.listHidden : s.list}
-        {...LIST_WINDOW}
-        maintainVisibleContentPosition={maintainVisibleContentPosition}
-        keyExtractor={messageListKey}
-        getItemType={messageListItemType}
-        renderItem={renderItem}
-        onScroll={onScroll}
-        onScrollBeginDrag={scroll?.onReaderScrollBegin}
-        onMomentumScrollBegin={scroll?.onReaderScrollBegin}
-        onScrollEndDrag={scroll?.onReaderScrollEndDrag ?? onScrollEnd}
-        onMomentumScrollEnd={onScrollEnd}
-        onContentSizeChange={scroll?.onContentSizeChange}
-        onCommitLayoutEffect={scroll?.onLayoutCommit}
-        scrollEventThrottle={16}
-        contentContainerStyle={contentContainerStyle}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        accessibilityElementsHidden={covered}
-        importantForAccessibility={covered ? "no-hide-descendants" : "auto"}
-        ListHeaderComponent={
-          hasMoreOlder ? (
-            <PageButton label={t("chat.load_earlier")} loadingLabel={t("chat.loading_earlier")}
-              loading={loadingOlder} onPress={onLoadOlder} styles={s} />
-          ) : null
-        }
-        ListFooterComponent={
-          newerPage || footer ? (
-            <>
-              {newerPage ? (
-                <PageButton label={t("chat.load_newer")} loadingLabel={t("chat.loading_newer")}
-                  loading={newerPage.loading} onPress={() => void newerPage.load()} styles={s} />
-              ) : null}
-              {footer}
-            </>
-          ) : null
-        }
-        ListEmptyComponent={
-          <EmptyChat height={emptyHeight} loading={chatLoading && Boolean(routeChatId)}
-            homeFoot={homeFoot} reply={emptyReply} hasMessage={emptyHasMessage} />
-        }
-      />
+      <PictureVisibility.Provider value={visible}><RichViewportContext.Provider value={viewport}>
+        <FlashList
+          onViewableItemsChanged={visibility}
+          ref={listRef}
+          data={messages}
+          // An opened chat is drawn once it sits at its end, never top-then-jump.
+          style={scroll?.hidden || covered ? s.listHidden : s.list}
+          {...LIST_WINDOW}
+          maintainVisibleContentPosition={maintainVisibleContentPosition}
+          keyExtractor={messageListKey}
+          getItemType={messageListItemType}
+          renderItem={renderItem}
+          onScroll={list.onScroll}
+          onScrollBeginDrag={scroll?.onReaderDragBegin}
+          onMomentumScrollBegin={scroll?.onReaderScrollBegin}
+          onScrollEndDrag={scroll?.onReaderScrollEndDrag ?? onScrollEnd}
+          onMomentumScrollEnd={onScrollEnd}
+          onContentSizeChange={list.onContentSizeChange}
+          onCommitLayoutEffect={list.onLayoutCommit}
+          scrollEventThrottle={16}
+          contentContainerStyle={contentContainerStyle}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          accessibilityElementsHidden={covered}
+          importantForAccessibility={covered ? "no-hide-descendants" : "auto"}
+          ListHeaderComponent={
+            hasMoreOlder ? (
+              <PageButton label={t("chat.load_earlier")} loadingLabel={t("chat.loading_earlier")}
+                loading={loadingOlder} onPress={onLoadOlder} styles={s} />
+            ) : null
+          }
+          ListFooterComponent={
+            newerPage || footer ? (
+              <>
+                {newerPage ? (
+                  <PageButton label={t("chat.load_newer")} loadingLabel={t("chat.loading_newer")}
+                    loading={newerPage.loading} onPress={() => void newerPage.load()} styles={s} />
+                ) : null}
+                {footer}
+              </>
+            ) : null
+          }
+          ListEmptyComponent={
+            <EmptyChat height={emptyHeight} loading={chatLoading && Boolean(routeChatId)}
+              homeFoot={homeFoot} reply={emptyReply} hasMessage={emptyHasMessage} />
+          }
+        />
+      </RichViewportContext.Provider></PictureVisibility.Provider>
 
       {header}
     </View>

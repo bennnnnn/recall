@@ -26,6 +26,7 @@ from app.core.redis import (
     REDIS_OR_DECODE_FAILURES,
     get_redis_client,
 )
+from app.core.turn_spend import outside_turn
 from app.models.orm import Memory, User
 from app.modules.memory import cache, selection
 from app.modules.memory.facts import without_unasked_private
@@ -493,16 +494,20 @@ async def _query_block(
     )
     # Not cached: the warm below stores the real block for this same key.
     block = selection.format_memory_block(memories, max_chars=settings.memory_inject_max_chars)
-    warm_task = background_tasks.create_background_task(
-        warm_semantic_memory_cache(
-            settings,
-            user.id,
-            query_text,
-            exclude_sensitive=exclude_sensitive,
-            with_profile=with_profile,
-        ),
-        name="warm_semantic_memory_cache",
-    )
+
+    async def warm() -> None:
+        # Never waited for by the turn, so never its cost (``turn_spend.outside_turn``).
+        await outside_turn(
+            warm_semantic_memory_cache(
+                settings,
+                user.id,
+                query_text,
+                exclude_sensitive=exclude_sensitive,
+                with_profile=with_profile,
+            )
+        )
+
+    warm_task = background_tasks.create_background_task(warm(), name="warm_semantic_memory_cache")
     warm_task.add_done_callback(_log_warm_failure)
     return _log_inject(user.id, block)
 

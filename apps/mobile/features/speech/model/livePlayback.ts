@@ -12,7 +12,7 @@ import { newAccountFile } from "@/lib/accountFiles";
 import { reportFailure } from "@/lib/sentry";
 import { loadExpoAudio } from "@/lib/speech/voiceAudio";
 import { PLAYBACK_POLL_MS, PLAYBACK_STATUS_MS, playbackStatusFinished } from "@/features/speech/model/cloudPlayback";
-import { sayLiveVoiceLevel, voiceLevelOf } from "@/features/speech/model/liveVoiceLevel";
+import { sayLiveVoiceLevel, sayLiveVoiceLevelOf } from "@/features/speech/model/liveVoiceLevel";
 
 /** Writes and plays clips; the queue's only contact with the audio system. */
 type ClipPlayer = {
@@ -50,6 +50,15 @@ type TurnQueue = {
   startedOne: boolean;
 };
 
+function safely(action: () => void): void {
+  try { action(); } catch (error) { reportFailure("live_talk", error); }
+}
+
+async function prepareClip(player: ClipPlayer, audio: string, type: string) {
+  try { return await player.prepare(audio, type); }
+  catch (error) { reportFailure("live_talk", error); return null; }
+}
+
 export function createLivePlayback(handlers: Handlers, player: ClipPlayer = expoClipPlayer()): LivePlayback {
   let turn: TurnQueue | null = null;
   let playing = false;
@@ -83,25 +92,26 @@ export function createLivePlayback(handlers: Handlers, player: ClipPlayer = expo
     queue.next = seq + 1;
     setPlaying(true);
     const path = await prepared;
-    if (turn !== queue) {
-      if (path) player.discard(path);
-      return;
-    }
-    if (path) {
+    try {
+      if (!path || turn !== queue) return;
       handlers.onClipStarted(queue.id, !queue.startedOne);
       queue.startedOne = true;
       await player.play(path);
-      player.discard(path);
+    } catch (error) {
+      reportFailure("live_talk", error);
+    } finally {
+      if (path) safely(() => player.discard(path));
+      if (turn === queue) {
+        setPlaying(false);
+        void pump();
+      }
     }
-    if (turn !== queue) return;
-    setPlaying(false);
-    void pump();
   };
 
   const dropQueued = (queue: TurnQueue) => {
     for (const prepared of queue.clips.values()) {
       void prepared.then((path) => {
-        if (path) player.discard(path);
+        if (path) safely(() => player.discard(path));
       });
     }
     queue.clips.clear();
@@ -113,12 +123,13 @@ export function createLivePlayback(handlers: Handlers, player: ClipPlayer = expo
         // A new turn's voice: whatever the last one still had is not played over it.
         if (turn) {
           dropQueued(turn);
-          player.stop();
+          safely(() => player.stop());
           setPlaying(false);
         }
         turn = { id: turnId, clips: new Map(), next: 0, finished: false, startedOne: false };
       }
-      turn.clips.set(seq, player.prepare(audioBase64, contentType));
+      if (seq < turn.next || turn.clips.has(seq)) return;
+      turn.clips.set(seq, prepareClip(player, audioBase64, contentType));
       void pump();
     },
     finishTurn: (turnId) => {
@@ -134,7 +145,7 @@ export function createLivePlayback(handlers: Handlers, player: ClipPlayer = expo
       const queue = turn;
       turn = null;
       if (queue) dropQueued(queue);
-      player.stop();
+      safely(() => player.stop());
       setPlaying(false);
     },
   };
@@ -154,7 +165,7 @@ function listenToLevels(player: Player): { remove: () => void } | null {
   try {
     player.setAudioSamplingEnabled(true);
     return player.addListener("audioSampleUpdate", (sample) => {
-      sayLiveVoiceLevel(voiceLevelOf(sample.channels[0]?.frames ?? []));
+      sayLiveVoiceLevelOf(sample.channels[0]?.frames ?? []);
     });
   } catch (error) {
     reportFailure("live_talk", error);
@@ -204,44 +215,49 @@ function expoClipPlayer(): ClipPlayer {
         let sawPlaying = false;
         let moved = false;
         let stillMs = 0;
+        let sub: { remove: () => void } | undefined;
+        let levels: { remove: () => void } | null = null;
+        let poll: ReturnType<typeof setInterval> | undefined;
+        let backstop: ReturnType<typeof setTimeout> | undefined;
         const finish = (played: boolean) => {
           if (stopCurrent !== stop) return;
           stopCurrent = null;
           clearInterval(poll);
           clearTimeout(backstop);
-          sub.remove();
-          levels?.remove();
-          sayLiveVoiceLevel(0);
-          try {
-            player.setAudioSamplingEnabled?.(false);
-            player.pause();
-            player.remove();
-          } catch (error) {
-            reportFailure("live_talk", error);
-          }
+          safely(() => sub?.remove());
+          safely(() => levels?.remove());
+          safely(() => sayLiveVoiceLevel(0));
+          safely(() => player.setAudioSamplingEnabled?.(false));
+          safely(() => player.pause());
+          safely(() => player.remove());
           resolve(played);
         };
         const stop = () => finish(true);
         stopCurrent = stop;
-        const sub = player.addListener("playbackStatusUpdate", (status) => {
-          if (status.playing) sawPlaying = true;
-          if ((status.currentTime ?? 0) > 0 || status.didJustFinish) moved = true;
-          if (playbackStatusFinished({ ...status, sawPlaying })) finish(true);
-        });
-        const poll = setInterval(() => {
-          if (player.playing) sawPlaying = true;
-          if ((player.currentTime ?? 0) > 0) moved = true;
-          if (!moved) {
-            stillMs += PLAYBACK_POLL_MS;
-            if (stillMs >= START_DEADLINE_MS) finish(false);
-            return;
-          }
-          const status = { currentTime: player.currentTime, duration: player.duration, playing: player.playing, sawPlaying };
-          if (playbackStatusFinished(status)) finish(true);
-        }, PLAYBACK_POLL_MS);
-        const backstop = setTimeout(() => finish(true), CLIP_MAX_MS);
-        const levels = listenToLevels(player);
-        player.play();
+        try {
+          sub = player.addListener("playbackStatusUpdate", (status) => {
+            if (status.playing) sawPlaying = true;
+            if ((status.currentTime ?? 0) > 0 || status.didJustFinish) moved = true;
+            if (playbackStatusFinished({ ...status, sawPlaying })) finish(true);
+          });
+          poll = setInterval(() => {
+            if (player.playing) sawPlaying = true;
+            if ((player.currentTime ?? 0) > 0) moved = true;
+            if (!moved) {
+              stillMs += PLAYBACK_POLL_MS;
+              if (stillMs >= START_DEADLINE_MS) finish(false);
+              return;
+            }
+            const status = { currentTime: player.currentTime, duration: player.duration, playing: player.playing, sawPlaying };
+            if (playbackStatusFinished(status)) finish(true);
+          }, PLAYBACK_POLL_MS);
+          backstop = setTimeout(() => finish(true), CLIP_MAX_MS);
+          levels = listenToLevels(player);
+          player.play();
+        } catch (error) {
+          reportFailure("live_talk", error);
+          finish(false);
+        }
       });
     },
     stop: () => stopCurrent?.(),

@@ -122,6 +122,9 @@ it("deletes every link after one confirmation", async () => {
   const ui = await render(<SharedLinksScreen />);
 
   await fireEvent.press(ui.getByText("settings.shared_links_delete_all"));
+  const [title, message, buttons] = (Alert.alert as jest.Mock).mock.calls.at(-1);
+  expect([title, message]).toEqual(["settings.shared_links_delete_all_title", "settings.shared_links_delete_all_body"]);
+  expect(buttons.map((button: { text: string }) => button.text)).toEqual(["common.cancel", "common.delete"]);
   await confirmLastDialog();
 
   expect(mockDeleteAll).toHaveBeenCalledWith("token");

@@ -41,6 +41,16 @@ function Probe({ token = "token", open = true }: { token?: string; open?: boolea
 }
 beforeEach(() => { jest.clearAllMocks(); mockSession++; jest.spyOn(Alert, "alert").mockImplementation(() => {}); });
 
+// Review of #3145: a failed restore from the drawer said "Couldn't archive this chat".
+it("says a restore from the drawer that failed could not restore the chat", async () => {
+  (api.setArchive as jest.Mock).mockRejectedValueOnce(new Error("offline"));
+  await render(<Probe />);
+  await act(async () => { current.showRowMenu({ ...chat, pinned: false, archived: true }); });
+  await act(async () => { await current.toggleArchiveChat(); });
+  expect(patch).toHaveBeenLastCalledWith("one", { archived: true, pinned: false });
+  expect(mockError).toHaveBeenCalledWith("chat.unarchive_failed");
+});
+
 it("restores a pinned chat when optimistic archive fails", async () => {
   (api.setArchive as jest.Mock).mockRejectedValueOnce(new Error("offline"));
   await render(<Probe />);
@@ -61,6 +71,16 @@ it.each([
   await act(async () => { await current.togglePinChat(); });
   expect(patch).toHaveBeenLastCalledWith("one", { pinned: false });
   expect(mockError).toHaveBeenCalledWith(message);
+});
+
+// The message guide review, 2026-12-19: a failed unpin said "Couldn't pin".
+it("pins again and says the unpin failed when an unpin fails", async () => {
+  (api.setPin as jest.Mock).mockRejectedValueOnce(new Error("offline"));
+  await render(<Probe />);
+  await act(async () => { current.showRowMenu({ ...chat, pinned: true }); });
+  await act(async () => { await current.togglePinChat(); });
+  expect(patch).toHaveBeenLastCalledWith("one", { pinned: true });
+  expect(mockError).toHaveBeenCalledWith("chat.unpin_failed");
 });
 
 it("ignores failed rename completion after account switch", async () => {
