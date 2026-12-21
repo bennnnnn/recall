@@ -42,15 +42,17 @@ export function formatUsageSummary(
   if (usage.messages_unlimited) {
     return usage.remaining <= 0 ? t("settings.usage_exhausted_paid") : t("settings.usage_unlimited");
   }
+  const exhausted = isPaid ? "settings.usage_exhausted_paid" : "settings.usage_exhausted";
+  // The day's tokens stand behind its messages: once spent, the server refuses the next turn
+  // whatever count is left (`reserve_turn_quota`), so "3 of 10 left" would be untrue.
+  if (usage.daily_limit > 0 && usage.remaining <= 0) return t(exhausted);
   const messages = usageMessages(usage);
   if (messages) {
     const left = messages.total - messages.used;
-    if (left <= 0) return isPaid ? t("settings.usage_exhausted_paid") : t("settings.usage_exhausted");
+    if (left <= 0) return t(exhausted);
     return t("settings.usage_messages_left", { left, total: messages.total });
   }
-  if (usage.remaining <= 0) {
-    return isPaid ? t("settings.usage_exhausted_paid") : t("settings.usage_exhausted");
-  }
+  if (usage.remaining <= 0) return t(exhausted);
   const pct = Math.round(usageRemainingPercent(usage));
   return isPaid ? t("settings.usage_left_paid", { pct }) : t("settings.usage_left", { pct });
 }
