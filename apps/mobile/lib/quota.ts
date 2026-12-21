@@ -52,15 +52,13 @@ export function formatUsageSummary(
     return usage.remaining <= 0 ? t("settings.usage_exhausted_paid") : t("settings.usage_unlimited");
   }
   const exhausted = isPaid ? "settings.usage_exhausted_paid" : "settings.usage_exhausted";
-  // The day's tokens stand behind its messages: once spent, the server refuses the next turn
-  // whatever count is left (`reserve_turn_quota`), so "3 of 10 left" would be untrue.
-  if (dayTokensSpent(usage)) return t(exhausted);
   const messages = usageMessages(usage);
-  if (messages) {
-    const left = messages.total - messages.used;
-    if (left <= 0) return t(exhausted);
-    return t("settings.usage_messages_left", { left, total: messages.total });
-  }
+  if (messages && messages.used >= messages.total) return t(exhausted);
+  // The day's tokens stand behind its messages: once spent, the server refuses the next turn
+  // whatever count is left (`reserve_turn_quota`). "3 of 10 left" would be untrue, and so would
+  // "no messages left": it says the day's limit, as the chat does (`chat.quota_exceeded_pro`).
+  if (dayTokensSpent(usage)) return t("settings.usage_exhausted_paid");
+  if (messages) return t("settings.usage_messages_left", { left: messages.total - messages.used, total: messages.total });
   if (usage.remaining <= 0) return t(exhausted);
   const pct = Math.round(usageRemainingPercent(usage));
   return isPaid ? t("settings.usage_left_paid", { pct }) : t("settings.usage_left", { pct });

@@ -170,11 +170,16 @@ describe("out of messages for today", () => {
     expect(result.current.outLabel).toBe("chat.quota_exceeded_pro");
   });
 
-  it("is not out with tokens left, nor for a paid plan whose tokens are spent", async () => {
+  it("is not out with tokens left, nor once the plan moves up to paid", async () => {
     fetchUsage.mockResolvedValue({ ...messages(8), used_tokens: 99_000, remaining: 1_000 });
-    expect((await setup()).result.current.outOfMessages).toBe(false);
-    fetchUsage.mockResolvedValue({ ...messages(8), used_tokens: 100_000, remaining: 0 });
-    expect((await setup(true)).result.current.outOfMessages).toBe(false);
+    const view = await setup();
+    expect(view.result.current.outOfMessages).toBe(false);
+    await act(async () => {
+      view.result.current.applyTurnUsage({ used_tokens: 100_000, daily_limit: 100_000, messages_used: 8, daily_messages: 10 });
+    });
+    expect(view.result.current.outOfMessages).toBe(true);
+    await act(async () => { view.rerender({ paid: true }); });
+    expect(view.result.current.outOfMessages).toBe(false);
   });
 
   it("counts the messages left, not those used", async () => {

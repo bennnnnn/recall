@@ -32,7 +32,7 @@ type Options = {
  * threshold, and only once per day until dismissed; Pro's usage is never read for it: the
  * launch cache holds the plan this phone last saw, which may have changed since, so this
  * waits for the server's word on the plan (`profileValidated`). Send goes off on any plan
- * the server refuses for the day's limit (`useRefusedDay`), and on Free by its count.
+ * the server refuses for the day's limit (`useRefusedDay`), and on Free by its count or its spent tokens.
  *
  * `markRefusedDay` marks the day for a refusal said outside the chat's error (a picture's card
  * refused at the account's own ceiling); like a send refused there, it spends no message count.
@@ -126,13 +126,13 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
     setShow(false);
   }, []);
 
-  // Out for today: Send is off until the next UTC day. Free runs out by its count or a refusal,
-  // any plan by a refusal.
+  // Out for today: Send is off until the next UTC day. Free runs out by its count, its spent
+  // tokens or a refusal, any plan by a refusal.
   const today = utcDayKey(new Date());
   const outOfMessages = refusedDay === today || (!isPaid && planKnown && [exhaustedDay, spentDay].includes(today));
   useDismissWhenBack(outOfMessages, refusedForDay, dismissChatError);
   // The banner is for running low; out, the chat's own line says it (`ChatQuotaReply`): Free's
-  // count used up, with when it comes back, or a refusal with messages left (a spend ceiling).
+  // count used up, with when it comes back, or the day's limit with messages left (spent tokens, a refusal).
   const label = dayCount
     ? t("chat.quota_nudge_messages", { count: dayCount.total - dayCount.used })
     : t("chat.quota_nudge_body", { pct: usedPct });
