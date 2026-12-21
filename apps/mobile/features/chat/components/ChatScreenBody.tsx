@@ -212,8 +212,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
             routeChatId={list.routeChatId}
             emptyHeight={layout.emptyHeight}
             renderItem={list.renderItem}
-            onLoadOlder={list.onLoadOlder}
-            onOlderSeen={list.onOlderSeen}
+            onLoadOlder={list.onLoadOlder} onOlderSeen={list.onOlderSeen}
             onScroll={list.onScroll}
             onScrollEnd={list.onScrollEnd}
             scroll={list.scroll}
