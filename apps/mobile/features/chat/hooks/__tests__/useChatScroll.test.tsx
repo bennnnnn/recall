@@ -3,6 +3,7 @@ import type { GestureResponderEvent, NativeScrollEvent, NativeSyntheticEvent } f
 
 import { useChatScroll } from "@/features/chat/hooks/useChatScroll";
 import { MOMENTUM_WAIT_MS } from "@/features/chat/hooks/useReaderDrag";
+import type { Message } from "@/lib/api";
 import { tap } from "@/lib/haptics";
 
 /** The keyboard never moves in these tests. */
@@ -36,7 +37,7 @@ function scrollEvent(offset: number, content: number, viewport = 600, velocity =
   } as NativeSyntheticEvent<NativeScrollEvent>;
 }
 
-type Props = { chatId: string | null; messagesLength: number; streamActive: boolean };
+type Props = { chatId: string | null; messagesLength: number; streamActive: boolean; lastMessage?: Message };
 
 async function mountScroll(fake: ReturnType<typeof fakeList>, initial: Props) {
   const hook = await renderHook((props: Props) => useChatScroll({ ...props, windowHeight: 800, keyboardSteps: NO_KEYBOARD_STEPS }), {
@@ -574,19 +575,45 @@ describe("useChatScroll leaves what the reader tapped in place", () => {
     expect(fake.scroller.scrollToEnd).toHaveBeenCalledWith({ animated: false });
   });
 
-  it("follows follow-up questions that land after a tap just after the reply ended", async () => {
-    // Copy or Listen tapped as the reply finished; its follow-up questions land after done.
-    const { fake, hook } = await atEnd({ ...idle, streamActive: true });
-    await hook.rerender(idle);
+  const reply = (fields: Partial<Message> = {}): Message =>
+    ({ id: "m-4", role: "assistant", content: "Answer", model: null, created_at: "t", ...fields }) as Message;
+
+  /** A reply ends, `seconds` pass with `lastMessage` as the thread's newest, the reader taps, rows grow. */
+  async function tapAfterReply(lastMessage: Message, seconds: number) {
+    const { fake, hook } = await atEnd({ ...idle, streamActive: true, lastMessage: reply() });
+    await hook.rerender({ ...idle, lastMessage });
     await act(async () => {
-      jest.advanceTimersByTime(2000);
+      jest.advanceTimersByTime(seconds * 1000);
     });
     await touch(hook.result.current.listScroll, 520);
     fake.state.rows = 1180;
     await act(async () => {
       hook.result.current.listScroll.onLayoutCommit();
     });
-    expect(fake.scroller.scrollToEnd).toHaveBeenCalledWith({ animated: false });
+    return fake.scroller.scrollToEnd;
+  }
+
+  it("follows follow-up questions that land after a tap just after the reply ended", async () => {
+    // Copy or Listen tapped as the reply finished; its follow-up questions land after done.
+    expect(await tapAfterReply(reply(), 2)).toHaveBeenCalledWith({ animated: false });
+  });
+
+  it("follows a photo still on its way after a tap", async () => {
+    const pending = reply({ related_prompts: [], photo_pending_until: Date.now() + 20_000 });
+    expect(await tapAfterReply(pending, 2)).toHaveBeenCalledWith({ animated: false });
+  });
+
+  // Audit 1.5 (2026-12-20): a quiz's Check within 12 s of its reply jumped the list to the end,
+  // though nothing of the reply was left to land.
+  it.each([
+    ["its follow-up questions came", reply({ related_prompts: ["Why?"] })],
+    ["it has none (the server said so)", reply({ related_prompts: [] })],
+  ])("leaves a quiz's result in place 3 s after a reply once %s", async (_case, settled) => {
+    expect(await tapAfterReply(settled, 3)).not.toHaveBeenCalled();
+  });
+
+  it("gives up waiting for follow-ups that never came (a dropped connection)", async () => {
+    expect(await tapAfterReply(reply(), 13)).not.toHaveBeenCalled();
   });
 
   it("follows the keyboard's spacer after a tap (content, not rows)", async () => {

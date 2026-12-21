@@ -64,7 +64,8 @@ async def test_sse_done_delivered_notes_nothing(fake_redis) -> None:
             )
         )
         await drain_background_tasks()
-    assert events[-1]["type"] == "done"
+    # Done, then only what follows it: the reply's follow-ups (none here).
+    assert [event["type"] for event in events][-2:] == ["done", "related_prompts"]
     assert await _noted(fake_redis) == []
 
 

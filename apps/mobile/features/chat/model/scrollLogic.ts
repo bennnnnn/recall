@@ -1,4 +1,5 @@
 import { WS_FOLLOW_UPS_WAIT_MS } from "@/features/chat/model/wsConnect";
+import type { Message } from "@/lib/api";
 
 const SCROLL_HIDE_AT_BOTTOM = 64;
 const SCROLL_SHOW_MIN_AWAY = 280;
@@ -131,10 +132,23 @@ export function opensChat(options: {
 /** How long after the reader's tap rows that grow are the tap's (a quiz's result, an expanded card). */
 export const TAP_GROWTH_MS = 1500;
 /**
- * A reply's settling growth (its follow-up questions) lands up to `WS_FOLLOW_UPS_WAIT_MS` after
- * its stream ends: a tap before then (Copy, Listen, a tap that hides the keyboard) owns none of it.
+ * How long after its stream ends a reply still waits for its follow-up questions when their
+ * event never comes (the connection dropped): the socket's own wait, and a little more.
  */
 export const REPLY_SETTLE_MS = WS_FOLLOW_UPS_WAIT_MS + 2000;
+
+/**
+ * Whether the reply that just ended is still growing: its follow-up questions are owed (the
+ * server sends one event for every saved reply, `[]` for none) or its photo is on its way. A
+ * tap then (Copy, Listen, a tap that hides the keyboard) owns none of that growth. Once both
+ * came, a tap's growth is the tap's: a quiz's Check right after a reply stays where it was
+ * tapped (it waited a fixed 12 s before).
+ */
+export function replySettling(last: Message | undefined, now: number, streamEndedAt: number): boolean {
+  if (last?.role !== "assistant") return false;
+  if (last.photo_pending_until !== undefined && now < last.photo_pending_until) return true;
+  return last.related_prompts == null && now - streamEndedAt < REPLY_SETTLE_MS;
+}
 /** A finger that lifts farther than this from where it landed dragged the list; it did not tap. */
 const TAP_SLOP = 10;
 

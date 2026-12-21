@@ -110,7 +110,7 @@ function ChatScreen() {
   const idleComposerBottomPad = Math.max(insets.bottom, CHAT_COMPOSER_MIN_BOTTOM_PAD);
   const keyboard = useKeyboardInset({ idleBottomPad: idleComposerBottomPad });
   const scroll = useChatScroll({
-    chatId, messagesLength: messages.length, streamActive: llmBusy, windowHeight, keyboardSteps: keyboard.keyboardSteps,
+    chatId, messagesLength: messages.length, streamActive: llmBusy, windowHeight, keyboardSteps: keyboard.keyboardSteps, lastMessage: messages.at(-1),
   });
   const chatActions = useChatActions({ token, chatId, messages, editThread, t, ...metadata });
   const { showActionBanner } = chatActions;
