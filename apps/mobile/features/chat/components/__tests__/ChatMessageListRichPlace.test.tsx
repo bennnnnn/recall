@@ -46,9 +46,10 @@ function Figure() {
 
 const message: Message = { id: "m1", role: "assistant", content: "scene", model: null, created_at: "t" };
 
-function thread() {
+function thread(seenBottomPad?: number) {
   return (
     <ChatMessageList
+      seenBottomPad={seenBottomPad}
       listRef={{ current: null }}
       messages={[message]}
       headerInset={50}
@@ -106,3 +107,24 @@ it("measures its figures again when the rows on screen change", async () => {
   await waitFor(() => expect(screen.getByText("seen")).toBeTruthy());
 });
 
+
+// Review of #3165: the list keeps its resting pad with the keyboard up, so the band a row
+// counts as seen ran to the resting composer, and a scene behind the keyboard played unseen.
+it("counts a figure behind the keyboard as not seen", async () => {
+  mockWhere.figure = 450;
+  await render(thread());
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    mockList.props?.onContentSizeChange?.(400, 1600);
+  });
+  await waitFor(() => expect(screen.getByText("seen")).toBeTruthy());
+  screen.unmount();
+
+  // The keyboard up: the composer covers the bottom 400 points.
+  await render(thread(400));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    mockList.props?.onContentSizeChange?.(400, 1600);
+  });
+  await waitFor(() => expect(screen.getByText("unseen")).toBeTruthy());
+});

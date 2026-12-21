@@ -18,12 +18,7 @@ import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
 import { useReadingWidth } from "@/hooks/useReadingWidth";
-
-/**
- * The invisible markers exist for component tests, which cannot see inside a
- * Skia canvas. They are never shipped to a screen reader.
- */
-const RENDER_TEST_MARKERS = process.env.NODE_ENV === "test";
+import { RENDER_TEST_MARKERS } from "@/components/rich/simulation/markers";
 
 /**
  * Source Sans 3, the diagrams' face (the UI draws in the system face, which Skia

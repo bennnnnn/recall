@@ -154,6 +154,7 @@ const baseProps: ChatScreenBodyProps = {
     restingComposerClearance: 96,
     headerInset: 72,
     restingListBottomPad: 104,
+    listBottomPad: 104,
     keyboardLift,
     emptyHeight: 500,
   },
@@ -271,6 +272,13 @@ describe("ChatScreenBody", () => {
 
   // The owner, 2026-12-14: the day's messages used up are said in the chat, where the next
   // reply would appear, with Upgrade on Free; never a banner over the chat.
+  // Review of #3165: the list keeps its resting pad, but a block behind the keyboard is unseen.
+  it("gives the list the resting pad to lay out by and the live pad to see by", async () => {
+    const layout = { ...baseProps.layout, listBottomPad: 380 };
+    await render(<ChatScreenBody {...baseProps} layout={layout} />);
+    expect(mockChatMessageList.mock.lastCall?.[0]).toMatchObject({ listBottomPad: 104, seenBottomPad: 380 });
+  });
+
   it("says the day's messages are used up under the thread, with Upgrade", async () => {
     const onQuotaUpgrade = jest.fn();
     const out = { ...baseProps.chrome, quotaOut: true, quotaOutLabel, onQuotaUpgrade };

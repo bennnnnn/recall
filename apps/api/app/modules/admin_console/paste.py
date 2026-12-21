@@ -10,10 +10,10 @@ import unicodedata
 
 
 def _around(char: str) -> bool:
-    """What a link or an address is pasted inside or ends a sentence with: any space (a
-    non-breaking one included), punctuation (brackets, an email's curly quotes, a full stop, a
-    comma) or symbol (``<>``), but the ``-`` and ``_`` of a link id's alphabet
-    (``sharing.is_share_id``)."""
+    """What a link is pasted inside or ends a sentence with: any space (a non-breaking one
+    included), punctuation (brackets, an email's curly quotes, a full stop, a comma) or symbol
+    (``<>``), but the ``-`` and ``_`` of a link id's alphabet (``sharing.is_share_id``). An
+    address keeps marks of its own: ``address_trimmed``."""
     return char.isspace() or (unicodedata.category(char)[0] in "PS" and char not in "-_")
 
 
@@ -27,10 +27,16 @@ def trimmed(text: str) -> str:
     return text[start:end]
 
 
-# What a mail client wraps an address in when it is copied: quotes, brackets, a space.
-_ADDRESS_WRAP = "\"'\u201c\u201d\u2018\u2019<>() \t\r\n\u00a0"
-# What a sentence ends on after an address copied from it.
-_SENTENCE_END = ".,;:!?"
+# What a mail client or a sentence wraps an address in when it is copied: quotes (straight,
+# curly, double and single guillemets, corner brackets), brackets (full-width ones too) and a
+# space (a non-breaking or an ideographic one).
+_ADDRESS_WRAP = (
+    "\"'\u201c\u201d\u2018\u2019<>() \t\r\n\u00a0"
+    "\u00ab\u00bb\u2039\u203a\u300c\u300d\u300e\u300f\u3008\u3009\uff08\uff09\u3000"
+)
+# What a sentence ends on after an address copied from it, in any of the app's languages and
+# others: an ellipsis, and the ideographic and full-width stops, commas and marks.
+_SENTENCE_END = ".,;:!?\u2026\u3002\u3001\uff0c\uff1b\uff1a\uff01\uff1f\uff0e"
 
 
 def address_trimmed(text: str) -> str:

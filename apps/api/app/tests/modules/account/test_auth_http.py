@@ -615,25 +615,8 @@ def test_revenuecat_webhook_rejects_oversized_body():
     "patch_body, stored",
     [
         ({"push_answers_enabled": False}, {"push_answers_enabled": False}),
+        # The suggestions switch is stored in the nudges' indexed column.
         ({"push_suggestions_enabled": False}, {"push_engagement_enabled": False}),
-        (
-            {"push_engagement_enabled": False},
-            {"push_engagement_enabled": False, "push_answers_enabled": False},
-        ),
-        (
-            {"push_engagement_enabled": True},
-            {"push_engagement_enabled": True, "push_answers_enabled": True},
-        ),
-        # Review of #3156: the combined switch and a kind's own field in one body; the
-        # kind's own field wins for its column.
-        (
-            {"push_engagement_enabled": True, "push_answers_enabled": False},
-            {"push_engagement_enabled": True, "push_answers_enabled": False},
-        ),
-        (
-            {"push_engagement_enabled": False, "push_suggestions_enabled": True},
-            {"push_engagement_enabled": True, "push_answers_enabled": False},
-        ),
         (
             {"push_answers_enabled": True, "push_suggestions_enabled": False},
             {"push_answers_enabled": True, "push_engagement_enabled": False},
@@ -657,29 +640,40 @@ def test_answer_alerts_and_suggestions_can_be_saved_separately(patch_body, store
     body = response.json()
     assert body["push_answers_enabled"] is user.push_answers_enabled
     assert body["push_suggestions_enabled"] is user.push_engagement_enabled
-    assert body["push_engagement_enabled"] is (
-        user.push_answers_enabled or user.push_engagement_enabled
-    )
+    # Review of #3156: nothing has shipped, so no combined switch is kept for an older app.
+    assert "push_engagement_enabled" not in body
+
+
+def test_the_suggestions_column_is_no_field_a_client_sets():
+    """The column's name is the server's: a body naming it changes nothing."""
+    user = api_user()
+    save = AsyncMock(return_value=user)
+    with patch("app.modules.account.lifecycle.users_repo.update", save):
+        TestClient(app_with_user(user)).patch(
+            "/auth/me",
+            headers={"Authorization": "Bearer tok"},
+            json={"push_engagement_enabled": False},
+        )
+    for call in save.await_args_list:
+        assert "push_engagement_enabled" not in call.kwargs
 
 
 @pytest.mark.parametrize("suggestions", [True, False])
 @pytest.mark.parametrize("answers", [True, False])
 def test_the_account_and_its_export_show_the_same_push_switches(suggestions, answers):
-    """Review of #3156: the account response and the data export each worked the combined
-    switch out on their own; both read ``exposed_push_preferences`` now."""
+    """Review of #3156: the account response and the data export name the two switches the
+    same way, read from the same columns."""
     from app.models.schemas.auth import UserOut
     from app.modules.account.export import _user_payload
 
     user = api_user()
     user.push_engagement_enabled = suggestions  # the suggestions column
     user.push_answers_enabled = answers
-    names = ("push_suggestions_enabled", "push_answers_enabled", "push_engagement_enabled")
+    names = ("push_suggestions_enabled", "push_answers_enabled")
     shown = UserOut.model_validate(user).model_dump()
     exported = _user_payload(user)
-    expected = {
-        "push_suggestions_enabled": suggestions,
-        "push_answers_enabled": answers,
-        "push_engagement_enabled": suggestions or answers,
-    }
+    expected = {"push_suggestions_enabled": suggestions, "push_answers_enabled": answers}
     assert {name: shown[name] for name in names} == expected
     assert {name: exported[name] for name in names} == expected
+    assert "push_engagement_enabled" not in shown
+    assert "push_engagement_enabled" not in exported

@@ -6,7 +6,7 @@
  */
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import type { ReactElement } from "react";
-import { Linking, Platform, View } from "react-native";
+import { Linking, Platform, StyleSheet, View } from "react-native";
 
 import { ChartBlock } from "@/components/rich/ChartBlock";
 import { Chemistry2DView } from "@/components/rich/ChemistryBlock";
@@ -15,6 +15,7 @@ import { MermaidFullScreen } from "@/components/rich/MermaidFullScreen";
 import { CHART_PAGE } from "@/lib/chart/previewHtml";
 import { SMILES_DRAWER_PAGE } from "@/lib/chemistry/smilesDrawerHtml";
 import { MERMAID_PAGE } from "@/lib/mermaid/previewHtml";
+import { MERMAID_MIN_HEIGHT } from "@/lib/mermaid/previewHeight";
 import { createListenerSet } from "@/lib/listenerSet";
 import type { PreviewPage } from "@/lib/preview/previewPage";
 import { resetWebViewMountQueueForTest } from "@/lib/preview/webViewMountQueue";
@@ -382,7 +383,7 @@ it("opens a full-screen diagram afresh after one that stopped was closed", async
   expect(view.queryByTestId("preview-lost")).toBeNull();
 });
 
-describe.each(CASES)("%s in the chat thread", (_name, { element, data }) => {
+describe.each(CASES)("%s in the chat thread", (_name, { element, data, drawError }) => {
   const where = { top: 100 };
   const moves = createListenerSet();
   const viewport = { subscribe: moves.subscribe, seen: () => null, active: true };
@@ -423,6 +424,58 @@ describe.each(CASES)("%s in the chat thread", (_name, { element, data }) => {
     for (const id of OTHERS) setInlineWebViewNear(id, false);
     expect(OTHERS.map(isInlineWebViewResident)).toEqual([true, true, true]);
   });
+
+  // Review of #3165: a block that failed to draw shows its error, no WebView; it held a
+  // place in the count all the same, so other blocks kept fewer.
+  it("holds no place once it failed to draw", async () => {
+    const view = await render(<RichViewportContext.Provider value={viewport}>{element(data[0])}</RichViewportContext.Provider>);
+    await view.findByTestId("preview-webview");
+    await post(drawError[0]);
+    await view.findByText(drawError[1]);
+
+    for (const id of OTHERS) setInlineWebViewNear(id, true);
+    for (const id of OTHERS) setInlineWebViewNear(id, false);
+    expect(OTHERS.map(isInlineWebViewResident)).toEqual([true, true, true]);
+  });
+});
+
+/** The height set on the nearest sized view above `node`: the card's frame around a WebView. */
+function heightAbove(node: { props: { style?: unknown }; parent: unknown } | null): number | undefined {
+  for (let at = node?.parent as typeof node; at; at = at.parent as typeof node) {
+    const height = (StyleSheet.flatten(at.props.style as never) as { height?: number } | undefined)?.height;
+    if (height != null) return height;
+  }
+  return undefined;
+}
+
+// Review of #3165: a diagram let go off screen shows its placeholder at the diagram's own
+// height, so scrolling back past it does not jump.
+it("keeps a let-go Mermaid diagram's height in its placeholder", async () => {
+  resetInlineWebViewsForTest();
+  resetWebViewMountQueueForTest();
+  const where = { top: 100 };
+  const moves = createListenerSet();
+  const viewport = { subscribe: moves.subscribe, seen: () => null, active: true };
+  jest
+    .spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow")
+    .mockImplementation((...args: unknown[]) =>
+      (args[0] as (x: number, y: number, width: number, height: number) => void)(0, where.top, 300, 200),
+    );
+  const view = await render(
+    <RichViewportContext.Provider value={viewport}>
+      <MermaidBlock content="graph TD; A-->B" />
+    </RichViewportContext.Provider>,
+  );
+  const webview = await view.findByTestId("preview-webview");
+  await post({ kind: "mermaid-size", height: 300 });
+  const drawn = heightAbove(webview) as number;
+  expect(drawn).toBeGreaterThan(MERMAID_MIN_HEIGHT);
+
+  for (const id of ["other-1", "other-2", "other-3"]) setInlineWebViewNear(id, true);
+  where.top = 5000;
+  await act(async () => moves.emit());
+  await waitFor(() => expect(view.queryByTestId("preview-webview")).toBeNull());
+  expect(StyleSheet.flatten(view.getByTestId("mermaid-loading").props.style).height).toBe(drawn);
 });
 
 it("holds no WebView for a molecule's 2D drawing while its 3D view is shown", async () => {

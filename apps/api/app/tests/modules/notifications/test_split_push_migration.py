@@ -56,4 +56,4 @@ def test_answer_delivery_and_export_respect_each_preference():
         profile = _user_payload(user)
         assert profile["push_answers_enabled"] is answers
         assert profile["push_suggestions_enabled"] is suggestions
-        assert profile["push_engagement_enabled"] is (answers or suggestions)
+        assert "push_engagement_enabled" not in profile

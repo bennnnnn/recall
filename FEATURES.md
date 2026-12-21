@@ -1323,7 +1323,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Notifications** — push (On only if pref and OS permission) with its own switch per
   kind under it: to-do reminders, When an answer is ready, and Suggestions to resume a chat
   (the engagement pushes below; separate switches, owner 2026-12-20: one switch turned all
-  of them off; an older app still shows the one combined switch)
+  of them off)
   (`users.push_*_enabled`; the scheduler skips a kind that is off, and to-do reminders
   off also stops the on-device ones). Reminder lead, quiet hours. No email reminders: push
   took their place (2026-11-28).
@@ -1383,8 +1383,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   the next turn. A nudge's sensitive follow-up question, chat title or subject gets the kind's
   plain line, and so does any outside English (the check reads English words only). Every app
   language; Settings → Notifications → When an answer is ready (`push_answers_enabled`) and
-  Suggestions to resume a chat (`push_suggestions_enabled`, stored in `push_engagement_enabled`;
-  an older app's combined switch sets both, migration `0153`); its own Android channel; kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
+  Suggestions to resume a chat (`push_suggestions_enabled`, stored in `push_engagement_enabled`,
+  migration `0153`); its own Android channel; kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
   are the only emails.
 - ✅ **Reminder delivery limits** — reminder pushes go `priority: high` with a `ttl`
   (`push_reminder_ttl_seconds`, 4 h: a phone off longer never shows it late). A push Expo may
