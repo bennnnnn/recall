@@ -17,18 +17,19 @@ const msg = (n: number): Message => ({ id: id(n), role: n % 2 ? "assistant" : "u
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => msg(from + i));
 const list = jest.mocked(api.listMessages);
 
-async function setup(initial: Message[] = range(960, 999), more = true) {
+async function setup(initial: Message[] = range(960, 999), more = true, busy = false) {
   const viewRef = { current: { version: 0 } };
   const activeChatRef = { current: "chat-1" as string | null };
   const banner = jest.fn();
   const hook = await renderHook(() => {
     const [messages, setMessages] = useState(initial);
     const [hasMoreOlder, setHasMoreOlder] = useState(more);
+    const [turnBusy, setTurnBusy] = useState(busy);
     const paging = useChatPaging({
-      token: "token", chatId: "chat-1", chatLoading: false, messages, editThread: setMessages, hasMoreOlder, setHasMoreOlder,
-      viewRef, activeChatRef, showActionBanner: banner, t: (key) => key,
+      token: "token", chatId: "chat-1", chatLoading: false, turnBusy, messages, editThread: setMessages, hasMoreOlder,
+      setHasMoreOlder, viewRef, activeChatRef, showActionBanner: banner, t: (key) => key,
     });
-    return { paging, messages, hasMoreOlder, setMessages };
+    return { paging, messages, hasMoreOlder, setMessages, setTurnBusy };
   });
   return { hook, viewRef, banner };
 }
@@ -304,20 +305,36 @@ it("keeps the unsaved tail when older pages arrive", async () => {
   expect(hook.result.current.paging.newerPage).toBeNull();
 });
 
-// Perf audit 2026-12-20: a row the server can't give back (an unsaved reply, a failed
-// picture, a reply streaming) stops the window trimming, so every older page grew the thread.
-it("reads no older page past the window while a row is unsettled, and reads once it settles", async () => {
-  const pending = { ...msg(999), id: "streamed-1" };
-  const { hook } = await setup([...range(680, 998), pending]);
+// Perf audit 2026-12-20: a row the server can't give back stops the window trimming, so each
+// older page read while it is in the thread grows the thread by 40 rows.
+it("holds an older page while the turn's reply streams, loading, and reads it once the reply settles", async () => {
+  const { hook } = await setup([...range(681, 999), { ...msg(1000), id: "streaming" }], true, true);
   expect(hook.result.current.messages).toHaveLength(320);
   await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
   expect(list).not.toHaveBeenCalled();
-  expect(hook.result.current.paging.loadingOlder).toBe(false);
-  expect(hook.result.current.hasMoreOlder).toBe(true);
+  // The tap is kept: the list shows its loading state, as for any page on its way.
+  expect(hook.result.current.paging.loadingOlder).toBe(true);
 
-  await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(999)]); });
-  list.mockResolvedValueOnce({ messages: range(640, 679), has_more: true });
-  await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
-  expect(list).toHaveBeenCalledWith("token", "chat-1", { limit: 40, before: id(680) });
+  list.mockResolvedValueOnce({ messages: range(641, 680), has_more: true });
+  await act(async () => {
+    hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1000)]);
+    hook.result.current.setTurnBusy(false);
+  });
+  expect(list).toHaveBeenCalledTimes(1);
+  expect(list).toHaveBeenCalledWith("token", "chat-1", { limit: 40, before: id(681) });
   expect(hook.result.current.messages).toHaveLength(320);
+  expect(hook.result.current.paging.loadingOlder).toBe(false);
+});
+
+// Review of #3166: a row that stays unsettled (a send that failed offline) must not leave
+// "Load earlier" a button that does nothing.
+it("pages on past a row that stays unsettled when no turn is running", async () => {
+  const failedSend = { ...msg(1000), id: "local-1-1", role: "user" as const };
+  const { hook } = await setup([...range(681, 999), failedSend]);
+  list.mockResolvedValueOnce({ messages: range(641, 680), has_more: true });
+  await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+  expect(list).toHaveBeenCalledWith("token", "chat-1", { limit: 40, before: id(681) });
+  expect(hook.result.current.messages).toHaveLength(360);
+  expect(hook.result.current.messages.at(-1)).toBe(failedSend);
+  expect(hook.result.current.paging.loadingOlder).toBe(false);
 });

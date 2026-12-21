@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useMemo,
   useLayoutEffect,
   useRef,
@@ -29,6 +30,8 @@ type Options = {
   token: string | null;
   chatId: string | null;
   chatLoading: boolean;
+  /** A reply streaming or a picture being made: its row settles by itself when the turn ends. */
+  turnBusy: boolean;
   messages: Message[];
   editThread: EditThread;
   hasMoreOlder: boolean;
@@ -157,6 +160,25 @@ function useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setH
 }
 
 /**
+ * An older page asked for while a turn's own row is unsettled (a reply streaming, a picture
+ * being made) waits, loading, for the turn to end, then runs once: the thread can't be trimmed
+ * past a row the server can't give back yet, so each page read now would grow it 40 rows
+ * (perf audit 2026-12-20). A row that stays unsettled (a send that failed offline, a stopped
+ * reply kept) holds nothing: the reader pages on, one tap at a time.
+ */
+function useResumeHeldOlder({ held, setHeld, turnBusy, setLoadingOlder, loadOlder }: {
+  held: boolean; setHeld: (held: boolean) => void; turnBusy: boolean;
+  setLoadingOlder: (loading: boolean) => void; loadOlder: () => Promise<void>;
+}) {
+  useEffect(() => {
+    if (!held || turnBusy) return;
+    setHeld(false);
+    setLoadingOlder(false);
+    void loadOlder();
+  }, [held, setHeld, turnBusy, setLoadingOlder, loadOlder]);
+}
+
+/**
  * Paging within the open chat: older pages above the thread and, after a jump to a
  * highlighted message deep in it, a window around it with newer pages below until the
  * window meets the newest message. One a thousand messages back was reached 40
@@ -164,12 +186,13 @@ function useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setH
  * a window first goes back to the newest page (`jumpToLatest`).
  */
 export function useChatPaging({
-  token, chatId, chatLoading, messages, editThread, hasMoreOlder, setHasMoreOlder,
+  token, chatId, chatLoading, turnBusy, messages, editThread, hasMoreOlder, setHasMoreOlder,
   viewRef, activeChatRef, showActionBanner, t,
 }: Options) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [loadingNewer, setLoadingNewer] = useState(false);
   const [hasMoreNewer, setHasMoreNewer] = useState(false);
+  const [heldOlder, setHeldOlder] = useState(false);
   const latest = useLatestRef(messages);
 
   useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder });
@@ -182,9 +205,11 @@ export function useChatPaging({
   const loadPage = useCallback(async (older: boolean) => {
     const anchor = older ? messages[0] : messages.at(-1);
     if (chatLoading || !(older ? hasMoreOlder : hasMoreNewer) || !anchor || !isServerId(anchor.id)) return;
-    // A row the server can't give back (a reply streaming or unsaved, a failed picture) keeps
-    // the window from trimming: no older page past it until the thread settles (perf audit).
-    if (older && messages.length >= WINDOW_SIZE && !isSettledThread(messages)) return;
+    if (older && turnBusy && messages.length >= WINDOW_SIZE && !isSettledThread(messages)) {
+      setHeldOlder(true);
+      setLoadingOlder(true);
+      return;
+    }
     const read = begin();
     if (!read) return;
     const setLoading = older ? setLoadingOlder : setLoadingNewer;
@@ -213,9 +238,10 @@ export function useChatPaging({
       }
     }
     if (stale) await jumpToLatest();
-  }, [begin, requestRef, chatLoading, hasMoreOlder, hasMoreNewer, messages, latest, editThread, setHasMoreOlder, showActionBanner, t, jumpToLatest]);
+  }, [begin, requestRef, chatLoading, turnBusy, hasMoreOlder, hasMoreNewer, messages, latest, editThread, setHasMoreOlder, showActionBanner, t, jumpToLatest]);
   const loadOlderMessages = useCallback(() => loadPage(true), [loadPage]);
   const loadNewerMessages = useCallback(() => loadPage(false), [loadPage]);
+  useResumeHeldOlder({ held: heldOlder, setHeld: setHeldOlder, turnBusy, setLoadingOlder, loadOlder: loadOlderMessages });
 
   /** Show the window around `messageId`; false when it could not be read. */
   const openAround = useCallback(async (messageId: string): Promise<boolean> => {
@@ -240,6 +266,7 @@ export function useChatPaging({
   /** A new view (another chat, New chat): nothing in flight belongs to it. */
   const resetPaging = useCallback(() => {
     requestRef.current = null;
+    setHeldOlder(false);
     setLoadingOlder(false);
     setLoadingNewer(false);
     setHasMoreNewer(false);

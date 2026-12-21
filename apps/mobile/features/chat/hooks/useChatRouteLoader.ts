@@ -101,8 +101,8 @@ export function useChatRouteLoader({
   const [hasMoreOlder, setHasMoreOlder] = useState(false);
   const { sync: pageSync, notePageRead: notePageSynced, notePageUnmerged, clearPageSync } = useChatPageSync();
   const activeChatRef = useLatestRef(chatId);
-  const paging = useChatPaging({ token, chatId, chatLoading, messages, editThread, hasMoreOlder, setHasMoreOlder,
-    viewRef, activeChatRef, showActionBanner, t });
+  const paging = useChatPaging({ token, chatId, chatLoading, turnBusy: streaming || imageGenerating, messages, editThread,
+    hasMoreOlder, setHasMoreOlder, viewRef, activeChatRef, showActionBanner, t });
   const { resetPaging, hasMoreNewer } = paging;
   // A chat left mid-reply and opened again: the reply may still be coming (useOpenedTurnFollow).
   const noteOpenedRead = useOpenedTurnFollow({
