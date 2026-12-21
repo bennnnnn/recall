@@ -1,6 +1,7 @@
 import { Modal, StyleSheet, View, type ModalProps } from "react-native";
 
 import { WindowInsetsScope } from "../hooks/useWindowInsets";
+import { useCountFullScreenOpen } from "./fullScreenOpen";
 
 /**
  * A page that replaces the screen: image / PDF / text viewers, the HTML
@@ -17,6 +18,8 @@ type Props = Omit<ModalProps, "onRequestClose"> & {
 };
 
 export function FullScreenModal({ animationType = "slide", children, ...props }: Props) {
+  // The screen under it is unseen while it shows (`fullScreenOpen`).
+  useCountFullScreenOpen(props.visible ?? true);
   return (
     <Modal animationType={animationType} {...props}>
       <View

@@ -10,6 +10,7 @@ import { StyleSheet, Text } from "react-native";
 import { ChatMessageList } from "@/features/chat/components/ChatMessageList";
 import type { Message } from "@/lib/api";
 import { RichViewportContext } from "@/lib/richViewport";
+import { FullScreenModal } from "@/ui/overlay/FullScreenModal";
 
 jest.mock("@shopify/flash-list", () => {
   const { View: MockView } = jest.requireActual("react-native") as typeof import("react-native");
@@ -43,7 +44,7 @@ function ViewportProbe() {
   return <Text>{viewport === null ? "no list" : viewport.active ? "seen" : "unseen"}</Text>;
 }
 
-function list(covered: boolean, row: (item: Message) => ReactNode = (item) => <Text>{item.content}</Text>, obscured = false) {
+function list(covered: boolean, row: (item: Message) => ReactNode = (item) => <Text>{item.content}</Text>) {
   return (
     <ChatMessageList
       listRef={{ current: null }}
@@ -60,7 +61,6 @@ function list(covered: boolean, row: (item: Message) => ReactNode = (item) => <T
       onScrollEnd={() => undefined}
       header={<Text>header</Text>}
       covered={covered}
-      obscured={obscured}
     />
   );
 }
@@ -93,14 +93,24 @@ it("tells the rows' rich blocks the thread is unseen while a call covers it, so 
   expect(screen.getByText("unseen", { includeHiddenElements: true })).toBeTruthy();
 });
 
-// Review of #3173: the maths scanner and the plans page are full-screen sheets over a chat that
-// stays focused; the thread is drawn as it was, but its rich blocks are told nobody sees it.
-it("tells the rows' rich blocks the thread is unseen under a full-screen sheet, still drawing it", async () => {
+// Reviews of #3173: any full-screen page (the scanner, the plans page, a full-screen diagram,
+// the HTML preview, an attachment viewer) covers a chat that keeps its focus. The thread is drawn
+// as it was, but its rich blocks are told nobody sees it while a page shows.
+it("tells the rows' rich blocks the thread is unseen under a full-screen page, still drawing it", async () => {
   const probe = () => <ViewportProbe />;
-  await render(list(false, probe));
+  const page = (first: boolean, second: boolean) => (
+    <>
+      {list(false, probe)}
+      <FullScreenModal visible={first} onRequestClose={() => undefined}><Text>first</Text></FullScreenModal>
+      <FullScreenModal visible={second} onRequestClose={() => undefined}><Text>second</Text></FullScreenModal>
+    </>
+  );
+  await render(page(false, false));
   expect(screen.getByText("seen")).toBeTruthy();
-  await screen.rerender(list(false, probe, true));
+  await screen.rerender(page(true, true));
   expect(screen.getByText("unseen")).toBeTruthy();
-  await screen.rerender(list(false, probe));
+  await screen.rerender(page(false, true));
+  expect(screen.getByText("unseen")).toBeTruthy();
+  await screen.rerender(page(false, false));
   expect(screen.getByText("seen")).toBeTruthy();
 });
