@@ -126,18 +126,17 @@ export const FIRST_PAGE_ARCHIVED_CHATS = 50;
 
 /**
  * What a cold start paints: the list cut to the server's first page (the newest dated chats,
- * every pinned one, the newest archived), with no cursor. Pages read further down stay in
- * memory for the session and are read again from the server; writing them made each save
- * copy every chat ever scrolled to. The same list back when nothing is cut.
+ * every pinned one, the newest archived). Pages read further down stay in memory for the
+ * session and are read again from the server; writing them made each save copy every chat
+ * ever scrolled to. The same list back when nothing is cut. A cursor written with it is never
+ * read back (`readStoredChatList` restores the groups only): a restored list reads on from the
+ * first read's cursor.
  */
 export function firstPageOf(groups: ChatList): ChatList {
   const archivedCut = groups.archived.length > FIRST_PAGE_ARCHIVED_CHATS;
   const next = datedCutAt(groups, FIRST_PAGE_DATED_CHATS);
   if (next === groups && !archivedCut) return groups;
-  const stored: ChatList = { ...next, archived: groups.archived.slice(0, FIRST_PAGE_ARCHIVED_CHATS) };
-  delete stored.next_cursor;
-  delete stored.archived_next_cursor;
-  return stored;
+  return { ...next, archived: groups.archived.slice(0, FIRST_PAGE_ARCHIVED_CHATS) };
 }
 
 /** The dated chats cut to the first ``count`` in order (sections in turn); the same list when none go. */

@@ -126,7 +126,7 @@ describe("the list's bounds", () => {
   const chat = (id: string) => ({ id, title: id, model: "free-chat", pinned: false, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" });
   const chats = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => chat(`${prefix}${i}`));
 
-  it("firstPageOf keeps the first page's dated and archived chats, in order across sections, with no cursor", () => {
+  it("firstPageOf keeps the first page's dated and archived chats, in order across sections", () => {
     const list = {
       ...emptyChatList(),
       pinned: chats("p", 3),
@@ -141,8 +141,6 @@ describe("the list's bounds", () => {
     expect(stored.today).toEqual(list.today);
     expect(stored.older.map((c) => c.id)).toEqual(list.older.slice(0, FIRST_PAGE_DATED_CHATS - 150).map((c) => c.id));
     expect(stored.archived).toHaveLength(FIRST_PAGE_ARCHIVED_CHATS);
-    expect(stored.next_cursor).toBeUndefined();
-    expect(stored.archived_next_cursor).toBeUndefined();
   });
 
   it("firstPageOf gives the same list back when it is the first page, cursors kept", () => {

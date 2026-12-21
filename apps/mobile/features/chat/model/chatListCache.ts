@@ -282,29 +282,38 @@ export function chatListRowsRemoved(): boolean {
   return isChatListDropped() && resource.state().dropped === "rows-removed";
 }
 
+/**
+ * Read the list's first page. The pages this session read below it stay; with `trimPages` (the
+ * drawer closed, so no one is scrolling them) only up to `LOADED_DATED_CHATS_MAX`.
+ */
 export async function fetchChatList(
   token: string,
-  opts?: { force?: boolean; report?: FailureReporter },
+  opts?: { force?: boolean; report?: FailureReporter; trimPages?: boolean },
 ): Promise<ResourceResult<ChatList>> {
   const result = await resource.fetch(LIST, token, async () => {
+    // This account's session state: a read that lands after a switch edits nothing of the next one's.
     const state = resource.state();
     // A change made while this read runs may not be in it: it stays to read.
     const changes = state.changes ?? 0;
     const data = await api.listChats(token);
     state.changesRead = changes;
     const fresh = { ...data, archived: data.archived ?? [] };
-    // GET /chats is the first page: the pages this session read below it stay (a restored list's
-    // do not), up to `LOADED_DATED_CHATS_MAX`; past it the oldest go, read again on scrolling down.
+    // GET /chats is the first page: the pages this session read below it stay (a restored list's do not).
     const shown = resource.fetchedAt(LIST) === undefined ? undefined : resource.get(LIST);
-    return shown ? keepPagesWithin(keepLoadedPages(shown, fresh)) : fresh;
+    if (!shown) return fresh;
+    const kept = keepLoadedPages(shown, fresh);
+    return opts?.trimPages ? keepPagesWithin(kept, state) : kept;
   }, opts);
   if (!result.error) ownerOf(token);
   return result;
 }
 
-/** ``list`` within the session's bound, and the page starts it no longer holds forgotten. */
-function keepPagesWithin(list: ChatList): ChatList {
-  const starts = resource.state().pageStarts;
+/**
+ * ``list`` within the session's bound (the oldest pages read past it go, read again on
+ * scrolling down), and the page starts it no longer holds forgotten.
+ */
+function keepPagesWithin(list: ChatList, state: ListSession): ChatList {
+  const starts = state.pageStarts;
   if (!starts?.size) return list;
   const capped = capLoadedPages(list, starts);
   const held = new Set(allChatsFromGroups(capped).map((chat) => chat.id));

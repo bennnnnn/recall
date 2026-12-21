@@ -400,7 +400,6 @@ describe("the list kept on disk", () => {
     expect(written.today.map((chat) => chat.id)).toEqual(first.map((chat) => chat.id));
     expect(written.today[0]?.title).toBe("Renamed");
     expect(written.older).toEqual([]);
-    expect(written.next_cursor).toBeUndefined();
   });
 });
 
@@ -419,25 +418,53 @@ describe("older chats (CLAR-12)", () => {
     expect(list?.next_cursor).toBeNull();
   });
 
-  it("past the bound, a re-read drops the oldest pages read and scrolling reads them again", async () => {
-    const page = (from: number) => Array.from({ length: 200 }, (_, i) => row(`c${from + i}`));
-    const first = page(0);
-    (api.listChats as jest.Mock).mockResolvedValue({ ...sample, today: first, next_cursor: "p200" });
+  const page = (from: number) => Array.from({ length: 200 }, (_, i) => row(`c${from + i}`));
+  /** The first page and five older ones: 1,200 dated chats, the last page read to the end. */
+  async function readTo1200(): Promise<void> {
+    (api.listChats as jest.Mock).mockResolvedValue({ ...sample, today: page(0), archived: [row("a1")], next_cursor: "p200" });
     await fetchChatList("token");
     for (const from of [200, 400, 600, 800, 1000]) {
-      listOlderChats.mockResolvedValueOnce({ ...sample, today: [], older: page(from), next_cursor: `p${from + 200}` });
+      listOlderChats.mockResolvedValueOnce({ ...sample, today: [], older: page(from), next_cursor: from === 1000 ? null : `p${from + 200}` });
       await fetchOlderChats("token");
     }
     expect(getCachedChatList()?.older).toHaveLength(1000);
+  }
 
+  it("past the bound, a re-read with the drawer open keeps every row, the end and the archived", async () => {
+    await readTo1200();
     await fetchChatList("token", { force: true });
+    const kept = getCachedChatList();
+    expect(kept?.older).toHaveLength(1000);
+    expect(kept?.next_cursor).toBeNull();
+    expect(kept?.archived.map((chat) => chat.id)).toEqual(["a1"]);
+    expect(chatListPageStartsForTest()).toEqual(["c200", "c400", "c600", "c800", "c1000"]);
+    (api.listChats as jest.Mock).mockReset();
+  });
+
+  it("a list read for the last account edits nothing of the next one's pages", async () => {
+    let finish!: (value: ChatList) => void;
+    (api.listChats as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const lastAccount = fetchChatList("token", { force: true, trimPages: true });
+    mockSession++;
+    await readTo1200();
+    finish({ ...sample, today: page(0), next_cursor: "p200" });
+    expect((await lastAccount).data).toBeNull();
+    expect(chatListPageStartsForTest()).toEqual(["c200", "c400", "c600", "c800", "c1000"]);
+    await fetchChatList("token", { force: true, trimPages: true });
+    expect(getCachedChatList()?.next_cursor).toBe("p1000");
+    (api.listChats as jest.Mock).mockReset();
+  });
+
+  it("past the bound, a re-read with the drawer closed drops the oldest pages read and scrolling reads them again", async () => {
+    await readTo1200();
+    await fetchChatList("token", { force: true, trimPages: true });
     const kept = getCachedChatList();
     expect(kept?.today).toHaveLength(200);
     expect(kept?.older.map((chat) => chat.id)).toEqual([200, 400, 600, 800].flatMap((from) => page(from).map((chat) => chat.id)));
     expect(kept?.next_cursor).toBe("p1000");
     expect(chatListPageStartsForTest()).toEqual(["c200", "c400", "c600", "c800"]);
 
-    listOlderChats.mockResolvedValueOnce({ ...sample, today: [], older: page(1000), next_cursor: "p1200" });
+    listOlderChats.mockResolvedValueOnce({ ...sample, today: [], older: page(1000), next_cursor: null });
     await fetchOlderChats("token");
     expect(listOlderChats).toHaveBeenLastCalledWith("token", "p1000");
     expect(getCachedChatList()?.older).toHaveLength(1000);
