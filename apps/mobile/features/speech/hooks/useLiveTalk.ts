@@ -153,10 +153,15 @@ export function useLiveTalk({
     [feedback, onUpgrade, t],
   );
 
+  const screenChat = useLatestRef(chatId);
+  // A live line for a chat off screen is dropped, never held: replayed on return, it doubled
+  // the saved row the page brought (review of #3193). Its saved turn (`done`) is still held.
   const applyEvent = useCallback(
     (event: LiveTalkSpeakEvent, turnId: string, callChatId: string) =>
-      editThread((prev) => applyLiveTalkChatEvent(prev, turnId, event), "live_talk", callChatId),
-    [editThread],
+      event.type !== "done" && callChatId !== screenChat.current
+        ? false
+        : editThread((prev) => applyLiveTalkChatEvent(prev, turnId, event), "live_talk", callChatId),
+    [editThread, screenChat],
   );
   const settle = useLiveTalkPersistence({
     newMessageCountRef, onScrollToLatest, onFirstReply, applyEvent,

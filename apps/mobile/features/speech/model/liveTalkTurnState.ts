@@ -177,7 +177,8 @@ function onFrame(state: LiveCallState, frame: LiveTalkFrame): LiveCallStep {
 function onTap(state: LiveCallState): LiveCallStep {
   if (state.phase === "listening") return { state, commands: state.muted ? [] : [{ type: "end_utterance" }] };
   if (state.phase === "thinking" || state.phase === "speaking") {
-    // The reply stops here; the turn's rows still come with its `turn_end`.
+    // The reply stops here; the turn's rows still come with its `turn_end`, unless the tap
+    // came while its clip was still being read: no turn was sent, so none come.
     return listening(state, [{ type: "stop_playback" }, { type: "stop_listening" }, { type: "interrupt" }]);
   }
   return { state, commands: [] };

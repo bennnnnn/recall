@@ -154,7 +154,10 @@ describe("useLiveTalk", () => {
 
   it("keeps a turn that ends after the user opened another chat out of that chat", async () => {
     mockStart.mockResolvedValue(fakeCall());
-    await openCall();
+    const screen = await render(<Harness />);
+    await act(async () => {
+      await live.open();
+    });
     const options = mockStart.mock.calls[0]?.[0] as CallOptions;
     const saved = (id: string, role: "user" | "assistant"): Message => ({
       id, role, content: id, model: null, created_at: "2026-12-15T00:00:00Z",
@@ -162,6 +165,7 @@ describe("useLiveTalk", () => {
     await act(async () => live.close());
     // Chat B is on screen when chat A's late transcript and saved turn arrive.
     screenChat = "chat-2";
+    await screen.rerender(<Harness chatId="chat-2" />);
     thread = [saved("b1", "user")];
     await act(async () => {
       options.onThread("c-1", { type: "user", text: "Late question" });
@@ -169,7 +173,9 @@ describe("useLiveTalk", () => {
       options.onThread("c-1", { type: "done", user_message: saved("u1", "user"), assistant_message: saved("a1", "assistant") });
     });
     expect(thread.map((row) => row.id)).toEqual(["b1"]);
-    expect(heldEdits.map((edit) => edit.chatId)).toEqual(["chat-1", "chat-1", "chat-1"]);
+    // Only the saved turn waits for chat A: its live lines would double the rows its page
+    // brings back (review of #3193).
+    expect(heldEdits.map((edit) => edit.chatId)).toEqual(["chat-1"]);
     // Chat B neither scrolls nor counts chat A's rows; chat A still hears of its first reply.
     expect(onScrollToLatest).not.toHaveBeenCalled();
     expect(newMessageCountRef.current).toBe(0);
