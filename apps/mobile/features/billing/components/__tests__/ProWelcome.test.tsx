@@ -1,7 +1,8 @@
-import { act, fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render, renderHook } from "@testing-library/react-native";
 import { AccessibilityInfo, AppState, type AppStateStatus } from "react-native";
 
 import { AFTER_PLANS_CLOSE_MS, PRO_WELCOME_MS, ProWelcome } from "@/features/billing/components/ProWelcome";
+import { useFullScreenOpen } from "@/ui/overlay/fullScreenOpen";
 import en from "@/lib/i18n/en.json";
 
 // The thanks for going Pro as it shows: after the plans page has gone, only for its account,
@@ -73,6 +74,13 @@ it("thanks the user in one line, with confetti", async () => {
   const screen = await showWelcome();
   expect(screen.getByText("Thanks for going Pro!")).toBeOnTheScreen();
   expect(screen.getByTestId("confetti")).toBeOnTheScreen();
+});
+
+it("keeps the thread visible behind the translucent welcome", async () => {
+  const { result } = await renderHook(useFullScreenOpen);
+  const screen = await showWelcome();
+  expect(screen.getByTestId("pro-welcome")).toBeOnTheScreen();
+  expect(result.current).toBe(false);
 });
 
 it("closes for good by itself once the confetti has fallen", async () => {

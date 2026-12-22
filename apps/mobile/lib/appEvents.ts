@@ -15,6 +15,11 @@ type AppEvents = {
   attachmentDeleted: { attachmentId: string; chatId: string | null };
   /** A picture saved into a chat (image generation): the gallery reads again. */
   attachmentAdded: { chatId: string };
+  /**
+   * A chat changed on the server while another was on screen (a Live Talk turn of a call left
+   * behind): its kept page reads the server on its next open, not painting without the change.
+   */
+  chatPageStale: { chatId: string };
   /** A new chat's title came on its first reply's stream; null when the server's wait ran out. */
   chatTitleArrived: { chatId: string; title: string | null };
   /** Memory changed outside the memory screens (a settings card in a chat). */
@@ -30,6 +35,7 @@ const listeners: { [K in AppEventName]: Set<Listener<K>> } = {
   chatsDeleted: new Set(),
   attachmentDeleted: new Set(),
   attachmentAdded: new Set(),
+  chatPageStale: new Set(),
   chatTitleArrived: new Set(),
   memoryChanged: new Set(),
   userUpdated: new Set(),

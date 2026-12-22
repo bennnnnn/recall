@@ -72,6 +72,8 @@ const generateImage = jest.requireMock("@/lib/api").api.generateImage as jest.Mo
 const stopChatStream = jest.requireMock("@/lib/api").api.stopChatStream as jest.Mock;
 /** The phone's zone now: it moves on a flight, or in Settings, while a chat is open. */
 let mockZone = "UTC";
+// The kept pages live in the file system; an edit held for a chat off screen marks its page stale.
+jest.mock("@/features/chat/model/messageCache", () => ({ markCachedChatPageStale: jest.fn() }));
 jest.mock("@/lib/datetime/deviceTimezone", () => ({ getDeviceTimezone: () => mockZone }));
 let mockClientMessageIds = 0;
 jest.mock("expo-crypto", () => ({ randomUUID: () => `name-${++mockClientMessageIds}` }));

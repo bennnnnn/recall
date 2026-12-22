@@ -137,9 +137,10 @@ function onTurnEnd(state: LiveCallState, frame: Extract<LiveTalkFrame, { type: "
     // An interrupted turn's rows still land in the thread; its voice is long gone.
     return timeUp && state.phase === "listening" ? closed(state, "limit") : { state, commands: [thread] };
   }
+  const said: LiveCallCommand[] = frame.voice_cut_short ? [{ type: "say", key: "chat.live_talk_voice_cut_short" }] : [];
   return {
     state: { ...state, turnEnded: true, timeUp },
-    commands: [thread, { type: "finish_playback", turnId: frame.turn_id }],
+    commands: [thread, { type: "finish_playback", turnId: frame.turn_id }, ...said],
   };
 }
 
@@ -177,7 +178,8 @@ function onFrame(state: LiveCallState, frame: LiveTalkFrame): LiveCallStep {
 function onTap(state: LiveCallState): LiveCallStep {
   if (state.phase === "listening") return { state, commands: state.muted ? [] : [{ type: "end_utterance" }] };
   if (state.phase === "thinking" || state.phase === "speaking") {
-    // The reply stops here; the turn's rows still come with its `turn_end`.
+    // The reply stops here; the turn's rows still come with its `turn_end`, unless the tap
+    // came while its clip was still being read: no turn was sent, so none come.
     return listening(state, [{ type: "stop_playback" }, { type: "stop_listening" }, { type: "interrupt" }]);
   }
   return { state, commands: [] };
