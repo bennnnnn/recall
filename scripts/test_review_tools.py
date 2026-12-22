@@ -72,6 +72,13 @@ class ReviewTests(unittest.TestCase):
         gh.side_effect = [pr, bot, files, pr, {}]
         self.assertEqual(codex.check("owner/repo", 1, True), "requested")
         self.assertEqual(gh.call_args.args[-1], "body=" + text)
+        # The workflow asked a minute ago: Codex may still take it up, so nothing is posted.
+        gh.reset_mock()
+        minute_ago = codex.datetime.now(codex.UTC) - codex.timedelta(minutes=1)
+        bot[0][0]["created_at"] = minute_ago.isoformat()
+        gh.side_effect = [pr, bot, files]
+        self.assertEqual(codex.check("owner/repo", 1, True), "requested")
+        self.assertEqual(gh.call_count, 3)
         # A push between the first read and the post: nothing is posted for the old head.
         gh.reset_mock()
         gh.side_effect = [pr, [[]], files, {**pr, "head": {"sha": "def"}}]
