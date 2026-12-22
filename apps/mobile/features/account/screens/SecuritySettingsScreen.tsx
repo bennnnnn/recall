@@ -7,6 +7,7 @@ import { SettingsSkeleton } from "@/features/account/components/SettingsSkeleton
 import {
   SettingsGroup,
   SettingsLinkRow,
+  SettingsListRefreshFailed,
   SettingsValueRow,
   useSettingsAction,
   useSettingsContentStyle,
@@ -38,13 +39,7 @@ export default function SecuritySettingsScreen() {
   const contentStyle = useSettingsContentStyle();
   const router = useRouter();
   const action = useSettingsAction();
-  const {
-    items: sessions,
-    setItems: setSessions,
-    loading,
-    loadError,
-    load,
-  } = useFocusedList(token, readSessions);
+  const { items: sessions, setItems: setSessions, loading, loadError, load } = useFocusedList(token, readSessions);
 
   const revoke = (session: AuthSession) => {
     if (!token || session.current) return;
@@ -97,6 +92,7 @@ export default function SecuritySettingsScreen() {
       keyExtractor={(session) => session.id}
       style={{ flex: 1, backgroundColor: theme.bg }}
       contentContainerStyle={contentStyle}
+      ListHeaderComponent={<SettingsListRefreshFailed failed={loadError && sessions.length > 0} />}
       ListEmptyComponent={
         loading && !loadError ? (
           <SettingsSkeleton rows={3} contained accessibilityLabel={t("settings.security")} />

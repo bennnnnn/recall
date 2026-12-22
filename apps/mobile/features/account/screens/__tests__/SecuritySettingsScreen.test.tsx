@@ -15,14 +15,17 @@ jest.mock("@shopify/flash-list", () => {
       data,
       renderItem,
       ListEmptyComponent,
+      ListHeaderComponent,
       ListFooterComponent,
     }: {
       data: unknown[];
       renderItem: (info: { item: unknown; index: number }) => React.ReactNode;
       ListEmptyComponent?: React.ReactNode;
+      ListHeaderComponent?: React.ReactNode;
       ListFooterComponent?: React.ReactNode;
     }) => (
       <View>
+        {ListHeaderComponent}
         {data.length === 0 ? ListEmptyComponent : null}
         {data.map((item, index) => (
           <View key={index}>{renderItem({ item, index })}</View>
@@ -128,6 +131,34 @@ it("keeps security load errors distinct and retryable", async () => {
   expect(ui.queryByTestId("settings-loading-skeleton")).toBeNull();
   await fireEvent.press(ui.getByText("common.retry"));
   expect(mockListSessions).toHaveBeenCalledTimes(2);
+});
+
+// A failed read under rows already shown used to say nothing: the error lived in the empty
+// list's slot (auth review, 2026-12-21). The rows stay, under a line saying they may be old.
+it("says the list may be out of date when a later read fails, keeping the devices shown", async () => {
+  jest.useFakeTimers();
+  try {
+    const { reportDisconnected, reportReconnected } = jest.requireActual<typeof import("@/lib/network/reconnectRefresh")>(
+      "@/lib/network/reconnectRefresh",
+    );
+    mockListSessions
+      .mockResolvedValueOnce({ sessions: [{ id: "tablet", device_label: "Tablet", platform: "android", created_at: null, last_seen_at: null, current: false }] })
+      .mockRejectedValueOnce(new Error("offline"));
+    const ui = await render(<SecuritySettingsScreen />);
+    await act(async () => {});
+    expect(ui.queryByText("settings.list_refresh_failed")).toBeNull();
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+      reportDisconnected();
+      reportReconnected();
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(mockListSessions).toHaveBeenCalledTimes(2);
+    expect(ui.getByText("Tablet")).toBeTruthy();
+    expect(ui.getByText("settings.list_refresh_failed")).toBeTruthy();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 it("haptics only after confirmed session revocation succeeds", async () => {

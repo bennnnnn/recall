@@ -199,3 +199,32 @@ it("reads again on a return to the app when the store could not be read at start
   expect(owed()).toEqual([]);
   stop();
 });
+
+// The store could not be read when a second sign-out came (the Keychain locked): writing the new
+// logout alone would replace the one already owed. Both are kept and both are sent.
+it("keeps a logout already owed when the store cannot be read as another is written", async () => {
+  mockStore.set(KEY, JSON.stringify([{ ...LOGOUT_A, queuedAt: Date.now() }]));
+  const store = jest.requireMock<{ getItemAsync: jest.Mock }>("expo-secure-store");
+  store.getItemAsync.mockRejectedValueOnce(new Error("errSecInteractionNotAllowed"));
+  mockLogoutSession.mockResolvedValue(false);
+
+  await endServerSession(Promise.resolve(LOGOUT_B));
+  expect(owed()).toEqual(["access-a"]);
+
+  mockLogoutSession.mockResolvedValue(true);
+  await retryPendingLogouts(async () => null);
+  expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", "Expo[phone]");
+  expect(mockLogoutSession).toHaveBeenCalledWith("access-b", "refresh-b", null);
+  expect(owed()).toEqual([]);
+});
+
+it("writes a logout kept while the store was unreadable once the store reads again", async () => {
+  mockStore.set(KEY, JSON.stringify([{ ...LOGOUT_A, queuedAt: Date.now() }]));
+  const store = jest.requireMock<{ getItemAsync: jest.Mock }>("expo-secure-store");
+  store.getItemAsync.mockRejectedValueOnce(new Error("errSecInteractionNotAllowed"));
+  mockLogoutSession.mockResolvedValue(false);
+
+  await endServerSession(Promise.resolve(LOGOUT_B));
+  await retryPendingLogouts(async () => null);
+  expect(owed()).toEqual(["access-a", "access-b"]);
+});

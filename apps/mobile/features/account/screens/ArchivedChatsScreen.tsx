@@ -9,6 +9,7 @@ import { ListSeparator } from "@/ui/list/ListGroup";
 import { ListRow } from "@/ui/list/ListRow";
 import { SettingsSkeleton } from "@/features/account/components/SettingsSkeleton";
 import {
+  SettingsListRefreshFailed,
   useSettingsAction,
   useSettingsContentStyle,
 } from "@/features/account/components/settingsUi";
@@ -57,13 +58,8 @@ export default function ArchivedChatsScreen() {
   const theme = useTheme();
   const contentStyle = useSettingsContentStyle();
   const action = useSettingsAction();
-  const {
-    items: chats,
-    setItems: setChats,
-    loading,
-    loadError,
-    load,
-  } = useFocusedList(token, readArchivedChats, getChatListFetchedAt);
+  const { items: chats, setItems: setChats, loading, loadError, load } =
+    useFocusedList(token, readArchivedChats, getChatListFetchedAt);
 
   const drop = (chat: Chat) => setChats((rows) => rows.filter((row) => row.id !== chat.id));
 
@@ -144,6 +140,7 @@ export default function ArchivedChatsScreen() {
       contentContainerStyle={[contentStyle, s.list]}
       onEndReached={() => void loadMore()}
       onEndReachedThreshold={0.5}
+      ListHeaderComponent={<SettingsListRefreshFailed failed={loadError} />}
       ItemSeparatorComponent={ListSeparator}
       renderItem={({ item: chat, index }) => (
         <ArchivedChatRow

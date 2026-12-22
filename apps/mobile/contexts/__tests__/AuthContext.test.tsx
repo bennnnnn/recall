@@ -45,7 +45,7 @@ jest.mock("@/contexts/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() })
 jest.mock("@/lib/auth/apple", () => ({ signInWithAppleCredentials: jest.fn() }));
 jest.mock("@/lib/auth/google", () => ({ signInWithGoogleIdToken: jest.fn(), signOutGoogle: jest.fn() }));
 jest.mock("@/lib/auth/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn() }));
-jest.mock("@/lib/sentry", () => ({ reportCorruptSessionCleared: jest.fn() }));
+jest.mock("@/lib/sentry", () => ({ reportCorruptSessionCleared: jest.fn(), reportFailure: jest.fn() }));
 jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
 jest.mock("@/lib/images/imageCaches", () => ({ clearImageCaches: jest.fn(async () => undefined) }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ devicePushToken: jest.fn(async () => null) }));
@@ -325,6 +325,27 @@ it("signs out when startup validation reports a genuine unauthorized session", a
   expect(rendered.queryByText("login.error_generic")).toBeNull();
 });
 
+// The server ended the session (it expired, or another device signed it out): the user did not
+// sign out, so they come back to sign-in, not the introduction (and its Pro offer), and the same
+// account finds its unsent drafts (the drafts file names the account; only it reads it back).
+it("sends a session the server ended to sign-in, keeping the introduction done and the drafts", async () => {
+  await mount();
+  const { setUnauthorizedHandler } = jest.requireMock("@/lib/api");
+  await act(async () => { setUnauthorizedHandler.mock.calls.at(-1)[0](); });
+  expect(current.token).toBeNull();
+  expect(current.onboarded).toBe(true);
+  expect(clearOnboarded).not.toHaveBeenCalled();
+  expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: true });
+});
+
+it("clears the drafts and the introduction on a sign-out the user chose", async () => {
+  await mount();
+  await act(async () => { await current.signOut(); });
+  expect(current.onboarded).toBe(false);
+  expect(clearOnboarded).toHaveBeenCalled();
+  expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: false });
+});
+
 it("does not authenticate credentials returned by a dismissed native login", async () => {
   const native = deferred<string>();
   const { signInWithGoogleIdToken } = jest.requireMock("@/lib/auth/google");
@@ -431,10 +452,30 @@ it("restores an unvalidated cache flag when a failed edit rolls back after token
     const refresh = (setTokenRefreshHandler as jest.Mock).mock.calls.at(-1)[0];
     refresh("refreshed", verified);
   });
-  expect(useBootstrapSync.mock.calls.at(-1)[0]).toEqual(expect.objectContaining({ user: verified }));
+  // Read before the waiting save, the refresh's profile neither shows nor validates.
+  expect(useBootstrapSync.mock.calls.at(-1)[0]).toEqual(expect.objectContaining({ token: null, user: null }));
+  expect(current.user?.name).toBe("Edited");
   await act(async () => { update.reject(new Error("offline")); await pending; me.resolve(verified); });
   expect(current.user).toEqual(userA);
   expect(useBootstrapSync.mock.calls.at(-1)[0]).toEqual(expect.objectContaining({ token: null, user: null }));
+});
+
+// The refresh read the profile before a save still waiting: merged, it put the edited name back
+// until the save answered (auth review, 2026-12-21). The save's answer is the newer read.
+it("keeps an edit shown while its save waits, through a token refresh with the older profile", async () => {
+  const update = deferred<User>();
+  (api.updateMe as jest.Mock).mockReturnValueOnce(update.promise);
+  await mount();
+  let pending!: Promise<void>;
+  await act(async () => { pending = current.updateUser({ name: "Edited" }); });
+  await act(async () => {
+    const refresh = (setTokenRefreshHandler as jest.Mock).mock.calls.at(-1)[0];
+    refresh("refreshed", { ...userA, name: "Alice" });
+  });
+  expect(current.token).toBe("refreshed");
+  expect(current.user?.name).toBe("Edited");
+  await act(async () => { update.resolve({ ...userA, name: "Edited" }); await pending; });
+  expect(current.user?.name).toBe("Edited");
 });
 
 describe("launch restore", () => {
@@ -661,7 +702,7 @@ describe("the stored sign-in at launch", () => {
     expect(rendered.queryByText("login.error_generic")).toBeNull();
     expect(clearToken).toHaveBeenCalledTimes(1);
     expect(clearCachedUser).toHaveBeenCalled();
-    expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id);
+    expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: false });
     expect(api.me).not.toHaveBeenCalled();
     // Sign-in itself, not the introduction before it.
     expect(current.onboarded).toBe(true);
@@ -714,7 +755,7 @@ describe("the stored sign-in at launch", () => {
     expect(rendered.getByText("signed-out")).toBeTruthy();
     expect(rendered.queryByText("login.error_generic")).toBeNull();
     expect(clearToken).toHaveBeenCalledTimes(1);
-    expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id);
+    expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: false });
     expect(clearOnboarded).toHaveBeenCalled();
     // The server forgets the session too, with the token the launch read.
     expect(logoutSession).toHaveBeenCalledWith(jwt, "refresh-a", null);

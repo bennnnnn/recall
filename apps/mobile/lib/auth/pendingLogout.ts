@@ -35,6 +35,8 @@ let storage: Promise<unknown> = Promise.resolve();
 /** null until the store was read this run; false once nothing is owed. */
 let hasPending: boolean | null = null;
 let retrying: Promise<void> | null = null;
+/** Logouts of this run not yet written down: the store could not be read when they came. */
+let unsaved: PendingLogout[] = [];
 
 /** One read-modify-write at a time, so a logout written down is never lost to another. */
 function serial<T>(operation: () => Promise<T>): Promise<T> {
@@ -81,25 +83,46 @@ async function writePending(entries: PendingLogout[]): Promise<void> {
   try {
     if (entries.length === 0) await secureDelete(PENDING_LOGOUTS_KEY);
     else await secureSet(PENDING_LOGOUTS_KEY, JSON.stringify(entries));
+    unsaved = [];
   } catch (error) {
     // An unwritable store leaves only this run's attempt.
     reportFailure("sign_out", error);
   }
 }
 
-function crossOff(accessTokens: ReadonlySet<string>): Promise<void> {
-  if (accessTokens.size === 0) return Promise.resolve();
+/** The store's logouts and, after them, this run's that it does not hold yet. */
+function withUnsaved(stored: PendingLogout[]): PendingLogout[] {
+  const known = new Set(stored.map((entry) => entry.accessToken));
+  return [...stored, ...unsaved.filter((entry) => !known.has(entry.accessToken))];
+}
+
+/**
+ * Change what is owed, with this run's unsaved logouts joined in. A store that cannot be
+ * read is never written: that would replace the logouts it holds. The change then applies
+ * to the unsaved ones alone, which the next read joins to the store.
+ */
+function changeOwed(change: (owed: PendingLogout[]) => PendingLogout[]): Promise<void> {
   return serial(async () => {
-    const owed = await readPending();
-    // Unread, so nothing is written over what it may hold.
-    if (owed !== null) await writePending(owed.filter((entry) => !accessTokens.has(entry.accessToken)));
+    const stored = await readPending();
+    if (stored === null) {
+      unsaved = change(unsaved);
+      if (unsaved.length > 0) hasPending = true;
+      return;
+    }
+    await writePending(change(withUnsaved(stored)).slice(-MAX_PENDING));
   });
+}
+
+/** Cross off what was sent; it also writes down logouts the store could not take before. */
+function crossOff(accessTokens: ReadonlySet<string>): Promise<void> {
+  if (accessTokens.size === 0 && unsaved.length === 0) return Promise.resolve();
+  return changeOwed((owed) => owed.filter((entry) => !accessTokens.has(entry.accessToken)));
 }
 
 /** Sign-out's server half: written down first, then sent, then crossed off when the server answered. */
 export async function endServerSession(logout: Promise<ServerLogout>): Promise<void> {
   const entry: PendingLogout = { ...(await logout), queuedAt: Date.now() };
-  await serial(async () => writePending([...((await readPending()) ?? []), entry].slice(-MAX_PENDING)));
+  await changeOwed((owed) => [...owed, entry]);
   if (await logoutSession(entry.accessToken, entry.refreshToken, entry.pushToken)) {
     await crossOff(new Set([entry.accessToken]));
   }
@@ -115,8 +138,15 @@ async function signedIn(): Promise<boolean> {
   }
 }
 
+/** What is owed, this run's unsaved logouts included; null when the store and they say nothing. */
+async function readOwed(): Promise<PendingLogout[] | null> {
+  const stored = await readPending();
+  if (stored === null) return unsaved.length > 0 ? [...unsaved] : null;
+  return withUnsaved(stored);
+}
+
 async function retryOwed(readPushToken: () => Promise<string | null>): Promise<void> {
-  const entries = await serial(readPending);
+  const entries = await serial(readOwed);
   // Unread: still unknown, so the next return to the app or answer from our API tries again.
   hasPending = entries === null ? null : entries.length > 0;
   if (entries === null) return;
@@ -168,4 +198,5 @@ export function resetPendingLogoutsForTest(): void {
   storage = Promise.resolve();
   hasPending = null;
   retrying = null;
+  unsaved = [];
 }

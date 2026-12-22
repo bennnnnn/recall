@@ -4,6 +4,7 @@ import { api, type User } from "@/lib/api";
 import { accessTokenNeedsRefresh, freshAccessToken, refreshedAccount } from "@/lib/api/client";
 import { cachedUserMatchesToken, clearCachedUser, mergeCachedUser, readCachedUser } from "@/lib/auth/cachedUser";
 import { CorruptSessionError, getOnboarded, getSessionGeneration, getToken } from "@/lib/auth/session";
+import type { SessionEnd } from "@/lib/auth/signOutCleanup";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
 import { ensureLocale } from "@/lib/i18n";
 import { deviceLanguage } from "@/lib/i18n/deviceLanguage";
@@ -24,7 +25,7 @@ type Options = {
   setCurrentUser: (user: User) => void;
   setLoading: (loading: boolean) => void;
   setStartupFailed: (failed: boolean) => void;
-  endSession: (userId: string | undefined, accessToken: string | null, keepOnboarded?: boolean) => Promise<void>;
+  endSession: (userId: string | undefined, accessToken: string | null, reason?: SessionEnd) => Promise<void>;
   markRead: () => void;
 };
 
@@ -71,7 +72,7 @@ export function useAuthRestore({
           // No retry can read it (it once left "error, Retry" for good, and the
           // iOS keychain keeps it through a reinstall): clear it with this
           // phone's account data, and open on sign-in. Counted, never described.
-          endSession(cachedUser?.id, null, true).catch(() => {
+          endSession(cachedUser?.id, null, "unreadable").catch(() => {
             console.warn("[auth] could not clear an unreadable sign-in");
           });
           reportCorruptSessionCleared();

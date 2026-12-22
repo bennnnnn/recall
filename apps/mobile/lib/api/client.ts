@@ -293,7 +293,11 @@ export async function freshAccessToken(token: string | null): Promise<string | n
 
 /** `pushToken` is this device's Expo push token: the server forgets it with the session, so
  * the signed-out account's reminders stop reaching this lock screen. False when it should be
- * sent again (no answer, a 5xx: lib/auth/pendingLogout.ts keeps it); a 4xx no retry changes is done. */
+ * sent again (no answer, a 5xx, a 408 or a 429: lib/auth/pendingLogout.ts keeps it); any other
+ * 4xx, which no retry changes, is done. */
+/** A logout answered with these was not done: the server timed out or limited the request. */
+const LOGOUT_RETRY_STATUSES = new Set([408, 429]);
+
 export async function logoutSession(
   token: string,
   refreshToken: string | null,
@@ -311,7 +315,7 @@ export async function logoutSession(
         ...(pushToken ? { expo_push_token: pushToken } : {}),
       }),
     });
-    return response.status < 500;
+    return response.status < 500 && !LOGOUT_RETRY_STATUSES.has(response.status);
   } catch (error) {
     reportFailure("sign_out", error); // No answer (offline, a timeout) is routine: not reported.
     return false;
@@ -529,6 +533,13 @@ export async function requestRaw(
       requireSession(generation);
       requireNotAborted(controller.signal);
       if (refreshed) effectiveToken = refreshed;
+      else if (accessTokenNeedsRefresh(effectiveToken, undefined, 0)) {
+        // The server refused the refresh and the token has expired: no request can succeed.
+        // Every request waiting on that refresh used to go out anyway, each for its own 401;
+        // the session ends once instead, and nothing is sent.
+        notifyUnauthorized(generation);
+        return new Response(null, { status: 401 });
+      }
     }
 
     const headers = { ...(init?.headers ?? {}) } as Record<string, string>;

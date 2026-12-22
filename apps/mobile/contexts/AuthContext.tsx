@@ -39,7 +39,7 @@ import { clearCachedUser } from "@/lib/auth/cachedUser";
 import { useCachedUserWriter } from "@/contexts/useCachedUserWriter";
 import { AccountSessionContext } from "@/contexts/accountSession";
 import { endServerSession, watchPendingLogouts } from "@/lib/auth/pendingLogout";
-import { clearSignedOutAccount } from "@/lib/auth/signOutCleanup";
+import { clearSignedOutAccount, type SessionEnd } from "@/lib/auth/signOutCleanup";
 import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 import { useBootstrapSync } from "@/contexts/useBootstrapSync";
 import { useUpdateUser } from "@/contexts/useUpdateUser";
@@ -143,14 +143,13 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   }, []);
 
   /**
-   * Ends the session on this phone: its credentials and account data at once,
-   * the server's copy best-effort. `keepOnboarded` opens on sign-in itself
-   * rather than the introduction before it.
+   * Ends the session on this phone: its credentials and account data at once, the server's
+   * copy best-effort. `reason` says what is kept (`SessionEnd`).
    */
   const endSession = useCallback((
     userId: string | undefined,
     accessToken: string | null,
-    keepOnboarded = false,
+    reason: SessionEnd = "signed_out",
   ) => {
     const refreshToken = getRefreshToken().catch(() => null);
     // clearToken invalidates the shared session synchronously before its disk
@@ -159,7 +158,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     setCurrentToken(null);
     setCurrentUser(null);
     setProfileValidated(false);
-    if (!keepOnboarded) setOnboardedState(false);
+    if (reason === "signed_out") setOnboardedState(false); // only it shows the introduction again
     setLoading(false);
     setStartupFailed(false);
     ignoreUnauthorizedRef.current = false;
@@ -167,9 +166,9 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     const cleanup = Promise.allSettled([
       clearCredentials,
       clearCachedUser(),
-      keepOnboarded ? undefined : clearOnboarded(),
+      reason === "signed_out" ? clearOnboarded() : undefined,
       localCleanupRef.current.catch(() => {}),
-      clearSignedOutAccount(userId),
+      clearSignedOutAccount(userId, { keepDrafts: reason === "rejected" }),
     ]).then((results) => {
       // Even a credential-store failure must wait for every local cleanup;
       // otherwise a new login can race a still-running old-account deletion.
@@ -243,12 +242,12 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       if (ignoreUnauthorizedRef.current) return;
-      void signOut().catch(() => {
+      void endSession(userRef.current?.id, tokenRef.current, "rejected").catch(() => {
         console.warn("[auth] could not clear saved credentials");
       });
     });
     return () => setUnauthorizedHandler(null);
-  }, [signOut]);
+  }, [endSession]);
 
   // A sign-out the server did not hear (offline) is sent at start and when the network returns.
   useEffect(() => watchPendingLogouts(readDevicePushToken), []);
@@ -260,13 +259,14 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
       // Ignore an impossible identity mismatch rather than merge accounts.
       if (userRef.current && refreshedUser && userRef.current.id !== refreshedUser.id) return;
       setCurrentToken(accessToken);
-      if (refreshedUser) {
+      // Read before a save still waiting: it would undo that edit until the save answers.
+      if (refreshedUser && savesWaitingRef.current === 0) {
         markRead();
         setCurrentUser((previous) => previous ? { ...previous, ...refreshedUser } : refreshedUser);
       }
     });
     return () => setTokenRefreshHandler(null);
-  }, [setCurrentToken, setCurrentUser, markRead]);
+  }, [setCurrentToken, setCurrentUser, markRead, savesWaitingRef]);
 
   useEffect(() => {
     if (user?.locale) void ensureLocale(user.locale);

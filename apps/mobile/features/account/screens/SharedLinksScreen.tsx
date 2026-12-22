@@ -10,6 +10,7 @@ import { SettingsSkeleton } from "@/features/account/components/SettingsSkeleton
 import {
   SettingsGroup,
   SettingsLinkRow,
+  SettingsListRefreshFailed,
   useSettingsAction,
   useSettingsContentStyle,
 } from "@/features/account/components/settingsUi";
@@ -75,6 +76,7 @@ export default function SharedLinksScreen() {
       keyExtractor={(link) => link.id}
       style={{ flex: 1, backgroundColor: theme.bg }}
       contentContainerStyle={[contentStyle, s.list]}
+      ListHeaderComponent={<SettingsListRefreshFailed failed={loadError} />}
       ItemSeparatorComponent={ListSeparator}
       renderItem={({ item: link, index }) => (
         <SharedLinkRow

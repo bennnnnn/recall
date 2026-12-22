@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, ScrollView, StyleSheet, View, type HostInstance } from "react-native";
+import { Animated, ScrollView, StyleSheet, Text, View, type HostInstance } from "react-native";
 import { type Href, router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -12,6 +12,7 @@ import { SettingsPinnedBar } from "@/features/account/components/SettingsPinnedB
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 import type { IconName } from "@/ui/icons/names";
 import { ListGroup } from "@/ui/list/ListGroup";
 import { ListRow } from "@/ui/list/ListRow";
@@ -25,6 +26,7 @@ import { SelectMenu, type SelectOption } from "@/ui/overlay/SelectMenu";
 
 const layout = StyleSheet.create({
   section: { marginTop: Space.lg },
+  note: { marginTop: Space.md, paddingHorizontal: Space.xs },
   content: { paddingHorizontal: Space.md, paddingTop: Space.xs },
 });
 
@@ -92,6 +94,21 @@ export function SettingsPage({
 }
 
 /** Rows under an optional heading, a thin gap between each. */
+/**
+ * Over a list that still shows its last rows: the newest read failed. A plain line, no button:
+ * the list reads again when the page gains focus and when the connection returns.
+ */
+export function SettingsListRefreshFailed({ failed }: { failed: boolean }) {
+  const theme = useTheme();
+  const { t } = useTranslation();
+  if (!failed) return null;
+  return (
+    <Text accessibilityRole="alert" style={[layout.note, Type.secondary, { color: theme.danger }]}>
+      {t("settings.list_refresh_failed")}
+    </Text>
+  );
+}
+
 export function SettingsGroup({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <ListGroup label={label} spaced style={layout.section}>

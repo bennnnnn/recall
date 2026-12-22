@@ -53,3 +53,35 @@ it("goes by the cache's time for a list it reads through a cache", async () => {
   await apiBack();
   expect(read).toHaveBeenCalledTimes(2);
 });
+
+/** A read the test answers when it chooses. */
+function heldRead<T>() {
+  const answers: ((rows: T[]) => void)[] = [];
+  const hold = jest.fn(() => new Promise<T[]>((resolve) => { answers.push(resolve); }));
+  return { hold, answer: (n: number, rows: T[]) => answers[n](rows) };
+}
+
+// A slow earlier read landed after a newer one and after a device was signed out: the device
+// came back on the list (auth review, 2026-12-21). Only the newest read lands.
+it("keeps a slow earlier read from replacing a newer one", async () => {
+  const { hold, answer } = heldRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { void result.current.load(); });
+  await act(async () => { answer(1, ["phone"]); });
+  expect(result.current.items).toEqual(["phone"]);
+  await act(async () => { answer(0, ["phone", "tablet"]); });
+  expect(result.current.items).toEqual(["phone"]);
+  expect(result.current.loading).toBe(false);
+});
+
+it("keeps a read still on its way from undoing a change the page made", async () => {
+  const { hold, answer } = heldRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { answer(0, ["phone", "tablet"]); });
+  await act(async () => { void result.current.load(); });
+  // The tablet was signed out while the read was on its way.
+  await act(async () => { result.current.setItems((rows) => rows.filter((row) => row !== "tablet")); });
+  await act(async () => { answer(1, ["phone", "tablet"]); });
+  expect(result.current.items).toEqual(["phone"]);
+  expect(result.current.loading).toBe(false);
+});

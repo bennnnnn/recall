@@ -313,6 +313,8 @@ describe("api client", () => {
     ["a 204", { ok: true, status: 204 }, true],
     ["a 401 (the session already ended)", { ok: false, status: 401 }, true],
     ["a 503", { ok: false, status: 503 }, false],
+    ["a 408 (the server timed out)", { ok: false, status: 408 }, false],
+    ["a 429 (rate limited)", { ok: false, status: 429 }, false],
   ])("logoutSession says the server dealt with it after %s", async (_name, response, dealt) => {
     mockFetch.mockResolvedValueOnce(response as unknown as Response);
     await expect(logoutSession("access", "refresh")).resolves.toBe(dealt);

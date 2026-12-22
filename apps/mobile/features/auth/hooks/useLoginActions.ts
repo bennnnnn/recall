@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { AccountExistsError } from "@/features/auth/model/accountExists";
 import { isSignInUnreachable, SIGN_IN_GENERIC_KEY, SignInRefusedError } from "@/features/auth/model/signInRefusal";
-import { formatAppleSignInError } from "@/lib/auth/apple";
+import { formatAppleSignInError, shouldShowAppleSignInButton } from "@/lib/auth/apple";
 import { isGoogleSignInConfigured, isGoogleWebClientConfigured } from "@/lib/config";
 import { formatGoogleSignInError, isExpoGo } from "@/lib/auth/google";
 import { tap } from "@/lib/haptics";
@@ -59,6 +59,10 @@ function sayFailure(
   else show(message);
 }
 
+function appleAccountKey(): string {
+  return shouldShowAppleSignInButton() ? "login.error_account_exists_apple" : "login.error_account_exists_apple_elsewhere";
+}
+
 export function useLoginActions() {
   const { signInWithApple, signInWithGoogle, signInWithDev } = useAuth();
   const { t } = useTranslation();
@@ -77,9 +81,8 @@ export function useLoginActions() {
   const signInErrorMessage = useCallback(
     (error: unknown, provider: Exclude<LoginProvider, "dev">) => {
       if (error instanceof AccountExistsError) {
-        return error.signInWith === "apple"
-          ? t("login.error_account_exists_apple")
-          : t("login.error_account_exists_google");
+        // No Apple button on this phone (Android): never ask for one it cannot show.
+        return t(error.signInWith === "google" ? "login.error_account_exists_google" : appleAccountKey());
       }
       if (error instanceof SignInRefusedError) return t(error.key);
       const key =

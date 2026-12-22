@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -7,6 +7,11 @@ import { confirmDialog } from "@/ui/overlay/dialogs";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
+import type { ConnectivityStatus } from "@/lib/network/probe";
+import { reportFailure } from "@/lib/sentry";
+
+/** How often a startup that got no answer looks for the connection again. */
+const RECHECK_MS = 10_000;
 
 type Props = {
   failed: boolean;
@@ -16,13 +21,61 @@ type Props = {
 };
 
 /**
- * Preserve a recoverable startup failure instead of showing a signed-out app.
- * Retry reads the stored sign-in again; Sign out is the way out when it never
- * comes back (a server that stays unreachable).
+ * While the startup failure shows: the connection, checked at once and every RECHECK_MS while
+ * it is down. Once Raylem answers again the launch is retried by itself. Null until the first
+ * check; "online" means the failure was not the connection, and nothing is retried by itself.
+ */
+function useStartupConnection(failed: boolean, onRetry: () => void): ConnectivityStatus | null {
+  const [status, setStatus] = useState<ConnectivityStatus | null>(null);
+  useEffect(() => {
+    if (!failed) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let first = true;
+    const look = async () => {
+      // Loaded only when a launch failed: the probe brings NetInfo, which no launch needs.
+      const found = await import("@/lib/network/probe")
+        .then(({ resolveConnectivity }) => resolveConnectivity())
+        .catch((error: unknown): ConnectivityStatus => {
+          reportFailure("connection_check", error);
+          return "online";
+        });
+      if (stopped) return;
+      if (found === "online" && !first) {
+        onRetry();
+        return;
+      }
+      first = false;
+      setStatus(found);
+      if (found !== "online") timer = setTimeout(() => void look(), RECHECK_MS);
+    };
+    void look();
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      setStatus(null);
+    };
+  }, [failed, onRetry]);
+  return status;
+}
+
+/** The startup failure's line: the connection when it is down, else the sign-in's own. */
+function startupFailureKey(status: ConnectivityStatus | null): string {
+  if (status === "no_internet") return "common.offline_try_again";
+  if (status === "api_unreachable") return "common.api_unreachable";
+  return "login.error_generic";
+}
+
+/**
+ * Preserve a recoverable startup failure instead of showing a signed-out app. An offline phone
+ * or a Raylem not answering is said as that (not as a sign-in problem) and retried by itself
+ * once Raylem answers. Retry reads the stored sign-in again; Sign out is the way out when it
+ * never comes back (a server that stays unreachable).
  */
 export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const connection = useStartupConnection(failed, onRetry);
   const styles = useMemo(() => StyleSheet.create({
     shell: {
       flex: 1,
@@ -50,7 +103,7 @@ export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
   return (
     <View style={styles.shell}>
       {failed ? <>
-        <Text accessibilityRole="alert" style={styles.message}>{t("login.error_generic")}</Text>
+        <Text accessibilityRole="alert" style={styles.message}>{t(startupFailureKey(connection))}</Text>
         <Button title={t("common.retry")} onPress={onRetry} />
         <Button title={t("settings.sign_out")} variant="ghost" onPress={() => void signOut()} />
       </> : <ActivityIndicator size="large" color={theme.primary} />}

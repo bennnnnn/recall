@@ -19,11 +19,21 @@ import { clearSettledMarkdownMemo } from "@/lib/markdown/preprocessStream";
 import { publishStreamingDraft } from "@/features/chat/model/streamingDraftStore";
 import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 
+/** How a session ended on this phone: the user signed out; the phone could not read the
+ * sign-in; or the server refused it (expired, or signed out from another device). */
+export type SessionEnd = "signed_out" | "unreadable" | "rejected";
+
 /** Device/account side effects finish before another account signs in, so it
  * starts with nothing of this one. Every store that can hold an account's data
  * is cleared here or scoped to the session (`lib/__tests__/accountState.test.ts`).
- * Backend session revocation is separate, so an offline server never holds logout UI. */
-export async function clearSignedOutAccount(userId: string | undefined): Promise<void> {
+ * Backend session revocation is separate, so an offline server never holds logout UI.
+ * `keepDrafts` leaves the composer's saved drafts on disk: the file names the account that
+ * wrote them and only that account reads it back, so a session the server ended gives the
+ * same account its unsent text after it signs in again, and another account never sees it. */
+export async function clearSignedOutAccount(
+  userId: string | undefined,
+  { keepDrafts = false }: { keepDrafts?: boolean } = {},
+): Promise<void> {
   // The sign-in screen is drawn in the phone's language, as a launch with no account is: the
   // language was the account's. The next account's own comes with it (contexts/AuthContext.tsx).
   void ensureLocale(deviceLanguage());
@@ -60,7 +70,9 @@ export async function clearSignedOutAccount(userId: string | undefined): Promise
     // The streaming draft's lines already given their emoji.
     import("@/features/chat/model/emojiPlacement").then(({ clearPlacedDraft }) => clearPlacedDraft()),
     // The unsent text of each chat's composer, kept for the next run.
-    import("@/features/chat/model/composerDraftFile").then(({ clearSavedComposerDrafts }) => clearSavedComposerDrafts()),
+    ...(keepDrafts ? [] : [
+      import("@/features/chat/model/composerDraftFile").then(({ clearSavedComposerDrafts }) => clearSavedComposerDrafts()),
+    ]),
     // A reply read aloud stops with the account, and its player closes.
     import("@/features/speech/model/pronunciation").then(({ stopReadingAloud }) => stopReadingAloud()),
     import("@/features/memory/model/memoryListCache").then(({ invalidateMemoriesCache }) => invalidateMemoriesCache()),

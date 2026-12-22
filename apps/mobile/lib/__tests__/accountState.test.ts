@@ -174,6 +174,7 @@ const IN_FLIGHT = [
   "lib/auth/pendingLogout.ts#hasPending",
   "lib/auth/pendingLogout.ts#retrying",
   "lib/auth/pendingLogout.ts#storage",
+  "lib/auth/pendingLogout.ts#unsaved",
 ];
 
 /** No account data: phone settings, native modules, players, listeners, counters, lookup tables. */

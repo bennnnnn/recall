@@ -12,6 +12,7 @@ import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 import { clearSettledStatuses } from "@/features/attachments/model/attachmentStatusFile";
 import { clearOpenedDocument } from "@/features/attachments/model/openedDocument";
 import { clearSavedComposerDrafts } from "@/features/chat/model/composerDraftFile";
+import { resetComposerDraftsForAccount } from "@/features/chat/model/composerDraftReset";
 import { Image } from "expo-image";
 import { ensureLocale } from "@/lib/i18n";
 import { resetShareGuard } from "@/lib/share/file";
@@ -104,6 +105,13 @@ it("forgets the quiz answers, link previews, maths, played figures and the reply
   expect(resetShareGuard).toHaveBeenCalled();
   // The unsent text of each chat's composer.
   expect(clearSavedComposerDrafts).toHaveBeenCalled();
+});
+
+it("keeps the saved drafts when the server ended the session: the file names its account", async () => {
+  await clearSignedOutAccount("user-a", { keepDrafts: true });
+  expect(clearSavedComposerDrafts).not.toHaveBeenCalled();
+  // What is held in memory still goes: the next account to sign in may be another.
+  expect(resetComposerDraftsForAccount).toHaveBeenCalled();
 });
 
 it("forgets the account's photos, which expo-image keeps in memory and on disk", async () => {

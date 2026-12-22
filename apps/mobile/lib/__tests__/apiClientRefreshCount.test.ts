@@ -179,6 +179,34 @@ it("asks no more after the server refused the refresh token, in that sign-in", a
   expect(server.signedOut).toBe(3);
 });
 
+// Twenty screens' requests wait on one refresh the server refuses: each used to go out anyway
+// with the expired token, for twenty 401s (auth review, 2026-12-21). None is sent now.
+it("sends no request waiting on a refused refresh once its token has expired", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  const results = Array.from({ length: 20 }, (_, n) => request(`/r${n}`, expired).catch((error: unknown) => error));
+  await jest.advanceTimersByTimeAsync(1_000);
+  const errors = await Promise.all(results);
+  expect(server.refreshes).toBe(1);
+  const sent = (globalThis.fetch as jest.Mock).mock.calls.filter(([url]) => !String(url).endsWith("/auth/refresh"));
+  expect(sent).toHaveLength(0);
+  expect(errors.every((error) => error instanceof ApiRequestError && error.status === 401)).toBe(true);
+  expect(server.signedOut).toBeGreaterThanOrEqual(1);
+});
+
+it("still sends a token in its last seconds when the refresh was refused: the server takes it", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  const lastSeconds = jwt(Date.now() / 1000 + 10, 0);
+  server.valid.add(lastSeconds);
+  await expect(Promise.all([
+    request("/a", lastSeconds),
+    jest.advanceTimersByTimeAsync(1_000),
+  ])).resolves.toBeDefined();
+  expect(server.signedOut).toBe(0);
+});
+
 it("answers a launch with the account the refresh returned, for the token it issued only", async () => {
   serve(() => 20);
   const expired = jwt(Date.now() / 1000 - 10, 0);
