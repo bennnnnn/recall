@@ -20,8 +20,7 @@ name: Claude Review
 # checking stays; what it posts is the findings, each short, and one closing line.
 #
 # 2026-12-09 (owner): the free Nemotron 3 Ultra joined the `review` label
-# (openrouter-review.yml), one advisory comment per run (none for an incomplete answer: that
-# job fails and keeps the report as an artifact). It still uses that label.
+# (openrouter-review.yml), one advisory comment per run. It still uses that label.
 #
 # 2026-11-23: became the main routine reviewer. Gemini on OpenRouter (openrouter-review.yml)
 # cost too much per round, and on #2535 to #2555 it posted about ten times as many findings
