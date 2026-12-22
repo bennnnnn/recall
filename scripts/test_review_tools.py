@@ -178,6 +178,30 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(codex.check("owner/repo", 1, True), "requested")
         self.assertEqual(gh.call_count, 3)
 
+    @patch.object(codex, "requester", return_value=codex.ACTIONS)
+    @patch.object(codex, "gh")
+    def test_a_request_worded_by_another_copy_of_the_checker_stands(
+        self, gh, _requester
+    ):
+        """The workflow runs the base branch's copy; the author's may word the focus apart."""
+        pr = {
+            "state": "open",
+            "draft": False,
+            "head": {"sha": "abc"},
+            "additions": 1,
+            "deletions": 0,
+        }
+        files = [[{"filename": "x.py"}]]
+        seconds_ago = codex.datetime.now(codex.UTC) - codex.timedelta(seconds=20)
+        author = {
+            "user": {"login": "owner"},
+            "body": codex.request_opening("abc") + " A focus this copy does not write.",
+            "created_at": seconds_ago.isoformat(),
+        }
+        gh.side_effect = [pr, [[author]], files]
+        self.assertEqual(codex.check("owner/repo", 1, True), "requested")
+        self.assertEqual(gh.call_count, 3)
+
     @patch.object(codex, "gh")
     def test_push_during_review_check(self, gh):
         pr = {"state": "open", "draft": False, "head": {"sha": "abc"}}

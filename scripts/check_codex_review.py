@@ -50,6 +50,12 @@ def review_status(comments: list[dict], head: str) -> str:
     return "missing"
 
 
+def request_opening(head: str) -> str:
+    """The words every request for ``head`` opens with, whichever copy of this script wrote
+    the rest: the base branch's (the workflow) and the author's may word the focus apart."""
+    return f"@codex review the complete diff at {head}."
+
+
 def request_text(head: str, files: list[dict], changes: int) -> str:
     areas = {part.lower() for file in files for part in file["filename"].split("/")}
     focus = " ".join(line for name, line in FOCUS.items() if name in areas)
@@ -63,7 +69,7 @@ def request_text(head: str, files: list[dict], changes: int) -> str:
         filter(
             None,
             (
-                f"@codex review the complete diff at {head}.",
+                request_opening(head),
                 depth,
                 focus,
                 "Follow AGENTS.md. Check real callers and tests for missing assertions, including concrete P2 and P3 defects. State any coverage gaps. Review only.",
@@ -126,7 +132,11 @@ def check(repo: str, number: int, request: bool) -> str:
             since = [c for c in comments if str(c.get("created_at") or "") > answered]
         else:
             since = comments
-        if any(c.get("body") == text and asked(c, requester()) for c in since):
+        opening = request_opening(head)
+        if any(
+            (c.get("body") or "").startswith(opening) and asked(c, requester())
+            for c in since
+        ):
             status = "requested"
         else:
             if gh(path)["head"]["sha"] != head:
