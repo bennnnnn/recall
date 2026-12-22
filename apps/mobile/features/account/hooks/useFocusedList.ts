@@ -68,7 +68,9 @@ function useReadAgain(readAgain: { current: () => void }) {
       stop();
     };
   }, [readAgain, stop]);
-  return useMemo(() => ({ stop, failed, outage, landed, watch }), [stop, failed, outage, landed, watch]);
+  /** An outage's read is still owed: a read that landed before it failed does not pay it. */
+  const owes = useCallback(() => away.current.owed, []);
+  return useMemo(() => ({ stop, failed, outage, landed, watch, owes }), [stop, failed, outage, landed, watch, owes]);
 }
 
 /**
@@ -176,7 +178,13 @@ export function useFocusedList<T>(
       return stopWatching;
     }, [load, again]),
   );
-  useReconnectRefresh(() => void load(), { readAt: readAt ?? (() => landedAt.current) });
+  // A read the outage owes is made when the API answers, even if an older read landed after the
+  // connection was lost: that read came before the failure the outage owes (review of #3197).
+  const readSince = useCallback(
+    () => (again.owes() ? undefined : (readAt ?? (() => landedAt.current))()),
+    [again, readAt],
+  );
+  useReconnectRefresh(() => void load(), { readAt: readSince });
 
   return { items, setItems: change, addItems: setItems, loading, loadError: loadFailure !== null, loadFailure, load };
 }

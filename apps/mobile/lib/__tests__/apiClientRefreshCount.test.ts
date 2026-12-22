@@ -362,6 +362,34 @@ it("asks the account read when a screen leaves while a 401's reason is read", as
   expect(server.reasons).toEqual(["account_deleted"]);
 });
 
+// The question went to the account read, whose own 401 body then stalled until its deadline: no
+// reason was read, it could hand the question to no one, and the session stayed (review of #3197).
+// It ends, with no reason.
+it("ends the session when the account read's own refusal cannot be read", async () => {
+  const server = serve(() => 50);
+  server.revoked = true;
+  const served = globalThis.fetch;
+  globalThis.fetch = jest.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (!String(url).endsWith("/r0") && !String(url).endsWith("/auth/me")) return served(url, init);
+    const signal = init?.signal as AbortSignal;
+    // A body still arriving, which the request's cancel or deadline cuts off.
+    const body = () => new Promise<string>((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(Object.assign(new Error("Aborted"), { name: "AbortError" })), { once: true });
+    });
+    return { status: 401, ok: false, headers: new Headers(), text: body, clone: () => ({ text: body }) } as unknown as Response;
+  }) as typeof fetch;
+  const leave = new AbortController();
+  const read = request("/r0", jwt(Date.now() / 1000 + 3600, 0), { signal: leave.signal }).catch((error: unknown) => error);
+  await jest.advanceTimersByTimeAsync(150);
+  leave.abort();
+  await jest.advanceTimersByTimeAsync(31_000);
+  await read;
+  const sent = (globalThis.fetch as jest.Mock).mock.calls.map(([url]) => String(url).replace("http://test.local", ""));
+  expect(sent).toEqual(["/r0", "/auth/refresh", "/auth/me"]);
+  expect(server.signedOut).toBe(1);
+  expect(server.reasons).toStrictEqual([undefined]);
+});
+
 // The server failed the asking read: the refused refresh already settled it, and the session
 // ends once, keeping drafts (no reason).
 it("ends the session with no reason when the asking read gets no answer", async () => {

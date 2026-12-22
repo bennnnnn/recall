@@ -451,6 +451,27 @@ it("reads on the return a read the outage owed", async () => {
   await unmount();
 });
 
+// A read sent before the connection check failed landed after it, so the reconnect read thought
+// the list was read since the loss, though a later read's failure owed one (review of #3197).
+it("reads when the API answers a read the outage owes, after an older read landed", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0.5);
+  const { hold, settles } = settledRead<string>();
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { settles[0]!.resolve(["row"]); });
+  await act(async () => { void result.current.load(); });
+  reportDisconnected();
+  await act(async () => { await jest.advanceTimersByTimeAsync(1_000); });
+  await act(async () => { settles[1]!.resolve(["row"]); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[2]!.reject(serverUnreachableError()); });
+  expect(hold).toHaveBeenCalledTimes(3);
+  reportReconnected();
+  await act(async () => { await jest.advanceTimersByTimeAsync(11_000); });
+  expect(hold).toHaveBeenCalledTimes(4);
+  await unmount();
+  jest.restoreAllMocks();
+});
+
 // Control Centre or Face ID ("inactive", then "active", no return from the background) cleared
 // what the outage owed, reading nothing (review of #3197): the next return reads it.
 it("keeps what the outage owed through a glance at Control Centre", async () => {
