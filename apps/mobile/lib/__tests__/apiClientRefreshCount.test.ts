@@ -560,3 +560,23 @@ it("answers a launch with the account the refresh returned, for the token it iss
   expect(refreshedAccount(fresh)).toBeNull();
   expect(refreshedAccount(expired)).toBeNull();
 });
+
+it("ends the session once if the final account lookup returns 401 but its body stalls", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  const served = globalThis.fetch;
+  globalThis.fetch = jest.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (!String(url).endsWith("/auth/me")) return served(url, init);
+    const signal = init?.signal as AbortSignal;
+    // A body still arriving, which the request's cancel cuts off.
+    const body = () => new Promise<string>((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(Object.assign(new Error("Aborted"), { name: "AbortError" })), { once: true });
+    });
+    return { status: 401, ok: false, headers: new Headers(), text: body, clone: () => ({ text: body }) } as unknown as Response;
+  }) as typeof fetch;
+  const transfer = authorizeNativeTransfer(jwt(Date.now() / 1000 + 600, 0), jest.fn(async () => 401));
+  await jest.advanceTimersByTimeAsync(40_000);
+  await expect(transfer).resolves.toBe(401);
+  expect(server.reasons).toEqual([undefined]);
+  expect((globalThis.fetch as jest.Mock).mock.calls.filter(([url]) => String(url).endsWith("/auth/me"))).toHaveLength(1);
+});

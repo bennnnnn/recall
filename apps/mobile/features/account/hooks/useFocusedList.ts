@@ -31,6 +31,7 @@ function useReadAgain(readAgain: { current: () => void }) {
     if (away.current.now) away.current.owed = true;
     else retry.current.timer = setTimeout(() => readAgain.current(), retryDelayMs(2 + retry.current.tries++));
   }, [readAgain]);
+  const owed = useCallback(() => away.current.owed, []);
   const outage = useCallback(() => {
     if (focused.current) away.current.owed = true;
   }, []);
@@ -68,7 +69,7 @@ function useReadAgain(readAgain: { current: () => void }) {
       stop();
     };
   }, [readAgain, stop]);
-  return useMemo(() => ({ stop, failed, outage, landed, watch }), [stop, failed, outage, landed, watch]);
+  return useMemo(() => ({ stop, failed, owed, outage, landed, watch }), [stop, failed, owed, outage, landed, watch]);
 }
 
 /**
@@ -176,7 +177,7 @@ export function useFocusedList<T>(
       return stopWatching;
     }, [load, again]),
   );
-  useReconnectRefresh(() => void load(), { readAt: readAt ?? (() => landedAt.current) });
+  useReconnectRefresh(() => void load(), { readAt: () => again.owed() ? undefined : readAt ? readAt() : landedAt.current });
 
   return { items, setItems: change, addItems: setItems, loading, loadError: loadFailure !== null, loadFailure, load };
 }

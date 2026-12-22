@@ -524,7 +524,10 @@ export async function requestRaw(
       const reason = await unauthorizedReason(response, controller.signal);
       // Cut off reading why (a screen left): the account read asks in its place, so a deleted
       // account's drafts still go (review of #3197).
-      if (!reason && controller.signal.aborted) unreadRefusal = effectiveToken;
+      // The independent account lookup is the last chance to read the reason.
+      // Its own deadline cannot erase a definitive 401 or start another lookup.
+      const finalLookup = path === ACCOUNT_PATH && !allowRefresh && !externalSignal;
+      if (!reason && controller.signal.aborted && !finalLookup) unreadRefusal = effectiveToken;
       else notifyUnauthorized(generation, reason);
     }
     if (response.status === 403) void readConsentRefusal(response, generation, controller.signal);
