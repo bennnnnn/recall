@@ -302,6 +302,22 @@ def _scanned_pdf_note(settings: Settings) -> str:
     return f"{lead}Raylem cannot read scanned pages; suggest a text-based PDF or pasting the text.]"
 
 
+def _unread_pages_note(pages: tuple[int, ...], reading_on: bool) -> str:
+    """What the model is told of pages this excerpt lacks. The note stays in the saved message,
+    so it never says what a later turn will find untrue: pages being read may be searched then."""
+    missing = ", ".join(map(str, pages))
+    if reading_on:
+        return (
+            f"[File note: Pages {missing} are being read; their text may appear in this file's "
+            "indexed excerpts. If neither this excerpt nor those excerpts answer, say which pages "
+            "are missing. Do not guess.]"
+        )
+    return (
+        f"[File note: Pages {missing} could not be read fully. "
+        "Tell the user the excerpt is incomplete. Do not guess.]"
+    )
+
+
 async def format_attachment_lines(
     gateway: StorageGateway,
     *,
@@ -345,11 +361,14 @@ async def format_attachment_lines(
         except (ExtractTimeoutError, WorkerBusyError):
             # Told "likely a scanned PDF" before: a slow parse is not a missing text layer.
             return [file_ref, _unread_in_time_note(content_type, settings)], False
+        # Its unread pages go to the index job, which reads them while the turn waits a little.
+        reading_on = False
         if pending_scans is not None and settings.attachment_rag_enabled and not pasted:
             # Only the turn reader passes this, after checking ownership and bytes.
             if content_type == "application/pdf" and (not excerpt or excerpt.unread_pages):
                 if settings.attachment_ocr_enabled:
                     pending_scans.append(UUID(attachment_id))
+                    reading_on = True
             elif excerpt and excerpt.text:
                 from app.modules.attachments.ocr_allowance import remember_ocr_text
 
@@ -361,11 +380,7 @@ async def format_attachment_lines(
                 max_chars=max_chars,
             )
             if excerpt.unread_pages:
-                missing = ", ".join(map(str, excerpt.unread_pages))
-                note = (
-                    f"[File note: Pages {missing} could not be read fully. "
-                    "Tell the user the excerpt is incomplete. Do not guess.] " + (note or "")
-                )
+                note = _unread_pages_note(excerpt.unread_pages, reading_on) + " " + (note or "")
             # Only a paste is the user's own words; a file's text never claims to be one.
             text = excerpt.text if pasted else without_pasted_header(excerpt.text)
             body = f"{note}\n{text}" if note else text

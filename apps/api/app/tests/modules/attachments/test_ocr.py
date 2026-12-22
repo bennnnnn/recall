@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import io
+from concurrent.futures.process import BrokenProcessPool
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from pypdf import PdfWriter
 
 from app.core.config import Settings
+from app.core.sympy_slots import WorkerBusyError
 from app.modules.attachments import ocr as ocr
 from app.modules.attachments import pdf_render
 
@@ -377,8 +379,30 @@ async def test_inline_scan_discloses_the_holes_and_requests_index_wait():
         pending_scans=pending,
     )
     assert pending == [attachment]
-    assert "Pages 2, 3 could not be read fully" in lines[1]
+    # Saved with the message, so later turns read it beside excerpts that may hold those pages.
+    assert "Pages 2, 3 are being read" in lines[1]
+    assert "could not be read" not in lines[1]
     assert "Workbook cover" in lines[1]
+
+
+async def test_unread_pages_nobody_reads_are_told_as_missing():
+    from uuid import UUID, uuid4
+
+    from app.modules.attachments.content import format_attachment_lines
+
+    pending: list[UUID] = []
+    lines, _ = await format_attachment_lines(
+        MagicMock(),
+        attachment_id=str(uuid4()),
+        content_type="application/pdf",
+        data=_mixed_pdf(),
+        settings=Settings(attachment_rag_enabled=True, attachment_ocr_enabled=False),
+        size_bytes=1000,
+        storage_key="scan",
+        pending_scans=pending,
+    )
+    assert pending == []
+    assert "Pages 2, 3 could not be read fully" in lines[1]
 
 
 async def test_blank_scans_are_counted_without_inventing_text():
@@ -396,12 +420,28 @@ async def test_blank_scans_are_counted_without_inventing_text():
     assert read.await_count == 2
 
 
-@pytest.mark.parametrize("busy", [True, False])
-async def test_transient_render_failure_refunds_unused_slot_and_retries(busy):
+def _scanned_pdf() -> bytes:
+    """Two pages with no text layer: a scan."""
+    writer = PdfWriter()
+    for _ in range(2):
+        writer.add_blank_page(width=200, height=200)
+    buf = io.BytesIO()
+    writer.write(buf)
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize(
+    "data, failure",
+    [
+        (_mixed_pdf, WorkerBusyError),  # The pool was full: no page was tried.
+        (_scanned_pdf, TimeoutError),  # Nothing read: a retry may yet read the scan.
+        (_scanned_pdf, BrokenProcessPool),
+    ],
+)
+async def test_transient_render_failure_refunds_unused_slot_and_retries(data, failure):
     from datetime import date
     from uuid import uuid4
 
-    from app.core.sympy_executor import WorkerBusyError
     from app.modules.attachments import ocr_allowance, rag
 
     settings = Settings(
@@ -414,16 +454,12 @@ async def test_transient_render_failure_refunds_unused_slot_and_retries(busy):
         patch.object(
             rag.attachment_content_service,
             "read_attachment_bytes",
-            AsyncMock(return_value=_mixed_pdf()),
+            AsyncMock(return_value=data()),
         ),
         patch.object(ocr_allowance, "reserve_ocr", AsyncMock(return_value=day)),
         patch.object(ocr_allowance, "refund_ocr", AsyncMock()) as refund,
         patch.object(ocr_allowance, "remember_ocr_text", AsyncMock()) as remember,
-        patch.object(
-            ocr,
-            "run_document",
-            AsyncMock(side_effect=WorkerBusyError() if busy else TimeoutError()),
-        ),
+        patch.object(ocr, "run_document", AsyncMock(side_effect=failure())),
         patch.object(ocr.litellm_gateway, "vision_completion", AsyncMock()) as vision,
         pytest.raises(rag.AttachmentIndexError),
     ):
@@ -431,6 +467,27 @@ async def test_transient_render_failure_refunds_unused_slot_and_retries(busy):
     refund.assert_awaited_once_with(owner, attachment, day)
     vision.assert_not_called()
     remember.assert_not_called()
+
+
+@pytest.mark.parametrize("failure", [TimeoutError, BrokenProcessPool])
+async def test_a_render_failure_keeps_a_read_text_layer_and_does_not_retry(failure):
+    """A hostile image page whose render times out or kills the worker: retried, it fails the
+    same way six times and the text layer is never stored. The layer is kept, partly read."""
+    from app.modules.attachments.content import extract_text_details_async
+
+    settings = Settings(
+        attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
+    )
+    with (
+        patch.object(ocr, "run_document", AsyncMock(side_effect=failure())),
+        patch.object(ocr.litellm_gateway, "vision_completion", AsyncMock()) as vision,
+    ):
+        result = await extract_text_details_async(
+            "application/pdf", _mixed_pdf(), settings, raise_on_timeout=True
+        )
+    vision.assert_not_called()
+    assert result is not None and result.unread_pages == (2, 3)
+    assert "[page 1] Workbook cover" in result.text and "[page 4] Last typed page" in result.text
 
 
 async def test_a_page_cut_off_at_the_token_budget_keeps_its_text_but_stays_unread():

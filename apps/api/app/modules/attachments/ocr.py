@@ -11,6 +11,7 @@ from typing import Any
 from app.core.aio import gather_or_cancel
 from app.core.config import Settings
 from app.core.document_executor import run_document
+from app.core.sympy_slots import WorkerBusyError
 from app.gateways import litellm_gateway, mock_llm
 from app.gateways.model_output import unwrap_model_fence
 from app.models.model_catalog import vision_alias
@@ -95,7 +96,9 @@ async def ocr_scanned_pdf(
     max_pages: int | None = None,
     layer: ExtractedText | None = None,
 ) -> ExtractedText | None:
-    """Keep completed pages. Propagate transient render failures before vision starts."""
+    """Keep completed pages. A busy worker pool is propagated, so the job retries. So is a
+    render that failed before vision started, unless a text layer was read: that layer is kept,
+    its other pages left unread, and no retry renders the same hostile page again."""
     if not data or not settings.attachment_ocr_enabled:
         return None
     if mock_llm.should_mock_llm(settings):
@@ -137,8 +140,13 @@ async def ocr_scanned_pdf(
                 return layer
             rendered = True
             await _transcribe(settings, images, results, cut_short, pages_limit)
-    except (TimeoutError, BrokenProcessPool):
+    except WorkerBusyError:
+        # No page was tried: the pool was full. It is not a waiting worker's fault.
         if not rendered:
+            raise
+        logger.warning("Scanned-PDF OCR timed out")
+    except (TimeoutError, BrokenProcessPool):
+        if not rendered and not (layer and layer.text):
             raise
         logger.warning("Scanned-PDF OCR timed out")
     except Exception:

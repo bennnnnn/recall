@@ -81,8 +81,9 @@ export const PREVIEW_CSP_LIVE = [
  *
  * pdf.js + its worker are vendored and inlined, and the worker runs in the page
  * (the sandbox gives the page no origin, so a blob: Worker never starts there):
- * `worker-src 'none'`. The PDF bytes are inlined
- * as base64 — no fetch, and no file read (features/attachments/model/pdfPreviewHtml.ts). A PDF is
+ * `worker-src 'none'`. The PDF's bytes are handed in as base64 by the app, a bounded chunk at a
+ * time when the page asks (features/attachments/model/pdfBridge.ts) — no fetch, and no file read
+ * by the page (features/attachments/model/pdfPreviewHtml.ts). A PDF is
  * untrusted and pdf.js has had script-capable bugs, so the page reaches
  * nothing outside itself: `connect-src 'none'`, and images, fonts and media
  * only from data: and blob:. (CMap/standard-font fetches are not configured,

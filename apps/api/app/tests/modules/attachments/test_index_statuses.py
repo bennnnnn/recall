@@ -4,13 +4,16 @@ A chat page with three documents sent three ``GET /attachments/{id}/url``: each 
 download link the phone threw away and probed its chunks on its own.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 
+from app.core import jobs
+from app.core.config import Settings
 from app.core.db import get_db
 from app.modules.attachments import workflow
 from app.modules.attachments.schemas import STATUS_IDS_MAX, AttachmentStatusesOut
@@ -27,6 +30,7 @@ def _row(content_type: str, *, verified: bool = True, name: str | None = None) -
         content_type=content_type,
         verified_at=_WHEN if verified else None,
         created_at=_WHEN,
+        linked_at=None,
         original_filename=name,
     )
 
@@ -64,6 +68,31 @@ async def test_index_statuses_reads_a_page_of_files_in_two_queries() -> None:
     assert out.statuses[0].original_filename == "notes.pdf"
 
 
+@pytest.mark.parametrize(
+    "linked_minutes_ago, coverage, state",
+    [
+        (5, None, "processing"),  # Its job may still be reading it.
+        (24 * 60, None, "failed"),  # No job is left to read it: no "Reading file…" for good.
+        (24 * 60, '{"state": "ready", "max_pages": 5, "max_chars": 9}', "ready"),  # A blank scan.
+        (5, '{"state": "failed"}', "failed"),
+    ],
+)
+def test_file_status_ends_processing_once_no_job_can_be_reading(
+    linked_minutes_ago: int, coverage: str | None, state: str
+) -> None:
+    now = datetime(2026, 12, 22, tzinfo=UTC)
+    row = _row("application/pdf")
+    row.created_at = now - timedelta(days=30)  # Uploaded to Library long before.
+    row.linked_at = now - timedelta(minutes=linked_minutes_ago)
+    row.index_coverage_json = coverage
+    assert workflow._file_status(row, False, now).state == state
+
+
+def test_index_window_outlasts_every_retry_and_one_full_attempt() -> None:
+    window = workflow._index_window().total_seconds()
+    assert window >= jobs.retry_span_s() + Settings().job_timeout_seconds
+
+
 def test_status_route_reads_the_ids_and_bounds_them() -> None:
     user = api_user()
     app = app_with_user(user)
@@ -91,10 +120,10 @@ def test_coverage_distinguishes_partial_and_unreadable_files() -> None:
 
     row = Attachment(id=uuid4(), content_type="application/pdf", created_at=_WHEN)
     row.index_coverage_json = '{"state":"partial","pages_read":2,"total_pages":4}'
-    status = workflow._file_status(row, True)
+    status = workflow._file_status(row, True, _WHEN)
     assert status.state == "partial" and status.pages_read == 2 and status.total_pages == 4
     row.index_coverage_json = '{"state":"failed"}'
-    assert workflow._file_status(row, False).state == "failed"
+    assert workflow._file_status(row, False, _WHEN).state == "failed"
 
 
 def test_a_document_read_whole_with_no_text_is_ready() -> None:
@@ -102,7 +131,7 @@ def test_a_document_read_whole_with_no_text_is_ready() -> None:
 
     row = Attachment(id=uuid4(), content_type="application/pdf", created_at=_WHEN)
     row.index_coverage_json = '{"state":"ready","pages_read":1,"total_pages":1}'
-    status = workflow._file_status(row, False)
+    status = workflow._file_status(row, False, _WHEN)
     assert status.state == "ready" and status.pages_read == status.total_pages == 1
     row.index_coverage_json = None
-    assert workflow._file_status(row, False).state == "processing"
+    assert workflow._file_status(row, False, _WHEN).state == "processing"

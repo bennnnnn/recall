@@ -33,13 +33,16 @@ class OpenedDocumentModule : Module() {
     }
 
     // Stream from a provider, including pipes with no advertised size. Never
-    // trust the provider's filename or expose a partial copy to the composer.
-    AsyncFunction("copyPickedFileAsync") { source: String, limit: Int ->
+    // trust the provider's filename or expose a partial copy to the composer. The copy keeps
+    // the picked name's extension (checked here, ".tmp" otherwise), so an app it is shared to
+    // saves it as the type it is.
+    AsyncFunction("copyPickedFileAsync") { source: String, limit: Int, extension: String ->
       val context = requireNotNull(appContext.reactContext)
       val uri = Uri.parse(source)
       require(uri.scheme == "content" && limit in 1..(64 * 1024 * 1024))
+      val suffix = if (Regex("^\\.[A-Za-z0-9]{1,8}$").matches(extension)) extension else ".tmp"
       val dir = File(context.cacheDir, "DocumentPicker").apply { mkdirs() }
-      val copy = File.createTempFile("picked-", ".tmp", dir)
+      val copy = File.createTempFile("picked-", suffix, dir)
       var complete = false
       try {
         requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->

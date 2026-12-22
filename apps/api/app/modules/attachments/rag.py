@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from app.core import pool_liveness, presence_cache
@@ -39,6 +39,26 @@ def _default_coverage_prefix() -> str:
 
 
 _RAG_COVERAGE_PREFIX = _default_coverage_prefix()
+
+
+RecordedIndexState = Literal["ready", "partial", "failed"]
+_RECORDED_STATES: dict[object, RecordedIndexState] = {
+    "ready": "ready",
+    "partial": "partial",
+    "failed": "failed",
+}
+
+
+def recorded_index_state(raw: object) -> RecordedIndexState | None:
+    """What the file's last index run recorded: "ready", "partial" or "failed". None when no run
+    has recorded one: still queued or running, or a run that ended without a word."""
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        data = json.loads(raw)
+    except (json.JSONDecodeError, TypeError):
+        return None
+    return _RECORDED_STATES.get(data.get("state")) if isinstance(data, dict) else None
 
 
 def _parse_index_coverage(raw: object) -> dict[str, Any] | None:
@@ -314,19 +334,31 @@ async def _record_coverage(owner_id: UUID, row_id: UUID, coverage: dict[str, Any
 
 
 async def wait_for_scans(user_id: UUID, ids: list[UUID]) -> None:
-    """Allow the already queued, quota-checked index job a short head start on retrieval."""
+    """Give the turn's queued index jobs a short head start on retrieval, about six seconds at
+    most. It ends once every file is settled: its chunks stored, or its run's outcome recorded
+    with nothing to search (an unreadable scan, a blank one). An outcome an earlier run recorded
+    ends it too: that file read the same way before."""
     try:
         async with asyncio.timeout(6):
             for delay in (0.5, 1, 1.5, 2.5):
                 await asyncio.sleep(delay)
-                async with SessionLocal() as session:
-                    found = await chunks_repo.attachments_with_chunks(session, user_id, ids)
-                if found.issuperset(ids):
+                if not await _scans_unsettled(user_id, ids):
                     return
     except TimeoutError:
         return
     except Exception:
         logger.warning("Scan readiness check failed", exc_info=True)
+
+
+async def _scans_unsettled(user_id: UUID, ids: list[UUID]) -> list[UUID]:
+    async with SessionLocal() as session:
+        found = await chunks_repo.attachments_with_chunks(session, user_id, ids)
+        waiting = [attachment_id for attachment_id in ids if attachment_id not in found]
+        if not waiting:
+            return []
+        rows = await attachments_repo.get_by_ids(session, waiting, user_id)
+    # A file the user no longer has will never settle: nothing is left to wait for.
+    return [row.id for row in rows if recorded_index_state(row.index_coverage_json) is None]
 
 
 async def _store_index(

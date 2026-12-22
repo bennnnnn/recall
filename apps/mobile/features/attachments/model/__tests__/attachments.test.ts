@@ -845,7 +845,12 @@ it("checks Android picker metadata before copying and bounds unknown sizes", asy
     await expect(copy({ uri, size: MAX_ATTACHMENT_BYTES + 1 }, false)).rejects.toMatchObject({ reason: "too_large" });
     expect(native).not.toHaveBeenCalled();
     await expect(copy({ uri }, false)).rejects.toMatchObject({ reason: "too_large" });
-    expect(native).toHaveBeenCalledWith(uri, MAX_ATTACHMENT_BYTES);
+    expect(native).toHaveBeenCalledWith(uri, MAX_ATTACHMENT_BYTES, "");
+    await expect(copy({ uri, name: "Notes.PDF" }, false)).rejects.toMatchObject({ reason: "too_large" });
+    // The copy keeps the picked name's extension, so a share saves a PDF, not a .tmp.
+    expect(native).toHaveBeenLastCalledWith(uri, MAX_ATTACHMENT_BYTES, ".pdf");
+    await expect(copy({ uri, name: "photo.my weird ext" }, false)).rejects.toMatchObject({ reason: "too_large" });
+    expect(native).toHaveBeenLastCalledWith(uri, MAX_ATTACHMENT_BYTES, "");
     const localUri = "file:///cache/DocumentPicker/bounded.pdf";
     native.mockResolvedValueOnce(localUri);
     mockSizes[localUri] = 120;
@@ -854,7 +859,8 @@ it("checks Android picker metadata before copying and bounds unknown sizes", asy
     });
     await expect(pickDocument()).resolves.toMatchObject({ localUri, fileName: "notes.pdf" });
     expect(DocumentPicker.getDocumentAsync).toHaveBeenLastCalledWith(expect.objectContaining({ copyToCacheDirectory: false }));
-    expect(native).toHaveBeenCalledTimes(2);
+    expect(native).toHaveBeenCalledTimes(4);
+    expect(native).toHaveBeenLastCalledWith(uri, MAX_ATTACHMENT_BYTES, ".pdf");
   } finally {
     delete reactNative.Platform;
   }

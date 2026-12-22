@@ -94,6 +94,7 @@ beforeEach(() => {
 let indexed = false;
 let failed = false;
 let fileName: string | null | undefined;
+let latest: ReturnType<typeof useAttachmentIndexed> | null = null;
 
 function Probe({ attachmentId }: { attachmentId?: string }) {
   const result = useAttachmentIndexed(attachmentId);
@@ -101,6 +102,7 @@ function Probe({ attachmentId }: { attachmentId?: string }) {
     indexed = result.indexed;
     failed = result.failed;
     fileName = result.fileName;
+    latest = result;
   }, [result]);
   return <Text>{result.failed ? "failed" : result.indexed ? "ready" : "indexing"}</Text>;
 }
@@ -238,6 +240,32 @@ it("keeps polling through a failure that is not a 404", async () => {
     });
     expect(mockFileStatus).toHaveBeenCalledTimes(2);
     expect(indexed).toBe(true);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+// A mixed PDF the server read only in part: the chip says so, with its pages, from the row.
+it("shows a partly read file with the pages the server read", async () => {
+  mockFileStatus.mockResolvedValue({
+    indexed: true, state: "partial", pages_read: 3, total_pages: 8, original_filename: "notes.pdf",
+  });
+  await render(<Probe attachmentId="mixed" />);
+  await waitFor(() => expect(latest?.partial).toBe(true));
+  expect(latest).toMatchObject({ indexed: true, failed: false, pagesRead: 3, totalPages: 8, fileName: "notes.pdf" });
+});
+
+// A status read that failed says nothing about the file: still being checked, never failed.
+it("says it is still checking when the status request fails, then shows the answer", async () => {
+  jest.useFakeTimers();
+  mockFileStatus.mockRejectedValueOnce(new Error("Network request failed")).mockResolvedValue({ indexed: true });
+  try {
+    await render(<Probe attachmentId="flaky" />);
+    await act(async () => jest.advanceTimersByTimeAsync(GATHERED));
+    expect(latest).toMatchObject({ indexed: false, failed: false, checking: true });
+    await act(async () => jest.advanceTimersByTimeAsync(5_000));
+    expect(latest).toMatchObject({ indexed: true, failed: false });
+    expect(latest?.checking).toBeFalsy();
   } finally {
     jest.useRealTimers();
   }

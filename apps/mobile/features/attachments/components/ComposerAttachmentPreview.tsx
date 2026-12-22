@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 
 import { Icon } from "@/ui/icons/Icon";
 import { useFileShare } from "@/hooks/useFileShare";
+import { useAccountSession } from "@/contexts/accountSession";
+import { shareChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
 import {
   LazyAttachmentPdfViewer,
   LazyAttachmentTextViewer,
@@ -40,6 +42,8 @@ type Props = {
   onRemove: () => void;
 };
 
+const SERVER_FILE = /^https?:\/\//i;
+
 /** Which viewer shows a picked file before it is sent: a PDF, readable text, or none. */
 function fileViewer(contentType: string): "pdf" | "text" | null {
   if (isPdfContentType(contentType)) return "pdf";
@@ -58,12 +62,18 @@ function PendingAttachmentViewer({ attachment, open, onClose }: {
 }) {
   const { t } = useTranslation();
   const { sharing, share } = useFileShare();
+  const { getToken } = useAccountSession();
   const { localUri, fileName, contentType } = attachment;
   if (attachment.kind === "image") {
     return <LazyComposerImageEnlarge visible={open} uri={localUri} onClose={onClose} />;
   }
+  // A Library document travels by its server id: its draft names the API's copy, not a file on
+  // the phone, so it is shared as a chat's file is (downloaded, named, held while it goes).
+  const task = SERVER_FILE.test(localUri)
+    ? () => shareChatAttachment({ uri: localUri, token: getToken(), fileName, contentType })
+    : () => shareLocalFile(localUri, { title: fileName, mimeType: contentType });
   const onShare = () => {
-    void share(() => shareLocalFile(localUri, { title: fileName, mimeType: contentType })).catch((error: unknown) =>
+    void share(task).catch((error: unknown) =>
       alertDialog({ title: t(shareFailureKey(error, "common.share_failed")) }),
     );
   };

@@ -197,7 +197,10 @@ async def _history_or_saved(
         from app.modules.attachments import service as attachments_service
 
         await _persist_and_report(turn, settings, timing, on_user_saved)
-        await attachments_service.wait_for_scans(turn.user_id, pending_scans)
+        # Only a file a job will read is worth the wait (none under the spend cap).
+        queued = [scan for scan in pending_scans if str(scan) in turn.index_queued]
+        if queued:
+            await attachments_service.wait_for_scans(turn.user_id, queued)
         return None
     if (
         turn.user is not None

@@ -93,6 +93,28 @@ const PAGE_SCRIPT = `(function () {
     var frame = 0;
     var timer = 0;
     pages.style.position = 'relative';
+    // The document and page 1 were read before any page is laid out: a later page that pdf.js
+    // cannot get or draw keeps its place as a blank sheet, and the others still draw.
+    function broken(n, item) {
+      if (live.get(n) !== item || item.broken) return;
+      if (item.task) item.task.cancel();
+      if (item.canvas) {
+        item.canvas.width = item.canvas.height = 0;
+        item.canvas.remove();
+      }
+      item.broken = document.createElement('div');
+      item.broken.className = 'broken';
+      item.broken.style.position = 'absolute';
+      item.broken.style.width = (window.innerWidth - 16) + 'px';
+      item.broken.style.height = (heightOf(n) - 8) + 'px';
+      pages.appendChild(item.broken);
+      schedule();
+    }
+    function failed(n, item, error) {
+      if (n === 1) {
+        if (live.get(n) === item) fail(error);
+      } else broken(n, item);
+    }
     function schedule() {
       if (!frame) frame = requestAnimationFrame(layout);
     }
@@ -106,9 +128,11 @@ const PAGE_SCRIPT = `(function () {
           item.page = page;
           measured.set(n, page.getViewport({ scale: fit(page) }).height + 8);
           schedule();
-        }).catch(function (error) {
-          if (live.get(n) === item) fail(error);
-        });
+        }).catch(function (error) { failed(n, item, error); });
+      }
+      if (item.broken) {
+        item.broken.style.top = top + 'px';
+        return;
       }
       // An unusually short cover can put dozens of tall pages in the estimated
       // window. Allocate pixels only after applying their actual measurements.
@@ -118,10 +142,12 @@ const PAGE_SCRIPT = `(function () {
           item.canvas = slot(item.page);
           item.canvas.style.position = 'absolute';
           item.task = draw(item.page, item.canvas);
-          item.task.promise.catch(function (error) {
-            if (live.get(n) === item) fail(error);
-          });
-        } catch (error) { fail(error); return; }
+          item.task.promise.catch(function (error) { failed(n, item, error); });
+        } catch (error) {
+          failed(n, item, error);
+          if (item.broken) item.broken.style.top = top + 'px';
+          return;
+        }
       }
       item.canvas.style.top = top + 'px';
     }
@@ -151,6 +177,8 @@ const PAGE_SCRIPT = `(function () {
         live.delete(n);
         if (item.task) item.task.cancel();
         if (item.page) item.page.cleanup();
+        // Scrolled back, a broken page is tried again.
+        if (item.broken) return item.broken.remove();
         if (!item.canvas) return;
         item.canvas.width = item.canvas.height = 0;
         item.canvas.remove();
@@ -216,6 +244,7 @@ export function buildPdfPreviewHtml(
   * { box-sizing: border-box; }
   body { margin: 0; padding: 8px; background: var(--bg, #fff); color: var(--text, #111); font-family: -apple-system, sans-serif; }
   canvas { display: block; margin: 0 auto 8px; max-width: 100%; background: #fff; }
+  .broken { background: #fff; opacity: 0.5; }
 </style>
 </head>
 <body>

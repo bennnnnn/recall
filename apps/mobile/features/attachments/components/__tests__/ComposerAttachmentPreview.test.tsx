@@ -3,9 +3,12 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { ComposerAttachmentPreview } from "@/features/attachments/components/ComposerAttachmentPreview";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
 import { shareLocalFile } from "@/lib/share/file";
+import { shareChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
 
 jest.mock("@/ui/icons/Icon", () => ({ Icon: "Icon" }));
 jest.mock("@/lib/share/file", () => ({ ...jest.requireActual("@/lib/share/file"), shareLocalFile: jest.fn() }));
+jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({ shareChatAttachment: jest.fn() }));
+jest.mock("@/contexts/accountSession", () => ({ useAccountSession: () => ({ account: "u:0", getToken: () => "tok" }) }));
 const mockWarning = jest.fn();
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => ({ warning: mockWarning }) }));
 jest.mock("@/features/attachments/components/LazyDraftAttachmentViewers", () => {
@@ -84,6 +87,25 @@ describe("a picked attachment, seen before it is sent", () => {
     expect(view.getByTestId("viewer-share").props.accessibilityState.busy).toBe(true);
     await act(async () => close());
     expect(view.getByTestId("viewer-share").props.accessibilityState.busy).toBe(false);
+  });
+
+  // Library → Use in chat: the draft names the API's copy, which the phone's share sheet refuses.
+  it("shares a Library document through the chat's download, not as a phone file", async () => {
+    const library: PendingAttachment = {
+      kind: "file",
+      localUri: "https://api.test/attachments/a1/file",
+      contentType: "application/pdf",
+      fileName: "notes.pdf",
+      existingAttachmentId: "a1",
+    };
+    jest.mocked(shareLocalFile).mockClear();
+    const view = await render(<ComposerAttachmentPreview attachment={library} onRemove={jest.fn()} />);
+    await fireEvent.press(view.getByTestId("composer-file-open"));
+    await fireEvent.press(view.getByTestId("viewer-share"));
+    expect(shareChatAttachment).toHaveBeenCalledWith({
+      uri: "https://api.test/attachments/a1/file", token: "tok", fileName: "notes.pdf", contentType: "application/pdf",
+    });
+    expect(shareLocalFile).not.toHaveBeenCalled();
   });
 
   it("leaves a file nothing can show as a plain row", async () => {

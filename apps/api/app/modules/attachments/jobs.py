@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from typing import Any
 from uuid import UUID
@@ -25,26 +24,27 @@ def index_dedupe_key(attachment_id: str, chat_id: UUID) -> str:
 
 async def enqueue_index_jobs(
     settings: Settings, *, user_id: UUID, chat_id: UUID, attachment_ids: list[str]
-) -> None:
+) -> set[str]:
     """Index a turn's documents once its user message (and their links) committed.
 
     Not after the reply: a turn that ends without reply text (an error, a stop,
     an intercept) still gets its files indexed. Indexing embeds and may OCR, so
     the global spend cap skips it like the other background LLM jobs. Never
-    raises: the user's message is already saved.
+    raises: the user's message is already saved. Returns the files queued, one
+    round trip for all of them: a turn waits only on a file a job will read.
     """
     if not attachment_ids or not settings.attachment_rag_enabled:
-        return
+        return set()
     try:
         redis = get_redis_client()
         if await quota_service.global_spend_exceeded(redis, settings):
             logger.warning("skipping attachment index: global spend cap user_id=%s", user_id)
-            return
-        # Each file is queued whatever happens to the others.
-        results = await asyncio.gather(
-            *(
-                jobs.enqueue(
-                    redis,
+            return set()
+        # Each file is queued whatever happens to the others (one rejected XADD loses only it).
+        queued = await jobs.enqueue_many(
+            redis,
+            [
+                jobs.JobRequest(
                     INDEX_JOB,
                     {
                         "attachment_id": attachment_id,
@@ -54,16 +54,13 @@ async def enqueue_index_jobs(
                     dedupe_key=index_dedupe_key(attachment_id, chat_id),
                 )
                 for attachment_id in attachment_ids
-            ),
-            return_exceptions=True,
+            ],
         )
-        for attachment_id, result in zip(attachment_ids, results, strict=True):
-            if isinstance(result, Exception):
-                logger.warning(
-                    "Attachment index not queued attachment_id=%s", attachment_id, exc_info=result
-                )
     except Exception:
         logger.exception("Attachment index enqueue failed chat_id=%s", chat_id)
+        return set()
+    # A file not queued was logged and reported by ``enqueue_many``.
+    return {attachment_id for attachment_id, ok in zip(attachment_ids, queued, strict=True) if ok}
 
 
 async def index_attachment_job(settings: Settings, payload: dict[str, Any]) -> None:

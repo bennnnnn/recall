@@ -153,3 +153,50 @@ it.each([true, false])("measures the visible pages before rendering a mixed PDF,
   expect(above).toBeGreaterThan(0);
   expect(viewport.scrollY).toBe(28 * 128 + above * (908 - 128) + 0.75 * 908);
 });
+
+// One damaged page replaced the whole viewer with "Couldn't preview this PDF", and Retry failed
+// at the same page. Only the document or page 1 fails the preview now.
+it.each([
+  [2, false],
+  [1, true],
+])("gives a broken page %i a blank sheet in place, failing the preview only for page 1", async (bad, whole) => {
+  const html = buildPdfPreviewHtml(3, theme, true, SOURCES);
+  const start = html.lastIndexOf("<script>") + "<script>".length;
+  const body = html.slice(start, html.indexOf("</script>", start));
+  const appended: { className?: string; style: Record<string, string> }[] = [];
+  const pages = { style: { height: "" }, appendChild: jest.fn((node) => appended.push(node)) };
+  const frames: (() => void)[] = [];
+  const posted = jest.fn();
+  const viewport = {
+    RECALL_PDF: { size: 3, allPages: true }, innerWidth: 416, innerHeight: 800, scrollY: 0,
+    addEventListener: jest.fn(), ReactNativeWebView: { postMessage: posted }, scrollTo: jest.fn(),
+    receivePdf: jest.fn(),
+  };
+  const page = (n: number) => ({
+    getViewport: () => ({ width: 400, height: 300 }),
+    render: () => ({
+      promise: n === bad ? Promise.reject(new Error("bad page")) : Promise.resolve(),
+      cancel: jest.fn(),
+    }),
+    cleanup: jest.fn(),
+  });
+  const sandbox = {
+    window: viewport,
+    document: {
+      documentElement: { style: {} }, getElementById: () => pages,
+      createElement: (tag: string) => ({ tag, style: {}, remove: jest.fn(), getContext: jest.fn() }),
+    },
+    pdfjsLib: { getDocument: () => ({ promise: Promise.resolve({ numPages: 3, getPage: async (n: number) => page(n) }) }) },
+    requestAnimationFrame: (f: () => void) => frames.push(f),
+  };
+  new Function(...Object.keys(sandbox), body)(...Object.values(sandbox));
+  viewport.receivePdf(0, "QUJD", null);
+  for (let round = 0; round < 4; round += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    frames.splice(0).forEach((frame) => frame());
+  }
+  expect(posted.mock.calls.some(([message]) => message === "failed")).toBe(whole);
+  const sheets = appended.filter((node) => node.className === "broken");
+  expect(sheets).toHaveLength(whole ? 0 : 1);
+  if (!whole) expect(sheets[0].style).toMatchObject({ position: "absolute", height: "300px" });
+});

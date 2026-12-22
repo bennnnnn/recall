@@ -97,6 +97,7 @@ async def test_persist_user_turn_reads_what_the_caller_left_out_and_queues_its_d
 
     async def _after_commit(*_args, **_kwargs):
         session.commit.assert_awaited_once()
+        return {str(document.id)}
 
     enqueue = AsyncMock(side_effect=_after_commit)
     with (
@@ -137,7 +138,42 @@ async def test_persist_user_turn_reads_what_the_caller_left_out_and_queues_its_d
         4,
         mode,
     )
+    assert turn.index_queued == {str(document.id)}  # What the turn may wait on.
     assert create.await_args.kwargs["content"] == turn.stored_content
     assert create.await_args.kwargs["message_id"] == turn.message_id
     session.commit.assert_awaited_once()
     session.rollback.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("queued", [True, False])
+async def test_a_pending_scan_saves_first_then_waits_only_for_a_queued_job(queued: bool):
+    """The prompt reads the history after the wait (None), so the save must come first; a scan
+    no job will read (the spend cap queued none) is not waited for."""
+    from app.modules.chat.turn_prep import prepare
+
+    scan, other = uuid4(), uuid4()
+    turn = _turn(attachment_ids=[scan, other])
+    order: list[str] = []
+
+    async def _save(*_args, **_kwargs):
+        order.append("save")
+        turn.index_queued = frozenset({str(scan)} if queued else set())
+
+    async def _wait(_user_id, ids):
+        order.append("wait")
+        assert ids == [scan]
+
+    saved = MagicMock()
+    with (
+        patch.object(prepare, "persist_user_turn", AsyncMock(side_effect=_save)),
+        patch(
+            "app.modules.attachments.service.wait_for_scans", AsyncMock(side_effect=_wait)
+        ) as wait,
+    ):
+        history = await prepare._history_or_saved(turn, Settings(), None, saved, [scan])
+
+    assert history is None
+    saved.assert_called_once()
+    assert order == (["save", "wait"] if queued else ["save"])
+    assert wait.await_count == (1 if queued else 0)

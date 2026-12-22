@@ -4,13 +4,15 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import presence_cache
-from app.core.config import Settings
+from app.core import jobs, presence_cache
+from app.core.config import Settings, get_settings
 from app.core.log_text import log_safe
 from app.core.redis import get_redis_client
 from app.exceptions import DomainError
@@ -29,6 +31,7 @@ from app.modules.attachments.content_types import bytes_match_claimed, is_image_
 from app.modules.attachments.lifecycle import delete_storage_keys, enqueue_failed_storage_deletes
 from app.modules.attachments.markers import strip_attachment_from_content
 from app.modules.attachments.quota import has_current_upload_reservation, refund_upload
+from app.modules.attachments.rag import recorded_index_state
 from app.modules.attachments.schemas import (
     AttachmentListItemOut,
     AttachmentOut,
@@ -358,7 +361,14 @@ async def get_file_access(
     )
 
 
-def _file_status(row: Attachment, indexed: bool) -> AttachmentStatusOut:
+def _index_window() -> timedelta:
+    """How long after its first link a file's index job can still be at work: every retry's
+    wait, then one attempt run to its deadline. Past it, a file with no outcome was lost (a
+    spend-capped turn queued none, a run ended without a word, or it predates outcomes)."""
+    return timedelta(seconds=jobs.retry_span_s() + get_settings().job_timeout_seconds)
+
+
+def _file_status(row: Attachment, indexed: bool, now: datetime) -> AttachmentStatusOut:
     try:
         coverage = json.loads(row.index_coverage_json or "{}")
         if not isinstance(coverage, dict):
@@ -370,16 +380,22 @@ def _file_status(row: Attachment, indexed: bool) -> AttachmentStatusOut:
         or coverage.get("char_capped")
         or coverage.get("page_capped")
     )
-    # A document read whole with no text in it (a blank scan) has no chunks, yet is read.
-    stored = coverage.get("state")
+    state: Literal["processing", "ready", "partial", "failed"] = "processing"
+    stored = recorded_index_state(row.index_coverage_json)
+    if indexed:
+        state = "partial" if partial else "ready"
+    elif stored == "failed" or stored == "ready":
+        # A document read whole with no text in it (a blank scan) has no chunks, yet is read.
+        state = stored
+    elif stored is None and now - (row.linked_at or row.created_at) > _index_window():
+        # Nothing will read it now: "processing" would read "Reading file…" for good.
+        state = "failed"
     return AttachmentStatusOut(
         id=row.id,
         indexed=indexed,
         created_at=row.created_at,
         original_filename=row.original_filename,
-        state=("partial" if partial else "ready")
-        if indexed
-        else (stored if stored in ("failed", "ready") else "processing"),
+        state=state,
         pages_read=coverage.get("pages_read", 0),
         total_pages=coverage.get("total_pages", 0),
     )
@@ -403,9 +419,10 @@ async def index_statuses(
     with_chunks = await chunks_repo.attachments_with_chunks(session, user.id, documents)
     await session.commit()
     by_id = {row.id: row for row in rows}
+    now = datetime.now(UTC)
     return AttachmentStatusesOut(
         statuses=[
-            _file_status(row, is_image_content_type(row.content_type) or row.id in with_chunks)
+            _file_status(row, is_image_content_type(row.content_type) or row.id in with_chunks, now)
             for row in (by_id[attachment_id] for attachment_id in ids if attachment_id in by_id)
         ]
     )
