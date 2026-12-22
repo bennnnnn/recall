@@ -451,6 +451,25 @@ it("reads on the return a read the outage owed", async () => {
   await unmount();
 });
 
+// Control Centre or Face ID ("inactive", then "active", no return from the background) cleared
+// what the outage owed, reading nothing (review of #3197): the next return reads it.
+it("keeps what the outage owed through a glance at Control Centre", async () => {
+  const { hold, settles } = settledRead<string>();
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { settles[0]!.resolve(["row"]); });
+  reportDisconnected();
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[1]!.reject(serverUnreachableError()); });
+  await appGoes("inactive");
+  await appGoes("active");
+  expect(hold).toHaveBeenCalledTimes(2);
+  await appGoes("background");
+  reportReconnected();
+  await appGoes("active", true);
+  expect(hold).toHaveBeenCalledTimes(3);
+  await unmount();
+});
+
 // The outage's read came, on screen: nothing is owed to a later return.
 it("owes nothing once a read lands after the outage", async () => {
   const { hold, settles } = settledRead<string>();

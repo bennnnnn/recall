@@ -5,8 +5,8 @@
  * account's reminders kept arriving on this lock screen. The logout is written down
  * before it is sent and crossed off once the server settles it (any answer but a 5xx, a timeout's
  * 408 or a flood limit's 429, which ask for it again); one still owed is sent again at the next start,
- * on each return to the app and when our API answers again, after the wait a 429's Retry-After
- * asked for.
+ * on each return to the app and when our API answers again, after the wait a 408's or a 429's
+ * Retry-After asked for (or its default when it sent none).
  *
  * It holds tokens, so it lives in the secure store like the session itself (lib/auth/session.ts).
  */
@@ -186,8 +186,8 @@ async function retryOwed(readPushToken: () => Promise<string | null>): Promise<v
 
 /**
  * Send every logout still owed; one run at a time. Stops at the first the server does not
- * settle: one that does not reach it, or one it asks for again (a 408, or a 429, which also
- * waits out its Retry-After). `readPushToken` never rejects (it answers null when it cannot read one).
+ * settle: one that does not reach it, or one it asks for again (a 408 or a 429, which also
+ * waits out its Retry-After, or its default when it sent none). `readPushToken` never rejects (it answers null when it cannot read one).
  */
 export function retryPendingLogouts(readPushToken: () => Promise<string | null>): Promise<void> {
   retrying ??= retryOwed(readPushToken).finally(() => {

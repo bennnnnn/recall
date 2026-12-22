@@ -55,7 +55,10 @@ function useReadAgain(readAgain: { current: () => void }) {
         stop();
       } else if (state === "active") {
         away.current.now = false;
-        if (returned && away.current.owed) readAgain.current();
+        // Only a return from the background pays what is owed: a glance at Control Centre or Face
+        // ID ("inactive", then back) read nothing (review of #3197).
+        if (!returned) return;
+        if (away.current.owed) readAgain.current();
         away.current.owed = false;
       }
     });
