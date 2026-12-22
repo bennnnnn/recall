@@ -57,6 +57,17 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("pagination", text)
         gh.side_effect = [pr, [[{"user": {"login": "owner"}, "body": text}]], files]
         self.assertEqual(codex.check("owner/repo", 1, True), "requested")
+        # A push between the first read and the post: nothing is posted for the old head.
+        gh.reset_mock()
+        gh.side_effect = [pr, [[]], files, {**pr, "head": {"sha": "def"}}]
+        self.assertEqual(codex.check("owner/repo", 1, True), "changed during check")
+        self.assertFalse(
+            any(
+                str(arg).startswith("body=")
+                for call in gh.call_args_list
+                for arg in call.args
+            )
+        )
 
     @patch.object(codex, "gh")
     def test_push_during_review_check(self, gh):
@@ -147,7 +158,9 @@ class ReviewTests(unittest.TestCase):
         urlopen.reset_mock()
         fallback = {
             "model": review.NEMOTRON_FALLBACK,
-            "choices": [{"finish_reason": "length", "message": {"content": "partial finding"}}],
+            "choices": [
+                {"finish_reason": "length", "message": {"content": "partial finding"}}
+            ],
         }
 
         class CutOff(io.BytesIO):
