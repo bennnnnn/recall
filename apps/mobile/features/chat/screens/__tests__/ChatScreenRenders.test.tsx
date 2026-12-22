@@ -113,6 +113,7 @@ const mockRouteLoader = {
   newerPage: null as { loading: boolean; load: () => Promise<void> } | null,
   jumpToLatest: async () => {},
   preferLatest: jest.fn(),
+  setNewestSeen: jest.fn(),
   chatLoading: false,
   hasMoreOlder: false,
   loadingOlder: false,
@@ -260,10 +261,7 @@ jest.mock("@/features/chat/hooks/useChatComposerState", () => ({ useChatComposer
 jest.mock("@/features/chat/hooks/useComposerDictation", () => ({ useComposerDictation: () => mockDictation }));
 jest.mock("@/features/chat/hooks/useChatMessageList", () => ({ useChatMessageList: () => mockMessageList }));
 jest.mock("@/features/chat/hooks/useChatRegenerate", () => ({ useChatRegenerate: () => mockRegenerate }));
-const mockRouteLoaderOptions: {
-  title?: typeof mockTitle; showActionBanner?: unknown; imageGenerating?: boolean; stopGeneration?: () => void;
-  atBottomRef?: { current: boolean };
-}[] = [];
+const mockRouteLoaderOptions: { title?: typeof mockTitle; showActionBanner?: unknown; imageGenerating?: boolean; stopGeneration?: () => void }[] = [];
 jest.mock("@/features/chat/hooks/useChatRouteLoader", () => ({
   useChatRouteLoader: (options: (typeof mockRouteLoaderOptions)[number]) => {
     mockRouteLoaderOptions.push(options);
@@ -491,8 +489,8 @@ describe("ChatScreen sends", () => {
   });
 
   // Review of #3166: the scroll-to-latest button lets the deferred older window go too, and the
-  // paging reads where the reader is, so a path back that skips preferLatest still counts.
-  it("scroll-to-latest lets the older window go and scrolls; paging hears where the reader is", async () => {
+  // list tells the paging which rows the reader sees, so a path back that skips it still counts.
+  it("scroll-to-latest lets the older window go and scrolls; paging hears what the reader sees", async () => {
     mockMessages = [{ id: "m1" }, { id: "m2" }];
     await render(<HomeScreen />);
     const list = attachList(400);
@@ -500,7 +498,7 @@ describe("ChatScreen sends", () => {
     await act(async () => { chrome.onScrollToLatest(); });
     expect(mockRouteLoader.preferLatest).toHaveBeenCalledTimes(1);
     expect(list.pinnedAt.length).toBeGreaterThan(0);
-    expect(mockRouteLoaderOptions.at(-1)?.atBottomRef).toEqual({ current: true });
+    expect((lastBody() as unknown as { list: { onNewestSeen: unknown } }).list.onNewestSeen).toBe(mockRouteLoader.setNewestSeen);
   });
 });
 

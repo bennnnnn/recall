@@ -358,7 +358,7 @@ export function useChatScroll({ chatId, messagesLength, streamActive, windowHeig
   );
 
   return {
-    listRef, atBottomRef,
+    listRef,
     listBottomPadRef,
     newMessageCountRef,
     showScrollToBottom,

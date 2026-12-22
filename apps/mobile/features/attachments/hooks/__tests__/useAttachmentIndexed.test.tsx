@@ -433,6 +433,24 @@ it("lets go of a file that never asked the server, offline, when its row leaves"
   }
 });
 
+// Review of #3166: the row left while the first poll read the settled file, which had no answer:
+// nothing was asked and nothing is kept, so the file goes rather than waiting for sign-out.
+it("lets go of a file whose row left while the settled file was read and had no answer", async () => {
+  jest.useFakeTimers();
+  mockFileStatus.mockResolvedValue({ indexed: false, created_at: new Date().toISOString() });
+  try {
+    const stop = subscribeAttachmentIndexStatus("left-at-once", tokenFor("owner"), () => {});
+    stop();
+    expect(trackedAttachmentCountForTest()).toBe(1);
+    await act(async () => { await jest.advanceTimersByTimeAsync(GATHERED); });
+    expect(mockFileStatus).not.toHaveBeenCalled();
+    expect(trackedAttachmentCountForTest()).toBe(0);
+  } finally {
+    clearAttachmentTracking();
+    jest.useRealTimers();
+  }
+});
+
 it("stops polling when no row shows the attachment", async () => {
   jest.useFakeTimers();
   mockFileStatus.mockResolvedValue({ indexed: false, created_at: new Date().toISOString() });

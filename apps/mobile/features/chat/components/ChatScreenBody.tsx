@@ -68,6 +68,7 @@ export interface ChatScreenListProps {
   onLoadOlder: () => void;
   /** Whether the "Load earlier" row is on screen: a held page is read by itself only then. */
   onOlderSeen: (seen: boolean) => void;
+  onNewestSeen: (id: string | null) => void;
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** A momentum's end: its event measures the whole content (`useReaderDrag`). */
   onScrollEnd: (event?: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -212,7 +213,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
             routeChatId={list.routeChatId}
             emptyHeight={layout.emptyHeight}
             renderItem={list.renderItem}
-            onLoadOlder={list.onLoadOlder} onOlderSeen={list.onOlderSeen}
+            onLoadOlder={list.onLoadOlder} onOlderSeen={list.onOlderSeen} onNewestSeen={list.onNewestSeen}
             onScroll={list.onScroll}
             onScrollEnd={list.onScrollEnd}
             scroll={list.scroll}

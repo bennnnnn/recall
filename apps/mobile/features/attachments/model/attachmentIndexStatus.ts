@@ -170,6 +170,8 @@ async function poll(poller: Poller): Promise<void> {
     const done = await publishKept(poller).catch(() => false);
     if (done || !waiting(poller)) {
       poller.inFlight = false;
+      // Its row left while the settled file was read: nothing was asked, nothing is kept.
+      forgetIfUnshown(poller);
       return;
     }
   }

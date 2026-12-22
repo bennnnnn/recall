@@ -54,6 +54,8 @@ type Props = {
    * (`useRichBlockPlace`): a page held for unsaved rows is read by itself only then.
    */
   onOlderSeen?: (seen: boolean) => void;
+  /** The newest row on screen as the reader scrolls: the thread's window never drops it. */
+  onNewestSeen?: (id: string | null) => void;
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** A momentum's end: its event measures the whole content (`useReaderDrag`). */
   onScrollEnd: (event?: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -83,11 +85,20 @@ const LIST_WINDOW = { drawDistance: 280, maxItemsInRecyclePool: CHAT_RECYCLE_POO
 /** FlashList never scrolls to the bottom on its own: useChatScroll is the one writer. */
 const NO_AUTOSCROLL = -1;
 
+type ViewedRow = { item: Message; index: number | null };
+
+/** The newest of the rows on screen (the thread runs oldest first), or null with none. */
+function newestViewed(rows: ViewedRow[]): string | null {
+  let newest: ViewedRow | null = null;
+  for (const row of rows) if (newest === null || (row.index ?? -1) > (newest.index ?? -1)) newest = row;
+  return newest?.item.id ?? null;
+}
+
 /** What the rows can see of the list: the picture in progress, and where each rich block is. */
 function useListVisibility(
   covered: boolean,
-  { onScroll, scroll, headerInset, listBottomPad, seenBottomPad = listBottomPad }:
-    Pick<Props, "onScroll" | "scroll" | "headerInset" | "listBottomPad" | "seenBottomPad">,
+  { onScroll, onNewestSeen, scroll, headerInset, listBottomPad, seenBottomPad = listBottomPad }:
+    Pick<Props, "onScroll" | "onNewestSeen" | "scroll" | "headerInset" | "listBottomPad" | "seenBottomPad">,
 ) {
   const [picture] = useState(() => createValueStore(false));
   const [hidden] = useState(() => createValueStore(false));
@@ -99,10 +110,11 @@ function useListVisibility(
   const obscured = useFullScreenOpen();
   const rich = useRichViewport(handlers, covered || obscured, inset);
   const { moved } = rich;
-  const visibility = useCallback(({ viewableItems }: { viewableItems: { item: Message }[] }) => {
+  const visibility = useCallback(({ viewableItems }: { viewableItems: ViewedRow[] }) => {
     picture.set(viewableItems.some(({ item }) => isLiveRowId(item.id)));
+    onNewestSeen?.(newestViewed(viewableItems));
     moved();
-  }, [picture, moved]);
+  }, [picture, moved, onNewestSeen]);
   return { visible: covered ? hidden : picture, visibility, viewport: rich.viewport, list: rich.list, areaRef: rich.areaRef };
 }
 
@@ -114,7 +126,7 @@ function ChatMessageListComponent({
   routeChatId,
   emptyHeight,
   renderItem,
-  onLoadOlder, onOlderSeen,
+  onLoadOlder, onOlderSeen, onNewestSeen,
   onScroll,
   onScrollEnd,
   scroll,
@@ -126,7 +138,7 @@ function ChatMessageListComponent({
 }: Props) {
   const { t } = useTranslation();
   useWarmRenderers(messages);
-  const { visible, visibility, viewport, list, areaRef } = useListVisibility(covered || Boolean(scroll?.hidden), { onScroll, scroll, headerInset, listBottomPad, seenBottomPad });
+  const { visible, visibility, viewport, list, areaRef } = useListVisibility(covered || Boolean(scroll?.hidden), { onScroll, onNewestSeen, scroll, headerInset, listBottomPad, seenBottomPad });
   const contentContainerStyle = useListContentStyle(s.listContent, headerInset, listBottomPad);
   // Latched per chat: a value kept from earlier renders, adjusted while rendering.
   const [startLatch, setStartLatch] = useState({ chatKey: "", value: false });

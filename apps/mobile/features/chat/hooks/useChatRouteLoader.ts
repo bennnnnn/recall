@@ -51,8 +51,6 @@ type Options = {
   /** `useChat`'s `followOpenedTurn`: a page read that ends on the user's message, sent moments ago. */
   followOpenedTurn?: (messageId: string) => void;
   listRef: React.RefObject<FlashListRef<Message> | null>;
-  /** Whether the reader is at the newest message (`useChatScroll`), however they got there. */
-  atBottomRef?: React.RefObject<boolean>;
   /** The open chat's title and flags (useChatMetadata): an open sets them, leaving puts them back. */
   metadata: Pick<ChatMetadata, "setChatTitle" | "applyMetadata" | "resetMetadata">;
   title: Pick<ReturnType<typeof useChatTitle>, "awaitTitle" | "handleFirstReply">;
@@ -93,7 +91,7 @@ function useLeaveOpenChat({ routeChatId, chatId, stopGeneration, draft, messages
 
 export function useChatRouteLoader({
   token, routeChatId, routeHighlightMessage, view, router, draft, chatId, setChatId, editThread, messages, streaming,
-  imageGenerating = false, stopGeneration, followOpenedTurn, listRef, atBottomRef, metadata, title, showActionBanner, t,
+  imageGenerating = false, stopGeneration, followOpenedTurn, listRef, metadata, title, showActionBanner, t,
 }: Options) {
   const messagesRef = useLatestRef(messages);
   const { ref: viewRef, advance } = view;
@@ -104,7 +102,7 @@ export function useChatRouteLoader({
   const { sync: pageSync, notePageRead: notePageSynced, notePageUnmerged, clearPageSync } = useChatPageSync();
   const activeChatRef = useLatestRef(chatId);
   const paging = useChatPaging({ token, chatId, chatLoading, messages, editThread, hasMoreOlder, setHasMoreOlder,
-    viewRef, activeChatRef, atBottomRef, showActionBanner, t });
+    viewRef, activeChatRef, showActionBanner, t });
   const { resetPaging, hasMoreNewer } = paging;
   // A chat left mid-reply and opened again: the reply may still be coming (useOpenedTurnFollow).
   const noteOpenedRead = useOpenedTurnFollow({
@@ -177,7 +175,7 @@ export function useChatRouteLoader({
     hasMoreOlder,
     loadingOlder: paging.loadingOlder,
     loadOlderMessages: paging.loadOlderMessages,
-    setOlderSeen: paging.setOlderSeen,
+    setOlderSeen: paging.setOlderSeen, setNewestSeen: paging.setNewestSeen,
     newerPage: paging.newerPage,
     jumpToLatest: paging.jumpToLatest, preferLatest: paging.preferLatest,
     highlightedMessageId,
