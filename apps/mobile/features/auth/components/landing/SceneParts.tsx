@@ -106,7 +106,7 @@ export function SceneText(props: TextProps) {
   return <Text maxFontSizeMultiplier={1} {...props} />;
 }
 
-export function UserBubble({ text }: { text: string }) {
+function UserBubble({ text }: { text: string }) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   return (
