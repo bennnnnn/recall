@@ -188,16 +188,20 @@ def ask(
     if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
         raise SystemExit("OpenRouter returned no review choices")
     choice = reply["choices"][0]
-    text = choice["message"].get("content") or ""
+    message = choice.get("message")
+    text = (message.get("content") if isinstance(message, dict) else None) or ""
     attribution = (
         {"review_model": reply.get("model") or model} if model == NEMOTRON else {}
     )
     if not text.strip() or choice.get("finish_reason") == "length":
-        # Out of output before the answer: say so, never "0 findings".
+        # Out of output before the answer: say so, never "0 findings". The partial text is
+        # kept for whoever reads the incomplete report.
         return {
             **attribution,
             listed: [],
-            "unparsed": f"(no answer: finish_reason {choice.get('finish_reason')})",
+            "unparsed": (
+                f"(no answer: finish_reason {choice.get('finish_reason')})\n{text[:20000]}"
+            ).rstrip(),
             "usage": reply.get("usage", {}),
         }
     start, end = text.find("{"), text.rfind("}")

@@ -147,15 +147,19 @@ class ReviewTests(unittest.TestCase):
         urlopen.reset_mock()
         fallback = {
             "model": review.NEMOTRON_FALLBACK,
-            "choices": [{"finish_reason": "length", "message": {"content": "part"}}],
+            "choices": [{"finish_reason": "length", "message": {"content": "partial finding"}}],
         }
-        urlopen.side_effect = [
-            http.client.IncompleteRead(b"part"),
-            io.BytesIO(json.dumps(fallback).encode()),
-        ]
+
+        class CutOff(io.BytesIO):
+            """Opens fine; the body stops short when read, as a dropped upstream does."""
+
+            def read(self, *args):
+                raise http.client.IncompleteRead(b"part")
+
+        urlopen.side_effect = [CutOff(), io.BytesIO(json.dumps(fallback).encode())]
         result = review.ask(review.NEMOTRON, "diff")
         self.assertEqual(urlopen.call_count, 2)
-        self.assertIn("unparsed", result)
+        self.assertIn("partial finding", result["unparsed"])
         self.assertEqual(result["review_model"], review.NEMOTRON_FALLBACK)
         self.assertEqual(
             json.loads(urlopen.call_args.args[0].data)["model"],
