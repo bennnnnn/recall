@@ -16,7 +16,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sympy import Rational
+from sympy import Add, Rational
 
 from app.modules.math.figure.drawing import angle_label
 from app.modules.math.figure.request import ANGLE_WHATS, FigureRequest, Measure
@@ -77,7 +77,7 @@ def sized_angles(request: FigureRequest, whole: float) -> list[Sized] | None:
     if len(letters) != 1:
         return None
     letter = letters.pop()
-    total = sum(exprs) + sum(Rational(str(m.value)) for m in stated)
+    total = Add(*exprs, *(Rational(str(m.value)) for m in stated))
     slope = total.diff(letter)
     if not slope.is_number or slope == 0 or total.diff(letter, 2) != 0:
         return None
