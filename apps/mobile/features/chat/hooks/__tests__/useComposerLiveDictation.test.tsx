@@ -469,6 +469,23 @@ describe("the take's timers", () => {
     expect(reportRecoverableError).not.toHaveBeenCalledWith(null, "chat.voice_words_missing");
   });
 
+  // The stop is answered, but a stretch's words never came: the take is not whole, so "Meet me
+  // at" is never sent as if it were (review of #3193).
+  it("sends nothing when the stop is answered but a stretch's words failed, saying some may be missing", async () => {
+    await startTake();
+    await connected();
+    await completed("i1", "Meet me at");
+    await act(async () => { void current.sendVoiceTake(); });
+    await advance(200);
+    await emit({ type: "input_audio_buffer.committed", item_id: "i2", previous_item_id: "i1" });
+    await emit({ type: "conversation.item.input_audio_transcription.failed", item_id: "i2", error: { message: "x" } });
+    await advance(2_600);
+    expect(current.voiceTranscribing).toBe(false);
+    expect(input).toBe("Meet me at");
+    expect(sendDraft).not.toHaveBeenCalled();
+    expect(reportRecoverableError).toHaveBeenCalledWith(null, "chat.voice_words_missing");
+  });
+
   it("stops the take at its time limit and lands its words", async () => {
     await startTake();
     await connected();

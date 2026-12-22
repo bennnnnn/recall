@@ -176,6 +176,32 @@ describe("useLiveTalk", () => {
     expect(onFirstReply).toHaveBeenCalledWith("chat-1");
   });
 
+  // Chat A's call is closed and a call opened in chat B before chat A's turn is saved: its
+  // first-reply news (the title) goes to chat A, never the chat the newer call is in (review of #3193).
+  it("tells chat A of its first reply when chat A's turn ends during a call in chat B", async () => {
+    mockStart.mockResolvedValue(fakeCall());
+    const screen = await render(<Harness />);
+    await act(async () => {
+      await live.open();
+    });
+    const first = mockStart.mock.calls[0]?.[0] as CallOptions;
+    const saved = (id: string, role: "user" | "assistant"): Message => ({
+      id, role, content: id, model: null, created_at: "2026-12-15T00:00:00Z",
+    });
+    await act(async () => live.close());
+    screenChat = "chat-2";
+    await screen.rerender(<Harness chatId="chat-2" />);
+    await act(async () => {
+      await live.open();
+    });
+    expect(mockStart).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      first.onThread("c-1", { type: "done", user_message: saved("u1", "user"), assistant_message: saved("a1", "assistant") });
+    });
+    expect(onFirstReply).toHaveBeenCalledWith("chat-1");
+    expect(onFirstReply).not.toHaveBeenCalledWith("chat-2");
+  });
+
   it("closes and says why when the server ends the call", async () => {
     mockStart.mockResolvedValue(fakeCall());
     await openCall();
