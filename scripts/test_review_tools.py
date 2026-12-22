@@ -326,6 +326,10 @@ class ReviewTests(unittest.TestCase):
                 review.main()
                 self.assertIn("Reviewed commit `b`", report.read_text())
                 self.assertIn("fallback review", report.read_text())
+                # A level in another case is that level, not an incomplete answer.
+                ask.return_value = {"findings": [{**item, "severity": " High "}]}
+                review.main()
+                self.assertIn("- **high** `a:0`", report.read_text())
                 # A parsed finding with an empty field or an unknown severity is no clean result.
                 for broken in ({"fix": ""}, {"severity": "urgent"}, {"line": None}):
                     ask.return_value = {"findings": [{**item, **broken}]}

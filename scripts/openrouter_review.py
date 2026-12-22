@@ -323,6 +323,10 @@ def main() -> None:
         else paths_material(args.targets)
     )
     found = ask(args.model, material)
+    # A model may write "High" or " medium": the level counts, not its case or spacing.
+    for item in found["findings"]:
+        if isinstance(item.get("severity"), str):
+            item["severity"] = item["severity"].strip().lower()
     incomplete = "unparsed" in found or any(
         not all(
             item.get(field) is not None and str(item[field]).strip()
