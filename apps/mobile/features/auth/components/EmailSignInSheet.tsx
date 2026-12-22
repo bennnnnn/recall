@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, View, type TextInputInstance } from "react-native";
+import { useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "@/contexts/AuthContext";
-import { emailSignInOffered } from "@/features/auth/api";
-import { onReconnect } from "@/lib/network/reconnectRefresh";
+import { startEmailSignIn } from "@/features/auth/api";
 import { AgreeLine } from "@/features/auth/components/AgreeLine";
 import { SIGN_IN_GENERIC_KEY, SignInRefusedError } from "@/features/auth/model/signInRefusal";
 import { Space } from "@/lib/theme/space";
@@ -20,48 +19,19 @@ type Props = {
   onClose: () => void;
 };
 
-/** How long the login screen waits to ask again when the API gave no answer. */
-export const EMAIL_SIGN_IN_RETRY_MS = 30_000;
+/** Something before an @ and a dotted domain after it: the server's own check
+ * (`EmailCodeStartRequest`), so a typo is named here, not refused as a failed sign-in. */
+const EMAIL_SHAPE = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
+/** The emailed code's length (`modules/account/email_code.py`): the sixth digit signs in. */
+const CODE_LENGTH = 6;
 
-/** Whether the server has the store-review sign-in on: asked as the login screen opens, and
- * again after a reconnect or, with no answer, every `EMAIL_SIGN_IN_RETRY_MS`. False until a yes. */
-function useEmailSignInOffered(): boolean {
-  const [offered, setOffered] = useState(false);
-  useEffect(() => {
-    let live = true;
-    let asking = false;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-    const ask = () => {
-      // One ask at a time: a reconnect during a stalled one adds no second ask or timer.
-      if (asking) return;
-      asking = true;
-      clearTimeout(retry);
-      void emailSignInOffered().then((answer) => {
-        asking = false;
-        if (!live) return;
-        if (answer === null) retry = setTimeout(ask, EMAIL_SIGN_IN_RETRY_MS);
-        else setOffered(answer);
-      });
-    };
-    ask();
-    const stopReconnect = onReconnect(ask);
-    return () => {
-      live = false;
-      clearTimeout(retry);
-      stopReconnect();
-    };
-  }, []);
-  return offered;
-}
+type Step = "email" | "code" | "password";
 
-/** The store reviewers' way in on the login screen: a quiet link, not a third button, shown
- * only while the server has the review sign-in on (on for a store review, off after), so no
- * one else sees a form that would refuse them. */
+/** The login screen's way in by email, under the sign-in buttons: for an account made with
+ * Google or Apple on a phone without that sign-in (an Apple account on Android, a new phone). */
 export function EmailSignInLink({ disabled }: { disabled: boolean }) {
   const { t } = useTranslation();
-  const offered = useEmailSignInOffered();
   const [open, setOpen] = useState(false);
-  if (!offered) return null;
   return (
     <>
       <Button
@@ -77,45 +47,84 @@ export function EmailSignInLink({ disabled }: { disabled: boolean }) {
   );
 }
 
-/**
- * Email and password, for the store-review account only (the API's `POST /auth/email`,
- * modules/account/review_login.py): App Review and Play review cannot sign in with a
- * Google or Apple account of ours. The server's refusal shows under the password, as the
- * sign-in buttons word it (`signInRefusal.ts`); a server with the account unset answers
- * 404, read as the generic line. Its Sign in is a sign-in tap like the buttons', so the
- * agreement line they sit over is repeated here, where the keyboard cannot hide it.
- */
-export function EmailSignInSheet({ visible, onClose }: Props) {
+/** Email sign-in's steps: the email, then the code the server emailed or the review password. */
+function useEmailSignIn(onClose: () => void) {
   const { t } = useTranslation();
-  const theme = useTheme();
-  const agree = useMemo(() => agreeStyles(theme), [theme]);
-  const passwordRef = useRef<TextInputInstance>(null);
   const { signInWithEmail } = useAuth();
+  const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [secret, setSecret] = useState("");
+  const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const close = () => {
     if (busy) return;
-    setPassword("");
+    setStep("email");
+    setSecret("");
+    setNote(null);
     setError(null);
     onClose();
   };
 
-  const submit = async () => {
-    if (busy || !email.trim() || !password) return;
+  const refused = (refusal: unknown) =>
+    setError(t(refusal instanceof SignInRefusedError ? refusal.key : SIGN_IN_GENERIC_KEY));
+
+  const sendCode = async (again: boolean) => {
+    const address = email.trim();
+    if (busy) return;
+    if (!EMAIL_SHAPE.test(address)) {
+      setError(t("login.error_email_invalid"));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      // Signed in, the login screen is left for the chat and this sheet goes with it.
-      await signInWithEmail(email.trim(), password);
+      const next = await startEmailSignIn(address);
+      setStep(next);
+      setSecret("");
+      setNote(next === "password" ? null : t(again ? "login.code_resent" : "login.code_sent", { email: address }));
     } catch (refusal) {
-      setError(t(refusal instanceof SignInRefusedError ? refusal.key : SIGN_IN_GENERIC_KEY));
+      refused(refusal);
     } finally {
       setBusy(false);
     }
   };
+
+  const signIn = async (typed: string) => {
+    if (busy || !typed) return;
+    setBusy(true);
+    setError(null);
+    try {
+      // Signed in, the login screen is left for the chat and this sheet goes with it.
+      await signInWithEmail(email.trim(), step === "code" ? { code: typed } : { password: typed });
+    } catch (refusal) {
+      refused(refusal);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = () => void (step === "email" ? sendCode(false) : signIn(secret));
+
+  return { step, email, setEmail, secret, setSecret, note, error, setError, busy, close, sendCode, signIn, submit };
+}
+
+/**
+ * Email, then the code the server emailed to the account at it (`POST /auth/email/start`,
+ * `POST /auth/email/code`). It makes no account: an address with none is told so by email, and
+ * the sheet asks for the code either way, so it never says whether an address has an account.
+ * The store-review address alone is asked its password (modules/account/review_login.py): App
+ * Review and Play review cannot receive our codes. A refusal shows under the field, as the
+ * sign-in buttons word it (`signInRefusal.ts`). Its Sign in is a sign-in tap like the buttons',
+ * so the agreement line they sit over is repeated here, where the keyboard cannot hide it.
+ */
+export function EmailSignInSheet({ visible, onClose }: Props) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const agree = useMemo(() => agreeStyles(theme), [theme]);
+  const flow = useEmailSignIn(onClose);
+  const { step, busy, close, submit } = flow;
 
   return (
     <Sheet
@@ -129,55 +138,100 @@ export function EmailSignInSheet({ visible, onClose }: Props) {
       <SheetFormHeader
         title={t("login.email_title")}
         onCancel={close}
-        onSave={() => void submit()}
+        onSave={submit}
         cancelLabel={t("common.cancel")}
-        saveLabel={t("login.email_submit")}
+        saveLabel={t(step === "email" ? "login.email_next" : "login.email_submit")}
         saving={busy}
       />
       <View style={s.body}>
-        <TextField
-          label={t("login.email_label")}
-          value={email}
-          onChangeText={(text) => {
-            setEmail(text);
-            setError(null);
-          }}
-          autoFocus
-          autoCapitalize="none"
-          autoCorrect={false}
-          spellCheck={false}
-          autoComplete="email"
-          keyboardType="email-address"
-          textContentType="username"
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => passwordRef.current?.focus()}
-          maxLength={254}
-          editable={!busy}
-        />
-        <TextField
-          ref={passwordRef}
-          label={t("login.password_label")}
-          value={password}
-          onChangeText={(text) => {
-            setPassword(text);
-            setError(null);
-          }}
-          secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
-          spellCheck={false}
-          autoComplete="current-password"
-          textContentType="password"
-          returnKeyType="go"
-          onSubmitEditing={() => void submit()}
-          maxLength={1024}
-          editable={!busy}
-          error={error}
-        />
+        <StepField flow={flow} />
+        {step === "code" ? (
+          <Button
+            title={t("login.code_resend")}
+            variant="ghost"
+            size="sm"
+            onPress={() => void flow.sendCode(true)}
+            disabled={busy}
+            style={s.link}
+          />
+        ) : null}
         <AgreeLine style={agree.line} linkStyle={agree.link} />
       </View>
     </Sheet>
+  );
+}
+
+/** The step's one field: the email, the emailed code (signing in at its sixth digit), or the
+ * store-review password. */
+function StepField({ flow }: { flow: ReturnType<typeof useEmailSignIn> }) {
+  const { t } = useTranslation();
+  const { step, email, secret, note, error, busy, submit } = flow;
+  return step === "email" ? (
+    <TextField
+      label={t("login.email_label")}
+      helper={t("login.email_help")}
+      value={email}
+      onChangeText={(text) => {
+        flow.setEmail(text);
+        flow.setError(null);
+      }}
+      autoFocus
+      autoCapitalize="none"
+      autoCorrect={false}
+      spellCheck={false}
+      autoComplete="email"
+      keyboardType="email-address"
+      textContentType="username"
+      returnKeyType="next"
+      onSubmitEditing={submit}
+      maxLength={254}
+      editable={!busy}
+      error={error}
+    />
+  ) : step === "code" ? (
+    <TextField
+      key="code"
+      label={t("login.code_label")}
+      helper={note ?? undefined}
+      value={secret}
+      onChangeText={(text) => {
+        const digits = text.replace(/\D/g, "").slice(0, CODE_LENGTH);
+        flow.setSecret(digits);
+        flow.setError(null);
+        if (digits.length === CODE_LENGTH) void flow.signIn(digits);
+      }}
+      autoFocus
+      keyboardType="number-pad"
+      autoComplete="one-time-code"
+      textContentType="oneTimeCode"
+      returnKeyType="go"
+      onSubmitEditing={submit}
+      maxLength={CODE_LENGTH}
+      editable={!busy}
+      error={error}
+    />
+  ) : (
+    <TextField
+      key="password"
+      label={t("login.password_label")}
+      value={secret}
+      onChangeText={(text) => {
+        flow.setSecret(text);
+        flow.setError(null);
+      }}
+      autoFocus
+      secureTextEntry
+      autoCapitalize="none"
+      autoCorrect={false}
+      spellCheck={false}
+      autoComplete="current-password"
+      textContentType="password"
+      returnKeyType="go"
+      onSubmitEditing={submit}
+      maxLength={1024}
+      editable={!busy}
+      error={error}
+    />
   );
 }
 

@@ -51,7 +51,7 @@ def warn_if_unavailable(settings: Settings) -> None:
     if settings.email_enabled and not can_send(settings):
         logger.warning(
             "EMAIL_ENABLED=true but RESEND_API_KEY is not set (ENVIRONMENT=%s): welcome, "
-            "receipt emails are not sent. "
+            "receipt and sign-in code emails are not sent, so email sign-in answers 503. "
             "Set RESEND_API_KEY, or EMAIL_ENABLED=false to silence this.",
             settings.environment,
         )

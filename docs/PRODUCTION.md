@@ -357,7 +357,7 @@ exact production web origin and only the headers used by presigned uploads.
 | `TRUST_X_FORWARDED_FOR` | yes (set in `fly.toml` `[env]`) | `true` behind Fly. Unset, every per-IP rate limit keys on Fly's proxy address and becomes one global bucket; production boot logs a warning. |
 | `DAILY_GLOBAL_SPEND_USD` | yes | UTC-day provider $ cap (every model call, images, voice, live talk's calls); must be > 0. At the cap new chat turns are refused: see [Load and abuse limits](#load-and-abuse-limits) |
 | R2 vars | yes | See §3 |
-| `RESEND_API_KEY` | if email | Without it nothing is emailed (§8) |
+| `RESEND_API_KEY` | yes | Without it nothing is emailed, and "Continue with email" (the sign-in code) answers that it couldn't send (§8) |
 
 Validate the file you import before `fly secrets import`:
 `./scripts/validate-prod-env.sh apps/api/.env.production`. It reads only that
@@ -751,7 +751,8 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
 - [ ] **App Review notes:** sign in with the store-review account: give its
       email and password in the review notes (App Store Connect: App Review
       Information → Sign-In Information; Play Console: App content → App access),
-      and tell the reviewer to tap "Sign in with email" under the sign-in buttons
+      and tell the reviewer to tap "Continue with email" under the sign-in buttons, type
+      the email, then the password (the review address is asked its password, never sent a code)
       ([Store-review sign-in](#store-review-sign-in-owner)). The line under the
       sign-in buttons says "By continuing, you agree that AI services like OpenAI and
       Anthropic answer your chats, and to the Terms and Privacy Policy", with both
@@ -780,10 +781,10 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
 
 App Review and Play review need an account to sign in with, and the app signs in only with
 Google and Apple. `POST /auth/email` accepts exactly one email and password, the
-store-review account's (`modules/account/review_login.py`); the login screen's quiet "Sign
-in with email" link opens its form. The link shows only while the sign-in is on (the screen
-asks `GET /auth/email`, 204 on, 404 off), so turn it on for each store review and off
-after: no one else sees a form that would refuse them. It is off, and both routes answer 404,
+store-review account's (`modules/account/review_login.py`). The reviewer taps the login
+screen's "Continue with email" and types the address: for this one address the server sends
+no code and the screen asks its password (`POST /auth/email/start` answers `password`). Turn
+it on for each store review and off after. It is off, and `POST /auth/email` answers 404,
 unless both
 `REVIEW_LOGIN_EMAIL` and `REVIEW_LOGIN_PASSWORD_HASH` are set; production refuses to boot
 with only one of them, or with a hash that is not one. The account is an ordinary Free
@@ -1162,7 +1163,14 @@ host needs (`/s/*`, `/s/assets/*`, `/.well-known/apple-app-site-association`,
       `[[restart]]` brings it back) only when its jobs loop or a scheduler dies.
 - [ ] Email (Resend). `EMAIL_ENABLED` defaults to on. Set `RESEND_API_KEY` and
       `EMAIL_FROM` (an address on a domain verified in Resend) for the welcome and
-      receipt emails (reminders are push only). Without a key outside development
+      receipt emails and the sign-in codes (reminders are push only). Sign-in by code
+      (`modules/account/email_code.py`) is how an account gets back in without its
+      Google or Apple sign-in, so launch with email on.
+- [ ] Apple's Private Email Relay: in Apple Developer → Certificates, Identifiers &
+      Profiles → Services → Sign in with Apple for Email Communication, register the
+      sending domain (and `EMAIL_FROM`) and pass its SPF check. Without it Apple drops
+      every email to a Hide My Email address: those accounts get no welcome and no
+      sign-in code. Without a key outside development
       and test nothing is sent: each send reports "not sent" and both processes log
       `EMAIL_ENABLED=true but RESEND_API_KEY is not set` at boot. To launch without
       email, set `EMAIL_ENABLED=false`.

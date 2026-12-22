@@ -29,6 +29,9 @@ from app.models.schemas import (
     AuthSessionOut,
     DevAuthRequest,
     EmailAuthRequest,
+    EmailCodeAuthRequest,
+    EmailCodeStartOut,
+    EmailCodeStartRequest,
     GoogleAuthRequest,
     LogoutRequest,
     RefreshRequest,
@@ -36,10 +39,16 @@ from app.models.schemas import (
     UserOut,
     UserUpdate,
 )
+from app.modules.account import (
+    email_code,
+    refresh_limit,
+    review_login,
+    signin_limit,
+    signin_refusals,
+)
 from app.modules.account import export as export_service
 from app.modules.account import lifecycle as account_lifecycle
 from app.modules.account import profile as profile_service
-from app.modules.account import refresh_limit, review_login, signin_limit, signin_refusals
 from app.modules.account import service as auth_service
 from app.modules.account import settings_proposal as settings_proposal_service
 from app.modules.account import tokens as tokens_service
@@ -138,13 +147,49 @@ async def dev_login(
     return web_session.auth_json_response(request, settings, auth)
 
 
-@router.get("/email", status_code=status.HTTP_204_NO_CONTENT)
-async def email_login_offered(settings: Settings = Depends(get_settings_dep)) -> Response:
-    """204 while the store-review sign-in is on, else 404: the login screen shows its link
-    only then, so no one but a reviewer ever sees a form that would refuse them."""
-    if not review_login.enabled(settings):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/email/start", response_model=EmailCodeStartOut)
+async def email_code_start(
+    body: EmailCodeStartRequest,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings_dep),
+    redis: Redis = Depends(get_redis),
+) -> EmailCodeStartOut:
+    """Email-code sign-in's first step (``email_code.py``): a code to the account at the
+    address, or the no-account email; the same answer either way. The store-review address
+    answers ``password``."""
+    with signin_refusals.refusals():
+        if not await signin_limit.code_send_allowed(
+            redis, request, settings, email_code.normal_address(body.email)
+        ):
+            raise signin_limit.SignInLimitedError()
+        following = await email_code.start(session, redis, settings, body.email, body.locale)
+    return EmailCodeStartOut(next=following)
+
+
+@router.post("/email/code", response_model=AuthResponse)
+async def email_code_login(
+    body: EmailCodeAuthRequest,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings_dep),
+    redis: Redis = Depends(get_redis),
+) -> JSONResponse:
+    with signin_refusals.refusals():
+        if not await signin_limit.address_allowed(redis, request, settings):
+            raise signin_limit.SignInLimitedError()
+        auth = await auth_service.login_with_email_code(
+            session,
+            settings,
+            redis,
+            email=body.email,
+            code=body.code,
+            device_label=body.device_label,
+            platform=body.platform,
+            ai_data_consent=body.ai_data_consent,
+            locale=body.locale,
+        )
+    return web_session.auth_json_response(request, settings, auth)
 
 
 @router.post("/email", response_model=AuthResponse)

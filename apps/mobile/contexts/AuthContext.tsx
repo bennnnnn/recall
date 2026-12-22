@@ -21,6 +21,7 @@ import {
   setUnauthorizedHandler,
   type User,
   type AuthResult,
+  type EmailSecret,
 } from "@/lib/api";
 import { signInWithAppleCredentials } from "@/lib/auth/apple";
 import { signInWithGoogleIdToken } from "@/lib/auth/google";
@@ -60,7 +61,7 @@ type AuthContextValue = {
   signInWithApple: () => Promise<void>;
   signInWithDev: () => Promise<void>;
   /** The store-review account (features/auth/components/EmailSignInSheet.tsx). */
-  signInWithEmail: (email: string, password: string) => Promise<void>;
+  signInWithEmail: (email: string, secret: EmailSecret) => Promise<void>;
   signOut: () => Promise<void>;
   /** Show the account `read` returns (`/auth/me` by default): a call that returns it,
    * such as a subscription sync, passes itself and saves a second request. Resolves to the
@@ -239,7 +240,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     return current() ? loginWithApple(idToken, name, nonce) : null;
   }), [signIn]);
   const signInWithDev = useCallback(() => signIn(() => loginWithDev()), [signIn]);
-  const signInWithEmail = useCallback((email: string, password: string) => signIn(() => loginWithEmail(email, password)), [signIn]);
+  const signInWithEmail = useCallback((email: string, secret: EmailSecret) => signIn(() => loginWithEmail(email, secret)), [signIn]);
   useEffect(() => {
     setUnauthorizedHandler(() => {
       if (ignoreUnauthorizedRef.current) return;

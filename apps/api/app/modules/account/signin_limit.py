@@ -33,6 +33,12 @@ same (``refresh_limit.py``).
   notes, a reviewer signs in a few times, and the limit is what keeps a guessed password
   from being tried faster.
 
+* **Email codes** (``email_code.py``): a code sent to one address once a minute and
+  ``CODE_SENDS_PER_HOUR`` an hour, and ``CODE_SENDS_PER_IP_PER_HOUR`` from one IP, all
+  counted before the address is read: each send is an email, to an address anyone may type.
+  A code is checked under the address's budget (``require_identity``, "email") and the
+  per-IP backstop, and burns after its own wrong tries (``email_code.MAX_TRIES``).
+
 An identity is counted under an HMAC of it (the JWT secret, as quota carry-over does):
 the raw subject never becomes a Redis key or a log line.
 
@@ -59,6 +65,9 @@ PER_IDENTITY_LIMIT = 10
 DEV_PER_IP_LIMIT = 30
 REVIEW_PER_IP_LIMIT = 10
 WINDOW_SECONDS = 60
+CODE_SENDS_PER_HOUR = 5
+CODE_SENDS_PER_IP_PER_HOUR = 30
+_HOUR_SECONDS = 60 * 60
 
 
 class SignInLimitedError(Exception):
@@ -96,8 +105,9 @@ async def review_address_allowed(redis: Redis, request: Request, settings: Setti
     )
 
 
-# "review": the store-review login, keyed by the email typed (``review_login.py``).
-LimitedIdentity = SignInProvider | Literal["review"]
+# "review": the store-review login, keyed by the email typed (``review_login.py``); "email":
+# email-code sign-in, by the address in lower case (``email_code.py``).
+LimitedIdentity = SignInProvider | Literal["review", "email"]
 
 
 def identity_key(settings: Settings, provider: LimitedIdentity, subject: str) -> str:
@@ -122,3 +132,25 @@ async def require_identity(
     )
     if not allowed:
         raise SignInLimitedError()
+
+
+async def code_send_allowed(
+    redis: Redis, request: Request, settings: Settings, address: str
+) -> bool:
+    """Counts an email-code send to ``address`` (lower case) from this IP: False past one a
+    minute or ``CODE_SENDS_PER_HOUR`` an hour for the address, or
+    ``CODE_SENDS_PER_IP_PER_HOUR`` an hour for the IP."""
+    key = identity_key(settings, "email", address)
+    budgets = (
+        (f"{key}:send:minute", 1, WINDOW_SECONDS),
+        (f"{key}:send:hour", CODE_SENDS_PER_HOUR, _HOUR_SECONDS),
+        (
+            f"rate:auth:email_code:ip:{client_ip(request, settings)}",
+            CODE_SENDS_PER_IP_PER_HOUR,
+            _HOUR_SECONDS,
+        ),
+    )
+    for counter, limit, window in budgets:
+        if not await allow_request_unless_down(redis, counter, limit=limit, window_seconds=window):
+            return False
+    return True

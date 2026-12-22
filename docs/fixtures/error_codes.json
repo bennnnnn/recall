@@ -451,5 +451,33 @@
    "code": "email_sign_in_failed",
    "message": "Wrong email or password"
   }
+ },
+ "email_code_wrong": {
+  "status": 401,
+  "detail": {
+   "code": "email_code_wrong",
+   "message": "That code isn't right"
+  }
+ },
+ "email_code_expired": {
+  "status": 401,
+  "detail": {
+   "code": "email_code_expired",
+   "message": "That code has expired"
+  }
+ },
+ "email_code_unsent": {
+  "status": 503,
+  "detail": {
+   "code": "email_code_unsent",
+   "message": "The sign-in email could not be sent"
+  }
+ },
+ "email_code_undeliverable": {
+  "status": 422,
+  "detail": {
+   "code": "email_code_undeliverable",
+   "message": "This email address can't receive mail"
+  }
  }
 }

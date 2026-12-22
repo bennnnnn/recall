@@ -52,6 +52,14 @@ def _digest(email: str) -> bytes:
     return hashlib.sha256(normal_email(email).encode()).digest()
 
 
+def is_review_address(settings: Settings, email: str) -> bool:
+    """``email`` is the review account's, while the review sign-in is on: email-code sign-in
+    sends it no code, and the phone asks its password (``email_code.start``)."""
+    return enabled(settings) and hmac.compare_digest(
+        _digest(email), _digest(settings.review_login_email)
+    )
+
+
 class PasswordCheckBusyError(Exception):
     """The password thread is checking another try: answered 503 ``sign_in_unavailable``."""
 

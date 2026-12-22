@@ -43,7 +43,7 @@ _AUTH = {"Authorization": "Bearer tok"}
 
 def _client(user: Any, settings: Settings | None = None, *, spender: bool = False) -> TestClient:
     async def db() -> Any:
-        yield SimpleNamespace(refresh=AsyncMock(), commit=AsyncMock())
+        yield SimpleNamespace(refresh=AsyncMock(), commit=AsyncMock(), rollback=AsyncMock())
 
     async def signed_in() -> Any:
         # As ``get_current_user`` does: the request's costs are this user's.
@@ -370,6 +370,52 @@ def _email_sign_in() -> Any:
         )
 
 
+def _email_code(
+    path: str, body: dict[str, Any], deliver: Any = None, *, account: bool = False
+) -> Any:
+    """An email-code sign-in step over a fresh fake Redis and an email provider answering
+    ``deliver``; with ``account``, a code is first sent to the account at the address."""
+    from app.gateways.email_gateway import EmailOutcome, EmailResult
+
+    outcome = deliver or EmailOutcome.SENT
+    redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    holder = _user() if account else None
+    if holder is not None:
+        holder.email = body["email"]
+        holder.locale = "en"
+    with (
+        patch("app.core.deps.get_redis_client", return_value=redis),
+        patch("app.core.rest_rate_limit.get_redis_client", return_value=redis),
+        patch("app.repositories.users.get_by_address", AsyncMock(return_value=holder)),
+        patch(
+            "app.gateways.email_gateway.deliver_email",
+            AsyncMock(return_value=EmailResult(outcome)),
+        ),
+    ):
+        client = _client(_user())
+        if holder is not None:
+            client.post("/auth/email/start", json={"email": body["email"]})
+        return client.post(path, json=body)
+
+
+def _email_code_refusals() -> dict[str, dict[str, Any]]:
+    from app.gateways.email_gateway import EmailOutcome
+
+    start = {"email": "nobody@example.com"}
+    return {
+        "email_code_wrong": _refusal(
+            _email_code("/auth/email/code", {**start, "code": "not it"}, account=True)
+        ),
+        "email_code_expired": _refusal(
+            _email_code("/auth/email/code", {**start, "code": "123456"})
+        ),
+        "email_code_unsent": _refusal(_email_code("/auth/email/start", start, EmailOutcome.RETRY)),
+        "email_code_undeliverable": _refusal(
+            _email_code("/auth/email/start", start, EmailOutcome.REJECTED)
+        ),
+    }
+
+
 def _sign_in_bodies() -> dict[str, dict[str, Any]]:
     """Every refusal of /auth/google, /auth/apple, /auth/dev and /auth/email the login
     screen words."""
@@ -397,6 +443,7 @@ def _sign_in_bodies() -> dict[str, dict[str, Any]]:
         "apple_email_missing": _refusal(_sign_in("apple", apple={**_APPLE_PAYLOAD, "email": None})),
         "dev_auth_disabled": _refusal(_sign_in("dev", settings=Settings(dev_auth_enabled=False))),
         "email_sign_in_failed": _refusal(_email_sign_in()),
+        **_email_code_refusals(),
     }
 
 
