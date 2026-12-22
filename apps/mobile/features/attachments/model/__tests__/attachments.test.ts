@@ -258,6 +258,29 @@ describe("a file's upload to storage", () => {
     expect(mockUpload).not.toHaveBeenCalled();
   });
 
+  // Cancel while the presign is out, then Send again: the server may yet commit the first presign,
+  // so the resend waits for that presign to answer and its refund to land.
+  it("holds a resend for a presign cancelled while it was out, until its refund lands", async () => {
+    const controller = new AbortController();
+    let presigned: (value: { attachment_id: string; upload_url: string; api_upload: boolean; headers: Record<string, string> }) => void = () => {};
+    jest.mocked(api.presignAttachment).mockReturnValueOnce(new Promise((resolve) => { presigned = resolve; }));
+    let refunded: () => void = () => undefined;
+    jest.mocked(api.cancelAttachment).mockReturnValueOnce(new Promise<void>((resolve) => { refunded = resolve; }));
+    const first = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
+    controller.abort();
+    await expect(first).rejects.toBeInstanceOf(UploadCancelledError);
+    jest.mocked(api.presignAttachment).mockClear();
+    const again = uploadChatAttachment("token", pending, "chat");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.presignAttachment).not.toHaveBeenCalled();
+    presigned({ attachment_id: "late", upload_url: "/ignored", api_upload: true, headers: {} });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.cancelAttachment).toHaveBeenCalledWith("token", "late");
+    expect(api.presignAttachment).not.toHaveBeenCalled();
+    refunded();
+    await expect(again).resolves.toBe("a1");
+  });
+
   it("still stops on Cancel once the file is up, while its confirm is on its way", async () => {
     const controller = new AbortController();
     let confirmed: () => void = () => undefined;

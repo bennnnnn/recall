@@ -133,6 +133,7 @@ function useRestoredDelivery(
   const session = useAccountSession();
   const { account, getToken } = session;
   const [status, setStatus] = useState<{ owner: string; chat: string; key: string } | null>(null);
+  const claims = useRef(new Set<string>());
   useEffect(() => {
     const items = restored?.filter((item) => item.key === chatId);
     if (!account || !chatId || !items?.length) {
@@ -144,6 +145,8 @@ function useRestoredDelivery(
     const current = () => !signal.aborted && isCurrentView();
     const end = prioritizeRecovery(12_000);
     const working = new Set<string>();
+    // A claim seen for an ID holds across this effect's reruns (another send acknowledged).
+    const claimed = claims.current;
     const show = () => {
       if (current()) setStatus({ owner: account, chat: chatId,
         key: working.size ? "chat.delivery_processing" : "chat.delivery_checking" });
@@ -154,9 +157,9 @@ function useRestoredDelivery(
     };
     const recover = async (item: Outgoing) => {
       const { id, text } = item;
-      // Found unsent before in this session (a Retry releases the id from `restored`, so this is
-      // still that send): surely unsent, Retry again at once; uncertain, one read, since the reply
-      // may have saved since and a second send would duplicate it.
+      // Found unsent before in this session, and not sent again since (a Retry forgets the
+      // verdict, useChatTurnActions): surely unsent, Retry again at once; uncertain, one read,
+      // since the reply may have saved since and a second send would duplicate it.
       const settled = settledRestore(session, id);
       if (settled === false) return restore(id, text, false);
       for (let poll = 0; current(); poll++) {
@@ -189,9 +192,11 @@ function useRestoredDelivery(
             return;
           }
           // A claim the server released with nothing saved is a refused turn: confirmed unsent.
-          if (refusedAfterClaim(working.has(id), delivery, id)) return restore(id, text, false);
-          if (delivery.state === "processing") working.add(id);
-          else working.delete(id);
+          if (refusedAfterClaim(claimed.has(id), delivery, id)) return restore(id, text, false);
+          if (delivery.state === "processing") {
+            working.add(id);
+            claimed.add(id);
+          } else working.delete(id);
           show();
         } catch (error) {
           if (!current()) return;

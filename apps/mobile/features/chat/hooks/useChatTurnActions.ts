@@ -1,4 +1,6 @@
 import { useCallback, type RefObject } from "react";
+import { useAccountSession } from "@/contexts/accountSession";
+import { forgetSettledRestore } from "@/features/chat/model/turnStatusRead";
 import { randomUUID } from "expo-crypto";
 
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
@@ -28,6 +30,7 @@ type Options = {
  */
 export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, messagesRef, transport, onUnreachable }: Options) {
   const remember = useComposerDraftApiOptional()?.remember;
+  const session = useAccountSession();
   const { connect, sendViaSse, regenerateViaSse, currentSocket } = transport;
 
   const ensureConnected = useTurnConnection(chatId, connect, onUnreachable);
@@ -56,17 +59,15 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
       return pending?.takenBack !== "stop";
     }
     if (options?.offlineId) {
-      // Save the adopted chat and this exact ID before the first network write.
+      // Sent again, so a restore's "wasn't sent" on this ID no longer holds; the adopted chat
+      // and this exact ID are saved before the first network write.
+      forgetSettledRestore(session, clientMessageId);
       await remember?.({ id: clientMessageId, key: chatId, text: content, dispatched: true });
       if (!isCurrentView() || turn.current.attempt !== attempt) return pending?.takenBack !== "stop";
     }
     step({ type: "send_dispatched", retrying });
     const sseOptions = {
-      attachmentIds: options?.attachmentIds,
-      model: options?.model,
-      clientGeo: options?.clientGeo,
-      ttftTurnId,
-      clientMessageId,
+      attachmentIds: options?.attachmentIds, model: options?.model, clientGeo: options?.clientGeo, ttftTurnId, clientMessageId,
     };
     const socket = currentSocket();
     if (!socket?.isOpen() || socket.shouldUseSse()) {
@@ -85,7 +86,7 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
       ...clientGeoWsFields(options?.clientGeo),
     });
     return true;
-  }, [token, chatId, isCurrentView, turn, step, ensureConnected, sendViaSse, currentSocket, remember]);
+  }, [token, chatId, isCurrentView, turn, step, ensureConnected, sendViaSse, currentSocket, remember, session]);
 
   const sendMessage = useCallback(
     (content: string, options?: SendMessageOptions) => dispatchSend(content, options),

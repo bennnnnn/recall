@@ -278,3 +278,23 @@ it("offers Retry on the first render back in a chat whose cooldown ended while a
   expect(seen.every((notice) => notice.deliveryFoot === null && notice.rejectedSend === refused)).toBe(true);
   expect(seen.length).toBeGreaterThan(0);
 });
+
+// Another restored send acknowledged gives `restored` a new identity and reruns the checks: a
+// claim seen before still makes the next "unknown" a refusal, Retry at once and sure.
+it("keeps a claim seen across a rerun of the restore checks", async () => {
+  const original = mockDrafts.restored;
+  mockDrafts.restored = [{ key: "chat", id: "second", text: "B", dispatched: true }];
+  try {
+    mockRead.mockResolvedValueOnce({ state: "processing", messages: [] }).mockResolvedValue({ state: "unknown", messages: [] });
+    const hook = await renderHook(() => useTurnRecovery(options));
+    await act(async () => { await jest.advanceTimersByTimeAsync(0); });
+    expect(mockRead).toHaveBeenCalledTimes(1);
+    mockDrafts.restored = [...mockDrafts.restored];
+    await hook.rerender({});
+    await act(async () => { await jest.advanceTimersByTimeAsync(1_000); });
+    expect(mockRead).toHaveBeenCalledTimes(2);
+    expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "second", text: "B" });
+  } finally {
+    mockDrafts.restored = original;
+  }
+});

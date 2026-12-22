@@ -23,6 +23,7 @@ import { writeCachedChatMessages } from "@/features/chat/model/messageCache";
 import { mergeLocalAttachmentUris } from "@/features/chat/model/messageMerge";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import { forgetChatIfGone } from "@/features/chat/model/chatGone";
+import { noteChatPageRead } from "@/features/chat/model/pageReads";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 
 type Options = {
@@ -88,11 +89,14 @@ type LatestDeps = Pick<Options, "editThread" | "setHasMoreOlder" | "showActionBa
 /** Read the newest page into the thread (a window going back to the end of it). */
 async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<void> {
   try {
+    const sentAt = Date.now();
     const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE });
     if (!read.isCurrent()) return;
     deps.editThread((prev) => mergeLocalAttachmentUris(prev, page.messages), "latest_page");
     deps.setHasMoreOlder(page.has_more);
     deps.setHasMoreNewer(false);
+    // The newest page: a reconnect read held back meanwhile has nothing left to bring.
+    noteChatPageRead(read.chatId, sentAt);
     void writeCachedChatMessages(read.chatId, page.messages, page.has_more);
   } catch (error) {
     pageReadFailed(error, read, deps, read.chatId, "chat.load_failed");
@@ -189,6 +193,7 @@ export function useChatPaging({
     let stale = false;
     try {
       const cursor = older ? { before: anchor.id } : { after: anchor.id };
+      const sentAt = Date.now();
       const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE, ...cursor });
       const rows = latest.current;
       if (!read.isCurrent() || !sameEdges(messages, rows)) return;
@@ -200,6 +205,8 @@ export function useChatPaging({
       if (older) setHasMoreOlder(page.has_more);
       else setHasMoreNewer(page.has_more_after === true);
       if (window !== joined) (older ? setHasMoreNewer : setHasMoreOlder)(true);
+      // A newer page that reached the end is the newest page, as a jump to it is.
+      if (!older && page.has_more_after !== true) noteChatPageRead(read.chatId, sentAt);
     } catch (error) {
       stale = sameEdges(messages, latest.current) && anchorGone(error, read, { showActionBanner, t }, read.chatId,
         older ? "chat.load_older_failed" : "chat.load_newer_failed");

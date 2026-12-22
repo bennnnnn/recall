@@ -160,7 +160,12 @@ export function useChatRouteLoader({
     chatId, routeChatId, messages, busy: streaming, hasMoreOlder, hasMoreNewer, sync: pageSync,
     resync: silentRefetchChat,
   });
-  useChatPageReconnect({ chatId, busy: () => hasMoreNewer || chatLoadingRef.current || turnBusy(), refetch: silentRefetchChat });
+  // The route already names another chat (a drawer tap): the one still shown is being left, and
+  // its held read goes with it rather than reading a page nobody will see.
+  const leaving = routeChatId != null && routeChatId !== chatId;
+  useChatPageReconnect({
+    chatId, busy: () => leaving || hasMoreNewer || chatLoadingRef.current || turnBusy(), refetch: silentRefetchChat,
+  });
   useChatPendingPhotoRead({ chatId, messages, busy: chatLoading || streaming || imageGenerating, refetch: silentRefetchChat });
 
   const { highlightedMessageId } = useChatHighlightScroll({

@@ -6,7 +6,7 @@ import { act, render } from "@testing-library/react-native";
 import { retryDelayMs, useNetworkStatus } from "@/lib/network/useNetworkStatus";
 import { reportConnectionAnswered, reportConnectionFailure } from "@/lib/api/connectionFailures";
 import { resolveConnectivity } from "@/lib/network/probe";
-import { prioritizeRecovery } from "@/lib/network/recovery";
+import { prioritizeRecovery, recoveryPaused, waitForRecovery } from "@/lib/network/recovery";
 import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 
 jest.mock("@react-native-community/netinfo", () => ({
@@ -447,6 +447,33 @@ describe("useNetworkStatus reconnect signal", () => {
     jest.restoreAllMocks();
     addListener.mockImplementation(defaultAddListener);
     netInfoAdd.mockImplementation(() => () => {});
+  });
+
+  // Turn lookups wait with waitForRecovery: paused while nothing could answer them (no internet,
+  // the app away), and woken the moment the API answers again, not at the end of their wait.
+  it("pauses recovery waits offline or in the background, and wakes them as the API comes back", async () => {
+    probe.mockResolvedValue("no_internet");
+    await render(<Probe />);
+    await act(async () => { await flush(); });
+    expect(status).toBe("no_internet");
+    expect(recoveryPaused.get()).toBe(true);
+    probe.mockResolvedValue("api_unreachable");
+    await elapse(5_000);
+    expect(status).toBe("api_unreachable");
+    expect(recoveryPaused.get()).toBe(false);
+    await setAppState("background");
+    expect(recoveryPaused.get()).toBe(true);
+    await setAppState("active");
+    expect(recoveryPaused.get()).toBe(false);
+    const controller = new AbortController();
+    let woke = false;
+    void waitForRecovery(600_000, controller.signal).then(() => { woke = true; });
+    probe.mockResolvedValue("online");
+    await elapse(10_000);
+    expect(status).toBe("online");
+    await elapse(500); // The wake is a 0 ms timer, ages before the waiter's own 600 s.
+    expect(woke).toBe(true);
+    controller.abort();
   });
 
   it("reports the API back once, when the check passes after failing", async () => {

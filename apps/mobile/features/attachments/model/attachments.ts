@@ -318,9 +318,17 @@ async function refundUpload(token: string, id: string, generation: number): Prom
   }
 }
 
-function startRefund(token: string, id: string, generation: number): void {
-  const refund = { generation, done: refundUpload(token, id, generation).finally(() => refunds.delete(refund)) };
+/**
+ * Keep `work` (a refund, or a presign then its refund) as under way until it settles. A presign
+ * that failed committed nothing to refund: settled is all a resend waits for.
+ */
+function trackRefund(generation: number, work: Promise<unknown>): void {
+  const refund = { generation, done: Promise.allSettled([work]).then(() => { refunds.delete(refund); }) };
   refunds.add(refund);
+}
+
+function startRefund(token: string, id: string, generation: number): void {
+  trackRefund(generation, refundUpload(token, id, generation));
 }
 
 /** A resend waits at most this for refunds: one stuck no longer than that holds no send. */
@@ -373,11 +381,13 @@ async function upload(token: string, pending: PendingAttachment, purpose: Upload
     filename: pending.fileName,
     // Only the composer's own paste is sent as one; a picked file is a document whatever its name.
     purpose: isPastedText(pending) ? "paste" : purpose,
-  }).then((result) => {
-    if (signal?.aborted) startRefund(token, result.attachment_id, generation);
-    return result;
   });
   const presign = await cancellable(request).catch((error: unknown) => {
+    // Cancelled while the presign was out: a presign the server commits names an upload to
+    // refund, and that refund is under way from now on, so a resend waits for it too.
+    if (signal?.aborted) {
+      trackRefund(generation, request.then((result) => refundUpload(token, result.attachment_id, generation)));
+    }
     requireCurrent();
     throw presignFailure(error);
   });

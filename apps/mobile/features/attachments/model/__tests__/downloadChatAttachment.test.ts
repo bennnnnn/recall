@@ -275,6 +275,9 @@ describe("ensureLocalAttachmentFile", () => {
     invalidateCachedAttachmentFile(uri);
     controller.abort();
     await expect(viewer).rejects.toMatchObject({ name: "AbortError" });
+    // It left: it never joins (or starts) the replacement download a Retry would.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(downloadAttachmentFile).toHaveBeenCalledTimes(1);
   });
 });
 
