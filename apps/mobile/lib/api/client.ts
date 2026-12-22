@@ -540,7 +540,10 @@ export async function requestRaw(
   const onExternalAbort = () => controller.abort();
   externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
   let streamingBodyReturned = false;
-  let asking = false;
+  /** The expired token this read asks the server about, when it is the one asking. */
+  let asking: string | null = null;
+  /** The server answered (below 500): its answer, not this call, settles the session. */
+  let answered = false;
   try {
     requireNotAborted(externalSignal);
     let effectiveToken = token;
@@ -560,7 +563,7 @@ export async function requestRaw(
       else if (isRead(init)) {
         const next = afterRefusal(effectiveToken, generation);
         if (next === "hold") return new Response(null, { status: 401 });
-        asking = next === "ask";
+        if (next === "ask") asking = effectiveToken;
       }
     }
 
@@ -569,6 +572,7 @@ export async function requestRaw(
     const response = await fetchApi(path, { ...init, signal: controller.signal, headers }, generation);
     requireSession(generation);
     requireNotAborted(controller.signal);
+    answered = response.status < 500;
     if (response.status === 401 && effectiveToken) {
       const replaced = allowRefresh ? replacedToken(effectiveToken, generation) : null;
       // Returned unawaited: an asking read's `finally` lets go of the question before the newer
@@ -590,12 +594,26 @@ export async function requestRaw(
     // after headers; the once-listener is released on abort or with that signal.
     if (!streamingBodyReturned) externalSignal?.removeEventListener("abort", onExternalAbort);
     clearTimeout(timeout);
-    if (asking && askingWhy === generation) askingWhy = null;
+    if (asking && askingWhy === generation) {
+      askingWhy = null;
+      if (!answered) unanswered(asking, generation, externalSignal?.aborted === true);
+    }
   }
 }
 
 /** The session whose refused refresh one read is asking the server about. */
 let askingWhy: number | null = null;
+
+/**
+ * The read asking why the refresh was refused ended with no answer, while the reads it held had
+ * already failed (review of #3197). Its caller let go of it (a screen left): another read asks.
+ * No answer, its deadline or a 5xx: the refusal already settled it, and the session ends with no
+ * reason (its drafts kept).
+ */
+function unanswered(token: string, generation: number, callerLeft: boolean): void {
+  if (callerLeft) askWhyRefused(token, generation);
+  else notifyUnauthorized(generation);
+}
 
 /**
  * A read after the server refused the refresh. With `token` expired no read can succeed, and
@@ -670,7 +688,9 @@ export async function authorizeNativeTransfer(
       requireSession(generation);
       if (refreshed) return authorizeNativeTransfer(refreshed, send, false);
     }
-    notifyUnauthorized(generation);
+    // Its 401 may say why (an account deleted on another phone), and a transfer cannot read it:
+    // a read asks in its place (review of #3197).
+    if (askingWhy !== generation) askWhyRefused(effectiveToken, generation);
   }
   return status;
 }

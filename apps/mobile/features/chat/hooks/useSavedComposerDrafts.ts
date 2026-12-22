@@ -125,7 +125,8 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     const state = file.current;
     if (state.timer) clearTimeout(state.timer);
     state.timer = null;
-    // A sign-out since: the drafts were that account's, and its file is gone.
+    // The session ended since: its file was let go (deleted on a chosen sign-out, kept for the
+    // account's return when the server ended it), and is not written from here.
     if (!state.owner || !state.loaded || state.account !== accountRef.current) return;
     if (!state.dirty) return state.pending;
     state.dirty = false;

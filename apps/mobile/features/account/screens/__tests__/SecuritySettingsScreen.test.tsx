@@ -128,6 +128,8 @@ it("keeps security load errors distinct and retryable", async () => {
   const ui = await render(<SecuritySettingsScreen />);
 
   expect(ui.getByText("common.load_failed")).toBeTruthy();
+  // With no devices shown, the failure is the page's, not the line over rows (review of #3197).
+  expect(ui.queryByText("settings.list_refresh_failed")).toBeNull();
   expect(ui.queryByTestId("settings-loading-skeleton")).toBeNull();
   await fireEvent.press(ui.getByText("common.retry"));
   expect(mockListSessions).toHaveBeenCalledTimes(2);

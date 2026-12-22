@@ -20,7 +20,7 @@ export function isPadMathDraft(text: string): boolean {
   return padMathTexts.has(text);
 }
 
-/** Sign-out, with the saved drafts. */
+/** A session's end: the marks of its drafts go (any kept file was saved with them first). */
 export function forgetPadMathDrafts(): void {
   padMathTexts.clear();
 }

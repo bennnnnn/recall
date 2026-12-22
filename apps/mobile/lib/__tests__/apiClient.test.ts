@@ -670,9 +670,13 @@ describe("authorizeNativeTransfer", () => {
     const onUnauthorized = jest.fn();
     setUnauthorizedHandler(onUnauthorized);
     const send = jest.fn(async () => 401);
+    // A transfer cannot read why it was refused: one read of the account asks, and its 401 ends it.
+    mockFetch.mockResolvedValueOnce(new Response(null, { status: 401 }));
     await expect(authorizeNativeTransfer("stale-token", send)).resolves.toBe(401);
-    expect(send).toHaveBeenCalledTimes(1);
+    for (let turn = 0; turn < 20 && onUnauthorized.mock.calls.length === 0; turn += 1) await Promise.resolve();
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(String(mockFetch.mock.calls.at(-1)?.[0])).toMatch(/\/auth\/me$/);
   });
 
   it("sends no credentials without a token, only the call's id", async () => {

@@ -43,6 +43,8 @@ type Server = {
   revoked: boolean;
   /** The body of a request's 401 (the server's reason). */
   refusal?: string;
+  /** A status every request (not a refresh) is answered with, in place of the token check. */
+  status?: number;
   /** The reasons the session ended with, one per end. */
   reasons: (string | undefined)[];
 };
@@ -66,6 +68,7 @@ function serve(latency: (n: number) => number): Server {
     }
     const token = (init?.headers as Record<string, string>).Authorization?.slice("Bearer ".length) ?? "";
     await wait(latency(n++));
+    if (server.status) return new Response("", { status: server.status });
     return new Response(server.valid.has(token) ? "{}" : server.refusal ?? "", { status: server.valid.has(token) ? 200 : 401 });
   }) as typeof fetch;
   return server;
@@ -267,6 +270,53 @@ it("ends the session when the asking read retries with a token an earlier refres
   await jest.advanceTimersByTimeAsync(1_000);
   await done;
   expect(server.reasons).toEqual(["account_deleted"]);
+});
+
+// The asking read's screen was left while held reads had already failed: another read asks, so
+// the session still ends, with the server's reason (review of #3197).
+it("asks again when the asking read's caller lets go of it", async () => {
+  const server = serve(() => 200);
+  server.revoked = true;
+  server.refusal = '{"detail":{"code":"account_deleted","message":"gone"}}';
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  const leave = new AbortController();
+  const asking = request("/r0", expired, { signal: leave.signal }).catch((error: unknown) => error);
+  const held = request("/r1", expired).catch((error: unknown) => error);
+  await jest.advanceTimersByTimeAsync(150);
+  leave.abort();
+  await jest.advanceTimersByTimeAsync(1_000);
+  await Promise.all([asking, held]);
+  const sent = (globalThis.fetch as jest.Mock).mock.calls.map(([url]) => String(url).replace("http://test.local", ""));
+  expect(sent).toEqual(["/auth/refresh", "/r0", "/auth/me"]);
+  expect(server.reasons).toEqual(["account_deleted"]);
+});
+
+// The server failed the asking read: the refused refresh already settled it, and the session
+// ends once, keeping drafts (no reason).
+it("ends the session with no reason when the asking read gets no answer", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  server.status = 503;
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  const results = Array.from({ length: 3 }, (_, n) => request(`/r${n}`, expired).catch((error: unknown) => error));
+  await jest.advanceTimersByTimeAsync(1_000);
+  await Promise.all(results);
+  expect(server.signedOut).toBe(1);
+  expect(server.reasons).toStrictEqual([undefined]);
+});
+
+// The account was deleted on another phone while this one's token is still good by the clock:
+// a download is the first to be refused, and cannot read why. A read asks (review of #3197).
+it("asks why through a read when a transfer is refused and its refresh too", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  server.refusal = '{"detail":{"code":"account_deleted","message":"gone"}}';
+  const good = jwt(Date.now() / 1000 + 600, 0);
+  const status = authorizeNativeTransfer(good, jest.fn(async () => 401));
+  await jest.advanceTimersByTimeAsync(1_000);
+  await expect(status).resolves.toBe(401);
+  expect(server.reasons).toEqual(["account_deleted"]);
+  expect(server.signedOut).toBe(1);
 });
 
 it("sends no native transfer waiting on a refused refresh once its token has expired", async () => {
