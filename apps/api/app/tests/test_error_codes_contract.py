@@ -413,7 +413,14 @@ def _email_code_refusals() -> dict[str, dict[str, Any]]:
         "email_code_undeliverable": _refusal(
             _email_code("/auth/email/start", start, EmailOutcome.REJECTED)
         ),
+        "email_code_limited": _refusal(_email_code_past_the_hour(start)),
     }
+
+
+def _email_code_past_the_hour(start: dict[str, Any]) -> Any:
+    """A start from an IP past its starts for the hour."""
+    with patch("app.modules.account.signin_limit.CODE_SENDS_PER_IP_PER_HOUR", 0):
+        return _email_code("/auth/email/start", start)
 
 
 def _sign_in_bodies() -> dict[str, dict[str, Any]]:

@@ -39,9 +39,11 @@ same (``refresh_limit.py``).
   send is an email, to an address anyone may type. Every code goes to the address's own
   inbox, so a start past the address's minute or hour sends nothing and points at the code
   already there (``code_send_allowed`` answers ``recent`` or ``busy``; the route asks
-  whether a code is still live). Past the hour with no live code, a code is sent: whoever
-  starts for an address cannot keep its owner from one, and the hour still bounds the mail
-  to one live code at a time. A start refused gives back the address's minute, and one whose
+  whether a code is still live). Within the minute with none live (just used, or ended by
+  wrong tries), the start waits out the minute. Past the hour with no live code, a code is
+  sent: whoever starts for an address cannot keep its owner from one, and the hour still
+  bounds the mail to one live code at a time. Each refusal says when its window ends
+  (``Retry-After``). A start refused gives back the address's minute, and one whose
   email failed the address's minute and hour; the IP's count stays spent, so one IP cannot
   keep asking a failing provider. ``NO_ACCOUNT_EMAILS_PER_HOUR`` caps the "no account uses
   this address" emails over all addresses (``email_code.py`` makes a start past it look like
@@ -67,7 +69,7 @@ import hashlib
 import hmac
 import ipaddress
 import logging
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from fastapi import Request
 from redis.asyncio import Redis
@@ -161,39 +163,56 @@ async def require_identity(
 CodeSend = Literal["send", "recent", "busy", "refused"]
 
 
+class CodeSendAnswer(NamedTuple):
+    """``code_send_allowed``'s verdict, and for ``refused`` or ``recent`` the seconds until
+    the window that stopped the start ends: the ``Retry-After`` the start answers with."""
+
+    verdict: CodeSend
+    wait: int = 0
+
+
 async def code_send_allowed(
     redis: Redis, request: Request, settings: Settings, address: str
-) -> CodeSend:
+) -> CodeSendAnswer:
     """Counts an email-code start for ``address`` (lower case) from this IP: ``refused`` past
     ``CODE_SENDS_PER_IP_PER_HOUR`` an hour for the IP or the address's
     ``CODE_WRONG_TRIES_PER_DAY``; ``recent`` for a second start within the address's minute
-    (the code sent then stands); ``busy`` past its ``CODE_SENDS_PER_HOUR`` (a live code
-    stands, else one is sent); else ``send``. The IP is counted first, so an IP past its own
-    budget spends no address's, and a refused start gives its minute back, so a retry is
-    refused again rather than told a code was sent."""
-    ip_bucket = _ip_bucket(client_ip(request, settings))
+    (a live code stands, else the start waits out the minute); ``busy`` past its
+    ``CODE_SENDS_PER_HOUR`` (a live code stands, else one is sent); else ``send``. The IP is
+    counted first, so an IP past its own budget spends no address's, and a refused start
+    gives its minute back, so a retry is refused again rather than told a code was sent."""
+    ip_key = f"rate:auth:email_code:ip:{_ip_bucket(client_ip(request, settings))}"
     if not await allow_request_unless_down(
-        redis,
-        f"rate:auth:email_code:ip:{ip_bucket}",
-        limit=CODE_SENDS_PER_IP_PER_HOUR,
-        window_seconds=_HOUR_SECONDS,
+        redis, ip_key, limit=CODE_SENDS_PER_IP_PER_HOUR, window_seconds=_HOUR_SECONDS
     ):
-        return "refused"
+        return CodeSendAnswer("refused", await _window_left(redis, ip_key, _HOUR_SECONDS))
     minute, hour = _address_budgets(settings, address)
     if not await allow_request_unless_down(
         redis, minute[0], limit=minute[1], window_seconds=minute[2]
     ):
-        return "recent"
+        return CodeSendAnswer("recent", await _window_left(redis, minute[0], minute[2]))
+    wrong_key = _wrong_key(settings, address)
     try:
-        wrong = int(await redis.get(_wrong_key(settings, address)) or 0)
+        wrong = int(await redis.get(wrong_key) or 0)
     except Exception as exc:
         raise RedisUnavailableError() from exc
     if wrong >= CODE_WRONG_TRIES_PER_DAY:
         await code_send_refund(redis, settings, address, minute_only=True)
-        return "refused"
+        return CodeSendAnswer("refused", await _window_left(redis, wrong_key, _DAY_SECONDS))
     if not await allow_request_unless_down(redis, hour[0], limit=hour[1], window_seconds=hour[2]):
-        return "busy"
-    return "send"
+        return CodeSendAnswer("busy")
+    return CodeSendAnswer("send")
+
+
+async def _window_left(redis: Redis, key: str, window: int) -> int:
+    """Seconds until ``key``'s window ends; the whole window when its TTL cannot be read
+    (a refusal must still say when to come back, and a wait too long is only cautious)."""
+    try:
+        left = int(await redis.ttl(key))
+    except Exception:
+        logger.warning("Sign-in limit window not read", exc_info=True)
+        return window
+    return left if 0 < left <= window else window
 
 
 async def note_wrong_code(redis: Redis, settings: Settings, address: str) -> None:

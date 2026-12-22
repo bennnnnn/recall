@@ -164,21 +164,27 @@ async def email_code_start(
     address = email_code.normal_address(body.email)
     with signin_refusals.refusals():
         allowed = await signin_limit.code_send_allowed(redis, request, settings, address)
-        if allowed == "refused":
-            raise signin_limit.SignInLimitedError()
-        if allowed == "recent" or (
-            allowed == "busy" and await email_code.has_live_code(redis, settings, address)
+        if allowed.verdict == "refused":
+            raise signin_refusals.code_limited(allowed.wait)
+        if allowed.verdict in ("recent", "busy") and await email_code.has_live_code(
+            redis, settings, address
         ):
             # A second start within the minute (Continue again after closing the sheet), or
             # past the address's hour while its last code still works: that code stands, and
             # the phone asks for it. Past the hour with none live, a code is sent: whoever
             # starts for an address cannot keep its owner from one (review of #3199).
             return EmailCodeStartOut(next="code", sent=False)
+        if allowed.verdict == "recent":
+            # Within the minute with no code live (just used, or burned by wrong tries): the
+            # phone is told to wait out the minute, never to use a code that ends.
+            raise signin_refusals.rate_limited(allowed.wait)
         try:
             following = await email_code.start(session, redis, settings, body.email, body.locale)
-        except email_code.AddressRefusedError:
+        except (email_code.AddressRefusedError, email_code.CodeMaybeSentError):
             # Refused for the address: its minute given back, so Continue again is refused
-            # again rather than told a code was sent (review of #3199).
+            # again rather than told a code was sent. Or the email may have gone out (the
+            # provider's answer was lost): its code is kept, the hour stays spent and Send
+            # new code can still be asked at once (review of #3199).
             await signin_limit.code_send_refund(redis, settings, address, minute_only=True)
             raise
         except Exception:

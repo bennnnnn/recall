@@ -3,6 +3,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
+import httpx
 import pytest
 
 from app.core.config import Settings
@@ -288,7 +289,8 @@ async def test_gateway_real_path_posts_to_resend(monkeypatch):
     )
     ok = await _sent(settings, to="a@b.com", subject="Hi", html="<p>Hi</p>", text="Hi")
     assert ok is True
-    assert captured["url"] == email_gateway.RESEND_API_URL
+    # The literal: a typo in the gateway's constant would send nothing (review of #3199).
+    assert captured["url"] == "https://api.resend.com/emails"
     assert captured["headers"]["Authorization"] == "Bearer rk_test"
     assert captured["json"]["to"] == "a@b.com"
     assert captured["json"]["from"] == "Recall <noreply@recall.app>"
@@ -317,6 +319,33 @@ async def test_gateway_real_path_swallows_errors(monkeypatch):
     # Must not raise.
     ok = await _sent(settings, to="a@b.com", subject="Hi", html="<p/>", text="t")
     assert ok is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error, maybe_delivered",
+    [
+        (httpx.ConnectError("refused"), False),
+        (httpx.ConnectTimeout("slow"), False),
+        (httpx.ReadTimeout("no answer"), True),
+        (httpx.RemoteProtocolError("closed"), True),
+    ],
+)
+async def test_gateway_says_when_a_lost_answer_may_hide_a_send(monkeypatch, error, maybe_delivered):
+    """Resend may have taken a message whose answer was lost; never one it was not sent."""
+
+    class FakeClient:
+        async def post(self, *a, **kw):
+            raise error
+
+    monkeypatch.setattr(
+        "app.gateways.email_gateway.get_pooled_client", lambda *_a, **_kw: FakeClient()
+    )
+    result = await email_gateway.deliver_email(
+        Settings(resend_api_key="rk_test"), to="a@b.com", subject="Hi", html="<p/>", text="t"
+    )
+    assert result.outcome is email_gateway.EmailOutcome.RETRY
+    assert result.maybe_delivered is maybe_delivered
 
 
 @pytest.mark.asyncio

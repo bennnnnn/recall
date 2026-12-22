@@ -486,6 +486,7 @@
   "login.error_code_wrong": "Ese código no es correcto. Revísalo y vuelve a intentarlo.",
   "login.error_code_expired": "Ese código caducó. Envía un código nuevo.",
   "login.error_code_unsent": "No se pudo enviar el código. Inténtalo de nuevo en un rato.",
+  "login.error_code_limited": "Se pidieron demasiados códigos. Inténtalo de nuevo más tarde.",
   "login.error_email_undeliverable": "No se pudo enviar un correo a esta dirección. Revísala y vuelve a intentarlo.",
   "login.sign_in_failed": "No se pudo iniciar sesión",
   "login.terms": "Términos",

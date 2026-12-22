@@ -43,10 +43,12 @@ class Mail:
 
     sent: list[dict[str, Any]] = field(default_factory=list)
     outcome: EmailOutcome = EmailOutcome.SENT
+    # The provider's answer is lost after the message went out.
+    answer_lost: bool = False
 
     async def deliver(self, settings: Settings, **message: Any) -> EmailResult:
         self.sent.append(message)
-        return EmailResult(self.outcome)
+        return EmailResult(self.outcome, maybe_delivered=self.answer_lost)
 
     def code(self) -> str:
         match = re.search(r"\b(\d{6})\b", self.sent[-1]["text"])
@@ -300,10 +302,19 @@ def test_no_code_was_asked_for(signin):
     assert refused.json()["detail"]["code"] == "email_code_expired"
 
 
-def test_a_deleted_account_or_a_changed_address_signs_in_to_nothing(signin):
+def test_a_changed_address_signs_in_to_nothing(signin):
     client = signin.client()
     _start(client)
     signin.accounts[_ADDRESS].email = "maya.new@example.com"
+    assert _redeem(client, signin.mail.code()).json()["detail"]["code"] == "email_code_expired"
+
+
+# Only the changed address was tested: the deleted account's branch went unreached
+# (review of #3199).
+def test_a_deleted_account_signs_in_to_nothing(signin):
+    client = signin.client()
+    _start(client)
+    del signin.accounts[_ADDRESS]
     assert _redeem(client, signin.mail.code()).json()["detail"]["code"] == "email_code_expired"
 
 
@@ -420,6 +431,36 @@ def test_a_second_start_within_the_minute_sends_nothing_and_asks_for_the_code(si
     assert _redeem(client, code).status_code == 200
 
 
+# Within the minute a code just used (or burned by wrong tries) was pointed at as still working,
+# and every try of it answered "expired" (review of #3199): with none live, the start waits out
+# the minute.
+def test_a_second_start_within_the_minute_after_the_code_was_used_waits_the_minute(signin):
+    client = signin.client()
+    _start(client)
+    assert _redeem(client, signin.mail.code()).status_code == 200
+    again = _start(client)
+    assert again.status_code == 429
+    assert again.json()["detail"]["code"] == "sign_in_rate_limited"
+    assert 0 < int(again.headers["Retry-After"]) <= 60
+    assert len(signin.mail.sent) == 1
+
+
+# Resend took the email and the answer was lost: the start answered 503, gave back the hour and
+# dropped the code, and the email that arrived answered "That code isn't right" (review of #3199).
+async def test_a_code_whose_send_answer_was_lost_still_signs_in(signin, fake_redis):
+    client = signin.client()
+    signin.mail.outcome, signin.mail.answer_lost = EmailOutcome.RETRY, True
+    unsent = _start(client)
+    assert unsent.status_code == 503
+    assert unsent.json()["detail"]["code"] == "email_code_unsent"
+    assert _redeem(client, signin.mail.code()).status_code == 200
+    # Only the minute was given back: Send new code works at once, the hour stays counted.
+    signin.mail.outcome, signin.mail.answer_lost = EmailOutcome.SENT, False
+    assert _start(client).json() == {"next": "code", "sent": True}
+    hour = [key async for key in fake_redis.scan_iter("rate:auth:signin:email:*:send:hour")]
+    assert [int(await fake_redis.get(key)) for key in hour] == [2]
+
+
 async def _next_hour(fake_redis: Any) -> None:
     """The address's minute and hour start again."""
     for window in ("minute", "hour"):
@@ -467,7 +508,10 @@ def test_one_ip_sends_at_most_its_hour(signin, fake_redis):
     client = signin.client()
     for n in range(30):
         assert _start(client, email=f"n{n}@example.com").status_code == 200
-    assert _start(client, email="n30@example.com").status_code == 429
+    refused = _start(client, email="n30@example.com")
+    assert refused.status_code == 429
+    assert refused.json()["detail"]["code"] == "email_code_limited"
+    assert 60 < int(refused.headers["Retry-After"]) <= 60 * 60
 
 
 # An IP past its own budget spent each address's sends it named (review of #3199).
@@ -547,7 +591,10 @@ async def test_an_address_past_its_days_wrong_codes_is_sent_no_new_code(signin, 
     await _next_hour(fake_redis)
     refused = _start(client)
     assert refused.status_code == 429
-    assert refused.json()["detail"]["code"] == "sign_in_rate_limited"
+    # Worded as "later", with the day's own wait: "a minute" sent its user back every minute
+    # to be refused again (review of #3199).
+    assert refused.json()["detail"]["code"] == "email_code_limited"
+    assert 60 * 60 < int(refused.headers["Retry-After"]) <= 24 * 60 * 60
     # The code already sent still signs in.
     assert _redeem(client, code).status_code == 200
 

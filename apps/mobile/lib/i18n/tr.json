@@ -476,6 +476,7 @@
   "login.error_code_wrong": "Bu kod doğru değil. Kontrol edip tekrar deneyin.",
   "login.error_code_expired": "Bu kodun süresi doldu. Yeni bir kod gönderin.",
   "login.error_code_unsent": "Kod gönderilemedi. Birazdan tekrar deneyin.",
+  "login.error_code_limited": "Çok fazla kod istendi. Daha sonra tekrar deneyin.",
   "login.error_email_undeliverable": "Bu adrese e-posta gönderilemedi. Adresi kontrol edip tekrar deneyin.",
   "login.sign_in_failed": "Giriş yapılamadı",
   "login.terms": "Koşullar",

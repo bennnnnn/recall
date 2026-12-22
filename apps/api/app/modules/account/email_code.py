@@ -63,11 +63,17 @@ StartNext = Literal["code", "password"]
 
 class CodeNotSentError(DomainError):
     """The email could not be sent: 503 ``email_code_unsent`` (the provider down, or this
-    server has no way to send email). Nothing was kept: a code sent before still works, and
-    the next start sends a new one."""
+    server has no way to send email). Nothing was kept (unless the email may have gone out,
+    ``CodeMaybeSentError``): a code sent before still works, and the next start sends a new
+    one."""
 
     status_code = 503
     default_code = "email_code_unsent"
+
+
+class CodeMaybeSentError(CodeNotSentError):
+    """The provider's answer was lost after the email went out: answered as unsent, and its
+    code kept, which signs in if the email arrives (review of #3199)."""
 
 
 class AddressRefusedError(DomainError):
@@ -147,6 +153,9 @@ async def start(
         sent = await _send(settings, to, *code_email(code, language))
     try:
         _require_sent(sent)
+    except CodeMaybeSentError:
+        await _keep_code(redis, settings, address, code, user_id)
+        raise
     except DomainError:
         await _unstage_code(redis, settings, address)
         raise
@@ -305,5 +314,7 @@ async def _keep_code(
 def _require_sent(result: email_gateway.EmailResult) -> None:
     if result.outcome is email_gateway.EmailOutcome.REJECTED:
         raise AddressRefusedError("This email address can't receive mail")
+    if result.maybe_delivered:
+        raise CodeMaybeSentError("The sign-in email may not have been sent")
     if not result.sent:
         raise CodeNotSentError("The sign-in email could not be sent")

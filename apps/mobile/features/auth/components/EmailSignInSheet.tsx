@@ -233,6 +233,8 @@ function StepField({ flow }: { flow: ReturnType<typeof useEmailSignIn> }) {
       onSelectionChange={(event) => { selection.current = event.nativeEvent.selection; }}
       onChangeText={(text) => {
         const digits = enteredCode(secret, text, selection.current);
+        // A stray key on a full code changes nothing: nothing to send again (review of #3199).
+        if (digits === secret) return;
         flow.setSecret(digits);
         flow.setError(null);
         if (digits.length === CODE_LENGTH) void flow.signIn(digits);

@@ -57,6 +57,8 @@ const CODE_KEYS: Readonly<Record<string, string>> = {
   email_code_expired: "login.error_code_expired",
   email_code_unsent: "login.error_code_unsent",
   email_code_undeliverable: "login.error_email_undeliverable",
+  // Past a window of an hour or a day: "Wait a minute" sent the user back to be refused again.
+  email_code_limited: "login.error_code_limited",
 };
 
 /** A refusal that names no code: a gateway's 503 or 429 in front of the API. */

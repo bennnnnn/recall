@@ -141,7 +141,10 @@ it("changes nothing for a digit typed into a full code", async () => {
     fireEvent.changeText(field, "0452817");
   });
   expect(view.getByLabelText("login.code_label").props.value).toBe("042817");
-  expect(mockSignInWithEmail).not.toHaveBeenCalledWith("maya@example.com", { code: "045281" });
+  // Nor is the same code sent again, spending the address's sign-in tries (review of #3199).
+  expect(mockSignInWithEmail).not.toHaveBeenCalled();
+  // And the line the failed try left stays.
+  expect(view.getByText("login.error_unavailable")).toBeTruthy();
 });
 
 it("keeps the code typed when the sign-in failed for another reason", async () => {

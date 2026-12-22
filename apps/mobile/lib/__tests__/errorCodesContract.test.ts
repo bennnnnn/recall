@@ -78,6 +78,7 @@ it.each([
   ["email_code_wrong", "login.error_code_wrong"],
   ["email_code_expired", "login.error_code_expired"],
   ["email_code_unsent", "login.error_code_unsent"],
+  ["email_code_limited", "login.error_code_limited"],
   ["email_code_undeliverable", "login.error_email_undeliverable"],
 ])("words a refused sign-in: %s", (name, key) => {
   expect(signInRefusalKey(refused(name))).toBe(key);

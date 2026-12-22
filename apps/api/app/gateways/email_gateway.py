@@ -84,9 +84,16 @@ class EmailOutcome(StrEnum):
     SKIPPED = "skipped"
 
 
+# The request went out and its answer was lost: the provider may have taken the message.
+_ANSWER_LOST = (httpx.ReadTimeout, httpx.ReadError, httpx.RemoteProtocolError)
+
+
 @dataclass(frozen=True)
 class EmailResult:
     outcome: EmailOutcome
+    # A RETRY whose request reached the provider and whose answer was lost: the message may
+    # arrive (a sign-in code keeps its code for it, ``email_code.py``).
+    maybe_delivered: bool = False
 
     @property
     def sent(self) -> bool:
@@ -149,9 +156,9 @@ async def deliver_email(
         response = await get_pooled_client(RESEND_TIMEOUT_SECONDS).post(
             RESEND_API_URL, json=payload, headers=headers
         )
-    except Exception:
+    except Exception as exc:
         logger.exception("Transactional email send failed to=%s", to_label)
-        return EmailResult(EmailOutcome.RETRY)
+        return EmailResult(EmailOutcome.RETRY, maybe_delivered=isinstance(exc, _ANSWER_LOST))
     return _result(response, to_label)
 
 

@@ -486,6 +486,7 @@
   "login.error_code_wrong": "Ce code n'est pas le bon. Vérifiez-le et réessayez.",
   "login.error_code_expired": "Ce code a expiré. Envoyez un nouveau code.",
   "login.error_code_unsent": "Impossible d'envoyer le code. Réessayez dans un moment.",
+  "login.error_code_limited": "Trop de codes demandés. Réessayez plus tard.",
   "login.error_email_undeliverable": "Impossible d'envoyer un e-mail à cette adresse. Vérifiez-la et réessayez.",
   "login.sign_in_failed": "Connexion impossible",
   "login.terms": "Conditions",

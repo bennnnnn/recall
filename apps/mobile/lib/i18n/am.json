@@ -476,6 +476,7 @@
   "login.error_code_wrong": "ይህ ኮድ ትክክል አይደለም። ያረጋግጡና እንደገና ይሞክሩ።",
   "login.error_code_expired": "የዚህ ኮድ ጊዜ አልፏል። አዲስ ኮድ ይላኩ።",
   "login.error_code_unsent": "ኮዱን መላክ አልተቻለም። ትንሽ ቆይተው እንደገና ይሞክሩ።",
+  "login.error_code_limited": "በጣም ብዙ ኮዶች ተጠይቀዋል። ቆየት ብለው እንደገና ይሞክሩ።",
   "login.error_email_undeliverable": "ወደዚህ አድራሻ ኢሜይል መላክ አልተቻለም። አድራሻውን ያረጋግጡና እንደገና ይሞክሩ።",
   "login.sign_in_failed": "መግባት አልተቻለም",
   "login.terms": "ውሎች",
