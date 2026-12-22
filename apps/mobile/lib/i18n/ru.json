@@ -112,6 +112,7 @@
   "chat.live_talk_speaking_a11y": "Live talk, Raylem говорит",
   "chat.live_talk_thinking_a11y": "Live talk, думаю",
   "chat.live_talk_turn_failed": "Не удалось ответить. Повторите, пожалуйста.",
+  "chat.live_talk_voice_cut_short": "Не удалось озвучить остаток ответа. Он есть в чате.",
   "chat.live_talk_unavailable_body": "Обновите приложение, чтобы пользоваться Live talk.",
   "chat.live_talk_unmute_a11y": "Включить микрофон",
   "chat.load_earlier": "Загрузить ранние сообщения",

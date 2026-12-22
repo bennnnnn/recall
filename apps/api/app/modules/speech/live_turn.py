@@ -65,6 +65,8 @@ _PCM_BYTES_PER_SECOND = 48_000
 # and at most the time since the turn before it, and never over a turn's longest.
 _MAX_CHARS_PER_SECOND = 25
 _MAX_TURN_SECONDS = 120.0
+# The phone starts a clip within this of receiving it, or gives up on it (``livePlayback``).
+_MAX_START_SECONDS = 4.0
 
 
 @dataclass
@@ -157,6 +159,8 @@ class SpokenReply:
         self.usd = 0.0
         # When the user cut the reply off (``cut``); None while it plays on.
         self._cut_at: float | None = None
+        # When the phone says the reply's first clip began to play (``heard``).
+        self._heard_at: float | None = None
         # The reply voice the turn charged, and how to give back what a later cut never played.
         self._charged = 0.0
         self._refund: Callable[[float], Awaitable[None]] | None = None
@@ -172,12 +176,20 @@ class SpokenReply:
             if seconds > self.spoken_seconds:
                 await refund(seconds - self.spoken_seconds)
 
+    def heard(self, first_audio_ms: int) -> None:
+        """The phone began playing the reply ``first_audio_ms`` after the user stopped
+        speaking: its voice is counted from then, not from when the first clip was sent.
+        Both clocks here run late, never early: the turn's end is placed when its frame
+        arrived (a recorded clip's upload after it), and this frame arrives a transit after
+        the play began. The earlier of the two is the nearer (review of #3194)."""
+        from_speech = self._ask.speech_ended_at + max(0, first_audio_ms) / 1000
+        self._heard_at = min(from_speech, time.monotonic())
+
     async def cut(self) -> None:
         """The user interrupted (a tap, a hang-up, a new turn): no more clips, the voice the
-        phone held stops here, and voice already charged that never played is given back.
-        A reply the minutes already stopped (``over``) plays out every clip it sent: a cut
-        then changes nothing it charges."""
-        if self._cut_at is None and not self.over:
+        phone held stops here, and voice already charged that never played is given back,
+        a reply the minutes stopped (``over``) included."""
+        if self._cut_at is None:
             self._cut_at = time.monotonic()
         await self.queue.cancel()
         refund, self._refund = self._refund, None
@@ -187,15 +199,28 @@ class SpokenReply:
     @property
     def spoken_seconds(self) -> float:
         """The reply audio to charge: every clip sent, or, once the user cut it off, no more than
-        has played since the first clip went out. The server sends clips far ahead of the phone,
-        which plays them in real time: on the S23 an interrupted story had sent 83 s of audio
-        when 4 s had played."""
+        has played since it began. The server sends clips far ahead of the phone, which plays
+        them in real time: on the S23 an interrupted story had sent 83 s of audio when 4 s had
+        played. It began when the phone says it did (``heard``), held between the first clip's
+        sending and ``_MAX_START_SECONDS`` after it; without word from the phone, at the send."""
         first = self.queue.first_sent_at
         if self._cut_at is None:
             return self.seconds
         if first is None:
             return 0.0
-        return min(self.seconds, max(0.0, self._cut_at - first))
+        began = first
+        if self._heard_at is not None:
+            began = min(max(first, self._heard_at), first + _MAX_START_SECONDS)
+        return min(self.seconds, max(0.0, self._cut_at - began))
+
+    @property
+    def turn_id(self) -> str:
+        return self._ask.turn_id
+
+    @property
+    def cut_short(self) -> bool:
+        """A clip could not be made: the voice stopped before the reply's end."""
+        return self.queue.cut_short
 
     def _add(self, piece: str) -> None:
         if self._reading is None:
@@ -210,7 +235,9 @@ class SpokenReply:
             if aliases:
                 self._reading = ListenReading(alias=aliases[0], language=language)
         said = spoken(piece, self._language)
-        if said:
+        # A rule line or a lone "…" says nothing: an engine may give no audio for it, which
+        # would read as a failed clip and stop the voice (review of #3194).
+        if any(char.isalnum() for char in said):
             self.queue.add(said)
 
     async def feed(self, token: str) -> None:

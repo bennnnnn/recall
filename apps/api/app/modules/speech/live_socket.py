@@ -224,6 +224,16 @@ class _Call:
         # When the last turn came (or the call opened): a text turn spoke no longer than this.
         self.last_turn_at = time.monotonic()
 
+    def heard(self, turn_id: str, first_audio_ms: int) -> None:
+        """The phone began playing ``turn_id``'s reply: its voice is counted from then."""
+        logger.info(
+            "live_talk_heard turn=%s speech_to_first_audio_heard_ms=%s",
+            turn_id[:64],
+            first_audio_ms,
+        )
+        if self.reply is not None and self.reply.turn_id == turn_id:
+            self.reply.heard(first_audio_ms)
+
     async def interrupt(self) -> None:
         """Stop the turn now answered: its voice at once, its reply as a typed Stop."""
         self.stop.set()
@@ -328,6 +338,8 @@ class _Call:
                 "turn_id": ask.turn_id,
                 "interrupted": stop.is_set(),
                 "remaining_seconds": 0 if reply.over else remaining,
+                # The voice stopped before the reply's end: the phone says the rest is written.
+                "voice_cut_short": reply.cut_short,
                 **rows,
             }
         )
@@ -489,11 +501,7 @@ async def _serve(conn: _Call) -> None:
         elif kind == "heard":
             heard = frame.get("first_audio_ms")
             if isinstance(heard, int):
-                logger.info(
-                    "live_talk_heard turn=%s speech_to_first_audio_heard_ms=%s",
-                    str(frame.get("turn_id"))[:64],
-                    heard,
-                )
+                conn.heard(str(frame.get("turn_id")), heard)
         elif kind == "end":
             return
 

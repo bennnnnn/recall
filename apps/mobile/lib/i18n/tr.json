@@ -112,6 +112,7 @@
   "chat.live_talk_speaking_a11y": "Live talk, Raylem konuşuyor",
   "chat.live_talk_thinking_a11y": "Live talk, düşünüyor",
   "chat.live_talk_turn_failed": "Yanıt verilemedi. Lütfen tekrar söyleyin.",
+  "chat.live_talk_voice_cut_short": "Yanıtın devamı seslendirilemedi. Devamı sohbette yazılı.",
   "chat.live_talk_unavailable_body": "Live talk'u kullanmak için uygulamayı güncelleyin.",
   "chat.live_talk_unmute_a11y": "Mikrofonu aç",
   "chat.load_earlier": "Önceki mesajları yükle",

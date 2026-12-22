@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import time
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
@@ -242,6 +243,66 @@ def test_live_talk_interrupt_charges_only_the_voice_that_can_have_played() -> No
     assert end["interrupted"] is True
     # 2 s of speech, and at most the moment between the first clip and the tap.
     assert end["remaining_seconds"] >= 3600 - 3
+
+
+@pytest.mark.wall_clock
+def test_live_talk_counts_an_interrupted_reply_from_when_the_phone_heard_it() -> None:
+    """The phone's ``heard`` says when its first clip began playing: a reply cut before then
+    charges only the speech, however long ago the first clip was sent."""
+    user = _pro_user()
+
+    async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
+        for n in range(10):
+            await kw["on_token"](f"Sentence number {n} of the story. ")
+        await asyncio.wait_for(kw["stop"].wait(), 5)
+        return SpokenTurn(message_id="a", first_token_at=0.0)
+
+    with _call(user=user, reply=AsyncMock(side_effect=reply)):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            socket.receive_json()
+            socket.send_json(_turn_frame())
+            _until(socket, "audio")
+            time.sleep(1.5)  # sent 1.5 s ago: without ``heard`` that much voice is charged
+            socket.send_json({"type": "heard", "turn_id": "t1", "first_audio_ms": 60_000})
+            socket.send_json({"type": "interrupt"})
+            frames = _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+
+    # The 2 s of speech, and the moment between ``heard`` and the cut (a second, rounded
+    # up); counted from the first clip sent, 1.5 s more would be charged (3596).
+    assert frames[-1]["remaining_seconds"] >= 3600 - 3
+
+
+def test_live_talk_says_the_voice_was_cut_short_when_a_clip_cannot_be_made() -> None:
+    """A clip no engine made stops the voice there, and ``turn_end`` says so, so the phone
+    tells the user the rest is in the chat."""
+
+    async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
+        for token in ["The capital is Canberra. ", "It was chosen in 1908. ", "It is inland."]:
+            await kw["on_token"](token)
+        return SpokenTurn(message_id="a", first_token_at=0.0)
+
+    async def synthesize(settings: Settings, text: str, **kw: Any) -> tuple[bytes, str]:
+        if "1908" in text:
+            raise RuntimeError("every engine failed")
+        return _ONE_SECOND_WAV, "audio/wav"
+
+    with _call(user=_pro_user(), reply=AsyncMock(side_effect=reply), synthesize=synthesize):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            socket.receive_json()
+            socket.send_json(_turn_frame())
+            frames = _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+
+    assert frames[-1]["voice_cut_short"] is True
+    # The first sentence only: nothing after the one that failed is said.
+    assert len([frame for frame in frames if frame["type"] == "audio"]) == 1
 
 
 def test_live_talk_cut_after_the_charge_gives_back_the_voice_never_played() -> None:

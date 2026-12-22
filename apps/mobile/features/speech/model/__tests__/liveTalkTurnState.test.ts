@@ -75,6 +75,17 @@ describe("liveTalkTurnState", () => {
     expect(liveCallFacePhase(state)).toBe("recording");
   });
 
+  it("says the rest is in the chat when the server could not voice a sentence", () => {
+    const spoken = run([...SAID, audio(0, "Step one."), { type: "clip_started", turnId: "c-1", first: true, at: 1_500 }]).state;
+    const cut = frame({
+      type: "turn_end", turn_id: "c-1", interrupted: false, user_message: null, assistant_message: null,
+      remaining_seconds: 600, voice_cut_short: true,
+    });
+    const { commands } = run([cut], spoken);
+    expect(commands).toContainEqual({ type: "say", key: "chat.live_talk_voice_cut_short" });
+    expect(types(run([turnEnd()], spoken).commands)).not.toContain("say");
+  });
+
   it("interrupts a reply on a tap: the voice stops, the server is told, and the ear listens again", () => {
     const spoken = run([...SAID, audio(0, "Long answer."), { type: "clip_started", turnId: "c-1", first: true, at: 1_500 }]).state;
     const { state, commands } = run([{ type: "tap" }], spoken);
