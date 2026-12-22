@@ -492,9 +492,15 @@ describe("ChatScreen sends", () => {
   // list tells the paging which rows the reader sees, so a path back that skips it still counts.
   it("scroll-to-latest lets the older window go and scrolls; paging hears what the reader sees", async () => {
     mockMessages = [{ id: "m1" }, { id: "m2" }];
-    await render(<HomeScreen />);
+    const view = await render(<HomeScreen />);
     const list = attachList(400);
     const chrome = (lastBody() as unknown as { chrome: { onScrollToLatest: () => void } }).chrome;
+    // A streamed frame renders the screen again: the button keeps its function, so the chrome's
+    // memo holds (review of #3166).
+    mockChat.streaming = true;
+    await view.rerender(<HomeScreen />);
+    expect((lastBody() as unknown as { chrome: { onScrollToLatest: () => void } }).chrome.onScrollToLatest)
+      .toBe(chrome.onScrollToLatest);
     await act(async () => { chrome.onScrollToLatest(); });
     expect(mockRouteLoader.preferLatest).toHaveBeenCalledTimes(1);
     expect(list.pinnedAt.length).toBeGreaterThan(0);

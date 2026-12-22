@@ -75,6 +75,21 @@ function useChatRouteState() {
   };
 }
 
+/**
+ * The scroll-to-latest button (and the error card's jump): from a window, the newest page first;
+ * otherwise the older window lets go and the list scrolls. One function per state of the thread,
+ * not per render, so the chrome's memo holds through a stream (review of #3166).
+ */
+function useScrollToLatest(
+  newerPage: unknown, jumpToLatest: () => Promise<void>, preferLatest: () => void, toEnd: () => void,
+): () => void {
+  return useCallback(() => {
+    if (newerPage) return void jumpToLatest().then(toEnd);
+    preferLatest();
+    toEnd();
+  }, [newerPage, jumpToLatest, preferLatest, toEnd]);
+}
+
 function ChatScreen() {
   const { token, user, updateUser, profileValidated } = useAuth();
   // The launch cache holds no Location switch: "unknown" until the server has said.
@@ -171,7 +186,7 @@ function ChatScreen() {
     dismissChatError();
     startNewChat(opts);
   }), [startNewChat, dismissChatError]);
-  const scrollToLatest = newerPage ? () => void jumpToLatest().then(scroll.scrollToLatest) : () => { preferLatest(); scroll.scrollToLatest(); };
+  const scrollToLatest = useScrollToLatest(newerPage, jumpToLatest, preferLatest, scroll.scrollToLatest);
 
   const { regenerate: handleRegenerate, regenerating } = useChatRegenerate({
     token, messages, updateUser, locationSwitch, regenerateResponse: chat.regenerateResponse,

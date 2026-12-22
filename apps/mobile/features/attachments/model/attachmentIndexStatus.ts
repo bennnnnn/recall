@@ -254,8 +254,8 @@ export function subscribeAttachmentIndexStatus(
       pause(subscribed);
       // A status still waiting keeps its poll's start and backoff, paused, and one that ran
       // out of time keeps its failure: a remount (a recycled row, a chat opened again) went
-      // on from a fresh deadline (perf audit 2026-12-20). Only one in the settled file goes;
-      // sign-out clears the rest.
+      // on from a fresh deadline (perf audit 2026-12-20). Only one in the settled file, or one
+      // that never asked the server, goes (forgetIfUnshown); sign-out clears the rest.
       forgetIfUnshown(subscribed);
     }
     watchNetwork();
