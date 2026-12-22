@@ -225,6 +225,26 @@ describe("a file's upload to storage", () => {
     expect(api.confirmAttachment).not.toHaveBeenCalled();
   });
 
+  // Review of #3190: a native PUT can ignore Cancel and land later. Refunded at once, the
+  // server deleted the object, then the PUT wrote it again with no row left to own it.
+  it("refunds a cancelled upload only once a PUT that ignored the Cancel has settled", async () => {
+    const controller = new AbortController();
+    let land = () => {};
+    mockUpload.mockImplementationOnce(() => new Promise((resolve) => {
+      land = () => resolve({ status: 200, body: "", headers: {} });
+    }));
+    const upload = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    controller.abort();
+    await expect(upload).rejects.toBeInstanceOf(UploadCancelledError); // The draft is back at once.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.cancelAttachment).not.toHaveBeenCalled();
+    land();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
+    expect(api.confirmAttachment).not.toHaveBeenCalled();
+  });
+
   it.each([403, 413, 500])("fails an upload the storage refuses (%s) and refunds it, never sending it", async (status) => {
     // An expired presign answers 403, a file too large 413: no message may name a file never stored.
     mockUpload.mockResolvedValueOnce({ status, body: "", headers: {} });

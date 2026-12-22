@@ -3,7 +3,8 @@ import {
   keepCachedChatPage,
   shouldSkipChatPageRead,
 } from "@/features/chat/model/messageCache";
-import { chatPageReadAt, noteChatPageRead, PAGE_READS_KEPT } from "@/features/chat/model/pageReads";
+import { chatPageReadAt, noteChatPageRead, PAGE_READS_KEPT, pageReadAfterLoss } from "@/features/chat/model/pageReads";
+import { connectionLostAt, reportDisconnected } from "@/lib/network/reconnectRefresh";
 import type { Message } from "@/lib/api";
 
 jest.mock("expo-file-system/legacy", () => ({ cacheDirectory: null }));
@@ -63,4 +64,20 @@ describe("the chats whose read is kept", () => {
     expect(chatPageReadAt("newest")).toBe(5);
     expect(chatPageReadAt("chat-0")).toBe(3);
   });
+});
+
+// Review of #3190: a page read in the same millisecond the connection is lost predates the loss;
+// the outage number, not the clock, tells them apart, so the reconnect still reads the page.
+it("never counts a page read the same millisecond as the loss after it as read since", () => {
+  const now = jest.spyOn(Date, "now").mockReturnValue(1_000_000);
+  try {
+    noteChatPageRead("same-ms");
+    reportDisconnected();
+    expect(connectionLostAt()).toBe(1_000_000);
+    expect(pageReadAfterLoss("same-ms", connectionLostAt())).toBe(false);
+    noteChatPageRead("same-ms"); // Read again after the loss, still in that millisecond.
+    expect(pageReadAfterLoss("same-ms", connectionLostAt())).toBe(true);
+  } finally {
+    now.mockRestore();
+  }
 });

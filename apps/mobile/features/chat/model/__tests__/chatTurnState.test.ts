@@ -769,3 +769,12 @@ describe("thread edits", () => {
     expect(run.messages).toEqual([]);
   });
 });
+
+// Review of #3190: a checked send that timed out keeps the delivery's doubt in its Retry entry:
+// uncertain reads "Couldn't confirm delivery", certain "wasn't sent".
+it.each([true, false])("queues a timed-out checked send as uncertain: %s", (uncertain) => {
+  const checked = pending({ clientMessageId: "c1" });
+  const run = play(idle({ checking: new Map([["c1", checked]]) }), [{ type: "delivery_timeout", id: "c1", uncertain }]);
+  expect(run.state.checking.size).toBe(0);
+  expect(headRejectedSend(run.state)).toMatchObject({ clientMessageId: "c1", uncertain });
+});

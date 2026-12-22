@@ -76,8 +76,13 @@ jest.mock("@/features/chat/model/messageCache", () => {
   };
 });
 
+/** The window-around read the highlight hook is handed: a test opens a Library window with it. */
+let mockOpenAround: (messageId: string) => Promise<boolean> = async () => false;
 jest.mock("@/features/chat/hooks/useChatHighlightScroll", () => ({
-  useChatHighlightScroll: () => ({ highlightedMessageId: null }),
+  useChatHighlightScroll: ({ openAround }: { openAround: (messageId: string) => Promise<boolean> }) => {
+    mockOpenAround = openAround;
+    return { highlightedMessageId: null };
+  },
 }));
 const mockComposer = { stashFailedDraftForThread: jest.fn() };
 jest.mock("@/features/chat/context/ComposerDraftContext", () => ({ useComposerDraftApiOptional: () => mockComposer }));
@@ -713,6 +718,47 @@ describe("opening a chat", () => {
       await act(async () => { await jest.advanceTimersByTimeAsync(58_000); });
       expect(api.listMessages).toHaveBeenCalledTimes(1);
       await act(async () => { await jest.advanceTimersByTimeAsync(2_000); });
+      expect(api.listMessages).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.spyOn(Math, "random").mockRestore();
+      jest.useRealTimers();
+      await view.unmount();
+    }
+  });
+
+  // Review of #3190: while a Library window shows an older part of the chat, the reconnect read
+  // waits (a read then would have spent its tries in ~15 s); the window ended by a page sent
+  // before the outage, the newest page is read once.
+  it("holds a reconnect read through a Library window, then reads the newest page once", async () => {
+    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    (api.listMessages as jest.Mock).mockClear()
+      .mockResolvedValueOnce({ messages: rows, has_more: false, has_more_after: true });
+    await act(async () => { await mockOpenAround(uuid(1)); });
+    let landJump = () => {};
+    (api.listMessages as jest.Mock).mockClear()
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        landJump = () => resolve({ messages: rows, has_more: false, has_more_after: false });
+      }))
+      .mockResolvedValue({ messages: rows, has_more: false });
+    jest.useFakeTimers();
+    jest.spyOn(Math, "random").mockReturnValue(0);
+    try {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(60_000);
+        void routeState.jumpToLatest(); // Sent before the outage...
+        reportDisconnected();
+        reportReconnected();
+        await jest.advanceTimersByTimeAsync(20_000);
+      });
+      expect(api.listMessages).toHaveBeenCalledTimes(1); // Held: the window is still shown.
+      await act(async () => {
+        landJump(); // ...and landing after it: the window ends.
+        await jest.advanceTimersByTimeAsync(10_000);
+      });
+      expect(api.listMessages).toHaveBeenCalledTimes(2);
+      await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
       expect(api.listMessages).toHaveBeenCalledTimes(2);
     } finally {
       jest.spyOn(Math, "random").mockRestore();

@@ -22,6 +22,8 @@ type Options = {
   clientMessageId: () => string | undefined;
   attempt: () => number;
   streaming: () => boolean;
+  /** Whether the server took the send (its `start` arrived, or a token): it is at work on it. */
+  taken: () => boolean;
 };
 
 /**
@@ -30,7 +32,9 @@ type Options = {
  * send or leaving the chat ends the wait without a settle. `awaiting` names the user's
  * message whose reply is followed when it is on screen already (a chat opened mid-turn).
  */
-export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId }: Options) {
+export function useDroppedTurnReconcile({
+  token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId, taken,
+}: Options) {
   const session = useAccountSession();
   const release = useComposerDraftApiOptional()?.release;
   const active = useRef<AbortController | null>(null);
@@ -60,9 +64,9 @@ export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages
       const current = () => isCurrentView() && attempt() === followed && streaming();
       // Bound real elapsed time too, including slow reads and Retry-After.
       let questionSaved = false;
-      // Only a read that saw the turn's claim or its question makes it "processing" at the
-      // deadline; with none (offline throughout), it is unknown, and Retry comes at once.
-      let claimed = false;
+      // A send the server took, or a read that saw its claim or question, makes it "processing"
+      // at the deadline; with none (offline throughout), it is unknown, and Retry comes at once.
+      let claimed = taken();
       const deadline = setTimeout(() => {
         controller.abort();
         if (current()) settle({ state: clientId && claimed ? "processing" : "unknown", page: null, questionSaved });
@@ -94,6 +98,6 @@ export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages
         if (result) settle(result);
       });
     },
-    [session, release, token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId],
+    [session, release, token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId, taken],
   );
 }

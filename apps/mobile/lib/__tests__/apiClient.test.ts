@@ -256,6 +256,51 @@ describe("api client", () => {
     await expect(outcome).resolves.toMatchObject({ name: "AbortError" });
   });
 
+  // Review of #3190: a native fetch can hang before its headers and ignore abort. Stop and the
+  // 30 s deadline still end the wait (untilAborted), and a JSON body that stalls aborts its fetch.
+  it("ends an SSE request whose fetch never settles on Stop", async () => {
+    const caller = new AbortController();
+    mockFetch.mockImplementationOnce(() => new Promise(() => {}));
+    const outcome = requestSse("/chats/1/messages/stream", "access-token", {}, caller.signal).catch((error: unknown) => error);
+    await Promise.resolve();
+    caller.abort();
+    await expect(outcome).resolves.toMatchObject({ name: "AbortError" });
+  });
+
+  it("ends an SSE request whose fetch never settles at its deadline", async () => {
+    jest.useFakeTimers();
+    try {
+      mockFetch.mockImplementationOnce(() => new Promise(() => {}));
+      let settled = false;
+      const outcome = requestSse("/chats/1/messages/stream", "access-token", {})
+        .catch((error: unknown) => error).finally(() => { settled = true; });
+      await jest.advanceTimersByTimeAsync(29_000);
+      expect(settled).toBe(false);
+      await jest.advanceTimersByTimeAsync(2_000);
+      expect(settled).toBe(true);
+      await expect(outcome).resolves.toBeInstanceOf(Error);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("aborts a JSON request's fetch when its body stalls past the deadline", async () => {
+    jest.useFakeTimers();
+    try {
+      let signal: AbortSignal | undefined;
+      mockFetch.mockImplementationOnce(async (_url: string, init: RequestInit) => {
+        signal = init.signal ?? undefined;
+        return { ok: true, status: 200, headers: new Headers(), json: () => new Promise(() => {}), text: () => new Promise(() => {}) };
+      });
+      const outcome = request("/chats", "access-token").catch((error: unknown) => error);
+      await jest.advanceTimersByTimeAsync(31_000);
+      await expect(outcome).resolves.toBeInstanceOf(Error);
+      expect(signal?.aborted).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("requestRaw keeps a failure its signal did not cause", async () => {
     mockFetch.mockRejectedValueOnce(expoFetchCancel());
     await expect(requestRaw("/speech/tts", "access-token")).rejects.toThrow(
