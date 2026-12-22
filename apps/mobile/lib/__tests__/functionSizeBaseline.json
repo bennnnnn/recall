@@ -7,7 +7,6 @@
   "components/rich/CartesianAxes.tsx::CartesianAxes": 159,
   "components/rich/ChemistrySceneBlock.tsx::SceneBody": 117,
   "components/rich/ExplorerModal.tsx::ExplorerModal": 154,
-  "components/rich/MermaidBlock.tsx::MermaidBlock": 102,
   "components/rich/NumberLineChart.tsx::SvgNumberLineChart": 123,
   "components/rich/SimulationBlock.tsx::SimulationBlock": 241,
   "components/rich/TrajectoryChart.tsx::TrajectoryChart": 133,
