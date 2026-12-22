@@ -429,6 +429,45 @@ it("leaves a read that got no answer during an outage to the connection's return
   reportReconnected();
 });
 
+// The outage's own read was lost (the API came back while the app was away): the return read
+// nothing, and the failure line stayed over stale rows (review of #3197). The return reads it.
+it("reads on the return a read the outage owed", async () => {
+  const { hold, settles } = settledRead<string>();
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { settles[0]!.resolve(["row"]); });
+  reportDisconnected();
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[1]!.reject(serverUnreachableError()); });
+  await appGoes("background");
+  reportReconnected();
+  await appGoes("active", true);
+  expect(hold).toHaveBeenCalledTimes(3);
+  await act(async () => { settles[2]!.resolve(["row", "new"]); });
+  expect(result.current.loadError).toBe(false);
+  // Paid: the next return reads nothing more.
+  await appGoes("background");
+  await appGoes("active", true);
+  expect(hold).toHaveBeenCalledTimes(3);
+  await unmount();
+});
+
+// The outage's read came, on screen: nothing is owed to a later return.
+it("owes nothing once a read lands after the outage", async () => {
+  const { hold, settles } = settledRead<string>();
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { settles[0]!.resolve(["row"]); });
+  reportDisconnected();
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[1]!.reject(serverUnreachableError()); });
+  reportReconnected();
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[2]!.resolve(["row"]); });
+  await appGoes("background");
+  await appGoes("active", true);
+  expect(hold).toHaveBeenCalledTimes(3);
+  await unmount();
+});
+
 // A read that timed out with the API up: no outage was found, so no reconnect read will come,
 // and the page reads it again itself (review of #3197).
 it("reads again after a timeout with no outage found", async () => {

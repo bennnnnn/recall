@@ -12,7 +12,10 @@ import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 /**
  * A failed read over rows, read again by itself while the page has focus (`failed`), each wait
  * longer, from 6 s to a minute; a landed read starts the waits over (`landed`). In the background
- * nothing is read: a read owed there is made on the return. `watch` runs while the page has focus.
+ * nothing is read: a read owed there is made on the return. A read left to an outage's end
+ * (`outage`) is owed too: the connection's own read may never come (Home pressed during its wait,
+ * or the API back while the app was away), and the return reads it then (review of #3197).
+ * `watch` runs while the page has focus.
  */
 function useReadAgain(readAgain: { current: () => void }) {
   const focused = useRef(false);
@@ -28,9 +31,14 @@ function useReadAgain(readAgain: { current: () => void }) {
     if (away.current.now) away.current.owed = true;
     else retry.current.timer = setTimeout(() => readAgain.current(), retryDelayMs(2 + retry.current.tries++));
   }, [readAgain]);
-  // A read that landed ends any retry a newer read's failure set (review of #3197).
+  const outage = useCallback(() => {
+    if (focused.current) away.current.owed = true;
+  }, []);
+  // A read that landed ends any retry a newer read's failure set (review of #3197), and pays
+  // what an outage owed.
   const landed = useCallback(() => {
     retry.current.tries = 0;
+    away.current.owed = false;
     stop();
   }, [stop]);
   const watch = useCallback(() => {
@@ -57,7 +65,7 @@ function useReadAgain(readAgain: { current: () => void }) {
       stop();
     };
   }, [readAgain, stop]);
-  return useMemo(() => ({ stop, failed, landed, watch }), [stop, failed, landed, watch]);
+  return useMemo(() => ({ stop, failed, outage, landed, watch }), [stop, failed, outage, landed, watch]);
 }
 
 /**
@@ -128,11 +136,13 @@ export function useFocusedList<T>(
       if (gone) {
         outdatedUpTo.current = own;
         setItems([]);
-      } else if (own === latest.current && shown.current && !(isServerUnreachable(error) && connectionDown())) {
+      } else if (own === latest.current && shown.current) {
         // No answer during an outage the connection check found waits for the read its return
-        // makes (`useReconnectRefresh`): a retry before then only fails again. A timeout with the
-        // API up is no outage: no such read comes, so it is read again here (review of #3197).
-        again.failed();
+        // makes (`useReconnectRefresh`), owed to the app's return if that read is lost: a retry
+        // before then only fails again. A timeout with the API up is no outage: no such read
+        // comes, so it is read again here (review of #3197).
+        if (isServerUnreachable(error) && connectionDown()) again.outage();
+        else again.failed();
       }
     } finally {
       reading.current -= 1;
