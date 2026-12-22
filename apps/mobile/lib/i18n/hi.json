@@ -475,7 +475,7 @@
   "login.error_email_invalid": "सही ईमेल पता डालें।",
   "login.error_code_wrong": "यह कोड सही नहीं है। इसे जाँचकर फिर से कोशिश करें।",
   "login.error_code_expired": "इस कोड की अवधि खत्म हो गई है। नया कोड भेजें।",
-  "login.error_code_unsent": "कोड नहीं भेजा जा सका। थोड़ी देर बाद फिर से कोशिश करें।",
+  "login.error_code_unsent": "अगर कोड आता है, तो उसे यहाँ डालें। नहीं तो नया कोड माँगें।",
   "login.error_code_limited": "बहुत ज़्यादा कोड माँगे गए। बाद में फिर से कोशिश करें।",
   "login.error_email_undeliverable": "इस पते पर ईमेल नहीं भेजा जा सका। पता जाँचकर फिर से कोशिश करें।",
   "login.sign_in_failed": "साइन इन नहीं हुआ",

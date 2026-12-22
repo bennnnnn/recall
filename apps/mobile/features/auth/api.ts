@@ -59,9 +59,10 @@ function signIn<T = AuthResult>(
   path: string,
   body: Record<string, unknown>,
   read: (response: Response) => Promise<T>,
+  timeoutMs = AUTH_FETCH_TIMEOUT_MS,
 ): Promise<T> {
   return withDeadline(
-    AUTH_FETCH_TIMEOUT_MS,
+    timeoutMs,
     null,
     async (signal) => {
       let response: Response;
@@ -71,7 +72,7 @@ function signIn<T = AuthResult>(
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
           signal,
-        });
+        }, timeoutMs);
       } catch {
         throw signInUnreachable();
       }
@@ -159,7 +160,7 @@ export function startEmailSignIn(email: string): Promise<EmailStart> {
     const next = answer.next === "password" ? "password" : "code";
     // Only a plain "not sent" says so: any other answer was a send, as before the field.
     return { next, sent: next === "code" && answer.sent !== false };
-  });
+  }, 25_000); // Allow for the provider's 15 s deadline plus the account and store reads.
 }
 
 /** Record that an account without the agreement (one from before sign-in recorded it)

@@ -20,6 +20,14 @@ export function enteredCode(before: string, typed: string, selection: CodeSelect
     .map((run) => run?.replace(/\D/g, "") ?? "")
     .find((run) => run.length >= CODE_LENGTH);
   if (pasted) return pasted.slice(0, CODE_LENGTH);
+  // Some keyboards report the new cursor after replacing a selection.
+  if (selection.start === selection.end && selection.end > before.length && selection.end <= text.length) {
+    const left = text.slice(0, selection.end).replace(/\D/g, "");
+    const prefix = left.slice(0, -CODE_LENGTH);
+    const suffix = text.slice(selection.end);
+    if (left.length >= CODE_LENGTH && before.startsWith(prefix) && before.endsWith(suffix) &&
+      prefix.length + suffix.length <= before.length) return left.slice(-CODE_LENGTH);
+  }
   // A digit typed into a full code (kept after a refusal that did not clear it) changes
   // nothing: it would make a code nobody typed and send it (review of #3199).
   if (before.length >= CODE_LENGTH) return before;

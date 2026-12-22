@@ -14,7 +14,7 @@ account's Google or Apple sign-in (an Apple account on Android, a lost phone; ow
   the address, for ``email_code_store.CODE_TTL_SECONDS``. A new code replaces the last once
   its email is sent (a resend that fails leaves the code already sent working; one whose
   answer was lost leaves both; ``email_code_store.py``). ``MAX_TRIES`` wrong
-  tries end it, and a right one is used once. Each try is one WATCH transaction on the hash:
+  tries end it, and a right one is used once. Each try is one WATCH transaction on both hashes:
   tries sent at once are each counted before any is compared, and a try that overlapped a
   new code is read again against it, so a right old code never spends the new one.
 * **Sending** is limited per IP and per address before anything is read
@@ -120,30 +120,29 @@ async def start(
     await email_code_store.stage(redis, settings, address, code, user_id)
     if account is None:
         if await signin_limit.no_account_email_allowed(redis):
-            sent = await _send(settings, address, *no_account_email(locale))
+            sent = await _send(redis, settings, address, *no_account_email(locale))
         else:
             # Answered as a send: as slow, and failing as sends do now (``email_code_pace``).
             logger.warning("No-account sign-in emails past their hourly cap; none sent")
-            sent = await email_code_pace.stand_in(settings)
+            sent = await email_code_pace.stand_in(redis, settings)
     else:
         _, to, language = account
-        sent = await _send(settings, to, *code_email(code, language))
+        sent = await _send(redis, settings, to, *code_email(code, language))
     try:
         _require_sent(sent)
     except CodeMaybeSentError:
         # Both codes stand: the one already sent stays, and the staged one, which may be in the
         # inbox too, signs in beside it (review of #3199).
-        await email_code_store.hold_staged(redis, settings, address)
         raise
     except DomainError:
-        await email_code_store.unstage(redis, settings, address)
+        await email_code_store.finish(redis, settings, address, code, user_id, sent=False)
         raise
-    await email_code_store.keep(redis, settings, address, code, user_id)
+    await email_code_store.finish(redis, settings, address, code, user_id, sent=True)
     return "code"
 
 
 async def _send(
-    settings: Settings, to: str, subject: str, html: str, text: str
+    redis: Redis, settings: Settings, to: str, subject: str, html: str, text: str
 ) -> email_gateway.EmailResult:
     began = time.monotonic()
     result = await email_gateway.deliver_email(
@@ -151,7 +150,7 @@ async def _send(
     )
     if result.outcome is not email_gateway.EmailOutcome.REJECTED:
         # A refused address says nothing of the provider; every other answer does.
-        email_code_pace.note(time.monotonic() - began, result)
+        await email_code_pace.note(redis, time.monotonic() - began, result)
     return result
 
 
@@ -203,32 +202,33 @@ async def _try_code(pipe: Pipeline, key: str, digest: str) -> str:
     """One try at the code in ``key``, as one transaction: the account id ("" for an address
     with none) for a right code, which it uses up. Raises ``WatchError`` when the hash
     changed under it (another try, a new code), for the caller to read it again."""
-    await pipe.watch(key)
-    stored = {
-        email_code_store.as_text(name): email_code_store.as_text(value)
-        for name, value in (await pipe.hgetall(key)).items()
-    }
-    if "digest" not in stored and "next" not in stored:
+    staged = email_code_store.staged_key(key)
+    await pipe.watch(key, staged)
+    records = []
+    for candidate in (key, staged):
+        fields = {
+            email_code_store.as_text(k): email_code_store.as_text(v)
+            for k, v in (await pipe.hgetall(candidate)).items()
+        }
+        if "digest" in fields:
+            records.append((candidate, fields))
+    if not records:
         raise expired_code()
-    tries = int(stored.get("tries", "0")) + 1
-    # The code sent, or one staged for an email whose keeping failed after it went out.
-    right = any(hmac.compare_digest(stored.get(field, ""), digest) for field in ("digest", "next"))
+    match = next((row for _, row in records if hmac.compare_digest(row["digest"], digest)), None)
+    ended = any(int(row["tries"]) + 1 >= MAX_TRIES for _, row in records)
     pipe.multi()
-    if right or tries >= MAX_TRIES:
-        pipe.delete(key)
+    if match is not None or ended:
+        pipe.delete(key, staged)
     else:
-        pipe.hset(key, "tries", tries)
-        if "next" in stored:
-            pipe.hincrby(key, "next_tries", 1)
+        for candidate, _ in records:
+            pipe.hincrby(candidate, "tries", 1)
     await pipe.execute()
-    if right:
-        return stored.get("user", "")
-    raise _WrongCode(ended=tries >= MAX_TRIES)
+    if match is not None:
+        return match["user"]
+    raise _WrongCode(ended=ended)
 
 
 class _WrongCode(Exception):
-    """A wrong code, counted; ``ended``: it was the last try the code had."""
-
     def __init__(self, *, ended: bool) -> None:
         super().__init__("wrong code")
         self.ended = ended

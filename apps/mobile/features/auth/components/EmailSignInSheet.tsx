@@ -115,6 +115,12 @@ function useEmailSignIn(onClose: () => void) {
       // The wait restarts only for a code sent now: none is on its way otherwise.
       if (sent) codeSent();
     } catch (refusal) {
+      // The provider can lose its response after accepting the message.
+      if (!again && refusal instanceof SignInRefusedError &&
+        (refusal.key === "login.error_code_unsent" || refusal.key === "common.unreachable")) {
+        setStep("code");
+        setSecret("");
+      }
       refused(refusal);
     } finally {
       setBusy(false);

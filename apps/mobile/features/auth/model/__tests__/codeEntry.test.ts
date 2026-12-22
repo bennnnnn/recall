@@ -1,6 +1,10 @@
 import { enteredCode } from "@/features/auth/model/codeEntry";
 
 describe("enteredCode", () => {
+  it("takes a code pasted over selected digits when the new cursor arrives first", () => {
+    expect(enteredCode("123", "1042817", { start: 7, end: 7 })).toBe("042817");
+  });
+
   it("keeps the digits typed, at most six", () => {
     expect(enteredCode("04281", "042817", { start: 5, end: 5 })).toBe("042817");
     expect(enteredCode("042817", "0428179", { start: 6, end: 6 })).toBe("042817");

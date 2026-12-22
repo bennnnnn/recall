@@ -40,7 +40,12 @@ async def get_by_address(session: AsyncSession, address: str) -> User | None:
     """The account whose email is ``address`` (lowercase) whatever its case, by the
     ``ix_users_email_lower`` index. Two accounts whose emails differ only in case: the one
     stored as typed, else neither (a code sent to one of them could be the other's)."""
-    result = await session.execute(select(User).where(func.lower(User.email) == address).limit(2))
+    result = await session.execute(
+        select(User)
+        .where(func.lower(User.email) == address)
+        .order_by((User.email == address).desc())
+        .limit(2)
+    )
     found = list(result.scalars())
     if len(found) == 1:
         return found[0]

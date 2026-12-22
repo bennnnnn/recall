@@ -243,8 +243,14 @@ async def code_send_refund(
     a counter left counted expires with its window."""
     budgets = _address_budgets(settings, address)
     try:
-        for counter, _, window in budgets[:1] if minute_only else budgets:
-            await incr_with_ttl(redis, counter, -1, window)
+        for counter, _, _ in budgets[:1] if minute_only else budgets:
+            # A late refund must never create a negative counter in a new window.
+            async with redis.pipeline(transaction=True) as pipe:
+                await pipe.watch(counter)
+                if int(await pipe.get(counter) or 0) > 0:
+                    pipe.multi()
+                    pipe.decr(counter)
+                    await pipe.execute()
     except Exception:
         logger.warning("Email-code send count not given back", exc_info=True)
 

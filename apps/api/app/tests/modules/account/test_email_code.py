@@ -422,11 +422,13 @@ def test_an_unsent_code_spends_no_send(signin):
     assert _redeem(client, signin.mail.code()).status_code == 200
 
 
-def test_a_refused_address_answers_422(signin):
+async def test_a_refused_address_answers_422(signin, fake_redis):
     signin.mail.outcome = EmailOutcome.REJECTED
     response = _start(signin.client(), email="nobody@example.com")
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "email_code_undeliverable"
+    with patch("asyncio.sleep", AsyncMock()):
+        assert (await email_code_pace.stand_in(fake_redis, _SETTINGS)).sent
 
 
 # Continue again within the minute (the sheet closed to open the mail app) answered 429 "too
@@ -555,7 +557,7 @@ def test_a_start_that_failed_before_the_email_spends_no_send(signin, fake_redis)
 # counted as a wrong try (review of #3199). The code is staged before the send, so it signs in.
 def test_a_code_emailed_before_the_store_failed_still_signs_in(signin, fake_redis):
     client = signin.client()
-    with _failing(fake_redis, command="DEL"):
+    with _failing(fake_redis, command="RENAME"):
         assert _start(client).json() == {"next": "code", "sent": True}
     assert _redeem(client, signin.mail.code()).status_code == 200
 
@@ -699,16 +701,16 @@ async def test_past_the_no_account_cap_a_start_fails_as_sends_do(signin, fake_re
     assert unsent.json()["detail"]["code"] == "email_code_unsent"
 
 
-async def test_past_the_no_account_cap_a_start_waits_as_sends_take():
+async def test_past_the_no_account_cap_a_start_waits_as_sends_take(fake_redis):
     for seconds in (0.9, 1.0, 1.1):
-        email_code_pace.note(seconds, EmailResult(EmailOutcome.SENT))
+        await email_code_pace.note(fake_redis, seconds, EmailResult(EmailOutcome.SENT))
     waits: list[float] = []
 
     async def wait(seconds: float) -> None:
         waits.append(seconds)
 
     with patch("asyncio.sleep", wait):
-        result = await email_code_pace.stand_in(_SETTINGS)
+        result = await email_code_pace.stand_in(fake_redis, _SETTINGS)
     assert result.outcome is EmailOutcome.SENT
     assert len(waits) == 1
     assert 0.8 <= waits[0] <= 1.25
@@ -716,16 +718,17 @@ async def test_past_the_no_account_cap_a_start_waits_as_sends_take():
 
 # A provider timing out took 15 s for an account and 0.4 s for the stand-in: the timing told
 # which addresses had accounts (review of #3199). A failing provider is paced by its failure.
-async def test_past_the_no_account_cap_a_failing_provider_is_waited_out_as_it_fails():
-    email_code_pace.note(0.4, EmailResult(EmailOutcome.SENT))
-    email_code_pace.note(12.0, EmailResult(EmailOutcome.RETRY))
+async def test_past_the_no_account_cap_a_failing_provider_is_waited_out_as_it_fails(fake_redis):
+    await email_code_pace.note(fake_redis, 0.4, EmailResult(EmailOutcome.SENT))
+    await email_code_pace.note(fake_redis, 12.0, EmailResult(EmailOutcome.RETRY))
+    email_code_pace.forget()  # A second machine has no local samples.
     waits: list[float] = []
 
     async def wait(seconds: float) -> None:
         waits.append(seconds)
 
     with patch("asyncio.sleep", wait):
-        result = await email_code_pace.stand_in(_SETTINGS)
+        result = await email_code_pace.stand_in(fake_redis, _SETTINGS)
     assert result.outcome is EmailOutcome.RETRY
     assert 12.0 * 0.8 <= waits[0] <= email_code_pace.email_gateway.RESEND_TIMEOUT_SECONDS
 
@@ -746,7 +749,7 @@ async def test_past_the_no_account_cap_a_lost_answer_is_answered_as_sends_are(si
 
 async def test_past_the_no_account_cap_email_off_answers_as_a_send(fake_redis):
     off = Settings(jwt_secret=_SECRET, email_enabled=False)
-    assert (await email_code_pace.stand_in(off)).outcome is EmailOutcome.SKIPPED
+    assert (await email_code_pace.stand_in(fake_redis, off)).outcome is EmailOutcome.SKIPPED
 
 
 # The code step's own limits: ten tries a minute for one address (review of #3199).
@@ -854,3 +857,59 @@ def test_every_app_language_has_its_own_emails(locale):
 
 def test_an_unknown_language_gets_english():
     assert email_code_copy.code_email("1", "xx")[0] == email_code_copy.code_email("1", "en")[0]
+
+
+@pytest.mark.parametrize("lost", [False, True])
+async def test_previous_code_expires_while_replacement_is_in_flight(signin, fake_redis, lost):
+    client = signin.client()
+    _start(client)
+    await _next_window(fake_redis, "minute")
+
+    async def expire_previous(_code):
+        await fake_redis.expire(email_code_store.code_key(_SETTINGS, _ADDRESS), 0)
+
+    signin.mail.in_flight = expire_previous
+    if lost:
+        signin.mail.outcome, signin.mail.answer_lost = EmailOutcome.RETRY, True
+    assert _start(client).status_code == (503 if lost else 200)
+    assert _redeem(client, signin.mail.code()).status_code == 200
+
+
+async def test_a_failed_resend_cannot_transfer_an_old_code_to_a_new_account(signin, fake_redis):
+    client = signin.client()
+    _start(client)
+    old = signin.mail.code()
+    await _next_window(fake_redis, "minute")
+    signin.accounts[_ADDRESS] = make_user(email=_ADDRESS)
+    signin.mail.outcome = EmailOutcome.RETRY
+    assert _start(client).status_code == 503
+    assert _redeem(client, old).json()["detail"]["code"] == "email_code_expired"
+
+
+async def test_expired_send_windows_are_not_recreated_by_refunds(fake_redis):
+    await signin_limit.code_send_refund(fake_redis, _SETTINGS, _ADDRESS)
+    for key, _, _ in signin_limit._address_budgets(_SETTINGS, _ADDRESS):
+        assert await fake_redis.get(key) is None
+
+
+async def test_three_case_variants_prioritize_exact_address_before_the_limit():
+    from sqlalchemy import create_engine
+
+    from app.repositories.users import User
+
+    session = fake_session()
+    rows = [
+        make_user(email=address) for address in ("Maya@Example.com", "MAYA@example.com", _ADDRESS)
+    ]
+    with create_engine("sqlite://").connect() as db:
+        db.exec_driver_sql("CREATE TABLE users (email TEXT)")
+        for row in rows:
+            db.exec_driver_sql("INSERT INTO users VALUES (?)", (row.email,))
+
+        def execute(statement):
+            emails = list(db.execute(statement.with_only_columns(User.email)).scalars())
+            assert len(emails) == 2
+            return _rows(*(row for row in rows if row.email in emails))
+
+        session.execute.side_effect = execute
+        assert await users_repo.get_by_address(session, _ADDRESS) is rows[-1]

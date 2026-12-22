@@ -205,11 +205,13 @@ it("names a typo in the email before asking the server", async () => {
   expect(view.getByText("login.error_email_invalid")).toBeOnTheScreen();
 });
 
-it("shows the start's refusal under the email", async () => {
+it("accepts a delivered code when the provider lost its answer", async () => {
   mockStart.mockRejectedValue(new SignInRefusedError("login.error_code_unsent"));
   const view = await sent();
   expect(view.getByText("login.error_code_unsent")).toBeOnTheScreen();
-  expect(view.queryByLabelText("login.code_label")).toBeNull();
+  await act(async () => { fireEvent.changeText(view.getByLabelText("login.code_label"), "042817"); });
+  expect(mockSignInWithEmail).toHaveBeenCalledWith("maya@example.com", { code: "042817" });
+  expect(mockStart).toHaveBeenCalledTimes(1);
 });
 
 it("words any other failure as the generic sign-in line", async () => {

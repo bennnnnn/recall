@@ -475,7 +475,7 @@
   "login.error_email_invalid": "Enter a valid email address.",
   "login.error_code_wrong": "That code isn't right. Check it and try again.",
   "login.error_code_expired": "That code has expired. Send a new code.",
-  "login.error_code_unsent": "Couldn't send the code. Try again soon.",
+  "login.error_code_unsent": "If a code arrives, enter it here. Otherwise, request a new one.",
   "login.error_code_limited": "Too many codes asked for. Try again later.",
   "login.error_email_undeliverable": "Couldn't send an email to this address. Check it and try again.",
   "login.sign_in_failed": "Couldn't sign in",
