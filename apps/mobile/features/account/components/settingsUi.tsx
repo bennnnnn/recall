@@ -14,6 +14,7 @@ import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
 import type { IconName } from "@/ui/icons/names";
+import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 import { ListGroup } from "@/ui/list/ListGroup";
 import { ListRow } from "@/ui/list/ListRow";
 import { confirmDialog, type ConfirmOptions } from "@/ui/overlay/dialogs";
@@ -100,9 +101,11 @@ export function SettingsPage({
 export function SettingsListRefreshFailed({ failed }: { failed: boolean }) {
   const theme = useTheme();
   const { t } = useTranslation();
+  // Said when it appears: iOS announces it, Android reads the live region (review of #3197).
+  useLiveAnnouncement(failed ? t("settings.list_refresh_failed") : null);
   if (!failed) return null;
   return (
-    <Text accessibilityRole="alert" style={[layout.note, Type.secondary, { color: theme.danger }]}>
+    <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[layout.note, Type.secondary, { color: theme.danger }]}>
       {t("settings.list_refresh_failed")}
     </Text>
   );

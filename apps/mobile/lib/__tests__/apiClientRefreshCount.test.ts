@@ -139,6 +139,20 @@ it("downloads with the refreshed token when a native transfer's 401 lands after 
   expect(server.refreshes).toBe(1);
 });
 
+// What the handler noted as the refresh began comes back with its result (review of #3197).
+it("hands the refresh handler back what it noted as the refresh began", async () => {
+  serve(() => 20);
+  const refreshed = jest.fn();
+  const began = jest.fn(() => 7);
+  setTokenRefreshHandler(refreshed, began);
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  const done = request("/a", expired).catch(() => null);
+  await jest.advanceTimersByTimeAsync(1_000);
+  await done;
+  expect(began).toHaveBeenCalledTimes(1);
+  expect(refreshed).toHaveBeenCalledWith(expect.any(String), undefined, 7);
+});
+
 it("asks for a refresh the server refused with Retry-After: 60 once in that minute, then again", async () => {
   let refreshes = 0;
   globalThis.fetch = jest.fn(async (url: RequestInfo | URL) => {
@@ -367,6 +381,7 @@ it("ends the session at once when a transfer is refused after a refresh that suc
 // failure ends the session as the transfer's own 401 did (review of #3197).
 it.each([
   ["a 5xx", 503, 1_000],
+  ["a flood limit", 429, 1_000],
   ["its deadline", undefined, 40_000],
 ])("ends the session when the read asking for a refused transfer gets %s", async (_name, status, after) => {
   const server = serve(() => (status ? 20 : 10 * 60_000));

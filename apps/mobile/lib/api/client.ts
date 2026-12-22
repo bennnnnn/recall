@@ -32,7 +32,9 @@ import { noteApiFailure, reportFailure } from "@/lib/sentry";
 type UnauthorizedReason = typeof ACCOUNT_DELETED_CODE;
 
 let onUnauthorized: ((reason?: UnauthorizedReason) => void) | null = null;
-let onTokenRefresh: ((accessToken: string, user?: User) => void) | null = null;
+let onTokenRefresh: ((accessToken: string, user?: User, began?: number) => void) | null = null;
+/** Noted as a refresh begins, handed back with its result: a profile changed since is newer. */
+let onTokenRefreshStart: (() => number) | null = null;
 
 export function setUnauthorizedHandler(fn: ((reason?: UnauthorizedReason) => void) | null): void {
   onUnauthorized = fn;
@@ -65,9 +67,11 @@ async function readConsentRefusal(response: Response, generation: number): Promi
 }
 
 export function setTokenRefreshHandler(
-  fn: ((accessToken: string, user?: User) => void) | null,
+  fn: ((accessToken: string, user?: User, began?: number) => void) | null,
+  onStart: (() => number) | null = null,
 ): void {
   onTokenRefresh = fn;
+  onTokenRefreshStart = fn ? onStart : null;
 }
 
 function requireSession(generation: number): void {
@@ -248,6 +252,7 @@ async function refreshAccessToken(): Promise<string | null> {
   if (refreshRejected === generation) return null;
   const refused = refreshRefused;
   if (refused?.generation === generation && Date.now() < refused.until) throw refused.error;
+  const began = onTokenRefreshStart?.();
   const promise = withDeadline(AUTH_FETCH_TIMEOUT_MS, null, async (signal) => {
     const refreshToken = await getRefreshToken();
     requireSession(generation);
@@ -276,7 +281,7 @@ async function refreshAccessToken(): Promise<string | null> {
     if (!saved) throw new SessionChangedError();
     lastRefreshed = { generation, token: data.access_token, user: data.user ?? null };
     refreshRefused = null;
-    onTokenRefresh?.(data.access_token, data.user);
+    onTokenRefresh?.(data.access_token, data.user, began);
     return data.access_token;
   }, serverUnreachableError);
   refreshInFlight = { generation, promise };
@@ -607,18 +612,18 @@ function isRead(init?: RequestInit): boolean {
 }
 
 /**
- * A transfer's refresh was refused and no read is asking the server why: a read of the account
- * asks in its place (its 401 carries the reason, e.g. `account_deleted`, and ends the session).
- * With no answer (a 5xx, an error, its deadline), the session ends with no reason, as a
- * transfer's own 401 ended it. An expired token's read is the asker (`afterRefusal`), whose own
- * end settles that (`settleAsk`); a token still good by the clock is an ordinary read, which
- * no caller can let go of, so its no-answer is settled here (review of #3197).
+ * A transfer's refresh was refused and no read is asking why: the account read asks in its place
+ * (its 401 carries the reason, e.g. `account_deleted`). Any other answer but a success (a 5xx, a
+ * 429, an error, its deadline) ends the session with no reason, as the transfer's 401 did: here
+ * for a token still good by the clock, which no caller can let go of; an expired token's read is
+ * the asker (`afterRefusal`), whose own end settles it (`settleAsk`; review of #3197).
  */
 function askWhyRefused(token: string, generation: number): void {
   const asker = accessTokenNeedsRefresh(token, undefined, 0);
   void requestRaw(ACCOUNT_PATH, token).then(
     (response) => {
-      if (!asker && response.status >= 500) notifyUnauthorized(generation);
+      // A 401 ended it with its reason, a success says it holds; any other answer cannot tell.
+      if (!asker && !response.ok && response.status !== 401) notifyUnauthorized(generation);
     },
     (error: unknown) => {
       if (asker) return;

@@ -253,18 +253,18 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   useEffect(() => watchPendingLogouts(readDevicePushToken), []);
 
   useEffect(() => {
-    setTokenRefreshHandler((accessToken, refreshedUser) => {
+    setTokenRefreshHandler((accessToken, refreshedUser, began) => {
       if (!mountedRef.current) return;
       // The transport only emits after a current-generation secure write.
       // Ignore an impossible identity mismatch rather than merge accounts.
       if (userRef.current && refreshedUser && userRef.current.id !== refreshedUser.id) return;
       setCurrentToken(accessToken);
-      // Read before a save still waiting: it would undo that edit until the save answers.
-      if (refreshedUser && savesWaitingRef.current === 0) {
+      // Read before a save still waiting, or before a change made while it was out: it would undo it.
+      if (refreshedUser && savesWaitingRef.current === 0 && (began ?? updateUserGenRef.current) === updateUserGenRef.current) {
         markRead();
         setCurrentUser((previous) => previous ? { ...previous, ...refreshedUser } : refreshedUser);
       }
-    });
+    }, () => updateUserGenRef.current);
     return () => setTokenRefreshHandler(null);
   }, [setCurrentToken, setCurrentUser, markRead, savesWaitingRef]);
 

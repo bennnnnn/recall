@@ -501,6 +501,21 @@ it("keeps an edit shown while its save waits, through a token refresh with the o
   expect(current.user?.name).toBe("Edited");
 });
 
+// A change landed while a refresh was out (a setting accepted in chat, consent given): the
+// refresh's profile is older, and merging it reverted the change (review of #3197).
+it("keeps a change made while a token refresh was out over the refresh's older profile", async () => {
+  await mount();
+  const [refresh, began] = (setTokenRefreshHandler as jest.Mock).mock.calls.at(-1);
+  const snapshot = began();
+  await act(async () => { current.mergeUser({ name: "Changed" }); });
+  await act(async () => { refresh("refreshed", { ...userA, name: "Alice" }, snapshot); });
+  expect(current.token).toBe("refreshed");
+  expect(current.user?.name).toBe("Changed");
+  // A refresh begun after the change brings the newest profile.
+  await act(async () => { refresh("refreshed-2", { ...userA, name: "Alice" }, began()); });
+  expect(current.user?.name).toBe("Alice");
+});
+
 describe("launch restore", () => {
   it("reports the restore from the cache before /auth/me answers", async () => {
     const me = deferred<User>();

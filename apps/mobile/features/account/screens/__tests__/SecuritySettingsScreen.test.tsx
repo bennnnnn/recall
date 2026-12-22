@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { Alert } from "react-native";
+import { AccessibilityInfo, Alert } from "react-native";
 
 import SecuritySettingsScreen from "@/features/account/screens/SecuritySettingsScreen";
 
@@ -138,6 +138,7 @@ it("keeps security load errors distinct and retryable", async () => {
 // A failed read under rows already shown used to say nothing: the error lived in the empty
 // list's slot (auth review, 2026-12-21). The rows stay, under a line saying they may be old.
 it("says the list may be out of date when a later read fails, keeping the devices shown", async () => {
+  const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
   jest.useFakeTimers();
   try {
     const { reportDisconnected, reportReconnected } = jest.requireActual<typeof import("@/lib/network/reconnectRefresh")>(
@@ -158,7 +159,11 @@ it("says the list may be out of date when a later read fails, keeping the device
     expect(mockListSessions).toHaveBeenCalledTimes(2);
     expect(ui.getByText("Tablet")).toBeTruthy();
     expect(ui.getByText("settings.list_refresh_failed")).toBeTruthy();
+    // Said as it appears, to VoiceOver and TalkBack alike (review of #3197).
+    expect(ui.getByText("settings.list_refresh_failed").props.accessibilityLiveRegion).toBe("polite");
+    expect(announce).toHaveBeenCalledWith("settings.list_refresh_failed");
   } finally {
+    announce.mockRestore();
     jest.useRealTimers();
   }
 });

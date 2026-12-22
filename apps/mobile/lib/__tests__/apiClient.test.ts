@@ -144,7 +144,7 @@ describe("api client", () => {
     expect(mockSetTokenPair).toHaveBeenCalledWith("new-access", "new-refresh", mockSessionGeneration);
     // L2: onRefresh now also receives the user payload (undefined when the
     // refresh response omits it).
-    expect(onRefresh).toHaveBeenCalledWith("new-access", undefined);
+    expect(onRefresh).toHaveBeenCalledWith("new-access", undefined, undefined);
     expect(mockFetch.mock.calls[2][1]?.headers).toMatchObject({
       Authorization: "Bearer new-access",
     });
