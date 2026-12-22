@@ -14,15 +14,15 @@ function pageCsp(html: string): string {
 
 describe("buildPdfPreviewHtml", () => {
   it("uses the shared zoomable viewport", () => {
-    const html = buildPdfPreviewHtml("AAAA", theme, false, SOURCES);
+    const html = buildPdfPreviewHtml("AAAA", theme, SOURCES);
     expect(html).toContain(`content="${PREVIEW_VIEWPORT}"`);
     expect(html).not.toContain("maximum-scale");
   });
 
   it("carries the PDF inline as inert base64 text, beside the page mode and colors", () => {
-    const html = buildPdfPreviewHtml("QU JD\r\nRA==", theme, true, SOURCES);
+    const html = buildPdfPreviewHtml("QU JD\r\nRA==", theme, SOURCES);
     expect(html).toContain('<script type="application/pdf" id="pdf-data">QU JD\r\nRA==</script>');
-    expect(html).toContain('"allPages":true');
+    expect(html).toContain("lazyPages(pdf, first)");
     expect(html).toContain('"bg":"#FFFFFF"');
     // The bytes are never JavaScript: not in the config the page runs.
     expect(html).not.toContain('"data":');
@@ -30,12 +30,12 @@ describe("buildPdfPreviewHtml", () => {
 
   it("refuses text that is not base64: the page's markup holds it as is", () => {
     for (const bad of ["QUJD</script><script>alert(1)</script>", "QUJD<!--", "QUJD&amp;", "QUJD\"'"]) {
-      expect(() => buildPdfPreviewHtml(bad, theme, false, SOURCES)).toThrow();
+      expect(() => buildPdfPreviewHtml(bad, theme, SOURCES)).toThrow();
     }
   });
 
   it("loads under a policy that fetches nothing: no file, no network", () => {
-    const html = buildPdfPreviewHtml("QUJD", theme, false, SOURCES);
+    const html = buildPdfPreviewHtml("QUJD", theme, SOURCES);
     const csp = pageCsp(html);
     expect(csp).toBe(PDF_PREVIEW_CSP);
     // A meta CSP binds only what follows it: it leads the head, before any script.
@@ -46,13 +46,13 @@ describe("buildPdfPreviewHtml", () => {
   });
 
   it("reads no file and asks for nothing: the PDF is the page's own text", () => {
-    const html = buildPdfPreviewHtml("QUJD", theme, true, SOURCES);
+    const html = buildPdfPreviewHtml("QUJD", theme, SOURCES);
     expect(html).not.toMatch(/XMLHttpRequest|fetch\(|cfg\.src|file:/);
   });
 
   it("runs pdf.js's worker in the page, before pdf.js, and starts no Worker", () => {
     expect(PDF_LIBRARIES).toEqual(["pdf", "pdfWorker"]);
-    const html = buildPdfPreviewHtml("QUJD", theme, false, SOURCES);
+    const html = buildPdfPreviewHtml("QUJD", theme, SOURCES);
     const worker = html.indexOf(`<script>${SOURCES.pdfWorker}</script>`);
     expect(worker).toBeGreaterThan(-1);
     expect(html.indexOf(`<script>${SOURCES.pdf}</script>`)).toBeGreaterThan(worker);
@@ -60,20 +60,20 @@ describe("buildPdfPreviewHtml", () => {
     expect(html).not.toMatch(/workerSrc|createObjectURL|new Worker/);
   });
 
-  it("draws every page lazily for the viewer and page 1 for the card", () => {
-    const html = buildPdfPreviewHtml("QUJD", theme, true, SOURCES);
+  it("draws pages lazily for the viewer", () => {
+    const html = buildPdfPreviewHtml("QUJD", theme, SOURCES);
     expect(html).toContain("IntersectionObserver");
-    expect(html).toContain("cfg.allPages");
+    expect(html).toContain("return lazyPages(pdf, first)");
   });
 
   it("loads the PDF with eval-compiled fonts off", () => {
-    const html = buildPdfPreviewHtml("QUJD", theme, false, SOURCES);
+    const html = buildPdfPreviewHtml("QUJD", theme, SOURCES);
     expect(html).toContain("getDocument({ data: bytes, isEvalSupported: false })");
   });
 
   it("hands pdf.js the bytes of its own PDF text, then drops the text", async () => {
     // "%PDF-", as the page carries it.
-    const html = buildPdfPreviewHtml("JVBE\nRi0=", theme, false, SOURCES);
+    const html = buildPdfPreviewHtml("JVBE\nRi0=", theme, SOURCES);
     const start = html.lastIndexOf("<script>") + "<script>".length;
     const body = html.slice(start, html.indexOf("</script>", start));
     const removed: unknown[] = [];
@@ -88,7 +88,7 @@ describe("buildPdfPreviewHtml", () => {
     };
     const getDocument = jest.fn(() => ({ promise: new Promise(() => undefined) }));
     const page = {
-      window: { RECALL_PDF: { allPages: false, colors: {} }, innerWidth: 320, devicePixelRatio: 2 },
+      window: { RECALL_PDF: { colors: {} }, innerWidth: 320, devicePixelRatio: 2 },
       document: { documentElement: { style: { setProperty: () => undefined } }, getElementById: (id: string) => elements[id] },
       pdfjsLib: { getDocument },
     };
@@ -102,7 +102,7 @@ describe("buildPdfPreviewHtml", () => {
   });
 
   it("ships a page script that parses", () => {
-    const html = buildPdfPreviewHtml("QUJD", theme, false, SOURCES);
+    const html = buildPdfPreviewHtml("QUJD", theme, SOURCES);
     const start = html.lastIndexOf("<script>") + "<script>".length;
     const body = html.slice(start, html.indexOf("</script>", start));
     expect(() => new Function(body)).not.toThrow();
