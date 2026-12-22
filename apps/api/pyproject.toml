@@ -23,7 +23,7 @@ dependencies = [
     # with tools, so every reply that offers web_search failed; 1.112 takes that path only for
     # a tool that names its MCP gateway. Raise the bound only when
     # app/tests/gateways/test_litellm_tools_install.py passes on the new version.
-    "litellm>=1.112.0,<1.113",
+    "litellm>=1.112.0,<1.115",
     "pydantic-settings>=2.6.0,<2.17",
     "pydantic>=2.13.4,<3",
     "pyjwt>=2.14.0,<2.16",
@@ -36,7 +36,7 @@ dependencies = [
     "openpyxl>=3.1.5,<3.2",
     "python-pptx>=1.0.2,<1.1",
     "defusedxml>=0.7.1,<0.8",
-    "python-multipart>=0.0.20,<0.0.35",
+    "python-multipart>=0.0.20,<0.0.37",
     "pgvector>=0.5.0,<0.6",
     # A release (never a release candidate) and the mpmath it supports: SymPy 1.14
     # requires mpmath<1.4, and allowing 1.4 made the resolver fall back to 1.14.0rc1.
@@ -62,7 +62,7 @@ dev = [
     # Starlette's TestClient runs on httpx2 (its httpx fallback is deprecated, 1.9).
     "httpx2>=2.17.0,<3",
     "hypothesis>=6.0,<7",
-    "mypy>=2.3.0,<2.5",
+    "mypy>=2.3.0,<2.6",
     "pytest>=9.1.1,<10",
     "pytest-asyncio>=0.24.0,<1.6",
     "pytest-cov>=6.0.0,<8",

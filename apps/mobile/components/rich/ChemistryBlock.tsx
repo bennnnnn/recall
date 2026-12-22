@@ -4,11 +4,12 @@
  */
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { CopyButton } from "@/components/CopyButton";
 import { MoleculeCaption, MoleculeNote } from "@/components/rich/MoleculeChrome";
 import { useFenceRefused } from "@/components/rich/useFenceRefused";
+import { DrawingFailed, DrawingSource } from "@/components/rich/DrawingSource";
 import { PreviewLostNote } from "@/components/rich/PreviewLostNote";
 import { usePreviewPage } from "@/components/rich/usePreviewPage";
 import { imageLabelProps } from "@/components/rich/imageLabel";
@@ -21,12 +22,8 @@ import {
   smilesDrawerConfig,
   type SmilesDrawerError,
 } from "@/lib/chemistry/smilesDrawerHtml";
-import { CODE_FACE } from "@/lib/theme/fonts";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
-import { Type } from "@/lib/theme/type";
-import { Icon } from "@/ui/icons/Icon";
-import { IconSize } from "@/ui/icons/sizes";
 import { getPreviewWebView } from "@/lib/webView";
 
 type Props = { content: string };
@@ -88,10 +85,7 @@ export function Chemistry2DView({
   if (preview.status === "lost") return <PreviewLostNote onRetry={preview.retry} />;
   if (renderError) {
     return (
-      <View style={s.previewBox}>
-        <Icon name="alert-circle" size={IconSize.sm} color={theme.danger} />
-        <Text style={[s.previewText, { color: theme.danger }]}>{t(ERROR_KEY[renderError])}</Text>
-      </View>
+      <DrawingFailed message={t(ERROR_KEY[renderError])} style={s.sourcePad} />
     );
   }
   if (canRenderInline && WebView) {
@@ -117,12 +111,7 @@ export function Chemistry2DView({
       </View>
     );
   }
-  return (
-    <View style={s.previewBox}>
-      <Text style={s.previewText}>{smiles}</Text>
-      <Text style={s.fallbackHint}>{t("rich.chemistry_dev_build")}</Text>
-    </View>
-  );
+  return <DrawingSource source={smiles} hint={t("rich.chemistry_dev_build")} style={s.sourcePad} />;
 }
 
 export function ChemistryBlock({ content }: Props) {
@@ -164,14 +153,6 @@ function makeStyles(t: Theme) {
       alignItems: "center",
       justifyContent: "center",
     },
-    previewBox: {
-      paddingHorizontal: Space.sm + 2,
-      paddingVertical: Space.xs + 2,
-      backgroundColor: t.contentSurface,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: t.border,
-    },
-    previewText: { ...Type.meta, ...CODE_FACE, lineHeight: 18, color: t.textSecondary },
-    fallbackHint: { ...Type.meta, color: t.textTertiary, marginTop: Space.xs },
+    sourcePad: { paddingHorizontal: Space.sm + 2, paddingVertical: Space.xs + 2 },
   });
 }
