@@ -260,7 +260,10 @@ jest.mock("@/features/chat/hooks/useChatComposerState", () => ({ useChatComposer
 jest.mock("@/features/chat/hooks/useComposerDictation", () => ({ useComposerDictation: () => mockDictation }));
 jest.mock("@/features/chat/hooks/useChatMessageList", () => ({ useChatMessageList: () => mockMessageList }));
 jest.mock("@/features/chat/hooks/useChatRegenerate", () => ({ useChatRegenerate: () => mockRegenerate }));
-const mockRouteLoaderOptions: { title?: typeof mockTitle; showActionBanner?: unknown; imageGenerating?: boolean; stopGeneration?: () => void }[] = [];
+const mockRouteLoaderOptions: {
+  title?: typeof mockTitle; showActionBanner?: unknown; imageGenerating?: boolean; stopGeneration?: () => void;
+  atBottomRef?: { current: boolean };
+}[] = [];
 jest.mock("@/features/chat/hooks/useChatRouteLoader", () => ({
   useChatRouteLoader: (options: (typeof mockRouteLoaderOptions)[number]) => {
     mockRouteLoaderOptions.push(options);
@@ -409,6 +412,7 @@ beforeEach(() => {
   mockQuotaNudge.outOfMessages = false;
   mockQuotaNudge.usageReady = true;
   mockTakePlansOffer.mockClear();
+  mockRouteLoader.preferLatest.mockClear();
   mockTitle.titleGenerating = false;
   mockScreen.onTop = true;
   mockBody.content = null;
@@ -484,6 +488,19 @@ describe("ChatScreen sends", () => {
     // Both: the deferred older window let go, and the list scrolled to its end (review of #3166).
     expect(mockRouteLoader.preferLatest).toHaveBeenCalled();
     expect(list.pinnedAt.length).toBeGreaterThan(0);
+  });
+
+  // Review of #3166: the scroll-to-latest button lets the deferred older window go too, and the
+  // paging reads where the reader is, so a path back that skips preferLatest still counts.
+  it("scroll-to-latest lets the older window go and scrolls; paging hears where the reader is", async () => {
+    mockMessages = [{ id: "m1" }, { id: "m2" }];
+    await render(<HomeScreen />);
+    const list = attachList(400);
+    const chrome = (lastBody() as unknown as { chrome: { onScrollToLatest: () => void } }).chrome;
+    await act(async () => { chrome.onScrollToLatest(); });
+    expect(mockRouteLoader.preferLatest).toHaveBeenCalledTimes(1);
+    expect(list.pinnedAt.length).toBeGreaterThan(0);
+    expect(mockRouteLoaderOptions.at(-1)?.atBottomRef).toEqual({ current: true });
   });
 });
 

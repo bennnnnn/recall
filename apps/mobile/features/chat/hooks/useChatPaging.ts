@@ -6,6 +6,7 @@ import {
   useState,
   type Dispatch,
   type MutableRefObject,
+  type RefObject,
   type SetStateAction,
 } from "react";
 
@@ -38,6 +39,8 @@ type Options = {
   /** The route loader's view: a read that finishes after it moved on is dropped. */
   viewRef: MutableRefObject<{ version: number }>;
   activeChatRef: MutableRefObject<string | null>;
+  /** The reader is at the newest message: an older window is never kept over it. */
+  atBottomRef?: RefObject<boolean>;
   showActionBanner: (message: string, icon?: IconName, tone?: ActionFeedbackTone) => void;
   t: (key: string) => string;
 };
@@ -156,8 +159,8 @@ function liveEndTrim(chatLoading: boolean, hasMoreNewer: boolean, messages: Mess
   return window === messages ? null : window;
 }
 
-function useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder, setHasMoreNewer }:
-  Pick<Options, "chatLoading" | "messages" | "editThread" | "setHasMoreOlder"> & {
+function useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder, setHasMoreNewer, atBottomRef }:
+  Pick<Options, "chatLoading" | "messages" | "editThread" | "setHasMoreOlder" | "atBottomRef"> & {
     hasMoreNewer: boolean; setHasMoreNewer: (value: boolean) => void;
   }) {
   const olderHeadRef = useRef<string | null>(null);
@@ -177,15 +180,16 @@ function useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setH
   useLayoutEffect(() => {
     const window = liveEndTrim(chatLoading, hasMoreNewer, messages);
     if (window === null) return;
-    // A page loaded after the hold timed out could not evict the unsaved tail.
-    // Finish that prepend when it becomes safe, keeping the page just requested.
-    const older = olderHeadRef.current === messages[0].id;
+    // A page loaded after the hold timed out could not evict the unsaved tail. Finish that
+    // prepend when it becomes safe, keeping the page just requested, unless the reader went
+    // back to the newest message by any path (a retry, a regenerate, by hand; review of #3166).
+    const older = olderHeadRef.current === messages[0].id && atBottomRef?.current !== true;
     olderHeadRef.current = null;
     const kept = older ? boundedWindow(messages, true) : window;
     editThread((prev) => prev === messages ? kept : prev, older ? "older_page" : "newer_page");
     if (older) setHasMoreNewer(true);
     else setHasMoreOlder(true);
-  }, [chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder, setHasMoreNewer, olderHeadRef]);
+  }, [chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder, setHasMoreNewer, olderHeadRef, atBottomRef]);
   return { olderHeadRef, latestPicks, preferLatest, keepOlderWindow };
 }
 
@@ -198,7 +202,7 @@ function useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThread, setH
  */
 export function useChatPaging({
   token, chatId, chatLoading, messages, editThread, hasMoreOlder, setHasMoreOlder,
-  viewRef, activeChatRef, showActionBanner, t,
+  viewRef, activeChatRef, atBottomRef, showActionBanner, t,
 }: Options) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [loadingNewer, setLoadingNewer] = useState(false);
@@ -207,7 +211,7 @@ export function useChatPaging({
   const latest = useLatestRef(messages);
 
   const { olderHeadRef, latestPicks, preferLatest, keepOlderWindow } = useBoundLiveEnd({
-    chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder, setHasMoreNewer });
+    chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder, setHasMoreNewer, atBottomRef });
 
   const { requestRef, begin, jumpToLatest } = usePageRequests(
     { token, chatId, activeChatRef, viewRef, editThread, setHasMoreOlder, showActionBanner, t },

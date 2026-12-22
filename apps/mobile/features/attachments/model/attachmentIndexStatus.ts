@@ -97,12 +97,14 @@ function settledStatuses(token: string): Promise<Map<string, SettledStatus>> {
 }
 
 /**
- * A status in the settled file that no row shows goes: a later mount reads it there. Asked when
- * the last row unmounts and when a status is kept, which may come after (a row gone while its
- * first poll was out).
+ * A status no row shows goes when it holds nothing a remount needs: one in the settled file (a
+ * later mount reads it there), or one that never asked the server (offline from its mount: no
+ * deadline or backoff to keep; review of #3166). Asked when the last row unmounts and when a
+ * status is kept, which may come after (a row gone while its first poll was out).
  */
 function forgetIfUnshown(poller: Poller): void {
-  if (poller.kept && poller.listeners.size === 0 && pollers.get(poller.id) === poller) pollers.delete(poller.id);
+  const unstarted = poller.startedAt === null && !poller.inFlight;
+  if ((poller.kept || unstarted) && poller.listeners.size === 0 && pollers.get(poller.id) === poller) pollers.delete(poller.id);
 }
 
 /** The server's final word on a file: later runs show it without asking. */
@@ -256,6 +258,11 @@ export function subscribeAttachmentIndexStatus(
     }
     watchNetwork();
   };
+}
+
+/** How many files the session still tracks: what an unmount leaves behind, for tests. */
+export function trackedAttachmentCountForTest(): number {
+  return pollers.size;
 }
 
 /** End the session even when no row ever mounts again. */

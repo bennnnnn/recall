@@ -24,17 +24,19 @@ async function setup(initial: Message[] = range(960, 999), more = true, topSeen 
   const viewRef = { current: { version: 0 } };
   const activeChatRef = { current: "chat-1" as string | null };
   const banner = jest.fn();
+  // Where the reader is (useChatScroll's at-bottom flag): up in the history unless a test moves them.
+  const atBottomRef = { current: false };
   const hook = await renderHook(() => {
     const [messages, setMessages] = useState(initial);
     const [hasMoreOlder, setHasMoreOlder] = useState(more);
     const paging = useChatPaging({
       token: "token", chatId: "chat-1", chatLoading: false, messages, editThread: setMessages, hasMoreOlder,
-      setHasMoreOlder, viewRef, activeChatRef, showActionBanner: banner, t: (key) => key,
+      setHasMoreOlder, viewRef, activeChatRef, atBottomRef, showActionBanner: banner, t: (key) => key,
     });
     return { paging, messages, hasMoreOlder, setMessages };
   });
   hook.result.current.paging.setOlderSeen(topSeen);
-  return { hook, viewRef, banner };
+  return { hook, viewRef, banner, atBottomRef };
 }
 const contents = (messages: Message[]) => messages.map((m) => m.content);
 
@@ -507,6 +509,29 @@ describe("an older page at a full window with a row the server doesn't hold yet"
       expect(list).toHaveBeenCalledTimes(1);
       await act(async () => { hook.result.current.paging.preferLatest(); });
       await act(async () => { land({ messages: range(640, 679), has_more: true }); });
+      await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1001)]); });
+      expect(hook.result.current.messages.at(-1)?.id).toBe(id(1001));
+      expect(hook.result.current.messages).toHaveLength(320);
+      expect(hook.result.current.paging.newerPage).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  // Review of #3166: back at the newest message by a path that never calls preferLatest (by
+  // hand, a retried picture or send, a regenerate): the late save keeps the live end.
+  it("keeps the live end when the reader is back at the newest message when the reply saves", async () => {
+    jest.useFakeTimers();
+    try {
+      const { hook, atBottomRef } = await setup([...range(680, 999), sent, streaming]);
+      await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+      await act(async () => {
+        hook.result.current.setMessages((prev) => [...prev.slice(0, -1), { ...streaming, id: "streamed-1" }]);
+      });
+      list.mockResolvedValueOnce({ messages: range(640, 679), has_more: true });
+      await act(async () => { await jest.advanceTimersByTimeAsync(HELD_PAGE_WAIT_MS); });
+      expect(hook.result.current.messages).toHaveLength(362);
+      atBottomRef.current = true;
       await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1001)]); });
       expect(hook.result.current.messages.at(-1)?.id).toBe(id(1001));
       expect(hook.result.current.messages).toHaveLength(320);

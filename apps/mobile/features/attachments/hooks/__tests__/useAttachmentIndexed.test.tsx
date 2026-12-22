@@ -8,6 +8,7 @@ import {
   readAttachmentIndexStatus,
   subscribeAttachmentIndexStatus,
   clearAttachmentTracking,
+  trackedAttachmentCountForTest,
 } from "@/features/attachments/model/attachmentIndexStatus";
 import { ApiRequestError } from "@/lib/api/errorBody";
 
@@ -403,6 +404,31 @@ it("pauses while offline and resumes on reconnect", async () => {
     expect(mockFileStatus).toHaveBeenCalledTimes(whileOffline + 1);
     expect(indexed).toBe(true);
   } finally {
+    jest.useRealTimers();
+  }
+});
+
+// Review of #3166: offline from its mount, a file never asks the server; with nothing to keep
+// (no deadline, no backoff, no settled answer) its row's unmount lets it go, as before.
+it("lets go of a file that never asked the server, offline, when its row leaves", async () => {
+  jest.useFakeTimers();
+  mockFileStatus.mockResolvedValue({ indexed: false, created_at: new Date().toISOString() });
+  try {
+    const online = subscribeAttachmentIndexStatus("asked", tokenFor("owner"), () => {});
+    await act(async () => { await jest.advanceTimersByTimeAsync(GATHERED); });
+    expect(mockFileStatus).toHaveBeenCalledTimes(1);
+    await act(async () => { setConnected(false); });
+    const stop = subscribeAttachmentIndexStatus("offline-row", tokenFor("owner"), () => {});
+    await act(async () => { await jest.advanceTimersByTimeAsync(GATHERED); });
+    expect(mockFileStatus).toHaveBeenCalledTimes(1);
+    expect(trackedAttachmentCountForTest()).toBe(2);
+    stop();
+    expect(trackedAttachmentCountForTest()).toBe(1);
+    online();
+    // The file that asked keeps its deadline and backoff for a remount.
+    expect(trackedAttachmentCountForTest()).toBe(1);
+  } finally {
+    clearAttachmentTracking();
     jest.useRealTimers();
   }
 });
