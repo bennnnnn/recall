@@ -16,12 +16,15 @@ import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
  * way outdates nothing: it may fail (review of #3197). A read it outdated is
  * made again, from after the change, in the background: no loading state, and no failure shown
  * for it (the change the page shows already worked). `addItems` adds rows (a next page) and
- * outdates nothing.
+ * outdates nothing. A failure `ends` says the list is gone (the feature turned off on the server)
+ * takes its rows with it: they no longer work, and a later failure of another kind must not show
+ * them again (review of #3197).
  */
 export function useFocusedList<T>(
   token: string | null,
   read: (token: string) => Promise<T[]>,
   readAt?: () => number | undefined,
+  ends?: (error: unknown) => boolean,
 ) {
   const [items, setItems] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,11 +60,15 @@ export function useFocusedList<T>(
     } catch (error) {
       // Only the last read's failure shows: a change outdating it reads again, after it.
       if (own === latest.current && !background) setLoadFailure(error ?? new Error("list read failed"));
+      if (own === latest.current && ends?.(error)) {
+        outdatedUpTo.current = own;
+        setItems([]);
+      }
     } finally {
       reading.current -= 1;
       if (own === latest.current) setLoading(false);
     }
-  }, [token, read, shown]);
+  }, [token, read, shown, ends]);
   const load = useCallback(() => readList(false), [readList]);
   const change = useCallback((next: SetStateAction<T[]>) => {
     const outdated = reading.current > 0;

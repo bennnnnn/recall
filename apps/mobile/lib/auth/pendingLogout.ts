@@ -99,7 +99,9 @@ async function writePending(entries: PendingLogout[]): Promise<void> {
     else await secureSet(PENDING_LOGOUTS_KEY, JSON.stringify(entries));
     unsaved = [];
   } catch (error) {
-    // An unwritable store leaves only this run's attempt.
+    // An unwritable store (a full Keychain): this run keeps what it could not write, so a
+    // logout the server did not take is still sent again (review of #3197).
+    unsaved = entries;
     reportFailure("sign_out", error);
   }
 }

@@ -142,6 +142,24 @@ describe("retryPendingLogouts", () => {
     expect(owed()).toEqual([]);
   });
 
+  // A store that reads but cannot be written (a full Keychain) kept nothing of a new logout, so
+  // one the server did not take was never sent again (review of #3197).
+  it("sends again a logout the store could not write down", async () => {
+    const { setItemAsync } = jest.requireMock("expo-secure-store") as { setItemAsync: jest.Mock };
+    setItemAsync.mockRejectedValue(new Error("keychain full"));
+    try {
+      mockLogoutSession.mockResolvedValue(false);
+      await endServerSession(Promise.resolve(LOGOUT_A));
+      mockLogoutSession.mockReset().mockResolvedValue(true);
+      await retryPendingLogouts(async () => null);
+      expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", "Expo[phone]");
+    } finally {
+      setItemAsync.mockImplementation(async (key: string, value: string) => {
+        mockStore.set(key, value);
+      });
+    }
+  });
+
   it("ignores a record it cannot read", async () => {
     mockStore.set(KEY, "{not json");
     await retryPendingLogouts(async () => null);

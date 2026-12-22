@@ -154,6 +154,16 @@ it("says sharing links isn't available in place of the rows when the server turn
     expect(ui.getByText("share.link_unavailable")).toBeTruthy();
     expect(ui.queryByText("Quadratics")).toBeNull();
     expect(ui.queryByText("settings.list_refresh_failed")).toBeNull();
+    // A later read that fails another way never brings the dead links back.
+    mockList.mockRejectedValue(new Error("offline"));
+    await act(async () => {
+      reportDisconnected();
+      reportReconnected();
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(mockList).toHaveBeenCalledTimes(3);
+    expect(ui.queryByText("Quadratics")).toBeNull();
+    expect(ui.getByText("common.load_failed")).toBeTruthy();
   } finally {
     jest.useRealTimers();
   }

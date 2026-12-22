@@ -31,7 +31,8 @@ export type SessionEnd = "signed_out" | "unreadable" | "rejected" | typeof ACCOU
  * Backend session revocation is separate, so an offline server never holds logout UI.
  * `keepDrafts` leaves the composer's saved drafts on disk: the file names the account that
  * wrote them and only that account reads it back, so a session the server ended gives the
- * same account its unsent text after it signs in again, and another account never sees it. */
+ * same account its unsent text after it signs in again, and another account never sees it.
+ * The phone keeps one such file: another account's drafts, if it types first, replace them. */
 export async function clearSignedOutAccount(
   userId: string | undefined,
   { keepDrafts = false }: { keepDrafts?: boolean } = {},

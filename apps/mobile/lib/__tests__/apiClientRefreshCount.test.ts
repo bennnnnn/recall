@@ -428,6 +428,19 @@ it("ends the session once when the read asking for an expired transfer gets a 5x
   expect(server.signedOut).toBe(1);
 });
 
+// The server takes a token the phone's clock calls expired: the account read asking why the
+// refresh was refused is answered, so the session holds, as when it asks for a transfer
+// (review of #3197).
+it("keeps the session when the account read asking why a refresh was refused is answered", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  server.open = "/auth/me";
+  const read = request("/auth/me", jwt(Date.now() / 1000 - 10, 0));
+  await jest.advanceTimersByTimeAsync(1_000);
+  await expect(read).resolves.toBeDefined();
+  expect(server.signedOut).toBe(0);
+});
+
 // The asking read was answered, but by a page anyone may read: it cannot say why, so the account
 // read asks, and its 401 ends the session with the reason (review of #3197).
 it("asks through the account read when the asking read is answered by a public page", async () => {

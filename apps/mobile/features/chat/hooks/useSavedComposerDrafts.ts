@@ -106,7 +106,8 @@ async function saveSnapshot(
  * field nor leaving the screen writes over drafts kept for the same account's return (a session
  * the server ended, review of #3197). Kept, what was typed since the last save is written first,
  * from the drafts as they are: the hook's reset listener is subscribed before the composer's own
- * (`ComposerDraftContext`), which empties them. The next sign-in reads the file afresh.
+ * (`ComposerDraftContext`), which empties them. The next sign-in reads the file afresh; one file,
+ * so another account that types before the same one returns writes its own drafts over them.
  */
 function letGoOfFile(
   state: FileState, keep: boolean, current: Map<string, string>, key: string, text: string, queued: Outgoing[],

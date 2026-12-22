@@ -577,14 +577,14 @@ const ACCOUNT_PATH = "/auth/me";
  * The read asking why the refresh was refused has ended, while the reads it held had already
  * failed (review of #3197). Its own 401 ended the session with the server's reason. A read whose
  * caller let it go (a screen left), or one that was answered and so cannot tell (a public page,
- * a 404, a flood limit's 429), hands the question to the account read. No answer at its deadline,
- * a 5xx, or the account read itself answered otherwise: the refusal already settled it, and the
- * session ends with no reason (its drafts kept).
+ * a 404, a flood limit's 429), hands the question to the account read; the account read answered
+ * says the session holds, as `askWhyRefused`'s does. No answer at its deadline, a 5xx, or the
+ * account read refused otherwise: the session ends with no reason (its drafts kept).
  */
 function settleAsk(
   token: string, generation: number, path: string, status: number | null, callerLeft: boolean,
 ): void {
-  if (status === 401) return;
+  if (status === 401 || (path === ACCOUNT_PATH && status !== null && status < 300)) return;
   const answered = status !== null && status < 500;
   if ((callerLeft && status === null) || (answered && path !== ACCOUNT_PATH)) askWhyRefused(token, generation);
   else notifyUnauthorized(generation);
