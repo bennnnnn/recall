@@ -46,7 +46,10 @@ const PUBLIC: Record<string, readonly string[]> = {
     "model/pastedText.ts",
     "model/pendingComposerAttachment.ts",
   ],
-  auth: [],
+  auth: [
+    // The sign-in flow's routes and the consent rule: a notification tap or an opened file waits for them.
+    "model/aiConsent.ts",
+  ],
   billing: [
     "components/UpgradeSheet.tsx",
     "hooks/useWelcomePlans.ts",
