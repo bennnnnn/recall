@@ -74,6 +74,24 @@ it("takes the code from the phone's autofill, on the number pad", async () => {
   expect(field.props.textContentType).toBe("oneTimeCode");
   expect(field.props.autoComplete).toBe("one-time-code");
   expect(field.props.keyboardType).toBe("number-pad");
+  // A native maxLength cuts a paste before its spaces are dropped (" 042 817" lost its last
+  // digit; review of #3199): the six digits are kept in code instead.
+  expect(field.props.maxLength).toBeUndefined();
+});
+
+// Sign in with four digits spent one of the code's tries (review of #3199).
+it("sends no code short of its six digits", async () => {
+  const view = await sent();
+  await act(async () => {
+    fireEvent.changeText(view.getByLabelText("login.code_label"), "0428");
+  });
+  await act(async () => {
+    fireEvent.press(view.getByLabelText("login.email_submit"));
+  });
+  await act(async () => {
+    fireEvent(view.getByLabelText("login.code_label"), "submitEditing");
+  });
+  expect(mockSignInWithEmail).not.toHaveBeenCalled();
 });
 
 it("shows a wrong code's refusal under the code", async () => {
@@ -83,6 +101,17 @@ it("shows a wrong code's refusal under the code", async () => {
     fireEvent.changeText(view.getByLabelText("login.code_label"), "111111");
   });
   expect(view.getByText("login.error_code_wrong")).toBeOnTheScreen();
+  // Cleared, so Sign in does not send the same wrong code again (review of #3199).
+  expect(view.getByLabelText("login.code_label").props.value).toBe("");
+});
+
+it("keeps the code typed when the sign-in failed for another reason", async () => {
+  mockSignInWithEmail.mockRejectedValue(new SignInRefusedError("login.error_unavailable"));
+  const view = await sent();
+  await act(async () => {
+    fireEvent.changeText(view.getByLabelText("login.code_label"), "111111");
+  });
+  expect(view.getByLabelText("login.code_label").props.value).toBe("111111");
 });
 
 it("sends a new code on asking, and says so", async () => {

@@ -779,8 +779,8 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
 
 #### Store-review sign-in (owner)
 
-App Review and Play review need an account to sign in with, and the app signs in only with
-Google and Apple. `POST /auth/email` accepts exactly one email and password, the
+App Review and Play review need an account to sign in with, and they cannot receive our
+sign-in codes or use our Google or Apple accounts. `POST /auth/email` accepts exactly one email and password, the
 store-review account's (`modules/account/review_login.py`). The reviewer taps the login
 screen's "Continue with email" and types the address: for this one address the server sends
 no code and the screen asks its password (`POST /auth/email/start` answers `password`). Turn
@@ -814,9 +814,10 @@ email.
 
 4. Put the email and password in each store's review notes (App Store Connect: App Review
    Information → Sign-In Information; Play Console: App content → App access, "All or some
-   functionality is restricted", with the instruction to tap "Sign in with email").
-5. To change the password, make a new hash and set it again. To turn the sign-in off once
-   the review is done (the link then leaves the login screen), unset both
+   functionality is restricted", with the instruction to tap "Continue with email").
+5. To change the password, make a new hash and set it again. To turn the password sign-in off once
+   the review is done (the "Continue with email" link stays: it sends everyone else codes),
+   unset both
    (`fly secrets unset REVIEW_LOGIN_EMAIL REVIEW_LOGIN_PASSWORD_HASH`); the account stays
    and can be deleted in the app like any other. Set them again before the next update goes
    to review: every update is reviewed.

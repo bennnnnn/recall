@@ -158,12 +158,19 @@ async def email_code_start(
     """Email-code sign-in's first step (``email_code.py``): a code to the account at the
     address, or the no-account email; the same answer either way. The store-review address
     answers ``password``."""
+    if email_code.asks_password(settings, body.email):
+        # Before any send is counted: the review address is sent nothing.
+        return EmailCodeStartOut(next="password")
+    address = email_code.normal_address(body.email)
     with signin_refusals.refusals():
-        if not await signin_limit.code_send_allowed(
-            redis, request, settings, email_code.normal_address(body.email)
-        ):
+        if not await signin_limit.code_send_allowed(redis, request, settings, address):
             raise signin_limit.SignInLimitedError()
-        following = await email_code.start(session, redis, settings, body.email, body.locale)
+        try:
+            following = await email_code.start(session, redis, settings, body.email, body.locale)
+        except email_code.CodeNotSentError:
+            # Nothing was sent: the next start may send at once.
+            await signin_limit.code_send_refund(redis, settings, address)
+            raise
     return EmailCodeStartOut(next=following)
 
 

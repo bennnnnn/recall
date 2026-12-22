@@ -1391,8 +1391,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   plain line, and so does any outside English (the check reads English words only). Every app
   language; Settings → Notifications → When an answer is ready (`push_answers_enabled`) and
   Suggestions to resume a chat (`push_suggestions_enabled`, stored in `push_engagement_enabled`,
-  migration `0153`); its own Android channel; kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
-  are the only emails.
+  migration `0153`); its own Android channel; kill switch `engagement_push_enabled`. Welcome, Pro receipt and the
+  sign-in emails (a code, or the note that no account uses the address) are the only emails.
 - ✅ **Reminder delivery limits** — reminder pushes go `priority: high` with a `ttl`
   (`push_reminder_ttl_seconds`, 4 h: a phone off longer never shows it late). A push Expo may
   have accepted (a read timeout, an unreadable answer) is held 15 min, not resent next minute;

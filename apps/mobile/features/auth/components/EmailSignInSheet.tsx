@@ -24,6 +24,8 @@ type Props = {
 const EMAIL_SHAPE = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
 /** The emailed code's length (`modules/account/email_code.py`): the sixth digit signs in. */
 const CODE_LENGTH = 6;
+// A code these answers end is no use typed again: the field clears for the next one.
+const CODE_SPENT = new Set(["login.error_code_wrong", "login.error_code_expired"]);
 
 type Step = "email" | "code" | "password";
 
@@ -92,13 +94,15 @@ function useEmailSignIn(onClose: () => void) {
   };
 
   const signIn = async (typed: string) => {
-    if (busy || !typed) return;
+    // A code short of its digits would spend one of its tries for nothing.
+    if (busy || !typed || (step === "code" && typed.length !== CODE_LENGTH)) return;
     setBusy(true);
     setError(null);
     try {
       // Signed in, the login screen is left for the chat and this sheet goes with it.
       await signInWithEmail(email.trim(), step === "code" ? { code: typed } : { password: typed });
     } catch (refusal) {
+      if (step === "code" && refusal instanceof SignInRefusedError && CODE_SPENT.has(refusal.key)) setSecret("");
       refused(refusal);
     } finally {
       setBusy(false);
@@ -206,7 +210,7 @@ function StepField({ flow }: { flow: ReturnType<typeof useEmailSignIn> }) {
       textContentType="oneTimeCode"
       returnKeyType="go"
       onSubmitEditing={submit}
-      maxLength={CODE_LENGTH}
+      // No maxLength: it cut a pasted " 042 817" to "042 8" before the spaces were dropped.
       editable={!busy}
       error={error}
     />

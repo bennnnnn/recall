@@ -33,9 +33,10 @@ same (``refresh_limit.py``).
   notes, a reviewer signs in a few times, and the limit is what keeps a guessed password
   from being tried faster.
 
-* **Email codes** (``email_code.py``): a code sent to one address once a minute and
-  ``CODE_SENDS_PER_HOUR`` an hour, and ``CODE_SENDS_PER_IP_PER_HOUR`` from one IP, all
-  counted before the address is read: each send is an email, to an address anyone may type.
+* **Email codes** (``email_code.py``): ``CODE_SENDS_PER_IP_PER_HOUR`` sends from one IP,
+  then a code sent to one address once a minute, ``CODE_SENDS_PER_HOUR`` an hour and
+  ``CODE_SENDS_PER_DAY`` a day, all counted before the address is read: each send is an
+  email, to an address anyone may type. A send the provider did not take is given back.
   A code is checked under the address's budget (``require_identity``, "email") and the
   per-IP backstop, and burns after its own wrong tries (``email_code.MAX_TRIES``).
 
@@ -51,6 +52,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 from typing import Literal
 
 from fastapi import Request
@@ -59,15 +61,21 @@ from redis.asyncio import Redis
 from app.core.client_ip import client_ip
 from app.core.config import Settings
 from app.core.rate_limit import allow_request_unless_down
+from app.core.redis_counters import incr_with_ttl
 from app.modules.account.email_authority import SignInProvider
+
+logger = logging.getLogger(__name__)
 
 PER_IDENTITY_LIMIT = 10
 DEV_PER_IP_LIMIT = 30
 REVIEW_PER_IP_LIMIT = 10
 WINDOW_SECONDS = 60
 CODE_SENDS_PER_HOUR = 5
+# Each send starts five new tries: a day's sends bound one address's guesses to 50 a day.
+CODE_SENDS_PER_DAY = 10
 CODE_SENDS_PER_IP_PER_HOUR = 30
 _HOUR_SECONDS = 60 * 60
+_DAY_SECONDS = 24 * _HOUR_SECONDS
 
 
 class SignInLimitedError(Exception):
@@ -137,20 +145,35 @@ async def require_identity(
 async def code_send_allowed(
     redis: Redis, request: Request, settings: Settings, address: str
 ) -> bool:
-    """Counts an email-code send to ``address`` (lower case) from this IP: False past one a
-    minute or ``CODE_SENDS_PER_HOUR`` an hour for the address, or
-    ``CODE_SENDS_PER_IP_PER_HOUR`` an hour for the IP."""
-    key = identity_key(settings, "email", address)
-    budgets = (
-        (f"{key}:send:minute", 1, WINDOW_SECONDS),
-        (f"{key}:send:hour", CODE_SENDS_PER_HOUR, _HOUR_SECONDS),
-        (
-            f"rate:auth:email_code:ip:{client_ip(request, settings)}",
-            CODE_SENDS_PER_IP_PER_HOUR,
-            _HOUR_SECONDS,
-        ),
+    """Counts an email-code send to ``address`` (lower case) from this IP: False past
+    ``CODE_SENDS_PER_IP_PER_HOUR`` an hour for the IP, or one a minute,
+    ``CODE_SENDS_PER_HOUR`` an hour or ``CODE_SENDS_PER_DAY`` a day for the address. The IP
+    is counted first, so an IP past its own budget spends no address's."""
+    ip_budget = (
+        f"rate:auth:email_code:ip:{client_ip(request, settings)}",
+        CODE_SENDS_PER_IP_PER_HOUR,
+        _HOUR_SECONDS,
     )
-    for counter, limit, window in budgets:
+    for counter, limit, window in (ip_budget, *_address_budgets(settings, address)):
         if not await allow_request_unless_down(redis, counter, limit=limit, window_seconds=window):
             return False
     return True
+
+
+async def code_send_refund(redis: Redis, settings: Settings, address: str) -> None:
+    """Gives back the address's count for a send the provider did not take, so the next
+    start can send at once. Best effort: a counter left counted expires with its window."""
+    try:
+        for counter, _, window in _address_budgets(settings, address):
+            await incr_with_ttl(redis, counter, -1, window)
+    except Exception:
+        logger.warning("Email-code send count not given back", exc_info=True)
+
+
+def _address_budgets(settings: Settings, address: str) -> tuple[tuple[str, int, int], ...]:
+    key = identity_key(settings, "email", address)
+    return (
+        (f"{key}:send:minute", 1, WINDOW_SECONDS),
+        (f"{key}:send:hour", CODE_SENDS_PER_HOUR, _HOUR_SECONDS),
+        (f"{key}:send:day", CODE_SENDS_PER_DAY, _DAY_SECONDS),
+    )

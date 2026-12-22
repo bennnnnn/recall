@@ -6,6 +6,7 @@ the session are real; the users table and the email provider are faked.
 
 from __future__ import annotations
 
+import asyncio
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -21,6 +22,7 @@ from app.core.access_tokens import decode_access_token
 from app.core.config import Settings
 from app.core.db import get_db
 from app.core.deps import get_redis, get_settings_dep
+from app.exceptions import AuthenticationError
 from app.gateways import email_gateway
 from app.gateways.email_gateway import EmailOutcome, EmailResult
 from app.main import create_app
@@ -145,7 +147,7 @@ async def test_the_code_is_in_the_subject_and_redis_holds_only_digests(signin, f
     assert code in signin.mail.sent[-1]["subject"]
     keys = [key async for key in fake_redis.scan_iter("auth:email_code*")]
     assert keys and all(_ADDRESS not in str(key) for key in keys)
-    values = [str(await fake_redis.get(key)) for key in keys]
+    values = [str(await fake_redis.hgetall(key)) for key in keys]
     assert all(code not in value for value in values)
 
 
@@ -193,6 +195,87 @@ async def test_a_new_code_replaces_the_last(signin, fake_redis):
     assert _redeem(client, second).status_code == 200
 
 
+def _wrong(code: str) -> str:
+    return f"{(int(code) + 1) % 10**6:06d}"
+
+
+# Tries at once were all compared after one read: a right guess that read the code early
+# still signed in after five wrong ones had ended it (review of #3199). Each try is counted,
+# in one transaction, before it is compared.
+async def test_tries_sent_at_once_are_each_counted_before_any_is_compared(signin, fake_redis):
+    session = fake_session()
+    await email_code.start(session, fake_redis, _SETTINGS, _ADDRESS, None)
+    code = signin.mail.code()
+    # All seven read the code before any writes; the right guess then waits for the rest.
+    real, together, rest_done, made = fake_redis.pipeline, asyncio.Barrier(7), asyncio.Event(), []
+
+    def pipeline(*args: Any, **kwargs: Any) -> Any:
+        pipe, n, first = real(*args, **kwargs), len(made), [True]
+        made.append(n)
+        read = pipe.hgetall
+
+        async def hgetall(key: Any) -> Any:
+            fields = await read(key)
+            if first and first.pop():
+                await together.wait()
+                if n == 6:
+                    await rest_done.wait()
+            return fields
+
+        pipe.hgetall = hgetall
+        return pipe
+
+    async def attempt(guess: str) -> str:
+        try:
+            await email_code.redeem(session, fake_redis, _SETTINGS, _ADDRESS, guess)
+        except AuthenticationError as refused:
+            return str(refused.code)
+        return "signed_in"
+
+    with patch.object(fake_redis, "pipeline", pipeline):
+        wrong = [asyncio.create_task(attempt(_wrong(code))) for _ in range(6)]
+        right = asyncio.create_task(attempt(code))
+        answers = await asyncio.gather(*wrong)
+        rest_done.set()
+        late = await right
+    assert sorted(answers) == ["email_code_expired"] * 2 + ["email_code_wrong"] * 4
+    assert late == "email_code_expired"
+
+
+# A try that read the old code just before a new one was sent deleted the new one, and the
+# old code signed in (Codex review of #3199): the try is read again against the new code.
+async def test_a_try_overlapping_a_new_code_is_checked_against_it(signin, fake_redis):
+    session = fake_session()
+    with patch("secrets.randbelow", side_effect=[111111, 222222]):
+        await email_code.start(session, fake_redis, _SETTINGS, _ADDRESS, None)
+        real = fake_redis.pipeline
+        resent = False
+
+        def pipeline(*args: Any, **kwargs: Any) -> Any:
+            pipe = real(*args, **kwargs)
+            read = pipe.hgetall
+
+            async def hgetall(key: Any) -> Any:
+                nonlocal resent
+                fields = await read(key)
+                if not resent:
+                    resent = True
+                    await email_code.start(session, fake_redis, _SETTINGS, _ADDRESS, None)
+                return fields
+
+            pipe.hgetall = hgetall
+            return pipe
+
+        with (
+            patch.object(fake_redis, "pipeline", pipeline),
+            pytest.raises(AuthenticationError) as old,
+        ):
+            await email_code.redeem(session, fake_redis, _SETTINGS, _ADDRESS, "111111")
+    assert old.value.code == "email_code_wrong"
+    user = await email_code.redeem(session, fake_redis, _SETTINGS, _ADDRESS, "222222")
+    assert user is signin.accounts[_ADDRESS]
+
+
 def test_no_code_was_asked_for(signin):
     refused = _redeem(signin.client(), "123456")
     assert refused.status_code == 401
@@ -220,8 +303,34 @@ def test_an_address_with_no_account_is_told_so_and_the_form_answers_the_same(sig
     assert "account.apple.com" in message["text"]
     assert not re.search(r"\b\d{6}\b", message["text"])
     signin.created.assert_not_awaited()
-    refused = _redeem(client, "123456", email="nobody@example.com")
+
+
+# The code step told the addresses apart: wrong for an account's, expired for one with none
+# (review of #3199). An address with no account keeps a code too, never sent.
+def test_tries_answer_the_same_whether_or_not_the_address_has_an_account(signin):
+    def answers(email: str, guess: str) -> list[str]:
+        client = signin.client()
+        _start(client, email=email)
+        return [
+            _redeem(client, guess, email=email).json()["detail"]["code"]
+            for _ in range(email_code.MAX_TRIES + 1)
+        ]
+
+    # 999999 is neither address's code.
+    with patch("secrets.randbelow", return_value=111111):
+        account = answers(_ADDRESS, "999999")
+        nobody = answers("nobody@example.com", "999999")
+    assert nobody == account
+    assert account == ["email_code_wrong"] * (email_code.MAX_TRIES - 1) + ["email_code_expired"] * 2
+
+
+def test_the_code_kept_for_an_address_with_no_account_signs_in_to_nothing(signin):
+    client = signin.client()
+    with patch("secrets.randbelow", return_value=111111):
+        _start(client, email="nobody@example.com")
+    refused = _redeem(client, "111111", email="nobody@example.com")
     assert refused.json()["detail"]["code"] == "email_code_expired"
+    signin.created.assert_not_awaited()
 
 
 def test_the_code_email_is_in_the_accounts_language(signin):
@@ -242,7 +351,10 @@ def test_the_review_address_asks_its_password_and_gets_no_email(fake_redis, sign
         review_login_password_hash=hash_password("the review password"),
     )
     client = TestClient(_app(settings, fake_redis))
-    assert _start(client, email="reviewer@raylem.APP").json() == {"next": "password"}
+    # Counted as no send: a reviewer back at the sheet within the minute is asked again
+    # (review of #3199).
+    for _ in range(3):
+        assert _start(client, email="reviewer@raylem.APP").json() == {"next": "password"}
     assert signin.mail.sent == []
 
 
@@ -255,6 +367,17 @@ async def test_an_unsent_code_answers_503_and_keeps_no_code(signin, fake_redis):
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "email_code_unsent"
     assert [key async for key in fake_redis.scan_iter("auth:email_code*")] == []
+
+
+# A send the provider did not take is given back: the next start sends at once
+# (review of #3199).
+def test_an_unsent_code_spends_no_send(signin):
+    client = signin.client()
+    signin.mail.outcome = EmailOutcome.RETRY
+    assert _start(client).status_code == 503
+    signin.mail.outcome = EmailOutcome.SENT
+    assert _start(client).status_code == 200
+    assert _redeem(client, signin.mail.code()).status_code == 200
 
 
 def test_a_refused_address_answers_422(signin):
@@ -280,20 +403,69 @@ def test_one_ip_sends_at_most_its_hour(signin, fake_redis):
     assert _start(client, email="n30@example.com").status_code == 429
 
 
+# An IP past its own budget spent each address's sends it named (review of #3199).
+def test_an_ip_past_its_budget_spends_no_addresss_sends(signin):
+    client = signin.client()
+    for n in range(30):
+        _start(client, email=f"n{n}@example.com")
+    assert _start(client).status_code == 429
+    assert _start(signin.client("198.51.100.9")).status_code == 200
+
+
+# Each send starts new tries: past a day's sends nobody gets more guesses at one address
+# (review of #3199).
+async def test_an_address_gets_its_days_sends_and_no_more(signin, fake_redis):
+    from app.modules.account import signin_limit
+
+    for n in range(signin_limit.CODE_SENDS_PER_DAY + 1):
+        # The next hour: the address's minute and hour start again, its day does not.
+        for window in ("minute", "hour"):
+            async for key in fake_redis.scan_iter(f"rate:auth:signin:email:*:send:{window}"):
+                await fake_redis.delete(key)
+        answer = _start(signin.client(f"198.51.100.{n}"))
+        expected = 200 if n < signin_limit.CODE_SENDS_PER_DAY else 429
+        assert answer.status_code == expected
+
+
 def test_not_an_address_is_refused_before_anything(signin):
     assert _start(signin.client(), email="not-an-email").status_code == 422
     assert signin.mail.sent == []
 
 
+def _failing(fake_redis: Any, *, command: str = "", watch: bool = False) -> Any:
+    """``fake_redis.pipeline`` whose transactions holding ``command``, or whose WATCH, fail as
+    a lost connection does; the rate limits' own pipelines still run."""
+    real = fake_redis.pipeline
+
+    def pipeline(*args: Any, **kwargs: Any) -> Any:
+        pipe = real(*args, **kwargs)
+        execute, watched = pipe.execute, pipe.watch
+
+        async def failing_execute(*a: Any, **k: Any) -> Any:
+            if any(str(args_[0]).upper() == command for args_, _ in pipe.command_stack):
+                raise redis_exc.ConnectionError()
+            return await execute(*a, **k)
+
+        async def failing_watch(*a: Any) -> Any:
+            if watch:
+                raise redis_exc.ConnectionError()
+            return await watched(*a)
+
+        pipe.execute, pipe.watch = failing_execute, failing_watch
+        return pipe
+
+    return patch.object(fake_redis, "pipeline", pipeline)
+
+
 def test_redis_down_answers_503(signin, fake_redis):
-    with patch.object(fake_redis, "set", side_effect=redis_exc.ConnectionError()):
+    with _failing(fake_redis, command="HSET"):
         response = _start(signin.client())
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "sign_in_unavailable"
 
 
 def test_a_redis_error_while_checking_answers_503(signin, fake_redis):
-    with patch.object(fake_redis, "get", AsyncMock(side_effect=redis_exc.ConnectionError())):
+    with _failing(fake_redis, watch=True):
         response = _redeem(signin.client(), "123456")
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "sign_in_unavailable"
