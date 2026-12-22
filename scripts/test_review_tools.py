@@ -3,6 +3,7 @@
 import http.client
 import io
 import json
+import re
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -174,6 +175,14 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(retry["max_tokens"], review.MAX_OUTPUT_TOKENS)
             self.assertNotIn("reasoning", retry)
             self.assertNotIn("response_format", retry)
+
+    def test_the_review_label_runs_the_model_the_free_retry_knows(self):
+        workflow = (
+            Path(__file__).parents[1] / ".github/workflows/openrouter-review.yml"
+        ).read_text(encoding="utf-8")
+        label = re.search(r"label\.name == 'review' && '([^']+)'", workflow)
+        self.assertIsNotNone(label)
+        self.assertEqual(label[1], review.NEMOTRON)
 
     @patch.object(review.urllib.request, "urlopen")
     def test_no_retry_for_a_non_retryable_error_in_a_200_body(self, urlopen):
