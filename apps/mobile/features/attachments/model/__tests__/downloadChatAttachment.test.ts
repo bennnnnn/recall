@@ -131,11 +131,13 @@ describe("ensureLocalAttachmentFile", () => {
     const uri = "https://api.test/attachments/old/file";
     const earlier = await ensureLocalAttachmentFile({ uri, token: "tok", fileName: "old.jpg" });
     resetLocalAttachmentFileCache(); // A cold restart: nothing in memory owns it.
-    mockDisk.set(earlier, { size: 4, mtime: 0 }); // Past its age: a sweep's candidate.
     // A viewer has another file open; closing it sweeps the cache.
     const viewer = new AbortController();
     await ensureLocalAttachmentFile({ uri: "https://api.test/attachments/new/file", token: "tok", fileName: "new.jpg", signal: viewer.signal });
+    // The viewer's own finish sweeps too: let it end before the earlier file ages, so only the
+    // sweep its close starts can find it.
     for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
+    mockDisk.set(earlier, { size: 4, mtime: 0 }); // Past its age: a sweep's candidate.
     const answer = jest.mocked(getInfoAsync).getMockImplementation()!;
     let checks = 0;
     jest.mocked(getInfoAsync).mockImplementation(async (path, options) => {

@@ -7,8 +7,6 @@ export type PdfSources = Readonly<Record<(typeof PDF_LIBRARIES)[number], string>
 
 /** How one preview draws; the page reads it as `window.RECALL_PDF`. */
 type PdfPreviewConfig = {
-  /** Every page, drawn as it scrolls near; otherwise page 1 only. */
-  allPages: boolean;
   size: number;
   colors: { bg: string; text: string };
 };
@@ -217,8 +215,7 @@ const PAGE_SCRIPT = `(function () {
     return pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise;
   }).then(function (pdf) {
     return pdf.getPage(1).then(function (first) {
-      if (cfg.allPages) return lazyPages(pdf, first);
-      return draw(first, slot(first)).promise;
+      return lazyPages(pdf, first);
     });
   }).catch(fail);
 })();`;
@@ -227,11 +224,10 @@ const PAGE_SCRIPT = `(function () {
 export function buildPdfPreviewHtml(
   size: number,
   theme: Theme,
-  allPages: boolean,
   sources: PdfSources,
 ): string {
   if (!Number.isSafeInteger(size) || size <= 0) throw new Error("Invalid PDF size");
-  const config: PdfPreviewConfig = { allPages, size, colors: pdfPreviewColors(theme) };
+  const config: PdfPreviewConfig = { size, colors: pdfPreviewColors(theme) };
   return `<!DOCTYPE html>
 <html lang="en">
 <head>

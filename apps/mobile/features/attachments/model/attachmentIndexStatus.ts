@@ -26,7 +26,11 @@ type Poller = {
   token: string;
   status: AttachmentIndexStatus;
   settled: boolean;
+  /** Its settled status is in the settled file: a later mount reads it there. */
+  kept: boolean;
   startedAt: number | null;
+  /** A read past the deadline threw and is asked once more: the next throw there pauses it. */
+  lateRetry: boolean;
   delay: number;
   timer: ReturnType<typeof setTimeout> | undefined;
   inFlight: boolean;
@@ -82,14 +86,27 @@ function settledStatuses(token: string): Promise<Map<string, SettledStatus>> {
   return settledLoad.statuses;
 }
 
+/**
+ * A status no row shows goes when it holds nothing a remount needs: one in the settled file (a
+ * later mount reads it there), or one that never asked the server (offline from its mount: no
+ * deadline or backoff to keep; review of #3166). Asked when the last row unmounts and when a
+ * status is kept, which may come after (a row gone while its first poll was out).
+ */
+function forgetIfUnshown(poller: Poller): void {
+  const unstarted = poller.startedAt === null && !poller.inFlight;
+  if ((poller.kept || unstarted) && poller.listeners.size === 0 && pollers.get(poller.id) === poller) pollers.delete(poller.id);
+}
+
 /** The server's final word on a file: later runs show it without asking. */
 async function keepSettled(poller: Poller): Promise<void> {
+  poller.kept = true;
   const session = getSessionGeneration();
   const statuses = await settledStatuses(poller.token);
   if (session !== getSessionGeneration()) return;
   const { indexed, failed, fileName } = poller.status;
   statuses.delete(poller.id);
   statuses.set(poller.id, { indexed, failed, fileName });
+  forgetIfUnshown(poller);
   // All waiters of a batch resume together. Serialize their final map just once.
   const owner = settledLoad;
   if (!owner || owner.writing) return;
@@ -126,6 +143,8 @@ async function publishKept(poller: Poller): Promise<boolean> {
   if (session !== generation || pollers.get(poller.id) !== poller) return true;
   if (!kept || kept.failed || !kept.indexed) return false;
   publish(poller, kept, true);
+  poller.kept = true;
+  forgetIfUnshown(poller);
   watchNetwork();
   return true;
 }
@@ -138,6 +157,8 @@ async function poll(poller: Poller): Promise<void> {
     const done = await publishKept(poller).catch(() => false);
     if (done || !waiting(poller)) {
       poller.inFlight = false;
+      // Its row left while the settled file was read: nothing was asked, nothing is kept.
+      forgetIfUnshown(poller);
       return;
     }
   }
@@ -175,12 +196,20 @@ async function poll(poller: Poller): Promise<void> {
   if (session !== generation || poller.settled) return void watchNetwork();
   const late = Date.now() - (poller.startedAt ?? Date.now()) >= INDEX_POLL_MAX_MS;
   if (late && poller.status.checking) {
-    // Its requests fail (an older API, the server down): pause until a reconnect or a new
-    // subscription, without inventing a failure.
+    // One read that threw there (a timeout, a 5xx, the one ask of a row back after a long time
+    // away) is asked once more first (review of #3166).
+    if (!poller.lateRetry) {
+      poller.lateRetry = true;
+      return schedule(poller);
+    }
+    // Its requests keep failing (an older API, the server down): pause until a reconnect or a
+    // new subscription, without inventing a failure.
+    poller.lateRetry = false;
     poller.startedAt = null;
     poller.delay = FIRST_POLL_DELAY_MS;
     return;
   }
+  poller.lateRetry = false;
   // The server still reads it (a retried job): it says ready or failed in the end.
   schedule(poller, late);
 }
@@ -219,8 +248,8 @@ export function subscribeAttachmentIndexStatus(
   let poller = map.get(attachmentId);
   if (!poller) {
     poller = {
-      id: attachmentId, token, status: INDEX_PENDING, settled: false, startedAt: null,
-      delay: FIRST_POLL_DELAY_MS, timer: undefined, inFlight: false, listeners: new Set(),
+      id: attachmentId, token, status: INDEX_PENDING, settled: false, kept: false, startedAt: null,
+      lateRetry: false, delay: FIRST_POLL_DELAY_MS, timer: undefined, inFlight: false, listeners: new Set(),
     };
     map.set(attachmentId, poller);
   }
@@ -233,10 +262,19 @@ export function subscribeAttachmentIndexStatus(
     subscribed.listeners.delete(listener);
     if (!subscribed.listeners.size) {
       pause(subscribed);
-      if (map.get(attachmentId) === subscribed) map.delete(attachmentId);
+      // A status still waiting keeps its poll's start and backoff, paused, and one the server
+      // failed keeps its failure: a remount (a recycled row, a chat opened again) went on from
+      // a fresh start (perf audit 2026-12-20). Only one in the settled file, or one
+      // that never asked the server, goes (forgetIfUnshown); sign-out clears the rest.
+      forgetIfUnshown(subscribed);
     }
     watchNetwork();
   };
+}
+
+/** How many files the session still tracks: what an unmount leaves behind, for tests. */
+export function trackedAttachmentCountForTest(): number {
+  return pollers.size;
 }
 
 /** End the session even when no row ever mounts again. */

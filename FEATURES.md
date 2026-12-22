@@ -905,8 +905,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   copy + full screen; Expo Go shows the source. Labels draw without the model's emoji, and a
   label's `>` and `<` draw as written (`lib/mermaid/displayLabels.ts`). No online-editor button
   (removed 2026-11-18). A flowchart is for a process or flow; a drawing of a thing is not one.
-- ✅ **PDF attachments** — a file card opens the sandboxed PDF.js viewer. The
-  viewer requests one 192 KiB chunk at a time from the app, with no direct file
+- ✅ **PDF attachments** — a file card; a tap opens the sandboxed PDF.js viewer (dev build)
+  with share/export. The viewer requests one 192 KiB chunk at a time from the app, with no direct file
   access, and keeps canvases near the viewport. Android builds with the bounded
   picker check file size before copying and enforce the limit during the copy.
 - ✅ **Deeper file retrieval** — the inline excerpt covers up to 25 pages and
@@ -1421,8 +1421,13 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   is in view, or a pull) shows
   the chat changed; rows the server's page left unchanged are not redrawn.
 - ✅ **Long chats** — Pages hold 40 messages. The app keeps up to eight pages of saved
-  history on screen, with earlier and newer pages available at either end. While a reply
-  is still local, the window can grow to protect unsaved content.
+  history on screen, with earlier and newer pages available at either end. The window is
+  never trimmed past a message the server doesn't hold yet (a reply streaming, a picture being
+  made, a send waiting for its save), so "Load earlier" waits, showing "Loading earlier…", while
+  an earlier page would take the thread past eight pages. The wait ends once the rows are saved
+  and the window trimmed, or after 12 s without progress while nothing streams or draws. The
+  page loads only if "Load earlier" is still on screen. Otherwise the button returns for a new
+  tap. A row that timed out does not hold up that tap (`features/chat/model/olderPageHold.ts`).
 - ✅ **Chat screen** — single-purpose composer, top-right `＋` (new) and `⋯` (Share / Rename /
   Pin / Delete).
 - ✅ **States** — login, loading, empty chat ("How can I help?"), empty memory, drawer offline/retry.

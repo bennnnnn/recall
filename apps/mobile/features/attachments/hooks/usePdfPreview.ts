@@ -23,20 +23,19 @@ type PdfPreview =
   | { status: "ready"; webViewKey: string; webViewProps: Record<string, unknown> };
 
 /**
- * One PDF preview for the card (page 1) and the viewer (every page). The PDF
- * is downloaded natively into the attachment cache, shared with Share and with
- * other previews of the same file, and the download stops when the preview
- * closes. The sandboxed viewer asks for the next chunk after decoding the
+ * The PDF viewer's page (`AttachmentPdfViewer`, opened on tap). The PDF is
+ * downloaded natively into the attachment cache, shared with Share, and the
+ * download stops when the viewer closes. The download knows nothing of the
+ * theme: a colour change builds the page again around the same cached file. The sandboxed viewer asks for the next chunk after decoding the
  * preceding one. It never gets a file URL or filesystem access.
  */
 export function usePdfPreview(options: {
   uri: string | null;
   fileName: string;
   enabled: boolean;
-  allPages: boolean;
   attempt?: number;
 }): PdfPreview {
-  const { uri, fileName, enabled, allPages, attempt } = options;
+  const { uri, fileName, enabled, attempt } = options;
   const { account, getToken } = useAccountSession();
   const theme = useTheme();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -81,11 +80,11 @@ export function usePdfPreview(options: {
   const html = useMemo(() => {
     if (!current) return null;
     try {
-      return buildPdfPreviewHtml(current.size, theme, allPages, current.sources);
+      return buildPdfPreviewHtml(current.size, theme, current.sources);
     } catch {
       return null;
     }
-  }, [current, allPages, theme]);
+  }, [current, theme]);
 
   if (!enabled || !uri) return { status: "idle" };
   if (failure?.uri === uri) return { status: failure.reason };

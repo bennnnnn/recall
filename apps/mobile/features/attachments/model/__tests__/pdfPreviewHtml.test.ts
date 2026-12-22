@@ -14,21 +14,20 @@ function pageCsp(html: string): string {
 
 describe("buildPdfPreviewHtml", () => {
   it("uses the shared zoomable viewport", () => {
-    const html = buildPdfPreviewHtml(3, theme, false, SOURCES);
+    const html = buildPdfPreviewHtml(3, theme, SOURCES);
     expect(html).toContain(`content="${PREVIEW_VIEWPORT}"`);
     expect(html).not.toContain("maximum-scale");
   });
 
   it("keeps the PDF out of the markup and rejects invalid sizes", () => {
-    const html = buildPdfPreviewHtml(5, theme, true, SOURCES);
+    const html = buildPdfPreviewHtml(5, theme, SOURCES);
     expect(html).not.toContain("pdf-data");
-    expect(html).toContain('"allPages":true');
     expect(html).toContain('"bg":"#FFFFFF"');
-    expect(() => buildPdfPreviewHtml(-1, theme, false, SOURCES)).toThrow();
+    expect(() => buildPdfPreviewHtml(-1, theme, SOURCES)).toThrow();
   });
 
   it("loads under a policy that fetches nothing: no file, no network", () => {
-    const html = buildPdfPreviewHtml(3, theme, false, SOURCES);
+    const html = buildPdfPreviewHtml(3, theme, SOURCES);
     const csp = pageCsp(html);
     expect(csp).toBe(PDF_PREVIEW_CSP);
     // A meta CSP binds only what follows it: it leads the head, before any script.
@@ -39,13 +38,13 @@ describe("buildPdfPreviewHtml", () => {
   });
 
   it("has no file path or network request", () => {
-    const html = buildPdfPreviewHtml(3, theme, true, SOURCES);
+    const html = buildPdfPreviewHtml(3, theme, SOURCES);
     expect(html).not.toMatch(/XMLHttpRequest|fetch\(|cfg\.src|file:/);
   });
 
   it("runs pdf.js's worker in the page, before pdf.js, and starts no Worker", () => {
     expect(PDF_LIBRARIES).toEqual(["pdf", "pdfWorker"]);
-    const html = buildPdfPreviewHtml(3, theme, false, SOURCES);
+    const html = buildPdfPreviewHtml(3, theme, SOURCES);
     const worker = html.indexOf(`<script>${SOURCES.pdfWorker}</script>`);
     expect(worker).toBeGreaterThan(-1);
     expect(html.indexOf(`<script>${SOURCES.pdf}</script>`)).toBeGreaterThan(worker);
@@ -53,26 +52,26 @@ describe("buildPdfPreviewHtml", () => {
     expect(html).not.toMatch(/workerSrc|createObjectURL|new Worker/);
   });
 
-  it("draws every page lazily for the viewer and page 1 for the card", () => {
-    const html = buildPdfPreviewHtml(3, theme, true, SOURCES);
+  it("draws pages lazily for the viewer", () => {
+    const html = buildPdfPreviewHtml(3, theme, SOURCES);
     expect(html).toContain("item.canvas.remove()");
-    expect(html).toContain("cfg.allPages");
+    expect(html).toContain("return lazyPages(pdf, first)");
   });
 
   it("loads the PDF with eval-compiled fonts off", () => {
-    const html = buildPdfPreviewHtml(3, theme, false, SOURCES);
+    const html = buildPdfPreviewHtml(3, theme, SOURCES);
     expect(html).toContain("getDocument({ data: bytes, isEvalSupported: false })");
   });
 
   it("hands pdf.js the exact bytes reconstructed from chunks, dropping the receiver", async () => {
-    const html = buildPdfPreviewHtml(5, theme, false, SOURCES);
+    const html = buildPdfPreviewHtml(5, theme, SOURCES);
     const start = html.lastIndexOf("<script>") + "<script>".length;
     const body = html.slice(start, html.indexOf("</script>", start));
     const elements: Record<string, unknown> = { pages: { appendChild: () => undefined } };
     const postMessage = jest.fn();
     const getDocument = jest.fn(() => ({ promise: new Promise(() => undefined) }));
     const page = {
-      window: { RECALL_PDF: { allPages: false, colors: {}, size: 5 }, ReactNativeWebView: { postMessage }, innerWidth: 320, devicePixelRatio: 2 },
+      window: { RECALL_PDF: { colors: {}, size: 5 }, ReactNativeWebView: { postMessage }, innerWidth: 320, devicePixelRatio: 2 },
       document: { documentElement: { style: { setProperty: () => undefined } }, getElementById: (id: string) => elements[id] },
       pdfjsLib: { getDocument },
     };
@@ -91,7 +90,7 @@ describe("buildPdfPreviewHtml", () => {
   });
 
   it("ships a page script that parses", () => {
-    const html = buildPdfPreviewHtml(3, theme, false, SOURCES);
+    const html = buildPdfPreviewHtml(3, theme, SOURCES);
     const start = html.lastIndexOf("<script>") + "<script>".length;
     const body = html.slice(start, html.indexOf("</script>", start));
     expect(() => new Function(body)).not.toThrow();
@@ -108,7 +107,7 @@ describe("pdfPreviewHtml exports", () => {
 });
 
 it.each([true, false])("measures the visible pages before rendering a mixed PDF, restoring %s", async (restore) => {
-  const html = buildPdfPreviewHtml(3, theme, true, SOURCES);
+  const html = buildPdfPreviewHtml(3, theme, SOURCES);
   const start = html.lastIndexOf("<script>") + "<script>".length;
   const body = html.slice(start, html.indexOf("</script>", start));
   const pages = { style: { height: "" }, appendChild: jest.fn() };
@@ -116,7 +115,7 @@ it.each([true, false])("measures the visible pages before rendering a mixed PDF,
   const target = restore ? { page: 29, fraction: 0.75 } : null;
   const render = jest.fn(() => ({ promise: Promise.resolve(), cancel: jest.fn() }));
   const viewport = {
-    RECALL_PDF: { size: 3, allPages: true }, innerWidth: 416, innerHeight: 800, scrollY: 0,
+    RECALL_PDF: { size: 3 }, innerWidth: 416, innerHeight: 800, scrollY: 0,
     addEventListener: jest.fn(), ReactNativeWebView: { postMessage: jest.fn() },
     scrollTo: (_x: number, y: number) => { viewport.scrollY = Math.min(y, parseFloat(pages.style.height) - 800); },
     receivePdf: jest.fn(),
@@ -160,7 +159,7 @@ it.each([
   [2, false],
   [1, true],
 ])("gives a broken page %i a blank sheet in place, failing the preview only for page 1", async (bad, whole) => {
-  const html = buildPdfPreviewHtml(3, theme, true, SOURCES);
+  const html = buildPdfPreviewHtml(3, theme, SOURCES);
   const start = html.lastIndexOf("<script>") + "<script>".length;
   const body = html.slice(start, html.indexOf("</script>", start));
   const appended: { className?: string; style: Record<string, string> }[] = [];
@@ -168,7 +167,7 @@ it.each([
   const frames: (() => void)[] = [];
   const posted = jest.fn();
   const viewport = {
-    RECALL_PDF: { size: 3, allPages: true }, innerWidth: 416, innerHeight: 800, scrollY: 0,
+    RECALL_PDF: { size: 3 }, innerWidth: 416, innerHeight: 800, scrollY: 0,
     addEventListener: jest.fn(), ReactNativeWebView: { postMessage: posted }, scrollTo: jest.fn(),
     receivePdf: jest.fn(),
   };
@@ -204,7 +203,7 @@ it.each([
 // Review of #3191: reopened near a page pdf.js cannot open, the restore measured it with no
 // catch and failed the whole preview, and Retry kept the anchor and failed again.
 it("restores a position next to a page that cannot open, giving that page a blank sheet", async () => {
-  const html = buildPdfPreviewHtml(3, theme, true, SOURCES);
+  const html = buildPdfPreviewHtml(3, theme, SOURCES);
   const start = html.lastIndexOf("<script>") + "<script>".length;
   const body = html.slice(start, html.indexOf("</script>", start));
   const appended: { className?: string; style: Record<string, string> }[] = [];
@@ -212,7 +211,7 @@ it("restores a position next to a page that cannot open, giving that page a blan
   const frames: (() => void)[] = [];
   const posted = jest.fn();
   const viewport = {
-    RECALL_PDF: { size: 3, allPages: true }, innerWidth: 416, innerHeight: 800, scrollY: 0,
+    RECALL_PDF: { size: 3 }, innerWidth: 416, innerHeight: 800, scrollY: 0,
     addEventListener: jest.fn(), ReactNativeWebView: { postMessage: posted },
     scrollTo: (_x: number, y: number) => { viewport.scrollY = y; },
     receivePdf: jest.fn(),

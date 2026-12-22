@@ -32,7 +32,7 @@ beforeEach(() => {
 it("never shows one file's percent under another's spinner", async () => {
   const seen: { uri: string; progress: number | null }[] = [];
   const hook = await renderHook(({ uri }: { uri: string }) => {
-    const preview = usePdfPreview({ uri, fileName: "a.pdf", enabled: true, allPages: true });
+    const preview = usePdfPreview({ uri, fileName: "a.pdf", enabled: true });
     if (preview.status === "loading") seen.push({ uri, progress: preview.progress });
     return preview;
   }, { initialProps: { uri: "https://api.test/a" } });
@@ -49,10 +49,10 @@ it("never shows one file's percent under another's spinner", async () => {
 // Review of #3191: a password-protected PDF's message is that file's, never the next one's.
 it("opens the next file without the last one's password message", async () => {
   jest.mocked(ensureLocalAttachmentFile).mockImplementation(async ({ uri }) => `file:///cache/${uri.slice(-1)}.pdf`);
-  jest.mocked(readVendorLibraries).mockResolvedValue({ pdf: "/*pdf.js*/", pdfWorker: "/*worker*/" });
+  jest.mocked(readVendorLibraries).mockResolvedValue({ pdf: "/*pdf.js*/", pdfWorker: "/*worker*/" } as Awaited<ReturnType<typeof readVendorLibraries>>);
   const seen: { uri: string; status: string }[] = [];
   const hook = await renderHook(({ uri }: { uri: string }) => {
-    const preview = usePdfPreview({ uri, fileName: "a.pdf", enabled: true, allPages: true });
+    const preview = usePdfPreview({ uri, fileName: "a.pdf", enabled: true });
     seen.push({ uri, status: preview.status });
     return preview;
   }, { initialProps: { uri: "https://api.test/a" } });
