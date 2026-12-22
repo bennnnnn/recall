@@ -486,6 +486,21 @@ describe("the take's timers", () => {
     expect(reportRecoverableError).toHaveBeenCalledWith(null, "chat.voice_words_missing");
   });
 
+  // The most common Send: the user paused before tapping it, so every stretch is final and the
+  // server answers the stop with "nothing to commit". That answer is the stop's, and the take
+  // goes out (review of #3193).
+  it("sends the words when the stop is answered that nothing was left to commit", async () => {
+    await startTake();
+    await connected();
+    await completed("i1", "Meet me");
+    await act(async () => { void current.sendVoiceTake(); });
+    await advance(200);
+    await emit({ type: "error", error: { code: "input_audio_buffer_commit_empty" } });
+    await advance(0);
+    expect(sendDraft).toHaveBeenCalledWith("Meet me");
+    expect(reportRecoverableError).not.toHaveBeenCalledWith(null, "chat.voice_words_missing");
+  });
+
   it("stops the take at its time limit and lands its words", async () => {
     await startTake();
     await connected();
