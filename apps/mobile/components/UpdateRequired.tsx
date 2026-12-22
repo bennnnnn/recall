@@ -13,7 +13,6 @@ import { reportFailure } from "@/lib/sentry";
 import { useTheme } from "@/lib/theme/colors";
 import { StateView } from "@/ui/feedback/StateView";
 
-
 /** This phone's store: the App Store on iOS, Google Play elsewhere. */
 export function storeLinkFor(links: StoreLinks, os: typeof Platform.OS): string | null {
   return os === "ios" ? links.appStore : links.playStore;

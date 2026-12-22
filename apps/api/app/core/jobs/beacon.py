@@ -11,6 +11,7 @@ API watches the worker through it.
 from __future__ import annotations
 
 import logging
+import os
 import time
 from collections.abc import Sequence
 from typing import Literal
@@ -24,11 +25,18 @@ from app.core.redis import redis_failure_level
 logger = logging.getLogger("app.core.jobs")
 
 BEACON_KEY = "recall:jobs:worker:beacon"
-# Older workers publish a single note during a rolling upgrade.
-STALE_SCHEDULERS_KEY = "recall:jobs:worker:schedulers_stale"
 # Each overlapping watchdog owns one entry scored by its expiry time.
 STALE_WORKERS_KEY = "recall:jobs:worker:stale_watchdogs"
-_WORKER_ID = uuid4().hex
+
+
+def _machine_worker_id() -> str:
+    """This worker's name in that set: its Fly Machine, so a worker restarted on the same
+    Machine (a deploy, a crash) owns, and on its first look clears, what its last run
+    noted; a process with no Machine (local, tests) gets its own."""
+    return os.environ.get("FLY_MACHINE_ID", "").strip() or uuid4().hex
+
+
+_WORKER_ID = _machine_worker_id()
 BEACON_INTERVAL_S = 30.0
 # Six beats missed: no jobs loop ran for three minutes (a crash, a hang, or no worker
 # deployed). The key expires then too, so a worker that stopped leaves none behind.
@@ -52,8 +60,10 @@ async def write_stale_schedulers(
     """Note the schedulers that went quiet, or that none did; whether Redis took it. Never
     raises into the watchdog, which tries again on its next look when Redis did not.
 
-    Kept as long as the beacon: a worker that stopped while one was quiet leaves it for at
-    most ``BEACON_STALE_S``, by when the missing beacon says the worker is silent anyway.
+    Each report keeps the note ``BEACON_STALE_S``, as long as the beacon: a worker that
+    stopped while one was quiet leaves its note at most that long after its last report.
+    The same worker back on its Machine clears it on its first look; a worker on another
+    Machine cannot, so there it may still read ``schedulers_stale`` until it expires.
     """
     try:
         if stale:
@@ -93,9 +103,7 @@ async def jobs_problem(redis: Redis, now: float) -> JobsProblem | None:
     age = await beacon_age_s(redis, now)
     if age is None or age >= BEACON_STALE_S:
         return "worker_silent"
-    if await redis.get(STALE_SCHEDULERS_KEY) or await redis.zcount(
-        STALE_WORKERS_KEY, f"({now}", "+inf"
-    ):
+    if await redis.zcount(STALE_WORKERS_KEY, f"({now}", "+inf"):
         return "schedulers_stale"
     waited = await oldest_undelivered_age_s(redis, now)
     if waited is not None and waited >= BACKLOG_AGE_ALERT_S:

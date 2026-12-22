@@ -4,7 +4,8 @@
  * (offline, a timeout, a 5xx). Then the server kept the token, and the signed-out
  * account's reminders kept arriving on this lock screen. The logout is written down
  * before it is sent and crossed off once the server answers; one still owed is sent again
- * at the next start, on each return to the app and when our API answers again.
+ * at the next start, on each return to the app, when our API answers again and, while the
+ * app is in front, on a timer that backs off (the update screen makes no other call).
  *
  * It holds tokens, so it lives in the secure store like the session itself (lib/auth/session.ts).
  */
@@ -163,7 +164,8 @@ export function watchPendingLogouts(readPushToken: () => Promise<string | null>)
     timer = undefined;
   };
   const schedule = () => {
-    if (stopped || !foreground || timer !== undefined || !hasPending) return;
+    // Unread (null) is not "nothing owed": keep trying until the store answers.
+    if (stopped || !foreground || timer !== undefined || hasPending === false) return;
     timer = setTimeout(() => {
       delay = Math.min(60_000, delay * 2);
       retry();
@@ -173,7 +175,7 @@ export function watchPendingLogouts(readPushToken: () => Promise<string | null>)
     cancel();
     if (stopped || !foreground || hasPending === false) return;
     void retryPendingLogouts(readPushToken).then(() => {
-      if (!hasPending) delay = 5000;
+      if (hasPending === false) delay = 5000;
       schedule();
     });
   };

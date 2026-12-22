@@ -245,3 +245,44 @@ it("pauses timed retries offscreen and cancels them on disposal", async () => {
     jest.useRealTimers();
   }
 });
+
+it("keeps retrying on the update screen when the store could not be read, until it can", async () => {
+  jest.useFakeTimers();
+  mockStore.set(KEY, JSON.stringify([{ ...LOGOUT_A, queuedAt: Date.now() }]));
+  const store = jest.requireMock<{ getItemAsync: jest.Mock }>("expo-secure-store");
+  store.getItemAsync.mockRejectedValueOnce(new Error("errSecInteractionNotAllowed"));
+  mockLogoutSession.mockResolvedValue(true);
+  const stop = watchPendingLogouts(async () => null);
+  try {
+    await jest.advanceTimersByTimeAsync(0);
+    expect(mockLogoutSession).not.toHaveBeenCalled();
+    // No return to the app and no API answer: the watcher's own timer reads the store again.
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", "Expo[phone]");
+    expect(owed()).toEqual([]);
+    await jest.advanceTimersByTimeAsync(120_000);
+    expect(mockLogoutSession).toHaveBeenCalledTimes(1);
+    expect(jest.getTimerCount()).toBe(0);
+  } finally {
+    stop();
+    jest.useRealTimers();
+  }
+});
+
+it("backs off while the store stays unreadable", async () => {
+  jest.useFakeTimers();
+  const store = jest.requireMock<{ getItemAsync: jest.Mock }>("expo-secure-store");
+  store.getItemAsync.mockRejectedValue(new Error("errSecInteractionNotAllowed"));
+  const reads = () => store.getItemAsync.mock.calls.filter(([key]) => key === KEY).length;
+  const before = reads();
+  const stop = watchPendingLogouts(async () => null);
+  try {
+    // Reads at 0 s, then 5, 15, 35 and 75 s: each wait twice the last.
+    await jest.advanceTimersByTimeAsync(75_000);
+    expect(reads() - before).toBe(5);
+  } finally {
+    stop();
+    jest.useRealTimers();
+    store.getItemAsync.mockImplementation(async (key: string) => mockStore.get(key) ?? null);
+  }
+});

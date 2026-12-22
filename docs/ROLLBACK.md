@@ -304,8 +304,13 @@ A bad native release must be replaced through App Store Connect and Play Console
    `MIN_APP_VERSION` (Fly secret) to the fixed version, e.g. `1.4.1`. The gate compares
    the release, never the build number (iOS and Android count builds apart, and EAS
    raises only those): the fix must ship with a higher `version` in
-   `apps/mobile/app.json`, and both store listings must show it before you set the
-   secret, or every phone, the fixed ones included, is told to update. Every call from an
+   `apps/mobile/app.json`, and every phone must be able to get it before you set the
+   secret: the Google Play release rolled out to 100 % (a staged rollout offers the fix to
+   only part of the users, and the rest would see "Update Raylem" with no update in their
+   store) and the iOS release live on the App Store for every user (not waiting for or
+   held after review, nor in a phased release). Set it earlier and a phone its store offers
+   no fix is told to update anyway; set it above the fix's `version` and every phone, the
+   fixed ones included, is. Every call from an
    older build gets 426 `update_required`, and the phone shows only "Update Raylem" with
    a link to its store (`SHARE_APP_STORE_URL` / `SHARE_PLAY_STORE_URL`; production boot
    refuses the setting without both). Health routes, sign-out and calls naming no

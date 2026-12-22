@@ -107,8 +107,29 @@ async def test_another_worker_cannot_clear_an_outage(fake_redis: Any) -> None:
     later = _NOW + beacon.BEACON_STALE_S
     await beacon.write_beacon(fake_redis, later)
     assert await beacon.jobs_problem(fake_redis, later) is None
-    await fake_redis.set(beacon.STALE_SCHEDULERS_KEY, "legacy")
-    assert await beacon.jobs_problem(fake_redis, later) == "schedulers_stale"
+
+
+async def test_a_refreshed_note_outlives_its_first_expiry(fake_redis: Any) -> None:
+    """#3149 review: a scheduler hung for longer than one note's life stays an outage while
+    its watchdog keeps reporting it (each report moves its expiry on)."""
+    await beacon.write_stale_schedulers(fake_redis, ["push"], worker_id="blue", now=_NOW)
+    refreshed = _NOW + beacon.BEACON_STALE_S - 10
+    await beacon.write_stale_schedulers(fake_redis, ["push"], worker_id="blue", now=refreshed)
+    past_first = _NOW + beacon.BEACON_STALE_S + 10
+    await beacon.write_beacon(fake_redis, past_first)
+    assert await beacon.jobs_problem(fake_redis, past_first) == "schedulers_stale"
+    past_refresh = refreshed + beacon.BEACON_STALE_S
+    await beacon.write_beacon(fake_redis, past_refresh)
+    assert await beacon.jobs_problem(fake_redis, past_refresh) is None
+
+
+def test_a_worker_is_named_by_its_machine(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A worker restarted on its Machine (a deploy) owns, and clears, what its last run noted."""
+    monkeypatch.setenv("FLY_MACHINE_ID", "e286de4f711e86")
+    assert beacon._machine_worker_id() == "e286de4f711e86"
+    monkeypatch.delenv("FLY_MACHINE_ID")
+    first, second = beacon._machine_worker_id(), beacon._machine_worker_id()
+    assert len(first) == 32 and first != second
 
 
 async def test_a_silent_worker_outranks_a_quiet_scheduler(fake_redis: Any) -> None:
