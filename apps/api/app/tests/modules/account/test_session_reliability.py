@@ -279,6 +279,46 @@ async def test_reuse_ends_the_session_a_rotation_landing_meanwhile_moved_on(fake
 
 
 @pytest.mark.asyncio
+async def test_removing_a_device_ends_the_token_it_rotated_to_meanwhile(fake_redis):
+    """Removing one device read its token from a snapshot: a refresh landing between the read
+    and the delete left the rotated token live (review of #3196)."""
+    from redis.asyncio.client import Pipeline
+
+    user = api_user()
+    settings = Settings(jwt_secret="x" * 32)
+    _, device = await tokens.issue_token_pair(fake_redis, user.id, settings)
+    _, other = await tokens.issue_token_pair(fake_redis, user.id, settings)
+    session = await _session_of(fake_redis, device)
+    smembers = Pipeline.smembers
+    rotated: list[str] = []
+    with patch("app.modules.account.tokens.users_repo.get_by_id", AsyncMock(return_value=user)):
+
+        async def snapshot_then_rotate(pipe, key):
+            snapshot = await smembers(pipe, key)
+            if not rotated:
+                _, newer, _ = await tokens.refresh_token_pair(
+                    fake_redis, device, AsyncMock(), settings
+                )
+                rotated.append(newer)
+            return snapshot
+
+        with patch("redis.asyncio.client.Pipeline.smembers", snapshot_then_rotate):
+            assert await tokens.end_session(fake_redis, user.id, session, settings=settings)
+
+    assert rotated
+    assert await _live_sessions(fake_redis, user.id) == {other}
+
+
+@pytest.mark.asyncio
+async def test_ending_a_session_the_account_does_not_hold_writes_nothing(fake_redis):
+    user = api_user()
+    settings = Settings(jwt_secret="x" * 32)
+    await tokens.issue_token_pair(fake_redis, user.id, settings)
+    assert not await tokens.end_session(fake_redis, user.id, "not-ours", settings=settings)
+    assert await fake_redis.get(revoked_session_key("not-ours")) is None
+
+
+@pytest.mark.asyncio
 async def test_purge_includes_session_issued_during_live_set_snapshot(fake_redis):
     from redis.asyncio.client import Pipeline
 

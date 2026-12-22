@@ -263,11 +263,23 @@ def _tombstone_session_key(token: str) -> str:
 
 
 async def _end_token_family(
-    redis: Redis, user_id: UUID, session_id: str, settings: Settings
-) -> None:
+    redis: Redis, user_id: UUID, session_id: str, settings: Settings, *, held_only: bool = False
+) -> bool:
     """End one session whole and atomically: every live refresh token of the account whose
     record names ``session_id``, a rotation landing meanwhile included (it changes the
-    watched set, and the end is read again), and every access token the session issued."""
+    watched set, and the end is read again), and every access token the session issued.
+    Whether the session had a live token. ``held_only``: a session the account holds no
+    live token of is left alone, nothing written (an id named by a caller, not a token)."""
+    try:
+        return await _end_token_family_once(redis, user_id, session_id, settings, held_only)
+    except RedisError as exc:
+        logger.warning("Session end failed; Redis unavailable", exc_info=True)
+        raise RedisUnavailableError() from exc
+
+
+async def _end_token_family_once(
+    redis: Redis, user_id: UUID, session_id: str, settings: Settings, held_only: bool
+) -> bool:
     user_set_key = _user_refresh_set_key(user_id)
     async with redis.pipeline(transaction=True) as pipe:
         for _ in range(_MAX_SESSION_TRANSACTION_ATTEMPTS):
@@ -284,6 +296,12 @@ async def _end_token_family(
                     and str(record["session_id"]) == session_id
                 ]
                 pipe.multi()
+                if held_only and not family:
+                    # Nothing held, unless the set changed meanwhile (a rotation can delete
+                    # the record read, its successor unseen): the watched EXEC says which.
+                    pipe.exists(user_set_key)
+                    await pipe.execute()
+                    return False
                 if family:
                     pipe.delete(*[_refresh_key(token) for token in family])
                     pipe.srem(user_set_key, *family)
@@ -293,7 +311,7 @@ async def _end_token_family(
                     ex=max(60, settings.jwt_expire_minutes * 60),
                 )
                 await pipe.execute()
-                return
+                return bool(family)
             except WatchError:
                 continue
     raise RedisUnavailableError()
@@ -586,14 +604,10 @@ async def end_session(redis: Redis, user_id: UUID, session_id: str, *, settings:
     The session must be one this account holds before anything is written: an id it does
     not hold (another account's, or made up) is refused with nothing revoked. It used to
     write the revocation first, so any caller could end another account's session by id.
+    Ended atomically, as reuse ends one: a refresh landing meanwhile is ended too (it was
+    read from a snapshot, and the rotated token outlived the end; review of #3196).
     """
-    sessions = await list_sessions(redis, user_id, current_session_id=None)
-    match = next((item for item in sessions if item["id"] == session_id), None)
-    if match is None:
-        return False
-    await _revoke_session_id(redis, session_id, settings)
-    await revoke_refresh_token(redis, str(match["_refresh_token"]))
-    return True
+    return await _end_token_family(redis, user_id, session_id, settings, held_only=True)
 
 
 async def end_own_session(
