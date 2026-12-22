@@ -80,11 +80,16 @@ async def test_index_statuses_reads_a_page_of_files_in_two_queries() -> None:
 def test_file_status_ends_processing_once_no_job_can_be_reading(
     linked_minutes_ago: int, coverage: str | None, state: str
 ) -> None:
+    from app.models.orm import Attachment
+
     now = datetime(2026, 12, 22, tzinfo=UTC)
-    row = _row("application/pdf")
-    row.created_at = now - timedelta(days=30)  # Uploaded to Library long before.
-    row.linked_at = now - timedelta(minutes=linked_minutes_ago)
-    row.index_coverage_json = coverage
+    row = Attachment(
+        id=uuid4(),
+        content_type="application/pdf",
+        created_at=now - timedelta(days=30),  # Uploaded to Library long before.
+        linked_at=now - timedelta(minutes=linked_minutes_ago),
+        index_coverage_json=coverage,
+    )
     assert workflow._file_status(row, False, now).state == state
 
 
