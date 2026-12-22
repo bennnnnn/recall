@@ -14,7 +14,10 @@ let mockFooter: { onPlans: () => void; onSettings: () => void };
 let mockList: { onOpenChat: (id: string) => void };
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuthToken: () => "token" }));
-jest.mock("@/contexts/DrawerContext", () => ({ useDrawerOpen: () => true }));
+let mockOpen = true;
+const mockMenu = jest.fn(() => null);
+const mockRename = jest.fn(() => null);
+jest.mock("@/contexts/DrawerContext", () => ({ useDrawerOpen: () => mockOpen }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ setParams: mockSetParams, push: mockPush }) }));
 jest.mock("expo-linear-gradient", () => ({ LinearGradient: () => null }));
 jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({ bg: "#ffffff" }), withAlpha: (color: string) => color }));
@@ -37,8 +40,8 @@ jest.mock("@/features/chat/hooks/useChatMenuActions", () => ({ useChatMenuAction
 jest.mock("@/features/chat/drawer/useDrawerChatSelection", () => ({ useDrawerChatSelection: () => ({ selectedIds: new Set(), selectedCount: 0 }) }));
 jest.mock("@/features/todos/hooks/useReminderBadgeCount", () => ({ useReminderBadgeCount: () => ({}) }));
 jest.mock("@/ui/feedback/ActionBanner", () => ({ ActionBanner: () => null }));
-jest.mock("@/features/chat/components/ChatActionsMenu", () => ({ ChatActionsMenu: () => null }));
-jest.mock("@/features/chat/components/ChatRenameSheet", () => ({ ChatRenameSheet: () => null }));
+jest.mock("@/features/chat/components/ChatActionsMenu", () => ({ ChatActionsMenu: () => mockMenu() }));
+jest.mock("@/features/chat/components/ChatRenameSheet", () => ({ ChatRenameSheet: () => mockRename() }));
 jest.mock("@/features/chat/drawer/DrawerListHeader", () => ({ DrawerListHeader: () => null }));
 jest.mock("@/features/chat/drawer/DrawerFooter", () => ({ DrawerFooter: (props: typeof mockFooter) => { mockFooter = props; return null; } }));
 jest.mock("@/features/chat/drawer/DrawerNavLinks", () => ({ DrawerNavLinks: () => null }));
@@ -46,7 +49,22 @@ jest.mock("@/features/chat/drawer/DrawerSelectionBar", () => ({ DrawerSelectionB
 jest.mock("@/features/chat/drawer/DrawerHeader", () => ({ DrawerHeader: (props: typeof mockHeader) => { mockHeader = props; return null; } }));
 jest.mock("@/features/chat/drawer/DrawerChatFlashList", () => ({ DrawerChatFlashList: (props: typeof mockList) => { mockList = props; return null; } }));
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockOpen = true;
+});
+
+// Review of #3163: a closed drawer mounts neither the chat menu nor the rename sheet.
+it("mounts the chat menu and the rename sheet only while the drawer is open", async () => {
+  mockOpen = false;
+  const screen = await render(<ConversationList />);
+  expect(mockMenu).not.toHaveBeenCalled();
+  expect(mockRename).not.toHaveBeenCalled();
+  mockOpen = true;
+  await screen.rerender(<ConversationList />);
+  expect(mockMenu).toHaveBeenCalled();
+  expect(mockRename).toHaveBeenCalled();
+});
 
 /** Each call happened, the drawer's close first. */
 function closedFirst(call: jest.Mock) {

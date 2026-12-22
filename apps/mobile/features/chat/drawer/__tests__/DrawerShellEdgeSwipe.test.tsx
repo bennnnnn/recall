@@ -20,6 +20,7 @@ type Handlers = {
   onEnd: (event: { translationX: number; velocityX: number }, success: boolean) => void;
   onStart: (event: object) => void;
   onFinalize: (event: object, success: boolean) => void;
+  onUpdate: (event: { translationX: number }) => void;
 };
 
 const captured: { gesture?: { handlers: Handlers } } = {};
@@ -99,7 +100,10 @@ it("waits through short leftward moves before claiming and settling a panel drag
 
 // Review of #3163: a cancelled drag settles once, where it was left, in onFinalize, never from
 // its end event's fling as well.
-it("settles a cancelled panel drag by where it was left, not by its fling", async () => {
+it.each([
+  ["barely moved", -10, true],
+  ["dragged most of the way shut", -10_000, false],
+])("settles a cancelled panel drag by where it was left (%s), not by its fling", async (_, dx, open) => {
   await render(<DrawerShell>{null}</DrawerShell>);
   await act(async () => openDrawer());
   const handlers = captured.gesture!.handlers;
@@ -108,9 +112,10 @@ it("settles a cancelled panel drag by where it was left, not by its fling", asyn
   handlers.onTouchesMove(move(110), manager);
   expect(manager.activate).toHaveBeenCalledTimes(1);
   handlers.onStart({});
-  // The system cancels the drag mid-fling: the panel is still where the drag left it, open.
-  await act(async () => handlers.onEnd({ translationX: -100, velocityX: -900 }, false));
+  handlers.onUpdate({ translationX: dx });
+  // The system cancels the drag mid-fling, a fling that would close the drawer if it counted.
+  await act(async () => handlers.onEnd({ translationX: dx, velocityX: -900 }, false));
   expect(isDrawerOpenGlobal()).toBe(true);
   await act(async () => handlers.onFinalize({}, false));
-  expect(isDrawerOpenGlobal()).toBe(true);
+  expect(isDrawerOpenGlobal()).toBe(open);
 });

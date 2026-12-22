@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -25,14 +25,9 @@ type Props = {
  */
 export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
   const [slow, setSlow] = useState(false);
-  const mounted = useRef(false);
   useEffect(() => {
-    mounted.current = true;
     const timer = setTimeout(() => setSlow(true), RECOVERY_DELAY_MS);
-    return () => {
-      mounted.current = false;
-      clearTimeout(timer);
-    };
+    return () => clearTimeout(timer);
   }, []);
   const theme = useTheme();
   const { t } = useTranslation();
@@ -55,7 +50,8 @@ export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
       confirmLabel: t("settings.sign_out"),
       destructive: true,
     });
-    if (!confirmed || !mounted.current || !onSignOut) return;
+    // A confirmed sign-out runs even when the restore landed while the dialog was open.
+    if (!confirmed || !onSignOut) return;
     await onSignOut().catch(() => {
       console.warn("[auth] could not clear saved credentials");
     });

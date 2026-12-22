@@ -95,7 +95,7 @@ export function ConversationList() {
     showActionBanner,
   });
 
-  const listedChats = useMemo(() => isOpen ? [...allChats, ...groups.archived] : [], [isOpen, allChats, groups.archived]);
+  const listedChats = useMemo(() => [...allChats, ...groups.archived], [allChats, groups.archived]);
 
   const {
     selectionMode,

@@ -150,7 +150,7 @@ function parseCachedUser(raw: string | null): CachedUser | null {
 
 /** The cached account's language, read before the first render so the first
  * frame is drawn in it (`lib/launchPrefs.ts`); null without one, or from an older build's file,
- * which `readCachedUser` clears (it may be another account's). */
+ * which this read clears (`parseCachedUser`; it may be another account's). */
 export function readCachedLocaleSync(): string | null {
   launchSnapshot = parseCachedUser(cachedUserFile.readSync());
   return launchSnapshot?.locale?.trim() || null;

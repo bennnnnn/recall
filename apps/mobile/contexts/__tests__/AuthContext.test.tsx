@@ -470,6 +470,30 @@ describe("launch restore", () => {
     }
   });
 
+  // Review of #3163: the restore landing under the dialog unmounted the shell, and the confirmed
+  // Sign out was dropped.
+  it("signs out once confirmed even when the restore lands while the dialog is open", async () => {
+    jest.useFakeTimers();
+    try {
+      const me = deferred<User>();
+      const answer = deferred<boolean>();
+      (readCachedUser as jest.Mock).mockResolvedValue(null);
+      (api.me as jest.Mock).mockReturnValueOnce(me.promise);
+      (confirmDialog as jest.Mock).mockReturnValueOnce(answer.promise);
+      const screen = await mount();
+      await act(async () => jest.advanceTimersByTime(4000));
+      await fireEvent.press(screen.getByRole("button", { name: "settings.sign_out" }));
+      await act(async () => { me.resolve(userA); });
+      expect(current.user?.id).toBe(userA.id);
+      await act(async () => { answer.resolve(true); await settle(); });
+      expect(clearToken).toHaveBeenCalledTimes(1);
+      expect(current.user).toBeNull();
+      expect(logoutSession).toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   // Review of #3163: Sign out on a signed-out launch cleared onboarding, so the introduction showed again.
   it("offers Retry alone while a signed-out launch reads onboarding slowly", async () => {
     jest.useFakeTimers();
