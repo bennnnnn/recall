@@ -112,6 +112,8 @@ const mockChat = {
 const mockRouteLoader = {
   newerPage: null as { loading: boolean; load: () => Promise<void> } | null,
   jumpToLatest: async () => {},
+  preferLatest: jest.fn(),
+  setSeenRows: jest.fn(),
   chatLoading: false,
   hasMoreOlder: false,
   loadingOlder: false,
@@ -418,6 +420,7 @@ beforeEach(() => {
   mockQuotaNudge.outOfMessages = false;
   mockQuotaNudge.usageReady = true;
   mockTakePlansOffer.mockClear();
+  mockRouteLoader.preferLatest.mockClear();
   mockTitle.titleGenerating = false;
   mockScreen.onTop = true;
   mockScreen.drawerOpen = false;
@@ -483,12 +486,36 @@ describe("ChatScreen renders", () => {
 describe("ChatScreen sends", () => {
   it("bring the newest message into view, even scrolled up with no newer page to load", async () => {
     // Live: a send while scrolled up left the bubble and the reply below the screen.
+    mockMessages = [{ id: "m1" }, { id: "m2" }];
     await render(<HomeScreen />);
+    const list = attachList(400);
     const beforeSend = mockSendOptions.at(-1)?.beforeSend;
     expect(beforeSend).toEqual(expect.any(Function));
     await act(async () => {
       await beforeSend?.();
     });
+    // Both: the deferred older window let go, and the list scrolled to its end (review of #3166).
+    expect(mockRouteLoader.preferLatest).toHaveBeenCalled();
+    expect(list.pinnedAt.length).toBeGreaterThan(0);
+  });
+
+  // Review of #3166: the scroll-to-latest button lets the deferred older window go too, and the
+  // list tells the paging which rows the reader sees, so a path back that skips it still counts.
+  it("scroll-to-latest lets the older window go and scrolls; paging hears what the reader sees", async () => {
+    mockMessages = [{ id: "m1" }, { id: "m2" }];
+    const view = await render(<HomeScreen />);
+    const list = attachList(400);
+    const chrome = (lastBody() as unknown as { chrome: { onScrollToLatest: () => void } }).chrome;
+    // A streamed frame renders the screen again: the button keeps its function, so the chrome's
+    // memo holds (review of #3166).
+    mockChat.streaming = true;
+    await view.rerender(<HomeScreen />);
+    expect((lastBody() as unknown as { chrome: { onScrollToLatest: () => void } }).chrome.onScrollToLatest)
+      .toBe(chrome.onScrollToLatest);
+    await act(async () => { chrome.onScrollToLatest(); });
+    expect(mockRouteLoader.preferLatest).toHaveBeenCalledTimes(1);
+    expect(list.pinnedAt.length).toBeGreaterThan(0);
+    expect((lastBody() as unknown as { list: { onRowsSeen: unknown } }).list.onRowsSeen).toBe(mockRouteLoader.setSeenRows);
   });
 });
 
