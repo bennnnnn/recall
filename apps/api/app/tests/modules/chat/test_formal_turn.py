@@ -348,7 +348,8 @@ async def test_a_turn_a_solver_answered_never_asks(answer: list[str]) -> None:
 async def test_no_answer_without_a_model_reply_to_check(
     answer: list[str], fields: dict[str, Any]
 ) -> None:
-    assert formal_turn.start_formal(_settings(), _ctx(**({"live_read": _read()} | fields))) is None
+    turn: dict[str, Any] = {"live_read": _read(), **fields}
+    assert formal_turn.start_formal(_settings(), _ctx(**turn)) is None
 
 
 async def test_the_switch_turns_it_off(answer: list[str]) -> None:

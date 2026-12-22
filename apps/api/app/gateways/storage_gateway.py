@@ -246,13 +246,15 @@ class R2StorageGateway:
         )
 
     async def presign_download(self, storage_key: str) -> str:
-        return await run_blocking(
+        # boto3's client is untyped: the URL it signs is a str.
+        url: str = await run_blocking(
             "storage",
             self._client.generate_presigned_url,
             "get_object",
             Params={"Bucket": self._bucket, "Key": storage_key},
             ExpiresIn=self._expiry,
         )
+        return url
 
     async def write_bytes(self, storage_key: str, data: bytes) -> None:
         try:
@@ -291,7 +293,8 @@ class R2StorageGateway:
             resp = await self._call(self._client.get_object, Bucket=self._bucket, Key=storage_key)
             body = resp["Body"]
             try:
-                return await self._call(body.read)
+                data: bytes = await self._call(body.read)
+                return data
             finally:
                 await self._call(body.close)
         except ClientError as exc:

@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from sympy import Eq, FiniteSet, Integral, Interval, S, Symbol, pi, simplify, solveset
+from sympy import Eq, Expr, FiniteSet, Integral, Interval, S, Symbol, pi, simplify, solveset
 from sympy.calculus.util import continuous_domain
 
 from app.modules.math.solve import (
@@ -97,7 +97,7 @@ def _signed_pieces(
 
     low_f = float(low.evalf())
     high_f = float(high.evalf())
-    inner: list[tuple[float, object]] = []
+    inner: list[tuple[float, Expr]] = []
     for root in found:
         if root.has(variable) or root.is_real is False:
             continue

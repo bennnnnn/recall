@@ -69,9 +69,9 @@ def _candidates(fn: RealFunction, low: float, high: float, exact: list[Any]) -> 
     poles = sorted(set(pole_flips(ys)))
     # Bisected all at once; snapped to an exact place only when they are few: a fast
     # oscillation's hundreds of flips cost a second of SymPy for places no label shows.
-    at = bisect_all(fn.values, xs[poles], xs[[i + 1 for i in poles]]) if poles else []
+    pole_xs = bisect_all(fn.values, xs[poles], xs[[i + 1 for i in poles]]) if poles else []
     residual = 1 / fn.expr if len(poles) <= MOST_FOUND else None
-    pole_at = {i: snapped(float(x), [], residual) for i, x in zip(poles, at, strict=True)}
+    pole_at = {i: snapped(float(x), [], residual) for i, x in zip(poles, pole_xs, strict=True)}
     for i in sorted({*gaps, *poles}):
         x = pole_at[i] if i in pole_at else snapped(float((xs[i] + xs[i + 1]) / 2), [], None)
         if all(abs(float(seen) - float(x)) > (xs[1] - xs[0]) for seen in found):
