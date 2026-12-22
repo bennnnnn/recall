@@ -207,6 +207,28 @@ describe("watchPendingLogouts", () => {
       jest.useRealTimers();
     }
   });
+
+  // A clock set back a day would have held the logout, and its push token, for that day
+  // (review of #3197): a clock moved back ends the wait.
+  it("sends a limited logout again once the phone's clock is set back", async () => {
+    jest.useFakeTimers({ now: 1_000_000, doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+    try {
+      mockLogoutSession.mockResolvedValue(60_000);
+      await endServerSession(Promise.resolve(LOGOUT_A));
+      mockLogoutSession.mockClear();
+      mockLogoutSession.mockResolvedValue(true);
+      const stop = watchPendingLogouts(async () => null);
+      await flush();
+      expect(mockLogoutSession).not.toHaveBeenCalled();
+      jest.setSystemTime(1_000_000 - 24 * 3_600_000);
+      mockAnswered?.();
+      await flush();
+      expect(mockLogoutSession).toHaveBeenCalledTimes(1);
+      stop();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
 
 // A launch in the background before the first unlock: the Keychain cannot be read yet. That

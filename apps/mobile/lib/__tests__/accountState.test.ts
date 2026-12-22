@@ -179,7 +179,7 @@ const IN_FLIGHT = [
   // An ended session's logout still owed to the server, keyed by its own tokens; the next
   // account never reads it, and it must outlive the sign-out that wrote it.
   "lib/auth/pendingLogout.ts#hasPending",
-  "lib/auth/pendingLogout.ts#notBefore",
+  "lib/auth/pendingLogout.ts#limited",
   "lib/auth/pendingLogout.ts#retrying",
   "lib/auth/pendingLogout.ts#storage",
   "lib/auth/pendingLogout.ts#unsaved",

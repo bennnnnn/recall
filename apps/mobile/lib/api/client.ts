@@ -1,4 +1,5 @@
 import { ApiRequestError, readErrorBody, readRetryAfter, UNAVAILABLE_STATUSES } from "@/lib/api/errorBody";
+import { waitEnded } from "@/lib/api/waitEnded";
 import { isAbortError } from "@/lib/api/abort";
 import {
   abortError, cancelAsAbort, deadlineEnded, serverUnreachableError, untilAborted, withDeadline,
@@ -194,11 +195,6 @@ const CLOCK_DOUBT_FIRST_WAIT_MS = 60_000;
 const CLOCK_DOUBT_MAX_WAIT_MS = 30 * 60_000;
 let clockDoubt: { generation: number; at: number; waitMs: number } | null = null;
 
-function waitEnded(doubt: { at: number; waitMs: number }, now: number = Date.now()): boolean {
-  const elapsed = now - doubt.at;
-  // A clock moved back since makes the time negative: the wait is over.
-  return elapsed < 0 || elapsed >= doubt.waitMs;
-}
 
 /** `renewedToken(token)` would send `token` (or the last one issued) as it is, refreshing
  * nothing: a request that gets a 401 for it may still refresh once. */

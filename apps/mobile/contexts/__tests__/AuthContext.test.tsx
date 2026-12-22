@@ -346,6 +346,21 @@ it("clears the drafts of an account deleted from another phone: nobody signs in 
   expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: false });
 });
 
+// A launch with no cached profile: the account is only the token's. The drafts clear is told
+// whose it is, so another account's kept drafts stay (review of #3197).
+it("names the token's account to the drafts clear when a launch with no profile is refused", async () => {
+  const token = `h.${btoa(JSON.stringify({ sub: userA.id, exp: Math.floor(Date.now() / 1000) + 600 }))}.s`;
+  (getToken as jest.Mock).mockResolvedValue(token);
+  (readCachedUser as jest.Mock).mockResolvedValue(null);
+  (api.me as jest.Mock).mockImplementation(async () => {
+    const { setUnauthorizedHandler } = jest.requireMock("@/lib/api");
+    setUnauthorizedHandler.mock.calls.at(-1)[0]("account_deleted");
+    throw new Error("unauthorized");
+  });
+  await mount();
+  expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: false });
+});
+
 it("clears the drafts and the introduction on a sign-out the user chose", async () => {
   await mount();
   await act(async () => { await current.signOut(); });

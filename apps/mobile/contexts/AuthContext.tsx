@@ -242,7 +242,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   useEffect(() => {
     setUnauthorizedHandler((reason) => {
       if (ignoreUnauthorizedRef.current) return;
-      void endSession(userRef.current?.id, tokenRef.current, reason ?? "rejected").catch(() => {
+      void endSession(userRef.current?.id ?? launchSessionRef.current.userId, tokenRef.current, reason ?? "rejected").catch(() => {
         console.warn("[auth] could not clear saved credentials");
       });
     });

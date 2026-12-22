@@ -11,6 +11,7 @@
  * It holds tokens, so it lives in the secure store like the session itself (lib/auth/session.ts).
  */
 import { logoutSession } from "@/lib/api/logout";
+import { waitEnded } from "@/lib/api/waitEnded";
 import { onConnectionAnswered } from "@/lib/api/connectionFailures";
 import { getToken } from "@/lib/auth/session";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
@@ -39,14 +40,15 @@ let hasPending: boolean | null = null;
 let retrying: Promise<void> | null = null;
 /** Logouts of this run not yet written down: the store could not be read when they came. */
 let unsaved: PendingLogout[] = [];
-/** No logout is sent again before this time: the server limited the last one (its Retry-After).
- * Each answer from our API used to send it again at once, keeping the limit full. */
-let notBefore = 0;
+/** No logout is sent again before this wait ends: the server limited the last one (its
+ * Retry-After). Each answer from our API used to send it again at once, keeping the limit full.
+ * Kept as a start and a length, so a clock set back ends it (review of #3197). */
+let limited: { at: number; waitMs: number } | null = null;
 
 /** Sends one logout; whether it was done, holding off the next retry when the server asks. */
 async function sendLogout(accessToken: string, refreshToken: string | null, pushToken: string | null): Promise<boolean> {
   const answer = await logoutSession(accessToken, refreshToken, pushToken);
-  if (answer.retryAfterMs !== null) notBefore = Date.now() + answer.retryAfterMs;
+  if (answer.retryAfterMs !== null) limited = { at: Date.now(), waitMs: answer.retryAfterMs };
   return answer.done;
 }
 
@@ -167,8 +169,9 @@ async function retryOwed(readPushToken: () => Promise<string | null>): Promise<v
   // account signing back in must not lose it to its own old logout. The session is still revoked.
   const sendPushToken = entries.length > 0 && !(await signedIn());
   for (const entry of entries) {
-    const age = Date.now() - entry.queuedAt;
-    if (age < 0 || age > PENDING_LOGOUT_MAX_AGE_MS) {
+    // Only a logout past the session's lifetime is given up. One written "later" than now is from
+    // before the clock was set back: still owed, and harmless to send (review of #3197).
+    if (Date.now() - entry.queuedAt > PENDING_LOGOUT_MAX_AGE_MS) {
       done.add(entry.accessToken);
       continue;
     }
@@ -194,7 +197,7 @@ export function retryPendingLogouts(readPushToken: () => Promise<string | null>)
 /** Retry now, then on each return to the app and each answer from our API while one is owed. */
 export function watchPendingLogouts(readPushToken: () => Promise<string | null>): () => void {
   const retry = () => {
-    if (hasPending !== false && Date.now() >= notBefore) void retryPendingLogouts(readPushToken);
+    if (hasPending !== false && (!limited || waitEnded(limited))) void retryPendingLogouts(readPushToken);
   };
   retry();
   const stopForeground = onAppStateChange((state) => {
@@ -212,5 +215,5 @@ export function resetPendingLogoutsForTest(): void {
   hasPending = null;
   retrying = null;
   unsaved = [];
-  notBefore = 0;
+  limited = null;
 }
