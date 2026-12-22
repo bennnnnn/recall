@@ -4,6 +4,7 @@ import { useFocusEffect } from "expo-router";
 
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
+import { isServerUnreachable } from "@/lib/api/deadline";
 import { retryDelayMs } from "@/lib/network/retryDelay";
 import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 
@@ -126,7 +127,9 @@ export function useFocusedList<T>(
       if (gone) {
         outdatedUpTo.current = own;
         setItems([]);
-      } else if (own === latest.current && shown.current) {
+      } else if (own === latest.current && shown.current && !isServerUnreachable(error)) {
+        // No answer at all (offline, Raylem down) waits for the read the connection's return
+        // makes (`useReconnectRefresh`): a retry before then only fails again (review of #3197).
         again.failed();
       }
     } finally {

@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react-native";
 
 import { useFocusedList } from "@/features/account/hooks/useFocusedList";
+import { serverUnreachableError } from "@/lib/api/deadline";
 import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 
 jest.mock("expo-router", () => {
@@ -410,4 +411,18 @@ it("stops reading again once an older read lands after the newer one failed", as
   expect(hold).toHaveBeenCalledTimes(3);
   await unmount();
   jest.restoreAllMocks();
+});
+
+// Offline over rows: each retry only failed again, every minute, until the connection came back,
+// when the reconnect read reads anyway (review of #3197).
+it("leaves a read that got no answer to the connection's return", async () => {
+  const { hold, settles } = settledRead<string>();
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { settles[0]!.resolve(["row"]); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[1]!.reject(serverUnreachableError()); });
+  expect(result.current.loadError).toBe(true);
+  await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+  expect(hold).toHaveBeenCalledTimes(2);
+  await unmount();
 });

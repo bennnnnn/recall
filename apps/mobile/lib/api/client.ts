@@ -1,4 +1,4 @@
-import { ApiRequestError, readErrorBody, readRetryAfter, UNAVAILABLE_STATUSES } from "@/lib/api/errorBody";
+import { ApiRequestError, readRetryAfter, UNAVAILABLE_STATUSES } from "@/lib/api/errorBody";
 import { waitEnded } from "@/lib/api/waitEnded";
 import { isAbortError } from "@/lib/api/abort";
 import {
@@ -20,16 +20,12 @@ import { appVersionHeaders } from "@/lib/api/appVersionHeader";
 import { shareRefresh } from "@/lib/api/refreshFlight";
 import { accessTokenIssuedAtMs, accessTokenNeedsRefresh } from "@/lib/api/tokenExpiry";
 import { noteServerDateHeader, noteServerTime } from "@/lib/api/serverClock";
-import { CONSENT_REQUIRED_CODE, notifyConsentRequired } from "@/lib/api/consentRefusal";
-import { ACCOUNT_DELETED_CODE } from "@/lib/auth/accountDelete";
+import { readConsentRefusal, unauthorizedReason, type UnauthorizedReason } from "@/lib/api/refusalReason";
 import type { AuthResult, User } from "@/lib/api/types";
 import { deviceSessionFields } from "@/lib/auth/deviceSession";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
 import type { HeldValidator } from "@/lib/api/validatorFiles";
 import { noteApiFailure, reportFailure } from "@/lib/sentry";
-
-/** Why the server refused the session, when its 401 says: the account no longer exists. */
-type UnauthorizedReason = typeof ACCOUNT_DELETED_CODE;
 
 let onUnauthorized: ((reason?: UnauthorizedReason) => void) | null = null;
 let onTokenRefresh: ((accessToken: string, user?: User, began?: number) => void) | null = null;
@@ -42,29 +38,6 @@ export function setUnauthorizedHandler(fn: ((reason?: UnauthorizedReason) => voi
 
 export function notifyUnauthorized(generation = getSessionGeneration(), reason?: UnauthorizedReason): void {
   if (generation === getSessionGeneration()) onUnauthorized?.(reason);
-}
-
-/** A refusal's code, from a clone of its body (the caller reads its own copy for the error it
- * throws). None for a body that cannot be read: an ordinary refusal. A read the request's own
- * cancel or deadline cut off is no failure to report (review of #3197). */
-async function refusalCode(response: Response, signal: AbortSignal): Promise<string | null> {
-  try {
-    return readErrorBody(await response.clone().text()).code;
-  } catch (error) {
-    if (!signal.aborted) reportFailure("refusal_body_unreadable", error);
-    return null;
-  }
-}
-
-/** A 401's own reason, read before the session ends (which would make the read stale). */
-async function unauthorizedReason(response: Response, signal: AbortSignal): Promise<UnauthorizedReason | undefined> {
-  return (await refusalCode(response, signal)) === ACCOUNT_DELETED_CODE ? ACCOUNT_DELETED_CODE : undefined;
-}
-
-/** A 403 `consent_required` for this account opens the consent screen again. */
-async function readConsentRefusal(response: Response, generation: number, signal: AbortSignal): Promise<void> {
-  const code = await refusalCode(response, signal);
-  if (generation === getSessionGeneration() && code === CONSENT_REQUIRED_CODE) notifyConsentRequired();
 }
 
 export function setTokenRefreshHandler(

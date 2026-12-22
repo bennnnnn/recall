@@ -3,7 +3,8 @@ import { Text } from "react-native";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { AuthProvider, useAuth, useAuthUserReader } from "@/contexts/AuthContext";
-import { api, loginWithDev, loginWithEmail, logoutSession, setTokenRefreshHandler, type User } from "@/lib/api";
+import { api, loginWithDev, loginWithEmail, setTokenRefreshHandler, type User } from "@/lib/api";
+import { logoutSession } from "@/lib/api/logout";
 import { clearOnboarded, clearToken, CorruptSessionError, getToken, setTokenPair } from "@/lib/auth/session";
 import { cachedUserMatchesToken, clearCachedUser, readCachedUser, writeCachedUser } from "@/lib/auth/cachedUser";
 import { ensureLocale } from "@/lib/i18n";
@@ -17,7 +18,7 @@ import { confirmDialog } from "@/ui/overlay/dialogs";
 jest.mock("@/lib/api", () => ({
   api: { me: jest.fn(), updateMe: jest.fn() },
   loginWithGoogle: jest.fn(), loginWithApple: jest.fn(), loginWithDev: jest.fn(), loginWithEmail: jest.fn(),
-  logoutSession: jest.fn(), setTokenRefreshHandler: jest.fn(), setUnauthorizedHandler: jest.fn(),
+  setTokenRefreshHandler: jest.fn(), setUnauthorizedHandler: jest.fn(),
   setConsentRequiredHandler: jest.fn(),
 }));
 jest.mock("@/lib/auth/session", () => {
@@ -42,6 +43,7 @@ jest.mock("@/lib/i18n", () => ({ ensureLocale: jest.fn() }));
 // The phone's language, which a launch with no account of its own is drawn in.
 jest.mock("@/lib/i18n/deviceLanguage", () => ({ deviceLanguage: () => "pt" }));
 jest.mock("@/contexts/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
+jest.mock("@/lib/api/logout", () => ({ logoutSession: jest.fn() }));
 jest.mock("@/lib/auth/apple", () => ({ signInWithAppleCredentials: jest.fn() }));
 jest.mock("@/lib/auth/google", () => ({ signInWithGoogleIdToken: jest.fn(), signOutGoogle: jest.fn() }));
 jest.mock("@/lib/auth/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn() }));
@@ -52,7 +54,7 @@ jest.mock("@/features/notifications/model/pushNotifications", () => ({ devicePus
 // The owed-logout queue is lib/auth/pendingLogout.test.ts's: here it hands the logout straight on.
 jest.mock("@/lib/auth/pendingLogout", () => ({
   endServerSession: async (logout: Promise<{ accessToken: string; refreshToken: string | null; pushToken: string | null }>) => {
-    const { logoutSession: send } = jest.requireMock("@/lib/api");
+    const { logoutSession: send } = jest.requireMock("@/lib/api/logout");
     const entry = await logout;
     await send(entry.accessToken, entry.refreshToken, entry.pushToken);
   },
