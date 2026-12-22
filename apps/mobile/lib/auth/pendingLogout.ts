@@ -13,7 +13,7 @@ import { AppState } from "react-native";
 import { createListenerSet } from "@/lib/listenerSet";
 import { logoutSession } from "@/lib/api/client";
 import { onConnectionAnswered } from "@/lib/api/connectionFailures";
-import { getToken } from "@/lib/auth/session";
+import { getToken, getSessionGeneration } from "@/lib/auth/session";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { SECURE_KEYS, secureDelete, secureGet, secureSet } from "@/lib/storage/secureStore";
 import { reportFailure } from "@/lib/sentry";
@@ -36,6 +36,7 @@ export const PENDING_LOGOUT_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
 /** Each store operation reads and writes inside its own catch, so none rejects. */
 let storage: Promise<unknown> = Promise.resolve();
 /** null until the store was read this run; false once nothing is owed. */
+let deferred: PendingLogout[] = [];
 let hasPending: boolean | null = null;
 const failedLogout = createListenerSet();
 let retrying: Promise<void> | null = null;
@@ -80,13 +81,27 @@ async function readPending(): Promise<PendingLogout[] | null> {
   }
 }
 
+// Never overwrite a locked Keychain. Merge only after a successful read.
+async function mergedPending(): Promise<PendingLogout[] | null> {
+  const stored = await readPending();
+  if (stored === null) {
+    hasPending = null;
+    return null;
+  }
+  if (!deferred.length) return stored;
+  const merged = [...stored, ...deferred].slice(-MAX_PENDING);
+  await writePending(merged);
+  return merged;
+}
+
 async function writePending(entries: PendingLogout[]): Promise<void> {
   hasPending = entries.length > 0;
   try {
     if (entries.length === 0) await secureDelete(PENDING_LOGOUTS_KEY);
     else await secureSet(PENDING_LOGOUTS_KEY, JSON.stringify(entries));
+    deferred = [];
   } catch (error) {
-    // An unwritable store leaves only this run's attempt.
+    // Keep any deferred entries for the next successful write.
     reportFailure("sign_out", error);
   }
 }
@@ -94,19 +109,24 @@ async function writePending(entries: PendingLogout[]): Promise<void> {
 function crossOff(accessTokens: ReadonlySet<string>): Promise<void> {
   if (accessTokens.size === 0) return Promise.resolve();
   return serial(async () => {
+    deferred = deferred.filter((entry) => !accessTokens.has(entry.accessToken));
     const owed = await readPending();
     // Unread, so nothing is written over what it may hold.
-    if (owed !== null) await writePending(owed.filter((entry) => !accessTokens.has(entry.accessToken)));
+    if (owed !== null) await writePending([...owed, ...deferred].slice(-MAX_PENDING).filter((entry) => !accessTokens.has(entry.accessToken)));
   });
 }
 
 /** Sign-out's server half: written down first, then sent, then crossed off when the server answered. */
 export async function endServerSession(logout: Promise<ServerLogout>): Promise<void> {
   const entry: PendingLogout = { ...(await logout), queuedAt: Date.now() };
-  await serial(async () => writePending([...((await readPending()) ?? []), entry].slice(-MAX_PENDING)));
+  await serial(async () => {
+    deferred = [...deferred, entry].slice(-MAX_PENDING);
+    await mergedPending();
+  });
   if (await logoutSession(entry.accessToken, entry.refreshToken, entry.pushToken)) {
     await crossOff(new Set([entry.accessToken]));
-  } else failedLogout.emit();
+  }
+  if (hasPending !== false) failedLogout.emit();
 }
 
 /** Someone is signed in on this phone; a store that cannot say counts as yes. */
@@ -120,7 +140,8 @@ async function signedIn(): Promise<boolean> {
 }
 
 async function retryOwed(readPushToken: () => Promise<string | null>): Promise<void> {
-  const entries = await serial(readPending);
+  const generation = getSessionGeneration();
+  const entries = await serial(mergedPending);
   // Unread: still unknown, so the next return to the app or answer from our API tries again.
   hasPending = entries === null ? null : entries.length > 0;
   if (entries === null) return;
@@ -135,7 +156,8 @@ async function retryOwed(readPushToken: () => Promise<string | null>): Promise<v
       continue;
     }
     const pushToken = sendPushToken ? (entry.pushToken ?? (await readPushToken())) : null;
-    if (!(await logoutSession(entry.accessToken, entry.refreshToken, pushToken))) break;
+    const sameSession = generation === getSessionGeneration();
+    if (!(await logoutSession(entry.accessToken, entry.refreshToken, sameSession ? pushToken : null))) break;
     done.add(entry.accessToken);
   }
   await crossOff(done);
@@ -197,6 +219,7 @@ export function watchPendingLogouts(readPushToken: () => Promise<string | null>)
 }
 
 export function resetPendingLogoutsForTest(): void {
+  deferred = [];
   storage = Promise.resolve();
   hasPending = null;
   retrying = null;

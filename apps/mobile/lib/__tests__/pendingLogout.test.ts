@@ -44,7 +44,8 @@ jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 jest.mock("@/lib/api/client", () => ({
   logoutSession: (...args: [string, string | null, string | null]) => mockLogoutSession(...args),
 }));
-jest.mock("@/lib/auth/session", () => ({ getToken: () => mockGetToken() }));
+let mockGeneration = 1;
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockGeneration, getToken: () => mockGetToken() }));
 
 const KEY = "recall_pending_logouts_v1";
 const LOGOUT_A: ServerLogout = { accessToken: "access-a", refreshToken: "refresh-a", pushToken: "Expo[phone]" };
@@ -285,4 +286,26 @@ it("backs off while the store stays unreadable", async () => {
     jest.useRealTimers();
     store.getItemAsync.mockImplementation(async (key: string) => mockStore.get(key) ?? null);
   }
+});
+
+it.each([true, false])("keeps earlier logouts across a locked enqueue, immediate success %s", async (ok) => {
+  mockLogoutSession.mockResolvedValueOnce(false).mockResolvedValueOnce(ok).mockResolvedValue(true);
+  await endServerSession(Promise.resolve(LOGOUT_A));
+  const store = jest.requireMock<{ getItemAsync: jest.Mock }>("expo-secure-store");
+  store.getItemAsync.mockRejectedValueOnce(new Error("locked"));
+  await endServerSession(Promise.resolve(LOGOUT_B));
+  expect(owed()).toContain("access-a");
+  mockLogoutSession.mockClear();
+  await retryPendingLogouts(async () => null);
+  expect(mockLogoutSession.mock.calls.map(([access]) => access)).toEqual(ok ? ["access-a"] : ["access-a", "access-b"]);
+  expect(owed()).toEqual([]);
+});
+
+it("revokes old sessions without unregistering the device signed in during the token read", async () => {
+  mockLogoutSession.mockResolvedValue(false);
+  for (const entry of [LOGOUT_B, LOGOUT_A]) await endServerSession(Promise.resolve(entry));
+  mockLogoutSession.mockClear().mockResolvedValue(true);
+  await retryPendingLogouts(async () => { mockGeneration++; return "Expo[phone]"; });
+  expect(mockLogoutSession.mock.calls).toEqual([["access-b", "refresh-b", null], ["access-a", "refresh-a", null]]);
+  expect(owed()).toEqual([]);
 });
