@@ -244,11 +244,7 @@ describe("a file's upload to storage", () => {
   it("refunds an upload whose presign the server committed after Cancel", async () => {
     const controller = new AbortController();
     let presigned: (value: { attachment_id: string; upload_url: string; api_upload: boolean; headers: Record<string, string> }) => void = () => {};
-    // As the real request does, a presign handed the signal rejects when it aborts.
-    jest.mocked(api.presignAttachment).mockImplementationOnce((_token, _body, signal) => new Promise((resolve, reject) => {
-      presigned = resolve;
-      signal?.addEventListener("abort", () => reject(new Error("aborted")));
-    }));
+    jest.mocked(api.presignAttachment).mockReturnValueOnce(new Promise((resolve) => { presigned = resolve; }));
     jest.mocked(api.cancelAttachment).mockResolvedValueOnce(undefined);
     const job = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
     controller.abort();

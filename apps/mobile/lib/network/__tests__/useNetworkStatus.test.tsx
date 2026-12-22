@@ -191,13 +191,14 @@ describe("useNetworkStatus degraded backoff", () => {
     expect(status).toBe("online");
   });
 
-  it("backs off to a minute: ten minutes of an unreachable API cost at most 15 probes", async () => {
+  // At the cap the waits spread over 48–60 s (54 s on average), so one more than a fixed minute.
+  it("backs off to a minute: ten minutes of an unreachable API cost at most 16 probes", async () => {
     await render(<Probe />);
     await act(async () => { await flush(); });
     await elapse(10 * 60_000);
     expect(status).toBe("api_unreachable");
     // A fixed 1.5 s loop made about 400 here, each to /health and to Google.
-    expect(probe.mock.calls.length).toBeLessThanOrEqual(15);
+    expect(probe.mock.calls.length).toBeLessThanOrEqual(16);
   });
 
   it("starts the backoff over when the link changes", async () => {
@@ -744,8 +745,14 @@ describe("retryDelayMs", () => {
   it("doubles from 1.5 s to a one-minute cap", () => {
     const exact = () => 0.5;
     expect([0, 1, 2, 3, 4, 5, 6, 10].map((n) => retryDelayMs(n, exact))).toEqual([
-      1_500, 3_000, 6_000, 12_000, 24_000, 48_000, 60_000, 60_000,
+      1_500, 3_000, 6_000, 12_000, 24_000, 48_000, 54_000, 54_000,
     ]);
+  });
+
+  it("spreads waits at the cap instead of putting half of them on it", () => {
+    const waits = [0.5, 0.6, 0.8, 0.99].map((r) => retryDelayMs(8, () => r));
+    expect(new Set(waits).size).toBe(4);
+    expect(Math.max(...waits)).toBeLessThanOrEqual(60_000);
   });
 
   it("spreads waits without exceeding the activity cap", () => {

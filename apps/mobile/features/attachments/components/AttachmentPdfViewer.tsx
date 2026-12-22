@@ -68,7 +68,7 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
             <ActivityIndicator color={theme.primary} size="large" />
             {preview.progress !== null ? (
               <Text accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: preview.progress }} style={s.error}>
-                {preview.progress}%
+                {t("chat.image_gen_percent", { percent: preview.progress })}
               </Text>
             ) : null}
           </>

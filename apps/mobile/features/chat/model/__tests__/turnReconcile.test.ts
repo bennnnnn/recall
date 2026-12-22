@@ -243,3 +243,15 @@ it("ignores another device's answer and follows the same request past fifteen se
   expect(result).toEqual({ state: "answered", page: pair("mine") });
   expect(droppedTurnState(pair("another"), known)).toBe("missing");
 });
+
+it("calls a turn whose claim the server released with nothing saved missing at once", async () => {
+  const read = jest.fn()
+    .mockResolvedValueOnce({ state: "processing", messages: [] })
+    .mockResolvedValue({ state: "unknown", messages: [] });
+  const result = await pollDroppedTurn({
+    target: { clientId: "mine", read },
+    known, stillWaiting: () => true, random: () => 0.5, wait: async () => {}, fetchPage: jest.fn(),
+  });
+  expect(result).toEqual({ state: "missing", page: null });
+  expect(read).toHaveBeenCalledTimes(2);
+});

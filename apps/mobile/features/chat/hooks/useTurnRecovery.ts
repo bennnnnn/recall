@@ -176,7 +176,9 @@ function useRestoredDelivery(
             acknowledge(id);
             return;
           }
-          if (delivery.state === "failed") {
+          // A claim the server released with nothing saved is a refused turn: confirmed unsent.
+          // (It answers "failed" only with the question's row, caught above.)
+          if (delivery.state !== "processing" && working.has(id)) {
             step({ type: "restore_outgoing", id, text });
             return;
           }

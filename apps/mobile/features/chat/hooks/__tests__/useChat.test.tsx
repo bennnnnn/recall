@@ -64,7 +64,8 @@ jest.mock("@/lib/api", () => ({
 const turnStatus = jest.requireMock("@/lib/api").api.turnStatus as jest.Mock;
 function savedStatus(rows: object[]) {
   turnStatus.mockImplementation(async (_token, _chat, id) => ({
-    state: rows.length === 2 ? "completed" : "failed",
+    // As the server answers: "failed" only with the question's row, "unknown" with none.
+    state: rows.length === 2 ? "completed" : rows.length ? "failed" : "unknown",
     messages: rows.map((row) => ({ ...row, client_message_id: id })),
   }));
 }
@@ -899,8 +900,11 @@ describe("useChat transport lifecycle", () => {
       await pending;
     });
     expect(current.rejectedSend).toBeNull();
-    turnStatus.mockResolvedValue({ state: "failed", messages: [] });
+    // The server held the turn's claim, then released it with nothing saved: refused.
+    turnStatus.mockResolvedValueOnce({ state: "processing", messages: [] })
+      .mockResolvedValue({ state: "unknown", messages: [] });
     await act(async () => { await jest.advanceTimersByTimeAsync(2200); });
+    await act(async () => { await jest.advanceTimersByTimeAsync(3000); });
     expect(current.messages.filter((message) => message.role === "user")).toHaveLength(0);
     expect(current.rejectedSend?.content).toBe("never arrived");
     expect(onError).toHaveBeenCalledWith("common.unreachable", "send_rejected");

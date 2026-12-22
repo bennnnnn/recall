@@ -201,7 +201,10 @@ export async function pollDroppedTurn({
         const questionSaved = status.messages.some((row) => row.role === "user" && row.client_message_id === target.clientId);
         if (status.state === "cancelled" || (questionSaved && status.state === "failed")) return { state: "saved", page: null };
         if (questionSaved || status.state === "processing") last = { state: "processing", page: null, questionSaved };
-        else if (!last.questionSaved && status.state === "failed") return { state: "missing", page: null };
+        // The server releases a turn's claim with nothing saved only when it refused the turn
+        // (busy, quota, consent): "unknown" after a "processing" read means it was never saved.
+        // (It answers "failed" only with the question's row, caught above.)
+        else if (last.state === "processing" && !last.questionSaved) return { state: "missing", page: null };
         continue;
       }
       const probe = await fetchPage(DROPPED_TURN_PROBE_ROWS);

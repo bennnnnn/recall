@@ -24,13 +24,16 @@ const CHECK_WAIT_MS = 2_000;
 const FAILURE_CHECK_QUIET_MS = MAX_RETRY_MS;
 
 /**
- * The wait before degraded probe `attempt` (from 0): 1.5 s doubling to a minute, ±20%.
- * A fixed 1.5 s loop sent every foreground phone to /health 40 times a minute, in step,
- * for as long as the API looked down: just when it was recovering.
+ * The wait before degraded probe `attempt` (from 0): 1.5 s doubling to a minute, ±20%, and
+ * at the cap spread over its lower 20% (clipping ±20% at the cap put half the phones on it,
+ * in step). A fixed 1.5 s loop sent every foreground phone to /health 40 times a minute, in
+ * step, for as long as the API looked down: just when it was recovering.
  */
 export function retryDelayMs(attempt: number, random: () => number = Math.random, cap = MAX_RETRY_MS): number {
   const base = Math.min(cap, FIRST_RETRY_MS * 2 ** attempt);
-  return Math.min(cap, Math.round(base * (1 - RETRY_JITTER + 2 * RETRY_JITTER * random())));
+  const low = base * (1 - RETRY_JITTER);
+  const high = Math.min(cap, base * (1 + RETRY_JITTER));
+  return Math.round(low + (high - low) * random());
 }
 
 /**

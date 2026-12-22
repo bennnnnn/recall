@@ -49,7 +49,10 @@ it("keeps processing with no rows, then installs only the named pair", async () 
 });
 
 it("pauses after a failed status read, wakes on reconnect, and offers Retry only on confirmed failure", async () => {
-  mockRead.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ state: "failed", messages: [] });
+  // Confirmed: the server held the turn's claim, then released it with nothing saved.
+  mockRead.mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ state: "processing", messages: [] })
+    .mockResolvedValueOnce({ state: "unknown", messages: [] });
   await renderHook(() => useTurnRecovery(options));
   recoveryPaused.set(true);
   await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
@@ -57,6 +60,8 @@ it("pauses after a failed status read, wakes on reconnect, and offers Retry only
   expect(step).not.toHaveBeenCalled();
   recoveryPaused.set(false);
   await act(async () => { await jest.advanceTimersByTimeAsync(0); });
+  expect(step).not.toHaveBeenCalled();
+  await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
   expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", id: "original", text: "Q" });
   expect(mockRelease).not.toHaveBeenCalled();
 });
@@ -76,7 +81,7 @@ it("ignores a delayed status after switching chats", async () => {
   mockRead.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
   const hook = await renderHook((chatId: string) => useTurnRecovery({ ...options, chatId }), { initialProps: "chat" });
   await hook.rerender("other");
-  await act(async () => { answer({ state: "failed", messages: [] }); });
+  await act(async () => { answer({ state: "unknown", messages: [] }); });
   expect(mockRead.mock.calls[0][3].aborted).toBe(true);
   expect(step).not.toHaveBeenCalled();
 });
@@ -184,4 +189,24 @@ it("stops following a pending reply once its chat is gone", async () => {
   await act(async () => { await jest.advanceTimersByTimeAsync(600_000); });
   expect(mockRead).toHaveBeenCalledTimes(2);
   expect(mockGone).toHaveBeenCalledWith("deleted", expect.any(ApiRequestError));
+});
+
+it.each([
+  ["no read ever answered", [], "unknown"],
+  ["a read saw the turn's claim", [{ state: "processing", messages: [] }], "processing"],
+])("settles a follow at its deadline as unknown unless %s", async (_name, answers, state) => {
+  // Every read after the given answers finds the phone offline, and recovery waits paused.
+  for (const answer of answers) mockRead.mockResolvedValueOnce(answer);
+  mockRead.mockImplementation(async () => {
+    recoveryPaused.set(true);
+    throw new Error("offline");
+  });
+  const follower = await renderHook(() => useDroppedTurnReconcile({
+    token: "token", chatId: "offline", isCurrentView: options.isCurrentView,
+    messages: () => [], attempt: () => 1, streaming: () => true, clientMessageId: () => "sent",
+  }));
+  const settle = jest.fn();
+  follower.result.current(settle);
+  await act(async () => { await jest.advanceTimersByTimeAsync(56_000); });
+  expect(settle).toHaveBeenCalledWith(expect.objectContaining({ state }));
 });
