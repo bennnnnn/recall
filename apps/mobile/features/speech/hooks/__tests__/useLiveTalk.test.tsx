@@ -150,6 +150,9 @@ describe("useLiveTalk", () => {
     });
     expect(thread.map((row) => row.id)).toEqual(["u1", "a1"]);
     expect(onFirstReply).toHaveBeenCalledWith("chat-1");
+    // The chat on screen counts the saved rows and scrolls to them (review of #3193).
+    expect(newMessageCountRef.current).toBe(2);
+    expect(onScrollToLatest).toHaveBeenCalled();
   });
 
   it("keeps a turn that ends after the user opened another chat out of that chat", async () => {
