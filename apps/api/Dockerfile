@@ -45,7 +45,7 @@ EXPOSE 8000
 # On Fly, migrations run once via `release_command` (see fly.toml) so multiple
 # app machines do not race `alembic upgrade head` on boot.
 # --ws-max-size: largest WebSocket frame (uvicorn default 16 MiB). A chat frame
-# is at most ~130 KB (32k chars). --timeout-graceful-shutdown: seconds in-flight
+# is at most ~130 KB (32k chars), a live talk clip ~1.9 MB as base64. --timeout-graceful-shutdown: seconds in-flight
 # requests and chat turns get on stop before uvicorn cancels them (fly.toml
 # kill_timeout = 45 covers it). Keep both in step with fly.toml.
-CMD ["sh", "-c", "/opt/venv/bin/alembic upgrade head && exec /opt/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log --ws-max-size 1048576 --timeout-graceful-shutdown 30"]
+CMD ["sh", "-c", "/opt/venv/bin/alembic upgrade head && exec /opt/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log --ws-max-size 2097152 --timeout-graceful-shutdown 30"]

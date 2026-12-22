@@ -101,6 +101,11 @@ _CLOSE_WAIT_SECONDS = 20.0
 _BARGE_IN_WAIT_SECONDS = 10.0
 # A text turn's words (the call's transcriber's), and the phone's WebRTC offer, at most.
 _MAX_TURN_TEXT = 4_000
+# A clip's quiet before its speech: the phone starts a listen over after 40 s of no speech
+# (``liveVad``'s ``NOISY_RESTART_MS``), so an honest lead is about that at most. A longer one
+# (a stalled timer) is held to it rather than dropped: dropped, the whole lead was charged as
+# speech (review of #3198); any phone may already claim just under it.
+_MAX_LEAD_MS = 41_000
 _MAX_SDP_CHARS = 20_000
 
 
@@ -191,6 +196,8 @@ def _turn_ask(frame: dict[str, Any]) -> TurnAsk | None:
     raw = frame.get("audio_base64")
     if not isinstance(raw, str) or len(raw) > SPEECH_MAX_B64_CHARS:
         return None
+    raw_lead = frame.get("lead_ms")
+    lead_ms = min(raw_lead, _MAX_LEAD_MS) if isinstance(raw_lead, int) and raw_lead >= 0 else 0
     try:
         audio = base64.b64decode(raw, validate=True)
     except (binascii.Error, ValueError):
@@ -204,6 +211,7 @@ def _turn_ask(frame: dict[str, Any]) -> TurnAsk | None:
         filename=filename if isinstance(filename, str) and filename else "turn.m4a",
         speech_ms=speech_ms,
         ended_ms_ago=ended_ms_ago,
+        lead_ms=lead_ms,
     )
 
 
@@ -223,6 +231,16 @@ class _Call:
         self.listening: asyncio.Task[None] | None = None
         # When the last turn came (or the call opened): a text turn spoke no longer than this.
         self.last_turn_at = time.monotonic()
+
+    def heard(self, turn_id: str, first_audio_ms: int) -> None:
+        """The phone began playing ``turn_id``'s reply: its voice is counted from then."""
+        logger.info(
+            "live_talk_heard turn=%s speech_to_first_audio_heard_ms=%s",
+            turn_id[:64],
+            first_audio_ms,
+        )
+        if self.reply is not None and self.reply.turn_id == turn_id:
+            self.reply.heard(first_audio_ms)
 
     async def interrupt(self) -> None:
         """Stop the turn now answered: its voice at once, its reply as a typed Stop."""
@@ -288,7 +306,7 @@ class _Call:
         if not words.strip():
             await call.send({"type": "no_speech", "turn_id": ask.turn_id})
             return
-        speech = ask.speech_seconds()
+        speech = ask.speech_seconds(words)
         if speech >= left:
             # Saying it used the month's minutes up: nothing is answered past them.
             await _charge(call, user, left)
@@ -316,6 +334,7 @@ class _Call:
             transcribed_at=transcribed_at,
             first_token_at=turn.first_token_at,
             reply=reply,
+            speech_s=speech,
             stt_usd=stt_usd,
             interrupted=stop.is_set(),
         )
@@ -328,6 +347,8 @@ class _Call:
                 "turn_id": ask.turn_id,
                 "interrupted": stop.is_set(),
                 "remaining_seconds": 0 if reply.over else remaining,
+                # The voice stopped before the reply's end: the phone says the rest is written.
+                "voice_cut_short": reply.cut_short,
                 **rows,
             }
         )
@@ -489,11 +510,7 @@ async def _serve(conn: _Call) -> None:
         elif kind == "heard":
             heard = frame.get("first_audio_ms")
             if isinstance(heard, int):
-                logger.info(
-                    "live_talk_heard turn=%s speech_to_first_audio_heard_ms=%s",
-                    str(frame.get("turn_id"))[:64],
-                    heard,
-                )
+                conn.heard(str(frame.get("turn_id")), heard)
         elif kind == "end":
             return
 

@@ -18,8 +18,11 @@ import { sayLiveVoiceLevel, sayLiveVoiceLevelOf } from "@/features/speech/model/
 type ClipPlayer = {
   /** The clip written where `play` reads it; null when it could not be. */
   prepare: (audioBase64: string, contentType: string) => Promise<string | null>;
-  /** Plays a prepared clip to its end (or until `stop`); false when it never played. */
-  play: (path: string) => Promise<boolean>;
+  /**
+   * Plays a prepared clip to its end (or until `stop`); false when it never played.
+   * `onMoving` is called once, when the clip's audio first advances: it is heard from then.
+   */
+  play: (path: string, onMoving: () => void) => Promise<boolean>;
   /** Ends the clip playing now. */
   stop: () => void;
   /** Deletes a prepared clip's file. */
@@ -27,9 +30,9 @@ type ClipPlayer = {
 };
 
 type Handlers = {
-  /** A turn's clip `seq` started playing: its first (`seq` 0 or the first played) is "heard". */
+  /** A turn's clip is heard (its audio advances): its first (`seq` 0 or the first played) is "heard". */
   onClipStarted: (turnId: string, first: boolean) => void;
-  /** Whether a clip is playing now: the face moves only then. */
+  /** Whether a clip's audio is playing now: the face moves only then, never for a clip that is not heard. */
   onPlayingChange: (playing: boolean) => void;
   /** The turn's last clip has played (or it had none) after its `turn_end`. */
   onDrained: (turnId: string) => void;
@@ -61,7 +64,8 @@ async function prepareClip(player: ClipPlayer, audio: string, type: string) {
 
 export function createLivePlayback(handlers: Handlers, player: ClipPlayer = expoClipPlayer()): LivePlayback {
   let turn: TurnQueue | null = null;
-  let playing = false;
+  let busy = false; // a clip is being prepared or played: the next waits
+  let playing = false; // a clip's audio is heard now
 
   const setPlaying = (next: boolean) => {
     if (playing === next) return;
@@ -78,7 +82,7 @@ export function createLivePlayback(handlers: Handlers, player: ClipPlayer = expo
 
   const pump = async (): Promise<void> => {
     const queue = turn;
-    if (!queue || playing) return;
+    if (!queue || busy) return;
     const seq = nextSeq(queue);
     if (seq == null) {
       if (queue.finished) {
@@ -90,18 +94,24 @@ export function createLivePlayback(handlers: Handlers, player: ClipPlayer = expo
     const prepared = queue.clips.get(seq);
     queue.clips.delete(seq);
     queue.next = seq + 1;
-    setPlaying(true);
+    busy = true;
     const path = await prepared;
     try {
       if (!path || turn !== queue) return;
-      handlers.onClipStarted(queue.id, !queue.startedOne);
-      queue.startedOne = true;
-      await player.play(path);
+      const heard = () => {
+        if (turn !== queue) return;
+        setPlaying(true);
+        handlers.onClipStarted(queue.id, !queue.startedOne);
+        queue.startedOne = true;
+      };
+      // A clip that never played is no voice heard: the face stays still and the next goes.
+      if (!(await player.play(path, heard))) reportFailure("live_talk", new Error("clip_never_played"));
     } catch (error) {
       reportFailure("live_talk", error);
     } finally {
       if (path) safely(() => player.discard(path));
       if (turn === queue) {
+        busy = false;
         setPlaying(false);
         void pump();
       }
@@ -124,6 +134,7 @@ export function createLivePlayback(handlers: Handlers, player: ClipPlayer = expo
         if (turn) {
           dropQueued(turn);
           safely(() => player.stop());
+          busy = false;
           setPlaying(false);
         }
         turn = { id: turnId, clips: new Map(), next: 0, finished: false, startedOne: false };
@@ -146,6 +157,7 @@ export function createLivePlayback(handlers: Handlers, player: ClipPlayer = expo
       turn = null;
       if (queue) dropQueued(queue);
       safely(() => player.stop());
+      busy = false;
       setPlaying(false);
     },
   };
@@ -207,7 +219,7 @@ function expoClipPlayer(): ClipPlayer {
         return null;
       }
     },
-    play: (path) => {
+    play: (path, onMoving) => {
       const Audio = loadExpoAudio();
       if (!Audio) return Promise.resolve(false);
       const player = Audio.createAudioPlayer(path, { updateInterval: PLAYBACK_STATUS_MS }) as Player;
@@ -235,14 +247,19 @@ function expoClipPlayer(): ClipPlayer {
         const stop = () => finish(true);
         stopCurrent = stop;
         try {
+          const move = () => {
+            if (moved) return;
+            moved = true;
+            safely(onMoving);
+          };
           sub = player.addListener("playbackStatusUpdate", (status) => {
             if (status.playing) sawPlaying = true;
-            if ((status.currentTime ?? 0) > 0 || status.didJustFinish) moved = true;
+            if ((status.currentTime ?? 0) > 0 || status.didJustFinish) move();
             if (playbackStatusFinished({ ...status, sawPlaying })) finish(true);
           });
           poll = setInterval(() => {
             if (player.playing) sawPlaying = true;
-            if ((player.currentTime ?? 0) > 0) moved = true;
+            if ((player.currentTime ?? 0) > 0) move();
             if (!moved) {
               stillMs += PLAYBACK_POLL_MS;
               if (stillMs >= START_DEADLINE_MS) finish(false);
