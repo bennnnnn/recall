@@ -88,6 +88,18 @@ export function SceneCard({ children }: { children: ReactNode }) {
   );
 }
 
+/** A scene played as a chat: the user's ask comes in first, then what answers it. */
+export function ChatSceneCard({ active, ask, children }: { active: boolean; ask: string; children: ReactNode }) {
+  return (
+    <SceneCard>
+      <Reveal active={active} step={0}>
+        <UserBubble text={ask} />
+      </Reveal>
+      {children}
+    </SceneCard>
+  );
+}
+
 /** Words inside a scene are part of its picture: they keep their size under large system
  * text, so a scene never outgrows its card (the titles and words under it still scale). */
 export function SceneText(props: TextProps) {
