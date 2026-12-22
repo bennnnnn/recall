@@ -7,9 +7,14 @@ import json
 import os
 import re
 import subprocess
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 BOT = "chatgpt-codex-connector[bot]"
+ACTIONS = "github-actions[bot]"
+# How long a request from the revision workflow is given for Codex to take it up. Past it,
+# the bot's request counts as ignored and the author may ask from their own account.
+BOT_REQUEST_GRACE = timedelta(minutes=15)
 STATE = re.compile(r"<!-- codex-review-state:v1 (.*?) -->")
 FOCUS = {
     "chat": "Trace sends, retries, deletion, pagination at the cap, and reordered reads across chat switches.",
@@ -71,8 +76,21 @@ def gh(path: str, *args: str) -> Any:
 def requester() -> str:
     """Who posts a request from here. In Actions the token can't read `user`: it is the bot."""
     if os.environ.get("GITHUB_ACTIONS") == "true":
-        return "github-actions[bot]"
+        return ACTIONS
     return str(gh("user")["login"])
+
+
+def asked(comment: dict, me: str, now: datetime | None = None) -> bool:
+    """Whether a matching request stands: this account's own, or the revision workflow's
+    while Codex may still take it up. One the bot posted long ago was ignored, and must
+    not stop the author asking again (AGENTS.md)."""
+    author = comment["user"]["login"]
+    if author == me:
+        return True
+    if author != ACTIONS:
+        return False
+    posted = datetime.fromisoformat(comment["created_at"])
+    return (now or datetime.now(UTC)) - posted < BOT_REQUEST_GRACE
 
 
 def check(repo: str, number: int, request: bool) -> str:
@@ -90,10 +108,7 @@ def check(repo: str, number: int, request: bool) -> str:
         pages = gh(path + "/files?per_page=100", "--paginate", "--slurp")
         files = [f for page in pages for f in page]
         text = request_text(head, files, pr["additions"] + pr["deletions"])
-        # Only this account's own request counts: a bot request Codex ignored must not
-        # stop the author from asking again (AGENTS.md).
-        me = requester()
-        if any(c.get("body") == text and c["user"]["login"] == me for c in comments):
+        if any(c.get("body") == text and asked(c, requester()) for c in comments):
             status = "requested"
         else:
             if gh(path)["head"]["sha"] != head:

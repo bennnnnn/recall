@@ -60,7 +60,15 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(codex.check("owner/repo", 1, True), "requested")
         # The bot's request, which Codex ignored, does not stop the author asking again.
         gh.reset_mock()
-        bot = [[{"user": {"login": "github-actions[bot]"}, "body": text}]]
+        bot = [
+            [
+                {
+                    "user": {"login": codex.ACTIONS},
+                    "body": text,
+                    "created_at": "2026-01-01T00:00:00Z",
+                }
+            ]
+        ]
         gh.side_effect = [pr, bot, files, pr, {}]
         self.assertEqual(codex.check("owner/repo", 1, True), "requested")
         self.assertEqual(gh.call_args.args[-1], "body=" + text)
@@ -75,6 +83,15 @@ class ReviewTests(unittest.TestCase):
                 for arg in call.args
             )
         )
+
+    def test_a_fresh_bot_request_stands_and_an_old_one_was_ignored(self):
+        now = codex.datetime(2026, 1, 1, 12, 0, tzinfo=codex.UTC)
+        bot = {"user": {"login": codex.ACTIONS}, "created_at": "2026-01-01T11:50:00Z"}
+        self.assertTrue(codex.asked(bot, "owner", now))
+        old = {**bot, "created_at": "2026-01-01T11:40:00Z"}
+        self.assertFalse(codex.asked(old, "owner", now))
+        self.assertTrue(codex.asked({"user": {"login": "owner"}}, "owner", now))
+        self.assertFalse(codex.asked({"user": {"login": "else"}}, "owner", now))
 
     @patch.object(codex, "gh")
     def test_push_during_review_check(self, gh):
@@ -150,6 +167,17 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(retry["max_tokens"], review.MAX_OUTPUT_TOKENS)
             self.assertNotIn("reasoning", retry)
             self.assertNotIn("response_format", retry)
+
+    @patch.object(review.urllib.request, "urlopen")
+    def test_no_retry_for_a_non_retryable_error_in_a_200_body(self, urlopen):
+        for code in (401, 402):
+            urlopen.reset_mock()
+            urlopen.side_effect = [
+                io.BytesIO(json.dumps({"error": {"code": code}}).encode())
+            ]
+            with self.assertRaises(SystemExit):
+                review._complete({}, "test", free_review=True)
+            urlopen.assert_called_once()
 
     @patch.object(review.urllib.request, "urlopen")
     def test_no_retry_for_paid_requests_or_invalid_credentials(self, urlopen):
