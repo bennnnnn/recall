@@ -79,6 +79,8 @@ describe("takeText", () => {
     ["two words both heard", "what is the", "is the time", "what is the time"],
     ["Amharic words both heard", "ሰላም እንዴት", "እንዴት ነህ", "ሰላም እንዴት ነህ"],
     ["a word in quotes on one side", "she said “hello", "hello” to me", "she said “hello” to me"],
+    ["a word the call opens a quote on", "she said hello", "“hello” to me", "she said “hello” to me"],
+    ["a word the call opens a question on", "Hola qué", "¿qué hora es?", "Hola ¿qué hora es?"],
     ["a Hindi word with its full stop", "मैं घर", "घर। फिर", "मैं घर। फिर"],
   ])("says %s once", (_name, preRoll, live, said) => {
     expect(takeText(preRoll, live, true)).toBe(said);
@@ -99,8 +101,8 @@ describe("takeText", () => {
     ["only the call", "", " Hello there", "Hello there"],
     ["two numbers apart by a decimal point", "the values are 15", "1.5 and 2", "the values are 15 1.5 and 2"],
     ["a name and its sign", "I code in C", "C++ mostly", "I code in C C++ mostly"],
-  ])("joins %s as said", (_name, preRoll, live, said) => {
-    expect(takeText(preRoll, live)).toBe(said);
+  ])("joins %s as said, even at a seam cut mid-sound", (_name, preRoll, live, said) => {
+    expect(takeText(preRoll, live, true)).toBe(said);
   });
 });
 

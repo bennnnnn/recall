@@ -135,6 +135,7 @@ const OPENING_PUNCTUATION = `"“”„‘’'«»(¿¡`;
 const CLOSING_PUNCTUATION = `"“”‘’'«»).,!?;:…।።፣፤`;
 const EDGE_PUNCTUATION = new RegExp(`^[${OPENING_PUNCTUATION}]+|[${CLOSING_PUNCTUATION}]+$`, "gu");
 const CLOSING = new RegExp(`[${CLOSING_PUNCTUATION}]*$`, "u");
+const OPENING = new RegExp(`^[${OPENING_PUNCTUATION}]*`, "u");
 
 /** A word as two transcribers may each write it: in lower case, its sentence punctuation off. */
 function seamWord(word: string): string {
@@ -155,10 +156,15 @@ export function takeText(preRoll: string, live: string, midSound = false): strin
   for (let size = Math.min(SEAM_WORDS, ending.length, after.length); size > 0; size -= 1) {
     const opening = after.slice(0, size).map(seamWord);
     if (opening.every((word, at) => word === ending[ending.length - size + at])) {
-      // The recording's copy is kept, in its case, ending as the call heard the word end: the
+      // The recording's copy is kept, in its case, its marks as the call heard them: the
       // recording, cut mid-sentence, often closes it ("I want." and "want two" are "I want
-      // two"; review of #3198).
+      // two"), and the call opens a quote or a question the recording left out ("hello" and
+      // "“hello”", "qué" and "¿qué"; review of #3198).
+      const opens = (word: string) => OPENING.exec(word)?.[0] ?? "";
       const ends = (word: string) => CLOSING.exec(word)?.[0] ?? "";
+      const first = before.length - size;
+      const opening = opens(after[0]!) || opens(before[first]!);
+      before[first] = opening + before[first]!.slice(opens(before[first]!).length);
       const last = before.length - 1;
       before[last] = before[last]!.slice(0, before[last]!.length - ends(before[last]!).length) + ends(after[size - 1]!);
       after.splice(0, size);
