@@ -78,9 +78,10 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
     void import("@/lib/network/probe").then(({ onLinkChange }) => {
       if (stopped) return;
       stopLink = onLinkChange(() => {
-        if (away) return;
+        // Marked in the background too: a check landing "online" there after the link changed
+        // signs in again (review of #3197). The check itself schedules nothing while away.
         if (looking) relinked = true;
-        if (!waiting) return;
+        if (away || !waiting) return;
         if (timer) clearTimeout(timer);
         timer = null;
         attempt = 0;

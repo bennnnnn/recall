@@ -1,6 +1,6 @@
 import React, { useLayoutEffect } from "react";
 import { Text } from "react-native";
-import { act, fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 
 import { AuthProvider, useAuth, useAuthUserReader } from "@/contexts/AuthContext";
 import { api, loginWithDev, loginWithEmail, setTokenRefreshHandler, type User } from "@/lib/api";
@@ -44,6 +44,13 @@ jest.mock("@/lib/i18n", () => ({ ensureLocale: jest.fn() }));
 jest.mock("@/lib/i18n/deviceLanguage", () => ({ deviceLanguage: () => "pt" }));
 jest.mock("@/contexts/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
 jest.mock("@/lib/api/logout", () => ({ logoutSession: jest.fn() }));
+// The failure shell's connection check: "online" unless a test says otherwise (review of #3197:
+// unmocked, its import failed in Jest and answered "online" through the failure path).
+const mockConnectivity = jest.fn(async () => "online");
+jest.mock("@/lib/network/probe", () => ({
+  resolveConnectivity: () => mockConnectivity(),
+  onLinkChange: () => () => {},
+}));
 jest.mock("@/lib/auth/apple", () => ({ signInWithAppleCredentials: jest.fn() }));
 jest.mock("@/lib/auth/google", () => ({ signInWithGoogleIdToken: jest.fn(), signOutGoogle: jest.fn() }));
 jest.mock("@/lib/auth/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn() }));
@@ -299,6 +306,8 @@ it("does not bootstrap account preferences from cached display defaults", async 
 it("retries secure credential loading without treating a storage failure as logout", async () => {
   (getToken as jest.Mock).mockRejectedValueOnce(new Error("keychain unavailable"));
   const rendered = await mount();
+  // The connection is up: the failure is the sign-in's own.
+  await waitFor(() => expect(mockConnectivity).toHaveBeenCalled());
   expect(rendered.getByText("login.error_generic")).toBeTruthy();
   expect(rendered.queryByText("signed-out")).toBeNull();
   await fireEvent.press(rendered.getByRole("button", { name: "common.retry" }));
@@ -308,8 +317,10 @@ it("retries secure credential loading without treating a storage failure as logo
 it("retries offline startup without a cached user", async () => {
   (readCachedUser as jest.Mock).mockResolvedValue(null);
   (api.me as jest.Mock).mockRejectedValueOnce(new Error("offline"));
+  mockConnectivity.mockResolvedValueOnce("no_internet");
   const rendered = await mount();
-  expect(rendered.getByText("login.error_generic")).toBeTruthy();
+  // The phone is offline, and is told so, not that signing in failed.
+  expect(await rendered.findByText("common.offline_try_again")).toBeTruthy();
   expect(rendered.queryByText("signed-out")).toBeNull();
   await fireEvent.press(rendered.getByRole("button", { name: "common.retry" }));
   expect(current.user?.id).toBe(userA.id);

@@ -156,6 +156,20 @@ it("tries the launch again when the first check finds the internet on a new link
   expect(onRetry).toHaveBeenCalledTimes(1);
 });
 
+// The same, with the app sent to the background while the first check ran: the new link was
+// not marked, and "online" showed "Couldn't sign you in" with nothing to retry it (review of #3197).
+it("tries the launch again when a link changed in the background during the first check", async () => {
+  let answer: (status: ConnectivityStatus) => void = () => {};
+  mockResolve.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+  const onRetry = jest.fn();
+  await render(<AuthLoadingShell failed onRetry={onRetry} onSignOut={async () => {}} />);
+  await act(async () => { mockAppState.forEach((listener) => listener("background")); });
+  await act(async () => { mockLinkChange?.(); });
+  await act(async () => { answer("online"); });
+  expect(onRetry).toHaveBeenCalledTimes(1);
+  expect(mockResolve).toHaveBeenCalledTimes(1);
+});
+
 // A link change while the app is in the background checks nothing there (review of #3197).
 it("checks nothing for a link change in the background", async () => {
   mockResolve.mockResolvedValue("no_internet");
