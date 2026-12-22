@@ -36,8 +36,12 @@ def review_status(comments: list[dict], head: str) -> str:
             review = json.loads(match[1])["code_review"]
             if review["commit_sha"] != head:
                 return "stale"
+            if review["status"] == "running":
+                return "running"
             if review["status"] != "completed":
-                return "running" if review["status"] == "running" else "incomplete"
+                # The run on this head ended without a review ("failed", "cancelled"): it may
+                # be asked for again.
+                return "failed"
             if review["has_unresolved_findings"] is False:
                 return "reviewed"
             return "findings" if review["has_unresolved_findings"] else "incomplete"
@@ -91,6 +95,16 @@ def asked(comment: dict, me: str, now: datetime | None = None) -> bool:
     return (now or datetime.now(UTC)) - posted < BOT_REQUEST_GRACE
 
 
+def last_state(comments: list[dict]) -> int:
+    """Where Codex last said how its review stands (-1: never). A request before it was
+    answered by that state, so it no longer stands."""
+    for index in range(len(comments) - 1, -1, -1):
+        comment = comments[index]
+        if comment["user"]["login"] == BOT and STATE.search(comment.get("body") or ""):
+            return index
+    return -1
+
+
 def check(repo: str, number: int, request: bool) -> str:
     base = f"repos/{repo}"
     path = f"{base}/pulls/{number}"
@@ -102,11 +116,13 @@ def check(repo: str, number: int, request: bool) -> str:
     pages = gh(discussion + "?per_page=100", "--paginate", "--slurp")
     comments = [c for page in pages for c in page]
     status = review_status(comments, head)
-    if request and status in ("stale", "missing"):
+    if request and status in ("stale", "missing", "failed"):
         pages = gh(path + "/files?per_page=100", "--paginate", "--slurp")
         files = [f for page in pages for f in page]
         text = request_text(head, files, pr["additions"] + pr["deletions"])
-        if any(c.get("body") == text and asked(c, requester()) for c in comments):
+        # After a failed run on this head, only a request since it stands.
+        since = comments[last_state(comments) + 1 :] if status == "failed" else comments
+        if any(c.get("body") == text and asked(c, requester()) for c in since):
             status = "requested"
         else:
             if gh(path)["head"]["sha"] != head:
@@ -132,7 +148,10 @@ def main() -> None:
     parser.add_argument(
         "--request-only",
         action="store_true",
-        help="Only check whether a review was requested",
+        help=(
+            "With --request: exit 0 once a review is requested, running or has findings "
+            "(the revision workflow's use); without it, only a completed review exits 0"
+        ),
     )
     args = parser.parse_args()
     status = check(args.repo, args.number, args.request)

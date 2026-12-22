@@ -35,7 +35,8 @@ review. Once the checker is on the base branch, codex-revision.yml requests a fr
 for subsequent pushes to same-repository, non-draft PRs except Dependabot.
 After pushing a revision, check `python3 scripts/check_codex_review.py NUMBER --request`
 with authenticated GitHub CLI. Without `--request` this is read-only. A missing, running, stale,
-incomplete or unresolved review exits nonzero. Check the reviewed commit against the PR head
+failed, incomplete or unresolved review exits nonzero; `--request` asks again for a missing or stale
+review, or after a run on the head failed. Check the reviewed commit against the PR head
 and inspect inline threads before reporting readiness. An account never repeats its own request for a head. Another
 account's matching request (the workflow's, or the author's just before the workflow runs) stands for 15 minutes
 while Codex may take it up; past that, `--request` asks again from the running account. For large changes, ask for a second pass focused

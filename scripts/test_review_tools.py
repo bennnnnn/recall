@@ -39,6 +39,44 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(status(state="running"), "running")
         self.assertEqual(status(findings=True), "findings")
         self.assertEqual(status(findings=None), "incomplete")
+        self.assertEqual(status(state="failed"), "failed")
+
+    # A Codex run on the head that failed left --request unable to ask again: the author had to
+    # comment by hand (review of #3192). A request from before the failure no longer stands.
+    @patch.object(codex, "requester", return_value="owner")
+    @patch.object(codex, "gh")
+    def test_a_failed_run_is_asked_for_again(self, gh, requester):
+        pr = {
+            "state": "open",
+            "draft": False,
+            "head": {"sha": "abc"},
+            "additions": 10,
+            "deletions": 1,
+        }
+        files = [[{"filename": "README.md"}]]
+        text = codex.request_text("abc", files[0], 11)
+        state = json.dumps(
+            {
+                "code_review": {
+                    "commit_sha": "abc",
+                    "status": "failed",
+                    "has_unresolved_findings": None,
+                }
+            }
+        )
+        failed = {
+            "user": {"login": codex.BOT},
+            "body": f"<!-- codex-review-state:v1 {state} -->",
+        }
+        mine = {"user": {"login": "owner"}, "body": text}
+        gh.side_effect = [pr, [[mine, failed]], files, pr, {}]
+        self.assertEqual(codex.check("owner/repo", 1, True), "requested")
+        self.assertEqual(gh.call_args.args[-1], "body=" + text)
+        # Asked again since the failure: nothing more is posted.
+        gh.reset_mock()
+        gh.side_effect = [pr, [[mine, failed, mine]], files]
+        self.assertEqual(codex.check("owner/repo", 1, True), "requested")
+        self.assertEqual(gh.call_count, 3)
 
     @patch.object(codex, "requester", return_value="owner")
     @patch.object(codex, "gh")
