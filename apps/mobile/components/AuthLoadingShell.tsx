@@ -92,6 +92,8 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
         timer = null;
       } else if (state === "active" && away) {
         away = false;
+        // A return starts the backoff over, as the app's own connection check does (review of #3197).
+        attempt = 0;
         if (waiting) void look();
       }
     });

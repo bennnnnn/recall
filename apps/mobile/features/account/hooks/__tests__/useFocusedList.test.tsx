@@ -356,3 +356,41 @@ it("reads again after a failure on a page it came back to after leaving it in th
   await unmount();
   jest.restoreAllMocks();
 });
+
+// Four failures, then another screen pushed over the page and popped: the refocus read's failure
+// waited a minute, not the 6 s the page's line promises (review of #3197).
+it("starts the waits over at 6 s for a page it came back to", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0.5);
+  const { hold, settles } = settledRead<string>();
+  const { result, rerender, unmount } = await renderHook(
+    ({ reader }: { reader: (token: string) => Promise<string[]> }) => useFocusedList("token", reader),
+    { initialProps: { reader: (_token: string) => hold() } },
+  );
+  await act(async () => { settles[0]!.resolve(["row"]); });
+  await act(async () => { void result.current.load(); });
+  for (let n = 1; n <= 3; n += 1) {
+    await act(async () => { settles[n]!.reject(new Error("500")); });
+    await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
+  }
+  expect(hold).toHaveBeenCalledTimes(5);
+  await act(async () => { settles[4]!.reject(new Error("500")); });
+  // Refocused: a new read runs the focus effect again, as a blur and a refocus do.
+  await rerender({ reader: (_token: string) => hold() });
+  expect(hold).toHaveBeenCalledTimes(6);
+  await act(async () => { settles[5]!.reject(new Error("500")); });
+  await act(async () => { await jest.advanceTimersByTimeAsync(6_000); });
+  expect(hold).toHaveBeenCalledTimes(7);
+  await unmount();
+  jest.restoreAllMocks();
+});
+
+// An empty list's failure has its own Retry, and no hidden loop under it (review of #3197).
+it("reads nothing again by itself after a failure over an empty list", async () => {
+  const { hold, settles } = settledRead<string>();
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { settles[0]!.reject(new Error("500")); });
+  expect(result.current.loadError).toBe(true);
+  await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+  expect(hold).toHaveBeenCalledTimes(1);
+  await unmount();
+});

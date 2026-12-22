@@ -51,6 +51,8 @@ function useReadAgain(readAgain: { current: () => void }) {
     // Left in the background and blurred before the return (a push opened a chat): the page comes
     // back in the foreground, and its retries must run (review of #3197).
     away.current = { now: AppState.currentState === "background", owed: false };
+    // A new visit starts the waits over at 6 s (review of #3197).
+    retry.current.tries = 0;
     const stopAppState = onAppStateChange((state, returned) => {
       if (state === "background") {
         away.current.now = true;

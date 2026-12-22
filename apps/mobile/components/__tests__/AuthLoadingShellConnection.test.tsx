@@ -144,6 +144,33 @@ it("looks again at once for a link that changed while it was checking", async ()
   expect(onRetry).toHaveBeenCalledTimes(1);
 });
 
+// A link change while the app is in the background checks nothing there (review of #3197).
+it("checks nothing for a link change in the background", async () => {
+  mockResolve.mockResolvedValue("no_internet");
+  await render(<AuthLoadingShell failed onRetry={jest.fn()} onSignOut={async () => {}} />);
+  await act(async () => {});
+  await act(async () => { mockAppState.forEach((listener) => listener("background")); });
+  await act(async () => { mockLinkChange?.(); });
+  expect(mockResolve).toHaveBeenCalledTimes(1);
+});
+
+// Down for minutes, then away and back: the backoff starts over, so Raylem coming back seconds
+// after the return is found in about a second and a half, not a minute (review of #3197).
+it("starts the backoff over on a return", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0.5);
+  mockResolve.mockResolvedValue("no_internet");
+  const onRetry = jest.fn();
+  await render(<AuthLoadingShell failed onRetry={onRetry} onSignOut={async () => {}} />);
+  await act(async () => { await jest.advanceTimersByTimeAsync(5 * 60_000); });
+  await act(async () => { mockAppState.forEach((listener) => listener("background")); });
+  await act(async () => { mockAppState.forEach((listener) => listener("active")); });
+  const before = mockResolve.mock.calls.length;
+  mockResolve.mockResolvedValue("online");
+  await act(async () => { await jest.advanceTimersByTimeAsync(2_000); });
+  expect(mockResolve).toHaveBeenCalledTimes(before + 1);
+  expect(onRetry).toHaveBeenCalledTimes(1);
+});
+
 it("checks nothing in the background, and at once on return", async () => {
   mockResolve.mockResolvedValue("no_internet");
   await render(<AuthLoadingShell failed onRetry={jest.fn()} onSignOut={async () => {}} />);

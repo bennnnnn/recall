@@ -148,8 +148,16 @@ it("downloads with the refreshed token when a native transfer's 401 lands after 
 // What the handler noted as the refresh began comes back with its result (review of #3197).
 it("hands the refresh handler back what it noted as the refresh began", async () => {
   serve(() => 20);
+  // The profile's revision moves while /auth/refresh is out (a Settings save): the note must be
+  // the value from before the request, not one read with the answer (review of #3197).
+  let revision = 7;
+  const served = globalThis.fetch;
+  globalThis.fetch = jest.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (String(url).endsWith("/auth/refresh")) revision += 1;
+    return served(url, init);
+  }) as typeof fetch;
   const refreshed = jest.fn();
-  const began = jest.fn(() => 7);
+  const began = jest.fn(() => revision);
   setTokenRefreshHandler(refreshed, began);
   const expired = jwt(Date.now() / 1000 - 10, 0);
   const done = request("/a", expired).catch(() => null);
