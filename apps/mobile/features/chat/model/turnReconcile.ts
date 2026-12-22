@@ -102,7 +102,7 @@ export function mergeSavedTurn(previous: Message[], rows: Message[], streaming: 
 
 export type DroppedTurnResult = {
   /** "unknown" when delivery could not be established, including an unknown server claim. */
-  state: DroppedTurnState | "unknown";
+  state: DroppedTurnState | "unknown" | "gone";
   page: Message[] | null;
   questionSaved?: boolean;
 };

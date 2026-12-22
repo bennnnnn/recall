@@ -312,6 +312,27 @@ describe("ensureLocalAttachmentFile", () => {
     expect(mockDisk.has(retry)).toBe(true);
   });
 
+  it("finishes obsolete promotion cleanup before publishing a replacement", async () => {
+    const uri = "https://api.test/attachments/race/file";
+    let finish!: () => void;
+    jest.mocked(moveAsync).mockImplementationOnce(({ from, to }) => new Promise<void>((resolve) => {
+      mockDisk.delete(from);
+      downloadWrites(to);
+      finish = resolve;
+    }));
+    const first = ensureLocalAttachmentFile({ uri, token: "tok" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    invalidateCachedAttachmentFile(uri);
+    const replacement = ensureLocalAttachmentFile({ uri, token: "tok" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(moveAsync).toHaveBeenCalledTimes(1);
+    finish();
+    const file = await replacement;
+    await expect(first).resolves.toBe(file);
+    expect(mockDisk.has(file)).toBe(true);
+    expect(getCachedAttachmentFile(uri)).toBe(file);
+  });
+
   it("still ends a caller's own wait on its own abort", async () => {
     const uri = "https://api.test/attachments/closed/file";
     jest.mocked(downloadAttachmentFile).mockImplementationOnce(() => new Promise<void>(() => {}));

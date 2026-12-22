@@ -637,6 +637,15 @@ describe("dropped connections", () => {
     expect(landed.of("first_reply")).toHaveLength(1);
   });
 
+  it("returns the captured send to the deletion listener when the chat disappeared", () => {
+    const sent = pending({ accepted: true });
+    const followed = play(streaming({ pending: sent }), [dropped(signal("disconnect"))], [bubble]);
+    const [{ follow }] = followed.of("follow_dropped_turn");
+    const gone = play(followed.state, [{ type: "dropped_turn", follow, result: { state: "gone", page: null } }], [bubble]);
+    expect(headRejectedSend(gone.state)).toMatchObject(sent);
+    expect(gone.of("report_error")).toHaveLength(0);
+  });
+
   it("offers Retry for a send a reload shows is not in the chat", () => {
     const followed = play(streaming({ pending: pending({ accepted: true }) }), [dropped(signal("disconnect"))], [bubble]);
     const [follow] = followed.of("follow_dropped_turn");

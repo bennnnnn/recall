@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { prioritizeRecovery, waitForRecovery } from "@/lib/network/recovery";
 import { api, type Message } from "@/lib/api";
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
+import { isGone } from "@/lib/api/gone";
 import { forgetChatIfGone } from "@/features/chat/model/chatGone";
 import { pageReadStarted } from "@/features/chat/model/pageReads";
 import {
@@ -74,7 +75,12 @@ export function useDroppedTurnReconcile({
       }, 55_000);
       const endPriority = prioritizeRecovery(12_000);
       const handleGone = (error: unknown): never => {
-        if (!controller.signal.aborted && current() && forgetChatIfGone(chatId, error)) controller.abort();
+        if (!controller.signal.aborted && current() && isGone(error)) {
+          controller.abort();
+          // Queue the captured send before the synchronous deletion listener returns drafts.
+          settle({ state: "gone", page: null, questionSaved });
+          forgetChatIfGone(chatId, error);
+        }
         throw error;
       };
       void pollDroppedTurn({
@@ -103,7 +109,10 @@ export function useDroppedTurnReconcile({
         clearTimeout(deadline);
         if (controller.signal.aborted || !current()) return;
         if (!clientId && result?.page) notePage?.();
-        if (result) settle(result);
+        if (!result) return;
+        if (result.state === "unknown" && clientId && claimed) {
+          settle({ ...result, state: "processing", questionSaved });
+        } else settle(result);
       });
     },
     [session, release, token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId],

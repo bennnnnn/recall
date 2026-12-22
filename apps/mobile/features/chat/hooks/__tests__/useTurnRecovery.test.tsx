@@ -405,5 +405,19 @@ it("stops a dropped turn after one deleted-chat refusal", async () => {
   await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
   expect(mockGone).toHaveBeenCalledWith("gone", expect.any(ApiRequestError));
   expect(mockRead).toHaveBeenCalledTimes(1);
-  expect(settle).not.toHaveBeenCalled();
+  expect(settle).toHaveBeenCalledWith(expect.objectContaining({ state: "gone", questionSaved: false }));
+  expect(settle.mock.invocationCallOrder[0]).toBeLessThan(mockGone.mock.invocationCallOrder[0]);
+});
+
+it("keeps acceptance when all status calls fail before the deadline", async () => {
+  mockRead.mockRejectedValue(new Error("unavailable"));
+  const follower = await renderHook(() => useDroppedTurnReconcile({
+    token: "token", chatId: "unreachable", isCurrentView: options.isCurrentView,
+    messages: () => [], attempt: () => 1, streaming: () => true, clientMessageId: () => "sent",
+  }));
+  const settle = jest.fn();
+  follower.result.current(settle, 2, () => 1000, undefined, true);
+  await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
+  expect(mockRead).toHaveBeenCalledTimes(2);
+  expect(settle).toHaveBeenCalledWith(expect.objectContaining({ state: "processing" }));
 });

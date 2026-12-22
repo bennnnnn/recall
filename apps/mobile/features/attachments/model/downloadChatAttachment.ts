@@ -147,6 +147,21 @@ function remember(uri: string, path: string): string {
   return path;
 }
 
+// Transfers use unique partials. Only publishing and rolling back a final path must serialize.
+const publishing = new Map<string, Promise<void>>();
+
+async function publishFile(dest: string, publish: () => Promise<string>): Promise<string> {
+  const previous = publishing.get(dest) ?? Promise.resolve();
+  const result = previous.then(publish);
+  const done = result.then(() => {}, () => {});
+  publishing.set(dest, done);
+  try {
+    return await result;
+  } finally {
+    if (publishing.get(dest) === done) publishing.delete(dest);
+  }
+}
+
 function startDownload(uri: string, token: string | null, fileName: string): Download {
   const requireCurrent = attachmentSessionGuard(token);
   const revision = cacheRevision;
@@ -173,20 +188,26 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
       requireCurrentDownload();
       return remember(uri, dest);
     }
-    const partial = partialFilePath(dest, randomUUID().slice(0, 8));
+    const partial = partialFilePath(dest, randomUUID());
     cachedFiles.set(partial, uri);
-    let placed = false;
     try {
       await downloadAttachmentFile(uri, partial, token, controller.signal, progress.set);
-      requireCurrentDownload();
-      await deleteAsync(dest, { idempotent: true });
-      await moveAsync({ from: partial, to: dest });
-      placed = true;
-      requireCurrentDownload();
-      refetch.delete(uri);
-      return remember(uri, dest);
+      return await publishFile(dest, async () => {
+        requireCurrentDownload();
+        await deleteAsync(dest, { idempotent: true });
+        requireCurrentDownload();
+        await moveAsync({ from: partial, to: dest });
+        try {
+          requireCurrentDownload();
+        } catch (error) {
+          await deleteAsync(dest, { idempotent: true }).catch(() => undefined);
+          throw error;
+        }
+        refetch.delete(uri);
+        return remember(uri, dest);
+      });
     } catch (error) {
-      await deleteAsync(placed ? dest : partial, { idempotent: true }).catch(() => undefined);
+      await deleteAsync(partial, { idempotent: true }).catch(() => undefined);
       throw error;
     } finally {
       cachedFiles.delete(partial);
