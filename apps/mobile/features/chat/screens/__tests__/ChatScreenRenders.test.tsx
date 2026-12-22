@@ -473,13 +473,17 @@ describe("ChatScreen renders", () => {
 describe("ChatScreen sends", () => {
   it("bring the newest message into view, even scrolled up with no newer page to load", async () => {
     // Live: a send while scrolled up left the bubble and the reply below the screen.
+    mockMessages = [{ id: "m1" }, { id: "m2" }];
     await render(<HomeScreen />);
+    const list = attachList(400);
     const beforeSend = mockSendOptions.at(-1)?.beforeSend;
     expect(beforeSend).toEqual(expect.any(Function));
     await act(async () => {
       await beforeSend?.();
-      expect(mockRouteLoader.preferLatest).toHaveBeenCalled();
     });
+    // Both: the deferred older window let go, and the list scrolled to its end (review of #3166).
+    expect(mockRouteLoader.preferLatest).toHaveBeenCalled();
+    expect(list.pinnedAt.length).toBeGreaterThan(0);
   });
 });
 

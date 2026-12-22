@@ -491,6 +491,31 @@ describe("an older page at a full window with a row the server doesn't hold yet"
     }
   });
 
+  // Review of #3166: scroll-to-bottom while the released page is still on its way; the page
+  // landing after it must not bring back the older window and evict the reply.
+  it("keeps the live end for a return to latest made while the older page was on its way", async () => {
+    jest.useFakeTimers();
+    try {
+      const { hook } = await setup([...range(680, 999), sent, streaming]);
+      await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+      await act(async () => {
+        hook.result.current.setMessages((prev) => [...prev.slice(0, -1), { ...streaming, id: "streamed-1" }]);
+      });
+      let land: (page: { messages: ReturnType<typeof range>; has_more: boolean }) => void = () => {};
+      list.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+      await act(async () => { await jest.advanceTimersByTimeAsync(HELD_PAGE_WAIT_MS); });
+      expect(list).toHaveBeenCalledTimes(1);
+      await act(async () => { hook.result.current.paging.preferLatest(); });
+      await act(async () => { land({ messages: range(640, 679), has_more: true }); });
+      await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1001)]); });
+      expect(hook.result.current.messages.at(-1)?.id).toBe(id(1001));
+      expect(hook.result.current.messages).toHaveLength(320);
+      expect(hook.result.current.paging.newerPage).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("counts the wait again from each change to the unsettled rows", async () => {
     jest.useFakeTimers();
     try {

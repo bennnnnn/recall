@@ -38,3 +38,11 @@ export function boundedWindow(rows: Message[], older: boolean): Message[] {
   const start = rows.length - WINDOW_SIZE;
   return rows.slice(isServerId(rows[start].id) ? start : start + 1);
 }
+
+/** A page joined to the rows on screen, each row once, and the window of it that is kept. */
+export function joinPage(rows: Message[], page: Message[], older: boolean) {
+  const known = new Set(rows.map((row) => row.id));
+  const fresh = page.filter((row) => !known.has(row.id));
+  const joined = older ? [...fresh, ...rows] : [...rows, ...fresh];
+  return { added: fresh.length, joined, window: boundedWindow(joined, older) };
+}
