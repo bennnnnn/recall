@@ -76,7 +76,10 @@ export function OpenedDocumentBootstrap() {
   useEffect(() => watchAndroidOpenedDocuments(), []);
   // After a cold start's file is held: the Inbox copies a run that was killed left behind go.
   useEffect(() => sweepOpenedInboxCopies(), []);
-  useEffect(() => subscribeOpenedDocument(() => setArrivals((count) => count + 1)), []);
+  useEffect(() => subscribeOpenedDocument(() => {
+    navigation.external();
+    setArrivals((count) => count + 1);
+  }), [navigation]);
 
   useEffect(() => {
     setOpenedDocumentSignIn(signedIn && signInConfirmed);

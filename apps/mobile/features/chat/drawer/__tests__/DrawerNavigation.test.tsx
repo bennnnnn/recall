@@ -1,6 +1,6 @@
 import { act, render } from "@testing-library/react-native";
 
-import { NavigationActionsProvider } from "@/contexts/NavigationActions";
+import { NavigationActionsProvider, useNavigationActions } from "@/contexts/NavigationActions";
 import { ConversationList } from "@/features/chat/drawer/ConversationList";
 
 const mockSetParams = jest.fn();
@@ -111,8 +111,16 @@ it("only closes and pushes once when tapped twice before navigation commits", as
 // used to end there, so the screen was pushed twice.
 it("holds the claim through its own push's commit", async () => {
   const now = jest.spyOn(Date, "now").mockReturnValue(100);
+  let next!: ReturnType<typeof useNavigationActions>;
+  function Settings() {
+    next = useNavigationActions();
+    return null;
+  }
   const screen = (path: string) => (
-    <NavigationActionsProvider path={path}><ConversationList /></NavigationActionsProvider>
+    <NavigationActionsProvider path={path}>
+      <ConversationList />
+      {path === "/settings" && <Settings />}
+    </NavigationActionsProvider>
   );
   try {
     const view = await render(screen("/"));
@@ -121,6 +129,9 @@ it("holds the claim through its own push's commit", async () => {
     now.mockReturnValue(250);
     await act(async () => mockFooter.onSettings());
     expect(mockPush).toHaveBeenCalledTimes(1);
+    now.mockReturnValue(500);
+    next.run(() => mockPush("/profile"));
+    expect(mockPush).toHaveBeenCalledWith("/profile");
   } finally {
     now.mockRestore();
   }

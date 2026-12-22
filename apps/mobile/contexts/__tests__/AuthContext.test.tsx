@@ -529,7 +529,8 @@ describe("launch restore", () => {
     try {
       const old = deferred<User>();
       (readCachedUser as jest.Mock).mockResolvedValue(null);
-      (api.me as jest.Mock).mockReturnValueOnce(old.promise);
+      const next = deferred<User>();
+      (api.me as jest.Mock).mockReturnValueOnce(old.promise).mockReturnValueOnce(next.promise);
       const screen = await mount();
       await act(async () => jest.advanceTimersByTime(4000));
       expect(screen.getByText("login.slow_restore")).toBeTruthy();
@@ -540,6 +541,10 @@ describe("launch restore", () => {
         await pressed;
         await settle();
       });
+      expect(screen.queryByText("login.slow_restore")).toBeNull();
+      await act(async () => jest.advanceTimersByTime(4000));
+      expect(screen.getByText("login.slow_restore")).toBeTruthy();
+      await act(async () => { next.resolve(userA); await settle(); });
       // First read, Retry read, Retry validation. The obsolete validation must
       // already be fenced at the tap, before cleanup of the previous effect.
       expect(getToken).toHaveBeenCalledTimes(3);
@@ -814,6 +819,7 @@ describe("the stored sign-in at launch", () => {
     await act(settle);
     expect(clearToken).toHaveBeenCalled();
     expect(clearOnboarded).not.toHaveBeenCalled();
+    expect(current.onboarded).toBe(true);
   });
 
   it("can be signed out of after a network error, the way Settings signs out", async () => {

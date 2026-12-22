@@ -1,10 +1,11 @@
-import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 
 // A push can be ignored by the navigator without changing routes (e.g. cancellation).
 const CANCELLED_PUSH_MS = 600;
 
 function createActions() {
   let pendingUntil = 0;
+  let origin = "";
   let externalUntil = 0;
   /** When a notification or file last moved the app: 0 for never. */
   let externalAt = 0;
@@ -25,8 +26,9 @@ function createActions() {
     /** A notification or file moved the app at or after `time`. */
     externalSince: (time: number) => externalAt > 0 && externalAt >= time,
     pending: () => Date.now() < Math.max(pendingUntil, externalUntil),
-    run(action: () => void) {
-      if (Date.now() < pendingUntil) return;
+    run(path: string, action: () => void) {
+      if (origin === path && Date.now() < pendingUntil) return;
+      origin = path;
       pendingUntil = Date.now() + CANCELLED_PUSH_MS;
       landing = true;
       try {
@@ -40,17 +42,23 @@ function createActions() {
   };
 }
 
-const Actions = createContext<ReturnType<typeof createActions> | null>(null);
+const Actions = createContext<{ path: string; actions: ReturnType<typeof createActions> } | null>(null);
 
-/** All forward links on a screen share one claim. Back and native gestures stay independent. */
+/** Forward links share a guard scoped to the screen they leave. Back and native gestures stay independent. */
 export function NavigationActionsProvider({ children, path }: { children: ReactNode; path: string }) {
-  const actions = useNavigationActions();
+  const [actions] = useState(createActions);
+  const value = useMemo(() => ({ actions, path }), [actions, path]);
   useLayoutEffect(() => actions.reset(), [actions, path]);
-  return <Actions.Provider value={actions}>{children}</Actions.Provider>;
+  return <Actions.Provider value={value}>{children}</Actions.Provider>;
 }
 
 export function useNavigationActions() {
   const shared = useContext(Actions);
-  const [actions] = useState(() => shared ?? createActions());
+  // A covered screen stays mounted. Its handlers still belong to its original path.
+  const [actions] = useState(() => {
+    const guard = shared?.actions ?? createActions();
+    const origin = shared?.path ?? "";
+    return { ...guard, run: (action: () => void) => guard.run(origin, action) };
+  });
   return actions;
 }

@@ -67,9 +67,9 @@ export function useWelcomePlans({ user, busy, blocked = false, outOfCredit, usag
       const attempt = ++revision.current;
       // A visit a notification or file opened is that screen's: the "open" offer skips it, even
       // when the plan, store and usage are known well after the tap (review of #3163).
-      const tapped = moment === "open" && navigation.externalSince(visitStart.current);
+      const tapped = () => moment === "open" && navigation.externalSince(visitStart.current);
       const allowed = () => live && attempt === revision.current && !unavailable.current &&
-        !tapped && !navigation.pending() && AppState.currentState === "active";
+        !tapped() && !navigation.pending() && AppState.currentState === "active";
       if (!allowed()) return;
       void takePlansOffer(moment, Date.now(), (offer) => {
         if (!allowed()) return false;

@@ -42,6 +42,7 @@ function consume(response: Response) {
 /** Register before reading the SDK's synchronous launch response. Both sources
  * enter one queue, where a more recent tap supersedes a pending destination. */
 function useNotificationTap(account?: string) {
+  const navigation = useNavigationActions();
   const owner = useLatestRef(account);
   const [tap, setTap] = useState<Tap | null>(null);
   const seen = useRef(new Set<string>());
@@ -52,6 +53,7 @@ function useNotificationTap(account?: string) {
       if (!active) return;
       const id = delivery(response);
       if (seen.current.has(id)) return;
+      navigation.external();
       seen.current.add(id);
       if (seen.current.size > 32) seen.current.delete(Array.from(seen.current)[0]);
       setTap({ response, account: owner.current });
@@ -79,7 +81,7 @@ function useNotificationTap(account?: string) {
       responseSub.remove();
       receivedSub.remove();
     };
-  }, [owner]);
+  }, [navigation, owner]);
   return { tap, setTap };
 }
 
