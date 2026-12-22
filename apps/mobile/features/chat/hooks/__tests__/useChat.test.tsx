@@ -73,6 +73,17 @@ const stopChatStream = jest.requireMock("@/lib/api").api.stopChatStream as jest.
 /** The phone's zone now: it moves on a flight, or in Settings, while a chat is open. */
 let mockZone = "UTC";
 // The kept pages live in the file system; an edit held for a chat off screen marks its page stale.
+// A token refresh that fails before the handshake: the one way `connect` itself rejects.
+let mockRefreshFails = false;
+jest.mock("@/lib/api/client", () => {
+  const actual = jest.requireActual("@/lib/api/client");
+  return {
+    ...actual,
+    accessTokenNeedsRefresh: (token: string) => mockRefreshFails || actual.accessTokenNeedsRefresh(token),
+    freshAccessToken: (token: string) =>
+      mockRefreshFails ? Promise.reject(new Error("offline")) : actual.freshAccessToken(token),
+  };
+});
 jest.mock("@/features/chat/model/messageCache", () => ({ markCachedChatPageStale: jest.fn() }));
 jest.mock("@/lib/datetime/deviceTimezone", () => ({ getDeviceTimezone: () => mockZone }));
 let mockClientMessageIds = 0;
@@ -2242,6 +2253,24 @@ describe("useChat while the opened chat's page is read", () => {
     expect(sent[0].client_message_id).toBeTruthy();
     expect(sent[0].client_message_id).toBe(current.messages[0].client_message_id);
     expect(read.release()).toBe(false);
+  });
+
+  // Review of #3163: only a connected send passes the page read; one whose connection failed
+  // waits for the page as any other.
+  it("holds a send on a painted chat whose connection failed until the page is in", async () => {
+    mockRefreshFails = true;
+    try {
+      await render(<Probe chatId="a" />);
+      const read = beginOpenedPageRead("a");
+      read.painted();
+      let sending!: Promise<unknown>;
+      await act(async () => { sending = current.sendMessage("question"); });
+      expect(onError).toHaveBeenCalledWith("common.unreachable");
+      expect(streamChatMessageSse).not.toHaveBeenCalled();
+      await act(async () => { expect(read.release()).toBe(true); await sending; });
+    } finally {
+      mockRefreshFails = false;
+    }
   });
 
   it("paints the turn on the tap and sends it once the page is in", async () => {

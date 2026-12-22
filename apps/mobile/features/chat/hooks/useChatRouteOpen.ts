@@ -68,7 +68,9 @@ type Open = { options: Options; chatId: string; token: string; isCurrent: () => 
 /**
  * Opens the chat the route names, once per route and account: the chat this view just made
  * as it is, a page kept moments ago at once, any other from the cached page and then the
- * server's. A rotated token or a recreated callback does not open it again.
+ * server's. A Library hit no fresh kept page shows opens on an empty thread and reads the hit's
+ * own window, falling back to the cached page only if that read fails. A rotated token or a
+ * recreated callback does not open it again.
  */
 export function useChatRouteOpen(options: Options) {
   const initialWindowRef = useRef<string | undefined>(undefined);

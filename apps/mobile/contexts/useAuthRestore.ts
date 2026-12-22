@@ -9,7 +9,7 @@ import { ensureLocale } from "@/lib/i18n";
 import { deviceLanguage } from "@/lib/i18n/deviceLanguage";
 import { reportCorruptSessionCleared } from "@/lib/sentry";
 
-/** The account a failed launch read, for its Sign out: who to clear, which session to end. */
+/** The account a failed or slow launch read, for its Sign out: who to clear, which session to end. */
 export type LaunchSession = { userId: string | undefined; accessToken: string | null };
 export const NO_LAUNCH_SESSION: LaunchSession = { userId: undefined, accessToken: null };
 
@@ -56,8 +56,8 @@ export function useAuthRestore({
       try {
         const read = await readStoredSession();
         if (!current()) return;
-        // Sign out is offered only for a session there is to leave; signed out, Retry alone.
-        if (read.token || read.corrupt) setSessionRead(true);
+        // Sign out only for a session to leave; signed out or corrupt (cleared below), Retry alone.
+        if (read.token) setSessionRead(true);
         const stored = read.token;
         if (stored) {
           launchSessionRef.current = { userId: tokenSubject(stored) ?? undefined, accessToken: stored };

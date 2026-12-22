@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import { act, render } from "@testing-library/react-native";
 
+import { NavigationActionsProvider, useNavigationActions } from "@/contexts/NavigationActions";
 import { PushNotificationBootstrap } from "@/features/todos/components/PushNotificationBootstrap";
 import { handlePushNotificationResponse } from "@/features/notifications/model/pushNotifications";
 
@@ -10,6 +11,7 @@ let mockToken: string | null = "token";
 let mockReady = true;
 let mockPath = "/";
 let mockConsent: string | null = "granted";
+let mockLoading = false;
 const mockAddNotificationResponseReceivedListener = jest
   .fn()
   .mockReturnValue({ remove: jest.fn() });
@@ -30,7 +32,7 @@ jest.mock("expo-router", () => ({
   useRootNavigationState: () => mockReady ? { key: "root" } : undefined,
 }));
 jest.mock("@/contexts/AuthContext", () => ({
-  useAuthOptional: () => ({ token: mockToken, user: mockToken ? { id: mockToken, ai_data_consent_at: mockConsent } : null, loading: false }),
+  useAuthOptional: () => ({ token: mockToken, user: mockToken ? { id: mockToken, ai_data_consent_at: mockConsent } : null, loading: mockLoading }),
 }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({
   configurePushNotificationHandler: jest.fn(),
@@ -49,6 +51,7 @@ describe("PushNotificationBootstrap", () => {
     mockPath = "/";
     mockConsent = "granted";
     mockToken = "token";
+    mockLoading = false;
     mockAddNotificationResponseReceivedListener.mockClear();
     mockAddNotificationReceivedListener.mockClear();
     jest.mocked(handlePushNotificationResponse).mockClear();
@@ -95,6 +98,35 @@ describe("PushNotificationBootstrap", () => {
     mockPath = "/";
     await screen.rerender(<PushNotificationBootstrap />);
     expect(handlePushNotificationResponse).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of #3163: a launch still restoring its session holds the tap, even with a cached user.
+  it("holds a tap while the session is still restoring", async () => {
+    mockLoading = true;
+    mockLast.mockReturnValue(tap("a"));
+    const screen = await render(<PushNotificationBootstrap />);
+    expect(handlePushNotificationResponse).not.toHaveBeenCalled();
+    mockLoading = false;
+    await screen.rerender(<PushNotificationBootstrap />);
+    expect(handlePushNotificationResponse).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of #3163: the tap claims the navigation, so the automatic plans sheet stays off its screen.
+  it("tells the app a tap is moving it", async () => {
+    let actions!: ReturnType<typeof useNavigationActions>;
+    function Probe() {
+      actions = useNavigationActions();
+      return null;
+    }
+    mockLast.mockReturnValue(tap("a"));
+    await render(
+      <NavigationActionsProvider path="/">
+        <Probe />
+        <PushNotificationBootstrap />
+      </NavigationActionsProvider>,
+    );
+    expect(handlePushNotificationResponse).toHaveBeenCalledTimes(1);
+    expect(actions.pending()).toBe(true);
   });
 
   it("keeps the newest tap through sign-in and navigator readiness", async () => {

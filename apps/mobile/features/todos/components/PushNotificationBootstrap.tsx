@@ -47,20 +47,19 @@ function useNotificationTap(account?: string) {
   useEffect(() => {
     configurePushNotificationHandler();
     let active = true;
-    let received = false;
     const accept = (response: Response) => {
       if (!active) return;
       const id = delivery(response);
       if (seen.current.has(id)) return;
       seen.current.add(id);
       if (seen.current.size > 32) seen.current.delete(Array.from(seen.current)[0]);
-      received = true;
       setTap({ response, account: owner.current });
     };
     const responseSub = Notifications.addNotificationResponseReceivedListener(accept);
     try {
       const startup = Notifications.getLastNotificationResponse();
-      if (!received && startup) accept(startup);
+      // The listener's echo of this tap, if any, is the same delivery and is dropped by `seen`.
+      if (startup) accept(startup);
     } catch {
       console.warn("[notifications] Could not restore startup notification");
     }

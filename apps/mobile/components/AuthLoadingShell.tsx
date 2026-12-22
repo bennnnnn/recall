@@ -18,9 +18,10 @@ type Props = {
 };
 
 /**
- * Preserve a recoverable startup failure instead of showing a signed-out app.
- * Retry reads the stored sign-in again; Sign out is the way out when it never
- * comes back (a server that stays unreachable).
+ * Preserve a recoverable startup failure instead of showing a signed-out app. A launch still
+ * restoring after `RECOVERY_DELAY_MS` (4 s) shows the same way out, with a line saying it is
+ * slow. Retry reads the stored sign-in again; Sign out, offered once a session was read, is
+ * the way out when it never comes back (a server that stays unreachable).
  */
 export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
   const [slow, setSlow] = useState(false);

@@ -167,10 +167,11 @@ function useTurnConnection(chatId: string | null, connect: Options["transport"][
     const opened = whenOpenedPageSettled(chatId, pending);
     try {
       await connect();
+      // Only a connected send passes the page read; one that could not connect waits as before.
+      releaseConnectedSend(chatId, pending);
     } catch {
       onUnreachable();
     }
-    releaseConnectedSend(chatId, pending);
     return opened;
   }, [chatId, connect, onUnreachable]);
 }

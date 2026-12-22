@@ -485,6 +485,21 @@ describe("launch restore", () => {
     }
   });
 
+  // Review of #3163: a corrupt record has no session to end; its own branch clears it.
+  it("offers Retry alone while a corrupt record's launch reads slowly", async () => {
+    jest.useFakeTimers();
+    try {
+      (getToken as jest.Mock).mockRejectedValueOnce(new CorruptSessionError());
+      (getOnboarded as jest.Mock).mockReturnValueOnce(deferred<boolean>().promise);
+      const screen = await mount();
+      await act(async () => jest.advanceTimersByTime(4000));
+      expect(screen.getByRole("button", { name: "common.retry" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "settings.sign_out" })).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("offers recovery during a slow validation and ignores the first answer after Retry", async () => {
     jest.useFakeTimers();
     try {
