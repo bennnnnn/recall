@@ -195,6 +195,20 @@ it("sends no request waiting on a refused refresh once its token has expired", a
   expect(server.signedOut).toBeGreaterThanOrEqual(1);
 });
 
+// Delete account reached the server but its answer was lost; Delete again after the token
+// expired: the server refuses the refresh (the account is gone), and only the DELETE itself is
+// told `account_deleted`. A write the user asked for is still sent (review of #3197).
+it("still sends a write waiting on a refused refresh, so its own answer reaches the caller", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  const done = request("/auth/me", expired, { method: "DELETE" }).catch((error: unknown) => error);
+  await jest.advanceTimersByTimeAsync(1_000);
+  await done;
+  const sent = (globalThis.fetch as jest.Mock).mock.calls.filter(([url]) => String(url).endsWith("/auth/me"));
+  expect(sent).toHaveLength(1);
+});
+
 it("sends no native transfer waiting on a refused refresh once its token has expired", async () => {
   const server = serve(() => 20);
   server.revoked = true;

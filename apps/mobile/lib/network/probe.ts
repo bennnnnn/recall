@@ -65,6 +65,9 @@ export function classifyConnectivity(apiOk: boolean, publicOk: boolean): Connect
  * "connected": that hid captive portals and API-down behind a missing banner.
  */
 export async function resolveConnectivity(): Promise<ConnectivityStatus> {
+  // A failed launch shows only its shell, before NetworkProvider configures NetInfo: unconfigured,
+  // NetInfo would HEAD Google every 5 s beside this check (review of #3197).
+  configureNetInfo();
   // NetInfo.refresh can remain unresolved after an iOS/simulator reconnect.
   // Give it a short chance, then probe regardless of the OS link report.
   await settleWithin<NetInfoState | null>(

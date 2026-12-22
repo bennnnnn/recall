@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type SetStateAction } from "react";
 import { useFocusEffect } from "expo-router";
 
+import { useLatestRef } from "@/lib/latestRef";
 import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 
 /**
@@ -24,6 +25,7 @@ export function useFocusedList<T>(
   const [loadFailure, setLoadFailure] = useState<unknown>(null);
   const landedAt = useRef<number | undefined>(undefined);
   const latest = useRef(0);
+  const shown = useLatestRef(items.length > 0);
   /** The read on its way, if any. */
   const reading = useRef<number | null>(null);
 
@@ -32,10 +34,14 @@ export function useFocusedList<T>(
     const own = ++latest.current;
     reading.current = own;
     setLoading(true);
-    setLoadFailure(null);
+    // Over rows shown, a failure line stays until a read lands: cleared at the start, it went for
+    // the whole read and the rows jumped twice (review of #3197). An empty list's error gives way
+    // to the read at once, so its Retry shows it is reading.
+    if (!shown.current) setLoadFailure(null);
     try {
       const rows = await read(token);
       if (own !== latest.current) return;
+      setLoadFailure(null);
       setItems(rows);
       landedAt.current = Date.now();
     } catch (error) {
@@ -44,7 +50,7 @@ export function useFocusedList<T>(
       if (own === latest.current) setLoading(false);
       if (reading.current === own) reading.current = null;
     }
-  }, [token, read]);
+  }, [token, read, shown]);
   const change = useCallback((next: SetStateAction<T[]>) => {
     const outdated = reading.current !== null;
     latest.current += 1;

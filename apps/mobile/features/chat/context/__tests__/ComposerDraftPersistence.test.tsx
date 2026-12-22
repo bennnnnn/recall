@@ -77,13 +77,35 @@ it("writes nothing over the drafts once the session ends, the field emptied and 
   mockStored.set("user-1", new Map([["new", "Plan a weekend"], ["chat-1", "and the hotel?"]]));
   const view = await render(<App />);
   await settle();
-  await act(async () => { resetComposerDraftsForAccount(); });
+  await act(async () => { resetComposerDraftsForAccount({ keep: true }); });
   expect(view.getByTestId("draft").props.children).toBe("");
   await act(async () => { jest.advanceTimersByTime(1_000); });
   await view.unmount();
   await settle();
-  expect(mockWrites).toEqual([]);
+  expect(mockWrites.every(([, drafts]) => Object.keys(drafts).length === 2)).toBe(true);
   expect(Object.fromEntries(mockStored.get("user-1")!)).toEqual({ new: "Plan a weekend", "chat-1": "and the hotel?" });
+});
+
+// Typed, then the session ended before typing settled: the last words are kept for the return.
+it("writes what was typed since the last save before letting the file go", async () => {
+  const view = await render(<App />);
+  await settle();
+  await fireEvent.press(view.getByTestId("type"));
+  await act(async () => { resetComposerDraftsForAccount({ keep: true }); });
+  await view.unmount();
+  await settle();
+  expect(Object.fromEntries(mockStored.get("user-1")!)).toEqual({ new: "Plan a weekend in Rome" });
+});
+
+// A sign-out the user chose deletes the file: nothing is written back after it.
+it("writes nothing on a reset that does not keep the drafts", async () => {
+  const view = await render(<App />);
+  await settle();
+  await fireEvent.press(view.getByTestId("type"));
+  await act(async () => { resetComposerDraftsForAccount(); });
+  await view.unmount();
+  await settle();
+  expect(mockWrites).toEqual([]);
 });
 
 // The phone closing the app in the background took every unsent draft with it.

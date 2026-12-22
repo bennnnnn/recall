@@ -172,6 +172,20 @@ describe("api client", () => {
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
+  // An account deleted from another phone: its drafts must go with it, so the 401's own reason
+  // reaches the session's end (review of #3197). Any other 401 names none.
+  it.each([
+    ['{"detail":{"code":"account_deleted","message":"gone"}}', "account_deleted"],
+    ['{"detail":"expired"}', undefined],
+  ])("tells the session's end why the server refused it (%s)", async (body, reason) => {
+    const response = { ok: false, status: 401, text: async () => body, clone: () => response };
+    mockFetch.mockResolvedValueOnce(response);
+    const onUnauthorized = jest.fn();
+    setUnauthorizedHandler(onUnauthorized);
+    await request("/users/me", "token", undefined, false).catch(() => undefined);
+    expect(onUnauthorized).toHaveBeenCalledWith(reason);
+  });
+
   it("request throws ApiRequestError with HTTP status on failure", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,

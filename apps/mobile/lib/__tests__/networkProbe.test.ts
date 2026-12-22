@@ -5,12 +5,14 @@ import {
 } from "@/lib/network/probe";
 
 const mockRefresh = jest.fn();
+const mockConfigure = jest.fn();
 const mockCheckHealth = jest.fn();
 
 jest.mock("@react-native-community/netinfo", () => ({
   __esModule: true,
   default: {
     refresh: (...args: unknown[]) => mockRefresh(...args),
+    configure: (...args: unknown[]) => mockConfigure(...args),
   },
 }));
 
@@ -25,6 +27,17 @@ beforeEach(() => {
   mockRefresh.mockReset();
   mockCheckHealth.mockReset();
   mockFetch.mockReset();
+});
+
+// A failed launch shows only its shell, before NetworkProvider configures NetInfo: unconfigured,
+// NetInfo polls Google every 5 s beside the probe (review of #3197).
+it("turns NetInfo's own reachability check off before its first check", async () => {
+  mockRefresh.mockResolvedValue(null);
+  mockCheckHealth.mockResolvedValue(true);
+  await resolveConnectivity();
+  expect(mockConfigure).toHaveBeenCalledWith({ reachabilityShouldRun: expect.any(Function) });
+  const { reachabilityShouldRun } = mockConfigure.mock.calls[0][0] as { reachabilityShouldRun: () => boolean };
+  expect(reachabilityShouldRun()).toBe(false);
 });
 
 describe("classifyConnectivity", () => {

@@ -99,6 +99,32 @@ it("reads nothing again after a change made with no read on its way", async () =
   expect(hold).toHaveBeenCalledTimes(1);
 });
 
+// Leaving and coming back offline: the line under rows shown used to go for the whole read,
+// the rows jumping up and down again (review of #3197).
+it("keeps a failure line over rows shown until a read lands", async () => {
+  const { hold, answer } = heldRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { answer(0, ["phone"]); });
+  hold.mockImplementationOnce(() => Promise.reject(new Error("offline")));
+  await act(async () => { await result.current.load(); });
+  expect(result.current.loadError).toBe(true);
+  await act(async () => { void result.current.load(); });
+  expect(result.current.loadError).toBe(true);
+  await act(async () => { answer(1, ["phone", "tablet"]); });
+  expect(result.current.loadError).toBe(false);
+});
+
+it("lets an empty list's failure give way to its retry at once", async () => {
+  const { hold } = heldRead<string>();
+  hold.mockImplementationOnce(() => Promise.reject(new Error("offline")));
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => {});
+  expect(result.current.loadError).toBe(true);
+  await act(async () => { void result.current.load(); });
+  expect(result.current.loadError).toBe(false);
+  expect(result.current.loading).toBe(true);
+});
+
 it("lets a next page join the rows without outdating the read on its way", async () => {
   const { hold, answer } = heldRead<string>();
   const { result } = await renderHook(() => useFocusedList("token", hold));

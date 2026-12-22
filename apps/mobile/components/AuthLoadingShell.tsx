@@ -33,7 +33,8 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
     let timer: ReturnType<typeof setTimeout> | null = null;
     let first = true;
     const look = async () => {
-      // Loaded only when a launch failed: the probe brings NetInfo, which no launch needs.
+      // The app's layout loads the probe anyway; imported here on a failed launch only, so the
+      // shell itself holds no native module for the screens that draw it.
       const found = await import("@/lib/network/probe")
         .then(({ resolveConnectivity }) => resolveConnectivity())
         .catch((error: unknown): ConnectivityStatus => {

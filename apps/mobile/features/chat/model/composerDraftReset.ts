@@ -1,18 +1,22 @@
 import { forgetPadMathDrafts } from "@/features/chat/model/padMathDrafts";
 import { createListenerSet } from "@/lib/listenerSet";
 
-const listeners = createListenerSet();
+/** `keep`: the account's drafts file stays for its return (a session the server ended), so
+ * what was typed since the last save is written to it first. */
+type DraftReset = { keep: boolean };
+
+const listeners = createListenerSet<[DraftReset]>();
 
 /** Chat registers so sign-out can wipe drafts even if index stays mounted. */
-export function subscribeComposerDraftReset(listener: () => void): () => void {
+export function subscribeComposerDraftReset(listener: (reset: DraftReset) => void): () => void {
   return listeners.subscribe(listener);
 }
 
 /** Drop unsent composer text for the outgoing account (the chat's, if it is mounted), and which
  * drafts were maths: even when its drafts file stays, the marks are read back with it. */
-export function resetComposerDraftsForAccount(): void {
+export function resetComposerDraftsForAccount({ keep = false }: { keep?: boolean } = {}): void {
   forgetPadMathDrafts();
-  listeners.emit();
+  listeners.emit({ keep });
 }
 
 /** Test helper. */

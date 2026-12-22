@@ -20,8 +20,9 @@ import { publishStreamingDraft } from "@/features/chat/model/streamingDraftStore
 import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 
 /** How a session ended on this phone: the user signed out; the phone could not read the
- * sign-in; or the server refused it (expired, or signed out from another device). */
-export type SessionEnd = "signed_out" | "unreadable" | "rejected";
+ * sign-in; the server refused it (expired, or signed out from another device); or the account
+ * was deleted (from another phone): nobody signs in to it again, so its drafts go too. */
+export type SessionEnd = "signed_out" | "unreadable" | "rejected" | "account_deleted";
 
 /** Device/account side effects finish before another account signs in, so it
  * starts with nothing of this one. Every store that can hold an account's data
@@ -39,7 +40,7 @@ export async function clearSignedOutAccount(
   void ensureLocale(deviceLanguage());
   cancelAccountTransfers();
   hideSendUpload();
-  resetComposerDraftsForAccount();
+  resetComposerDraftsForAccount({ keep: keepDrafts });
   clearQuizAttempts();
   // The figures of this account's replies that played through.
   clearPlayedFigures();

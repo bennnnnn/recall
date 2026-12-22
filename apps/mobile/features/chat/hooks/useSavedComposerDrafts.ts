@@ -84,6 +84,23 @@ async function saveSnapshot(
 }
 
 /**
+ * The session ended: the file is let go before the composer empties, so neither the emptied
+ * field nor leaving the screen writes over drafts kept for the same account's return (a session
+ * the server ended, review of #3197). Kept, what was typed since the last save is written first,
+ * from the drafts as they are: the hook's reset listener is subscribed before the composer's own
+ * (`ComposerDraftContext`), which empties them. The next sign-in reads the file afresh.
+ */
+function letGoOfFile(
+  state: FileState, keep: boolean, current: Map<string, string>, key: string, text: string, queued: Outgoing[],
+) {
+  if (state.timer) clearTimeout(state.timer);
+  if (keep && state.owner && state.loaded && state.dirty) {
+    void saveSnapshot(state, state.owner, { current: state.account }, current, key, text, queued);
+  }
+  Object.assign(state, { owner: null, timer: null, dirty: false });
+}
+
+/**
  * Keeps the composer's drafts (each chat's, and New Chat's) on disk for the signed-in
  * account, and puts them back on the next run. Nothing is written before this account's
  * file is read, so a run that has not read it never writes over the drafts it holds.
@@ -171,14 +188,9 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     return () => { cancelled = true; };
   }, [account, getToken, draftsRef, threadKeyRef, inputRef, restoreOpenDraft, saveNow]);
 
-  // The session ended: the file is let go before the composer empties, so neither the emptied
-  // field nor leaving the screen writes over drafts kept for the same account's return (a
-  // session the server ended, review of #3197). The next sign-in reads the file afresh.
-  useEffect(() => subscribeComposerDraftReset(() => {
-    const state = file.current;
-    if (state.timer) clearTimeout(state.timer);
-    Object.assign(state, { owner: null, timer: null, dirty: false });
-  }), []);
+  useEffect(() => subscribeComposerDraftReset(({ keep }) => {
+    letGoOfFile(file.current, keep, draftsRef.current, threadKeyRef.current, inputRef.current, [...outgoing.current.values()]);
+  }), [draftsRef, threadKeyRef, inputRef]);
 
   // The phone may close the app at any time once it leaves the screen: what was typed goes now.
   useEffect(() => onAppStateChange((state) => {

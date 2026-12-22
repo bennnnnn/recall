@@ -41,6 +41,8 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   // while no one was signed in is no account's and waits for the next sign-in (openedDocument.ts).
   "features/attachments/model/openedDocument.ts#held": "clearOpenedDocument",
   "features/chat/model/chatListCache.ts#resource": "invalidateChatListCache",
+  // Deleted on a sign-out the user chose; kept for a session the server ended, as it names the
+  // account that wrote it and only that account reads it back.
   "features/chat/model/composerDraftFile.ts#draftsFile": "clearSavedComposerDrafts",
   // The streaming draft's lines already placed, and settled replies preprocessed whole.
   "features/chat/model/emojiPlacement.ts#placedDraft": "clearPlacedDraft",
@@ -48,7 +50,8 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "lib/markdown/displayDollars.ts#lastReading": "clearDisplayDollarsMemo",
   "lib/fence/scan.ts#LOOSE_SCANS": "clearFenceScanMemo",
   "lib/fence/scan.ts#STRICT_SCANS": "clearFenceScanMemo",
-  "features/chat/model/padMathDrafts.ts#padMathTexts": "clearSavedComposerDrafts",
+  // Forgotten by every reset, the drafts file kept or not (review of #3197).
+  "features/chat/model/padMathDrafts.ts#padMathTexts": "resetComposerDraftsForAccount",
   "features/chat/model/draftLogic.ts#knownAssistantChats": "invalidateChatListCache",
   "features/chat/model/messageCache.ts#backgroundAt": "clearAllCachedChatMessages",
   "features/chat/model/messageCache.ts#cancelSave": "clearAllCachedChatMessages",

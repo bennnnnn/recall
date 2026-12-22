@@ -338,6 +338,14 @@ it("sends a session the server ended to sign-in, keeping the introduction done a
   expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: true });
 });
 
+it("clears the drafts of an account deleted from another phone: nobody signs in to it again", async () => {
+  await mount();
+  const { setUnauthorizedHandler } = jest.requireMock("@/lib/api");
+  await act(async () => { setUnauthorizedHandler.mock.calls.at(-1)[0]("account_deleted"); });
+  expect(current.token).toBeNull();
+  expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: false });
+});
+
 it("clears the drafts and the introduction on a sign-out the user chose", async () => {
   await mount();
   await act(async () => { await current.signOut(); });

@@ -240,9 +240,9 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   const signInWithDev = useCallback(() => signIn(() => loginWithDev()), [signIn]);
   const signInWithEmail = useCallback((email: string, password: string) => signIn(() => loginWithEmail(email, password)), [signIn]);
   useEffect(() => {
-    setUnauthorizedHandler(() => {
+    setUnauthorizedHandler((reason) => {
       if (ignoreUnauthorizedRef.current) return;
-      void endSession(userRef.current?.id, tokenRef.current, "rejected").catch(() => {
+      void endSession(userRef.current?.id, tokenRef.current, reason ?? "rejected").catch(() => {
         console.warn("[auth] could not clear saved credentials");
       });
     });

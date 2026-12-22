@@ -24,28 +24,40 @@ import { tokenSubject } from "@/lib/auth/tokenSubject";
 import type { HeldValidator } from "@/lib/api/validatorFiles";
 import { noteApiFailure, reportFailure } from "@/lib/sentry";
 
-let onUnauthorized: (() => void) | null = null;
+/** Why the server refused the session, when its 401 says: the account no longer exists. */
+type UnauthorizedReason = "account_deleted";
+
+let onUnauthorized: ((reason?: UnauthorizedReason) => void) | null = null;
 let onTokenRefresh: ((accessToken: string, user?: User) => void) | null = null;
 
-export function setUnauthorizedHandler(fn: (() => void) | null): void {
+export function setUnauthorizedHandler(fn: ((reason?: UnauthorizedReason) => void) | null): void {
   onUnauthorized = fn;
 }
 
-export function notifyUnauthorized(generation = getSessionGeneration()): void {
-  if (generation === getSessionGeneration()) onUnauthorized?.();
+export function notifyUnauthorized(generation = getSessionGeneration(), reason?: UnauthorizedReason): void {
+  if (generation === getSessionGeneration()) onUnauthorized?.(reason);
 }
 
-/** A 403 `consent_required` for this account opens the consent screen again.
- * The body is cloned before the caller reads its own copy for the error it throws. */
-async function readConsentRefusal(response: Response, generation: number): Promise<void> {
+/** A refusal's code, from a clone of its body (the caller reads its own copy for the error it
+ * throws). None for a body that cannot be read: an ordinary refusal. */
+async function refusalCode(response: Response): Promise<string | null> {
   try {
-    const body = await response.clone().text();
-    if (generation === getSessionGeneration() && readErrorBody(body).code === CONSENT_REQUIRED_CODE) {
-      notifyConsentRequired();
-    }
-  } catch {
-    /* an unreadable body is an ordinary 403 */
+    return readErrorBody(await response.clone().text()).code;
+  } catch (error) {
+    reportFailure("refusal_body_unreadable", error);
+    return null;
   }
+}
+
+/** A 401's own reason, read before the session ends (which would make the read stale). */
+async function unauthorizedReason(response: Response): Promise<UnauthorizedReason | undefined> {
+  return (await refusalCode(response)) === "account_deleted" ? "account_deleted" : undefined;
+}
+
+/** A 403 `consent_required` for this account opens the consent screen again. */
+async function readConsentRefusal(response: Response, generation: number): Promise<void> {
+  const code = await refusalCode(response);
+  if (generation === getSessionGeneration() && code === CONSENT_REQUIRED_CODE) notifyConsentRequired();
 }
 
 export function setTokenRefreshHandler(
@@ -533,7 +545,7 @@ export async function requestRaw(
       requireSession(generation);
       requireNotAborted(controller.signal);
       if (refreshed) effectiveToken = refreshed;
-      else if (endedForGood(effectiveToken, generation)) return new Response(null, { status: 401 });
+      else if (isRead(init) && endedForGood(effectiveToken, generation)) return new Response(null, { status: 401 });
     }
 
     const headers = { ...(init?.headers ?? {}) } as Record<string, string>;
@@ -550,7 +562,7 @@ export async function requestRaw(
         requireNotAborted(controller.signal);
         if (refreshed) return requestRaw(path, refreshed, init, false, timeoutMs, retainStreamAbort);
       }
-      notifyUnauthorized(generation);
+      notifyUnauthorized(generation, await unauthorizedReason(response));
     }
     if (response.status === 403) void readConsentRefusal(response, generation);
     streamingBodyReturned = retainStreamAbort && response.ok && response.body != null;
@@ -564,15 +576,11 @@ export async function requestRaw(
 }
 
 /**
- * Native transfers (a download straight to disk) cannot go through fetch, so
- * they borrow its auth recovery: a known-expired token refreshes first, and one
- * 401 refreshes and retries once. `send` gets the headers to attach and
- * resolves to the HTTP status it saw.
- */
-/**
- * The server refused the refresh and `token` has expired: no request can succeed. Every request
+ * The server refused the refresh and `token` has expired: no read can succeed. Every read
  * waiting on that refresh used to go out anyway, each for its own 401; the session ends once
- * instead (true), and the caller sends nothing. A token in its last seconds is still sent.
+ * instead (true), and the caller sends nothing. A token in its last seconds is still sent, and so
+ * is a write the user asked for: its own answer reaches them (an account delete retried after its
+ * answer was lost is told `account_deleted`, which the server gives an expired token).
  */
 function endedForGood(token: string, generation: number): boolean {
   if (!accessTokenNeedsRefresh(token, undefined, 0)) return false;
@@ -580,6 +588,18 @@ function endedForGood(token: string, generation: number): boolean {
   return true;
 }
 
+/** A request that only reads (a GET or a HEAD). */
+function isRead(init?: RequestInit): boolean {
+  const method = (init?.method ?? "GET").toUpperCase();
+  return method === "GET" || method === "HEAD";
+}
+
+/**
+ * Native transfers (a download straight to disk) cannot go through fetch, so
+ * they borrow its auth recovery: a known-expired token refreshes first, and one
+ * 401 refreshes and retries once. `send` gets the headers to attach and
+ * resolves to the HTTP status it saw.
+ */
 export async function authorizeNativeTransfer(
   token: string | null,
   send: (headers: Record<string, string>) => Promise<number>,
