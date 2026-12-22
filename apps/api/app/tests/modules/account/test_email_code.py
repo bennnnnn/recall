@@ -27,7 +27,7 @@ from app.gateways import email_gateway
 from app.gateways.email_gateway import EmailOutcome, EmailResult
 from app.main import create_app
 from app.models.schemas import UserOut
-from app.modules.account import email_code, email_code_copy
+from app.modules.account import email_code, email_code_copy, email_code_pace, signin_limit
 from app.modules.account import service as auth_service
 from app.repositories import users as users_repo
 from app.tests.fakes import fake_session, make_user
@@ -86,6 +86,14 @@ def _user_out(user: Any) -> UserOut:
         memory_enabled=True,
         created_at=datetime(2026, 12, 22),
     )
+
+
+@pytest.fixture(autouse=True)
+def _no_paced_sends() -> Iterator[None]:
+    """Each test starts with no send recorded (``email_code_pace`` keeps the process's)."""
+    email_code_pace.forget()
+    yield
+    email_code_pace.forget()
 
 
 @pytest.fixture
@@ -412,8 +420,12 @@ def test_a_second_start_within_the_minute_sends_nothing_and_asks_for_the_code(si
 async def _next_hour(fake_redis: Any) -> None:
     """The address's minute and hour start again."""
     for window in ("minute", "hour"):
-        async for key in fake_redis.scan_iter(f"rate:auth:signin:email:*:send:{window}"):
-            await fake_redis.delete(key)
+        await _next_window(fake_redis, window)
+
+
+async def _next_window(fake_redis: Any, window: str) -> None:
+    async for key in fake_redis.scan_iter(f"rate:auth:signin:email:*:send:{window}"):
+        await fake_redis.delete(key)
 
 
 # A resend the provider failed deleted the code already in the inbox (review of #3199).
@@ -461,6 +473,44 @@ async def test_sending_alone_never_locks_an_address_out(signin, fake_redis):
         assert _start(signin.client(f"198.51.100.{n}")).status_code == 200
 
 
+# Five starts at the top of each hour kept the owner from a code for the rest of it, the last
+# code long expired (review of #3199): past the hour a start points at the code still live, and
+# sends one only when none is.
+async def test_starts_for_an_address_never_keep_its_owner_from_a_code(signin, fake_redis):
+    for n in range(signin_limit.CODE_SENDS_PER_HOUR):
+        await _next_window(fake_redis, "minute")
+        assert _start(signin.client(f"198.51.100.{n}")).status_code == 200
+    owner = signin.client("192.0.2.1")
+    await _next_window(fake_redis, "minute")
+    assert _start(owner).json() == {"next": "code"}
+    assert len(signin.mail.sent) == signin_limit.CODE_SENDS_PER_HOUR
+    # The code those starts sent works for the owner, and once it is gone (used here, or
+    # expired) the next start sends one.
+    assert _redeem(owner, signin.mail.code()).status_code == 200
+    await _next_window(fake_redis, "minute")
+    assert _start(owner).json() == {"next": "code"}
+    assert len(signin.mail.sent) == signin_limit.CODE_SENDS_PER_HOUR + 1
+    assert _redeem(owner, signin.mail.code()).status_code == 200
+
+
+# A refused start counted the address's minute: Continue again answered 200 "code" with none
+# sent (review of #3199). It is refused again.
+async def test_a_start_refused_for_the_day_is_refused_again(signin, fake_redis):
+    client = signin.client()
+    for _ in range(signin_limit.CODE_WRONG_TRIES_PER_DAY):
+        await signin_limit.note_wrong_code(fake_redis, _SETTINGS, _ADDRESS)
+    assert _start(client).status_code == 429
+    assert _start(client).status_code == 429
+    assert signin.mail.sent == []
+
+
+def test_a_refused_address_is_refused_again(signin):
+    client = signin.client()
+    signin.mail.outcome = EmailOutcome.REJECTED
+    assert _start(client, email="nobody@example.com").status_code == 422
+    assert _start(client, email="nobody@example.com").status_code == 422
+
+
 async def test_an_address_past_its_days_wrong_codes_is_sent_no_new_code(signin, fake_redis):
     from app.modules.account import signin_limit
 
@@ -504,6 +554,42 @@ async def test_no_account_emails_stop_at_their_hourly_cap(signin, fake_redis):
     )
     assert _start(client).status_code == 200
     assert len(signin.mail.sent) == 1
+
+
+async def _past_no_account_cap(fake_redis: Any) -> None:
+    await fake_redis.set("rate:auth:email_code:no_account", signin_limit.NO_ACCOUNT_EMAILS_PER_HOUR)
+
+
+# Past the cap a no-account start answered 200 at once, while a start for an account waited on
+# the provider and answered 503 when it was down (review of #3199): it answers as a send would.
+async def test_past_the_no_account_cap_a_start_fails_as_sends_do(signin, fake_redis):
+    await _past_no_account_cap(fake_redis)
+    client = signin.client()
+    signin.mail.outcome = EmailOutcome.RETRY
+    assert _start(client).json()["detail"]["code"] == "email_code_unsent"
+    unsent = _start(client, email="nobody@example.com")
+    assert unsent.status_code == 503
+    assert unsent.json()["detail"]["code"] == "email_code_unsent"
+
+
+async def test_past_the_no_account_cap_a_start_waits_as_sends_take():
+    for seconds in (0.9, 1.0, 1.1):
+        email_code_pace.note(seconds, True)
+    waits: list[float] = []
+
+    async def wait(seconds: float) -> None:
+        waits.append(seconds)
+
+    with patch("asyncio.sleep", wait):
+        result = await email_code_pace.stand_in(_SETTINGS)
+    assert result.outcome is EmailOutcome.SENT
+    assert len(waits) == 1
+    assert 0.8 <= waits[0] <= 1.25
+
+
+async def test_past_the_no_account_cap_email_off_answers_as_a_send(fake_redis):
+    off = Settings(jwt_secret=_SECRET, email_enabled=False)
+    assert (await email_code_pace.stand_in(off)).outcome is EmailOutcome.SKIPPED
 
 
 # The code step's own limits: ten tries a minute for one address (review of #3199).
@@ -580,6 +666,19 @@ async def test_the_lookup_takes_one_account_or_the_exact_one(stored, found):
     assert await users_repo.get_by_address(session, _ADDRESS) is (
         None if found is None else users[found]
     )
+
+
+# Every lookup test fakes the query: an exact match in its place would pass them all, and an
+# account stored as "Maya@Example.com" would get the no-account email (review of #3199).
+async def test_the_lookup_matches_the_address_whatever_its_case():
+    from sqlalchemy.dialects import postgresql
+
+    session = fake_session()
+    session.execute.return_value = _rows()
+    await users_repo.get_by_address(session, _ADDRESS)
+    statement = session.execute.call_args.args[0]
+    where = str(statement.whereclause.compile(dialect=postgresql.dialect()))
+    assert where.startswith("lower(users.email) = ")
 
 
 # ── the copy ──────────────────────────────────────────────────────────────────

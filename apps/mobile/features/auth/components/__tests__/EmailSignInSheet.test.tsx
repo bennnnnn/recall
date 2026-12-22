@@ -68,6 +68,20 @@ it("keeps only digits, and signs in at the sixth", async () => {
   expect(mockSignInWithEmail).toHaveBeenCalledWith("maya@example.com", { code: "042817" });
 });
 
+// "0" typed, then the code pasted from Mail at the cursor, sent "004281" and spent a try on it
+// (review of #3199): the pasted code is the code.
+it("signs in with a code pasted beside a digit already typed", async () => {
+  mockSignInWithEmail.mockResolvedValue();
+  const view = await sent();
+  const field = view.getByLabelText("login.code_label");
+  await act(async () => { fireEvent.changeText(field, "0"); });
+  await act(async () => {
+    fireEvent(field, "selectionChange", { nativeEvent: { selection: { start: 1, end: 1 } } });
+    fireEvent.changeText(field, "0042817");
+  });
+  expect(mockSignInWithEmail).toHaveBeenCalledWith("maya@example.com", { code: "042817" });
+});
+
 it("takes the code from the phone's autofill, on the number pad", async () => {
   const view = await sent();
   const field = view.getByLabelText("login.code_label");

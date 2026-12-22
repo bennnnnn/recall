@@ -31,6 +31,7 @@ import hashlib
 import hmac
 import logging
 import secrets
+import time
 from typing import Literal
 from uuid import UUID
 
@@ -44,7 +45,7 @@ from app.core.config import Settings
 from app.exceptions import AuthenticationError, DomainError, RedisUnavailableError
 from app.gateways import email_gateway
 from app.models.orm import User
-from app.modules.account import review_login, signin_limit
+from app.modules.account import email_code_pace, review_login, signin_limit
 from app.modules.account.email_code_copy import code_email, no_account_email
 from app.repositories import users as users_repo
 
@@ -134,7 +135,9 @@ async def start(
         if await signin_limit.no_account_email_allowed(redis):
             _require_sent(await _send(settings, address, *no_account_email(locale)))
         else:
+            # Answered as a send: as slow, and failing as sends do now (``email_code_pace``).
             logger.warning("No-account sign-in emails past their hourly cap; none sent")
+            _require_sent(await email_code_pace.stand_in(settings))
         await _keep_code(redis, settings, address, code, None)
         return "code"
     user_id, to, language = account
@@ -147,7 +150,23 @@ async def start(
 async def _send(
     settings: Settings, to: str, subject: str, html: str, text: str
 ) -> email_gateway.EmailResult:
-    return await email_gateway.deliver_email(settings, to=to, subject=subject, html=html, text=text)
+    began = time.monotonic()
+    result = await email_gateway.deliver_email(
+        settings, to=to, subject=subject, html=html, text=text
+    )
+    if result.outcome is not email_gateway.EmailOutcome.REJECTED:
+        # A refused address says nothing of the provider; every other answer does.
+        email_code_pace.note(time.monotonic() - began, result.sent)
+    return result
+
+
+async def has_live_code(redis: Redis, settings: Settings, address: str) -> bool:
+    """A code for ``address`` (lower case) is kept and not yet used or expired: sent to an
+    account's inbox, or the no-account start's code that is never sent."""
+    try:
+        return bool(await redis.exists(_key(settings, address)))
+    except redis_exc.RedisError as exc:
+        raise RedisUnavailableError("email code store unavailable") from exc
 
 
 async def redeem(

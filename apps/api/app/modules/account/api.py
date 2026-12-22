@@ -166,13 +166,20 @@ async def email_code_start(
         allowed = await signin_limit.code_send_allowed(redis, request, settings, address)
         if allowed == "refused":
             raise signin_limit.SignInLimitedError()
-        if allowed == "recent":
-            # A second start within the minute (Continue again after closing the sheet): the
-            # code sent then stands, and the phone asks for it.
+        if allowed == "recent" or (
+            allowed == "busy" and await email_code.has_live_code(redis, settings, address)
+        ):
+            # A second start within the minute (Continue again after closing the sheet), or
+            # past the address's hour while its last code still works: that code stands, and
+            # the phone asks for it. Past the hour with none live, a code is sent: whoever
+            # starts for an address cannot keep its owner from one (review of #3199).
             return EmailCodeStartOut(next="code")
         try:
             following = await email_code.start(session, redis, settings, body.email, body.locale)
         except email_code.AddressRefusedError:
+            # Refused for the address: its minute given back, so Continue again is refused
+            # again rather than told a code was sent (review of #3199).
+            await signin_limit.code_send_refund(redis, settings, address, minute_only=True)
             raise
         except Exception:
             # Nothing reached the inbox (the provider failed, or the store or database before

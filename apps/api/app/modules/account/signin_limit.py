@@ -33,18 +33,21 @@ same (``refresh_limit.py``).
   notes, a reviewer signs in a few times, and the limit is what keeps a guessed password
   from being tried faster.
 
-* **Email codes** (``email_code.py``): ``CODE_SENDS_PER_IP_PER_HOUR`` sends from one IP (an
-  IPv6 /64 is one IP: one host holds the whole block), then a code sent to one address once
+* **Email codes** (``email_code.py``): ``CODE_SENDS_PER_IP_PER_HOUR`` starts from one IP
+  (an IPv6 /64 is one IP: one host holds the whole block), then one code sent to an address
   a minute and ``CODE_SENDS_PER_HOUR`` an hour, all counted before the address is read: each
-  send is an email, to an address anyone may type. A second start within the minute sends
-  nothing and answers as the first did: the code sent then stands (``code_send_allowed``
-  answers ``recent``). A send that failed before the provider took it is given back.
-  ``NO_ACCOUNT_EMAILS_PER_HOUR`` caps the "no account uses this address" emails over all
-  addresses: past it they are not sent and the answer is the same. Guessing is bounded by
-  the wrong tries, not the sends: past ``CODE_WRONG_TRIES_PER_DAY`` wrong codes for one
-  address in a day it is sent no new code (a code already sent still signs in). The trade
-  is deliberate: whoever spends those tries keeps the address's owner from a new code for
-  the day, but must guess to do it, and sending alone locks no one out.
+  send is an email, to an address anyone may type. Every code goes to the address's own
+  inbox, so a start past the address's minute or hour sends nothing and points at the code
+  already there (``code_send_allowed`` answers ``recent`` or ``busy``; the route asks
+  whether a code is still live). Past the hour with no live code, a code is sent: whoever
+  starts for an address cannot keep its owner from one, and the hour still bounds the mail
+  to one live code at a time. A start refused, or one that sent nothing, gives back what it
+  counted. ``NO_ACCOUNT_EMAILS_PER_HOUR`` caps the "no account uses this address" emails
+  over all addresses (``email_code.py`` makes a start past it look like a send). Guessing
+  is bounded by the wrong tries, not the sends: past ``CODE_WRONG_TRIES_PER_DAY`` wrong
+  codes for one address in a day it is sent no new code (a code already sent still signs
+  in). The trade is deliberate: whoever spends those tries keeps the address's owner from
+  a new code for the day, but must guess to do it; sending alone locks no one out.
   A code is checked under the address's budget (``require_identity``, "email") and the
   per-IP backstop, and burns after its own wrong tries (``email_code.MAX_TRIES``).
 
@@ -153,17 +156,19 @@ async def require_identity(
         raise SignInLimitedError()
 
 
-CodeSend = Literal["send", "recent", "refused"]
+CodeSend = Literal["send", "recent", "busy", "refused"]
 
 
 async def code_send_allowed(
     redis: Redis, request: Request, settings: Settings, address: str
 ) -> CodeSend:
     """Counts an email-code start for ``address`` (lower case) from this IP: ``refused`` past
-    ``CODE_SENDS_PER_IP_PER_HOUR`` an hour for the IP, ``CODE_SENDS_PER_HOUR`` an hour for
-    the address or its ``CODE_WRONG_TRIES_PER_DAY``; ``recent`` for a second start within
-    the address's minute (the code sent then stands); else ``send``. The IP is counted
-    first, so an IP past its own budget spends no address's."""
+    ``CODE_SENDS_PER_IP_PER_HOUR`` an hour for the IP or the address's
+    ``CODE_WRONG_TRIES_PER_DAY``; ``recent`` for a second start within the address's minute
+    (the code sent then stands); ``busy`` past its ``CODE_SENDS_PER_HOUR`` (a live code
+    stands, else one is sent); else ``send``. The IP is counted first, so an IP past its own
+    budget spends no address's, and a refused start gives its minute back, so a retry is
+    refused again rather than told a code was sent."""
     ip_bucket = _ip_bucket(client_ip(request, settings))
     if not await allow_request_unless_down(
         redis,
@@ -177,13 +182,16 @@ async def code_send_allowed(
         redis, minute[0], limit=minute[1], window_seconds=minute[2]
     ):
         return "recent"
-    if not await allow_request_unless_down(redis, hour[0], limit=hour[1], window_seconds=hour[2]):
-        return "refused"
     try:
         wrong = int(await redis.get(_wrong_key(settings, address)) or 0)
     except Exception as exc:
         raise RedisUnavailableError() from exc
-    return "refused" if wrong >= CODE_WRONG_TRIES_PER_DAY else "send"
+    if wrong >= CODE_WRONG_TRIES_PER_DAY:
+        await code_send_refund(redis, settings, address, minute_only=True)
+        return "refused"
+    if not await allow_request_unless_down(redis, hour[0], limit=hour[1], window_seconds=hour[2]):
+        return "busy"
+    return "send"
 
 
 async def note_wrong_code(redis: Redis, settings: Settings, address: str) -> None:
@@ -205,12 +213,16 @@ async def no_account_email_allowed(redis: Redis) -> bool:
     )
 
 
-async def code_send_refund(redis: Redis, settings: Settings, address: str) -> None:
+async def code_send_refund(
+    redis: Redis, settings: Settings, address: str, *, minute_only: bool = False
+) -> None:
     """Gives back the address's count for a start that sent nothing (the provider did not
-    take it, or the start failed before), so the next start can send at once. Best effort:
+    take it, or the start failed before), so the next start can send at once; with
+    ``minute_only``, only its minute (a refused start, whose hour stays spent). Best effort:
     a counter left counted expires with its window."""
+    budgets = _address_budgets(settings, address)
     try:
-        for counter, _, window in _address_budgets(settings, address):
+        for counter, _, window in budgets[:1] if minute_only else budgets:
             await incr_with_ttl(redis, counter, -1, window)
     except Exception:
         logger.warning("Email-code send count not given back", exc_info=True)

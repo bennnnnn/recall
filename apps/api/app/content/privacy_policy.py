@@ -40,7 +40,7 @@ This policy explains what Raylem collects, who receives it, how long it is kept,
 - To write chat titles, save memory, suggest follow-up questions and keep your reminders.
 - To improve response quality via thumbs-up/thumbs-down feedback.
 - To enforce daily usage limits and prevent abuse.
-- To send your reminders and, now and then, a notification that an answer is ready or a suggestion to pick up a chat or a lesson (push notifications; each kind can be turned off in Settings), a welcome email and purchase receipts.
+- To send your reminders and, now and then, a notification that an answer is ready or a suggestion to pick up a chat or a lesson (push notifications; each kind can be turned off in Settings), a welcome email, purchase receipts and the sign-in codes you ask for by email. When someone asks for a code for an address no Raylem account uses, that address gets one email saying so, and nothing else is kept about it.
 - To understand product reliability, feature adoption, and subscription conversion, and to fix crashes and errors.
 
 We do not sell your personal data and do not use it for advertising.

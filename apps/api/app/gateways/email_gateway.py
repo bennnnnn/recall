@@ -22,9 +22,13 @@ from typing import Any
 import httpx
 
 from app.core.config import Settings
+from app.core.log_text import log_safe
 from app.gateways.http_client import get_pooled_client
 
 logger = logging.getLogger(__name__)
+
+# Resend's send endpoint: a constant, never a setting (no request reaches a URL it chose).
+RESEND_API_URL = "https://api.resend.com/emails"
 
 # Without a provider key, only these environments log the message as if sent.
 _MOCK_ENVIRONMENTS = frozenset({"development", "test"})
@@ -58,10 +62,11 @@ def warn_if_unavailable(settings: Settings) -> None:
 
 
 def _recipient_log_label(to: str) -> str:
-    """Domain-only label for logs — never the full mailbox address."""
+    """Domain-only label for logs — never the full mailbox address. The domain is the
+    sender's to choose (a sign-in address is typed by whoever asks), so it is one line."""
     at = to.rfind("@")
     if at >= 0 and at + 1 < len(to):
-        return f"*@{to[at + 1 :]}"
+        return log_safe(f"*@{to[at + 1 :]}")
     return "(invalid-recipient)"
 
 
@@ -142,7 +147,7 @@ async def deliver_email(
         headers["Idempotency-Key"] = idempotency_key[:_IDEMPOTENCY_KEY_MAX_CHARS]
     try:
         response = await get_pooled_client(RESEND_TIMEOUT_SECONDS).post(
-            settings.resend_api_url, json=payload, headers=headers
+            RESEND_API_URL, json=payload, headers=headers
         )
     except Exception:
         logger.exception("Transactional email send failed to=%s", to_label)
@@ -187,7 +192,7 @@ def _result(response: httpx.Response, to_label: str) -> EmailResult:
 
 # Resend answers a key, sender or domain problem with these for any message: 401 and 403
 # (missing, invalid or restricted key; a domain not verified), 404 and 405 (a wrong
-# ``resend_api_url``). A 400 or 422 is about the request, and a refused sender says so
+# ``RESEND_API_URL``). A 400 or 422 is about the request, and a refused sender says so
 # in its error ``name`` or names the ``from`` field.
 _ACCOUNT_STATUSES = frozenset({401, 403, 404, 405})
 _SENDER_ERROR_NAMES = frozenset(

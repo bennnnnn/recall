@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/contexts/AuthContext";
 import { startEmailSignIn } from "@/features/auth/api";
 import { AgreeLine } from "@/features/auth/components/AgreeLine";
+import { CODE_LENGTH, type CodeSelection, enteredCode } from "@/features/auth/model/codeEntry";
 import { SIGN_IN_GENERIC_KEY, SignInRefusedError } from "@/features/auth/model/signInRefusal";
 import { Space } from "@/lib/theme/space";
 import { type Theme, useTheme } from "@/lib/theme/colors";
@@ -23,7 +24,6 @@ type Props = {
  * (`EmailCodeStartRequest`), so a typo is named here, not refused as a failed sign-in. */
 const EMAIL_SHAPE = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
 /** The emailed code's length (`modules/account/email_code.py`): the sixth digit signs in. */
-const CODE_LENGTH = 6;
 // A code these answers end is no use typed again: the field clears for the next one.
 const CODE_SPENT = new Set(["login.error_code_wrong", "login.error_code_expired"]);
 
@@ -193,6 +193,8 @@ export function EmailSignInSheet({ visible, onClose }: Props) {
 function StepField({ flow }: { flow: ReturnType<typeof useEmailSignIn> }) {
   const { t } = useTranslation();
   const { step, email, secret, note, error, busy, submit } = flow;
+  // The code field's cursor before a change: a code pasted beside typed digits is the code.
+  const selection = useRef<CodeSelection>({ start: 0, end: 0 });
   return step === "email" ? (
     <TextField
       label={t("login.email_label")}
@@ -221,8 +223,9 @@ function StepField({ flow }: { flow: ReturnType<typeof useEmailSignIn> }) {
       label={t("login.code_label")}
       helper={note ?? undefined}
       value={secret}
+      onSelectionChange={(event) => { selection.current = event.nativeEvent.selection; }}
       onChangeText={(text) => {
-        const digits = text.replace(/\D/g, "").slice(0, CODE_LENGTH);
+        const digits = enteredCode(secret, text, selection.current);
         flow.setSecret(digits);
         flow.setError(null);
         if (digits.length === CODE_LENGTH) void flow.signIn(digits);

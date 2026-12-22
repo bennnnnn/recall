@@ -288,7 +288,7 @@ async def test_gateway_real_path_posts_to_resend(monkeypatch):
     )
     ok = await _sent(settings, to="a@b.com", subject="Hi", html="<p>Hi</p>", text="Hi")
     assert ok is True
-    assert captured["url"] == settings.resend_api_url
+    assert captured["url"] == email_gateway.RESEND_API_URL
     assert captured["headers"]["Authorization"] == "Bearer rk_test"
     assert captured["json"]["to"] == "a@b.com"
     assert captured["json"]["from"] == "Recall <noreply@recall.app>"

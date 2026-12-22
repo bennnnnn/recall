@@ -1,0 +1,38 @@
+/** The emailed sign-in code's length. */
+export const CODE_LENGTH = 6;
+
+/** Where the cursor was, or what was selected, in the code field before a change. */
+export type CodeSelection = { start: number; end: number };
+
+/**
+ * The code the field holds after a change: its digits, at most `CODE_LENGTH`. A full code
+ * pasted into a field with digits already in it is the code: "0" then "042817" pasted made
+ * "0042817", cut to "004281" and sent, spending a try on the wrong code (review of #3199). The
+ * pasted run is what the change put at the cursor. `before` is the field's own digits, so
+ * `selection` indexes it; the platforms differ on whether the selection event comes before the
+ * text change or after it, so `selection` may be the cursor before the paste or after it.
+ */
+export function enteredCode(before: string, text: string, selection: CodeSelection): string {
+  const digits = text.replace(/\D/g, "");
+  if (digits.length <= CODE_LENGTH) return digits;
+  const pasted = [pastedAt(before, text, selection), pastedBefore(before, text, selection)]
+    .map((run) => run?.replace(/\D/g, "") ?? "")
+    .find((run) => run.length >= CODE_LENGTH);
+  return (pasted ?? digits).slice(0, CODE_LENGTH);
+}
+
+/** The run put in at `selection` as it was before the change (what it replaced gone). */
+function pastedAt(before: string, text: string, selection: CodeSelection): string | null {
+  const start = Math.min(selection.start, selection.end);
+  const keptAfter = before.length - Math.max(selection.start, selection.end);
+  if (start < 0 || keptAfter < 0 || start + keptAfter > text.length) return null;
+  return text.slice(start, text.length - keptAfter);
+}
+
+/** The run that ends at the cursor after the change (nothing was selected). */
+function pastedBefore(before: string, text: string, selection: CodeSelection): string | null {
+  const length = text.length - before.length;
+  const end = selection.end;
+  if (length <= 0 || end - length < 0 || end > text.length) return null;
+  return text.slice(end - length, end);
+}

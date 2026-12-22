@@ -874,7 +874,7 @@ every row, and the manifest says `NSPrivacyTracking: false`.
 
 | App Store Connect data type | Linked | Tracking | Purposes | What the app collects |
 |---|---|---|---|---|
-| Contact Info → Email Address | Yes | No | App Functionality | Google or Apple sign-in; welcome and receipt emails |
+| Contact Info → Email Address | Yes | No | App Functionality | Google or Apple sign-in; email sign-in codes; welcome and receipt emails |
 | Contact Info → Name | Yes | No | App Functionality, Product Personalization | Sign-in and profile name; the greeting and the model's answers use it |
 | Location → Precise Location | Yes | No | App Functionality | A nearby or "where am I" message carries the phone's coordinates; when the phone finds no place name, the label sent is the coordinates to four decimals, which reaches the model and the web search |
 | Location → Coarse Location | Yes | No | App Functionality | The city, region and country saved while Use my location is on |
@@ -928,7 +928,7 @@ whenever either changes.
 | Location → Approximate location | Yes | Optional (Use my location) | App functionality | City, region and country saved while Use my location is on |
 | Location → Precise location | Yes | Optional | App functionality | A nearby or "where am I" message carries the phone's coordinates (not saved to the account) |
 | Personal info → Name | Yes | Required | App functionality, Personalization, Account management | Google or Apple sign-in name; profile name |
-| Personal info → Email address | Yes | Required | App functionality, Account management, Developer communications | Sign-in; welcome and receipt emails |
+| Personal info → Email address | Yes | Required | App functionality, Account management, Developer communications | Sign-in, including email sign-in codes; welcome and receipt emails |
 | Personal info → User IDs | Yes | Required | App functionality, Analytics, Account management | Account id (also RevenueCat's app user id); product events and server error reports carry it |
 | Personal info → Other info | Yes | Optional | App functionality, Personalization | Optional profile fields (age, country, job), custom instructions |
 | Financial info → Purchase history | Yes | Optional | App functionality, Analytics | Plan and subscription status (RevenueCat); purchase outcome events. Payment itself is Google's |
