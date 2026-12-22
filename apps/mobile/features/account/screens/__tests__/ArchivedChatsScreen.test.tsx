@@ -4,6 +4,7 @@ import { Alert } from "react-native";
 import ArchivedChatsScreen from "@/features/account/screens/ArchivedChatsScreen";
 import { forgetDeletedChat } from "@/features/chat/model/chatListCache";
 import { ApiRequestError } from "@/lib/api/errorBody";
+import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 
 const mockListChats = jest.fn();
 const mockDeleteChat = jest.fn();
@@ -214,6 +215,42 @@ it("reads archived chats past the first page when the list end is reached", asyn
   });
   expect(mockMoreArchived).toHaveBeenCalledWith("token");
   expect(ui.getByText("Chat a2")).toBeTruthy();
+});
+
+// A next page joins the rows and outdates nothing: a read on its way still lands, and is not
+// made again (review of #3197).
+it("lets a read on its way land when a next page joins the rows", async () => {
+  jest.useFakeTimers();
+  const row = (id: string) => ({
+    id,
+    title: `Chat ${id}`,
+    model: "free-chat",
+    pinned: false,
+    archived: true,
+    created_at: "2026-01-01",
+    updated_at: "2026-01-01",
+  });
+  const reread = deferred<{ archived: ReturnType<typeof row>[] }>();
+  mockListChats
+    .mockResolvedValueOnce({ archived: [row("a1")], archived_next_cursor: "after-a1" })
+    .mockReturnValueOnce(reread.promise);
+  mockMoreArchived.mockResolvedValueOnce({ archived: [row("a1"), row("a2")] });
+  const ui = await render(<ArchivedChatsScreen />);
+  reportDisconnected();
+  await act(async () => {
+    reportReconnected();
+    await jest.advanceTimersByTimeAsync(10_000);
+  });
+  expect(mockListChats).toHaveBeenCalledTimes(2);
+  await act(async () => {
+    mockEndReached?.();
+  });
+  await act(async () => {
+    reread.resolve({ archived: [row("a3"), row("a1")] });
+  });
+  expect(ui.getByText("Chat a3")).toBeTruthy();
+  expect(mockListChats).toHaveBeenCalledTimes(2);
+  jest.useRealTimers();
 });
 
 it("shows each archived chat as one row with its date, Unarchive and Delete its own buttons", async () => {

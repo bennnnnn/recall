@@ -472,6 +472,9 @@ export type FailureArea =
   /** A refusal's body could not be read for its code (an account deleted, a consent asked); it
    * is taken as an ordinary refusal. */
   | "refusal_body_unreadable"
+  /** The read asking why a transfer's refresh was refused got no answer; the session ends with no
+   * reason. */
+  | "refusal_ask_failed"
   /** The native splash refused `hide` at launch; the reveal plays anyway. */
   | "launch_splash_hide"
   /** Android's splash refused `setOptions`; the launch waits out the native fade instead. */

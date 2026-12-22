@@ -341,6 +341,48 @@ it("asks why through a read when a transfer is refused and its refresh too", asy
   expect(server.signedOut).toBe(1);
 });
 
+// The refresh succeeded and the server refused the new token too: nothing is left to ask, and
+// a read asking would only refresh once more (review of #3197).
+it("ends the session at once when a transfer is refused after a refresh that succeeded", async () => {
+  const server = serve(() => 20);
+  const good = jwt(Date.now() / 1000 + 600, 0);
+  const status = authorizeNativeTransfer(good, jest.fn(async () => 401));
+  await jest.advanceTimersByTimeAsync(1_000);
+  await expect(status).resolves.toBe(401);
+  const sent = (globalThis.fetch as jest.Mock).mock.calls.map(([url]) => String(url).replace("http://test.local", ""));
+  expect(sent).toEqual(["/auth/refresh"]);
+  expect(server.signedOut).toBe(1);
+});
+
+// A token still good by the clock: the read asking for the transfer is an ordinary one, and its
+// failure ends the session as the transfer's own 401 did (review of #3197).
+it.each([
+  ["a 5xx", 503, 1_000],
+  ["its deadline", undefined, 40_000],
+])("ends the session when the read asking for a refused transfer gets %s", async (_name, status, after) => {
+  const server = serve(() => (status ? 20 : 10 * 60_000));
+  server.revoked = true;
+  server.status = status;
+  const good = jwt(Date.now() / 1000 + 600, 0);
+  const transfer = authorizeNativeTransfer(good, jest.fn(async () => 401));
+  await jest.advanceTimersByTimeAsync(after);
+  await expect(transfer).resolves.toBe(401);
+  expect(server.signedOut).toBe(1);
+  expect(server.reasons).toStrictEqual([undefined]);
+});
+
+// An expired token's asking read settles its own no-answer: the session ends once, not twice.
+it("ends the session once when the read asking for an expired transfer gets a 5xx", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  server.status = 503;
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  const transfer = authorizeNativeTransfer(expired, jest.fn(async () => 401));
+  await jest.advanceTimersByTimeAsync(1_000);
+  await expect(transfer).resolves.toBe(401);
+  expect(server.signedOut).toBe(1);
+});
+
 it("sends no native transfer waiting on a refused refresh once its token has expired", async () => {
   const server = serve(() => 20);
   server.revoked = true;

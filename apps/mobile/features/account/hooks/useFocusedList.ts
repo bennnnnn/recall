@@ -10,9 +10,10 @@ import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
  * has focus, unless a read landed since the connection was lost (lib/network/useReconnectRefresh.ts).
  * A failed read sets `loadError` (and `loadFailure`, the error itself, for a page that words a
  * refusal) and keeps the rows it had: it must never look like an empty list. `read` must keep its identity. `readAt` says when a list `read` takes from a cache last
- * came from the server; without it, each read is one. Only the newest read lands, and a change
- * the page makes (`setItems`, after the server agreed) outdates every read still on its way: a
- * slow earlier read used to put a signed-out device back in the list. A read it outdated is
+ * came from the server; without it, each read is one. A read lands unless rows newer than it
+ * already did, or a change the page made since it started (`setItems`, after the server agreed):
+ * a slow earlier read used to put a signed-out device back in the list. A newer read only on its
+ * way outdates nothing: it may fail (review of #3197). A read it outdated is
  * made again, from after the change, in the background: no loading state, and no failure shown
  * for it (the change the page shows already worked). `addItems` adds rows (a next page) and
  * outdates nothing.
@@ -26,16 +27,19 @@ export function useFocusedList<T>(
   const [loading, setLoading] = useState(true);
   const [loadFailure, setLoadFailure] = useState<unknown>(null);
   const landedAt = useRef<number | undefined>(undefined);
+  /** The last read's number. */
   const latest = useRef(0);
+  /** Reads numbered up to this land nothing: newer rows landed, or the page changed its list. */
+  const outdatedUpTo = useRef(0);
+  /** Reads on their way. */
+  const reading = useRef(0);
   const shownRows = useLatestRef(items);
   const shown = useLatestRef(items.length > 0);
-  /** The read on its way, if any. */
-  const reading = useRef<number | null>(null);
 
   const readList = useCallback(async (background: boolean) => {
     if (!token) return;
     const own = ++latest.current;
-    reading.current = own;
+    reading.current += 1;
     if (!background) {
       setLoading(true);
       // Over rows shown, a failure line stays until a read lands: cleared at the start, it went for
@@ -45,22 +49,23 @@ export function useFocusedList<T>(
     }
     try {
       const rows = await read(token);
-      if (own !== latest.current) return;
+      if (own <= outdatedUpTo.current) return;
+      outdatedUpTo.current = own;
       setLoadFailure(null);
       setItems(rows);
       landedAt.current = Date.now();
     } catch (error) {
+      // Only the last read's failure shows: a change outdating it reads again, after it.
       if (own === latest.current && !background) setLoadFailure(error ?? new Error("list read failed"));
     } finally {
+      reading.current -= 1;
       if (own === latest.current) setLoading(false);
-      if (reading.current === own) reading.current = null;
     }
   }, [token, read, shown]);
   const load = useCallback(() => readList(false), [readList]);
   const change = useCallback((next: SetStateAction<T[]>) => {
-    const outdated = reading.current !== null;
-    latest.current += 1;
-    reading.current = null;
+    const outdated = reading.current > 0;
+    outdatedUpTo.current = latest.current;
     setLoading(false);
     setItems(next);
     // The page emptied its list (the last row deleted): it is the empty list now, not the failure

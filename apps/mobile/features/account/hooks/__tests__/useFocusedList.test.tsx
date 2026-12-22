@@ -162,13 +162,33 @@ it("keeps an older read that fails after a newer one landed from showing a failu
   expect(result.current.items).toEqual(["phone"]);
 });
 
-it("keeps loading, rows unchanged, when an older read answers before the newer one", async () => {
+// A newer read only on its way outdates nothing: the older one's rows show while it reads, and
+// its own rows replace them (review of #3197).
+it("shows an older read's rows while the newer one is on its way, then the newer one's", async () => {
   const { hold, answer } = heldRead<string>();
   const { result } = await renderHook(() => useFocusedList("token", hold));
   await act(async () => { void result.current.load(); });
-  await act(async () => { answer(0, ["stale"]); });
+  await act(async () => { answer(0, ["phone"]); });
   expect(result.current.loading).toBe(true);
-  expect(result.current.items).toEqual([]);
+  expect(result.current.items).toEqual(["phone"]);
+  await act(async () => { answer(1, ["phone", "tablet"]); });
+  expect(result.current.items).toEqual(["phone", "tablet"]);
+  expect(result.current.loading).toBe(false);
+});
+
+it("keeps the rows an older read brought when the newer read fails", async () => {
+  const fail: ((error: Error) => void)[] = [];
+  const answers: ((rows: string[]) => void)[] = [];
+  const read = jest.fn()
+    .mockImplementationOnce(() => new Promise<string[]>((resolve) => { answers.push(resolve); }))
+    .mockImplementation(() => new Promise<string[]>((_, reject) => { fail.push(reject); }));
+  const { result } = await renderHook(() => useFocusedList("token", read));
+  await act(async () => { void result.current.load(); });
+  await act(async () => { answers[0](["phone"]); });
+  await act(async () => { fail[0](new Error("offline")); });
+  expect(result.current.items).toEqual(["phone"]);
+  expect(result.current.loadError).toBe(true);
+  expect(result.current.loading).toBe(false);
 });
 
 it("lets an empty list's failure give way to its retry at once", async () => {

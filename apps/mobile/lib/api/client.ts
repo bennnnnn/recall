@@ -84,8 +84,7 @@ function requireNotAborted(signal?: AbortSignal | null): void {
  * age and make an expired token look good.
  */
 function noteServerDate(init: RequestInit, response: Response): void {
-  const method = (init.method ?? "GET").toUpperCase();
-  if ((method === "GET" || method === "HEAD") && response.status !== 401) return;
+  if (isRead(init) && response.status !== 401) return;
   noteServerDateHeader(responseHeader(response, "date"));
 }
 
@@ -604,14 +603,24 @@ function isRead(init?: RequestInit): boolean {
 
 /**
  * A transfer's refresh was refused and no read is asking the server why: a read of the account
- * asks in its place (its 401 carries the reason, e.g. `account_deleted`, and ends the session;
- * a read already asking holds it). With no answer at all, the session ends with no reason, as a
- * transfer's own 401 ended it.
+ * asks in its place (its 401 carries the reason, e.g. `account_deleted`, and ends the session).
+ * With no answer (a 5xx, an error, its deadline), the session ends with no reason, as a
+ * transfer's own 401 ended it. An expired token's read is the asker (`afterRefusal`), whose own
+ * end settles that (`unanswered`); a token still good by the clock is an ordinary read, which
+ * no caller can let go of, so its no-answer is settled here (review of #3197).
  */
 function askWhyRefused(token: string, generation: number): void {
-  void requestRaw("/auth/me", token).catch((error: unknown) => {
-    if (!isAbortError(error)) notifyUnauthorized(generation);
-  });
+  const asker = accessTokenNeedsRefresh(token, undefined, 0);
+  void requestRaw("/auth/me", token).then(
+    (response) => {
+      if (!asker && response.status >= 500) notifyUnauthorized(generation);
+    },
+    (error: unknown) => {
+      if (asker) return;
+      reportFailure("refusal_ask_failed", error);
+      notifyUnauthorized(generation);
+    },
+  );
 }
 
 /**
@@ -654,9 +663,11 @@ export async function authorizeNativeTransfer(
       requireSession(generation);
       if (refreshed) return authorizeNativeTransfer(refreshed, send, false);
     }
-    // Its 401 may say why (an account deleted on another phone), and a transfer cannot read it:
-    // a read asks in its place (review of #3197).
-    if (askingWhy !== generation) askWhyRefused(effectiveToken, generation);
+    // After a refused refresh its 401 may say why (an account deleted on another phone), and a
+    // transfer cannot read it: a read asks in its place (review of #3197). After a refresh that
+    // succeeded, the server refused the new token too: the session ends, nothing more to ask.
+    if (refreshRejected !== generation) notifyUnauthorized(generation);
+    else if (askingWhy !== generation) askWhyRefused(effectiveToken, generation);
   }
   return status;
 }
