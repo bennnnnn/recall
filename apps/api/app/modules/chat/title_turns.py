@@ -12,6 +12,7 @@ from itertools import pairwise
 from uuid import UUID
 
 from app.core.db import SessionLocal
+from app.core.log_text import log_safe
 from app.models.orm import Message
 from app.modules.chat.titles import names_nothing
 from app.modules.conversation import history as conversation_history
@@ -66,6 +67,6 @@ async def first_title_due_in_chat(chat_id: UUID, user_id: UUID, *, turn: Collect
                 session, chat_id, limit=_TITLE_HISTORY_ROWS
             )
     except Exception:
-        _logger.warning("Title rule read failed chat_id=%s", chat_id, exc_info=True)
+        _logger.warning("Title rule read failed chat_id=%s", log_safe(chat_id), exc_info=True)
         return False
     return first_title_due(title, [row for row in rows if row.id not in turn])

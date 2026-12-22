@@ -4,7 +4,7 @@ import json
 import time
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -19,8 +19,9 @@ from app.modules.chat import title_quality, title_turns, titles
 _FACTORIALS = (
     Path(__file__).resolve().parents[6] / "docs" / "fixtures" / "title_factorial_cases.json"
 )
-_PHOTO = image_marker(uuid4())
-_PDF = f"[File: /attachments/{uuid4()}/file]\n[File (application/pdf)]\nChemistry Unit 4"
+# Fixed ids: a test id built from a random one differs between pytest-xdist workers.
+_PHOTO = image_marker(UUID(int=1))
+_PDF = f"[File: /attachments/{UUID(int=2)}/file]\n[File (application/pdf)]\nChemistry Unit 4"
 
 
 @pytest.mark.parametrize("opener", ["Hi!", "Thanks!", "How are you?", "ok"])
