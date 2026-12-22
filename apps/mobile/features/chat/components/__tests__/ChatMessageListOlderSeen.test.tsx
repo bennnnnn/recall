@@ -40,12 +40,12 @@ const where = { row: 100 };
 
 const message: Message = { id: "m1", role: "assistant", content: "hi", model: null, created_at: "t" };
 
-function thread(onOlderSeen: (seen: boolean) => void, hasMoreOlder = true, onNewestSeen?: (id: string | null) => void) {
+function thread(onOlderSeen: (seen: boolean) => void, hasMoreOlder = true, onRowsSeen?: (rows: { oldest: string; newest: string } | null) => void) {
   return (
     <ChatMessageList
       listRef={{ current: null }}
       messages={[message]}
-      onNewestSeen={onNewestSeen}
+      onRowsSeen={onRowsSeen}
       headerInset={50}
       listBottomPad={120}
       hasMoreOlder={hasMoreOlder}
@@ -98,16 +98,16 @@ it("says it is not seen once it goes", async () => {
   expect(seen).toHaveBeenLastCalledWith(false);
 });
 
-// Review of #3166: the list tells the thread the newest row on screen, whatever order the list
-// reports them in, so no window the paging keeps drops what the reader is reading.
-it("tells the thread the newest row on screen, and none when no row is", async () => {
-  const newest = jest.fn();
-  await render(thread(jest.fn(), true, newest));
+// Review of #3166: the list tells the thread the oldest and newest rows on screen, whatever order
+// the list reports them in, so no window the paging keeps drops a row the reader is reading.
+it("tells the thread the rows on screen, and none when no row is", async () => {
+  const seen = jest.fn();
+  await render(thread(jest.fn(), true, seen));
   const row = (id: string, index: number) => ({ item: { ...message, id }, index });
   await act(async () => {
-    mockList.props?.onViewableItemsChanged?.({ viewableItems: [row("m7", 7), row("m9", 9), row("m8", 8)] });
+    mockList.props?.onViewableItemsChanged?.({ viewableItems: [row("m8", 8), row("m9", 9), row("m7", 7)] });
   });
-  expect(newest).toHaveBeenLastCalledWith("m9");
+  expect(seen).toHaveBeenLastCalledWith({ oldest: "m7", newest: "m9" });
   await act(async () => { mockList.props?.onViewableItemsChanged?.({ viewableItems: [] }); });
-  expect(newest).toHaveBeenLastCalledWith(null);
+  expect(seen).toHaveBeenLastCalledWith(null);
 });

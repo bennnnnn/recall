@@ -113,7 +113,7 @@ const mockRouteLoader = {
   newerPage: null as { loading: boolean; load: () => Promise<void> } | null,
   jumpToLatest: async () => {},
   preferLatest: jest.fn(),
-  setNewestSeen: jest.fn(),
+  setSeenRows: jest.fn(),
   chatLoading: false,
   hasMoreOlder: false,
   loadingOlder: false,
@@ -504,7 +504,7 @@ describe("ChatScreen sends", () => {
     await act(async () => { chrome.onScrollToLatest(); });
     expect(mockRouteLoader.preferLatest).toHaveBeenCalledTimes(1);
     expect(list.pinnedAt.length).toBeGreaterThan(0);
-    expect((lastBody() as unknown as { list: { onNewestSeen: unknown } }).list.onNewestSeen).toBe(mockRouteLoader.setNewestSeen);
+    expect((lastBody() as unknown as { list: { onRowsSeen: unknown } }).list.onRowsSeen).toBe(mockRouteLoader.setSeenRows);
   });
 });
 

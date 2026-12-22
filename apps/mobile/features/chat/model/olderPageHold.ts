@@ -36,7 +36,7 @@ import { isLiveRowId } from "@/features/chat/model/liveRow";
  * - `rows` (the thread changed: rows settle, the trim is done, a stream grows, other rows come):
  *   held goes idle once only stalled rows are unsettled and no trim is pending, reading if the
  *   top is seen, else stays held; idle stays idle.
- * - `stalled` (the hook's timer: no change to the unsettled rows, content included, for
+ * - `stalled` (the hook's timer: no change to the unsettled rows, by id and text, for
  *   `HELD_PAGE_WAIT_MS`, never while a row is live: `streaming`, or a picture being made):
  *   held, with rows still waited for, takes all the unsettled rows as stalled and goes idle,
  *   reading if the top is seen; otherwise nothing.
@@ -108,7 +108,9 @@ export function readHeldRows(messages: Message[], trimPending: boolean): HeldRow
     overflows: messages.length + MESSAGE_PAGE_SIZE > WINDOW_SIZE,
     trimPending,
     live: unsettled.some((message) => isLiveRowId(message.id)),
-    // Any change to the unsettled rows, a stream's words included, is progress.
+    // Any change to the unsettled rows is progress: one added or gone, or its text changed (a
+    // stopped reply's kept words). A streaming row's words are not in it (they go to the turn's
+    // draft), but the timer never runs while a row is live.
     progress: unsettled.map((message) => `${message.id}:${message.content.length}`).join(" "),
   };
 }

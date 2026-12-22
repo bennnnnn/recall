@@ -176,11 +176,14 @@ async function poll(poller: Poller): Promise<void> {
     }
   }
   poller.startedAt ??= Date.now();
+  // Only the server's own "not indexed" can be the last word: a thrown read never is.
+  let answered = false;
   try {
     // Read with every other status asked for this tick, in one request.
     const row = await readAttachmentStatus(poller.token, poller.id);
     if (session !== generation || pollers.get(poller.id) !== poller) return;
     if (row === null) throw goneFile;
+    answered = true;
     const fileName = row.original_filename?.trim() || null;
     const named = (status: AttachmentIndexStatus) => (fileName ? { ...status, fileName } : status);
     if (row.indexed !== false) publish(poller, named(INDEX_READY), true);
@@ -201,7 +204,9 @@ async function poll(poller: Poller): Promise<void> {
     poller.inFlight = false;
   }
   if (session !== generation || poller.settled) return void watchNetwork();
-  if (Date.now() - poller.startedAt >= INDEX_POLL_MAX_MS) {
+  // Past the deadline, the file failed only once the server said it is still not indexed: a
+  // request that threw (a timeout, a 5xx) after a long time away is asked again (review of #3166).
+  if (answered && Date.now() - poller.startedAt >= INDEX_POLL_MAX_MS) {
     publish(poller, INDEX_FAILED, true);
     return void watchNetwork();
   }

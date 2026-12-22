@@ -372,6 +372,21 @@ describe("an older page at a full window with a row the server doesn't hold yet"
     expect(list).toHaveBeenCalledWith("token", "chat-1", { limit: 40, before: id(682) });
   });
 
+  // Review of #3166: the reader at the top, reading 680 on. The trim the save brings would take
+  // their rows from under them (to 682..1001), and the held page bring them back above. The
+  // oldest rows stay instead, and the page reads above what they read.
+  it("keeps the rows a reader at the top is reading when the reply saves, and reads above them", async () => {
+    const { hook } = await heldAt322();
+    await act(async () => { hook.result.current.paging.setSeenRows({ oldest: id(680), newest: id(690) }); });
+    list.mockResolvedValueOnce({ messages: range(640, 679), has_more: true });
+    await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1001)]); });
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledWith("token", "chat-1", { limit: 40, before: id(680) });
+    expect(hook.result.current.messages).toEqual(range(640, 959));
+    expect(hook.result.current.paging.newerPage).not.toBeNull();
+    expect(hook.result.current.paging.loadingOlder).toBe(false);
+  });
+
   it("waits through a Stop for the reply's late save, then lands and stays", async () => {
     const { hook } = await heldAt322();
     // Stop: the turn is over, the partial reply is kept until the server's `done`.
@@ -523,7 +538,7 @@ describe("an older page at a full window with a row the server doesn't hold yet"
     ["still in the older page", 660, false],
     ["short of the newest message", 970, true],
     ["at the newest message", 999, true],
-  ])("settles to the rows the reader is reading: %s", async (_name, seen, live) => {
+  ])("settles to the rows the reader is reading: %s", async (_name, newest, live) => {
     jest.useFakeTimers();
     try {
       const { hook } = await setup([...range(680, 999), sent, streaming]);
@@ -534,7 +549,7 @@ describe("an older page at a full window with a row the server doesn't hold yet"
       list.mockResolvedValueOnce({ messages: range(640, 679), has_more: true });
       await act(async () => { await jest.advanceTimersByTimeAsync(HELD_PAGE_WAIT_MS); });
       expect(hook.result.current.messages).toHaveLength(362);
-      await act(async () => { hook.result.current.paging.setNewestSeen(id(seen)); });
+      await act(async () => { hook.result.current.paging.setSeenRows({ oldest: id(newest - 10), newest: id(newest) }); });
       await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1001)]); });
       expect(hook.result.current.messages).toHaveLength(320);
       expect(hook.result.current.messages.at(-1)?.id).toBe(live ? id(1001) : id(959));
@@ -548,7 +563,8 @@ describe("an older page at a full window with a row the server doesn't hold yet"
   // newest messages before it landed, by the button or by hand, the reader keeps them.
   it.each([
     ["the scroll-to-latest button", (paging: { preferLatest: () => void }) => paging.preferLatest()],
-    ["scrolling down by hand", (paging: { setNewestSeen: (id: string) => void }) => paging.setNewestSeen(id(995))],
+    ["scrolling down by hand", (paging: { setSeenRows: (rows: { oldest: string; newest: string }) => void }) =>
+      paging.setSeenRows({ oldest: id(985), newest: id(995) })],
   ])("keeps the newest rows of a saved thread after %s while an older page was loading", async (_name, goBack) => {
     const { hook } = await setup(range(680, 999));
     let land: (page: { messages: Message[]; has_more: boolean }) => void = () => {};
@@ -556,8 +572,10 @@ describe("an older page at a full window with a row the server doesn't hold yet"
     let loading!: Promise<void>;
     await act(async () => { loading = hook.result.current.paging.loadOlderMessages(); });
     await act(async () => { goBack(hook.result.current.paging as never); });
+    // The oldest page of the chat: the server says nothing is older, but the page was cut away,
+    // so "Load earlier" stays on for it.
     await act(async () => {
-      land({ messages: range(640, 679), has_more: true });
+      land({ messages: range(640, 679), has_more: false });
       await loading;
     });
     expect(hook.result.current.messages).toEqual(range(680, 999));

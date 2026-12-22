@@ -18,6 +18,7 @@ import { HomeContent } from "@/features/home/components/HomeContent";
 import type { ChatListScroll } from "@/features/chat/hooks/useChatScroll";
 import { useWarmRenderers } from "@/features/chat/hooks/useWarmRenderers";
 import { useComposerDraftActivity } from "@/features/chat/context/ComposerDraftContext";
+import type { SeenRows } from "@/features/chat/model/historyWindow";
 import { useFullScreenOpen } from "@/ui/overlay/fullScreenOpen";
 import { SkeletonChatBubbles } from "@/ui/feedback/SkeletonLoader";
 import { Message } from "@/lib/api";
@@ -54,8 +55,8 @@ type Props = {
    * (`useRichBlockPlace`): a page held for unsaved rows is read by itself only then.
    */
   onOlderSeen?: (seen: boolean) => void;
-  /** The newest row on screen as the reader scrolls: the thread's window never drops it. */
-  onNewestSeen?: (id: string | null) => void;
+  /** The rows on screen as the reader scrolls: the thread's window never drops one. */
+  onRowsSeen?: (rows: SeenRows | null) => void;
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** A momentum's end: its event measures the whole content (`useReaderDrag`). */
   onScrollEnd: (event?: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -87,18 +88,19 @@ const NO_AUTOSCROLL = -1;
 
 type ViewedRow = { item: Message; index: number | null };
 
-/** The newest of the rows on screen (the thread runs oldest first), or null with none. */
-function newestViewed(rows: ViewedRow[]): string | null {
-  let newest: ViewedRow | null = null;
-  for (const row of rows) if (newest === null || (row.index ?? -1) > (newest.index ?? -1)) newest = row;
-  return newest?.item.id ?? null;
+/** The oldest and newest of the rows on screen, in whatever order the list names them; none: null. */
+function seenRange(rows: ViewedRow[]): SeenRows | null {
+  if (rows.length === 0) return null;
+  const at = (row: ViewedRow) => row.index ?? 0;
+  const ordered = [...rows].sort((a, b) => at(a) - at(b));
+  return { oldest: ordered[0].item.id, newest: ordered[ordered.length - 1].item.id };
 }
 
 /** What the rows can see of the list: the picture in progress, and where each rich block is. */
 function useListVisibility(
   covered: boolean,
-  { onScroll, onNewestSeen, scroll, headerInset, listBottomPad, seenBottomPad = listBottomPad }:
-    Pick<Props, "onScroll" | "onNewestSeen" | "scroll" | "headerInset" | "listBottomPad" | "seenBottomPad">,
+  { onScroll, onRowsSeen, scroll, headerInset, listBottomPad, seenBottomPad = listBottomPad }:
+    Pick<Props, "onScroll" | "onRowsSeen" | "scroll" | "headerInset" | "listBottomPad" | "seenBottomPad">,
 ) {
   const [picture] = useState(() => createValueStore(false));
   const [hidden] = useState(() => createValueStore(false));
@@ -112,9 +114,9 @@ function useListVisibility(
   const { moved } = rich;
   const visibility = useCallback(({ viewableItems }: { viewableItems: ViewedRow[] }) => {
     picture.set(viewableItems.some(({ item }) => isLiveRowId(item.id)));
-    onNewestSeen?.(newestViewed(viewableItems));
+    onRowsSeen?.(seenRange(viewableItems));
     moved();
-  }, [picture, moved, onNewestSeen]);
+  }, [picture, moved, onRowsSeen]);
   return { visible: covered ? hidden : picture, visibility, viewport: rich.viewport, list: rich.list, areaRef: rich.areaRef };
 }
 
@@ -126,7 +128,7 @@ function ChatMessageListComponent({
   routeChatId,
   emptyHeight,
   renderItem,
-  onLoadOlder, onOlderSeen, onNewestSeen,
+  onLoadOlder, onOlderSeen, onRowsSeen,
   onScroll,
   onScrollEnd,
   scroll,
@@ -138,7 +140,7 @@ function ChatMessageListComponent({
 }: Props) {
   const { t } = useTranslation();
   useWarmRenderers(messages);
-  const { visible, visibility, viewport, list, areaRef } = useListVisibility(covered || Boolean(scroll?.hidden), { onScroll, onNewestSeen, scroll, headerInset, listBottomPad, seenBottomPad });
+  const { visible, visibility, viewport, list, areaRef } = useListVisibility(covered || Boolean(scroll?.hidden), { onScroll, onRowsSeen, scroll, headerInset, listBottomPad, seenBottomPad });
   const contentContainerStyle = useListContentStyle(s.listContent, headerInset, listBottomPad);
   // Latched per chat: a value kept from earlier renders, adjusted while rendering.
   const [startLatch, setStartLatch] = useState({ chatKey: "", value: false });

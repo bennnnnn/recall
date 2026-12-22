@@ -57,7 +57,7 @@ type Params = {
   chatTitle: string | null;
   titleGenerating: boolean;
   routeLoader: Pick<ReturnType<typeof useChatRouteLoader>, "startNewChat" | "hasMoreOlder" |
-    "loadingOlder" | "newerPage" | "chatLoading" | "loadOlderMessages" | "setOlderSeen" | "setNewestSeen">;
+    "loadingOlder" | "newerPage" | "chatLoading" | "loadOlderMessages" | "setOlderSeen" | "setSeenRows">;
   messageList: Pick<ReturnType<typeof useChatMessageList>, "renderItem"> & { headerTitleLabel: string | null };
   chatActions: Pick<
     ReturnType<typeof useChatActions>, "setMenuVisible" | "actionBanner" | "dismissActionBanner" | "showActionBanner"
@@ -126,15 +126,15 @@ function useHeader(p: Params): ReactElement {
 function useListProps(p: Params, header: ReactElement): ChatScreenListProps {
   const { messages, routeChatId } = p;
   const { listRef, handleScroll, handleScrollEnd, listScroll } = p.scroll;
-  const { hasMoreOlder, loadingOlder, newerPage, chatLoading, loadOlderMessages, setOlderSeen, setNewestSeen } = p.routeLoader;
+  const { hasMoreOlder, loadingOlder, newerPage, chatLoading, loadOlderMessages, setOlderSeen, setSeenRows } = p.routeLoader;
   const { renderItem } = p.messageList;
   return useMemo(
     () => ({
       listRef, messages, hasMoreOlder, loadingOlder, newerPage, chatLoading, routeChatId, renderItem,
-      onLoadOlder: loadOlderMessages, onOlderSeen: setOlderSeen, onNewestSeen: setNewestSeen, onScroll: handleScroll, onScrollEnd: handleScrollEnd, scroll: listScroll, header,
+      onLoadOlder: loadOlderMessages, onOlderSeen: setOlderSeen, onRowsSeen: setSeenRows, onScroll: handleScroll, onScrollEnd: handleScrollEnd, scroll: listScroll, header,
     }),
     [listRef, messages, hasMoreOlder, loadingOlder, newerPage, chatLoading, routeChatId, renderItem, loadOlderMessages,
-      setOlderSeen, setNewestSeen, handleScroll, handleScrollEnd, listScroll, header],
+      setOlderSeen, setSeenRows, handleScroll, handleScrollEnd, listScroll, header],
   );
 }
 

@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
 
 import type { Message } from "@/lib/api";
-import { boundedWindow, WINDOW_SIZE } from "@/features/chat/model/historyWindow";
+import { boundedWindow, holdsSeen, WINDOW_SIZE, type SeenRows } from "@/features/chat/model/historyWindow";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 
 /**
@@ -26,11 +26,10 @@ export function useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThrea
     olderHeadRef.current = null;
     latestPicks.current += 1;
   }, []);
-  // The newest row on screen, as the list last said: no window drops what the reader is reading.
-  const newestSeen = useRef<string | null>(null);
-  const setNewestSeen = useCallback((id: string | null) => { newestSeen.current = id; }, []);
-  const readerIn = useCallback((rows: Message[]) =>
-    newestSeen.current === null || rows.some((row) => row.id === newestSeen.current), []);
+  // The rows on screen, as the list last said: no window drops a row the reader is reading.
+  const seen = useRef<SeenRows | null>(null);
+  const setSeenRows = useCallback((rows: SeenRows | null) => { seen.current = rows; }, []);
+  const readerIn = useCallback((rows: Message[]) => holdsSeen(rows, seen.current), []);
   /**
    * The window a page joined to the thread keeps, and the end it cut. An older page keeps the
    * oldest rows, unless a return to latest came while it was on its way or the reader is looking
@@ -49,16 +48,17 @@ export function useBoundLiveEnd({ chatLoading, hasMoreNewer, messages, editThrea
   useLayoutEffect(() => {
     const window = liveEndTrim(chatLoading, hasMoreNewer, messages);
     if (window === null) return;
-    // A page loaded after the hold timed out could not evict the unsaved tail. Finish that
-    // prepend when it becomes safe, keeping the page just requested, unless the reader is
-    // looking at rows past it, gone back down by any path (a retry, by hand; review of #3166).
-    const head = olderHeadRef.current === messages[0].id ? boundedWindow(messages, true) : null;
-    const older = head !== null && readerIn(head);
+    // The oldest rows are kept where the reader reads them: a page loaded after the hold timed
+    // out (it could not evict the unsaved tail) and the reader still in it, or a reader at the
+    // top whom the newest rows would leave (a held page then reads above them). Otherwise, the
+    // newest; whichever way the reader went, by any path (review of #3166).
+    const head = boundedWindow(messages, true);
+    const older = readerIn(head) && (olderHeadRef.current === messages[0].id || !readerIn(window));
     olderHeadRef.current = null;
     const kept = older ? head : window;
     editThread((prev) => prev === messages ? kept : prev, older ? "older_page" : "newer_page");
     if (older) setHasMoreNewer(true);
     else setHasMoreOlder(true);
   }, [chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder, setHasMoreNewer, olderHeadRef, readerIn]);
-  return { olderHeadRef, latestPicks, preferLatest, setNewestSeen, pageWindow };
+  return { olderHeadRef, latestPicks, preferLatest, setSeenRows, pageWindow };
 }

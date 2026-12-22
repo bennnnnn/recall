@@ -74,8 +74,10 @@ describe("readHeldRows", () => {
     expect(readHeldRows([...thread(10), { ...saved(11), id: rowId }], false).live).toBe(true);
   });
 
-  it("counts a stream's words as progress", () => {
-    const at = (content: string) => readHeldRows([...thread(10), { ...saved(11), id: "streaming", content }], false).progress;
+  // A streaming row keeps empty text (its words go to the turn's draft); the rows whose text can
+  // change while unsettled are a stopped reply's, waiting for its save (review of #3166).
+  it("counts a change to an unsettled row's text as progress", () => {
+    const at = (content: string) => readHeldRows([...thread(10), { ...saved(11), id: "streamed-1", content }], false).progress;
     expect(at("Hel")).not.toBe(at("Hello"));
   });
 });

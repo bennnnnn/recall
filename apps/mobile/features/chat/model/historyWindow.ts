@@ -39,6 +39,15 @@ export function boundedWindow(rows: Message[], older: boolean): Message[] {
   return rows.slice(isServerId(rows[start].id) ? start : start + 1);
 }
 
+/** The oldest and newest rows on screen, by id, as the list last reported them. */
+export type SeenRows = { oldest: string; newest: string };
+
+/** Whether `rows` hold everything on screen; true when the list has said nothing yet. */
+export function holdsSeen(rows: Message[], seen: SeenRows | null): boolean {
+  if (seen === null) return true;
+  return rows.some((row) => row.id === seen.oldest) && rows.some((row) => row.id === seen.newest);
+}
+
 /** A page joined to the rows on screen, each row once, and how many it added. */
 export function joinPage(rows: Message[], page: Message[], older: boolean) {
   const known = new Set(rows.map((row) => row.id));

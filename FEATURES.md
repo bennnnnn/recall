@@ -905,8 +905,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   copy + full screen; Expo Go shows the source. Labels draw without the model's emoji, and a
   label's `>` and `<` draw as written (`lib/mermaid/displayLabels.ts`). No online-editor button
   (removed 2026-11-18). A flowchart is for a process or flow; a drawing of a thing is not one.
-- ✅ **PDF attachments** — uploaded PDFs show a file card + inline first-page preview (pdf.js in
-  sandboxed WebView, dev build); tap opens full viewer with share/export. Inline extract
+- ✅ **PDF attachments** — uploaded PDFs show a file card; a tap opens the full viewer (pdf.js in
+  a sandboxed WebView, dev build) with share/export. Inline extract
   is the first 25 pages / ~12k characters; the model is told when later pages were
   unread. A RAG miss is not treated as “not in the file.”
 - ✅ **Deeper file retrieval** — indexing reads up to 500 text-layer PDF pages / 200k

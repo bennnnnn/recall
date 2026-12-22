@@ -163,7 +163,7 @@ export function useChatPaging({
   const { held: heldOlder, step: stepHold, topSeen, setOlderSeen } = useOlderHold(setLoadingOlder);
   const latest = useLatestRef(messages);
 
-  const { olderHeadRef, latestPicks, preferLatest, setNewestSeen, pageWindow } = useBoundLiveEnd({
+  const { olderHeadRef, latestPicks, preferLatest, setSeenRows, pageWindow } = useBoundLiveEnd({
     chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder, setHasMoreNewer });
 
   const { requestRef, begin, jumpToLatest } = usePageRequests(
@@ -232,13 +232,13 @@ export function useChatPaging({
   /** A new view (another chat, New chat): nothing in flight belongs to it. */
   const resetPaging = useCallback(() => {
     olderHeadRef.current = null;
-    setNewestSeen(null);
+    setSeenRows(null);
     requestRef.current = null;
     stepHold({ type: "drop" });
     setLoadingOlder(false);
     setLoadingNewer(false);
     setHasMoreNewer(false);
-  }, [requestRef, stepHold, olderHeadRef, setNewestSeen]);
+  }, [requestRef, stepHold, olderHeadRef, setSeenRows]);
 
   /** The thread ends before the newest message (a window): its "Load newer" page. */
   const newerPage = useMemo(
@@ -247,7 +247,7 @@ export function useChatPaging({
   );
 
   return {
-    loadingOlder, loadOlderMessages, setOlderSeen, setNewestSeen,
+    loadingOlder, loadOlderMessages, setOlderSeen, setSeenRows,
     hasMoreNewer, newerPage,
     openAround, jumpToLatest, preferLatest, resetPaging,
   };

@@ -28,8 +28,8 @@ export function useOlderHold(setLoadingOlder: (loading: boolean) => void) {
 
 /**
  * Feeds the hold the thread's changes and its stall timer, and reads the page it lets go. The
- * timer measures time with no change to the unsettled rows, a stream's words included, and
- * never runs while one is live: only a stalled row is released (review of #3166). `topSeen` is
+ * timer measures time with no change to the unsettled rows (by id and text), and never runs
+ * while one is live: only a stalled row is released (review of #3166). `topSeen` is
  * what the list last said of its "Load earlier" row; a change to it alone steps nothing, so
  * scrolling up never reads a page by itself.
  */

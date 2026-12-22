@@ -498,6 +498,37 @@ it("keeps a waiting file's deadline and backoff when its row remounts", async ()
   }
 });
 
+// Review of #3166: back after the deadline, the one ask threw (a timeout, a 5xx). A thrown
+// request is no answer, so the file is not failed for the session: it is asked again.
+it("asks again after a remount past the deadline whose one ask threw, instead of failing", async () => {
+  jest.useFakeTimers();
+  mockFileStatus.mockResolvedValue({ indexed: false, created_at: new Date().toISOString() });
+  try {
+    const first = await render(<Probe attachmentId="flaky" />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(GATHERED);
+    });
+    await first.unmount();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(INDEX_POLL_MAX_MS);
+    });
+    mockFileStatus.mockRejectedValueOnce(new ApiRequestError(503, "")).mockResolvedValue({ indexed: true });
+    await render(<Probe attachmentId="flaky" />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(GATHERED);
+    });
+    expect(mockFileStatus).toHaveBeenCalledTimes(2);
+    expect(failed).toBe(false);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(60_000);
+    });
+    expect(mockFileStatus).toHaveBeenCalledTimes(3);
+    expect(indexed).toBe(true);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 // Review of #3166, round 6: the backoff a waiting file grew is kept across a remount too, not
 // just its deadline: the remount asks at once, then waits the grown delay, not the first 2 s.
 it("keeps a waiting file's backoff when its row remounts", async () => {
