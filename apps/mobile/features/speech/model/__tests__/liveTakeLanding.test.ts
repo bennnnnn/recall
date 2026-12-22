@@ -82,7 +82,19 @@ describe("takeText", () => {
     ["a word the call opens a quote on", "she said hello", "“hello” to me", "she said “hello” to me"],
     ["a word the call opens a question on", "Hola qué", "¿qué hora es?", "Hola ¿qué hora es?"],
     ["a Hindi word with its full stop", "मैं घर", "घर। फिर", "मैं घर। फिर"],
+    ["the second of two words the call opens a question on", "Oye dime qué", "dime ¿qué hora es?", "Oye dime ¿qué hora es?"],
+    ["a word whose quote the recording closed", "she said “hello”", "hello to me", "she said “hello” to me"],
+    ["a French word ended apart", "Je veux venir ?", "venir demain", "Je veux venir demain"],
+    ["a French word quoted apart", "il a dit « oui", "oui » et puis", "il a dit « oui » et puis"],
   ])("says %s once", (_name, preRoll, live, said) => {
+    expect(takeText(preRoll, live, true)).toBe(said);
+  });
+
+  // A mark written apart (French) is no word: two of them are never the same word said twice.
+  it.each([
+    ["a question, then a quote", "Tu viens ?", "« Oui » dit-il", "Tu viens ? « Oui » dit-il"],
+    ["a question, then a question", "Tu viens ?", "? Oui", "Tu viens ? ? Oui"],
+  ])("keeps %s, the user's marks in place", (_name, preRoll, live, said) => {
     expect(takeText(preRoll, live, true)).toBe(said);
   });
 

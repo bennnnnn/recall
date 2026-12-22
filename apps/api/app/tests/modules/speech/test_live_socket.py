@@ -654,9 +654,10 @@ def test_clip_turn_with_a_claimed_lead_is_charged_what_its_words_take_to_say() -
 
 
 @pytest.mark.parametrize(
-    ("lead", "kept"), [(18_540, 18_540), (40_900, 40_900), (-5, 0), (41_000, 0), ("19", 0)]
+    ("lead", "kept"),
+    [(18_540, 18_540), (40_900, 40_900), (41_130, 41_000), (10**9, 41_000), (-5, 0), ("19", 0)],
 )
-def test_turn_frame_reads_only_a_plausible_lead(lead: object, kept: int) -> None:
+def test_turn_frame_holds_the_lead_to_a_plausible_one(lead: object, kept: int) -> None:
     frame = {
         "type": "turn",
         "turn_id": "t",

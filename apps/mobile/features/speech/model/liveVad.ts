@@ -28,7 +28,8 @@ const END_SILENCE_MS = 700;
  * The longest a turn's speech runs, from when it began: a user who thought for half a minute
  * first used to get 15 s to speak (voice review, 2026-12-21). Before speech the restarts keep a
  * recording's lead under `NOISY_RESTART_MS`, so one holds at most 40 s of lead and 45 s of speech
- * (about 1.4 MB at the recorder's 128 kbit/s, under the 5 MB a clip may be).
+ * (about 1.4 MB at the recorder's 128 kbit/s, ~1.9 MB as base64 in one socket frame: under the
+ * server's 2 MiB `--ws-max-size`, which `liveVad.test.ts` holds it to).
  */
 const MAX_TURN_MS = 45_000;
 /** A listen with no speech this long starts its recording over, once it is quiet. */

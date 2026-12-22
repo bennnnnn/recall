@@ -52,7 +52,7 @@ reply never runs past the month's minutes: the clip that would pass them is not 
 reply stops there, as a typed Stop, and the call ends once its voice has played. A turn whose
 speech alone uses the rest is refused (`live_talk_minutes_used`). A clip's speech is the
 phone's length held to what its size allows, less the quiet the phone says came before the
-speech (`lead_ms`, under 41 s: a listen of 20 s with 1 s said is 1 s, not 10), and never
+speech (`lead_ms`, held to 41 s: a listen of 20 s with 1 s said is 1 s, not 10), and never
 less than its transcript takes to say (25 characters a second), whatever the phone says; a text turn's, the phone's length held to at
 least what its words take to say (25 characters a second) and at most the time since the turn
 before it (and two minutes).

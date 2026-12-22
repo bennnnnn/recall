@@ -102,7 +102,9 @@ _BARGE_IN_WAIT_SECONDS = 10.0
 # A text turn's words (the call's transcriber's), and the phone's WebRTC offer, at most.
 _MAX_TURN_TEXT = 4_000
 # A clip's quiet before its speech: the phone starts a listen over after 40 s of no speech
-# (``liveVad``'s ``NOISY_RESTART_MS``), so an honest lead is under it and one reading more.
+# (``liveVad``'s ``NOISY_RESTART_MS``), so an honest lead is about that at most. A longer one
+# (a stalled timer) is held to it rather than dropped: dropped, the whole lead was charged as
+# speech (review of #3198); any phone may already claim just under it.
 _MAX_LEAD_MS = 41_000
 _MAX_SDP_CHARS = 20_000
 
@@ -195,7 +197,7 @@ def _turn_ask(frame: dict[str, Any]) -> TurnAsk | None:
     if not isinstance(raw, str) or len(raw) > SPEECH_MAX_B64_CHARS:
         return None
     raw_lead = frame.get("lead_ms")
-    lead_ms = raw_lead if isinstance(raw_lead, int) and 0 <= raw_lead < _MAX_LEAD_MS else 0
+    lead_ms = min(raw_lead, _MAX_LEAD_MS) if isinstance(raw_lead, int) and raw_lead >= 0 else 0
     try:
         audio = base64.b64decode(raw, validate=True)
     except (binascii.Error, ValueError):

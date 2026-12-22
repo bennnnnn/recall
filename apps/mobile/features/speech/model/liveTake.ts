@@ -132,14 +132,59 @@ const SEAM_WORDS = 2;
  * is not "15", nor "C++" "C" (review of #3198).
  */
 const OPENING_PUNCTUATION = `"“”„‘’'«»(¿¡`;
-const CLOSING_PUNCTUATION = `"“”‘’'«»).,!?;:…।።፣፤`;
+const SENTENCE_MARKS = `.,!?;:…।።፣፤`;
+const CLOSING_PUNCTUATION = `"“”‘’'«»)${SENTENCE_MARKS}`;
 const EDGE_PUNCTUATION = new RegExp(`^[${OPENING_PUNCTUATION}]+|[${CLOSING_PUNCTUATION}]+$`, "gu");
-const CLOSING = new RegExp(`[${CLOSING_PUNCTUATION}]*$`, "u");
-const OPENING = new RegExp(`^[${OPENING_PUNCTUATION}]*`, "u");
+// A seam word's marks, with the space French puts between a mark and its word ("viens ?").
+const OPENING = new RegExp(`^[${OPENING_PUNCTUATION}\\s]*`, "u");
+const CLOSING = new RegExp(`[${CLOSING_PUNCTUATION}\\s]*$`, "u");
+const SENTENCE_END = new RegExp(`[${SENTENCE_MARKS}]`, "gu");
+/** Marks that open the word after them when they stand alone ("« Oui", "¿ qué"). */
+const OPENS_NEXT = /^[«¿¡(„]+$/u;
+
+function spaced(text: string): string[] {
+  return text.trim().split(/\s+/).filter(Boolean);
+}
 
 /** A word as two transcribers may each write it: in lower case, its sentence punctuation off. */
 function seamWord(word: string): string {
-  return word.toLocaleLowerCase().replace(EDGE_PUNCTUATION, "");
+  return word.toLocaleLowerCase().replace(/\s+/gu, "").replace(EDGE_PUNCTUATION, "");
+}
+
+/**
+ * Words with their marks: a mark written apart ("viens ?", "« Oui »", French) is part of the
+ * word it belongs to, so it is never compared as a word of its own (review of #3198).
+ */
+function seamTokens(text: string): string[] {
+  const words: string[] = [];
+  let opening = "";
+  for (const token of spaced(text)) {
+    if (seamWord(token) !== "") {
+      words.push(opening + token);
+      opening = "";
+    } else if (words.length > 0 && !OPENS_NEXT.test(token)) {
+      words[words.length - 1] += ` ${token}`;
+    } else {
+      opening += `${token} `;
+    }
+  }
+  if (opening) words.push(opening.trim());
+  return words;
+}
+
+/**
+ * The recording's copy of a word said across the seam, kept in its case, with its marks as the
+ * call heard them: the call opens a quote or a question the recording left out ("“hello", "¿qué"),
+ * and the recording, cut mid-sentence, often ends a sentence the call goes on with ("I want." and
+ * "want two" are "I want two"); a quote or bracket the recording closed stays (review of #3198).
+ */
+function seamCopy(recorded: string, heard: string): string {
+  const opens = (word: string) => OPENING.exec(word)?.[0] ?? "";
+  const ends = (word: string) => CLOSING.exec(word)?.[0] ?? "";
+  const word = recorded.slice(opens(recorded).length, recorded.length - ends(recorded).length);
+  const opening = opens(heard) || opens(recorded);
+  const closing = ends(heard) || ends(recorded).replace(SENTENCE_END, "").trimEnd();
+  return opening + word + closing;
 }
 
 /**
@@ -149,24 +194,16 @@ function seamWord(word: string): string {
  * repetition is the user's own and stays (review of #3198).
  */
 export function takeText(preRoll: string, live: string, midSound = false): string {
-  const before = preRoll.trim().split(/\s+/).filter(Boolean);
-  const after = live.trim().split(/\s+/).filter(Boolean);
-  if (!midSound) return [...before, ...after].join(" ");
+  if (!midSound) return [...spaced(preRoll), ...spaced(live)].join(" ");
+  const before = seamTokens(preRoll);
+  const after = seamTokens(live);
   const ending = before.map(seamWord);
   for (let size = Math.min(SEAM_WORDS, ending.length, after.length); size > 0; size -= 1) {
     const opening = after.slice(0, size).map(seamWord);
-    if (opening.every((word, at) => word === ending[ending.length - size + at])) {
-      // The recording's copy is kept, in its case, its marks as the call heard them: the
-      // recording, cut mid-sentence, often closes it ("I want." and "want two" are "I want
-      // two"), and the call opens a quote or a question the recording left out ("hello" and
-      // "“hello”", "qué" and "¿qué"; review of #3198).
-      const opens = (word: string) => OPENING.exec(word)?.[0] ?? "";
-      const ends = (word: string) => CLOSING.exec(word)?.[0] ?? "";
+    const said = ending.slice(ending.length - size);
+    if (opening.every((word, at) => word === said[at])) {
       const first = before.length - size;
-      const opening = opens(after[0]!) || opens(before[first]!);
-      before[first] = opening + before[first]!.slice(opens(before[first]!).length);
-      const last = before.length - 1;
-      before[last] = before[last]!.slice(0, before[last]!.length - ends(before[last]!).length) + ends(after[size - 1]!);
+      for (let at = 0; at < size; at += 1) before[first + at] = seamCopy(before[first + at]!, after[at]!);
       after.splice(0, size);
       break;
     }
