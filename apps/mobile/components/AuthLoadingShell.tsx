@@ -59,7 +59,7 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
       if (!away) timer = setTimeout(() => void look(), retryDelayMs(attempt++));
     };
     // The link back (Wi-Fi, mobile data): a check waiting out its backoff looks at once, and the
-    // backoff starts over, as the app's own connection check does (review of #3197).
+    // backoff starts over, by the chat socket's rule for a new link (`onLinkChange`; review of #3197).
     let stopLink: (() => void) | null = null;
     void import("@/lib/network/probe").then(({ onLinkChange }) => {
       if (stopped) return;

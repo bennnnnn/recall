@@ -333,3 +333,26 @@ it("reads again on the return for a read that failed in the background", async (
   expect(hold).toHaveBeenCalledTimes(3);
   await unmount();
 });
+
+// Home, then a push that opened a chat: the page blurred in the background and saw no return. Back
+// on it, a failed read must still be read again (review of #3197). A new `read` runs the focus
+// effect again on the same list, as a blur and a refocus do.
+it("reads again after a failure on a page it came back to after leaving it in the background", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0.5);
+  const { hold, settles } = settledRead<string>();
+  const before = jest.fn(async () => ["row"]);
+  const { result, rerender, unmount } = await renderHook(
+    ({ reader }: { reader: (token: string) => Promise<string[]> }) => useFocusedList("token", reader),
+    { initialProps: { reader: before } },
+  );
+  await act(async () => {});
+  await appGoes("background");
+  await rerender({ reader: hold });
+  await act(async () => { settles[0]!.resolve(["row"]); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[1]!.reject(new Error("500")); });
+  await act(async () => { await jest.advanceTimersByTimeAsync(6_000); });
+  expect(hold).toHaveBeenCalledTimes(3);
+  await unmount();
+  jest.restoreAllMocks();
+});

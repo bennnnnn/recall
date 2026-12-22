@@ -94,8 +94,9 @@ export async function resolveConnectivity(): Promise<ConnectivityStatus> {
 
 /**
  * `listener` each time the phone's link changes (Wi-Fi back, a switch to mobile data, another
- * Wi-Fi network), by the rule the app's own connection check uses (`isNetworkPathChange`), not
- * for the state NetInfo reports on subscribing: a check backed off to a minute looks again at once.
+ * Wi-Fi network), by the rule the chat's socket reconnects by (`isNetworkPathChange`: a first link
+ * after "unknown" is the OS finishing its report, not a change), not for the state NetInfo reports
+ * on subscribing: a check backed off to a minute looks again at once.
  */
 export function onLinkChange(listener: () => void): () => void {
   configureNetInfo();

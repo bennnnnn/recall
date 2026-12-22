@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
+import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
 
 import { onAppStateChange } from "@/lib/foregroundRefresh";
@@ -47,6 +48,9 @@ function useReadAgain(readAgain: { current: () => void }) {
   const landed = useCallback(() => { retry.current.tries = 0; }, []);
   const watch = useCallback(() => {
     focused.current = true;
+    // Left in the background and blurred before the return (a push opened a chat): the page comes
+    // back in the foreground, and its retries must run (review of #3197).
+    away.current = { now: AppState.currentState === "background", owed: false };
     const stopAppState = onAppStateChange((state, returned) => {
       if (state === "background") {
         away.current.now = true;
