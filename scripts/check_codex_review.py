@@ -95,14 +95,14 @@ def asked(comment: dict, me: str, now: datetime | None = None) -> bool:
     return (now or datetime.now(UTC)) - posted < BOT_REQUEST_GRACE
 
 
-def last_state(comments: list[dict]) -> int:
-    """Where Codex last said how its review stands (-1: never). A request before it was
-    answered by that state, so it no longer stands."""
-    for index in range(len(comments) - 1, -1, -1):
-        comment = comments[index]
+def last_state(comments: list[dict]) -> str:
+    """When Codex last said how its review stands ("": never). Codex edits one state comment
+    in place, so its ``updated_at`` is when it last spoke; a request before then was answered
+    by that state, so it no longer stands."""
+    for comment in reversed(comments):
         if comment["user"]["login"] == BOT and STATE.search(comment.get("body") or ""):
-            return index
-    return -1
+            return str(comment.get("updated_at") or comment.get("created_at") or "")
+    return ""
 
 
 def check(repo: str, number: int, request: bool) -> str:
@@ -121,7 +121,11 @@ def check(repo: str, number: int, request: bool) -> str:
         files = [f for page in pages for f in page]
         text = request_text(head, files, pr["additions"] + pr["deletions"])
         # After a failed run on this head, only a request since it stands.
-        since = comments[last_state(comments) + 1 :] if status == "failed" else comments
+        if status == "failed":
+            answered = last_state(comments)
+            since = [c for c in comments if str(c.get("created_at") or "") > answered]
+        else:
+            since = comments
         if any(c.get("body") == text and asked(c, requester()) for c in since):
             status = "requested"
         else:

@@ -67,14 +67,22 @@ class ReviewTests(unittest.TestCase):
         failed = {
             "user": {"login": codex.BOT},
             "body": f"<!-- codex-review-state:v1 {state} -->",
+            "created_at": "2026-01-01T00:00:00Z",
+            "updated_at": "2026-01-01T00:30:00Z",
         }
-        mine = {"user": {"login": "owner"}, "body": text}
-        gh.side_effect = [pr, [[mine, failed]], files, pr, {}]
+        # Codex wrote its state comment first and edited it in place when the run failed.
+        mine = {
+            "user": {"login": "owner"},
+            "body": text,
+            "created_at": "2026-01-01T00:10:00Z",
+        }
+        gh.side_effect = [pr, [[failed, mine]], files, pr, {}]
         self.assertEqual(codex.check("owner/repo", 1, True), "requested")
         self.assertEqual(gh.call_args.args[-1], "body=" + text)
         # Asked again since the failure: nothing more is posted.
         gh.reset_mock()
-        gh.side_effect = [pr, [[mine, failed, mine]], files]
+        again = {**mine, "created_at": "2026-01-01T00:40:00Z"}
+        gh.side_effect = [pr, [[failed, mine, again]], files]
         self.assertEqual(codex.check("owner/repo", 1, True), "requested")
         self.assertEqual(gh.call_count, 3)
 
