@@ -99,7 +99,38 @@ class ReviewTests(unittest.TestCase):
         old = {**bot, "created_at": "2026-01-01T11:40:00Z"}
         self.assertFalse(codex.asked(old, "owner", now))
         self.assertTrue(codex.asked({"user": {"login": "owner"}}, "owner", now))
-        self.assertFalse(codex.asked({"user": {"login": "else"}}, "owner", now))
+        # The author asked first, then the workflow runs: the author's fresh request stands.
+        author = {"user": {"login": "owner"}, "created_at": "2026-01-01T11:59:30Z"}
+        self.assertTrue(codex.asked(author, codex.ACTIONS, now))
+        self.assertFalse(
+            codex.asked(
+                {**author, "created_at": "2026-01-01T11:40:00Z"}, codex.ACTIONS, now
+            )
+        )
+
+    @patch.object(codex, "requester", return_value=codex.ACTIONS)
+    @patch.object(codex, "gh")
+    def test_the_workflow_does_not_repeat_the_authors_fresh_request(
+        self, gh, _requester
+    ):
+        pr = {
+            "state": "open",
+            "draft": False,
+            "head": {"sha": "abc"},
+            "additions": 1,
+            "deletions": 0,
+        }
+        files = [[{"filename": "x.py"}]]
+        text = codex.request_text("abc", files[0], 1)
+        seconds_ago = codex.datetime.now(codex.UTC) - codex.timedelta(seconds=20)
+        author = {
+            "user": {"login": "owner"},
+            "body": text,
+            "created_at": seconds_ago.isoformat(),
+        }
+        gh.side_effect = [pr, [[author]], files]
+        self.assertEqual(codex.check("owner/repo", 1, True), "requested")
+        self.assertEqual(gh.call_count, 3)
 
     @patch.object(codex, "gh")
     def test_push_during_review_check(self, gh):

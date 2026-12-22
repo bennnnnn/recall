@@ -81,14 +81,12 @@ def requester() -> str:
 
 
 def asked(comment: dict, me: str, now: datetime | None = None) -> bool:
-    """Whether a matching request stands: this account's own, or the revision workflow's
-    while Codex may still take it up. One the bot posted long ago was ignored, and must
-    not stop the author asking again (AGENTS.md)."""
-    author = comment["user"]["login"]
-    if author == me:
+    """Whether a matching request stands: this account's own, or any other account's while
+    Codex may still take it up (the author's `--request` seconds before the workflow runs,
+    or the workflow's before the author's). One posted long ago by someone else was
+    ignored, and must not stop this account asking again (AGENTS.md)."""
+    if comment["user"]["login"] == me:
         return True
-    if author != ACTIONS:
-        return False
     posted = datetime.fromisoformat(comment["created_at"])
     return (now or datetime.now(UTC)) - posted < BOT_REQUEST_GRACE
 
