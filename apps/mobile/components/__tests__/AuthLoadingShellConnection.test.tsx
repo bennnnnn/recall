@@ -9,7 +9,14 @@ import type { ConnectivityStatus } from "@/lib/network/probe";
 // once Raylem answers (auth review, 2026-12-21).
 
 const mockResolve = jest.fn<Promise<ConnectivityStatus>, []>();
-jest.mock("@/lib/network/probe", () => ({ resolveConnectivity: () => mockResolve() }));
+let mockLinkChange: (() => void) | null = null;
+jest.mock("@/lib/network/probe", () => ({
+  resolveConnectivity: () => mockResolve(),
+  onLinkChange: (listener: () => void) => {
+    mockLinkChange = listener;
+    return () => { mockLinkChange = null; };
+  },
+}));
 jest.mock("@/ui/overlay/dialogs", () => ({ confirmDialog: jest.fn() }));
 const mockAppState: ((state: string) => void)[] = [];
 jest.mock("@/lib/foregroundRefresh", () => ({
@@ -71,6 +78,21 @@ it("checks nothing for a launch in the background until the app is opened", asyn
   }
 });
 
+// Woken by a push while offline, opened later on a working network: the launch is tried again.
+it("tries a launch from the background again when Raylem answers on return", async () => {
+  const was = AppState.currentState;
+  Object.defineProperty(AppState, "currentState", { value: "background", configurable: true, writable: true });
+  try {
+    mockResolve.mockResolvedValue("online");
+    const onRetry = jest.fn();
+    await render(<AuthLoadingShell failed onRetry={onRetry} onSignOut={async () => {}} />);
+    await act(async () => { mockAppState.forEach((listener) => listener("active")); });
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  } finally {
+    Object.defineProperty(AppState, "currentState", { value: was, configurable: true, writable: true });
+  }
+});
+
 it("schedules nothing for a check that answers after the app left", async () => {
   let answer!: (status: ConnectivityStatus) => void;
   mockResolve.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; })).mockResolvedValue("no_internet");
@@ -79,6 +101,21 @@ it("schedules nothing for a check that answers after the app left", async () => 
   await act(async () => { answer("no_internet"); });
   await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
   expect(mockResolve).toHaveBeenCalledTimes(1);
+});
+
+// Offline long enough for the wait to reach a minute, then Wi-Fi back: looked at once, not up to
+// 72 s later (review of #3197).
+it("checks at once when the phone's link comes back", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0.5);
+  mockResolve.mockResolvedValue("no_internet");
+  const onRetry = jest.fn();
+  await render(<AuthLoadingShell failed onRetry={onRetry} onSignOut={async () => {}} />);
+  await act(async () => { await jest.advanceTimersByTimeAsync(3 * 60_000); });
+  const before = mockResolve.mock.calls.length;
+  mockResolve.mockResolvedValue("online");
+  await act(async () => { mockLinkChange?.(); });
+  expect(mockResolve).toHaveBeenCalledTimes(before + 1);
+  expect(onRetry).toHaveBeenCalledTimes(1);
 });
 
 it("checks nothing in the background, and at once on return", async () => {

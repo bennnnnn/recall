@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type SetStateAction } from "react";
 import { useFocusEffect } from "expo-router";
 
 import { useLatestRef } from "@/lib/latestRef";
+import { retryDelayMs } from "@/lib/network/retryDelay";
 import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 
 /**
@@ -18,7 +19,9 @@ import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
  * for it (the change the page shows already worked). `addItems` adds rows (a next page) and
  * outdates nothing. A failure `ends` says the list is gone (the feature turned off on the server)
  * takes its rows with it: they no longer work, and a later failure of another kind must not show
- * them again (review of #3197).
+ * them again (review of #3197). A failed read over rows, the connection up (a 500, a 429: no
+ * reconnect will come), is read again by itself while the page has focus, each wait longer, from
+ * 6 s to a minute: the page's failure line has no button (review of #3197).
  */
 export function useFocusedList<T>(
   token: string | null,
@@ -38,9 +41,18 @@ export function useFocusedList<T>(
   const reading = useRef(0);
   const shownRows = useLatestRef(items);
   const shown = useLatestRef(items.length > 0);
+  const focused = useRef(false);
+  const retry = useRef<{ timer: ReturnType<typeof setTimeout> | null; tries: number }>({ timer: null, tries: 0 });
+  /** The read a retry makes: the latest `readList`, which the retry is scheduled from. */
+  const readAgain = useRef<() => void>(() => {});
+  const stopRetry = useCallback(() => {
+    if (retry.current.timer) clearTimeout(retry.current.timer);
+    retry.current.timer = null;
+  }, []);
 
   const readList = useCallback(async (background: boolean) => {
     if (!token) return;
+    stopRetry();
     const own = ++latest.current;
     reading.current += 1;
     if (!background) {
@@ -57,6 +69,7 @@ export function useFocusedList<T>(
       setLoadFailure(null);
       setItems(rows);
       landedAt.current = Date.now();
+      retry.current.tries = 0;
     } catch (error) {
       // Only the last read's failure shows: a change outdating it reads again, after it.
       const gone = own === latest.current && ends?.(error) === true;
@@ -64,12 +77,17 @@ export function useFocusedList<T>(
       if (gone) {
         outdatedUpTo.current = own;
         setItems([]);
+      } else if (own === latest.current && shown.current && focused.current) {
+        retry.current.timer = setTimeout(() => readAgain.current(), retryDelayMs(2 + retry.current.tries++));
       }
     } finally {
       reading.current -= 1;
       if (own === latest.current) setLoading(false);
     }
-  }, [token, read, shown, ends]);
+  }, [token, read, shown, ends, stopRetry]);
+  useEffect(() => {
+    readAgain.current = () => void readList(true);
+  }, [readList]);
   const load = useCallback(() => readList(false), [readList]);
   const change = useCallback((next: SetStateAction<T[]>) => {
     const outdated = reading.current > 0;
@@ -86,8 +104,13 @@ export function useFocusedList<T>(
 
   useFocusEffect(
     useCallback(() => {
+      focused.current = true;
       void load();
-    }, [load]),
+      return () => {
+        focused.current = false;
+        stopRetry();
+      };
+    }, [load, stopRetry]),
   );
   useReconnectRefresh(() => void load(), { readAt: readAt ?? (() => landedAt.current) });
 

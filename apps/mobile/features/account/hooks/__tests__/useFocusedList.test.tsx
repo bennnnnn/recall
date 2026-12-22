@@ -250,3 +250,47 @@ it("says a list is gone when a background read finds it so", async () => {
   expect(result.current.items).toEqual([]);
   expect(result.current.loadFailure).toBe(GONE);
 });
+
+// A failed read over rows while the connection is up (a 500, a 429) brought no reconnect, and the
+// failure line has no button: the list stayed out of date until the page was left (review of #3197).
+it("reads again by itself, each wait longer, after a failed read over rows, until one lands", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0.5);
+  const { hold, settles } = settledRead<string>();
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { settles[0]!.resolve(["row"]); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[1]!.reject(new Error("500")); });
+  expect(result.current.loadError).toBe(true);
+  await act(async () => { await jest.advanceTimersByTimeAsync(5_999); });
+  expect(hold).toHaveBeenCalledTimes(2);
+  await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+  expect(hold).toHaveBeenCalledTimes(3);
+  await act(async () => { settles[2]!.reject(new Error("500")); });
+  await act(async () => { await jest.advanceTimersByTimeAsync(11_999); });
+  expect(hold).toHaveBeenCalledTimes(3);
+  await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+  expect(hold).toHaveBeenCalledTimes(4);
+  await act(async () => { settles[3]!.resolve(["row", "new"]); });
+  expect(result.current.items).toEqual(["row", "new"]);
+  expect(result.current.loadError).toBe(false);
+  await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+  expect(hold).toHaveBeenCalledTimes(4);
+  // A read that landed starts the waits over: the next failure is read again after 6 s.
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[4]!.reject(new Error("500")); });
+  await act(async () => { await jest.advanceTimersByTimeAsync(6_000); });
+  expect(hold).toHaveBeenCalledTimes(6);
+  unmount();
+  jest.restoreAllMocks();
+});
+
+it("stops reading again once the page is left", async () => {
+  const { hold, settles } = settledRead<string>();
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { settles[0]!.resolve(["row"]); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[1]!.reject(new Error("500")); });
+  unmount();
+  await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+  expect(hold).toHaveBeenCalledTimes(2);
+});

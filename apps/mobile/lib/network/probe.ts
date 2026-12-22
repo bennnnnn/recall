@@ -90,3 +90,18 @@ export async function resolveConnectivity(): Promise<ConnectivityStatus> {
   );
   return classifyConnectivity(apiOk, publicOk);
 }
+
+/**
+ * `listener` each time the phone's link changes (Wi-Fi back, a switch to mobile data), not for
+ * the state NetInfo reports on subscribing: a check backed off to a minute looks again at once.
+ */
+export function onLinkChange(listener: () => void): () => void {
+  configureNetInfo();
+  let last: string | null = null;
+  return NetInfo.addEventListener((state) => {
+    const link = `${state.isConnected}:${state.type}`;
+    const changed = last !== null && link !== last;
+    last = link;
+    if (changed) listener();
+  });
+}

@@ -96,7 +96,8 @@ export function SettingsPage({
 
 /**
  * Over a list that still shows its last rows: the newest read failed. A plain line, no button:
- * the list reads again when the page gains focus and when the connection returns.
+ * the list reads again by itself while the page is open (`useFocusedList`), when it gains focus
+ * and when the connection returns.
  */
 export function SettingsListRefreshFailed({ failed }: { failed: boolean }) {
   const theme = useTheme();

@@ -58,6 +58,19 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
       waiting = true;
       if (!away) timer = setTimeout(() => void look(), retryDelayMs(attempt++));
     };
+    // The link back (Wi-Fi, mobile data): a check waiting out its backoff looks at once, and the
+    // backoff starts over, as the app's own connection check does (review of #3197).
+    let stopLink: (() => void) | null = null;
+    void import("@/lib/network/probe").then(({ onLinkChange }) => {
+      if (stopped) return;
+      stopLink = onLinkChange(() => {
+        if (away || !waiting) return;
+        if (timer) clearTimeout(timer);
+        timer = null;
+        attempt = 0;
+        void look();
+      });
+    }).catch((error: unknown) => reportFailure("connection_check", error));
     const stopAppState = onAppStateChange((state) => {
       if (state === "background") {
         away = true;
@@ -68,11 +81,16 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
         if (waiting) void look();
       }
     });
-    if (away) waiting = true;
-    else void look();
+    // Put off to the return, a check finding Raylem answering is no proof the failure was not the
+    // connection (it may have come back since): the launch is tried again (review of #3197).
+    if (away) {
+      waiting = true;
+      first = false;
+    } else void look();
     return () => {
       stopped = true;
       stopAppState();
+      stopLink?.();
       if (timer) clearTimeout(timer);
       setStatus(null);
     };

@@ -90,7 +90,7 @@ it("says the list may be out of date when a later read fails, keeping the rows s
     );
     mockList
       .mockResolvedValueOnce([link("aaaaaaaaaaaaaaaaaaaaaa", "Quadratics")])
-      .mockRejectedValueOnce(new Error("offline"));
+      .mockRejectedValue(new Error("offline"));
     const ui = await render(<SharedLinksScreen />);
     await act(async () => {});
     expect(ui.queryByText("settings.list_refresh_failed")).toBeNull();
@@ -100,7 +100,7 @@ it("says the list may be out of date when a later read fails, keeping the rows s
       reportReconnected();
       await jest.advanceTimersByTimeAsync(10_000);
     });
-    expect(mockList).toHaveBeenCalledTimes(2);
+    expect(mockList.mock.calls.length).toBeGreaterThanOrEqual(2);
     expect(ui.getByText("Quadratics")).toBeTruthy();
     expect(ui.getByText("settings.list_refresh_failed")).toBeTruthy();
   } finally {
