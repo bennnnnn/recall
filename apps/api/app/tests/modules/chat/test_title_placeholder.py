@@ -264,6 +264,9 @@ def _turn(*, run_title: bool, chat_title: str | None) -> StreamContext:
         # A chat the user named "Greeting" has no note; a named chat is not read at all.
         (False, "Greeting", None, False, None),
         (False, "Fishing on Lake Tana", "Greeting", False, None),
+        # A placeholder title the note does not name (the note is another placeholder's):
+        # a retitle would replace a title the chat no longer has, and pay a model call for it.
+        (False, "Photo", "Greeting", False, None),
         # While spending is paused: no title job.
         (False, "Greeting", "Greeting", True, None),
         # A turn saved without its chat's title (live talk, a picture, a send before the
@@ -406,3 +409,20 @@ async def test_skipping_small_talk_does_not_spend_retitle_attempts() -> None:
         await post_turn.enqueue_post_turn_jobs(redis, Settings(), ctx, "You're welcome.")
     assert all(call.args[1] != "topic" for call in enqueue.await_args_list)
     assert await redis.hget(f"chat_title_placeholder:{_CHAT}", "tries") == "0"
+
+
+@pytest.mark.asyncio
+async def test_a_greeting_first_turn_queues_no_title_and_leaves_nothing_announced() -> None:
+    """A "hi" names nothing: no topic job, and no title key for a wait to read (the wait
+    answers from the chat's rows, ``service.get_chat_awaiting_title``)."""
+    redis = _redis()
+    ctx = _turn(run_title=True, chat_title=None)
+    ctx.user_message_content = "hi"
+    enqueue = AsyncMock()
+    with (
+        patch_job_enqueue(enqueue),
+        patch.object(quota_service, "global_spend_exceeded", AsyncMock(return_value=False)),
+    ):
+        await post_turn.enqueue_post_turn_jobs(redis, Settings(), ctx, "Hi! What can I help with?")
+    assert all(call.args[1] != "topic" for call in enqueue.await_args_list)
+    assert await redis.get(f"chat_title_ready:{_CHAT}") is None

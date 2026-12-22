@@ -83,21 +83,21 @@ def _prior_window(prompt_messages: Any) -> list[Any]:
 async def _title_wait(
     redis: Redis, ctx: StreamContext, assistant_text: str
 ) -> Callable[[Callable[[], bool]], Coroutine[Any, Any, dict[str, Any]]] | None:
-    """The title a socket sends after ``done``: the chat's first reply's (the topic job,
-    ``post_turn._topic_job``, titles the chat), or a retitle's, when the chat still has the
-    placeholder its first turn got (``title_placeholder``; post-turn asks again)."""
+    """The title a socket sends after ``done``: the one the turn's topic job writes. That is
+    the chat's first exchange with a subject (``run_title``: greetings before it queue no
+    job, ``post_turn._topic_job``), or a retitle, when the chat still has a placeholder an
+    earlier turn got (``title_placeholder``; post-turn asks again). Small talk waits for none."""
     if not ctx.run_title and not may_be_placeholder(ctx.chat_title):
         return None
     source = ctx.stored_user_message or ctx.user_message_content or assistant_text
     if not source.strip() or names_nothing(source):
         return None
     if ctx.run_title:
-        if ctx.prior_count:
-            await forget_announced(redis, ctx.chat_id)
         return partial(title_event, redis, ctx.chat_id)
     if await title_placeholder.placeholder_title(redis, ctx.chat_id) != ctx.chat_title:
         return None
-    # The first turn's "Greeting" stays announced for minutes: the wait is for the new one.
+    # The placeholder (Greeting, Photo, File) stays announced for minutes: the wait is for
+    # the new title.
     await forget_announced(redis, ctx.chat_id)
     return partial(title_event, redis, ctx.chat_id)
 

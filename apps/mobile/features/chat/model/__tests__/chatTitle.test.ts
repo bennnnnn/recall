@@ -5,6 +5,7 @@ import {
   provisionalChatTitleForTest,
   sanitizeManualChatTitle,
 } from "@/features/chat/model/title";
+import factorials from "../../../../../../docs/fixtures/title_factorial_cases.json";
 
 const t = (key: string) =>
   ({
@@ -15,10 +16,19 @@ const t = (key: string) =>
   })[key] ?? key;
 
 describe("chatTitle", () => {
-  it.each(["Calculating 10!", "Simplify (n + 1)!", "Python x**2", "n!", "7!!"])(
+  it.each(["Simplify (n + 1)!", "Python x**2", "n!", "7!!"])(
     "preserves mathematical operators in the drawer and rename field: %s", (title) => {
       expect(displayChatTitle(title, {}, t)).toBe(title);
       expect(sanitizeManualChatTitle(title)).toBe(title);
+    },
+  );
+
+  // The server's unwrap reads the same fixture (test_title_quality.py): a title it kept
+  // reads the same here and survives an unchanged rename.
+  it.each(factorials.cases.map((c) => [c.title, c.kept] as const))(
+    "keeps a factorial's ! and drops a sentence's, as the server does: %s", (title, kept) => {
+      expect(displayChatTitle(title, {}, t)).toBe(kept);
+      expect(sanitizeManualChatTitle(title)).toBe(kept);
     },
   );
 

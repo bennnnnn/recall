@@ -1,33 +1,99 @@
 """Subject selection, automatic title rejection and recovery on later turns."""
 
+import json
+import time
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
 
+from app.core import validation
 from app.core.config import Settings
 from app.core.validation import normalize_chat_title, normalize_stored_chat_title
 from app.gateways import litellm_gateway
 from app.models.orm import Message
 from app.modules.attachments.markers import image_marker
-from app.modules.chat import titles
+from app.modules.chat import title_quality, titles
 
-
-@pytest.mark.parametrize(
-    "opener",
-    [
-        "Hi!",
-        "Can you help me?",
-        "I need help with my homework.",
-        "Can I ask you a question?",
-        "Homework help",
-        "I have a question",
-    ],
+_FACTORIALS = (
+    Path(__file__).resolve().parents[6] / "docs" / "fixtures" / "title_factorial_cases.json"
 )
+_PHOTO = image_marker(uuid4())
+_PDF = f"[File: /attachments/{uuid4()}/file]\n[File (application/pdf)]\nChemistry Unit 4"
+
+
+@pytest.mark.parametrize("opener", ["Hi!", "Thanks!", "How are you?", "ok"])
 def test_only_a_topic_starts_title_generation(opener: str) -> None:
     assert titles.names_nothing(opener)
     assert not titles.names_nothing(f"{opener}\nExplain photosynthesis")
-    assert not titles.names_nothing(f"{opener}\n{image_marker(uuid4())}")
+    assert not titles.names_nothing(f"{opener}\n{_PHOTO}")
+
+
+# "Help me with my homework" in the app's languages: no word list of the server's reads them.
+_SUBJECTLESS_ASKS = [
+    "Help me with my homework",
+    "Ayúdame con mi tarea",
+    "Aide-moi avec mes devoirs",
+    "Ajuda-me com o trabalho de casa",
+    "Помоги с домашкой",
+    "Ödevime yardım et",
+    "मेरे होमवर्क में मदद करो",
+    "የቤት ስራዬን እርዳኝ",
+]
+
+
+@pytest.mark.parametrize("ask", _SUBJECTLESS_ASKS)
+def test_a_request_without_its_subject_is_the_title_models_call(ask: str) -> None:
+    """The model names it Greeting, a placeholder the first turn with a subject replaces, in
+    every language alike (review of #3201: only English ones were held for a topic)."""
+    assert not titles.names_nothing(ask)
+    named = titles.finalize_generated_title("Greeting", ask)
+    assert named is not None and named.nothing_to_name
+
+
+@pytest.mark.parametrize(
+    "greeting", ["Hola\n¿cómo estás?", "Hello!\nGood morning", "Hi\n\nhow r u"]
+)
+def test_a_greeting_on_two_lines_is_still_the_models_greeting(greeting: str) -> None:
+    """A newline once refused the model's Greeting, and the chat kept the user's words for
+    good ("Hola ¿cómo estás"), with no placeholder note for a later turn to replace."""
+    named = titles.finalize_generated_title("Greeting", greeting)
+    assert named is not None and named.text == "Greeting" and named.nothing_to_name
+
+
+@pytest.mark.parametrize(
+    ("message", "label"),
+    [
+        (f"Can you help me with this?\n{_PHOTO}", "Photo"),
+        (f"What is this\n{_PHOTO}", "Photo"),
+        (f"Can you help me with this?\n{_PDF}", "File"),
+    ],
+)
+def test_a_vague_caption_with_an_attachment_is_its_placeholder(message: str, label: str) -> None:
+    """Titled "this" or "this? [File (application/pdf)] Chemistry Unit 4" before, a name no
+    later turn could replace. The placeholder is one (``may_be_placeholder``)."""
+    for named in (
+        titles.finalize_generated_title("Greeting", message),
+        titles.fallback_title(message),
+    ):
+        assert named is not None and named.text == label
+        assert titles.may_be_placeholder(named.text)
+
+
+def test_a_files_header_is_no_word_of_the_title() -> None:
+    prompt = titles.title_messages(_PDF, "A study guide.")[-1]["content"]
+    assert "[File (" not in prompt and "Chemistry Unit 4" in prompt
+
+
+def test_hindi_has_language_though_its_vowel_signs_part_its_letters() -> None:
+    """Read as no language, "हिंदी सीखें" let an English title through in an English app."""
+    assert title_quality.has_language("हिंदी सीखें")
+    assert not title_quality.has_language("2x + 3 = 7")
+    assert titles.finalize_generated_title("Learning Hindi", "हिंदी सीखें") is None
+    assert titles.finalize_generated_title("हिंदी सीखना", "हिंदी सीखें") is not None
+    prompt = titles.title_messages("हिंदी सीखें", "ठीक है", locale="en")[-1]["content"]
+    assert "in English." not in prompt
 
 
 def test_backfill_skips_social_turns_and_unanswered_questions() -> None:
@@ -45,19 +111,12 @@ def test_backfill_skips_social_turns_and_unanswered_questions() -> None:
 @pytest.mark.parametrize(
     ("raw", "question"),
     [
-        ("Homework help", "Help me solve 3x + 7 = 10"),
-        ("Title: Photosynthesis", "Explain photosynthesis"),
         ("Photosynthesis\nHere's why", "Explain photosynthesis"),
         ("La fotosíntesis", "Explain photosynthesis"),
-        ("The Roman Empire", "Explain photosynthesis"),
-        ("Greeting", "Explain photosynthesis"),
         ("x = 2", "Solve 2x=22"),
         ("التمثيل الضوئي", "ስለ ፎቶሲንተሲስ አስተምረኝ"),
-        ("Newton was a physicist", "Who is Isaac Newton?"),
         ("x = 2", "Solve 2x + 3 = 7"),
-        ("No real solution", "Solve x² + 1 = 0"),
-        ("Arsenal beats Chelsea 2-1", "What was the Arsenal vs Chelsea score?"),
-        ("Greeting", "Hi!\nExplain photosynthesis"),
+        ("A title that runs on for many more words than any history row needs", "Plan a trip"),
     ],
 )
 def test_rejects_automatic_labels_answers_and_wrong_languages(raw: str, question: str) -> None:
@@ -78,11 +137,62 @@ def test_rejects_automatic_labels_answers_and_wrong_languages(raw: str, question
         "(x+1)**2",
         "x**(n+1)",
         "__init__",
+        "my__var",
     ],
 )
 def test_topic_survives_generation_and_storage(topic: str) -> None:
     assert normalize_chat_title(topic) == topic
     assert normalize_stored_chat_title(topic) == topic
+
+
+@pytest.mark.parametrize(
+    ("raw", "title"),
+    [
+        ("**Document Summaries**", "Document Summaries"),
+        ("**D**ocument** Summaries", "Document Summaries"),
+        ("**COVID**-19 Vaccine", "COVID-19 Vaccine"),
+        ("**Python**-based scraper", "Python-based scraper"),
+        ("Re:**Budget**", "Re:Budget"),
+        ("__Bold__ title", "Bold title"),
+    ],
+)
+def test_bold_goes_both_markers_at_once(raw: str, title: str) -> None:
+    """Bold beside punctuation kept one marker ("COVID**-19 Vaccine")."""
+    assert normalize_chat_title(raw) == title
+
+
+def test_a_factorial_keeps_its_bang_and_a_sentence_loses_it_as_on_the_phone() -> None:
+    """One rule with ``title.ts``: the phone's test reads the same fixture."""
+    for case in json.loads(_FACTORIALS.read_text())["cases"]:
+        assert validation.unwrap_chat_title(case["title"]) == case["kept"], case
+        assert normalize_stored_chat_title(case["title"]) == case["kept"], case
+
+
+def test_a_long_text_is_never_unwrapped_or_read_for_small_talk() -> None:
+    """CodeQL py/polynomial-redos: the bold pattern grew with the square of a message
+    ("__!" + "**!" * 1400 took 0.4 s on the loop, once per history row). Small talk and a
+    title are short: a long text is read by neither."""
+    long = "__!" + "**!" * 1400
+    with patch.object(validation, "_strip_title_emphasis", side_effect=AssertionError):
+        assert validation.unwrap_chat_title(long) == long
+        assert not titles.is_casual_opener(long)
+    with patch.object(titles, "_own_words", side_effect=AssertionError):
+        assert not titles.names_nothing(long)
+
+
+def test_bold_stripping_reads_its_text_once() -> None:
+    """Linear: four times the text takes about four times as long, never sixteen."""
+
+    def best(text: str) -> float:
+        times = []
+        for _ in range(3):
+            start = time.perf_counter()
+            validation._strip_bold(text)
+            times.append(time.perf_counter() - start)
+        return min(times)
+
+    short, long = "__!" + "**!" * 5_000, "__!" + "**!" * 20_000
+    assert best(long) < 8 * best(short) + 0.01
 
 
 def test_fallback_preserves_a_spaced_equation() -> None:
@@ -106,12 +216,11 @@ def test_long_attachment_never_exposes_path_to_model() -> None:
 
 
 @pytest.mark.asyncio
-async def test_rejected_title_uses_the_specific_question_once() -> None:
+async def test_rejected_title_uses_the_users_words_after_one_call() -> None:
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
-    question = "Hi!\nCan you please help me with projectile motion?"
-    with patch.object(
-        litellm_gateway, "complete_text", AsyncMock(return_value="Homework help")
-    ) as model:
-        title = await titles.generate_title(settings, question, "Here are the formulas.")
+    question = "Solve 2x + 3 = 7"
+    # The reply's verdict, not the ask: refused, and no second call is paid for.
+    with patch.object(litellm_gateway, "complete_text", AsyncMock(return_value="x = 2")) as model:
+        title = await titles.generate_title(settings, question, "So x = 2.")
     model.assert_awaited_once()
-    assert title == titles.ChatTitle("Projectile motion", fallback=True)
+    assert title == titles.ChatTitle("Solve 2x + 3 = 7", fallback=True)

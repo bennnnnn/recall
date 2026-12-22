@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from itertools import pairwise
 from uuid import UUID
 
 # ISO 639-1 codes supported by the mobile app (see apps/mobile/lib/i18n/languages.ts).
@@ -157,38 +158,100 @@ _TITLE_WRAP_RE = re.compile(
     rf"^[{re.escape(_TITLE_QUOTES)}]+|[{re.escape(_TITLE_QUOTES)}]+[{re.escape(_TITLE_TRAIL_PUNCT)}]*$"
 )
 # Markdown emphasis the title model occasionally emits ("**Document Summaries**",
-# once "**D**ocument** Summaries"). Keep infix powers like x**2 + y**3.
-_TITLE_BOLD_RE = re.compile(r"(?<!\S)(\*\*|__)(\S[^\n]*?)\1(?![-+\d(])")
-_TITLE_STRAY_BOLD = re.compile(r"(?<!\S)\*\*(?=\S)|(?<=\S)\*\*(?!\S)")
-_FACTORIAL = re.compile(r"(?:\d|[)\]]|\b[a-zA-Z])!+$")
+# once "**D**ocument** Summaries"). Single `*`/`_` pairs are stripped only at word
+# boundaries so "x*2" and snake_case survive; each scan stops at the next marker.
 _TITLE_EM_STAR_RE = re.compile(r"(?<![\w*])\*([^*\n]+)\*(?![\w*])")
 _TITLE_EM_UNDER_RE = re.compile(r"(?<!\w)_([^_\n]+)_(?!\w)")
+# Past this a text is no title (a rename holds 80): the unwrap's loops never read a message.
+_TITLE_UNWRAP_MAX_CHARS = 200
+# Signs that make a spaced title read as maths, so the "!" ending it is a factorial.
+_MATHS_SIGNS = frozenset("=+/^*<>\u00d7\u00f7\u2264\u2265\u2260\u2212\u00b7")
+
+
+def _strip_bold(title: str) -> str:
+    """``**`` and ``__`` markers out in one pass, maths kept. A marker opens after a space
+    or a sign and closes at the next of its kind ("**COVID**-19", "Re:**Budget**"); a lone
+    one between two words or two spaces is an operator or a name ("x**2", "x ** 2",
+    "my__var"), and one touching a word on one side only goes ("Document** Summaries"). A
+    ``__`` pair around a lowercase identifier is a dunder name ("__init__")."""
+    drop: list[int] = []
+    opened: dict[str, int] = {}
+    at = 0
+    while at < len(title) - 1:
+        mark = title[at : at + 2]
+        if mark not in ("**", "__"):
+            at += 1
+            continue
+        before, after = title[at - 1 : at], title[at + 2 : at + 3]
+        word_before, word_after = bool(before.strip()), bool(after.strip())
+        start = opened.get(mark)
+        if start is not None and word_before and not (after.isdigit() or after == "("):
+            del opened[mark]
+            inner = title[start + 2 : at]
+            if not (mark == "__" and inner.isidentifier() and inner.islower()):
+                drop += (start, at)
+        elif word_after and not (before.isalnum() or before in (")", "]")):
+            opened[mark] = at
+        elif word_before != word_after:
+            drop.append(at)
+        at += 2
+    pieces, kept_from = [], 0
+    for start in sorted([*drop, *opened.values()]):
+        pieces.append(title[kept_from:start])
+        kept_from = start + 2
+    return "".join(pieces) + title[kept_from:]
 
 
 def _strip_title_emphasis(title: str) -> str:
     prev = None
     while prev != title:
         prev = title
-        title = _TITLE_BOLD_RE.sub(
-            lambda m: m[0] if m[1] == "__" and m[2].isidentifier() and m[2].islower() else m[2],
-            title,
-        )
-        title = _TITLE_STRAY_BOLD.sub("", title)
+        title = _strip_bold(title)
         title = _TITLE_EM_STAR_RE.sub(r"\1", title)
         title = _TITLE_EM_UNDER_RE.sub(r"\1", title)
     return title
 
 
+def keeps_factorial(title: str) -> bool:
+    """Whether the "!" run ending ``title`` is a factorial ("5!", "n!", "(n + 1)!",
+    "Simplify 10!/8!"), not a sentence's mark ("Question 5!", "Plan A!", "Tschüs!"): it
+    follows a digit, a bracket or a lone lowercase letter, in a title that reads as maths
+    (one token with no word in it, or a maths sign). The phone's rule is the same
+    (``title.ts``), both held to ``docs/fixtures/title_factorial_cases.json``."""
+    body = title.rstrip("!")
+    if body == title or not body:
+        return False
+    last, prev = body[-1], body[-2:-1]
+    if not (last in "0123456789)]" or ("a" <= last <= "z" and not prev.isalnum())):
+        return False
+    if " " not in body:
+        return not any(a.isalpha() and b.isalpha() for a, b in pairwise(body))
+    return " - " in body or any(char in _MATHS_SIGNS for char in body)
+
+
+def _strip_trailing_punct(title: str) -> str:
+    """End punctuation off, a factorial's "!" kept; each "!" run is judged once."""
+    end = len(title)
+    while end and title[end - 1] in _TITLE_TRAIL_PUNCT:
+        if title[end - 1] != "!":
+            end -= 1
+        elif keeps_factorial(title[:end]):
+            break
+        else:
+            end = len(title[:end].rstrip("!"))
+    return title[:end]
+
+
 def unwrap_chat_title(raw: str) -> str:
     """Strip wrapping quotes/punct/emphasis until stable (fixes '"My Trip Plan".')."""
     title = raw.strip()
+    if len(title) > _TITLE_UNWRAP_MAX_CHARS:
+        return title
     while True:
         prev = title
         title = _strip_title_emphasis(title)
         title = _TITLE_WRAP_RE.sub("", title).strip()
-        title = title.rstrip(_TITLE_TRAIL_PUNCT.replace("!", "")).strip()
-        if not _FACTORIAL.search(title):
-            title = title.rstrip(_TITLE_TRAIL_PUNCT).strip()
+        title = _strip_trailing_punct(title).strip()
         title = title.strip(_TITLE_QUOTES).strip()
         if title == prev:
             return title
@@ -210,8 +273,8 @@ def normalize_chat_title(raw: str | None) -> str | None:
         return None
     if title.casefold() in BORING_CHAT_TITLES:
         return None
-    short_topic = title in {"AI", "ML", "UI", "UX", "IT", "OS", "CS", "VR", "AR"} or bool(
-        _FACTORIAL.fullmatch(title)
+    short_topic = title in {"AI", "ML", "UI", "UX", "IT", "OS", "CS", "VR", "AR"} or (
+        len(title) == 2 and keeps_factorial(title)
     )
     if (len(title) < 3 and not short_topic and not _short_word_title(title)) or len(title) > 80:
         return None

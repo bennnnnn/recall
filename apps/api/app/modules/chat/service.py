@@ -33,7 +33,12 @@ from app.modules.chat.related.related_prompts import (
     load_related_prompts,
 )
 from app.modules.chat.title_event import await_title
-from app.modules.chat.titles import first_title_exchange, title_job_key, title_job_payload
+from app.modules.chat.titles import (
+    first_title_exchange,
+    names_something,
+    title_job_key,
+    title_job_payload,
+)
 from app.modules.conversation import history as conversation_history
 from app.modules.conversation import service as conversation_service
 from app.modules.notifications.engagement_state import note_chat_read
@@ -142,6 +147,11 @@ async def _owned_chat(session: AsyncSession, user_id: UUID, chat_id: UUID) -> Ch
     return chat
 
 
+# The rows the title wait reads for a line that may name the chat: a chat still untitled
+# past them is one the history page's backfill names.
+_TITLE_WAIT_ROWS = 40
+
+
 async def get_chat_awaiting_title(
     session: AsyncSession, redis: Redis, user: User, chat_id: UUID
 ) -> ChatOut:
@@ -149,10 +159,15 @@ async def get_chat_awaiting_title(
     ``title_event``): one request where the phone polled. The wait holds no database
     connection. The rollback expires every row the session holds, the user's too, and reading
     an expired row's field is a query the async session cannot run: the user's id is read
-    before it."""
+    before it. A chat of only small talk has no title coming (its turns queue no topic job,
+    ``post_turn._topic_job``): it answers at once, never after the whole wait, however late
+    it is reopened."""
     user_id = user.id
     chat = ChatOut.model_validate(await _owned_chat(session, user_id, chat_id))
     if chat.title:
+        return chat
+    rows = await conversation_history.recent_messages(session, chat_id, limit=_TITLE_WAIT_ROWS)
+    if not names_something(rows):
         return chat
     await session.rollback()
     title = await await_title(redis, chat_id)

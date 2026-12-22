@@ -1,13 +1,16 @@
 """A chat titled before it had anything to name, waiting for a turn that does.
 
-A chat that opens with "hi" is titled from that turn, which names nothing: "Greeting". The
-user's real question came next, and the title never changed, so the drawer and memory's
-"From" links said "Greeting" (2026-11-28). The ``topic`` job now says when the turn it
-titled from had nothing to name (``titles.ChatTitle.nothing_to_name``) and leaves a note
-here. While the note stands, each later turn's post-turn jobs ask for the title again
-(``post_turn``; only a chat still titled as the job titles small talk reads the note), at
-most ``RETITLE_TRIES`` times; the first turn with a subject replaces
-the placeholder, and the note goes. A user's rename drops it too, and the replacement
+Small talk the server reads by its structure ("hi", "thanks") queues no title at all: the
+chat's first exchange with a subject names it (``titles.first_title_due``). A message the
+title model says names nothing yet, in any language ("Ayúdame con mi tarea", "Hola\n¿cómo
+estás?"), is titled from that turn anyway: "Greeting", or "Photo" or "File" for a vague
+caption beside one. The user's real question came next, and the title never changed, so
+the drawer and memory's "From" links said "Greeting" (2026-11-28). The ``topic`` job now
+leaves a note here for such a title (``titles.ChatTitle.nothing_to_name``,
+``titles.may_be_placeholder``). While the note stands, each later turn's post-turn jobs
+ask for the title again (``post_turn``; only a chat still titled as the note says reads
+it), at most ``RETITLE_TRIES`` times; the first turn with a subject replaces the
+placeholder, and the note goes. A user's rename drops it too, and the replacement
 itself only lands on the title the job set (``conversation.replace_title``), so a chat the
 user named is never titled again.
 

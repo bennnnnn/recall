@@ -2,6 +2,7 @@
 
 # ── chats ──────────────────────────────────────────────────────────────────────
 from datetime import datetime
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
@@ -179,6 +180,72 @@ def test_get_chat_not_found():
         client = TestClient(app)
         r = client.get(f"/chats/{uuid4()}", headers={"Authorization": "Bearer tok"})
     assert r.status_code == 404
+
+
+def _row(role: str, content: str) -> Any:
+    from app.models.orm import Message
+
+    row = MagicMock(spec=Message, client_message_id=None)
+    row.role = role
+    row.content = content
+    row.id = uuid4()
+    row.model = "free-chat"
+    row.feedback = None
+    row.completion = None
+    row.recalled = False
+    row.memory_hints = None
+    row.context_summarized = None
+    row.search_sources = None
+    row.created_at = datetime(2024, 1, 1)
+    return row
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        # Greetings first: the page named the chat from "Hi!" and its reply.
+        [("user", "Hi!"), ("assistant", "Hello! How can I help?")],
+        # A question stopped before its reply: never coupled to the next one's answer.
+        [("user", "Explain photosynthesis")],
+    ],
+)
+def test_the_history_page_names_the_chat_from_its_first_exchange_with_a_subject(
+    before: list[tuple[str, str]],
+) -> None:
+    import fakeredis.aioredis
+
+    from app.core.deps import get_redis
+    from app.models.orm import Chat
+
+    user = api_user()
+    app = app_with_user(user)
+    app.dependency_overrides[get_redis] = lambda: fakeredis.aioredis.FakeRedis(
+        decode_responses=True
+    )
+    chat_id = uuid4()
+    chat = MagicMock(spec=Chat)
+    chat.id = chat_id
+    chat.title = None
+    question = _row("user", "Explain Rust ownership")
+    answer = _row("assistant", "Rust ownership prevents data races.")
+    rows = [_row(role, text) for role, text in before] + [question, answer]
+    with (
+        patch("app.modules.conversation.chats_repository.get_by_id", AsyncMock(return_value=chat)),
+        patch(
+            "app.modules.conversation.messages_repository.list_page",
+            AsyncMock(return_value=(rows, False)),
+        ),
+        patch("app.modules.chat.service.jobs.enqueue", AsyncMock()) as enqueue_job,
+    ):
+        r = TestClient(app).get(
+            f"/chats/{chat_id}/messages", headers={"Authorization": "Bearer tok"}
+        )
+
+    assert r.status_code == 200
+    enqueue_job.assert_awaited_once()
+    payload = enqueue_job.call_args.args[2]
+    assert payload["user_message"] == question.content
+    assert payload["assistant_message"] == answer.content
 
 
 def test_list_messages_enqueues_topic_backfill():

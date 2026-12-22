@@ -71,12 +71,42 @@ function stripEdgeQuotes(value: string): string {
   return value.slice(start, end);
 }
 
+const MATHS_SIGNS = new Set(Array.from("=+×÷/^*<>≤≥≠−·"));
+const OPERAND_ENDS = new Set(Array.from("0123456789)]"));
+const LETTER_OR_NUMBER = /[\p{L}\p{N}]/u;
+const TWO_LETTERS = /\p{L}\p{L}/u;
+
+function withoutTrailingBangs(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "!") end -= 1;
+  return value.slice(0, end);
+}
+
+/**
+ * Whether the "!" run ending `title` is a factorial ("5!", "n!", "Simplify 10!/8!"), not a
+ * sentence's mark ("Question 5!", "Tschüs!"): after a digit, a bracket or a lone lowercase
+ * letter, in a title that reads as maths (one token with no word in it, or a maths sign).
+ * The server's rule is the same (`core/validation.keeps_factorial`), both held to
+ * `docs/fixtures/title_factorial_cases.json`.
+ */
+function keepsFactorial(title: string): boolean {
+  const body = withoutTrailingBangs(title);
+  if (body === title || !body) return false;
+  const chars = Array.from(body);
+  const last = chars[chars.length - 1]!;
+  const prev = chars[chars.length - 2];
+  const loneLetter = last >= "a" && last <= "z" && (prev === undefined || !LETTER_OR_NUMBER.test(prev));
+  if (!OPERAND_ENDS.has(last) && !loneLetter) return false;
+  if (!body.includes(" ")) return !TWO_LETTERS.test(body);
+  return body.includes(" - ") || chars.some((char) => MATHS_SIGNS.has(char));
+}
+
 function stripTrailingPunct(value: string): string {
   let end = value.length;
   while (end > 0 && TITLE_TRAIL_PUNCT.has(value[end - 1]!)) {
-    // A factorial is part of the expression, including after a server round trip.
-    if (value[end - 1] === "!" && /(?:\d|[)\]]|\b[a-zA-Z])!+$/.test(value.slice(0, end))) break;
-    end -= 1;
+    if (value[end - 1] !== "!") end -= 1;
+    else if (keepsFactorial(value.slice(0, end))) break;
+    else end = withoutTrailingBangs(value.slice(0, end)).length;
   }
   return value.slice(0, end);
 }

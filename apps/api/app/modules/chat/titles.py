@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 from uuid import UUID
@@ -28,6 +28,7 @@ from app.modules.attachments.markers import (
 )
 from app.modules.chat import title_placeholder, title_quality
 from app.modules.chat.title_event import announce_title
+from app.modules.conversation import history as conversation_history
 from app.modules.conversation import service as conversation_service
 from app.modules.turn_reading.conversation import is_social_opener
 from app.modules.turn_reading.reactions import is_reaction_turn
@@ -147,6 +148,20 @@ def _bounded_source(text: str) -> str:
     return cap_text_head_tail(text, TITLE_SOURCE_CHARS)
 
 
+def _has_attachment(user_message: str) -> bool:
+    return "[Image:" in user_message or "[File:" in user_message
+
+
+def _without_file_headers(text: str) -> str:
+    """A file's ``[File (application/pdf)]`` line is the server's label, never the user's:
+    read as words it named a chat "this? [File (application/pdf)] Chemistry Unit 4"."""
+    return "\n".join(
+        line
+        for line in text.splitlines()
+        if not (line.lstrip().startswith("[File (") and line.rstrip().endswith("]"))
+    )
+
+
 def _own_words(user_message: str) -> str:
     """The user's message as the title model reads it: keypad LaTeX folded to plain powers.
 
@@ -164,7 +179,7 @@ def _own_words(user_message: str) -> str:
         lambda span: span.group(2) if _LATEX_INSIDE.search(span.group(2)) else span.group(0),
         words_after_scanner_caption(_bounded_source(user_message)),
     )
-    readable = collapse_ws(without_attachment_refs(unwrapped))
+    readable = collapse_ws(_without_file_headers(without_attachment_refs(unwrapped)))
     # Only the keypad's braces: a raised character stays as typed, prose or maths. Folded
     # as maths, "Kʷak̓ʷala" was titled from "K^(w)ak̓ʷala" and "nᵗʰ" from "n^(th)".
     return fold_braced_powers(fold_latex_marks(readable))
@@ -204,8 +219,8 @@ _TITLE_RULES = (
     "Plain text, no quotes, no end punctuation. Maths in symbols (2x + 5 = 17), never in "
     "words. Times, dates and numbers as written (4:14 AM, 3.5%, 300k). No generic label "
     "(New chat, Untitled, Chat).\n"
-    "A message that is only a greeting, small talk or a vague request for help (hi, how are you) is named "
-    f"{GREETING_CHAT_TITLE}, in English whatever its language."
+    "A message that names no subject yet, in any language (hi, how are you, help me with "
+    f"my homework) is named {GREETING_CHAT_TITLE}, in English whatever its language."
 )
 # Room for six words in any script: a four-word Amharic title is 24 tokens; an unused
 # budget costs nothing.
@@ -308,24 +323,48 @@ def needs_generated_title(title: str | None) -> bool:
     return cleaned.casefold() in BORING_CHAT_TITLES
 
 
+# Small talk is short: past this a message names something, and the readers below never
+# run over a long paste (they run on the event loop, once per row of a history page).
+_OPENER_MAX_CHARS = 40
+_SMALL_TALK_MAX_CHARS = 200
+
+
 def is_casual_opener(user_message: str) -> bool:
+    if len(user_message) > _OPENER_MAX_CHARS:
+        return False
     line = unwrap_chat_title(collapse_ws(user_message)).casefold()
     return bool(line) and line in _CASUAL_OPENERS
 
 
 def names_nothing(user_message: str) -> bool:
-    """Small talk with nothing to name, read before any model call: a greeting, thanks, a
-    bare "ok" or a reaction ("oh really?"). A photo or file with no words names something."""
+    """Small talk with nothing to name, read before any model call by structure: a greeting,
+    thanks, a bare "ok" or a reaction ("oh really?"). A photo or file names something, and
+    whether a request names its subject yet ("Ayúdame con mi tarea") is the title model's
+    call, in any language (its Greeting answer, ``finalize_generated_title``)."""
+    if len(user_message) > _SMALL_TALK_MAX_CHARS or _has_attachment(user_message):
+        return False
     words = _own_words(user_message)
-    if not words or "[Image:" in user_message or "[File:" in user_message:
+    if not words:
         return False
     return (
         is_casual_opener(words)
-        or title_quality.vague_request(words)
         or is_social_opener(words)
         or is_reaction_turn(words)
         or is_lightweight_chat_turn(words)
     )
+
+
+def names_something(messages: Sequence[Message]) -> bool:
+    """Whether any of the user's lines may name the chat: one that is not small talk."""
+    return any(m.role == "user" and not names_nothing(m.content) for m in messages)
+
+
+def first_title_due(chat_title: str | None, earlier: Sequence[Message]) -> bool:
+    """Whether a turn's exchange is the one that names the chat: it has no title, and no
+    earlier complete exchange with a subject (``first_title_exchange``) named it already.
+    Greetings before it do not count. One rule for a streamed turn (``prepare``) and one
+    saved without a stream (``post_turn.finish_turn``: a picture, a photo lookup)."""
+    return chat_title is None and first_title_exchange(earlier) is None
 
 
 def first_title_exchange(messages: Sequence[Message]) -> tuple[Message, Message] | None:
@@ -341,6 +380,30 @@ def first_title_exchange(messages: Sequence[Message]) -> tuple[Message, Message]
         ):
             return question, answer
     return None
+
+
+# The rows a turn saved without a stream reads for ``first_title_due``: a streamed turn's
+# prompt window holds no more.
+_TITLE_HISTORY_ROWS = 40
+
+
+async def first_title_due_in_chat(chat_id: UUID, user_id: UUID, *, turn: Collection[UUID]) -> bool:
+    """``first_title_due`` for a turn already saved (a picture, a photo lookup after "hi"):
+    the chat's title and its rows but ``turn``'s own, in one short read. Best-effort: a
+    failed read names nothing (the history page's backfill still may)."""
+    try:
+        async with SessionLocal() as session:
+            chat = await conversation_history.get_chat(session, chat_id, user_id)
+            if chat is None:
+                return False
+            title = chat.title
+            rows = await conversation_history.recent_messages(
+                session, chat_id, limit=_TITLE_HISTORY_ROWS
+            )
+    except Exception:
+        _logger.warning("Title rule read failed chat_id=%s", chat_id, exc_info=True)
+        return False
+    return first_title_due(title, [row for row in rows if row.id not in turn])
 
 
 def _without_open_mark(title: str) -> str:
@@ -368,6 +431,12 @@ def _speaks_of_the_user(title: str, words: str) -> bool:
 _SMALL_TALK = ChatTitle(GREETING_CHAT_TITLE, nothing_to_name=True)
 
 
+def _attachment_title(user_message: str) -> ChatTitle:
+    """Photo or File: a placeholder (``may_be_placeholder``) a later turn's subject renames."""
+    label = "Photo" if image_attachment_ids_from_text(user_message) else "File"
+    return ChatTitle(label, fallback=True)
+
+
 def may_be_placeholder(title: str | None) -> bool:
     """Whether a chat's title could be the one a turn with nothing to name gets: only then
     is the job's note (``title_placeholder``) worth a read. The note decides, not the
@@ -390,20 +459,11 @@ def finalize_generated_title(raw: str | None, user_message: str) -> ChatTitle | 
     if title is None:
         return None
     words = _own_words(user_message)
-    # In English whatever the message's language, as the rules say.
+    # In English whatever the message's language, as the rules say: the model's verdict that
+    # the words name nothing yet ("Hola\n¿cómo estás?", "Ayúdame con mi tarea"). A photo or
+    # file sent with them is its placeholder instead, which a later turn names too.
     if title.casefold() == GREETING_CHAT_TITLE.casefold():
-        # Trust the sentinel for unfamiliar greetings, never over a clear request or photo.
-        if (
-            not words
-            or "\n" in user_message.strip()
-            or re.search(
-                r"\b(?:explain|solve|define|summarize|teach|write|calculate|compare|translate)\b",
-                words,
-                re.I,
-            )
-        ):
-            return None
-        return _SMALL_TALK
+        return _attachment_title(user_message) if _has_attachment(user_message) else _SMALL_TALK
     if _speaks_of_the_user(title, words) or title_quality.poor_title(title, words):
         return None
     if title.casefold() in {"photo", "file", "image", "document"}:
@@ -424,23 +484,22 @@ def fallback_title(user_message: str) -> ChatTitle:
     Words too few to name anything ("Sí", "ok") are small talk: Greeting. A photo or file
     with no words is Photo or File.
     """
+    # A caption beside a photo or file asks about it ("Can you help me with this?"): the
+    # placeholder names it until a later turn's subject does.
+    if _has_attachment(user_message):
+        return _attachment_title(user_message)
     text = _own_words(user_message)
     if len(text) > _MESSAGE_CHARS:
         # A trailing question after a pasted article is a better label than its opening.
         last = re.split(r"(?<=[.!?…]) +", text)[-1]
         if last.endswith("?"):
             text = last
-    subject = title_quality.subject_words(text)
-    words = subject.split()
+    words = text.split()
     if not words:
-        if text and "[Image:" not in user_message and "[File:" not in user_message:
-            return _SMALL_TALK
-        return ChatTitle(
-            "Photo" if image_attachment_ids_from_text(user_message) else "File", fallback=True
-        )
+        return _SMALL_TALK
     head = words[0]
     # Spaces in a short equation are formatting. A word cutoff can drop the RHS.
-    limit = len(words) if "=" in subject and len(subject) <= _FALLBACK_CHARS else _FALLBACK_WORDS
+    limit = len(words) if "=" in text and len(text) <= _FALLBACK_CHARS else _FALLBACK_WORDS
     for word in words[1:limit]:
         if len(head) + 1 + len(word) > _FALLBACK_CHARS:
             break

@@ -23,7 +23,7 @@ from app.models.orm import Attachment, Chat, User
 from app.modules.billing import plan as plan_service
 from app.modules.chat.model_routing.route import last_user_turn
 from app.modules.chat.model_routing.thinking import resumes_a_cut_off_reply, thinking_level
-from app.modules.chat.titles import first_title_exchange
+from app.modules.chat.titles import first_title_due
 from app.modules.chat.transport.stream_status import StreamStatusFn
 from app.modules.chat.turn_prep.attachments import AttachmentProcessResult, _process_attachments
 from app.modules.chat.turn_prep.context import (
@@ -294,10 +294,9 @@ def _stream_context(
         timing=timing,
         user_message_persist=persist,
         user_message_id=turn.message_id,
-        # Another send may beat the worker. Only the first complete exchange with a
-        # subject queues a job, regardless of how many greetings preceded it.
-        run_title=turn.chat.title is None
-        and first_title_exchange(turn.recent_messages or []) is None,
+        # Only the first complete exchange with a subject names the chat, however many
+        # greetings came before it; another send may beat the worker to it.
+        run_title=first_title_due(turn.chat.title, turn.recent_messages or []),
         # The user's own pick runs whatever its health; Auto's claims its probe.
         model_named=plan_service.is_explicit_pick(turn.model_alias) and model == turn.model_alias,
         thinking=thinking_level(

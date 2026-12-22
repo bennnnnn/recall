@@ -23,8 +23,8 @@ from app.core.log_text import log_safe
 from app.models.orm import Message, User
 from app.modules.chat import title_placeholder
 from app.modules.chat.context_window import FoldRule, estimate_tokens, total_tokens
-from app.modules.chat.title_event import defer_title
 from app.modules.chat.titles import (
+    first_title_due_in_chat,
     may_be_placeholder,
     names_nothing,
     title_job_key,
@@ -186,7 +186,9 @@ async def _topic_job(turn: FinishedTurn) -> list[PostTurnJob]:
     assistant_message = saved.assistant_text or saved.user_message
     # A title is a model call: while spending is paused it waits, as the other jobs do
     # (its handler skipped it, after the job was queued and read the spend again).
-    # "hi" named nothing, so a later turn may (``title_placeholder``).
+    # A placeholder title ("Greeting") a later turn may replace (``title_placeholder``).
+    # Small talk ("hi", "thanks") asks for no title: the first turn with a subject names
+    # the chat (``titles.first_title_due``), and a retitle's try is not spent on it.
     placeholder = None if saved.run_title else turn.title_placeholder
     if (
         turn.spend_capped
@@ -352,8 +354,6 @@ async def enqueue_saved_turn_jobs(redis: Redis, settings: Settings, saved: Saved
         title_placeholder=placeholder,
     )
     queued = [job for build in POST_TURN_JOBS for job in await build(turn)]
-    if saved.run_title and not any(job.name == "topic" for job in queued):
-        await defer_title(redis, saved.chat_id)
     # One round trip for all of them; one rejected XADD loses only its own job.
     results = await jobs.enqueue_many(
         redis,
@@ -379,9 +379,15 @@ async def finish_turn(
     """After a turn chat did not stream committed (conversation's ``turn_record`` saved it):
     its title, memory, indexing and compression jobs.
 
-    ``run_title`` defaults to a typed turn's rule, the chat's first turn. Never raises:
-    the turn is saved.
+    ``run_title`` defaults to a typed turn's rule (``titles.first_title_due``): the chat's
+    first turn, or the first with a subject after greetings that named nothing ("hi", then
+    "draw a cat"). Never raises: the turn is saved.
     """
+    if run_title is None:
+        saved_ids = {user_message_id, assistant.id if assistant is not None else None}
+        run_title = prior_count == 0 or await first_title_due_in_chat(
+            chat_id, user.id, turn={row_id for row_id in saved_ids if row_id is not None}
+        )
     saved = SavedTurn(
         user_id=user.id,
         chat_id=chat_id,
@@ -390,7 +396,7 @@ async def finish_turn(
         assistant_text=assistant.content if assistant is not None else "",
         assistant_message_id=assistant.id if assistant is not None else None,
         prior_count=prior_count,
-        run_title=prior_count == 0 if run_title is None else run_title,
+        run_title=run_title,
         user_message_id=user_message_id,
     )
     try:

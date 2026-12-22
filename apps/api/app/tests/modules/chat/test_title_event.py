@@ -171,6 +171,19 @@ def _untitled_chat(chat_id: UUID) -> Any:
     return chat
 
 
+def _rows(*lines: str) -> AsyncMock:
+    """The chat's messages as the title wait reads them: user lines, each answered."""
+    from app.models.orm import Message
+
+    rows = []
+    for line in lines:
+        rows += [Message(role="user", content=line), Message(role="assistant", content="Sure.")]
+    return AsyncMock(return_value=rows)
+
+
+_A_SUBJECT = "app.modules.conversation.history.recent_messages"
+
+
 @pytest.mark.parametrize("wait", [True, False])
 def test_get_chat_waits_for_a_new_chats_title_only_when_asked(wait: bool) -> None:
     from app.core.deps import get_redis
@@ -187,7 +200,10 @@ def test_get_chat_waits_for_a_new_chats_title_only_when_asked(wait: bool) -> Non
         asyncio.get_running_loop().create_task(announce_soon())
         return _untitled_chat(chat_id)
 
-    with patch("app.modules.conversation.chats_repository.get_by_id", read_chat):
+    with (
+        patch("app.modules.conversation.chats_repository.get_by_id", read_chat),
+        patch(_A_SUBJECT, _rows("Draw a red panda")),
+    ):
         query = "?wait_for_title=true" if wait else ""
         response = TestClient(app).get(
             f"/chats/{chat_id}{query}", headers={"Authorization": "Bearer tok"}
@@ -208,6 +224,7 @@ def test_get_chat_reads_the_row_again_when_no_title_was_announced() -> None:
     reads = AsyncMock(side_effect=[_untitled_chat(chat_id), titled])
     with (
         patch("app.modules.conversation.chats_repository.get_by_id", reads),
+        patch(_A_SUBJECT, _rows("Explain entropy")),
         patch.object(title_event, "TITLE_WAIT_SECONDS", 0.05),
     ):
         response = TestClient(app).get(
@@ -240,6 +257,7 @@ async def test_the_title_wait_reads_the_user_before_its_rollback_expires_them() 
     reads = AsyncMock(side_effect=[_untitled_chat(chat_id), titled])
     with (
         patch("app.modules.conversation.history.get_chat", reads),
+        patch(_A_SUBJECT, _rows("Explain entropy")),
         patch.object(service, "await_title", AsyncMock(return_value=None)),
     ):
         chat = await service.get_chat_awaiting_title(session, _redis(), _User(), chat_id)  # type: ignore[arg-type]
@@ -248,13 +266,46 @@ async def test_the_title_wait_reads_the_user_before_its_rollback_expires_them() 
     assert [c.args[2] for c in reads.await_args_list] == [user_id, user_id]
 
 
-@pytest.mark.asyncio
-async def test_deferred_wait_ends_without_hiding_a_real_title() -> None:
-    redis, chat_id = _redis(), uuid4()
-    await title_event.defer_title(redis, chat_id)
-    still_waiting = MagicMock(return_value=False)
-    assert await title_event.await_title(redis, chat_id, wanted=still_waiting) is None
-    still_waiting.assert_not_called()
-    await title_event.announce_title(redis, chat_id, "Projectile motion")
-    await title_event.defer_title(redis, chat_id)
-    assert await title_event.await_title(redis, chat_id, within=0) == "Projectile motion"
+@pytest.mark.parametrize("lines", [("Hi!",), ("Hi!", "Thanks!"), ()])
+async def test_a_chat_of_small_talk_answers_the_title_wait_at_once(lines: tuple[str, ...]) -> None:
+    """Greetings queue no topic job, so nothing will be announced: reopened any time later,
+    the chat said "Generating title…" for the whole 8 s wait and then had none (review of
+    #3201). It answers at once, untitled, without waiting or holding the session."""
+    from app.modules.chat import service
+
+    chat_id = uuid4()
+    session = MagicMock()
+    session.rollback = AsyncMock()
+    waited = AsyncMock(return_value="never")
+    with (
+        patch(
+            "app.modules.conversation.history.get_chat",
+            AsyncMock(return_value=_untitled_chat(chat_id)),
+        ),
+        patch(_A_SUBJECT, _rows(*lines)),
+        patch.object(service, "await_title", waited),
+    ):
+        chat = await service.get_chat_awaiting_title(session, _redis(), api_user(), chat_id)
+
+    assert chat.title is None
+    waited.assert_not_awaited()
+    session.rollback.assert_not_awaited()
+
+
+async def test_a_line_with_a_subject_after_small_talk_waits_for_its_title() -> None:
+    from app.modules.chat import service
+
+    chat_id = uuid4()
+    session = MagicMock()
+    session.rollback = AsyncMock()
+    with (
+        patch(
+            "app.modules.conversation.history.get_chat",
+            AsyncMock(return_value=_untitled_chat(chat_id)),
+        ),
+        patch(_A_SUBJECT, _rows("Hi!", "Ayúdame con mi tarea de química")),
+        patch.object(service, "await_title", AsyncMock(return_value="Tarea de química")),
+    ):
+        chat = await service.get_chat_awaiting_title(session, _redis(), api_user(), chat_id)
+
+    assert chat.title == "Tarea de química"

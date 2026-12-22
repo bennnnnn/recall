@@ -602,6 +602,7 @@ async def route_case(case: Case, settings: Settings | None = None) -> Route:
             reserved_tokens=100,
             user=user,
             prior_count=len(rows),
+            run_title=len(rows) == 0,
         )
         prefetch_searched = bool(searched)
         await run_tool_loop_path(

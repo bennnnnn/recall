@@ -1,0 +1,26 @@
+{
+  "about": "Chat titles and what is left of each once its end punctuation goes, on the server (apps/api/app/core/validation.py, unwrap_chat_title) and on the phone (apps/mobile/features/chat/model/title.ts): one rule on both sides, so a title the server kept reads the same in the drawer and survives an unchanged rename. A \"!\" stays only as a factorial: after a digit, a bracket or a lone lowercase letter, in a title that reads as maths (one token with no word in it, or a maths sign).",
+  "cases": [
+    { "title": "5!", "kept": "5!" },
+    { "title": "n!", "kept": "n!" },
+    { "title": "x!", "kept": "x!" },
+    { "title": "7!!", "kept": "7!!" },
+    { "title": "(n+1)!", "kept": "(n+1)!" },
+    { "title": "Calculate (n + 1)!", "kept": "Calculate (n + 1)!" },
+    { "title": "Simplify 10!/8!", "kept": "Simplify 10!/8!" },
+    { "title": "5! + 3!", "kept": "5! + 3!" },
+    { "title": "n!?!", "kept": "n!" },
+    { "title": "5!.", "kept": "5!" },
+    { "title": "Question 5!", "kept": "Question 5" },
+    { "title": "Top 5!", "kept": "Top 5" },
+    { "title": "Plan A!", "kept": "Plan A" },
+    { "title": "Top-5!", "kept": "Top-5" },
+    { "title": "I!", "kept": "I" },
+    { "title": "Hello!", "kept": "Hello" },
+    { "title": "Wow!!!", "kept": "Wow" },
+    { "title": "Tschüs!", "kept": "Tschüs" },
+    { "title": "Café x!", "kept": "Café x" },
+    { "title": "Calculate ५!", "kept": "Calculate ५" },
+    { "title": "Révision n!", "kept": "Révision n" }
+  ]
+}

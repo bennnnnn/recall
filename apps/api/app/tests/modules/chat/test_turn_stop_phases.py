@@ -381,7 +381,9 @@ async def test_a_chat_whose_first_message_was_stopped_is_named_by_its_first_repl
 
 async def test_chat_waits_for_a_subject_after_greetings(chat: _Chat) -> None:
     sock = await chat.socket()
-    for message in ("Hi!", "Can you help me?", "I need help with my homework"):
+    # Small talk by its structure: no topic job, no title to wait for. Whether a request
+    # names its subject ("Help me with my homework") is the title model's call instead.
+    for message in ("Hi!", "Thanks!", "How are you?"):
         sock.put(_message(message))
         done = await sock.until("done")
         assert not done.get("title_pending")

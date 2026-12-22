@@ -117,6 +117,8 @@ _FIRST_UNTOLD = ("memory", "topic", "compress", "message_index")
 # with a subject names the chat again (``title_placeholder``, 2026-11-28). A later turn whose
 # chat has no title yet (these chats, a send before the first title landed) reads that note
 # too, one HGETALL, so the turn that finally names something renames it (review, 2026-11-30).
+# A greeting the server reads as small talk queues no title job at all: the chat's first
+# exchange with a subject names it instead (#3201), so "hi" queues a later turn's jobs.
 # A background memory writer first reads whether a chat "forget …" waits for the lock (one
 # EXISTS, ``memory.locks``): it leaves the lock to that forget (pre-launch test S7, 2026-12-01).
 # That INCRBY runs in a background task: before the 2026-12-01 dependency upgrades one of a
@@ -136,7 +138,7 @@ CEILINGS: dict[str, Ceiling] = {
     "greeting": Ceiling(
         Counts(sql=5, checkouts=3, transactions=2, redis=20, models=1),
         Counts(sql=12, checkouts=5, transactions=5, redis=22, embeds=1),
-        _FIRST,
+        _NEXT,
     ),
     "question": Ceiling(
         Counts(sql=6, checkouts=4, transactions=3, redis=25, models=2),

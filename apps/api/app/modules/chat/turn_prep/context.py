@@ -287,7 +287,7 @@ def stream_context_from_bundle(
     prior_count: int,
     stored_user_message: str | None = None,
     timing: TurnTimingTracker | None = None,
-    run_title: bool | None = None,
+    run_title: bool,
     regenerate_backup: RegenerateBackup | None = None,
     user_message_persist: asyncio.Task[None] | None = None,
     thinking: bool | str = False,
@@ -300,8 +300,6 @@ def stream_context_from_bundle(
     ``model_named``: the user (or the reply being regenerated) chose ``model``, so
     it runs whatever its health and claims no probe.
     """
-    if run_title is None:
-        run_title = prior_count == 0
     return StreamContext(
         user_id=user_id,
         chat_id=chat_id,
