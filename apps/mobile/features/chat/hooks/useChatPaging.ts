@@ -164,7 +164,7 @@ export function useChatPaging({
   const latest = useLatestRef(messages);
 
   const { olderHeadRef, latestPicks, preferLatest, setSeenRows, pageWindow } = useBoundLiveEnd({
-    chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder, setHasMoreNewer });
+    chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder, setHasMoreNewer, heldOlder });
 
   const { requestRef, begin, jumpToLatest } = usePageRequests(
     { token, chatId, activeChatRef, viewRef, editThread, setHasMoreOlder, showActionBanner, t },

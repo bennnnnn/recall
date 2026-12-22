@@ -67,6 +67,29 @@ it("loads newer pages until the window meets the newest message", async () => {
   expect(hook.result.current.paging.newerPage).toBeNull();
 });
 
+// Review of #3166: a newer page cuts the oldest rows, unless the reader went back up to them
+// (a status-bar tap) before it landed; then the oldest stay and "Load newer" stays below.
+it.each([
+  ["at the bottom", { oldest: 410, newest: 419 }, 140, 459],
+  ["back up at the oldest rows", { oldest: 100, newest: 110 }, 100, 419],
+])("keeps the rows on screen when a newer page lands with the reader %s", async (_name, seen, first, last) => {
+  const { hook } = await setup();
+  list.mockResolvedValueOnce({ messages: range(100, 419), has_more: true, has_more_after: true });
+  await act(async () => { await hook.result.current.paging.openAround(id(260)); });
+  let land: (page: { messages: Message[]; has_more: boolean; has_more_after: boolean }) => void = () => {};
+  list.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+  let loading!: Promise<void> | undefined;
+  await act(async () => { loading = hook.result.current.paging.newerPage?.load(); });
+  await act(async () => { hook.result.current.paging.setSeenRows({ oldest: id(seen.oldest), newest: id(seen.newest) }); });
+  await act(async () => {
+    land({ messages: range(420, 459), has_more: true, has_more_after: true });
+    await loading;
+  });
+  expect(hook.result.current.messages).toEqual(range(first, last));
+  expect(hook.result.current.paging.newerPage).not.toBeNull();
+  expect(hook.result.current.hasMoreOlder).toBe(true);
+});
+
 it("goes back to the newest page, for a send from a window", async () => {
   const { hook } = await setup();
   list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
@@ -385,6 +408,17 @@ describe("an older page at a full window with a row the server doesn't hold yet"
     expect(hook.result.current.messages).toEqual(range(640, 959));
     expect(hook.result.current.paging.newerPage).not.toBeNull();
     expect(hook.result.current.paging.loadingOlder).toBe(false);
+  });
+
+  // Review of #3166: with no older page in play, the live end keeps its newest rows wherever the
+  // reader is: one at the top (live talk over the list, say) keeps the turn just saved.
+  it("keeps the newest rows for a reader at the top when no older page is in play", async () => {
+    const { hook } = await setup(range(680, 999));
+    await act(async () => { hook.result.current.paging.setSeenRows({ oldest: id(680), newest: id(690) }); });
+    await act(async () => { hook.result.current.setMessages((prev) => [...prev, msg(1000), msg(1001)]); });
+    expect(hook.result.current.messages).toEqual(range(682, 1001));
+    expect(hook.result.current.paging.newerPage).toBeNull();
+    expect(hook.result.current.hasMoreOlder).toBe(true);
   });
 
   it("waits through a Stop for the reply's late save, then lands and stays", async () => {

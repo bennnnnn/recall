@@ -53,13 +53,20 @@ type CardProps = {
   open: () => void;
 };
 
+/** How a card's last ask failed: a busy refusal is asked again when the card is next on screen. */
+type Failure = "none" | "busy" | "final";
+
 function LinkCard(props: CardProps) {
   const { url, s } = props;
-  const { ref: placeRef, onScreen } = useRichBlockPlace();
   const [preview, setPreview] = useState<LinkPreview | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<Failure>("none");
+  // Settled (its preview, or a failure never asked again): where it is no longer matters, so
+  // a scrolling thread neither measures it nor asks for it again (review of #3166).
+  const settled = preview !== null || failure === "final";
+  const { ref: placeRef, onScreen } = useRichBlockPlace(!settled);
 
   useEffect(() => {
+    if (settled) return;
     // A cached or in-flight answer can populate an offscreen row before it scrolls into view.
     const asked = linkPreviewAsked(url);
     if (!asked && !onScreen) return;
@@ -77,13 +84,13 @@ function LinkCard(props: CardProps) {
         (data) => {
           if (cancelled) return;
           setPreview(data);
-          setFailed(false);
+          setFailure("none");
         },
         () => {
           if (cancelled) return;
-          setFailed(true);
           // Only a busy refusal is asked again while the card is shown; any other failure never is.
           const at = busyPreviewRetryAt(url);
+          setFailure(at === null ? "final" : "busy");
           if (!onScreen || at === null || retriesLeft === 0) return;
           retriesLeft -= 1;
           askAt(at);
@@ -96,12 +103,12 @@ function LinkCard(props: CardProps) {
       cancelled = true;
       clearTimeout(retry);
     };
-  }, [url, onScreen]);
+  }, [url, onScreen, settled]);
 
   // Measured where it is on the chat's screen (`useRichBlockPlace`); no list around it, it is.
   return (
     <View ref={placeRef} collapsable={false} style={s.place}>
-      {cardBody({ ...props, preview, plain: failed })}
+      {cardBody({ ...props, preview, plain: failure !== "none" })}
     </View>
   );
 }

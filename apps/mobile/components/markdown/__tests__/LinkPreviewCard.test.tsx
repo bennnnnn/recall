@@ -227,6 +227,20 @@ describe("LinkPreviewCard scrolled past", () => {
       expect(fetchPreview).toHaveBeenCalledTimes(1);
     });
 
+    // Review of #3166: a card with its preview no longer cares where it is: the thread's scroll
+    // neither measures it nor asks for it again.
+    it("stops measuring a card once its preview shows", async () => {
+      const view = await render(inThread());
+      await scrollTo(ON);
+      await act(async () => { await jest.advanceTimersByTimeAsync(PREVIEW_SETTLE_MS); });
+      expect(await view.findByText("Example Docs")).toBeOnTheScreen();
+      await act(async () => { await jest.advanceTimersByTimeAsync(1000); });
+      const measured = jest.mocked(View.prototype.measureInWindow).mock.calls.length;
+      for (const top of [OFF, ON, OFF, ON]) await scrollTo(top);
+      expect(View.prototype.measureInWindow).toHaveBeenCalledTimes(measured);
+      expect(fetchPreview).toHaveBeenCalledTimes(1);
+    });
+
     it("asks nothing while the thread is not seen", async () => {
       where.top = ON;
       await render(inThread(false));
