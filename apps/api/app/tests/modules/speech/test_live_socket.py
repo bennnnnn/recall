@@ -271,8 +271,9 @@ def test_live_talk_counts_an_interrupted_reply_from_when_the_phone_heard_it() ->
         finally:
             ws.__exit__(None, None, None)
 
-    # The 2 s of speech only: the phone had not begun playing the reply when it was cut.
-    assert frames[-1]["remaining_seconds"] == 3600 - 2
+    # The 2 s of speech, and the moment between ``heard`` and the cut (a second, rounded
+    # up); counted from the first clip sent, 1.5 s more would be charged (3596).
+    assert frames[-1]["remaining_seconds"] >= 3600 - 3
 
 
 def test_live_talk_says_the_voice_was_cut_short_when_a_clip_cannot_be_made() -> None:

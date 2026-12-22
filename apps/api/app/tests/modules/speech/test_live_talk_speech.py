@@ -416,3 +416,28 @@ def test_the_phones_heard_reaches_only_its_own_turns_reply() -> None:
     assert reply._heard_at is None
     conn.heard("t-1", 2_500)
     assert reply._heard_at == pytest.approx(101.5)
+
+
+@pytest.mark.wall_clock
+def test_heard_is_placed_no_later_than_its_frame_arrived() -> None:
+    """The turn's end is placed when its frame arrived, a recorded clip's upload after the
+    user stopped: ``first_audio_ms`` on top of it lands after ``heard`` itself came in. The
+    frame's arrival is the nearer clock then (review of #3194)."""
+    reply = _sent_reply(seconds=10.0)
+    reply._ask = SimpleNamespace(speech_ended_at=time.monotonic(), turn_id="t-1")  # type: ignore[assignment]
+    reply.heard(first_audio_ms=5_000)
+    assert reply._heard_at is not None and reply._heard_at <= time.monotonic()
+
+
+@pytest.mark.parametrize("piece", ["---", "…", "— —", "* * *"])
+def test_a_piece_with_nothing_to_say_is_never_sent_to_be_said(piece: str) -> None:
+    """An engine may give no audio for a rule line or a lone "…", which reads as a failed clip
+    and stops the voice: such a piece is not queued (review of #3194)."""
+    reply = object.__new__(SpokenReply)
+    reply._reading = SimpleNamespace()  # type: ignore[assignment]
+    reply._language = "en"
+    queued: list[str] = []
+    reply.queue = SimpleNamespace(add=queued.append)  # type: ignore[assignment]
+    reply._add(piece)
+    reply._add("It is Canberra.")
+    assert queued == [spoken("It is Canberra.", "en")]

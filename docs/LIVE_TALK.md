@@ -55,7 +55,10 @@ phone's length held to what its size allows; a text turn's, the phone's length h
 least what its words take to say (25 characters a second) and at most the time since the turn
 before it (and two minutes).
 
-A clip the engines could not make is made once more; failing again, the voice stops there
+A piece with no letter or digit (a rule line, a lone "…") is not sent to be said. A clip the
+engines could not make is made once more when that failure came within 10 s
+(`RETRY_FAILED_WITHIN_SECONDS`; a slower one has already spent the engines' deadlines and
+backups); failing again, or failing slowly, the voice stops there
 rather than skip a sentence and say the ones after it (a worked answer heard without its middle
 step misleads), and `turn_end` carries `voice_cut_short`, so the phone says the rest is in the
 chat. A clip's audio is let go as soon as it is sent (`speech_queue.py`).

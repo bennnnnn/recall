@@ -178,8 +178,12 @@ class SpokenReply:
 
     def heard(self, first_audio_ms: int) -> None:
         """The phone began playing the reply ``first_audio_ms`` after the user stopped
-        speaking: its voice is counted from then, not from when the first clip was sent."""
-        self._heard_at = self._ask.speech_ended_at + max(0, first_audio_ms) / 1000
+        speaking: its voice is counted from then, not from when the first clip was sent.
+        Both clocks here run late, never early: the turn's end is placed when its frame
+        arrived (a recorded clip's upload after it), and this frame arrives a transit after
+        the play began. The earlier of the two is the nearer (review of #3194)."""
+        from_speech = self._ask.speech_ended_at + max(0, first_audio_ms) / 1000
+        self._heard_at = min(from_speech, time.monotonic())
 
     async def cut(self) -> None:
         """The user interrupted (a tap, a hang-up, a new turn): no more clips, the voice the
@@ -231,7 +235,9 @@ class SpokenReply:
             if aliases:
                 self._reading = ListenReading(alias=aliases[0], language=language)
         said = spoken(piece, self._language)
-        if said:
+        # A rule line or a lone "…" says nothing: an engine may give no audio for it, which
+        # would read as a failed clip and stop the voice (review of #3194).
+        if any(char.isalnum() for char in said):
             self.queue.add(said)
 
     async def feed(self, token: str) -> None:
