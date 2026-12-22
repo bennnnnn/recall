@@ -8,7 +8,7 @@
  *
  * It holds tokens, so it lives in the secure store like the session itself (lib/auth/session.ts).
  */
-import { logoutSession } from "@/lib/api/client";
+import { logoutSession } from "@/lib/api/logout";
 import { onConnectionAnswered } from "@/lib/api/connectionFailures";
 import { getToken } from "@/lib/auth/session";
 import { onAppStateChange } from "@/lib/foregroundRefresh";

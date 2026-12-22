@@ -23,11 +23,8 @@ export {
 } from "@/features/auth/api";
 export { transcribeSpeech } from "@/features/speech/api";
 export { chatWebSocketUrl, liveTalkWebSocketUrl } from "@/lib/api/connectivity";
-export {
-  logoutSession,
-  setTokenRefreshHandler,
-  setUnauthorizedHandler,
-} from "@/lib/api/client";
+export { setTokenRefreshHandler, setUnauthorizedHandler } from "@/lib/api/client";
+export { logoutSession } from "@/lib/api/logout";
 export { setConsentRequiredHandler } from "@/lib/api/consentRefusal";
 
 export const api = {

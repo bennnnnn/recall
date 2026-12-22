@@ -112,6 +112,12 @@ function letGoOfFile(
  * each thread this run writes: its text is newer than the file's, even emptied; and `loaded`,
  * once this account's file has been read (what is handed to a composer waits for it).
  */
+/** Any draft holds text. */
+function hasDraftText(drafts: ReadonlyMap<string, string>): boolean {
+  for (const text of drafts.values()) if (text.trim()) return true;
+  return false;
+}
+
 export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, restoreOpenDraft }: Options) {
   const { account, getToken } = useAccountSession();
   const accountRef = useLatestRef(account);
@@ -186,6 +192,9 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
       }
       edited.current.clear();
       state.loaded = true;
+      // The file held nothing of this account's and nothing was typed: a write would only delete
+      // the drafts another account's ended session kept there (review of #3197).
+      if (!saved.size && !queued.length && !open.trim() && !hasDraftText(draftsRef.current)) state.dirty = false;
       setLoaded(true);
       if (outgoing.current.size > dispatched.length) saveNow();
     });

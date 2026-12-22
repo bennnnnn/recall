@@ -50,6 +50,14 @@ export function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promi
  * body read ignores the abort: with `timeoutError()` at the deadline (an AbortError
  * by default, as a fetch timeout gave), with an AbortError when the caller aborts.
  */
+/** Signals a deadline ended: their work timed out, no caller let go of it. */
+const endedByDeadline = new WeakSet<AbortSignal>();
+
+/** The work under `signal` was stopped by its deadline, not by a caller letting go of it. */
+export function deadlineEnded(signal: AbortSignal): boolean {
+  return endedByDeadline.has(signal);
+}
+
 export async function withDeadline<T>(
   timeoutMs: number,
   callerSignal: AbortSignal | null | undefined,
@@ -63,6 +71,7 @@ export async function withDeadline<T>(
     controller.signal.addEventListener("abort", () => reject(abortError()), { once: true });
     timer = setTimeout(() => {
       reject(timeoutError());
+      endedByDeadline.add(controller.signal);
       controller.abort();
     }, timeoutMs);
   });

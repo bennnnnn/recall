@@ -67,7 +67,14 @@ function serve(latency: (n: number) => number): Server {
       return new Response(JSON.stringify({ access_token: token, refresh_token: `r${server.refreshes}` }));
     }
     const token = (init?.headers as Record<string, string>).Authorization?.slice("Bearer ".length) ?? "";
-    await wait(latency(n++));
+    // As fetch does, a request whose signal aborts rejects at once.
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(resolve, latency(n++));
+      init?.signal?.addEventListener("abort", () => {
+        clearTimeout(timer);
+        reject(Object.assign(new Error("Aborted"), { name: "AbortError" }));
+      }, { once: true });
+    });
     if (server.status) return new Response("", { status: server.status });
     return new Response(server.valid.has(token) ? "{}" : server.refusal ?? "", { status: server.valid.has(token) ? 200 : 401 });
   }) as typeof fetch;
@@ -301,6 +308,21 @@ it("ends the session with no reason when the asking read gets no answer", async 
   const results = Array.from({ length: 3 }, (_, n) => request(`/r${n}`, expired).catch((error: unknown) => error));
   await jest.advanceTimersByTimeAsync(1_000);
   await Promise.all(results);
+  expect(server.signedOut).toBe(1);
+  expect(server.reasons).toStrictEqual([undefined]);
+});
+
+// A hung API: the asking read's own deadline aborts the signal it was given, which is no caller
+// letting go. The session ends then, with no reason, not after a second read's deadline too.
+it("ends the session, asking nothing more, when the asking read's deadline runs out", async () => {
+  const server = serve(() => 10 * 60_000);
+  server.revoked = true;
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  const done = request("/r0", expired).catch((error: unknown) => error);
+  await jest.advanceTimersByTimeAsync(35_000);
+  await done;
+  const sent = (globalThis.fetch as jest.Mock).mock.calls.map(([url]) => String(url).replace("http://test.local", ""));
+  expect(sent).toEqual(["/auth/refresh", "/r0"]);
   expect(server.signedOut).toBe(1);
   expect(server.reasons).toStrictEqual([undefined]);
 });

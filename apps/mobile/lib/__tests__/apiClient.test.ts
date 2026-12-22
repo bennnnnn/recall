@@ -4,7 +4,6 @@ import {
   authorizeNativeTransfer,
   fetchWithTimeout,
   fetchExportText,
-  logoutSession,
   request,
   requestRaw,
   requestRevalidated,
@@ -12,6 +11,7 @@ import {
   setTokenRefreshHandler,
   setUnauthorizedHandler,
 } from "@/lib/api/client";
+import { logoutSession } from "@/lib/api/logout";
 import { apiPath } from "@/lib/api/path";
 import { chatsApi } from "@/features/chat/api";
 

@@ -1,6 +1,8 @@
 import { ApiRequestError, readErrorBody, readRetryAfter, UNAVAILABLE_STATUSES } from "@/lib/api/errorBody";
 import { isAbortError } from "@/lib/api/abort";
-import { abortError, cancelAsAbort, serverUnreachableError, untilAborted, withDeadline } from "@/lib/api/deadline";
+import {
+  abortError, cancelAsAbort, deadlineEnded, serverUnreachableError, untilAborted, withDeadline,
+} from "@/lib/api/deadline";
 import { getApiUrl } from "@/lib/config";
 import {
   getRefreshToken,
@@ -304,47 +306,6 @@ export async function freshAccessToken(token: string | null): Promise<string | n
   return generation === getSessionGeneration() ? (refreshed ?? token) : null;
 }
 
-/** A logout answered with these was not done: the server timed out or limited the request. */
-const LOGOUT_RETRY_STATUSES = new Set([408, 429]);
-/** A limited logout with no Retry-After waits as long as the server's limit window. */
-const LOGOUT_LIMITED_WAIT_MS = 60_000;
-
-/** A logout's answer: `done`, or not, and then how long to wait before it is sent again (null:
- * at the next chance). */
-type LogoutAnswer = { done: boolean; retryAfterMs: number | null };
-
-/** `pushToken` is this device's Expo push token: the server forgets it with the session, so
- * the signed-out account's reminders stop reaching this lock screen. Not done when it should be
- * sent again (no answer, a 5xx, a 408 or a 429: lib/auth/pendingLogout.ts keeps it; a 429 waits
- * out its Retry-After); any other 4xx, which no retry changes, is done. */
-export async function logoutSession(
-  token: string,
-  refreshToken: string | null,
-  pushToken: string | null = null,
-): Promise<LogoutAnswer> {
-  try {
-    const response = await fetchWithTimeout(apiUrl("/auth/logout"), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        refresh_token: refreshToken,
-        ...(pushToken ? { expo_push_token: pushToken } : {}),
-      }),
-    });
-    const done = response.status < 500 && !LOGOUT_RETRY_STATUSES.has(response.status);
-    const limited = response.status === 429
-      ? readRetryAfter(responseHeader(response, "retry-after")) ?? LOGOUT_LIMITED_WAIT_MS
-      : null;
-    return { done, retryAfterMs: limited };
-  } catch (error) {
-    reportFailure("sign_out", error); // No answer (offline, a timeout) is routine: not reported.
-    return { done: false, retryAfterMs: null };
-  }
-}
-
 export { accessTokenNeedsRefresh, ApiRequestError };
 
 export function apiUrl(path: string) {
@@ -423,7 +384,7 @@ export async function request<T>(
 const MAX_REVALIDATED = 40;
 const revalidated = new Map<string, { generation: number; etag: string; data: unknown }>();
 
-function responseHeader(response: Response, name: string): string | null {
+export function responseHeader(response: Response, name: string): string | null {
   // Test doubles and some transports have no headers object.
   return typeof response.headers?.get === "function" ? response.headers.get(name) : null;
 }
@@ -596,9 +557,14 @@ export async function requestRaw(
     clearTimeout(timeout);
     if (asking && askingWhy === generation) {
       askingWhy = null;
-      if (!answered) unanswered(asking, generation, externalSignal?.aborted === true);
+      if (!answered) unanswered(asking, generation, callerLeft(externalSignal));
     }
   }
+}
+
+/** The caller let go of the request (a screen left), not its deadline running out. */
+function callerLeft(signal: AbortSignal | null): boolean {
+  return signal?.aborted === true && !deadlineEnded(signal);
 }
 
 /** The session whose refused refresh one read is asking the server about. */

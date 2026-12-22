@@ -124,8 +124,9 @@ const SCOPED_TO_SESSION = [
   "features/chat/model/pageReads.ts#pageReads",
   "features/memory/model/memoryDocumentsCache.ts#resource",
   "features/todos/model/todoMutationState.ts#current",
-  // A refresh the clock asked for whose token still looked expired, keyed to the session.
+  // The session whose refused refresh one read is asking the server about.
   "lib/api/client.ts#askingWhy",
+  // A refresh the clock asked for whose token still looked expired, keyed to the session.
   "lib/api/client.ts#clockDoubt",
   "lib/api/client.ts#lastRefreshed",
   "lib/api/client.ts#refreshInFlight",
@@ -137,6 +138,8 @@ const SCOPED_TO_SESSION = [
 
 /** Work in progress for one chat, request or clip, keyed by ids another account never has. */
 const IN_FLIGHT = [
+  // The signals of requests whose deadline ran out, held weakly while their request lives.
+  "lib/api/deadline.ts#endedByDeadline",
   // The file statuses asked for this tick, by the token they go out with; sent at once.
   "features/attachments/model/attachmentStatusBatch.ts#queued",
   "features/attachments/model/attachmentStatusBatch.ts#session",

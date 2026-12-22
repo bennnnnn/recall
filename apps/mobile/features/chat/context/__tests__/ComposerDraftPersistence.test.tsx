@@ -96,6 +96,18 @@ it("writes nothing over the drafts once the session ends, the field emptied and 
   expect(Object.fromEntries(mockStored.get("user-1")!)).toEqual({ new: "Plan a weekend", "chat-1": "and the hotel?" });
 });
 
+// Account A's session was ended by the server and its drafts kept; account B signs in and leaves
+// without typing. Its empty save deleted A's file (review of #3197): it writes nothing.
+it("writes nothing for an account that found no drafts and typed none", async () => {
+  mockStored.set("user-1", new Map([["new", "Plan a weekend"]]));
+  const view = await render(<App account="user-2:1" />);
+  await settle();
+  await act(async () => { mockAppState.forEach((listener) => listener("background")); });
+  await view.unmount();
+  await settle();
+  expect(mockWrites.filter(([owner]) => owner === "user-2")).toEqual([]);
+});
+
 // Typed, then the session ended before typing settled: the last words are kept for the return.
 it("writes what was typed since the last save before letting the file go", async () => {
   const view = await render(<App />);

@@ -40,7 +40,7 @@ jest.mock("@/lib/api/connectionFailures", () => ({
   },
 }));
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
-jest.mock("@/lib/api/client", () => ({
+jest.mock("@/lib/api/logout", () => ({
   logoutSession: async (...args: [string, string | null, string | null]) => {
     const answer = await mockLogoutSession(...args);
     return typeof answer === "number" ? { done: false, retryAfterMs: answer } : { done: answer, retryAfterMs: null };
