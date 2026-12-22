@@ -1,12 +1,12 @@
 """JWT access + refresh lifecycle with Redis rotation and revocation.
 
-Rotated-out refresh tokens are tombstoned. Reuse ends the session the token
-belonged to (its successor and every access token it issued), the token family
-of RFC 9700 §4.14.2; the account's other devices stay signed in. For
-``ROTATION_GRACE_SECONDS`` after a rotation, the same token presented again is
-that rotation's duplicate (a second refresh already in flight, or a retry whose
-answer was lost to an app reload or a dropped connection), not theft: it is
-answered with the same successor.
+Rotated-out refresh tokens are tombstoned (the account, and beside it the
+session). Reuse ends the session the token belonged to (its successor and every
+access token it issued), the token family of RFC 9700 §4.14.2; the account's
+other devices stay signed in. For ``ROTATION_GRACE_SECONDS`` after a rotation,
+the same token presented again is that rotation's duplicate (a second refresh
+already in flight, or a retry whose answer was lost to an app reload or a
+dropped connection), not theft: it is answered with the same successor.
 """
 
 from __future__ import annotations
@@ -39,6 +39,9 @@ logger = logging.getLogger(__name__)
 
 _REFRESH_PREFIX = "refresh:"
 _REFRESH_TOMBSTONE_PREFIX = "refresh_used:"
+# The session a rotated-out token belonged to, beside its tombstone (which keeps holding the
+# account id alone, as the release before this one reads it during a rollout or rollback).
+_REFRESH_TOMBSTONE_SESSION_PREFIX = "refresh_used_session:"
 _USER_REFRESH_SET_PREFIX = "refresh_user:"
 
 # How long a rotated-out refresh token is remembered as "already used" —
@@ -255,35 +258,61 @@ async def purge_user_sessions(redis: Redis, user_id: UUID, settings: Settings) -
         raise RedisUnavailableError() from exc
 
 
-def _tombstone_value(user_id: UUID, session_id: str) -> str:
-    return json.dumps({"user_id": str(user_id), "session_id": session_id})
+def _tombstone_session_key(token: str) -> str:
+    return f"{_REFRESH_TOMBSTONE_SESSION_PREFIX}{token}"
 
 
-def _read_tombstone(raw: str | bytes) -> tuple[UUID, str | None]:
-    """The account and session a rotated-out token belonged to. A tombstone written before
-    2026-12-21 holds the account's id alone (no session: the whole account then)."""
-    text = _redis_str(raw)
-    if text.startswith("{"):
-        data = json.loads(text)
-        return UUID(str(data["user_id"])), str(data["session_id"])
-    return UUID(text), None
+async def _end_token_family(
+    redis: Redis, user_id: UUID, session_id: str, settings: Settings
+) -> None:
+    """End one session whole and atomically: every live refresh token of the account whose
+    record names ``session_id``, a rotation landing meanwhile included (it changes the
+    watched set, and the end is read again), and every access token the session issued."""
+    user_set_key = _user_refresh_set_key(user_id)
+    async with redis.pipeline(transaction=True) as pipe:
+        for _ in range(_MAX_SESSION_TRANSACTION_ATTEMPTS):
+            try:
+                await pipe.watch(user_set_key)
+                members = [_redis_str(token) for token in await pipe.smembers(user_set_key)]
+                keys = [_refresh_key(token) for token in members]
+                raws = await pipe.mget(*keys) if keys else []
+                family = [
+                    token
+                    for token, raw in zip(members, raws, strict=True)
+                    if raw is not None
+                    and (record := parse_refresh_record(raw)) is not None
+                    and str(record["session_id"]) == session_id
+                ]
+                pipe.multi()
+                if family:
+                    pipe.delete(*[_refresh_key(token) for token in family])
+                    pipe.srem(user_set_key, *family)
+                pipe.set(
+                    _revoked_session_key(session_id),
+                    "1",
+                    ex=max(60, settings.jwt_expire_minutes * 60),
+                )
+                await pipe.execute()
+                return
+            except WatchError:
+                continue
+    raise RedisUnavailableError()
 
 
 async def _reject_invalid_refresh(redis: Redis, refresh_token: str, settings: Settings) -> NoReturn:
     tombstoned = await redis.get(_tombstone_key(refresh_token))
     if tombstoned is not None:
-        user_id, session_id = _read_tombstone(tombstoned)
-        if session_id is None:
+        user_id = UUID(_redis_str(tombstoned))
+        session_raw = await redis.get(_tombstone_session_key(refresh_token))
+        if session_raw is None:
+            # Rotated before sessions were named beside tombstones: the whole account.
             logger.warning("Refresh token reuse for user_id=%s: revoking all sessions", user_id)
             await _revoke_all_refresh_tokens(redis, user_id, settings)
         else:
             # The token's own family: whoever replays it, and the device it was rotated on,
             # lose this session; the account's other devices are untouched.
-            logger.warning(
-                "Refresh token reuse for user_id=%s: ending session %s", user_id, session_id
-            )
-            await _revoke_session_id(redis, session_id, settings)
-            await end_session(redis, user_id, session_id, settings=settings)
+            logger.warning("Refresh token reuse for user_id=%s: ending its session", user_id)
+            await _end_token_family(redis, user_id, _redis_str(session_raw), settings)
     raise AuthenticationError("Invalid refresh token")
 
 
@@ -383,7 +412,12 @@ async def refresh_token_pair(
                 pipe.delete(key)
                 pipe.set(
                     _tombstone_key(refresh_token),
-                    _tombstone_value(user_id, session_id),
+                    str(user_id),
+                    ex=_REUSE_DETECTION_WINDOW_SECONDS,
+                )
+                pipe.set(
+                    _tombstone_session_key(refresh_token),
+                    session_id,
                     ex=_REUSE_DETECTION_WINDOW_SECONDS,
                 )
                 pipe.set(_grace_key(refresh_token), new_refresh, ex=ROTATION_GRACE_SECONDS)

@@ -8,7 +8,7 @@ import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 from sqlalchemy.exc import OperationalError
 
-from app.core.access_tokens import redis_str
+from app.core.access_tokens import redis_str, revoked_session_key
 from app.core.config import Settings
 from app.exceptions import AuthenticationError, RedisUnavailableError
 from app.modules.account import tokens as tokens
@@ -177,6 +177,7 @@ async def test_a_refresh_whose_answer_was_lost_is_answered_again_within_the_grac
     user = api_user()
     settings = Settings(jwt_secret="x" * 32)
     _, refresh = await tokens.issue_token_pair(fake_redis, user.id, settings)
+    session = await _session_of(fake_redis, refresh)
     with patch("app.modules.account.tokens.users_repo.get_by_id", AsyncMock(return_value=user)):
         _lost_access, successor, _ = await tokens.refresh_token_pair(
             fake_redis, refresh, AsyncMock(), settings
@@ -192,6 +193,8 @@ async def test_a_refresh_whose_answer_was_lost_is_answered_again_within_the_grac
         _, third, _ = await tokens.refresh_token_pair(fake_redis, successor, AsyncMock(), settings)
     assert await _live_sessions(fake_redis, user.id) == {third}
     assert await fake_redis.get(f"revoked_since:{user.id}") is None
+    # Only reuse ends a session: within the grace, nothing was revoked.
+    assert await fake_redis.get(revoked_session_key(session)) is None
 
 
 @pytest.mark.asyncio
@@ -219,6 +222,7 @@ async def test_a_replay_within_the_grace_after_sign_out_fails_and_spares_other_d
     settings = Settings(jwt_secret="x" * 32)
     _, phone = await tokens.issue_token_pair(fake_redis, user.id, settings)
     _, tablet = await tokens.issue_token_pair(fake_redis, user.id, settings)
+    session = await _session_of(fake_redis, phone)
     with patch("app.modules.account.tokens.users_repo.get_by_id", AsyncMock(return_value=user)):
         _, successor, _ = await tokens.refresh_token_pair(fake_redis, phone, AsyncMock(), settings)
         await tokens.revoke_refresh_token(fake_redis, successor)
@@ -226,6 +230,52 @@ async def test_a_replay_within_the_grace_after_sign_out_fails_and_spares_other_d
             await tokens.refresh_token_pair(fake_redis, phone, AsyncMock(), settings)
     assert await _live_sessions(fake_redis, user.id) == {tablet}
     assert await fake_redis.get(f"revoked_since:{user.id}") is None
+    # Refused as a duplicate of a session already ended, never ended again as reuse.
+    assert await fake_redis.get(revoked_session_key(session)) is None
+
+
+async def _session_of(redis, refresh: str) -> str:
+    record = tokens.parse_refresh_record(await redis.get(f"refresh:{refresh}"))
+    assert record is not None
+    return str(record["session_id"])
+
+
+@pytest.mark.asyncio
+async def test_reuse_ends_the_session_a_rotation_landing_meanwhile_moved_on(fake_redis):
+    """A thief holding the session's live token rotates it while the victim's old token is
+    replayed: the end is read again after the rotation, so its successor dies too (reviews of
+    #3196). Ended from a snapshot, the token already rotated out was deleted and the new one lived."""
+    from redis.asyncio.client import Pipeline
+
+    user = api_user()
+    settings = Settings(jwt_secret="x" * 32)
+    _, old = await tokens.issue_token_pair(fake_redis, user.id, settings)
+    _, tablet = await tokens.issue_token_pair(fake_redis, user.id, settings)
+    smembers = Pipeline.smembers
+    rotated: list[str] = []
+    with patch("app.modules.account.tokens.users_repo.get_by_id", AsyncMock(return_value=user)):
+        _, live, _ = await tokens.refresh_token_pair(fake_redis, old, AsyncMock(), settings)
+        session = await _session_of(fake_redis, live)
+        await fake_redis.delete(f"refresh_grace:{old}")
+
+        async def snapshot_then_rotate(pipe, key):
+            snapshot = await smembers(pipe, key)
+            if not rotated:
+                _, newer, _ = await tokens.refresh_token_pair(
+                    fake_redis, live, AsyncMock(), settings
+                )
+                rotated.append(newer)
+            return snapshot
+
+        with (
+            patch("redis.asyncio.client.Pipeline.smembers", snapshot_then_rotate),
+            pytest.raises(AuthenticationError),
+        ):
+            await tokens.refresh_token_pair(fake_redis, old, AsyncMock(), settings)
+
+    assert rotated
+    assert await _live_sessions(fake_redis, user.id) == {tablet}
+    assert await fake_redis.get(revoked_session_key(session)) is not None
 
 
 @pytest.mark.asyncio
