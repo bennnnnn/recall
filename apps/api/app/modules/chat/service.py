@@ -33,12 +33,8 @@ from app.modules.chat.related.related_prompts import (
     load_related_prompts,
 )
 from app.modules.chat.title_event import await_title
-from app.modules.chat.titles import (
-    first_title_exchange,
-    names_something,
-    title_job_key,
-    title_job_payload,
-)
+from app.modules.chat.title_turns import first_title_exchange, names_something
+from app.modules.chat.titles import title_job_key, title_job_payload
 from app.modules.conversation import history as conversation_history
 from app.modules.conversation import service as conversation_service
 from app.modules.notifications.engagement_state import note_chat_read

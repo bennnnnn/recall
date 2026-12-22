@@ -1,7 +1,7 @@
 """A chat titled before it had anything to name, waiting for a turn that does.
 
 Small talk the server reads by its structure ("hi", "thanks") queues no title at all: the
-chat's first exchange with a subject names it (``titles.first_title_due``). A message the
+chat's first exchange with a subject names it (``title_turns.first_title_due``). A message the
 title model says names nothing yet, in any language ("Ayúdame con mi tarea", "Hola\n¿cómo
 estás?"), is titled from that turn anyway: "Greeting", or "Photo" or "File" for a vague
 caption beside one. The user's real question came next, and the title never changed, so

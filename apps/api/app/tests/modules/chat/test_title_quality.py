@@ -14,7 +14,7 @@ from app.core.validation import normalize_chat_title, normalize_stored_chat_titl
 from app.gateways import litellm_gateway
 from app.models.orm import Message
 from app.modules.attachments.markers import image_marker
-from app.modules.chat import title_quality, titles
+from app.modules.chat import title_quality, title_turns, titles
 
 _FACTORIALS = (
     Path(__file__).resolve().parents[6] / "docs" / "fixtures" / "title_factorial_cases.json"
@@ -102,10 +102,10 @@ def test_backfill_skips_social_turns_and_unanswered_questions() -> None:
         Message(role="assistant", content="Hello!"),
         Message(role="user", content="Cancelled"),
     ]
-    assert titles.first_title_exchange(history) is None
+    assert title_turns.first_title_exchange(history) is None
     question = Message(role="user", content="Explain photosynthesis")
     reply = Message(role="assistant", content="Plants use sunlight.")
-    assert titles.first_title_exchange([*history, question, reply]) == (question, reply)
+    assert title_turns.first_title_exchange([*history, question, reply]) == (question, reply)
 
 
 @pytest.mark.parametrize(
@@ -168,18 +168,25 @@ def test_a_factorial_keeps_its_bang_and_a_sentence_loses_it_as_on_the_phone() ->
         assert normalize_stored_chat_title(case["title"]) == case["kept"], case
 
 
+# Asserts on the wall clock: CI runs it alone (``test_wall_clock_marks``).
+@pytest.mark.wall_clock
 def test_a_long_text_is_never_unwrapped_or_read_for_small_talk() -> None:
     """CodeQL py/polynomial-redos: the bold pattern grew with the square of a message
     ("__!" + "**!" * 1400 took 0.4 s on the loop, once per history row). Small talk and a
-    title are short: a long text is read by neither."""
-    long = "__!" + "**!" * 1400
-    with patch.object(validation, "_strip_title_emphasis", side_effect=AssertionError):
-        assert validation.unwrap_chat_title(long) == long
-        assert not titles.is_casual_opener(long)
-    with patch.object(titles, "_own_words", side_effect=AssertionError):
-        assert not titles.names_nothing(long)
+    title are short: past their length a text is read by neither (the padding after "hi"
+    is never collapsed, and the bold around the long title never stripped)."""
+    long_title = "**" + "word " * 60 + "**"
+    assert validation.unwrap_chat_title(long_title) == long_title.strip()
+    padded = "hi" + " " * 250
+    assert not titles.is_casual_opener(padded)
+    assert not titles.names_nothing(padded)
+    started = time.perf_counter()
+    assert not titles.names_nothing("__!" + "**!" * 1400)
+    assert time.perf_counter() - started < 0.05
 
 
+# Asserts on the wall clock: CI runs it alone (``test_wall_clock_marks``).
+@pytest.mark.wall_clock
 def test_bold_stripping_reads_its_text_once() -> None:
     """Linear: four times the text takes about four times as long, never sixteen."""
 

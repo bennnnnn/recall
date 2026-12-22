@@ -162,8 +162,7 @@ _TITLE_WRAP_RE = re.compile(
 # boundaries so "x*2" and snake_case survive; each scan stops at the next marker.
 _TITLE_EM_STAR_RE = re.compile(r"(?<![\w*])\*([^*\n]+)\*(?![\w*])")
 _TITLE_EM_UNDER_RE = re.compile(r"(?<!\w)_([^_\n]+)_(?!\w)")
-# Past this a text is no title (a rename holds 80): the unwrap's loops never read a message.
-_TITLE_UNWRAP_MAX_CHARS = 200
+_TITLE_UNWRAP_MAX_CHARS = 200  # no title is longer (a rename holds 80): no message is read
 # Signs that make a spaced title read as maths, so the "!" ending it is a factorial.
 _MATHS_SIGNS = frozenset("=+/^*<>\u00d7\u00f7\u2264\u2265\u2260\u2212\u00b7")
 

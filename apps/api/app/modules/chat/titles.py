@@ -3,9 +3,7 @@
 import asyncio
 import logging
 import re
-from collections.abc import Collection, Sequence
 from dataclasses import dataclass
-from itertools import pairwise
 from uuid import UUID
 
 from redis.asyncio import Redis
@@ -19,7 +17,6 @@ from app.core.validation import (
     unwrap_chat_title,
 )
 from app.gateways import litellm_gateway, mock_llm
-from app.models.orm import Message
 from app.models.routing_lanes import ROUTING
 from app.modules.attachments.markers import (
     image_attachment_ids_from_text,
@@ -28,7 +25,6 @@ from app.modules.attachments.markers import (
 )
 from app.modules.chat import title_placeholder, title_quality
 from app.modules.chat.title_event import announce_title
-from app.modules.conversation import history as conversation_history
 from app.modules.conversation import service as conversation_service
 from app.modules.turn_reading.conversation import is_social_opener
 from app.modules.turn_reading.reactions import is_reaction_turn
@@ -352,58 +348,6 @@ def names_nothing(user_message: str) -> bool:
         or is_reaction_turn(words)
         or is_lightweight_chat_turn(words)
     )
-
-
-def names_something(messages: Sequence[Message]) -> bool:
-    """Whether any of the user's lines may name the chat: one that is not small talk."""
-    return any(m.role == "user" and not names_nothing(m.content) for m in messages)
-
-
-def first_title_due(chat_title: str | None, earlier: Sequence[Message]) -> bool:
-    """Whether a turn's exchange is the one that names the chat: it has no title, and no
-    earlier complete exchange with a subject (``first_title_exchange``) named it already.
-    Greetings before it do not count. One rule for a streamed turn (``prepare``) and one
-    saved without a stream (``post_turn.finish_turn``: a picture, a photo lookup)."""
-    return chat_title is None and first_title_exchange(earlier) is None
-
-
-def first_title_exchange(messages: Sequence[Message]) -> tuple[Message, Message] | None:
-    """Use the same complete exchange on live turns and backfill. A stopped question
-    with no reply must never be coupled to the next question's answer."""
-    for question, answer in pairwise(messages):
-        if (
-            question.role == "user"
-            and answer.role == "assistant"
-            and question.content.strip()
-            and answer.content.strip()
-            and not names_nothing(question.content)
-        ):
-            return question, answer
-    return None
-
-
-# The rows a turn saved without a stream reads for ``first_title_due``: a streamed turn's
-# prompt window holds no more.
-_TITLE_HISTORY_ROWS = 40
-
-
-async def first_title_due_in_chat(chat_id: UUID, user_id: UUID, *, turn: Collection[UUID]) -> bool:
-    """``first_title_due`` for a turn already saved (a picture, a photo lookup after "hi"):
-    the chat's title and its rows but ``turn``'s own, in one short read. Best-effort: a
-    failed read names nothing (the history page's backfill still may)."""
-    try:
-        async with SessionLocal() as session:
-            chat = await conversation_history.get_chat(session, chat_id, user_id)
-            if chat is None:
-                return False
-            title = chat.title
-            rows = await conversation_history.recent_messages(
-                session, chat_id, limit=_TITLE_HISTORY_ROWS
-            )
-    except Exception:
-        _logger.warning("Title rule read failed chat_id=%s", chat_id, exc_info=True)
-        return False
-    return first_title_due(title, [row for row in rows if row.id not in turn])
 
 
 def _without_open_mark(title: str) -> str:

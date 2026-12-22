@@ -9,6 +9,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core import jobs as core_jobs
 from app.core.config import Settings
 from app.modules.chat import service as chat_service
 from app.modules.conversation import chats_repository as chats_repo
@@ -235,7 +236,7 @@ def test_the_history_page_names_the_chat_from_its_first_exchange_with_a_subject(
             "app.modules.conversation.messages_repository.list_page",
             AsyncMock(return_value=(rows, False)),
         ),
-        patch("app.modules.chat.service.jobs.enqueue", AsyncMock()) as enqueue_job,
+        patch.object(core_jobs, "enqueue", AsyncMock()) as enqueue_job,
     ):
         r = TestClient(app).get(
             f"/chats/{chat_id}/messages", headers={"Authorization": "Bearer tok"}

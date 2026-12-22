@@ -23,8 +23,8 @@ from app.core.log_text import log_safe
 from app.models.orm import Message, User
 from app.modules.chat import title_placeholder
 from app.modules.chat.context_window import FoldRule, estimate_tokens, total_tokens
+from app.modules.chat.title_turns import first_title_due_in_chat
 from app.modules.chat.titles import (
-    first_title_due_in_chat,
     may_be_placeholder,
     names_nothing,
     title_job_key,
@@ -188,7 +188,7 @@ async def _topic_job(turn: FinishedTurn) -> list[PostTurnJob]:
     # (its handler skipped it, after the job was queued and read the spend again).
     # A placeholder title ("Greeting") a later turn may replace (``title_placeholder``).
     # Small talk ("hi", "thanks") asks for no title: the first turn with a subject names
-    # the chat (``titles.first_title_due``), and a retitle's try is not spent on it.
+    # the chat (``title_turns.first_title_due``), and a retitle's try is not spent on it.
     placeholder = None if saved.run_title else turn.title_placeholder
     if (
         turn.spend_capped
@@ -379,7 +379,7 @@ async def finish_turn(
     """After a turn chat did not stream committed (conversation's ``turn_record`` saved it):
     its title, memory, indexing and compression jobs.
 
-    ``run_title`` defaults to a typed turn's rule (``titles.first_title_due``): the chat's
+    ``run_title`` defaults to a typed turn's rule (``title_turns.first_title_due``): the chat's
     first turn, or the first with a subject after greetings that named nothing ("hi", then
     "draw a cat"). Never raises: the turn is saved.
     """

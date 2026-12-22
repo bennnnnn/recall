@@ -19,7 +19,7 @@ from sqlalchemy import select
 
 from app.core.config import Settings
 from app.models.orm import Chat, Message
-from app.modules.chat import post_turn
+from app.modules.chat import post_turn, title_turns
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.conversation import chats_repository as chats_repo
 from app.modules.conversation import history, turn_record
@@ -119,14 +119,14 @@ async def test_a_picture_after_small_talk_names_the_chat_as_a_typed_turn_would(
 ) -> None:
     """Review of #3201: the picture's turn read only "the chat's first turn", so after "hi"
     the chat stayed untitled until it was opened. It takes a typed turn's rule now
-    (``titles.first_title_due``) over the rows before its own."""
+    (``title_turns.first_title_due``) over the rows before its own."""
     rows = [Message(id=uuid4(), role=role, content=text) for role, text in earlier]
     rows += [
         Message(id=_LINE, role="user", content=_SAID),
         Message(id=_ASSISTANT, role="assistant", content=_REPLY),
     ]
     with (
-        patch("app.modules.chat.titles.SessionLocal", FakeSessionCM()),
+        patch.object(title_turns, "SessionLocal", FakeSessionCM()),
         patch.object(history, "get_chat", AsyncMock(return_value=MagicMock(title=title))),
         patch.object(history, "recent_messages", AsyncMock(return_value=rows)),
     ):
@@ -148,7 +148,7 @@ async def test_a_picture_after_small_talk_names_the_chat_as_a_typed_turn_would(
 @pytest.mark.asyncio
 async def test_a_failed_read_of_the_chat_never_stops_a_pictures_jobs() -> None:
     with (
-        patch("app.modules.chat.titles.SessionLocal", FakeSessionCM()),
+        patch.object(title_turns, "SessionLocal", FakeSessionCM()),
         patch.object(history, "get_chat", AsyncMock(side_effect=RuntimeError("db down"))),
     ):
         queued = await _queued(
