@@ -3,8 +3,8 @@
  * logout request that revokes the session and forgets this device's push token can fail
  * (offline, a timeout, a 5xx). Then the server kept the token, and the signed-out
  * account's reminders kept arriving on this lock screen. The logout is written down
- * before it is sent and crossed off once the server settles it (any answer but a timeout's 408 or
- * a flood limit's 429, which ask for it again); one still owed is sent again at the next start,
+ * before it is sent and crossed off once the server settles it (any answer but a 5xx, a timeout's
+ * 408 or a flood limit's 429, which ask for it again); one still owed is sent again at the next start,
  * on each return to the app and when our API answers again, after the wait a 429's Retry-After
  * asked for.
  *

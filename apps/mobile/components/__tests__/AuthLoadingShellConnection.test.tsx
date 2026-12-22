@@ -18,6 +18,11 @@ jest.mock("@/lib/network/probe", () => ({
   },
 }));
 jest.mock("@/ui/overlay/dialogs", () => ({ confirmDialog: jest.fn() }));
+const mockReportFailure = jest.fn();
+jest.mock("@/lib/sentry", () => ({
+  ...jest.requireActual("@/lib/sentry"),
+  reportFailure: (...args: unknown[]) => mockReportFailure(...args),
+}));
 const mockAppState: ((state: string) => void)[] = [];
 jest.mock("@/lib/foregroundRefresh", () => ({
   onAppStateChange: (listener: (state: string) => void) => {
@@ -29,6 +34,7 @@ jest.mock("@/lib/foregroundRefresh", () => ({
 beforeEach(() => {
   jest.useFakeTimers();
   mockResolve.mockReset();
+  mockReportFailure.mockReset();
   mockAppState.length = 0;
 });
 afterEach(() => {
@@ -118,6 +124,26 @@ it("checks at once when the phone's link comes back", async () => {
   expect(onRetry).toHaveBeenCalledTimes(1);
 });
 
+// A slow check (Wi-Fi with no internet: two timeouts) when a working network joins: its answer is
+// the old link's, and the shell looked again only after the whole backoff (review of #3197).
+it("looks again at once for a link that changed while it was checking", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0.5);
+  mockResolve.mockResolvedValue("no_internet");
+  const onRetry = jest.fn();
+  await render(<AuthLoadingShell failed onRetry={onRetry} onSignOut={async () => {}} />);
+  await act(async () => { await jest.advanceTimersByTimeAsync(3 * 60_000); });
+  let answer: (status: ConnectivityStatus) => void = () => {};
+  mockResolve.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+  await act(async () => { mockLinkChange?.(); });
+  const before = mockResolve.mock.calls.length;
+  mockResolve.mockResolvedValue("online");
+  await act(async () => { mockLinkChange?.(); });
+  expect(mockResolve).toHaveBeenCalledTimes(before);
+  await act(async () => { answer("no_internet"); });
+  expect(mockResolve).toHaveBeenCalledTimes(before + 1);
+  expect(onRetry).toHaveBeenCalledTimes(1);
+});
+
 it("checks nothing in the background, and at once on return", async () => {
   mockResolve.mockResolvedValue("no_internet");
   await render(<AuthLoadingShell failed onRetry={jest.fn()} onSignOut={async () => {}} />);
@@ -154,4 +180,26 @@ it("keeps the sign-in line, and retries nothing by itself, for a failure while o
   expect(ui.getByText("login.error_generic")).toBeTruthy();
   expect(onRetry).not.toHaveBeenCalled();
   expect(mockResolve).toHaveBeenCalledTimes(1);
+});
+
+// The check itself failing (the probe module, a bug in it) is taken as online, and reported under
+// the startup check's own area (review of #3197).
+it("takes a check that throws as online: the first keeps the sign-in line, and is reported", async () => {
+  const thrown = new Error("probe broke");
+  mockResolve.mockRejectedValue(thrown);
+  const onRetry = jest.fn();
+  const ui = await render(<AuthLoadingShell failed onRetry={onRetry} onSignOut={async () => {}} />);
+  await act(async () => {});
+  expect(ui.getByText("login.error_generic")).toBeTruthy();
+  expect(mockReportFailure).toHaveBeenCalledWith("startup_connection", thrown);
+  expect(onRetry).not.toHaveBeenCalled();
+});
+
+it("takes a later check that throws as online, and tries the launch again once", async () => {
+  mockResolve.mockResolvedValueOnce("no_internet").mockRejectedValue(new Error("probe broke"));
+  const onRetry = jest.fn();
+  await render(<AuthLoadingShell failed onRetry={onRetry} onSignOut={async () => {}} />);
+  await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+  expect(onRetry).toHaveBeenCalledTimes(1);
+  expect(mockReportFailure).toHaveBeenCalledWith("startup_connection", expect.any(Error));
 });

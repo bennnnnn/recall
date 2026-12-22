@@ -37,8 +37,13 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
     // Launched in the background (a push): no check runs until the app is opened.
     let away = AppState.currentState === "background";
     let waiting = false;
+    // A check on its way, and a new link while it was (`relinked`): its answer may be the old link's.
+    let looking = false;
+    let relinked = false;
     const look = async () => {
       waiting = false;
+      looking = true;
+      relinked = false;
       // The app's layout loads the probe anyway; imported here on a failed launch only, so the
       // shell itself holds no native module for the screens that draw it.
       const found = await import("@/lib/network/probe")
@@ -47,6 +52,7 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
           reportFailure("startup_connection", error);
           return "online";
         });
+      looking = false;
       if (stopped) return;
       if (found === "online" && !first) {
         onRetry();
@@ -56,7 +62,13 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
       setStatus(found);
       if (found === "online") return;
       waiting = true;
-      if (!away) timer = setTimeout(() => void look(), retryDelayMs(attempt++));
+      if (away) return;
+      // The link changed while it looked (a working Wi-Fi joined during a slow check): look again
+      // at once, the backoff started over (review of #3197).
+      if (relinked) {
+        attempt = 0;
+        void look();
+      } else timer = setTimeout(() => void look(), retryDelayMs(attempt++));
     };
     // The link back (Wi-Fi, mobile data): a check waiting out its backoff looks at once, and the
     // backoff starts over, by the chat socket's rule for a new link (`onLinkChange`; review of #3197).
@@ -64,7 +76,9 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
     void import("@/lib/network/probe").then(({ onLinkChange }) => {
       if (stopped) return;
       stopLink = onLinkChange(() => {
-        if (away || !waiting) return;
+        if (away) return;
+        if (looking) relinked = true;
+        if (!waiting) return;
         if (timer) clearTimeout(timer);
         timer = null;
         attempt = 0;
