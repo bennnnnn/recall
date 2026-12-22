@@ -1,0 +1,20 @@
+name: Review tool tests
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/*review*.py'
+      - '.github/workflows/*review*.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s scripts -p test_review_tools.py

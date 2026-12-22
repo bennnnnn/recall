@@ -5,9 +5,11 @@ name: OpenRouter Review
 #   review-deepseek  ->  deepseek/deepseek-v4-pro
 #   review-gemini    ->  google/gemini-4-carbon
 # The model reads the project's rules, the diff and the changed files in full, and its
-# findings are posted as one PR comment (scripts/openrouter_review.py). It is advisory: it
-# never approves, blocks or pushes, it is not a required check, and every finding is checked
-# against the code before anything changes. To run again, remove the label and add it back.
+# findings are posted as one PR comment (scripts/openrouter_review.py). An incomplete answer
+# (cut off, not JSON, or a finding with an empty field) posts nothing: the job fails and keeps
+# the report as a 7-day artifact. It is advisory: it never approves, blocks or pushes, it is
+# not a required check, and every finding is checked against the code before anything
+# changes. To run again, remove the label and add it back.
 #
 # 2026-11-23: no longer a routine review. A Gemini round cost $0.10 to $0.95 on OpenRouter,
 # and a busy pull request had five or six rounds. The Claude review (claude-review.yml)
@@ -57,11 +59,22 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        run: python3 scripts/openrouter_review.py pr --model "$MODEL" --base "$BASE" --head "$HEAD" --out review.md
+        run: python3 scripts/openrouter_review.py pr --model "$MODEL" --base "$BASE" --head "$HEAD" --out "$RUNNER_TEMP/review.md" --json "$RUNNER_TEMP/review.json"
+
+      - name: Keep incomplete reviews for diagnosis
+        if: failure() && env.HAS_KEY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: incomplete-review-${{ github.event.label.name }}
+          path: |
+            ${{ runner.temp }}/review.md
+            ${{ runner.temp }}/review.json
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Post the findings
         if: env.HAS_KEY == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-        run: gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file review.md
+        run: gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/review.md"
