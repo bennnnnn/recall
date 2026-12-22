@@ -160,6 +160,16 @@ describe("retryPendingLogouts", () => {
     }
   });
 
+  // Written before the phone's clock was set back, a logout looks queued in the future: it is
+  // still owed, and was dropped unsent (review of #3197).
+  it("sends a logout queued later than the clock now reads", async () => {
+    mockStore.set(KEY, JSON.stringify([{ ...LOGOUT_A, queuedAt: Date.now() + 86_400_000 }]));
+    mockLogoutSession.mockResolvedValue(true);
+    await retryPendingLogouts(async () => null);
+    expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", "Expo[phone]");
+    expect(owed()).toEqual([]);
+  });
+
   it("ignores a record it cannot read", async () => {
     mockStore.set(KEY, "{not json");
     await retryPendingLogouts(async () => null);

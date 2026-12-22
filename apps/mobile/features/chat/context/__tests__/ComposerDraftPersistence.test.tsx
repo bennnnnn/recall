@@ -142,8 +142,10 @@ it("keeps a maths draft as maths in the last save before letting the file go", a
   expect(mockMath.at(-1)).toEqual(["new"]);
 });
 
-// A sign-out the user chose deletes the file: nothing is written back after it.
+// A sign-out the user chose deletes the file: nothing is written back after it. The file held a
+// draft, so a save still holding it would write the emptied field (review of #3197).
 it("writes nothing on a reset that does not keep the drafts", async () => {
+  mockStored.set("user-1", new Map([["new", "earlier"]]));
   const view = await render(<App />);
   await settle();
   await fireEvent.press(view.getByTestId("type"));
