@@ -40,6 +40,8 @@ export type ChatWsPayload = {
   prompts?: unknown;
   /** On `done`: a `title` event follows on this stream (a new chat's first reply). */
   title_pending?: boolean;
+  /** On `done`: this turn's exchange is being named, on either transport (a later turn's too). */
+  title_due?: boolean;
   /** On `done`: the reply's photo was still on its way; an `answer_photo` event follows. */
   photo_pending?: boolean;
   /** On `title`: the chat's new title, or null when none came in the server's wait. */
@@ -98,6 +100,7 @@ function normalizeChatWsPayload(wire: Record<string, unknown>): ChatWsPayload {
     messages_used: messagesUsed,
     daily_messages: dailyMessages,
     title_pending: titlePending,
+    title_due: titleDue,
     photo_pending: photoPending,
     ...rest
   } = wire;
@@ -105,6 +108,7 @@ function normalizeChatWsPayload(wire: Record<string, unknown>): ChatWsPayload {
   const searchSources = searchSourcesFromField(sources);
   if (searchSources.length > 0) payload.search_sources = searchSources;
   if (titlePending === true || titlePending === "1") payload.title_pending = true;
+  if (titleDue === true || titleDue === "1") payload.title_due = true;
   if (photoPending === true || photoPending === "1") payload.photo_pending = true;
   const usage = turnUsageFrom(usedTokens, dailyLimit, messagesUsed, dailyMessages);
   if (usage) payload.usage = usage;

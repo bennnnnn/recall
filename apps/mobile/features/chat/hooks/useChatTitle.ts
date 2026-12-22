@@ -95,8 +95,8 @@ function waitForTitle(tid: string, cid: string, onStream: boolean, ctx: WaitCont
 }
 
 /**
- * A new chat's title after its first reply. The topic job writes it a second or two after the
- * reply; the turn's own stream brings it after `done` (a `title` frame the turn effects put in
+ * A chat's title after its first reply, or a later one the server names it from (`title_due`:
+ * "hi", then a question). The topic job writes it a second or two after the reply; the turn's own stream brings it after `done` (a `title` frame the turn effects put in
  * the drawer, `onStream`), and a turn with no stream (a picture, live talk, a chat left first)
  * asks for it once, with a read that waits for it. It used to be polled every two seconds.
  */
@@ -132,7 +132,7 @@ export function useChatTitle({ token, chatId, setChatTitle }: Options) {
     });
   }, [session, setChatTitle, currentView, headerChatId]);
 
-  const handleFirstReply = useCallback(async ({ chatId: cid, firstUserText, titleOnStream }: FirstReplyContext) => {
+  const handleFirstReply = useCallback(async ({ chatId: cid, firstUserText, titleOnStream, titleDue }: FirstReplyContext) => {
     if (!token || !cid || !mounted.current || session !== getSessionGeneration()) return;
     const ownerSession = session;
     const owner = currentView();
@@ -140,7 +140,8 @@ export function useChatTitle({ token, chatId, setChatTitle }: Options) {
     const ownsHeader = () => mounted.current && ownerSession === getSessionGeneration() &&
       owner === currentView() && cid === headerChatId.current;
     const plan = firstReplyTitlePlan(peekCreatedChat(cid), getCachedChat(cid), firstUserText);
-    let shouldWait = plan.poll;
+    // A placeholder the server is replacing ("Greeting", then a question) is waited past too.
+    let shouldWait = plan.poll || titleDue === true;
     if (plan.insert) {
       insertChatGlobal(plan.insert);
       if (plan.insert.title && ownsHeader()) setChatTitle(plan.insert.title);
@@ -161,7 +162,7 @@ export function useChatTitle({ token, chatId, setChatTitle }: Options) {
         insertChatGlobal(chat);
         if (chat.title?.trim()) {
           if (ownsHeader()) setChatTitle(chat.title);
-          shouldWait = false;
+          shouldWait = titleDue === true;
         }
       } catch (error) {
         if (deleted || !isCurrent()) return;

@@ -228,6 +228,10 @@ class DoneEvent(BaseModel):
     completion: Completion | None = None
     # A ``title`` event follows on this socket: the phone asks for the chat's title no more.
     title_pending: bool = False
+    # This turn's exchange is being named (``outcome.title_wait``), on either transport: the
+    # phone waits for the title after a later turn too ("hi", then "Explain photosynthesis"
+    # over SSE, which sends no ``title`` event).
+    title_due: bool = False
     # An ``answer_photo`` event follows: the reply's photo was still on its way.
     photo_pending: bool = False
 
@@ -250,6 +254,8 @@ class DoneEvent(BaseModel):
             fallback_used=outcome.fallback_used,
             completion=outcome.completion,
             title_pending=title_follows and outcome.title_wait is not None and not persisting,
+            # Sent while the save outlives the wait too: the phone waits once it confirms it.
+            title_due=outcome.title_wait is not None,
             photo_pending=outcome.photo_task is not None and not persisting,
         )
 
@@ -290,6 +296,8 @@ class DoneEvent(BaseModel):
             event["completion"] = self.completion
         if self.title_pending:
             event["title_pending"] = "1"
+        if self.title_due:
+            event["title_due"] = "1"
         if self.photo_pending:
             event["photo_pending"] = "1"
         return event

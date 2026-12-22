@@ -71,7 +71,9 @@ function stripEdgeQuotes(value: string): string {
   return value.slice(start, end);
 }
 
-const MATHS_SIGNS = new Set(Array.from("=+×÷/^*<>≤≥≠−·"));
+// A slash is a date's or a season's ("12/25!") unless a factorial or a bracket is divided.
+const MATHS_SIGNS = new Set(Array.from("=+×÷^*<>≤≥≠−·"));
+const DIVIDED = [" - ", "!/", ")/"];
 const OPERAND_ENDS = new Set(Array.from("0123456789)]"));
 const LETTER_OR_NUMBER = /[\p{L}\p{N}]/u;
 const TWO_LETTERS = /\p{L}\p{L}/u;
@@ -98,7 +100,7 @@ function keepsFactorial(title: string): boolean {
   const loneLetter = last >= "a" && last <= "z" && (prev === undefined || !LETTER_OR_NUMBER.test(prev));
   if (!OPERAND_ENDS.has(last) && !loneLetter) return false;
   if (!body.includes(" ")) return !TWO_LETTERS.test(body);
-  return body.includes(" - ") || chars.some((char) => MATHS_SIGNS.has(char));
+  return DIVIDED.some((sign) => body.includes(sign)) || chars.some((char) => MATHS_SIGNS.has(char));
 }
 
 function stripTrailingPunct(value: string): string {

@@ -10,17 +10,19 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import UUID, uuid4
 
 import fakeredis.aioredis
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat import post_turn, title_placeholder, titles
+from app.models.orm import Message
+from app.modules.chat import post_turn, title_placeholder, title_turns, titles
 from app.modules.chat import service as chats_service
 from app.modules.chat.titles import ChatTitle
 from app.modules.chat.turn_prep import StreamContext
+from app.modules.conversation import history as conversation_history
 from app.modules.conversation import service as conversation_service
 from app.services import quota as quota_service
 from app.tests.fakes import FakeSessionCM, make_user, redis_mock
@@ -227,23 +229,31 @@ async def test_renaming_a_chat_drops_its_note() -> None:
     with (
         patch.object(chats_service, "get_chat", AsyncMock(return_value=chat)),
         patch.object(conversation_service, "set_title", AsyncMock(return_value=chat)) as set_title,
+        patch.object(conversation_service, "forget_chat") as forget_chat,
     ):
         await chats_service.rename_chat(AsyncMock(), redis, make_user(), chat_id, "Greeting")
     set_title.assert_awaited_once()
     assert await title_placeholder.placeholder_title(redis, chat_id) is None
+    # The copy a new chat's next turn reads held no name: it asked for a title in vain.
+    forget_chat.assert_called_once_with(chat_id)
 
 
 # ── which turns ask ───────────────────────────────────────────────────────────
 
 
-def _turn(*, run_title: bool, chat_title: str | None) -> StreamContext:
+def _turn(
+    *,
+    run_title: bool,
+    chat_title: str | None,
+    message: str = "I want to start a fishing company on Lake Tana",
+) -> StreamContext:
     return StreamContext(
         user_id=_USER,
         chat_id=_CHAT,
         model="free-chat",
         prompt_messages=[],
         run_title=run_title,
-        user_message_content="I want to start a fishing company on Lake Tana",
+        user_message_content=message,
         reserved_tokens=10,
         max_output_tokens=100,
         user=make_user(id=_USER, memory_enabled=True, locale="en"),
@@ -331,16 +341,26 @@ async def test_the_topic_handler_passes_on_what_a_later_title_replaces() -> None
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("chat_title", "noted", "waits"),
+    ("chat_title", "noted", "message", "waits"),
     [
-        ("Greeting", "Greeting", True),
+        ("Greeting", "Greeting", "I want to start a fishing company on Lake Tana", True),
+        ("Photo", "Photo", "I want to start a fishing company on Lake Tana", True),
         # The user named it "Greeting": no note, no wait.
-        ("Greeting", None, False),
-        ("Fishing on Lake Tana", "Greeting", False),
+        ("Greeting", None, "I want to start a fishing company on Lake Tana", False),
+        (
+            "Fishing on Lake Tana",
+            "Greeting",
+            "I want to start a fishing company on Lake Tana",
+            False,
+        ),
+        # A note for another title than the chat's: not this placeholder's, no wait.
+        ("Photo", "Greeting", "I want to start a fishing company on Lake Tana", False),
+        # Small talk asks for no new name: nothing to wait for.
+        ("Greeting", "Greeting", "Thanks!", False),
     ],
 )
 async def test_a_retitle_sends_the_new_title_not_the_first_turns(
-    chat_title: str, noted: str | None, waits: bool
+    chat_title: str, noted: str | None, message: str, waits: bool
 ) -> None:
     from app.modules.chat.title_event import announce_title
     from app.modules.chat.transport import stream_pipeline
@@ -350,7 +370,7 @@ async def test_a_retitle_sends_the_new_title_not_the_first_turns(
     if noted is not None:
         await title_placeholder.remember_placeholder(redis, _CHAT, noted)
     wait = await stream_pipeline._title_wait(
-        redis, _turn(run_title=False, chat_title=chat_title), "Here is a plan."
+        redis, _turn(run_title=False, chat_title=chat_title, message=message), "Here is a plan."
     )
     assert (wait is not None) is waits
     if waits:
@@ -426,3 +446,164 @@ async def test_a_greeting_first_turn_queues_no_title_and_leaves_nothing_announce
         await post_turn.enqueue_post_turn_jobs(redis, Settings(), ctx, "Hi! What can I help with?")
     assert all(call.args[1] != "topic" for call in enqueue.await_args_list)
     assert await redis.get(f"chat_title_ready:{_CHAT}") is None
+
+
+# ── a placeholder set after the next turn was saved ──────────────────────────
+
+
+def _exchange(question: str, answer: str, answer_id: int) -> list[Message]:
+    return [
+        Message(role="user", content=question),
+        Message(id=UUID(int=answer_id), role="assistant", content=answer),
+    ]
+
+
+_CAUGHT_UP = [
+    *_exchange("Ayúdame con mi tarea", "¡Claro! ¿De qué materia?", 10),
+    *_exchange("Explain photosynthesis", "Plants make sugar from light.", 11),
+    *_exchange("Thanks!", "You're welcome!", 12),
+]
+
+
+def test_the_exchange_after_the_first_is_the_last_with_a_subject() -> None:
+    later = title_turns.later_title_exchange(_CAUGHT_UP)
+    assert later is not None and later[1].id == UUID(int=11)
+    more = [*_CAUGHT_UP, *_exchange("And respiration?", "Cells burn sugar.", 14)]
+    last = title_turns.later_title_exchange(more)
+    assert last is not None and last[1].id == UUID(int=14)
+    assert title_turns.later_title_exchange(_CAUGHT_UP[:2]) is None
+    assert title_turns.later_title_exchange(_exchange("Hi!", "Hello!", 13)) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("noted", ["Greeting", None])
+async def test_a_late_placeholder_asks_for_the_turn_that_finished_before_it(
+    noted: str | None,
+) -> None:
+    """ "Ayúdame con mi tarea", then "Explain photosynthesis" answered before the first job
+    wrote Greeting: that turn read no note and asked for nothing, and the chat kept Greeting
+    (review of #3201). The job's catch-up asks, under that turn's own key."""
+    redis = _redis()
+    if noted is not None:
+        await title_placeholder.remember_placeholder(redis, _CHAT, noted)
+    reads = AsyncMock(return_value=_CAUGHT_UP)
+    with (
+        patch_job_enqueue() as enqueue,
+        patch.object(title_turns, "SessionLocal", FakeSessionCM()),
+        patch.object(conversation_history, "recent_messages", reads),
+    ):
+        await title_turns.catch_up_placeholder(redis, _CHAT, _USER, locale="es")
+    if noted is None:
+        enqueue.assert_not_awaited()
+        reads.assert_not_awaited()
+        return
+    enqueue.assert_awaited_once()
+    args, kwargs = enqueue.await_args
+    assert args[1] == "topic"
+    assert args[2]["replaces"] == "Greeting"
+    assert args[2]["user_message"] == "Explain photosynthesis"
+    assert args[2]["locale"] == "es"
+    assert kwargs["dedupe_key"] == title_placeholder.retitle_job_key(_CHAT, str(UUID(int=11)))
+
+
+@pytest.mark.asyncio
+async def test_a_failed_catch_up_never_fails_the_title_job() -> None:
+    redis = _redis()
+    await title_placeholder.remember_placeholder(redis, _CHAT, "Greeting")
+    with (
+        patch.object(title_turns, "SessionLocal", FakeSessionCM()),
+        patch.object(
+            conversation_history,
+            "recent_messages",
+            AsyncMock(side_effect=RuntimeError("db down")),
+        ),
+    ):
+        await title_turns.catch_up_placeholder(redis, _CHAT, _USER, locale=None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("replaces", "catches_up"), [(None, True), ("Greeting", False)])
+async def test_the_first_title_job_catches_up_and_a_retitle_does_not(
+    replaces: str | None, catches_up: bool
+) -> None:
+    from app.background import handlers
+
+    payload = {
+        "chat_id": str(_CHAT),
+        "user_id": str(_USER),
+        "user_message": "Ayúdame con mi tarea",
+        "assistant_message": "¡Claro!",
+        "locale": "es",
+    }
+    if replaces is not None:
+        payload["replaces"] = replaces
+    catch_up = AsyncMock()
+    with (
+        patch.object(handlers.chat_titles, "generate_chat_title", AsyncMock(return_value=True)),
+        patch.object(handlers.chat_title_turns, "catch_up_placeholder", catch_up),
+        patch.object(handlers.quota_service, "spend_pause_reason", AsyncMock(return_value=None)),
+        patch.object(handlers, "get_redis_client", return_value=_redis()),
+    ):
+        await handlers._handle_topic(Settings(), payload)
+    assert catch_up.await_count == (1 if catches_up else 0)
+    if catches_up:
+        assert catch_up.await_args is not None
+        assert catch_up.await_args.kwargs["locale"] == "es"
+
+
+# ── a line answered again ────────────────────────────────────────────────────
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("chat_title", "before", "names"),
+    [
+        # "hi", then a question stopped before its reply, then Regenerate.
+        (None, _exchange("hi", "Hello!", 20), True),
+        (None, [*_exchange("Explain entropy", "Disorder.", 21)], False),
+        ("Entropy", _exchange("hi", "Hello!", 22), False),
+    ],
+)
+async def test_a_regenerated_line_names_the_chat_as_its_first_answer_would(
+    chat_title: str | None, before: list[Message], names: bool
+) -> None:
+    from app.modules.chat.transport import stream_entry
+    from app.modules.chat.turn_load import RegenerateTurn
+
+    line = Message(role="user", content="Explain photosynthesis")
+    turn = RegenerateTurn(
+        user=make_user(id=_USER),
+        chat=SimpleNamespace(title=chat_title),  # type: ignore[arg-type]
+        model="free-chat",
+        content=line.content,
+        prior_count=len(before) + 1,
+        turn_mode=SimpleNamespace(),  # type: ignore[arg-type]
+        backup=None,
+        omit_message_ids=None,
+        recent=[*before, line],
+    )
+    built = SimpleNamespace(prompt_messages=[])
+    made = SimpleNamespace(cooling_models=None)
+    with (
+        patch.object(stream_entry, "build_stream_prompt_context", AsyncMock(return_value=built)),
+        patch.object(stream_entry, "stream_context_from_bundle", return_value=made) as context,
+    ):
+        await stream_entry._regenerate_context(
+            _redis(),
+            Settings(),
+            SimpleNamespace(reserved_tokens=10),  # type: ignore[arg-type]
+            turn,
+            MagicMock(),
+            user_id=_USER,
+            chat_id=_CHAT,
+            model="free-chat",
+            image_ids=[],
+            search_budget=MagicMock(),
+            on_status=None,
+            client_timezone=None,
+            client_location=None,
+            client_latitude=None,
+            client_longitude=None,
+        )
+    assert context.call_args is not None
+    assert context.call_args.kwargs["run_title"] is names

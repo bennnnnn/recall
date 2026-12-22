@@ -111,7 +111,7 @@ async def delete_all_chats(session: AsyncSession, user_id: UUID, *, commit: bool
 
 
 def forget_chat(chat_id: UUID) -> None:
-    """Drop the chat this process remembers (it was deleted)."""
+    """Drop the chat this process remembers (it was deleted or renamed)."""
     _chats.forget_chat(chat_id)
 
 

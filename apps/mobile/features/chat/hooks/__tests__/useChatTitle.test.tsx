@@ -126,6 +126,22 @@ describe("useChatTitle", () => {
     expect(setGenerating).toHaveBeenLastCalledWith(null);
   });
 
+  it("waits past a placeholder the server is replacing, and only then", async () => {
+    // "Ayúdame con mi tarea" was named Greeting; a question over SSE renames it (`title_due`).
+    listedChat.mockReturnValue({ ...created, title: "Greeting" });
+    getChat.mockResolvedValue({ ...created, title: "Fotosíntesis" });
+    await render(<Probe chatId="chat-a" />);
+    await act(async () => { await current.handleFirstReply({ chatId: "chat-a", titleOnStream: false }); });
+    expect(getChat).not.toHaveBeenCalled();
+    await act(async () => {
+      await current.handleFirstReply({ chatId: "chat-a", titleOnStream: false, titleDue: true });
+    });
+    expect(getChat).toHaveBeenCalledTimes(1);
+    expect(getChat).toHaveBeenCalledWith("tok", "chat-a", WAITED);
+    expect(patchChat).toHaveBeenCalledWith("chat-a", { title: "Fotosíntesis" });
+    expect(screenTitle).toBe("Fotosíntesis");
+  });
+
   it("does not read again after its one read failed", async () => {
     peekCreated.mockReturnValue(created);
     getChat.mockRejectedValue(new TypeError("Network request failed"));

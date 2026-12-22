@@ -163,16 +163,16 @@ _TITLE_WRAP_RE = re.compile(
 _TITLE_EM_STAR_RE = re.compile(r"(?<![\w*])\*([^*\n]+)\*(?![\w*])")
 _TITLE_EM_UNDER_RE = re.compile(r"(?<!\w)_([^_\n]+)_(?!\w)")
 _TITLE_UNWRAP_MAX_CHARS = 200  # no title is longer (a rename holds 80): no message is read
-# Signs that make a spaced title read as maths, so the "!" ending it is a factorial.
-_MATHS_SIGNS = frozenset("=+/^*<>\u00d7\u00f7\u2264\u2265\u2260\u2212\u00b7")
+# Signs making a spaced title maths ("!" a factorial); a slash only after "!" or ")": "12/25!".
+_MATHS_SIGNS = frozenset("=+^*<>\u00d7\u00f7\u2264\u2265\u2260\u2212\u00b7")
 
 
 def _strip_bold(title: str) -> str:
     """``**`` and ``__`` markers out in one pass, maths kept. A marker opens after a space
-    or a sign and closes at the next of its kind ("**COVID**-19", "Re:**Budget**"); a lone
-    one between two words or two spaces is an operator or a name ("x**2", "x ** 2",
-    "my__var"), and one touching a word on one side only goes ("Document** Summaries"). A
-    ``__`` pair around a lowercase identifier is a dunder name ("__init__")."""
+    or a sign and closes at the next of its kind ("**COVID**-19", "**H**2O", "Re:**Budget**");
+    a lone one between two words or two spaces is an operator or a name ("x**2", "x ** 2",
+    "my__var"), and one touching a word on one side only, or at an edge, goes ("Document**
+    Summaries", "** Budget **"). ``__`` around a lowercase identifier is a dunder ("__init__")."""
     drop: list[int] = []
     opened: dict[str, int] = {}
     at = 0
@@ -184,14 +184,14 @@ def _strip_bold(title: str) -> str:
         before, after = title[at - 1 : at], title[at + 2 : at + 3]
         word_before, word_after = bool(before.strip()), bool(after.strip())
         start = opened.get(mark)
-        if start is not None and word_before and not (after.isdigit() or after == "("):
+        if start is not None and word_before:
             del opened[mark]
             inner = title[start + 2 : at]
             if not (mark == "__" and inner.isidentifier() and inner.islower()):
                 drop += (start, at)
         elif word_after and not (before.isalnum() or before in (")", "]")):
             opened[mark] = at
-        elif word_before != word_after:
+        elif word_before != word_after or at == 0 or at + 2 == len(title):
             drop.append(at)
         at += 2
     pieces, kept_from = [], 0
@@ -225,7 +225,7 @@ def keeps_factorial(title: str) -> bool:
         return False
     if " " not in body:
         return not any(a.isalpha() and b.isalpha() for a, b in pairwise(body))
-    return " - " in body or any(char in _MATHS_SIGNS for char in body)
+    return any(sign in body for sign in (" - ", "!/", ")/")) or any(c in _MATHS_SIGNS for c in body)
 
 
 def _strip_trailing_punct(title: str) -> str:
@@ -270,11 +270,11 @@ def normalize_chat_title(raw: str | None) -> str | None:
     title = unwrap_chat_title(raw)
     if not title:
         return None
-    if title.casefold() in BORING_CHAT_TITLES:
+    if title.casefold() in BORING_CHAT_TITLES or not any(ch.isalnum() for ch in title):
         return None
-    short_topic = title in {"AI", "ML", "UI", "UX", "IT", "OS", "CS", "VR", "AR"} or (
-        len(title) == 2 and keeps_factorial(title)
-    )
+    # Two capitals ("AI", "IA", "KI", "ИИ"; Greek ones are maths' symbols), or "5!".
+    capitals = title.isupper() and "GREEK" not in unicodedata.name(title[0], "")
+    short_topic = len(title) == 2 and (capitals or keeps_factorial(title))
     if (len(title) < 3 and not short_topic and not _short_word_title(title)) or len(title) > 80:
         return None
     return title

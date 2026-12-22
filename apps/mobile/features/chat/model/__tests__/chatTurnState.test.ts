@@ -168,6 +168,28 @@ describe("frames", () => {
     expect(play(run.state, [frame({ type: "done", message_id: "m-2", final_content: "again" })]).of("first_reply")).toEqual([]);
   });
 
+  it("a later reply the chat is named from waits for its title, with no title frame (SSE)", () => {
+    const first = play(idle({ firstReply: true }), [
+      frame({ type: "done", message_id: "m-2", final_content: "Photosynthesis is…", title_due: true }),
+    ]);
+    expect(first.of("first_reply")).toEqual([{ type: "first_reply", reply: { titleOnStream: false, titleDue: true } }]);
+    const socket = play(idle({ firstReply: true }), [
+      frame({ type: "done", message_id: "m-2", final_content: "…", title_due: true, title_pending: true }),
+    ]);
+    expect(socket.of("first_reply")).toEqual([{ type: "first_reply", reply: { titleOnStream: true, titleDue: true } }]);
+  });
+
+  it("a named reply still saving at done waits for its title once the save is confirmed", () => {
+    const saving = play(idle({ firstReply: true }), [
+      frame({ type: "done", pending_message_id: "m-2", final_content: "Photosynthesis is…", title_due: true }),
+    ]);
+    expect(saving.of("first_reply")).toEqual([]);
+    const confirmed = play(saving.state, [{ type: "commit_confirmed" }]);
+    expect(confirmed.of("first_reply")).toEqual([{ type: "first_reply", reply: { titleOnStream: false, titleDue: true } }]);
+    // Once: a later confirmation is the next turn's, which says so itself.
+    expect(play(confirmed.state, [{ type: "commit_confirmed" }]).of("first_reply")).toEqual([]);
+  });
+
   it("done after Stop reconciles the kept bubble without the reply cue", () => {
     const kept = answer("streamed-1", "Hel");
     const run = play(idle({ stoppedStreamedId: "streamed-1" }), [

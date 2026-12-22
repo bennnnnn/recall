@@ -73,13 +73,35 @@ def test_a_greeting_on_two_lines_is_still_the_models_greeting(greeting: str) -> 
 )
 def test_a_vague_caption_with_an_attachment_is_its_placeholder(message: str, label: str) -> None:
     """Titled "this" or "this? [File (application/pdf)] Chemistry Unit 4" before, a name no
-    later turn could replace. The placeholder is one (``may_be_placeholder``)."""
-    for named in (
-        titles.finalize_generated_title("Greeting", message),
-        titles.fallback_title(message),
-    ):
-        assert named is not None and named.text == label
-        assert titles.may_be_placeholder(named.text)
+    later turn could replace. The model's Greeting for it is the attachment's placeholder
+    (``may_be_placeholder``), as a photo or file sent with no words falls back to."""
+    named = titles.finalize_generated_title("Greeting", message)
+    assert named is not None and named.text == label
+    assert titles.may_be_placeholder(named.text)
+    bare = _PHOTO if label == "Photo" else _PDF.split("\n", 1)[0]
+    assert titles.fallback_title(bare).text == label
+
+
+@pytest.mark.parametrize("message", [f"Solve 2x + 3 = 7\n{_PHOTO}", f"Solve 2x + 3 = 7\n{_PDF}"])
+def test_a_caption_names_its_attachment_when_the_models_name_is_refused(message: str) -> None:
+    """Refused ("x = 2", the reply's verdict), the model's name fell back to "Photo" or
+    "File" whatever the caption said, and a one-turn chat kept it for good."""
+    assert titles.finalize_generated_title("x = 2", message) is None
+    assert titles.fallback_title(message).text.startswith("Solve 2x + 3 = 7")
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "In my log it says [File: config.yaml] not found, what does that mean?",
+        "How do I parse [Image: /attachments/x/file] markers in Python?",
+    ],
+)
+def test_marker_words_in_a_sentence_are_no_attachment(message: str) -> None:
+    """Only a whole marker line is an attachment (``markers.has_attachment_refs``)."""
+    assert titles.fallback_title(message).text not in {"Photo", "File"}
+    named = titles.finalize_generated_title("Greeting", message)
+    assert named is not None and named.text == "Greeting"
 
 
 def test_a_files_header_is_no_word_of_the_title() -> None:
@@ -155,9 +177,17 @@ def test_topic_survives_generation_and_storage(topic: str) -> None:
         ("**Python**-based scraper", "Python-based scraper"),
         ("Re:**Budget**", "Re:Budget"),
         ("__Bold__ title", "Bold title"),
+        ("**H**2O", "H2O"),
+        ("**f**(x) = 2x", "f(x) = 2x"),
+        ("__init__()", "__init__()"),
+        ("** Document Summaries **", "Document Summaries"),
+        ("**Budget **", "Budget"),
+        ("** **", None),
+        ("?!", None),
+        ("- - -", None),
     ],
 )
-def test_bold_goes_both_markers_at_once(raw: str, title: str) -> None:
+def test_bold_goes_both_markers_at_once(raw: str, title: str | None) -> None:
     """Bold beside punctuation kept one marker ("COVID**-19 Vaccine")."""
     assert normalize_chat_title(raw) == title
 
@@ -209,6 +239,64 @@ def test_fallback_preserves_a_spaced_equation() -> None:
 
 def test_photo_or_math_can_be_named_in_the_app_script() -> None:
     assert titles.finalize_generated_title("የሂሳብ ቀመር", "2x + 3 = 7") is not None
+
+
+@pytest.mark.parametrize(
+    ("words", "locale", "title"),
+    [
+        ("sin x = 0.5", "ru", "Уравнение синуса"),
+        ("sin(x) = 0", "am", "የሳይን እኩልታ"),
+        ("xy = 12", "am", "የማባዛት እኩልታ"),
+        ("Recommend me a laptop", "ru", "Выбор ноутбука"),
+    ],
+)
+def test_a_title_in_the_apps_script_answers_what_the_prompt_asked(
+    words: str, locale: str, title: str
+) -> None:
+    """The prompt asks for "the language the user wrote it in (their app is in Russian)" when
+    the words hold letters ("sin"): the model's Russian name was refused for holding no
+    Latin, a wasted call and the fallback "Sin x = 0.5"."""
+    assert titles.finalize_generated_title(title, words, locale=locale) is not None
+    # Another script than the app's is still refused, and so is any in an English app.
+    assert titles.finalize_generated_title("التمثيل الضوئي", words, locale=locale) is None
+    assert titles.finalize_generated_title(title, words, locale="en") is None
+
+
+def test_a_title_in_a_latin_apps_language_answers_what_the_prompt_asked() -> None:
+    """A Spanish app's prompt asks for "the language the user wrote it in (their app is in
+    Spanish)": its Spanish name was refused, and a Russian app's Russian one was not."""
+    words = "Explain photosynthesis please"
+    assert titles.finalize_generated_title("Explicación de la fotosíntesis", words, locale="es")
+    assert titles.finalize_generated_title("La fotosíntesis", words, locale="en") is None
+
+
+@pytest.mark.parametrize(
+    ("title", "words"),
+    [
+        ("Crème brûlée recipe", "Explain how to make creme brulee"),
+        ("Crème brûlée recipe", "How do I make crème brûlée?"),
+    ],
+)
+def test_the_users_own_words_are_no_other_language(title: str, words: str) -> None:
+    """Two accented words the user wrote read as French, and the name was refused."""
+    assert titles.finalize_generated_title(title, words) is not None
+
+
+@pytest.mark.parametrize(
+    ("title", "kept"), [("IA", True), ("KI", True), ("ИИ", True), ("Ab", False)]
+)
+def test_two_capitals_name_a_chat_in_any_language(title: str, kept: bool) -> None:
+    """Only English acronyms ("AI", "ML") were kept: "IA", "KI" and "ИИ" fell back."""
+    assert (normalize_chat_title(title) == title) is kept
+
+
+@pytest.mark.parametrize("question", ["Simplify x^2^3", "Solve 2^3^2 = y"])
+def test_a_chained_power_keeps_its_carets(question: str) -> None:
+    """Raised digits side by side ("x²³") read as one power, x to the 23rd."""
+    assert titles.fallback_title(question).text == question
+    named = titles.finalize_generated_title(question, question)
+    assert named is not None and named.text == question
+    assert titles.fallback_title("Simplify x^2 + y^3").text == "Simplify x² + y³"
 
 
 def test_long_attachment_never_exposes_path_to_model() -> None:

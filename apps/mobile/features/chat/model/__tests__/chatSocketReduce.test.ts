@@ -259,6 +259,11 @@ describe("chatSocketReduce", () => {
     expect(none).toEqual({ type: "answer_photo", message_id: "m1", content: null });
   });
 
+  it("reads that the turn's exchange is naming the chat", () => {
+    expect(parseChatWsPayload('{"type":"done","message_id":"m1","title_due":"1"}')).toMatchObject({ title_due: true });
+    expect(parseChatWsPayload('{"type":"done","message_id":"m1"}')).not.toHaveProperty("title_due");
+  });
+
   it("buildDoneMergeInput parses stream metadata", () => {
     const input = buildDoneMergeInput(
       {

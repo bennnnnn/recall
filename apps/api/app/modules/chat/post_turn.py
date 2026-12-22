@@ -11,13 +11,14 @@ queued for indexing as soon as the user's message commits (``turn_prep/persist.p
 
 import logging
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 from uuid import UUID
 
 from redis.asyncio import Redis
 
 from app.core import jobs
+from app.core.background_tasks import create_background_task
 from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.models.orm import Message, User
@@ -70,7 +71,8 @@ class SavedTurn:
     assistant_message_id: UUID | None
     # Messages in the chat before this turn.
     prior_count: int
-    # The chat needs a title: a typed turn's first, or an untitled voice chat.
+    # This turn's exchange names the chat: its first with a subject, however many greetings
+    # came before (``title_turns.first_title_due``).
     run_title: bool
     # A quiz answer reads nothing new about the user.
     skip_memory_jobs: bool = False
@@ -381,13 +383,9 @@ async def finish_turn(
 
     ``run_title`` defaults to a typed turn's rule (``title_turns.first_title_due``): the chat's
     first turn, or the first with a subject after greetings that named nothing ("hi", then
-    "draw a cat"). Never raises: the turn is saved.
+    "draw a cat"). Past the first turn that rule reads the chat, off the response's path: the
+    jobs are queued from a tracked task (drained at shutdown). Never raises: the turn is saved.
     """
-    if run_title is None:
-        saved_ids = {user_message_id, assistant.id if assistant is not None else None}
-        run_title = prior_count == 0 or await first_title_due_in_chat(
-            chat_id, user.id, turn={row_id for row_id in saved_ids if row_id is not None}
-        )
     saved = SavedTurn(
         user_id=user.id,
         chat_id=chat_id,
@@ -396,10 +394,25 @@ async def finish_turn(
         assistant_text=assistant.content if assistant is not None else "",
         assistant_message_id=assistant.id if assistant is not None else None,
         prior_count=prior_count,
-        run_title=run_title,
+        run_title=run_title is not False,
         user_message_id=user_message_id,
     )
+    if run_title is None and prior_count > 0:
+        create_background_task(_queue_after_title_read(redis, settings, saved), name="finish_turn")
+        return
+    await _queue_saved_turn(redis, settings, saved)
+
+
+async def _queue_after_title_read(redis: Redis, settings: Settings, saved: SavedTurn) -> None:
+    ids = {saved.user_message_id, saved.assistant_message_id}
+    due = await first_title_due_in_chat(
+        saved.chat_id, saved.user_id, turn={row_id for row_id in ids if row_id is not None}
+    )
+    await _queue_saved_turn(redis, settings, replace(saved, run_title=due))
+
+
+async def _queue_saved_turn(redis: Redis, settings: Settings, saved: SavedTurn) -> None:
     try:
         await enqueue_saved_turn_jobs(redis, settings, saved)
     except Exception:
-        logger.exception("Post-turn jobs not queued chat_id=%s", log_safe(chat_id))
+        logger.exception("Post-turn jobs not queued chat_id=%s", log_safe(saved.chat_id))

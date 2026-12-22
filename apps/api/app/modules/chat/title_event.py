@@ -1,7 +1,7 @@
 """A new chat's title, handed to the phone that asked for it instead of polled for.
 
-The ``topic`` job writes the title in the worker, a second or two after the first reply's
-``done``. The phone used to read the chat every two seconds until it came (one or two
+The ``topic`` job writes the title in the worker, a second or two after the ``done`` of the
+reply to the chat's first exchange with a subject. The phone used to read the chat every two seconds until it came (one or two
 ``GET /chats/{id}`` per new chat, 2026-11-08 feature test). Now the job also leaves the
 title in Redis for a few minutes, and whoever waits on it reads it there: the turn's
 socket sends it after ``done`` as a ``title`` event (``ws_turn``), and a phone with no
@@ -52,7 +52,7 @@ async def announce_title(redis: Redis, chat_id: UUID, title: str) -> None:
 
 async def forget_announced(redis: Redis, chat_id: UUID) -> None:
     """Drop the title last announced: a retitle's wait must not take the placeholder the
-    chat's first turn left here (``title_placeholder``)."""
+    exchange that first named the chat left here (``title_placeholder``)."""
     try:
         await redis.delete(_key(chat_id))
     except Exception:

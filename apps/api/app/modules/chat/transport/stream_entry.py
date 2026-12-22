@@ -35,6 +35,7 @@ from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.figure_turn import start_figure
 from app.modules.chat.formal_turn import start_formal
 from app.modules.chat.model_routing.thinking import thinking_level
+from app.modules.chat.title_turns import first_title_due
 from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 from app.modules.chat.transport.stream_status import StreamReasoningFn, StreamStatusFn
 from app.modules.chat.transport.turn_stops import (
@@ -590,7 +591,9 @@ async def _regenerate_context(
         user=turn.user,
         prior_count=turn.prior_count,
         timing=timing,
-        run_title=False,
+        # A line answered again names an untitled chat as its first answer would have: "hi",
+        # then a question stopped before its reply, then Regenerate.
+        run_title=first_title_due(turn.chat.title, turn.before_line),
         regenerate_backup=turn.backup,
         user_message_id=turn.user_message_id,
         # Its model runs whatever its health and thinks a level more; an everyday line the read

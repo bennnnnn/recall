@@ -61,8 +61,10 @@ export type ChatTurnState = {
   regenerateBackup: Message | null;
   /** The optimistic user message, for the first-token latency sample. */
   ttftTurnId: string | null;
-  /** This view announced its first reply. */
+  /** This view announced its first reply (a later one the chat is named from announces again). */
   firstReply: boolean;
+  /** The server named the chat from a turn whose save outlived its `done` (`title_due`). */
+  titleDue: boolean;
   authFallback: AuthFallback | null;
   /** The attempt whose typing dots went up at the tap, before its send was dispatched. */
   earlyDots: number | null;
@@ -146,7 +148,7 @@ export type ChatTurnCommand =
   // `cause`: the server's own code when an unsaved send is reported as its retry (a chat gone).
   | { type: "report_error"; message?: string; key: string; code?: string; cause?: string }
   | { type: "first_reply"; reply: FirstReply }
-  /** A new chat's title, which followed the first reply's `done` on its stream (null: none came). */
+  /** A chat's title, which followed the `done` of the reply it was named from on its stream (null: none came). */
   | { type: "title"; chatId: string | null; title: string | null }
   /** A reply was saved: its chat moved up the drawer's list, which reads it again on its next open. */
   | { type: "reply_saved" }
@@ -167,8 +169,11 @@ export type ChatTurnCommand =
 
 export type ChatTurnStep = { state: ChatTurnState; commands: ChatTurnCommand[] };
 
-/** A view's first saved reply; `titleOnStream`: the chat's title follows on the turn's stream. */
-export type FirstReply = { titleOnStream: boolean };
+/**
+ * A view's first saved reply, or one the chat is named from (`titleDue`: the title is waited for
+ * even when the chat already shows a placeholder); `titleOnStream`: it follows on the turn's stream.
+ */
+export type FirstReply = { titleOnStream: boolean; titleDue?: boolean };
 
 /** The handlers update a copy of the state and append the commands it implies, in order. */
 export type Out = ChatTurnCommand[];
@@ -178,7 +183,7 @@ export function initialChatTurnState(chatId: string | null, session: number): Ch
     chatId, session, heldEdits: new Map(), phase: "idle", sendingMessageId: null, attempt: 0, pending: null,
     rejected: new Map(), checking: new Map(),
     buffer: "", draft: null, retracted: "", stoppedStreamedId: null, regenerating: false, regenerateBackup: null,
-    ttftTurnId: null, firstReply: false, authFallback: null, earlyDots: null, unanswered: new Set(), openedFollow: false,
+    ttftTurnId: null, firstReply: false, titleDue: false, authFallback: null, earlyDots: null, unanswered: new Set(), openedFollow: false,
   };
 }
 

@@ -181,6 +181,7 @@ function onViewChanged(s: ChatTurnState, out: Out, chatId: string | null, sessio
   }
   s.buffer = "";
   s.firstReply = false;
+  s.titleDue = false;
   s.regenerateBackup = null;
   s.stoppedStreamedId = null;
   s.regenerating = false;
@@ -228,10 +229,11 @@ function settleWithServerPage(s: ChatTurnState, out: Out, page: Message[]): void
 }
 
 function onCommitConfirmed(s: ChatTurnState, out: Out) {
-  if (!s.firstReply) {
+  if (!s.firstReply || s.titleDue) {
     s.firstReply = true;
     // The reply came with a reload, not its stream: no title follows it.
-    out.push({ type: "first_reply", reply: { titleOnStream: false } });
+    out.push({ type: "first_reply", reply: { titleOnStream: false, titleDue: s.titleDue } });
+    s.titleDue = false;
   }
   out.push({ type: "reply_saved" });
 }

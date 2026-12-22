@@ -113,6 +113,17 @@ def test_done_says_a_title_follows_only_on_a_socket_after_a_saved_first_reply() 
     assert "title_pending" not in saving.model_dump()
 
 
+def test_done_says_the_chat_is_being_named_on_either_transport() -> None:
+    """ "hi" then "Explain photosynthesis" over SSE: the phone's one title wait went on "hi",
+    and the subject's reply named the chat with no frame saying so."""
+    named = TurnOutcome(message_id="reply", title_wait=lambda _wanted: _landed("Photosynthesis"))
+    assert DoneEvent.from_outcome(named).model_dump()["title_due"] == "1"
+    assert DoneEvent.from_outcome(named, title_follows=True).model_dump()["title_due"] == "1"
+    assert "title_due" not in DoneEvent.from_outcome(TurnOutcome(message_id="reply")).model_dump()
+    # Still saving: the phone keeps it for the reload that confirms the reply.
+    assert DoneEvent.from_outcome(named, persisting=True).model_dump()["title_due"] == "1"
+
+
 async def _landed(title: str | None) -> dict[str, Any]:
     return title_event.build_title_event(title)
 
@@ -171,13 +182,16 @@ def _untitled_chat(chat_id: UUID) -> Any:
     return chat
 
 
-def _rows(*lines: str) -> AsyncMock:
-    """The chat's messages as the title wait reads them: user lines, each answered."""
+def _rows(*lines: str, stopped: str | None = None) -> AsyncMock:
+    """The chat's messages as the title wait reads them: user lines, each answered, then
+    ``stopped``, a line whose reply was stopped before any text was saved."""
     from app.models.orm import Message
 
     rows = []
     for line in lines:
         rows += [Message(role="user", content=line), Message(role="assistant", content="Sure.")]
+    if stopped is not None:
+        rows.append(Message(role="user", content=stopped))
     return AsyncMock(return_value=rows)
 
 
@@ -266,11 +280,17 @@ async def test_the_title_wait_reads_the_user_before_its_rollback_expires_them() 
     assert [c.args[2] for c in reads.await_args_list] == [user_id, user_id]
 
 
-@pytest.mark.parametrize("lines", [("Hi!",), ("Hi!", "Thanks!"), ()])
-async def test_a_chat_of_small_talk_answers_the_title_wait_at_once(lines: tuple[str, ...]) -> None:
+@pytest.mark.parametrize(
+    ("lines", "stopped"),
+    [(("Hi!",), None), (("Hi!", "Thanks!"), None), ((), None), (("Hi!",), "Explain entropy")],
+)
+async def test_a_chat_of_small_talk_answers_the_title_wait_at_once(
+    lines: tuple[str, ...], stopped: str | None
+) -> None:
     """Greetings queue no topic job, so nothing will be announced: reopened any time later,
     the chat said "Generating title…" for the whole 8 s wait and then had none (review of
-    #3201). It answers at once, untitled, without waiting or holding the session."""
+    #3201). It answers at once, untitled, without waiting or holding the session. So does a
+    question stopped before its reply: no job names a chat from a line with no answer."""
     from app.modules.chat import service
 
     chat_id = uuid4()
@@ -282,7 +302,7 @@ async def test_a_chat_of_small_talk_answers_the_title_wait_at_once(lines: tuple[
             "app.modules.conversation.history.get_chat",
             AsyncMock(return_value=_untitled_chat(chat_id)),
         ),
-        patch(_A_SUBJECT, _rows(*lines)),
+        patch(_A_SUBJECT, _rows(*lines, stopped=stopped)),
         patch.object(service, "await_title", waited),
     ):
         chat = await service.get_chat_awaiting_title(session, _redis(), api_user(), chat_id)
@@ -309,3 +329,38 @@ async def test_a_line_with_a_subject_after_small_talk_waits_for_its_title() -> N
         chat = await service.get_chat_awaiting_title(session, _redis(), api_user(), chat_id)
 
     assert chat.title == "Tarea de química"
+
+
+@pytest.mark.parametrize(
+    ("title", "noted", "waits"),
+    [
+        ("Greeting", "Greeting", True),
+        ("Photo", "Photo", True),
+        # Named "Greeting" by the user (no note), or a real name: nothing is coming.
+        ("Greeting", None, False),
+        ("Entropy", None, False),
+    ],
+)
+async def test_a_placeholder_being_replaced_is_waited_past(
+    title: str, noted: str | None, waits: bool
+) -> None:
+    """ "Ayúdame con mi tarea" (Greeting), then a question over SSE: its ``done`` says
+    ``title_due`` and the phone asks once; the read answered "Greeting" at once."""
+    from app.modules.chat import service, title_placeholder
+
+    chat_id, redis = uuid4(), _redis()
+    if noted is not None:
+        await title_placeholder.remember_placeholder(redis, chat_id, noted)
+    chat = _untitled_chat(chat_id)
+    chat.title = title
+    session = MagicMock()
+    session.rollback = AsyncMock()
+    waited = AsyncMock(return_value="Photosynthesis")
+    with (
+        patch("app.modules.conversation.history.get_chat", AsyncMock(return_value=chat)),
+        patch.object(service, "await_title", waited),
+    ):
+        named = await service.get_chat_awaiting_title(session, redis, api_user(), chat_id)
+
+    assert named.title == ("Photosynthesis" if waits else title)
+    assert waited.await_count == (1 if waits else 0)

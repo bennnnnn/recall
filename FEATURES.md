@@ -1880,8 +1880,9 @@ Infra + store steps live in Lists → **Launch** (local Dev User) and
   leaves (another chat, To-do, Settings, Library) or the app goes to the background. Reading,
   opening or switching chats opens none. A send after a token refresh
   opens one with the new token; a network change closes an idle one and probes a reply in
-  flight. A new chat's title comes on its first reply's socket; with no socket for the turn
-  (SSE, a picture, live talk), or none in the server's wait, from one
+  flight. A chat's title comes on the socket of the reply to its first exchange with a
+  subject (a later turn's after "hi"; its `done` says `title_due`); with no socket for the
+  turn (SSE, a picture, live talk), or none in the server's wait, from one
   `GET /chats/{id}?wait_for_title=true`; never by polling. A send with no `start` within 3 s is probed
   (ping/pong); a dead socket's send is replayed over SSE under the message's
   `client_message_id`, which the server runs at most once (`modules/chat/client_message.py`);

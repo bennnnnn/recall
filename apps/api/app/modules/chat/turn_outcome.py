@@ -61,7 +61,8 @@ class TurnOutcome:
     finalize_task: asyncio.Task[None] | None = None
     # The follow-up questions, sent after ``done``.
     related_task: asyncio.Task[dict[str, Any] | None] | None = None
-    # A chat's first reply: the wait for the title the topic job writes, which a socket
+    # The reply to a chat's first exchange with a subject, or to one replacing its placeholder
+    # (``stream_pipeline._title_wait``): the wait for the title the topic job writes, which a socket
     # starts after ``done`` and sends as it lands (``title_event``); nothing runs until then.
     # It ends early once its argument says the socket is gone.
     title_wait: Callable[[Callable[[], bool]], Coroutine[Any, Any, dict[str, Any]]] | None = None

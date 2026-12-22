@@ -9,6 +9,7 @@ turn for search with memory off. A live talk turn is now the chat's own turn
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -17,6 +18,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import select
 
+from app.core.background_tasks import drain_background_tasks
 from app.core.config import Settings
 from app.models.orm import Chat, Message
 from app.modules.chat import post_turn, title_turns
@@ -50,6 +52,8 @@ async def _queued(run: Any) -> list[tuple[str, dict[str, str]]]:
         patch.object(quota_service, "global_spend_exceeded", AsyncMock(return_value=False)),
     ):
         await run()
+        # A later turn's title rule reads the chat off the response's path (``finish_turn``).
+        await drain_background_tasks()
     return calls
 
 
@@ -125,10 +129,11 @@ async def test_a_picture_after_small_talk_names_the_chat_as_a_typed_turn_would(
         Message(id=_LINE, role="user", content=_SAID),
         Message(id=_ASSISTANT, role="assistant", content=_REPLY),
     ]
+    reads = AsyncMock(return_value=rows)
     with (
         patch.object(title_turns, "SessionLocal", FakeSessionCM()),
         patch.object(history, "get_chat", AsyncMock(return_value=MagicMock(title=title))),
-        patch.object(history, "recent_messages", AsyncMock(return_value=rows)),
+        patch.object(history, "recent_messages", reads),
     ):
         queued = await _queued(
             lambda: post_turn.finish_turn(
@@ -143,6 +148,44 @@ async def test_a_picture_after_small_talk_names_the_chat_as_a_typed_turn_would(
             )
         )
     assert ("topic" in [name for name, _ in queued]) is names_it
+    # A titled chat's rows are never read.
+    assert reads.await_count == (0 if title is not None else 1)
+
+
+@pytest.mark.asyncio
+async def test_a_later_pictures_reply_never_waits_on_its_title_read() -> None:
+    """The read of the chat (two queries) ran before ``/images/generate`` answered."""
+    opened = asyncio.Event()
+
+    async def slow_chat(*_args: Any) -> Any:
+        await opened.wait()
+        return MagicMock(title="Entropy")
+
+    calls: list[str] = []
+
+    async def enqueue(_redis: object, name: str, _payload: object, dedupe_key=None):
+        calls.append(name)
+
+    with (
+        patch_job_enqueue(enqueue),
+        patch.object(quota_service, "global_spend_exceeded", AsyncMock(return_value=False)),
+        patch.object(title_turns, "SessionLocal", FakeSessionCM()),
+        patch.object(history, "get_chat", slow_chat),
+    ):
+        await post_turn.finish_turn(
+            AsyncMock(),
+            _SETTINGS,
+            user=make_user(id=_USER, memory_enabled=True),
+            chat_id=_CHAT,
+            user_message=_SAID,
+            user_message_id=_LINE,
+            assistant=MagicMock(id=_ASSISTANT, content=_REPLY),
+            prior_count=2,
+        )
+        assert calls == []
+        opened.set()
+        await drain_background_tasks()
+    assert "memory" in calls and "topic" not in calls
 
 
 @pytest.mark.asyncio

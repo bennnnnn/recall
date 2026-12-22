@@ -34,6 +34,7 @@ from app.core.redis import get_redis_client
 from app.modules.account import lifecycle as account_lifecycle
 from app.modules.attachments import jobs as attachment_indexing
 from app.modules.chat import compaction
+from app.modules.chat import title_turns as chat_title_turns
 from app.modules.chat import titles as chat_titles
 from app.modules.chat.lesson import lesson_progress
 from app.modules.memory import consolidation_workflow as memory_consolidation
@@ -162,6 +163,14 @@ async def _handle_topic(settings: Settings, payload: dict[str, Any]) -> None:
         # No title this time (nothing usable, or the chat already has one): a later
         # request (the message-list backfill) may still try.
         raise JobSkipped("no title applied")
+    if not payload.get("replaces"):
+        # A placeholder set after the next turn with a subject was saved: ask for that one.
+        await chat_title_turns.catch_up_placeholder(
+            get_redis_client(),
+            UUID(payload["chat_id"]),
+            UUID(payload["user_id"]),
+            locale=payload.get("locale"),
+        )
 
 
 @_unless_spend_capped

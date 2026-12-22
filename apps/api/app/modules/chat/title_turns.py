@@ -11,41 +11,60 @@ from collections.abc import Collection, Sequence
 from itertools import pairwise
 from uuid import UUID
 
+from redis.asyncio import Redis
+
+from app.core import jobs
 from app.core.db import SessionLocal
 from app.core.log_text import log_safe
 from app.models.orm import Message
-from app.modules.chat.titles import names_nothing
+from app.modules.chat import title_placeholder
+from app.modules.chat.titles import names_nothing, title_job_payload
 from app.modules.conversation import history as conversation_history
 
 _logger = logging.getLogger(__name__)
 
 
-def names_something(messages: Sequence[Message]) -> bool:
-    """Whether any of the user's lines may name the chat: one that is not small talk."""
-    return any(m.role == "user" and not names_nothing(m.content) for m in messages)
-
-
 def first_title_due(chat_title: str | None, earlier: Sequence[Message]) -> bool:
     """Whether a turn's exchange is the one that names the chat: it has no title, and no
     earlier complete exchange with a subject (``first_title_exchange``) named it already.
-    Greetings before it do not count. One rule for a streamed turn (``prepare``) and one
-    saved without a stream (``post_turn.finish_turn``: a picture, a photo lookup)."""
+    Greetings before it do not count. One rule for a streamed turn (``prepare``), a line
+    answered again (``stream_entry``) and one saved without a stream
+    (``post_turn.finish_turn``: a picture, a photo lookup)."""
     return chat_title is None and first_title_exchange(earlier) is None
+
+
+def _names_from(question: Message, answer: Message) -> bool:
+    """A complete exchange with a subject: the user's line, not small talk, and its reply."""
+    return (
+        question.role == "user"
+        and answer.role == "assistant"
+        and bool(question.content.strip())
+        and bool(answer.content.strip())
+        and not names_nothing(question.content)
+    )
 
 
 def first_title_exchange(messages: Sequence[Message]) -> tuple[Message, Message] | None:
     """Use the same complete exchange on live turns and backfill. A stopped question
     with no reply must never be coupled to the next question's answer."""
-    for question, answer in pairwise(messages):
-        if (
-            question.role == "user"
-            and answer.role == "assistant"
-            and question.content.strip()
-            and answer.content.strip()
-            and not names_nothing(question.content)
-        ):
-            return question, answer
-    return None
+    return next(
+        (
+            (question, answer)
+            for question, answer in pairwise(messages)
+            if _names_from(question, answer)
+        ),
+        None,
+    )
+
+
+def later_title_exchange(messages: Sequence[Message]) -> tuple[Message, Message] | None:
+    """The last complete exchange with a subject after the first one, or None."""
+    first = first_title_exchange(messages)
+    if first is None:
+        return None
+    rest = messages[list(messages).index(first[1]) + 1 :]
+    named = [(q, a) for q, a in pairwise(rest) if _names_from(q, a)]
+    return named[-1] if named else None
 
 
 # The rows a turn saved without a stream reads for ``first_title_due``: a streamed turn's
@@ -60,13 +79,49 @@ async def first_title_due_in_chat(chat_id: UUID, user_id: UUID, *, turn: Collect
     try:
         async with SessionLocal() as session:
             chat = await conversation_history.get_chat(session, chat_id, user_id)
-            if chat is None:
+            # A titled chat needs no title: its rows are never read.
+            if chat is None or chat.title is not None:
                 return False
-            title = chat.title
             rows = await conversation_history.recent_messages(
                 session, chat_id, limit=_TITLE_HISTORY_ROWS
             )
     except Exception:
         _logger.warning("Title rule read failed chat_id=%s", log_safe(chat_id), exc_info=True)
         return False
-    return first_title_due(title, [row for row in rows if row.id not in turn])
+    return first_title_due(None, [row for row in rows if row.id not in turn])
+
+
+async def catch_up_placeholder(
+    redis: Redis, chat_id: UUID, user_id: UUID, *, locale: str | None
+) -> None:
+    """The first title job, done, left a placeholder ("Ayúdame con mi tarea" named Greeting)
+    after the next turn, with a subject, had already finished: that turn read no note and asked
+    for no new name. Its exchange is asked for now, under its own turn's job key, so the two
+    asks are one whichever comes first. Best-effort: the next turn with a subject still asks."""
+    try:
+        placeholder = await title_placeholder.placeholder_title(redis, chat_id)
+        if placeholder is None:
+            return
+        async with SessionLocal() as session:
+            rows = await conversation_history.recent_messages(
+                session, chat_id, limit=_TITLE_HISTORY_ROWS
+            )
+        later = later_title_exchange(rows)
+        if later is None:
+            return
+        question, answer = later
+        payload = title_job_payload(
+            chat_id=chat_id,
+            user_id=user_id,
+            user_message=question.content,
+            assistant_message=answer.content,
+            locale=locale,
+        )
+        await jobs.enqueue(
+            redis,
+            "topic",
+            {**payload, "replaces": placeholder},
+            dedupe_key=title_placeholder.retitle_job_key(chat_id, str(answer.id)),
+        )
+    except Exception:
+        _logger.warning("Title catch-up failed chat_id=%s", log_safe(chat_id), exc_info=True)
