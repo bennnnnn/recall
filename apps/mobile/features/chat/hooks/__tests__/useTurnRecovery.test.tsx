@@ -11,7 +11,8 @@ const mockGone = jest.fn((_chat: string, error: unknown) => error instanceof Err
 jest.mock("@/features/chat/model/chatGone", () => ({ forgetChatIfGone: (chat: string, error: unknown) => mockGone(chat, error) }));
 const mockRead = jest.fn();
 const mockRelease = jest.fn();
-const mockAccount = { account: "one", getToken: () => "token" };
+// A new session object each test: what a session keeps (cooldowns, settled restores) is its own.
+let mockAccount = { account: "one", getToken: () => "token" };
 const mockDrafts = { release: mockRelease, restored: [{ key: "chat", id: "original", text: "Q", dispatched: true }] };
 jest.mock("@/lib/api", () => ({ api: { turnStatus: (...args: unknown[]) => mockRead(...args) } }));
 jest.mock("@/contexts/accountSession", () => ({ useAccountSession: () => mockAccount }));
@@ -20,6 +21,7 @@ jest.mock("@/features/chat/context/ComposerDraftContext", () => ({ useComposerDr
 const step = jest.fn<void, [ChatTurnEvent]>();
 const options = { step, isCurrentView: () => true, messages: [], chatId: "chat" };
 beforeEach(() => {
+  mockAccount = { account: "one", getToken: () => "token" };
   jest.useFakeTimers();
   jest.clearAllMocks();
   mockRead.mockReset();
@@ -209,4 +211,51 @@ it.each([
   follower.result.current(settle);
   await act(async () => { await jest.advanceTimersByTimeAsync(56_000); });
   expect(settle).toHaveBeenCalledWith(expect.objectContaining({ state }));
+});
+
+it("offers Retry at once for a pending reply the server refused, its claim gone with nothing saved", async () => {
+  mockRead.mockResolvedValue({ state: "unknown", messages: [] });
+  const pending = { ...savedAnswer, content: "", pendingSaveId: "original" };
+  await renderHook(() => useTurnRecovery({ ...options, chatId: "refused", messages: [savedQuestion, pending] }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(2500); });
+  expect(mockRead).toHaveBeenCalledTimes(1);
+  expect(step).toHaveBeenCalledWith({ type: "delivery_timeout", id: "original", uncertain: false });
+});
+
+it("offers Retry again for a restored send found unsent, with no second round of checks", async () => {
+  mockRead.mockResolvedValueOnce({ state: "processing", messages: [] })
+    .mockResolvedValueOnce({ state: "unknown", messages: [] });
+  const first = await renderHook(() => useTurnRecovery(options));
+  await act(async () => { await jest.advanceTimersByTimeAsync(30_000); });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", id: "original", text: "Q" });
+  expect(mockRead).toHaveBeenCalledTimes(2);
+  await first.unmount();
+  step.mockClear();
+  await renderHook(() => useTurnRecovery(options));
+  await act(async () => { await jest.advanceTimersByTimeAsync(30_000); });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", id: "original", text: "Q" });
+  expect(mockRead).toHaveBeenCalledTimes(2);
+});
+
+it("reads an uncertain restored send once on reopening, since its reply may have saved since", async () => {
+  mockRead.mockResolvedValue({ state: "unknown", messages: [] });
+  const first = await renderHook(() => useTurnRecovery(options));
+  await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", id: "original", text: "Q", uncertain: true });
+  const reads = mockRead.mock.calls.length;
+  expect(reads).toBe(6);
+  await first.unmount();
+  step.mockClear();
+  const again = await renderHook(() => useTurnRecovery(options));
+  await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
+  expect(mockRead).toHaveBeenCalledTimes(reads + 1);
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", id: "original", text: "Q", uncertain: true });
+  // Saved since: that one read finds it and confirms it.
+  await again.unmount();
+  step.mockClear();
+  mockRead.mockResolvedValueOnce({ state: "completed", messages: [savedQuestion, savedAnswer] });
+  await renderHook(() => useTurnRecovery(options));
+  await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
+  expect(mockRead).toHaveBeenCalledTimes(reads + 2);
+  expect(step).toHaveBeenCalledWith({ type: "confirmed", ids: new Set(["original"]) });
 });

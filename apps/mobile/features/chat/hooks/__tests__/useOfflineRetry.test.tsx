@@ -129,6 +129,26 @@ it("opening another chat drops the retry", async () => {
   expect(retry).not.toHaveBeenCalled();
 });
 
+// A slow check: the window runs from the moment it found the connection back, not the tap.
+it("runs a retry whose slow check found the connection back, within the window from then", async () => {
+  const now = jest.spyOn(Date, "now").mockReturnValue(1_000_000);
+  try {
+    const { retry, hook } = await setup();
+    let answer: (status: ConnectivityStatus) => void = () => {};
+    mockNetwork.recheck.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    await act(async () => { hook.result.current.notifyOfflineBlocked(retry); });
+    now.mockReturnValue(1_000_000 + 8_000);
+    await act(async () => answer("online"));
+    now.mockReturnValue(1_000_000 + 13_000);
+    mockNetwork.isOffline = false;
+    mockNetwork.status = "online";
+    await hook.rerender({ chatId: "chat-1" });
+    expect(retry).toHaveBeenCalledTimes(1);
+  } finally {
+    now.mockRestore();
+  }
+});
+
 // A newer probe found it down again: the retry does not wait for minutes and run unseen.
 it("drops a retry the screen did not see the connection back for in time", async () => {
   const now = jest.spyOn(Date, "now").mockReturnValue(1_000_000);

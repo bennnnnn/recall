@@ -168,3 +168,20 @@ it("drops a scheduled read when the chat changes", async () => {
   await wait(60_000);
   expect(refetch).toHaveBeenCalledTimes(1);
 });
+
+it("lets a read already out land when a screen covers the chat", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0);
+  let land: (value: undefined) => void = () => {};
+  refetch.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+  const view = await render(<Probe chatId="c1" />);
+  reportDisconnected();
+  await act(async () => { reportReconnected(); });
+  await wait(0);
+  expect(refetch).toHaveBeenCalledTimes(1);
+  const cancelled = refetch.mock.calls[0][1];
+  await view.unmount();
+  expect(cancelled()).toBe(false);
+  await act(async () => { land(undefined); });
+  await wait(60_000);
+  expect(refetch).toHaveBeenCalledTimes(1);
+});

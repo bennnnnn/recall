@@ -22,7 +22,7 @@ describe("api connectivity", () => {
   });
 
   it("checkHealth returns true when the API and its dependencies answer", async () => {
-    mockFetch.mockResolvedValueOnce({ status: 200, json: async () => ({ status: "ok" }) });
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ status: "ok" }) });
     await expect(checkHealth()).resolves.toBe(true);
     // Not liveness (/health answers 200 with the database down), and an AbortSignal.
     expect(mockFetch).toHaveBeenCalledWith(
@@ -34,12 +34,26 @@ describe("api connectivity", () => {
     );
   });
 
+  // Each answer is a 200 that says ok (a portal's page or redirect does), so only its own
+  // rule turns it away.
+  const html = { get: (name: string) => (name === "content-type" ? "text/html; charset=utf-8" : null) };
   it.each([
-    { redirected: true, json: async () => ({ status: "ok" }) },
-    { json: async () => ({ status: "degraded" }) },
-    { json: async () => "<html>Sign in</html>" },
-  ])("requires Raylem health JSON without redirects", async (response) => {
-    mockFetch.mockResolvedValueOnce({ status: 200, ...response });
+    ["a redirect", { redirected: true, json: async () => ({ status: "ok" }) }],
+    ["another URL", { url: "http://portal.test/login", json: async () => ({ status: "ok" }) }],
+    ["an HTML page", { headers: html, json: async () => ({ status: "ok" }) }],
+    ["a degraded API", { json: async () => ({ status: "degraded" }) }],
+  ])("requires Raylem health JSON: %s is not online", async (_name, response) => {
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 200, ...response });
+    await expect(checkHealth()).resolves.toBe(false);
+  });
+
+  it.each([
+    ["a refused /health", { ok: false, status: 503, json: async () => ({ status: "ok" }) }],
+    ["an HTML /health", { ok: true, status: 200, headers: html, json: async () => ({ status: "ok" }) }],
+    ["a redirected /health", { ok: true, status: 200, redirected: true, json: async () => ({ status: "ok" }) }],
+  ])("a 404 alone is not online: %s after it", async (_name, health) => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 404 });
+    mockFetch.mockResolvedValueOnce(health);
     await expect(checkHealth()).resolves.toBe(false);
   });
 

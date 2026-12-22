@@ -255,3 +255,33 @@ it("calls a turn whose claim the server released with nothing saved missing at o
   expect(result).toEqual({ state: "missing", page: null });
   expect(read).toHaveBeenCalledTimes(2);
 });
+
+// Before the server takes the claim (or with no claim seen) "unknown" proves nothing: keep reading.
+it("keeps reading through \"unknown\" until a read has seen the turn's claim", async () => {
+  const saved = [{ ...msg(id(3), "user"), client_message_id: "mine" }];
+  const read = jest.fn()
+    .mockResolvedValueOnce({ state: "unknown", messages: [] })
+    .mockResolvedValueOnce({ state: "processing", messages: [] })
+    .mockResolvedValue({ state: "failed", messages: saved });
+  const result = await pollDroppedTurn({
+    target: { clientId: "mine", read },
+    known, stillWaiting: () => true, random: () => 0.5, wait: async () => {}, fetchPage: jest.fn(),
+  });
+  expect(result).toEqual({ state: "saved", page: null });
+  expect(read).toHaveBeenCalledTimes(3);
+});
+
+// A saved question is never "missing": an odd read without it (a replica behind) is not a refusal.
+it("never calls a turn missing once a read held its saved question", async () => {
+  const saved = [{ ...msg(id(3), "user"), client_message_id: "mine" }];
+  const read = jest.fn()
+    .mockResolvedValueOnce({ state: "processing", messages: saved })
+    .mockResolvedValueOnce({ state: "unknown", messages: [] })
+    .mockResolvedValue({ state: "failed", messages: saved });
+  const result = await pollDroppedTurn({
+    target: { clientId: "mine", read },
+    known, stillWaiting: () => true, random: () => 0.5, wait: async () => {}, fetchPage: jest.fn(),
+  });
+  expect(result).toEqual({ state: "saved", page: null });
+  expect(read).toHaveBeenCalledTimes(3);
+});

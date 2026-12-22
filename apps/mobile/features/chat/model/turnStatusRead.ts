@@ -33,3 +33,18 @@ export async function readTurnStatus(
     throw error;
   }
 }
+
+/** Restored sends this session already found unsent: `false` surely (the server refused it),
+ * `true` uncertain (no answer in time). Reopening the chat offers Retry again without a second
+ * round of checks. */
+const settledRestores = new WeakMap<Session, Map<string, boolean>>();
+
+export function settledRestore(session: Session, id: string): boolean | undefined {
+  return settledRestores.get(session)?.get(id);
+}
+
+export function noteSettledRestore(session: Session, id: string, uncertain: boolean): void {
+  const settled = settledRestores.get(session) ?? new Map<string, boolean>();
+  settled.set(id, uncertain);
+  settledRestores.set(session, settled);
+}

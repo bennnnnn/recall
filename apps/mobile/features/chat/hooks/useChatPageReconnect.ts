@@ -27,6 +27,7 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
   const latest = useLatestRef({ busy, refetch });
   const pending = useRef<{ id: string; running: boolean; attempts: number; outage: number } | null>(null);
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const focused = useRef(false);
   const flush = useCallback(function flush() {
     const work = pending.current;
     if (!work || work.running || work.attempts > 2 || retry.current || latest.current.busy() || isDrawerOpenGlobal()) return;
@@ -40,7 +41,8 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
     const finish = (retryAfterMs?: number) => {
       if (cancelled()) return;
       work.running = false;
-      if (pageReadAfterLoss(work.id, work.outage)) pending.current = null;
+      // A read that landed while a screen covered the chat is kept; it is not tried again there.
+      if (pageReadAfterLoss(work.id, work.outage) || !focused.current) pending.current = null;
       else if (work.attempts++ < 2) {
         retry.current = setTimeout(() => {
           retry.current = undefined;
@@ -55,10 +57,14 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
   }, [latest]);
   useFocusEffect(useCallback(() => {
     if (!chatId) return;
+    focused.current = true;
     const stop = drawerClosed.subscribe(flush);
     return () => {
       stop();
-      pending.current = null;
+      focused.current = false;
+      // Queued work and its retry go; a read already out still lands (Settings or To-do opened
+      // over the chat dropped it, and the chat showed its thread from before the outage).
+      if (!pending.current?.running) pending.current = null;
       clearTimeout(retry.current);
       retry.current = undefined;
     };

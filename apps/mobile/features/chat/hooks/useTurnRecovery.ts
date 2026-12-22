@@ -1,10 +1,10 @@
-import { readTurnStatus } from "@/features/chat/model/turnStatusRead";
+import { noteSettledRestore, readTurnStatus, settledRestore } from "@/features/chat/model/turnStatusRead";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import { useAccountSession } from "@/contexts/accountSession";
 import type { ChatTurnEvent } from "@/features/chat/model/chatTurnCore";
-import { matchedTurn, mergeSavedTurn, droppedTurnWaitMs, duplicateTurnPollMs } from "@/features/chat/model/turnReconcile";
+import { matchedTurn, mergeSavedTurn, droppedTurnWaitMs, duplicateTurnPollMs, refusedAfterClaim } from "@/features/chat/model/turnReconcile";
 import { api, type Message } from "@/lib/api";
 import { forgetChatIfGone } from "@/features/chat/model/chatGone";
 import { ApiRequestError } from "@/lib/api/errorBody";
@@ -78,6 +78,9 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
         if (client) {
           const status = await readTurnStatus(session, token, chatId, client, signal);
           if (signal.aborted || !isCurrentView()) return;
+          // A pending reply follows a turn whose claim a read or its stream already saw: no rows
+          // and no claim now means the server refused it, nothing saved. Retry at once.
+          if (refusedAfterClaim(true, status, client)) return finish(status.messages, true);
           processing = status.state === "processing";
           if (!delivered && (status.state === "cancelled" || status.messages.some((row) => row.client_message_id === client && isServerId(row.id)))) {
             delivered = true;
@@ -145,8 +148,17 @@ function useRestoredDelivery(
       if (current()) setStatus({ owner: account, chat: chatId,
         key: working.size ? "chat.delivery_processing" : "chat.delivery_checking" });
     };
+    const restore = (id: string, text: string, uncertain: boolean) => {
+      noteSettledRestore(session, id, uncertain);
+      step({ type: "restore_outgoing", id, text, ...(uncertain ? { uncertain } : {}) });
+    };
     const recover = async (item: Outgoing) => {
       const { id, text } = item;
+      // Found unsent before in this session (a Retry releases the id from `restored`, so this is
+      // still that send): surely unsent, Retry again at once; uncertain, one read, since the reply
+      // may have saved since and a second send would duplicate it.
+      const settled = settledRestore(session, id);
+      if (settled === false) return restore(id, text, false);
       for (let poll = 0; current(); poll++) {
         if (poll || recoveryPaused.get()) {
           const delay = poll ? droppedTurnWaitMs(Math.random, duplicateTurnPollMs(poll - 1)) : 0;
@@ -177,11 +189,7 @@ function useRestoredDelivery(
             return;
           }
           // A claim the server released with nothing saved is a refused turn: confirmed unsent.
-          // (It answers "failed" only with the question's row, caught above.)
-          if (delivery.state !== "processing" && working.has(id)) {
-            step({ type: "restore_outgoing", id, text });
-            return;
-          }
+          if (refusedAfterClaim(working.has(id), delivery, id)) return restore(id, text, false);
           if (delivery.state === "processing") working.add(id);
           else working.delete(id);
           show();
@@ -190,10 +198,7 @@ function useRestoredDelivery(
           show();
           if (error instanceof ApiRequestError && error.retryAfterMs) continue;
         }
-        if (poll >= 5 && !working.has(id)) {
-          step({ type: "restore_outgoing", id, text, uncertain: true });
-          return;
-        }
+        if ((poll >= 5 || settled) && !working.has(id)) return restore(id, text, true);
       }
     };
     show();
