@@ -1,3 +1,5 @@
+import { AppState } from "react-native";
+import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useCallback, useEffect, useRef } from "react";
 import { useFocusEffect } from "expo-router";
 import { useLatestRef } from "@/lib/latestRef";
@@ -27,10 +29,11 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
   const latest = useLatestRef({ busy, refetch });
   const pending = useRef<{ id: string; running: boolean; attempts: number; outage: number } | null>(null);
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const background = useRef(AppState.currentState === "background");
   const focused = useRef(false);
   const flush = useCallback(function flush() {
     const work = pending.current;
-    if (!work || work.running || work.attempts > 2 || retry.current || latest.current.busy() || isDrawerOpenGlobal()) return;
+    if (background.current || !work || work.running || work.attempts > 2 || retry.current || latest.current.busy() || isDrawerOpenGlobal()) return;
     if (work.outage !== connectionLostAt() || pageReadAfterLoss(work.id, work.outage)) {
       pending.current = null;
       return;
@@ -59,8 +62,13 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
     if (!chatId) return;
     focused.current = true;
     const stop = drawerClosed.subscribe(flush);
+    const unsubscribe = onAppStateChange((state) => {
+      background.current = state === "background";
+      if (state === "active") flush();
+    });
     return () => {
       stop();
+      unsubscribe();
       focused.current = false;
       // Queued work and its retry go; a read already out still lands (Settings or To-do opened
       // over the chat dropped it, and the chat showed its thread from before the outage).

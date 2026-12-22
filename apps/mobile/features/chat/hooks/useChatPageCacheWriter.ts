@@ -28,8 +28,9 @@ type ChatPageSync = {
  */
 export function useChatPageSync() {
   const [sync, setSync] = useState<ChatPageSync | null>(null);
-  const notePageRead = useCallback((chatId: string, fetchedAt = Date.now()) => {
-    noteChatPageRead(chatId, fetchedAt);
+  const notePageRead = useCallback((chatId: string, read: number | (() => number) = Date.now()) => {
+    const fetchedAt = typeof read === "function" ? read() : read;
+    if (typeof read === "number") noteChatPageRead(chatId, fetchedAt);
     setSync({ chatId, fetchedAt });
   }, []);
   const notePageUnmerged = useCallback((chatId: string) => setSync({ chatId, fetchedAt: null }), []);

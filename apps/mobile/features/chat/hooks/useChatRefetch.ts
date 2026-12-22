@@ -1,3 +1,4 @@
+import { pageReadStarted } from "@/features/chat/model/pageReads";
 import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from "react";
 import type { AppStateStatus } from "react-native";
 
@@ -34,7 +35,7 @@ type RefetchOptions = {
   editThread: EditThread;
   setHasMoreOlder: Dispatch<SetStateAction<boolean>>;
   applyMetadata: (chat: Chat | undefined) => void;
-  notePageRead: (chatId: string) => void;
+  notePageRead: (chatId: string, sent: () => number) => void;
   /** A reply streams or a picture is being made: its own end brings the page. */
   turnBusy: () => boolean;
   /** The thread is a window around a highlighted message, not the newest page. */
@@ -89,6 +90,7 @@ export function useSilentRefetchChat({
       inFlight.current = read;
       try {
         const revision = getChatMutationRevision(openChatId);
+        const sent = pageReadStarted(openChatId);
         const [chat, newest] = await Promise.all([
           getFetchedChat(openChatId) ?? api.getChat(token, openChatId, { signal: opts?.signal }),
           api.listMessages(token, openChatId, { limit: MESSAGE_PAGE_SIZE, signal: opts?.signal }),
@@ -101,7 +103,7 @@ export function useSilentRefetchChat({
         applyMetadata(revision === getChatMutationRevision(openChatId) ? chat : getCachedChat(openChatId));
         editThread((prev) => refreshThread(prev, page.messages, page.retainedPrefix), "page_refresh");
         if (!page.retainedPrefix) setHasMoreOlder(page.has_more);
-        notePageRead(openChatId);
+        notePageRead(openChatId, sent);
       } catch (error) {
         // Deleted on another device: it goes, and the screen gives way to New chat.
         if (cancelled() || ownerSession !== getSessionGeneration()) return;

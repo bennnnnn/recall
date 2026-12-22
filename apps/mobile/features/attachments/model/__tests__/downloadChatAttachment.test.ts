@@ -249,6 +249,27 @@ describe("ensureLocalAttachmentFile", () => {
     expect(result.endsWith(".pdf")).toBe(true);
   });
 
+  it.each(["reset", "new session"])("aborts an outstanding transfer on %s", async (event) => {
+    let finish!: () => void;
+    let transfer!: AbortSignal;
+    jest.mocked(downloadAttachmentFile).mockImplementationOnce((_uri, dest, _token, signal) =>
+      new Promise<void>((resolve) => {
+        transfer = signal!;
+        finish = () => { downloadWrites(dest); resolve(); };
+      }));
+    const uri = "https://files.test/late.jpg";
+    const rejected = expect(ensureLocalAttachmentFile({ uri, token: "tok" })).rejects.toThrow();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    if (event === "reset") resetLocalAttachmentFileCache();
+    else {
+      mockGeneration++;
+      getCachedAttachmentFile(uri);
+    }
+    expect(transfer.aborted).toBe(true);
+    finish();
+    await rejected;
+  });
+
   it("removes a file when logout happens during the download", async () => {
     jest.mocked(downloadAttachmentFile).mockImplementationOnce(async (_uri, dest) => {
       downloadWrites(dest);
@@ -375,6 +396,7 @@ describe("cache cleanup", () => {
     const rejected = expect(download).rejects.toThrow("Attachment changed");
     await new Promise((resolve) => setTimeout(resolve, 0));
     await removeCachedAttachmentFiles("deleted");
+    expect(jest.mocked(downloadAttachmentFile).mock.calls.at(-1)?.[3]?.aborted).toBe(true);
     finish();
     await rejected;
     expect(getCachedAttachmentFile(uri)).toBeNull();

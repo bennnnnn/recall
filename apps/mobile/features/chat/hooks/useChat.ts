@@ -102,12 +102,11 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
   });
   const { connect, sendViaSse, regenerateViaSse, currentSocket, detach } = transport;
   const followDroppedTurn = useDroppedTurnReconcile({
-    token,
-    chatId,
-    isCurrentView,
+    token, chatId, isCurrentView,
     messages: () => messagesRef.current,
-    attempt: () => turn.current.attempt, clientMessageId: () => turn.current.clientMessageId,
-    streaming: () => turn.current.phase !== "idle", taken: () => serverTookSend(turn.current),
+    attempt: () => turn.current.attempt,
+    clientMessageId: () => turn.current.clientMessageId,
+    streaming: () => turn.current.phase !== "idle",
   });
 
   const popForRegenerate = useRegenerateBackup(messagesRef, setMessages, turn);
@@ -124,7 +123,8 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
       onError, onUsage, onDraftReturned,
       dropSocket: transport.dropSocket, abortSse: transport.abortSse, cancelSocket: transport.cancelSocket,
       followDroppedTurn: (follow, polls, pollMs) =>
-        followDroppedTurn((result) => step({ type: "dropped_turn", follow, result }), polls, pollMs, awaitedOf(follow)),
+        followDroppedTurn((result) => step({ type: "dropped_turn", follow, result }), polls, pollMs, awaitedOf(follow),
+          follow.via === "opened" || serverTookSend(turn.current, follow.pending)),
     });
   }, [
     t, chatId, popForRegenerate, cue, onError, onFirstReply, onUsage, onDraftReturned,
