@@ -39,8 +39,9 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(status(findings=True), "findings")
         self.assertEqual(status(findings=None), "incomplete")
 
+    @patch.object(codex, "requester", return_value="owner")
     @patch.object(codex, "gh")
-    def test_one_scoped_request_per_head(self, gh):
+    def test_one_scoped_request_per_head(self, gh, requester):
         pr = {
             "state": "open",
             "draft": False,
@@ -57,6 +58,12 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("pagination", text)
         gh.side_effect = [pr, [[{"user": {"login": "owner"}, "body": text}]], files]
         self.assertEqual(codex.check("owner/repo", 1, True), "requested")
+        # The bot's request, which Codex ignored, does not stop the author asking again.
+        gh.reset_mock()
+        bot = [[{"user": {"login": "github-actions[bot]"}, "body": text}]]
+        gh.side_effect = [pr, bot, files, pr, {}]
+        self.assertEqual(codex.check("owner/repo", 1, True), "requested")
+        self.assertEqual(gh.call_args.args[-1], "body=" + text)
         # A push between the first read and the post: nothing is posted for the old head.
         gh.reset_mock()
         gh.side_effect = [pr, [[]], files, {**pr, "head": {"sha": "def"}}]
@@ -94,6 +101,15 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(codex.check("repo", 1, request), "changed during check")
             gh.side_effect = [pr, comments, pr]
             self.assertEqual(codex.check("repo", 1, request), "reviewed")
+
+    @patch.object(codex, "gh", return_value={"login": "someone"})
+    def test_requester_is_the_bot_in_actions_and_the_account_elsewhere(self, gh):
+        with patch.dict(codex.os.environ, {"GITHUB_ACTIONS": "true"}):
+            self.assertEqual(codex.requester(), "github-actions[bot]")
+        gh.assert_not_called()
+        with patch.dict(codex.os.environ, {"GITHUB_ACTIONS": ""}):
+            self.assertEqual(codex.requester(), "someone")
+        gh.assert_called_once_with("user")
 
     @patch.object(codex, "check")
     def test_request_only_exit_codes(self, check):

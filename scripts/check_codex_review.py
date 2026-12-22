@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 from typing import Any
@@ -67,6 +68,13 @@ def gh(path: str, *args: str) -> Any:
     return json.loads(result)
 
 
+def requester() -> str:
+    """Who posts a request from here. In Actions the token can't read `user`: it is the bot."""
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        return "github-actions[bot]"
+    return str(gh("user")["login"])
+
+
 def check(repo: str, number: int, request: bool) -> str:
     base = f"repos/{repo}"
     path = f"{base}/pulls/{number}"
@@ -82,7 +90,10 @@ def check(repo: str, number: int, request: bool) -> str:
         pages = gh(path + "/files?per_page=100", "--paginate", "--slurp")
         files = [f for page in pages for f in page]
         text = request_text(head, files, pr["additions"] + pr["deletions"])
-        if any(c.get("body") == text for c in comments):
+        # Only this account's own request counts: a bot request Codex ignored must not
+        # stop the author from asking again (AGENTS.md).
+        me = requester()
+        if any(c.get("body") == text and c["user"]["login"] == me for c in comments):
             status = "requested"
         else:
             if gh(path)["head"]["sha"] != head:
