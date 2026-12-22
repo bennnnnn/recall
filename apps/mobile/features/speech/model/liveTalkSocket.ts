@@ -70,7 +70,20 @@ type LiveTalkTurnUpload = {
   turnId: string;
   speechMs: number;
   endedMsAgo: number;
-} & ({ audioBase64: string; filename: string } | { text: string });
+} & ({ audioBase64: string; filename: string; leadMs: number } | { text: string });
+
+/** A turn as the socket's `turn` frame says it (docs/LIVE_TALK.md). */
+function turnFrame(turn: LiveTalkTurnUpload): Record<string, unknown> {
+  return {
+    type: "turn",
+    turn_id: turn.turnId,
+    ...("text" in turn
+      ? { text: turn.text }
+      : { audio_base64: turn.audioBase64, filename: turn.filename, lead_ms: Math.max(0, Math.round(turn.leadMs)) }),
+    speech_ms: Math.round(turn.speechMs),
+    ended_ms_ago: Math.max(0, Math.round(turn.endedMsAgo)),
+  };
+}
 
 export type LiveTalkConnection = {
   sendTurn: (turn: LiveTalkTurnUpload) => boolean;
@@ -149,13 +162,7 @@ export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: 
     options.signal?.addEventListener("abort", onAbort);
     if (options.signal?.aborted) onAbort(); // hung up while the token refreshed
     const connection: LiveTalkConnection = {
-      sendTurn: (turn) => sendJson(socket, {
-        type: "turn",
-        turn_id: turn.turnId,
-        ...("text" in turn ? { text: turn.text } : { audio_base64: turn.audioBase64, filename: turn.filename }),
-        speech_ms: Math.round(turn.speechMs),
-        ended_ms_ago: Math.max(0, Math.round(turn.endedMsAgo)),
-      }),
+      sendTurn: (turn) => sendJson(socket, turnFrame(turn)),
       listen: (offerSdp) => new Promise<string>((resolveListen, rejectListen) => {
         if (listenAnswer || !sendJson(socket, { type: "listen_offer", sdp: offerSdp })) {
           rejectListen(new Error("listen_failed"));

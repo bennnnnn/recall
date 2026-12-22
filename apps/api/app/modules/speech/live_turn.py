@@ -79,6 +79,8 @@ class TurnAsk:
     speech_ms: int
     ended_ms_ago: int
     received_at: float = field(default_factory=time.monotonic)
+    # How long the clip ran before the speech began: the listen's quiet, no speech to charge.
+    lead_ms: int = 0
     # The words, when the call's transcriber wrote them (no clip then).
     text: str | None = None
     # A text turn's longest speech: the seconds since the call's turn before it.
@@ -101,7 +103,10 @@ class TurnAsk:
             longest = min(max(0.0, self.max_speech_seconds), _MAX_TURN_SECONDS)
             return min(max(reported, len(self.text) / _MAX_CHARS_PER_SECOND), longest)
         size = len(self.audio)
-        return min(max(reported, size / _MAX_BYTES_PER_SECOND), size / _MIN_BYTES_PER_SECOND)
+        # The size's floor is every byte as speech at the highest rate; the quiet before the
+        # speech is none (20 s of listening and 1 s said was charged 10 s, voice review 2026-12-21).
+        floor = max(0.0, size / _MAX_BYTES_PER_SECOND - max(0, self.lead_ms) / 1000)
+        return min(max(reported, floor), size / _MIN_BYTES_PER_SECOND)
 
 
 @dataclass

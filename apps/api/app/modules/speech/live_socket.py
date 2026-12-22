@@ -101,6 +101,8 @@ _CLOSE_WAIT_SECONDS = 20.0
 _BARGE_IN_WAIT_SECONDS = 10.0
 # A text turn's words (the call's transcriber's), and the phone's WebRTC offer, at most.
 _MAX_TURN_TEXT = 4_000
+# A clip's quiet before its speech: the phone starts a listen over within 40 s of no speech.
+_MAX_LEAD_MS = 120_000
 _MAX_SDP_CHARS = 20_000
 
 
@@ -191,6 +193,8 @@ def _turn_ask(frame: dict[str, Any]) -> TurnAsk | None:
     raw = frame.get("audio_base64")
     if not isinstance(raw, str) or len(raw) > SPEECH_MAX_B64_CHARS:
         return None
+    raw_lead = frame.get("lead_ms")
+    lead_ms = raw_lead if isinstance(raw_lead, int) and 0 <= raw_lead < _MAX_LEAD_MS else 0
     try:
         audio = base64.b64decode(raw, validate=True)
     except (binascii.Error, ValueError):
@@ -204,6 +208,7 @@ def _turn_ask(frame: dict[str, Any]) -> TurnAsk | None:
         filename=filename if isinstance(filename, str) and filename else "turn.m4a",
         speech_ms=speech_ms,
         ended_ms_ago=ended_ms_ago,
+        lead_ms=lead_ms,
     )
 
 

@@ -90,9 +90,22 @@ describe("liveVad", () => {
     expect(outcomes.map((o) => o.type)).toContain("turn_ended");
   });
 
+  // In a room never quiet, speech that began 38.76 s in had 6.24 s before the turn was cut
+  // (voice review, 2026-12-21): the longest turn counts from the speech, and the clip says how
+  // much of it came before.
+  it("gives speech that began late in a listen the whole longest turn", () => {
+    const lead = Array<number>(646).fill(0.3);
+    const speech = Array<number>(Math.ceil(MAX_TURN_MS / READING_MS) + 1).fill(LOUD);
+    const { outcomes } = feed([...lead, ...speech]);
+    const ended = outcomes.find((o) => o.type === "turn_ended");
+    // Readings come every READING_MS from the first: the speech's first is the 647th.
+    expect(ended).toMatchObject({ type: "turn_ended", leadMs: (lead.length + 1) * READING_MS });
+    expect(ended && "speechMs" in ended ? ended.speechMs : 0).toBeGreaterThanOrEqual(MAX_TURN_MS - READING_MS);
+  });
+
   it("ends the turn on a tap, or drops it when nothing was said", () => {
     const spoken = feed([LOUD, LOUD, LOUD]).state;
-    expect(vadTap(spoken, 1_000)).toEqual({ type: "turn_ended", endedAt: 1_000, speechMs: 1_000 - READING_MS });
+    expect(vadTap(spoken, 1_000)).toEqual({ type: "turn_ended", endedAt: 1_000, speechMs: 1_000 - READING_MS, leadMs: READING_MS });
     expect(vadTap(startVad(0), 1_000)).toEqual({ type: "no_speech" });
   });
 

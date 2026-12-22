@@ -51,7 +51,8 @@ the user cuts it off (`quota.refund_live_talk_seconds`), one the minutes stopped
 reply never runs past the month's minutes: the clip that would pass them is not sent and the
 reply stops there, as a typed Stop, and the call ends once its voice has played. A turn whose
 speech alone uses the rest is refused (`live_talk_minutes_used`). A clip's speech is the
-phone's length held to what its size allows; a text turn's, the phone's length held to at
+phone's length held to what its size allows, less the quiet the phone says came before the
+speech (`lead_ms`: a listen of 20 s with 1 s said is 1 s, not 10); a text turn's, the phone's length held to at
 least what its words take to say (25 characters a second) and at most the time since the turn
 before it (and two minutes).
 
@@ -104,7 +105,7 @@ frame is JSON text.
 |---|---|---|
 | `auth` (first, within `WS_AUTH_TIMEOUT_SECONDS`) | `token`, `client_timezone`, `language` (app locale), `model` (the alias a typed send would use; null = Auto) | Opens the call; answered `ready` or `error`. The token's expiry is checked here; each later turn checks only that no sign-out or deletion revoked it, so a call outlives its token's hour. The phone refreshes an hour-old token before it connects |
 | `listen_offer` | `sdp` | The phone's WebRTC offer for the call's transcriber; answered `listen_answer` or `listen_failed`. One a call |
-| `turn` | `turn_id` (1-64 chars), `text` (the transcriber's words; only once it is open) or `audio_base64` + `filename` (a recorded clip), `speech_ms`, `ended_ms_ago` (VAD end of speech to send) | One utterance. A `turn` while a reply plays is a barge-in: the old turn is interrupted first, and the new one waits for it to save |
+| `turn` | `turn_id` (1-64 chars), `text` (the transcriber's words; only once it is open) or `audio_base64` + `filename` + `lead_ms` (a recorded clip, and how long it ran before the speech began), `speech_ms`, `ended_ms_ago` (VAD end of speech to send) | One utterance. A `turn` while a reply plays is a barge-in: the old turn is interrupted first, and the new one waits for it to save |
 | `interrupt` | | Stop the reply's voice now and the reply itself |
 | `heard` | `turn_id`, `first_audio_ms` | The phone's end of speech to first audio played, logged as `live_talk_heard`; it also sets when an interrupted reply's voice starts counting toward the month's minutes (at most 4 s after the first clip was sent) |
 | `end` | | Hang up: a turn still saving gets its `turn_end`, then a final `status`, then the server closes the socket. The phone keeps it open until that `status` (at most 45 s), so the turn's saved rows replace its lines |

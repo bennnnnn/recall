@@ -47,7 +47,7 @@ async function callWithClipBeingRead() {
     chatId: "chat-1", token: "tok", language: "en", model: null, clientTimezone: null,
     onView: jest.fn(), onThread: jest.fn(), onSay: jest.fn(), onClosed: jest.fn(),
   });
-  earHandlers.onUtterance({ file: "file:///turn.m4a" }, Date.now(), 1_200);
+  earHandlers.onUtterance({ file: "file:///turn.m4a", leadMs: 300 }, Date.now(), 1_200);
   return call;
 }
 
@@ -65,7 +65,7 @@ it("sends a clip whose turn is still open once it is read", async () => {
   await callWithClipBeingRead();
   await readFinishes();
   expect(mockSendTurn).toHaveBeenCalledTimes(1);
-  expect(mockSendTurn.mock.calls[0]?.[0]).toMatchObject({ audioBase64: "QUJD" });
+  expect(mockSendTurn.mock.calls[0]?.[0]).toMatchObject({ audioBase64: "QUJD", leadMs: 300 });
 });
 
 it("sends nothing when the user tapped while the clip was read, and deletes the clip", async () => {

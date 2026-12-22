@@ -1,4 +1,4 @@
-import { landTake, type LiveTakeHost } from "@/features/speech/model/liveTake";
+import { landTake, takeText, type LiveTakeHost } from "@/features/speech/model/liveTake";
 
 jest.mock("@/lib/api", () => ({ transcribeSpeech: jest.fn() }));
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
@@ -59,5 +59,27 @@ describe("landTake", () => {
     const { fake, say } = host();
     expect(landTake(fake, { text: "" }, { text: "", complete: false, heard: false })).toBeNull();
     expect(say.mock.calls).toEqual([["chat.voice_transcribe_empty"]]);
+  });
+});
+
+// The tap's recording and the call both hear the 100 ms handoff; each transcriber may finish a
+// half-heard word from what surrounds it (voice review, 2026-12-21).
+describe("takeText", () => {
+  it.each([
+    ["a word both heard", "I want", "want two", "I want two"],
+    ["one written with its punctuation and case", "Remind me to call", "Call, mum tonight", "Remind me to call mum tonight"],
+    ["two words both heard", "what is the", "is the time", "what is the time"],
+    ["Amharic words both heard", "ሰላም እንዴት", "እንዴት ነህ", "ሰላም እንዴት ነህ"],
+  ])("says %s once", (_name, preRoll, live, said) => {
+    expect(takeText(preRoll, live)).toBe(said);
+  });
+
+  it.each([
+    ["no overlap", "I want", "two tickets", "I want two tickets"],
+    ["a repetition inside the call's words", "I said", "no no no", "I said no no no"],
+    ["only the recording", "  Hello there ", "", "Hello there"],
+    ["only the call", "", " Hello there", "Hello there"],
+  ])("joins %s as said", (_name, preRoll, live, said) => {
+    expect(takeText(preRoll, live)).toBe(said);
   });
 });

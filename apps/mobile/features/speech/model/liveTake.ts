@@ -70,7 +70,9 @@ const SEAM_POLL_MS = 50;
  * the seam has no gap: the call's mic turns on within a frame (10 ms) of its call, the
  * recorder's stop reaches the native side a few ms after its own, and a recorder may drop the
  * last buffer it had not encoded (tens of ms). 100 ms is shorter than any spoken word, so at
- * most part of one sound is heard by both, never a word twice.
+ * most part of one sound is heard by both; but each transcriber may finish that half-heard word
+ * from what surrounds it, so the same word can open the call's text and close the recording's
+ * (`takeText` says it once).
  */
 const HANDOFF_OVERLAP_MS = 100;
 
@@ -117,9 +119,31 @@ function clearTimer(state: TakeState): void {
   state.timer = null;
 }
 
-/** The recording's words and the call's, in the order they were said. */
-function takeText(preRoll: string, live: string): string {
-  return [preRoll.trim(), live.trim()].filter(Boolean).join(" ");
+/** The most words the seam can hold twice: a half-heard word, finished by both transcribers. */
+const SEAM_WORDS = 2;
+
+/** A word as two transcribers may each write it: its letters and digits, in lower case. */
+function seamWord(word: string): string {
+  return word.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/**
+ * The recording's words and the call's, in the order they were said. Words the recording ends
+ * on and the call opens with were said once, across the seam ("I want" and "want two": "I want
+ * two", voice review 2026-12-21); a repetition anywhere else is the user's own and stays.
+ */
+export function takeText(preRoll: string, live: string): string {
+  const before = preRoll.trim();
+  const after = live.trim().split(/\s+/).filter(Boolean);
+  const ending = before.split(/\s+/).filter(Boolean).map(seamWord);
+  for (let size = Math.min(SEAM_WORDS, ending.length, after.length); size > 0; size -= 1) {
+    const opening = after.slice(0, size).map(seamWord);
+    if (opening.every((word, at) => word === ending[ending.length - size + at])) {
+      after.splice(0, size);
+      break;
+    }
+  }
+  return [before, after.join(" ")].filter(Boolean).join(" ");
 }
 
 function isEmptyTranscript(error: unknown): boolean {
