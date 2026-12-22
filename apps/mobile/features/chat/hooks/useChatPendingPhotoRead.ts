@@ -11,7 +11,7 @@ type Options = {
   /** The page is loading or a turn is under way: that read, or the turn, comes first. */
   busy: boolean;
   /** `silentRefetchChat`. */
-  refetch: (chatId: string, cancelled: () => boolean, opts?: { force?: boolean }) => Promise<void>;
+  refetch: (chatId: string, cancelled: () => boolean, opts?: { force?: boolean }) => Promise<unknown>;
 };
 
 /**

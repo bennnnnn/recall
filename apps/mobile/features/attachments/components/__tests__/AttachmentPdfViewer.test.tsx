@@ -259,7 +259,8 @@ it("shows download progress and retries a stalled transfer in place", async () =
   const view = await render(viewer(true));
   const request = jest.mocked(ensureLocalAttachmentFile).mock.calls[0][0];
   await act(async () => request.onProgress?.(47));
-  expect(view.getByText("47%")).toBeTruthy();
+  // The percent is the locale's own ("47%", "47 %", "%47"); this test's t gives the key.
+  expect(view.getByText("chat.image_gen_percent").props.accessibilityValue).toEqual({ min: 0, max: 100, now: 47 });
   await act(async () => { fail(new Error("timeout")); });
   await fireEvent.press(await view.findByTestId("media-load-retry"));
   await view.findByTestId("pdf-webview");

@@ -12,6 +12,7 @@ import { Space } from "@/lib/theme/space";
 import { Type } from "@/lib/theme/type";
 import { IconButton } from "@/ui/controls/IconButton";
 import { Icon } from "@/ui/icons/Icon";
+import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 
 /**
  * What the connection stopped, said in the thread where the reply would appear (the owner,
@@ -25,6 +26,8 @@ export function ChatOfflineFoot({ foot }: { foot: OfflineFoot }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const { text } = foot;
+  // The live region reaches TalkBack; VoiceOver hears the status line from here.
+  useLiveAnnouncement(foot.statusKey ? t(foot.statusKey) : null);
   const message = useMemo(
     (): Message | null => (text ? { id: WAITING_ID, role: "user", content: text, model: null, created_at: "" } : null),
     [text],

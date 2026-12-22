@@ -207,3 +207,29 @@ describe("a native download that got no answer", () => {
     expect(libraryActionMessage(native, "common.share_failed", t)).toBe("common.share_failed");
   });
 });
+
+describe("the body read's deadline", () => {
+  afterEach(() => jest.useRealTimers());
+
+  it("keeps reading a large body past 30 s on a slow link, and ends one that runs past its time", async () => {
+    jest.useFakeTimers();
+    let arrive: (value: ArrayBuffer) => void = () => {};
+    const slow = () => ({
+      ok: true,
+      headers: { get: () => String(5 * 1024 * 1024) },
+      arrayBuffer: () => new Promise<ArrayBuffer>((resolve) => { arrive = resolve; }),
+    } as unknown as Response);
+    rawMock.mockResolvedValueOnce(slow());
+    const read = fetchAttachmentBytes("https://api.test/v1/attachments/abc/file", "access");
+    await jest.advanceTimersByTimeAsync(60_000);
+    arrive(bytes);
+    await expect(read).resolves.toBe(bytes);
+
+    rawMock.mockResolvedValueOnce(slow());
+    const stalled = fetchAttachmentBytes("https://api.test/v1/attachments/abc/file", "access");
+    const outcome = stalled.catch((error: unknown) => error);
+    await jest.advanceTimersByTimeAsync(320_001);
+    expect(isServerUnreachable(await outcome)).toBe(true);
+    expect(rawMock.mock.calls.at(-1)?.[2]?.signal?.aborted).toBe(true);
+  });
+});

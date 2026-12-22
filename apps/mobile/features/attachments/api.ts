@@ -54,7 +54,6 @@ export const attachmentsApi = {
   presignAttachment: (
     token: string,
     body: { content_type: string; size_bytes: number; filename?: string; purpose?: UploadPurpose },
-    signal?: AbortSignal,
   ) =>
     stampLibraryChange(request<{
       attachment_id: string;
@@ -62,7 +61,6 @@ export const attachmentsApi = {
       headers: Record<string, string>;
       api_upload: boolean;
     }>("/attachments/presign", token, {
-      signal,
       method: "POST",
       body: JSON.stringify(body),
     })),

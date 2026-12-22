@@ -24,13 +24,46 @@ const CHECK_WAIT_MS = 2_000;
 const FAILURE_CHECK_QUIET_MS = MAX_RETRY_MS;
 
 /**
- * The wait before degraded probe `attempt` (from 0): 1.5 s doubling to a minute, ±20%.
- * A fixed 1.5 s loop sent every foreground phone to /health 40 times a minute, in step,
- * for as long as the API looked down: just when it was recovering.
+ * The wait before degraded probe `attempt` (from 0): 1.5 s doubling to a minute, ±20%, and
+ * at the cap spread over its lower 20% (clipping ±20% at the cap put half the phones on it,
+ * in step). A fixed 1.5 s loop sent every foreground phone to /health 40 times a minute, in
+ * step, for as long as the API looked down: just when it was recovering.
  */
 export function retryDelayMs(attempt: number, random: () => number = Math.random, cap = MAX_RETRY_MS): number {
   const base = Math.min(cap, FIRST_RETRY_MS * 2 ** attempt);
-  return Math.min(cap, Math.round(base * (1 - RETRY_JITTER + 2 * RETRY_JITTER * random())));
+  const low = base * (1 - RETRY_JITTER);
+  const high = Math.min(cap, base * (1 + RETRY_JITTER));
+  return Math.round(low + (high - low) * random());
+}
+
+/**
+ * While `probing`, probe again after each backoff wait, capped at `cap`. How far the backoff has
+ * gone starts over only when probing starts (a new outage, the app back on screen) or with a new
+ * `epoch` (a new link, a return): a change of `cap` (a send waiting, a turn lookup, leaving the
+ * chat) re-times the current wait.
+ */
+function useDegradedProbes(probing: boolean, epoch: number, probe: () => Promise<ConnectivityStatus>, cap: number) {
+  const attempt = useRef(0);
+  useEffect(() => { attempt.current = 0; }, [probing, epoch]);
+  useEffect(() => {
+    if (!probing) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const waitThenProbe = () => {
+      timer = setTimeout(() => {
+        void probe().then((next) => {
+          if (cancelled || next === "online") return;
+          attempt.current += 1;
+          waitThenProbe();
+        });
+      }, retryDelayMs(attempt.current, Math.random, cap));
+    };
+    waitThenProbe();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [probing, epoch, probe, cap]);
 }
 
 /**
@@ -220,24 +253,7 @@ export function useNetworkStatus(): NetworkStatus {
   // A public uplink with a 503 can still answer a turn lookup after Retry-After.
   useEffect(() => recoveryPaused.set(status === "no_internet" || inBackground), [status, inBackground]);
   useEffect(() => () => recoveryPaused.set(false), []);
-  useEffect(() => {
-    if (!degraded || inBackground) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const waitThenProbe = (attempt: number) => {
-      timer = setTimeout(() => {
-        void probe().then((next) => {
-          if (cancelled) return;
-          if (next !== "online") waitThenProbe(attempt + 1);
-        });
-      }, retryDelayMs(attempt, Math.random, cap));
-    };
-    waitThenProbe(0);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [degraded, inBackground, retryEpoch, probe, cap]);
+  useDegradedProbes(degraded && !inBackground, retryEpoch, probe, cap);
 
   useFailureChecks(degraded, inBackground, runProbe);
 

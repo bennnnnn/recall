@@ -109,7 +109,7 @@ export type ChatTurnEvent =
   | { type: "send_failed"; error: unknown; ttftTurnId: string | null }
   | { type: "regenerate_failed"; error?: unknown }
   | { type: "dropped_turn"; follow: DroppedTurnFollow; result: DroppedTurnResult }
-  | { type: "restore_outgoing"; id: string; text: string; uncertain?: boolean }
+  | { type: "restore_outgoing"; chatId: string; id: string; text: string; uncertain?: boolean }
   | { type: "delivery_timeout"; id: string; uncertain?: boolean }
   | { type: "commit_confirmed" }
   | { type: "confirmed"; ids: ReadonlySet<string> }

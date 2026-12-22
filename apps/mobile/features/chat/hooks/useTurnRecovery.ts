@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { noteSettledRestore, readTurnStatus, settledRestore } from "@/features/chat/model/turnStatusRead";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import { useAccountSession } from "@/contexts/accountSession";
 import type { ChatTurnEvent } from "@/features/chat/model/chatTurnCore";
-import { matchedTurn, mergeSavedTurn, droppedTurnWaitMs, duplicateTurnPollMs } from "@/features/chat/model/turnReconcile";
+import { matchedTurn, mergeSavedTurn, droppedTurnWaitMs, duplicateTurnPollMs, refusedAfterClaim } from "@/features/chat/model/turnReconcile";
 import { api, type Message } from "@/lib/api";
+import { forgetChatIfGone } from "@/features/chat/model/chatGone";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { prioritizeRecovery, recoveryPaused, waitForRecovery } from "@/lib/network/recovery";
 import type { Outgoing } from "@/features/chat/model/composerDraftFile";
@@ -21,7 +23,8 @@ type Options = {
 
 /** A saved question alone settles delivery. Its answer can still be in progress. */
 export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Options) {
-  const { account, getToken } = useAccountSession();
+  const session = useAccountSession();
+  const { account, getToken } = session;
   const drafts = useComposerDraftApiOptional();
   const release = drafts?.release;
   const acknowledge = useCallback((id: string) => release?.(id), [release]);
@@ -49,6 +52,7 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
     const done = prioritizeRecovery(12_000);
     let poll = 0;
     let delivered = false;
+    let processing = false;
     const finish = (rows: Message[], failed = false) => {
       if (signal.aborted || !isCurrentView()) return;
       const pair = client ? matchedTurn({ messages: rows, state: "completed" }, client) : null;
@@ -70,11 +74,13 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
       const token = getToken();
       if (!token) return;
       let backoff = 0;
-      let processing = false;
       try {
         if (client) {
-          const status = await api.turnStatus(token, chatId, client, signal);
+          const status = await readTurnStatus(session, token, chatId, client, signal);
           if (signal.aborted || !isCurrentView()) return;
+          // A pending reply follows a turn whose claim a read or its stream already saw: no rows
+          // and no claim now means the server refused it, nothing saved. Retry at once.
+          if (refusedAfterClaim(true, status, client)) return finish(status.messages, true);
           processing = status.state === "processing";
           if (!delivered && (status.state === "cancelled" || status.messages.some((row) => row.client_message_id === client && isServerId(row.id)))) {
             delivered = true;
@@ -87,17 +93,36 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
           if (page.messages.some((row) => row.id === id)) return finish(page.messages);
         } else return finish([]);
       } catch (error) {
+        // Deleted on another device: the chat goes, and nothing more is asked of it (a lookup
+        // that kept the last processing state polled the gone chat for as long as it was open).
+        if (forgetChatIfGone(chatId, error)) return;
         if (error instanceof ApiRequestError) backoff = error.retryAfterMs ?? 0;
       }
       if (signal.aborted || !isCurrentView()) return;
-      if (poll >= 12 && !processing) return finish([]);
+      if (poll >= 12 && !processing && !backoff) return finish([]);
       await waitForRecovery(droppedTurnWaitMs(Math.random, duplicateTurnPollMs(poll++)), signal, backoff);
       if (!signal.aborted) void check();
     };
     void waitForRecovery(2000, signal).then(check);
     return () => { done(); controller.abort(); };
-  }, [account, getToken, chatId, id, client, step, isCurrentView, acknowledge]);
+  }, [session, account, getToken, chatId, id, client, step, isCurrentView, acknowledge]);
   return { acknowledge, status: restoredStatus };
+}
+
+/** Hand a saved question to the pending-reply follower before releasing its draft.
+ * A later page may already have installed the answer while the lookup was in flight. */
+function restoreQuestion(previous: Message[], question: Message | undefined, processing: boolean): Message[] {
+  const id = question?.client_message_id;
+  if (!question || !id || previous.some((row) => row.role === "assistant" && row.client_message_id === id)) return previous;
+  const existing = previous.findIndex((row) => row.id === question.id || row.client_message_id === id);
+  const next = previous.findIndex((row) => row.created_at > question.created_at || row.id === "streaming");
+  const index = existing >= 0 ? existing : next >= 0 ? next : previous.length;
+  const rows = [question];
+  if (processing) rows.push({
+    id: "streamed-" + id, role: "assistant", content: "", created_at: question.created_at,
+    model: null, client_message_id: id, pendingSaveId: id,
+  });
+  return [...previous.slice(0, index), ...rows, ...previous.slice(index + Number(existing >= 0))];
 }
 
 /** Restore only the identified submission. A running claim can precede both database rows. */
@@ -105,7 +130,8 @@ function useRestoredDelivery(
   chatId: string | null, restored: Outgoing[] | undefined, step: Options["step"],
   isCurrentView: Options["isCurrentView"], acknowledge: (id: string) => void,
 ) {
-  const { account, getToken } = useAccountSession();
+  const session = useAccountSession();
+  const { account, getToken } = session;
   const [status, setStatus] = useState<{ owner: string; chat: string; key: string } | null>(null);
   useEffect(() => {
     const items = restored?.filter((item) => item.key === chatId);
@@ -122,23 +148,34 @@ function useRestoredDelivery(
       if (current()) setStatus({ owner: account, chat: chatId,
         key: working.size ? "chat.delivery_processing" : "chat.delivery_checking" });
     };
-    const recover = async ({ id, text }: Outgoing) => {
-      let backoff = 0;
+    const restore = (id: string, text: string, uncertain: boolean) => {
+      noteSettledRestore(session, id, uncertain);
+      step({ type: "restore_outgoing", chatId, id, text, ...(uncertain ? { uncertain } : {}) });
+    };
+    const recover = async (item: Outgoing) => {
+      const { id, text } = item;
+      // Found unsent before in this session (a Retry releases the id from `restored`, so this is
+      // still that send): surely unsent, Retry again at once; uncertain, one read, since the reply
+      // may have saved since and a second send would duplicate it.
+      const settled = settledRestore(session, id);
+      if (settled === false) return restore(id, text, false);
       for (let poll = 0; current(); poll++) {
         if (poll || recoveryPaused.get()) {
-          const delay = droppedTurnWaitMs(Math.random, duplicateTurnPollMs(Math.max(0, poll - 1)));
-          await waitForRecovery(delay, signal, backoff);
+          const delay = poll ? droppedTurnWaitMs(Math.random, duplicateTurnPollMs(poll - 1)) : 0;
+          await waitForRecovery(delay, signal);
         }
         if (!current()) return;
         const token = getToken();
         if (!token) return;
-        backoff = 0;
         try {
-          const delivery = await api.turnStatus(token, chatId, id, signal);
+          const delivery = await readTurnStatus(session, token, chatId, id, signal);
           if (!current()) return;
           const pair = matchedTurn(delivery, id);
-          if (pair) {
+          const question = delivery.messages.find((row) =>
+            row.role === "user" && row.client_message_id === id && isServerId(row.id));
+          if (pair || question) {
             step({ type: "thread_edit", source: "page_refresh", update: (previous) => {
+              if (!pair) return restoreQuestion(previous, question, delivery.state === "processing");
               const merged = mergeSavedTurn(previous, pair, false);
               if (merged !== previous) return merged;
               // A cold open may have no local bubble. Never append an old pair under a newer turn.
@@ -146,29 +183,22 @@ function useRestoredDelivery(
               return index < 0 ? [...previous, ...pair] : [...previous.slice(0, index), ...pair, ...previous.slice(index)];
             } });
           }
-          const saved = delivery.messages.some((row) => row.client_message_id === id && isServerId(row.id));
-          if (pair || saved || delivery.state === "cancelled") {
+          if (pair || question || delivery.state === "cancelled") {
             step({ type: "confirmed", ids: new Set([id]) });
             acknowledge(id);
             return;
           }
-          if (delivery.state === "failed") {
-            step({ type: "restore_outgoing", id, text });
-            return;
-          }
+          // A claim the server released with nothing saved is a refused turn: confirmed unsent.
+          if (refusedAfterClaim(working.has(id), delivery, id)) return restore(id, text, false);
           if (delivery.state === "processing") working.add(id);
           else working.delete(id);
           show();
         } catch (error) {
           if (!current()) return;
-          working.delete(id);
           show();
-          if (error instanceof ApiRequestError) backoff = error.retryAfterMs ?? 0;
+          if (error instanceof ApiRequestError && error.retryAfterMs) continue;
         }
-        if (poll >= 5 && !working.has(id) && !backoff) {
-          step({ type: "restore_outgoing", id, text, uncertain: true });
-          return;
-        }
+        if ((poll >= 5 || settled) && !working.has(id)) return restore(id, text, true);
       }
     };
     show();
@@ -177,7 +207,7 @@ function useRestoredDelivery(
       if (current()) setStatus(null);
     });
     return () => { controller.abort(); end(); };
-  }, [account, chatId, getToken, isCurrentView, restored, acknowledge, step]);
+  }, [session, account, chatId, getToken, isCurrentView, restored, acknowledge, step]);
   return status?.owner === account && status.chat === chatId ? status.key : null;
 }
 
@@ -190,13 +220,23 @@ export function useDeliveryNotice(rejected: RejectedSend | null, status: string 
     return () => { clearTimeout(timer); setSlow(null); };
   }, [unacknowledged]);
   const until = rejected?.retryAt ?? 0;
-  const [elapsed, setElapsed] = useState(0);
+  // Each cooldown is marked over when it ends, whichever chat is open then: back in its chat
+  // after it, its first render already offers Retry (a timer the switch cleared would show the
+  // "Too many attempts" line for a render, and announce it).
+  const [over, setOver] = useState<ReadonlySet<number>>(() => new Set());
+  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   useEffect(() => {
-    if (!until || until <= elapsed) return;
-    const timer = setTimeout(() => setElapsed(until), Math.max(0, until - Date.now()));
-    return () => clearTimeout(timer);
-  }, [until, elapsed]);
-  const waiting = until > elapsed;
+    if (!until || over.has(until) || timers.current.has(until)) return;
+    timers.current.set(until, setTimeout(() => {
+      timers.current.delete(until);
+      setOver((ended) => new Set(ended).add(until));
+    }, Math.max(0, until - Date.now())));
+  }, [until, over]);
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach(clearTimeout);
+  }, []);
+  const waiting = until > 0 && !over.has(until);
   const statusKey = waiting ? rejected?.retryNotice
     : slow && slow === unacknowledged ? "chat.waiting_server" : status;
   const deliveryFoot = useMemo<OfflineFoot | null>(() => statusKey

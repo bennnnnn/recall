@@ -245,20 +245,36 @@ describe("ensureLocalAttachmentFile", () => {
     expect(getCachedAttachmentFile(uri)).toBe(retry);
   });
 
-  it("ignores the invalidated in-flight download", async () => {
+  // A Share waiting on the photo while the stage's Retry replaces its download: the Share gets
+  // the fresh file, never the old one, and never an abort it did not cause.
+  it("moves a caller off an invalidated download onto the fresh one", async () => {
     const uri = "https://api.test/attachments/retry/file";
     let finishOld!: () => void;
-    jest.mocked(downloadAttachmentFile).mockImplementationOnce((_uri, dest) =>
-      new Promise<void>((resolve) => { finishOld = () => { downloadWrites(dest); resolve(); }; }));
-    const first = ensureLocalAttachmentFile({ uri, token: "tok" });
-    const rejected = expect(first).rejects.toThrow("Attachment changed");
+    let oldSignal!: AbortSignal;
+    jest.mocked(downloadAttachmentFile).mockImplementationOnce((_uri, dest, _token, signal) => {
+      oldSignal = signal!;
+      return new Promise<void>((resolve) => { finishOld = () => { downloadWrites(dest); resolve(); }; });
+    });
+    const share = ensureLocalAttachmentFile({ uri, token: "tok" });
     await new Promise((resolve) => setTimeout(resolve, 0));
     invalidateCachedAttachmentFile(uri);
+    expect(oldSignal.aborted).toBe(true);
     const retry = await ensureLocalAttachmentFile({ uri, token: "tok" });
-    finishOld();
-    await rejected;
+    finishOld(); // The old transfer ignored its abort and finished anyway.
+    await expect(share).resolves.toBe(retry);
     expect(getCachedAttachmentFile(uri)).toBe(retry);
     expect(mockDisk.has(retry)).toBe(true);
+  });
+
+  it("still ends a caller's own wait on its own abort", async () => {
+    const uri = "https://api.test/attachments/closed/file";
+    jest.mocked(downloadAttachmentFile).mockImplementationOnce(() => new Promise<void>(() => {}));
+    const controller = new AbortController();
+    const viewer = ensureLocalAttachmentFile({ uri, token: "tok", signal: controller.signal });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    invalidateCachedAttachmentFile(uri);
+    controller.abort();
+    await expect(viewer).rejects.toMatchObject({ name: "AbortError" });
   });
 });
 

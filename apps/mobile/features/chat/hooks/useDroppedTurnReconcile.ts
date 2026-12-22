@@ -1,3 +1,5 @@
+import { useAccountSession } from "@/contexts/accountSession";
+import { readTurnStatus } from "@/features/chat/model/turnStatusRead";
 import { useCallback, useEffect, useRef } from "react";
 
 import { prioritizeRecovery, waitForRecovery } from "@/lib/network/recovery";
@@ -29,6 +31,7 @@ type Options = {
  * message whose reply is followed when it is on screen already (a chat opened mid-turn).
  */
 export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId }: Options) {
+  const session = useAccountSession();
   const release = useComposerDraftApiOptional()?.release;
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), [isCurrentView, chatId]);
@@ -57,17 +60,21 @@ export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages
       const current = () => isCurrentView() && attempt() === followed && streaming();
       // Bound real elapsed time too, including slow reads and Retry-After.
       let questionSaved = false;
+      // Only a read that saw the turn's claim or its question makes it "processing" at the
+      // deadline; with none (offline throughout), it is unknown, and Retry comes at once.
+      let claimed = false;
       const deadline = setTimeout(() => {
         controller.abort();
-        if (current()) settle({ state: clientId ? "processing" : "unknown", page: null, questionSaved });
+        if (current()) settle({ state: clientId && claimed ? "processing" : "unknown", page: null, questionSaved });
       }, 55_000);
       const endPriority = prioritizeRecovery(12_000);
       void pollDroppedTurn({
         wait: (ms, minimum) => waitForRecovery(ms, controller.signal, minimum),
         target: clientId ? { clientId, read: async () => {
-          const status = await api.turnStatus(token, chatId, clientId, controller.signal);
+          const status = await readTurnStatus(session, token, chatId, clientId, controller.signal);
+          if (status.state === "processing") claimed = true;
           if (current() && status.messages.some((row) => row.client_message_id === clientId)) {
-            questionSaved = true;
+            questionSaved = claimed = true;
             release?.(clientId);
           }
           return status;
@@ -87,6 +94,6 @@ export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages
         if (result) settle(result);
       });
     },
-    [release, token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId],
+    [session, release, token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId],
   );
 }

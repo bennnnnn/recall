@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, t
 import type { AppStateStatus } from "react-native";
 
 import { api, type Chat, type Message } from "@/lib/api";
+import { ApiRequestError } from "@/lib/api/errorBody";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { reportFailure } from "@/lib/sentry";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
@@ -15,12 +16,13 @@ import { getChatMutationRevision } from "@/features/chat/drawer/drawer";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 
 /** `silentRefetchChat`: the open chat's newest page, merged into the thread without a spinner.
- * `signal`: the caller's view, which stops the read when it moves on. */
+ * `signal`: the caller's view, which stops the read when it moves on. Resolves to the server's
+ * Retry-After when it refused the read, so a caller that reads again waits that long first. */
 type Refetch = (
   openChatId: string,
   cancelled: () => boolean,
   opts?: { force?: boolean; signal?: AbortSignal },
-) => Promise<void>;
+) => Promise<number | undefined>;
 
 type RefetchOptions = {
   token: string | null;
@@ -103,7 +105,9 @@ export function useSilentRefetchChat({
       } catch (error) {
         // Deleted on another device: it goes, and the screen gives way to New chat.
         if (cancelled() || ownerSession !== getSessionGeneration()) return;
-        if (!forgetChatIfGone(openChatId, error)) reportFailure("chat_refresh", error); // The messages on screen stay.
+        if (forgetChatIfGone(openChatId, error)) return;
+        reportFailure("chat_refresh", error); // The messages on screen stay.
+        if (error instanceof ApiRequestError && error.retryAfterMs) return error.retryAfterMs;
       } finally {
         if (inFlight.current === read) inFlight.current = null;
       }

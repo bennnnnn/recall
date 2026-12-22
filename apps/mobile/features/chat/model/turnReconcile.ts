@@ -140,6 +140,16 @@ export function mergeReconciledPage(previous: Message[], page: Message[]): Messa
   return [...older, ...mergeLocalAttachmentUris(previous, page), ...later];
 }
 
+/**
+ * The server released the turn's claim with nothing saved: it refused the turn (busy, quota,
+ * consent). Only a read after one that saw the claim can tell; the server answers "failed"
+ * only with the question's row, and "unknown" with no rows and no claim. Every reader of a
+ * turn's status (the dropped send, the restored send, the pending reply) decides by this.
+ */
+export function refusedAfterClaim(claimSeen: boolean, status: TurnStatus, clientId: string): boolean {
+  return claimSeen && status.state === "unknown" && !status.messages.some((row) => row.client_message_id === clientId);
+}
+
 /** One poll's wait, somewhere in `baseMs` (by default `DROPPED_TURN_POLL_MS`) ± 25%. */
 export function droppedTurnWaitMs(random: () => number = Math.random, baseMs = DROPPED_TURN_POLL_MS): number {
   return Math.round(baseMs * (1 - POLL_JITTER + 2 * POLL_JITTER * random()));
@@ -201,7 +211,7 @@ export async function pollDroppedTurn({
         const questionSaved = status.messages.some((row) => row.role === "user" && row.client_message_id === target.clientId);
         if (status.state === "cancelled" || (questionSaved && status.state === "failed")) return { state: "saved", page: null };
         if (questionSaved || status.state === "processing") last = { state: "processing", page: null, questionSaved };
-        else if (!last.questionSaved && status.state === "failed") return { state: "missing", page: null };
+        else if (refusedAfterClaim(last.state === "processing" && !last.questionSaved, status, target.clientId)) return { state: "missing", page: null };
         continue;
       }
       const probe = await fetchPage(DROPPED_TURN_PROBE_ROWS);

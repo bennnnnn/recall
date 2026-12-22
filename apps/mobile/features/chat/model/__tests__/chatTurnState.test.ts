@@ -546,6 +546,18 @@ describe("a turn from send to the end", () => {
     const otherAccount = play(otherChat.state, [{ type: "view_changed", chatId: "chat-1", session: 1 }]);
     expect(headRejectedSend(otherAccount.state)).toBeNull();
   });
+
+  // Opening chat B can restore B's send before the view says B is open: it is B's Retry, never A's.
+  it("files a restored send under the chat it names, not the one still open", () => {
+    const restore: ChatTurnEvent = { type: "restore_outgoing", chatId: "chat-2", id: "b-send", text: "For B" };
+    const restored = play(idle(), [restore, restore]);
+    expect(restored.state.rejected.get("chat-1")).toBeUndefined();
+    expect(restored.state.rejected.get("chat-2")).toEqual([
+      expect.objectContaining({ clientMessageId: "b-send", content: "For B", reason: "send_rejected" }),
+    ]);
+    const opened = play(restored.state, [{ type: "view_changed", chatId: "chat-2", session: 0 }]);
+    expect(headRejectedSend(opened.state)).toMatchObject({ clientMessageId: "b-send" });
+  });
 });
 
 describe("dropped connections", () => {

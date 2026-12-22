@@ -121,6 +121,10 @@ const SCOPED_TO_SESSION = [
   "features/chat/drawer/drawer.ts#chatMutationRevisions",
   "features/chat/drawer/drawer.ts#mutationSession",
   "features/chat/model/pageReads.ts#pageReads",
+  // A turn lookup's Retry-After, kept per account session (a WeakMap on it).
+  "features/chat/model/turnStatusRead.ts#deadlines",
+  // Restored sends found unsent, kept per account session (a WeakMap on it).
+  "features/chat/model/turnStatusRead.ts#settledRestores",
   "features/memory/model/memoryDocumentsCache.ts#resource",
   "features/todos/model/todoMutationState.ts#current",
   // A refresh the clock asked for whose token still looked expired, keyed to the session.
@@ -135,6 +139,8 @@ const SCOPED_TO_SESSION = [
 
 /** Work in progress for one chat, request or clip, keyed by ids another account never has. */
 const IN_FLIGHT = [
+  // Upload refunds under way, each with its sign-in; only that sign-in's next upload waits.
+  "features/attachments/model/attachments.ts#refunds",
   // The file statuses asked for this tick, by the token they go out with; sent at once.
   "features/attachments/model/attachmentStatusBatch.ts#queued",
   "features/attachments/model/attachmentStatusBatch.ts#session",

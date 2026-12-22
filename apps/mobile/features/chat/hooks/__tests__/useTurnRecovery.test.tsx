@@ -1,11 +1,19 @@
+import { useDroppedTurnReconcile } from "@/features/chat/hooks/useDroppedTurnReconcile";
 import { act, renderHook } from "@testing-library/react-native";
-import { useTurnRecovery } from "@/features/chat/hooks/useTurnRecovery";
+import { useDeliveryNotice, useTurnRecovery } from "@/features/chat/hooks/useTurnRecovery";
 import type { ChatTurnEvent } from "@/features/chat/model/chatTurnCore";
+import type { RejectedSend } from "@/features/chat/model/sendLogic";
+import { ApiRequestError } from "@/lib/api/errorBody";
+import type { Message } from "@/lib/api";
 import { recoveryPaused } from "@/lib/network/recovery";
 
+jest.mock("@/features/chat/model/pageReads", () => ({ noteChatPageRead: jest.fn() }));
+const mockGone = jest.fn((_chat: string, error: unknown) => error instanceof Error && "status" in error && error.status === 404);
+jest.mock("@/features/chat/model/chatGone", () => ({ forgetChatIfGone: (chat: string, error: unknown) => mockGone(chat, error) }));
 const mockRead = jest.fn();
 const mockRelease = jest.fn();
-const mockAccount = { account: "one", getToken: () => "token" };
+// A new session object each test: what a session keeps (cooldowns, settled restores) is its own.
+let mockAccount = { account: "one", getToken: () => "token" };
 const mockDrafts = { release: mockRelease, restored: [{ key: "chat", id: "original", text: "Q", dispatched: true }] };
 jest.mock("@/lib/api", () => ({ api: { turnStatus: (...args: unknown[]) => mockRead(...args) } }));
 jest.mock("@/contexts/accountSession", () => ({ useAccountSession: () => mockAccount }));
@@ -14,6 +22,7 @@ jest.mock("@/features/chat/context/ComposerDraftContext", () => ({ useComposerDr
 const step = jest.fn<void, [ChatTurnEvent]>();
 const options = { step, isCurrentView: () => true, messages: [], chatId: "chat" };
 beforeEach(() => {
+  mockAccount = { account: "one", getToken: () => "token" };
   jest.useFakeTimers();
   jest.clearAllMocks();
   mockRead.mockReset();
@@ -43,7 +52,10 @@ it("keeps processing with no rows, then installs only the named pair", async () 
 });
 
 it("pauses after a failed status read, wakes on reconnect, and offers Retry only on confirmed failure", async () => {
-  mockRead.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ state: "failed", messages: [] });
+  // Confirmed: the server held the turn's claim, then released it with nothing saved.
+  mockRead.mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ state: "processing", messages: [] })
+    .mockResolvedValueOnce({ state: "unknown", messages: [] });
   await renderHook(() => useTurnRecovery(options));
   recoveryPaused.set(true);
   await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
@@ -51,7 +63,9 @@ it("pauses after a failed status read, wakes on reconnect, and offers Retry only
   expect(step).not.toHaveBeenCalled();
   recoveryPaused.set(false);
   await act(async () => { await jest.advanceTimersByTimeAsync(0); });
-  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", id: "original", text: "Q" });
+  expect(step).not.toHaveBeenCalled();
+  await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q" });
   expect(mockRelease).not.toHaveBeenCalled();
 });
 
@@ -61,7 +75,7 @@ it("preserves unknown delivery and the original ID through bounded recovery", as
   expect(hook.result.current.status).toBe("chat.delivery_checking");
   expect(step).not.toHaveBeenCalled();
   await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
-  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", id: "original", text: "Q", uncertain: true });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q", uncertain: true });
   expect(mockRelease).not.toHaveBeenCalled();
 });
 
@@ -70,7 +84,197 @@ it("ignores a delayed status after switching chats", async () => {
   mockRead.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
   const hook = await renderHook((chatId: string) => useTurnRecovery({ ...options, chatId }), { initialProps: "chat" });
   await hook.rerender("other");
-  await act(async () => { answer({ state: "failed", messages: [] }); });
+  await act(async () => { answer({ state: "unknown", messages: [] }); });
   expect(mockRead.mock.calls[0][3].aborted).toBe(true);
   expect(step).not.toHaveBeenCalled();
+});
+
+it("keeps the named answer pending after acknowledging a restored question on an empty page", async () => {
+  const question: Message = { id: "0190a000-0000-7000-8000-000000000001", role: "user", content: "Q",
+    created_at: "t", client_message_id: "original", model: null };
+  const answer = { ...question, id: "0190a000-0000-7000-8000-000000000002", role: "assistant" as const, content: "A" };
+  mockRead.mockResolvedValueOnce({ state: "processing", messages: [] })
+    .mockResolvedValueOnce({ state: "processing", messages: [question] })
+    .mockResolvedValueOnce({ state: "completed", messages: [question, answer] });
+  let thread: Message[] = [];
+  const apply = (event: ChatTurnEvent) => {
+    if (event.type === "thread_edit" && typeof event.update === "function") thread = event.update(thread);
+  };
+  const original = mockDrafts.restored;
+  try {
+    const hook = await renderHook(() => useTurnRecovery({ ...options, step: apply, messages: thread }));
+    await act(async () => { await jest.advanceTimersByTimeAsync(2500); });
+    expect(mockRelease).toHaveBeenCalledWith("original");
+    expect(thread).toEqual([question, expect.objectContaining({ pendingSaveId: "original" })]);
+    mockDrafts.restored = [];
+    await hook.rerender({});
+    await act(async () => { await jest.advanceTimersByTimeAsync(2000); });
+    expect(thread).toEqual([expect.objectContaining(question), expect.objectContaining(answer)]);
+    expect(mockRead).toHaveBeenCalledTimes(3);
+  } finally {
+    mockDrafts.restored = original;
+  }
+});
+
+it("keeps Retry-After across a chat switch and a sibling release", async () => {
+  mockRead.mockRejectedValueOnce(new ApiRequestError(429, "", 60_000))
+    .mockResolvedValueOnce({ state: "cancelled", messages: [] });
+  const hook = await renderHook((chatId: string) => useTurnRecovery({ ...options, chatId }), { initialProps: "chat" });
+  await hook.rerender("other");
+  await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
+  mockDrafts.restored = [...mockDrafts.restored];
+  await hook.rerender("chat");
+  await act(async () => { await jest.advanceTimersByTimeAsync(49_999); });
+  expect(mockRead).toHaveBeenCalledTimes(1);
+  await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+  expect(mockRead).toHaveBeenCalledTimes(2);
+});
+
+const savedQuestion: Message = { id: "0190a000-0000-7000-8000-000000000001", role: "user", content: "Q",
+  created_at: "t", client_message_id: "original", model: null };
+const savedAnswer = { ...savedQuestion, id: "0190a000-0000-7000-8000-000000000002", role: "assistant" as const, content: "A" };
+
+it("keeps a saved pair when the older question lookup arrives last", async () => {
+  let resolve!: (value: object) => void;
+  mockRead.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  let thread: Message[] = [];
+  const apply = (event: ChatTurnEvent) => {
+    if (event.type === "thread_edit" && typeof event.update === "function") thread = event.update(thread);
+  };
+  const hook = await renderHook(() => useTurnRecovery({ ...options, step: apply, messages: thread }));
+  const pair = [savedQuestion, savedAnswer];
+  thread = pair;
+  await hook.rerender({});
+  await act(async () => resolve({ state: "processing", messages: [savedQuestion] }));
+  expect(thread).toBe(pair);
+  await hook.rerender({});
+  await act(async () => { await jest.advanceTimersByTimeAsync(5000); });
+  expect(mockRead).toHaveBeenCalledTimes(1);
+});
+
+it("keeps following a long processing reply through a transient failure", async () => {
+  for (let i = 0; i < 13; i++) mockRead.mockResolvedValueOnce({ state: "processing", messages: [] });
+  mockRead.mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ state: "completed", messages: [savedQuestion, savedAnswer] });
+  const pending = { ...savedAnswer, content: "", pendingSaveId: "original" };
+  await renderHook(() => useTurnRecovery({ ...options, chatId: "long", messages: [savedQuestion, pending] }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(300_000); });
+  expect(mockRead).toHaveBeenCalledTimes(15);
+  expect(step).toHaveBeenCalledWith({ type: "commit_confirmed" });
+});
+
+it("shares the pending reply cooldown with the reopened chat follower", async () => {
+  mockRead.mockRejectedValueOnce(new ApiRequestError(429, "", 60_000))
+    .mockResolvedValueOnce({ state: "completed", messages: [savedQuestion, savedAnswer] });
+  const pending = { ...savedAnswer, content: "", pendingSaveId: "original" };
+  const hook = await renderHook(() => useTurnRecovery({ ...options, chatId: "reopen", messages: [savedQuestion, pending] }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(2000); });
+  await hook.unmount();
+  await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
+  const follower = await renderHook(() => useDroppedTurnReconcile({
+    token: "token", chatId: "reopen", isCurrentView: options.isCurrentView,
+    messages: () => [savedQuestion], attempt: () => 1, streaming: () => true, clientMessageId: () => undefined,
+  }));
+  const settle = jest.fn();
+  follower.result.current(settle, 2, () => 2000, savedQuestion.id);
+  await act(async () => { await jest.advanceTimersByTimeAsync(49_999); });
+  expect(mockRead).toHaveBeenCalledTimes(1);
+  await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+  expect(mockRead).toHaveBeenCalledTimes(2);
+  expect(settle).toHaveBeenCalledWith(expect.objectContaining({ state: "answered" }));
+});
+
+it("stops following a pending reply once its chat is gone", async () => {
+  mockRead.mockResolvedValueOnce({ state: "processing", messages: [] })
+    .mockRejectedValue(new ApiRequestError(404, ""));
+  const pending = { ...savedAnswer, content: "", pendingSaveId: "original" };
+  await renderHook(() => useTurnRecovery({ ...options, chatId: "deleted", messages: [savedQuestion, pending] }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(600_000); });
+  expect(mockRead).toHaveBeenCalledTimes(2);
+  expect(mockGone).toHaveBeenCalledWith("deleted", expect.any(ApiRequestError));
+});
+
+it.each([
+  ["no read ever answered", [], "unknown"],
+  ["a read saw the turn's claim", [{ state: "processing", messages: [] }], "processing"],
+])("settles a follow at its deadline as unknown unless %s", async (_name, answers, state) => {
+  // Every read after the given answers finds the phone offline, and recovery waits paused.
+  for (const answer of answers) mockRead.mockResolvedValueOnce(answer);
+  mockRead.mockImplementation(async () => {
+    recoveryPaused.set(true);
+    throw new Error("offline");
+  });
+  const follower = await renderHook(() => useDroppedTurnReconcile({
+    token: "token", chatId: "offline", isCurrentView: options.isCurrentView,
+    messages: () => [], attempt: () => 1, streaming: () => true, clientMessageId: () => "sent",
+  }));
+  const settle = jest.fn();
+  follower.result.current(settle);
+  await act(async () => { await jest.advanceTimersByTimeAsync(56_000); });
+  expect(settle).toHaveBeenCalledWith(expect.objectContaining({ state }));
+});
+
+it("offers Retry at once for a pending reply the server refused, its claim gone with nothing saved", async () => {
+  mockRead.mockResolvedValue({ state: "unknown", messages: [] });
+  const pending = { ...savedAnswer, content: "", pendingSaveId: "original" };
+  await renderHook(() => useTurnRecovery({ ...options, chatId: "refused", messages: [savedQuestion, pending] }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(2500); });
+  expect(mockRead).toHaveBeenCalledTimes(1);
+  expect(step).toHaveBeenCalledWith({ type: "delivery_timeout", id: "original", uncertain: false });
+});
+
+it("offers Retry again for a restored send found unsent, with no second round of checks", async () => {
+  mockRead.mockResolvedValueOnce({ state: "processing", messages: [] })
+    .mockResolvedValueOnce({ state: "unknown", messages: [] });
+  const first = await renderHook(() => useTurnRecovery(options));
+  await act(async () => { await jest.advanceTimersByTimeAsync(30_000); });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q" });
+  expect(mockRead).toHaveBeenCalledTimes(2);
+  await first.unmount();
+  step.mockClear();
+  await renderHook(() => useTurnRecovery(options));
+  await act(async () => { await jest.advanceTimersByTimeAsync(30_000); });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q" });
+  expect(mockRead).toHaveBeenCalledTimes(2);
+});
+
+it("reads an uncertain restored send once on reopening, since its reply may have saved since", async () => {
+  mockRead.mockResolvedValue({ state: "unknown", messages: [] });
+  const first = await renderHook(() => useTurnRecovery(options));
+  await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q", uncertain: true });
+  const reads = mockRead.mock.calls.length;
+  expect(reads).toBe(6);
+  await first.unmount();
+  step.mockClear();
+  const again = await renderHook(() => useTurnRecovery(options));
+  await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
+  expect(mockRead).toHaveBeenCalledTimes(reads + 1);
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q", uncertain: true });
+  // Saved since: that one read finds it and confirms it.
+  await again.unmount();
+  step.mockClear();
+  mockRead.mockResolvedValueOnce({ state: "completed", messages: [savedQuestion, savedAnswer] });
+  await renderHook(() => useTurnRecovery(options));
+  await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
+  expect(mockRead).toHaveBeenCalledTimes(reads + 2);
+  expect(step).toHaveBeenCalledWith({ type: "confirmed", ids: new Set(["original"]) });
+});
+
+it("offers Retry on the first render back in a chat whose cooldown ended while another was open", async () => {
+  const now = Date.now();
+  const refused = { content: "Q", reason: "send_rejected", retryAt: now + 5000, retryNotice: "common.rate_limited" } as RejectedSend;
+  const seen: ReturnType<typeof useDeliveryNotice>[] = [];
+  const hook = await renderHook(({ rejected }: { rejected: RejectedSend | null }) => {
+    const notice = useDeliveryNotice(rejected, null, null);
+    seen.push(notice);
+    return notice;
+  }, { initialProps: { rejected: refused as RejectedSend | null } });
+  expect(hook.result.current).toEqual({ deliveryFoot: expect.objectContaining({ statusKey: "common.rate_limited" }), rejectedSend: null });
+  await hook.rerender({ rejected: null }); // Another chat opened.
+  await act(async () => { await jest.advanceTimersByTimeAsync(6000); });
+  seen.length = 0;
+  await hook.rerender({ rejected: refused }); // Back, after the cooldown.
+  expect(seen.every((notice) => notice.deliveryFoot === null && notice.rejectedSend === refused)).toBe(true);
+  expect(seen.length).toBeGreaterThan(0);
 });

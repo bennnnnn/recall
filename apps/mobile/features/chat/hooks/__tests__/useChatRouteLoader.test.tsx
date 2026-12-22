@@ -690,6 +690,37 @@ describe("opening a chat", () => {
     }
   });
 
+  // A server refusing reads after an outage names when to come back: the page is read again then,
+  // not at the 5 s backoff.
+  it("reads the page again after a refused reconnect read only once its Retry-After has passed", async () => {
+    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    await act(async () => { setThread(rows); });
+    (api.listMessages as jest.Mock).mockClear()
+      .mockRejectedValueOnce(new ApiRequestError(503, "", 60_000))
+      .mockResolvedValue({ messages: rows, has_more: false });
+    jest.useFakeTimers();
+    jest.spyOn(Math, "random").mockReturnValue(0); // The reconnect read goes at once, not spread.
+    try {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(60_000); // The outage starts after the page was read.
+        reportDisconnected();
+        reportReconnected();
+        await jest.advanceTimersByTimeAsync(1_000);
+      });
+      expect(api.listMessages).toHaveBeenCalledTimes(1);
+      await act(async () => { await jest.advanceTimersByTimeAsync(58_000); });
+      expect(api.listMessages).toHaveBeenCalledTimes(1);
+      await act(async () => { await jest.advanceTimersByTimeAsync(2_000); });
+      expect(api.listMessages).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.spyOn(Math, "random").mockRestore();
+      jest.useRealTimers();
+      await view.unmount();
+    }
+  });
+
   const hello = userRow(uuid(1), "Hello");
   const answer = message(uuid(2), "Hi there");
   const sent = userRow("local-9", "Next question");

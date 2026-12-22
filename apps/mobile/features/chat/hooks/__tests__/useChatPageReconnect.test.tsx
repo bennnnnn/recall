@@ -17,7 +17,7 @@ jest.mock("expo-router", () => {
 
 let busy = false;
 let drawerOpen = false;
-const refetch = jest.fn(async () => {});
+const refetch = jest.fn<Promise<number | undefined>, [string, () => boolean, { force: true }]>(async () => undefined);
 
 function Probe({ chatId }: { chatId: string | null }) {
   useChatPageReconnect({ chatId, busy: () => busy, refetch });
@@ -104,4 +104,84 @@ it("forces a fresh page after the drawer closes even inside the stale window", a
   drawerOpen = false;
   await act(async () => { drawerClosed.emit(); });
   expect(refetch).toHaveBeenCalledWith("recent", expect.any(Function), { force: true });
+});
+
+/** Lets each settled read run its follow-up before the clock moves. */
+async function wait(ms: number): Promise<void> {
+  await act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+}
+
+it("reads a page again after a failed read, at 5 s then 10 s, and then stops", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0);
+  refetch.mockRejectedValue(new Error("offline"));
+  await render(<Probe chatId="c1" />);
+  await act(async () => { reportReconnected(); });
+  await wait(0);
+  expect(refetch).toHaveBeenCalledTimes(1);
+  await wait(4999);
+  expect(refetch).toHaveBeenCalledTimes(1);
+  await wait(1);
+  expect(refetch).toHaveBeenCalledTimes(2);
+  await wait(9999);
+  expect(refetch).toHaveBeenCalledTimes(2);
+  await wait(1);
+  expect(refetch).toHaveBeenCalledTimes(3);
+  await wait(120_000);
+  expect(refetch).toHaveBeenCalledTimes(3);
+  refetch.mockReset();
+  refetch.mockImplementation(async () => undefined);
+});
+
+it("stops once a read brings the page", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0);
+  refetch.mockImplementationOnce(async () => {
+    noteChatPageRead("c1");
+    return undefined;
+  });
+  await render(<Probe chatId="c1" />);
+  reportDisconnected();
+  await act(async () => { reportReconnected(); });
+  await wait(60_000);
+  expect(refetch).toHaveBeenCalledTimes(1);
+});
+
+it("waits out the server's Retry-After before reading again", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0);
+  refetch.mockResolvedValueOnce(60_000);
+  await render(<Probe chatId="c1" />);
+  reportDisconnected();
+  await act(async () => { reportReconnected(); });
+  await wait(59_999);
+  expect(refetch).toHaveBeenCalledTimes(1);
+  await wait(1);
+  expect(refetch).toHaveBeenCalledTimes(2);
+});
+
+it("drops a scheduled read when the chat changes", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0);
+  const view = await render(<Probe chatId="c1" />);
+  reportDisconnected();
+  await act(async () => { reportReconnected(); });
+  await wait(0);
+  expect(refetch).toHaveBeenCalledTimes(1);
+  await view.rerender(<Probe chatId="c2" />);
+  await wait(60_000);
+  expect(refetch).toHaveBeenCalledTimes(1);
+});
+
+it("lets a read already out land when a screen covers the chat", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0);
+  let land: (value: undefined) => void = () => {};
+  refetch.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+  const view = await render(<Probe chatId="c1" />);
+  reportDisconnected();
+  await act(async () => { reportReconnected(); });
+  await wait(0);
+  expect(refetch).toHaveBeenCalledTimes(1);
+  const cancelled = refetch.mock.calls[0][1];
+  await view.unmount();
+  expect(cancelled()).toBe(false);
+  await act(async () => { land(undefined); });
+  await wait(60_000);
+  expect(refetch).toHaveBeenCalledTimes(1);
 });

@@ -28,6 +28,8 @@ type Download = {
   waiters: number;
   controller: AbortController;
   progress: ReturnType<typeof createValueStore<number | null>>;
+  /** A Retry replaced it with a fresh download: its waiters move to that one. */
+  superseded?: boolean;
 };
 
 const localFileCache = new Map<string, string>();
@@ -111,8 +113,20 @@ export function getCachedAttachmentFile(uri: string): string | null {
 
 /** Force Retry to fetch fresh bytes instead of reusing an unreadable cache file. */
 export function invalidateCachedAttachmentFile(uri: string): void {
+  dropCachedFile(uri, true);
+}
+
+/**
+ * Forget `uri`'s copy and stop its download. `replaced`: a Retry fetches it afresh, and the
+ * download's waiters (a Share) wait for that one; a deleted file's waiters fail instead.
+ */
+function dropCachedFile(uri: string, replaced: boolean): void {
   localFileCache.delete(uri);
-  downloadsInFlight.get(uri)?.controller.abort();
+  const running = downloadsInFlight.get(uri);
+  if (running) {
+    running.superseded = replaced;
+    running.controller.abort();
+  }
   downloadsInFlight.delete(uri);
   downloadRevisions.set(uri, (downloadRevisions.get(uri) ?? 0) + 1);
   refetch.add(uri);
@@ -125,7 +139,7 @@ export async function removeCachedAttachmentFiles(attachmentId: string): Promise
     recallAttachmentPath(uri)?.split("?")[0] === apiPath`/attachments/${attachmentId}/file`;
   const remembered = [...cachedFiles].filter(([, uri]) => isThisFile(uri)).map(([path]) => path);
   for (const uri of new Set([...localFileCache.keys(), ...downloadsInFlight.keys(), ...cachedFiles.values()])) {
-    if (isThisFile(uri)) invalidateCachedAttachmentFile(uri);
+    if (isThisFile(uri)) dropCachedFile(uri, false);
   }
   const onDisk = await listRecallAttachmentFiles(attachmentId).catch(() => [] as string[]);
   await Promise.allSettled([...new Set([...remembered, ...onDisk])].map(async (path) => {
@@ -272,30 +286,51 @@ export async function ensureLocalAttachmentFile(options: {
   }
   scopeCacheToSession();
   if (signal) hold(uri, signal);
-  let download = downloadsInFlight.get(uri);
-  if (!download) {
-    const cached = localFileCache.get(uri);
-    const started = startDownload(uri, token, fileName);
-    download = started;
-    downloadsInFlight.set(uri, started);
-    void started.promise.catch(() => undefined).finally(() => {
-      if (downloadsInFlight.get(uri) === started) {
-        downloadsInFlight.delete(uri);
-        if (!cached || localFileCache.get(uri) !== cached) void sweep();
-      }
-    });
+  // A Retry elsewhere (the photo stage's) replaces the download this caller waits on: it waits
+  // for the fresh one instead of failing as if the connection had (a few times at most).
+  for (let joins = 1; ; joins++) {
+    const download = sharedDownload(uri, token, fileName);
+    try {
+      const local = await waitForDownload(download, signal, options.onProgress);
+      requireCurrent();
+      return local;
+    } catch (error) {
+      if (!download.superseded || signal?.aborted || joins >= MAX_DOWNLOAD_JOINS) throw error;
+    }
   }
+}
+
+/** How many replaced downloads one caller follows before it reports the failure. */
+const MAX_DOWNLOAD_JOINS = 3;
+
+/** The download of `uri` under way, or a new one every later caller shares. */
+function sharedDownload(uri: string, token: string | null, fileName: string): Download {
+  const running = downloadsInFlight.get(uri);
+  if (running) return running;
+  const cached = localFileCache.get(uri);
+  const started = startDownload(uri, token, fileName);
+  downloadsInFlight.set(uri, started);
+  void started.promise.catch(() => undefined).finally(() => {
+    if (downloadsInFlight.get(uri) === started) {
+      downloadsInFlight.delete(uri);
+      // A new file on disk: the cache is bounded again.
+      if (!cached || localFileCache.get(uri) !== cached) void sweep();
+    }
+  });
+  return started;
+}
+
+/** Join `download`, reporting its percent to `onProgress` while this caller waits. */
+async function waitForDownload(download: Download, signal?: AbortSignal, onProgress?: (percent: number) => void) {
   const { progress } = download;
   const notify = () => {
     const percent = progress.get();
-    if (percent !== null && !signal?.aborted) options.onProgress?.(percent);
+    if (percent !== null && !signal?.aborted) onProgress?.(percent);
   };
-  const stop = options.onProgress ? progress.subscribe(notify) : undefined;
+  const stop = onProgress ? progress.subscribe(notify) : undefined;
   try {
     notify();
-    const local = await joinDownload(download, signal);
-    requireCurrent();
-    return local;
+    return await joinDownload(download, signal);
   } finally {
     stop?.();
   }

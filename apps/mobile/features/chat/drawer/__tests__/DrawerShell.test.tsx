@@ -3,7 +3,7 @@ import { Pressable, Text } from "react-native";
 
 import { DrawerShell } from "@/features/chat/drawer/DrawerShell";
 import { useDrawerOpen } from "@/contexts/DrawerContext";
-import { closeDrawer, isDrawerOpenGlobal, openDrawer } from "@/features/chat/drawer/drawer";
+import { closeDrawer, drawerClosed, isDrawerOpenGlobal, openDrawer } from "@/features/chat/drawer/drawer";
 import { fakeAndroidBack } from "@/components/__tests__/support/androidBack";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
 
@@ -58,6 +58,24 @@ describe("DrawerShell", () => {
 
     await act(async () => closeDrawer());
     expect(renders()).toEqual({ screen: 1, reader: 3, readerSawOpen: false });
+  });
+
+  it("says the drawer closed once it closes, so a read it held back runs", async () => {
+    await render(
+      <DrawerShell>
+        <Screen />
+      </DrawerShell>,
+    );
+    const closed = jest.fn();
+    const stop = drawerClosed.subscribe(closed);
+    try {
+      await act(async () => openDrawer());
+      expect(closed).not.toHaveBeenCalled();
+      await act(async () => closeDrawer());
+      expect(closed).toHaveBeenCalledTimes(1);
+    } finally {
+      stop();
+    }
   });
 
   it("lets a screen reader reach one side at a time and close the panel with escape", async () => {

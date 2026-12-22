@@ -501,9 +501,23 @@ function onDroppedTurn(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent,
   else settleFailedSend(s, out, { error: follow.error, ttftTurnId: follow.ttftTurnId, pending, messageSaved }, now);
 }
 
-/** Rebuild the retry list after launch and retire entries proven saved. */
+/**
+ * A send from before launch that the server never saved, back as Retry in its own chat's queue:
+ * the chat it names, not the open one, since a restore may run before the view says which is open.
+ */
+function restoreOutgoing(s: ChatTurnState, event: Extract<ChatTurnEvent, { type: "restore_outgoing" }>) {
+  const queue = s.rejected.get(event.chatId) ?? [];
+  if (queue.some((item) => item.clientMessageId === event.id)) return;
+  const composerDraft = { text: event.text, attachment: null, offlineId: event.id };
+  setRejected(s, event.chatId, [...queue, {
+    uncertain: event.uncertain, content: event.text, options: { offlineId: event.id, composerDraft }, messageId: null,
+    retryingRejected: false, dispatched: true, clientMessageId: event.id, reason: "send_rejected",
+  }]);
+}
+
+/** Retire retry entries proven saved, or queue a checked send that timed out. */
 function reconcileDelivery(
-  s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type: "restore_outgoing" | "confirmed" | "delivery_timeout" }>,
+  s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type: "confirmed" | "delivery_timeout" }>,
 ) {
   if (!s.chatId) return;
   const queue = s.rejected.get(s.chatId) ?? [];
@@ -519,14 +533,7 @@ function reconcileDelivery(
     if (s.checking.size) s.checking = new Map([...s.checking].filter(([id]) => !event.ids.has(id)));
     const kept = queue.filter((item) => !item.clientMessageId || !event.ids.has(item.clientMessageId));
     if (kept.length !== queue.length) setRejected(s, s.chatId, kept);
-    return;
   }
-  if (queue.some((item) => item.clientMessageId === event.id)) return;
-  const composerDraft = { text: event.text, attachment: null, offlineId: event.id };
-  setRejected(s, s.chatId, [...queue, {
-    uncertain: event.uncertain, content: event.text, options: { offlineId: event.id, composerDraft }, messageId: null,
-    retryingRejected: false, dispatched: true, clientMessageId: event.id, reason: "send_rejected",
-  }]);
 }
 
 /** One step of the chat turn at `now`: the next state and what useChat must do, in order. */
@@ -592,8 +599,10 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
     case "commit_confirmed":
       onCommitConfirmed(s, out);
       break;
-    case "delivery_timeout":
     case "restore_outgoing":
+      restoreOutgoing(s, event);
+      break;
+    case "delivery_timeout":
     case "confirmed":
       reconcileDelivery(s, out, event);
       break;

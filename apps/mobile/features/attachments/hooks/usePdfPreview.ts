@@ -40,7 +40,8 @@ export function usePdfPreview(options: {
   const { account, getToken } = useAccountSession();
   const theme = useTheme();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [progress, setProgress] = useState<number | null>(null);
+  // Which file the percent is for: another file's never shows under this one's spinner.
+  const [progress, setProgress] = useState<{ uri: string; percent: number } | null>(null);
   const [failure, setFailure] = useState<"failed" | "password" | null>(null);
   const position = useMemo(() => ({ account, uri, page: 1, fraction: 0 }), [account, uri]);
 
@@ -51,7 +52,8 @@ export function usePdfPreview(options: {
     setProgress(null);
     void (async () => {
       try {
-        const pdf = await ensureLocalAttachmentFile({ uri, token: getToken(), fileName, signal: controller.signal, onProgress: setProgress });
+        const onProgress = (percent: number) => setProgress({ uri, percent });
+        const pdf = await ensureLocalAttachmentFile({ uri, token: getToken(), fileName, signal: controller.signal, onProgress });
         if (controller.signal.aborted) return;
         const info = await getInfoAsync(pdf);
         if (!info.exists || !info.size || info.size > MAX_ATTACHMENT_BYTES) throw new Error("Invalid PDF size");
@@ -83,7 +85,7 @@ export function usePdfPreview(options: {
 
   if (!enabled || !uri) return { status: "idle" };
   if (failure) return { status: failure };
-  if (!current) return { status: "loading", progress };
+  if (!current) return { status: "loading", progress: progress?.uri === uri ? progress.percent : null };
   if (html === null) return { status: "failed" };
   return {
     status: "ready",
