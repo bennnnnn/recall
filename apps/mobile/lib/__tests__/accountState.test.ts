@@ -141,8 +141,6 @@ const SCOPED_TO_SESSION = [
 const IN_FLIGHT = [
   // The signals of requests whose deadline ran out, held weakly while their request lives.
   "lib/api/deadline.ts#endedByDeadline",
-  // 401s whose reason was cut off before it was read, held weakly while the response lives.
-  "lib/api/client.ts#unreadRefusals",
   // The file statuses asked for this tick, by the token they go out with; sent at once.
   "features/attachments/model/attachmentStatusBatch.ts#queued",
   "features/attachments/model/attachmentStatusBatch.ts#session",

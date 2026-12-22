@@ -545,3 +545,18 @@ it("reads again after a timeout with no outage found", async () => {
   await unmount();
   jest.restoreAllMocks();
 });
+
+it("pays a later outage failure even if an earlier read landed during the outage", async () => {
+  const { hold, settles } = settledRead<string>();
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
+  reportDisconnected();
+  await act(async () => { await jest.advanceTimersByTimeAsync(10); settles[0]!.resolve(["old"]); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[1]!.reject(serverUnreachableError()); });
+  reportReconnected();
+  await act(async () => { await jest.advanceTimersByTimeAsync(10_001); });
+  expect(hold).toHaveBeenCalledTimes(3);
+  await act(async () => { settles[2]!.resolve(["new"]); });
+  expect(result.current.loadError).toBe(false);
+  await unmount();
+});

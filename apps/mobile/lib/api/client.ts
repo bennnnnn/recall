@@ -524,10 +524,11 @@ export async function requestRaw(
       const reason = await unauthorizedReason(response, controller.signal);
       // Cut off reading why (a screen left): the account read asks in its place, so a deleted
       // account's drafts still go (review of #3197).
-      if (!reason && controller.signal.aborted) {
-        unreadRefusal = effectiveToken;
-        unreadRefusals.add(response);
-      } else notifyUnauthorized(generation, reason);
+      // The account read asking why (`askWhyRefused`) is the last chance to read the reason: its
+      // own deadline ends the session with none, and starts no other ask (review of #3197).
+      const finalLookup = path === ACCOUNT_PATH && !allowRefresh && !externalSignal;
+      if (!reason && controller.signal.aborted && !finalLookup) unreadRefusal = effectiveToken;
+      else notifyUnauthorized(generation, reason);
     }
     if (response.status === 403) void readConsentRefusal(response, generation, controller.signal);
     streamingBodyReturned = retainStreamAbort && response.ok && response.body != null;
@@ -562,8 +563,6 @@ function isAnswered(status: number): boolean {
 
 /** The read that can always say why: it needs the session, and the server refuses it with why. */
 const ACCOUNT_PATH = "/auth/me";
-/** 401s whose reason was cut off before it was read: they ended no session. */
-const unreadRefusals = new WeakSet<Response>();
 
 /**
  * The read asking why the refresh was refused has ended, while the reads it held had already
@@ -620,11 +619,10 @@ function askWhyRefused(token: string, generation: number): void {
     if (askingWhy === generation) askingWhy = null;
     if (ends) notifyUnauthorized(generation);
   };
-  // A 401 whose reason was read ended the session already. One whose body stalled past this
-  // read's deadline went unread, and no one is left to ask: it ends the session here, with no
-  // reason (review of #3197).
+  // Its 401 ended the session already, with no reason when its body stalled past this read's
+  // deadline: no one is left to ask (`requestRaw`'s final lookup; review of #3197).
   void requestRaw(ACCOUNT_PATH, token, undefined, false).then(
-    (response) => settle(!isAnswered(response.status) && (response.status !== 401 || unreadRefusals.has(response))),
+    (response) => settle(!isAnswered(response.status) && response.status !== 401),
     (error: unknown) => {
       reportFailure("refusal_ask_failed", error);
       settle(true);
