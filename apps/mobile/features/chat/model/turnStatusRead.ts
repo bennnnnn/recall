@@ -48,3 +48,8 @@ export function noteSettledRestore(session: Session, id: string, uncertain: bool
   settled.set(id, uncertain);
   settledRestores.set(session, settled);
 }
+
+/** A Retry sends it again: what this session found before no longer says where it is. */
+export function forgetSettledRestore(session: Session, id: string): void {
+  settledRestores.get(session)?.delete(id);
+}

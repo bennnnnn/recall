@@ -257,8 +257,13 @@ it("shows download progress and retries a stalled transfer in place", async () =
   let fail!: (error: Error) => void;
   jest.mocked(ensureLocalAttachmentFile).mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
   const view = await render(viewer(true));
+  // The percent's line is there, empty, before the first percent: the spinner does not jump.
+  const line = view.getByTestId("pdf-percent-line");
+  expect(StyleSheet.flatten(line.props.style)).toMatchObject({ minHeight: expect.any(Number) });
+  expect(view.queryByText("chat.image_gen_percent")).toBeNull();
   const request = jest.mocked(ensureLocalAttachmentFile).mock.calls[0][0];
   await act(async () => request.onProgress?.(47));
+  expect(view.getByTestId("pdf-percent-line")).toBe(line);
   // The percent is the locale's own ("47%", "47 %", "%47"); this test's t gives the key.
   expect(view.getByText("chat.image_gen_percent").props.accessibilityValue).toEqual({ min: 0, max: 100, now: 47 });
   await act(async () => { fail(new Error("timeout")); });

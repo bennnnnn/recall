@@ -721,6 +721,35 @@ describe("opening a chat", () => {
     }
   });
 
+  // A reconnect read held while a reply streams, then a drawer tap opens chat B: the read of A,
+  // the chat being left, never goes.
+  it("drops a held reconnect read of the chat the route is leaving", async () => {
+    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
+    const view = await render(<RouteProbe routeId="chat-a" streaming />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    await act(async () => { setThread(rows); });
+    (api.listMessages as jest.Mock).mockClear().mockResolvedValue({ messages: rows, has_more: false });
+    jest.useFakeTimers();
+    jest.spyOn(Math, "random").mockReturnValue(0);
+    try {
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(60_000);
+        reportDisconnected();
+        reportReconnected();
+        await jest.advanceTimersByTimeAsync(1_000);
+      });
+      expect(api.listMessages).not.toHaveBeenCalled(); // Held: a reply is streaming.
+      await view.rerender(<RouteProbe routeId="chat-b" />);
+      await act(async () => { await jest.advanceTimersByTimeAsync(30_000); });
+      const readsOfA = (api.listMessages as jest.Mock).mock.calls.filter((call) => call[1] === "chat-a");
+      expect(readsOfA).toEqual([]);
+    } finally {
+      jest.spyOn(Math, "random").mockRestore();
+      jest.useRealTimers();
+      await view.unmount();
+    }
+  });
+
   const hello = userRow(uuid(1), "Hello");
   const answer = message(uuid(2), "Hi there");
   const sent = userRow("local-9", "Next question");

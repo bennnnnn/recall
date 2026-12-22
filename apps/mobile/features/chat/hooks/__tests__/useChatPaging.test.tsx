@@ -7,6 +7,7 @@ import { ApiRequestError } from "@/lib/api/errorBody";
 import { writeCachedChatMessages } from "@/features/chat/model/messageCache";
 import { onAppEvent } from "@/lib/appEvents";
 import { registerConnectionCheck } from "@/lib/network/connectionLine";
+import { chatPageReadAt, clearChatPageReads } from "@/features/chat/model/pageReads";
 
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/lib/api", () => ({ api: { listMessages: jest.fn() } }));
@@ -34,7 +35,10 @@ async function setup(initial: Message[] = range(960, 999), more = true) {
 }
 const contents = (messages: Message[]) => messages.map((m) => m.content);
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  clearChatPageReads();
+});
 
 it("shows the window around a hit, with newer pages to follow (NET-18)", async () => {
   const { hook } = await setup();
@@ -53,18 +57,32 @@ it("loads newer pages until the window meets the newest message", async () => {
   list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
   await act(async () => { await hook.result.current.paging.openAround(id(100)); });
   list.mockResolvedValueOnce({ messages: range(120, 159), has_more: true, has_more_after: false });
+  expect(chatPageReadAt("chat-1")).toBeUndefined(); // A window is not the newest page.
   await act(async () => { await hook.result.current.paging.newerPage?.load(); });
   expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40, after: id(119) });
   expect(contents(hook.result.current.messages)).toEqual(contents(range(80, 159)));
   expect(hook.result.current.paging.newerPage).toBeNull();
+  // Reaching the end read the newest page: a reconnect read held back has nothing left to bring.
+  expect(chatPageReadAt("chat-1")).toEqual(expect.any(Number));
 });
 
+it("records no newest-page read for a newer page that stops short of the end", async () => {
+  const { hook } = await setup();
+  list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
+  await act(async () => { await hook.result.current.paging.openAround(id(100)); });
+  list.mockResolvedValueOnce({ messages: range(120, 159), has_more: true, has_more_after: true });
+  await act(async () => { await hook.result.current.paging.newerPage?.load(); });
+  expect(hook.result.current.paging.newerPage).toMatchObject({ loading: false });
+  expect(chatPageReadAt("chat-1")).toBeUndefined();
+});
 it("goes back to the newest page, for a send from a window", async () => {
   const { hook } = await setup();
   list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
   await act(async () => { await hook.result.current.paging.openAround(id(100)); });
   list.mockResolvedValueOnce({ messages: range(960, 999), has_more: true });
+  expect(chatPageReadAt("chat-1")).toBeUndefined();
   await act(async () => { await hook.result.current.paging.jumpToLatest(); });
+  expect(chatPageReadAt("chat-1")).toEqual(expect.any(Number));
   expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40 });
   expect(contents(hook.result.current.messages)).toEqual(contents(range(960, 999)));
   expect(hook.result.current.paging.newerPage).toBeNull();

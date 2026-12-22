@@ -131,8 +131,6 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
     transport.dropSocket, transport.abortSse, transport.cancelSocket, followDroppedTurn, step, effects,
   ]);
 
-  // Unmounted, the view's late callbacks change nothing.
-
   // A new chat or account: the transport detaches (SSE drains, as a WebSocket close would).
   useEffect(() => {
     detach();
@@ -166,6 +164,7 @@ function useChatView(chatId: string | null, authenticated: boolean, sessionGener
   );
 
   useLayoutEffect(() => { view.current.identity = viewIdentity; }, [viewIdentity]);
+  // Unmounted, the view's late callbacks change nothing.
   useEffect(() => {
     const current = view.current;
     current.mounted = true;

@@ -3,6 +3,7 @@ import React from "react";
 import { AccessibilityInfo, AppState } from "react-native";
 import { act, cleanup, render } from "@testing-library/react-native";
 import { useChat } from "@/features/chat/hooks/useChat";
+import { noteSettledRestore, settledRestore } from "@/features/chat/model/turnStatusRead";
 import { streamChatMessageSse, streamChatRegenerateSse } from "@/features/chat/model/sse";
 import { SSE_STOP_SAY_MS } from "@/features/chat/hooks/useSseStream";
 import {
@@ -2033,6 +2034,16 @@ describe("useChat socket recovery", () => {
     await act(async () => { await current.retryRejectedSend(); });
     expect(sent()).toHaveLength(3);
     expect(sent()[2].client_message_id).toBe(sent()[0].client_message_id);
+  });
+
+  // Reopening the chat while that retry runs must check it again, never say "wasn't sent" blind.
+  it("forgets a restored send's \"wasn't sent\" verdict once Retry sends it again", async () => {
+    noteSettledRestore(mockAccountSession, "restored-1", false);
+    await render(<Probe chatId="a" />);
+    const socket = await openSocket();
+    await act(async () => { await current.sendMessage("again", { offlineId: "restored-1" }); });
+    expect(frames(socket).at(-1)).toMatchObject({ type: "message", content: "again" });
+    expect(settledRestore(mockAccountSession, "restored-1")).toBeUndefined();
   });
 
   it("sends over SSE while the dead socket's wait runs, then over a new socket", async () => {

@@ -67,11 +67,14 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
         {preview.status === "loading" ? (
           <>
             <ActivityIndicator color={theme.primary} size="large" />
-            {preview.progress !== null ? (
-              <Text accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: preview.progress }} style={s.error}>
-                {t("chat.image_gen_percent", { percent: preview.progress })}
-              </Text>
-            ) : null}
+            {/* The percent's line is held from the start: the spinner stays put when it arrives. */}
+            <View style={s.percentLine} testID="pdf-percent-line">
+              {preview.progress !== null ? (
+                <Text accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: preview.progress }} style={s.error}>
+                  {t("chat.image_gen_percent", { percent: preview.progress })}
+                </Text>
+              ) : null}
+            </View>
           </>
         ) : preview.status !== "ready" || !WebView ? (
           <>
@@ -108,5 +111,6 @@ function makeViewerStyles(t: Theme) {
     webview: { flex: 1, width: "100%", backgroundColor: t.bg },
     lost: { flex: 1 },
     error: { ...Type.callout, ...Weight.regular, color: t.textSecondary, paddingHorizontal: Space.lg, textAlign: "center" },
+    percentLine: { minHeight: Type.callout.lineHeight },
   });
 }
