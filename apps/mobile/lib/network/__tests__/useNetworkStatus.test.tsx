@@ -7,7 +7,7 @@ import { retryDelayMs } from "@/lib/network/retryDelay";
 import { useNetworkStatus } from "@/lib/network/useNetworkStatus";
 import { reportConnectionAnswered, reportConnectionFailure } from "@/lib/api/connectionFailures";
 import { resolveConnectivity } from "@/lib/network/probe";
-import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
+import { reportConnectionBack, reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 
 jest.mock("@react-native-community/netinfo", () => ({
   __esModule: true,
@@ -24,6 +24,7 @@ jest.mock("@/lib/network/reconnectRefresh", () => {
   let lostAt = 0;
   return {
     reportReconnected: jest.fn(),
+    reportConnectionBack: jest.fn(),
     reportDisconnected: jest.fn(() => { lostAt = Date.now(); }),
     connectionLostAt: () => lostAt,
   };
@@ -448,6 +449,9 @@ describe("useNetworkStatus reconnect signal", () => {
     await setAppState("active");
     await elapse(60_000);
     expect(reportReconnected).not.toHaveBeenCalled();
+    // The outage is over all the same: a list's failure after the return retries by itself
+    // (review of #3197).
+    expect(reportConnectionBack).toHaveBeenCalledTimes(1);
   });
 
   it("reports an outage the return finds over, with the app on screen", async () => {

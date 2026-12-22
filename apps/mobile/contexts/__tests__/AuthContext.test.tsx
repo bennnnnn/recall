@@ -88,7 +88,7 @@ beforeEach(() => {
   (getToken as jest.Mock).mockResolvedValue("access-a");
   (readCachedUser as jest.Mock).mockResolvedValue(userA);
   (api.me as jest.Mock).mockResolvedValue(userA);
-  (logoutSession as jest.Mock).mockResolvedValue(undefined);
+  (logoutSession as jest.Mock).mockResolvedValue({ done: true, retryAfterMs: null });
   (loginWithDev as jest.Mock).mockResolvedValue({ access_token: "access-b", refresh_token: "refresh-b", user: userB });
 });
 

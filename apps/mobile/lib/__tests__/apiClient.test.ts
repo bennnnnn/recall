@@ -334,11 +334,15 @@ describe("api client", () => {
     await expect(logoutSession("access", "refresh")).resolves.toMatchObject({ done: dealt });
   });
 
+  // A 408 with no wait was sent again after every answer from our API, back to back (review of
+  // #3197): it waits too.
   it.each([
-    ["its Retry-After", { "retry-after": "30" }, 30_000],
-    ["the limit's window, with none", {}, 60_000],
-  ])("logoutSession limited by the server waits %s", async (_name, headers, wait) => {
-    mockFetch.mockResolvedValueOnce(new Response(null, { status: 429, headers }));
+    ["its Retry-After", 429, { "retry-after": "30" }, 30_000],
+    ["the limit's window, with none", 429, {}, 60_000],
+    ["a timeout's Retry-After", 408, { "retry-after": "5" }, 5_000],
+    ["a short wait after a timeout, with none", 408, {}, 10_000],
+  ])("logoutSession not done waits %s", async (_name, status, headers, wait) => {
+    mockFetch.mockResolvedValueOnce(new Response(null, { status, headers }));
     await expect(logoutSession("access", "refresh")).resolves.toEqual({ done: false, retryAfterMs: wait });
   });
 

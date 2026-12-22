@@ -28,7 +28,7 @@ jest.mock("@/lib/storage/cacheFile", () => ({
 jest.mock("@/lib/api", () => ({
   api: { me: jest.fn(), updateMe: jest.fn(), listModels: jest.fn(async () => []) },
   loginWithGoogle: jest.fn(), loginWithApple: jest.fn(), loginWithDev: jest.fn(),
-  logoutSession: jest.fn(), setTokenRefreshHandler: jest.fn(), setUnauthorizedHandler: jest.fn(),
+  setTokenRefreshHandler: jest.fn(), setUnauthorizedHandler: jest.fn(),
   setConsentRequiredHandler: jest.fn(),
 }));
 jest.mock("@/lib/api/client", () => ({

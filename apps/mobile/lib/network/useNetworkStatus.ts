@@ -6,7 +6,9 @@ import { onConnectionAnswered, onConnectionFailure } from "@/lib/api/connectionF
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
 import { isNetworkOffline } from "@/lib/network/status";
-import { connectionLostAt, reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
+import {
+  connectionLostAt, reportConnectionBack, reportDisconnected, reportReconnected,
+} from "@/lib/network/reconnectRefresh";
 import { MAX_RETRY_MS, retryDelayMs } from "@/lib/network/retryDelay";
 import {
   configureNetInfo,
@@ -233,7 +235,7 @@ export function useNetworkStatus(): NetworkStatus {
       reportDisconnected();
     } else if (wasDegraded.current) {
       wasDegraded.current = false;
-      if (!inBackground) reportReconnected();
+      (inBackground ? reportConnectionBack : reportReconnected)();
     }
   }, [degraded, inBackground]);
 

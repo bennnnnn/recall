@@ -313,6 +313,8 @@ const NO_ACCOUNT_DATA = [
   // The phone's permission ask on screen: the same for every account.
   "features/notifications/model/pushNotifications.ts#nativeRequest",
   "features/notifications/model/pushNotifications.ts#pushTokenFailureReported",
+  // Whether the connection check is failing now: the phone's connection, the same for every account.
+  "lib/network/reconnectRefresh.ts#down",
   "lib/network/reconnectRefresh.ts#lostAt",
   // The phone's Reduce Motion setting and who reads it: the same for every account.
   "lib/theme/reduceMotion.ts#readers",

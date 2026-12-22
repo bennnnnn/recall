@@ -24,7 +24,7 @@ jest.mock("@/lib/onboarding", () => ({
 jest.mock("@/lib/api", () => ({
   api: { me: jest.fn(), updateMe: jest.fn() },
   loginWithGoogle: jest.fn(), loginWithApple: jest.fn(), loginWithDev: jest.fn(),
-  logoutSession: jest.fn(async () => undefined), setTokenRefreshHandler: jest.fn(),
+  setTokenRefreshHandler: jest.fn(),
   setUnauthorizedHandler: jest.fn(), setConsentRequiredHandler: jest.fn(),
 }));
 jest.mock("@/lib/api/client", () => ({

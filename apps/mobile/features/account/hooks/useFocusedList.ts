@@ -5,28 +5,10 @@ import { useFocusEffect } from "expo-router";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
 import { isServerUnreachable } from "@/lib/api/deadline";
+import { connectionDown } from "@/lib/network/reconnectRefresh";
 import { retryDelayMs } from "@/lib/network/retryDelay";
 import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 
-/**
- * A list a Settings page reads again each time it gains focus (archived chats,
- * signed-in devices), and once more when the API answers after an outage, while it
- * has focus, unless a read landed since the connection was lost (lib/network/useReconnectRefresh.ts).
- * A failed read sets `loadError` (and `loadFailure`, the error itself, for a page that words a
- * refusal) and keeps the rows it had: it must never look like an empty list. `read` must keep its identity. `readAt` says when a list `read` takes from a cache last
- * came from the server; without it, each read is one. A read lands unless rows newer than it
- * already did, or a change the page made since it started (`setItems`, after the server agreed):
- * a slow earlier read used to put a signed-out device back in the list. A newer read only on its
- * way outdates nothing: it may fail (review of #3197). A read it outdated is
- * made again, from after the change, in the background: no loading state, and no failure shown
- * for it (the change the page shows already worked). `addItems` adds rows (a next page) and
- * outdates nothing. A failure `ends` says the list is gone (the feature turned off on the server)
- * takes its rows with it: they no longer work, and a later failure of another kind must not show
- * them again (review of #3197). A failed read over rows, the connection up (a 500, a 429: no
- * reconnect will come), is read again by itself while the page has focus, each wait longer, from
- * 6 s to a minute: the page's failure line has no button (review of #3197). Not in the
- * background, where the page keeps its focus: a read owed there is made on the return.
- */
 /**
  * A failed read over rows, read again by itself while the page has focus (`failed`), each wait
  * longer, from 6 s to a minute; a landed read starts the waits over (`landed`). In the background
@@ -78,6 +60,25 @@ function useReadAgain(readAgain: { current: () => void }) {
   return useMemo(() => ({ stop, failed, landed, watch }), [stop, failed, landed, watch]);
 }
 
+/**
+ * A list a Settings page reads again each time it gains focus (archived chats,
+ * signed-in devices), and once more when the API answers after an outage, while it
+ * has focus, unless a read landed since the connection was lost (lib/network/useReconnectRefresh.ts).
+ * A failed read sets `loadError` (and `loadFailure`, the error itself, for a page that words a
+ * refusal) and keeps the rows it had: it must never look like an empty list. `read` must keep its identity. `readAt` says when a list `read` takes from a cache last
+ * came from the server; without it, each read is one. A read lands unless rows newer than it
+ * already did, or a change the page made since it started (`setItems`, after the server agreed):
+ * a slow earlier read used to put a signed-out device back in the list. A newer read only on its
+ * way outdates nothing: it may fail (review of #3197). A read it outdated is
+ * made again, from after the change, in the background: no loading state, and no failure shown
+ * for it (the change the page shows already worked). `addItems` adds rows (a next page) and
+ * outdates nothing. A failure `ends` says the list is gone (the feature turned off on the server)
+ * takes its rows with it: they no longer work, and a later failure of another kind must not show
+ * them again (review of #3197). A failed read over rows is read again by itself while the page has
+ * focus, each wait longer, from 6 s to a minute: the page's failure line has no button (review of
+ * #3197). Not during an outage the connection check found: the read its end makes reads it. Not in the
+ * background, where the page keeps its focus: a read owed there is made on the return.
+ */
 export function useFocusedList<T>(
   token: string | null,
   read: (token: string) => Promise<T[]>,
@@ -127,9 +128,10 @@ export function useFocusedList<T>(
       if (gone) {
         outdatedUpTo.current = own;
         setItems([]);
-      } else if (own === latest.current && shown.current && !isServerUnreachable(error)) {
-        // No answer at all (offline, Raylem down) waits for the read the connection's return
-        // makes (`useReconnectRefresh`): a retry before then only fails again (review of #3197).
+      } else if (own === latest.current && shown.current && !(isServerUnreachable(error) && connectionDown())) {
+        // No answer during an outage the connection check found waits for the read its return
+        // makes (`useReconnectRefresh`): a retry before then only fails again. A timeout with the
+        // API up is no outage: no such read comes, so it is read again here (review of #3197).
         again.failed();
       }
     } finally {

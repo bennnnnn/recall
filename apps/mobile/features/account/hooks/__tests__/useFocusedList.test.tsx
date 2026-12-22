@@ -415,14 +415,31 @@ it("stops reading again once an older read lands after the newer one failed", as
 
 // Offline over rows: each retry only failed again, every minute, until the connection came back,
 // when the reconnect read reads anyway (review of #3197).
-it("leaves a read that got no answer to the connection's return", async () => {
+it("leaves a read that got no answer during an outage to the connection's return", async () => {
   const { hold, settles } = settledRead<string>();
   const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
   await act(async () => { settles[0]!.resolve(["row"]); });
+  reportDisconnected();
   await act(async () => { void result.current.load(); });
   await act(async () => { settles[1]!.reject(serverUnreachableError()); });
   expect(result.current.loadError).toBe(true);
   await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
   expect(hold).toHaveBeenCalledTimes(2);
   await unmount();
+  reportReconnected();
+});
+
+// A read that timed out with the API up: no outage was found, so no reconnect read will come,
+// and the page reads it again itself (review of #3197).
+it("reads again after a timeout with no outage found", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0.5);
+  const { hold, settles } = settledRead<string>();
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { settles[0]!.resolve(["row"]); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[1]!.reject(serverUnreachableError()); });
+  await act(async () => { await jest.advanceTimersByTimeAsync(6_000); });
+  expect(hold).toHaveBeenCalledTimes(3);
+  await unmount();
+  jest.restoreAllMocks();
 });

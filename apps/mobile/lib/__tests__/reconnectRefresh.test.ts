@@ -1,8 +1,10 @@
 import {
+  connectionDown,
   connectionLostAt,
   onReconnect,
   readSinceLost,
   reconnectRefreshDelayMs,
+  reportConnectionBack,
   reportDisconnected,
   reportReconnected,
 } from "@/lib/network/reconnectRefresh";
@@ -101,6 +103,16 @@ describe("onReconnect", () => {
     expect(connectionLostAt()).toBe(5_000);
     reportDisconnected();
     expect(connectionLostAt()).toBe(9_000);
+  });
+
+  it("says an outage is on from the failed check until one passes, in the background too", () => {
+    reportDisconnected();
+    expect(connectionDown()).toBe(true);
+    reportReconnected();
+    expect(connectionDown()).toBe(false);
+    reportDisconnected();
+    reportConnectionBack();
+    expect(connectionDown()).toBe(false);
   });
 
   it("counts a read that landed after the connection was lost, only", () => {

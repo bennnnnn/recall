@@ -22,15 +22,30 @@ const reconnected = createListenerSet();
 const disconnected = createListenerSet();
 /** When the connection check last failed (0: not in this run). */
 let lostAt = 0;
+/** The connection check failed and has not passed since. */
+let down = false;
 
 /** The connection check passed after failing, with the app in the foreground. */
 export function reportReconnected(): void {
+  down = false;
   reconnected.emit();
+}
+
+/** The connection check passed after failing, in the background too: no outage is on now. */
+export function reportConnectionBack(): void {
+  down = false;
+}
+
+/** An outage is on: the connection check failed and has not passed since. A read that got no
+ * answer now is read again when it passes (`onReconnect`); with none on, nothing will. */
+export function connectionDown(): boolean {
+  return down;
 }
 
 /** The connection check failed: a read waiting for the API is called off. */
 export function reportDisconnected(): void {
   lostAt = Date.now();
+  down = true;
   disconnected.emit();
 }
 
