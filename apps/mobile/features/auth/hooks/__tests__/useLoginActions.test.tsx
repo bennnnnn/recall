@@ -208,6 +208,16 @@ it("sends an Apple account to an iPhone or iPad on a phone with no Apple button"
   expect(mockFeedback.error).toHaveBeenCalledWith("login.error_account_exists_apple_elsewhere");
 });
 
+// An iPhone build with no Apple button (Expo Go, `ios:sim`) is no reason to send the user to an
+// iPhone (review of #3197).
+it("never sends an Apple account to an iPhone while on one", async () => {
+  jest.mocked(shouldShowAppleSignInButton).mockReturnValue(false);
+  mockGoogle.mockRejectedValueOnce(new AccountExistsError("apple"));
+  const { result } = await renderHook(useLoginActions);
+  await act(async () => result.current.handleGoogle());
+  expect(mockFeedback.error).toHaveBeenCalledWith("login.error_account_exists_apple");
+});
+
 it.each([
   ["handleGoogle", mockGoogle, "common.rate_limited"],
   ["handleApple", mockApple, "login.error_apple_email_missing"],

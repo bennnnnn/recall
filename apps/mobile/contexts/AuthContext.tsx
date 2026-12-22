@@ -259,12 +259,12 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
       // Ignore an impossible identity mismatch rather than merge accounts.
       if (userRef.current && refreshedUser && userRef.current.id !== refreshedUser.id) return;
       setCurrentToken(accessToken);
-      // Read before a save still waiting, or before a change made while it was out: it would undo it.
+      // Begun or answered while a save waited, or before a change since (-1: begun during a save).
       if (refreshedUser && savesWaitingRef.current === 0 && (began ?? updateUserGenRef.current) === updateUserGenRef.current) {
         markRead();
         setCurrentUser((previous) => previous ? { ...previous, ...refreshedUser } : refreshedUser);
       }
-    }, () => updateUserGenRef.current);
+    }, () => (savesWaitingRef.current > 0 ? -1 : updateUserGenRef.current));
     return () => setTokenRefreshHandler(null);
   }, [setCurrentToken, setCurrentUser, markRead, savesWaitingRef]);
 

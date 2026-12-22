@@ -516,6 +516,22 @@ it("keeps a change made while a token refresh was out over the refresh's older p
   expect(current.user?.name).toBe("Alice");
 });
 
+// A refresh begun while a save was out may have read the profile before the save committed:
+// merged after the save answered, it reverted the edit (review of #3197).
+it("keeps a saved edit over a token refresh begun while its save was out", async () => {
+  const update = deferred<User>();
+  (api.updateMe as jest.Mock).mockReturnValueOnce(update.promise);
+  await mount();
+  const [refresh, began] = (setTokenRefreshHandler as jest.Mock).mock.calls.at(-1);
+  let pending!: Promise<void>;
+  await act(async () => { pending = current.updateUser({ name: "Edited" }); });
+  const snapshot = began();
+  await act(async () => { update.resolve({ ...userA, name: "Edited" }); await pending; });
+  await act(async () => { refresh("refreshed", { ...userA, name: "Alice" }, snapshot); });
+  expect(current.token).toBe("refreshed");
+  expect(current.user?.name).toBe("Edited");
+});
+
 describe("launch restore", () => {
   it("reports the restore from the cache before /auth/me answers", async () => {
     const me = deferred<User>();

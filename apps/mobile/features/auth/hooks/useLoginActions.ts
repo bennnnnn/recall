@@ -59,8 +59,11 @@ function sayFailure(
   else show(message);
 }
 
+/** An iPhone or iPad is where Apple's sign-in is, a build with no button included (Expo Go, `ios:sim`). */
 function appleAccountKey(): string {
-  return shouldShowAppleSignInButton() ? "login.error_account_exists_apple" : "login.error_account_exists_apple_elsewhere";
+  return Platform.OS === "ios" || shouldShowAppleSignInButton()
+    ? "login.error_account_exists_apple"
+    : "login.error_account_exists_apple_elsewhere";
 }
 
 export function useLoginActions() {
