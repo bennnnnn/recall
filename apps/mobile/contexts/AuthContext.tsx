@@ -158,7 +158,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     setCurrentToken(null);
     setCurrentUser(null);
     setProfileValidated(false);
-    if (reason === "signed_out") setOnboardedState(false); // only it shows the introduction again
+    if (reason === "signed_out") setOnboardedState(false); // only it shows the intro again: SessionEnd
     setLoading(false);
     setStartupFailed(false);
     ignoreUnauthorizedRef.current = false;

@@ -1,5 +1,5 @@
 import { act, render } from "@testing-library/react-native";
-import { AppState } from "react-native";
+import { AccessibilityInfo, AppState, Platform } from "react-native";
 
 import { AuthLoadingShell } from "@/components/AuthLoadingShell";
 import type { ConnectivityStatus } from "@/lib/network/probe";
@@ -24,8 +24,10 @@ jest.mock("@/lib/sentry", () => ({
   reportFailure: (...args: unknown[]) => mockReportFailure(...args),
 }));
 const mockAppState: ((state: string) => void)[] = [];
+// As the real one says it: an "active" after "background" (or a launch there) is a return.
 jest.mock("@/lib/foregroundRefresh", () => ({
-  onAppStateChange: (listener: (state: string) => void) => {
+  onAppStateChange: (heard: (state: string, returned: boolean) => void) => {
+    const listener = (state: string) => heard(state, state === "active");
     mockAppState.push(listener);
     return () => { mockAppState.splice(mockAppState.indexOf(listener), 1); };
   },
@@ -216,6 +218,22 @@ it("names no reason while the connection is still being checked", async () => {
   expect(ui.queryByText("login.error_generic")).toBeNull();
   expect(ui.queryByRole("alert")).toBeNull();
   expect(ui.getByText("common.retry")).toBeTruthy();
+});
+
+// The reason appears seconds after the spinner, beside Retry: VoiceOver said nothing of it, as
+// only Android reads a live region (review of #3197).
+it("announces the reason when it replaces the spinner", async () => {
+  const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+  const os = Platform.OS;
+  Platform.OS = "ios";
+  try {
+    mockResolve.mockResolvedValue("no_internet");
+    await render(<AuthLoadingShell failed onRetry={jest.fn()} onSignOut={async () => {}} />);
+    await act(async () => {});
+    expect(announce).toHaveBeenCalledWith("common.offline_try_again");
+  } finally {
+    Platform.OS = os;
+  }
 });
 
 it("says Raylem is not responding when the internet is up but Raylem is not", async () => {

@@ -27,7 +27,8 @@ import { SelectMenu, type SelectOption } from "@/ui/overlay/SelectMenu";
 
 const layout = StyleSheet.create({
   section: { marginTop: Space.lg },
-  note: { marginTop: Space.md, paddingHorizontal: Space.xs },
+  // A list's header: the gap under it keeps the line off the first row (review of #3197).
+  note: { marginTop: Space.md, marginBottom: Space.sm, paddingHorizontal: Space.xs },
   content: { paddingHorizontal: Space.md, paddingTop: Space.xs },
 });
 

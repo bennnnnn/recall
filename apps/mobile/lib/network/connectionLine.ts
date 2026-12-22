@@ -4,11 +4,15 @@ import type { ConnectivityStatus } from "@/lib/network/probe";
 import { reportFailure } from "@/lib/sentry";
 
 /**
- * Why the connection is down, for the login screen's quiet line and the chat's offline card
- * (`ChatOfflineFoot`), and nothing online: a lost connection is never a popup (owner, 2026-12-07).
+ * Why the connection is down, for the login screen's quiet line, the chat's offline card
+ * (`ChatOfflineFoot`) and a failed launch (`AuthLoadingShell`, with its longer `offline` line), and
+ * nothing online: a lost connection is never a popup (owner, 2026-12-07).
  */
-export function connectionLineKey(status: ConnectivityStatus): string | undefined {
-  if (status === "no_internet") return "common.no_internet";
+export function connectionLineKey(
+  status: ConnectivityStatus,
+  offline = "common.no_internet",
+): string | undefined {
+  if (status === "no_internet") return offline;
   if (status === "api_unreachable") return "common.api_unreachable";
   return undefined;
 }

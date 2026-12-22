@@ -2,13 +2,17 @@ import { readRetryAfter } from "@/lib/api/errorBody";
 import { apiUrl, fetchWithTimeout, responseHeader } from "@/lib/api/client";
 import { reportFailure } from "@/lib/sentry";
 
-/** A logout answered with these was not done: the server timed out or limited the request. */
-const LOGOUT_RETRY_STATUSES = new Set([408, 429]);
-/** A limited logout with no Retry-After waits as long as the server's limit window. */
-const LOGOUT_LIMITED_WAIT_MS = 60_000;
-/** A timed-out logout with no Retry-After waits a little: sent again after every answer, it
- * would meet the same slow server back to back (review of #3197). */
-const LOGOUT_TIMEOUT_WAIT_MS = 10_000;
+/**
+ * A logout answered with one of these was not done (the server timed out or limited the request),
+ * and with no Retry-After waits this long before it is sent again. One table for both, so a status
+ * never counts as not done without a wait (review of #3197): a 429 waits the server's limit
+ * window; a 408 a little, as sent again after every answer it would meet the same slow server
+ * back to back.
+ */
+const LOGOUT_RETRY_WAIT_MS = new Map([
+  [408, 10_000],
+  [429, 60_000],
+]);
 
 /** A logout's answer: `done`, or not, and then how long to wait before it is sent again (null:
  * at the next chance). */
@@ -35,9 +39,9 @@ export async function logoutSession(
         ...(pushToken ? { expo_push_token: pushToken } : {}),
       }),
     });
-    const done = response.status < 500 && !LOGOUT_RETRY_STATUSES.has(response.status);
-    const fallback = response.status === 429 ? LOGOUT_LIMITED_WAIT_MS : response.status === 408 ? LOGOUT_TIMEOUT_WAIT_MS : null;
-    const limited = fallback === null
+    const fallback = LOGOUT_RETRY_WAIT_MS.get(response.status);
+    const done = response.status < 500 && fallback === undefined;
+    const limited = fallback === undefined
       ? null
       : readRetryAfter(responseHeader(response, "retry-after")) ?? fallback;
     return { done, retryAfterMs: limited };

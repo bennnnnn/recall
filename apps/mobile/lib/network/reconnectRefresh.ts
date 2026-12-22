@@ -37,7 +37,9 @@ export function reportConnectionBack(): void {
 }
 
 /** An outage is on: the connection check failed and has not passed since. A read that got no
- * answer now is read again when it passes (`onReconnect`); with none on, nothing will. */
+ * answer now is read again when it passes on screen (`onReconnect`); with none on, nothing will.
+ * An outage that ends while the app is in the background ends here too, but reads nothing again
+ * (`reportConnectionBack`, no `onReconnect`): the return to the app reads what it owes. */
 export function connectionDown(): boolean {
   return down;
 }

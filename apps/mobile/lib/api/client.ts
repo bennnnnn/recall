@@ -308,7 +308,7 @@ async function fetchApi(path: string, init: RequestInit, generation: number): Pr
     noteServerDate(init, response);
     status = response.status;
     unreachable = UNAVAILABLE_STATUSES.has(response.status);
-    answered = response.ok || response.status === 304;
+    answered = isAnswered(response.status);
     return response;
   } catch (error) {
     unreachable = !init.signal?.aborted && !isAbortError(error);
@@ -555,6 +555,11 @@ function callerLeft(signal: AbortSignal | null): boolean {
 /** The session whose refused refresh one read is asking the server about. */
 let askingWhy: number | null = null;
 
+/** The server answered the request: a 2xx, or a 304 for what the phone already holds. */
+function isAnswered(status: number): boolean {
+  return (status >= 200 && status < 300) || status === 304;
+}
+
 /** The read that can always say why: it needs the session, and the server refuses it with why. */
 const ACCOUNT_PATH = "/auth/me";
 /** 401s whose reason was cut off before it was read: they ended no session. */
@@ -562,7 +567,9 @@ const unreadRefusals = new WeakSet<Response>();
 
 /**
  * The read asking why the refresh was refused has ended, while the reads it held had already
- * failed (review of #3197). Its own 401 ended the session with the server's reason. A read whose
+ * failed (review of #3197). Its own 401 ended the session with the server's reason, or, when a
+ * newer token had replaced its own, handed the question to that token's retry, which asks in its
+ * place; one whose reason was cut off asks the account read (`requestRaw`'s `finally`). A read whose
  * caller let it go (a screen left), or one that was answered and so cannot tell (a public page,
  * a 404, a flood limit's 429), hands the question to the account read; the account read answered
  * says the session holds, as `askWhyRefused`'s does. No answer at its deadline, a 5xx, or the
@@ -571,7 +578,7 @@ const unreadRefusals = new WeakSet<Response>();
 function settleAsk(
   token: string, generation: number, path: string, status: number | null, callerLeft: boolean,
 ): void {
-  if (status === 401 || (path === ACCOUNT_PATH && status !== null && (status < 300 || status === 304))) return;
+  if (status === 401 || (path === ACCOUNT_PATH && status !== null && isAnswered(status))) return;
   const answered = status !== null && status < 500;
   if ((callerLeft && status === null) || (answered && path !== ACCOUNT_PATH)) askWhyRefused(token, generation);
   else notifyUnauthorized(generation);
@@ -599,11 +606,13 @@ function isRead(init?: RequestInit): boolean {
 }
 
 /**
- * A refresh was refused and no read is asking why: the account read asks, holding the reads after
- * it. It refreshes nothing (that was refused), so a held clock cannot make it a read no one settles
- * (review of #3197). Its 401 ends the session with the server's reason (e.g. `account_deleted`), a
- * success says the session holds, and any other end (a 5xx, a 429, an error, its deadline) cannot
- * tell: the session ends with no reason, as the refusal that asked already did.
+ * No read can say why the session was refused, and none is asking: a refresh was refused, or a
+ * 401's reason was cut off before it was read (a screen left; even after a refresh that worked).
+ * The account read asks, holding the reads after it. It refreshes nothing, so a held clock cannot
+ * make it a read no one settles (review of #3197). Its 401 ends the session with the server's
+ * reason (e.g. `account_deleted`), or with none when that reason too is cut off; a success says
+ * the session holds; and any other end (a 5xx, a 429, an error, its deadline) cannot tell: the
+ * session ends with no reason.
  */
 function askWhyRefused(token: string, generation: number): void {
   askingWhy = generation;
@@ -615,7 +624,7 @@ function askWhyRefused(token: string, generation: number): void {
   // read's deadline went unread, and no one is left to ask: it ends the session here, with no
   // reason (review of #3197).
   void requestRaw(ACCOUNT_PATH, token, undefined, false).then(
-    (response) => settle(!response.ok && (response.status !== 401 || unreadRefusals.has(response))),
+    (response) => settle(!isAnswered(response.status) && (response.status !== 401 || unreadRefusals.has(response))),
     (error: unknown) => {
       reportFailure("refusal_ask_failed", error);
       settle(true);

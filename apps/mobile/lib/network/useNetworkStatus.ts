@@ -9,6 +9,7 @@ import { isNetworkOffline } from "@/lib/network/status";
 import {
   connectionLostAt, reportConnectionBack, reportDisconnected, reportReconnected,
 } from "@/lib/network/reconnectRefresh";
+import { outageChecks } from "@/lib/network/outageChecks";
 import { MAX_RETRY_MS, retryDelayMs } from "@/lib/network/retryDelay";
 import {
   configureNetInfo,
@@ -195,27 +196,18 @@ export function useNetworkStatus(): NetworkStatus {
     };
   }, [runProbe, statusRef]);
 
-  // While degraded, keep probing so a reconnect is seen even when NetInfo
-  // never emits an "online" event, backing off between probes.
+  // While degraded, keep probing so a reconnect is seen even when NetInfo never emits an "online"
+  // event: the outage loop a failed launch uses too (`outageChecks`), its waits started over by a
+  // new link or a return (`retryEpoch`, which probe at once themselves).
   const degraded = status !== "online";
   useEffect(() => {
     if (!degraded || inBackground) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const waitThenProbe = (attempt: number) => {
-      timer = setTimeout(() => {
-        void probe().then((next) => {
-          if (cancelled) return;
-          setStatus(next);
-          if (next !== "online") waitThenProbe(attempt + 1);
-        });
-      }, retryDelayMs(attempt));
-    };
-    waitThenProbe(0);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
+    const checks = outageChecks(() => probe(), (next) => {
+      setStatus(next);
+      return next !== "online";
+    });
+    checks.later();
+    return checks.stop;
   }, [degraded, inBackground, retryEpoch, probe]);
 
   useFailureChecks(degraded, inBackground, runProbe);

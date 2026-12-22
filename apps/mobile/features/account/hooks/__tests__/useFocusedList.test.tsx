@@ -294,6 +294,29 @@ it("reads again by itself, each wait longer, after a failed read over rows, unti
   jest.restoreAllMocks();
 });
 
+// A change outdated a read on its way, and the page's own read again then kept failing: each
+// retry was a background read, so the failure line never showed while it retried every minute
+// (review of #3197). Its first failure stays quiet; its retry failing too shows.
+it("shows a failure once the read a change made fails again on its retry", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0.5);
+  const { hold, settles } = settledRead<string>();
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { settles[0]!.resolve(["a", "b"]); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { result.current.setItems(["a"]); });
+  expect(hold).toHaveBeenCalledTimes(3);
+  await act(async () => { settles[1]!.resolve(["a", "b"]); });
+  await act(async () => { settles[2]!.reject(new Error("500")); });
+  expect(result.current.loadError).toBe(false);
+  await act(async () => { await jest.advanceTimersByTimeAsync(6_000); });
+  expect(hold).toHaveBeenCalledTimes(4);
+  await act(async () => { settles[3]!.reject(new Error("500")); });
+  expect(result.current.loadError).toBe(true);
+  expect(result.current.items).toEqual(["a"]);
+  await unmount();
+  jest.restoreAllMocks();
+});
+
 it("stops reading again once the page is left", async () => {
   const { hold, settles } = settledRead<string>();
   const { result, unmount } = await renderHook(() => useFocusedList("token", hold));

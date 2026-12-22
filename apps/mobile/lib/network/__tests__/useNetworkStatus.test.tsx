@@ -433,7 +433,7 @@ describe("useNetworkStatus reconnect signal", () => {
     expect(reportReconnected).toHaveBeenCalledTimes(1);
   });
 
-  it("reports nothing for an outage that ends while the app is in the background", async () => {
+  it("reads nothing again for an outage that ends in the background, but marks it over", async () => {
     probe.mockResolvedValue("no_internet");
     await render(<Probe />);
     await act(async () => { await flush(); });

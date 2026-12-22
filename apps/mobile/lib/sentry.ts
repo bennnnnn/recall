@@ -477,8 +477,9 @@ export type FailureArea =
   /** A refusal's body could not be read for its code (an account deleted, a consent asked); it
    * is taken as an ordinary refusal. */
   | "refusal_body_unreadable"
-  /** The account read asking why a refresh was refused failed unexpectedly (no answer is not
-   * reported); the session ends with no reason. */
+  /** The account read asking why the session was refused (a refresh refused, or a 401 whose
+   * reason was cut off) failed unexpectedly (no answer is not reported); the session ends with no
+   * reason. */
   | "refusal_ask_failed"
   /** The native splash refused `hide` at launch; the reveal plays anyway. */
   | "launch_splash_hide"

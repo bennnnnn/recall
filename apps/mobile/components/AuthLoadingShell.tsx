@@ -9,8 +9,10 @@ import { useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import type { ConnectivityStatus } from "@/lib/network/probe";
-import { retryDelayMs } from "@/lib/network/retryDelay";
+import { connectionLineKey } from "@/lib/network/connectionLine";
+import { outageChecks } from "@/lib/network/outageChecks";
 import { reportFailure } from "@/lib/sentry";
+import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 
 type Props = {
   failed: boolean;
@@ -21,107 +23,64 @@ type Props = {
 
 /**
  * While the startup failure shows: the connection, checked at once and again while it is down,
- * waiting longer each time (`retryDelayMs`, as the app's own connection check does: a fixed loop
- * sent phones to /health in step), and not at all in the background, checked at once on return
- * (review of #3197). Once Raylem answers again the launch is retried by itself. Null until the
- * first check; "online" means the failure was not the connection, and nothing is retried by itself.
+ * by the app's own outage loop (`outageChecks`: each wait longer, none in the background, at once
+ * on a return or a new link; review of #3197). Once Raylem answers again the launch is retried by
+ * itself. Null until the first check; "online" there means the failure was not the connection
+ * (online on the first check, on a link that did not change while it looked), and nothing is
+ * retried by itself.
  */
 function useStartupConnection(failed: boolean, onRetry: () => void): ConnectivityStatus | null {
   const [status, setStatus] = useState<ConnectivityStatus | null>(null);
   useEffect(() => {
     if (!failed) return;
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let first = true;
-    let attempt = 0;
-    // Launched in the background (a push): no check runs until the app is opened.
-    let away = AppState.currentState === "background";
-    let waiting = false;
-    // A check on its way, and a new link while it was (`relinked`): its answer may be the old link's.
-    let looking = false;
-    let relinked = false;
-    const look = async () => {
-      waiting = false;
-      looking = true;
-      relinked = false;
+    // Launched in the background (a push): no check runs until the app is opened, and a check then
+    // finding Raylem answering is no proof the failure was not the connection (it may have come
+    // back since): the launch is tried again (review of #3197).
+    const away = AppState.currentState === "background";
+    let first = !away;
+    const checks = outageChecks(
       // The app's layout loads the probe anyway; imported here on a failed launch only, so the
       // shell itself holds no native module for the screens that draw it.
-      const found = await import("@/lib/network/probe")
+      () => import("@/lib/network/probe")
         .then(({ resolveConnectivity }) => resolveConnectivity())
         .catch((error: unknown): ConnectivityStatus => {
           reportFailure("startup_connection", error);
           return "online";
-        });
-      looking = false;
-      if (stopped) return;
-      // Online on a link that changed while it looked: the failure may have been the old link's,
-      // so sign in again, as for any later check (review of #3197).
-      if (found === "online" && (!first || relinked)) {
-        onRetry();
-        return;
-      }
-      first = false;
-      setStatus(found);
-      if (found === "online") return;
-      waiting = true;
-      if (away) return;
-      // The link changed while it looked (a working Wi-Fi joined during a slow check): look again
-      // at once, the backoff started over (review of #3197).
-      if (relinked) {
-        attempt = 0;
-        void look();
-      } else timer = setTimeout(() => void look(), retryDelayMs(attempt++));
-    };
-    // The link back (Wi-Fi, mobile data): a check waiting out its backoff looks at once, and the
-    // backoff starts over, by the chat socket's rule for a new link (`onLinkChange`; review of #3197).
+        }),
+      // Online on a later check, or on a link that changed while it looked (the failure may have
+      // been the old link's): sign in again (review of #3197).
+      (found, relinked) => {
+        if (found === "online" && (!first || relinked)) {
+          onRetry();
+          return false;
+        }
+        first = false;
+        setStatus(found);
+        return found !== "online";
+      },
+      { paused: away },
+    );
+    // The link back (Wi-Fi, mobile data) looks at once, by the chat socket's rule for a new link
+    // (`onLinkChange`; review of #3197); marked in the background too, where it checks nothing.
+    let stopped = false;
     let stopLink: (() => void) | null = null;
     void import("@/lib/network/probe").then(({ onLinkChange }) => {
-      if (stopped) return;
-      stopLink = onLinkChange(() => {
-        // Marked in the background too: a check landing "online" there after the link changed
-        // signs in again (review of #3197). The check itself schedules nothing while away.
-        if (looking) relinked = true;
-        if (away || !waiting) return;
-        if (timer) clearTimeout(timer);
-        timer = null;
-        attempt = 0;
-        void look();
-      });
+      if (!stopped) stopLink = onLinkChange(() => checks.now());
     }).catch((error: unknown) => reportFailure("startup_connection", error));
-    const stopAppState = onAppStateChange((state) => {
-      if (state === "background") {
-        away = true;
-        if (timer) clearTimeout(timer);
-        timer = null;
-      } else if (state === "active" && away) {
-        away = false;
-        // A return starts the backoff over, as the app's own connection check does (review of #3197).
-        attempt = 0;
-        if (waiting) void look();
-      }
+    const stopAppState = onAppStateChange((state, returned) => {
+      if (state === "background") checks.pause();
+      else if (returned) checks.resume();
     });
-    // Put off to the return, a check finding Raylem answering is no proof the failure was not the
-    // connection (it may have come back since): the launch is tried again (review of #3197).
-    if (away) {
-      waiting = true;
-      first = false;
-    } else void look();
+    if (!away) checks.now();
     return () => {
       stopped = true;
+      checks.stop();
       stopAppState();
       stopLink?.();
-      if (timer) clearTimeout(timer);
       setStatus(null);
     };
   }, [failed, onRetry]);
   return status;
-}
-
-/** The startup failure's line: the connection when it is down, else the sign-in's own. */
-function startupFailureKey(status: ConnectivityStatus): string {
-  if (status === "no_internet") return "common.offline_try_again";
-  if (status === "api_unreachable") return "common.api_unreachable";
-  return "login.error_generic";
 }
 
 /**
@@ -134,6 +93,13 @@ export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
   const connection = useStartupConnection(failed, onRetry);
+  // The sign-in's own line unless the connection is down; the longer offline line, as Retry is
+  // beside it.
+  const reason = connection === null
+    ? null
+    : t(connectionLineKey(connection, "common.offline_try_again") ?? "login.error_generic");
+  // Said when it appears: iOS announces it, Android reads the live region (review of #3197).
+  useLiveAnnouncement(failed ? reason : null);
   const styles = useMemo(() => StyleSheet.create({
     shell: {
       flex: 1,
@@ -144,6 +110,9 @@ export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
       backgroundColor: theme.bg,
     },
     message: { ...Type.body, color: theme.text, textAlign: "center" },
+    // Two lines of the reason held from the start, so Retry and Sign out stay put when it
+    // replaces the spinner (review of #3197).
+    reason: { minHeight: 2 * Type.body.lineHeight, justifyContent: "center", alignItems: "center" },
   }), [theme]);
   const signOut = async () => {
     const confirmed = await confirmDialog({
@@ -163,9 +132,11 @@ export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
       {failed ? <>
         {/* No reason until the check says one (offline, it takes seconds): the sign-in's line
             first was the wrong one, read out twice (review of #3197). */}
-        {connection === null
-          ? <ActivityIndicator color={theme.primary} />
-          : <Text accessibilityRole="alert" style={styles.message}>{t(startupFailureKey(connection))}</Text>}
+        <View style={styles.reason}>
+          {reason === null
+            ? <ActivityIndicator color={theme.primary} />
+            : <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.message}>{reason}</Text>}
+        </View>
         <Button title={t("common.retry")} onPress={onRetry} />
         <Button title={t("settings.sign_out")} variant="ghost" onPress={() => void signOut()} />
       </> : <ActivityIndicator size="large" color={theme.primary} />}

@@ -2,6 +2,7 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { AccessibilityInfo, Alert } from "react-native";
 
 import SecuritySettingsScreen from "@/features/account/screens/SecuritySettingsScreen";
+import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 
 const mockListSessions = jest.fn();
 const mockRevokeSession = jest.fn();
@@ -141,9 +142,6 @@ it("says the list may be out of date when a later read fails, keeping the device
   const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
   jest.useFakeTimers();
   try {
-    const { reportDisconnected, reportReconnected } = jest.requireActual<typeof import("@/lib/network/reconnectRefresh")>(
-      "@/lib/network/reconnectRefresh",
-    );
     mockListSessions
       .mockResolvedValueOnce({ sessions: [{ id: "tablet", device_label: "Tablet", platform: "android", created_at: null, last_seen_at: null, current: false }] })
       .mockRejectedValue(new Error("offline"));

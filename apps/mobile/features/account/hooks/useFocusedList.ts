@@ -70,7 +70,12 @@ function useReadAgain(readAgain: { current: () => void }) {
   }, [readAgain, stop]);
   /** An outage's read is still owed: a read that landed before it failed does not pay it. */
   const owes = useCallback(() => away.current.owed, []);
-  return useMemo(() => ({ stop, failed, outage, landed, watch, owes }), [stop, failed, outage, landed, watch, owes]);
+  /** A read again already failed since the last one landed. */
+  const failing = useCallback(() => retry.current.tries > 0, []);
+  return useMemo(
+    () => ({ stop, failed, outage, landed, watch, owes, failing }),
+    [stop, failed, outage, landed, watch, owes, failing],
+  );
 }
 
 /**
@@ -78,13 +83,15 @@ function useReadAgain(readAgain: { current: () => void }) {
  * signed-in devices), and once more when the API answers after an outage, while it
  * has focus, unless a read landed since the connection was lost (lib/network/useReconnectRefresh.ts).
  * A failed read sets `loadError` (and `loadFailure`, the error itself, for a page that words a
- * refusal) and keeps the rows it had: it must never look like an empty list. `read` must keep its identity. `readAt` says when a list `read` takes from a cache last
+ * refusal) and keeps the rows it had: it must never look like an empty list. `read` and `ends` must
+ * keep their identity. `readAt` says when a list `read` takes from a cache last
  * came from the server; without it, each read is one. A read lands unless rows newer than it
  * already did, or a change the page made since it started (`setItems`, after the server agreed):
  * a slow earlier read used to put a signed-out device back in the list. A newer read only on its
  * way outdates nothing: it may fail (review of #3197). A read it outdated is
- * made again, from after the change, in the background: no loading state, and no failure shown
- * for it (the change the page shows already worked). `addItems` adds rows (a next page) and
+ * made again, from after the change, in the background: no loading state, and its first failure
+ * not shown (the change the page shows already worked), unless it finds the list gone (`ends`);
+ * its retry failing too shows the failure (review of #3197). `addItems` adds rows (a next page) and
  * outdates nothing. A failure `ends` says the list is gone (the feature turned off on the server)
  * takes its rows with it: they no longer work, and a later failure of another kind must not show
  * them again (review of #3197). A failed read over rows is read again by itself while the page has
@@ -135,9 +142,13 @@ export function useFocusedList<T>(
       landedAt.current = Date.now();
       again.landed();
     } catch (error) {
-      // Only the last read's failure shows: a change outdating it reads again, after it.
+      // Only the last read's failure shows: a change outdating it reads again, after it. A
+      // background read's first failure stays quiet; one failing again (its retries) shows, or a
+      // page whose change made it would retry unseen for as long as the server fails (review of
+      // #3197).
       const gone = own === latest.current && ends?.(error) === true;
-      if (gone || (own === latest.current && !background)) setLoadFailure(error ?? new Error("list read failed"));
+      const shows = own === latest.current && (!background || again.failing());
+      if (gone || shows) setLoadFailure(error ?? new Error("list read failed"));
       if (gone) {
         outdatedUpTo.current = own;
         setItems([]);

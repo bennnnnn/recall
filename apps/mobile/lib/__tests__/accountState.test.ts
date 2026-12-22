@@ -41,8 +41,9 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   // while no one was signed in is no account's and waits for the next sign-in (openedDocument.ts).
   "features/attachments/model/openedDocument.ts#held": "clearOpenedDocument",
   "features/chat/model/chatListCache.ts#resource": "invalidateChatListCache",
-  // Deleted on a sign-out the user chose; kept for a session the server ended, as it names the
-  // account that wrote it and only that account reads it back.
+  // Deleted on a sign-out the user chose and when the account was deleted; kept for any other
+  // session the server ended, as it names the account that wrote it and only that account reads
+  // it back.
   "features/chat/model/composerDraftFile.ts#draftsFile": "clearSavedComposerDrafts",
   // The streaming draft's lines already placed, and settled replies preprocessed whole.
   "features/chat/model/emojiPlacement.ts#placedDraft": "clearPlacedDraft",
@@ -140,6 +141,8 @@ const SCOPED_TO_SESSION = [
 const IN_FLIGHT = [
   // The signals of requests whose deadline ran out, held weakly while their request lives.
   "lib/api/deadline.ts#endedByDeadline",
+  // 401s whose reason was cut off before it was read, held weakly while the response lives.
+  "lib/api/client.ts#unreadRefusals",
   // The file statuses asked for this tick, by the token they go out with; sent at once.
   "features/attachments/model/attachmentStatusBatch.ts#queued",
   "features/attachments/model/attachmentStatusBatch.ts#session",

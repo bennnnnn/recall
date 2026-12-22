@@ -172,9 +172,6 @@ it("haptics only after confirmed archived-chat deletion succeeds", async () => {
 it("says the list may be out of date when a later read fails, keeping the rows shown", async () => {
   jest.useFakeTimers();
   try {
-    const { reportDisconnected, reportReconnected } = jest.requireActual<typeof import("@/lib/network/reconnectRefresh")>(
-      "@/lib/network/reconnectRefresh",
-    );
     mockListChats
       .mockResolvedValueOnce({ archived: [{ id: "a1", title: "Chat a1", model: "free-chat", pinned: false, archived: true, created_at: "2026-01-01", updated_at: "2026-01-01" }] })
       .mockRejectedValue(new Error("offline"));
@@ -221,36 +218,39 @@ it("reads archived chats past the first page when the list end is reached", asyn
 // made again (review of #3197).
 it("lets a read on its way land when a next page joins the rows", async () => {
   jest.useFakeTimers();
-  const row = (id: string) => ({
-    id,
-    title: `Chat ${id}`,
-    model: "free-chat",
-    pinned: false,
-    archived: true,
-    created_at: "2026-01-01",
-    updated_at: "2026-01-01",
-  });
-  const reread = deferred<{ archived: ReturnType<typeof row>[] }>();
-  mockListChats
-    .mockResolvedValueOnce({ archived: [row("a1")], archived_next_cursor: "after-a1" })
-    .mockReturnValueOnce(reread.promise);
-  mockMoreArchived.mockResolvedValueOnce({ archived: [row("a1"), row("a2")] });
-  const ui = await render(<ArchivedChatsScreen />);
-  reportDisconnected();
-  await act(async () => {
-    reportReconnected();
-    await jest.advanceTimersByTimeAsync(10_000);
-  });
-  expect(mockListChats).toHaveBeenCalledTimes(2);
-  await act(async () => {
-    mockEndReached?.();
-  });
-  await act(async () => {
-    reread.resolve({ archived: [row("a3"), row("a1")] });
-  });
-  expect(ui.getByText("Chat a3")).toBeTruthy();
-  expect(mockListChats).toHaveBeenCalledTimes(2);
-  jest.useRealTimers();
+  try {
+    const row = (id: string) => ({
+      id,
+      title: `Chat ${id}`,
+      model: "free-chat",
+      pinned: false,
+      archived: true,
+      created_at: "2026-01-01",
+      updated_at: "2026-01-01",
+    });
+    const reread = deferred<{ archived: ReturnType<typeof row>[] }>();
+    mockListChats
+      .mockResolvedValueOnce({ archived: [row("a1")], archived_next_cursor: "after-a1" })
+      .mockReturnValueOnce(reread.promise);
+    mockMoreArchived.mockResolvedValueOnce({ archived: [row("a1"), row("a2")] });
+    const ui = await render(<ArchivedChatsScreen />);
+    reportDisconnected();
+    await act(async () => {
+      reportReconnected();
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(mockListChats).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      mockEndReached?.();
+    });
+    await act(async () => {
+      reread.resolve({ archived: [row("a3"), row("a1")] });
+    });
+    expect(ui.getByText("Chat a3")).toBeTruthy();
+    expect(mockListChats).toHaveBeenCalledTimes(2);
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 it("shows each archived chat as one row with its date, Unarchive and Delete its own buttons", async () => {

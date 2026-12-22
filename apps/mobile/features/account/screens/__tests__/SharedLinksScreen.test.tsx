@@ -3,6 +3,7 @@ import { Alert } from "react-native";
 
 import SharedLinksScreen from "@/features/account/screens/SharedLinksScreen";
 import { ApiRequestError } from "@/lib/api/errorBody";
+import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 
 const mockList = jest.fn();
 const mockDelete = jest.fn();
@@ -85,9 +86,6 @@ it("lists each shared link by title and date", async () => {
 it("says the list may be out of date when a later read fails, keeping the rows shown", async () => {
   jest.useFakeTimers();
   try {
-    const { reportDisconnected, reportReconnected } = jest.requireActual<typeof import("@/lib/network/reconnectRefresh")>(
-      "@/lib/network/reconnectRefresh",
-    );
     mockList
       .mockResolvedValueOnce([link("aaaaaaaaaaaaaaaaaaaaaa", "Quadratics")])
       .mockRejectedValue(new Error("offline"));
@@ -137,9 +135,6 @@ it("says sharing links isn't available when the server has it off, with no Retry
 it("says sharing links isn't available in place of the rows when the server turns it off", async () => {
   jest.useFakeTimers();
   try {
-    const { reportDisconnected, reportReconnected } = jest.requireActual<typeof import("@/lib/network/reconnectRefresh")>(
-      "@/lib/network/reconnectRefresh",
-    );
     mockList.mockResolvedValueOnce([link("aaaaaaaaaaaaaaaaaaaaaa", "Quadratics")])
       .mockRejectedValue(new ApiRequestError(404, JSON.stringify({ detail: { code: "not_found", message: "Not Found" } })));
     const ui = await render(<SharedLinksScreen />);
