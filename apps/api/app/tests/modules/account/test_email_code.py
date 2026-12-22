@@ -144,7 +144,7 @@ def _redeem(client: TestClient, code: str, email: str = _ADDRESS) -> Any:
 
 def test_a_code_signs_in_to_the_account_that_holds_the_address(signin):
     client = signin.client()
-    assert _start(client).json() == {"next": "code"}
+    assert _start(client).json() == {"next": "code", "sent": True}
     assert signin.mail.sent[-1]["to"] == "Maya@Example.com"
     response = _redeem(client, signin.mail.code())
     assert response.status_code == 200
@@ -314,7 +314,7 @@ def test_an_address_with_no_account_is_told_so_and_the_form_answers_the_same(sig
     client = signin.client()
     answer = _start(client, email="nobody@example.com", locale="es")
     assert answer.status_code == 200
-    assert answer.json() == {"next": "code"}
+    assert answer.json() == {"next": "code", "sent": True}
     message = signin.mail.sent[-1]
     assert message["to"] == "nobody@example.com"
     assert message["subject"] == "Iniciar sesión en Raylem"
@@ -372,7 +372,10 @@ def test_the_review_address_asks_its_password_and_gets_no_email(fake_redis, sign
     # Counted as no send: a reviewer back at the sheet within the minute is asked again
     # (review of #3199).
     for _ in range(3):
-        assert _start(client, email="reviewer@raylem.APP").json() == {"next": "password"}
+        assert _start(client, email="reviewer@raylem.APP").json() == {
+            "next": "password",
+            "sent": False,
+        }
     assert signin.mail.sent == []
 
 
@@ -412,7 +415,7 @@ def test_a_second_start_within_the_minute_sends_nothing_and_asks_for_the_code(si
     client = signin.client()
     assert _start(client).status_code == 200
     code = signin.mail.code()
-    assert _start(client).json() == {"next": "code"}
+    assert _start(client).json() == {"next": "code", "sent": False}
     assert len(signin.mail.sent) == 1
     assert _redeem(client, code).status_code == 200
 
@@ -445,8 +448,19 @@ def test_a_start_that_failed_before_the_email_spends_no_send(signin, fake_redis)
     client = signin.client()
     with _failing(fake_redis, command="HSET"):
         assert _start(client).status_code == 503
+    # No email went out for a code the store could not take.
+    assert signin.mail.sent == []
     assert _start(client).status_code == 200
-    assert len(signin.mail.sent) == 2
+    assert len(signin.mail.sent) == 1
+
+
+# The store failed after the email went out: the user held a code it never kept, and typing it
+# counted as a wrong try (review of #3199). The code is staged before the send, so it signs in.
+def test_a_code_emailed_before_the_store_failed_still_signs_in(signin, fake_redis):
+    client = signin.client()
+    with _failing(fake_redis, command="DEL"):
+        assert _start(client).json() == {"next": "code", "sent": True}
+    assert _redeem(client, signin.mail.code()).status_code == 200
 
 
 def test_one_ip_sends_at_most_its_hour(signin, fake_redis):
@@ -482,15 +496,25 @@ async def test_starts_for_an_address_never_keep_its_owner_from_a_code(signin, fa
         assert _start(signin.client(f"198.51.100.{n}")).status_code == 200
     owner = signin.client("192.0.2.1")
     await _next_window(fake_redis, "minute")
-    assert _start(owner).json() == {"next": "code"}
+    assert _start(owner).json() == {"next": "code", "sent": False}
     assert len(signin.mail.sent) == signin_limit.CODE_SENDS_PER_HOUR
     # The code those starts sent works for the owner, and once it is gone (used here, or
     # expired) the next start sends one.
     assert _redeem(owner, signin.mail.code()).status_code == 200
     await _next_window(fake_redis, "minute")
-    assert _start(owner).json() == {"next": "code"}
+    assert _start(owner).json() == {"next": "code", "sent": True}
     assert len(signin.mail.sent) == signin_limit.CODE_SENDS_PER_HOUR + 1
     assert _redeem(owner, signin.mail.code()).status_code == 200
+
+
+# A code only staged (its email failed, and dropping it failed too) is in no inbox: past the
+# hour it must not be pointed at as the code to use.
+async def test_a_code_never_sent_is_not_the_one_to_use(signin, fake_redis):
+    hour = signin_limit._address_budgets(_SETTINGS, _ADDRESS)[1][0]
+    await fake_redis.set(hour, signin_limit.CODE_SENDS_PER_HOUR)
+    await email_code._stage_code(fake_redis, _SETTINGS, _ADDRESS, "111111", None)
+    assert _start(signin.client()).json() == {"next": "code", "sent": True}
+    assert _redeem(signin.client(), signin.mail.code()).status_code == 200
 
 
 # A refused start counted the address's minute: Continue again answered 200 "code" with none
@@ -546,7 +570,7 @@ async def test_no_account_emails_stop_at_their_hourly_cap(signin, fake_redis):
 
     await fake_redis.set("rate:auth:email_code:no_account", signin_limit.NO_ACCOUNT_EMAILS_PER_HOUR)
     client = signin.client()
-    assert _start(client, email="nobody@example.com").json() == {"next": "code"}
+    assert _start(client, email="nobody@example.com").json() == {"next": "code", "sent": True}
     assert signin.mail.sent == []
     assert (
         _redeem(client, "999999", email="nobody@example.com").json()["detail"]["code"]
@@ -585,6 +609,22 @@ async def test_past_the_no_account_cap_a_start_waits_as_sends_take():
     assert result.outcome is EmailOutcome.SENT
     assert len(waits) == 1
     assert 0.8 <= waits[0] <= 1.25
+
+
+# A provider timing out took 15 s for an account and 0.4 s for the stand-in: the timing told
+# which addresses had accounts (review of #3199). A failing provider is paced by its failure.
+async def test_past_the_no_account_cap_a_failing_provider_is_waited_out_as_it_fails():
+    email_code_pace.note(0.4, True)
+    email_code_pace.note(12.0, False)
+    waits: list[float] = []
+
+    async def wait(seconds: float) -> None:
+        waits.append(seconds)
+
+    with patch("asyncio.sleep", wait):
+        result = await email_code_pace.stand_in(_SETTINGS)
+    assert result.outcome is EmailOutcome.RETRY
+    assert 12.0 * 0.8 <= waits[0] <= email_code_pace.email_gateway.RESEND_TIMEOUT_SECONDS
 
 
 async def test_past_the_no_account_cap_email_off_answers_as_a_send(fake_redis):

@@ -467,6 +467,7 @@
   "login.code_label": "कोड",
   "login.code_sent": "हमने {{email}} पर एक कोड भेजा है। इसमें एक मिनट लग सकता है।",
   "login.code_resent": "हमने {{email}} पर नया कोड भेजा है।",
+  "login.code_last_works": "{{email}} पर भेजा गया आख़िरी कोड इस्तेमाल करें। वह अब भी काम करता है।",
   "login.code_resend": "नया कोड भेजें",
   "login.password_label": "पासवर्ड",
   "login.email_submit": "साइन इन करें",

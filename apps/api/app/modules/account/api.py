@@ -160,7 +160,7 @@ async def email_code_start(
     answers ``password``."""
     if email_code.asks_password(settings, body.email):
         # Before any send is counted: the review address is sent nothing.
-        return EmailCodeStartOut(next="password")
+        return EmailCodeStartOut(next="password", sent=False)
     address = email_code.normal_address(body.email)
     with signin_refusals.refusals():
         allowed = await signin_limit.code_send_allowed(redis, request, settings, address)
@@ -173,7 +173,7 @@ async def email_code_start(
             # past the address's hour while its last code still works: that code stands, and
             # the phone asks for it. Past the hour with none live, a code is sent: whoever
             # starts for an address cannot keep its owner from one (review of #3199).
-            return EmailCodeStartOut(next="code")
+            return EmailCodeStartOut(next="code", sent=False)
         try:
             following = await email_code.start(session, redis, settings, body.email, body.locale)
         except email_code.AddressRefusedError:
@@ -183,10 +183,10 @@ async def email_code_start(
             raise
         except Exception:
             # Nothing reached the inbox (the provider failed, or the store or database before
-            # it): the next start may send at once.
+            # it; a store failure after the send is not raised): the next start may send at once.
             await signin_limit.code_send_refund(redis, settings, address)
             raise
-    return EmailCodeStartOut(next=following)
+    return EmailCodeStartOut(next=following, sent=True)
 
 
 @router.post("/email/code", response_model=AuthResponse)

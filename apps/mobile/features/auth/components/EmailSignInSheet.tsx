@@ -23,11 +23,17 @@ type Props = {
 /** Something before an @ and a dotted domain after it: the server's own check
  * (`EmailCodeStartRequest`), so a typo is named here, not refused as a failed sign-in. */
 const EMAIL_SHAPE = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
-/** The emailed code's length (`modules/account/email_code.py`): the sixth digit signs in. */
 // A code these answers end is no use typed again: the field clears for the next one.
 const CODE_SPENT = new Set(["login.error_code_wrong", "login.error_code_expired"]);
 
 type Step = "email" | "code" | "password";
+
+/** The line over the code field: a code sent now, sent again, or none sent because the last
+ * still works (review of #3199: it said a new code was sent when none was). */
+function codeNoteKey(again: boolean, sent: boolean): string {
+  if (!sent) return "login.code_last_works";
+  return again ? "login.code_resent" : "login.code_sent";
+}
 
 /** The login screen's way in by email, under the sign-in buttons: for an account made with
  * Google or Apple on a phone without that sign-in (an Apple account on Android, a new phone). */
@@ -102,11 +108,12 @@ function useEmailSignIn(onClose: () => void) {
     setBusy(true);
     setError(null);
     try {
-      const next = await startEmailSignIn(address);
+      const { next, sent } = await startEmailSignIn(address);
       setStep(next);
       setSecret("");
-      setNote(next === "password" ? null : t(again ? "login.code_resent" : "login.code_sent", { email: address }));
-      if (next === "code") codeSent();
+      setNote(next === "password" ? null : t(codeNoteKey(again, sent), { email: address }));
+      // The wait restarts only for a code sent now: none is on its way otherwise.
+      if (sent) codeSent();
     } catch (refusal) {
       refused(refusal);
     } finally {

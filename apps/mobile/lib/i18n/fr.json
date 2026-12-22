@@ -477,6 +477,7 @@
   "login.code_label": "Code",
   "login.code_sent": "Nous avons envoyé un code à {{email}}. Cela peut prendre une minute.",
   "login.code_resent": "Nous avons envoyé un nouveau code à {{email}}.",
+  "login.code_last_works": "Utilisez le dernier code envoyé à {{email}}. Il est toujours valable.",
   "login.code_resend": "Envoyer un nouveau code",
   "login.password_label": "Mot de passe",
   "login.email_submit": "Se connecter",

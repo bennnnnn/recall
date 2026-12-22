@@ -147,12 +147,18 @@ export function loginWithEmail(email: string, secret: EmailSecret): Promise<Auth
 /** Email sign-in's first step (`POST /auth/email/start`): the server emails a code to the
  * account at `email` (or tells an address with no account so), and says what to ask next:
  * the code, or, for the store-review address only, its password. */
-export function startEmailSignIn(email: string): Promise<"code" | "password"> {
+/** What the phone asks next, and whether this start sent a code (false: the last code sent
+ * still works, and none was sent now). */
+type EmailStart = { next: "code" | "password"; sent: boolean };
+
+export function startEmailSignIn(email: string): Promise<EmailStart> {
   const body = { email, locale: i18n.language || "en" };
   return signIn("/auth/email/start", body, async (response) => {
     if (!response.ok) throw await loginFailure(response);
-    const answer = (await response.json()) as { next?: unknown };
-    return answer.next === "password" ? "password" : "code";
+    const answer = (await response.json()) as { next?: unknown; sent?: unknown };
+    const next = answer.next === "password" ? "password" : "code";
+    // Only a plain "not sent" says so: any other answer was a send, as before the field.
+    return { next, sent: next === "code" && answer.sent !== false };
   });
 }
 

@@ -487,6 +487,7 @@
   "login.code_label": "Код",
   "login.code_sent": "Мы отправили код на {{email}}. Он может прийти в течение минуты.",
   "login.code_resent": "Мы отправили новый код на {{email}}.",
+  "login.code_last_works": "Используйте последний код, который мы отправили на {{email}}. Он ещё действует.",
   "login.code_resend": "Отправить новый код",
   "login.password_label": "Пароль",
   "login.email_submit": "Войти",

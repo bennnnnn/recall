@@ -467,6 +467,7 @@
   "login.code_label": "Kod",
   "login.code_sent": "{{email}} adresine bir kod gönderdik. Gelmesi bir dakika sürebilir.",
   "login.code_resent": "{{email}} adresine yeni bir kod gönderdik.",
+  "login.code_last_works": "{{email}} adresine gönderdiğimiz son kodu kullanın. Hâlâ geçerli.",
   "login.code_resend": "Yeni kod gönder",
   "login.password_label": "Şifre",
   "login.email_submit": "Giriş yap",

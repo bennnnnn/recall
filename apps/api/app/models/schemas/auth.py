@@ -405,9 +405,13 @@ class EmailCodeStartRequest(BaseModel):
 
 
 class EmailCodeStartOut(BaseModel):
-    """What the phone asks next: the emailed code, or the store-review password."""
+    """What the phone asks next: the emailed code, or the store-review password. ``sent``:
+    this start sent a code; false, the last code sent still works (a start within the
+    address's minute, or past its hour), and the phone says to use it. An address with no
+    account keeps a code too, so this tells nothing about accounts."""
 
     next: Literal["code", "password"]
+    sent: bool = False
 
 
 class EmailCodeAuthRequest(SignInRequest):

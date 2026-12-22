@@ -131,18 +131,25 @@ async def start(
     account = None if user is None else (user.id, user.email, user.locale or locale)
     await session.rollback()
     code = _new_code()
+    # Staged before the email, beside the code already sent: an emailed code is always one the
+    # store holds, and a failed send leaves the code in the inbox working (review of #3199).
+    user_id = None if account is None else account[0]
+    await _stage_code(redis, settings, address, code, user_id)
     if account is None:
         if await signin_limit.no_account_email_allowed(redis):
-            _require_sent(await _send(settings, address, *no_account_email(locale)))
+            sent = await _send(settings, address, *no_account_email(locale))
         else:
             # Answered as a send: as slow, and failing as sends do now (``email_code_pace``).
             logger.warning("No-account sign-in emails past their hourly cap; none sent")
-            _require_sent(await email_code_pace.stand_in(settings))
-        await _keep_code(redis, settings, address, code, None)
-        return "code"
-    user_id, to, language = account
-    # Kept once sent: a failed resend leaves the code already in the inbox working.
-    _require_sent(await _send(settings, to, *code_email(code, language)))
+            sent = await email_code_pace.stand_in(settings)
+    else:
+        _, to, language = account
+        sent = await _send(settings, to, *code_email(code, language))
+    try:
+        _require_sent(sent)
+    except DomainError:
+        await _unstage_code(redis, settings, address)
+        raise
     await _keep_code(redis, settings, address, code, user_id)
     return "code"
 
@@ -162,9 +169,10 @@ async def _send(
 
 async def has_live_code(redis: Redis, settings: Settings, address: str) -> bool:
     """A code for ``address`` (lower case) is kept and not yet used or expired: sent to an
-    account's inbox, or the no-account start's code that is never sent."""
+    account's inbox, or the no-account start's code that is never sent. A code only staged
+    (its email not yet sent, or never) is not one."""
     try:
-        return bool(await redis.exists(_key(settings, address)))
+        return bool(await redis.hexists(_key(settings, address), "digest"))
     except redis_exc.RedisError as exc:
         raise RedisUnavailableError("email code store unavailable") from exc
 
@@ -209,10 +217,11 @@ async def _try_code(pipe: Pipeline, key: str, digest: str) -> str:
     changed under it (another try, a new code), for the caller to read it again."""
     await pipe.watch(key)
     stored = {_text(name): _text(value) for name, value in (await pipe.hgetall(key)).items()}
-    if "digest" not in stored:
+    if "digest" not in stored and "next" not in stored:
         raise expired_code()
     tries = int(stored.get("tries", "0")) + 1
-    right = hmac.compare_digest(stored["digest"], digest)
+    # The code sent, or one staged for an email whose keeping failed after it went out.
+    right = any(hmac.compare_digest(stored.get(field, ""), digest) for field in ("digest", "next"))
     pipe.multi()
     if right or tries >= MAX_TRIES:
         pipe.delete(key)
@@ -232,9 +241,50 @@ class _WrongCode(Exception):
         self.ended = ended
 
 
+async def _stage_code(
+    redis: Redis, settings: Settings, address: str, code: str, user_id: UUID | None
+) -> None:
+    """Holds ``code`` beside the code already sent (``next``), before its email goes out; the
+    tries and the sent code are left as they are. Raises ``RedisUnavailableError``: no email
+    is sent for a code the store could not take."""
+    key = _key(settings, address)
+    fields: dict[FieldT, EncodableT] = {
+        "next": _code_digest(settings, address, code),
+        "user": "" if user_id is None else str(user_id),
+    }
+    try:
+        async with redis.pipeline(transaction=True) as pipe:
+            pipe.hset(key, mapping=fields)
+            # A new hash lives a code's life; one holding a sent code keeps that code's.
+            pipe.expire(key, CODE_TTL_SECONDS, nx=True)
+            await pipe.execute()
+    except redis_exc.RedisError as exc:
+        raise RedisUnavailableError("email code store unavailable") from exc
+
+
+async def _unstage_code(redis: Redis, settings: Settings, address: str) -> None:
+    """Drops a staged code whose email was not sent, and the hash with it when no sent code is
+    there. Best effort: one left behind is in no inbox, and expires with the hash."""
+    key = _key(settings, address)
+    try:
+        async with redis.pipeline(transaction=True) as pipe:
+            await pipe.watch(key)
+            sent = await pipe.hexists(key, "digest")
+            pipe.multi()
+            if sent:
+                pipe.hdel(key, "next")
+            else:
+                pipe.delete(key)
+            await pipe.execute()
+    except redis_exc.RedisError:
+        logger.warning("Could not drop an unsent sign-in code; it expires with its hash")
+
+
 async def _keep_code(
     redis: Redis, settings: Settings, address: str, code: str, user_id: UUID | None
 ) -> None:
+    """Makes the staged ``code``, now sent, the address's code: the last one ends and the
+    tries start over. Best effort: if the store fails here, the staged code still signs in."""
     key = _key(settings, address)
     fields: dict[FieldT, EncodableT] = {
         "digest": _code_digest(settings, address, code),
@@ -248,8 +298,8 @@ async def _keep_code(
             pipe.hset(key, mapping=fields)
             pipe.expire(key, CODE_TTL_SECONDS)
             await pipe.execute()
-    except redis_exc.RedisError as exc:
-        raise RedisUnavailableError("email code store unavailable") from exc
+    except redis_exc.RedisError:
+        logger.warning("Could not keep a sent sign-in code; its staged copy still signs in")
 
 
 def _require_sent(result: email_gateway.EmailResult) -> None:

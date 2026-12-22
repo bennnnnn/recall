@@ -41,9 +41,11 @@ same (``refresh_limit.py``).
   already there (``code_send_allowed`` answers ``recent`` or ``busy``; the route asks
   whether a code is still live). Past the hour with no live code, a code is sent: whoever
   starts for an address cannot keep its owner from one, and the hour still bounds the mail
-  to one live code at a time. A start refused, or one that sent nothing, gives back what it
-  counted. ``NO_ACCOUNT_EMAILS_PER_HOUR`` caps the "no account uses this address" emails
-  over all addresses (``email_code.py`` makes a start past it look like a send). Guessing
+  to one live code at a time. A start refused gives back the address's minute, and one whose
+  email failed the address's minute and hour; the IP's count stays spent, so one IP cannot
+  keep asking a failing provider. ``NO_ACCOUNT_EMAILS_PER_HOUR`` caps the "no account uses
+  this address" emails over all addresses (``email_code.py`` makes a start past it look like
+  a send). Guessing
   is bounded by the wrong tries, not the sends: past ``CODE_WRONG_TRIES_PER_DAY`` wrong
   codes for one address in a day it is sent no new code (a code already sent still signs
   in). The trade is deliberate: whoever spends those tries keeps the address's owner from

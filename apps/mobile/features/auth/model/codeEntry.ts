@@ -18,7 +18,11 @@ export function enteredCode(before: string, text: string, selection: CodeSelecti
   const pasted = [pastedAt(before, text, selection), pastedBefore(before, text, selection)]
     .map((run) => run?.replace(/\D/g, "") ?? "")
     .find((run) => run.length >= CODE_LENGTH);
-  return (pasted ?? digits).slice(0, CODE_LENGTH);
+  if (pasted) return pasted.slice(0, CODE_LENGTH);
+  // A digit typed into a full code (kept after a refusal that did not clear it) changes
+  // nothing: it would make a code nobody typed and send it (review of #3199).
+  if (before.length >= CODE_LENGTH) return before;
+  return digits.slice(0, CODE_LENGTH);
 }
 
 /** The run put in at `selection` as it was before the change (what it replaced gone). */

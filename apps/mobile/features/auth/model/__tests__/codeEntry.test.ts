@@ -7,6 +7,11 @@ describe("enteredCode", () => {
     expect(enteredCode("", " 042 817", { start: 0, end: 0 })).toBe("042817");
   });
 
+  it("keeps a full code when a digit is typed into it", () => {
+    expect(enteredCode("042817", "0452817", { start: 2, end: 2 })).toBe("042817");
+    expect(enteredCode("042817", "0452817", { start: 3, end: 3 })).toBe("042817");
+  });
+
   // "0" typed, then "042817" pasted, was sent as "004281" (review of #3199).
   it.each([
     ["after the typed digit, cursor before the paste", "0", "0042817", { start: 1, end: 1 }],

@@ -1813,7 +1813,7 @@ A consolidated list of what's intentionally **not** (or only partially) in this 
 
 | Area | Still not built |
 |------|-----------------|
-| Auth | Email/password, magic links, multi-device session management |
+| Auth | Passwords for everyone (only the store-review account has one), multi-device session management; email-code sign-in to an existing account ships (`modules/account/email_code.py`) |
 | Chats | Folders; public unauthenticated share URLs; edit arbitrary older messages |
 | Messaging | Reactions, read receipts; full duplex live voice; music generation (composer send + compact inline player) |
 | Models | User-tunable routing rules; response-cache; NL daily-goal setting |

@@ -210,14 +210,16 @@ describe("the agreement a sign-in carries", () => {
 
 describe("startEmailSignIn", () => {
   it.each([
-    [{ next: "code" }, "code"],
-    [{ next: "password" }, "password"],
+    [{ next: "code", sent: true }, { next: "code", sent: true }],
+    // The last code still works, and none was sent now.
+    [{ next: "code", sent: false }, { next: "code", sent: false }],
+    [{ next: "password", sent: false }, { next: "password", sent: false }],
     // An answer this phone does not know asks for the code: the server mailed one or the
     // no-account email.
-    [{ next: "something new" }, "code"],
-  ])("posts the email and the page's language, and reads %j as %s", async (answer, next) => {
+    [{ next: "something new" }, { next: "code", sent: true }],
+  ])("posts the email and the page's language, and reads %j", async (answer, next) => {
     jest.mocked(fetchWithTimeout).mockResolvedValueOnce(reply(200, JSON.stringify(answer)));
-    await expect(startEmailSignIn("maya@example.com")).resolves.toBe(next);
+    await expect(startEmailSignIn("maya@example.com")).resolves.toEqual(next);
     const [url, init] = jest.mocked(fetchWithTimeout).mock.calls.at(-1)!;
     expect(url).toBe("https://api.test/auth/email/start");
     expect(JSON.parse(String(init?.body))).toEqual({ email: "maya@example.com", locale: "en" });

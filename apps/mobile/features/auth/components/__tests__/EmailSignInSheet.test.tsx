@@ -13,12 +13,12 @@ const mockSignInWithEmail = jest.fn<Promise<void>, [string, EmailSecret]>();
 jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ signInWithEmail: mockSignInWithEmail }),
 }));
-const mockStart = jest.fn<Promise<"code" | "password">, [string]>();
+const mockStart = jest.fn<Promise<{ next: "code" | "password"; sent: boolean }>, [string]>();
 jest.mock("@/features/auth/api", () => ({ startEmailSignIn: (email: string) => mockStart(email) }));
 
 beforeEach(() => {
   mockSignInWithEmail.mockReset();
-  mockStart.mockReset().mockResolvedValue("code");
+  mockStart.mockReset().mockResolvedValue({ next: "code", sent: true });
 });
 
 /** The sheet, its email typed and Continue pressed. */
@@ -119,6 +119,31 @@ it("shows a wrong code's refusal under the code", async () => {
   expect(view.getByLabelText("login.code_label").props.value).toBe("");
 });
 
+it("clears an expired code too: typed again, it would only be refused again", async () => {
+  mockSignInWithEmail.mockRejectedValue(new SignInRefusedError("login.error_code_expired"));
+  const view = await sent();
+  await act(async () => {
+    fireEvent.changeText(view.getByLabelText("login.code_label"), "111111");
+  });
+  expect(view.getByText("login.error_code_expired")).toBeOnTheScreen();
+  expect(view.getByLabelText("login.code_label").props.value).toBe("");
+});
+
+// A digit typed into a code the field kept made "045281" and sent it (review of #3199).
+it("changes nothing for a digit typed into a full code", async () => {
+  mockSignInWithEmail.mockRejectedValue(new SignInRefusedError("login.error_unavailable"));
+  const view = await sent();
+  const field = view.getByLabelText("login.code_label");
+  await act(async () => { fireEvent.changeText(field, "042817"); });
+  mockSignInWithEmail.mockClear();
+  await act(async () => {
+    fireEvent(field, "selectionChange", { nativeEvent: { selection: { start: 2, end: 2 } } });
+    fireEvent.changeText(field, "0452817");
+  });
+  expect(view.getByLabelText("login.code_label").props.value).toBe("042817");
+  expect(mockSignInWithEmail).not.toHaveBeenCalledWith("maya@example.com", { code: "045281" });
+});
+
 it("keeps the code typed when the sign-in failed for another reason", async () => {
   mockSignInWithEmail.mockRejectedValue(new SignInRefusedError("login.error_unavailable"));
   const view = await sent();
@@ -146,6 +171,31 @@ it("sends a new code on asking, and says so", async () => {
   expect(view.getByText("login.code_resent")).toBeOnTheScreen();
 });
 
+// "Send a new code" when the last code still worked said a new one was sent (review of #3199).
+it("says to use the last code when none was sent, and starts no new wait", async () => {
+  jest.useFakeTimers();
+  const view = await sent();
+  await act(async () => { jest.advanceTimersByTime(60_000); });
+  mockStart.mockResolvedValue({ next: "code", sent: false });
+  await act(async () => { fireEvent.press(view.getByText("login.code_resend")); });
+  expect(view.getByText("login.code_last_works")).toBeOnTheScreen();
+  expect(view.queryByText("login.code_resent")).toBeNull();
+  expect(view.getByLabelText("login.code_resend")).toBeEnabled();
+  jest.useRealTimers();
+});
+
+// A failed "Send a new code" must show its refusal, and no new code is on its way to wait for.
+it("shows a failed resend's refusal and starts no new wait", async () => {
+  jest.useFakeTimers();
+  const view = await sent();
+  await act(async () => { jest.advanceTimersByTime(60_000); });
+  mockStart.mockRejectedValue(new SignInRefusedError("login.error_code_unsent"));
+  await act(async () => { fireEvent.press(view.getByText("login.code_resend")); });
+  expect(view.getByText("login.error_code_unsent")).toBeOnTheScreen();
+  expect(view.getByLabelText("login.code_resend")).toBeEnabled();
+  jest.useRealTimers();
+});
+
 it("names a typo in the email before asking the server", async () => {
   const view = await sent("maya@example");
   expect(mockStart).not.toHaveBeenCalled();
@@ -166,7 +216,7 @@ it("words any other failure as the generic sign-in line", async () => {
 });
 
 it("asks the store-review address its password, as typed", async () => {
-  mockStart.mockResolvedValue("password");
+  mockStart.mockResolvedValue({ next: "password", sent: false });
   mockSignInWithEmail.mockResolvedValue();
   const view = await sent("reviewer@raylem.app");
   expect(view.queryByLabelText("login.code_label")).toBeNull();
@@ -178,7 +228,7 @@ it("asks the store-review address its password, as typed", async () => {
 });
 
 it("shows the password's refusal under it", async () => {
-  mockStart.mockResolvedValue("password");
+  mockStart.mockResolvedValue({ next: "password", sent: false });
   mockSignInWithEmail.mockRejectedValue(new SignInRefusedError("login.error_email_credentials"));
   const view = await sent("reviewer@raylem.app");
   await fireEvent.changeText(view.getByLabelText("login.password_label"), "wrong");
@@ -189,7 +239,7 @@ it("shows the password's refusal under it", async () => {
 });
 
 it("sends nothing while the password is empty", async () => {
-  mockStart.mockResolvedValue("password");
+  mockStart.mockResolvedValue({ next: "password", sent: false });
   const view = await sent("reviewer@raylem.app");
   await act(async () => {
     fireEvent.press(view.getByLabelText("login.email_submit"));

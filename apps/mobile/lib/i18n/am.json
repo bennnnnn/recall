@@ -467,6 +467,7 @@
   "login.code_label": "ኮድ",
   "login.code_sent": "ወደ {{email}} ኮድ ልከናል። እስኪደርስ አንድ ደቂቃ ሊወስድ ይችላል።",
   "login.code_resent": "ወደ {{email}} አዲስ ኮድ ልከናል።",
+  "login.code_last_works": "ወደ {{email}} የላክነውን የመጨረሻ ኮድ ይጠቀሙ። አሁንም ይሰራል።",
   "login.code_resend": "አዲስ ኮድ ላክ",
   "login.password_label": "የይለፍ ቃል",
   "login.email_submit": "ግባ",
