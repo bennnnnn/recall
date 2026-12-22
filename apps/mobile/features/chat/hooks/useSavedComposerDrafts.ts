@@ -95,10 +95,10 @@ async function saveSnapshot(
   const math = new Set([...drafts.values()].filter(isPadMathDraft));
   const stored = await draftFile();
   if (account !== accountRef.current) return;
-  await stored.writeComposerDrafts(owner, drafts, queued, () => {
+  await stored.writeComposerDrafts(owner, drafts, (written) => math.has(written), queued, () => {
     // A failed write or deletion must be retried even without another edit.
     if (account === state.account) state.dirty = true;
-  }, (written) => math.has(written));
+  });
 }
 
 /**

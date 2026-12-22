@@ -68,7 +68,8 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
         if (waiting) void look();
       }
     });
-    void look();
+    if (away) waiting = true;
+    else void look();
     return () => {
       stopped = true;
       stopAppState();

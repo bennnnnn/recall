@@ -1,5 +1,5 @@
 import { MAX_DRAFTS } from "@/features/chat/model/composerThreadDraft";
-import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
+import { notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { durableFile } from "@/lib/storage/durableFile";
 import { parseJsonRecord } from "@/lib/fence/json";
 
@@ -56,10 +56,11 @@ export async function readComposerDrafts(owner: string, restore?: (item: Outgoin
 }
 
 /** Keep `drafts` (the least recently written first) for `owner`; with none left, the file goes.
- * `isMath` says which were written on the math keyboard (as of the caller's snapshot). */
+ * `isMath` says which were written on the math keyboard, as the caller read it before the write:
+ * a session's end forgets the marks while this module loads (review of #3197). */
 export function writeComposerDrafts(
-  owner: string, drafts: Map<string, string>, outgoing: Outgoing[] = [], onFailure?: () => void,
-  isMath: (text: string) => boolean = isPadMathDraft,
+  owner: string, drafts: Map<string, string>, isMath: (text: string) => boolean,
+  outgoing: Outgoing[] = [], onFailure?: () => void,
 ): Promise<void> {
   const kept = [...drafts].filter(([, text]) => text.trim()).slice(-MAX_DRAFTS);
   if (!kept.length && !outgoing.length) return draftsFile.clear(onFailure);

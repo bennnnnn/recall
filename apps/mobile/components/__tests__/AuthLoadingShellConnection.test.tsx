@@ -1,4 +1,5 @@
 import { act, render } from "@testing-library/react-native";
+import { AppState } from "react-native";
 
 import { AuthLoadingShell } from "@/components/AuthLoadingShell";
 import type { ConnectivityStatus } from "@/lib/network/probe";
@@ -51,6 +52,23 @@ it("checks less often the longer the connection stays down", async () => {
   // 1.5 s doubling to a minute: 7 checks in the first 1.6 minutes, then one a minute.
   expect(mockResolve.mock.calls.length).toBeLessThanOrEqual(16);
   expect(mockResolve.mock.calls.length).toBeGreaterThanOrEqual(12);
+});
+
+// A failed launch woken in the background (a push) checked once there: /health and Google's 204
+// for a screen no one sees (review of #3197).
+it("checks nothing for a launch in the background until the app is opened", async () => {
+  const was = AppState.currentState;
+  Object.defineProperty(AppState, "currentState", { value: "background", configurable: true, writable: true });
+  try {
+    mockResolve.mockResolvedValue("no_internet");
+    await render(<AuthLoadingShell failed onRetry={jest.fn()} onSignOut={async () => {}} />);
+    await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+    expect(mockResolve).not.toHaveBeenCalled();
+    await act(async () => { mockAppState.forEach((listener) => listener("active")); });
+    expect(mockResolve).toHaveBeenCalledTimes(1);
+  } finally {
+    Object.defineProperty(AppState, "currentState", { value: was, configurable: true, writable: true });
+  }
 });
 
 it("schedules nothing for a check that answers after the app left", async () => {

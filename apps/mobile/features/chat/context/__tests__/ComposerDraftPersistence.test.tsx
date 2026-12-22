@@ -18,12 +18,7 @@ const mockWrites: [string, Record<string, string>][] = [];
 const mockMath: string[][] = [];
 jest.mock("@/features/chat/model/composerDraftFile", () => ({
   readComposerDrafts: jest.fn(async (owner: string) => new Map(mockStored.get(owner) ?? [])),
-  writeComposerDrafts: jest.fn(async (
-    owner: string, drafts: Map<string, string>, _outgoing: unknown, _onFailure: unknown,
-    // The file's own default: the marks as they are when it writes.
-    isMath: (text: string) => boolean = (text) =>
-      jest.requireActual<typeof import("@/features/chat/model/padMathDrafts")>("@/features/chat/model/padMathDrafts").isPadMathDraft(text),
-  ) => {
+  writeComposerDrafts: jest.fn(async (owner: string, drafts: Map<string, string>, isMath: (text: string) => boolean) => {
     const kept = new Map([...drafts].filter(([, text]) => text.trim()));
     mockStored.set(owner, kept);
     mockWrites.push([owner, Object.fromEntries(kept)]);
@@ -190,7 +185,7 @@ it("retries a failed draft on background and skips subsequent unchanged saves", 
   await settle();
   const file = jest.requireMock("@/features/chat/model/composerDraftFile");
   file.writeComposerDrafts.mockImplementationOnce(async (
-    _owner: string, _drafts: Map<string, string>, _outgoing: unknown[], onFailure?: () => void,
+    _owner: string, _drafts: Map<string, string>, _isMath: unknown, _outgoing: unknown[], onFailure?: () => void,
   ) => onFailure?.());
   await fireEvent.press(view.getByTestId("type"));
   await act(async () => { jest.advanceTimersByTime(1_000); });
