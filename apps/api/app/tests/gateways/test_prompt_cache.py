@@ -145,7 +145,9 @@ def test_litellm_forwards_the_mark_to_openrouter_for_claude() -> None:
         litellm_params={},
         headers={},
     )
-    assert body["messages"][0]["content"][0]["cache_control"] == EPHEMERAL
+    messages = body["messages"]
+    assert isinstance(messages, list)
+    assert messages[0]["content"][0]["cache_control"] == EPHEMERAL
 
 
 class _OneChunk:

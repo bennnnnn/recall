@@ -5,8 +5,8 @@
  *
  * Speech starts once the level stays over the threshold for `SPEECH_START_READINGS` readings in
  * a row (a cough or a tap on the table is one). The turn ends after `END_SILENCE_MS` of quiet
- * after speech, when the user taps, or when it runs `MAX_TURN_MS`. A listen that hears no speech
- * for `QUIET_RESTART_MS` starts its recording over, so a long silence never grows a file.
+ * after speech, when the user taps, or when its speech runs `MAX_TURN_MS`. A listen that hears no
+ * speech for `QUIET_RESTART_MS` starts its recording over, so a long silence never grows a file.
  */
 
 /** How often the recorder reports a level (`startVoiceRecording`'s meter tick). */
@@ -24,7 +24,13 @@ const SPEECH_START_READINGS = 2;
 const BARGE_IN_READINGS = 3;
 /** Quiet after speech that ends the turn: the one tunable that trades speed for patience. */
 const END_SILENCE_MS = 700;
-/** The longest turn: the recorder's own cap (`VOICE_MAX_RECORDING_MS`), under the upload's size limit. */
+/**
+ * The longest a turn's speech runs, from when it began: a user who thought for half a minute
+ * first used to get 15 s to speak (voice review, 2026-12-21). Before speech the restarts keep a
+ * recording's lead under `NOISY_RESTART_MS`, so one holds at most 40 s of lead and 45 s of speech
+ * (about 1.4 MB at the recorder's 128 kbit/s, ~1.9 MB as base64 in one socket frame: under the
+ * server's 2 MiB `--ws-max-size`, which `liveVad.test.ts` holds it to).
+ */
 const MAX_TURN_MS = 45_000;
 /** A listen with no speech this long starts its recording over, once it is quiet. */
 const QUIET_RESTART_MS = 20_000;
@@ -35,7 +41,7 @@ const QUIET_RESTART_MS = 20_000;
  */
 const SOUND_LEVEL = 0.22;
 const RESTART_QUIET_MS = 1_500;
-/** A room never quiet still starts over here, under the recorder's 45 s cap. */
+/** A room never quiet still starts over here: the most lead a recording carries. */
 const NOISY_RESTART_MS = 40_000;
 
 export type VadState = {
@@ -71,8 +77,11 @@ export const OVER_PLAYBACK: VadSettings = { level: BARGE_IN_LEVEL, readings: BAR
 export type VadOutcome =
   | { type: "none" }
   | { type: "speech_started" }
-  /** The user finished: `endedAt` is when they stopped, `speechMs` how long they spoke. */
-  | { type: "turn_ended"; endedAt: number; speechMs: number }
+  /**
+   * The user finished: `endedAt` is when they stopped, `speechMs` how long they spoke, `leadMs`
+   * how long the recording ran before they began (no speech to charge for).
+   */
+  | { type: "turn_ended"; endedAt: number; speechMs: number; leadMs: number }
   /** Nothing worth sending was heard: drop the recording and listen again. */
   | { type: "no_speech" };
 
@@ -82,7 +91,9 @@ export function startVad(at: number): VadState {
 
 function ended(state: VadState, endedAt: number): VadOutcome {
   if (state.speechAt == null) return { type: "no_speech" };
-  return { type: "turn_ended", endedAt, speechMs: Math.max(1, endedAt - state.speechAt) };
+  return {
+    type: "turn_ended", endedAt, speechMs: Math.max(1, endedAt - state.speechAt), leadMs: Math.max(0, state.speechAt - state.startedAt),
+  };
 }
 
 /** One level reading at `at`. */
@@ -110,7 +121,7 @@ export function vadLevel(
   }
   if (loud) next = { ...next, lastVoiceAt: at };
   const lastVoiceAt = next.lastVoiceAt ?? at;
-  if (at - state.startedAt >= MAX_TURN_MS) return { state: next, outcome: ended(next, lastVoiceAt) };
+  if (at - state.speechAt >= MAX_TURN_MS) return { state: next, outcome: ended(next, lastVoiceAt) };
   if (at - lastVoiceAt >= END_SILENCE_MS) return { state: next, outcome: ended(next, lastVoiceAt) };
   return { state: next, outcome: { type: "none" } };
 }

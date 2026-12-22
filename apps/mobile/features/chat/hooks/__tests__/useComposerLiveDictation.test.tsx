@@ -314,6 +314,8 @@ it("keeps what was heard when the call drops mid-take", async () => {
   // It lands once the tap's recording (here silent) is accounted for.
   await waitFor(() => expect(input).toBe("half a thought"));
   expect(sendDraft).not.toHaveBeenCalled(); // a dropped call (an incoming call) never sends
+  // The words after the drop never came: the user is told to check the draft.
+  expect(reportRecoverableError).toHaveBeenCalledWith(null, "chat.voice_words_missing");
   expect(reportFailure).toHaveBeenCalledWith("live_dictation", expect.any(Error));
   expect(speechApi.endDictationSession).toHaveBeenCalledWith("tok", "dict-1", true);
 });
@@ -434,6 +436,69 @@ describe("the take's timers", () => {
     expect(current.voiceTranscribing).toBe(false);
     expect(input).toBe("no answer came");
     expect(speechApi.endDictationSession).toHaveBeenCalledWith("tok", "dict-1", true);
+  });
+
+  // Send, and the stop is never answered: "Meet me" was final, but the stretch after it was still
+  // being spoken (no item yet), so the words may be cut. They stay in the draft, unsent, and the
+  // user is told (review of #3193).
+  it("sends nothing when the stop gets no answer after Send, keeping the words and saying some may be missing", async () => {
+    await startTake();
+    await connected();
+    await completed("i1", "Meet me");
+    await emit({ type: "input_audio_buffer.speech_started", item_id: "i2" });
+    await act(async () => { void current.sendVoiceTake(); });
+    await advance(200); // the stop's tail
+    expect(sent()).toContainEqual({ type: "input_audio_buffer.commit" });
+    await advance(2_600); // FINAL_WAIT_MS (2.5 s) has passed with no answer
+    expect(current.voiceTranscribing).toBe(false);
+    expect(input).toBe("Meet me");
+    expect(sendDraft).not.toHaveBeenCalled();
+    expect(reportRecoverableError).toHaveBeenCalledWith(null, "chat.voice_words_missing");
+  });
+
+  it("sends the words once the stop is answered and every stretch is final", async () => {
+    await startTake();
+    await connected();
+    await completed("i1", "Meet me");
+    await act(async () => { void current.sendVoiceTake(); });
+    await advance(200);
+    await emit({ type: "input_audio_buffer.committed", item_id: "i2", previous_item_id: "i1" });
+    await completed("i2", "at noon.");
+    await advance(0);
+    expect(sendDraft).toHaveBeenCalledWith("Meet me at noon.");
+    expect(reportRecoverableError).not.toHaveBeenCalledWith(null, "chat.voice_words_missing");
+  });
+
+  // The stop is answered, but a stretch's words never came: the take is not whole, so "Meet me
+  // at" is never sent as if it were (review of #3193).
+  it("sends nothing when the stop is answered but a stretch's words failed, saying some may be missing", async () => {
+    await startTake();
+    await connected();
+    await completed("i1", "Meet me at");
+    await act(async () => { void current.sendVoiceTake(); });
+    await advance(200);
+    await emit({ type: "input_audio_buffer.committed", item_id: "i2", previous_item_id: "i1" });
+    await emit({ type: "conversation.item.input_audio_transcription.failed", item_id: "i2", error: { message: "x" } });
+    await advance(2_600);
+    expect(current.voiceTranscribing).toBe(false);
+    expect(input).toBe("Meet me at");
+    expect(sendDraft).not.toHaveBeenCalled();
+    expect(reportRecoverableError).toHaveBeenCalledWith(null, "chat.voice_words_missing");
+  });
+
+  // The most common Send: the user paused before tapping it, so every stretch is final and the
+  // server answers the stop with "nothing to commit". That answer is the stop's, and the take
+  // goes out (review of #3193).
+  it("sends the words when the stop is answered that nothing was left to commit", async () => {
+    await startTake();
+    await connected();
+    await completed("i1", "Meet me");
+    await act(async () => { void current.sendVoiceTake(); });
+    await advance(200);
+    await emit({ type: "error", error: { code: "input_audio_buffer_commit_empty" } });
+    await advance(0);
+    expect(sendDraft).toHaveBeenCalledWith("Meet me");
+    expect(reportRecoverableError).not.toHaveBeenCalledWith(null, "chat.voice_words_missing");
   });
 
   it("stops the take at its time limit and lands its words", async () => {

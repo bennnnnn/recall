@@ -274,7 +274,7 @@ jest.mock("@/features/chat/hooks/useChatSend", () => ({
     return mockSend;
   },
 }));
-const mockLiveTalkOptions: { onFirstReply: (id?: string | null) => void }[] = [];
+const mockLiveTalkOptions: { onFirstReply: (id?: string | null, userText?: string) => void }[] = [];
 jest.mock("@/features/speech/hooks/useLiveTalk", () => ({
   useLiveTalk: (options: (typeof mockLiveTalkOptions)[number]) => {
     mockLiveTalkOptions.push(options);
@@ -713,9 +713,15 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
     await render(<HomeScreen />);
     expect(mockChatOptions.at(-1)?.onFirstReply).toBe(mockTitle.handleFirstReply);
     expect(mockRouteLoaderOptions.at(-1)?.title).toBe(mockTitle);
-    await act(async () => mockLiveTalkOptions.at(-1)?.onFirstReply("voice-chat"));
-    expect(mockTitle.handleFirstReply).toHaveBeenCalledWith({
-      chatId: "voice-chat", firstUserText: undefined, titleOnStream: false,
+    // A call's chat no longer on screen is named by its own line, never this thread's (review
+    // of #3193); the chat on screen by its thread.
+    await act(async () => mockLiveTalkOptions.at(-1)?.onFirstReply("voice-chat", "Why is the sky blue?"));
+    expect(mockTitle.handleFirstReply).toHaveBeenLastCalledWith({
+      chatId: "voice-chat", firstUserText: "Why is the sky blue?", titleOnStream: false,
+    });
+    await act(async () => mockLiveTalkOptions.at(-1)?.onFirstReply(null, "Why is the sky blue?"));
+    expect(mockTitle.handleFirstReply).toHaveBeenLastCalledWith({
+      chatId: null, firstUserText: undefined, titleOnStream: false,
     });
   });
 
