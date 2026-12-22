@@ -1,7 +1,7 @@
 import { isServiceUnavailable } from "@/lib/api/errorBody";
 
 /** The server's word that the account no longer exists (`core/deps.py`). */
-const ACCOUNT_DELETED_CODE = "account_deleted";
+export const ACCOUNT_DELETED_CODE = "account_deleted";
 
 /**
  * Whether the delete is done: the retry after a reply that never arrived finds the account

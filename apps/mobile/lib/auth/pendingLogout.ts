@@ -37,6 +37,16 @@ let hasPending: boolean | null = null;
 let retrying: Promise<void> | null = null;
 /** Logouts of this run not yet written down: the store could not be read when they came. */
 let unsaved: PendingLogout[] = [];
+/** No logout is sent again before this time: the server limited the last one (its Retry-After).
+ * Each answer from our API used to send it again at once, keeping the limit full. */
+let notBefore = 0;
+
+/** Sends one logout; whether it was done, holding off the next retry when the server asks. */
+async function sendLogout(accessToken: string, refreshToken: string | null, pushToken: string | null): Promise<boolean> {
+  const answer = await logoutSession(accessToken, refreshToken, pushToken);
+  if (answer.retryAfterMs !== null) notBefore = Date.now() + answer.retryAfterMs;
+  return answer.done;
+}
 
 /** One read-modify-write at a time, so a logout written down is never lost to another. */
 function serial<T>(operation: () => Promise<T>): Promise<T> {
@@ -123,7 +133,7 @@ function crossOff(accessTokens: ReadonlySet<string>): Promise<void> {
 export async function endServerSession(logout: Promise<ServerLogout>): Promise<void> {
   const entry: PendingLogout = { ...(await logout), queuedAt: Date.now() };
   await changeOwed((owed) => [...owed, entry]);
-  if (await logoutSession(entry.accessToken, entry.refreshToken, entry.pushToken)) {
+  if (await sendLogout(entry.accessToken, entry.refreshToken, entry.pushToken)) {
     await crossOff(new Set([entry.accessToken]));
   }
 }
@@ -161,7 +171,7 @@ async function retryOwed(readPushToken: () => Promise<string | null>): Promise<v
       continue;
     }
     const pushToken = sendPushToken ? (entry.pushToken ?? (await readPushToken())) : null;
-    if (!(await logoutSession(entry.accessToken, entry.refreshToken, pushToken))) break;
+    if (!(await sendLogout(entry.accessToken, entry.refreshToken, pushToken))) break;
     done.add(entry.accessToken);
   }
   await crossOff(done);
@@ -181,7 +191,7 @@ export function retryPendingLogouts(readPushToken: () => Promise<string | null>)
 /** Retry now, then on each return to the app and each answer from our API while one is owed. */
 export function watchPendingLogouts(readPushToken: () => Promise<string | null>): () => void {
   const retry = () => {
-    if (hasPending !== false) void retryPendingLogouts(readPushToken);
+    if (hasPending !== false && Date.now() >= notBefore) void retryPendingLogouts(readPushToken);
   };
   retry();
   const stopForeground = onAppStateChange((state) => {
@@ -199,4 +209,5 @@ export function resetPendingLogoutsForTest(): void {
   hasPending = null;
   retrying = null;
   unsaved = [];
+  notBefore = 0;
 }

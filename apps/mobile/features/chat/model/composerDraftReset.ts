@@ -15,8 +15,9 @@ export function subscribeComposerDraftReset(listener: (reset: DraftReset) => voi
 /** Drop unsent composer text for the outgoing account (the chat's, if it is mounted), and which
  * drafts were maths: even when its drafts file stays, the marks are read back with it. */
 export function resetComposerDraftsForAccount({ keep = false }: { keep?: boolean } = {}): void {
-  forgetPadMathDrafts();
+  // After the listeners: a kept file's last save reads which drafts are maths first.
   listeners.emit({ keep });
+  forgetPadMathDrafts();
 }
 
 /** Test helper. */

@@ -1,6 +1,7 @@
 import { hideSendUpload } from "@/features/chat/model/sendUpload";
 import { cancelAccountTransfers } from "@/lib/auth/accountTransfer";
 import { resetComposerDraftsForAccount } from "@/features/chat/model/composerDraftReset";
+import type { ACCOUNT_DELETED_CODE } from "@/lib/auth/accountDelete";
 import { deleteAccountFiles } from "@/lib/accountFiles";
 import { clearCachedModels } from "@/lib/models/cache";
 import { signOutGoogle } from "@/lib/auth/google";
@@ -22,7 +23,7 @@ import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 /** How a session ended on this phone: the user signed out; the phone could not read the
  * sign-in; the server refused it (expired, or signed out from another device); or the account
  * was deleted (from another phone): nobody signs in to it again, so its drafts go too. */
-export type SessionEnd = "signed_out" | "unreadable" | "rejected" | "account_deleted";
+export type SessionEnd = "signed_out" | "unreadable" | "rejected" | typeof ACCOUNT_DELETED_CODE;
 
 /** Device/account side effects finish before another account signs in, so it
  * starts with nothing of this one. Every store that can hold an account's data

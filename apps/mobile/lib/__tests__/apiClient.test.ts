@@ -331,12 +331,20 @@ describe("api client", () => {
     ["a 429 (rate limited)", { ok: false, status: 429 }, false],
   ])("logoutSession says the server dealt with it after %s", async (_name, response, dealt) => {
     mockFetch.mockResolvedValueOnce(response as unknown as Response);
-    await expect(logoutSession("access", "refresh")).resolves.toBe(dealt);
+    await expect(logoutSession("access", "refresh")).resolves.toMatchObject({ done: dealt });
+  });
+
+  it.each([
+    ["its Retry-After", { "retry-after": "30" }, 30_000],
+    ["the limit's window, with none", {}, 60_000],
+  ])("logoutSession limited by the server waits %s", async (_name, headers, wait) => {
+    mockFetch.mockResolvedValueOnce(new Response(null, { status: 429, headers }));
+    await expect(logoutSession("access", "refresh")).resolves.toEqual({ done: false, retryAfterMs: wait });
   });
 
   it("logoutSession says it must be sent again when the network fails", async () => {
     mockFetch.mockRejectedValueOnce(new TypeError("Network request failed"));
-    await expect(logoutSession("access", "refresh")).resolves.toBe(false);
+    await expect(logoutSession("access", "refresh")).resolves.toEqual({ done: false, retryAfterMs: null });
   });
 
   it("requestRaw omits Authorization when token is null", async () => {

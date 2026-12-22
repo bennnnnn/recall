@@ -8,7 +8,8 @@ import {
 } from "@/lib/auth/pendingLogout";
 
 const mockStore = new Map<string, string>();
-const mockLogoutSession = jest.fn<Promise<boolean>, [string, string | null, string | null]>();
+/** Whether the server dealt with it; a number: not, and wait that many ms (a 429's Retry-After). */
+const mockLogoutSession = jest.fn<Promise<boolean | number>, [string, string | null, string | null]>();
 const mockGetToken = jest.fn<Promise<string | null>, []>();
 let mockForeground: ((state: string) => void) | null = null;
 let mockAnswered: (() => void) | null = null;
@@ -40,7 +41,10 @@ jest.mock("@/lib/api/connectionFailures", () => ({
 }));
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 jest.mock("@/lib/api/client", () => ({
-  logoutSession: (...args: [string, string | null, string | null]) => mockLogoutSession(...args),
+  logoutSession: async (...args: [string, string | null, string | null]) => {
+    const answer = await mockLogoutSession(...args);
+    return typeof answer === "number" ? { done: false, retryAfterMs: answer } : { done: answer, retryAfterMs: null };
+  },
 }));
 jest.mock("@/lib/auth/session", () => ({ getToken: () => mockGetToken() }));
 
@@ -177,6 +181,31 @@ describe("watchPendingLogouts", () => {
     stop();
     expect(mockForeground).toBeNull();
     expect(mockAnswered).toBeNull();
+  });
+
+  // A logout the server limited (429) was sent again with every answer from our API, keeping
+  // the limit full (review of #3197): it waits out the server's Retry-After.
+  it("sends a limited logout again only once its Retry-After has passed", async () => {
+    jest.useFakeTimers({ now: 1_000_000, doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+    try {
+      mockLogoutSession.mockResolvedValue(60_000);
+      await endServerSession(Promise.resolve(LOGOUT_A));
+      mockLogoutSession.mockClear();
+      const stop = watchPendingLogouts(async () => null);
+      mockAnswered?.();
+      mockForeground?.("active");
+      await flush();
+      expect(mockLogoutSession).not.toHaveBeenCalled();
+      jest.setSystemTime(1_000_000 + 60_000);
+      mockLogoutSession.mockResolvedValue(true);
+      mockAnswered?.();
+      await flush();
+      expect(mockLogoutSession).toHaveBeenCalledTimes(1);
+      expect(owed()).toEqual([]);
+      stop();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 

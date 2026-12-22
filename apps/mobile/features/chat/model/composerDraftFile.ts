@@ -55,13 +55,15 @@ export async function readComposerDrafts(owner: string, restore?: (item: Outgoin
   return drafts;
 }
 
-/** Keep `drafts` (the least recently written first) for `owner`; with none left, the file goes. */
+/** Keep `drafts` (the least recently written first) for `owner`; with none left, the file goes.
+ * `isMath` says which were written on the math keyboard (as of the caller's snapshot). */
 export function writeComposerDrafts(
   owner: string, drafts: Map<string, string>, outgoing: Outgoing[] = [], onFailure?: () => void,
+  isMath: (text: string) => boolean = isPadMathDraft,
 ): Promise<void> {
   const kept = [...drafts].filter(([, text]) => text.trim()).slice(-MAX_DRAFTS);
   if (!kept.length && !outgoing.length) return draftsFile.clear(onFailure);
-  const math = kept.filter(([, text]) => isPadMathDraft(text)).map(([key]) => key);
+  const math = kept.filter(([, text]) => isMath(text)).map(([key]) => key);
   const stored: Stored = { user_id: owner, ...(outgoing.length ? { outgoing } : {}), drafts: Object.fromEntries(kept), ...(math.length ? { math } : {}) };
   return draftsFile.write(JSON.stringify(stored), onFailure);
 }

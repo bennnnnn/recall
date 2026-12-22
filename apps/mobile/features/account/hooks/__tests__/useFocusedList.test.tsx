@@ -114,6 +114,42 @@ it("keeps a failure line over rows shown until a read lands", async () => {
   expect(result.current.loadError).toBe(false);
 });
 
+it("shows an emptied list as empty, not as the failure a read over its rows left", async () => {
+  const { hold, answer } = heldRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { answer(0, ["phone"]); });
+  hold.mockImplementationOnce(() => Promise.reject(new Error("offline")));
+  await act(async () => { await result.current.load(); });
+  expect(result.current.loadError).toBe(true);
+  await act(async () => { result.current.setItems((rows) => rows.filter((row) => row !== "phone")); });
+  expect(result.current.items).toEqual([]);
+  expect(result.current.loadError).toBe(false);
+});
+
+// Only the newest read lands: an older one failing, or answering first, changes nothing.
+it("keeps an older read that fails after a newer one landed from showing a failure", async () => {
+  const fail: ((error: Error) => void)[] = [];
+  const answers: ((rows: string[]) => void)[] = [];
+  const read = jest.fn()
+    .mockImplementationOnce(() => new Promise<string[]>((_, reject) => { fail.push(reject); }))
+    .mockImplementation(() => new Promise<string[]>((resolve) => { answers.push(resolve); }));
+  const { result } = await renderHook(() => useFocusedList("token", read));
+  await act(async () => { void result.current.load(); });
+  await act(async () => { answers[0](["phone"]); });
+  await act(async () => { fail[0](new Error("offline")); });
+  expect(result.current.loadError).toBe(false);
+  expect(result.current.items).toEqual(["phone"]);
+});
+
+it("keeps loading, rows unchanged, when an older read answers before the newer one", async () => {
+  const { hold, answer } = heldRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { void result.current.load(); });
+  await act(async () => { answer(0, ["stale"]); });
+  expect(result.current.loading).toBe(true);
+  expect(result.current.items).toEqual([]);
+});
+
 it("lets an empty list's failure give way to its retry at once", async () => {
   const { hold } = heldRead<string>();
   hold.mockImplementationOnce(() => Promise.reject(new Error("offline")));

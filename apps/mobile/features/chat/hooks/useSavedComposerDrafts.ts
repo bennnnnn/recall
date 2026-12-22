@@ -6,6 +6,7 @@ import { useLatestRef } from "@/lib/latestRef";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
 import type { Outgoing } from "@/features/chat/model/composerDraftFile";
 import { subscribeComposerDraftReset } from "@/features/chat/model/composerDraftReset";
+import { isPadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { joinWaitingWords, trimDrafts } from "@/features/chat/model/composerThreadDraft";
 
 /** The file layer loads expo-file-system: only a read or a write needs it. */
@@ -75,12 +76,14 @@ async function saveSnapshot(
   const drafts = new Map(current);
   drafts.delete(key);
   if (text.trim()) drafts.set(key, text);
+  // Which are maths, read now: a session's end forgets the marks while the file module loads.
+  const math = new Set([...drafts.values()].filter(isPadMathDraft));
   const stored = await draftFile();
   if (account !== accountRef.current) return;
   await stored.writeComposerDrafts(owner, drafts, queued, () => {
     // A failed write or deletion must be retried even without another edit.
     if (account === state.account) state.dirty = true;
-  });
+  }, (written) => math.has(written));
 }
 
 /**

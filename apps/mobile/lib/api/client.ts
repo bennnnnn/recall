@@ -18,6 +18,7 @@ import { shareRefresh } from "@/lib/api/refreshFlight";
 import { accessTokenIssuedAtMs, accessTokenNeedsRefresh } from "@/lib/api/tokenExpiry";
 import { noteServerDateHeader, noteServerTime } from "@/lib/api/serverClock";
 import { CONSENT_REQUIRED_CODE, notifyConsentRequired } from "@/lib/api/consentRefusal";
+import { ACCOUNT_DELETED_CODE } from "@/lib/auth/accountDelete";
 import type { AuthResult, User } from "@/lib/api/types";
 import { deviceSessionFields } from "@/lib/auth/deviceSession";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
@@ -25,7 +26,7 @@ import type { HeldValidator } from "@/lib/api/validatorFiles";
 import { noteApiFailure, reportFailure } from "@/lib/sentry";
 
 /** Why the server refused the session, when its 401 says: the account no longer exists. */
-type UnauthorizedReason = "account_deleted";
+type UnauthorizedReason = typeof ACCOUNT_DELETED_CODE;
 
 let onUnauthorized: ((reason?: UnauthorizedReason) => void) | null = null;
 let onTokenRefresh: ((accessToken: string, user?: User) => void) | null = null;
@@ -51,7 +52,7 @@ async function refusalCode(response: Response): Promise<string | null> {
 
 /** A 401's own reason, read before the session ends (which would make the read stale). */
 async function unauthorizedReason(response: Response): Promise<UnauthorizedReason | undefined> {
-  return (await refusalCode(response)) === "account_deleted" ? "account_deleted" : undefined;
+  return (await refusalCode(response)) === ACCOUNT_DELETED_CODE ? ACCOUNT_DELETED_CODE : undefined;
 }
 
 /** A 403 `consent_required` for this account opens the consent screen again. */
@@ -305,16 +306,22 @@ export async function freshAccessToken(token: string | null): Promise<string | n
 
 /** A logout answered with these was not done: the server timed out or limited the request. */
 const LOGOUT_RETRY_STATUSES = new Set([408, 429]);
+/** A limited logout with no Retry-After waits as long as the server's limit window. */
+const LOGOUT_LIMITED_WAIT_MS = 60_000;
+
+/** A logout's answer: `done`, or not, and then how long to wait before it is sent again (null:
+ * at the next chance). */
+type LogoutAnswer = { done: boolean; retryAfterMs: number | null };
 
 /** `pushToken` is this device's Expo push token: the server forgets it with the session, so
- * the signed-out account's reminders stop reaching this lock screen. False when it should be
- * sent again (no answer, a 5xx, a 408 or a 429: lib/auth/pendingLogout.ts keeps it); any other
- * 4xx, which no retry changes, is done. */
+ * the signed-out account's reminders stop reaching this lock screen. Not done when it should be
+ * sent again (no answer, a 5xx, a 408 or a 429: lib/auth/pendingLogout.ts keeps it; a 429 waits
+ * out its Retry-After); any other 4xx, which no retry changes, is done. */
 export async function logoutSession(
   token: string,
   refreshToken: string | null,
   pushToken: string | null = null,
-): Promise<boolean> {
+): Promise<LogoutAnswer> {
   try {
     const response = await fetchWithTimeout(apiUrl("/auth/logout"), {
       method: "POST",
@@ -327,10 +334,14 @@ export async function logoutSession(
         ...(pushToken ? { expo_push_token: pushToken } : {}),
       }),
     });
-    return response.status < 500 && !LOGOUT_RETRY_STATUSES.has(response.status);
+    const done = response.status < 500 && !LOGOUT_RETRY_STATUSES.has(response.status);
+    const limited = response.status === 429
+      ? readRetryAfter(responseHeader(response, "retry-after")) ?? LOGOUT_LIMITED_WAIT_MS
+      : null;
+    return { done, retryAfterMs: limited };
   } catch (error) {
     reportFailure("sign_out", error); // No answer (offline, a timeout) is routine: not reported.
-    return false;
+    return { done: false, retryAfterMs: null };
   }
 }
 
@@ -529,6 +540,7 @@ export async function requestRaw(
   const onExternalAbort = () => controller.abort();
   externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
   let streamingBodyReturned = false;
+  let asking = false;
   try {
     requireNotAborted(externalSignal);
     let effectiveToken = token;
@@ -545,7 +557,11 @@ export async function requestRaw(
       requireSession(generation);
       requireNotAborted(controller.signal);
       if (refreshed) effectiveToken = refreshed;
-      else if (isRead(init) && endedForGood(effectiveToken, generation)) return new Response(null, { status: 401 });
+      else if (isRead(init)) {
+        const next = afterRefusal(effectiveToken, generation);
+        if (next === "hold") return new Response(null, { status: 401 });
+        asking = next === "ask";
+      }
     }
 
     const headers = { ...(init?.headers ?? {}) } as Record<string, string>;
@@ -572,20 +588,26 @@ export async function requestRaw(
     // after headers; the once-listener is released on abort or with that signal.
     if (!streamingBodyReturned) externalSignal?.removeEventListener("abort", onExternalAbort);
     clearTimeout(timeout);
+    if (asking && askingWhy === generation) askingWhy = null;
   }
 }
 
+/** The session whose refused refresh one read is asking the server about. */
+let askingWhy: number | null = null;
+
 /**
- * The server refused the refresh and `token` has expired: no read can succeed. Every read
- * waiting on that refresh used to go out anyway, each for its own 401; the session ends once
- * instead (true), and the caller sends nothing. A token in its last seconds is still sent, and so
- * is a write the user asked for: its own answer reaches them (an account delete retried after its
- * answer was lost is told `account_deleted`, which the server gives an expired token).
+ * A read after the server refused the refresh. With `token` expired no read can succeed, and
+ * every read waiting on that refresh used to go out, each for its own 401. One goes out
+ * (`ask`): its own 401 ends the session with the server's reason (an account deleted from
+ * another phone is told `account_deleted`, which the server gives an expired token, and its
+ * drafts go). Every other read while it is out is answered here, nothing sent (`hold`). A
+ * token in its last seconds is still sent (`send`), and so is any write the user asked for.
  */
-function endedForGood(token: string, generation: number): boolean {
-  if (!accessTokenNeedsRefresh(token, undefined, 0)) return false;
-  notifyUnauthorized(generation);
-  return true;
+function afterRefusal(token: string, generation: number): "send" | "ask" | "hold" {
+  if (!accessTokenNeedsRefresh(token, undefined, 0)) return "send";
+  if (askingWhy === generation) return "hold";
+  askingWhy = generation;
+  return "ask";
 }
 
 /** A request that only reads (a GET or a HEAD). */
@@ -614,7 +636,11 @@ export async function authorizeNativeTransfer(
     const refreshed = await renewedToken(effectiveToken, generation);
     requireSession(generation);
     if (refreshed) effectiveToken = refreshed;
-    else if (endedForGood(effectiveToken, generation)) return 401;
+    else if (accessTokenNeedsRefresh(effectiveToken, undefined, 0)) {
+      // A transfer cannot read the server's reason: one read asking it ends the session.
+      if (askingWhy !== generation) notifyUnauthorized(generation);
+      return 401;
+    }
   }
   const status = await send({
     [REQUEST_ID_HEADER]: newRequestId(),

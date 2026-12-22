@@ -25,6 +25,7 @@ export function useFocusedList<T>(
   const [loadFailure, setLoadFailure] = useState<unknown>(null);
   const landedAt = useRef<number | undefined>(undefined);
   const latest = useRef(0);
+  const shownRows = useLatestRef(items);
   const shown = useLatestRef(items.length > 0);
   /** The read on its way, if any. */
   const reading = useRef<number | null>(null);
@@ -57,9 +58,13 @@ export function useFocusedList<T>(
     reading.current = null;
     setLoading(false);
     setItems(next);
+    // The page emptied its list (the last row deleted): it is the empty list now, not the failure
+    // a read over its rows left (review of #3197).
+    const rows = typeof next === "function" ? next(shownRows.current) : next;
+    if (!rows.length) setLoadFailure(null);
     // The rows it was bringing may be newer than the page's (another device signed in): read again.
     if (outdated) void load();
-  }, [load]);
+  }, [load, shownRows]);
 
   useFocusEffect(
     useCallback(() => {

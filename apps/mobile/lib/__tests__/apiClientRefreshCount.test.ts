@@ -41,13 +41,20 @@ type Server = {
   valid: Set<string>;
   /** The session is revoked: refresh answers 401. */
   revoked: boolean;
+  /** The body of a request's 401 (the server's reason). */
+  refusal?: string;
+  /** The reasons the session ended with, one per end. */
+  reasons: (string | undefined)[];
 };
 
 /** A server that answers each request after `latency(n)` ms and a refresh after 80 ms. */
 function serve(latency: (n: number) => number): Server {
-  const server: Server = { refreshes: 0, signedOut: 0, valid: new Set(), revoked: false };
+  const server: Server = { refreshes: 0, signedOut: 0, valid: new Set(), revoked: false, reasons: [] };
   let n = 0;
-  setUnauthorizedHandler(() => { server.signedOut += 1; });
+  setUnauthorizedHandler((reason) => {
+    server.signedOut += 1;
+    server.reasons.push(reason);
+  });
   globalThis.fetch = jest.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     if (String(url).endsWith("/auth/refresh")) {
       server.refreshes += 1;
@@ -59,7 +66,7 @@ function serve(latency: (n: number) => number): Server {
     }
     const token = (init?.headers as Record<string, string>).Authorization?.slice("Bearer ".length) ?? "";
     await wait(latency(n++));
-    return new Response(server.valid.has(token) ? "{}" : "", { status: server.valid.has(token) ? 200 : 401 });
+    return new Response(server.valid.has(token) ? "{}" : server.refusal ?? "", { status: server.valid.has(token) ? 200 : 401 });
   }) as typeof fetch;
   return server;
 }
@@ -180,8 +187,9 @@ it("asks no more after the server refused the refresh token, in that sign-in", a
 });
 
 // Twenty screens' requests wait on one refresh the server refuses: each used to go out anyway
-// with the expired token, for twenty 401s (auth review, 2026-12-21). None is sent now.
-it("sends no request waiting on a refused refresh once its token has expired", async () => {
+// with the expired token, for twenty 401s (auth review, 2026-12-21). One goes out, to carry the
+// server's reason; the session ends once.
+it("sends one request waiting on a refused refresh once its token has expired, and ends the session once", async () => {
   const server = serve(() => 20);
   server.revoked = true;
   const expired = jwt(Date.now() / 1000 - 10, 0);
@@ -190,9 +198,23 @@ it("sends no request waiting on a refused refresh once its token has expired", a
   const errors = await Promise.all(results);
   expect(server.refreshes).toBe(1);
   const sent = (globalThis.fetch as jest.Mock).mock.calls.filter(([url]) => !String(url).endsWith("/auth/refresh"));
-  expect(sent).toHaveLength(0);
+  expect(sent).toHaveLength(1);
   expect(errors.every((error) => error instanceof ApiRequestError && error.status === 401)).toBe(true);
-  expect(server.signedOut).toBeGreaterThanOrEqual(1);
+  expect(server.signedOut).toBe(1);
+});
+
+// An account deleted from another phone, opened here past its token's hour: the refresh is
+// refused with no reason, and only a request's own 401 says the account is gone (review of
+// #3197). The one request sent carries it, so the deleted account's drafts go.
+it("ends the session with the reason the one request sent was told", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  server.refusal = '{"detail":{"code":"account_deleted","message":"gone"}}';
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  const results = Array.from({ length: 5 }, (_, n) => request(`/r${n}`, expired).catch((error: unknown) => error));
+  await jest.advanceTimersByTimeAsync(1_000);
+  await Promise.all(results);
+  expect(server.reasons).toEqual(["account_deleted"]);
 });
 
 // Delete account reached the server but its answer was lost; Delete again after the token
@@ -218,7 +240,7 @@ it("sends no native transfer waiting on a refused refresh once its token has exp
   await jest.advanceTimersByTimeAsync(1_000);
   await expect(status).resolves.toBe(401);
   expect(send).not.toHaveBeenCalled();
-  expect(server.signedOut).toBeGreaterThanOrEqual(1);
+  expect(server.signedOut).toBe(1);
 });
 
 it("still sends a token in its last seconds when the refresh was refused: the server takes it", async () => {

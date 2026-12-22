@@ -4,6 +4,7 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { AccountSessionContext } from "@/contexts/accountSession";
 import { resetComposerDraftsForAccount } from "@/features/chat/model/composerDraftReset";
+import { notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import {
   ComposerDraftProvider,
   useComposerDraftApi,
@@ -13,12 +14,20 @@ import {
 // The account's drafts file, in memory: thread key -> text, by account.
 const mockStored = new Map<string, Map<string, string>>();
 const mockWrites: [string, Record<string, string>][] = [];
+// The drafts each write kept as maths, by key.
+const mockMath: string[][] = [];
 jest.mock("@/features/chat/model/composerDraftFile", () => ({
   readComposerDrafts: jest.fn(async (owner: string) => new Map(mockStored.get(owner) ?? [])),
-  writeComposerDrafts: jest.fn(async (owner: string, drafts: Map<string, string>) => {
+  writeComposerDrafts: jest.fn(async (
+    owner: string, drafts: Map<string, string>, _outgoing: unknown, _onFailure: unknown,
+    // The file's own default: the marks as they are when it writes.
+    isMath: (text: string) => boolean = (text) =>
+      jest.requireActual<typeof import("@/features/chat/model/padMathDrafts")>("@/features/chat/model/padMathDrafts").isPadMathDraft(text),
+  ) => {
     const kept = new Map([...drafts].filter(([, text]) => text.trim()));
     mockStored.set(owner, kept);
     mockWrites.push([owner, Object.fromEntries(kept)]);
+    mockMath.push([...kept].filter(([, text]) => isMath(text)).map(([key]) => key));
   }),
 }));
 const mockAppState: ((state: string) => void)[] = [];
@@ -65,6 +74,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   mockStored.clear();
   mockWrites.length = 0;
+  mockMath.length = 0;
   mockAppState.length = 0;
 });
 afterEach(() => jest.useRealTimers());
@@ -95,6 +105,19 @@ it("writes what was typed since the last save before letting the file go", async
   await view.unmount();
   await settle();
   expect(Object.fromEntries(mockStored.get("user-1")!)).toEqual({ new: "Plan a weekend in Rome" });
+});
+
+// A maths draft, the session ended before typing settled: the reset forgets the maths marks, and
+// the last save wrote the draft as plain text (review of #3197). It is kept as maths.
+it("keeps a maths draft as maths in the last save before letting the file go", async () => {
+  const view = await render(<App />);
+  await settle();
+  await fireEvent.press(view.getByTestId("type"));
+  notePadMathDraft("Plan a weekend in Rome");
+  await act(async () => { resetComposerDraftsForAccount({ keep: true }); });
+  await view.unmount();
+  await settle();
+  expect(mockMath.at(-1)).toEqual(["new"]);
 });
 
 // A sign-out the user chose deletes the file: nothing is written back after it.

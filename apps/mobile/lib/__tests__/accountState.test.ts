@@ -125,6 +125,7 @@ const SCOPED_TO_SESSION = [
   "features/memory/model/memoryDocumentsCache.ts#resource",
   "features/todos/model/todoMutationState.ts#current",
   // A refresh the clock asked for whose token still looked expired, keyed to the session.
+  "lib/api/client.ts#askingWhy",
   "lib/api/client.ts#clockDoubt",
   "lib/api/client.ts#lastRefreshed",
   "lib/api/client.ts#refreshInFlight",
@@ -175,6 +176,7 @@ const IN_FLIGHT = [
   // An ended session's logout still owed to the server, keyed by its own tokens; the next
   // account never reads it, and it must outlive the sign-out that wrote it.
   "lib/auth/pendingLogout.ts#hasPending",
+  "lib/auth/pendingLogout.ts#notBefore",
   "lib/auth/pendingLogout.ts#retrying",
   "lib/auth/pendingLogout.ts#storage",
   "lib/auth/pendingLogout.ts#unsaved",
