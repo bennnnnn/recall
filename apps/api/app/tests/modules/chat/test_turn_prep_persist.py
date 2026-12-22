@@ -218,4 +218,3 @@ async def test_a_turn_that_will_not_search_files_never_waits_for_a_scan(content:
     ):
         assert await prepare._history_or_saved(turn, Settings(), None, None, [scan]) is None
     wait.assert_not_awaited()
-

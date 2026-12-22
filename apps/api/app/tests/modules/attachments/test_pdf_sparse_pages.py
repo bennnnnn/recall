@@ -53,7 +53,9 @@ def _pdf(*pages: tuple[str, str | None]) -> bytes:
     writer = PdfWriter()
     for text, kind in pages:
         page = writer.add_blank_page(width=600, height=800)
-        resources = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): _font()})})
+        resources = DictionaryObject(
+            {NameObject("/Font"): DictionaryObject({NameObject("/F1"): _font()})}
+        )
         if kind:
             ref = writer._add_object(_xobject(kind))
             resources[NameObject("/XObject")] = DictionaryObject({NameObject("/Im1"): ref})
