@@ -1,6 +1,6 @@
 import { useCallback, type RefObject } from "react";
 import { useAccountSession } from "@/contexts/accountSession";
-import { forgetSettledRestore } from "@/features/chat/model/turnStatusRead";
+import { forgetTurn } from "@/features/chat/model/turnStatusRead";
 import { randomUUID } from "expo-crypto";
 
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
@@ -58,10 +58,11 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
     if (!(await ensureConnected(pending)) || !isCurrentView() || turn.current.attempt !== attempt) {
       return pending?.takenBack !== "stop";
     }
+    // Sent again (a Retry, a restored send): what the checks found of this message (a verdict,
+    // the claim) no longer holds, and a check still running for it stops.
+    forgetTurn(session, chatId, clientMessageId);
     if (options?.offlineId) {
-      // Sent again, so a restore's "wasn't sent" on this ID no longer holds; the adopted chat
-      // and this exact ID are saved before the first network write.
-      forgetSettledRestore(session, clientMessageId);
+      // The adopted chat and this exact ID are saved before the first network write.
       await remember?.({ id: clientMessageId, key: chatId, text: content, dispatched: true });
       if (!isCurrentView() || turn.current.attempt !== attempt) return pending?.takenBack !== "stop";
     }

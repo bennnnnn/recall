@@ -421,7 +421,8 @@ export async function requestRevalidated<T>(
         ...(init?.headers ?? {}),
         ...(kept ? { "If-None-Match": kept.etag } : {}),
       },
-    }, true, timeoutMs);
+      // A body that stalls past the deadline, or whose caller moved on, stops its fetch too.
+    }, true, timeoutMs, true);
     requireSession(generation);
     if (response.status === 304 && kept) {
       keepRevalidated(path, kept);
@@ -483,7 +484,7 @@ export async function fetchExportText(
     const response = await requestRaw("/auth/me/export", token, {
       headers: { Accept: "application/json" },
       signal: deadline,
-    }, allowRefresh, EXPORT_TIMEOUT_MS);
+    }, allowRefresh, EXPORT_TIMEOUT_MS, true);
     if (!response.ok) throw await refusal(response);
     const text = await response.text();
     requireSession(generation);

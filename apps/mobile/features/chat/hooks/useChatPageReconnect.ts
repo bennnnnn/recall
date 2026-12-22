@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useFocusEffect } from "expo-router";
 import { useLatestRef } from "@/lib/latestRef";
-import { connectionLostAt } from "@/lib/network/reconnectRefresh";
+import { backSinceLost, connectionLostAt } from "@/lib/network/outage";
 import { drawerClosed, isDrawerOpenGlobal } from "@/features/chat/drawer/drawer";
 import { pageReadAfterLoss } from "@/features/chat/model/pageReads";
 import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
@@ -20,18 +20,22 @@ type Options = {
 /**
  * The open chat's page, read again once the API answers after an outage, as a return from
  * the background reads it, when nothing covers it: no screen pushed over the chat, no drawer.
- * A read of it that landed since the connection was lost (a reply's page, read as the API came
- * back, before the check saw it) is that read: the page is not read again.
+ * A chat covered when the API came back (or whose held read a pushed screen dropped) reads on
+ * its return. A read of it sent since the connection was lost (a reply's page, read as the API
+ * came back, before the check saw it) is that read: the page is not read again.
  */
 export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
   const latest = useLatestRef({ busy, refetch });
   const pending = useRef<{ id: string; running: boolean; attempts: number; outage: number } | null>(null);
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const focused = useRef(false);
+  /** The chat last focused: a return to it (from a screen that covered it) is no first open. */
+  const shown = useRef<string | null>(null);
   const flush = useCallback(function flush() {
     const work = pending.current;
-    if (!work || work.running || work.attempts > 2 || retry.current || latest.current.busy() || isDrawerOpenGlobal()) return;
-    if (work.outage !== connectionLostAt() || pageReadAfterLoss(work.id, work.outage)) {
+    if (!work || work.running || work.attempts > 2 || retry.current || !focused.current) return;
+    if (latest.current.busy() || isDrawerOpenGlobal()) return;
+    if (work.outage !== connectionLostAt() || pageReadAfterLoss(work.id)) {
       pending.current = null;
       return;
     }
@@ -42,7 +46,7 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
       if (cancelled()) return;
       work.running = false;
       // A read that landed while a screen covered the chat is kept; it is not tried again there.
-      if (pageReadAfterLoss(work.id, work.outage) || !focused.current) pending.current = null;
+      if (pageReadAfterLoss(work.id) || !focused.current) pending.current = null;
       else if (work.attempts++ < 2) {
         retry.current = setTimeout(() => {
           retry.current = undefined;
@@ -55,12 +59,28 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
       finish();
     });
   }, [latest]);
+  const queue = useCallback((id: string) => {
+    clearTimeout(retry.current);
+    retry.current = undefined;
+    pending.current = { id, running: false, attempts: 0, outage: connectionLostAt() };
+    flush();
+  }, [flush]);
   useFocusEffect(useCallback(() => {
     if (!chatId) return;
     focused.current = true;
-    const stop = drawerClosed.subscribe(flush);
+    // Back from a screen that covered it while the API came back: the read it missed. A first
+    // open is not asked: its own read brings the page.
+    if (shown.current === chatId && !pending.current && backSinceLost() && !pageReadAfterLoss(chatId)) queue(chatId);
+    shown.current = chatId;
+    // The drawer closes before a screen it opened covers the chat: the read waits a tick for that.
+    let closing: ReturnType<typeof setTimeout> | undefined;
+    const stop = drawerClosed.subscribe(() => {
+      clearTimeout(closing);
+      closing = setTimeout(flush, 0);
+    });
     return () => {
       stop();
+      clearTimeout(closing);
       focused.current = false;
       // Queued work and its retry go; a read already out still lands (Settings or To-do opened
       // over the chat dropped it, and the chat showed its thread from before the outage).
@@ -68,13 +88,9 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
       clearTimeout(retry.current);
       retry.current = undefined;
     };
-  }, [chatId, flush]));
+  }, [chatId, flush, queue]));
   useEffect(() => { flush(); });
   useReconnectRefresh(() => {
-    if (!chatId) return;
-    clearTimeout(retry.current);
-    retry.current = undefined;
-    pending.current = { id: chatId, running: false, attempts: 0, outage: connectionLostAt() };
-    flush();
+    if (chatId) queue(chatId);
   });
 }

@@ -176,20 +176,29 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
     const partial = partialFilePath(dest, randomUUID().slice(0, 8));
     cachedFiles.set(partial, uri);
     let placed = false;
+    // A native download the wait gave up on (Cancel, a stall) may still write `partial`: it is
+    // removed once that download settles, never before (review of #3190).
+    let unsettled: Promise<void> | null = null;
     try {
-      await downloadAttachmentFile(uri, partial, token, controller.signal, progress.set);
+      await downloadAttachmentFile(uri, partial, token, controller.signal, progress.set, (settled) => {
+        unsettled = settled;
+      });
       requireCurrentDownload();
       await deleteAsync(dest, { idempotent: true });
       await moveAsync({ from: partial, to: dest });
       placed = true;
       requireCurrentDownload();
       refetch.delete(uri);
+      cachedFiles.delete(partial);
       return remember(uri, dest);
     } catch (error) {
-      await deleteAsync(placed ? dest : partial, { idempotent: true }).catch(() => undefined);
+      const left = placed ? dest : partial;
+      const clear = () => deleteAsync(left, { idempotent: true }).catch(() => undefined)
+        .finally(() => cachedFiles.delete(partial));
+      const download = unsettled as Promise<void> | null; // Set inside the download's callback.
+      if (download) void download.then(clear);
+      else await clear();
       throw error;
-    } finally {
-      cachedFiles.delete(partial);
     }
   })();
   return { uri, promise, waiters: 0, controller, progress };

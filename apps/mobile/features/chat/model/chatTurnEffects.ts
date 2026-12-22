@@ -36,7 +36,7 @@ export type ChatTurnEffects = {
   /** Close the SSE stream; `stop`: the user's Stop, said to the server first. */
   abortSse: (stop?: { shownChars?: number }) => void;
   cancelSocket: (streamedChars?: number) => void;
-  followDroppedTurn: (follow: DroppedTurnFollow, polls?: number, pollMs?: (poll: number) => number) => void;
+  followDroppedTurn: (follow: DroppedTurnFollow, claimed: boolean, polls?: number, pollMs?: (poll: number) => number) => void;
 };
 
 function runCommand(command: ChatTurnCommand, effects: ChatTurnEffects): void {
@@ -108,7 +108,7 @@ function runCommand(command: ChatTurnCommand, effects: ChatTurnEffects): void {
       void command.fallback.retry();
       return;
     case "follow_dropped_turn":
-      effects.followDroppedTurn(command.follow, command.polls, command.pollMs);
+      effects.followDroppedTurn(command.follow, command.claimed, command.polls, command.pollMs);
       return;
     case "withdraw_unsent":
       withdrawFromOpenedPage(command.chatId, command.pending);

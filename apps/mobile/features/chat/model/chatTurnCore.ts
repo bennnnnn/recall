@@ -158,7 +158,9 @@ export type ChatTurnCommand =
   | { type: "stop_sse"; streamedChars?: number }
   | { type: "cancel_socket"; streamedChars?: number }
   | { type: "retry_fallback"; fallback: AuthFallback }
-  | { type: "follow_dropped_turn"; follow: DroppedTurnFollow; polls?: number; pollMs?: (poll: number) => number }
+  /** `claimed`: the stream showed the server took the turn (`start`, `duplicate`, a token, a chat
+   * opened mid-turn), worked out as the follow begins, before the reducer lets the send go. */
+  | { type: "follow_dropped_turn"; follow: DroppedTurnFollow; claimed: boolean; polls?: number; pollMs?: (poll: number) => number }
   /**
    * Stop came before this send (null: a regeneration) went out: it stops waiting for the
    * opened chat's page (`openedPage.ts`) and is marked taken back, so its sender returns the draft.
@@ -229,7 +231,10 @@ export function setRejected(s: ChatTurnState, chatId: string, queue: readonly Re
 export function queueUnsaved(s: ChatTurnState, out: Out, pending: PendingSend, reason: RejectedSend["reason"]): void {
   if (!s.chatId) return;
   const rejected: RejectedSend = { ...pending, reason };
-  const queue = s.rejected.get(s.chatId) ?? [];
+  // One entry per message: a send queued again (a check's verdict after a Retry's refusal)
+  // replaces its earlier entry.
+  const queue = (s.rejected.get(s.chatId) ?? []).filter((item) =>
+    !pending.clientMessageId || item.clientMessageId !== pending.clientMessageId);
   setRejected(s, s.chatId, rejected.retryingRejected ? [rejected, ...queue] : [...queue, rejected]);
   const id = rejected.messageId;
   if (id) messages(out, (previous) => previous.filter((message) => message.id !== id || message.role !== "user"));

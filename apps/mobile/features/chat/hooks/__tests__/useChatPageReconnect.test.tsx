@@ -3,18 +3,22 @@ import { act, render } from "@testing-library/react-native";
 import { drawerClosed, registerDrawer } from "@/features/chat/drawer/drawer";
 import { useChatPageReconnect } from "@/features/chat/hooks/useChatPageReconnect";
 import { noteChatPageRead } from "@/features/chat/model/pageReads";
+import { readStamp } from "@/lib/network/outage";
 import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
 jest.mock("expo-router", () => {
   const { useEffect } = jest.requireActual<typeof import("react")>("react");
   return {
+    // `mockFocused`: false is a screen pushed over the chat; a rerender applies it.
     useFocusEffect: (effect: () => void | (() => void)) => {
-      useEffect(effect, [effect]);
+      const focused = mockFocused;
+      useEffect(() => (focused ? effect() : undefined), [effect, focused]);
     },
   };
 });
 
+let mockFocused = true;
 let busy = false;
 let drawerOpen = false;
 const refetch = jest.fn<Promise<number | undefined>, [string, () => boolean, { force: true }]>(async () => undefined);
@@ -35,6 +39,7 @@ async function apiBack(): Promise<void> {
 let unregisterDrawer: () => void = () => {};
 beforeEach(() => {
   jest.useFakeTimers();
+  mockFocused = true;
   busy = false;
   drawerOpen = false;
   refetch.mockClear();
@@ -79,7 +84,7 @@ it("leaves the page when the drawer opens over it during the wait", async () => 
 
 it("leaves a page a read brought since the connection was lost, not one read before it", async () => {
   await render(<Probe chatId="c1" />);
-  noteChatPageRead("c1");
+  noteChatPageRead("c1", readStamp());
   jest.advanceTimersByTime(1000);
   reportDisconnected();
   await apiBack();
@@ -88,21 +93,24 @@ it("leaves a page a read brought since the connection was lost, not one read bef
   // A reply's page, read as the API came back, before the check saw it.
   reportDisconnected();
   jest.advanceTimersByTime(1000);
-  noteChatPageRead("c1");
+  noteChatPageRead("c1", readStamp());
   await apiBack();
   expect(refetch).toHaveBeenCalledTimes(1);
 });
 
 it("forces a fresh page after the drawer closes even inside the stale window", async () => {
   await render(<Probe chatId="recent" />);
-  noteChatPageRead("recent");
+  noteChatPageRead("recent", readStamp());
   jest.advanceTimersByTime(1000);
   reportDisconnected();
   drawerOpen = true;
   await apiBack();
   expect(refetch).not.toHaveBeenCalled();
   drawerOpen = false;
-  await act(async () => { drawerClosed.emit(); });
+  await act(async () => {
+    drawerClosed.emit();
+    await jest.advanceTimersByTimeAsync(0); // The read waits a tick for a screen the drawer opened.
+  });
   expect(refetch).toHaveBeenCalledWith("recent", expect.any(Function), { force: true });
 });
 
@@ -135,7 +143,7 @@ it("reads a page again after a failed read, at 5 s then 10 s, and then stops", a
 it("stops once a read brings the page", async () => {
   jest.spyOn(Math, "random").mockReturnValue(0);
   refetch.mockImplementationOnce(async () => {
-    noteChatPageRead("c1");
+    noteChatPageRead("c1", readStamp());
     return undefined;
   });
   await render(<Probe chatId="c1" />);
@@ -184,4 +192,55 @@ it("lets a read already out land when a screen covers the chat", async () => {
   await act(async () => { land(undefined); });
   await wait(60_000);
   expect(refetch).toHaveBeenCalledTimes(1);
+});
+
+// Review of #3190: the API came back while Settings or To-do covered the chat (or a pushed screen
+// dropped the read a turn held): the chat showed its thread from before the outage.
+it("reads on its return a chat a screen covered when the API came back", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0);
+  const view = await render(<Probe chatId="c1" />);
+  reportDisconnected();
+  mockFocused = false;
+  await view.rerender(<Probe chatId="c1" />);
+  await act(async () => { reportReconnected(); });
+  await wait(10_000);
+  expect(refetch).not.toHaveBeenCalled();
+  mockFocused = true;
+  await view.rerender(<Probe chatId="c1" />);
+  await wait(0);
+  expect(refetch).toHaveBeenCalledTimes(1);
+  // Read since the loss: another return reads nothing more.
+  mockFocused = false;
+  await view.rerender(<Probe chatId="c1" />);
+  noteChatPageRead("c1", readStamp());
+  mockFocused = true;
+  await view.rerender(<Probe chatId="c1" />);
+  await wait(60_000);
+  expect(refetch).toHaveBeenCalledTimes(1);
+});
+
+it("asks no read of a chat first opened after the API came back: its open reads it", async () => {
+  reportDisconnected();
+  await act(async () => { reportReconnected(); });
+  await render(<Probe chatId="c9" />);
+  await wait(60_000);
+  expect(refetch).not.toHaveBeenCalled();
+});
+
+// The drawer closes a moment before a screen it opened covers the chat: no read for a chat
+// about to be covered.
+it("reads nothing when the drawer closes onto a screen that covers the chat", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0);
+  const view = await render(<Probe chatId="c1" />);
+  reportDisconnected();
+  drawerOpen = true;
+  await act(async () => { reportReconnected(); });
+  await wait(0);
+  expect(refetch).not.toHaveBeenCalled();
+  drawerOpen = false;
+  await act(async () => { drawerClosed.emit(); });
+  mockFocused = false;
+  await view.rerender(<Probe chatId="c1" />);
+  await wait(60_000);
+  expect(refetch).not.toHaveBeenCalled();
 });

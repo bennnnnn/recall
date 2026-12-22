@@ -1,11 +1,12 @@
 import { useAccountSession } from "@/contexts/accountSession";
-import { readTurnStatus } from "@/features/chat/model/turnStatusRead";
+import { claimSeen, noteClaim, readTurnStatus } from "@/features/chat/model/turnStatusRead";
 import { useCallback, useEffect, useRef } from "react";
 
 import { prioritizeRecovery, waitForRecovery } from "@/lib/network/recovery";
 import { api, type Message } from "@/lib/api";
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import { noteChatPageRead } from "@/features/chat/model/pageReads";
+import { readStamp, type ReadStamp } from "@/lib/network/outage";
 import {
   knownServerIds,
   pollDroppedTurn,
@@ -22,9 +23,12 @@ type Options = {
   clientMessageId: () => string | undefined;
   attempt: () => number;
   streaming: () => boolean;
-  /** Whether the server took the send (its `start` arrived, or a token): it is at work on it. */
-  taken: () => boolean;
 };
+
+/** One follow: `claimed`, the stream showed the server took the turn (the reducer's word, as the
+ * follow began); `awaiting`, the user's message whose reply is followed when it is on screen
+ * already (a chat opened mid-turn); `polls` and `pollMs` as `pollDroppedTurn`'s. */
+type Follow = { claimed: boolean; awaiting?: string; polls?: number; pollMs?: (poll: number) => number };
 
 /**
  * Follows a turn the server took after its connection dropped: reload the chat
@@ -33,7 +37,7 @@ type Options = {
  * message whose reply is followed when it is on screen already (a chat opened mid-turn).
  */
 export function useDroppedTurnReconcile({
-  token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId, taken,
+  token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId,
 }: Options) {
   const session = useAccountSession();
   const release = useComposerDraftApiOptional()?.release;
@@ -41,12 +45,7 @@ export function useDroppedTurnReconcile({
   useEffect(() => () => active.current?.abort(), [isCurrentView, chatId]);
   useEffect(() => { if (!streaming()) active.current?.abort(); });
   return useCallback(
-    (
-      settle: (result: DroppedTurnResult) => void,
-      polls?: number,
-      pollMs?: (poll: number) => number,
-      awaiting?: string,
-    ) => {
+    (settle: (result: DroppedTurnResult) => void, { claimed, awaiting, polls, pollMs }: Follow) => {
       if (!token || !chatId) {
         settle({ state: "unknown", page: null });
         return;
@@ -62,29 +61,41 @@ export function useDroppedTurnReconcile({
       const controller = new AbortController();
       active.current = controller;
       const current = () => isCurrentView() && attempt() === followed && streaming();
-      // Bound real elapsed time too, including slow reads and Retry-After.
-      let questionSaved = false;
-      // A send the server took, or a read that saw its claim or question, makes it "processing"
-      // at the deadline; with none (offline throughout), it is unknown, and Retry comes at once.
-      let claimed = taken();
+      // The turn's ledger holds the claim: the stream's word, and any read's that saw it. A chat
+      // opened mid-turn shows its question saved.
+      if (clientId && claimed) noteClaim(session, chatId, clientId);
+      let questionSaved = Boolean(awaiting);
+      let pageSent: ReadStamp | null = null; // When the page the result holds was asked for.
+      // Bound real elapsed time too, including slow reads and Retry-After. A turn the server
+      // took (or whose question a read saw) is "processing" then; with none (offline throughout),
+      // it is unknown, and Retry comes at once.
       const deadline = setTimeout(() => {
         controller.abort();
-        if (current()) settle({ state: clientId && claimed ? "processing" : "unknown", page: null, questionSaved });
+        const taken = clientId ? questionSaved || claimSeen(session, chatId, clientId) : false;
+        if (current()) settle({ state: taken ? "processing" : "unknown", page: null, questionSaved });
       }, 55_000);
       const endPriority = prioritizeRecovery(12_000);
       void pollDroppedTurn({
         wait: (ms, minimum) => waitForRecovery(ms, controller.signal, minimum),
-        target: clientId ? { clientId, read: async () => {
-          const status = await readTurnStatus(session, token, chatId, clientId, controller.signal);
-          if (status.state === "processing") claimed = true;
-          if (current() && status.messages.some((row) => row.client_message_id === clientId)) {
-            questionSaved = claimed = true;
-            release?.(clientId);
-          }
-          return status;
-        } } : undefined,
+        target: clientId ? {
+          clientId,
+          claimed: () => claimSeen(session, chatId, clientId),
+          read: async () => {
+            const status = await readTurnStatus(session, token, chatId, clientId, controller.signal);
+            if (current() && status.messages.some((row) => row.client_message_id === clientId)) {
+              questionSaved = true;
+              release?.(clientId);
+            }
+            return status;
+          },
+        } : undefined,
         awaiting,
-        fetchPage: async (limit) => (await api.listMessages(token, chatId, { limit, signal: controller.signal })).messages,
+        fetchPage: async (limit) => {
+          const sent = readStamp();
+          const { messages } = await api.listMessages(token, chatId, { limit, signal: controller.signal });
+          pageSent = sent;
+          return messages;
+        },
         known,
         stillWaiting: () => !controller.signal.aborted && current(),
         polls,
@@ -94,10 +105,10 @@ export function useDroppedTurnReconcile({
         endPriority();
         clearTimeout(deadline);
         if (controller.signal.aborted || !current()) return;
-        if (!clientId && result?.page) noteChatPageRead(chatId);
+        if (!clientId && result?.page && pageSent) noteChatPageRead(chatId, pageSent);
         if (result) settle(result);
       });
     },
-    [session, release, token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId, taken],
+    [session, release, token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId],
   );
 }

@@ -211,7 +211,7 @@ function onThreadEdit(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, 
 }
 
 /** The server took this send (`start`, or a token shown): a dropped connection is not a rejection. */
-export function serverTookSend(s: ChatTurnState, pending: PendingSend | null = s.pending): boolean {
+function serverTookSend(s: ChatTurnState, pending: PendingSend | null): boolean {
   return !s.regenerateBackup && (s.phase === "finalizing" || Boolean(pending?.accepted) || s.buffer.trim().length > 0);
 }
 
@@ -341,7 +341,7 @@ function onSocketFallback(s: ChatTurnState, out: Out, transport: ChatWsTransport
     const pending = s.pending;
     s.pending = null;
     s.authFallback = null;
-    out.push({ type: "follow_dropped_turn", follow: { via: "socket", pending } });
+    out.push({ type: "follow_dropped_turn", follow: { via: "socket", pending }, claimed: serverTookSend(s, pending) });
     return;
   }
   if (signal.reason === "first_event_timeout" || unacknowledged) {
@@ -362,7 +362,7 @@ function onSocketFallback(s: ChatTurnState, out: Out, transport: ChatWsTransport
   s.pending = null;
   if (serverTookSend(s, pending) && s.phase !== "idle") {
     // The server finishes a turn whose socket dropped (and saves it on a deploy).
-    out.push({ type: "follow_dropped_turn", follow: { via: "socket", pending } });
+    out.push({ type: "follow_dropped_turn", follow: { via: "socket", pending }, claimed: true });
     return;
   }
   settleDroppedSocketTurn(s, out, pending, false, now);
@@ -376,7 +376,10 @@ function onSendFailed(s: ChatTurnState, out: Out, error: unknown, ttftTurnId: st
   const uncertain = pending?.clientMessageId && !(error instanceof ApiRequestError);
   if ((uncertain || serverTookSend(s, pending)) && s.phase !== "idle") {
     // Named SSE and socket producers both finish on the server after a drop.
-    out.push({ type: "follow_dropped_turn", follow: { via: "sse", pending, error, ttftTurnId }, polls: SSE_DROPPED_TURN_POLLS });
+    out.push({
+      type: "follow_dropped_turn", follow: { via: "sse", pending, error, ttftTurnId },
+      claimed: serverTookSend(s, pending), polls: SSE_DROPPED_TURN_POLLS,
+    });
     return;
   }
   settleFailedSend(s, out, { error, ttftTurnId, pending, messageSaved: false }, now);
@@ -424,7 +427,7 @@ function onUnconfirmedReply(s: ChatTurnState, out: Out, now: number): void {
     settleDroppedSocketTurn(s, out, null, true, now);
     return;
   }
-  out.push({ type: "follow_dropped_turn", follow: { via: "socket", pending: null } });
+  out.push({ type: "follow_dropped_turn", follow: { via: "socket", pending: null }, claimed: true });
 }
 
 /**
@@ -445,6 +448,7 @@ function onFollowOpenedTurn(s: ChatTurnState, out: Out, messageId: string, clien
   out.push({
     type: "follow_dropped_turn",
     follow: { via: "opened", messageId },
+    claimed: true, // Its question is saved and the server is still writing its reply.
     polls: OPENED_TURN_POLLS,
     pollMs: duplicateTurnPollMs,
   });

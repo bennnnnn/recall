@@ -168,6 +168,7 @@ function onDuplicate(s: ChatTurnState, out: Out): void {
   out.push({
     type: "follow_dropped_turn",
     follow: { via: "duplicate", pending },
+    claimed: true, // The server says an earlier send of this message took the turn.
     polls: DUPLICATE_TURN_POLLS,
     pollMs: duplicateTurnPollMs,
   });

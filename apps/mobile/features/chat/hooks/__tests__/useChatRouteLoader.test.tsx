@@ -729,6 +729,71 @@ describe("opening a chat", () => {
   // Review of #3190: while a Library window shows an older part of the chat, the reconnect read
   // waits (a read then would have spent its tries in ~15 s); the window ended by a page sent
   // before the outage, the newest page is read once.
+  // Review of #3190: a page read sent before the connection was lost and landing after it counted
+  // as the read the API's return asks for, so what changed during the outage stayed hidden.
+  it("reads again after an outage that began while the chat's open read was out", async () => {
+    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
+    let land: (page: Page) => void = () => {};
+    (api.listMessages as jest.Mock).mockClear()
+      .mockImplementationOnce(() => new Promise((resolve) => { land = resolve; }))
+      .mockResolvedValue({ messages: rows, has_more: false });
+    jest.useFakeTimers();
+    jest.spyOn(Math, "random").mockReturnValue(0);
+    try {
+      const view = await render(<RouteProbe routeId="chat-a" />);
+      await act(async () => {
+        reportDisconnected();
+        reportReconnected();
+        land({ messages: rows, has_more: false });
+        await jest.advanceTimersByTimeAsync(20_000);
+      });
+      expect(api.listMessages).toHaveBeenCalledTimes(2);
+      await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
+      expect(api.listMessages).toHaveBeenCalledTimes(2);
+      await view.unmount();
+    } finally {
+      jest.spyOn(Math, "random").mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  it("reads the newest page once after a Library window ends on a newer page sent before the outage", async () => {
+    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    (api.listMessages as jest.Mock).mockClear()
+      .mockResolvedValueOnce({ messages: rows.slice(0, 1), has_more: false, has_more_after: true });
+    await act(async () => { await mockOpenAround(uuid(1)); });
+    let landNewer = () => {};
+    (api.listMessages as jest.Mock).mockClear()
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        landNewer = () => resolve({ messages: rows.slice(1), has_more: false, has_more_after: false });
+      }))
+      .mockResolvedValue({ messages: rows, has_more: false });
+    jest.useFakeTimers();
+    jest.spyOn(Math, "random").mockReturnValue(0);
+    try {
+      await act(async () => {
+        void routeState.newerPage?.load(); // Sent before the outage...
+        reportDisconnected();
+        reportReconnected();
+        await jest.advanceTimersByTimeAsync(20_000);
+      });
+      expect(api.listMessages).toHaveBeenCalledTimes(1); // Held: the window is still shown.
+      await act(async () => {
+        landNewer(); // ...landing after it: the window ends, and is no read since the loss.
+        await jest.advanceTimersByTimeAsync(10_000);
+      });
+      expect(api.listMessages).toHaveBeenCalledTimes(2);
+      await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
+      expect(api.listMessages).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.spyOn(Math, "random").mockRestore();
+      jest.useRealTimers();
+      await view.unmount();
+    }
+  });
+
   it("holds a reconnect read through a Library window, then reads the newest page once", async () => {
     const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
     const view = await render(<RouteProbe routeId="chat-a" />);

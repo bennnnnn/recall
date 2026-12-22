@@ -1,4 +1,4 @@
-import { requestRaw } from "@/lib/api/client";
+import { authorizeNativeTransfer, requestRaw } from "@/lib/api/client";
 import { File } from "expo-file-system";
 import { downloadAttachmentFile, fetchAttachmentBytes } from "@/features/attachments/model/fetchAttachmentBytes";
 import { libraryActionMessage } from "@/features/attachments/model/attachmentErrors";
@@ -121,16 +121,53 @@ describe("downloadAttachmentFile", () => {
     }
   });
 
-  // Review of #3190: the native progress becomes a whole percent; an unknown total says nothing.
+  // Review of #3190: the native progress becomes a whole percent; an unknown total says nothing,
+  // and neither do the first bytes, which may be an error body read before its status.
   it("reports the native download's progress as a whole percent", async () => {
     const percents: number[] = [];
     mockDownloadFile.mockImplementationOnce(async (_uri, _file, { onProgress }) => {
-      onProgress({ bytesWritten: 50, totalBytes: 200 });
-      onProgress({ bytesWritten: 60, totalBytes: -1 });
-      onProgress({ bytesWritten: 199, totalBytes: 200 });
+      onProgress({ bytesWritten: 100, totalBytes: 200 });
+      onProgress({ bytesWritten: 50_000, totalBytes: 200_000 });
+      onProgress({ bytesWritten: 60_000, totalBytes: -1 });
+      onProgress({ bytesWritten: 199_000, totalBytes: 200_000 });
     });
     await downloadAttachmentFile("https://external.test/file", "file:///cache/x", null, undefined, (p) => percents.push(p));
     expect(percents).toEqual([25, 99]);
+  });
+
+  // A refused token's error body (written before its 401 is read) is no progress of the file,
+  // and the retry's first bytes still count against the stall timer.
+  it("shows no percent for a refused send, and counts its retry's bytes from the start", async () => {
+    jest.useFakeTimers();
+    try {
+      const percents: number[] = [];
+      jest.mocked(authorizeNativeTransfer).mockImplementationOnce(async (_token, send) => {
+        const first = await send({});
+        return first === 401 ? send({}) : first;
+      });
+      let retry: (p: object) => void = () => {};
+      let finish = () => {};
+      mockDownloadFile
+        .mockImplementationOnce(async (_uri, _file, { onProgress }) => {
+          onProgress({ bytesWritten: 60, totalBytes: 60 });
+          throw new Error("Unable to download a file: response has status: 401");
+        })
+        .mockImplementationOnce((_uri, _file, { onProgress }) => new Promise<void>((resolve) => {
+          retry = onProgress;
+          finish = resolve;
+        }));
+      const job = downloadAttachmentFile("https://api.test/v1/attachments/abc/file", "file:///cache/x", "access", undefined, (p) => percents.push(p));
+      await jest.advanceTimersByTimeAsync(0);
+      retry({ bytesWritten: 40, totalBytes: 100_000 });
+      await jest.advanceTimersByTimeAsync(29_000);
+      retry({ bytesWritten: 50_000, totalBytes: 100_000 });
+      await jest.advanceTimersByTimeAsync(29_000);
+      finish();
+      await expect(job).resolves.toBeUndefined();
+      expect(percents).toEqual([50]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("never sends credentials to another host", async () => {

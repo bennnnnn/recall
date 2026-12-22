@@ -4,12 +4,12 @@ import { Directory, File, Paths } from "expo-file-system";
 
 import { accountTransfer } from "@/lib/auth/accountTransfer";
 import { untilAborted } from "@/lib/api/deadline";
-import { ApiRequestError } from "@/lib/api/errorBody";
 import { api } from "@/lib/api";
 import { type AttachmentTransfer, uploadAttachmentBytes, type UploadPurpose } from "@/features/attachments/api";
 import { uploadAttachmentFile } from "@/features/attachments/model/uploadTransfer";
 import { AttachmentError, presignFailure, UploadCancelledError } from "@/features/attachments/model/attachmentErrors";
 import { confirmUpload } from "@/features/attachments/model/confirmUpload";
+import { refundsLanded, startRefund } from "@/features/attachments/model/uploadRefunds";
 import { DOCUMENT_MIME_TYPES, MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLimits";
 import { localFileSize, preparePickedAsset, type PickedAsset } from "@/features/attachments/model/attachmentPrep";
 import { adoptLocalCopy, discardLocalCopy } from "@/features/attachments/model/localAttachmentFile";
@@ -299,53 +299,6 @@ export async function uploadChatAttachment(
   }
 }
 
-/** A refund's one retry waits at most this, whatever Retry-After the server names. */
-const REFUND_RETRY_MAX_MS = 5000;
-/** Refunds still under way, each with its sign-in: the next upload of that sign-in waits for them. */
-const refunds = new Set<{ generation: number; done: Promise<void> }>();
-
-/** Refund an unlinked upload outside the send path, scoped to the original account. */
-async function refundUpload(token: string, id: string, generation: number): Promise<void> {
-  for (let attempt = 0; attempt < 2 && generation === getSessionGeneration(); attempt++) {
-    try {
-      await api.cancelAttachment(token, id);
-      return;
-    } catch (error) {
-      if (attempt || (error instanceof ApiRequestError && error.status < 500 && error.status !== 429)) return;
-      const wait = error instanceof ApiRequestError ? error.retryAfterMs ?? 2000 : 2000;
-      await sleep(Math.min(wait, REFUND_RETRY_MAX_MS));
-    }
-  }
-}
-
-/**
- * Keep `work` (a refund, or a presign then its refund) as under way until it settles. A presign
- * that failed committed nothing to refund: settled is all a resend waits for.
- */
-function trackRefund(generation: number, work: Promise<unknown>): void {
-  const refund = { generation, done: Promise.allSettled([work]).then(() => { refunds.delete(refund); }) };
-  refunds.add(refund);
-}
-
-function startRefund(token: string, id: string, generation: number): void {
-  trackRefund(generation, refundUpload(token, id, generation));
-}
-
-/** A resend waits at most this for refunds: one stuck no longer than that holds no send. */
-const REFUND_WAIT_MAX_MS = 10_000;
-
-/**
- * The server counts a pending upload's bytes until its refund lands: a resend waits for this
- * sign-in's refunds under way, at most `REFUND_WAIT_MAX_MS`. Null when none is under way.
- */
-function refundsLanded(generation: number): Promise<void> | null {
-  const mine = [...refunds].filter((refund) => refund.generation === generation).map((refund) => refund.done);
-  if (!mine.length) return null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const capped = new Promise<void>((resolve) => { timer = setTimeout(resolve, REFUND_WAIT_MAX_MS); });
-  return Promise.race([Promise.all(mine).then(() => undefined), capped]).finally(() => clearTimeout(timer));
-}
-
 async function upload(token: string, pending: PendingAttachment, purpose: UploadPurpose, transfer: AttachmentTransfer) {
   requireTokenSession(token);
   const generation = getSessionGeneration();
@@ -385,9 +338,7 @@ async function upload(token: string, pending: PendingAttachment, purpose: Upload
   const presign = await cancellable(request).catch((error: unknown) => {
     // Cancelled while the presign was out: a presign the server commits names an upload to
     // refund, and that refund is under way from now on, so a resend waits for it too.
-    if (signal?.aborted) {
-      trackRefund(generation, request.then((result) => refundUpload(token, result.attachment_id, generation)));
-    }
+    if (signal?.aborted) startRefund(token, generation, request.then((result) => result.attachment_id));
     requireCurrent();
     throw presignFailure(error);
   });
@@ -402,9 +353,8 @@ async function upload(token: string, pending: PendingAttachment, purpose: Upload
     } else {
       // The system reads the file as it sends it: one that changed since the presign is refused first.
       if (localFileSize(pending.localUri) !== sizeBytes) throw new AttachmentError("changed");
-      await uploadAttachmentFile(presign, pending.contentType, pending.localUri, {
-        ...transfer,
-        onAbandoned: (settled) => { unsettledPut = settled; },
+      await uploadAttachmentFile(presign, pending.contentType, pending.localUri, transfer, (settled) => {
+        unsettledPut = settled;
       });
     }
     transfer.onProgress?.(1);
@@ -427,9 +377,7 @@ async function upload(token: string, pending: PendingAttachment, purpose: Upload
   } catch (error) {
     // A PUT that ignored Cancel or the stall may still land: the refund (which deletes the
     // object) waits for it, else it would write the object again after, with no row to own it.
-    const put = unsettledPut as Promise<void> | null; // Set inside the PUT's callback.
-    if (put) trackRefund(generation, put.then(() => refundUpload(token, presign.attachment_id, generation)));
-    else startRefund(token, presign.attachment_id, generation);
+    startRefund(token, generation, presign.attachment_id, unsettledPut ?? undefined);
     requireCurrent();
     throw error;
   }

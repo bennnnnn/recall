@@ -14,6 +14,7 @@ import { refreshThread } from "@/features/chat/model/messageMerge";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
 import { getChatMutationRevision } from "@/features/chat/drawer/drawer";
 import type { EditThread } from "@/features/chat/model/threadEdit";
+import { readStamp, type ReadStamp } from "@/lib/network/outage";
 
 /** `silentRefetchChat`: the open chat's newest page, merged into the thread without a spinner.
  * `signal`: the caller's view, which stops the read when it moves on. Resolves to the server's
@@ -34,7 +35,8 @@ type RefetchOptions = {
   editThread: EditThread;
   setHasMoreOlder: Dispatch<SetStateAction<boolean>>;
   applyMetadata: (chat: Chat | undefined) => void;
-  notePageRead: (chatId: string) => void;
+  /** The newest page landed, by a read `stamp`ed as it was sent. */
+  notePageRead: (chatId: string, stamp: ReadStamp) => void;
   /** A reply streams or a picture is being made: its own end brings the page. */
   turnBusy: () => boolean;
   /** The thread is a window around a highlighted message, not the newest page. */
@@ -89,6 +91,7 @@ export function useSilentRefetchChat({
       inFlight.current = read;
       try {
         const revision = getChatMutationRevision(openChatId);
+        const sent = readStamp();
         const [chat, newest] = await Promise.all([
           getFetchedChat(openChatId) ?? api.getChat(token, openChatId, { signal: opts?.signal }),
           api.listMessages(token, openChatId, { limit: MESSAGE_PAGE_SIZE, signal: opts?.signal }),
@@ -101,7 +104,7 @@ export function useSilentRefetchChat({
         applyMetadata(revision === getChatMutationRevision(openChatId) ? chat : getCachedChat(openChatId));
         editThread((prev) => refreshThread(prev, page.messages, page.retainedPrefix), "page_refresh");
         if (!page.retainedPrefix) setHasMoreOlder(page.has_more);
-        notePageRead(openChatId);
+        notePageRead(openChatId, sent);
       } catch (error) {
         // Deleted on another device: it goes, and the screen gives way to New chat.
         if (cancelled() || ownerSession !== getSessionGeneration()) return;

@@ -3,7 +3,8 @@ import React from "react";
 import { AccessibilityInfo, AppState } from "react-native";
 import { act, cleanup, render } from "@testing-library/react-native";
 import { useChat } from "@/features/chat/hooks/useChat";
-import { noteSettledRestore, settledRestore } from "@/features/chat/model/turnStatusRead";
+import { noteVerdict, settledVerdict, turnEpoch } from "@/features/chat/model/turnStatusRead";
+import { recoveryPaused } from "@/lib/network/recovery";
 import { streamChatMessageSse, streamChatRegenerateSse } from "@/features/chat/model/sse";
 import { SSE_STOP_SAY_MS } from "@/features/chat/hooks/useSseStream";
 import {
@@ -651,7 +652,33 @@ describe("useChat transport lifecycle", () => {
     await act(async () => { socket.onclose(); });
     await waitOutReconcile();
     expect(current.rejectedSend?.content).toBe("question");
-    expect(onError).toHaveBeenCalledWith("common.unreachable", "send_uncertain");
+    // Its `start` showed the server's claim: released with nothing saved, the turn was refused
+    // (review of #3190: the pending-reply follower already said so of the same answer).
+    expect(onError).toHaveBeenCalledWith("common.unreachable", "send_rejected");
+    expect(turnStatus).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of #3190: the reducer let the send go before the follow asked whether the server took
+  // it, so a `start` with no token yet never counted, and an offline phone got "Couldn't confirm".
+  it.each([
+    ["start", { type: "start" }],
+    ["duplicate", { type: "duplicate" }],
+  ])("keeps a send the server took (%s) as a pending reply when the phone stays offline", async (_name, frame) => {
+    turnStatus.mockImplementation(async () => {
+      recoveryPaused.set(true);
+      throw new Error("offline");
+    });
+    await render(<Probe chatId="a" />);
+    const socket = await openSocket();
+    await act(async () => {
+      await current.sendMessage("question");
+      socket.emit(frame);
+    });
+    if (frame.type === "start") await act(async () => { socket.onclose(); });
+    await act(async () => { await jest.advanceTimersByTimeAsync(56_000); });
+    expect(current.rejectedSend).toBeNull();
+    expect(current.messages.some((row) => row.pendingSaveId)).toBe(true);
+    recoveryPaused.set(false);
   });
 
   it("replays a send the server closed unread (over the socket cap) over SSE, silently", async () => {
@@ -2029,7 +2056,8 @@ describe("useChat socket recovery", () => {
     }
     expect(current.streaming).toBe(false);
     expect(current.rejectedSend?.content).toBe("question");
-    expect(onError).toHaveBeenLastCalledWith("common.unreachable", "send_uncertain");
+    // Told `duplicate`, the server held the claim; released with nothing saved, it was refused.
+    expect(onError).toHaveBeenLastCalledWith("common.unreachable", "send_rejected");
 
     await act(async () => { await current.retryRejectedSend(); });
     expect(sent()).toHaveLength(3);
@@ -2038,12 +2066,12 @@ describe("useChat socket recovery", () => {
 
   // Reopening the chat while that retry runs must check it again, never say "wasn't sent" blind.
   it("forgets a restored send's \"wasn't sent\" verdict once Retry sends it again", async () => {
-    noteSettledRestore(mockAccountSession, "restored-1", false);
+    noteVerdict(mockAccountSession, "a", "restored-1", false, turnEpoch(mockAccountSession, "a", "restored-1"));
     await render(<Probe chatId="a" />);
     const socket = await openSocket();
     await act(async () => { await current.sendMessage("again", { offlineId: "restored-1" }); });
     expect(frames(socket).at(-1)).toMatchObject({ type: "message", content: "again" });
-    expect(settledRestore(mockAccountSession, "restored-1")).toBeUndefined();
+    expect(settledVerdict(mockAccountSession, "a", "restored-1")).toBeUndefined();
   });
 
   it("sends over SSE while the dead socket's wait runs, then over a new socket", async () => {

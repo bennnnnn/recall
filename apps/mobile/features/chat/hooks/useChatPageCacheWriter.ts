@@ -8,6 +8,7 @@ import {
   markCachedChatPageStale,
 } from "@/features/chat/model/messageCache";
 import { noteChatPageRead } from "@/features/chat/model/pageReads";
+import type { ReadStamp } from "@/lib/network/outage";
 
 /** The server read the shown thread rests on; none until this open's read lands. */
 type ChatPageSync = {
@@ -28,9 +29,9 @@ type ChatPageSync = {
  */
 export function useChatPageSync() {
   const [sync, setSync] = useState<ChatPageSync | null>(null);
-  const notePageRead = useCallback((chatId: string, fetchedAt = Date.now()) => {
-    noteChatPageRead(chatId, fetchedAt);
-    setSync({ chatId, fetchedAt });
+  const notePageRead = useCallback((chatId: string, stamp: ReadStamp) => {
+    noteChatPageRead(chatId, stamp);
+    setSync({ chatId, fetchedAt: stamp.at });
   }, []);
   const notePageUnmerged = useCallback((chatId: string) => setSync({ chatId, fetchedAt: null }), []);
   const clearPageSync = useCallback(() => setSync(null), []);

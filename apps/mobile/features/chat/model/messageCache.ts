@@ -19,6 +19,7 @@ import { shouldSkipSilentChatRefetch } from "@/features/chat/model/foregroundRef
 import { hasPendingPhoto } from "@/features/chat/model/latePhoto";
 import { drawsSame } from "@/features/chat/model/messageMerge";
 import { chatPageReadAt, clearChatPageReads, noteChatPageRead } from "@/features/chat/model/pageReads";
+import { stampAt } from "@/lib/network/outage";
 
 export type CachedChatPage = {
   messages: Message[];
@@ -269,7 +270,7 @@ export async function shouldSkipChatPageRead(chatId: string, force?: boolean): P
   if (shouldSkipSilentChatRefetch({ lastFetchedAt: chatPageReadAt(chatId), force })) return true;
   const kept = cachedChatPageFetchedAt(peekCachedChatPage(chatId) ?? await readCachedChatMessages(chatId));
   if (kept === undefined || !shouldSkipSilentChatRefetch({ lastFetchedAt: kept, force })) return false;
-  noteChatPageRead(chatId, kept);
+  noteChatPageRead(chatId, stampAt(kept));
   return true;
 }
 

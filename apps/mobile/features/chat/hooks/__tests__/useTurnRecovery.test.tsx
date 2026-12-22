@@ -6,7 +6,7 @@ import type { RejectedSend } from "@/features/chat/model/sendLogic";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import type { Message } from "@/lib/api";
 import { recoveryPaused } from "@/lib/network/recovery";
-import { forgetSettledRestore } from "@/features/chat/model/turnStatusRead";
+import { forgetTurn } from "@/features/chat/model/turnStatusRead";
 
 jest.mock("@/features/chat/model/pageReads", () => ({ noteChatPageRead: jest.fn() }));
 const mockGone = jest.fn((_chat: string, error: unknown) => error instanceof Error && "status" in error && error.status === 404);
@@ -175,10 +175,9 @@ it("shares the pending reply cooldown with the reopened chat follower", async ()
   const follower = await renderHook(() => useDroppedTurnReconcile({
     token: "token", chatId: "reopen", isCurrentView: options.isCurrentView,
     messages: () => [savedQuestion], attempt: () => 1, streaming: () => true, clientMessageId: () => undefined,
-    taken: () => false,
   }));
   const settle = jest.fn();
-  follower.result.current(settle, 2, () => 2000, savedQuestion.id);
+  follower.result.current(settle, { claimed: true, polls: 2, pollMs: () => 2000, awaiting: savedQuestion.id });
   await act(async () => { await jest.advanceTimersByTimeAsync(49_999); });
   expect(mockRead).toHaveBeenCalledTimes(1);
   await act(async () => { await jest.advanceTimersByTimeAsync(1); });
@@ -216,7 +215,7 @@ it("forgets a seen claim once Retry sends the restored message again", async () 
   await act(async () => { await jest.advanceTimersByTimeAsync(30_000); });
   expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q" });
   await first.unmount();
-  forgetSettledRestore(mockAccount, "original");
+  forgetTurn(mockAccount, "chat", "original");
   step.mockClear();
   await renderHook(() => useTurnRecovery(options));
   await act(async () => { await jest.advanceTimersByTimeAsync(2_000); });
@@ -225,29 +224,49 @@ it("forgets a seen claim once Retry sends the restored message again", async () 
   expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q", uncertain: true });
 });
 
-// Review of #3190: on a cold reopen the page shows a restored send's question, older than the
-// opened-turn follower's two minutes, before its lookup answers; the release ended the lookup and
-// nothing followed the reply. Now the question goes to the pending-reply follower first.
-it("hands a restored question the page shows unanswered to the reply follower", async () => {
-  mockRead.mockReturnValue(new Promise(() => {}));
+// Review of #3190: on a cold reopen the page shows a restored send's question before its lookup
+// answers. Released then, the lookup ended and nothing followed the reply; handed over blindly,
+// a turn that had ended showed "Recovering…" for nothing. The question stays with its own check,
+// whose read decides.
+it.each([
+  ["still being written", "processing", true],
+  ["ended with none", "failed", false],
+])("lets a restored question the page shows unanswered be settled by its read: a reply %s", async (_name, state, follows) => {
+  let answer: (status: object) => void = () => {};
+  mockRead.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
   const page = [savedQuestion]; // One page, as the thread's state holds it.
   await renderHook(() => useTurnRecovery({ ...options, messages: page }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(0); });
+  expect(mockRelease).not.toHaveBeenCalled(); // Its check is still out.
+  expect(step).not.toHaveBeenCalledWith(expect.objectContaining({ type: "thread_edit" }));
+  await act(async () => { answer({ state, messages: [savedQuestion] }); });
   const edits = step.mock.calls.map(([event]) => event)
     .filter((event): event is Extract<ChatTurnEvent, { type: "thread_edit" }> => event.type === "thread_edit");
   expect(edits).toHaveLength(1);
-  const update = edits[0]!.update as (previous: Message[]) => Message[];
-  expect(update([savedQuestion])).toEqual([
-    savedQuestion,
-    expect.objectContaining({ role: "assistant", client_message_id: "original", pendingSaveId: "original" }),
-  ]);
+  const rows = (edits[0]!.update as (previous: Message[]) => Message[])([savedQuestion]);
+  expect(rows.some((row) => row.pendingSaveId === "original")).toBe(follows);
   expect(mockRelease).toHaveBeenCalledWith("original");
 });
 
-it("hands nothing over for a restored question the page shows answered", async () => {
+it("releases at once a restored question the page shows answered", async () => {
   mockRead.mockReturnValue(new Promise(() => {}));
   const page = [savedQuestion, savedAnswer];
   await renderHook(() => useTurnRecovery({ ...options, messages: page }));
+  expect(mockRelease).toHaveBeenCalledWith("original");
   expect(step).not.toHaveBeenCalledWith(expect.objectContaining({ type: "thread_edit" }));
+});
+
+// Review of #3190: Retry sends a restored message again while its check still runs; the check's
+// later "wasn't sent" landed over the resend, and queued it a second time.
+it("stops a restored send's check once Retry sends it again", async () => {
+  mockRead.mockResolvedValue({ state: "unknown", messages: [] });
+  await renderHook(() => useTurnRecovery(options));
+  await act(async () => { await jest.advanceTimersByTimeAsync(5_000); });
+  forgetTurn(mockAccount, "chat", "original");
+  const asked = mockRead.mock.calls.length;
+  await act(async () => { await jest.advanceTimersByTimeAsync(300_000); });
+  expect(step).not.toHaveBeenCalledWith(expect.objectContaining({ type: "restore_outgoing" }));
+  expect(mockRead).toHaveBeenCalledTimes(asked);
 });
 
 // Review of #3190: a chat opened and closed restarts these checks; the claim seen before still
@@ -292,7 +311,7 @@ it.each([
   ["a read saw the turn's claim", [{ state: "processing", messages: [] }], false, "processing"],
   // Review of #3190: its `start` arrived, then the phone went offline; the server finishes it.
   ["the server took the send", [], true, "processing"],
-])("settles a follow at its deadline as unknown unless %s", async (_name, answers, taken, state) => {
+])("settles a follow at its deadline as unknown unless %s", async (_name, answers, claimed, state) => {
   // Every read after the given answers finds the phone offline, and recovery waits paused.
   for (const answer of answers) mockRead.mockResolvedValueOnce(answer);
   mockRead.mockImplementation(async () => {
@@ -302,10 +321,9 @@ it.each([
   const follower = await renderHook(() => useDroppedTurnReconcile({
     token: "token", chatId: "offline", isCurrentView: options.isCurrentView,
     messages: () => [], attempt: () => 1, streaming: () => true, clientMessageId: () => "sent",
-    taken: () => taken,
   }));
   const settle = jest.fn();
-  follower.result.current(settle);
+  follower.result.current(settle, { claimed });
   await act(async () => { await jest.advanceTimersByTimeAsync(56_000); });
   expect(settle).toHaveBeenCalledWith(expect.objectContaining({ state }));
 });
