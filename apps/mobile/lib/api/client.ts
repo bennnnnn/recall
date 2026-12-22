@@ -571,6 +571,8 @@ export async function requestRaw(
     requireNotAborted(controller.signal);
     if (response.status === 401 && effectiveToken) {
       const replaced = allowRefresh ? replacedToken(effectiveToken, generation) : null;
+      // Returned unawaited: an asking read's `finally` lets go of the question before the newer
+      // token's try reaches its own refusal, so that try asks in its place.
       if (replaced) return requestRaw(path, replaced, init, true, timeoutMs, retainStreamAbort);
       if (allowRefresh && !refreshAttempted) {
         const refreshed = await untilAborted(refreshAccessToken(), controller.signal);
@@ -617,6 +619,18 @@ function isRead(init?: RequestInit): boolean {
 }
 
 /**
+ * A transfer's refresh was refused and no read is asking the server why: a read of the account
+ * asks in its place (its 401 carries the reason, e.g. `account_deleted`, and ends the session;
+ * a read already asking holds it). With no answer at all, the session ends with no reason, as a
+ * transfer's own 401 ended it.
+ */
+function askWhyRefused(token: string, generation: number): void {
+  void requestRaw("/auth/me", token).catch((error: unknown) => {
+    if (!isAbortError(error)) notifyUnauthorized(generation);
+  });
+}
+
+/**
  * Native transfers (a download straight to disk) cannot go through fetch, so
  * they borrow its auth recovery: a known-expired token refreshes first, and one
  * 401 refreshes and retries once. `send` gets the headers to attach and
@@ -637,8 +651,8 @@ export async function authorizeNativeTransfer(
     requireSession(generation);
     if (refreshed) effectiveToken = refreshed;
     else if (accessTokenNeedsRefresh(effectiveToken, undefined, 0)) {
-      // A transfer cannot read the server's reason: one read asking it ends the session.
-      if (askingWhy !== generation) notifyUnauthorized(generation);
+      // A transfer cannot read the server's reason: one read asks it, and ends the session.
+      if (askingWhy !== generation) askWhyRefused(effectiveToken, generation);
       return 401;
     }
   }

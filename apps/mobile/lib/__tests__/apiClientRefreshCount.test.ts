@@ -231,6 +231,44 @@ it("still sends a write waiting on a refused refresh, so its own answer reaches 
   expect(sent).toHaveLength(1);
 });
 
+// A transfer waiting while the one read asks the server: ending the session itself, as
+// "rejected", would drop the asking read's account_deleted (review of #3197).
+it("leaves ending the session to the asking read when a transfer waits on the same refusal", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  server.refusal = '{"detail":{"code":"account_deleted","message":"gone"}}';
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  const asking = request("/r0", expired).catch((error: unknown) => error);
+  const send = jest.fn(async () => 200);
+  const status = authorizeNativeTransfer(expired, send);
+  await jest.advanceTimersByTimeAsync(1_000);
+  await asking;
+  await expect(status).resolves.toBe(401);
+  expect(send).not.toHaveBeenCalled();
+  expect(server.reasons).toEqual(["account_deleted"]);
+  expect(server.signedOut).toBe(1);
+});
+
+// The asking read's token was replaced by an earlier refresh: its retry with the newer token
+// asks in its place, so the session still ends (review of #3197).
+it("ends the session when the asking read retries with a token an earlier refresh issued", async () => {
+  const server = serve(() => 20);
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  // An earlier refresh issued a newer token; a screen still holds the old one, and both expire.
+  const first = request("/r-first", expired);
+  await jest.advanceTimersByTimeAsync(1_000);
+  await first;
+  expect(server.refreshes).toBe(1);
+  await jest.advanceTimersByTimeAsync(2 * 3600_000);
+  server.revoked = true;
+  server.valid.clear();
+  server.refusal = '{"detail":{"code":"account_deleted","message":"gone"}}';
+  const done = request("/r0", expired).catch((error: unknown) => error);
+  await jest.advanceTimersByTimeAsync(1_000);
+  await done;
+  expect(server.reasons).toEqual(["account_deleted"]);
+});
+
 it("sends no native transfer waiting on a refused refresh once its token has expired", async () => {
   const server = serve(() => 20);
   server.revoked = true;

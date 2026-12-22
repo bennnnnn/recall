@@ -91,6 +91,27 @@ it("keeps a read still on its way from undoing a change the page made", async ()
   expect(result.current.loading).toBe(false);
 });
 
+// Delete all worked while a focus read was on its way: the page is the empty list at once. The
+// read made again shows no loading, and its failure no full-page error (review of #3197).
+it("shows an emptied list at once while it reads again, and keeps that read's failure off the page", async () => {
+  const fail: ((error: Error) => void)[] = [];
+  const answers: ((rows: string[]) => void)[] = [];
+  const read = jest.fn()
+    .mockImplementationOnce(() => new Promise<string[]>((resolve) => { answers.push(resolve); }))
+    .mockImplementationOnce(() => new Promise<string[]>((resolve) => { answers.push(resolve); }))
+    .mockImplementation(() => new Promise<string[]>((_, reject) => { fail.push(reject); }));
+  const { result } = await renderHook(() => useFocusedList("token", read));
+  await act(async () => { answers[0](["link-a", "link-b"]); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { result.current.setItems([]); });
+  expect(read).toHaveBeenCalledTimes(3);
+  expect(result.current.loading).toBe(false);
+  expect(result.current.items).toEqual([]);
+  await act(async () => { fail[0](new Error("offline")); });
+  expect(result.current.loadError).toBe(false);
+  expect(result.current.loading).toBe(false);
+});
+
 it("reads nothing again after a change made with no read on its way", async () => {
   const { hold, answer } = heldRead<string>();
   const { result } = await renderHook(() => useFocusedList("token", hold));
