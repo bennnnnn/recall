@@ -56,6 +56,7 @@ jest.mock("@/lib/auth/pendingLogout", () => ({
     const entry = await logout;
     await send(entry.accessToken, entry.refreshToken, entry.pushToken);
   },
+  pushTokenWithin: jest.fn((read: () => Promise<string | null>) => read()),
 }));
 jest.mock("@/ui/overlay/dialogs", () => ({ confirmDialog: jest.fn(async () => true) }));
 
@@ -537,6 +538,9 @@ it("hands the server this device's push token with the logout", async () => {
   await act(async () => { await current.signOut(); });
   await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
   expect(logoutSession).toHaveBeenCalledWith("access-a", "refresh-a", "ExponentPushToken[this-phone]");
+  // Under the read's deadline: a stalled token read never keeps the logout from being written down.
+  const { pushTokenWithin } = jest.requireMock("@/lib/auth/pendingLogout");
+  expect(pushTokenWithin).toHaveBeenCalledWith(readDevicePushToken);
 });
 
 it("reads this device's push token on demand for an owed logout", async () => {

@@ -38,7 +38,7 @@ import {
 import { clearCachedUser } from "@/lib/auth/cachedUser";
 import { useCachedUserWriter } from "@/contexts/useCachedUserWriter";
 import { AccountSessionContext } from "@/contexts/accountSession";
-import { endServerSession } from "@/lib/auth/pendingLogout";
+import { endServerSession, pushTokenWithin } from "@/lib/auth/pendingLogout";
 import { clearSignedOutAccount } from "@/lib/auth/signOutCleanup";
 import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 import { useBootstrapSync } from "@/contexts/useBootstrapSync";
@@ -99,7 +99,8 @@ export const readDevicePushToken = (): Promise<string | null> =>
  * one the server does not hear (offline) is sent again (lib/auth/pendingLogout.ts). */
 function logOutOfServer(accessToken: string, refreshToken: Promise<string | null>): void {
   void endServerSession(
-    Promise.all([refreshToken, readDevicePushToken()]).then(([refresh, push]) => ({
+    // A token read that stalls (it may wait on Expo's servers) must not keep the logout from being written down.
+    Promise.all([refreshToken, pushTokenWithin(readDevicePushToken)]).then(([refresh, push]) => ({
       accessToken, refreshToken: refresh, pushToken: push,
     })),
   ).catch(() => {});

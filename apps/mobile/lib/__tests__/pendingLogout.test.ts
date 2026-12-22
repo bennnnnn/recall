@@ -1,6 +1,8 @@
 import {
   endServerSession,
   PENDING_LOGOUT_MAX_AGE_MS,
+  PUSH_TOKEN_READ_MS,
+  pushTokenWithin,
   resetPendingLogoutsForTest,
   retryPendingLogouts,
   watchPendingLogouts,
@@ -44,8 +46,15 @@ jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 jest.mock("@/lib/api/client", () => ({
   logoutSession: (...args: [string, string | null, string | null]) => mockLogoutSession(...args),
 }));
+/** This run holds a signed-in session (a sign-in saved one). */
+let mockHasSession = false;
+/** Moves on every sign-in begun, a cancelled one included (AuthContext's invalidateSession). */
 let mockGeneration = 1;
-jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockGeneration, getToken: () => mockGetToken() }));
+jest.mock("@/lib/auth/session", () => ({
+  hasSessionToken: () => mockHasSession,
+  getSessionGeneration: () => mockGeneration,
+  getToken: () => mockGetToken(),
+}));
 
 const KEY = "recall_pending_logouts_v1";
 const LOGOUT_A: ServerLogout = { accessToken: "access-a", refreshToken: "refresh-a", pushToken: "Expo[phone]" };
@@ -67,6 +76,7 @@ beforeEach(() => {
   mockGetToken.mockReset().mockResolvedValue(null);
   mockForeground = null;
   mockAnswered = null;
+  mockHasSession = false;
   resetPendingLogoutsForTest();
 });
 
@@ -305,7 +315,7 @@ it("revokes old sessions without unregistering the device signed in during the t
   mockLogoutSession.mockResolvedValue(false);
   for (const entry of [LOGOUT_B, LOGOUT_A]) await endServerSession(Promise.resolve(entry));
   mockLogoutSession.mockClear().mockResolvedValue(true);
-  await retryPendingLogouts(async () => { mockGeneration++; return "Expo[phone]"; });
+  await retryPendingLogouts(async () => { mockHasSession = true; return "Expo[phone]"; });
   expect(mockLogoutSession.mock.calls).toEqual([["access-b", "refresh-b", null], ["access-a", "refresh-a", null]]);
   expect(owed()).toEqual([]);
 });
@@ -314,10 +324,66 @@ it("omits push removal if a new sign-in wins the initial logout read", async () 
   mockLogoutSession.mockResolvedValue(true);
   let release!: (entry: ServerLogout) => void;
   const done = endServerSession(new Promise((resolve) => { release = resolve; }));
-  mockGeneration++;
+  mockHasSession = true;
   release(LOGOUT_A);
   await done;
   expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", null);
+});
+
+it("omits push removal if a sign-in saves its session while the queue is written", async () => {
+  mockLogoutSession.mockResolvedValue(true);
+  mockGetToken.mockImplementation(async () => {
+    mockHasSession = true;
+    return null;
+  });
+  await endServerSession(Promise.resolve(LOGOUT_A));
+  expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", null);
+});
+
+// A sign-in that was started and cancelled (or failed) fences the session but saves none and
+// registers nothing: the signed-out account's push token must still come off the server.
+it("keeps push removal after a cancelled sign-in, at sign-out and on a retry", async () => {
+  mockLogoutSession.mockResolvedValueOnce(false).mockResolvedValue(true);
+  await endServerSession(Promise.resolve(LOGOUT_B));
+  let release!: (entry: ServerLogout) => void;
+  const signOutA = endServerSession(new Promise((resolve) => { release = resolve; }));
+  mockGeneration++; // a sign-in begun and cancelled while A's token was read
+  release(LOGOUT_A);
+  await signOutA;
+  expect(mockLogoutSession).toHaveBeenLastCalledWith("access-a", "refresh-a", "Expo[phone]");
+  await retryPendingLogouts(async () => {
+    mockGeneration++; // and another during the retry's read
+    return "Expo[now]";
+  });
+  expect(mockLogoutSession).toHaveBeenLastCalledWith("access-b", "refresh-b", "Expo[now]");
+  expect(owed()).toEqual([]);
+});
+
+it("does not wait for good on a push token read that never answers", async () => {
+  jest.useFakeTimers();
+  try {
+    mockLogoutSession.mockResolvedValueOnce(false).mockResolvedValue(true);
+    await endServerSession(Promise.resolve(LOGOUT_B));
+    let late!: (token: string) => void;
+    const retry = retryPendingLogouts(() => new Promise((resolve) => { late = resolve; }));
+    await jest.advanceTimersByTimeAsync(PUSH_TOKEN_READ_MS - 1);
+    expect(mockLogoutSession).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1);
+    await retry;
+    // Sent unread, as a token that could not be read at sign-out is; the late answer changes nothing.
+    expect(mockLogoutSession).toHaveBeenLastCalledWith("access-b", "refresh-b", null);
+    late("Expo[late]");
+    await jest.advanceTimersByTimeAsync(0);
+    expect(mockLogoutSession).toHaveBeenCalledTimes(2);
+    expect(owed()).toEqual([]);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it("answers a push token read that rejects as unread", async () => {
+  await expect(pushTokenWithin(() => Promise.reject(new Error("no permission")))).resolves.toBeNull();
+  await expect(pushTokenWithin(async () => "Expo[phone]")).resolves.toBe("Expo[phone]");
 });
 
 it("makes a deferred logout durable after a write failure while still offline", async () => {

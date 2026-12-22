@@ -13,7 +13,7 @@ import { AppState } from "react-native";
 import { createListenerSet } from "@/lib/listenerSet";
 import { logoutSession } from "@/lib/api/client";
 import { onConnectionAnswered } from "@/lib/api/connectionFailures";
-import { getToken, getSessionGeneration } from "@/lib/auth/session";
+import { getToken, hasSessionToken } from "@/lib/auth/session";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { SECURE_KEYS, secureDelete, secureGet, secureSet } from "@/lib/storage/secureStore";
 import { reportFailure } from "@/lib/sentry";
@@ -28,6 +28,8 @@ export type ServerLogout = {
 type PendingLogout = ServerLogout & { queuedAt: number };
 
 const PENDING_LOGOUTS_KEY = SECURE_KEYS.pendingLogouts;
+/** How long a logout waits for this device's push token: past it, it counts as unread. */
+export const PUSH_TOKEN_READ_MS = 5000;
 /** A phone signs out of a handful of accounts at most between connections. */
 const MAX_PENDING = 5;
 /** The refresh token's lifetime: after it the server has ended the session itself. */
@@ -116,15 +118,30 @@ function crossOff(accessTokens: ReadonlySet<string>): Promise<void> {
   });
 }
 
+/**
+ * This device's push token, or null once `read` has not answered in `PUSH_TOKEN_READ_MS`
+ * (it may wait on Expo's servers): a stalled read must not hold a logout, or the retries
+ * behind it, for good. A late answer is ignored. Never rejects.
+ */
+export function pushTokenWithin(read: () => Promise<string | null>): Promise<string | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), PUSH_TOKEN_READ_MS);
+    const settle = (token: string | null) => {
+      clearTimeout(timer);
+      resolve(token);
+    };
+    read().then(settle, () => settle(null));
+  });
+}
+
 /** Sign-out's server half: written down first, then sent, then crossed off when the server answered. */
 export async function endServerSession(logout: Promise<ServerLogout>): Promise<void> {
-  const generation = getSessionGeneration();
   const entry: PendingLogout = { ...(await logout), queuedAt: Date.now() };
   await serial(async () => {
     deferred = [...deferred, entry].slice(-MAX_PENDING);
     await mergedPending();
   });
-  const pushToken = generation === getSessionGeneration() ? entry.pushToken : null;
+  const pushToken = entry.pushToken && (await mayRemovePush()) ? entry.pushToken : null;
   if (await logoutSession(entry.accessToken, entry.refreshToken, pushToken)) {
     await crossOff(new Set([entry.accessToken]));
   }
@@ -141,25 +158,36 @@ async function signedIn(): Promise<boolean> {
   }
 }
 
+/**
+ * Whether a logout sent now may take this device's push token off the server: only while no
+ * one is signed in. A sign-in registers the token for its account once its session is saved,
+ * and an old logout must not unregister it; one that was started and cancelled saved no
+ * session and moved no token, so the old account's removal still goes. Asked right before
+ * each send, after every wait (a sign-in can finish during any of them): the saved session
+ * first, then this run's, which a sign-in holds from the moment it saves one.
+ */
+async function mayRemovePush(): Promise<boolean> {
+  if (hasSessionToken() || (await signedIn())) return false;
+  return !hasSessionToken();
+}
+
 async function retryOwed(readPushToken: () => Promise<string | null>): Promise<void> {
-  const generation = getSessionGeneration();
   const entries = await serial(mergedPending);
   // Unread: still unknown, so the next return to the app or answer from our API tries again.
   hasPending = entries === null ? null : entries.length > 0;
   if (entries === null) return;
   const done = new Set<string>();
-  // Someone signed in since: their registration took this device's token, and the same
-  // account signing back in must not lose it to its own old logout. The session is still revoked.
-  const sendPushToken = entries.length > 0 && !(await signedIn());
   for (const entry of entries) {
     const age = Date.now() - entry.queuedAt;
     if (age < 0 || age > PENDING_LOGOUT_MAX_AGE_MS) {
       done.add(entry.accessToken);
       continue;
     }
-    const pushToken = sendPushToken ? (entry.pushToken ?? (await readPushToken())) : null;
-    const sameSession = generation === getSessionGeneration();
-    if (!(await logoutSession(entry.accessToken, entry.refreshToken, sameSession ? pushToken : null))) break;
+    // Someone signed in since: their registration took this device's token, and the same
+    // account signing back in must not lose it to its own old logout. The session is still revoked.
+    const token = (await mayRemovePush()) ? (entry.pushToken ?? (await pushTokenWithin(readPushToken))) : null;
+    const pushToken = token && (await mayRemovePush()) ? token : null;
+    if (!(await logoutSession(entry.accessToken, entry.refreshToken, pushToken))) break;
     done.add(entry.accessToken);
   }
   await crossOff(done);
@@ -167,7 +195,7 @@ async function retryOwed(readPushToken: () => Promise<string | null>): Promise<v
 
 /**
  * Send every logout still owed; one run at a time. Stops at the first that does not reach
- * the server. `readPushToken` never rejects (it answers null when it cannot read one).
+ * the server. `readPushToken` may reject or stall: past `PUSH_TOKEN_READ_MS` it counts as unread.
  */
 export function retryPendingLogouts(readPushToken: () => Promise<string | null>): Promise<void> {
   retrying ??= retryOwed(readPushToken).finally(() => {
