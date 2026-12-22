@@ -313,7 +313,26 @@ async function refundUpload(token: string, id: string, generation: number): Prom
   }
 }
 
+/**
+ * The cache file a restored Library document is read from stays out of the cache's eviction
+ * for the upload's life and no longer: its lease ends with the upload, sent, failed or cancelled
+ * (a transfer that finished was never aborted, so a lease on its signal outlived it).
+ */
 async function upload(token: string, pending: PendingAttachment, purpose: UploadPurpose, transfer: AttachmentTransfer) {
+  const lease = new AbortController();
+  const end = () => lease.abort();
+  transfer.signal?.addEventListener("abort", end, { once: true });
+  try {
+    return await uploadLeased(token, pending, purpose, transfer, lease.signal);
+  } finally {
+    transfer.signal?.removeEventListener("abort", end);
+    lease.abort();
+  }
+}
+
+async function uploadLeased(
+  token: string, pending: PendingAttachment, purpose: UploadPurpose, transfer: AttachmentTransfer, lease: AbortSignal,
+) {
   requireTokenSession(token);
   const generation = getSessionGeneration();
   // Every step after the presign stops on a sign-out, and on Cancel: one tapped after the
@@ -331,7 +350,7 @@ async function upload(token: string, pending: PendingAttachment, purpose: Upload
     const { ensureLocalAttachmentFile } = await import("@/features/attachments/model/downloadChatAttachment");
     requireCurrent();
     const localUri = await ensureLocalAttachmentFile({
-      uri: pending.localUri, token, fileName: pending.fileName, signal: transfer.signal,
+      uri: pending.localUri, token, fileName: pending.fileName, signal: lease,
     }).catch((error: unknown) => {
       requireCurrent();
       throw error;

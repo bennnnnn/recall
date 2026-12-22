@@ -233,6 +233,10 @@ async def index_attachment(
         except AttachmentUnreadableError:
             await _record_unreadable(owner_id, row_id, None)
             raise
+    if details is not None and not details.text and _read_blank(details):
+        # Every page was read and none holds text: read, with nothing to search.
+        await _record_coverage(owner_id, row_id, _index_coverage_payload(details, settings))
+        return 0
     if details is None or not details.text:
         await _record_unreadable(owner_id, row_id, details)
         return 0
@@ -285,17 +289,27 @@ async def index_attachment(
     return len(successful) if stored else 0
 
 
+def _read_blank(details: ExtractedText) -> bool:
+    """A document every page of which was read (a blank scan's [empty] included), none skipped."""
+    return (
+        details.total_pages > 0
+        and details.pages_read == details.total_pages
+        and not (details.unread_pages or details.page_capped or details.char_capped)
+    )
+
+
 async def _record_unreadable(owner_id: UUID, row_id: UUID, details: ExtractedText | None) -> None:
+    await _record_coverage(
+        owner_id,
+        row_id,
+        {"state": "failed", "pages_read": 0, "total_pages": details.total_pages if details else 0},
+    )
+
+
+async def _record_coverage(owner_id: UUID, row_id: UUID, coverage: dict[str, Any]) -> None:
     async with SessionLocal() as session:
         await attachments_repo.set_index_coverage(
-            session,
-            attachment_id=row_id,
-            user_id=owner_id,
-            coverage={
-                "state": "failed",
-                "pages_read": 0,
-                "total_pages": details.total_pages if details else 0,
-            },
+            session, attachment_id=row_id, user_id=owner_id, coverage=coverage
         )
 
 

@@ -353,3 +353,60 @@ async def test_the_index_job_dead_letters_a_file_it_cannot_read_in_time() -> Non
         pytest.raises(JobDiscardError),
     ):
         await attachment_jobs.index_attachment_job(Settings(attachment_rag_enabled=True), payload)
+
+
+async def test_indexing_reads_and_parses_nothing_again_after_the_turns_inline_parse(
+    fake_redis,
+) -> None:
+    """The turn's inline parse of a typed file hands its text to indexing through Redis:
+    indexing then neither downloads the file again nor parses it again."""
+    from app.modules.attachments.content import format_attachment_lines
+
+    settings = Settings(attachment_rag_enabled=True, mock_llm_enabled=True)
+    row = MagicMock()
+    row.id, row.user_id = uuid4(), uuid4()
+    row.storage_key, row.content_type = "user/notes", "text/plain"
+    with patch.object(ocr_allowance, "get_redis_client", return_value=fake_redis):
+        lines, _image = await format_attachment_lines(
+            MagicMock(),
+            attachment_id=str(row.id),
+            content_type="text/plain",
+            storage_key=row.storage_key,
+            size_bytes=40,
+            settings=settings,
+            data=b"Photosynthesis turns light into sugar.",
+            pending_scans=[],
+        )
+        assert any("Photosynthesis" in line for line in lines)
+
+        read = AsyncMock()
+        parse = AsyncMock()
+        replace = AsyncMock(return_value=True)
+        with (
+            patch("app.modules.attachments.rag.SessionLocal", _session),
+            patch(
+                "app.modules.attachments.rag.attachments_repo.get_by_id",
+                AsyncMock(return_value=row),
+            ),
+            patch(
+                "app.modules.attachments.rag.attachment_content_service.read_attachment_bytes",
+                read,
+            ),
+            patch(
+                "app.modules.attachments.rag.attachment_content_service.extract_text_details_async",
+                parse,
+            ),
+            patch(
+                "app.modules.attachments.rag.embedding_gateway.embed_many",
+                AsyncMock(return_value=[[0.1] * 8]),
+            ),
+            patch("app.modules.attachments.rag.chunks_repo.replace_chunks", replace),
+            patch("app.modules.attachments.rag.attachments_repo.set_index_coverage", AsyncMock()),
+        ):
+            count = await index_attachment(settings, user_id=row.user_id, attachment_id=row.id)
+
+    assert count == 1
+    read.assert_not_awaited()
+    parse.assert_not_awaited()
+    assert replace.await_args is not None
+    assert "Photosynthesis" in replace.await_args.kwargs["chunks"][0][1]

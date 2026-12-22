@@ -95,3 +95,14 @@ def test_coverage_distinguishes_partial_and_unreadable_files() -> None:
     assert status.state == "partial" and status.pages_read == 2 and status.total_pages == 4
     row.index_coverage_json = '{"state":"failed"}'
     assert workflow._file_status(row, False).state == "failed"
+
+
+def test_a_document_read_whole_with_no_text_is_ready() -> None:
+    from app.models.orm import Attachment
+
+    row = Attachment(id=uuid4(), content_type="application/pdf", created_at=_WHEN)
+    row.index_coverage_json = '{"state":"ready","pages_read":1,"total_pages":1}'
+    status = workflow._file_status(row, False)
+    assert status.state == "ready" and status.pages_read == status.total_pages == 1
+    row.index_coverage_json = None
+    assert workflow._file_status(row, False).state == "processing"

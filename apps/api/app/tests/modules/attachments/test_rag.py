@@ -772,3 +772,40 @@ async def test_index_attachment_commits_chunks_and_coverage_once():
 
     assert count == 1
     assert order[-3:] == ["chunks", "coverage commit=False", "commit"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("details", "state"),
+    [
+        (ExtractedText(text="", total_pages=2, pages_read=2), "ready"),
+        (ExtractedText(text="", total_pages=2, pages_read=1, unread_pages=(2,)), "failed"),
+        (ExtractedText(text=""), "failed"),
+    ],
+)
+async def test_index_attachment_records_a_blank_document_read_whole_as_ready(details, state):
+    """A PDF whose every page was read and held no text (blank scans) is read, not
+    unreadable: the phone shows it ready, not "Couldn't read this file"."""
+    settings = Settings(attachment_rag_enabled=True, mock_llm_enabled=True)
+    row = MagicMock()
+    row.id, row.user_id = uuid4(), uuid4()
+    row.storage_key, row.content_type = "user/doc", "application/pdf"
+    coverage = AsyncMock()
+    stored = AsyncMock()
+    with (
+        patch("app.modules.attachments.rag.SessionLocal", _session_cm()),
+        patch(
+            "app.modules.attachments.rag.attachments_repo.get_by_id",
+            AsyncMock(return_value=row),
+        ),
+        patch(
+            "app.modules.attachments.rag.ocr_allowance.recall_ocr_text",
+            AsyncMock(return_value=details),
+        ),
+        patch("app.modules.attachments.rag.chunks_repo.replace_chunks", stored),
+        patch("app.modules.attachments.rag.attachments_repo.set_index_coverage", coverage),
+    ):
+        count = await index_attachment(settings, user_id=row.user_id, attachment_id=row.id)
+    assert count == 0
+    stored.assert_not_awaited()
+    assert coverage.await_args.kwargs["coverage"]["state"] == state

@@ -46,11 +46,20 @@ def _page_text_from_response(response: Any) -> str | None:
     return raw or None
 
 
+def _cut_short(response: Any) -> bool:
+    """The model stopped at its token budget: the page's text is only its beginning."""
+    try:
+        return bool(response.choices[0].finish_reason == "length")
+    except (AttributeError, LookupError, TypeError):
+        return False
+
+
 async def _ocr_one_page(
     settings: Settings,
     mime: str,
     image: bytes,
-) -> str | None:
+) -> tuple[str | None, bool]:
+    """The page's text, and whether the model was cut off before the page's end."""
     encoded = base64.standard_b64encode(image).decode("ascii")
     messages: list[dict[str, Any]] = [
         {
@@ -75,7 +84,7 @@ async def _ocr_one_page(
         # The gateway reports timeouts and provider outages as None. A real
         # [empty] transcript is distinct and must not trigger another paid call.
         raise RuntimeError("PDF transcription unavailable")
-    return _page_text_from_response(response)
+    return _page_text_from_response(response), _cut_short(response)
 
 
 async def ocr_scanned_pdf(
@@ -98,6 +107,9 @@ async def ocr_scanned_pdf(
         timeout = max(timeout, settings.attachment_ocr_index_timeout_seconds)
 
     results: dict[int, str] = {}
+    # Pages whose transcript stopped at the token budget: their text is kept, but they are
+    # not counted as read, so coverage stays partial.
+    cut_short: set[int] = set()
     rendered = False
     total = layer.total_pages if layer else 0
     try:
@@ -124,7 +136,7 @@ async def ocr_scanned_pdf(
             if not images:
                 return layer
             rendered = True
-            await _transcribe(settings, images, results, pages_limit)
+            await _transcribe(settings, images, results, cut_short, pages_limit)
     except (TimeoutError, BrokenProcessPool):
         if not rendered:
             raise
@@ -137,7 +149,7 @@ async def ocr_scanned_pdf(
     if layer:
         return pdf_excerpt(
             dict(layer.pdf_pages) | results,
-            set(layer.unread_pages) - results.keys(),
+            (set(layer.unread_pages) - results.keys()) | cut_short,
             total,
             chars,
             char_capped=layer.char_capped,
@@ -148,7 +160,7 @@ async def ocr_scanned_pdf(
         return None
     return pdf_excerpt(
         results,
-        set(range(1, min(total, pages_limit) + 1)) - results.keys(),
+        (set(range(1, min(total, pages_limit) + 1)) - results.keys()) | cut_short,
         total,
         chars,
         page_capped=total > pages_limit,
@@ -157,7 +169,11 @@ async def ocr_scanned_pdf(
 
 
 async def _transcribe(
-    settings: Settings, images: dict[int, tuple[str, bytes]], results: dict[int, str], budget: int
+    settings: Settings,
+    images: dict[int, tuple[str, bytes]],
+    results: dict[int, str],
+    cut_short: set[int],
+    budget: int,
 ) -> None:
     """Publish each page as it finishes. Retry exceptions once within the same call cap."""
     sem = asyncio.Semaphore(_OCR_CONCURRENCY)
@@ -167,7 +183,9 @@ async def _transcribe(
         async with sem:
             try:
                 async with asyncio.timeout(settings.attachment_ocr_page_timeout_seconds):
-                    text = await _ocr_one_page(settings, *images[number])
+                    text, short = await _ocr_one_page(settings, *images[number])
+                if short:
+                    cut_short.add(number)
                 if text == "":
                     results[number] = ""  # Explicit blank, distinct from a missing response.
                 elif text and (clean := text.replace("\x00", "").strip()):

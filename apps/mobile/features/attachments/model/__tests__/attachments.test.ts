@@ -10,6 +10,7 @@ import {
 import { File } from "expo-file-system";
 import { api } from "@/lib/api";
 import { pendingFromLibraryItem } from "@/features/attachments/model/pendingFromLibraryItem";
+import { ensureLocalAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
 import { ApiRequestError, requestRaw } from "@/lib/api/client";
 import { Linking } from "react-native";
 import {
@@ -505,6 +506,10 @@ it("reuploads a restored Library document after its rejected server ID is remove
     content_type: "application/pdf", size_bytes: 3, filename: "notes.pdf", purpose: "chat",
   }, expect.any(AbortSignal));
   expect(requestRaw).toHaveBeenCalledWith("/attachments/a1/upload", "token", expect.objectContaining({ method: "PUT", body: expect.any(ArrayBuffer) }), true, expect.any(Number));
+  // The cache file was held for the upload only: its lease ends with the finished upload,
+  // whose own transfer is never aborted, so the cache may evict the file again.
+  const reads = jest.mocked(ensureLocalAttachmentFile).mock.calls;
+  expect(reads.at(-1)?.[0].signal?.aborted).toBe(true);
 });
 
 it("presigns only the composer's paste as a paste, never a picked file with a paste's name", async () => {

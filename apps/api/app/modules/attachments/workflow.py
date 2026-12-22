@@ -370,6 +370,8 @@ def _file_status(row: Attachment, indexed: bool) -> AttachmentStatusOut:
         or coverage.get("char_capped")
         or coverage.get("page_capped")
     )
+    # A document read whole with no text in it (a blank scan) has no chunks, yet is read.
+    stored = coverage.get("state")
     return AttachmentStatusOut(
         id=row.id,
         indexed=indexed,
@@ -377,7 +379,7 @@ def _file_status(row: Attachment, indexed: bool) -> AttachmentStatusOut:
         original_filename=row.original_filename,
         state=("partial" if partial else "ready")
         if indexed
-        else ("failed" if coverage.get("state") == "failed" else "processing"),
+        else (stored if stored in ("failed", "ready") else "processing"),
         pages_read=coverage.get("pages_read", 0),
         total_pages=coverage.get("total_pages", 0),
     )

@@ -431,3 +431,22 @@ async def test_transient_render_failure_refunds_unused_slot_and_retries(busy):
     refund.assert_awaited_once_with(owner, attachment, day)
     vision.assert_not_called()
     remember.assert_not_called()
+
+
+async def test_a_page_cut_off_at_the_token_budget_keeps_its_text_but_stays_unread():
+    from app.modules.attachments.content import extract_text_details_async
+
+    settings = Settings(
+        attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
+    )
+    short = _vision_response("The first half of a dense page")
+    short.choices[0].finish_reason = "length"
+    whole = _vision_response("A whole page")
+    whole.choices[0].finish_reason = "stop"
+    read = AsyncMock(side_effect=[short, whole])
+    with patch.object(ocr.litellm_gateway, "vision_completion", read):
+        result = await extract_text_details_async("application/pdf", _mixed_pdf(), settings)
+    assert result is not None
+    assert "The first half of a dense page" in result.text
+    assert result.pages_read == 3 and result.total_pages == 4
+    assert len(result.unread_pages) == 1
