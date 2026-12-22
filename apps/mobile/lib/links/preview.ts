@@ -79,12 +79,10 @@ function remember(url: string, entry: Entry): void {
  * does not cancel it: the preview it brings is kept for when the card comes back.
  */
 export function fetchLinkPreview(url: string): Promise<LinkPreview> {
-  const entry = cache.get(url);
+  const entry = rememberedEntry(url);
   if (entry?.state === "ready") return Promise.resolve(entry.preview);
   if (entry?.state === "loading") return entry.promise;
-  if (entry?.state === "failed" && Date.now() < entry.until) {
-    return Promise.reject(new Error("preview failed"));
-  }
+  if (entry?.state === "failed") return Promise.reject(new Error("preview failed"));
   const promise = inTurn(async () => {
     const token = await getToken();
     if (!token) throw new Error("preview failed");
@@ -122,6 +120,21 @@ function busyMemoryMs(error: ApiRequestError): number {
 export function busyPreviewRetryAt(url: string): number | null {
   const entry = cache.get(url);
   return entry?.state === "failed" && entry.busy ? entry.until : null;
+}
+
+/**
+ * The answer `url` gets without a new request: its preview, kept or on its way, or its refusal
+ * while it is remembered. A refusal past its time is asked again, so it is none. The one rule
+ * for both a fetch and a card's wait (`linkPreviewAsked`).
+ */
+function rememberedEntry(url: string): Entry | undefined {
+  const entry = cache.get(url);
+  return entry?.state === "failed" && Date.now() >= entry.until ? undefined : entry;
+}
+
+/** Whether `url` is answered without a new request (`rememberedEntry`). */
+export function linkPreviewAsked(url: string): boolean {
+  return rememberedEntry(url) !== undefined;
 }
 
 /** Sign-out: the next account fetches its own previews. */
