@@ -127,7 +127,10 @@ const SEAM_WORDS = 2;
  * the other leaves off ("want," and "want"). A sign inside or after a word is part of it: "1.5"
  * is not "15", nor "C++" "C" (review of #3198).
  */
-const EDGE_PUNCTUATION = /^["“”„‘’'«»(¿¡]+|["“”‘’'«»).,!?;:…।።፣፤]+$/gu;
+const OPENING_PUNCTUATION = `"“”„‘’'«»(¿¡`;
+const CLOSING_PUNCTUATION = `"“”‘’'«»).,!?;:…।።፣፤`;
+const EDGE_PUNCTUATION = new RegExp(`^[${OPENING_PUNCTUATION}]+|[${CLOSING_PUNCTUATION}]+$`, "gu");
+const CLOSING = new RegExp(`[${CLOSING_PUNCTUATION}]*$`, "u");
 
 /** A word as two transcribers may each write it: in lower case, its sentence punctuation off. */
 function seamWord(word: string): string {
@@ -140,17 +143,23 @@ function seamWord(word: string): string {
  * two", voice review 2026-12-21); a repetition anywhere else is the user's own and stays.
  */
 export function takeText(preRoll: string, live: string): string {
-  const before = preRoll.trim();
+  const before = preRoll.trim().split(/\s+/).filter(Boolean);
   const after = live.trim().split(/\s+/).filter(Boolean);
-  const ending = before.split(/\s+/).filter(Boolean).map(seamWord);
+  const ending = before.map(seamWord);
   for (let size = Math.min(SEAM_WORDS, ending.length, after.length); size > 0; size -= 1) {
     const opening = after.slice(0, size).map(seamWord);
     if (opening.every((word, at) => word === ending[ending.length - size + at])) {
+      // The recording's copy is kept, in its case, ending as the call heard the word end: the
+      // recording, cut mid-sentence, often closes it ("I want." and "want two" are "I want
+      // two"; review of #3198).
+      const ends = (word: string) => CLOSING.exec(word)?.[0] ?? "";
+      const last = before.length - 1;
+      before[last] = before[last]!.slice(0, before[last]!.length - ends(before[last]!).length) + ends(after[size - 1]!);
       after.splice(0, size);
       break;
     }
   }
-  return [before, after.join(" ")].filter(Boolean).join(" ");
+  return [...before, ...after].join(" ");
 }
 
 function isEmptyTranscript(error: unknown): boolean {

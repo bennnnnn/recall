@@ -67,11 +67,14 @@ describe("landTake", () => {
 describe("takeText", () => {
   it.each([
     ["a word both heard", "I want", "want two", "I want two"],
-    ["one written with its punctuation and case", "Remind me to call", "Call, mum tonight", "Remind me to call mum tonight"],
+    ["one written with its punctuation and case", "Remind me to call", "Call, mum tonight", "Remind me to call, mum tonight"],
+    ["a word the cut recording closed", "I want.", "want two tickets", "I want two tickets"],
+    ["two words the cut recording closed", "Remind me to call.", "to call mum", "Remind me to call mum"],
+    ["a word that ends the sentence in the call", "I want it now", "now. Thanks", "I want it now. Thanks"],
     ["two words both heard", "what is the", "is the time", "what is the time"],
     ["Amharic words both heard", "ሰላም እንዴት", "እንዴት ነህ", "ሰላም እንዴት ነህ"],
-    ["a word in quotes on one side", "she said “hello", "hello” to me", "she said “hello to me"],
-    ["a Hindi word with its full stop", "मैं घर", "घर। फिर", "मैं घर फिर"],
+    ["a word in quotes on one side", "she said “hello", "hello” to me", "she said “hello” to me"],
+    ["a Hindi word with its full stop", "मैं घर", "घर। फिर", "मैं घर। फिर"],
   ])("says %s once", (_name, preRoll, live, said) => {
     expect(takeText(preRoll, live)).toBe(said);
   });
