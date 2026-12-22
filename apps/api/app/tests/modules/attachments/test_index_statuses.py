@@ -12,7 +12,6 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core import jobs
 from app.core.config import Settings
 from app.core.db import get_db
 from app.modules.attachments import workflow
@@ -93,9 +92,12 @@ def test_file_status_ends_processing_once_no_job_can_be_reading(
     assert workflow._file_status(row, False, now).state == state
 
 
-def test_index_window_outlasts_every_retry_and_one_full_attempt() -> None:
-    window = workflow._index_window().total_seconds()
-    assert window >= jobs.retry_span_s() + Settings().job_timeout_seconds
+def test_index_window_outlasts_every_retry_and_every_full_attempt() -> None:
+    """Six attempts 15 s, 1, 4, 16 and 30 min apart (at most 20 % later each), every one run
+    to a 15-minute deadline: about two and a half hours, fixed here, not re-derived."""
+    with patch.object(workflow, "get_settings", return_value=Settings(job_timeout_seconds=900)):
+        window = workflow._index_window().total_seconds()
+    assert window >= (15 + 60 + 240 + 960 + 1800) * 1.2 + 6 * 900
 
 
 def test_status_route_reads_the_ids_and_bounds_them() -> None:

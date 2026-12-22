@@ -15,7 +15,9 @@ import json
 import logging
 import random
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import cast
 from uuid import uuid4
 
@@ -64,6 +66,31 @@ def retry_span_s() -> float:
         for attempt in range(2, MAX_ATTEMPTS + 1)
     )
     return sum(waits) * (1 + _JITTER)
+
+
+def attempts_span_s(job_timeout_s: float) -> float:
+    """The longest a job can take, its first delivery to its last attempt's end: every
+    retry's wait, and every attempt run to its deadline."""
+    return retry_span_s() + MAX_ATTEMPTS * max(0.0, job_timeout_s)
+
+
+# Whether the attempt the worker runs now is its job's last: a handler records a lasting
+# failure (a file "Couldn't read") only then, never on an attempt a retry follows.
+_last_attempt: ContextVar[bool] = ContextVar("job_last_attempt", default=False)
+
+
+def is_last_attempt() -> bool:
+    return _last_attempt.get()
+
+
+@contextmanager
+def attempt_scope(fields: dict[str, str]) -> Iterator[None]:
+    """Run a handler knowing whether its failure is retried (see ``is_last_attempt``)."""
+    token = _last_attempt.set(attempt_of(fields) >= MAX_ATTEMPTS)
+    try:
+        yield
+    finally:
+        _last_attempt.reset(token)
 
 
 async def schedule(

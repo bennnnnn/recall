@@ -113,10 +113,13 @@ async def release_unused_ocr(
 
 
 async def remember_ocr_text(attachment_id: UUID, details: ExtractedText) -> None:
-    """Share complete inline parses with indexing and OCR results with job retries."""
-    if not details.text or (
-        not details.via_ocr and (details.char_capped or details.page_capped or details.unread_pages)
-    ):
+    """Share complete inline parses with indexing and OCR results with job retries. A blank
+    scan's OCR is a result too (every page read, none with text): kept, a retry of its coverage
+    write never renders and transcribes the pages again."""
+    if details.via_ocr:
+        if not details.text and not details.pages_read:
+            return
+    elif not details.text or details.char_capped or details.page_capped or details.unread_pages:
         return
     fields = {
         "text": details.text,

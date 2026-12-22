@@ -5,6 +5,7 @@ import { act, render, waitFor } from "@testing-library/react-native";
 import { useAttachmentIndexed } from "@/features/attachments/hooks/useAttachmentIndexed";
 import {
   INDEX_POLL_MAX_MS,
+  LATE_POLL_DELAY_MS,
   readAttachmentIndexStatus,
   subscribeAttachmentIndexStatus,
   clearAttachmentTracking,
@@ -185,9 +186,37 @@ describe("useAttachmentIndexed", () => {
     }
   });
 
-  it("keeps indexing through the job claim TTL, then pauses without reporting a failure", async () => {
+  // Review of #3191: a retried job reads the file after the first run's six minutes; the server
+  // answers "processing" until it says ready or failed (up to its index window).
+  it("keeps asking each minute while the server still reads the file, until it is ready", async () => {
     jest.useFakeTimers();
-    mockFileStatus.mockResolvedValue({ indexed: false });
+    mockFileStatus.mockResolvedValue({ indexed: false, state: "processing" });
+    try {
+      await act(async () => {
+        render(<Probe attachmentId="att-late" />);
+      });
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(INDEX_POLL_MAX_MS + 1000);
+      });
+      const asked = mockFileStatus.mock.calls.length;
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(LATE_POLL_DELAY_MS - 1000);
+      });
+      expect(mockFileStatus.mock.calls.length).toBeLessThanOrEqual(asked + 1);
+      mockFileStatus.mockResolvedValue({ indexed: true, state: "ready" });
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(4 * LATE_POLL_DELAY_MS);
+      });
+      expect(indexed).toBe(true);
+      expect(failed).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("pauses after the first run's reading when its requests fail, without reporting a failure", async () => {
+    jest.useFakeTimers();
+    mockFileStatus.mockRejectedValue(new ApiRequestError(405, ""));
     try {
       await act(async () => {
         render(<Probe attachmentId="att-1" />);
@@ -200,6 +229,11 @@ describe("useAttachmentIndexed", () => {
       await act(async () => {
         await jest.advanceTimersByTimeAsync(INDEX_POLL_MAX_MS);
       });
+      const asked = mockFileStatus.mock.calls.length;
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(10 * LATE_POLL_DELAY_MS);
+      });
+      expect(mockFileStatus).toHaveBeenCalledTimes(asked);
       expect(indexed).toBe(false);
       expect(failed).toBe(false);
     } finally {

@@ -3,6 +3,7 @@ import { act, renderHook } from "@testing-library/react-native";
 import { usePdfPreview } from "@/features/attachments/hooks/usePdfPreview";
 import { ensureLocalAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
 import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
+import { readVendorLibraries } from "@/lib/vendorAssets";
 
 const mockAccountSession = { account: "user-1:0", getToken: () => "tok" };
 jest.mock("@/contexts/accountSession", () => ({ useAccountSession: () => mockAccountSession }));
@@ -43,4 +44,30 @@ it("never shows one file's percent under another's spinner", async () => {
   expect(seen.every((frame) => frame.uri === "https://api.test/b" && frame.progress === null)).toBe(true);
   await act(async () => reported.get("https://api.test/b")!(12));
   expect(hook.result.current).toEqual({ status: "loading", progress: 12 });
+});
+
+// Review of #3191: a password-protected PDF's message is that file's, never the next one's.
+it("opens the next file without the last one's password message", async () => {
+  jest.mocked(ensureLocalAttachmentFile).mockImplementation(async ({ uri }) => `file:///cache/${uri.slice(-1)}.pdf`);
+  jest.mocked(readVendorLibraries).mockResolvedValue({ pdf: "/*pdf.js*/", pdfWorker: "/*worker*/" });
+  const seen: { uri: string; status: string }[] = [];
+  const hook = await renderHook(({ uri }: { uri: string }) => {
+    const preview = usePdfPreview({ uri, fileName: "a.pdf", enabled: true, allPages: true });
+    seen.push({ uri, status: preview.status });
+    return preview;
+  }, { initialProps: { uri: "https://api.test/a" } });
+  await act(async () => {});
+  const ready = hook.result.current;
+  if (ready.status !== "ready") throw new Error(`not ready: ${ready.status}`);
+  const { ref, onMessage } = ready.webViewProps as unknown as {
+    ref: (view: object | null) => void;
+    onMessage: (event: { nativeEvent: { data: string } }) => Promise<void>;
+  };
+  ref({}); // The WebView mounts: its messages count.
+  await act(async () => onMessage({ nativeEvent: { data: "password" } }));
+  expect(hook.result.current).toEqual({ status: "password" });
+  seen.length = 0;
+  await hook.rerender({ uri: "https://api.test/b" });
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen.every((frame) => frame.uri === "https://api.test/b" && frame.status !== "password")).toBe(true);
 });

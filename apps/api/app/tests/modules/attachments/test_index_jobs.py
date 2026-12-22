@@ -1,12 +1,13 @@
 """A turn's documents are queued for indexing once its user message commits."""
 
+import asyncio
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
 
 from app.core.config import Settings
-from app.core.jobs import JobRequest
+from app.core.jobs import JobDiscardError, JobRequest
 from app.modules.attachments import jobs
 
 
@@ -87,3 +88,75 @@ async def test_enqueue_index_jobs_never_raises_into_the_turn() -> None:
 
     assert enqueue.await_count == 1  # Both files in one round trip.
     assert queued == set()
+
+
+_PAYLOAD_IDS = (uuid4(), uuid4())
+
+
+def _payload() -> dict[str, str]:
+    user_id, attachment_id = _PAYLOAD_IDS
+    return {"user_id": str(user_id), "attachment_id": str(attachment_id)}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("last", [True, False])
+async def test_a_failed_index_records_failed_only_on_its_last_attempt(last: bool) -> None:
+    """Retries follow any other failure: the file is still "processing" until the last."""
+    with (
+        patch.object(
+            jobs.attachment_rag,
+            "index_attachment",
+            AsyncMock(side_effect=jobs.attachment_rag.AttachmentIndexError("R2 down")),
+        ),
+        patch.object(jobs.attachment_rag, "record_index_failed", AsyncMock()) as record,
+        patch.object(jobs.jobs, "is_last_attempt", return_value=last),
+        pytest.raises(jobs.attachment_rag.AttachmentIndexError),
+    ):
+        await jobs.index_attachment_job(Settings(attachment_rag_enabled=True), _payload())
+    if last:
+        record.assert_awaited_once_with(*_PAYLOAD_IDS)
+    else:
+        record.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_an_index_past_its_own_deadline_records_failed_and_is_not_retried() -> None:
+    """The worker dead-letters a run past its deadline at once: the job's own, a little
+    shorter, lets the file say so first."""
+
+    async def _hangs(*_args: object, **_kwargs: object) -> int:
+        await asyncio.sleep(60)
+        return 0
+
+    with (
+        patch.object(jobs.attachment_rag, "index_attachment", _hangs),
+        patch.object(jobs.attachment_rag, "record_index_failed", AsyncMock()) as record,
+        pytest.raises(JobDiscardError),
+    ):
+        # A 30 ms worker deadline: the job's own ends at half of it.
+        settings = Settings(attachment_rag_enabled=True, job_timeout_seconds=0.03)
+        await jobs.index_attachment_job(settings, _payload())
+    record.assert_awaited_once_with(*_PAYLOAD_IDS)
+
+
+@pytest.mark.asyncio
+async def test_a_failure_recording_the_outcome_never_hides_the_job_error() -> None:
+    with (
+        patch.object(
+            jobs.attachment_rag,
+            "index_attachment",
+            AsyncMock(side_effect=jobs.attachment_rag.AttachmentIndexError("R2 down")),
+        ),
+        patch.object(
+            jobs.attachment_rag, "record_index_failed", AsyncMock(side_effect=OSError("db"))
+        ),
+        patch.object(jobs.jobs, "is_last_attempt", return_value=True),
+        pytest.raises(jobs.attachment_rag.AttachmentIndexError),
+    ):
+        await jobs.index_attachment_job(Settings(attachment_rag_enabled=True), _payload())
+
+
+def test_the_jobs_own_deadline_ends_before_the_workers() -> None:
+    assert jobs._own_deadline(Settings(job_timeout_seconds=900)) == 885
+    assert jobs._own_deadline(Settings(job_timeout_seconds=10)) == 5
+    assert jobs._own_deadline(Settings(job_timeout_seconds=0)) is None

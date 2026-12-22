@@ -23,12 +23,13 @@ def _row(attachment_id: UUID, coverage: dict | None = None) -> SimpleNamespace:
     )
 
 
-def _patches(chunks: AsyncMock, rows: AsyncMock, sleep: AsyncMock):
+def _patches(chunks: AsyncMock, rows: AsyncMock):
+    """No real waiting: the checks run back to back."""
     return (
         patch.object(rag, "SessionLocal", _session),
         patch.object(rag.chunks_repo, "attachments_with_chunks", chunks),
         patch.object(rag.attachments_repo, "get_by_ids", rows),
-        patch.object(rag.asyncio, "sleep", sleep),
+        patch.object(rag, "SCAN_CHECK_WAITS", (0, 0, 0, 0)),
     )
 
 
@@ -36,13 +37,11 @@ async def test_wait_for_scans_ends_once_every_file_has_chunks() -> None:
     first, second = uuid4(), uuid4()
     chunks = AsyncMock(side_effect=[{first}, {first, second}])
     rows = AsyncMock(return_value=[_row(second)])
-    sleep = AsyncMock()
-    a, b, c, d = _patches(chunks, rows, sleep)
+    a, b, c, d = _patches(chunks, rows)
     with a, b, c, d:
         await rag.wait_for_scans(uuid4(), [first, second])
 
     assert chunks.await_count == 2
-    assert sleep.await_count == 2
 
 
 @pytest.mark.parametrize(
@@ -58,30 +57,33 @@ async def test_wait_for_scans_ends_on_an_outcome_with_nothing_to_search(coverage
     scan = uuid4()
     chunks = AsyncMock(return_value=set())
     rows = AsyncMock(return_value=[_row(scan, coverage)])
-    sleep = AsyncMock()
-    a, b, c, d = _patches(chunks, rows, sleep)
+    a, b, c, d = _patches(chunks, rows)
     with a, b, c, d:
         await rag.wait_for_scans(uuid4(), [scan])
 
-    assert sleep.await_count == 1
+    assert chunks.await_count == 1
 
 
 async def test_wait_for_scans_gives_up_quietly_after_its_last_check() -> None:
     scan = uuid4()
     chunks = AsyncMock(return_value=set())
     rows = AsyncMock(return_value=[_row(scan)])
-    sleep = AsyncMock()
-    a, b, c, d = _patches(chunks, rows, sleep)
+    a, b, c, d = _patches(chunks, rows)
     with a, b, c, d:
         await rag.wait_for_scans(uuid4(), [scan])
 
-    assert [call.args[0] for call in sleep.await_args_list] == [0.5, 1, 1.5, 2.5]
-    assert chunks.await_count == 4
+    assert chunks.await_count == len(rag.SCAN_CHECK_WAITS)
+
+
+def test_scan_checks_wait_about_six_seconds_in_all() -> None:
+    """Inside the six-second bound, so the last check is never cut off."""
+    assert rag.SCAN_CHECK_WAITS[0] <= 0.5
+    assert sum(rag.SCAN_CHECK_WAITS) < 6
 
 
 async def test_wait_for_scans_never_raises_into_the_turn() -> None:
     chunks = AsyncMock(side_effect=ConnectionError("db down"))
-    a, b, c, d = _patches(chunks, AsyncMock(), AsyncMock())
+    a, b, c, d = _patches(chunks, AsyncMock())
     with a, b, c, d:
         await rag.wait_for_scans(uuid4(), [uuid4()])
 

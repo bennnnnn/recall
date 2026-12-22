@@ -125,6 +125,37 @@ describe("ensureLocalAttachmentFile", () => {
     expect(downloadAttachmentFile).toHaveBeenCalledTimes(1);
   });
 
+  // Review of #3191: an earlier run's file is held while it is checked, so a sweep another
+  // download starts meanwhile never deletes the file this read returns.
+  it("keeps an earlier run's file a sweep finds while it is checked", async () => {
+    const uri = "https://api.test/attachments/old/file";
+    const earlier = await ensureLocalAttachmentFile({ uri, token: "tok", fileName: "old.jpg" });
+    resetLocalAttachmentFileCache(); // A cold restart: nothing in memory owns it.
+    mockDisk.set(earlier, { size: 4, mtime: 0 }); // Past its age: a sweep's candidate.
+    // A viewer has another file open; closing it sweeps the cache.
+    const viewer = new AbortController();
+    await ensureLocalAttachmentFile({ uri: "https://api.test/attachments/new/file", token: "tok", fileName: "new.jpg", signal: viewer.signal });
+    for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
+    const answer = jest.mocked(getInfoAsync).getMockImplementation()!;
+    let checks = 0;
+    jest.mocked(getInfoAsync).mockImplementation(async (path, options) => {
+      const info = await answer(path, options);
+      if (path === earlier && ++checks === 1) {
+        // The read's own check finds the file; before it takes it, the viewer closes.
+        viewer.abort();
+        for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      return info;
+    });
+    const local = await ensureLocalAttachmentFile({ uri, token: "tok", fileName: "old.jpg" });
+    expect(local).toBe(earlier);
+    expect(mockDisk.has(local)).toBe(true);
+    expect(checks).toBeGreaterThan(1); // The sweep looked at it, and left it.
+    expect(downloadAttachmentFile).toHaveBeenCalledTimes(2); // The first run's and the viewer's.
+    // Its own finish sweeps again: let that end here, not in the next test.
+    for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
   it("names a file by its URL without credentials, and keeps thumbnails apart", async () => {
     const original = await ensureLocalAttachmentFile({ uri: "https://api.test/attachments/abc/file", token: "tok" });
     const thumb = await ensureLocalAttachmentFile({ uri: "https://api.test/attachments/abc/file?w=296", token: "tok" });

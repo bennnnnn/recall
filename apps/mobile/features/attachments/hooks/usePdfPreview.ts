@@ -42,7 +42,8 @@ export function usePdfPreview(options: {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // Which file the percent is for: another file's never shows under this one's spinner.
   const [progress, setProgress] = useState<{ uri: string; percent: number } | null>(null);
-  const [failure, setFailure] = useState<"failed" | "password" | null>(null);
+  // Which file failed: a password-protected PDF's message never opens over the next file.
+  const [failure, setFailure] = useState<{ uri: string; reason: "failed" | "password" } | null>(null);
   const position = useMemo(() => ({ account, uri, page: 1, fraction: 0 }), [account, uri]);
 
   useEffect(() => {
@@ -60,7 +61,7 @@ export function usePdfPreview(options: {
         const sources = await readVendorLibraries(PDF_LIBRARIES);
         if (!controller.signal.aborted) setLoaded({ uri, account, pdf, size: info.size, sources, signal: controller.signal });
       } catch {
-        if (!controller.signal.aborted) setFailure("failed");
+        if (!controller.signal.aborted) setFailure({ uri, reason: "failed" });
       }
     })();
     return () => {
@@ -71,9 +72,12 @@ export function usePdfPreview(options: {
   }, [enabled, uri, account, getToken, fileName, attempt]);
 
   const current = loaded?.uri === uri && loaded.account === account ? loaded : null;
-  const bridge = useMemo(() => current && pdfBridge(current, position, setFailure), [current, position]);
+  const bridge = useMemo(
+    () => current && pdfBridge(current, position, (reason) => setFailure({ uri: current.uri, reason })),
+    [current, position],
+  );
   const colors = pdfPreviewColors(theme);
-  const colorKey = `${colors.bg}|${colors.text}|${colors.danger}`;
+  const colorKey = `${colors.bg}|${colors.text}`;
   const html = useMemo(() => {
     if (!current) return null;
     try {
@@ -84,7 +88,7 @@ export function usePdfPreview(options: {
   }, [current, allPages, theme]);
 
   if (!enabled || !uri) return { status: "idle" };
-  if (failure) return { status: failure };
+  if (failure?.uri === uri) return { status: failure.reason };
   if (!current) return { status: "loading", progress: progress?.uri === uri ? progress.percent : null };
   if (html === null) return { status: "failed" };
   return {

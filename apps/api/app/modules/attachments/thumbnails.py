@@ -147,9 +147,18 @@ async def _make_thumbnail(
         del data
     try:
         await gateway.write_bytes(key, body)
+        await _unless_deleted_meanwhile(gateway, storage_key, key)
     except Exception:
         logger.warning("Thumbnail store failed key=%s", key, exc_info=True)
     return body, content_type
+
+
+async def _unless_deleted_meanwhile(gateway: StorageGateway, storage_key: str, key: str) -> None:
+    """Take the copy back when the image was deleted while it was made. A delete removes the
+    original, then the thumbnail prefix: an original still there after the write means the
+    prefix delete is yet to come and takes the copy with it; one gone may have missed it."""
+    if await gateway.object_size(storage_key) is None:
+        await gateway.delete_bytes(key)
 
 
 async def delete_thumbnails(gateway: StorageGateway, storage_key: str) -> bool:

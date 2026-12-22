@@ -1008,7 +1008,8 @@ background, and runs the new code from the next launch.
       `failed` frame without `feature: "image_generation"`, so a failed picture in a
       chat turn reads "Couldn't get a reply. Try again." And an older API
       has no `GET /attachments/status` (it answers 405): a new app's document lines
-      read "Indexing…", then "Couldn't read this file", on every chat page.
+      read "Checking file…" on every chat page, and stop asking after six minutes
+      (never "Couldn't read this file", which only the server's answer shows).
 - [ ] Review [`docs/ROLLBACK.md`](ROLLBACK.md) before the first store submission
 
 ---

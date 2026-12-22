@@ -215,10 +215,15 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
       recent.delete(cached);
     }
     const dest = await attachmentFilePath(uri, fileName);
+    // Held while it is checked, as a partial is: a sweep another release starts meanwhile must
+    // not delete an earlier run's file this read is about to reuse.
+    const held = cachedFiles.has(dest);
+    cachedFiles.set(dest, uri);
     if (!refetch.has(uri) && await hasContent(dest)) {
       requireCurrentDownload();
       return remember(uri, dest);
     }
+    if (!held) cachedFiles.delete(dest);
     const partial = partialFilePath(dest, randomUUID().slice(0, 8));
     cachedFiles.set(partial, uri);
     let placed = false;

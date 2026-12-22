@@ -488,6 +488,9 @@ async def test_a_render_failure_keeps_a_read_text_layer_and_does_not_retry(failu
     vision.assert_not_called()
     assert result is not None and result.unread_pages == (2, 3)
     assert "[page 1] Workbook cover" in result.text and "[page 4] Last typed page" in result.text
+    # No vision call ran: the layer as read, so its scanned-document slot goes back
+    # (`release_unused_ocr`) and nothing is kept for an hour as an OCR result.
+    assert result.via_ocr is False
 
 
 async def test_a_page_cut_off_at_the_token_budget_keeps_its_text_but_stays_unread():

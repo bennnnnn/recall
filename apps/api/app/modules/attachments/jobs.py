@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 from uuid import UUID
@@ -63,6 +64,23 @@ async def enqueue_index_jobs(
     return {attachment_id for attachment_id, ok in zip(attachment_ids, queued, strict=True) if ok}
 
 
+# The job's own deadline ends this much before the worker's, so the file records its outcome.
+_OUTCOME_MARGIN_S = 15.0
+
+
+def _own_deadline(settings: Settings) -> float | None:
+    timeout = float(settings.job_timeout_seconds)
+    return max(timeout - _OUTCOME_MARGIN_S, timeout / 2) if timeout > 0 else None
+
+
+async def _record_gave_up(user_id: UUID, attachment_id: UUID) -> None:
+    try:
+        await attachment_rag.record_index_failed(user_id, attachment_id)
+    except Exception:
+        # The status's age bound still settles it.
+        logger.warning("Index outcome not recorded attachment_id=%s", attachment_id, exc_info=True)
+
+
 async def index_attachment_job(settings: Settings, payload: dict[str, Any]) -> None:
     """Best-effort — never raises into the chat path (jobs runner catches)."""
     if not settings.attachment_rag_enabled:
@@ -77,15 +95,25 @@ async def index_attachment_job(settings: Settings, payload: dict[str, Any]) -> N
         return
 
     try:
-        count = await attachment_rag.index_attachment(
-            settings,
-            user_id=user_id,
-            attachment_id=attachment_id,
-            chat_id=chat_id,
-        )
+        async with asyncio.timeout(_own_deadline(settings)) as own:
+            count = await attachment_rag.index_attachment(
+                settings,
+                user_id=user_id,
+                attachment_id=attachment_id,
+                chat_id=chat_id,
+            )
     except attachment_rag.AttachmentUnreadableError as exc:
         # Dead-lettered, not retried: the same file would time out the same way.
         raise jobs.JobDiscardError(str(exc)) from exc
+    except Exception as exc:
+        # The worker dead-letters a run past its deadline at once, and a last attempt's failure:
+        # the file records it, else its status waits on a job that is not coming.
+        ran_out = isinstance(exc, TimeoutError) and own.expired()
+        if ran_out or jobs.is_last_attempt():
+            await _record_gave_up(user_id, attachment_id)
+        if ran_out:
+            raise jobs.JobDiscardError(f"Indexing {attachment_id} ran out its deadline") from exc
+        raise
     if count:
         logger.info(
             "Indexed attachment_id=%s chunks=%s chat_id=%s",

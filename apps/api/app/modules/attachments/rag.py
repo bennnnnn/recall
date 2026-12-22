@@ -318,6 +318,12 @@ def _read_blank(details: ExtractedText) -> bool:
     )
 
 
+async def record_index_failed(owner_id: UUID, row_id: UUID) -> None:
+    """The index job gave up on the file (its last attempt failed, or it ran out its deadline):
+    "failed" is its lasting outcome, so the status never waits on a job that will not come."""
+    await _record_unreadable(owner_id, row_id, None)
+
+
 async def _record_unreadable(owner_id: UUID, row_id: UUID, details: ExtractedText | None) -> None:
     await _record_coverage(
         owner_id,
@@ -333,6 +339,10 @@ async def _record_coverage(owner_id: UUID, row_id: UUID, coverage: dict[str, Any
         )
 
 
+# The checks' waits: about six seconds in all, the first soon after the save.
+SCAN_CHECK_WAITS = (0.5, 1, 1.5, 2.5)
+
+
 async def wait_for_scans(user_id: UUID, ids: list[UUID]) -> None:
     """Give the turn's queued index jobs a short head start on retrieval, about six seconds at
     most. It ends once every file is settled: its chunks stored, or its run's outcome recorded
@@ -340,7 +350,7 @@ async def wait_for_scans(user_id: UUID, ids: list[UUID]) -> None:
     ends it too: that file read the same way before."""
     try:
         async with asyncio.timeout(6):
-            for delay in (0.5, 1, 1.5, 2.5):
+            for delay in SCAN_CHECK_WAITS:
                 await asyncio.sleep(delay)
                 if not await _scans_unsettled(user_id, ids):
                     return

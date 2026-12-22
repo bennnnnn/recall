@@ -15,8 +15,11 @@ const INDEX_FAILED: AttachmentIndexStatus = Object.freeze({ indexed: false, fail
 const FIRST_POLL_DELAY_MS = 2000;
 const MAX_POLL_DELAY_MS = 15_000;
 const POLL_BACKOFF = 1.5;
-/** Match jobs.py `_JOB_DONE_CLAIM_TTL_SECONDS` (300s) plus one poll slack. */
+/** A first run's reading, the job's claim (300 s) plus one poll's slack: past it the poller asks
+ * less often, and stops asking only when its requests fail. */
 export const INDEX_POLL_MAX_MS = 360_000;
+/** A retried job can take over an hour; until the server says ready or failed, ask each minute. */
+export const LATE_POLL_DELAY_MS = 60_000;
 /** One status per attachment, however many rows show it or remount. */
 type Poller = {
   id: string;
@@ -105,14 +108,14 @@ function resume(poller: Poller): void {
   if (waiting(poller) && poller.timer === undefined && !poller.inFlight) void poll(poller);
 }
 
-function schedule(poller: Poller): void {
+function schedule(poller: Poller, late = false): void {
   // Offline, the next reconnect resumes it; with nothing on screen, the next mount does.
   if (!waiting(poller) || offline) return;
   poller.timer = setTimeout(() => {
     poller.timer = undefined;
     void poll(poller);
-  }, poller.delay);
-  poller.delay = Math.min(MAX_POLL_DELAY_MS, poller.delay * POLL_BACKOFF);
+  }, late ? LATE_POLL_DELAY_MS : poller.delay);
+  if (!late) poller.delay = Math.min(MAX_POLL_DELAY_MS, poller.delay * POLL_BACKOFF);
 }
 
 /** Publish the status an earlier run settled. False when there is none: the server is asked. */
@@ -170,13 +173,16 @@ async function poll(poller: Poller): Promise<void> {
     poller.inFlight = false;
   }
   if (session !== generation || poller.settled) return void watchNetwork();
-  if (Date.now() - (poller.startedAt ?? Date.now()) >= INDEX_POLL_MAX_MS) {
-    // Pause until a reconnect or a new subscription, without inventing a failure.
+  const late = Date.now() - (poller.startedAt ?? Date.now()) >= INDEX_POLL_MAX_MS;
+  if (late && poller.status.checking) {
+    // Its requests fail (an older API, the server down): pause until a reconnect or a new
+    // subscription, without inventing a failure.
     poller.startedAt = null;
     poller.delay = FIRST_POLL_DELAY_MS;
     return;
   }
-  schedule(poller);
+  // The server still reads it (a retried job): it says ready or failed in the end.
+  schedule(poller, late);
 }
 
 /** Listen for reconnects only while some status is still waiting on the server. */

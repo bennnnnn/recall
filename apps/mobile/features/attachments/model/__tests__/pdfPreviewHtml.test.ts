@@ -3,7 +3,7 @@ import { buildPdfPreviewHtml, PDF_LIBRARIES } from "@/features/attachments/model
 import { PDF_PREVIEW_CSP, PREVIEW_VIEWPORT } from "@/lib/preview/previewSandbox";
 import type { Theme } from "@/lib/theme/colors";
 
-const theme = { bg: "#FFFFFF", text: "#111113", danger: "#D92D20" } as Theme;
+const theme = { bg: "#FFFFFF", text: "#111113" } as Theme;
 const SOURCES = { pdf: "/*pdf.js*/", pdfWorker: "/*pdf.js worker*/" };
 
 function pageCsp(html: string): string {
@@ -199,4 +199,49 @@ it.each([
   const sheets = appended.filter((node) => node.className === "broken");
   expect(sheets).toHaveLength(whole ? 0 : 1);
   if (!whole) expect(sheets[0].style).toMatchObject({ position: "absolute", height: "300px" });
+});
+
+// Review of #3191: reopened near a page pdf.js cannot open, the restore measured it with no
+// catch and failed the whole preview, and Retry kept the anchor and failed again.
+it("restores a position next to a page that cannot open, giving that page a blank sheet", async () => {
+  const html = buildPdfPreviewHtml(3, theme, true, SOURCES);
+  const start = html.lastIndexOf("<script>") + "<script>".length;
+  const body = html.slice(start, html.indexOf("</script>", start));
+  const appended: { className?: string; style: Record<string, string> }[] = [];
+  const pages = { style: { height: "" }, appendChild: jest.fn((node) => appended.push(node)) };
+  const frames: (() => void)[] = [];
+  const posted = jest.fn();
+  const viewport = {
+    RECALL_PDF: { size: 3, allPages: true }, innerWidth: 416, innerHeight: 800, scrollY: 0,
+    addEventListener: jest.fn(), ReactNativeWebView: { postMessage: posted },
+    scrollTo: (_x: number, y: number) => { viewport.scrollY = y; },
+    receivePdf: jest.fn(),
+  };
+  const getPage = jest.fn(async (n: number) => {
+    if (n === 3) throw new Error("bad page");
+    return {
+      getViewport: () => ({ width: 400, height: 300 }),
+      render: () => ({ promise: Promise.resolve(), cancel: jest.fn() }),
+      cleanup: jest.fn(),
+    };
+  });
+  const sandbox = {
+    window: viewport,
+    document: {
+      documentElement: { style: {} }, getElementById: () => pages,
+      createElement: (tag: string) => ({ tag, style: {}, remove: jest.fn(), getContext: jest.fn() }),
+    },
+    pdfjsLib: { getDocument: () => ({ promise: Promise.resolve({ numPages: 3, getPage }) }) },
+    requestAnimationFrame: (f: () => void) => frames.push(f),
+  };
+  new Function(...Object.keys(sandbox), body)(...Object.values(sandbox));
+  viewport.receivePdf(0, "QUJD", { page: 2, fraction: 0.75 });
+  for (let round = 0; round < 6; round += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    frames.splice(0).forEach((frame) => frame());
+  }
+  expect(getPage).toHaveBeenCalledWith(3);
+  expect(posted).not.toHaveBeenCalledWith("failed");
+  expect(viewport.scrollY).toBeGreaterThan(0);
+  expect(appended.filter((node) => node.className === "broken")).toHaveLength(1);
 });

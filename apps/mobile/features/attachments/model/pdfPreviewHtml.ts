@@ -10,11 +10,11 @@ type PdfPreviewConfig = {
   /** Every page, drawn as it scrolls near; otherwise page 1 only. */
   allPages: boolean;
   size: number;
-  colors: { bg: string; text: string; danger: string };
+  colors: { bg: string; text: string };
 };
 
 export function pdfPreviewColors(theme: Theme): PdfPreviewConfig["colors"] {
-  return { bg: theme.bg, text: theme.text, danger: theme.danger };
+  return { bg: theme.bg, text: theme.text };
 }
 
 // Runs inside the WebView. Pages are drawn when they come near the viewport and
@@ -25,7 +25,6 @@ const PAGE_SCRIPT = `(function () {
   var style = document.documentElement.style;
   if (colors.bg) style.setProperty('--bg', colors.bg);
   if (colors.text) style.setProperty('--text', colors.text);
-  if (colors.danger) style.setProperty('--danger', colors.danger);
   var pages = document.getElementById('pages');
   function post(message) { window.ReactNativeWebView.postMessage(message); }
   function fail(err) {
@@ -200,8 +199,10 @@ const PAGE_SCRIPT = `(function () {
     // Measure the destination before scrolling. A short cover would otherwise
     // clamp an offset near the end of a taller page to the initial estimate.
     function measure(n, remaining) {
+      // A page pdf.js cannot open keeps its estimate, as layout shows it: a blank sheet.
       return pdf.getPage(n).then(function (page) {
-        var height = page.getViewport({ scale: fit(page) }).height + 8;
+        return page.getViewport({ scale: fit(page) }).height + 8;
+      }, function () { return heightOf(n); }).then(function (height) {
         heights.set(n, height);
         remaining -= height * (n === restore.page ? 1 - restore.fraction : 1);
         if (remaining > 0 && n < pdf.numPages) return measure(n + 1, remaining);

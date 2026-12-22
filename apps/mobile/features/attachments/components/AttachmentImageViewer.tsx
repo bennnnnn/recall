@@ -353,7 +353,9 @@ function useImageExport(remoteUri: string | null, currentName: string) {
   const feedback = useActionFeedback();
   const [busy, setBusy] = useState<"download" | "share" | null>(null);
   const current = useRef<AbortController | null>(null);
-  useEffect(() => () => current.current?.abort(), [remoteUri]);
+  // Closing the viewer stops a save or share; swiping to the next photo does not.
+  const open = remoteUri !== null;
+  useEffect(() => (open ? () => current.current?.abort() : undefined), [open]);
 
   const handleDownload = async () => {
     if (!remoteUri || busy) return;

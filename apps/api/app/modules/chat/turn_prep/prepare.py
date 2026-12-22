@@ -197,9 +197,10 @@ async def _history_or_saved(
         from app.modules.attachments import service as attachments_service
 
         await _persist_and_report(turn, settings, timing, on_user_saved)
-        # Only a file a job will read is worth the wait (none under the spend cap).
+        # Only a file a job will read is worth the wait (none under the spend cap), and only for
+        # a turn that will search its excerpts: one with words to search by, not a light one.
         queued = [scan for scan in pending_scans if str(scan) in turn.index_queued]
-        if queued:
+        if queued and _searches_files(turn):
             await attachments_service.wait_for_scans(turn.user_id, queued)
         return None
     if (
@@ -239,6 +240,18 @@ def _probe_attachment_rag(turn: UserTurn, history: list[Any] | None, settings: S
     if history is None:
         return prior_count > 0
     return messages_have_attachment_marker(history) or prior_count >= settings.recent_message_window
+
+
+def _searches_files(turn: UserTurn) -> bool:
+    """Whether the prompt will search the chat's file excerpts: a slim turn (a light or barely
+    personal one) never does, nor one with no words (a file sent alone, its caption blank)."""
+    mode = turn.turn_mode
+    return (
+        bool(turn.content.strip())
+        and mode is not None
+        and not mode.lightweight
+        and not mode.minimal_personal
+    )
 
 
 async def _persist_and_report(

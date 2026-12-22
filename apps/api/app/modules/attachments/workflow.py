@@ -363,9 +363,10 @@ async def get_file_access(
 
 def _index_window() -> timedelta:
     """How long after its first link a file's index job can still be at work: every retry's
-    wait, then one attempt run to its deadline. Past it, a file with no outcome was lost (a
-    spend-capped turn queued none, a run ended without a word, or it predates outcomes)."""
-    return timedelta(seconds=jobs.retry_span_s() + get_settings().job_timeout_seconds)
+    wait and every attempt run to its deadline. A job that gives up records "failed" itself;
+    past this, a file with no outcome was lost (a spend-capped turn queued none, or it
+    predates outcomes)."""
+    return timedelta(seconds=jobs.attempts_span_s(get_settings().job_timeout_seconds))
 
 
 def _file_status(row: Attachment, indexed: bool, now: datetime) -> AttachmentStatusOut:

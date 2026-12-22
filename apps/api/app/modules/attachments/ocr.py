@@ -146,8 +146,12 @@ async def ocr_scanned_pdf(
             raise
         logger.warning("Scanned-PDF OCR timed out")
     except (TimeoutError, BrokenProcessPool):
-        if not rendered and not (layer and layer.text):
-            raise
+        if not rendered:
+            if not (layer and layer.text):
+                raise
+            # No vision call ran: the layer as read, not an OCR result (its slot goes back).
+            logger.warning("Scanned-PDF render failed; keeping the text layer")
+            return layer
         logger.warning("Scanned-PDF OCR timed out")
     except Exception:
         logger.warning("Scanned-PDF OCR failed", exc_info=True)

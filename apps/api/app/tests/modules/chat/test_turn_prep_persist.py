@@ -159,6 +159,7 @@ async def test_a_pending_scan_saves_first_then_waits_only_for_a_queued_job(queue
     async def _save(*_args, **_kwargs):
         order.append("save")
         turn.index_queued = frozenset({str(scan)} if queued else set())
+        turn.turn_mode = _mode()
 
     async def _wait(_user_id, ids):
         order.append("wait")
@@ -177,3 +178,44 @@ async def test_a_pending_scan_saves_first_then_waits_only_for_a_queued_job(queue
     saved.assert_called_once()
     assert order == (["save", "wait"] if queued else ["save"])
     assert wait.await_count == (1 if queued else 0)
+
+
+def _mode(**overrides: Any) -> _TurnMode:
+    fields: dict[str, Any] = {
+        "lightweight": False,
+        "rich_context": True,
+        "minimal_personal": False,
+        "day_planning": False,
+        "day_reflection": False,
+    }
+    return _TurnMode(**(fields | overrides))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "content, mode",
+    [
+        ("", _mode()),  # A scan sent alone: no words to search its excerpts by.
+        ("thanks", _mode(lightweight=True)),  # A light turn's slim prompt reads no files.
+        ("what about page 3", _mode(minimal_personal=True)),
+    ],
+)
+async def test_a_turn_that_will_not_search_files_never_waits_for_a_scan(content: str, mode):
+    """The wait would only delay the first token: the prompt retrieves no excerpt."""
+    from app.modules.chat.turn_prep import prepare
+
+    scan = uuid4()
+    turn = _turn(attachment_ids=[scan])
+    turn.content = content
+
+    async def _save(*_args, **_kwargs):
+        turn.index_queued = frozenset({str(scan)})
+        turn.turn_mode = mode
+
+    with (
+        patch.object(prepare, "persist_user_turn", AsyncMock(side_effect=_save)),
+        patch("app.modules.attachments.service.wait_for_scans", AsyncMock()) as wait,
+    ):
+        assert await prepare._history_or_saved(turn, Settings(), None, None, [scan]) is None
+    wait.assert_not_awaited()
+

@@ -28,6 +28,19 @@ class _Store:
     async def write_bytes(self, key: str, data: bytes) -> None:
         self.objects[key] = data
 
+    async def object_size(self, key: str) -> int | None:
+        data = self.objects.get(key)
+        return None if data is None else len(data)
+
+    async def delete_bytes(self, key: str) -> None:
+        self.objects.pop(key, None)
+
+    async def delete_prefix(self, prefix: str) -> int:
+        gone = [key for key in self.objects if key.startswith(prefix)]
+        for key in gone:
+            del self.objects[key]
+        return len(gone)
+
 
 @pytest.mark.parametrize(
     "width, edge",
@@ -67,6 +80,30 @@ async def test_a_failed_thumbnail_store_still_answers() -> None:
     thumb = await thumbnails.thumbnail_bytes(store, Settings(), "u/k", 64)  # type: ignore[arg-type]
 
     assert thumb is not None
+
+
+async def test_a_thumbnail_made_while_its_image_was_deleted_is_not_kept() -> None:
+    """Review of #3191: a Library delete removes the original and the thumbnail prefix while a
+    cache miss resizes the bytes it already read; the copy written after must not survive."""
+    store = _Store({"u/k": _png(300)})
+    real_write = store.write_bytes
+
+    async def write_after_the_delete(key: str, data: bytes) -> None:
+        await store.delete_bytes("u/k")
+        await thumbnails.delete_thumbnails(store, "u/k")  # type: ignore[arg-type]
+        await real_write(key, data)
+
+    store.write_bytes = write_after_the_delete  # type: ignore[method-assign]
+    thumb = await thumbnails.thumbnail_bytes(store, Settings(), "u/k", 128)  # type: ignore[arg-type]
+
+    assert thumb is not None  # The request that made it still gets its answer.
+    assert store.objects == {}
+
+
+async def test_a_thumbnail_of_an_image_still_there_is_kept() -> None:
+    store = _Store({"u/k": _png(300)})
+    await thumbnails.thumbnail_bytes(store, Settings(), "u/k", 128)  # type: ignore[arg-type]
+    assert set(store.objects) == {"u/k", "u/k.thumbs/w128"}
 
 
 async def test_delete_thumbnails_is_best_effort() -> None:

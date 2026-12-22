@@ -209,7 +209,9 @@ async def test_refund_ocr_gives_the_slot_back_once(fake_redis) -> None:
         (ExtractedText(text="scanned pages", page_capped=True, via_ocr=True), True),
         (ExtractedText(text="typed pages"), True),
         (ExtractedText(text="excerpt", char_capped=True), False),
-        (ExtractedText(text="", via_ocr=True), False),
+        (ExtractedText(text="", via_ocr=True), False),  # Nothing read.
+        # A blank scan, every page read: its coverage write may fail and be retried.
+        (ExtractedText(text="", via_ocr=True, pages_read=3, total_pages=3), True),
     ],
 )
 async def test_ocr_text_is_kept_for_a_retry(fake_redis, details: ExtractedText, kept: bool) -> None:
