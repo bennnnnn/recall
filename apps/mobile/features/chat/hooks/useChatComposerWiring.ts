@@ -23,7 +23,8 @@ type Options = {
   isOffline: boolean;
   /** Opens the plans: a plan without dictation or live talk. */
   openUpgrade: (source: UpgradeSource) => void;
-  onFirstReply: (id?: string | null) => void;
+  /** A turn was saved; `userText` is its own user line, for a chat that may not be on screen. */
+  onFirstReply: (id?: string | null, userText?: string) => void;
   t: (key: string) => string;
 };
 

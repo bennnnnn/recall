@@ -28,6 +28,7 @@ import {
 import type { LiveTalkCall } from "@/features/speech/model/liveTalkCall";
 import { stopReadAloud } from "@/features/speech/model/readAloudSession";
 import { getDeviceTimezone } from "@/lib/datetime/deviceTimezone";
+import { emitAppEvent } from "@/lib/appEvents";
 import { useLatestRef } from "@/lib/latestRef";
 import { sayUnlessOffline } from "@/lib/network/connectionLine";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
@@ -51,12 +52,14 @@ type Options = {
   /** The open chat's id, or a new chat made the open one; null when none could be made (no call then). */
   ensureChatId: () => Promise<string | null>;
   /** Changes the thread on screen, which the chat owns: live talk's turns, named "live_talk". */
-  editThread: (update: SetStateAction<Message[]>, source: "live_talk") => void;
+  /** Names the call's chat: a turn that ends after the user left it waits for that chat. */
+  editThread: (update: SetStateAction<Message[]>, source: "live_talk", chatId?: string) => boolean | void;
   isOffline: boolean;
   onUpgrade: () => void;
   onScrollToLatest: () => void;
   newMessageCountRef: MutableRefObject<number>;
-  onFirstReply: (chatId?: string | null) => void;
+  /** A turn was saved; `userText` is its own user line, for a chat that may not be on screen. */
+  onFirstReply: (chatId?: string | null, userText?: string) => void;
   t: (key: string) => string;
 };
 
@@ -114,6 +117,27 @@ async function micGate(): Promise<LiveTalkGate> {
   }
 }
 
+/**
+ * Puts a call's event in its chat's thread. A live line for a chat off screen is dropped, never
+ * held: replayed on return, it doubled the saved row the page brought (review of #3193). Its
+ * saved turn (`done`) is still held for its chat.
+ */
+function useApplyLiveEvent(editThread: Options["editThread"], chatId: string | null) {
+  const screenChat = useLatestRef(chatId);
+  return useCallback(
+    (event: LiveTalkSpeakEvent, turnId: string, callChatId: string) => {
+      if (event.type === "done" || callChatId === screenChat.current) {
+        return editThread((prev) => applyLiveTalkChatEvent(prev, turnId, event), "live_talk", callChatId);
+      }
+      // A line of a chat left during the call: that chat's kept page lacks it, and painted on a
+      // return before the turn's end it would show no turn at all (review of #3193).
+      emitAppEvent("chatPageStale", { chatId: callChatId });
+      return false;
+    },
+    [editThread, screenChat],
+  );
+}
+
 export function useLiveTalk({
   token,
   chatId,
@@ -152,13 +176,9 @@ export function useLiveTalk({
     [feedback, onUpgrade, t],
   );
 
-  const applyEvent = useCallback(
-    (event: LiveTalkSpeakEvent, turnId: string) =>
-      editThread((prev) => applyLiveTalkChatEvent(prev, turnId, event), "live_talk"),
-    [editThread],
-  );
+  const applyEvent = useApplyLiveEvent(editThread, chatId);
   const settle = useLiveTalkPersistence({
-    turnChatIdRef, newMessageCountRef, onScrollToLatest, onFirstReply, applyEvent,
+    newMessageCountRef, onScrollToLatest, onFirstReply, applyEvent,
   });
   const { onView, onThread } = useLiveTalkEvents({ visibleRef, applyEvent, settle, setPhase, setVoicePlaying });
 
@@ -234,7 +254,7 @@ export function useLiveTalk({
         signal: connecting.signal,
         mutedAtStart: () => mutedNow.current,
         onView,
-        onThread,
+        onThread: (turnId, event) => onThread(turnId, event, activeChatId), // its chat's, even once left
         onSay: (key) => reportRecoverableError(feedback, t(key)),
         onClosed: (closedGate) => {
           if (!current()) return;

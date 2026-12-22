@@ -64,10 +64,11 @@ async def test_revoke_refresh_token(fake_redis):
 
 
 @pytest.mark.asyncio
-async def test_reused_refresh_token_revokes_every_session(fake_redis):
-    """Presenting an already-rotated-out refresh token is a compromise
-    signal: it must kill every refresh token for that user, not just fail
-    the one request."""
+async def test_reused_refresh_token_ends_its_own_session_and_spares_the_others(fake_redis):
+    """Presenting an already-rotated-out refresh token is a compromise signal for its
+    session (RFC 9700 §4.14.2): that session ends, its rotated-to token and access tokens
+    with it. It used to end every session of the account, so one phone's late retry signed
+    a user out everywhere (auth review, 2026-12-21)."""
     settings = Settings(jwt_secret="x" * 32)
     from app.tests.api_support import api_user
 
@@ -75,41 +76,56 @@ async def test_reused_refresh_token_revokes_every_session(fake_redis):
     session = AsyncMock()
 
     _access1, refresh1 = await tokens_service.issue_token_pair(fake_redis, user.id, settings)
+    _tablet_access, tablet = await tokens_service.issue_token_pair(fake_redis, user.id, settings)
 
     with patch("app.modules.account.tokens.users_repo.get_by_id", AsyncMock(return_value=user)):
         # Legitimate rotation: refresh1 -> refresh2.
-        _access2, refresh2, _ = await tokens_service.refresh_token_pair(
+        access2, refresh2, _ = await tokens_service.refresh_token_pair(
             fake_redis, refresh1, session, settings
         )
         assert await fake_redis.get(f"refresh:{refresh2}") is not None
 
-        # Attacker (or a delayed retry) replays the now-superseded refresh1 after the
+        # Attacker (or a very late retry) replays the now-superseded refresh1 after the
         # seconds a duplicate of the rotation is still answered (rotation grace).
         await fake_redis.delete(f"refresh_grace:{refresh1}")
         with pytest.raises(AuthenticationError):
             await tokens_service.refresh_token_pair(fake_redis, refresh1, session, settings)
 
-    # The legitimate device's rotated-to token is dead too — the whole
-    # session was killed, not just the stolen token.
+    # The session's rotated-to token and its access tokens are dead; the tablet is not.
     assert await fake_redis.get(f"refresh:{refresh2}") is None
-    revoked_since = await fake_redis.get(f"revoked_since:{user.id}")
-    assert revoked_since is not None
+    with pytest.raises(AuthenticationError):
+        await tokens_service.verify_access_token(fake_redis, access2, settings)
+    assert await fake_redis.get(f"refresh:{tablet}") is not None
+    assert await fake_redis.get(f"revoked_since:{user.id}") is None
 
 
 @pytest.mark.asyncio
-async def test_revoked_since_blocks_existing_access_tokens(fake_redis):
-    """An access token issued before a detected-reuse event must stop
-    verifying, even though it hasn't naturally expired yet."""
+async def test_a_tombstone_from_before_sessions_were_named_still_ends_every_session(fake_redis):
+    """Tombstones written before 2026-12-21 hold only the account: reuse of one ends all."""
+    settings = Settings(jwt_secret="x" * 32)
+    from app.tests.api_support import api_user
+
+    user = api_user()
+    _access, live = await tokens_service.issue_token_pair(fake_redis, user.id, settings)
+    await fake_redis.set("refresh_used:old-token", str(user.id))
+    with pytest.raises(AuthenticationError):
+        await tokens_service.refresh_token_pair(fake_redis, "old-token", AsyncMock(), settings)
+    assert await fake_redis.get(f"refresh:{live}") is None
+    assert await fake_redis.get(f"revoked_since:{user.id}") is not None
+
+
+@pytest.mark.asyncio
+async def test_reuse_blocks_the_sessions_existing_access_tokens(fake_redis):
+    """An access token the reused session issued before the reuse stops verifying, even
+    though it hasn't naturally expired yet; another device's keeps working."""
     settings = Settings(jwt_secret="x" * 32)
     from app.tests.api_support import api_user
 
     user = api_user()
     session = AsyncMock()
 
-    access_before_reuse = create_access_token(user.id, settings)
-    await tokens_service.verify_access_token(fake_redis, access_before_reuse, settings)
-
-    _access1, refresh1 = await tokens_service.issue_token_pair(fake_redis, user.id, settings)
+    access1, refresh1 = await tokens_service.issue_token_pair(fake_redis, user.id, settings)
+    tablet_access, _tablet = await tokens_service.issue_token_pair(fake_redis, user.id, settings)
     with patch("app.modules.account.tokens.users_repo.get_by_id", AsyncMock(return_value=user)):
         _access2, _refresh2, _ = await tokens_service.refresh_token_pair(
             fake_redis, refresh1, session, settings
@@ -119,7 +135,8 @@ async def test_revoked_since_blocks_existing_access_tokens(fake_redis):
             await tokens_service.refresh_token_pair(fake_redis, refresh1, session, settings)
 
     with pytest.raises(AuthenticationError, match="revoked"):
-        await tokens_service.verify_access_token(fake_redis, access_before_reuse, settings)
+        await tokens_service.verify_access_token(fake_redis, access1, settings)
+    assert await tokens_service.verify_access_token(fake_redis, tablet_access, settings) == user.id
 
 
 @pytest.mark.asyncio

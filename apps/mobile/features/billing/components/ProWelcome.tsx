@@ -66,7 +66,7 @@ export function ProWelcome() {
   const title = t("upgrade.welcome_title", { plan: t(planNameKey("pro")) });
   return (
     // Only for its account: a sign-out while it shows takes it away.
-    <FullScreenModal visible={open && dueHere} transparent animationType="fade" statusBarTranslucent onRequestClose={close}>
+    <FullScreenModal visible={open && dueHere} coversScreen={false} transparent animationType="fade" statusBarTranslucent onRequestClose={close}>
       <Pressable
         style={s.backdrop}
         onPress={close}

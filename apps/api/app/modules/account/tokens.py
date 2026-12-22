@@ -1,10 +1,12 @@
 """JWT access + refresh lifecycle with Redis rotation and revocation.
 
-Rotated-out refresh tokens are tombstoned. Reuse revokes the user's refresh
-sessions and older access tokens. For ``ROTATION_GRACE_SECONDS`` after a
-rotation, the same token presented again is that rotation's duplicate (a second
-refresh already in flight, or a retry whose answer was lost to an app reload or
-a dropped connection), not theft: it is answered with the same successor.
+Rotated-out refresh tokens are tombstoned (the account, and beside it the
+session). Reuse ends the session the token belonged to (its successor and every
+access token it issued), the token family of RFC 9700 §4.14.2; the account's
+other devices stay signed in. For ``ROTATION_GRACE_SECONDS`` after a rotation,
+the same token presented again is that rotation's duplicate (a second refresh
+already in flight, or a retry whose answer was lost to an app reload or a
+dropped connection), not theft: it is answered with the same successor.
 """
 
 from __future__ import annotations
@@ -37,6 +39,9 @@ logger = logging.getLogger(__name__)
 
 _REFRESH_PREFIX = "refresh:"
 _REFRESH_TOMBSTONE_PREFIX = "refresh_used:"
+# The session a rotated-out token belonged to, beside its tombstone (which keeps holding the
+# account id alone, as the release before this one reads it during a rollout or rollback).
+_REFRESH_TOMBSTONE_SESSION_PREFIX = "refresh_used_session:"
 _USER_REFRESH_SET_PREFIX = "refresh_user:"
 
 # How long a rotated-out refresh token is remembered as "already used" —
@@ -46,8 +51,10 @@ _USER_REFRESH_SET_PREFIX = "refresh_user:"
 _REUSE_DETECTION_WINDOW_SECONDS = 24 * 60 * 60
 # How long a rotated-out token still gets its successor: an app reload lost a refresh's
 # answer and sent the token again 7 s later (2026-11-02), and as reuse it signed every
-# device out. Whoever holds the token in this window gets the successor: keep it seconds.
-ROTATION_GRACE_SECONDS = 10
+# device out. The phone gives up on a refresh after 15 s and tries again (`client.ts`),
+# so a window of 10 s took its own retry for theft (auth review, 2026-12-21). Whoever
+# holds the token in this window gets the successor: keep it about a minute.
+ROTATION_GRACE_SECONDS = 60
 _REFRESH_GRACE_PREFIX = "refresh_grace:"
 _MAX_SESSION_TRANSACTION_ATTEMPTS = 3
 # Live sessions one account keeps: a sign-in past it ends the least recently used ones.
@@ -251,14 +258,79 @@ async def purge_user_sessions(redis: Redis, user_id: UUID, settings: Settings) -
         raise RedisUnavailableError() from exc
 
 
+def _tombstone_session_key(token: str) -> str:
+    return f"{_REFRESH_TOMBSTONE_SESSION_PREFIX}{token}"
+
+
+async def _end_token_family(
+    redis: Redis, user_id: UUID, session_id: str, settings: Settings, *, held_only: bool = False
+) -> bool:
+    """End one session whole and atomically: every live refresh token of the account whose
+    record names ``session_id``, a rotation landing meanwhile included (it changes the
+    watched set, and the end is read again), and every access token the session issued.
+    Whether the session had a live token. ``held_only``: a session the account holds no
+    live token of is left alone, nothing written (an id named by a caller, not a token)."""
+    try:
+        return await _end_token_family_once(redis, user_id, session_id, settings, held_only)
+    except RedisError as exc:
+        logger.warning("Session end failed; Redis unavailable", exc_info=True)
+        raise RedisUnavailableError() from exc
+
+
+async def _end_token_family_once(
+    redis: Redis, user_id: UUID, session_id: str, settings: Settings, held_only: bool
+) -> bool:
+    user_set_key = _user_refresh_set_key(user_id)
+    async with redis.pipeline(transaction=True) as pipe:
+        for _ in range(_MAX_SESSION_TRANSACTION_ATTEMPTS):
+            try:
+                await pipe.watch(user_set_key)
+                members = [_redis_str(token) for token in await pipe.smembers(user_set_key)]
+                keys = [_refresh_key(token) for token in members]
+                raws = await pipe.mget(*keys) if keys else []
+                family = [
+                    token
+                    for token, raw in zip(members, raws, strict=True)
+                    if raw is not None
+                    and (record := parse_refresh_record(raw)) is not None
+                    and str(record["session_id"]) == session_id
+                ]
+                pipe.multi()
+                if held_only and not family:
+                    # Nothing held, unless the set changed meanwhile (a rotation can delete
+                    # the record read, its successor unseen): the watched EXEC says which.
+                    pipe.exists(user_set_key)
+                    await pipe.execute()
+                    return False
+                if family:
+                    pipe.delete(*[_refresh_key(token) for token in family])
+                    pipe.srem(user_set_key, *family)
+                pipe.set(
+                    _revoked_session_key(session_id),
+                    "1",
+                    ex=max(60, settings.jwt_expire_minutes * 60),
+                )
+                await pipe.execute()
+                return bool(family)
+            except WatchError:
+                continue
+    raise RedisUnavailableError()
+
+
 async def _reject_invalid_refresh(redis: Redis, refresh_token: str, settings: Settings) -> NoReturn:
     tombstoned = await redis.get(_tombstone_key(refresh_token))
     if tombstoned is not None:
         user_id = UUID(_redis_str(tombstoned))
-        logger.warning(
-            "Refresh token reuse detected for user_id=%s — revoking all sessions", user_id
-        )
-        await _revoke_all_refresh_tokens(redis, user_id, settings)
+        session_raw = await redis.get(_tombstone_session_key(refresh_token))
+        if session_raw is None:
+            # Rotated before sessions were named beside tombstones: the whole account.
+            logger.warning("Refresh token reuse for user_id=%s: revoking all sessions", user_id)
+            await _revoke_all_refresh_tokens(redis, user_id, settings)
+        else:
+            # The token's own family: whoever replays it, and the device it was rotated on,
+            # lose this session; the account's other devices are untouched.
+            logger.warning("Refresh token reuse for user_id=%s: ending its session", user_id)
+            await _end_token_family(redis, user_id, _redis_str(session_raw), settings)
     raise AuthenticationError("Invalid refresh token")
 
 
@@ -359,6 +431,11 @@ async def refresh_token_pair(
                 pipe.set(
                     _tombstone_key(refresh_token),
                     str(user_id),
+                    ex=_REUSE_DETECTION_WINDOW_SECONDS,
+                )
+                pipe.set(
+                    _tombstone_session_key(refresh_token),
+                    session_id,
                     ex=_REUSE_DETECTION_WINDOW_SECONDS,
                 )
                 pipe.set(_grace_key(refresh_token), new_refresh, ex=ROTATION_GRACE_SECONDS)
@@ -527,14 +604,10 @@ async def end_session(redis: Redis, user_id: UUID, session_id: str, *, settings:
     The session must be one this account holds before anything is written: an id it does
     not hold (another account's, or made up) is refused with nothing revoked. It used to
     write the revocation first, so any caller could end another account's session by id.
+    Ended atomically, as reuse ends one: a refresh landing meanwhile is ended too (it was
+    read from a snapshot, and the rotated token outlived the end; review of #3196).
     """
-    sessions = await list_sessions(redis, user_id, current_session_id=None)
-    match = next((item for item in sessions if item["id"] == session_id), None)
-    if match is None:
-        return False
-    await _revoke_session_id(redis, session_id, settings)
-    await revoke_refresh_token(redis, str(match["_refresh_token"]))
-    return True
+    return await _end_token_family(redis, user_id, session_id, settings, held_only=True)
 
 
 async def end_own_session(

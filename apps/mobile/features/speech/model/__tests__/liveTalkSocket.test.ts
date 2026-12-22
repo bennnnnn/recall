@@ -70,12 +70,13 @@ describe("liveTalkSocket", () => {
     socket.open();
     socket.receive({ type: "ready", remaining_seconds: 600, limit_seconds: 3600 });
     const { connection } = await pending;
-    connection.sendTurn({ turnId: "c-1", audioBase64: "QQ==", filename: "a.m4a", speechMs: 1234.4, endedMsAgo: 80.6 });
+    connection.sendTurn({ turnId: "c-1", audioBase64: "QQ==", filename: "a.m4a", leadMs: 18_540.3, speechMs: 1234.4, endedMsAgo: 80.6 });
     connection.interrupt();
     connection.heard("c-1", 1700.2);
     connection.end();
     expect(socket.sent.slice(1)).toEqual([
-      { type: "turn", turn_id: "c-1", audio_base64: "QQ==", filename: "a.m4a", speech_ms: 1234, ended_ms_ago: 81 },
+      // The clip's silence before speech goes with it, so it is not charged (voice review, 2026-12-21).
+      { type: "turn", turn_id: "c-1", audio_base64: "QQ==", filename: "a.m4a", lead_ms: 18_540, speech_ms: 1234, ended_ms_ago: 81 },
       { type: "interrupt" },
       { type: "heard", turn_id: "c-1", first_audio_ms: 1700 },
       { type: "end" },
