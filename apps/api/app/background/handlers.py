@@ -33,7 +33,7 @@ from app.core.jobs import (
 from app.core.redis import get_redis_client
 from app.modules.account import lifecycle as account_lifecycle
 from app.modules.attachments import jobs as attachment_indexing
-from app.modules.chat import compaction
+from app.modules.chat import compaction, title_turns
 from app.modules.chat import titles as chat_titles
 from app.modules.chat.lesson import lesson_progress
 from app.modules.memory import consolidation_workflow as memory_consolidation
@@ -148,6 +148,7 @@ def _unless_spend_capped(handler: _Handler) -> _Handler:
 
 @_unless_spend_capped
 async def _handle_topic(settings: Settings, payload: dict[str, Any]) -> None:
+    redis = get_redis_client()
     applied = await chat_titles.generate_chat_title(
         settings,
         UUID(payload["chat_id"]),
@@ -155,13 +156,17 @@ async def _handle_topic(settings: Settings, payload: dict[str, Any]) -> None:
         payload.get("assistant_message", ""),
         user_id=UUID(payload["user_id"]),
         locale=payload.get("locale"),
-        redis=get_redis_client(),
+        redis=redis,
         replaces=payload.get("replaces"),
     )
     if not applied:
         # No title this time (nothing usable, or the chat already has one): a later
         # request (the message-list backfill) may still try.
         raise JobSkipped("no title applied")
+    if not payload.get("replaces"):
+        await title_turns.catch_up_placeholder(
+            redis, UUID(payload["chat_id"]), UUID(payload["user_id"]), payload.get("locale")
+        )
 
 
 @_unless_spend_capped

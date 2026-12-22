@@ -19,6 +19,8 @@ from app.core.validation import (
 from app.gateways import litellm_gateway, mock_llm
 from app.models.routing_lanes import ROUTING
 from app.modules.attachments.markers import (
+    before_attachment_refs,
+    has_attachment_refs,
     image_attachment_ids_from_text,
     image_marker,
     without_attachment_refs,
@@ -134,7 +136,7 @@ def _bounded_source(text: str) -> str:
     if len(text) <= TITLE_SOURCE_CHARS:
         return text
     # Preserve whole marker lines. A cut through a path would make it look like prose.
-    if "[Image:" in text or "[File:" in text:
+    if has_attachment_refs(text):
         ids = image_attachment_ids_from_text(text)
         marker = f"\n{image_marker(ids[0])}" if ids else "\n[File: attached]"
         return (
@@ -142,10 +144,6 @@ def _bounded_source(text: str) -> str:
             + marker
         )
     return cap_text_head_tail(text, TITLE_SOURCE_CHARS)
-
-
-def _has_attachment(user_message: str) -> bool:
-    return "[Image:" in user_message or "[File:" in user_message
 
 
 def _without_file_headers(text: str) -> str:
@@ -306,6 +304,9 @@ def title_messages(
 
 def _superscript_powers(title: str) -> str:
     """Powers as a book prints them, in the drawer: "3x^2 - 2x = 8" → "3x² - 2x = 8"."""
+    # Adjoining superscripts would turn a chain of powers into one different exponent.
+    if re.search(r"\^(?:\{-?\d+\}|-?\d+)\s*\^", title):
+        return title
     return _CARET_POWER.sub(
         lambda power: (power.group(1) or power.group(2)).translate(TO_SUPERSCRIPT), title
     )
@@ -337,7 +338,7 @@ def names_nothing(user_message: str) -> bool:
     thanks, a bare "ok" or a reaction ("oh really?"). A photo or file names something, and
     whether a request names its subject yet ("Ayúdame con mi tarea") is the title model's
     call, in any language (its Greeting answer, ``finalize_generated_title``)."""
-    if len(user_message) > _SMALL_TALK_MAX_CHARS or _has_attachment(user_message):
+    if len(user_message) > _SMALL_TALK_MAX_CHARS or has_attachment_refs(user_message):
         return False
     words = _own_words(user_message)
     if not words:
@@ -407,7 +408,7 @@ def finalize_generated_title(raw: str | None, user_message: str) -> ChatTitle | 
     # the words name nothing yet ("Hola\n¿cómo estás?", "Ayúdame con mi tarea"). A photo or
     # file sent with them is its placeholder instead, which a later turn names too.
     if title.casefold() == GREETING_CHAT_TITLE.casefold():
-        return _attachment_title(user_message) if _has_attachment(user_message) else _SMALL_TALK
+        return _attachment_title(user_message) if has_attachment_refs(user_message) else _SMALL_TALK
     if _speaks_of_the_user(title, words) or title_quality.poor_title(title, words):
         return None
     if title.casefold() in {"photo", "file", "image", "document"}:
@@ -428,11 +429,23 @@ def fallback_title(user_message: str) -> ChatTitle:
     Words too few to name anything ("Sí", "ok") are small talk: Greeting. A photo or file
     with no words is Photo or File.
     """
-    # A caption beside a photo or file asks about it ("Can you help me with this?"): the
-    # placeholder names it until a later turn's subject does.
-    if _has_attachment(user_message):
-        return _attachment_title(user_message)
     text = _own_words(user_message)
+    if has_attachment_refs(user_message):
+        # Distinguish the caption from the file body. A paste without a caption
+        # can still provide a subject in its extracted text.
+        caption = _own_words(before_attachment_refs(user_message))
+        if not text or (
+            caption
+            and (
+                names_nothing(caption)
+                or (
+                    re.search(r"(?i)\b(?:this|that|these|it)[?.!]*$", caption)
+                    and len(caption.split()) <= 6
+                )
+            )
+        ):
+            return _attachment_title(user_message)
+        text = caption or text
     if len(text) > _MESSAGE_CHARS:
         # A trailing question after a pasted article is a better label than its opening.
         last = re.split(r"(?<=[.!?…]) +", text)[-1]
@@ -497,7 +510,7 @@ async def generate_chat_title(
 ) -> bool:
     """Title the chat from an exchange (the ``topic`` job); True when one applied.
 
-    The chat's first exchange titles an untitled chat. With ``replaces``, a later one
+    The first exchange with a subject names an untitled chat. With ``replaces``, a later one
     replaces that placeholder, made from a turn with nothing to name
     (``title_placeholder``), and only a title that names something does. False (nothing
     usable, or the chat already has a title) leaves the job not done, so a later request

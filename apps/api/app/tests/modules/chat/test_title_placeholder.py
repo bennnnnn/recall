@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import UUID, uuid4
 
 import fakeredis.aioredis
@@ -334,6 +334,7 @@ async def test_the_topic_handler_passes_on_what_a_later_title_replaces() -> None
     ("chat_title", "noted", "waits"),
     [
         ("Greeting", "Greeting", True),
+        ("Photo", "Greeting", False),
         # The user named it "Greeting": no note, no wait.
         ("Greeting", None, False),
         ("Fishing on Lake Tana", "Greeting", False),
@@ -359,7 +360,6 @@ async def test_a_retitle_sends_the_new_title_not_the_first_turns(
 
 
 def test_a_turn_carries_its_chats_title_as_loaded() -> None:
-    from unittest.mock import MagicMock
 
     from app.modules.chat.turn_prep import prepare
     from app.modules.chat.turn_prep.persist import UserTurn
@@ -426,3 +426,98 @@ async def test_a_greeting_first_turn_queues_no_title_and_leaves_nothing_announce
         await post_turn.enqueue_post_turn_jobs(redis, Settings(), ctx, "Hi! What can I help with?")
     assert all(call.args[1] != "topic" for call in enqueue.await_args_list)
     assert await redis.get(f"chat_title_ready:{_CHAT}") is None
+
+
+async def test_thanks_does_not_wait_for_a_retitle():
+    from app.modules.chat.transport import stream_pipeline
+
+    redis = _redis()
+    await title_placeholder.remember_placeholder(redis, _CHAT, "Greeting")
+    turn = _turn(run_title=False, chat_title="Greeting")
+    turn.user_message_content = "Thanks!"
+    assert await stream_pipeline._title_wait(redis, turn, "Welcome!") is None
+
+
+async def test_late_placeholder_requeues_the_already_saved_subject():
+    from app.background import handlers
+    from app.models.orm import Message
+    from app.modules.chat import title_turns
+
+    redis = _redis()
+    await title_placeholder.remember_placeholder(redis, _CHAT, "Greeting")
+    rows = [
+        Message(role="user", content="Ayúdame con mi tarea"),
+        Message(role="assistant", content="Claro"),
+        Message(role="user", content="Explain entropy"),
+        Message(id=_ASSISTANT, role="assistant", content="Entropy measures..."),
+    ]
+    with (
+        patch.object(handlers.chat_titles, "generate_chat_title", AsyncMock(return_value=True)),
+        patch.object(handlers.quota_service, "spend_pause_reason", AsyncMock(return_value=None)),
+        patch.object(handlers, "get_redis_client", return_value=redis),
+        patch.object(title_turns, "SessionLocal", return_value=FakeSessionCM(AsyncMock())),
+        patch.object(
+            title_turns.conversation_history,
+            "get_chat",
+            AsyncMock(return_value=SimpleNamespace(title="Greeting")),
+        ),
+        patch.object(
+            title_turns.conversation_history, "recent_messages", AsyncMock(return_value=rows)
+        ),
+        patch.object(title_turns.jobs, "enqueue", AsyncMock()) as enqueue,
+    ):
+        await handlers._handle_topic(Settings(), {"chat_id": str(_CHAT), "user_id": str(_USER)})
+    enqueue.assert_awaited_once()
+    assert enqueue.await_args.args[2]["user_message"] == "Explain entropy"
+    assert enqueue.await_args.args[2]["replaces"] == "Greeting"
+    assert enqueue.await_args.kwargs["dedupe_key"] == title_placeholder.retitle_job_key(
+        _CHAT, str(_ASSISTANT)
+    )
+
+
+@pytest.mark.parametrize("title", [None, "My notes"])
+async def test_regenerating_first_unanswered_subject_after_greeting(title: str | None) -> None:
+    from app.models.orm import Chat, Message
+    from app.modules.chat.transport import stream_entry
+    from app.modules.chat.turn_load import RegenerateTurn
+    from app.modules.chat.turn_prep.mode import classify_turn_mode
+    from app.modules.chat.turn_timing import TurnTimingTracker
+    from app.tests.modules.chat.chat_test_support import prompt_bundle
+
+    question = "Explain entropy"
+    turn = RegenerateTurn(
+        user=make_user(id=_USER),
+        chat=Chat(id=_CHAT, title=title),
+        model="free-chat",
+        content=question,
+        prior_count=2,
+        turn_mode=classify_turn_mode([], question),
+        backup=None,
+        omit_message_ids=None,
+        recent=[
+            Message(role="user", content="Hi"),
+            Message(role="assistant", content="Hello"),
+            Message(role="user", content=question),
+        ],
+    )
+    bundle = prompt_bundle(lightweight=True, rich_context=False)
+    with patch.object(stream_entry, "build_stream_prompt_context", AsyncMock(return_value=bundle)):
+        ctx = await stream_entry._regenerate_context(
+            _redis(),
+            Settings(),
+            MagicMock(reserved_tokens=10),
+            turn,
+            TurnTimingTracker(),
+            user_id=_USER,
+            chat_id=_CHAT,
+            model=turn.model,
+            image_ids=[],
+            search_budget=MagicMock(),
+            on_status=None,
+            client_timezone=None,
+            client_location=None,
+            client_latitude=None,
+            client_longitude=None,
+        )
+    assert ctx.run_title is (title is None)
+    assert ctx.chat_title == title

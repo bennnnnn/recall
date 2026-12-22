@@ -231,3 +231,38 @@ async def test_rejected_title_uses_the_users_words_after_one_call() -> None:
         title = await titles.generate_title(settings, question, "So x = 2.")
     model.assert_awaited_once()
     assert title == titles.ChatTitle("Solve 2x + 3 = 7", fallback=True)
+
+
+@pytest.mark.parametrize(
+    "source", ["sin(x) = 0", "log(x) = 2", "xy = 12", "sin x = 0.5", "lim x → 0"]
+)
+def test_function_notation_uses_the_app_language(source):
+    assert "in Russian." in titles.title_messages(source, "answer", locale="ru")[-1]["content"]
+    assert titles.finalize_generated_title("Уравнение синуса", source) is not None
+
+
+def test_fallback_preserves_chained_powers_and_captions():
+    assert titles.fallback_title("Simplify x^2^3").text == "Simplify x^2^3"
+    assert titles.fallback_title("x^2 + y^3").text == "x² + y³"
+    for attachment in (_PHOTO, _PDF):
+        assert titles.fallback_title(f"Solve 2x + 3 = 7\n{attachment}").text == "Solve 2x + 3 = 7"
+    assert titles.fallback_title(_PDF).text == "Chemistry Unit 4"
+    for literal in ("How do I parse [Image: ...] markers?", "Error [File: config.yaml] not found"):
+        assert titles.fallback_title(literal).text.startswith(literal.split()[0])
+        assert titles.finalize_generated_title("Greeting", literal).text == "Greeting"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("__init__()", "__init__()"),
+        ("**H**2O", "H2O"),
+        ("**f**(x) = 2x", "f(x) = 2x"),
+        ("** Document Summaries **", "Document Summaries"),
+        ("**Budget **", "Budget"),
+        ("** **", None),
+    ],
+)
+def test_emphasis_boundaries(raw, expected):
+    assert normalize_chat_title(raw) == expected
+    assert normalize_stored_chat_title(raw) == expected

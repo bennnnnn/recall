@@ -7,6 +7,7 @@ reads the user's wording. A manual rename can be any valid stored title.
 
 import re
 
+from app.modules.math.function_names import MATH_FUNCTION_NAMES
 from app.modules.turn_reading.readable import (
     has_english_word,
     has_other_language_word,
@@ -19,13 +20,19 @@ from app.modules.turn_reading.readable import (
 _RESULT = re.compile(r"(?:[a-z]\s*=\s*)?[-+\u2212]?\d+(?:[./]\d+)?%?", re.I)
 # A history row's name, not a sentence: the rules ask for two to six words.
 _MAX_WORDS = 10
-_TWO_LETTERS = re.compile(r"[^\W\d_]{2}")
+_WORDS = re.compile(r"[^\W\d_]{2,}")
+_NOTATION = MATH_FUNCTION_NAMES | {"lim", "pi"}
 
 
 def has_language(words: str) -> bool:
     """Prose in any script: a letter of another script ("हिंदी सीखें", whose vowel signs part
     its letters), or two letters in a row. A bare equation ("2x + 3 = 7") or a photo has none."""
-    return in_other_script(words) or bool(_TWO_LETTERS.search(words))
+    if in_other_script(words):
+        return True
+    for word in _WORDS.findall(words.casefold()):
+        if word not in _NOTATION and not all(letter in "xyz" for letter in word):
+            return True
+    return False
 
 
 def language_conflict(title: str, words: str) -> bool:

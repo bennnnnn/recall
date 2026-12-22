@@ -184,14 +184,18 @@ def _strip_bold(title: str) -> str:
         before, after = title[at - 1 : at], title[at + 2 : at + 3]
         word_before, word_after = bool(before.strip()), bool(after.strip())
         start = opened.get(mark)
-        if start is not None and word_before and not (after.isdigit() or after == "("):
+        if start is not None and (word_before or not after):
+            # Keep an exponent operator inside a longer bold span.
+            if mark == "**" and (after.isdigit() or after == "(") and title.find(mark, at + 2) >= 0:
+                at += 2
+                continue
             del opened[mark]
             inner = title[start + 2 : at]
             if not (mark == "__" and inner.isidentifier() and inner.islower()):
                 drop += (start, at)
         elif word_after and not (before.isalnum() or before in (")", "]")):
             opened[mark] = at
-        elif word_before != word_after:
+        elif word_before != word_after or not before or not after:
             drop.append(at)
         at += 2
     pieces, kept_from = [], 0
@@ -268,7 +272,7 @@ def normalize_chat_title(raw: str | None) -> str | None:
     if not raw:
         return None
     title = unwrap_chat_title(raw)
-    if not title:
+    if not any(ch.isalnum() for ch in title):
         return None
     if title.casefold() in BORING_CHAT_TITLES:
         return None

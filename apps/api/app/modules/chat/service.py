@@ -33,7 +33,7 @@ from app.modules.chat.related.related_prompts import (
     load_related_prompts,
 )
 from app.modules.chat.title_event import await_title
-from app.modules.chat.title_turns import first_title_exchange, names_something
+from app.modules.chat.title_turns import first_title_exchange
 from app.modules.chat.titles import title_job_key, title_job_payload
 from app.modules.conversation import history as conversation_history
 from app.modules.conversation import service as conversation_service
@@ -163,7 +163,7 @@ async def get_chat_awaiting_title(
     if chat.title:
         return chat
     rows = await conversation_history.recent_messages(session, chat_id, limit=_TITLE_WAIT_ROWS)
-    if not names_something(rows):
+    if first_title_exchange(rows) is None:
         return chat
     await session.rollback()
     title = await await_title(redis, chat_id)
@@ -183,6 +183,7 @@ async def rename_chat(
     if not cleaned:
         raise ChatsError("Invalid title", status_code=400)
     renamed = await conversation_service.set_title(session, chat, cleaned)
+    conversation_service.forget_chat(chat_id)
     await title_placeholder.forget_placeholder(redis, chat_id)
     return renamed
 

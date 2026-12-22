@@ -70,7 +70,7 @@ class SavedTurn:
     assistant_message_id: UUID | None
     # Messages in the chat before this turn.
     prior_count: int
-    # The chat needs a title: a typed turn's first, or an untitled voice chat.
+    # The chat needs a title: its first exchange with a subject or an untitled voice chat.
     run_title: bool
     # A quiz answer reads nothing new about the user.
     skip_memory_jobs: bool = False
