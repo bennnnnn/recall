@@ -50,8 +50,9 @@ export default function SharedLinksScreen() {
   }
 
   // Sharing switched off on the server answers the list 404 (`require_share_links`): said as the
-  // chat menu's Share says it, with no Retry, which could never work.
-  if (loadError && links.length === 0 && isGone(loadFailure)) {
+  // chat menu's Share says it, with no Retry, which could never work, and in place of any rows
+  // shown before, whose links no longer open (review of #3197).
+  if (loadError && isGone(loadFailure)) {
     return <StateView variant="error" title={t("share.link_unavailable")} />;
   }
   if (loadError && links.length === 0) {

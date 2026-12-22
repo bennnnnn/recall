@@ -5,7 +5,7 @@ import { AccountExistsError } from "@/features/auth/model/accountExists";
 import { SignInRefusedError, signInUnreachable } from "@/features/auth/model/signInRefusal";
 import { registerConnectionCheck } from "@/lib/network/connectionLine";
 import { useLoginActions } from "@/features/auth/hooks/useLoginActions";
-import { formatAppleSignInError, shouldShowAppleSignInButton } from "@/lib/auth/apple";
+import { formatAppleSignInError } from "@/lib/auth/apple";
 import {
   isGoogleSignInConfigured,
   isGoogleWebClientConfigured,
@@ -30,7 +30,6 @@ jest.mock("@/contexts/actionFeedbackCore", () => ({
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
 jest.mock("@/lib/auth/apple", () => ({
   formatAppleSignInError: jest.fn(),
-  shouldShowAppleSignInButton: jest.fn(),
 }));
 jest.mock("@/lib/auth/google", () => ({
   formatGoogleSignInError: jest.fn(),
@@ -57,7 +56,6 @@ beforeEach(() => {
   jest.mocked(isGoogleWebClientConfigured).mockReturnValue(true);
   jest.mocked(formatAppleSignInError).mockReturnValue("generic");
   jest.mocked(formatGoogleSignInError).mockReturnValue("generic");
-  jest.mocked(shouldShowAppleSignInButton).mockReturnValue(true);
   mockApple.mockResolvedValue(undefined);
   mockGoogle.mockResolvedValue(undefined);
   mockDev.mockResolvedValue(undefined);
@@ -201,17 +199,15 @@ it.each([
 // 2026-12-21). The account is reached where Apple's sign-in is.
 it("sends an Apple account to an iPhone or iPad on a phone with no Apple button", async () => {
   jest.replaceProperty(Platform, "OS", "android");
-  jest.mocked(shouldShowAppleSignInButton).mockReturnValue(false);
   mockGoogle.mockRejectedValueOnce(new AccountExistsError("apple"));
   const { result } = await renderHook(useLoginActions);
   await act(async () => result.current.handleGoogle());
   expect(mockFeedback.error).toHaveBeenCalledWith("login.error_account_exists_apple_elsewhere");
 });
 
-// An iPhone build with no Apple button (Expo Go, `ios:sim`) is no reason to send the user to an
-// iPhone (review of #3197).
+// On an iPhone, a build with no Apple button included (Expo Go, `ios:sim`), the user is never sent
+// to an iPhone (review of #3197).
 it("never sends an Apple account to an iPhone while on one", async () => {
-  jest.mocked(shouldShowAppleSignInButton).mockReturnValue(false);
   mockGoogle.mockRejectedValueOnce(new AccountExistsError("apple"));
   const { result } = await renderHook(useLoginActions);
   await act(async () => result.current.handleGoogle());

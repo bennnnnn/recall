@@ -132,6 +132,33 @@ it("says sharing links isn't available when the server has it off, with no Retry
   expect(ui.queryByText("common.load_failed")).toBeNull();
 });
 
+// Switched off while links show: they no longer open, and every later read is refused the same
+// way, so the page says so in their place, never "may be out of date" over them (review of #3197).
+it("says sharing links isn't available in place of the rows when the server turns it off", async () => {
+  jest.useFakeTimers();
+  try {
+    const { reportDisconnected, reportReconnected } = jest.requireActual<typeof import("@/lib/network/reconnectRefresh")>(
+      "@/lib/network/reconnectRefresh",
+    );
+    mockList.mockResolvedValueOnce([link("aaaaaaaaaaaaaaaaaaaaaa", "Quadratics")])
+      .mockRejectedValue(new ApiRequestError(404, JSON.stringify({ detail: { code: "not_found", message: "Not Found" } })));
+    const ui = await render(<SharedLinksScreen />);
+    expect(await ui.findByText("Quadratics")).toBeTruthy();
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+      reportDisconnected();
+      reportReconnected();
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(mockList).toHaveBeenCalledTimes(2);
+    expect(ui.getByText("share.link_unavailable")).toBeTruthy();
+    expect(ui.queryByText("Quadratics")).toBeNull();
+    expect(ui.queryByText("settings.list_refresh_failed")).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 it("deletes one link after its confirmation", async () => {
   mockList.mockResolvedValue([link("aaaaaaaaaaaaaaaaaaaaaa", "Quadratics"), link("bbbbbbbbbbbbbbbbbbbbbb", "Essay")]);
   mockDelete.mockResolvedValue(undefined);

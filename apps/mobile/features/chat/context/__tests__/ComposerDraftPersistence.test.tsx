@@ -45,13 +45,14 @@ function tokenFor(sub: string): string {
 
 function Probe() {
   const draft = useComposerDraftValueOptional();
-  const { setInput, typeInput, switchThread } = useComposerDraftApi();
+  const { setInput, typeInput, switchThread, release } = useComposerDraftApi();
   return (
     <>
       <Text testID="draft">{draft?.input ?? ""}</Text>
       <Pressable testID="type" onPress={() => typeInput("Plan a weekend in Rome")} />
       <Pressable testID="send" onPress={() => setInput("")} />
       <Pressable testID="to-chat-1" onPress={() => switchThread("chat-1")} />
+      <Pressable testID="release-sent" onPress={() => release("sent")} />
     </>
   );
 }
@@ -229,6 +230,23 @@ it("keeps both the offline queue and newer typing when the file read lands late"
   await act(async () => { mockAppState.forEach((listener) => listener("background")); });
   await settle();
   expect(mockStored.get("user-1")?.get("new")).toBe(combined);
+});
+
+// A file holding only a message already sent (no drafts) still holds something: once that send
+// is settled, the file is written without it, or the next launch restored it as pending again
+// (review of #3197).
+it("writes the file again once a sent message it held alone is settled", async () => {
+  const file = jest.requireMock("@/features/chat/model/composerDraftFile");
+  file.readComposerDrafts.mockImplementationOnce(async (_owner: string, restore: (item: unknown) => void) => {
+    restore({ id: "sent", key: "new", text: "Plan a weekend", dispatched: true });
+    return new Map();
+  });
+  const view = await render(<App />);
+  await settle();
+  expect(mockWrites).toEqual([]);
+  await fireEvent.press(view.getByTestId("release-sent"));
+  await settle();
+  expect(mockWrites).toEqual([["user-1", {}]]);
 });
 
 // The file is read just after launch: a draft typed and sent (emptied) before it landed came back.

@@ -6,7 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { AccountExistsError } from "@/features/auth/model/accountExists";
 import { isSignInUnreachable, SIGN_IN_GENERIC_KEY, SignInRefusedError } from "@/features/auth/model/signInRefusal";
-import { formatAppleSignInError, shouldShowAppleSignInButton } from "@/lib/auth/apple";
+import { formatAppleSignInError } from "@/lib/auth/apple";
 import { isGoogleSignInConfigured, isGoogleWebClientConfigured } from "@/lib/config";
 import { formatGoogleSignInError, isExpoGo } from "@/lib/auth/google";
 import { tap } from "@/lib/haptics";
@@ -61,9 +61,7 @@ function sayFailure(
 
 /** An iPhone or iPad is where Apple's sign-in is, a build with no button included (Expo Go, `ios:sim`). */
 function appleAccountKey(): string {
-  return Platform.OS === "ios" || shouldShowAppleSignInButton()
-    ? "login.error_account_exists_apple"
-    : "login.error_account_exists_apple_elsewhere";
+  return Platform.OS === "ios" ? "login.error_account_exists_apple" : "login.error_account_exists_apple_elsewhere";
 }
 
 export function useLoginActions() {
