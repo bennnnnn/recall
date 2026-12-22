@@ -460,20 +460,20 @@ def test_title_says_when_a_photo_came_with_the_message(message: str, photo: bool
     assert ("(with a photo)" in _chat_turn(title_messages(message, "Reply."))) is photo
 
 
-def test_title_reads_300_characters_of_the_message_and_200_of_the_reply():
-    """Every word the title model reads is paid on every chat: the chat is cut to 500."""
-    messages = title_messages("plan my trip " * 60, "Here is a plan. " * 60)
-    assert len(_words_read(messages)) == 300
-    assert len(_reply_read(messages)) == 200
-
-
-def test_title_prompt_stays_near_500_tokens():
-    """Rules, worked examples and the longest chat in under 2,150 characters (about 500
-    tokens of English): one call per chat, at about half the first version's size. The
-    rule naming a remind or remember request by its subject, and the app's language beside
-    the message, took it past 2,000 (QA walk, 2026-12-02)."""
-    messages = title_messages("word " * 200, "reply " * 200)
-    assert sum(len(m["content"]) for m in messages) <= 2150
+def test_title_keeps_the_task_after_a_long_paste_in_both_the_queue_and_prompt():
+    payload = title_job_payload(
+        chat_id=uuid4(),
+        user_id=uuid4(),
+        user_message="Chapter 5. " * 1000 + "Explain entropy?",
+        assistant_message="The text " * 1000 + "Thermodynamics",
+    )
+    messages = title_messages(payload["user_message"], payload["assistant_message"])
+    assert _words_read(messages).startswith("Chapter 5")
+    assert _words_read(messages).endswith("Explain entropy?")
+    assert _reply_read(messages).endswith("Thermodynamics")
+    assert len(_words_read(messages)) <= 1000
+    assert len(_reply_read(messages)) <= 500
+    assert sum(len(m["content"]) for m in messages) <= 3500
     assert len(titles._TITLE_EXAMPLES) <= 3
 
 
@@ -593,7 +593,7 @@ async def test_a_title_about_the_user_names_the_chat_in_the_users_words():
         ("¿Cómo hago pan de masa madre?", "in the message's language and script."),
         ("Como hago un for loop en Python?", "in the message's language and script."),
         ("ስለ ፎቶሲንተሲስ አስተምረኝ", "in the message's language and script."),
-        (_PHOTO, "in the message's language and script."),
+        (_PHOTO, "in English."),
     ],
 )
 def test_the_title_model_is_told_english_outright_for_english_words(message: str, language: str):
@@ -605,7 +605,7 @@ def test_the_title_model_is_told_english_outright_for_english_words(message: str
 @pytest.mark.parametrize(
     ("message", "locale", "language"),
     [
-        ("2x + 3 = 7", "en", "in the language the user wrote it in (their app is in English)."),
+        ("2x + 3 = 7", "en", "in English."),
         # No English word and no other language's: the title model was told the message's
         # language, and titled it "Recomendar una laptop" (QA walk, 2026-12-02).
         (
@@ -614,8 +614,13 @@ def test_the_title_model_is_told_english_outright_for_english_words(message: str
             "in the language the user wrote it in (their app is in English).",
         ),
         ("Explain 2x + 3 = 7", "en", "in English."),
-        ("Erkläre mir die Photosynthese", "de", "in the message's language and script."),
-        ("2x + 3 = 7", "de", "in the message's language and script."),
+        (
+            "Erkläre mir die Photosynthese",
+            "de",
+            "in the language the user wrote it in (their app is in de).",
+        ),
+        ("2x + 3 = 7", "es", "in Spanish."),
+        (_PHOTO, "am", "in Amharic."),
         ("Draw a cat", "en", "in English."),
         ("Draw a cat", None, "in English."),
     ],

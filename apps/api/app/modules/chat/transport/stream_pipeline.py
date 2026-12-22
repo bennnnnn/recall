@@ -36,7 +36,7 @@ from app.modules.chat.prompt.prompt_inject import conversation_turns
 from app.modules.chat.quality import detect_quality_issues
 from app.modules.chat.related.related_prompts import schedule_related_prompts
 from app.modules.chat.title_event import forget_announced, title_event
-from app.modules.chat.titles import may_be_placeholder
+from app.modules.chat.titles import may_be_placeholder, names_nothing
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.transport.stream_events import await_ignoring_cancel, clear_task_cancellation
 from app.modules.chat.transport.stream_paths import (
@@ -86,12 +86,16 @@ async def _title_wait(
     """The title a socket sends after ``done``: the chat's first reply's (the topic job,
     ``post_turn._topic_job``, titles the chat), or a retitle's, when the chat still has the
     placeholder its first turn got (``title_placeholder``; post-turn asks again)."""
-    if ctx.run_title:
-        has_words = (ctx.user_message_content or "").strip() or assistant_text.strip()
-        return partial(title_event, redis, ctx.chat_id) if has_words else None
-    if not may_be_placeholder(ctx.chat_title):
+    if not ctx.run_title and not may_be_placeholder(ctx.chat_title):
         return None
-    if await title_placeholder.placeholder_title(redis, ctx.chat_id) is None:
+    source = ctx.stored_user_message or ctx.user_message_content or assistant_text
+    if not source.strip() or names_nothing(source):
+        return None
+    if ctx.run_title:
+        if ctx.prior_count:
+            await forget_announced(redis, ctx.chat_id)
+        return partial(title_event, redis, ctx.chat_id)
+    if await title_placeholder.placeholder_title(redis, ctx.chat_id) != ctx.chat_title:
         return None
     # The first turn's "Greeting" stays announced for minutes: the wait is for the new one.
     await forget_announced(redis, ctx.chat_id)

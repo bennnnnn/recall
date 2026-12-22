@@ -73,7 +73,11 @@ function stripEdgeQuotes(value: string): string {
 
 function stripTrailingPunct(value: string): string {
   let end = value.length;
-  while (end > 0 && TITLE_TRAIL_PUNCT.has(value[end - 1]!)) end -= 1;
+  while (end > 0 && TITLE_TRAIL_PUNCT.has(value[end - 1]!)) {
+    // A factorial is part of the expression, including after a server round trip.
+    if (value[end - 1] === "!" && /(?:\d|[)\]]|\b[a-zA-Z])!+$/.test(value.slice(0, end))) break;
+    end -= 1;
+  }
   return value.slice(0, end);
 }
 

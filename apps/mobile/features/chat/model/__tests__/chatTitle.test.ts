@@ -15,6 +15,13 @@ const t = (key: string) =>
   })[key] ?? key;
 
 describe("chatTitle", () => {
+  it.each(["Calculating 10!", "Simplify (n + 1)!", "Python x**2", "n!", "7!!"])(
+    "preserves mathematical operators in the drawer and rename field: %s", (title) => {
+      expect(displayChatTitle(title, {}, t)).toBe(title);
+      expect(sanitizeManualChatTitle(title)).toBe(title);
+    },
+  );
+
   it("displayChatTitle prefers stored title", () => {
     expect(displayChatTitle("Python tips", {}, t)).toBe("Python tips");
   });

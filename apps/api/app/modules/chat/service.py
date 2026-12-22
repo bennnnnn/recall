@@ -33,7 +33,7 @@ from app.modules.chat.related.related_prompts import (
     load_related_prompts,
 )
 from app.modules.chat.title_event import await_title
-from app.modules.chat.titles import title_job_key, title_job_payload
+from app.modules.chat.titles import first_title_exchange, title_job_key, title_job_payload
 from app.modules.conversation import history as conversation_history
 from app.modules.conversation import service as conversation_service
 from app.modules.notifications.engagement_state import note_chat_read
@@ -394,9 +394,9 @@ async def list_messages_page(
         await note_chat_read(redis, user.id, chat_id, now=datetime.now(UTC))
 
     if not chat.title and newest and msgs:
-        user_msg = next((m for m in msgs if m.role == "user"), None)
-        asst_msg = next((m for m in msgs if m.role == "assistant"), None)
-        if user_msg and asst_msg:
+        exchange = first_title_exchange(msgs)
+        if exchange:
+            user_msg, asst_msg = exchange
             dedupe_key = f"topic_backfill:{chat_id}"
             try:
                 claimed = await redis.set(dedupe_key, "1", nx=True, ex=300)

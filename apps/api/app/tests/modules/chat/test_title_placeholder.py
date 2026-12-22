@@ -383,3 +383,26 @@ def test_a_turn_carries_its_chats_title_as_loaded() -> None:
         bundle, turn, Settings(), reserved_tokens=10, timing=None, persist=None
     )
     assert ctx.chat_title == "Greeting"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("label", ["File", "Photo"])
+async def test_generic_attachment_title_can_be_refined_unless_renamed(label: str) -> None:
+    redis, chat_id = _redis(), uuid4()
+    await _title(ChatTitle(label, fallback=True), redis=redis, chat_id=chat_id)
+    assert await title_placeholder.placeholder_title(redis, chat_id) == label
+    await title_placeholder.forget_placeholder(redis, chat_id)
+    assert await title_placeholder.placeholder_title(redis, chat_id) is None
+
+
+@pytest.mark.asyncio
+async def test_skipping_small_talk_does_not_spend_retitle_attempts() -> None:
+    redis = _redis()
+    await title_placeholder.remember_placeholder(redis, _CHAT, "Greeting")
+    ctx = _turn(run_title=False, chat_title="Greeting")
+    ctx.user_message_content = "Thanks!"
+    enqueue = AsyncMock()
+    with patch_job_enqueue(enqueue):
+        await post_turn.enqueue_post_turn_jobs(redis, Settings(), ctx, "You're welcome.")
+    assert all(call.args[1] != "topic" for call in enqueue.await_args_list)
+    assert await redis.hget(f"chat_title_placeholder:{_CHAT}", "tries") == "0"

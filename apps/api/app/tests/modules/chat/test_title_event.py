@@ -246,3 +246,14 @@ async def test_the_title_wait_reads_the_user_before_its_rollback_expires_them() 
 
     assert chat.title == "Written, not announced"
     assert [c.args[2] for c in reads.await_args_list] == [user_id, user_id]
+
+
+@pytest.mark.asyncio
+async def test_deferred_wait_ends_without_hiding_a_real_title() -> None:
+    redis, chat_id = _redis(), uuid4()
+    await title_event.defer_title(redis, chat_id)
+    with patch.object(asyncio, "sleep", side_effect=AssertionError("unexpected poll")):
+        assert await title_event.await_title(redis, chat_id) is None
+    await title_event.announce_title(redis, chat_id, "Projectile motion")
+    await title_event.defer_title(redis, chat_id)
+    assert await title_event.await_title(redis, chat_id, within=0) == "Projectile motion"

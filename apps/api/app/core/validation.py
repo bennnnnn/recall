@@ -157,19 +157,23 @@ _TITLE_WRAP_RE = re.compile(
     rf"^[{re.escape(_TITLE_QUOTES)}]+|[{re.escape(_TITLE_QUOTES)}]+[{re.escape(_TITLE_TRAIL_PUNCT)}]*$"
 )
 # Markdown emphasis the title model occasionally emits ("**Document Summaries**",
-# once "**D**ocument** Summaries"). Bold runs never belong in a title; single
-# `*`/`_` pairs are stripped only at word boundaries so "x*2" and snake_case
-# survive.
-_TITLE_BOLD_RE = re.compile(r"\*\*|__")
-_TITLE_EM_STAR_RE = re.compile(r"(?<!\w)\*([^*\n]+)\*(?!\w)")
+# once "**D**ocument** Summaries"). Keep infix powers like x**2 + y**3.
+_TITLE_BOLD_RE = re.compile(r"(?<!\S)(\*\*|__)(\S[^\n]*?)\1(?![-+\d(])")
+_TITLE_STRAY_BOLD = re.compile(r"(?<!\S)\*\*(?=\S)|(?<=\S)\*\*(?!\S)")
+_FACTORIAL = re.compile(r"(?:\d|[)\]]|\b[a-zA-Z])!+$")
+_TITLE_EM_STAR_RE = re.compile(r"(?<![\w*])\*([^*\n]+)\*(?![\w*])")
 _TITLE_EM_UNDER_RE = re.compile(r"(?<!\w)_([^_\n]+)_(?!\w)")
 
 
 def _strip_title_emphasis(title: str) -> str:
-    title = _TITLE_BOLD_RE.sub("", title)
     prev = None
     while prev != title:
         prev = title
+        title = _TITLE_BOLD_RE.sub(
+            lambda m: m[0] if m[1] == "__" and m[2].isidentifier() and m[2].islower() else m[2],
+            title,
+        )
+        title = _TITLE_STRAY_BOLD.sub("", title)
         title = _TITLE_EM_STAR_RE.sub(r"\1", title)
         title = _TITLE_EM_UNDER_RE.sub(r"\1", title)
     return title
@@ -182,7 +186,9 @@ def unwrap_chat_title(raw: str) -> str:
         prev = title
         title = _strip_title_emphasis(title)
         title = _TITLE_WRAP_RE.sub("", title).strip()
-        title = title.rstrip(_TITLE_TRAIL_PUNCT).strip()
+        title = title.rstrip(_TITLE_TRAIL_PUNCT.replace("!", "")).strip()
+        if not _FACTORIAL.search(title):
+            title = title.rstrip(_TITLE_TRAIL_PUNCT).strip()
         title = title.strip(_TITLE_QUOTES).strip()
         if title == prev:
             return title
@@ -204,7 +210,10 @@ def normalize_chat_title(raw: str | None) -> str | None:
         return None
     if title.casefold() in BORING_CHAT_TITLES:
         return None
-    if (len(title) < 3 and not _short_word_title(title)) or len(title) > 80:
+    short_topic = title in {"AI", "ML", "UI", "UX", "IT", "OS", "CS", "VR", "AR"} or bool(
+        _FACTORIAL.fullmatch(title)
+    )
+    if (len(title) < 3 and not short_topic and not _short_word_title(title)) or len(title) > 80:
         return None
     return title
 

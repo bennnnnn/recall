@@ -50,6 +50,15 @@ async def announce_title(redis: Redis, chat_id: UUID, title: str) -> None:
         logger.warning("Chat title announce failed chat_id=%s", chat_id, exc_info=True)
 
 
+async def defer_title(redis: Redis, chat_id: UUID) -> None:
+    """End the phone's HTTP wait immediately when there is no topic job this turn.
+    A real announcement always wins, even if two turns finish out of order."""
+    try:
+        await redis.set(_key(chat_id), "", nx=True, ex=_KEPT_SECONDS)
+    except Exception:
+        logger.warning("Chat title deferral failed chat_id=%s", log_safe(chat_id), exc_info=True)
+
+
 async def forget_announced(redis: Redis, chat_id: UUID) -> None:
     """Drop the title last announced: a retitle's wait must not take the placeholder the
     chat's first turn left here (``title_placeholder``)."""
@@ -65,7 +74,7 @@ async def _announced(redis: Redis, chat_id: UUID) -> str | None:
     except Exception:
         logger.warning("Chat title read failed chat_id=%s", log_safe(chat_id), exc_info=True)
         return None
-    return title if isinstance(title, str) and title.strip() else None
+    return title if isinstance(title, str) else None
 
 
 async def await_title(
@@ -82,7 +91,7 @@ async def await_title(
     while True:
         title = await _announced(redis, chat_id)
         if title is not None:
-            return title
+            return title or None
         left = deadline - time.monotonic()
         if left <= 0 or not wanted():
             return None

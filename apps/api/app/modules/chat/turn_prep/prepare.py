@@ -23,6 +23,7 @@ from app.models.orm import Attachment, Chat, User
 from app.modules.billing import plan as plan_service
 from app.modules.chat.model_routing.route import last_user_turn
 from app.modules.chat.model_routing.thinking import resumes_a_cut_off_reply, thinking_level
+from app.modules.chat.titles import first_title_exchange
 from app.modules.chat.transport.stream_status import StreamStatusFn
 from app.modules.chat.turn_prep.attachments import AttachmentProcessResult, _process_attachments
 from app.modules.chat.turn_prep.context import (
@@ -267,20 +268,6 @@ async def _build_beside_persist(
     return bundle, persist
 
 
-def _first_reply(recent: list[Any] | None, prior_count: int) -> bool:
-    """No reply in the chat yet: this turn's names it (the ``topic`` job).
-
-    A first message stopped before any text saves no reply and queues no title,
-    so the reply after it is the chat's first. Older rows than the window hold
-    are taken to include one.
-    """
-    if prior_count == 0:
-        return True
-    if recent is None or len(recent) < prior_count:
-        return False
-    return not any(getattr(message, "role", None) == "assistant" for message in recent)
-
-
 def _stream_context(
     bundle: TurnPromptBundle,
     turn: UserTurn,
@@ -307,7 +294,10 @@ def _stream_context(
         timing=timing,
         user_message_persist=persist,
         user_message_id=turn.message_id,
-        run_title=_first_reply(turn.recent_messages, prior_count),
+        # Another send may beat the worker. Only the first complete exchange with a
+        # subject queues a job, regardless of how many greetings preceded it.
+        run_title=turn.chat.title is None
+        and first_title_exchange(turn.recent_messages or []) is None,
         # The user's own pick runs whatever its health; Auto's claims its probe.
         model_named=plan_service.is_explicit_pick(turn.model_alias) and model == turn.model_alias,
         thinking=thinking_level(

@@ -23,7 +23,13 @@ from app.core.log_text import log_safe
 from app.models.orm import Message, User
 from app.modules.chat import title_placeholder
 from app.modules.chat.context_window import FoldRule, estimate_tokens, total_tokens
-from app.modules.chat.titles import may_be_placeholder, title_job_key, title_job_payload
+from app.modules.chat.title_event import defer_title
+from app.modules.chat.titles import (
+    may_be_placeholder,
+    names_nothing,
+    title_job_key,
+    title_job_payload,
+)
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.memory import (
     memory_extract_user_text,
@@ -186,6 +192,7 @@ async def _topic_job(turn: FinishedTurn) -> list[PostTurnJob]:
         turn.spend_capped
         or not (saved.run_title or placeholder)
         or not (user_message and assistant_message)
+        or names_nothing(user_message)
     ):
         return []
     payload = title_job_payload(
@@ -326,6 +333,8 @@ async def enqueue_saved_turn_jobs(redis: Redis, settings: Settings, saved: Saved
         if not (saved.run_title or spend_capped) and unknown_or_placeholder
         else None
     )
+    if saved.chat_title is not None and saved.chat_title != placeholder:
+        placeholder = None
     turn = FinishedTurn(
         settings=settings,
         saved=saved,
@@ -343,6 +352,8 @@ async def enqueue_saved_turn_jobs(redis: Redis, settings: Settings, saved: Saved
         title_placeholder=placeholder,
     )
     queued = [job for build in POST_TURN_JOBS for job in await build(turn)]
+    if saved.run_title and not any(job.name == "topic" for job in queued):
+        await defer_title(redis, saved.chat_id)
     # One round trip for all of them; one rejected XADD loses only its own job.
     results = await jobs.enqueue_many(
         redis,

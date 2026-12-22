@@ -138,6 +138,12 @@ def _other_script(char: str) -> bool:
     return not name.startswith(_NOTATION_SCRIPTS)
 
 
+def other_scripts(text: str) -> set[str]:
+    """Names of scripts in prose, excluding Latin letters and mathematical notation."""
+    plain = _MATH.sub(" ", _without_code(text))
+    return {unicodedata.name(c, "").split(" ", 1)[0] for c in plain if _other_script(c)}
+
+
 def in_other_script(text: str) -> bool:
     """``text`` holds letters of a script that is not Latin or maths notation (Ethiopic,
     Cyrillic, Arabic, …)."""
