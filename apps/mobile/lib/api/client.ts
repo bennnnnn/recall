@@ -291,13 +291,13 @@ export async function freshAccessToken(token: string | null): Promise<string | n
   return generation === getSessionGeneration() ? (refreshed ?? token) : null;
 }
 
+/** A logout answered with these was not done: the server timed out or limited the request. */
+const LOGOUT_RETRY_STATUSES = new Set([408, 429]);
+
 /** `pushToken` is this device's Expo push token: the server forgets it with the session, so
  * the signed-out account's reminders stop reaching this lock screen. False when it should be
  * sent again (no answer, a 5xx, a 408 or a 429: lib/auth/pendingLogout.ts keeps it); any other
  * 4xx, which no retry changes, is done. */
-/** A logout answered with these was not done: the server timed out or limited the request. */
-const LOGOUT_RETRY_STATUSES = new Set([408, 429]);
-
 export async function logoutSession(
   token: string,
   refreshToken: string | null,
@@ -533,13 +533,7 @@ export async function requestRaw(
       requireSession(generation);
       requireNotAborted(controller.signal);
       if (refreshed) effectiveToken = refreshed;
-      else if (accessTokenNeedsRefresh(effectiveToken, undefined, 0)) {
-        // The server refused the refresh and the token has expired: no request can succeed.
-        // Every request waiting on that refresh used to go out anyway, each for its own 401;
-        // the session ends once instead, and nothing is sent.
-        notifyUnauthorized(generation);
-        return new Response(null, { status: 401 });
-      }
+      else if (endedForGood(effectiveToken, generation)) return new Response(null, { status: 401 });
     }
 
     const headers = { ...(init?.headers ?? {}) } as Record<string, string>;
@@ -575,6 +569,17 @@ export async function requestRaw(
  * 401 refreshes and retries once. `send` gets the headers to attach and
  * resolves to the HTTP status it saw.
  */
+/**
+ * The server refused the refresh and `token` has expired: no request can succeed. Every request
+ * waiting on that refresh used to go out anyway, each for its own 401; the session ends once
+ * instead (true), and the caller sends nothing. A token in its last seconds is still sent.
+ */
+function endedForGood(token: string, generation: number): boolean {
+  if (!accessTokenNeedsRefresh(token, undefined, 0)) return false;
+  notifyUnauthorized(generation);
+  return true;
+}
+
 export async function authorizeNativeTransfer(
   token: string | null,
   send: (headers: Record<string, string>) => Promise<number>,
@@ -589,6 +594,7 @@ export async function authorizeNativeTransfer(
     const refreshed = await renewedToken(effectiveToken, generation);
     requireSession(generation);
     if (refreshed) effectiveToken = refreshed;
+    else if (endedForGood(effectiveToken, generation)) return 401;
   }
   const status = await send({
     [REQUEST_ID_HEADER]: newRequestId(),

@@ -83,5 +83,27 @@ it("keeps a read still on its way from undoing a change the page made", async ()
   await act(async () => { result.current.setItems((rows) => rows.filter((row) => row !== "tablet")); });
   await act(async () => { answer(1, ["phone", "tablet"]); });
   expect(result.current.items).toEqual(["phone"]);
+  // The read it outdated is made again, from after the change: a laptop signed in meanwhile
+  // is not lost with it (review of #3197).
+  expect(hold).toHaveBeenCalledTimes(3);
+  await act(async () => { answer(2, ["phone", "laptop"]); });
+  expect(result.current.items).toEqual(["phone", "laptop"]);
   expect(result.current.loading).toBe(false);
+});
+
+it("reads nothing again after a change made with no read on its way", async () => {
+  const { hold, answer } = heldRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { answer(0, ["phone", "tablet"]); });
+  await act(async () => { result.current.setItems(["phone"]); });
+  expect(hold).toHaveBeenCalledTimes(1);
+});
+
+it("lets a next page join the rows without outdating the read on its way", async () => {
+  const { hold, answer } = heldRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { result.current.addItems((rows) => [...rows, "older"]); });
+  await act(async () => { answer(0, ["newest"]); });
+  expect(result.current.items).toEqual(["newest"]);
+  expect(hold).toHaveBeenCalledTimes(1);
 });

@@ -195,6 +195,18 @@ it("sends no request waiting on a refused refresh once its token has expired", a
   expect(server.signedOut).toBeGreaterThanOrEqual(1);
 });
 
+it("sends no native transfer waiting on a refused refresh once its token has expired", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  const send = jest.fn(async () => 200);
+  const status = authorizeNativeTransfer(expired, send);
+  await jest.advanceTimersByTimeAsync(1_000);
+  await expect(status).resolves.toBe(401);
+  expect(send).not.toHaveBeenCalled();
+  expect(server.signedOut).toBeGreaterThanOrEqual(1);
+});
+
 it("still sends a token in its last seconds when the refresh was refused: the server takes it", async () => {
   const server = serve(() => 20);
   server.revoked = true;

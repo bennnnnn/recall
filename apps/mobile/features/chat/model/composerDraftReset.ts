@@ -1,3 +1,4 @@
+import { forgetPadMathDrafts } from "@/features/chat/model/padMathDrafts";
 import { createListenerSet } from "@/lib/listenerSet";
 
 const listeners = createListenerSet();
@@ -7,8 +8,10 @@ export function subscribeComposerDraftReset(listener: () => void): () => void {
   return listeners.subscribe(listener);
 }
 
-/** Drop unsent composer text for the outgoing account. No-op if chat is unmounted. */
+/** Drop unsent composer text for the outgoing account (the chat's, if it is mounted), and which
+ * drafts were maths: even when its drafts file stays, the marks are read back with it. */
 export function resetComposerDraftsForAccount(): void {
+  forgetPadMathDrafts();
   listeners.emit();
 }
 

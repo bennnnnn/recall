@@ -29,6 +29,15 @@ it("says the phone is offline, and tries the launch again once Raylem answers", 
   expect(onRetry).toHaveBeenCalledTimes(1);
 });
 
+it("names no reason while the connection is still being checked", async () => {
+  mockResolve.mockReturnValue(new Promise(() => {}));
+  const ui = await render(<AuthLoadingShell failed onRetry={jest.fn()} onSignOut={async () => {}} />);
+  await act(async () => {});
+  expect(ui.queryByText("login.error_generic")).toBeNull();
+  expect(ui.queryByRole("alert")).toBeNull();
+  expect(ui.getByText("common.retry")).toBeTruthy();
+});
+
 it("says Raylem is not responding when the internet is up but Raylem is not", async () => {
   mockResolve.mockResolvedValue("api_unreachable");
   const ui = await render(<AuthLoadingShell failed onRetry={jest.fn()} onSignOut={async () => {}} />);

@@ -23,10 +23,12 @@ jest.mock("@shopify/flash-list", () => {
       renderItem: (args: { item: unknown; index: number }) => React.ReactNode;
       keyExtractor: (item: unknown, index: number) => string;
       ListFooterComponent?: React.ReactElement;
+      ListHeaderComponent?: React.ReactElement;
     }) =>
       React.createElement(
         React.Fragment,
         null,
+        props.ListHeaderComponent ?? null,
         ...props.data.map((item, index) =>
           React.createElement(React.Fragment, { key: props.keyExtractor(item, index) }, props.renderItem({ item, index })),
         ),
@@ -76,6 +78,34 @@ it("lists each shared link by title and date", async () => {
   expect(ui.getByText("common.untitled")).toBeTruthy();
   expect(ui.getAllByText(/2026/).length).toBe(2);
   expect(ui.getByText("settings.shared_links_delete_all")).toBeTruthy();
+});
+
+// A failed read under rows already shown said nothing (auth review, 2026-12-21): the rows stay,
+// under a line saying they may be out of date.
+it("says the list may be out of date when a later read fails, keeping the rows shown", async () => {
+  jest.useFakeTimers();
+  try {
+    const { reportDisconnected, reportReconnected } = jest.requireActual<typeof import("@/lib/network/reconnectRefresh")>(
+      "@/lib/network/reconnectRefresh",
+    );
+    mockList
+      .mockResolvedValueOnce([link("aaaaaaaaaaaaaaaaaaaaaa", "Quadratics")])
+      .mockRejectedValueOnce(new Error("offline"));
+    const ui = await render(<SharedLinksScreen />);
+    await act(async () => {});
+    expect(ui.queryByText("settings.list_refresh_failed")).toBeNull();
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+      reportDisconnected();
+      reportReconnected();
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(mockList).toHaveBeenCalledTimes(2);
+    expect(ui.getByText("Quadratics")).toBeTruthy();
+    expect(ui.getByText("settings.list_refresh_failed")).toBeTruthy();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 it("says there are none when the user shared nothing", async () => {

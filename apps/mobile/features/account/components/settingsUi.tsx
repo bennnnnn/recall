@@ -93,7 +93,6 @@ export function SettingsPage({
   );
 }
 
-/** Rows under an optional heading, a thin gap between each. */
 /**
  * Over a list that still shows its last rows: the newest read failed. A plain line, no button:
  * the list reads again when the page gains focus and when the connection returns.
@@ -109,6 +108,7 @@ export function SettingsListRefreshFailed({ failed }: { failed: boolean }) {
   );
 }
 
+/** Rows under an optional heading, a thin gap between each. */
 export function SettingsGroup({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <ListGroup label={label} spaced style={layout.section}>

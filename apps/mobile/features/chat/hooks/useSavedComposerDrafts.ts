@@ -5,6 +5,7 @@ import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
 import type { Outgoing } from "@/features/chat/model/composerDraftFile";
+import { subscribeComposerDraftReset } from "@/features/chat/model/composerDraftReset";
 import { joinWaitingWords, trimDrafts } from "@/features/chat/model/composerThreadDraft";
 
 /** The file layer loads expo-file-system: only a read or a write needs it. */
@@ -169,6 +170,15 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     });
     return () => { cancelled = true; };
   }, [account, getToken, draftsRef, threadKeyRef, inputRef, restoreOpenDraft, saveNow]);
+
+  // The session ended: the file is let go before the composer empties, so neither the emptied
+  // field nor leaving the screen writes over drafts kept for the same account's return (a
+  // session the server ended, review of #3197). The next sign-in reads the file afresh.
+  useEffect(() => subscribeComposerDraftReset(() => {
+    const state = file.current;
+    if (state.timer) clearTimeout(state.timer);
+    Object.assign(state, { owner: null, timer: null, dirty: false });
+  }), []);
 
   // The phone may close the app at any time once it leaves the screen: what was typed goes now.
   useEffect(() => onAppStateChange((state) => {

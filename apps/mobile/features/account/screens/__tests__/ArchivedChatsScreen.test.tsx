@@ -34,11 +34,13 @@ jest.mock("@shopify/flash-list", () => {
       renderItem: (args: { item: unknown; index: number }) => React.ReactNode;
       keyExtractor: (item: unknown, index: number) => string;
       onEndReached?: () => void;
+      ListHeaderComponent?: React.ReactElement;
     }) => {
       mockEndReached = props.onEndReached;
       return React.createElement(
         React.Fragment,
         null,
+        props.ListHeaderComponent ?? null,
         ...props.data.map((item, index) =>
           React.createElement(
             React.Fragment,
@@ -162,6 +164,34 @@ it("haptics only after confirmed archived-chat deletion succeeds", async () => {
   expect(mockDestructive).toHaveBeenCalledTimes(1);
   // Only the deleted chat leaves the drawer and its cache; every other row stays shown.
   expect(forgetDeletedChat).toHaveBeenCalledWith("archived");
+});
+
+// A failed read under rows already shown said nothing (auth review, 2026-12-21): the rows stay,
+// under a line saying they may be out of date.
+it("says the list may be out of date when a later read fails, keeping the rows shown", async () => {
+  jest.useFakeTimers();
+  try {
+    const { reportDisconnected, reportReconnected } = jest.requireActual<typeof import("@/lib/network/reconnectRefresh")>(
+      "@/lib/network/reconnectRefresh",
+    );
+    mockListChats
+      .mockResolvedValueOnce({ archived: [{ id: "a1", title: "Chat a1", model: "free-chat", pinned: false, archived: true, created_at: "2026-01-01", updated_at: "2026-01-01" }] })
+      .mockRejectedValueOnce(new Error("offline"));
+    const ui = await render(<ArchivedChatsScreen />);
+    await act(async () => {});
+    expect(ui.queryByText("settings.list_refresh_failed")).toBeNull();
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+      reportDisconnected();
+      reportReconnected();
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(mockListChats).toHaveBeenCalledTimes(2);
+    expect(ui.getByText("Chat a1")).toBeTruthy();
+    expect(ui.getByText("settings.list_refresh_failed")).toBeTruthy();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 it("reads archived chats past the first page when the list end is reached", async () => {

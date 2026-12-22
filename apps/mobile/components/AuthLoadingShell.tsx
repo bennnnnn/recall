@@ -60,7 +60,7 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
 }
 
 /** The startup failure's line: the connection when it is down, else the sign-in's own. */
-function startupFailureKey(status: ConnectivityStatus | null): string {
+function startupFailureKey(status: ConnectivityStatus): string {
   if (status === "no_internet") return "common.offline_try_again";
   if (status === "api_unreachable") return "common.api_unreachable";
   return "login.error_generic";
@@ -103,7 +103,11 @@ export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
   return (
     <View style={styles.shell}>
       {failed ? <>
-        <Text accessibilityRole="alert" style={styles.message}>{t(startupFailureKey(connection))}</Text>
+        {/* No reason until the check says one (offline, it takes seconds): the sign-in's line
+            first was the wrong one, read out twice (review of #3197). */}
+        {connection === null
+          ? <ActivityIndicator color={theme.primary} />
+          : <Text accessibilityRole="alert" style={styles.message}>{t(startupFailureKey(connection))}</Text>}
         <Button title={t("common.retry")} onPress={onRetry} />
         <Button title={t("settings.sign_out")} variant="ghost" onPress={() => void signOut()} />
       </> : <ActivityIndicator size="large" color={theme.primary} />}

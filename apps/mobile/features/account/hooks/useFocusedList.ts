@@ -11,7 +11,8 @@ import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
  * refusal) and keeps the rows it had: it must never look like an empty list. `read` must keep its identity. `readAt` says when a list `read` takes from a cache last
  * came from the server; without it, each read is one. Only the newest read lands, and a change
  * the page makes (`setItems`, after the server agreed) outdates every read still on its way: a
- * slow earlier read used to put a signed-out device back in the list.
+ * slow earlier read used to put a signed-out device back in the list. A read it outdated is
+ * made again, from after the change. `addItems` adds rows (a next page) and outdates nothing.
  */
 export function useFocusedList<T>(
   token: string | null,
@@ -23,10 +24,13 @@ export function useFocusedList<T>(
   const [loadFailure, setLoadFailure] = useState<unknown>(null);
   const landedAt = useRef<number | undefined>(undefined);
   const latest = useRef(0);
+  /** The read on its way, if any. */
+  const reading = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     if (!token) return;
     const own = ++latest.current;
+    reading.current = own;
     setLoading(true);
     setLoadFailure(null);
     try {
@@ -38,13 +42,18 @@ export function useFocusedList<T>(
       if (own === latest.current) setLoadFailure(error ?? new Error("list read failed"));
     } finally {
       if (own === latest.current) setLoading(false);
+      if (reading.current === own) reading.current = null;
     }
   }, [token, read]);
   const change = useCallback((next: SetStateAction<T[]>) => {
+    const outdated = reading.current !== null;
     latest.current += 1;
+    reading.current = null;
     setLoading(false);
     setItems(next);
-  }, []);
+    // The rows it was bringing may be newer than the page's (another device signed in): read again.
+    if (outdated) void load();
+  }, [load]);
 
   useFocusEffect(
     useCallback(() => {
@@ -53,5 +62,5 @@ export function useFocusedList<T>(
   );
   useReconnectRefresh(() => void load(), { readAt: readAt ?? (() => landedAt.current) });
 
-  return { items, setItems: change, loading, loadError: loadFailure !== null, loadFailure, load };
+  return { items, setItems: change, addItems: setItems, loading, loadError: loadFailure !== null, loadFailure, load };
 }

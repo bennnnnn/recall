@@ -58,7 +58,7 @@ export default function ArchivedChatsScreen() {
   const theme = useTheme();
   const contentStyle = useSettingsContentStyle();
   const action = useSettingsAction();
-  const { items: chats, setItems: setChats, loading, loadError, load } =
+  const { items: chats, setItems: setChats, addItems, loading, loadError, load } =
     useFocusedList(token, readArchivedChats, getChatListFetchedAt);
 
   const drop = (chat: Chat) => setChats((rows) => rows.filter((row) => row.id !== chat.id));
@@ -71,7 +71,7 @@ export default function ArchivedChatsScreen() {
     try {
       const grown = await fetchMoreArchivedChats(token);
       if (!grown) return;
-      setChats((rows) => {
+      addItems((rows) => {
         const shown = new Set(rows.map((row) => row.id));
         return [...rows, ...grown.archived.filter((chat) => !shown.has(chat.id))];
       });

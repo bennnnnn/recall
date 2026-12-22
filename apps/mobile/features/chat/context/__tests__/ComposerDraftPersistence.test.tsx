@@ -3,6 +3,7 @@ import { Pressable, Text } from "react-native";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { AccountSessionContext } from "@/contexts/accountSession";
+import { resetComposerDraftsForAccount } from "@/features/chat/model/composerDraftReset";
 import {
   ComposerDraftProvider,
   useComposerDraftApi,
@@ -69,6 +70,21 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 const settle = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+// A session the server ended keeps the drafts file for the same account's return: neither the
+// emptied composer nor the chat screen leaving writes over it (review of #3197).
+it("writes nothing over the drafts once the session ends, the field emptied and the screen gone", async () => {
+  mockStored.set("user-1", new Map([["new", "Plan a weekend"], ["chat-1", "and the hotel?"]]));
+  const view = await render(<App />);
+  await settle();
+  await act(async () => { resetComposerDraftsForAccount(); });
+  expect(view.getByTestId("draft").props.children).toBe("");
+  await act(async () => { jest.advanceTimersByTime(1_000); });
+  await view.unmount();
+  await settle();
+  expect(mockWrites).toEqual([]);
+  expect(Object.fromEntries(mockStored.get("user-1")!)).toEqual({ new: "Plan a weekend", "chat-1": "and the hotel?" });
+});
 
 // The phone closing the app in the background took every unsent draft with it.
 it("puts back the draft the last run left, for the chat it was typed in", async () => {

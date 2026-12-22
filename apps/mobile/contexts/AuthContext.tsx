@@ -71,7 +71,7 @@ type AuthContextValue = {
   mergeUser: (patch: Partial<User>) => void;
   onboarded: boolean;
   completeOnboarding: () => Promise<void>;
-  /** Pause 401→signOut (account wipe purges sessions before the DELETE finishes). */
+  /** Pause 401→session end (account wipe purges sessions before the DELETE finishes). */
   setIgnoreUnauthorized: (value: boolean) => void;
 };
 
