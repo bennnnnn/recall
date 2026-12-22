@@ -263,3 +263,22 @@ it("starts again from the email after closing", async () => {
   expect(onClose).toHaveBeenCalled();
   expect(view.getByLabelText("login.email_label")).toBeOnTheScreen();
 });
+
+// Checking a code disabled the field: Android drops a disabled field's focus and keyboard, and a
+// refused code left it to be tapped again (review of #3199). It stays editable; keys while the
+// code is checked change nothing.
+it("keeps the code field editable while a code is checked", async () => {
+  let refuse: (refusal: unknown) => void = () => {};
+  mockSignInWithEmail.mockImplementation(() => new Promise((_resolve, reject) => { refuse = reject; }));
+  const view = await sent();
+  const field = () => view.getByLabelText("login.code_label");
+  await act(async () => { fireEvent.changeText(field(), "042817"); });
+  expect(field().props.editable).not.toBe(false);
+  await act(async () => { fireEvent.changeText(field(), "0428179"); });
+  await act(async () => { fireEvent.changeText(field(), "1"); });
+  expect(field().props.value).toBe("042817");
+  await act(async () => { refuse(new SignInRefusedError("login.error_code_wrong")); });
+  await act(async () => { fireEvent.changeText(field(), "1"); });
+  expect(field().props.value).toBe("1");
+  expect(mockSignInWithEmail).toHaveBeenCalledTimes(1);
+});

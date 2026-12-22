@@ -232,6 +232,10 @@ function StepField({ flow }: { flow: ReturnType<typeof useEmailSignIn> }) {
       value={secret}
       onSelectionChange={(event) => { selection.current = event.nativeEvent.selection; }}
       onChangeText={(text) => {
+        // The field stays editable while a code is checked (disabled, Android drops its focus and
+        // keyboard, and a refused code left it to be tapped again; review of #3199): keys then
+        // change nothing.
+        if (busy) return;
         const digits = enteredCode(secret, text, selection.current);
         // A stray key on a full code changes nothing: nothing to send again (review of #3199).
         if (digits === secret) return;
@@ -246,7 +250,6 @@ function StepField({ flow }: { flow: ReturnType<typeof useEmailSignIn> }) {
       returnKeyType="go"
       onSubmitEditing={submit}
       // No maxLength: it cut a pasted " 042 817" to "042 8" before the spaces were dropped.
-      editable={!busy}
       error={error}
     />
   ) : (

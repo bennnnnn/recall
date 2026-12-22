@@ -7,6 +7,17 @@ describe("enteredCode", () => {
     expect(enteredCode("", " 042 817", { start: 0, end: 0 })).toBe("042817");
   });
 
+  // A pad typing the locale's digits had every key stripped (review of #3199).
+  it.each([
+    ["Devanagari", "०४२८१७"],
+    ["Arabic-Indic", "٠٤٢٨١٧"],
+    ["full-width", "０４２８１７"],
+    ["Bengali", "০৪২৮১৭"],
+  ])("reads %s digits as the code", (_script, typed) => {
+    expect(enteredCode("", typed, { start: 0, end: 0 })).toBe("042817");
+    expect(enteredCode("04281", `04281${typed.slice(-1)}`, { start: 5, end: 5 })).toBe("042817");
+  });
+
   it("keeps a full code when a digit is typed into it", () => {
     expect(enteredCode("042817", "0452817", { start: 2, end: 2 })).toBe("042817");
     expect(enteredCode("042817", "0452817", { start: 3, end: 3 })).toBe("042817");

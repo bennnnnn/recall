@@ -12,7 +12,8 @@ export type CodeSelection = { start: number; end: number };
  * `selection` indexes it; the platforms differ on whether the selection event comes before the
  * text change or after it, so `selection` may be the cursor before the paste or after it.
  */
-export function enteredCode(before: string, text: string, selection: CodeSelection): string {
+export function enteredCode(before: string, typed: string, selection: CodeSelection): string {
+  const text = asciiDigits(typed);
   const digits = text.replace(/\D/g, "");
   if (digits.length <= CODE_LENGTH) return digits;
   const pasted = [pastedAt(before, text, selection), pastedBefore(before, text, selection)]
@@ -23,6 +24,23 @@ export function enteredCode(before: string, text: string, selection: CodeSelecti
   // nothing: it would make a code nobody typed and send it (review of #3199).
   if (before.length >= CODE_LENGTH) return before;
   return digits.slice(0, CODE_LENGTH);
+}
+
+const DIGIT = /\p{Nd}/u;
+
+/**
+ * `text` with each decimal digit of any script as its ASCII digit: a number pad typing the
+ * locale's own digits (Devanagari ०४२८१७, Arabic-Indic, full-width) had every key stripped
+ * (review of #3199). Unicode encodes every script's decimal digits as runs of ten from zero, so a
+ * digit's value is its place in the digits before it.
+ */
+function asciiDigits(text: string): string {
+  return text.replace(/\p{Nd}/gu, (digit) => {
+    const point = digit.codePointAt(0) ?? 0;
+    let zero = point;
+    while (DIGIT.test(String.fromCodePoint(zero - 1))) zero -= 1;
+    return String((point - zero) % 10);
+  });
 }
 
 /** The run put in at `selection` as it was before the change (what it replaced gone). */

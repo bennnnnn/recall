@@ -27,7 +27,13 @@ from app.gateways import email_gateway
 from app.gateways.email_gateway import EmailOutcome, EmailResult
 from app.main import create_app
 from app.models.schemas import UserOut
-from app.modules.account import email_code, email_code_copy, email_code_pace, signin_limit
+from app.modules.account import (
+    email_code,
+    email_code_copy,
+    email_code_pace,
+    email_code_store,
+    signin_limit,
+)
 from app.modules.account import service as auth_service
 from app.repositories import users as users_repo
 from app.tests.fakes import fake_session, make_user
@@ -45,9 +51,13 @@ class Mail:
     outcome: EmailOutcome = EmailOutcome.SENT
     # The provider's answer is lost after the message went out.
     answer_lost: bool = False
+    # Runs while the message is out, given its code.
+    in_flight: Any = None
 
     async def deliver(self, settings: Settings, **message: Any) -> EmailResult:
         self.sent.append(message)
+        if self.in_flight is not None:
+            await self.in_flight(self.code())
         return EmailResult(self.outcome, maybe_delivered=self.answer_lost)
 
     def code(self) -> str:
@@ -461,6 +471,52 @@ async def test_a_code_whose_send_answer_was_lost_still_signs_in(signin, fake_red
     assert [int(await fake_redis.get(key)) for key in hour] == [2]
 
 
+# Code A was in the inbox; a resend's answer was lost, and keeping the resent code deleted A
+# (review of #3199): both now stand.
+async def test_a_resend_whose_answer_was_lost_leaves_the_code_already_sent_working(
+    signin, fake_redis
+):
+    client = signin.client()
+    _start(client)
+    first = signin.mail.code()
+    await _next_hour(fake_redis)
+    signin.mail.outcome, signin.mail.answer_lost = EmailOutcome.RETRY, True
+    assert _start(client).status_code == 503
+    assert _redeem(client, first).status_code == 200
+
+
+def _redeem_now(fake_redis: Any, code: str) -> Any:
+    """A try at ``code`` made while the email is still out."""
+    return email_code.redeem(fake_session(), fake_redis, _SETTINGS, _ADDRESS, code)
+
+
+# Keeping a sent code rewrote the hash whatever happened while its email was out: a code used in
+# that time could be used again, and one its tries ended came back with five more (review of #3199).
+async def test_a_code_used_while_its_email_was_out_is_used_once(signin, fake_redis):
+    async def use(code: str) -> None:
+        await _redeem_now(fake_redis, code)
+
+    signin.mail.in_flight = use
+    client = signin.client()
+    assert _start(client).status_code == 200
+    assert _redeem(client, signin.mail.code()).json()["detail"]["code"] == "email_code_expired"
+
+
+async def test_wrong_tries_while_the_email_was_out_count_against_its_code(signin, fake_redis):
+    async def guess(code: str) -> None:
+        for _ in range(2):
+            with pytest.raises(AuthenticationError):
+                await _redeem_now(fake_redis, _wrong(code))
+
+    signin.mail.in_flight = guess
+    client = signin.client()
+    _start(client)
+    code = signin.mail.code()
+    for _ in range(email_code.MAX_TRIES - 3):
+        assert _redeem(client, _wrong(code)).json()["detail"]["code"] == "email_code_wrong"
+    assert _redeem(client, _wrong(code)).json()["detail"]["code"] == "email_code_expired"
+
+
 async def _next_hour(fake_redis: Any) -> None:
     """The address's minute and hour start again."""
     for window in ("minute", "hour"):
@@ -556,7 +612,7 @@ async def test_starts_for_an_address_never_keep_its_owner_from_a_code(signin, fa
 async def test_a_code_never_sent_is_not_the_one_to_use(signin, fake_redis):
     hour = signin_limit._address_budgets(_SETTINGS, _ADDRESS)[1][0]
     await fake_redis.set(hour, signin_limit.CODE_SENDS_PER_HOUR)
-    await email_code._stage_code(fake_redis, _SETTINGS, _ADDRESS, "111111", None)
+    await email_code_store.stage(fake_redis, _SETTINGS, _ADDRESS, "111111", None)
     assert _start(signin.client()).json() == {"next": "code", "sent": True}
     assert _redeem(signin.client(), signin.mail.code()).status_code == 200
 
@@ -645,7 +701,7 @@ async def test_past_the_no_account_cap_a_start_fails_as_sends_do(signin, fake_re
 
 async def test_past_the_no_account_cap_a_start_waits_as_sends_take():
     for seconds in (0.9, 1.0, 1.1):
-        email_code_pace.note(seconds, True)
+        email_code_pace.note(seconds, EmailResult(EmailOutcome.SENT))
     waits: list[float] = []
 
     async def wait(seconds: float) -> None:
@@ -661,8 +717,8 @@ async def test_past_the_no_account_cap_a_start_waits_as_sends_take():
 # A provider timing out took 15 s for an account and 0.4 s for the stand-in: the timing told
 # which addresses had accounts (review of #3199). A failing provider is paced by its failure.
 async def test_past_the_no_account_cap_a_failing_provider_is_waited_out_as_it_fails():
-    email_code_pace.note(0.4, True)
-    email_code_pace.note(12.0, False)
+    email_code_pace.note(0.4, EmailResult(EmailOutcome.SENT))
+    email_code_pace.note(12.0, EmailResult(EmailOutcome.RETRY))
     waits: list[float] = []
 
     async def wait(seconds: float) -> None:
@@ -672,6 +728,20 @@ async def test_past_the_no_account_cap_a_failing_provider_is_waited_out_as_it_fa
         result = await email_code_pace.stand_in(_SETTINGS)
     assert result.outcome is EmailOutcome.RETRY
     assert 12.0 * 0.8 <= waits[0] <= email_code_pace.email_gateway.RESEND_TIMEOUT_SECONDS
+
+
+# With the provider's answers lost, an account's start kept its hour spent while a no-account
+# start's was given back, so the starts left told them apart (review of #3199). The stand-in fails
+# as the last send did, lost answer and all.
+async def test_past_the_no_account_cap_a_lost_answer_is_answered_as_sends_are(signin, fake_redis):
+    await _past_no_account_cap(fake_redis)
+    signin.mail.outcome, signin.mail.answer_lost = EmailOutcome.RETRY, True
+    client = signin.client()
+    with patch("asyncio.sleep", AsyncMock()):
+        for email in (_ADDRESS, "nobody@example.com"):
+            assert [_start(client, email=email).status_code for _ in range(2)] == [503, 503]
+    hours = [key async for key in fake_redis.scan_iter("rate:auth:signin:email:*:send:hour")]
+    assert sorted([int(await fake_redis.get(key)) for key in hours]) == [2, 2]
 
 
 async def test_past_the_no_account_cap_email_off_answers_as_a_send(fake_redis):
