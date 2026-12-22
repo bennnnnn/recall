@@ -38,6 +38,8 @@ type Poller = {
   /** Its settled status is in the settled file: a later mount reads it there. */
   kept: boolean;
   startedAt: number | null;
+  /** A read past the deadline threw and was asked again: the next one past it is the last. */
+  lateRetry: boolean;
   delay: number;
   timer: ReturnType<typeof setTimeout> | undefined;
   inFlight: boolean;
@@ -176,7 +178,6 @@ async function poll(poller: Poller): Promise<void> {
     }
   }
   poller.startedAt ??= Date.now();
-  // Only the server's own "not indexed" can be the last word: a thrown read never is.
   let answered = false;
   try {
     // Read with every other status asked for this tick, in one request.
@@ -204,11 +205,15 @@ async function poll(poller: Poller): Promise<void> {
     poller.inFlight = false;
   }
   if (session !== generation || poller.settled) return void watchNetwork();
-  // Past the deadline, the file failed only once the server said it is still not indexed: a
-  // request that threw (a timeout, a 5xx) after a long time away is asked again (review of #3166).
-  if (answered && Date.now() - poller.startedAt >= INDEX_POLL_MAX_MS) {
-    publish(poller, INDEX_FAILED, true);
-    return void watchNetwork();
+  // Past the deadline the file failed, but one read that threw there (a timeout, a 5xx, the one
+  // ask of a row back after a long time away) is asked once more first; a server that keeps
+  // failing still ends it (review of #3166).
+  if (Date.now() - poller.startedAt >= INDEX_POLL_MAX_MS) {
+    if (answered || poller.lateRetry) {
+      publish(poller, INDEX_FAILED, true);
+      return void watchNetwork();
+    }
+    poller.lateRetry = true;
   }
   schedule(poller);
 }
@@ -244,7 +249,7 @@ export function subscribeAttachmentIndexStatus(
   if (!poller) {
     poller = {
       id: attachmentId, token, status: INDEX_PENDING, settled: false, kept: false, startedAt: null,
-      delay: FIRST_POLL_DELAY_MS, timer: undefined, inFlight: false, listeners: new Set(),
+      lateRetry: false, delay: FIRST_POLL_DELAY_MS, timer: undefined, inFlight: false, listeners: new Set(),
     };
     map.set(attachmentId, poller);
   }

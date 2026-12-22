@@ -498,6 +498,27 @@ it("keeps a waiting file's deadline and backoff when its row remounts", async ()
   }
 });
 
+// Review of #3166: a row on screen while every status read throws (a lasting 5xx) still fails
+// past the deadline and stops asking, rather than "Indexing…" polled every 15 s for good.
+it("fails a file whose status reads keep throwing once past the deadline, and stops asking", async () => {
+  jest.useFakeTimers();
+  mockFileStatus.mockRejectedValue(new ApiRequestError(503, ""));
+  try {
+    await render(<Probe attachmentId="down" />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(INDEX_POLL_MAX_MS + 60_000);
+    });
+    expect(failed).toBe(true);
+    const asked = mockFileStatus.mock.calls.length;
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(120_000);
+    });
+    expect(mockFileStatus).toHaveBeenCalledTimes(asked);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 // Review of #3166: back after the deadline, the one ask threw (a timeout, a 5xx). A thrown
 // request is no answer, so the file is not failed for the session: it is asked again.
 it("asks again after a remount past the deadline whose one ask threw, instead of failing", async () => {
