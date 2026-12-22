@@ -479,6 +479,8 @@ export async function requestRaw(
   let asking: string | null = null;
   /** The status the server answered with, if it answered. */
   let status: number | null = null;
+  /** The token of a 401 whose reason this read was cut off reading. */
+  let unreadRefusal: string | null = null;
   try {
     requireNotAborted(externalSignal);
     let effectiveToken = token;
@@ -519,7 +521,11 @@ export async function requestRaw(
         requireNotAborted(controller.signal);
         if (refreshed) return requestRaw(path, refreshed, init, false, timeoutMs, retainStreamAbort);
       }
-      notifyUnauthorized(generation, await unauthorizedReason(response, controller.signal));
+      const reason = await unauthorizedReason(response, controller.signal);
+      // Cut off reading why (a screen left): the account read asks in its place, so a deleted
+      // account's drafts still go (review of #3197).
+      if (!reason && controller.signal.aborted) unreadRefusal = effectiveToken;
+      else notifyUnauthorized(generation, reason);
     }
     if (response.status === 403) void readConsentRefusal(response, generation, controller.signal);
     streamingBodyReturned = retainStreamAbort && response.ok && response.body != null;
@@ -532,6 +538,9 @@ export async function requestRaw(
     if (asking && askingWhy === generation) {
       askingWhy = null;
       settleAsk(asking, generation, path, status, callerLeft(externalSignal));
+    }
+    if (unreadRefusal && askingWhy !== generation && generation === getSessionGeneration()) {
+      askWhyRefused(unreadRefusal, generation);
     }
   }
 }
