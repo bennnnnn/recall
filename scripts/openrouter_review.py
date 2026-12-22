@@ -190,9 +190,8 @@ def ask(
     choice = reply["choices"][0]
     message = choice.get("message")
     text = (message.get("content") if isinstance(message, dict) else None) or ""
-    attribution = (
-        {"review_model": reply.get("model") or model} if model == NEMOTRON else {}
-    )
+    # The model OpenRouter says answered (a free fallback included), never a name in the answer's text.
+    attribution = {"review_model": reply.get("model") or model}
     if not text.strip() or choice.get("finish_reason") == "length":
         # Out of output before the answer: say so, never "0 findings". The partial text is
         # kept for whoever reads the incomplete report.

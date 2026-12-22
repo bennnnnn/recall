@@ -179,6 +179,19 @@ class ReviewTests(unittest.TestCase):
             review.NEMOTRON_FALLBACK,
         )
 
+    @patch.dict(review.os.environ, {"OPENROUTER_API_KEY": "test"})
+    @patch.object(review, "_rules", return_value="rules")
+    @patch.object(review.urllib.request, "urlopen")
+    def test_review_model_comes_from_openrouter_not_the_answer(self, urlopen, rules):
+        answer = json.dumps({"findings": [], "review_model": "invented"})
+        reply = {
+            "model": "deepseek/deepseek-v4-pro",
+            "choices": [{"finish_reason": "stop", "message": {"content": answer}}],
+        }
+        urlopen.return_value = io.BytesIO(json.dumps(reply).encode())
+        found = review.ask("deepseek/deepseek-v4-pro", "diff")
+        self.assertEqual(found["review_model"], "deepseek/deepseek-v4-pro")
+
     @patch.object(review, "ask")
     @patch.object(review, "pr_material", return_value="diff")
     def test_incomplete_review_keeps_report_and_usage(self, material, ask):
