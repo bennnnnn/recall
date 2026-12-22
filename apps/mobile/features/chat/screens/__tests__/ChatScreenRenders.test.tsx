@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Keyboard, Platform, type KeyboardEvent } from "react-native";
+import { AppState, Keyboard, Platform, type KeyboardEvent } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { act, render } from "@testing-library/react-native";
 
@@ -87,7 +87,7 @@ const mockChatRenders = jest.fn();
 const mockBodyProps = jest.fn();
 const mockHeaderProps = jest.fn();
 /** The chat is the screen on top, unless a test pushes another over it. */
-const mockScreen = { onTop: true };
+const mockScreen = { onTop: true, drawerOpen: false };
 /** What the stubbed body draws: nothing, unless a test puts real views in it. */
 const mockBody: { content: (() => ReactNode) | null } = { content: null };
 const mockNoop = () => {};
@@ -223,6 +223,16 @@ jest.mock("expo-router", () => ({
   useRouter: () => mockRouter,
 }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => mockAuth, useAuthOptional: () => mockAuth }));
+jest.mock("@/contexts/DrawerContext", () => {
+  const actual = jest.requireActual<typeof import("@/contexts/DrawerContext")>("@/contexts/DrawerContext");
+  return {
+    ...actual,
+    useDrawerOpen: () => {
+      const open = actual.useDrawerOpen();
+      return mockScreen.drawerOpen || open;
+    },
+  };
+});
 const mockTakePlansOffer = jest.fn(async (..._args: unknown[]) => "nudge");
 jest.mock("@/features/billing/model/welcomePlans", () => ({ takePlansOffer: (...args: unknown[]) => mockTakePlansOffer(...args) }));
 jest.mock("@/features/billing/model/purchases", () => ({
@@ -410,6 +420,7 @@ beforeEach(() => {
   mockTakePlansOffer.mockClear();
   mockTitle.titleGenerating = false;
   mockScreen.onTop = true;
+  mockScreen.drawerOpen = false;
   mockBody.content = null;
   // Nothing is mounted yet, so this only puts the shared keyboard back down.
   mockEmitKeyboard({ state: CLOSED, height: 0 });
@@ -694,6 +705,28 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
     await act(async () => wiredBody().chrome.onQuotaUpgrade());
     expect(wiredBody().sheets).toMatchObject({ upgradeVisible: true, upgradeSource: "quota" });
   });
+
+  // Review of #3163: the plans sheet on app open never covers a hidden chat or the drawer.
+  it.each(["nothing", "another screen", "the drawer"])(
+    "offers plans on app open only over a chat in plain view (covered by %s)",
+    async (cover) => {
+      mockAuth.user = { id: "free-user", plan: "free" } as User;
+      // Offers wait for the foreground, which the test renderer leaves unset.
+      const appState = AppState as { currentState: unknown };
+      const before = appState.currentState;
+      appState.currentState = "active";
+      try {
+        mockScreen.onTop = cover !== "another screen";
+        mockScreen.drawerOpen = cover === "the drawer";
+        await render(<HomeScreen />);
+        await act(async () => {});
+        if (cover === "nothing") expect(mockTakePlansOffer).toHaveBeenCalledWith("open", expect.any(Number), expect.any(Function));
+        else expect(mockTakePlansOffer).not.toHaveBeenCalled();
+      } finally {
+        appState.currentState = before;
+      }
+    },
+  );
 
   it("waits for initial usage before offering plans on an exhausted day's app open", async () => {
     mockAuth.user = { id: "free-user", plan: "free" } as User;

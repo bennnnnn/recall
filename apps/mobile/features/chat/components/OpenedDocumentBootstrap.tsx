@@ -9,6 +9,7 @@ import { useNetwork } from "@/contexts/NetworkContext";
 import { watchAndroidOpenedDocuments } from "@/features/attachments/model/androidOpenedDocuments";
 import { openedFileErrorMessage } from "@/features/attachments/model/attachmentErrors";
 import { discardLocalCopy } from "@/features/attachments/model/localAttachmentFile";
+import { SIGN_IN_ROUTES } from "@/features/auth/model/aiConsent";
 import {
   claimOpenedDocument,
   setOpenedDocumentSignIn,
@@ -25,9 +26,6 @@ import { useLatestRef } from "@/lib/latestRef";
 
 type Router = ReturnType<typeof useRouter>;
 type Place = { pathname: string; chatId: string | undefined };
-
-/** The sign-in flow, which ends on New chat by itself: the file waits for it there. */
-const SIGN_IN_ROUTES: ReadonlySet<string> = new Set(["/login", "/onboarding", "/consent"]);
 
 /**
  * Brings New chat to the front, its composer holding the file. On a chat it starts New chat

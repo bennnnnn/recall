@@ -16,9 +16,12 @@ export function needsAiDataConsent(
 
 const AI_CONSENT_ROUTE = "/consent";
 
-// Sign-in screens are left by the root stack's guard once an account is in (AppStack.tsx),
-// which opens the chat; the check runs there, not on the screens being left.
-const ROUTES_WITHOUT_CONSENT_CHECK = new Set([AI_CONSENT_ROUTE, "/login", "/onboarding"]);
+/**
+ * The sign-in flow, which ends on the chat by itself. Its screens are left by the root stack's
+ * guard once an account is in (AppStack.tsx); the consent check runs there, not on them, and
+ * a notification tap or an opened file waits until the flow is over.
+ */
+export const SIGN_IN_ROUTES: ReadonlySet<string> = new Set([AI_CONSENT_ROUTE, "/login", "/onboarding"]);
 
 /** Where to send the app from ``pathname``: the consent screen, or nowhere. Covers
  * every signed-in route (chat, deep links, a notification tap), not just the chat. */
@@ -27,6 +30,6 @@ export function aiConsentRedirect(
   pathname: string | null,
 ): typeof AI_CONSENT_ROUTE | null {
   if (!needsAiDataConsent(user)) return null;
-  if (pathname !== null && ROUTES_WITHOUT_CONSENT_CHECK.has(pathname)) return null;
+  if (pathname !== null && SIGN_IN_ROUTES.has(pathname)) return null;
   return AI_CONSENT_ROUTE;
 }

@@ -4,7 +4,7 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { AuthProvider, useAuth, useAuthUserReader } from "@/contexts/AuthContext";
 import { api, loginWithDev, loginWithEmail, logoutSession, setTokenRefreshHandler, type User } from "@/lib/api";
-import { clearOnboarded, clearToken, CorruptSessionError, getToken, setTokenPair } from "@/lib/auth/session";
+import { clearOnboarded, clearToken, CorruptSessionError, getOnboarded, getToken, setTokenPair } from "@/lib/auth/session";
 import { cachedUserMatchesToken, clearCachedUser, readCachedUser, writeCachedUser } from "@/lib/auth/cachedUser";
 import { ensureLocale } from "@/lib/i18n";
 import { reportCorruptSessionCleared } from "@/lib/sentry";
@@ -465,6 +465,21 @@ describe("launch restore", () => {
       await fireEvent.press(screen.getByRole("button", { name: "settings.sign_out" }));
       await act(settle);
       expect(logoutSession).toHaveBeenCalledWith("access-a", "refresh-a", null);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  // Review of #3163: Sign out on a signed-out launch cleared onboarding, so the introduction showed again.
+  it("offers Retry alone while a signed-out launch reads onboarding slowly", async () => {
+    jest.useFakeTimers();
+    try {
+      (getToken as jest.Mock).mockResolvedValueOnce(null);
+      (getOnboarded as jest.Mock).mockReturnValueOnce(deferred<boolean>().promise);
+      const screen = await mount();
+      await act(async () => jest.advanceTimersByTime(4000));
+      expect(screen.getByRole("button", { name: "common.retry" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "settings.sign_out" })).toBeNull();
     } finally {
       jest.useRealTimers();
     }

@@ -1,6 +1,8 @@
+import type React from "react";
 import { AppState } from "react-native";
 import { act, renderHook } from "@testing-library/react-native";
 
+import { NavigationActionsProvider, useNavigationActions } from "@/contexts/NavigationActions";
 import { useWelcomePlans } from "@/features/billing/hooks/useWelcomePlans";
 import { useQuotaNudge } from "@/features/chat/hooks/useQuotaNudge";
 import { fetchTodayUsage } from "@/lib/cache/usageCache";
@@ -177,4 +179,31 @@ it("only checks again after background, never after a temporary inactive state",
   } finally {
     spy.mockRestore();
   }
+});
+
+// Review of #3163: an offer must not cover a screen a tap is opening, nor show while the app is away.
+it.each([true, false])("offers nothing while a notification or file is moving the app (moving %s)", async (moving) => {
+  mockProfileValidated = true;
+  const open = jest.fn();
+  let actions!: ReturnType<typeof useNavigationActions>;
+  const wrapper = ({ children }: { children: React.ReactNode }) =>
+    <NavigationActionsProvider path="/">{children}</NavigationActionsProvider>;
+  await renderHook(() => {
+    actions = useNavigationActions();
+    useWelcomePlans({ user: freeUser, busy: false, usageReady: true, outOfCredit: false, open });
+  }, { wrapper });
+  // As PushNotificationBootstrap and OpenedDocumentBootstrap report a tap they act on.
+  if (moving) actions.external();
+  await act(async () => { setStoreReady(true); });
+  if (moving) expect(takePlansOffer).not.toHaveBeenCalled();
+  else expect(open).toHaveBeenCalledWith("nudge");
+});
+
+it("offers nothing while the app is not in the foreground", async () => {
+  mockStore.ready = true;
+  mockProfileValidated = true;
+  AppState.currentState = "background";
+  const { open } = await mountHook(freeUser);
+  expect(takePlansOffer).not.toHaveBeenCalled();
+  expect(open).not.toHaveBeenCalled();
 });

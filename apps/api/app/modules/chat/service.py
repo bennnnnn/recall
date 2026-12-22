@@ -393,7 +393,8 @@ async def list_messages_page(
         # The phone holds the chat's newest messages: a reply saved before now was seen.
         await note_chat_read(redis, user.id, chat_id, now=datetime.now(UTC))
 
-    if not chat.title and newest and msgs:
+    # A Library hit opens the window around it with no newest read first: it backfills too.
+    if not chat.title and (newest or around is not None) and msgs:
         user_msg = next((m for m in msgs if m.role == "user"), None)
         asst_msg = next((m for m in msgs if m.role == "assistant"), None)
         if user_msg and asst_msg:

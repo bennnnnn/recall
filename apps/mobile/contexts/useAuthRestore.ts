@@ -56,7 +56,8 @@ export function useAuthRestore({
       try {
         const read = await readStoredSession();
         if (!current()) return;
-        setSessionRead(true);
+        // Sign out is offered only for a session there is to leave; signed out, Retry alone.
+        if (read.token || read.corrupt) setSessionRead(true);
         const stored = read.token;
         if (stored) {
           launchSessionRef.current = { userId: tokenSubject(stored) ?? undefined, accessToken: stored };

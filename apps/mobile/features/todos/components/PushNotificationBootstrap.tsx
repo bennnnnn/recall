@@ -3,6 +3,7 @@ import * as Notifications from "expo-notifications";
 import { usePathname, useRootNavigationState, useRouter } from "expo-router";
 
 import { useNavigationActions } from "@/contexts/NavigationActions";
+import { needsAiDataConsent, SIGN_IN_ROUTES } from "@/features/auth/model/aiConsent";
 import { useAuthOptional } from "@/contexts/AuthContext";
 import {
   configurePushNotificationHandler,
@@ -99,8 +100,8 @@ export function PushNotificationBootstrap() {
       setTap((pending) => pending === tap ? null : pending);
       return;
     }
-    if (!ready || auth?.loading || !auth?.token || !account || auth.user?.ai_data_consent_at === null ||
-      pathname === "/login" || pathname === "/onboarding" || pathname === "/consent") {
+    if (!ready || auth?.loading || !auth?.token || !account || needsAiDataConsent(auth.user) ||
+      SIGN_IN_ROUTES.has(pathname)) {
       // Bind a signed-out tap to the first account, even while waiting for consent.
       if (account && !tap.account) setTap((pending) => pending === tap ? { ...tap, account } : pending);
       return;

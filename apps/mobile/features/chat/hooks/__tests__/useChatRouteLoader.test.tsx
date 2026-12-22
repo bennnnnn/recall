@@ -484,6 +484,18 @@ describe("chat history navigation races", () => {
     expect(routeState.newerPage).toBeNull();
   });
 
+  // Review of #3163: a Library open whose read fails (not a replaced anchor) shows the chat's saved page.
+  it("shows the saved page when a Library hit's read fails", async () => {
+    const saved = [message(uuid(70), "Saved earlier")];
+    (readCachedChatMessages as jest.Mock).mockResolvedValue({ messages: saved, has_more: false, cached_at: "2026-01-01T00:00:00Z" });
+    (api.listMessages as jest.Mock).mockRejectedValueOnce(new Error("server down"));
+    await render(<RouteProbe routeId="chat-a" highlight={uuid(60)} />);
+    await waitFor(() => expect(visibleMessages).toEqual(saved));
+    expect(api.listMessages).toHaveBeenCalledTimes(1);
+    expect(routeState.chatLoading).toBe(false);
+    expect(routeState.highlightedMessageId).toBeNull();
+  });
+
   it("clears the previous thread while a Library destination is still loading", async () => {
     const view = await render(<RouteProbe routeId="chat-a" />);
     expect(visibleMessages).toEqual([current]);
