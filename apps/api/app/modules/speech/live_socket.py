@@ -101,8 +101,9 @@ _CLOSE_WAIT_SECONDS = 20.0
 _BARGE_IN_WAIT_SECONDS = 10.0
 # A text turn's words (the call's transcriber's), and the phone's WebRTC offer, at most.
 _MAX_TURN_TEXT = 4_000
-# A clip's quiet before its speech: the phone starts a listen over within 40 s of no speech.
-_MAX_LEAD_MS = 120_000
+# A clip's quiet before its speech: the phone starts a listen over after 40 s of no speech
+# (``liveVad``'s ``NOISY_RESTART_MS``), so an honest lead is under it and one reading more.
+_MAX_LEAD_MS = 41_000
 _MAX_SDP_CHARS = 20_000
 
 
@@ -303,7 +304,7 @@ class _Call:
         if not words.strip():
             await call.send({"type": "no_speech", "turn_id": ask.turn_id})
             return
-        speech = ask.speech_seconds()
+        speech = ask.speech_seconds(words)
         if speech >= left:
             # Saying it used the month's minutes up: nothing is answered past them.
             await _charge(call, user, left)
@@ -331,6 +332,7 @@ class _Call:
             transcribed_at=transcribed_at,
             first_token_at=turn.first_token_at,
             reply=reply,
+            speech_s=speech,
             stt_usd=stt_usd,
             interrupted=stop.is_set(),
         )

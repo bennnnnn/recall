@@ -70,6 +70,8 @@ describe("takeText", () => {
     ["one written with its punctuation and case", "Remind me to call", "Call, mum tonight", "Remind me to call mum tonight"],
     ["two words both heard", "what is the", "is the time", "what is the time"],
     ["Amharic words both heard", "ሰላም እንዴት", "እንዴት ነህ", "ሰላም እንዴት ነህ"],
+    ["a word in quotes on one side", "she said “hello", "hello” to me", "she said “hello to me"],
+    ["a Hindi word with its full stop", "मैं घर", "घर। फिर", "मैं घर फिर"],
   ])("says %s once", (_name, preRoll, live, said) => {
     expect(takeText(preRoll, live)).toBe(said);
   });
@@ -79,6 +81,8 @@ describe("takeText", () => {
     ["a repetition inside the call's words", "I said", "no no no", "I said no no no"],
     ["only the recording", "  Hello there ", "", "Hello there"],
     ["only the call", "", " Hello there", "Hello there"],
+    ["two numbers apart by a decimal point", "the values are 15", "1.5 and 2", "the values are 15 1.5 and 2"],
+    ["a name and its sign", "I code in C", "C++ mostly", "I code in C C++ mostly"],
   ])("joins %s as said", (_name, preRoll, live, said) => {
     expect(takeText(preRoll, live)).toBe(said);
   });

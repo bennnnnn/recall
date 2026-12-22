@@ -122,9 +122,16 @@ function clearTimer(state: TakeState): void {
 /** The most words the seam can hold twice: a half-heard word, finished by both transcribers. */
 const SEAM_WORDS = 2;
 
-/** A word as two transcribers may each write it: its letters and digits, in lower case. */
+/**
+ * Sentence punctuation at a word's edges, in the app's languages: what one transcriber adds and
+ * the other leaves off ("want," and "want"). A sign inside or after a word is part of it: "1.5"
+ * is not "15", nor "C++" "C" (review of #3198).
+ */
+const EDGE_PUNCTUATION = /^["“”„‘’'«»(¿¡]+|["“”‘’'«»).,!?;:…।።፣፤]+$/gu;
+
+/** A word as two transcribers may each write it: in lower case, its sentence punctuation off. */
 function seamWord(word: string): string {
-  return word.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  return word.toLocaleLowerCase().replace(EDGE_PUNCTUATION, "");
 }
 
 /**

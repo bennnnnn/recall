@@ -174,7 +174,10 @@ export async function preparePlaybackAudioMode(): Promise<void> {
   }
 }
 
-/** Composer and live talk both stop the mic before the 5MB upload cap. */
+/**
+ * The composer's mic stops here, before the 5MB upload cap (its recording and live call alike).
+ * Live talk's turn is held to `liveVad`'s `MAX_TURN_MS`, counted from the speech instead.
+ */
 export const VOICE_MAX_RECORDING_MS = 45_000;
 
 type RecordingPreset = {

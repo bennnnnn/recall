@@ -95,9 +95,10 @@ class TurnAsk:
         """How the words came: ``live`` (the call's transcriber) or ``clip`` (transcribed here)."""
         return "clip" if self.text is None else "live"
 
-    def speech_seconds(self) -> float:
+    def speech_seconds(self, words: str | None = None) -> float:
         """The user's speech to charge: the phone's length, held to what the clip can hold,
-        or, for a text turn, to what its words take to say and the time it had."""
+        or, for a text turn, to what its words take to say and the time it had. ``words`` is
+        a clip's transcript: its speech is never less than they take to say either."""
         reported = max(0, self.speech_ms) / 1000
         if self.text is not None:
             longest = min(max(0.0, self.max_speech_seconds), _MAX_TURN_SECONDS)
@@ -105,8 +106,11 @@ class TurnAsk:
         size = len(self.audio)
         # The size's floor is every byte as speech at the highest rate; the quiet before the
         # speech is none (20 s of listening and 1 s said was charged 10 s, voice review 2026-12-21).
+        # The lead is the phone's word, as its length is: what the transcript says holds both,
+        # so a lead claimed over speech never makes the speech free (review of #3198).
         floor = max(0.0, size / _MAX_BYTES_PER_SECOND - max(0, self.lead_ms) / 1000)
-        return min(max(reported, floor), size / _MIN_BYTES_PER_SECOND)
+        said = len((words or "").strip()) / _MAX_CHARS_PER_SECOND
+        return min(max(reported, floor, said), size / _MIN_BYTES_PER_SECOND)
 
 
 @dataclass
@@ -367,9 +371,12 @@ def log_timing(
     transcribed_at: float,
     first_token_at: float | None,
     reply: SpokenReply,
+    speech_s: float,
     stt_usd: float,
     interrupted: bool,
 ) -> None:
+    """One turn's timings and costs; ``speech_s`` is the user's speech as it was charged."""
+
     def ms(start: float | None, end: float | None) -> str:
         return "-" if start is None or end is None else str(round((end - start) * 1000))
 
@@ -388,7 +395,7 @@ def log_timing(
         ms(queue.first_added_at, queue.first_sent_at),
         ms(ask.speech_ended_at, queue.first_sent_at),
         queue.sent,
-        ask.speech_seconds(),
+        speech_s,
         reply_audio_s,
         stt_usd,
         tts_usd,
