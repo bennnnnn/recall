@@ -1,11 +1,12 @@
 import { transcribeSpeech } from "@/lib/api";
 import { reportFailure } from "@/lib/sentry";
 import { deleteVoiceRecording, VOICE_MAX_RECORDING_MS } from "@/lib/speech/voiceAudio";
-import type { LiveDictation } from "@/features/speech/model/liveDictation";
+import type { DictationText, LiveDictation } from "@/features/speech/model/liveDictation";
 import { liveDictationFallsBack, liveDictationUnavailable } from "@/features/speech/model/voiceRefusal";
 import { sleep } from "@/lib/scheduleTimeout";
 
-/** How a take's text landed: `cut` when its start was lost, so the user should check it. */
+/** How a take's text landed: `cut` when words may be missing (its start was lost, or the
+ * call's last words never came back final), so the user should check it before it goes. */
 export type TakeLanding = { cut: boolean };
 
 /** The tap's recording at the handoff: whether it heard speech, and its file once stopped. */
@@ -17,7 +18,7 @@ export type LiveTakeHost = {
   setRecording: (on: boolean) => void;
   setTranscribing: (on: boolean) => void;
   setLevel: (level: number) => void;
-  /** `cut`: what was said while the call connected was lost (its upload failed). */
+  /** `cut`: words may be missing (said so already): it lands in the draft, never sent. */
   onTranscript: (text: string, landing?: TakeLanding) => void;
   /** Says a dictation message by its i18n key. */
   say: (key: string) => void;
@@ -155,21 +156,29 @@ function thisTake(state: TakeState): () => boolean {
   return () => state.heard === box;
 }
 
-/** The take's whole text lands, or what it heard is said to be nothing (or why). */
-function landTake(host: LiveTakeHost, preRoll: PreRollText, liveText: string, current?: () => boolean): string | null {
-  logTake("take-text", { preRoll: preRoll.text, live: liveText });
-  const text = takeText(preRoll.text, liveText);
+/**
+ * The take's whole text lands, or what it heard is said to be nothing (or why). Words that may
+ * be missing are said, and the text waits in the draft to be checked, even after Send.
+ */
+export function landTake(host: LiveTakeHost, preRoll: PreRollText, live: DictationText, current?: () => boolean): string | null {
+  logTake("take-text", { preRoll: preRoll.text, live: live.text, complete: live.complete });
+  const text = takeText(preRoll.text, live.text);
   if (preRoll.error && text) {
     // The call's words land, but what was said while it connected is lost: say so.
     reportFailure("live_dictation", preRoll.error);
     host.say("chat.voice_preroll_failed");
+  } else if (!live.complete && text) {
+    // A stretch failed, the wait for the last words ran out, or the call dropped mid-take.
+    host.say("chat.voice_words_missing");
   }
   if (!text) {
     if (preRoll.error) host.sayRefusal(preRoll.error, current);
-    else host.say("chat.voice_transcribe_empty");
+    // Speech reached the call but its words were lost (a stretch that failed): not silence. A stop
+    // left unanswered with nothing heard is still silence.
+    else host.say(!live.complete && live.heard ? "chat.voice_transcribe_failed" : "chat.voice_transcribe_empty");
     return null;
   }
-  host.onTranscript(text, { cut: Boolean(preRoll.error) });
+  host.onTranscript(text, { cut: Boolean(preRoll.error) || !live.complete });
   return text;
 }
 
@@ -238,7 +247,8 @@ async function onDropped(take: Take, own: number, error: Error, text: string): P
   const preRoll = await state.preRoll;
   if (own !== state.gen) return;
   host.setTranscribing(false);
-  if (takeText(preRoll.text, text) || preRoll.error) landTake(host, preRoll, text, current);
+  // The call ended mid-take: what it heard may stop mid-sentence.
+  if (takeText(preRoll.text, text) || preRoll.error) landTake(host, preRoll, { text, complete: false }, current);
   else host.say("chat.voice_transcribe_failed");
 }
 
@@ -256,9 +266,9 @@ async function finishTake(take: Take): Promise<string | null> {
   host.setTranscribing(true);
   host.setLevel(METER_REST);
   try {
-    const [liveText, preRoll] = await Promise.all([call.finish(), state.preRoll]);
+    const [live, preRoll] = await Promise.all([call.finish(), state.preRoll]);
     if (own !== state.gen) return null;
-    return landTake(host, preRoll, liveText, current);
+    return landTake(host, preRoll, live, current);
   } finally {
     if (state.finishing === call) state.finishing = null;
     releaseWhenClosed(take, call);

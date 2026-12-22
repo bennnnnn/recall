@@ -53,9 +53,14 @@ export function applyLiveTalkChatEvent(
   // A late persistence response must replace its placeholders where they
   // already are, not move an old turn below the next live utterance.
   if (!event.user_message && !event.assistant_message) return messages;
+  // A saved row the page already brought replaces nothing: its placeholder goes instead of
+  // standing as a second copy of it (review of #3193).
+  const onPage = new Set(messages.map((row) => row.id));
+  const swap = (row: Message, saved: Message | null | undefined) =>
+    !saved ? [row] : onPage.has(saved.id) ? [] : [saved];
   const placed = messages.flatMap((row) => {
-    if (row.id === ids.user) return event.user_message ? [event.user_message] : [row];
-    if (row.id === ids.assistant) return event.assistant_message ? [event.assistant_message] : [row];
+    if (row.id === ids.user) return swap(row, event.user_message);
+    if (row.id === ids.assistant) return swap(row, event.assistant_message);
     return [row];
   });
   // A reply no voice was sent for (stopped before its first clip, nothing to say aloud) had no

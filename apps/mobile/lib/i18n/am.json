@@ -331,6 +331,7 @@
   "chat.voice_transcribe_empty": "ምንም አልተሰማም። ወደ ማይክሮፎኑ ቀርበው እንደገና ይሞክሩ።",
   "chat.voice_transcribe_failed": "አልተሰማም። እንደገና ይሞክሩ።",
   "chat.voice_preroll_failed": "የመጀመሪያ ቃላትዎ አልተያዙም። የመልዕክትዎን መጀመሪያ ያረጋግጡ።",
+  "chat.voice_words_missing": "አንዳንድ ቃላት ሊጎድሉ ይችላሉ። ከመላክዎ በፊት መልዕክትዎን ያረጋግጡ።",
   "chat.voice_daily_limit": "የዛሬን የድምፅ ግብዓት ተጠቅመዋል። በ{{reset_time}} እንደገና ይጀምራል።",
   "chat.voice_rate_limited": "በተከታታይ በጣም ብዙ ቅጂዎች። ትንሽ ቆይተው እንደገና ይሞክሩ።",
   "chat.voice_paused": "የድምፅ ግብዓት ለጊዜው ቆሟል። መልእክትዎን ይጻፉ፣ ወይም ቆይተው እንደገና ይሞክሩ።",

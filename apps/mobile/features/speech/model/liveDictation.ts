@@ -5,6 +5,7 @@ import {
   applyTranscriptEvent,
   EMPTY_TRANSCRIPT,
   isEmptyCommitError,
+  transcriptComplete,
   transcriptSettled,
   transcriptText,
   type DictationTranscript,
@@ -39,6 +40,9 @@ import { sleep } from "@/lib/scheduleTimeout";
  * records a clip and uploads it, as before.
  */
 
+/** `heard`: a stretch of speech reached the call (an item came: words, or a stretch that failed). */
+export type DictationText = { text: string; complete: boolean; heard?: boolean };
+
 export type LiveDictation = {
   /** The minted take: its recorded clip is transcribed under it (`transcribeSpeech`). */
   callId: string;
@@ -48,8 +52,12 @@ export type LiveDictation = {
   unmute: () => void;
   /** Resolves once the call has let the mic go (hung up and closed). */
   closed: Promise<void>;
-  /** Stop: commit the last words, wait for their final text, hang up. The whole text. */
-  finish: () => Promise<string>;
+  /**
+   * Stop: commit the last words, wait for their final text, hang up. The whole text, and
+   * whether all of it is the server's final text (`complete`); a stretch that failed, or
+   * whose final text missed the wait, leaves words that may be missing.
+   */
+  finish: () => Promise<DictationText>;
   /** Drop the take and hang up, finishing or not; nothing lands in the draft. */
   cancel: () => void;
 };
@@ -250,19 +258,22 @@ export async function startLiveDictation(options: {
       .catch(logEndFailure)
       .finally(closePeer);
   };
-  let finishing: Promise<string> | null = null;
+  let finishing: Promise<DictationText> | null = null;
   call.drop = (error) => {
     if (!call.connected || call.closed || finishing) return;
     hangUp();
     handlers.onDropped(error, transcriptText(call.transcript));
   };
-  const finish = async (): Promise<string> => {
+  const finish = async (): Promise<DictationText> => {
     await sleep(STOP_TAIL_MS);
     // The commit closes the take: nothing said after the stop goes with it.
     for (const track of audioTracks) track.enabled = false;
     await commitAndWait(call, peer);
     hangUp();
-    return transcriptText(call.transcript);
+    // Complete only once the server answered the stop: a stretch still being spoken when it
+    // stopped has no item yet, so the items alone cannot say nothing is missing.
+    const complete = call.commitSeen && transcriptComplete(call.transcript);
+    return { text: transcriptText(call.transcript), complete, heard: call.transcript.segments.length > 0 };
   };
   return {
     callId: session.call_id,

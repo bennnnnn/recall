@@ -206,6 +206,8 @@ export async function clearCachedChatMessages(chatId: string): Promise<void> {
 onAppEvent("attachmentDeleted", ({ chatId }) => {
   if (chatId) void clearCachedChatMessages(chatId);
 });
+// Changed while another chat was on screen: its next open reads the server.
+onAppEvent("chatPageStale", ({ chatId }) => markCachedChatPageStale(chatId));
 // A deleted chat takes its saved thread with it, one deleted in Settings too.
 onAppEvent("chatsDeleted", ({ chatIds }) => {
   if (chatIds === "all") void clearAllCachedChatMessages();

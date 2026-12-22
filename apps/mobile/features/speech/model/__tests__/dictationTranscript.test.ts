@@ -2,6 +2,7 @@ import {
   applyTranscriptEvent,
   EMPTY_TRANSCRIPT,
   isEmptyCommitError,
+  transcriptComplete,
   transcriptSettled,
   transcriptText,
   type DictationTranscript,
@@ -70,6 +71,18 @@ describe("a live dictation's transcript", () => {
     ]);
     expect(transcriptText(state)).toBe("half a sentence");
     expect(transcriptSettled(state)).toBe(true);
+  });
+
+  it("is complete only when every stretch has the server's own final text", () => {
+    const failed = { type: "conversation.item.input_audio_transcription.failed", item_id: "b" };
+    expect(transcriptComplete(play([completed("a", "Meet me"), completed("b", "at ten")]))).toBe(true);
+    // The last stretch's final text never came: its words heard so far may stop short.
+    expect(transcriptComplete(play([completed("a", "Meet me"), delta("b", "at")]))).toBe(false);
+    // A stretch that failed is settled (the stop's wait ends) but not complete.
+    const withFailure = play([completed("a", "Meet me"), delta("b", "at"), failed]);
+    expect(transcriptSettled(withFailure)).toBe(true);
+    expect(transcriptComplete(withFailure)).toBe(false);
+    expect(transcriptText(withFailure)).toBe("Meet me at");
   });
 
   it("ignores events that carry no words", () => {
