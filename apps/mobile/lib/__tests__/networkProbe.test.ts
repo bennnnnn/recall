@@ -8,7 +8,7 @@ import {
 const mockRefresh = jest.fn();
 const mockConfigure = jest.fn();
 const mockCheckHealth = jest.fn();
-type LinkListener = (state: { isConnected: boolean | null; type: string }) => void;
+type LinkListener = (state: { isConnected: boolean | null; type: string; details?: { ipAddress?: string } | null }) => void;
 let mockNetInfo: LinkListener | null = null;
 
 jest.mock("@react-native-community/netinfo", () => ({
@@ -59,6 +59,12 @@ it("tells of a change of link, not of the first report or a repeat", () => {
   expect(changed).toHaveBeenCalledTimes(1);
   mockNetInfo?.({ isConnected: true, type: "cellular" });
   expect(changed).toHaveBeenCalledTimes(2);
+  // Another Wi-Fi network is a new link, though it is Wi-Fi again (review of #3197).
+  mockNetInfo?.({ isConnected: true, type: "wifi", details: { ipAddress: "10.0.0.5" } });
+  mockNetInfo?.({ isConnected: true, type: "wifi", details: { ipAddress: "192.168.1.20" } });
+  expect(changed).toHaveBeenCalledTimes(4);
+  mockNetInfo?.({ isConnected: true, type: "wifi", details: { ipAddress: "192.168.1.20" } });
+  expect(changed).toHaveBeenCalledTimes(4);
   stop();
   expect(mockNetInfo).toBeNull();
 });

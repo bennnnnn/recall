@@ -44,7 +44,7 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
       const found = await import("@/lib/network/probe")
         .then(({ resolveConnectivity }) => resolveConnectivity())
         .catch((error: unknown): ConnectivityStatus => {
-          reportFailure("connection_check", error);
+          reportFailure("startup_connection", error);
           return "online";
         });
       if (stopped) return;
@@ -70,7 +70,7 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
         attempt = 0;
         void look();
       });
-    }).catch((error: unknown) => reportFailure("connection_check", error));
+    }).catch((error: unknown) => reportFailure("startup_connection", error));
     const stopAppState = onAppStateChange((state) => {
       if (state === "background") {
         away = true;

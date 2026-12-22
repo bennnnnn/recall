@@ -1,6 +1,7 @@
 import NetInfo, { type NetInfoState } from "@react-native-community/netinfo";
 
 import { checkHealth } from "@/lib/api/connectivity";
+import { isNetworkPathChange } from "@/lib/network/status";
 
 /** Tiny captive-portal style check — proves the device has a working uplink
  * even when our API host is unreachable (wrong LAN IP, API down, etc.). */
@@ -92,16 +93,16 @@ export async function resolveConnectivity(): Promise<ConnectivityStatus> {
 }
 
 /**
- * `listener` each time the phone's link changes (Wi-Fi back, a switch to mobile data), not for
- * the state NetInfo reports on subscribing: a check backed off to a minute looks again at once.
+ * `listener` each time the phone's link changes (Wi-Fi back, a switch to mobile data, another
+ * Wi-Fi network), by the rule the app's own connection check uses (`isNetworkPathChange`), not
+ * for the state NetInfo reports on subscribing: a check backed off to a minute looks again at once.
  */
 export function onLinkChange(listener: () => void): () => void {
   configureNetInfo();
-  let last: string | null = null;
+  let previous: NetInfoState | null = null;
   return NetInfo.addEventListener((state) => {
-    const link = `${state.isConnected}:${state.type}`;
-    const changed = last !== null && link !== last;
-    last = link;
+    const changed = isNetworkPathChange(previous, state);
+    previous = state;
     if (changed) listener();
   });
 }

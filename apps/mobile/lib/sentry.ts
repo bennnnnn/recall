@@ -469,6 +469,9 @@ export type FailureArea =
   /** The connection check a failed request asked for threw; the failure is worded as Raylem
    * not answering (`noAnswerKey`). */
   | "connection_check"
+  /** A failed launch's connection check threw, taken as online (the sign-in line shows, or the
+   * launch is tried again), or its link watcher could not load (`AuthLoadingShell`). */
+  | "startup_connection"
   /** A refusal's body could not be read for its code (an account deleted, a consent asked); it
    * is taken as an ordinary refusal. */
   | "refusal_body_unreadable"

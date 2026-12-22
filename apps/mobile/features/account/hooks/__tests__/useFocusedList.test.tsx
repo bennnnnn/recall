@@ -8,6 +8,15 @@ jest.mock("expo-router", () => {
   return { useFocusEffect: (effect: () => void | (() => void)) => useEffect(effect, [effect]) };
 });
 
+const mockAppState: ((state: string, returned: boolean) => void)[] = [];
+jest.mock("@/lib/foregroundRefresh", () => ({
+  onAppStateChange: (listener: (state: string, returned: boolean) => void) => {
+    mockAppState.push(listener);
+    return () => { mockAppState.splice(mockAppState.indexOf(listener), 1); };
+  },
+}));
+const appGoes = (state: string, returned = false) => act(async () => { mockAppState.forEach((listener) => listener(state, returned)); });
+
 const read = jest.fn(async () => ["row"]);
 
 /** The API back, then the longest wait. */
@@ -280,7 +289,7 @@ it("reads again by itself, each wait longer, after a failed read over rows, unti
   await act(async () => { settles[4]!.reject(new Error("500")); });
   await act(async () => { await jest.advanceTimersByTimeAsync(6_000); });
   expect(hold).toHaveBeenCalledTimes(6);
-  unmount();
+  await unmount();
   jest.restoreAllMocks();
 });
 
@@ -290,7 +299,37 @@ it("stops reading again once the page is left", async () => {
   await act(async () => { settles[0]!.resolve(["row"]); });
   await act(async () => { void result.current.load(); });
   await act(async () => { settles[1]!.reject(new Error("500")); });
-  unmount();
+  await unmount();
   await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
   expect(hold).toHaveBeenCalledTimes(2);
+});
+
+// Home pressed over the out-of-date line: the page keeps its focus, and the retries went on in the
+// background for as long as the server failed (review of #3197).
+it("reads again nothing in the background, and once on the return", async () => {
+  const { hold, settles } = settledRead<string>();
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { settles[0]!.resolve(["row"]); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[1]!.reject(new Error("500")); });
+  await appGoes("background");
+  await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+  expect(hold).toHaveBeenCalledTimes(2);
+  await appGoes("active", true);
+  expect(hold).toHaveBeenCalledTimes(3);
+  await unmount();
+});
+
+it("reads again on the return for a read that failed in the background", async () => {
+  const { hold, settles } = settledRead<string>();
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { settles[0]!.resolve(["row"]); });
+  await act(async () => { void result.current.load(); });
+  await appGoes("background");
+  await act(async () => { settles[1]!.reject(new Error("500")); });
+  await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+  expect(hold).toHaveBeenCalledTimes(2);
+  await appGoes("active", true);
+  expect(hold).toHaveBeenCalledTimes(3);
+  await unmount();
 });
