@@ -24,6 +24,7 @@ from app.exceptions import AuthenticationError
 from app.main import create_app
 from app.modules.chat.transport.spoken_turn import SpokenTurn
 from app.modules.speech.live_listen import Listener
+from app.modules.speech.live_socket import _turn_ask
 from app.modules.speech.live_talk import live_talk_available
 from app.modules.speech.live_turn import TurnAsk
 from app.modules.speech.service import ListenClip
@@ -538,6 +539,29 @@ def test_live_talk_failed_turn_still_charges_what_was_said() -> None:
     assert charge.call_args.args[2] == 2.0
 
 
+def test_live_talk_clip_claiming_quiet_over_its_speech_is_charged_its_words() -> None:
+    """A phone may say a clip held no speech after a long lead (review of #3198): the
+    transcript is the server's own measure, so 250 characters heard are 10 s charged."""
+
+    async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
+        raise RuntimeError("model down")
+
+    charge = AsyncMock(return_value=100)
+    with (
+        _call(user=_pro_user(), reply=AsyncMock(side_effect=reply), words="a" * 250),
+        patch(f"{_SOCKET}._charge", charge),
+    ):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            socket.receive_json()
+            socket.send_json({**_turn_frame(), "speech_ms": 0, "lead_ms": 40_000})
+            _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    assert charge.call_args.args[2] == 10.0
+
+
 def test_live_talk_barge_in_waits_for_the_stopped_turn() -> None:
     order: list[str] = []
 
@@ -587,6 +611,64 @@ def test_text_turn_speech_is_held_to_its_words_and_its_time(
     ask.max_speech_seconds = since
     assert ask.speech_seconds() == charged
     assert ask.path == "live"
+
+
+@pytest.mark.parametrize(
+    ("speech_ms", "lead_ms", "charged"),
+    [
+        # 20 s at 16 KB/s, 1 s of it speech after 19 s of quiet: the speech (was 10 s).
+        (1000, 19_000, 1.0),
+        # Without a lead, the size still holds a phone's length that says too little.
+        (1000, 0, 10.0),
+        # A lead longer than the clip leaves only the phone's length.
+        (2500, 60_000, 2.5),
+    ],
+)
+def test_clip_turn_charges_no_quiet_from_before_the_speech(
+    speech_ms: int, lead_ms: int, charged: float
+) -> None:
+    ask = TurnAsk(
+        turn_id="t",
+        audio=b"x" * 320_000,
+        filename="turn.m4a",
+        speech_ms=speech_ms,
+        ended_ms_ago=0,
+        lead_ms=lead_ms,
+    )
+    assert ask.speech_seconds() == charged
+    assert ask.path == "clip"
+
+
+def test_clip_turn_with_a_claimed_lead_is_charged_what_its_words_take_to_say() -> None:
+    # A phone claiming quiet over speech: 20 s of clip, no speech reported, 19 s of lead.
+    ask = TurnAsk(
+        turn_id="t",
+        audio=b"x" * 320_000,
+        filename="turn.m4a",
+        speech_ms=0,
+        ended_ms_ago=0,
+        lead_ms=19_000,
+    )
+    assert ask.speech_seconds("a" * 200) == 8.0
+    assert ask.speech_seconds() == 0.0
+
+
+@pytest.mark.parametrize(
+    ("lead", "kept"),
+    [(18_540, 18_540), (40_900, 40_900), (41_130, 41_000), (10**9, 41_000), (-5, 0), ("19", 0)],
+)
+def test_turn_frame_holds_the_lead_to_a_plausible_one(lead: object, kept: int) -> None:
+    frame = {
+        "type": "turn",
+        "turn_id": "t",
+        "audio_base64": base64.b64encode(b"clip").decode(),
+        "speech_ms": 900,
+        "ended_ms_ago": 10,
+        "lead_ms": lead,
+    }
+    ask = _turn_ask(frame)
+    assert ask is not None
+    assert ask.lead_ms == kept
 
 
 def test_live_talk_interrupt_while_the_last_clips_are_made_still_ends_the_turn() -> None:

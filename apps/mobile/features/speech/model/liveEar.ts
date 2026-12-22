@@ -19,8 +19,11 @@ import { deleteVoiceRecording, startVoiceRecording, type VoiceRecorder } from "@
 
 type EarMode = "listening" | "over_playback";
 
-/** What the user said: the recorded clip (the caller sends and deletes it), or the words the call's transcriber wrote (`liveListenEar.ts`). */
-export type Utterance = { file: string } | { text: string };
+/**
+ * What the user said: the recorded clip (the caller sends and deletes it), `leadMs` of it before
+ * the speech began; or the words the call's transcriber wrote (`liveListenEar.ts`).
+ */
+export type Utterance = { file: string; leadMs: number } | { text: string };
 
 export type EarHandlers = {
   /** The utterance ended: what was said, when the user stopped, how long they spoke. */
@@ -85,7 +88,7 @@ export function createLiveEar(handlers: EarHandlers, now: () => number = Date.no
       handlers.onNoSpeech();
       return;
     }
-    handlers.onUtterance({ file }, outcome.endedAt, outcome.speechMs);
+    handlers.onUtterance({ file, leadMs: outcome.leadMs }, outcome.endedAt, outcome.speechMs);
   };
 
   const onLevel = (current: Take, level: number) =>

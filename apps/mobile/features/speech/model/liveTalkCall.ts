@@ -100,6 +100,7 @@ function runner(
         ...turn,
         audioBase64,
         filename: utterance.file.split("/").pop() ?? "turn.m4a",
+        leadMs: utterance.leadMs,
         endedMsAgo: Date.now() - command.endedAt,
       }));
     }
