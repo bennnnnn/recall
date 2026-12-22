@@ -38,10 +38,19 @@ describe("landTake", () => {
     expect(say.mock.calls).toEqual([["chat.voice_preroll_failed"]]);
   });
 
-  it("says nothing was heard rather than missing words when there are none", () => {
+  it("says nothing was heard when the call heard everything and it was silence", () => {
+    const { fake, onTranscript, say } = host();
+    expect(landTake(fake, { text: "" }, { text: "", complete: true })).toBeNull();
+    expect(onTranscript).not.toHaveBeenCalled();
+    expect(say.mock.calls).toEqual([["chat.voice_transcribe_empty"]]);
+  });
+
+  // Speech whose stretch failed with no words, or a stop never answered: words were lost, not
+  // silence, as a dropped call says (review of #3193).
+  it("says the words could not be read when the call lost them and none came", () => {
     const { fake, onTranscript, say } = host();
     expect(landTake(fake, { text: "" }, { text: "", complete: false })).toBeNull();
     expect(onTranscript).not.toHaveBeenCalled();
-    expect(say.mock.calls).toEqual([["chat.voice_transcribe_empty"]]);
+    expect(say.mock.calls).toEqual([["chat.voice_transcribe_failed"]]);
   });
 });

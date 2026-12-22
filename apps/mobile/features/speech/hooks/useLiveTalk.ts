@@ -57,7 +57,8 @@ type Options = {
   onUpgrade: () => void;
   onScrollToLatest: () => void;
   newMessageCountRef: MutableRefObject<number>;
-  onFirstReply: (chatId?: string | null) => void;
+  /** A turn was saved; `userText` is its own user line, for a chat that may not be on screen. */
+  onFirstReply: (chatId?: string | null, userText?: string) => void;
   t: (key: string) => string;
 };
 

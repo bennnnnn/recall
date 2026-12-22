@@ -149,7 +149,7 @@ describe("useLiveTalk", () => {
       options.onThread("c-1", { type: "done", user_message: saved("u1", "user"), assistant_message: saved("a1", "assistant") });
     });
     expect(thread.map((row) => row.id)).toEqual(["u1", "a1"]);
-    expect(onFirstReply).toHaveBeenCalledWith("chat-1");
+    expect(onFirstReply).toHaveBeenCalledWith("chat-1", "u1");
     // The chat on screen counts the saved rows and scrolls to them (review of #3193).
     expect(newMessageCountRef.current).toBe(2);
     expect(onScrollToLatest).toHaveBeenCalled();
@@ -182,7 +182,7 @@ describe("useLiveTalk", () => {
     // Chat B neither scrolls nor counts chat A's rows; chat A still hears of its first reply.
     expect(onScrollToLatest).not.toHaveBeenCalled();
     expect(newMessageCountRef.current).toBe(0);
-    expect(onFirstReply).toHaveBeenCalledWith("chat-1");
+    expect(onFirstReply).toHaveBeenCalledWith("chat-1", "u1");
   });
 
   // Chat A's call is closed and a call opened in chat B before chat A's turn is saved: its
@@ -207,8 +207,9 @@ describe("useLiveTalk", () => {
     await act(async () => {
       first.onThread("c-1", { type: "done", user_message: saved("u1", "user"), assistant_message: saved("a1", "assistant") });
     });
-    expect(onFirstReply).toHaveBeenCalledWith("chat-1");
-    expect(onFirstReply).not.toHaveBeenCalledWith("chat-2");
+    // Chat A is named by its own saved line, not by the chat on screen (review of #3193).
+    expect(onFirstReply).toHaveBeenCalledWith("chat-1", "u1");
+    expect(onFirstReply).not.toHaveBeenCalledWith("chat-2", expect.anything());
   });
 
   it("closes and says why when the server ends the call", async () => {

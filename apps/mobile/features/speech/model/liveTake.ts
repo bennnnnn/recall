@@ -173,7 +173,8 @@ export function landTake(host: LiveTakeHost, preRoll: PreRollText, live: Dictati
   }
   if (!text) {
     if (preRoll.error) host.sayRefusal(preRoll.error, current);
-    else host.say("chat.voice_transcribe_empty");
+    // Speech was heard but its words were lost (a failed stretch, an unanswered stop): not silence.
+    else host.say(live.complete ? "chat.voice_transcribe_empty" : "chat.voice_transcribe_failed");
     return null;
   }
   host.onTranscript(text, { cut: Boolean(preRoll.error) || !live.complete });

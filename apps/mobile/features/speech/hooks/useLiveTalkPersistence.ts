@@ -7,7 +7,7 @@ type SettledTurn = Extract<LiveTalkSpeakEvent, { type: "done" }>;
 type Options = {
   newMessageCountRef: MutableRefObject<number>;
   onScrollToLatest: () => void;
-  onFirstReply: (chatId?: string | null) => void;
+  onFirstReply: (chatId?: string | null, userText?: string) => void;
   /** False when the turn's chat is not the one on screen: the edit waits for it. */
   applyEvent: (event: LiveTalkSpeakEvent, turnId: string, chatId: string) => boolean | void;
 };
@@ -29,7 +29,7 @@ export function useLiveTalkPersistence({
         newMessageCountRef.current += Number(Boolean(settled.user_message)) + Number(Boolean(settled.assistant_message));
         onScrollToLatest();
       }
-      onFirstReply(chatId);
+      onFirstReply(chatId, settled.user_message?.content);
     },
     [applyEvent, newMessageCountRef, onFirstReply, onScrollToLatest],
   );
