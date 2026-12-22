@@ -10,7 +10,11 @@ import { ensureLocale } from "@/lib/i18n";
 import { deviceLanguage } from "@/lib/i18n/deviceLanguage";
 import { reportCorruptSessionCleared } from "@/lib/sentry";
 
-/** The account a failed launch read, for its Sign out: who to clear, which session to end. */
+/**
+ * The account a launch read from its stored token: who to clear and which session to end, for a
+ * failed launch's Sign out and for a session the server ends before a profile is read (whose
+ * drafts file is then told whose it is, review of #3197).
+ */
 export type LaunchSession = { userId: string | undefined; accessToken: string | null };
 export const NO_LAUNCH_SESSION: LaunchSession = { userId: undefined, accessToken: null };
 
@@ -79,7 +83,7 @@ export function useAuthRestore({
           return;
         }
         if (!stored) return;
-        // Read only to clear this account's local data if its Sign out is pressed.
+        // Read to clear this account's local data: its Sign out, or the server ending its session.
         launchSessionRef.current = { userId: tokenSubject(stored) ?? undefined, accessToken: stored };
         if (cachedUser && cacheIsThisAccount) {
           hasCachedAccount = true;

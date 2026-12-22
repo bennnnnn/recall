@@ -612,23 +612,23 @@ function isRead(init?: RequestInit): boolean {
 }
 
 /**
- * A transfer's refresh was refused and no read is asking why: the account read asks in its place
- * (its 401 carries the reason, e.g. `account_deleted`). Any other answer but a success (a 5xx, a
- * 429, an error, its deadline) ends the session with no reason, as the transfer's 401 did: here
- * for a token still good by the clock, which no caller can let go of; an expired token's read is
- * the asker (`afterRefusal`), whose own end settles it (`settleAsk`; review of #3197).
+ * A refresh was refused and no read is asking why: the account read asks, holding the reads after
+ * it. It refreshes nothing (that was refused), so a held clock cannot make it a read no one settles
+ * (review of #3197). Its 401 ends the session with the server's reason (e.g. `account_deleted`), a
+ * success says the session holds, and any other end (a 5xx, a 429, an error, its deadline) cannot
+ * tell: the session ends with no reason, as the refusal that asked already did.
  */
 function askWhyRefused(token: string, generation: number): void {
-  const asker = accessTokenNeedsRefresh(token, undefined, 0);
-  void requestRaw(ACCOUNT_PATH, token).then(
-    (response) => {
-      // A 401 ended it with its reason, a success says it holds; any other answer cannot tell.
-      if (!asker && !response.ok && response.status !== 401) notifyUnauthorized(generation);
-    },
+  askingWhy = generation;
+  const settle = (ends: boolean) => {
+    if (askingWhy === generation) askingWhy = null;
+    if (ends) notifyUnauthorized(generation);
+  };
+  void requestRaw(ACCOUNT_PATH, token, undefined, false).then(
+    (response) => settle(!response.ok && response.status !== 401),
     (error: unknown) => {
-      if (asker) return;
       reportFailure("refusal_ask_failed", error);
-      notifyUnauthorized(generation);
+      settle(true);
     },
   );
 }

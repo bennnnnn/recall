@@ -47,6 +47,8 @@ type Server = {
   status?: number;
   /** A public path, answered 200 whatever the token (a shared chat's page). */
   open?: string;
+  /** A refresh issues a token the phone's clock already reads as expired (the clock is ahead). */
+  issuesExpired?: boolean;
   /** The reasons the session ended with, one per end. */
   reasons: (string | undefined)[];
 };
@@ -64,7 +66,7 @@ function serve(latency: (n: number) => number): Server {
       server.refreshes += 1;
       await wait(80);
       if (server.revoked) return new Response("", { status: 401 });
-      const token = jwt(Date.now() / 1000 + 3600, server.refreshes);
+      const token = jwt(Date.now() / 1000 + (server.issuesExpired ? -60 : 3600), server.refreshes);
       server.valid.add(token);
       return new Response(JSON.stringify({ access_token: token, refresh_token: `r${server.refreshes}` }));
     }
@@ -390,6 +392,25 @@ it.each([
   const good = jwt(Date.now() / 1000 + 600, 0);
   const transfer = authorizeNativeTransfer(good, jest.fn(async () => 401));
   await jest.advanceTimersByTimeAsync(after);
+  await expect(transfer).resolves.toBe(401);
+  expect(server.signedOut).toBe(1);
+  expect(server.reasons).toStrictEqual([undefined]);
+});
+
+// The phone's clock is ahead, so the token it holds looks expired and is sent as it is. The
+// account read that asks for a refused transfer must still settle a 5xx (review of #3197).
+it("ends the session when the account read for a refused transfer gets a 5xx under a doubted clock", async () => {
+  const server = serve(() => 20);
+  server.issuesExpired = true;
+  const held = request("/a", jwt(Date.now() / 1000 - 10, 0));
+  await jest.advanceTimersByTimeAsync(1_000);
+  await held;
+  expect(server.refreshes).toBe(1);
+  const doubted = [...server.valid][0]!;
+  server.revoked = true;
+  server.status = 503;
+  const transfer = authorizeNativeTransfer(doubted, jest.fn(async () => 401));
+  await jest.advanceTimersByTimeAsync(1_000);
   await expect(transfer).resolves.toBe(401);
   expect(server.signedOut).toBe(1);
   expect(server.reasons).toStrictEqual([undefined]);
