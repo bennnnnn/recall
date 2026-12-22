@@ -137,6 +137,8 @@ const SCOPED_TO_SESSION = [
 
 /** Work in progress for one chat, request or clip, keyed by ids another account never has. */
 const IN_FLIGHT = [
+  // Upload refunds under way, each with its sign-in; only that sign-in's next upload waits.
+  "features/attachments/model/attachments.ts#refunds",
   // The file statuses asked for this tick, by the token they go out with; sent at once.
   "features/attachments/model/attachmentStatusBatch.ts#queued",
   "features/attachments/model/attachmentStatusBatch.ts#session",

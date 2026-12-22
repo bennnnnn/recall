@@ -1,0 +1,46 @@
+import { act, renderHook } from "@testing-library/react-native";
+
+import { usePdfPreview } from "@/features/attachments/hooks/usePdfPreview";
+import { ensureLocalAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
+import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
+
+const mockAccountSession = { account: "user-1:0", getToken: () => "tok" };
+jest.mock("@/contexts/accountSession", () => ({ useAccountSession: () => mockAccountSession }));
+jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({ ensureLocalAttachmentFile: jest.fn() }));
+jest.mock("@/lib/vendorAssets", () => ({ readVendorLibraries: jest.fn(async () => ({})) }));
+jest.mock("expo-file-system/legacy", () => ({
+  EncodingType: { Base64: "base64" },
+  getInfoAsync: jest.fn(async () => ({ exists: true, size: 3 })),
+  readAsStringAsync: jest.fn(async () => "QUJD"),
+}));
+jest.mock("@/lib/theme/colors", () => ({
+  ...jest.requireActual("@/lib/theme/colors"),
+  useTheme: () => mockLightTheme,
+}));
+
+// The download reports its percent and never ends, as one still under way.
+const reported = new Map<string, (percent: number) => void>();
+beforeEach(() => {
+  reported.clear();
+  jest.mocked(ensureLocalAttachmentFile).mockReset().mockImplementation(({ uri, onProgress }) => {
+    if (onProgress) reported.set(uri, onProgress);
+    return new Promise<string>(() => {});
+  });
+});
+
+it("never shows one file's percent under another's spinner", async () => {
+  const seen: { uri: string; progress: number | null }[] = [];
+  const hook = await renderHook(({ uri }: { uri: string }) => {
+    const preview = usePdfPreview({ uri, fileName: "a.pdf", enabled: true, allPages: true });
+    if (preview.status === "loading") seen.push({ uri, progress: preview.progress });
+    return preview;
+  }, { initialProps: { uri: "https://api.test/a" } });
+  await act(async () => reported.get("https://api.test/a")!(100));
+  expect(hook.result.current).toEqual({ status: "loading", progress: 100 });
+  seen.length = 0;
+  await hook.rerender({ uri: "https://api.test/b" });
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen.every((frame) => frame.uri === "https://api.test/b" && frame.progress === null)).toBe(true);
+  await act(async () => reported.get("https://api.test/b")!(12));
+  expect(hook.result.current).toEqual({ status: "loading", progress: 12 });
+});

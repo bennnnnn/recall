@@ -299,6 +299,11 @@ export async function uploadChatAttachment(
   }
 }
 
+/** A refund's one retry waits at most this, whatever Retry-After the server names. */
+const REFUND_RETRY_MAX_MS = 5000;
+/** Refunds still under way, each with its sign-in: the next upload of that sign-in waits for them. */
+const refunds = new Set<{ generation: number; done: Promise<void> }>();
+
 /** Refund an unlinked upload outside the send path, scoped to the original account. */
 async function refundUpload(token: string, id: string, generation: number): Promise<void> {
   for (let attempt = 0; attempt < 2 && generation === getSessionGeneration(); attempt++) {
@@ -307,9 +312,30 @@ async function refundUpload(token: string, id: string, generation: number): Prom
       return;
     } catch (error) {
       if (attempt || (error instanceof ApiRequestError && error.status < 500 && error.status !== 429)) return;
-      await sleep(error instanceof ApiRequestError ? error.retryAfterMs ?? 2000 : 2000);
+      const wait = error instanceof ApiRequestError ? error.retryAfterMs ?? 2000 : 2000;
+      await sleep(Math.min(wait, REFUND_RETRY_MAX_MS));
     }
   }
+}
+
+function startRefund(token: string, id: string, generation: number): void {
+  const refund = { generation, done: refundUpload(token, id, generation).finally(() => refunds.delete(refund)) };
+  refunds.add(refund);
+}
+
+/** A resend waits at most this for refunds: one stuck no longer than that holds no send. */
+const REFUND_WAIT_MAX_MS = 10_000;
+
+/**
+ * The server counts a pending upload's bytes until its refund lands: a resend waits for this
+ * sign-in's refunds under way, at most `REFUND_WAIT_MAX_MS`. Null when none is under way.
+ */
+function refundsLanded(generation: number): Promise<void> | null {
+  const mine = [...refunds].filter((refund) => refund.generation === generation).map((refund) => refund.done);
+  if (!mine.length) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const capped = new Promise<void>((resolve) => { timer = setTimeout(resolve, REFUND_WAIT_MAX_MS); });
+  return Promise.race([Promise.all(mine).then(() => undefined), capped]).finally(() => clearTimeout(timer));
 }
 
 async function upload(token: string, pending: PendingAttachment, purpose: UploadPurpose, transfer: AttachmentTransfer) {
@@ -329,6 +355,16 @@ async function upload(token: string, pending: PendingAttachment, purpose: Upload
   if (sizeBytes > MAX_ATTACHMENT_BYTES) throw new AttachmentError("too_large");
   const { signal } = transfer;
   const cancellable = <T>(job: Promise<T>) => signal ? untilAborted(job, signal) : job;
+  // A Cancel then Send again near the Library's limit: the cancelled upload's bytes go first.
+  const refunding = refundsLanded(generation);
+  if (refunding) {
+    // The wait never fails by itself: only a Cancel or sign-out ends it, as that.
+    await cancellable(refunding).catch((error: unknown) => {
+      requireCurrent();
+      throw error;
+    });
+    requireCurrent();
+  }
   // The presign itself is not aborted on Cancel (the client's deadline still bounds it): Cancel
   // ends the send at once, and a presign the server committed still names its upload to refund.
   const request = api.presignAttachment(token, {
@@ -338,7 +374,7 @@ async function upload(token: string, pending: PendingAttachment, purpose: Upload
     // Only the composer's own paste is sent as one; a picked file is a document whatever its name.
     purpose: isPastedText(pending) ? "paste" : purpose,
   }).then((result) => {
-    if (signal?.aborted) void refundUpload(token, result.attachment_id, generation);
+    if (signal?.aborted) startRefund(token, result.attachment_id, generation);
     return result;
   });
   const presign = await cancellable(request).catch((error: unknown) => {
@@ -375,7 +411,7 @@ async function upload(token: string, pending: PendingAttachment, purpose: Upload
     requireCurrent();
     return presign.attachment_id;
   } catch (error) {
-    void refundUpload(token, presign.attachment_id, generation);
+    startRefund(token, presign.attachment_id, generation);
     requireCurrent();
     throw error;
   }

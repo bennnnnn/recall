@@ -6,6 +6,7 @@ import { act, render } from "@testing-library/react-native";
 import { retryDelayMs, useNetworkStatus } from "@/lib/network/useNetworkStatus";
 import { reportConnectionAnswered, reportConnectionFailure } from "@/lib/api/connectionFailures";
 import { resolveConnectivity } from "@/lib/network/probe";
+import { prioritizeRecovery } from "@/lib/network/recovery";
 import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 
 jest.mock("@react-native-community/netinfo", () => ({
@@ -199,6 +200,30 @@ describe("useNetworkStatus degraded backoff", () => {
     expect(status).toBe("api_unreachable");
     // A fixed 1.5 s loop made about 400 here, each to /health and to Google.
     expect(probe.mock.calls.length).toBeLessThanOrEqual(16);
+  });
+
+  // A send waiting offline asks for 10 s waits, and lets go when it is sent or dropped: neither
+  // starts the backoff over at 1.5 s, 3 s, 6 s.
+  it("keeps the backoff where it was when a waiting send shortens the wait or lets go", async () => {
+    await render(<Probe />);
+    await act(async () => { await flush(); });
+    await elapse(5 * 60_000); // deep in the one-minute waits
+    const before = probe.mock.calls.length;
+    let release: () => void = () => {};
+    try {
+      await act(async () => { release = prioritizeRecovery(10_000); await flush(); });
+      await elapse(9_500); // one wait at the 10 s cap (9 s), not 1.5 s and 3 s
+      expect(probe.mock.calls.length).toBe(before + 1);
+      await elapse(9_000);
+      expect(probe.mock.calls.length).toBe(before + 2);
+      await act(async () => { release(); await flush(); });
+      await elapse(50_000); // back at the minute: the next probe is 54 s away
+      expect(probe.mock.calls.length).toBe(before + 2);
+      await elapse(5_000);
+      expect(probe.mock.calls.length).toBe(before + 3);
+    } finally {
+      release();
+    }
   });
 
   it("starts the backoff over when the link changes", async () => {

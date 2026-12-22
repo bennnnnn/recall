@@ -1,7 +1,8 @@
 import { useDroppedTurnReconcile } from "@/features/chat/hooks/useDroppedTurnReconcile";
 import { act, renderHook } from "@testing-library/react-native";
-import { useTurnRecovery } from "@/features/chat/hooks/useTurnRecovery";
+import { useDeliveryNotice, useTurnRecovery } from "@/features/chat/hooks/useTurnRecovery";
 import type { ChatTurnEvent } from "@/features/chat/model/chatTurnCore";
+import type { RejectedSend } from "@/features/chat/model/sendLogic";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import type { Message } from "@/lib/api";
 import { recoveryPaused } from "@/lib/network/recovery";
@@ -64,7 +65,7 @@ it("pauses after a failed status read, wakes on reconnect, and offers Retry only
   await act(async () => { await jest.advanceTimersByTimeAsync(0); });
   expect(step).not.toHaveBeenCalled();
   await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
-  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", id: "original", text: "Q" });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q" });
   expect(mockRelease).not.toHaveBeenCalled();
 });
 
@@ -74,7 +75,7 @@ it("preserves unknown delivery and the original ID through bounded recovery", as
   expect(hook.result.current.status).toBe("chat.delivery_checking");
   expect(step).not.toHaveBeenCalled();
   await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
-  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", id: "original", text: "Q", uncertain: true });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q", uncertain: true });
   expect(mockRelease).not.toHaveBeenCalled();
 });
 
@@ -227,13 +228,13 @@ it("offers Retry again for a restored send found unsent, with no second round of
     .mockResolvedValueOnce({ state: "unknown", messages: [] });
   const first = await renderHook(() => useTurnRecovery(options));
   await act(async () => { await jest.advanceTimersByTimeAsync(30_000); });
-  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", id: "original", text: "Q" });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q" });
   expect(mockRead).toHaveBeenCalledTimes(2);
   await first.unmount();
   step.mockClear();
   await renderHook(() => useTurnRecovery(options));
   await act(async () => { await jest.advanceTimersByTimeAsync(30_000); });
-  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", id: "original", text: "Q" });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q" });
   expect(mockRead).toHaveBeenCalledTimes(2);
 });
 
@@ -241,7 +242,7 @@ it("reads an uncertain restored send once on reopening, since its reply may have
   mockRead.mockResolvedValue({ state: "unknown", messages: [] });
   const first = await renderHook(() => useTurnRecovery(options));
   await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
-  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", id: "original", text: "Q", uncertain: true });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q", uncertain: true });
   const reads = mockRead.mock.calls.length;
   expect(reads).toBe(6);
   await first.unmount();
@@ -249,7 +250,7 @@ it("reads an uncertain restored send once on reopening, since its reply may have
   const again = await renderHook(() => useTurnRecovery(options));
   await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
   expect(mockRead).toHaveBeenCalledTimes(reads + 1);
-  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", id: "original", text: "Q", uncertain: true });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q", uncertain: true });
   // Saved since: that one read finds it and confirms it.
   await again.unmount();
   step.mockClear();
@@ -258,4 +259,22 @@ it("reads an uncertain restored send once on reopening, since its reply may have
   await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
   expect(mockRead).toHaveBeenCalledTimes(reads + 2);
   expect(step).toHaveBeenCalledWith({ type: "confirmed", ids: new Set(["original"]) });
+});
+
+it("offers Retry on the first render back in a chat whose cooldown ended while another was open", async () => {
+  const now = Date.now();
+  const refused = { content: "Q", reason: "send_rejected", retryAt: now + 5000, retryNotice: "common.rate_limited" } as RejectedSend;
+  const seen: ReturnType<typeof useDeliveryNotice>[] = [];
+  const hook = await renderHook(({ rejected }: { rejected: RejectedSend | null }) => {
+    const notice = useDeliveryNotice(rejected, null, null);
+    seen.push(notice);
+    return notice;
+  }, { initialProps: { rejected: refused as RejectedSend | null } });
+  expect(hook.result.current).toEqual({ deliveryFoot: expect.objectContaining({ statusKey: "common.rate_limited" }), rejectedSend: null });
+  await hook.rerender({ rejected: null }); // Another chat opened.
+  await act(async () => { await jest.advanceTimersByTimeAsync(6000); });
+  seen.length = 0;
+  await hook.rerender({ rejected: refused }); // Back, after the cooldown.
+  expect(seen.every((notice) => notice.deliveryFoot === null && notice.rejectedSend === refused)).toBe(true);
+  expect(seen.length).toBeGreaterThan(0);
 });

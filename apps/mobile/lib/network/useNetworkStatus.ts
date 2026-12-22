@@ -37,6 +37,36 @@ export function retryDelayMs(attempt: number, random: () => number = Math.random
 }
 
 /**
+ * While `probing`, probe again after each backoff wait, capped at `cap`. How far the backoff has
+ * gone starts over only when probing starts (a new outage, the app back on screen) or with a new
+ * `epoch` (a new link, a return): a change of `cap` (a send waiting, a turn lookup, leaving the
+ * chat) re-times the current wait.
+ */
+function useDegradedProbes(probing: boolean, epoch: number, probe: () => Promise<ConnectivityStatus>, cap: number) {
+  const attempt = useRef(0);
+  useEffect(() => { attempt.current = 0; }, [probing, epoch]);
+  useEffect(() => {
+    if (!probing) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const waitThenProbe = () => {
+      timer = setTimeout(() => {
+        void probe().then((next) => {
+          if (cancelled || next === "online") return;
+          attempt.current += 1;
+          waitThenProbe();
+        });
+      }, retryDelayMs(attempt.current, Math.random, cap));
+    };
+    waitThenProbe();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [probing, epoch, probe, cap]);
+}
+
+/**
  * The address the link has, where the OS gives it without extra permission
  * (Wi-Fi and Ethernet): a switch straight from one Wi-Fi network to another
  * is a new link, though its type stays "wifi".
@@ -223,24 +253,7 @@ export function useNetworkStatus(): NetworkStatus {
   // A public uplink with a 503 can still answer a turn lookup after Retry-After.
   useEffect(() => recoveryPaused.set(status === "no_internet" || inBackground), [status, inBackground]);
   useEffect(() => () => recoveryPaused.set(false), []);
-  useEffect(() => {
-    if (!degraded || inBackground) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const waitThenProbe = (attempt: number) => {
-      timer = setTimeout(() => {
-        void probe().then((next) => {
-          if (cancelled) return;
-          if (next !== "online") waitThenProbe(attempt + 1);
-        });
-      }, retryDelayMs(attempt, Math.random, cap));
-    };
-    waitThenProbe(0);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [degraded, inBackground, retryEpoch, probe, cap]);
+  useDegradedProbes(degraded && !inBackground, retryEpoch, probe, cap);
 
   useFailureChecks(degraded, inBackground, runProbe);
 

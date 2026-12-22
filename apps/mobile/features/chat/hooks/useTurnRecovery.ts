@@ -1,5 +1,5 @@
 import { noteSettledRestore, readTurnStatus, settledRestore } from "@/features/chat/model/turnStatusRead";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import { useAccountSession } from "@/contexts/accountSession";
@@ -150,7 +150,7 @@ function useRestoredDelivery(
     };
     const restore = (id: string, text: string, uncertain: boolean) => {
       noteSettledRestore(session, id, uncertain);
-      step({ type: "restore_outgoing", id, text, ...(uncertain ? { uncertain } : {}) });
+      step({ type: "restore_outgoing", chatId, id, text, ...(uncertain ? { uncertain } : {}) });
     };
     const recover = async (item: Outgoing) => {
       const { id, text } = item;
@@ -220,13 +220,23 @@ export function useDeliveryNotice(rejected: RejectedSend | null, status: string 
     return () => { clearTimeout(timer); setSlow(null); };
   }, [unacknowledged]);
   const until = rejected?.retryAt ?? 0;
-  const [elapsed, setElapsed] = useState(0);
+  // Each cooldown is marked over when it ends, whichever chat is open then: back in its chat
+  // after it, its first render already offers Retry (a timer the switch cleared would show the
+  // "Too many attempts" line for a render, and announce it).
+  const [over, setOver] = useState<ReadonlySet<number>>(() => new Set());
+  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
   useEffect(() => {
-    if (!until || until <= elapsed) return;
-    const timer = setTimeout(() => setElapsed(until), Math.max(0, until - Date.now()));
-    return () => clearTimeout(timer);
-  }, [until, elapsed]);
-  const waiting = until > elapsed;
+    if (!until || over.has(until) || timers.current.has(until)) return;
+    timers.current.set(until, setTimeout(() => {
+      timers.current.delete(until);
+      setOver((ended) => new Set(ended).add(until));
+    }, Math.max(0, until - Date.now())));
+  }, [until, over]);
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach(clearTimeout);
+  }, []);
+  const waiting = until > 0 && !over.has(until);
   const statusKey = waiting ? rejected?.retryNotice
     : slow && slow === unacknowledged ? "chat.waiting_server" : status;
   const deliveryFoot = useMemo<OfflineFoot | null>(() => statusKey

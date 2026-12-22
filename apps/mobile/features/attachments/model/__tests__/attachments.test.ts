@@ -39,6 +39,8 @@ const mockRead = jest.fn();
 // The system's upload of a file to storage (File.upload): its URL and options.
 const mockUpload = jest.fn();
 let mockGeneration = 0;
+// Each test is its own sign-in: what an earlier one left under way (a refund) is not its own.
+let testSignIns = 0;
 jest.mock("expo-file-system", () => ({
   File: jest.fn(),
   Paths: { cache: { uri: "file:///cache/" } },
@@ -106,7 +108,7 @@ const mockDeleted: string[] = [];
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(api.confirmAttachment).mockResolvedValue(undefined);
-  mockGeneration = 0;
+  mockGeneration = testSignIns += 100; // Room for a test's own sign-outs.
   mockDecoded = { width: 100, height: 100 };
   mockSizes = {};
   mockBytes = {};
@@ -266,11 +268,35 @@ describe("a file's upload to storage", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(api.confirmAttachment).toHaveBeenCalled();
     expect(api.confirmAttachment).toHaveBeenCalledWith("token", "a1", controller.signal);
-    jest.mocked(api.cancelAttachment).mockReturnValueOnce(new Promise(() => {}));
+    let refunded: () => void = () => undefined;
+    jest.mocked(api.cancelAttachment).mockReturnValueOnce(new Promise<void>((resolve) => { refunded = resolve; }));
     controller.abort();
     await expect(upload).rejects.toBeInstanceOf(UploadCancelledError);
     confirmed();
     expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
+    refunded(); // The next upload waits for a refund under way.
+  });
+
+  // Near the Library's limit, Cancel then Send again: the server still counts the cancelled
+  // upload until its refund lands, so the resend's presign goes only after it.
+  it("presigns a resend only once the cancelled upload's refund has landed", async () => {
+    const controller = new AbortController();
+    mockUpload.mockImplementationOnce((_uri, _url, options: { signal: AbortSignal }) =>
+      new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(new Error("AbortError")))),
+    );
+    let refunded: () => void = () => undefined;
+    jest.mocked(api.cancelAttachment).mockReturnValueOnce(new Promise<void>((resolve) => { refunded = resolve; }));
+    const first = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    controller.abort();
+    await expect(first).rejects.toBeInstanceOf(UploadCancelledError);
+    jest.mocked(api.presignAttachment).mockClear();
+    const again = uploadChatAttachment("token", pending, "chat");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.presignAttachment).not.toHaveBeenCalled();
+    refunded();
+    await expect(again).resolves.toBe("a1");
+    expect(api.presignAttachment).toHaveBeenCalledTimes(1);
   });
 
   // Review: the server's "still being checked" (409 `upload_verifying`, Retry-After 2) made the
