@@ -46,7 +46,16 @@ _ABBREVIATIONS = frozenset(
 _WORD_BEFORE = re.compile(r"([^\W\d_]+(?:\.[^\W\d_]+)*)\.$")
 # Matched over one line's start up to its stop (``fullmatch`` with bounds, so no anchors).
 _LIST_NUMBER = re.compile(r"\s*\d+\.")
-_TABLE_ROW = re.compile(r"^\s*\|")
+
+
+def _table_row(line: str) -> bool:
+    """A table's row, never said: a line opened and closed by "|". A row is cut only at its
+    line's end, so the whole line is here; one only opened by "|" is prose ("|x| is the
+    distance from zero.") and is said (review of #3194)."""
+    row = line.strip()
+    return len(row) > 1 and row.startswith("|") and row.endswith("|")
+
+
 # An answer card's own lines that are no value: whether the server checked it, and every
 # header the card reader knows ("notation: chemistry" was said aloud, review of #3111).
 _CARD_FIELD = re.compile(r"^\s*verified\s*:", re.IGNORECASE)
@@ -155,7 +164,7 @@ class SentenceSplitter:
                 # The card's value is maths as LaTeX: said as maths (``spoken_reply``).
                 kept.append(f"\\({line.strip()}\\).")
                 continue
-            if self._fence is not None or _TABLE_ROW.match(line):
+            if self._fence is not None or _table_row(line):
                 continue
             if line.strip():
                 kept.append(line.strip())

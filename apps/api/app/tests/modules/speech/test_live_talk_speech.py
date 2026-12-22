@@ -107,6 +107,15 @@ def test_sentence_splitter_never_says_part_of_a_long_table_row(step: int) -> Non
     assert _split(text, step) == ["Compare them:", "Pick one."]
 
 
+@pytest.mark.parametrize("step", [1, 7, 10000])
+def test_a_line_only_opened_by_a_bar_is_said(step: int) -> None:
+    """ "|x|" opening a line of prose is no table row: the line is said, not dropped whole."""
+    text = "|x| is the distance from zero. It is never negative. So |-3| equals 3.\nDone."
+    pieces = _split(text, step)
+    assert " ".join(pieces).startswith("|x| is the distance from zero.")
+    assert "So |-3| equals 3." in " ".join(pieces)
+
+
 def test_sentence_splitter_never_cuts_display_maths_at_its_word_cap() -> None:
     splitter = SentenceSplitter()
     maths = "$$" + " + ".join(f"x_{n}" for n in range(MAX_WORDS)) + "$$"
