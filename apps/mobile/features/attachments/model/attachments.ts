@@ -425,6 +425,7 @@ async function uploadLeased(
     requireCurrent();
     throw presignFailure(error);
   });
+  let unsettledPut: Promise<void> | null = null;
   try {
     requireCurrent();
     if (presign.api_upload) {
@@ -435,7 +436,10 @@ async function uploadLeased(
     } else {
       // The system reads the file as it sends it: one that changed since the presign is refused first.
       if (localFileSize(pending.localUri) !== sizeBytes) throw new AttachmentError("changed");
-      await uploadAttachmentFile(presign, pending.contentType, pending.localUri, transfer);
+      await uploadAttachmentFile(presign, pending.contentType, pending.localUri, {
+        ...transfer,
+        onAbandoned: (settled) => { unsettledPut = settled; },
+      });
     }
     transfer.onProgress?.(1);
     requireCurrent();
@@ -455,7 +459,11 @@ async function uploadLeased(
     requireCurrent();
     return presign.attachment_id;
   } catch (error) {
-    startRefund(token, presign.attachment_id, generation);
+    // A PUT that ignored Cancel or the stall may still land: the refund (which deletes the
+    // object) waits for it, else it would write the object again after, with no row to own it.
+    const put = unsettledPut as Promise<void> | null; // Set inside the PUT's callback.
+    if (put) trackRefund(generation, put.then(() => refundUpload(token, presign.attachment_id, generation)));
+    else startRefund(token, presign.attachment_id, generation);
     requireCurrent();
     throw error;
   }

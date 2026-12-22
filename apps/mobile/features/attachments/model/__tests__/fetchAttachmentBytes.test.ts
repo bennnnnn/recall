@@ -121,6 +121,18 @@ describe("downloadAttachmentFile", () => {
     }
   });
 
+  // Review of #3190: the native progress becomes a whole percent; an unknown total says nothing.
+  it("reports the native download's progress as a whole percent", async () => {
+    const percents: number[] = [];
+    mockDownloadFile.mockImplementationOnce(async (_uri, _file, { onProgress }) => {
+      onProgress({ bytesWritten: 50, totalBytes: 200 });
+      onProgress({ bytesWritten: 60, totalBytes: -1 });
+      onProgress({ bytesWritten: 199, totalBytes: 200 });
+    });
+    await downloadAttachmentFile("https://external.test/file", "file:///cache/x", null, undefined, (p) => percents.push(p));
+    expect(percents).toEqual([25, 99]);
+  });
+
   it("never sends credentials to another host", async () => {
     await downloadAttachmentFile("https://external.test/v1/attachments/abc/file", "file:///cache/att-b.part", "access");
     expect(mockDownloadFile).toHaveBeenCalledWith(

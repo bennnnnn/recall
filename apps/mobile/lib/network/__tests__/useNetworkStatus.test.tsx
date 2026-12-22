@@ -449,6 +449,21 @@ describe("useNetworkStatus reconnect signal", () => {
     netInfoAdd.mockImplementation(() => () => {});
   });
 
+  // Airplane mode is news the OS gives at once: the screen says offline before any probe answers.
+  it("says no internet as soon as the link drops, before the probe settles", async () => {
+    (NetInfo.fetch as jest.Mock).mockResolvedValue({ type: "wifi", isConnected: true, isInternetReachable: true });
+    probe.mockResolvedValue("online");
+    await render(<Probe />);
+    await act(async () => { await flush(); });
+    expect(status).toBe("online");
+    probe.mockReturnValue(new Promise(() => {}));
+    await act(async () => {
+      netInfoListener?.(airplane);
+      await flush();
+    });
+    expect(status).toBe("no_internet");
+  });
+
   // Turn lookups wait with waitForRecovery: paused while nothing could answer them (no internet,
   // the app away), and woken the moment the API answers again, not at the end of their wait.
   it("pauses recovery waits offline or in the background, and wakes them as the API comes back", async () => {

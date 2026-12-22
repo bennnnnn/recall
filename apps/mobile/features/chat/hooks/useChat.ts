@@ -17,7 +17,7 @@ import {
 import { firstUserText, type FirstReplyContext } from "@/features/chat/model/firstReply";
 import { runChatTurnCommands, type ChatTurnEffects } from "@/features/chat/model/chatTurnEffects";
 import { createTurnEffectsSlot } from "@/features/chat/model/turnEffectsSlot";
-import { reduceChatTurn } from "@/features/chat/model/chatTurnState";
+import { reduceChatTurn, serverTookSend } from "@/features/chat/model/chatTurnState";
 import { popLastAssistantMessage } from "@/features/chat/model/regenerateLogic";
 import type { ComposerSendDraft, RejectedSend } from "@/features/chat/model/sendLogic";
 import type { TurnUsage } from "@/features/chat/model/socketReduce";
@@ -107,7 +107,7 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
     isCurrentView,
     messages: () => messagesRef.current,
     attempt: () => turn.current.attempt, clientMessageId: () => turn.current.clientMessageId,
-    streaming: () => turn.current.phase !== "idle",
+    streaming: () => turn.current.phase !== "idle", taken: () => serverTookSend(turn.current),
   });
 
   const popForRegenerate = useRegenerateBackup(messagesRef, setMessages, turn);

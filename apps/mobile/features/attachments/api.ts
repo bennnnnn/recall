@@ -125,7 +125,12 @@ export type UploadTarget = {
 };
 
 /** How far the upload has got, and its Cancel (features/chat/model/sendUpload.ts). */
-export type AttachmentTransfer = { signal?: AbortSignal; onProgress?: (fraction: number) => void };
+export type AttachmentTransfer = {
+  signal?: AbortSignal;
+  onProgress?: (fraction: number) => void;
+  /** The wait ended (Cancel, a stall) while the system's own transfer had not: when it settles. */
+  onAbandoned?: (settled: Promise<void>) => void;
+};
 
 /**
  * A development API's upload (`api_upload`, local storage) goes through the shared client

@@ -125,6 +125,7 @@ const SCOPED_TO_SESSION = [
   "features/chat/model/turnStatusRead.ts#deadlines",
   // Restored sends found unsent, kept per account session (a WeakMap on it).
   "features/chat/model/turnStatusRead.ts#settledRestores",
+  "features/chat/model/turnStatusRead.ts#claimedRestores",
   "features/memory/model/memoryDocumentsCache.ts#resource",
   "features/todos/model/todoMutationState.ts#current",
   // A refresh the clock asked for whose token still looked expired, keyed to the session.

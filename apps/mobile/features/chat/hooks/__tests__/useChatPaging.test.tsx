@@ -81,6 +81,7 @@ it("records no newest-page read for a newer page that stops short of the end", a
   expect(hook.result.current.paging.newerPage).toMatchObject({ loading: false });
   expect(chatPageReadAt("chat-1")).toBeUndefined();
 });
+
 // Review of #3166: a newer page cuts the oldest rows, unless the reader went back up to them
 // (a status-bar tap) before it landed; then the oldest stay and "Load newer" stays below.
 it.each([

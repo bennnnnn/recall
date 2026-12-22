@@ -158,6 +158,31 @@ describe("ensureLocalAttachmentFile", () => {
     for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
+  // Review of #3190: the native percent reaches every caller, and one joining late gets the
+  // current percent at once.
+  it("hands the download's percent to its callers, a late joiner at once", async () => {
+    let report: (percent: number) => void = () => {};
+    let finish = () => {};
+    jest.mocked(downloadAttachmentFile).mockImplementationOnce((_uri, dest, _token, _signal, onProgress) => {
+      report = onProgress ?? (() => {});
+      return new Promise<void>((resolve) => { finish = () => { downloadWrites(dest); resolve(); }; });
+    });
+    const uri = "https://api.test/attachments/big/file";
+    const first: number[] = [];
+    const late: number[] = [];
+    const one = ensureLocalAttachmentFile({ uri, token: "tok", fileName: "big.pdf", onProgress: (p) => first.push(p) });
+    while (!jest.mocked(downloadAttachmentFile).mock.calls.length) await new Promise((resolve) => setTimeout(resolve, 0));
+    report(30);
+    report(60);
+    const two = ensureLocalAttachmentFile({ uri, token: "tok", fileName: "big.pdf", onProgress: (p) => late.push(p) });
+    for (let turn = 0; turn < 3; turn++) await Promise.resolve();
+    expect(late).toEqual([60]);
+    finish();
+    await Promise.all([one, two]);
+    expect(first).toEqual([30, 60]);
+    expect(downloadAttachmentFile).toHaveBeenCalledTimes(1);
+  });
+
   it("names a file by its URL without credentials, and keeps thumbnails apart", async () => {
     const original = await ensureLocalAttachmentFile({ uri: "https://api.test/attachments/abc/file", token: "tok" });
     const thumb = await ensureLocalAttachmentFile({ uri: "https://api.test/attachments/abc/file?w=296", token: "tok" });

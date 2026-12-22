@@ -49,7 +49,23 @@ export function noteSettledRestore(session: Session, id: string, uncertain: bool
   settledRestores.set(session, settled);
 }
 
-/** A Retry sends it again: what this session found before no longer says where it is. */
+/** Restored sends whose turn this session saw the server claim ("processing"): its later
+ * "unknown" with nothing saved is a refusal. Kept across the restore checks' reruns. */
+const claimedRestores = new WeakMap<Session, Set<string>>();
+
+export function restoreClaimed(session: Session, id: string): boolean {
+  return claimedRestores.get(session)?.has(id) ?? false;
+}
+
+export function noteRestoreClaim(session: Session, id: string): void {
+  const claimed = claimedRestores.get(session) ?? new Set<string>();
+  claimed.add(id);
+  claimedRestores.set(session, claimed);
+}
+
+/** A Retry sends it again: what this session found before (its verdict, the claim it saw) no
+ * longer says where it is. */
 export function forgetSettledRestore(session: Session, id: string): void {
   settledRestores.get(session)?.delete(id);
+  claimedRestores.get(session)?.delete(id);
 }

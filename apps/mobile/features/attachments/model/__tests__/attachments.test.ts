@@ -227,6 +227,26 @@ describe("a file's upload to storage", () => {
     expect(api.confirmAttachment).not.toHaveBeenCalled();
   });
 
+  // Review of #3190: a native PUT can ignore Cancel and land later. Refunded at once, the
+  // server deleted the object, then the PUT wrote it again with no row left to own it.
+  it("refunds a cancelled upload only once a PUT that ignored the Cancel has settled", async () => {
+    const controller = new AbortController();
+    let land = () => {};
+    mockUpload.mockImplementationOnce(() => new Promise((resolve) => {
+      land = () => resolve({ status: 200, body: "", headers: {} });
+    }));
+    const upload = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    controller.abort();
+    await expect(upload).rejects.toBeInstanceOf(UploadCancelledError); // The draft is back at once.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.cancelAttachment).not.toHaveBeenCalled();
+    land();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
+    expect(api.confirmAttachment).not.toHaveBeenCalled();
+  });
+
   it.each([403, 413, 500])("fails an upload the storage refuses (%s) and refunds it, never sending it", async (status) => {
     // An expired presign answers 403, a file too large 413: no message may name a file never stored.
     mockUpload.mockResolvedValueOnce({ status, body: "", headers: {} });
@@ -426,10 +446,47 @@ it("does not upload changed bytes with a stale presigned size", async () => {
 });
 
 it("keeps cleanup best effort when an upload fails", async () => {
-  jest.mocked(requestRaw).mockRejectedValueOnce(new Error("Upload offline"));
-  jest.mocked(api.cancelAttachment).mockRejectedValueOnce(new Error("Cleanup offline"));
-  await expect(uploadChatAttachment("token", pending)).rejects.toThrow("Upload offline");
-  expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
+  jest.useFakeTimers();
+  try {
+    jest.mocked(requestRaw).mockRejectedValueOnce(new Error("Upload offline"));
+    jest.mocked(api.cancelAttachment).mockRejectedValueOnce(new Error("Cleanup offline"));
+    await expect(uploadChatAttachment("token", pending)).rejects.toThrow("Upload offline");
+    expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
+    // Its one retry runs out here, not after the test.
+    await jest.advanceTimersByTimeAsync(2000);
+    expect(api.cancelAttachment).toHaveBeenCalledTimes(2);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+// A refund the server could not take is tried once more: after its Retry-After (at most 5 s),
+// or 2 s with none. A refusal (4xx but 429) is final.
+it.each([
+  ["no answer", new Error("offline"), 2000],
+  ["a 503", new ApiRequestError(503, ""), 2000],
+  ["a 429 asking a minute", new ApiRequestError(429, "", 60_000), 5000],
+  ["a 503 asking a second", new ApiRequestError(503, "", 1000), 1000],
+  ["a 404", new ApiRequestError(404, ""), null],
+])("retries a refund once after %s", async (_name, failure, retryAfter) => {
+  jest.useFakeTimers();
+  try {
+    jest.mocked(requestRaw).mockRejectedValueOnce(new Error("Upload offline"));
+    jest.mocked(api.cancelAttachment).mockRejectedValue(failure);
+    await expect(uploadChatAttachment("token", pending)).rejects.toThrow("Upload offline");
+    expect(api.cancelAttachment).toHaveBeenCalledTimes(1);
+    if (retryAfter !== null) {
+      await jest.advanceTimersByTimeAsync(retryAfter - 1);
+      expect(api.cancelAttachment).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(api.cancelAttachment).toHaveBeenCalledTimes(2); // At the wait, never later.
+    }
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(api.cancelAttachment).toHaveBeenCalledTimes(retryAfter === null ? 1 : 2);
+  } finally {
+    jest.mocked(api.cancelAttachment).mockReset();
+    jest.useRealTimers();
+  }
 });
 
 it("converts a HEIC photo when the picker omits MIME metadata", async () => {

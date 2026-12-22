@@ -32,7 +32,7 @@ export const DROPPED_TURN_POLLS = 6;
  * waits as long as it asks, and a turn saved after a minute of 503s is still found (review of
  * the network audit: the six polls ran out at about 40 s; fifteen once lasted about 80 s).
  */
-const REFUSED_POLLS_MAX = 15;
+export const REFUSED_POLLS_MAX = 15;
 /** One foreground budget for every transport. A slow turn can settle in the background. */
 export const SSE_DROPPED_TURN_POLLS = DROPPED_TURN_POLLS;
 export const DUPLICATE_TURN_POLLS = DROPPED_TURN_POLLS;

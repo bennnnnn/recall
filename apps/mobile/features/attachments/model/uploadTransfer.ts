@@ -30,6 +30,7 @@ async function putFileToStorage({
   localUri,
   headers,
   onProgress,
+  onAbandoned,
   signal,
   stallMs = UPLOAD_STALL_MS,
 }: StorageUpload): Promise<number> {
@@ -42,7 +43,7 @@ async function putFileToStorage({
       onProgress: ({ bytesSent, totalBytes }) => {
         if (advance(bytesSent) && totalBytes > 0) onProgress?.(bytesSent / totalBytes);
       },
-    }), stallMs, () => new AttachmentError("upload_failed"));
+    }), stallMs, () => new AttachmentError("upload_failed"), onAbandoned);
     return result.status;
   } catch (error) {
     if (signal?.aborted) throw new UploadCancelledError();
