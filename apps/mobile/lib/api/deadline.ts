@@ -42,14 +42,6 @@ export function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promi
   });
 }
 
-/**
- * Run `work` under one deadline that covers the whole exchange, the body included.
- * A fetch's own timer ended when the headers arrived, so a body that stalled after
- * them hung its caller for good (code-health audit NET-17). The signal `work` gets
- * aborts at `timeoutMs` or with the caller's, and the result rejects then even if a
- * body read ignores the abort: with `timeoutError()` at the deadline (an AbortError
- * by default, as a fetch timeout gave), with an AbortError when the caller aborts.
- */
 /** Signals a deadline ended: their work timed out, no caller let go of it. */
 const endedByDeadline = new WeakSet<AbortSignal>();
 
@@ -58,6 +50,14 @@ export function deadlineEnded(signal: AbortSignal): boolean {
   return endedByDeadline.has(signal);
 }
 
+/**
+ * Run `work` under one deadline that covers the whole exchange, the body included.
+ * A fetch's own timer ended when the headers arrived, so a body that stalled after
+ * them hung its caller for good (code-health audit NET-17). The signal `work` gets
+ * aborts at `timeoutMs` or with the caller's, and the result rejects then even if a
+ * body read ignores the abort: with `timeoutError()` at the deadline (an AbortError
+ * by default, as a fetch timeout gave), with an AbortError when the caller aborts.
+ */
 export async function withDeadline<T>(
   timeoutMs: number,
   callerSignal: AbortSignal | null | undefined,

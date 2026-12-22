@@ -63,10 +63,22 @@ type FileState = {
   owner: string | null;
   account: string | null;
   loaded: boolean;
+  /**
+   * The file holds this account's drafts: its load found some, or this run wrote some. Until
+   * then an empty save writes nothing: it would only delete what another account's ended session
+   * kept there (review of #3197).
+   */
+  holds?: boolean;
   dirty?: boolean;
   pending?: Promise<void>;
   timer: ReturnType<typeof setTimeout> | null;
 };
+
+/** Any draft holds text. */
+function hasDraftText(drafts: ReadonlyMap<string, string>): boolean {
+  for (const text of drafts.values()) if (text.trim()) return true;
+  return false;
+}
 
 async function saveSnapshot(
   state: FileState, owner: string, accountRef: RefObject<string | null>,
@@ -76,6 +88,9 @@ async function saveSnapshot(
   const drafts = new Map(current);
   drafts.delete(key);
   if (text.trim()) drafts.set(key, text);
+  const empty = !hasDraftText(drafts) && !queued.length;
+  if (empty && !state.holds) return;
+  if (!empty) state.holds = true;
   // Which are maths, read now: a session's end forgets the marks while the file module loads.
   const math = new Set([...drafts.values()].filter(isPadMathDraft));
   const stored = await draftFile();
@@ -112,12 +127,6 @@ function letGoOfFile(
  * each thread this run writes: its text is newer than the file's, even emptied; and `loaded`,
  * once this account's file has been read (what is handed to a composer waits for it).
  */
-/** Any draft holds text. */
-function hasDraftText(drafts: ReadonlyMap<string, string>): boolean {
-  for (const text of drafts.values()) if (text.trim()) return true;
-  return false;
-}
-
 export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, restoreOpenDraft }: Options) {
   const { account, getToken } = useAccountSession();
   const accountRef = useLatestRef(account);
@@ -171,7 +180,7 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     const token = account ? getToken() : null;
     const owner = token ? tokenSubject(token) : null;
     const state = file.current;
-    Object.assign(state, { owner, account, loaded: false, dirty: true, pending: undefined });
+    Object.assign(state, { owner, account, loaded: false, holds: false, dirty: true, pending: undefined });
     edited.current.clear();
     outgoing.current.clear();
     setRestored([]);
@@ -192,9 +201,7 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
       }
       edited.current.clear();
       state.loaded = true;
-      // The file held nothing of this account's and nothing was typed: a write would only delete
-      // the drafts another account's ended session kept there (review of #3197).
-      if (!saved.size && !queued.length && !open.trim() && !hasDraftText(draftsRef.current)) state.dirty = false;
+      state.holds = saved.size > 0 || queued.length > 0;
       setLoaded(true);
       if (outgoing.current.size > dispatched.length) saveNow();
     });

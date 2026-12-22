@@ -102,10 +102,24 @@ it("writes nothing for an account that found no drafts and typed none", async ()
   mockStored.set("user-1", new Map([["new", "Plan a weekend"]]));
   const view = await render(<App account="user-2:1" />);
   await settle();
+  // Opening a chat saves the threads (review of #3197): still nothing of this account's to keep.
+  await fireEvent.press(view.getByTestId("to-chat-1"));
+  await act(async () => { jest.advanceTimersByTime(2_000); });
   await act(async () => { mockAppState.forEach((listener) => listener("background")); });
   await view.unmount();
   await settle();
   expect(mockWrites.filter(([owner]) => owner === "user-2")).toEqual([]);
+});
+
+// Once this account wrote a draft, emptying it writes: the file is its own.
+it("writes an emptied draft once this account's file held one", async () => {
+  const view = await render(<App account="user-2:1" />);
+  await settle();
+  await fireEvent.press(view.getByTestId("type"));
+  await act(async () => { jest.advanceTimersByTime(2_000); });
+  await fireEvent.press(view.getByTestId("send"));
+  await settle();
+  expect(mockWrites.filter(([owner]) => owner === "user-2").at(-1)).toEqual(["user-2", {}]);
 });
 
 // Typed, then the session ended before typing settled: the last words are kept for the return.
