@@ -42,6 +42,8 @@ export function useWelcomePlans({ user, busy, blocked = false, outOfCredit, usag
   const revision = useRef(0);
   const unavailable = useRef(true);
   const wasBusy = useRef(busy);
+  /** When this visit began: 0 for the launch, else the app's last return. */
+  const visitStart = useRef(0);
   const planKnown = useAuthOptional()?.profileValidated ?? false;
   const storeReady = useSyncExternalStore(subscribeStoreReady, isStoreReady);
   const free = planKnown && storeReady && usageReady && user !== null && planOf(user) === "free";
@@ -63,8 +65,11 @@ export function useWelcomePlans({ user, busy, blocked = false, outOfCredit, usag
     let live = true;
     offerAt.current = (moment) => {
       const attempt = ++revision.current;
+      // A visit a notification or file opened is that screen's: the "open" offer skips it, even
+      // when the plan, store and usage are known well after the tap (review of #3163).
+      const tapped = moment === "open" && navigation.externalSince(visitStart.current);
       const allowed = () => live && attempt === revision.current && !unavailable.current &&
-        !navigation.pending() && AppState.currentState === "active";
+        !tapped && !navigation.pending() && AppState.currentState === "active";
       if (!allowed()) return;
       void takePlansOffer(moment, Date.now(), (offer) => {
         if (!allowed()) return false;
@@ -75,6 +80,7 @@ export function useWelcomePlans({ user, busy, blocked = false, outOfCredit, usag
     offerAt.current("open");
     return () => { live = false; };
   }, [free, navigation, user?.id]);
+  useOnForeground(() => { visitStart.current = Date.now(); });
   useOnForeground(() => offerAt.current("open"), free);
 
   // A reply that just finished.

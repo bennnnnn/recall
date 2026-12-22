@@ -41,6 +41,7 @@ export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
       backgroundColor: theme.bg,
     },
     message: { ...Type.body, color: theme.text, textAlign: "center" },
+    unset: { opacity: 0 },
   }), [theme]);
   const signOut = async () => {
     const confirmed = await confirmDialog({
@@ -61,7 +62,17 @@ export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
       {failed || slow ? <>
         <Text accessibilityRole="alert" style={styles.message}>{failed ? t("login.error_generic") : t("login.slow_restore")}</Text>
         <Button title={t("common.retry")} onPress={onRetry} />
-        {onSignOut && <Button title={t("settings.sign_out")} variant="ghost" onPress={() => void signOut()} />}
+        {/* Its place is kept until a session is read: the centred line and Retry stayed put
+            while the user reached for Retry (review of #3163). */}
+        <View
+          style={onSignOut ? undefined : styles.unset}
+          pointerEvents={onSignOut ? "auto" : "none"}
+          accessibilityElementsHidden={!onSignOut}
+          importantForAccessibility={onSignOut ? "auto" : "no-hide-descendants"}
+          testID="auth-shell-sign-out"
+        >
+          <Button title={t("settings.sign_out")} variant="ghost" onPress={() => void signOut()} disabled={!onSignOut} />
+        </View>
       </> : <ActivityIndicator size="large" color={theme.primary} />}
     </View>
   );

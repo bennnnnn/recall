@@ -107,7 +107,9 @@ it("only closes and pushes once when tapped twice before navigation commits", as
   closedFirst(mockPush);
 });
 
-it("releases the navigation guard on route commit, push failure or silent cancellation", async () => {
+// Review of #3163: the push commits its path before a second tap ~150 ms later, and the claim
+// used to end there, so the screen was pushed twice.
+it("holds the claim through its own push's commit", async () => {
   const now = jest.spyOn(Date, "now").mockReturnValue(100);
   const screen = (path: string) => (
     <NavigationActionsProvider path={path}><ConversationList /></NavigationActionsProvider>
@@ -116,6 +118,25 @@ it("releases the navigation guard on route commit, push failure or silent cancel
     const view = await render(screen("/"));
     await act(async () => mockFooter.onSettings());
     await view.rerender(screen("/settings"));
+    now.mockReturnValue(250);
+    await act(async () => mockFooter.onSettings());
+    expect(mockPush).toHaveBeenCalledTimes(1);
+  } finally {
+    now.mockRestore();
+  }
+});
+
+it("releases the navigation guard on a later route change, push failure or silent cancellation", async () => {
+  const now = jest.spyOn(Date, "now").mockReturnValue(100);
+  const screen = (path: string) => (
+    <NavigationActionsProvider path={path}><ConversationList /></NavigationActionsProvider>
+  );
+  try {
+    const view = await render(screen("/"));
+    await act(async () => mockFooter.onSettings());
+    await view.rerender(screen("/settings"));
+    // Back: the claim's push has landed, so this change lets the next tap through.
+    await view.rerender(screen("/"));
     mockPush.mockImplementationOnce(() => { throw new Error("unavailable"); });
     expect(() => mockFooter.onSettings()).toThrow("unavailable");
     await act(async () => { mockFooter.onSettings(); mockFooter.onSettings(); });

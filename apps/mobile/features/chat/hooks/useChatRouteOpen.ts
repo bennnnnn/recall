@@ -20,7 +20,7 @@ import {
 } from "@/features/chat/model/messageCache";
 import { addedSincePaint, mergeOpenedPage, paintCachedThread } from "@/features/chat/model/messageMerge";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
-import { beginOpenedPageRead, type OpenedPageRead } from "@/features/chat/model/openedPage";
+import { beginOpenedPageRead, unlessSentFirst, type OpenedPageRead } from "@/features/chat/model/openedPage";
 import { chatHasThreadContent, shouldProbePreviousChat } from "@/features/chat/model/draftLogic";
 import { getChatMutationRevision } from "@/features/chat/drawer/drawer";
 import type { useDraftChat } from "@/features/chat/hooks/useDraftChat";
@@ -151,10 +151,9 @@ function showCachedPage(
   options.setChatId(chatId);
   options.editThread((prev) => paintCachedThread(prev, cached?.messages ?? []), "cached_paint");
   options.resetMetadata();
-  if (cached) {
-    options.setHasMoreOlder(cached.has_more);
-    if (listed) options.applyMetadata(listed);
-  }
+  // The drawer row's title shows at once, a Library hit's empty thread included (review of #3163).
+  if (listed) options.applyMetadata(listed);
+  if (cached) options.setHasMoreOlder(cached.has_more);
 }
 
 /** The chat this view just made: it holds what it shows, so it opens without a read. True when it was. */
@@ -257,8 +256,9 @@ async function readOpenedChat(
   const disk = around ? null : cache();
   if (disk) void disk.then(paint);
   try {
-    const page = await openingPage(open, around);
+    const page = await unlessSentFirst(read, signal, (stop) => openingPage({ ...open, signal: stop }, around));
     if (!isCurrent()) return;
+    if (!page) return options.notePageUnmerged(chatId);
     paint(null);
     // A connected send may now be in this response. Preserve the active rows
     // and let the settled refresh match the server copies by client_message_id.

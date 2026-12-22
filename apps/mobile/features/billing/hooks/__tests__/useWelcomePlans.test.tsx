@@ -199,6 +199,30 @@ it.each([true, false])("offers nothing while a notification or file is moving th
   else expect(open).toHaveBeenCalledWith("nudge");
 });
 
+// Review of #3163: on a cold start from a push the plan, store and usage are known well after the
+// tap's 600 ms hold, and the day's offer still covered the chat the tap opened.
+it("offers nothing as the launch a notification opened becomes able to", async () => {
+  mockProfileValidated = true;
+  const open = jest.fn();
+  let actions!: ReturnType<typeof useNavigationActions>;
+  const now = jest.spyOn(Date, "now").mockReturnValue(10_000);
+  const wrapper = ({ children }: { children: React.ReactNode }) =>
+    <NavigationActionsProvider path="/">{children}</NavigationActionsProvider>;
+  try {
+    await renderHook(() => {
+      actions = useNavigationActions();
+      useWelcomePlans({ user: freeUser, busy: false, usageReady: true, outOfCredit: false, open });
+    }, { wrapper });
+    actions.external();
+    now.mockReturnValue(12_000);
+    await act(async () => { setStoreReady(true); });
+    expect(takePlansOffer).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+  } finally {
+    now.mockRestore();
+  }
+});
+
 it("offers nothing while the app is not in the foreground", async () => {
   mockStore.ready = true;
   mockProfileValidated = true;

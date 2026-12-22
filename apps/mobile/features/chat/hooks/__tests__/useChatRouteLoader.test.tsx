@@ -32,6 +32,7 @@ import { ApiRequestError } from "@/lib/api/client";
 
 
 let mockSession = 0;
+let mockFetchedAlone = false;
 let mockRevision = 0;
 let mockChatChange: ((id: string, patch: Record<string, unknown> | null) => void) | undefined;
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
@@ -60,8 +61,9 @@ jest.mock("@/lib/api", () => ({
 jest.mock("@/features/chat/model/chatListCache", () => {
   const getCachedChat = jest.fn((_id: string): unknown => undefined);
   // The header reads the list's row (useChatMetadata); the list itself never changes here.
+  // `mockFetchedAlone` leaves the row unfetched this session, though the drawer lists it.
   return {
-    getCachedChat, getFetchedChat: (id: string) => getCachedChat(id),
+    getCachedChat, getFetchedChat: (id: string) => mockFetchedAlone ? undefined : getCachedChat(id),
     getCachedChatList: () => undefined, subscribeChatList: () => () => {},
   };
 });
@@ -495,6 +497,22 @@ describe("chat history navigation races", () => {
     expect(api.listMessages).toHaveBeenCalledTimes(1);
     expect(routeState.chatLoading).toBe(false);
     expect(routeState.highlightedMessageId).toBeNull();
+  });
+
+  // Review of #3163: a Library hit on a chat this session fetched no row for opened under a blank
+  // header until its details landed, and for good when they failed.
+  it("titles a Library hit from the drawer's row at once", async () => {
+    mockFetchedAlone = true;
+    try {
+      (getCachedChat as jest.Mock).mockReturnValue(listedChat("chat-a"));
+      (api.getChat as jest.Mock).mockRejectedValue(new Error("server down"));
+      (api.listMessages as jest.Mock).mockReturnValueOnce(deferred<Page>().promise);
+      await render(<RouteProbe routeId="chat-a" highlight={uuid(60)} />);
+      await act(async () => {});
+      expect(routeState.chatTitle).toBe("chat-a");
+    } finally {
+      mockFetchedAlone = false;
+    }
   });
 
   it("clears the previous thread while a Library destination is still loading", async () => {
@@ -1037,6 +1055,23 @@ describe("opening a chat", () => {
     return view;
   }
   const settle = () => act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); });
+
+  // Review of #3163: the server answers the opening read only after the turn that went first, and
+  // the chat stayed loading (no older pages, no plans sheet) for the whole reply.
+  it("stops the opening read once a connected send goes before it", async () => {
+    jest.useFakeTimers();
+    try {
+      (getCachedChat as jest.Mock).mockReturnValue(undefined);
+      const page = deferred<Page>();
+      await sendBeforePage(page.promise, uuid(30));
+      await settle();
+      expect(routeState.chatLoading).toBe(false);
+      const [, , opened] = (api.listMessages as jest.Mock).mock.calls[0] as [string, string, { signal: AbortSignal }];
+      expect(opened.signal.aborted).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 
   it.each([uuid(30), undefined])("reconciles an early send once after streaming, client ID %s", async (clientMessageId) => {
     jest.useFakeTimers();
