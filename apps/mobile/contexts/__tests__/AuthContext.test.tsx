@@ -805,6 +805,17 @@ describe("the stored sign-in at launch", () => {
     expect(reportCorruptSessionCleared).not.toHaveBeenCalled();
   });
 
+  // Review of #3163: signing out of a launch that read no session cleared the introduction too,
+  // and the user saw it again for an account the phone never saw.
+  it("keeps the introduction when signing out of a launch that read no session", async () => {
+    (getToken as jest.Mock).mockRejectedValueOnce(new Error("User interaction is not allowed"));
+    const rendered = await mount();
+    await fireEvent.press(rendered.getByRole("button", { name: "settings.sign_out" }));
+    await act(settle);
+    expect(clearToken).toHaveBeenCalled();
+    expect(clearOnboarded).not.toHaveBeenCalled();
+  });
+
   it("can be signed out of after a network error, the way Settings signs out", async () => {
     const jwt = `e30.${btoa(JSON.stringify({ sub: userA.id })).replace(/=+$/, "")}.sig`;
     (getToken as jest.Mock).mockResolvedValue(jwt);

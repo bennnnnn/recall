@@ -2273,6 +2273,20 @@ describe("useChat while the opened chat's page is read", () => {
     }
   });
 
+  // `connect` also settles when the socket errors before opening: that send is no connected one.
+  it("holds a send on a painted chat whose socket failed to open until the page is in", async () => {
+    await render(<Probe chatId="a" />);
+    const read = beginOpenedPageRead("a");
+    read.painted();
+    let sending!: Promise<unknown>;
+    await act(async () => { sending = current.sendMessage("question"); });
+    const socket = FakeSocket.instances[FakeSocket.instances.length - 1];
+    await act(async () => { socket.onerror(); socket.onclose(); });
+    expect(streamChatMessageSse).not.toHaveBeenCalled();
+    // The page read was not overtaken: it still lands, and the send follows it.
+    await act(async () => { expect(read.release()).toBe(true); await sending; });
+  });
+
   it("paints the turn on the tap and sends it once the page is in", async () => {
     await render(<Probe chatId="a" />);
     const socket = await openSocket();

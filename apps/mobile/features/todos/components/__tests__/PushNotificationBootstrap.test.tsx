@@ -11,7 +11,8 @@ let mockToken: string | null = "token";
 let mockReady = true;
 let mockPath = "/";
 let mockConsent: string | null = "granted";
-let mockLoading = false;
+let mockValidated = true;
+let mockOffline = false;
 const mockAddNotificationResponseReceivedListener = jest
   .fn()
   .mockReturnValue({ remove: jest.fn() });
@@ -32,8 +33,13 @@ jest.mock("expo-router", () => ({
   useRootNavigationState: () => mockReady ? { key: "root" } : undefined,
 }));
 jest.mock("@/contexts/AuthContext", () => ({
-  useAuthOptional: () => ({ token: mockToken, user: mockToken ? { id: mockToken, ai_data_consent_at: mockConsent } : null, loading: mockLoading }),
+  useAuthOptional: () => ({
+    token: mockToken,
+    user: mockToken ? { id: mockToken, ai_data_consent_at: mockConsent } : null,
+    profileValidated: mockValidated,
+  }),
 }));
+jest.mock("@/contexts/NetworkContext", () => ({ useNetwork: () => ({ isOffline: mockOffline }) }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({
   configurePushNotificationHandler: jest.fn(),
   handlePushNotificationResponse: jest.fn().mockResolvedValue(undefined),
@@ -51,7 +57,8 @@ describe("PushNotificationBootstrap", () => {
     mockPath = "/";
     mockConsent = "granted";
     mockToken = "token";
-    mockLoading = false;
+    mockValidated = true;
+    mockOffline = false;
     mockAddNotificationResponseReceivedListener.mockClear();
     mockAddNotificationReceivedListener.mockClear();
     jest.mocked(handlePushNotificationResponse).mockClear();
@@ -100,14 +107,23 @@ describe("PushNotificationBootstrap", () => {
     expect(handlePushNotificationResponse).toHaveBeenCalledTimes(1);
   });
 
-  // Review of #3163: a launch still restoring its session holds the tap, even with a cached user.
-  it("holds a tap while the session is still restoring", async () => {
-    mockLoading = true;
+  // Review of #3163: a cached account shows before /auth/me answers; the tap waits for that
+  // answer (the session may be rejected, or consent missing), or acts at once offline.
+  it("holds a tap on a cached account until the server confirms it", async () => {
+    mockValidated = false;
     mockLast.mockReturnValue(tap("a"));
     const screen = await render(<PushNotificationBootstrap />);
     expect(handlePushNotificationResponse).not.toHaveBeenCalled();
-    mockLoading = false;
+    mockValidated = true;
     await screen.rerender(<PushNotificationBootstrap />);
+    expect(handlePushNotificationResponse).toHaveBeenCalledTimes(1);
+  });
+
+  it("acts on a tap with the cached account when offline", async () => {
+    mockValidated = false;
+    mockOffline = true;
+    mockLast.mockReturnValue(tap("a"));
+    await render(<PushNotificationBootstrap />);
     expect(handlePushNotificationResponse).toHaveBeenCalledTimes(1);
   });
 

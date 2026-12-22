@@ -185,10 +185,10 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     [endSession],
   );
 
-  /** A launch that could not finish: sign out of the session it read, as Settings would. */
+  /** A launch that could not finish: sign out of what it read; none read keeps the introduction. */
   const signOutFromLaunch = useCallback(() => {
     const { userId, accessToken } = launchSessionRef.current;
-    return endSession(userId, accessToken);
+    return endSession(userId, accessToken, accessToken === null);
   }, [endSession]);
 
   const { hydrationAttempt, retryStartup, sessionRead } = useAuthRestore({

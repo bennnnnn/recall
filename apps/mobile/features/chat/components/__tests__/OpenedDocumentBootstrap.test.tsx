@@ -15,6 +15,7 @@ import {
   takeQueuedComposerAttachment,
 } from "@/features/attachments/model/pendingComposerAttachment";
 import { OpenedDocumentBootstrap } from "@/features/chat/components/OpenedDocumentBootstrap";
+import { NavigationActionsProvider, useNavigationActions } from "@/contexts/NavigationActions";
 import { closeDrawer, startNewChatGlobal } from "@/features/chat/drawer/drawer";
 
 /** iOS's Inbox copy of a PDF opened in Recall from Files. */
@@ -133,6 +134,25 @@ it("on another chat, starts New chat with the file in its composer", async () =>
   expect(takeQueuedComposerAttachment("new")).toBe(PDF);
   expect(closeDrawer).toHaveBeenCalled();
   expect(startNewChatGlobal).toHaveBeenCalledTimes(1);
+});
+
+// Review of #3163: a claimed file moves the app, so the automatic plans sheet stays off its screen.
+it("tells the app a file is moving it", async () => {
+  let actions!: ReturnType<typeof useNavigationActions>;
+  function Probe() {
+    actions = useNavigationActions();
+    return null;
+  }
+  await render(
+    <NavigationActionsProvider path="/">
+      <Probe />
+      <OpenedDocumentBootstrap />
+    </NavigationActionsProvider>,
+  );
+  expect(actions.pending()).toBe(false);
+  await open();
+  expect(takeQueuedComposerAttachment("new")).toBe(PDF);
+  expect(actions.pending()).toBe(true);
 });
 
 it("on New chat, only fills the composer", async () => {

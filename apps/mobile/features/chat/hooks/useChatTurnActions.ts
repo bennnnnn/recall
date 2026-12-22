@@ -28,9 +28,9 @@ type Options = {
  */
 export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, messagesRef, transport, onUnreachable }: Options) {
   const remember = useComposerDraftApiOptional()?.remember;
-  const { connect, sendViaSse, regenerateViaSse, currentSocket } = transport;
+  const { sendViaSse, regenerateViaSse, currentSocket } = transport;
 
-  const ensureConnected = useTurnConnection(chatId, connect, onUnreachable);
+  const ensureConnected = useTurnConnection(chatId, transport, onUnreachable);
 
   /**
    * False when refused before anything showed, or stopped before it went out: the caller
@@ -157,7 +157,11 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
   };
 }
 
-function useTurnConnection(chatId: string | null, connect: Options["transport"]["connect"], onUnreachable: () => void) {
+function useTurnConnection(
+  chatId: string | null,
+  { connect, currentSocket }: Pick<Options["transport"], "connect" | "currentSocket">,
+  onUnreachable: () => void,
+) {
   /**
    * Connect while the page loads. A new, identified send can pass the refresh
    * (`openedPage.ts`; `turn` is the send, null for a regeneration): false when it must
@@ -167,11 +171,13 @@ function useTurnConnection(chatId: string | null, connect: Options["transport"][
     const opened = whenOpenedPageSettled(chatId, pending);
     try {
       await connect();
-      // Only a connected send passes the page read; one that could not connect waits as before.
-      releaseConnectedSend(chatId, pending);
+      // Only a send on an open socket passes the page read. `connect` also settles when the
+      // socket errored, closed before opening or timed out, and in the SSE cool-down: such a
+      // send waits for the page as before (review of #3163).
+      if (currentSocket()?.isOpen()) releaseConnectedSend(chatId, pending);
     } catch {
       onUnreachable();
     }
     return opened;
-  }, [chatId, connect, onUnreachable]);
+  }, [chatId, connect, currentSocket, onUnreachable]);
 }

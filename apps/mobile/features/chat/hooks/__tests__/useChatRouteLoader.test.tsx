@@ -7,6 +7,7 @@ import { act, render, waitFor } from "@testing-library/react-native";
 import { useChatMetadata, type ChatMetadata } from "@/features/chat/hooks/useChatMetadata";
 import { useChatRouteLoader } from "@/features/chat/hooks/useChatRouteLoader";
 import { api, type Message } from "@/lib/api";
+import * as sentry from "@/lib/sentry";
 import * as foregroundRefresh from "@/lib/foregroundRefresh";
 import { getCachedChat } from "@/features/chat/model/chatListCache";
 import { onAppEvent } from "@/lib/appEvents";
@@ -699,6 +700,18 @@ describe("chat history navigation races", () => {
     });
   });
 
+  // Review of #3163: the details and the page are read apart; one open the API refused sent
+  // two chat_load reports where the old joined read sent one.
+  it("reports a failed open once", async () => {
+    const reported = jest.spyOn(sentry, "reportFailure").mockImplementation(() => {});
+    (api.getChat as jest.Mock).mockRejectedValue(new ApiRequestError(503, "Unavailable"));
+    (api.listMessages as jest.Mock).mockRejectedValue(new ApiRequestError(503, "Unavailable"));
+    await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    await act(async () => {});
+    expect(reported.mock.calls.filter(([kind]) => kind === "chat_load")).toHaveLength(1);
+  });
+
   it("keeps cached history during a temporary service failure", async () => {
     (readCachedChatMessages as jest.Mock).mockResolvedValue({ messages: [current], has_more: true });
     (api.listMessages as jest.Mock).mockRejectedValue(new ApiRequestError(503, "Unavailable"));
@@ -771,6 +784,38 @@ describe("opening a chat", () => {
       expect((api.listMessages as jest.Mock).mock.calls.slice(1).map((call) => call[2].before)).toEqual([uuid(161), uuid(121)]);
     } finally {
       jest.useRealTimers();
+      await view.unmount();
+    }
+  });
+
+  // Review of #3163: the refresh reads the details and the page apart; one refresh the API
+  // refused sent two chat_refresh reports.
+  it("reports a failed refresh once", async () => {
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    const reported = jest.spyOn(sentry, "reportFailure").mockImplementation(() => {});
+    // No list row: the refresh reads the chat's details too.
+    (getCachedChat as jest.Mock).mockReturnValue(undefined);
+    (api.getChat as jest.Mock).mockRejectedValue(new ApiRequestError(503, "Unavailable"));
+    (api.listMessages as jest.Mock).mockClear().mockRejectedValue(new ApiRequestError(503, "Unavailable"));
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        for (const listener of appStateHandlers) listener("background");
+        await jest.advanceTimersByTimeAsync(60_000);
+        reportDisconnected();
+        for (const listener of appStateHandlers) listener("active");
+        reportReconnected();
+        await jest.advanceTimersByTimeAsync(11_000);
+      });
+      // One report a refresh: the details read and the page read of each fail together.
+      const refreshes = (api.listMessages as jest.Mock).mock.calls.length;
+      expect(refreshes).toBeGreaterThan(0);
+      expect((api.getChat as jest.Mock).mock.calls.length).toBeGreaterThan(0);
+      expect(reported.mock.calls.filter(([kind]) => kind === "chat_refresh")).toHaveLength(refreshes);
+    } finally {
+      jest.useRealTimers();
+      reported.mockRestore();
       await view.unmount();
     }
   });

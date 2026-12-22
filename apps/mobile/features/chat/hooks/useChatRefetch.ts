@@ -89,6 +89,13 @@ export function useSilentRefetchChat({
       if (running?.id === openChatId && running.version === version && running.rows === previousMessages && !running.stale()) return;
       const read = { id: openChatId, version, rows: previousMessages, stale };
       inFlight.current = read;
+      // The details and the page are read apart: one refresh is still one report.
+      let reported = false;
+      const report = (error: unknown) => {
+        if (reported) return;
+        reported = true;
+        reportFailure("chat_refresh", error);
+      };
       try {
         const revision = getChatMutationRevision(openChatId);
         const latestMetadata = beginMetadataRead();
@@ -102,7 +109,7 @@ export function useSilentRefetchChat({
             applyMetadata(revision === getChatMutationRevision(openChatId) ? chat : getCachedChat(openChatId));
           }
         }).catch((error) => {
-          if (currentRow() && !forgetChatIfGone(openChatId, error)) reportFailure("chat_refresh", error);
+          if (currentRow() && !forgetChatIfGone(openChatId, error)) report(error);
         });
         const newest = await api.listMessages(token, openChatId, { limit: MESSAGE_PAGE_SIZE, signal: opts?.signal });
         if (stale()) return;
@@ -116,7 +123,7 @@ export function useSilentRefetchChat({
       } catch (error) {
         // Deleted on another device: it goes, and the screen gives way to New chat.
         if (cancelled() || ownerSession !== getSessionGeneration()) return;
-        if (!forgetChatIfGone(openChatId, error)) reportFailure("chat_refresh", error); // The messages on screen stay.
+        if (!forgetChatIfGone(openChatId, error)) report(error); // The messages on screen stay.
       } finally {
         if (inFlight.current === read) inFlight.current = null;
       }

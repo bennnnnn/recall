@@ -234,6 +234,13 @@ async function readOpenedChat(
     forgetGoneChat(chatId);
     options.startNewChat({ force: true });
   };
+  // The details and the page are read apart: one open whose API is down is still one report.
+  let loadReported = false;
+  const reportLoad = (error: unknown) => {
+    if (loadReported) return;
+    loadReported = true;
+    reportFailure("chat_load", error);
+  };
   if (!chat) {
     void api.getChat(token, chatId, { signal }).then((row) => {
       chat = row;
@@ -241,7 +248,7 @@ async function readOpenedChat(
     }).catch((error) => {
       if (!isCurrent() || !latestMetadata()) return;
       if (isGone(error)) gone();
-      else reportFailure("chat_load", error);
+      else reportLoad(error);
     });
   }
   // Do not briefly show the tail, or enable Send on it, on the way to an older window.
@@ -266,7 +273,7 @@ async function readOpenedChat(
   } catch (error) {
     if (!isCurrent()) return;
     if (isGone(error)) return gone();
-    reportFailure("chat_load", error);
+    reportLoad(error);
     if (around) {
       const fallback = await cache();
       if (isCurrent() && fallback) showCachedPage(open, fallback, chat ?? getCachedChat(chatId));

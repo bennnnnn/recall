@@ -5,6 +5,7 @@ import { usePathname, useRootNavigationState, useRouter } from "expo-router";
 import { useNavigationActions } from "@/contexts/NavigationActions";
 import { needsAiDataConsent, SIGN_IN_ROUTES } from "@/features/auth/model/aiConsent";
 import { useAuthOptional } from "@/contexts/AuthContext";
+import { useNetwork } from "@/contexts/NetworkContext";
 import {
   configurePushNotificationHandler,
   handlePushNotificationResponse,
@@ -91,6 +92,10 @@ export function PushNotificationBootstrap() {
   const navigation = useNavigationActions();
   const account = auth?.user?.id;
   const { tap, setTap } = useNotificationTap(account);
+  // A cached account shows before /auth/me confirms it: a tap waits for that answer, or acts on
+  // the cached session when offline, as an opened file does (review of #3163).
+  const { isOffline } = useNetwork();
+  const signInConfirmed = Boolean(auth?.profileValidated) || isOffline;
 
   useEffect(() => {
     if (!tap) return;
@@ -99,7 +104,7 @@ export function PushNotificationBootstrap() {
       setTap((pending) => pending === tap ? null : pending);
       return;
     }
-    if (!ready || auth?.loading || !auth?.token || !account || needsAiDataConsent(auth.user) ||
+    if (!ready || !signInConfirmed || !auth?.token || !account || needsAiDataConsent(auth.user) ||
       SIGN_IN_ROUTES.has(pathname)) {
       // Bind a signed-out tap to the first account, even while waiting for consent.
       if (account && !tap.account) setTap((pending) => pending === tap ? { ...tap, account } : pending);
@@ -112,7 +117,7 @@ export function PushNotificationBootstrap() {
       () => consume(tap.response),
       () => console.warn("[notifications] Could not open notification"),
     );
-  }, [account, auth, navigation, pathname, ready, router, setTap, tap]);
+  }, [account, auth, navigation, pathname, ready, router, setTap, signInConfirmed, tap]);
 
   return null;
 }
