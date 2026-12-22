@@ -150,6 +150,37 @@ describe("signInRefusalKey", () => {
 describe("sign-in deadline (NET-17)", () => {
   afterEach(() => jest.useRealTimers());
 
+  it.each(["late", "headers", "body"])("bounds email start at 25 seconds through the real fetch helper (%s)", async (stage) => {
+    jest.useFakeTimers();
+    const client = jest.requireActual<typeof import("@/lib/api/client")>("@/lib/api/client");
+    jest.mocked(fetchWithTimeout).mockImplementationOnce(client.fetchWithTimeout);
+    const send = jest.spyOn(globalThis, "fetch").mockImplementationOnce((_url, init) =>
+      new Promise<Response>((resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new Error("cancelled")));
+        if (stage === "late") setTimeout(() => resolve(reply(200, '{"next":"code","sent":true}')), 16_000);
+        if (stage === "body") resolve({ ok: true, json: () => new Promise(() => {}) } as unknown as Response);
+      }));
+    try {
+      const settled = jest.fn();
+      const result = startEmailSignIn("maya@example.com").catch((error: unknown) => error);
+      void result.then(settled);
+      await jest.advanceTimersByTimeAsync(15_001);
+      expect(settled).not.toHaveBeenCalled();
+      expect(send.mock.calls.at(-1)?.[1]?.signal?.aborted).toBe(false);
+      await jest.advanceTimersByTimeAsync(9998);
+      if (stage === "late") {
+        await expect(result).resolves.toEqual({ next: "code", sent: true });
+      } else {
+        expect(settled).not.toHaveBeenCalled();
+        await jest.advanceTimersByTimeAsync(1);
+        await expect(result).resolves.toEqual(new SignInRefusedError("common.unreachable"));
+        if (stage === "headers") expect(send.mock.calls.at(-1)?.[1]?.signal?.aborted).toBe(true);
+      }
+    } finally {
+      send.mockRestore();
+    }
+  });
+
   it("gives up when the reply's body never finishes", async () => {
     jest.useFakeTimers();
     jest.mocked(fetchWithTimeout).mockResolvedValueOnce(

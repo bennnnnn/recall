@@ -913,3 +913,14 @@ async def test_three_case_variants_prioritize_exact_address_before_the_limit():
 
         session.execute.side_effect = execute
         assert await users_repo.get_by_address(session, _ADDRESS) is rows[-1]
+
+
+def test_a_failed_resend_preserves_a_possibly_delivered_first_code(signin):
+    client = signin.client()
+    signin.mail.outcome, signin.mail.answer_lost = EmailOutcome.RETRY, True
+    assert _start(client).status_code == 503
+    first = signin.mail.code()
+    signin.mail.answer_lost = False
+    assert _start(client).status_code == 503
+    assert _redeem(client, first).status_code == 200
+    assert _redeem(client, first).json()["detail"]["code"] == "email_code_expired"

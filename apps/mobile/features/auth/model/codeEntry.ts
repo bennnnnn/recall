@@ -16,15 +16,18 @@ export function enteredCode(before: string, typed: string, selection: CodeSelect
   const text = asciiDigits(typed);
   const digits = text.replace(/\D/g, "");
   if (digits.length <= CODE_LENGTH) return digits;
-  const pasted = [pastedAt(before, text, selection), pastedBefore(before, text, selection)]
+  // The old selection indexes the ASCII field. The new cursor indexes native UTF-16
+  // text, where supplementary digits each occupy two code units before normalization.
+  const cursor = asciiDigits(typed.slice(0, selection.end)).length;
+  const pasted = [pastedAt(before, text, selection), pastedBefore(before, text, cursor)]
     .map((run) => run?.replace(/\D/g, "") ?? "")
     .find((run) => run.length >= CODE_LENGTH);
   if (pasted) return pasted.slice(0, CODE_LENGTH);
   // Some keyboards report the new cursor after replacing a selection.
-  if (selection.start === selection.end && selection.end > before.length && selection.end <= text.length) {
-    const left = text.slice(0, selection.end).replace(/\D/g, "");
+  if (selection.start === selection.end && cursor > before.length && selection.end <= typed.length) {
+    const left = text.slice(0, cursor).replace(/\D/g, "");
     const prefix = left.slice(0, -CODE_LENGTH);
-    const suffix = text.slice(selection.end);
+    const suffix = text.slice(cursor);
     if (left.length >= CODE_LENGTH && before.startsWith(prefix) && before.endsWith(suffix) &&
       prefix.length + suffix.length <= before.length) return left.slice(-CODE_LENGTH);
   }
@@ -60,9 +63,8 @@ function pastedAt(before: string, text: string, selection: CodeSelection): strin
 }
 
 /** The run that ends at the cursor after the change (nothing was selected). */
-function pastedBefore(before: string, text: string, selection: CodeSelection): string | null {
+function pastedBefore(before: string, text: string, end: number): string | null {
   const length = text.length - before.length;
-  const end = selection.end;
   if (length <= 0 || end - length < 0 || end > text.length) return null;
   return text.slice(end - length, end);
 }

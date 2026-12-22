@@ -5,6 +5,10 @@ describe("enteredCode", () => {
     expect(enteredCode("123", "1042817", { start: 7, end: 7 })).toBe("042817");
   });
 
+  it("uses the native post-paste cursor for supplementary digits", () => {
+    expect(enteredCode("0", "0𝟘𝟜𝟚𝟠𝟙𝟟", { start: 13, end: 13 })).toBe("042817");
+  });
+
   it("keeps the digits typed, at most six", () => {
     expect(enteredCode("04281", "042817", { start: 5, end: 5 })).toBe("042817");
     expect(enteredCode("042817", "0428179", { start: 6, end: 6 })).toBe("042817");

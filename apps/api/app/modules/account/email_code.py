@@ -14,7 +14,7 @@ account's Google or Apple sign-in (an Apple account on Android, a lost phone; ow
   the address, for ``email_code_store.CODE_TTL_SECONDS``. A new code replaces the last once
   its email is sent (a resend that fails leaves the code already sent working; one whose
   answer was lost leaves both; ``email_code_store.py``). ``MAX_TRIES`` wrong
-  tries end it, and a right one is used once. Each try is one WATCH transaction on both hashes:
+  tries end it, and a right one is used once. Each try is one WATCH transaction on all live hashes:
   tries sent at once are each counted before any is compared, and a try that overlapped a
   new code is read again against it, so a right old code never spends the new one.
 * **Sending** is limited per IP and per address before anything is read
@@ -131,8 +131,8 @@ async def start(
     try:
         _require_sent(sent)
     except CodeMaybeSentError:
-        # Both codes stand: the one already sent stays, and the staged one, which may be in the
-        # inbox too, signs in beside it (review of #3199).
+        # Keep the possibly delivered code out of the next send's staging slot.
+        await email_code_store.finish(redis, settings, address, code, user_id, sent=None)
         raise
     except DomainError:
         await email_code_store.finish(redis, settings, address, code, user_id, sent=False)
@@ -202,10 +202,10 @@ async def _try_code(pipe: Pipeline, key: str, digest: str) -> str:
     """One try at the code in ``key``, as one transaction: the account id ("" for an address
     with none) for a right code, which it uses up. Raises ``WatchError`` when the hash
     changed under it (another try, a new code), for the caller to read it again."""
-    staged = email_code_store.staged_key(key)
-    await pipe.watch(key, staged)
+    keys = (key, email_code_store.uncertain_key(key), email_code_store.staged_key(key))
+    await pipe.watch(*keys)
     records = []
-    for candidate in (key, staged):
+    for candidate in keys:
         fields = {
             email_code_store.as_text(k): email_code_store.as_text(v)
             for k, v in (await pipe.hgetall(candidate)).items()
@@ -218,7 +218,7 @@ async def _try_code(pipe: Pipeline, key: str, digest: str) -> str:
     ended = any(int(row["tries"]) + 1 >= MAX_TRIES for _, row in records)
     pipe.multi()
     if match is not None or ended:
-        pipe.delete(key, staged)
+        pipe.delete(*keys)
     else:
         for candidate, _ in records:
             pipe.hincrby(candidate, "tries", 1)

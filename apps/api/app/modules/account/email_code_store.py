@@ -47,6 +47,11 @@ def staged_key(key: str) -> str:
     return key + ":next"
 
 
+def uncertain_key(key: str) -> str:
+    """The last unconfirmed delivery, independent of a subsequent in-flight send."""
+    return key + ":uncertain"
+
+
 async def stage(
     redis: Redis, settings: Settings, address: str, code: str, user_id: UUID | None
 ) -> None:
@@ -67,10 +72,16 @@ async def stage(
 
 
 async def finish(
-    redis: Redis, settings: Settings, address: str, code: str, user_id: UUID | None, *, sent: bool
+    redis: Redis,
+    settings: Settings,
+    address: str,
+    code: str,
+    user_id: UUID | None,
+    *,
+    sent: bool | None,
 ) -> None:
     """Promote or discard only this send. Never recreate a consumed code or reset tries.
-    A lost provider response leaves both records in place until their own deadlines."""
+    None keeps a possibly delivered code beside the last confirmed one, with its own expiry."""
     key = code_key(settings, address)
     staged = staged_key(key)
     digest = code_digest(settings, address, code)
@@ -86,9 +97,12 @@ async def finish(
                     if stored.get("digest") != digest or stored.get("user") != owner:
                         return
                     pipe.multi()
-                    if sent:
+                    if sent is None:
+                        pipe.rename(staged, uncertain_key(key))
+                    elif sent:
                         pipe.rename(staged, key)
                         pipe.expire(key, CODE_TTL_SECONDS)
+                        pipe.delete(uncertain_key(key))
                     else:
                         pipe.delete(staged)
                     await pipe.execute()
