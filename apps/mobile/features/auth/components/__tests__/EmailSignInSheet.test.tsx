@@ -115,10 +115,19 @@ it("keeps the code typed when the sign-in failed for another reason", async () =
 });
 
 it("sends a new code on asking, and says so", async () => {
+  jest.useFakeTimers();
   const view = await sent();
+  // The server sends one code a minute: the button waits it out (review of #3199).
+  expect(view.getByLabelText("login.code_resend")).toBeDisabled();
+  await act(async () => {
+    jest.advanceTimersByTime(60_000);
+  });
+  expect(view.getByLabelText("login.code_resend")).toBeEnabled();
   await act(async () => {
     fireEvent.press(view.getByText("login.code_resend"));
   });
+  expect(view.getByLabelText("login.code_resend")).toBeDisabled();
+  jest.useRealTimers();
   expect(mockStart).toHaveBeenCalledTimes(2);
   expect(view.getByText("login.code_resent")).toBeOnTheScreen();
 });

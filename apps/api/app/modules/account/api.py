@@ -163,12 +163,20 @@ async def email_code_start(
         return EmailCodeStartOut(next="password")
     address = email_code.normal_address(body.email)
     with signin_refusals.refusals():
-        if not await signin_limit.code_send_allowed(redis, request, settings, address):
+        allowed = await signin_limit.code_send_allowed(redis, request, settings, address)
+        if allowed == "refused":
             raise signin_limit.SignInLimitedError()
+        if allowed == "recent":
+            # A second start within the minute (Continue again after closing the sheet): the
+            # code sent then stands, and the phone asks for it.
+            return EmailCodeStartOut(next="code")
         try:
             following = await email_code.start(session, redis, settings, body.email, body.locale)
-        except email_code.CodeNotSentError:
-            # Nothing was sent: the next start may send at once.
+        except email_code.AddressRefusedError:
+            raise
+        except Exception:
+            # Nothing reached the inbox (the provider failed, or the store or database before
+            # it): the next start may send at once.
             await signin_limit.code_send_refund(redis, settings, address)
             raise
     return EmailCodeStartOut(next=following)

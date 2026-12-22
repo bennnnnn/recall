@@ -11,7 +11,8 @@ account's Google or Apple sign-in (an Apple account on Android, a lost phone; ow
   account's do.
 * **The code.** Six digits from ``secrets``, kept only as an HMAC (the JWT secret) of the
   address and the code, in one hash with the account's id and the tries, under an HMAC of
-  the address, for ``CODE_TTL_SECONDS``. A new code replaces the last. ``MAX_TRIES`` wrong
+  the address, for ``CODE_TTL_SECONDS``. A new code replaces the last once its email is sent
+  (a resend that fails leaves the code already sent working). ``MAX_TRIES`` wrong
   tries end it, and a right one is used once. Each try is one WATCH transaction on the hash:
   tries sent at once are each counted before any is compared, and a try that overlapped a
   new code is read again against it, so a right old code never spends the new one.
@@ -43,7 +44,7 @@ from app.core.config import Settings
 from app.exceptions import AuthenticationError, DomainError, RedisUnavailableError
 from app.gateways import email_gateway
 from app.models.orm import User
-from app.modules.account import review_login
+from app.modules.account import review_login, signin_limit
 from app.modules.account.email_code_copy import code_email, no_account_email
 from app.repositories import users as users_repo
 
@@ -61,7 +62,8 @@ StartNext = Literal["code", "password"]
 
 class CodeNotSentError(DomainError):
     """The email could not be sent: 503 ``email_code_unsent`` (the provider down, or this
-    server has no way to send email). Nothing was kept, so the next start sends a new code."""
+    server has no way to send email). Nothing was kept: a code sent before still works, and
+    the next start sends a new one."""
 
     status_code = 503
     default_code = "email_code_unsent"
@@ -127,21 +129,25 @@ async def start(
     # What the email needs, read before the read ends: no connection waits on the provider.
     account = None if user is None else (user.id, user.email, user.locale or locale)
     await session.rollback()
-    code = await _keep_code(redis, settings, address, None if account is None else account[0])
+    code = _new_code()
     if account is None:
-        subject, html, text = no_account_email(locale)
-        to = address
-    else:
-        _, to, language = account
-        subject, html, text = code_email(code, language)
-    result = await email_gateway.deliver_email(
-        settings, to=to, subject=subject, html=html, text=text
-    )
-    if not result.sent:
-        # A code no one received is no code: the next start makes a new one.
-        await _forget_code(redis, settings, address)
-    _require_sent(result)
+        if await signin_limit.no_account_email_allowed(redis):
+            _require_sent(await _send(settings, address, *no_account_email(locale)))
+        else:
+            logger.warning("No-account sign-in emails past their hourly cap; none sent")
+        await _keep_code(redis, settings, address, code, None)
+        return "code"
+    user_id, to, language = account
+    # Kept once sent: a failed resend leaves the code already in the inbox working.
+    _require_sent(await _send(settings, to, *code_email(code, language)))
+    await _keep_code(redis, settings, address, code, user_id)
     return "code"
+
+
+async def _send(
+    settings: Settings, to: str, subject: str, html: str, text: str
+) -> email_gateway.EmailResult:
+    return await email_gateway.deliver_email(settings, to=to, subject=subject, html=html, text=text)
 
 
 async def redeem(
@@ -164,6 +170,10 @@ async def redeem(
                 raise wrong_code()
     except redis_exc.RedisError as exc:
         raise RedisUnavailableError("email code store unavailable") from exc
+    except _WrongCode as wrong:
+        # Counted toward the address's wrong codes a day (``signin_limit``).
+        await signin_limit.note_wrong_code(redis, settings, address)
+        raise expired_code() if wrong.ended else wrong_code() from None
     if not user_id:
         # The code kept for an address with no account: nothing to sign in to.
         raise expired_code()
@@ -192,11 +202,20 @@ async def _try_code(pipe: Pipeline, key: str, digest: str) -> str:
     await pipe.execute()
     if right:
         return stored.get("user", "")
-    raise expired_code() if tries >= MAX_TRIES else wrong_code()
+    raise _WrongCode(ended=tries >= MAX_TRIES)
 
 
-async def _keep_code(redis: Redis, settings: Settings, address: str, user_id: UUID | None) -> str:
-    code = _new_code()
+class _WrongCode(Exception):
+    """A wrong code, counted; ``ended``: it was the last try the code had."""
+
+    def __init__(self, *, ended: bool) -> None:
+        super().__init__("wrong code")
+        self.ended = ended
+
+
+async def _keep_code(
+    redis: Redis, settings: Settings, address: str, code: str, user_id: UUID | None
+) -> None:
     key = _key(settings, address)
     fields: dict[FieldT, EncodableT] = {
         "digest": _code_digest(settings, address, code),
@@ -212,15 +231,6 @@ async def _keep_code(redis: Redis, settings: Settings, address: str, user_id: UU
             await pipe.execute()
     except redis_exc.RedisError as exc:
         raise RedisUnavailableError("email code store unavailable") from exc
-    return code
-
-
-async def _forget_code(redis: Redis, settings: Settings, address: str) -> None:
-    try:
-        await redis.delete(_key(settings, address))
-    except redis_exc.RedisError:
-        # It expires by itself; the sign-in already answers that the email failed.
-        logger.warning("Unsent email code not cleared; it expires in %ss", CODE_TTL_SECONDS)
 
 
 def _require_sent(result: email_gateway.EmailResult) -> None:

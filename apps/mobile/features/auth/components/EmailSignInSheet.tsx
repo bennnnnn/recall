@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -49,6 +49,25 @@ export function EmailSignInLink({ disabled }: { disabled: boolean }) {
   );
 }
 
+/** The server sends an address one code a minute: "Send a new code" waits out the minute after a
+ * code was sent, where a press would only be told to wait (review of #3199). */
+const RESEND_WAIT_MS = 60_000;
+
+/** Whether a new code may be asked for, and `sent()` to note a code just sent. */
+function useResendWait(): [boolean, () => void] {
+  const [ready, setReady] = useState(true);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+  const sent = () => {
+    if (timer.current) clearTimeout(timer.current);
+    setReady(false);
+    timer.current = setTimeout(() => setReady(true), RESEND_WAIT_MS);
+  };
+  return [ready, sent];
+}
+
 /** Email sign-in's steps: the email, then the code the server emailed or the review password. */
 function useEmailSignIn(onClose: () => void) {
   const { t } = useTranslation();
@@ -59,6 +78,7 @@ function useEmailSignIn(onClose: () => void) {
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [resendReady, codeSent] = useResendWait();
 
   const close = () => {
     if (busy) return;
@@ -86,6 +106,7 @@ function useEmailSignIn(onClose: () => void) {
       setStep(next);
       setSecret("");
       setNote(next === "password" ? null : t(again ? "login.code_resent" : "login.code_sent", { email: address }));
+      if (next === "code") codeSent();
     } catch (refusal) {
       refused(refusal);
     } finally {
@@ -111,7 +132,9 @@ function useEmailSignIn(onClose: () => void) {
 
   const submit = () => void (step === "email" ? sendCode(false) : signIn(secret));
 
-  return { step, email, setEmail, secret, setSecret, note, error, setError, busy, close, sendCode, signIn, submit };
+  return {
+    step, email, setEmail, secret, setSecret, note, error, setError, busy, resendReady, close, sendCode, signIn, submit,
+  };
 }
 
 /**
@@ -155,7 +178,7 @@ export function EmailSignInSheet({ visible, onClose }: Props) {
             variant="ghost"
             size="sm"
             onPress={() => void flow.sendCode(true)}
-            disabled={busy}
+            disabled={busy || !flow.resendReady}
             style={s.link}
           />
         ) : null}

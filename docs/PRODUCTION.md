@@ -1166,15 +1166,16 @@ host needs (`/s/*`, `/s/assets/*`, `/.well-known/apple-app-site-association`,
       `EMAIL_FROM` (an address on a domain verified in Resend) for the welcome and
       receipt emails and the sign-in codes (reminders are push only). Sign-in by code
       (`modules/account/email_code.py`) is how an account gets back in without its
-      Google or Apple sign-in, so launch with email on.
+      Google or Apple sign-in, so launch with email on. Without a key outside development
+      and test nothing is sent: each send reports "not sent" and both processes log
+      `EMAIL_ENABLED=true but RESEND_API_KEY is not set` at boot. `EMAIL_ENABLED=false`
+      turns every email off, "Continue with email" included: its starts answer 503
+      `email_code_unsent`, and only the store-review address still signs in there.
 - [ ] Apple's Private Email Relay: in Apple Developer → Certificates, Identifiers &
       Profiles → Services → Sign in with Apple for Email Communication, register the
       sending domain (and `EMAIL_FROM`) and pass its SPF check. Without it Apple drops
       every email to a Hide My Email address: those accounts get no welcome and no
-      sign-in code. Without a key outside development
-      and test nothing is sent: each send reports "not sent" and both processes log
-      `EMAIL_ENABLED=true but RESEND_API_KEY is not set` at boot. To launch without
-      email, set `EMAIL_ENABLED=false`.
+      sign-in code.
 - [ ] Engagement pushes. `ENGAGEMENT_PUSH_ENABLED` defaults to on (it needs
       `PUSH_ENABLED`): the worker sends answer-ready pushes every minute and nudges
       every half hour. Set it to `false` to stop both at once.

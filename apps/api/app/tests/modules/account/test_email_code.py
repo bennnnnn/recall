@@ -113,6 +113,16 @@ def signin(fake_redis) -> Iterator[EmailSignIn]:
         yield EmailSignIn(_app(_SETTINGS, fake_redis), mail, accounts, created)
 
 
+def _names_apple_account_page(text: str) -> bool:
+    """The email names Apple's account page, as a whole name (no longer host around it)."""
+    # A host goes on only in Latin letters, digits, dots and hyphens; a language may join its
+    # own word to the name ("በaccount.apple.com").
+    return (
+        re.search(r"(?<![A-Za-z0-9.-])account\.apple\.com(?![A-Za-z0-9-]|\.[A-Za-z0-9])", text)
+        is not None
+    )
+
+
 def _start(client: TestClient, email: str = _ADDRESS, **extra: Any) -> Any:
     return client.post("/auth/email/start", json={"email": email, **extra})
 
@@ -300,7 +310,7 @@ def test_an_address_with_no_account_is_told_so_and_the_form_answers_the_same(sig
     message = signin.mail.sent[-1]
     assert message["to"] == "nobody@example.com"
     assert message["subject"] == "Iniciar sesión en Raylem"
-    assert "account.apple.com" in message["text"]
+    assert _names_apple_account_page(message["text"])
     assert not re.search(r"\b\d{6}\b", message["text"])
     signin.created.assert_not_awaited()
 
@@ -387,13 +397,44 @@ def test_a_refused_address_answers_422(signin):
     assert response.json()["detail"]["code"] == "email_code_undeliverable"
 
 
-def test_an_address_gets_one_code_a_minute(signin):
+# Continue again within the minute (the sheet closed to open the mail app) answered 429 "too
+# many tries" and left the code in the inbox unasked for (review of #3199): it sends nothing,
+# and asks for the code sent then.
+def test_a_second_start_within_the_minute_sends_nothing_and_asks_for_the_code(signin):
     client = signin.client()
     assert _start(client).status_code == 200
-    again = _start(client)
-    assert again.status_code == 429
-    assert again.json()["detail"]["code"] == "sign_in_rate_limited"
+    code = signin.mail.code()
+    assert _start(client).json() == {"next": "code"}
     assert len(signin.mail.sent) == 1
+    assert _redeem(client, code).status_code == 200
+
+
+async def _next_hour(fake_redis: Any) -> None:
+    """The address's minute and hour start again."""
+    for window in ("minute", "hour"):
+        async for key in fake_redis.scan_iter(f"rate:auth:signin:email:*:send:{window}"):
+            await fake_redis.delete(key)
+
+
+# A resend the provider failed deleted the code already in the inbox (review of #3199).
+async def test_a_failed_resend_leaves_the_code_already_sent_working(signin, fake_redis):
+    client = signin.client()
+    _start(client)
+    code = signin.mail.code()
+    await _next_hour(fake_redis)
+    signin.mail.outcome = EmailOutcome.RETRY
+    assert _start(client).status_code == 503
+    assert _redeem(client, code).status_code == 200
+
+
+# A start that failed before any email (the code store down) kept its send counted: a retry
+# within the minute answered 429 (review of #3199).
+def test_a_start_that_failed_before_the_email_spends_no_send(signin, fake_redis):
+    client = signin.client()
+    with _failing(fake_redis, command="HSET"):
+        assert _start(client).status_code == 503
+    assert _start(client).status_code == 200
+    assert len(signin.mail.sent) == 2
 
 
 def test_one_ip_sends_at_most_its_hour(signin, fake_redis):
@@ -412,24 +453,67 @@ def test_an_ip_past_its_budget_spends_no_addresss_sends(signin):
     assert _start(signin.client("198.51.100.9")).status_code == 200
 
 
-# Each send starts new tries: past a day's sends nobody gets more guesses at one address
-# (review of #3199).
-async def test_an_address_gets_its_days_sends_and_no_more(signin, fake_redis):
+# Ten starts a day locked the owner out for the day with no guess made (review of #3199): the
+# day's bound is on wrong codes, so sending alone locks no one out.
+async def test_sending_alone_never_locks_an_address_out(signin, fake_redis):
+    for n in range(12):
+        await _next_hour(fake_redis)
+        assert _start(signin.client(f"198.51.100.{n}")).status_code == 200
+
+
+async def test_an_address_past_its_days_wrong_codes_is_sent_no_new_code(signin, fake_redis):
     from app.modules.account import signin_limit
 
-    for n in range(signin_limit.CODE_SENDS_PER_DAY + 1):
-        # The next hour: the address's minute and hour start again, its day does not.
-        for window in ("minute", "hour"):
-            async for key in fake_redis.scan_iter(f"rate:auth:signin:email:*:send:{window}"):
-                await fake_redis.delete(key)
-        answer = _start(signin.client(f"198.51.100.{n}"))
-        expected = 200 if n < signin_limit.CODE_SENDS_PER_DAY else 429
-        assert answer.status_code == expected
+    client = signin.client()
+    _start(client)
+    code = signin.mail.code()
+    for _ in range(signin_limit.CODE_WRONG_TRIES_PER_DAY - 1):
+        await signin_limit.note_wrong_code(fake_redis, _SETTINGS, _ADDRESS)
+    assert _redeem(client, _wrong(code)).json()["detail"]["code"] == "email_code_wrong"
+    await _next_hour(fake_redis)
+    refused = _start(client)
+    assert refused.status_code == 429
+    assert refused.json()["detail"]["code"] == "sign_in_rate_limited"
+    # The code already sent still signs in.
+    assert _redeem(client, code).status_code == 200
 
 
-def test_not_an_address_is_refused_before_anything(signin):
-    assert _start(signin.client(), email="not-an-email").status_code == 422
+# One IPv6 host holds its whole /64: each address in it was an IP of its own (review of #3199).
+def test_an_ipv6_64_is_one_ip(signin):
+    for n in range(30):
+        assert (
+            _start(signin.client(f"2001:db8::{n + 1:x}"), email=f"n{n}@example.com").status_code
+            == 200
+        )
+    assert _start(signin.client("2001:db8::ffff:1"), email="n30@example.com").status_code == 429
+    assert _start(signin.client("2001:db9::1"), email="n31@example.com").status_code == 200
+
+
+# Random addresses from many IPs mailed "no account uses this address" without end (review of
+# #3199): past the hourly cap nothing is sent, and the answer is the same.
+async def test_no_account_emails_stop_at_their_hourly_cap(signin, fake_redis):
+    from app.modules.account import signin_limit
+
+    await fake_redis.set("rate:auth:email_code:no_account", signin_limit.NO_ACCOUNT_EMAILS_PER_HOUR)
+    client = signin.client()
+    assert _start(client, email="nobody@example.com").json() == {"next": "code"}
     assert signin.mail.sent == []
+    assert (
+        _redeem(client, "999999", email="nobody@example.com").json()["detail"]["code"]
+        == "email_code_wrong"
+    )
+    assert _start(client).status_code == 200
+    assert len(signin.mail.sent) == 1
+
+
+# The code step's own limits: ten tries a minute for one address (review of #3199).
+def test_an_address_gets_ten_code_tries_a_minute(signin):
+    client = signin.client()
+    for _ in range(10):
+        assert _redeem(client, "123456").status_code == 401
+    refused = _redeem(client, "123456")
+    assert refused.status_code == 429
+    assert refused.json()["detail"]["code"] == "sign_in_rate_limited"
 
 
 def _failing(fake_redis: Any, *, command: str = "", watch: bool = False) -> Any:
@@ -506,7 +590,7 @@ def test_every_app_language_has_its_own_emails(locale):
     subject, html, text = email_code_copy.code_email("042817", locale)
     assert "042817" in subject and "042817" in html and "042817" in text
     no_subject, no_html, no_text = email_code_copy.no_account_email(locale)
-    assert "account.apple.com" in no_text and "account.apple.com" in no_html
+    assert _names_apple_account_page(no_text) and _names_apple_account_page(no_html)
     if locale != "en":
         assert subject != email_code_copy.code_email("042817", "en")[0]
         assert no_subject != email_code_copy.no_account_email("en")[0]

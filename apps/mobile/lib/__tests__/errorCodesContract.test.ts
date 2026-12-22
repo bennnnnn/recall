@@ -75,6 +75,10 @@ it.each([
   ["apple_not_configured", "login.error_apple_not_configured"],
   ["dev_auth_disabled", "login.error_dev_disabled"],
   ["email_sign_in_failed", "login.error_email_credentials"],
+  ["email_code_wrong", "login.error_code_wrong"],
+  ["email_code_expired", "login.error_code_expired"],
+  ["email_code_unsent", "login.error_code_unsent"],
+  ["email_code_undeliverable", "login.error_email_undeliverable"],
 ])("words a refused sign-in: %s", (name, key) => {
   expect(signInRefusalKey(refused(name))).toBe(key);
 });
