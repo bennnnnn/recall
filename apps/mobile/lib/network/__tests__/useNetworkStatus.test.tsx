@@ -3,7 +3,8 @@ import { AppState } from "react-native";
 import NetInfo from "@react-native-community/netinfo";
 import { act, render } from "@testing-library/react-native";
 
-import { retryDelayMs, useNetworkStatus } from "@/lib/network/useNetworkStatus";
+import { retryDelayMs } from "@/lib/network/retryDelay";
+import { useNetworkStatus } from "@/lib/network/useNetworkStatus";
 import { reportConnectionAnswered, reportConnectionFailure } from "@/lib/api/connectionFailures";
 import { resolveConnectivity } from "@/lib/network/probe";
 import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";

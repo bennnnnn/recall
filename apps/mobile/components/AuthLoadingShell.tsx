@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, AppState, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/ui/controls/Button";
@@ -7,11 +7,10 @@ import { confirmDialog } from "@/ui/overlay/dialogs";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
+import { onAppStateChange } from "@/lib/foregroundRefresh";
 import type { ConnectivityStatus } from "@/lib/network/probe";
+import { retryDelayMs } from "@/lib/network/retryDelay";
 import { reportFailure } from "@/lib/sentry";
-
-/** How often a startup that got no answer looks for the connection again. */
-const RECHECK_MS = 10_000;
 
 type Props = {
   failed: boolean;
@@ -21,9 +20,11 @@ type Props = {
 };
 
 /**
- * While the startup failure shows: the connection, checked at once and every RECHECK_MS while
- * it is down. Once Raylem answers again the launch is retried by itself. Null until the first
- * check; "online" means the failure was not the connection, and nothing is retried by itself.
+ * While the startup failure shows: the connection, checked at once and again while it is down,
+ * waiting longer each time (`retryDelayMs`, as the app's own connection check does: a fixed loop
+ * sent phones to /health in step), and not at all in the background, checked at once on return
+ * (review of #3197). Once Raylem answers again the launch is retried by itself. Null until the
+ * first check; "online" means the failure was not the connection, and nothing is retried by itself.
  */
 function useStartupConnection(failed: boolean, onRetry: () => void): ConnectivityStatus | null {
   const [status, setStatus] = useState<ConnectivityStatus | null>(null);
@@ -32,7 +33,12 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let first = true;
+    let attempt = 0;
+    // Launched in the background (a push): no check runs until the app is opened.
+    let away = AppState.currentState === "background";
+    let waiting = false;
     const look = async () => {
+      waiting = false;
       // The app's layout loads the probe anyway; imported here on a failed launch only, so the
       // shell itself holds no native module for the screens that draw it.
       const found = await import("@/lib/network/probe")
@@ -48,11 +54,24 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
       }
       first = false;
       setStatus(found);
-      if (found !== "online") timer = setTimeout(() => void look(), RECHECK_MS);
+      if (found === "online") return;
+      waiting = true;
+      if (!away) timer = setTimeout(() => void look(), retryDelayMs(attempt++));
     };
+    const stopAppState = onAppStateChange((state) => {
+      if (state === "background") {
+        away = true;
+        if (timer) clearTimeout(timer);
+        timer = null;
+      } else if (state === "active" && away) {
+        away = false;
+        if (waiting) void look();
+      }
+    });
     void look();
     return () => {
       stopped = true;
+      stopAppState();
       if (timer) clearTimeout(timer);
       setStatus(null);
     };

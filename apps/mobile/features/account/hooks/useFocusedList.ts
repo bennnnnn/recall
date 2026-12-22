@@ -59,8 +59,9 @@ export function useFocusedList<T>(
       landedAt.current = Date.now();
     } catch (error) {
       // Only the last read's failure shows: a change outdating it reads again, after it.
-      if (own === latest.current && !background) setLoadFailure(error ?? new Error("list read failed"));
-      if (own === latest.current && ends?.(error)) {
+      const gone = own === latest.current && ends?.(error) === true;
+      if (gone || (own === latest.current && !background)) setLoadFailure(error ?? new Error("list read failed"));
+      if (gone) {
         outdatedUpTo.current = own;
         setItems([]);
       }

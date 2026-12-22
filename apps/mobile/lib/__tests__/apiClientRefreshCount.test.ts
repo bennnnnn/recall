@@ -9,6 +9,7 @@ import {
   freshAccessToken,
   refreshedAccount,
   request,
+  requestRaw,
   setTokenRefreshHandler,
   setUnauthorizedHandler,
 } from "@/lib/api/client";
@@ -47,6 +48,8 @@ type Server = {
   status?: number;
   /** A public path, answered 200 whatever the token (a shared chat's page). */
   open?: string;
+  /** A path answered 304 whatever the token (a profile the phone holds, unchanged). */
+  unchanged?: string;
   /** A refresh issues a token the phone's clock already reads as expired (the clock is ahead). */
   issuesExpired?: boolean;
   /** The reasons the session ended with, one per end. */
@@ -80,6 +83,7 @@ function serve(latency: (n: number) => number): Server {
       }, { once: true });
     });
     if (server.open && String(url).endsWith(server.open)) return new Response("{}");
+    if (server.unchanged && String(url).endsWith(server.unchanged)) return new Response(null, { status: 304 });
     if (server.status) return new Response("", { status: server.status });
     return new Response(server.valid.has(token) ? "{}" : server.refusal ?? "", { status: server.valid.has(token) ? 200 : 401 });
   }) as typeof fetch;
@@ -438,6 +442,17 @@ it("keeps the session when the account read asking why a refresh was refused is 
   const read = request("/auth/me", jwt(Date.now() / 1000 - 10, 0));
   await jest.advanceTimersByTimeAsync(1_000);
   await expect(read).resolves.toBeDefined();
+  expect(server.signedOut).toBe(0);
+});
+
+// The profile the phone holds is unchanged (304, its ETag sent): answered, as a 200 is.
+it("keeps the session when the account read asking why a refresh was refused is answered unchanged", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  server.unchanged = "/auth/me";
+  const read = requestRaw("/auth/me", jwt(Date.now() / 1000 - 10, 0), { headers: { "If-None-Match": "\"v1\"" } });
+  await jest.advanceTimersByTimeAsync(1_000);
+  await expect(read).resolves.toHaveProperty("status", 304);
   expect(server.signedOut).toBe(0);
 });
 

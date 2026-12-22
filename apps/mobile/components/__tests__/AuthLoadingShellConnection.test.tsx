@@ -10,12 +10,23 @@ import type { ConnectivityStatus } from "@/lib/network/probe";
 const mockResolve = jest.fn<Promise<ConnectivityStatus>, []>();
 jest.mock("@/lib/network/probe", () => ({ resolveConnectivity: () => mockResolve() }));
 jest.mock("@/ui/overlay/dialogs", () => ({ confirmDialog: jest.fn() }));
+const mockAppState: ((state: string) => void)[] = [];
+jest.mock("@/lib/foregroundRefresh", () => ({
+  onAppStateChange: (listener: (state: string) => void) => {
+    mockAppState.push(listener);
+    return () => { mockAppState.splice(mockAppState.indexOf(listener), 1); };
+  },
+}));
 
 beforeEach(() => {
   jest.useFakeTimers();
   mockResolve.mockReset();
+  mockAppState.length = 0;
 });
-afterEach(() => jest.useRealTimers());
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
 
 it("says the phone is offline, and tries the launch again once Raylem answers", async () => {
   mockResolve.mockResolvedValueOnce("no_internet").mockResolvedValueOnce("no_internet").mockResolvedValue("online");
@@ -23,10 +34,45 @@ it("says the phone is offline, and tries the launch again once Raylem answers", 
   const ui = await render(<AuthLoadingShell failed onRetry={onRetry} onSignOut={async () => {}} />);
   await act(async () => {});
   expect(ui.getByText("common.offline_try_again")).toBeTruthy();
-  await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
+  await act(async () => { await jest.advanceTimersByTimeAsync(2_000); });
+  expect(mockResolve).toHaveBeenCalledTimes(2);
   expect(onRetry).not.toHaveBeenCalled();
-  await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
+  await act(async () => { await jest.advanceTimersByTimeAsync(4_000); });
   expect(onRetry).toHaveBeenCalledTimes(1);
+});
+
+// A fixed ten-second loop sent every phone stuck at launch to /health in step, for as long as
+// the outage lasted, in the background too (review of #3197).
+it("checks less often the longer the connection stays down", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0.5);
+  mockResolve.mockResolvedValue("api_unreachable");
+  await render(<AuthLoadingShell failed onRetry={jest.fn()} onSignOut={async () => {}} />);
+  await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+  // 1.5 s doubling to a minute: 7 checks in the first 1.6 minutes, then one a minute.
+  expect(mockResolve.mock.calls.length).toBeLessThanOrEqual(16);
+  expect(mockResolve.mock.calls.length).toBeGreaterThanOrEqual(12);
+});
+
+it("schedules nothing for a check that answers after the app left", async () => {
+  let answer!: (status: ConnectivityStatus) => void;
+  mockResolve.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; })).mockResolvedValue("no_internet");
+  await render(<AuthLoadingShell failed onRetry={jest.fn()} onSignOut={async () => {}} />);
+  await act(async () => { mockAppState.forEach((listener) => listener("background")); });
+  await act(async () => { answer("no_internet"); });
+  await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+  expect(mockResolve).toHaveBeenCalledTimes(1);
+});
+
+it("checks nothing in the background, and at once on return", async () => {
+  mockResolve.mockResolvedValue("no_internet");
+  await render(<AuthLoadingShell failed onRetry={jest.fn()} onSignOut={async () => {}} />);
+  await act(async () => {});
+  expect(mockResolve).toHaveBeenCalledTimes(1);
+  await act(async () => { mockAppState.forEach((listener) => listener("background")); });
+  await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+  expect(mockResolve).toHaveBeenCalledTimes(1);
+  await act(async () => { mockAppState.forEach((listener) => listener("active")); });
+  expect(mockResolve).toHaveBeenCalledTimes(2);
 });
 
 it("names no reason while the connection is still being checked", async () => {

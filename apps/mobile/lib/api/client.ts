@@ -584,7 +584,7 @@ const ACCOUNT_PATH = "/auth/me";
 function settleAsk(
   token: string, generation: number, path: string, status: number | null, callerLeft: boolean,
 ): void {
-  if (status === 401 || (path === ACCOUNT_PATH && status !== null && status < 300)) return;
+  if (status === 401 || (path === ACCOUNT_PATH && status !== null && (status < 300 || status === 304))) return;
   const answered = status !== null && status < 500;
   if ((callerLeft && status === null) || (answered && path !== ACCOUNT_PATH)) askWhyRefused(token, generation);
   else notifyUnauthorized(generation);

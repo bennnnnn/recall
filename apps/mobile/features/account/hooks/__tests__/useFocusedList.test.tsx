@@ -210,3 +210,43 @@ it("lets a next page join the rows without outdating the read on its way", async
   expect(result.current.items).toEqual(["newest"]);
   expect(hold).toHaveBeenCalledTimes(1);
 });
+
+/** A read the test answers or refuses when it chooses. */
+function settledRead<T>() {
+  const settles: { resolve: (rows: T[]) => void; reject: (error: unknown) => void }[] = [];
+  const hold = jest.fn(() => new Promise<T[]>((resolve, reject) => { settles.push({ resolve, reject }); }));
+  return { hold, settles };
+}
+const GONE = new Error("gone");
+const isGoneError = (error: unknown) => error === GONE;
+
+// A list gone (the feature turned off) takes its rows; an older read answering after it must not
+// put them back (review of #3197).
+it("keeps a gone list empty when an older read answers after it", async () => {
+  const { hold, settles } = settledRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold, undefined, isGoneError));
+  await act(async () => { settles[0]!.resolve(["link"]); });
+  expect(result.current.items).toEqual(["link"]);
+  await act(async () => { void result.current.load(); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[2]!.reject(GONE); });
+  expect(result.current.items).toEqual([]);
+  expect(result.current.loadFailure).toBe(GONE);
+  await act(async () => { settles[1]!.resolve(["link"]); });
+  expect(result.current.items).toEqual([]);
+});
+
+// A delete re-reads in the background; its gone answer must say the list is gone, not leave an
+// empty list (review of #3197).
+it("says a list is gone when a background read finds it so", async () => {
+  const { hold, settles } = settledRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold, undefined, isGoneError));
+  await act(async () => { settles[0]!.resolve(["a", "b"]); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { result.current.setItems(["b"]); });
+  await act(async () => { settles[1]!.reject(new Error("offline")); });
+  expect(hold).toHaveBeenCalledTimes(3);
+  await act(async () => { settles[2]!.reject(GONE); });
+  expect(result.current.items).toEqual([]);
+  expect(result.current.loadFailure).toBe(GONE);
+});
