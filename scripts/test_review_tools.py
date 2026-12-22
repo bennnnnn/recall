@@ -222,6 +222,12 @@ class ReviewTests(unittest.TestCase):
                 review.main()
                 self.assertIn("Reviewed commit `b`", report.read_text())
                 self.assertIn("fallback review", report.read_text())
+                # A parsed finding with an empty field or an unknown severity is no clean result.
+                for broken in ({"fix": ""}, {"severity": "urgent"}, {"line": None}):
+                    ask.return_value = {"findings": [{**item, **broken}]}
+                    with self.assertRaisesRegex(SystemExit, "incomplete"):
+                        review.main()
+                    self.assertTrue(report.read_text().startswith("Review incomplete"))
 
 
 if __name__ == "__main__":
