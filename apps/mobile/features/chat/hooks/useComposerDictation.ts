@@ -44,7 +44,8 @@ function useLandTake({ voiceCaptureThreadRef, composerThreadRef, caretRef, setIn
   const sendMarkRef = useRef<object | null>(null);
   const sendDraftRef = useLatestRef(sendDraft);
   const landTake = useCallback((text: string, landing?: TakeLanding) => {
-    // A take whose start was lost lands in the draft for the user to check, even after Send.
+    // A take with words missing (its start lost, a stretch failed or never final) lands in the
+    // draft for the user to check, even after Send.
     const sending = sendMarkRef.current != null && !landing?.cut;
     sendMarkRef.current = null;
     if (voiceCaptureThreadRef.current !== composerThreadRef.current) return;
@@ -74,7 +75,8 @@ function useLandTake({ voiceCaptureThreadRef, composerThreadRef, caretRef, setIn
  * Send during a take (owner, 2026-12-05: Send takes the stop's place) ends it and sends the
  * draft with the take's words once they land. Only that tap sends: the time limit or a
  * dropped call leave the words in the draft (a chat left drops the take). A take that heard
- * nothing sends nothing, and one whose start was lost lands in the draft to be checked.
+ * nothing sends nothing, and one with words missing (its start lost, a stretch failed or never
+ * final) lands in the draft to be checked.
  */
 export function useComposerDictation({
   token,

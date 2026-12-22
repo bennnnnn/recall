@@ -9,9 +9,9 @@ type SettledTurn = Extract<LiveTalkSpeakEvent, { type: "done" }>;
 type Options = {
   visibleRef: MutableRefObject<boolean>;
   /** Puts a live line in the thread (the user's words, the reply's so far). */
-  applyEvent: (event: LiveTalkSpeakEvent, turnId: string) => void;
+  applyEvent: (event: LiveTalkSpeakEvent, turnId: string, chatId: string) => void;
   /** A turn the server saved: its rows take the live lines' place (`useLiveTalkPersistence`). */
-  settle: (event: SettledTurn, turnId: string) => void;
+  settle: (event: SettledTurn, turnId: string, chatId: string) => void;
   setPhase: (phase: LiveTalkPhase) => void;
   setVoicePlaying: (playing: boolean) => void;
 };
@@ -32,9 +32,9 @@ export function useLiveTalkEvents({ visibleRef, applyEvent, settle, setPhase, se
     [visibleRef, setPhase, setVoicePlaying],
   );
   const onThread = useCallback(
-    (turnId: string, event: LiveTalkSpeakEvent) => {
-      if (event.type === "done") return settle(event, turnId);
-      applyEvent(event, turnId);
+    (turnId: string, event: LiveTalkSpeakEvent, chatId: string) => {
+      if (event.type === "done") return settle(event, turnId, chatId);
+      applyEvent(event, turnId, chatId);
     },
     [applyEvent, settle],
   );

@@ -18,6 +18,7 @@ import { HomeContent } from "@/features/home/components/HomeContent";
 import type { ChatListScroll } from "@/features/chat/hooks/useChatScroll";
 import { useWarmRenderers } from "@/features/chat/hooks/useWarmRenderers";
 import { useComposerDraftActivity } from "@/features/chat/context/ComposerDraftContext";
+import { useFullScreenOpen } from "@/ui/overlay/fullScreenOpen";
 import { SkeletonChatBubbles } from "@/ui/feedback/SkeletonLoader";
 import { Message } from "@/lib/api";
 import {
@@ -68,12 +69,6 @@ type Props = {
    * 2026-12-18). It stays mounted, so it is where it was when the call ends.
    */
   covered?: boolean;
-  /**
-   * A full-screen sheet is over the thread (the maths scanner, the plans page): the thread is
-   * drawn and read as it was, but nobody sees it, so its figures hold still and a memory
-   * warning lets its WebViews go (review of #3173).
-   */
-  obscured?: boolean;
   /** What sits under the home's greeting: the screen's `HomeFoot`. */
   homeFoot?: ReactNode;
   /** A reply on an empty thread, visible even while the composer holds a draft. */
@@ -91,7 +86,6 @@ const NO_AUTOSCROLL = -1;
 /** What the rows can see of the list: the picture in progress, and where each rich block is. */
 function useListVisibility(
   covered: boolean,
-  obscured: boolean,
   { onScroll, scroll, headerInset, listBottomPad, seenBottomPad = listBottomPad }:
     Pick<Props, "onScroll" | "scroll" | "headerInset" | "listBottomPad" | "seenBottomPad">,
 ) {
@@ -99,6 +93,10 @@ function useListVisibility(
   const [hidden] = useState(() => createValueStore(false));
   const inset = useMemo(() => ({ top: headerInset, bottom: seenBottomPad }), [headerInset, seenBottomPad]);
   const handlers = { onScroll, onContentSizeChange: scroll?.onContentSizeChange, onLayoutCommit: scroll?.onLayoutCommit };
+  // A full-screen page over the thread (the scanner, the plans page, a viewer) keeps it drawn
+  // and read, but nobody sees it: its figures hold still and a memory warning lets its
+  // WebViews go (reviews of #3173).
+  const obscured = useFullScreenOpen();
   const rich = useRichViewport(handlers, covered || obscured, inset);
   const { moved } = rich;
   const visibility = useCallback(({ viewableItems }: { viewableItems: { item: Message }[] }) => {
@@ -122,13 +120,13 @@ function ChatMessageListComponent({
   scroll,
   header,
   footer,
-  covered = false, obscured = false,
+  covered = false,
   homeFoot,
   emptyReply, emptyHasMessage = false,
 }: Props) {
   const { t } = useTranslation();
   useWarmRenderers(messages);
-  const { visible, visibility, viewport, list, areaRef } = useListVisibility(covered || Boolean(scroll?.hidden), obscured, { onScroll, scroll, headerInset, listBottomPad, seenBottomPad });
+  const { visible, visibility, viewport, list, areaRef } = useListVisibility(covered || Boolean(scroll?.hidden), { onScroll, scroll, headerInset, listBottomPad, seenBottomPad });
   const contentContainerStyle = useListContentStyle(s.listContent, headerInset, listBottomPad);
   // Latched per chat: a value kept from earlier renders, adjusted while rendering.
   const [startLatch, setStartLatch] = useState({ chatKey: "", value: false });

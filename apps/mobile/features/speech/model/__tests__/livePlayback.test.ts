@@ -12,15 +12,20 @@ jest.mock("expo-file-system/legacy", () => ({
 jest.mock("@/lib/accountFiles", () => ({ newAccountFile: () => "file:///clip" }));
 jest.mock("@/lib/speech/voiceAudio", () => ({ loadExpoAudio: () => null }));
 
-/** A player whose clips end when the test says; it records what played and what was deleted. */
-function fakePlayer() {
+/**
+ * A player whose clips end when the test says; it records what played and what was deleted.
+ * A clip's audio moves at once, unless its file is named in `silent` (it never plays).
+ */
+function fakePlayer(silent: string[] = []) {
   const played: string[] = [];
   const discarded: string[] = [];
   let finishCurrent: ((played: boolean) => void) | null = null;
   const player: ClipPlayer = {
     prepare: async (audio) => `file:///${audio}`,
-    play: (path) => {
+    play: (path, onMoving) => {
       played.push(path);
+      if (silent.includes(path)) return Promise.resolve(false);
+      onMoving();
       return new Promise<boolean>((resolve) => {
         finishCurrent = resolve;
       });
@@ -68,6 +73,19 @@ describe("livePlayback", () => {
     // Each clip's file goes once played.
     await fake.endClip();
     expect(fake.discarded).toEqual(["file:///a", "file:///b"]);
+  });
+
+  it("says no clip started, and keeps the face still, for a clip that never played", async () => {
+    const fake = fakePlayer(["file:///a"]);
+    const on = handlers();
+    const queue = createLivePlayback(on, fake.player);
+    queue.enqueue("t1", 0, "a", "audio/mpeg");
+    queue.enqueue("t1", 1, "b", "audio/mpeg");
+    await flush();
+    // Clip 0 never moved: clip 1 is the first heard.
+    expect(fake.played).toEqual(["file:///a", "file:///b"]);
+    expect(on.onClipStarted.mock.calls).toEqual([["t1", true]]);
+    expect(on.onPlayingChange.mock.calls).toEqual([[true]]);
   });
 
   it("drains once the turn has ended and its last clip has played", async () => {

@@ -1,11 +1,12 @@
 import { transcribeSpeech } from "@/lib/api";
 import { reportFailure } from "@/lib/sentry";
 import { deleteVoiceRecording, VOICE_MAX_RECORDING_MS } from "@/lib/speech/voiceAudio";
-import type { LiveDictation } from "@/features/speech/model/liveDictation";
+import type { DictationText, LiveDictation } from "@/features/speech/model/liveDictation";
 import { liveDictationFallsBack, liveDictationUnavailable } from "@/features/speech/model/voiceRefusal";
 import { sleep } from "@/lib/scheduleTimeout";
 
-/** How a take's text landed: `cut` when its start was lost, so the user should check it. */
+/** How a take's text landed: `cut` when words may be missing (its start was lost, or the
+ * call's last words never came back final), so the user should check it before it goes. */
 export type TakeLanding = { cut: boolean };
 
 /** The tap's recording at the handoff: whether it heard speech, and its file once stopped. */
@@ -17,7 +18,7 @@ export type LiveTakeHost = {
   setRecording: (on: boolean) => void;
   setTranscribing: (on: boolean) => void;
   setLevel: (level: number) => void;
-  /** `cut`: what was said while the call connected was lost (its upload failed). */
+  /** `cut`: words may be missing (said so already): it lands in the draft, never sent. */
   onTranscript: (text: string, landing?: TakeLanding) => void;
   /** Says a dictation message by its i18n key. */
   say: (key: string) => void;
@@ -69,7 +70,10 @@ const SEAM_POLL_MS = 50;
  * the seam has no gap: the call's mic turns on within a frame (10 ms) of its call, the
  * recorder's stop reaches the native side a few ms after its own, and a recorder may drop the
  * last buffer it had not encoded (tens of ms). 100 ms is shorter than any spoken word, so at
- * most part of one sound is heard by both, never a word twice.
+ * most part of one sound is heard by both; but each transcriber may finish that half-heard word
+ * from what surrounds it, so the same word can open the call's text and close the recording's
+ * (`takeText` says it once). Only at a seam cut mid-sound: the handoff waits for a pause, and a
+ * word repeated across a quiet seam was said twice ("No." then "No, that's wrong").
  */
 const HANDOFF_OVERLAP_MS = 100;
 
@@ -84,8 +88,11 @@ function logTake(stage: string, detail?: Record<string, unknown>): void {
   console.info(`[Dictation] ${stage}`, detail ?? "");
 }
 
-/** The tap's recording's words; `error` when its upload failed (the words are then lost). */
-type PreRollText = { text: string; error?: unknown };
+/**
+ * The tap's recording's words; `error` when its upload failed (the words are then lost);
+ * `midSound` when the handoff found no pause and cut the recording while the user spoke.
+ */
+type PreRollText = { text: string; error?: unknown; midSound?: boolean };
 
 const NO_PRE_ROLL: Promise<PreRollText> = Promise.resolve({ text: "" });
 
@@ -116,9 +123,92 @@ function clearTimer(state: TakeState): void {
   state.timer = null;
 }
 
-/** The recording's words and the call's, in the order they were said. */
-function takeText(preRoll: string, live: string): string {
-  return [preRoll.trim(), live.trim()].filter(Boolean).join(" ");
+/** The most words the seam can hold twice: a half-heard word, finished by both transcribers. */
+const SEAM_WORDS = 2;
+
+/**
+ * Sentence punctuation at a word's edges, in the app's languages: what one transcriber adds and
+ * the other leaves off ("want," and "want"). A sign inside or after a word is part of it: "1.5"
+ * is not "15", nor "C++" "C" (review of #3198).
+ */
+const OPENING_PUNCTUATION = `"“”„‘’'«»(¿¡`;
+const SENTENCE_MARKS = `.,!?;:…।።፣፤`;
+const CLOSING_PUNCTUATION = `"“”‘’'«»)${SENTENCE_MARKS}`;
+const EDGE_PUNCTUATION = new RegExp(`^[${OPENING_PUNCTUATION}]+|[${CLOSING_PUNCTUATION}]+$`, "gu");
+// A seam word's marks, with the space French puts between a mark and its word ("viens ?").
+const OPENING = new RegExp(`^[${OPENING_PUNCTUATION}\\s]*`, "u");
+const CLOSING = new RegExp(`[${CLOSING_PUNCTUATION}\\s]*$`, "u");
+const SENTENCE_END = new RegExp(`[${SENTENCE_MARKS}]`, "gu");
+/** Marks that open the word after them when they stand alone ("« Oui", "¿ qué"). */
+const OPENS_NEXT = /^[«¿¡(„]+$/u;
+
+function spaced(text: string): string[] {
+  return text.trim().split(/\s+/).filter(Boolean);
+}
+
+/** A word as two transcribers may each write it: in lower case, its sentence punctuation off. */
+function seamWord(word: string): string {
+  return word.toLocaleLowerCase().replace(/\s+/gu, "").replace(EDGE_PUNCTUATION, "");
+}
+
+/**
+ * Words with their marks: a mark written apart ("viens ?", "« Oui »", French) is part of the
+ * word it belongs to, so it is never compared as a word of its own (review of #3198).
+ */
+function seamTokens(text: string): string[] {
+  const words: string[] = [];
+  let opening = "";
+  for (const token of spaced(text)) {
+    if (seamWord(token) !== "") {
+      words.push(opening + token);
+      opening = "";
+    } else if (words.length > 0 && !OPENS_NEXT.test(token)) {
+      words[words.length - 1] += ` ${token}`;
+    } else {
+      opening += `${token} `;
+    }
+  }
+  if (opening) words.push(opening.trim());
+  return words;
+}
+
+/**
+ * The recording's copy of a word said across the seam, kept in its case, with its marks as the
+ * call heard them: the call opens a quote or a question the recording left out ("“hello", "¿qué"),
+ * and the recording, cut mid-sentence, often ends a sentence the call goes on with ("I want." and
+ * "want two" are "I want two"); a quote or bracket the recording closed stays (review of #3198).
+ */
+function seamCopy(recorded: string, heard: string): string {
+  const opens = (word: string) => OPENING.exec(word)?.[0] ?? "";
+  const ends = (word: string) => CLOSING.exec(word)?.[0] ?? "";
+  const word = recorded.slice(opens(recorded).length, recorded.length - ends(recorded).length);
+  const opening = opens(heard) || opens(recorded);
+  const closing = ends(heard) || ends(recorded).replace(SENTENCE_END, "").trimEnd();
+  return opening + word + closing;
+}
+
+/**
+ * The recording's words and the call's, in the order they were said. At a seam cut mid-sound
+ * (`midSound`), words the recording ends on and the call opens with were said once ("I want"
+ * and "want two": "I want two", voice review 2026-12-21). At a quiet seam, or anywhere else, a
+ * repetition is the user's own and stays (review of #3198).
+ */
+export function takeText(preRoll: string, live: string, midSound = false): string {
+  if (!midSound) return [...spaced(preRoll), ...spaced(live)].join(" ");
+  const before = seamTokens(preRoll);
+  const after = seamTokens(live);
+  const ending = before.map(seamWord);
+  for (let size = Math.min(SEAM_WORDS, ending.length, after.length); size > 0; size -= 1) {
+    const opening = after.slice(0, size).map(seamWord);
+    const said = ending.slice(ending.length - size);
+    if (opening.every((word, at) => word === said[at])) {
+      const first = before.length - size;
+      for (let at = 0; at < size; at += 1) before[first + at] = seamCopy(before[first + at]!, after[at]!);
+      after.splice(0, size);
+      break;
+    }
+  }
+  return [...before, ...after].join(" ");
 }
 
 function isEmptyTranscript(error: unknown): boolean {
@@ -155,34 +245,45 @@ function thisTake(state: TakeState): () => boolean {
   return () => state.heard === box;
 }
 
-/** The take's whole text lands, or what it heard is said to be nothing (or why). */
-function landTake(host: LiveTakeHost, preRoll: PreRollText, liveText: string, current?: () => boolean): string | null {
-  logTake("take-text", { preRoll: preRoll.text, live: liveText });
-  const text = takeText(preRoll.text, liveText);
+/**
+ * The take's whole text lands, or what it heard is said to be nothing (or why). Words that may
+ * be missing are said, and the text waits in the draft to be checked, even after Send.
+ */
+export function landTake(host: LiveTakeHost, preRoll: PreRollText, live: DictationText, current?: () => boolean): string | null {
+  logTake("take-text", { preRoll: preRoll.text, live: live.text, complete: live.complete });
+  const text = takeText(preRoll.text, live.text, preRoll.midSound);
   if (preRoll.error && text) {
     // The call's words land, but what was said while it connected is lost: say so.
     reportFailure("live_dictation", preRoll.error);
     host.say("chat.voice_preroll_failed");
+  } else if (!live.complete && text) {
+    // A stretch failed, the wait for the last words ran out, or the call dropped mid-take.
+    host.say("chat.voice_words_missing");
   }
   if (!text) {
     if (preRoll.error) host.sayRefusal(preRoll.error, current);
-    else host.say("chat.voice_transcribe_empty");
+    // Speech reached the call but its words were lost (a stretch that failed): not silence. A stop
+    // left unanswered with nothing heard is still silence.
+    else host.say(!live.complete && live.heard ? "chat.voice_transcribe_failed" : "chat.voice_transcribe_empty");
     return null;
   }
-  host.onTranscript(text, { cut: Boolean(preRoll.error) });
+  host.onTranscript(text, { cut: Boolean(preRoll.error) || !live.complete });
   return text;
 }
 
-/** Waits for a pause in what the recorder hears, at most `SEAM_WAIT_MS`; the levels it read. */
-async function waitForSeam(host: LiveTakeHost, stillOwn: () => boolean): Promise<(number | null)[]> {
+/**
+ * Waits for a pause in what the recorder hears, at most `SEAM_WAIT_MS`: the levels it read, and
+ * whether it found the pause (`quiet`) or ran out of time while the user spoke.
+ */
+async function waitForSeam(host: LiveTakeHost, stillOwn: () => boolean): Promise<{ heard: (number | null)[]; quiet: boolean }> {
   const heard: (number | null)[] = [];
   for (let waited = 0; waited < SEAM_WAIT_MS && stillOwn(); waited += SEAM_POLL_MS) {
     const { quiet, db } = host.meter();
     heard.push(db == null ? null : Math.round(db));
-    if (quiet) break;
+    if (quiet) return { heard, quiet: true };
     await sleep(SEAM_POLL_MS);
   }
-  return heard;
+  return { heard, quiet: false };
 }
 
 /** One take's host and state: what every step below reads and moves on. */
@@ -238,7 +339,8 @@ async function onDropped(take: Take, own: number, error: Error, text: string): P
   const preRoll = await state.preRoll;
   if (own !== state.gen) return;
   host.setTranscribing(false);
-  if (takeText(preRoll.text, text) || preRoll.error) landTake(host, preRoll, text, current);
+  // The call ended mid-take: what it heard may stop mid-sentence.
+  if (takeText(preRoll.text, text, preRoll.midSound) || preRoll.error) landTake(host, preRoll, { text, complete: false }, current);
   else host.say("chat.voice_transcribe_failed");
 }
 
@@ -256,9 +358,9 @@ async function finishTake(take: Take): Promise<string | null> {
   host.setTranscribing(true);
   host.setLevel(METER_REST);
   try {
-    const [liveText, preRoll] = await Promise.all([call.finish(), state.preRoll]);
+    const [live, preRoll] = await Promise.all([call.finish(), state.preRoll]);
     if (own !== state.gen) return null;
-    return landTake(host, preRoll, liveText, current);
+    return landTake(host, preRoll, live, current);
   } finally {
     if (state.finishing === call) state.finishing = null;
     releaseWhenClosed(take, call);
@@ -266,8 +368,11 @@ async function finishTake(take: Take): Promise<string | null> {
   }
 }
 
-/** The call has the mic: the recording stops a moment later and goes to be transcribed. */
-function handOff(take: Take, call: LiveDictation, token: string): void {
+/**
+ * The call has the mic: the recording stops a moment later and goes to be transcribed.
+ * `midSound`: no pause was found, and the seam cut the user's speech.
+ */
+function handOff(take: Take, call: LiveDictation, token: string, midSound: boolean): void {
   const { host, state } = take;
   state.connected = null;
   state.live = call;
@@ -276,7 +381,7 @@ function handOff(take: Take, call: LiveDictation, token: string): void {
   state.heard.value = preRoll.heardSpeech;
   const abort = new AbortController();
   state.preRollAbort = abort;
-  state.preRoll = transcribePreRoll(token, preRoll, call.callId, abort.signal);
+  state.preRoll = transcribePreRoll(token, preRoll, call.callId, abort.signal).then((said) => ({ ...said, midSound }));
   // The take's time limit runs from the tap; the server's from the connect, later.
   const left = VOICE_MAX_RECORDING_MS - (Date.now() - state.startedAt);
   state.timer = setTimeout(() => void finishTake(take), Math.max(0, Math.min(left, call.maxMs)));
@@ -301,12 +406,12 @@ async function takeOver(take: Take, own: number, call: LiveDictation, token: str
   state.starting = null;
   state.connected = call;
   logTake("call-ready", { atMs: Date.now() - state.startedAt });
-  const heard = await waitForSeam(host, () => own === state.gen);
+  const { heard, quiet } = await waitForSeam(host, () => own === state.gen);
   // The levels the recorder read while the call's mic was open: -160 throughout means the
   // phone gave the recording silence while the call captured.
   logTake("seam", { waitedMs: heard.length * SEAM_POLL_MS, recorderDb: heard });
   if (own !== state.gen || state.connected !== call) return "stopped";
-  handOff(take, call, token);
+  handOff(take, call, token, !quiet);
   return "live";
 }
 

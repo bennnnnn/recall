@@ -219,7 +219,6 @@ export const ChatScreenBody = memo(function ChatScreenBody({
             header={list.header}
             footer={listFooter}
             covered={composer.liveTalkActive}
-            obscured={sheets.mathScannerOpen || sheets.upgradeVisible}
             homeFoot={homeFoot}
             emptyReply={emptyReply}
             emptyHasMessage={emptyHasMessage}

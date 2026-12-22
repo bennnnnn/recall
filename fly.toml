@@ -52,10 +52,10 @@ kill_timeout = 45
 
 [processes]
   # `exec` so uvicorn/worker is PID 1 and receives SIGTERM cleanly.
-  # --ws-max-size caps one WebSocket frame at 1 MiB (uvicorn default 16 MiB);
-  # a chat frame is at most ~130 KB. --timeout-graceful-shutdown bounds the
+  # --ws-max-size caps one WebSocket frame at 2 MiB (uvicorn default 16 MiB);
+  # a chat frame is at most ~130 KB, a live talk clip ~1.9 MB as base64 (liveVad.test.ts). --timeout-graceful-shutdown bounds the
   # drain on stop (see kill_timeout). Keep in step with apps/api/Dockerfile.
-  app = "sh -c 'exec /opt/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log --ws-max-size 1048576 --timeout-graceful-shutdown 30'"
+  app = "sh -c 'exec /opt/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log --ws-max-size 2097152 --timeout-graceful-shutdown 30'"
   # The worker's pool is 10 + 10 connections, not the app's 20 + 10: its 32 job
   # slots await models with no connection held (docs/SCALING.md).
   worker = "sh -c 'PROCESS_ROLE=worker DB_POOL_SIZE=10 DB_MAX_OVERFLOW=10 exec /opt/venv/bin/python -m app.worker_main'"
