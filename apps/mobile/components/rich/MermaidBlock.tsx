@@ -3,18 +3,18 @@
  */
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Icon } from "@/ui/icons/Icon";
 
 import { CopyButton } from "@/components/CopyButton";
 import { MermaidFullScreen } from "@/components/rich/MermaidFullScreen";
+import { DrawingFailed, DrawingSource } from "@/components/rich/DrawingSource";
 import { PreviewLostNote } from "@/components/rich/PreviewLostNote";
 import { usePreviewPage } from "@/components/rich/usePreviewPage";
 import { useWebPreviewHeight } from "@/components/rich/useWebPreviewHeight";
 import { imageLabelProps } from "@/components/rich/imageLabel";
 import { VisualCard } from "@/components/rich/VisualCard";
 import { useInlineWebView } from "@/components/rich/useInlineWebView";
-import { CODE_FACE } from "@/lib/theme/fonts";
 import { mermaidSpokenParts, mermaidTitleKey } from "@/lib/mermaid/kind";
 import { MERMAID_PREVIEW_HEIGHT } from "@/lib/mermaid/previewHeight";
 import { MERMAID_PAGE, mermaidPreviewConfig } from "@/lib/mermaid/previewHtml";
@@ -24,7 +24,6 @@ import { Theme, useTheme } from "@/lib/theme/colors";
 import { getPreviewWebView } from "@/lib/webView";
 import { IconSize } from "@/ui/icons/sizes";
 import { Space } from "@/lib/theme/space";
-import { Type } from "@/lib/theme/type";
 
 type Props = { content: string };
 
@@ -54,6 +53,7 @@ export function MermaidBlock({ content }: Props) {
     Boolean(WebView) && canRenderInline && preview.status === "ready" && !renderError && !showSource,
   );
   const previewError = preview.status === "failed" ? t("rich.diagram_error") : null;
+  const failure = renderError || previewError;
   const { title, spoken } = useMermaidTitles(drawn);
 
   return (
@@ -90,15 +90,10 @@ export function MermaidBlock({ content }: Props) {
         title={title}
         onClose={() => setFullScreen(false)}
       />
-      {renderError || previewError ? (
-        <View style={s.previewBox}>
-          <Icon name="alert-circle" size={IconSize.sm} color={theme.danger} />
-          <Text style={[s.previewText, { color: theme.danger }]}>{renderError ?? previewError}</Text>
-        </View>
+      {failure ? (
+        <DrawingFailed message={failure} style={s.sourcePad} />
       ) : showSource ? (
-        <View style={s.previewBox}>
-          <Text style={s.previewText}>{sanitized}</Text>
-        </View>
+        <DrawingSource source={sanitized} style={s.sourcePad} />
       ) : preview.status === "lost" ? <PreviewLostNote onRetry={preview.retry} /> : canRenderInline && WebView ? (
         <View ref={placeRef} collapsable={false}>{canMount && preview.status === "ready" ? (
           <View style={[s.webWrap, { height }]} {...imageLabelProps(spoken)}>
@@ -120,12 +115,7 @@ export function MermaidBlock({ content }: Props) {
           </View>
         )}</View>
       ) : (
-        <View style={s.previewBox}>
-          <Text style={s.previewText} numberOfLines={6}>
-            {sanitized}
-          </Text>
-          <Text style={s.fallbackHint}>{t("rich.mermaid_dev_build")}</Text>
-        </View>
+        <DrawingSource source={sanitized} numberOfLines={6} hint={t("rich.mermaid_dev_build")} style={s.sourcePad} />
       )}
     </VisualCard>
   );
@@ -223,15 +213,7 @@ function makeStyles(t: Theme) {
       alignItems: "center",
       justifyContent: "center",
     },
-    previewBox: {
-      paddingHorizontal: Space.sm,
-      paddingVertical: Space.sm,
-      backgroundColor: t.contentSurface,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: t.border,
-    },
-    previewText: { ...Type.meta, ...CODE_FACE, lineHeight: 18, color: t.textSecondary },
-    fallbackHint: { ...Type.meta, color: t.textTertiary, marginTop: Space.xs },
+    sourcePad: { padding: Space.sm },
     iconBtn: {
       width: 32,
       height: 32,
