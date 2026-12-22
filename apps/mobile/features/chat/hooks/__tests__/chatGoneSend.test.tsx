@@ -15,6 +15,8 @@ jest.mock("@/lib/api", () => ({
   api: { listMessages: jest.fn(), getChat: jest.fn(), stopChatStream: jest.fn(() => Promise.resolve()) },
 }));
 const getChat = jest.requireMock("@/lib/api").api.getChat as jest.Mock;
+// The kept pages live in the file system; an edit held for a chat off screen marks its page stale.
+jest.mock("@/features/chat/model/messageCache", () => ({ markCachedChatPageStale: jest.fn() }));
 jest.mock("@/lib/datetime/deviceTimezone", () => ({ getDeviceTimezone: () => "UTC" }));
 let mockIds = 0;
 jest.mock("expo-crypto", () => ({ randomUUID: () => `name-${++mockIds}` }));

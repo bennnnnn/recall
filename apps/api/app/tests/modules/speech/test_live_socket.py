@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import time
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
@@ -23,6 +24,7 @@ from app.exceptions import AuthenticationError
 from app.main import create_app
 from app.modules.chat.transport.spoken_turn import SpokenTurn
 from app.modules.speech.live_listen import Listener
+from app.modules.speech.live_socket import _turn_ask
 from app.modules.speech.live_talk import live_talk_available
 from app.modules.speech.live_turn import TurnAsk
 from app.modules.speech.service import ListenClip
@@ -242,6 +244,66 @@ def test_live_talk_interrupt_charges_only_the_voice_that_can_have_played() -> No
     assert end["interrupted"] is True
     # 2 s of speech, and at most the moment between the first clip and the tap.
     assert end["remaining_seconds"] >= 3600 - 3
+
+
+@pytest.mark.wall_clock
+def test_live_talk_counts_an_interrupted_reply_from_when_the_phone_heard_it() -> None:
+    """The phone's ``heard`` says when its first clip began playing: a reply cut before then
+    charges only the speech, however long ago the first clip was sent."""
+    user = _pro_user()
+
+    async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
+        for n in range(10):
+            await kw["on_token"](f"Sentence number {n} of the story. ")
+        await asyncio.wait_for(kw["stop"].wait(), 5)
+        return SpokenTurn(message_id="a", first_token_at=0.0)
+
+    with _call(user=user, reply=AsyncMock(side_effect=reply)):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            socket.receive_json()
+            socket.send_json(_turn_frame())
+            _until(socket, "audio")
+            time.sleep(1.5)  # sent 1.5 s ago: without ``heard`` that much voice is charged
+            socket.send_json({"type": "heard", "turn_id": "t1", "first_audio_ms": 60_000})
+            socket.send_json({"type": "interrupt"})
+            frames = _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+
+    # The 2 s of speech, and the moment between ``heard`` and the cut (a second, rounded
+    # up); counted from the first clip sent, 1.5 s more would be charged (3596).
+    assert frames[-1]["remaining_seconds"] >= 3600 - 3
+
+
+def test_live_talk_says_the_voice_was_cut_short_when_a_clip_cannot_be_made() -> None:
+    """A clip no engine made stops the voice there, and ``turn_end`` says so, so the phone
+    tells the user the rest is in the chat."""
+
+    async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
+        for token in ["The capital is Canberra. ", "It was chosen in 1908. ", "It is inland."]:
+            await kw["on_token"](token)
+        return SpokenTurn(message_id="a", first_token_at=0.0)
+
+    async def synthesize(settings: Settings, text: str, **kw: Any) -> tuple[bytes, str]:
+        if "1908" in text:
+            raise RuntimeError("every engine failed")
+        return _ONE_SECOND_WAV, "audio/wav"
+
+    with _call(user=_pro_user(), reply=AsyncMock(side_effect=reply), synthesize=synthesize):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            socket.receive_json()
+            socket.send_json(_turn_frame())
+            frames = _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+
+    assert frames[-1]["voice_cut_short"] is True
+    # The first sentence only: nothing after the one that failed is said.
+    assert len([frame for frame in frames if frame["type"] == "audio"]) == 1
 
 
 def test_live_talk_cut_after_the_charge_gives_back_the_voice_never_played() -> None:
@@ -477,6 +539,29 @@ def test_live_talk_failed_turn_still_charges_what_was_said() -> None:
     assert charge.call_args.args[2] == 2.0
 
 
+def test_live_talk_clip_claiming_quiet_over_its_speech_is_charged_its_words() -> None:
+    """A phone may say a clip held no speech after a long lead (review of #3198): the
+    transcript is the server's own measure, so 250 characters heard are 10 s charged."""
+
+    async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
+        raise RuntimeError("model down")
+
+    charge = AsyncMock(return_value=100)
+    with (
+        _call(user=_pro_user(), reply=AsyncMock(side_effect=reply), words="a" * 250),
+        patch(f"{_SOCKET}._charge", charge),
+    ):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            socket.receive_json()
+            socket.send_json({**_turn_frame(), "speech_ms": 0, "lead_ms": 40_000})
+            _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    assert charge.call_args.args[2] == 10.0
+
+
 def test_live_talk_barge_in_waits_for_the_stopped_turn() -> None:
     order: list[str] = []
 
@@ -526,6 +611,64 @@ def test_text_turn_speech_is_held_to_its_words_and_its_time(
     ask.max_speech_seconds = since
     assert ask.speech_seconds() == charged
     assert ask.path == "live"
+
+
+@pytest.mark.parametrize(
+    ("speech_ms", "lead_ms", "charged"),
+    [
+        # 20 s at 16 KB/s, 1 s of it speech after 19 s of quiet: the speech (was 10 s).
+        (1000, 19_000, 1.0),
+        # Without a lead, the size still holds a phone's length that says too little.
+        (1000, 0, 10.0),
+        # A lead longer than the clip leaves only the phone's length.
+        (2500, 60_000, 2.5),
+    ],
+)
+def test_clip_turn_charges_no_quiet_from_before_the_speech(
+    speech_ms: int, lead_ms: int, charged: float
+) -> None:
+    ask = TurnAsk(
+        turn_id="t",
+        audio=b"x" * 320_000,
+        filename="turn.m4a",
+        speech_ms=speech_ms,
+        ended_ms_ago=0,
+        lead_ms=lead_ms,
+    )
+    assert ask.speech_seconds() == charged
+    assert ask.path == "clip"
+
+
+def test_clip_turn_with_a_claimed_lead_is_charged_what_its_words_take_to_say() -> None:
+    # A phone claiming quiet over speech: 20 s of clip, no speech reported, 19 s of lead.
+    ask = TurnAsk(
+        turn_id="t",
+        audio=b"x" * 320_000,
+        filename="turn.m4a",
+        speech_ms=0,
+        ended_ms_ago=0,
+        lead_ms=19_000,
+    )
+    assert ask.speech_seconds("a" * 200) == 8.0
+    assert ask.speech_seconds() == 0.0
+
+
+@pytest.mark.parametrize(
+    ("lead", "kept"),
+    [(18_540, 18_540), (40_900, 40_900), (41_130, 41_000), (10**9, 41_000), (-5, 0), ("19", 0)],
+)
+def test_turn_frame_holds_the_lead_to_a_plausible_one(lead: object, kept: int) -> None:
+    frame = {
+        "type": "turn",
+        "turn_id": "t",
+        "audio_base64": base64.b64encode(b"clip").decode(),
+        "speech_ms": 900,
+        "ended_ms_ago": 10,
+        "lead_ms": lead,
+    }
+    ask = _turn_ask(frame)
+    assert ask is not None
+    assert ask.lead_ms == kept
 
 
 def test_live_talk_interrupt_while_the_last_clips_are_made_still_ends_the_turn() -> None:

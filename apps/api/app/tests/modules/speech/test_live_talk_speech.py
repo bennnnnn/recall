@@ -5,13 +5,14 @@ said in, and the clips made side by side and sent in order (``sentences``,
 from __future__ import annotations
 
 import asyncio
+import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 
 from app.modules.speech.live_turn import SpokenReply
-from app.modules.speech.sentences import SentenceSplitter
+from app.modules.speech.sentences import MAX_WORDS, SentenceSplitter
 from app.modules.speech.speech_queue import Clip, SpeechQueue
 from app.modules.speech.spoken_reply import spoken
 
@@ -88,6 +89,59 @@ def test_sentence_splitter_keeps_an_unfinished_sentence_until_the_end() -> None:
     assert splitter.flush() == ["And"]
 
 
+def test_sentence_splitter_says_a_reply_without_stops_as_it_streams() -> None:
+    # A run with no mark at all is cut at a space every MAX_WORDS words, not held to the end.
+    splitter = SentenceSplitter()
+    words = [f"w{n}" for n in range(MAX_WORDS * 2 + 5)]
+    pieces = [piece for word in words for piece in splitter.feed(word + " ")]
+    assert pieces == [" ".join(words[:MAX_WORDS]), " ".join(words[MAX_WORDS : MAX_WORDS * 2])]
+    assert splitter.flush() == [" ".join(words[MAX_WORDS * 2 :])]
+
+
+@pytest.mark.parametrize("step", [1, 7, 10_000])
+def test_sentence_splitter_never_says_part_of_a_long_table_row(step: int) -> None:
+    """A row is never spoken: cut inside it (at its word cap, or a full stop in a cell), the
+    tail of the row was said aloud. It is cut only at its line's end."""
+    long_cell = " ".join(f"w{n}" for n in range(MAX_WORDS + 15))
+    text = f"Compare them:\n| Option | {long_cell} |\n| B | Cheap. Fast, too. |\nPick one."
+    assert _split(text, step) == ["Compare them:", "Pick one."]
+
+
+@pytest.mark.parametrize("step", [1, 7, 10000])
+def test_a_line_only_opened_by_a_bar_is_said(step: int) -> None:
+    """ "|x|" opening a line of prose is no table row: the line is said, not dropped whole."""
+    text = "|x| is the distance from zero. It is never negative. So |-3| equals 3.\nDone."
+    pieces = _split(text, step)
+    assert " ".join(pieces).startswith("|x| is the distance from zero.")
+    assert "So |-3| equals 3." in " ".join(pieces)
+
+
+def test_sentence_splitter_never_cuts_display_maths_at_its_word_cap() -> None:
+    splitter = SentenceSplitter()
+    maths = "$$" + " + ".join(f"x_{n}" for n in range(MAX_WORDS)) + "$$"
+    assert splitter.feed(maths) == []
+    assert splitter.flush() == [maths]
+
+
+def _feed_time(characters: int) -> float:
+    """Best of three: a reply of one unbroken word, fed five characters at a time."""
+    best = float("inf")
+    for _ in range(3):
+        splitter = SentenceSplitter()
+        start = time.perf_counter()
+        for _ in range(characters // 5):
+            splitter.feed("abcde")
+        best = min(best, time.perf_counter() - start)
+    return best
+
+
+@pytest.mark.wall_clock
+def test_sentence_splitter_reads_a_long_reply_once() -> None:
+    # Each feed read the whole buffer again: 4,000 characters took 638 ms (voice review,
+    # 2026-12-21). Four times the text takes about four times as long now, not sixteen.
+    assert _feed_time(16_000) / _feed_time(4_000) < 8
+
+
 @pytest.mark.parametrize(
     "piece, language, said",
     [
@@ -153,7 +207,51 @@ async def test_speech_queue_sends_clips_in_order_when_they_finish_out_of_order()
     assert queue.first_sent_at is not None
 
 
-async def test_speech_queue_skips_a_clip_no_engine_made() -> None:
+async def test_speech_queue_makes_a_failed_clip_again() -> None:
+    sent: list[str] = []
+    tries: list[str] = []
+
+    async def synthesize(text: str) -> tuple[bytes, str] | None:
+        tries.append(text)
+        if text == "flaky" and tries.count("flaky") == 1:
+            raise RuntimeError("engine down")
+        return b"x", "audio/wav"
+
+    async def send(clip: Clip) -> None:
+        sent.append(f"{clip.seq}:{clip.text}")
+
+    queue = SpeechQueue(synthesize, send)
+    for text in ("a", "flaky", "b"):
+        queue.add(text)
+    await queue.finish()
+    assert sent == ["0:a", "1:flaky", "2:b"]
+    assert not queue.cut_short
+
+
+async def test_speech_queue_does_not_make_a_slowly_failed_clip_again(monkeypatch) -> None:
+    """A failure that took its time already used the engines' own tries and backups: made
+    again, a hung provider kept the call silent twice as long (review of #3194)."""
+    from app.modules.speech import speech_queue
+
+    monkeypatch.setattr(speech_queue, "RETRY_FAILED_WITHIN_SECONDS", 0.0)
+    tries: list[str] = []
+
+    async def synthesize(text: str) -> tuple[bytes, str] | None:
+        tries.append(text)
+        return None
+
+    async def send(clip: Clip) -> None:
+        return None
+
+    queue = SpeechQueue(synthesize, send)
+    queue.add("slow")
+    await queue.finish()
+    assert tries == ["slow"]
+    assert queue.cut_short
+
+
+async def test_speech_queue_stops_at_a_clip_no_engine_made_rather_than_skip_it() -> None:
+    # Heard without its middle sentence, a worked answer misleads (voice review, 2026-12-21).
     sent: list[str] = []
 
     async def synthesize(text: str) -> tuple[bytes, str] | None:
@@ -167,8 +265,25 @@ async def test_speech_queue_skips_a_clip_no_engine_made() -> None:
     queue = SpeechQueue(synthesize, send)
     for text in ("a", "bad", "b"):
         queue.add(text)
+    queue.add("c")  # added after the voice stopped: never sent
     await queue.finish()
-    assert sent == ["0:a", "1:b"]
+    assert sent == ["0:a"]
+    assert queue.cut_short
+
+
+async def test_speech_queue_lets_a_sent_clips_audio_go() -> None:
+    async def synthesize(text: str) -> tuple[bytes, str] | None:
+        return text.encode() * 1000, "audio/wav"
+
+    async def send(clip: Clip) -> None:
+        return None
+
+    queue = SpeechQueue(synthesize, send)
+    for text in ("a", "b", "c"):
+        queue.add(text)
+    await queue.finish()
+    assert queue.sent == 3
+    assert not queue._made
 
 
 async def test_speech_queue_cancel_stops_clips_in_flight_and_sends_nothing_more() -> None:
@@ -238,6 +353,7 @@ async def test_a_cut_made_while_the_voice_was_being_charged_is_given_back() -> N
     reply.over = False
     reply.seconds = 30.0
     reply._cut_at = None
+    reply._heard_at = None
     reply._charged = 0.0
     reply._refund = None
     reply.queue = SimpleNamespace(first_sent_at=100.0, cancel=AsyncMock())  # type: ignore[assignment]
@@ -251,3 +367,86 @@ async def test_a_cut_made_while_the_voice_was_being_charged_is_given_back() -> N
     assert given == [pytest.approx(26.0)]
     await reply.cut()
     assert given == [pytest.approx(26.0)]  # never twice
+
+
+def _sent_reply(*, seconds: float, over: bool = False) -> SpokenReply:
+    """A reply whose first clip went out at 100.0, after speech that ended at 99.0."""
+    reply = object.__new__(SpokenReply)
+    reply.over = over
+    reply.seconds = seconds
+    reply._cut_at = None
+    reply._heard_at = None
+    reply._charged = 0.0
+    reply._refund = None
+    reply._ask = SimpleNamespace(speech_ended_at=99.0, turn_id="t-1")  # type: ignore[assignment]
+    reply.queue = SimpleNamespace(first_sent_at=100.0, cancel=AsyncMock())  # type: ignore[assignment]
+    return reply
+
+
+async def test_a_cut_reply_the_minutes_stopped_gives_back_what_never_played() -> None:
+    # 10 s of voice sent before the minutes ran out, cut 1 s in: 9 s never played and comes
+    # back (it was all charged before, voice review 2026-12-21).
+    reply = _sent_reply(seconds=10.0, over=True)
+    reply.queue.first_sent_at = time.monotonic() - 1.0
+    given: list[float] = []
+
+    async def refund(seconds: float) -> None:
+        given.append(seconds)
+
+    await reply.charged(10.0, refund)
+    assert given == []
+    await reply.cut()
+    assert given == [pytest.approx(9.0, abs=0.5)]
+
+
+async def test_a_cut_counts_the_voice_from_when_the_phone_began_playing_it() -> None:
+    reply = _sent_reply(seconds=30.0)
+    # The phone began 2.5 s after the speech ended: 1.5 s after the first clip was sent.
+    reply.heard(2_500)
+    reply._cut_at = 104.0
+    assert reply.spoken_seconds == pytest.approx(2.5)
+    # A start the phone puts far later is held to the playback's own start limit.
+    reply.heard(60_000)
+    assert reply.spoken_seconds == pytest.approx(0.0)
+    reply._cut_at = 110.0
+    assert reply.spoken_seconds == pytest.approx(6.0)
+    # One the phone puts before the send counts from the send.
+    reply.heard(0)
+    assert reply.spoken_seconds == pytest.approx(10.0)
+
+
+def test_the_phones_heard_reaches_only_its_own_turns_reply() -> None:
+    from app.modules.speech.live_socket import _Call
+
+    conn = object.__new__(_Call)
+    reply = _sent_reply(seconds=30.0)
+    conn.reply = reply
+    conn.heard("t-0", 5_000)  # an older turn's word: nothing changes
+    assert reply._heard_at is None
+    conn.heard("t-1", 2_500)
+    assert reply._heard_at == pytest.approx(101.5)
+
+
+@pytest.mark.wall_clock
+def test_heard_is_placed_no_later_than_its_frame_arrived() -> None:
+    """The turn's end is placed when its frame arrived, a recorded clip's upload after the
+    user stopped: ``first_audio_ms`` on top of it lands after ``heard`` itself came in. The
+    frame's arrival is the nearer clock then (review of #3194)."""
+    reply = _sent_reply(seconds=10.0)
+    reply._ask = SimpleNamespace(speech_ended_at=time.monotonic(), turn_id="t-1")  # type: ignore[assignment]
+    reply.heard(first_audio_ms=5_000)
+    assert reply._heard_at is not None and reply._heard_at <= time.monotonic()
+
+
+@pytest.mark.parametrize("piece", ["---", "…", "— —", "* * *"])
+def test_a_piece_with_nothing_to_say_is_never_sent_to_be_said(piece: str) -> None:
+    """An engine may give no audio for a rule line or a lone "…", which reads as a failed clip
+    and stops the voice: such a piece is not queued (review of #3194)."""
+    reply = object.__new__(SpokenReply)
+    reply._reading = SimpleNamespace()  # type: ignore[assignment]
+    reply._language = "en"
+    queued: list[str] = []
+    reply.queue = SimpleNamespace(add=queued.append)  # type: ignore[assignment]
+    reply._add(piece)
+    reply._add("It is Canberra.")
+    assert queued == [spoken("It is Canberra.", "en")]

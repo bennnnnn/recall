@@ -19,6 +19,19 @@ describe("liveTalkEvents", () => {
     expect(applyLiveTalkChatEvent([], "old", { type: "done",
       user_message: next[0], assistant_message: next[1] })).toEqual([]);
   });
+  // Back in the chat before its turn ends: the page brought the saved question, and the live
+  // line stood beside it. The saved turn leaves one of each (review of #3193).
+  it("leaves one copy of a saved row the page already brought", () => {
+    const saved = (id: string, role: "user" | "assistant"): Message => ({
+      id, role, content: id, model: null, created_at: "2026-12-15T00:00:00Z",
+    });
+    let rows: Message[] = [saved("u0", "user"), saved("a0", "assistant"), saved("u1", "user")];
+    rows = applyLiveTalkChatEvent(rows, "t1", { type: "user", text: "u1" });
+    rows = applyLiveTalkChatEvent(rows, "t1", { type: "done",
+      user_message: saved("u1", "user"), assistant_message: saved("a1", "assistant") });
+    expect(rows.map((row) => row.id)).toEqual(["u0", "a0", "u1", "a1"]);
+  });
+
   // The user's line is transcribed beside the reply and often lands after it began.
   it("puts a line that lands after its reply above that reply, not below it", () => {
     let rows: Message[] = [];

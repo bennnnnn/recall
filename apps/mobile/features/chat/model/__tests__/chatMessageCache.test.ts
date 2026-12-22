@@ -354,6 +354,15 @@ describe("kept chat pages", () => {
     expect(peekCachedChatPage(CHAT_2)?.messages).toEqual(turn(2));
   });
 
+  // A Live Talk turn of a call left behind: speech announces it, and the chat's next open reads.
+  it("is not fresh once another feature says the chat changed while it was off screen", () => {
+    keepCachedChatPage(CHAT_1, turn(1), false, FETCHED);
+    keepCachedChatPage(CHAT_2, turn(2), false, FETCHED);
+    emitAppEvent("chatPageStale", { chatId: CHAT_1 });
+    expect(isCachedChatPageFresh(CHAT_1, undefined)).toBe(false);
+    expect(isCachedChatPageFresh(CHAT_2, undefined)).toBe(true);
+  });
+
   it("stays stale after the background until a read made after it, whatever changes here", () => {
     keepCachedChatPage(CHAT_1, turn(1), false, FETCHED);
     now = FETCHED + 1_000;

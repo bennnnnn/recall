@@ -4,6 +4,7 @@ import { onAppEvent } from "@/lib/appEvents";
 import type { ChatTurnEvent, ChatTurnState } from "@/features/chat/model/chatTurnCore";
 import { editLands } from "@/features/chat/model/chatTurnState";
 import { withoutDeletedAttachment } from "@/features/chat/model/deletedAttachment";
+import { markCachedChatPageStale } from "@/features/chat/model/messageCache";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 
 type Options = {
@@ -23,6 +24,10 @@ export function useThreadEdits({ chatId, isCurrentView, step, turn }: Options): 
   const editThread = useCallback<EditThread>((update, source, belongsTo) => {
     const lands = editLands(turn.current, belongsTo);
     step({ type: "thread_edit", source, update, chatId: belongsTo });
+    // Held for a chat off screen: its kept page lacks the change, and a fresh one would open with
+    // no read, so the held edit had nothing to land on (a Live Talk turn saved after its call
+    // closed, review of #3193). Its next open reads the server.
+    if (!lands && belongsTo) markCachedChatPageStale(belongsTo);
     return lands;
   }, [step, turn]);
 

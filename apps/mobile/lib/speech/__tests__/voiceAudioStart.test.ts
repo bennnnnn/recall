@@ -7,6 +7,8 @@ const mockPrepare = jest.fn(async (_preset: unknown) => undefined);
 const mockRecord = jest.fn();
 const mockConstructed = jest.fn((_options: unknown) => undefined);
 const mockMetering: { value: number | undefined } = { value: undefined };
+/** The last recorder made, so a test can stop it as the system would. */
+const mockLast: { recorder: { isRecording: boolean; record: () => void } | null } = { recorder: null };
 
 jest.mock("expo-file-system/legacy", () => ({
   deleteAsync: jest.fn(async () => undefined),
@@ -29,6 +31,7 @@ jest.mock("expo-audio", () => ({
       isRecording = false;
       constructor(options: unknown) {
         mockConstructed(options);
+        mockLast.recorder = this;
       }
       prepareToRecordAsync = (preset: unknown) => mockPrepare(preset);
       record = () => {
@@ -123,5 +126,39 @@ describe("startVoiceRecording's level", () => {
     expect(levels).toHaveLength(3);
     expect(levels[2]).toBeGreaterThan(levels[1]);
     expect(levels[1]).toBeGreaterThan(levels[0]);
+  });
+
+  it("says once when the system stops the recorder, so a listener is not left waiting", async () => {
+    const recorder = await startVoiceRecording();
+    const ended = jest.fn();
+    recorder?.subscribeEnded?.(ended);
+    jest.advanceTimersByTime(600);
+    expect(ended).not.toHaveBeenCalled();
+    // A call came in: the native recorder stopped with no word to the app.
+    if (mockLast.recorder) mockLast.recorder.isRecording = false;
+    jest.advanceTimersByTime(600);
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a recorder that never started has ended, once its start has had time", async () => {
+    const recorder = await startVoiceRecording();
+    // record() returned, but the native side never began.
+    if (mockLast.recorder) mockLast.recorder.isRecording = false;
+    const ended = jest.fn();
+    recorder?.subscribeEnded?.(ended);
+    jest.advanceTimersByTime(1_500);
+    expect(ended).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1_000);
+    expect(ended).toHaveBeenCalledTimes(1);
+  });
+
+  it("says nothing when the app stops the recorder itself", async () => {
+    const recorder = await startVoiceRecording();
+    const ended = jest.fn();
+    recorder?.subscribeEnded?.(ended);
+    jest.advanceTimersByTime(120);
+    await recorder?.stop();
+    jest.advanceTimersByTime(3_000);
+    expect(ended).not.toHaveBeenCalled();
   });
 });

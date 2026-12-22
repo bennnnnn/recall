@@ -379,7 +379,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   alias `speech-dictation-model`; no model answers in it). The mic records from the tap
   (`expo-audio`) while the call connects, with the call's mic muted; once the call is up, at a
   pause, the call's mic goes live and the recorder stops 100 ms later, so nothing said while it
-  connected is lost and nothing is heard twice. That recording is transcribed under the take
+  connected is lost. When no pause comes and the handoff cuts the speech, a word both
+  transcribers finished from that 100 ms is said once (up to two words, `takeText`); a word said
+  again across a pause stays. That recording is transcribed under the take
   (`/speech/transcribe` with `dictation_call_id`: the take's own slot, `dictation.claim_slot`)
   and its words go before the call's (owner, 2026-12-05: no "Starting…"). The composer's row
   shows only the full-width wave, never the words (owner, 2026-12-05): a Cancel X in a filled
@@ -387,7 +389,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   last audio is committed, and once the whole take's words land, about half a second later,
   the draft (typed text first, then the words) is sent, once; Send shows busy meanwhile. A take
   that heard nothing sends nothing, a failed transcription or a refused send says why and sends
-  nothing, and a take whose start was lost lands in the draft to be checked. The time limit or
+  nothing, and a take with words missing (its start lost, a stretch failed, or the stop's last
+  words never came) lands in the draft to be checked, saying so. The time limit or
   a dropped call ends a take without sending: its words land in the draft (after the draft,
   never over typed text). A cancelled take, a chat left mid-take or a failed send restored
   never finds half-heard words in a draft. The server mints the session and
