@@ -40,7 +40,8 @@ import { sleep } from "@/lib/scheduleTimeout";
  * records a clip and uploads it, as before.
  */
 
-export type DictationText = { text: string; complete: boolean };
+/** `heard`: a stretch of speech reached the call (an item came: words, or a stretch that failed). */
+export type DictationText = { text: string; complete: boolean; heard?: boolean };
 
 export type LiveDictation = {
   /** The minted take: its recorded clip is transcribed under it (`transcribeSpeech`). */
@@ -272,7 +273,7 @@ export async function startLiveDictation(options: {
     // Complete only once the server answered the stop: a stretch still being spoken when it
     // stopped has no item yet, so the items alone cannot say nothing is missing.
     const complete = call.commitSeen && transcriptComplete(call.transcript);
-    return { text: transcriptText(call.transcript), complete };
+    return { text: transcriptText(call.transcript), complete, heard: call.transcript.segments.length > 0 };
   };
   return {
     callId: session.call_id,

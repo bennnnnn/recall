@@ -7,6 +7,7 @@ import type { LiveTalkSpeakEvent } from "@/features/speech/model/liveTalkEvents"
 import type { LiveTalkGate } from "@/features/speech/model/liveTalkLogic";
 import type { LiveCallView } from "@/features/speech/model/liveTalkCall";
 import type { Message } from "@/lib/api";
+import { onAppEvent } from "@/lib/appEvents";
 
 const mockStatus = jest.fn();
 const mockStart = jest.fn();
@@ -156,6 +157,8 @@ describe("useLiveTalk", () => {
   });
 
   it("keeps a turn that ends after the user opened another chat out of that chat", async () => {
+    const staleChats: string[] = [];
+    const stopStale = onAppEvent("chatPageStale", ({ chatId }) => staleChats.push(chatId));
     mockStart.mockResolvedValue(fakeCall());
     const screen = await render(<Harness />);
     await act(async () => {
@@ -179,10 +182,14 @@ describe("useLiveTalk", () => {
     // Only the saved turn waits for chat A: its live lines would double the rows its page
     // brings back (review of #3193).
     expect(heldEdits.map((edit) => edit.chatId)).toEqual(["chat-1"]);
+    // Chat A's kept page lacks those lines: its next open reads the server, so a return before
+    // the turn's end never paints a page without the turn (review of #3193).
+    expect(staleChats).toEqual(["chat-1", "chat-1"]);
     // Chat B neither scrolls nor counts chat A's rows; chat A still hears of its first reply.
     expect(onScrollToLatest).not.toHaveBeenCalled();
     expect(newMessageCountRef.current).toBe(0);
     expect(onFirstReply).toHaveBeenCalledWith("chat-1", "u1");
+    stopStale();
   });
 
   // Chat A's call is closed and a call opened in chat B before chat A's turn is saved: its

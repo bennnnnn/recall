@@ -28,6 +28,7 @@ import {
 import type { LiveTalkCall } from "@/features/speech/model/liveTalkCall";
 import { stopReadAloud } from "@/features/speech/model/readAloudSession";
 import { getDeviceTimezone } from "@/lib/datetime/deviceTimezone";
+import { emitAppEvent } from "@/lib/appEvents";
 import { useLatestRef } from "@/lib/latestRef";
 import { sayUnlessOffline } from "@/lib/network/connectionLine";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
@@ -124,10 +125,15 @@ async function micGate(): Promise<LiveTalkGate> {
 function useApplyLiveEvent(editThread: Options["editThread"], chatId: string | null) {
   const screenChat = useLatestRef(chatId);
   return useCallback(
-    (event: LiveTalkSpeakEvent, turnId: string, callChatId: string) =>
-      event.type !== "done" && callChatId !== screenChat.current
-        ? false
-        : editThread((prev) => applyLiveTalkChatEvent(prev, turnId, event), "live_talk", callChatId),
+    (event: LiveTalkSpeakEvent, turnId: string, callChatId: string) => {
+      if (event.type === "done" || callChatId === screenChat.current) {
+        return editThread((prev) => applyLiveTalkChatEvent(prev, turnId, event), "live_talk", callChatId);
+      }
+      // A line of a chat left during the call: that chat's kept page lacks it, and painted on a
+      // return before the turn's end it would show no turn at all (review of #3193).
+      emitAppEvent("chatPageStale", { chatId: callChatId });
+      return false;
+    },
     [editThread, screenChat],
   );
 }

@@ -45,12 +45,19 @@ describe("landTake", () => {
     expect(say.mock.calls).toEqual([["chat.voice_transcribe_empty"]]);
   });
 
-  // Speech whose stretch failed with no words, or a stop never answered: words were lost, not
-  // silence, as a dropped call says (review of #3193).
-  it("says the words could not be read when the call lost them and none came", () => {
+  // A stretch of speech the call heard failed with no words: words were lost, not silence, as a
+  // dropped call says (review of #3193).
+  it("says the words could not be read when the call heard speech and lost it", () => {
     const { fake, onTranscript, say } = host();
-    expect(landTake(fake, { text: "" }, { text: "", complete: false })).toBeNull();
+    expect(landTake(fake, { text: "" }, { text: "", complete: false, heard: true })).toBeNull();
     expect(onTranscript).not.toHaveBeenCalled();
     expect(say.mock.calls).toEqual([["chat.voice_transcribe_failed"]]);
+  });
+
+  // Nothing said, and the stop's answer missed its wait on a slow link: still silence.
+  it("says nothing was heard when the stop went unanswered and no speech reached the call", () => {
+    const { fake, say } = host();
+    expect(landTake(fake, { text: "" }, { text: "", complete: false, heard: false })).toBeNull();
+    expect(say.mock.calls).toEqual([["chat.voice_transcribe_empty"]]);
   });
 });
