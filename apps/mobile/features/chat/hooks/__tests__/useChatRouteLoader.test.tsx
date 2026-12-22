@@ -1015,6 +1015,47 @@ describe("opening a chat", () => {
     }
   });
 
+  // Review of #3163: the reconciliation's details outlive its page; leaving and reopening the chat must fence them.
+  it.each([false, true])("drops a reconciliation's late details after the chat is left and reopened, gone=%s", async (gone) => {
+    jest.useFakeTimers();
+    try {
+      (getCachedChat as jest.Mock).mockReturnValue(undefined);
+      const metadata = deferred<unknown>();
+      (api.getChat as jest.Mock).mockResolvedValueOnce(listedChat("chat-a")).mockReturnValueOnce(metadata.promise);
+      const page = deferred<Page>();
+      const view = await sendBeforePage(page.promise, uuid(30));
+      const saved = { ...userRow(uuid(3), "Next question"), client_message_id: uuid(30) };
+      await act(async () => { page.resolve({ messages: [hello, answer, saved], has_more: false }); });
+      const reply = message(uuid(4), "Reply");
+      (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: [hello, answer, saved, reply], has_more: false });
+      await act(async () => {
+        setThread((prev) => [...prev.filter((m) => m.id !== "streaming"), reply]);
+        view.rerender(<RouteProbe routeId="chat-a" />);
+      });
+      await settle();
+      // The reconciliation's own details read is still out.
+      expect(api.getChat).toHaveBeenCalledTimes(2);
+      // The drawer's list lands; chat-b opens, then chat-a again from its kept page, with no read.
+      (getCachedChat as jest.Mock).mockImplementation((id: string) => listedChat(id));
+      (api.listMessages as jest.Mock).mockResolvedValue({ messages: [userRow(uuid(5), "Other")], has_more: false });
+      await view.rerender(<RouteProbe routeId="chat-b" />);
+      await settle();
+      (api.listMessages as jest.Mock).mockClear();
+      await view.rerender(<RouteProbe routeId="chat-a" />);
+      expect(api.listMessages).not.toHaveBeenCalled();
+      expect(routeState.chatTitle).toBe("chat-a");
+      await act(async () => {
+        if (gone) metadata.reject(new ApiRequestError(404, "Gone"));
+        else metadata.resolve({ id: "chat-a", title: "Old details", pinned: true, archived: false });
+      });
+      expect(routeState).toMatchObject({ chatTitle: "chat-a", pinned: false });
+      expect(abandonActiveChatIfDeleted).not.toHaveBeenCalled();
+      expect(visibleMessages.map((m) => m.id)).toEqual([uuid(1), uuid(2), uuid(3), uuid(4)]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("replaces the cancelled recovery read when the access token rotates", async () => {
     jest.useFakeTimers();
     try {
@@ -1162,6 +1203,27 @@ describe("opening a chat", () => {
       listedChat(id, id === "chat-a" ? "2026-01-02T00:00:00Z" : undefined));
     await view.rerender(<RouteProbe routeId="chat-a" />);
     await waitFor(() => expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", { limit: 40, signal: expect.any(AbortSignal) }));
+  });
+
+  it("opens a Library hit from a kept page that needs no read", async () => {
+    const view = await openAThenB();
+    await view.rerender(<RouteProbe routeId="chat-a" highlight={answer.id} />);
+    expect(visibleMessages).toEqual([hello, answer]);
+    expect(api.listMessages).not.toHaveBeenCalled();
+  });
+
+  // Review of #3163: a kept page the server must confirm painted the hit, then its newest page dropped it.
+  it("reads a Library hit's own window when its kept page must be read again", async () => {
+    const view = await openAThenB();
+    (getCachedChat as jest.Mock).mockImplementation((id: string) =>
+      listedChat(id, id === "chat-a" ? "2026-01-02T00:00:00Z" : undefined));
+    const around = [userRow(uuid(7), "Before"), answer, userRow(uuid(8), "After")];
+    (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: around, has_more: true, has_more_after: true });
+    await view.rerender(<RouteProbe routeId="chat-a" highlight={answer.id} />);
+    await waitFor(() => expect(visibleMessages).toEqual(around));
+    expect(api.listMessages).toHaveBeenCalledTimes(1);
+    expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", expect.objectContaining({ around: answer.id }));
+    expect(routeState.newerPage).not.toBeNull();
   });
 
   it("reads the chat again after the app was in the background", async () => {

@@ -118,7 +118,9 @@ export function useChatRouteOpen(options: Options) {
       if (openCreatedChat(open)) return;
       const kept = peekCachedChatPage(openChatId);
       const target = options.routeHighlightMessage;
-      const around = target && !kept?.messages.some((row) => row.id === target) ? target : undefined;
+      // A kept page the server must confirm may lose the target to newer rows: the target's own window is read.
+      const keptShowsTarget = keptPageOpens(openChatId, kept) && kept.messages.some((row) => row.id === target);
+      const around = target && !keptShowsTarget ? target : undefined;
       if (!around && openKeptPage(open, kept)) return;
       initialWindowRef.current = around;
       options.setChatLoading(true);
@@ -165,11 +167,17 @@ function openCreatedChat({ options, chatId }: Open): boolean {
   return true;
 }
 
+/** This device kept the page moments ago and the chat's row says nothing moved: it opens without a read. */
+function keptPageOpens(chatId: string, kept: CachedChatPage | null): kept is CachedChatPage {
+  const listed = getFetchedChat(chatId);
+  return Boolean(kept && listed && isCachedChatPageFresh(chatId, listed.updated_at));
+}
+
 /** A page this device kept moments ago, shown without a read while its row says nothing moved. */
 function openKeptPage(open: Open, kept: CachedChatPage | null): boolean {
   const { options, chatId, token } = open;
   const listed = getFetchedChat(chatId);
-  if (!kept || !listed || !isCachedChatPageFresh(chatId, listed.updated_at)) return false;
+  if (!keptPageOpens(chatId, kept) || !listed) return false;
   // This device wrote the page moments ago and nothing suggests the chat moved on.
   showCachedPage(open, kept, listed);
   options.notePageRead(chatId, cachedChatPageFetchedAt(kept) ?? Date.now());
