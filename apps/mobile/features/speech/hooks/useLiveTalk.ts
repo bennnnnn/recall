@@ -115,6 +115,22 @@ async function micGate(): Promise<LiveTalkGate> {
   }
 }
 
+/**
+ * Puts a call's event in its chat's thread. A live line for a chat off screen is dropped, never
+ * held: replayed on return, it doubled the saved row the page brought (review of #3193). Its
+ * saved turn (`done`) is still held for its chat.
+ */
+function useApplyLiveEvent(editThread: Options["editThread"], chatId: string | null) {
+  const screenChat = useLatestRef(chatId);
+  return useCallback(
+    (event: LiveTalkSpeakEvent, turnId: string, callChatId: string) =>
+      event.type !== "done" && callChatId !== screenChat.current
+        ? false
+        : editThread((prev) => applyLiveTalkChatEvent(prev, turnId, event), "live_talk", callChatId),
+    [editThread, screenChat],
+  );
+}
+
 export function useLiveTalk({
   token,
   chatId,
@@ -153,16 +169,7 @@ export function useLiveTalk({
     [feedback, onUpgrade, t],
   );
 
-  const screenChat = useLatestRef(chatId);
-  // A live line for a chat off screen is dropped, never held: replayed on return, it doubled
-  // the saved row the page brought (review of #3193). Its saved turn (`done`) is still held.
-  const applyEvent = useCallback(
-    (event: LiveTalkSpeakEvent, turnId: string, callChatId: string) =>
-      event.type !== "done" && callChatId !== screenChat.current
-        ? false
-        : editThread((prev) => applyLiveTalkChatEvent(prev, turnId, event), "live_talk", callChatId),
-    [editThread, screenChat],
-  );
+  const applyEvent = useApplyLiveEvent(editThread, chatId);
   const settle = useLiveTalkPersistence({
     newMessageCountRef, onScrollToLatest, onFirstReply, applyEvent,
   });
