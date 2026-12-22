@@ -104,7 +104,7 @@
   "chat.live_talk_interrupt_a11y": "Перебить Raylem",
   "chat.live_talk_limit_body": "Минуты Live talk за этот расчётный период закончились.",
   "chat.live_talk_listening_a11y": "Live talk, слушаю",
-  "chat.live_talk_mic_unavailable": "Микрофон занят другим приложением. Закройте его и попробуйте ещё раз.",
+  "chat.live_talk_mic_unavailable": "Не удалось использовать микрофон. Попробуйте ещё раз.",
   "chat.live_talk_mute_a11y": "Выключить микрофон",
   "chat.live_talk_off": "Live talk сейчас недоступен.",
   "chat.live_talk_paused": "Live talk приостановлен. Попробуйте позже.",

@@ -125,7 +125,19 @@ export function createLiveEar(handlers: EarHandlers, now: () => number = Date.no
           done: false,
         };
         take = current;
-        current.unsubscribe = recorder.subscribeMetering((level) => onLevel(current, level));
+        const unmeter = recorder.subscribeMetering((level) => onLevel(current, level));
+        const unended = recorder.subscribeEnded?.(() => {
+          // The mic was taken mid-listen: no level will come again, so the VAD would never end
+          // the turn. The call ends saying the microphone could not be used.
+          if (take !== current || current.done) return;
+          take = null;
+          void drop(current);
+          handlers.onError(new Error("microphone_stopped"));
+        });
+        current.unsubscribe = () => {
+          unmeter();
+          unended?.();
+        };
       } catch (error) {
         if (mine === generation) handlers.onError(error);
       }

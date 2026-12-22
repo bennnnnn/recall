@@ -182,8 +182,10 @@ const NO_ACCOUNT_DATA = [
   "features/chat/model/firstRunStarters.ts#startersDone",
   // When this phone last changed Library: a time, read against the storage line's own read.
   "features/attachments/model/libraryChanges.ts#changedAt",
-  // A voice saying its name: the same clip for every account.
+  // A voice saying its name: the same clip for every account; and a count of picks, so only the
+  // latest plays.
   "features/speech/model/voicePreview.ts#clips",
+  "features/speech/model/voicePreview.ts#pick",
   // A pattern per fence language, and an id per maths formatter function.
   "lib/fence/scan.ts#WORD_PATTERNS",
   "lib/markdown/preprocessStream.ts#formatterIds",

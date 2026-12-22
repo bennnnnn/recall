@@ -104,7 +104,7 @@
   "chat.live_talk_interrupt_a11y": "Raylem को बीच में रोकें",
   "chat.live_talk_limit_body": "इस बिलिंग अवधि के आपके Live talk मिनट खत्म हो गए हैं।",
   "chat.live_talk_listening_a11y": "Live talk, सुन रहा है",
-  "chat.live_talk_mic_unavailable": "कोई दूसरा ऐप माइक इस्तेमाल कर रहा है। उसे बंद करके फिर कोशिश करें।",
+  "chat.live_talk_mic_unavailable": "माइक इस्तेमाल नहीं हो सका। फिर कोशिश करें।",
   "chat.live_talk_mute_a11y": "माइक्रोफ़ोन म्यूट करें",
   "chat.live_talk_off": "Live talk अभी उपलब्ध नहीं है।",
   "chat.live_talk_paused": "Live talk रुका हुआ है। बाद में फिर कोशिश करें।",
