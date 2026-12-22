@@ -6,7 +6,9 @@ import { createOnShouldStartLoadWithRequest } from "react-native-webview/lib/Web
 import { AttachmentPdfViewer } from "@/features/attachments/components/AttachmentPdfViewer";
 import { MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLimits";
 import { ensureLocalAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
-import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
+import { buildPdfPreviewHtml } from "@/features/attachments/model/pdfPreviewHtml";
+import { darkTheme, lightTheme as mockLightTheme } from "@/lib/theme/colors";
+import { reportFailure } from "@/lib/sentry";
 import { readVendorLibraries } from "@/lib/vendorAssets";
 
 // One object, as the provider keeps it: a new getter per render re-runs every effect.
@@ -32,29 +34,39 @@ jest.mock("expo-file-system/legacy", () => ({
   getInfoAsync: jest.fn(),
   readAsStringAsync: jest.fn(async () => "QUJD"),
 }));
+jest.mock("@/lib/sentry", () => ({ ...jest.requireActual("@/lib/sentry"), reportFailure: jest.fn() }));
+const mockTheme = { current: mockLightTheme };
 jest.mock("@/lib/theme/colors", () => ({
   ...jest.requireActual("@/lib/theme/colors"),
-  useTheme: () => mockLightTheme,
+  useTheme: () => mockTheme.current,
 }));
+jest.mock("@/features/attachments/model/pdfPreviewHtml", () => {
+  const actual = jest.requireActual<typeof import("@/features/attachments/model/pdfPreviewHtml")>(
+    "@/features/attachments/model/pdfPreviewHtml",
+  );
+  return { ...actual, buildPdfPreviewHtml: jest.fn(actual.buildPdfPreviewHtml) };
+});
 
 const mockWebViewProps: Record<string, unknown>[] = [];
 // Mounts, not renders: a view replaced after its process died is a new mount.
 let mockWebViewMounts = 0;
-jest.mock("@/lib/webView", () => ({
-  ...jest.requireActual("@/lib/webView"),
-  getPreviewWebView: () => ({
-    mode: "rnc",
-    Component: (props: Record<string, unknown>) => {
-      mockWebViewProps.push(props);
-      const { useEffect: useMockEffect } = jest.requireActual<typeof import("react")>("react");
-      useMockEffect(() => {
-        mockWebViewMounts += 1;
-      }, []);
-      const { View: MockView } = jest.requireActual<typeof import("react-native")>("react-native");
-      return <MockView testID="pdf-webview" />;
-    },
-  }),
-}));
+/** The page each mount started with. */
+const mockMountedPages: string[] = [];
+jest.mock("@/lib/webView", () => {
+  // One component, as the real module keeps it: a new one per render would remount every time.
+  function MockWebView(props: Record<string, unknown>) {
+    mockWebViewProps.push(props);
+    const { useEffect: useMockEffect } = jest.requireActual<typeof import("react")>("react");
+    useMockEffect(() => {
+      mockWebViewMounts += 1;
+      mockMountedPages.push(String((props.source as { html?: unknown } | undefined)?.html ?? ""));
+    }, []);
+    const { View: MockView } = jest.requireActual<typeof import("react-native")>("react-native");
+    return <MockView testID="pdf-webview" />;
+  }
+  const preview = { mode: "rnc", Component: MockWebView };
+  return { ...jest.requireActual("@/lib/webView"), getPreviewWebView: () => preview };
+});
 
 const lastProps = () => mockWebViewProps[mockWebViewProps.length - 1]!;
 
@@ -76,8 +88,11 @@ async function shownPage(): Promise<{ html: string; props: Record<string, unknow
 }
 
 beforeEach(() => {
+  mockTheme.current = mockLightTheme;
+  jest.mocked(buildPdfPreviewHtml).mockClear();
   mockWebViewProps.length = 0;
   mockWebViewMounts = 0;
+  mockMountedPages.length = 0;
   jest.mocked(readAsStringAsync).mockClear();
   jest.mocked(getInfoAsync).mockReset().mockResolvedValue({
     exists: true, isDirectory: false, size: 3, uri: "file:///cache/att-1-2-doc.pdf", modificationTime: 0,
@@ -93,7 +108,7 @@ it("carries the cached PDF inline in its page, every page", async () => {
   // The bytes come from the cached file, read here, not by the page.
   expect(readAsStringAsync).toHaveBeenCalledWith("file:///cache/att-1-2-doc.pdf", { encoding: "base64" });
   expect(html).toContain('<script type="application/pdf" id="pdf-data">QUJD</script>');
-  expect(html).toContain('"allPages":true');
+  expect(html).toContain("lazyPages(pdf, first)");
   expect(html).not.toContain("att-1-2-doc.pdf");
   // pdf.js rides in the page too, read from its vendored asset.
   expect(readVendorLibraries).toHaveBeenCalledWith(["pdf", "pdfWorker"]);
@@ -190,6 +205,31 @@ it("lets go of the PDF when the viewer closes: opened again, it waits for a new 
   expect(view.queryByTestId("pdf-webview")).toBeNull();
 });
 
+// Review of #3166, round 7: a read that lands after the viewer closed builds and keeps no page.
+// It lands as the close aborts the download, before the page's own step has re-run.
+it("builds no page from a read that lands as the viewer closes", async () => {
+  let signal!: AbortSignal;
+  jest.mocked(ensureLocalAttachmentFile).mockImplementationOnce(async (options) => {
+    signal = options.signal as AbortSignal;
+    return "file:///cache/att-1-2-doc.pdf";
+  });
+  jest.mocked(readAsStringAsync).mockImplementationOnce(() => new Promise((resolve) => {
+    signal.addEventListener("abort", () => resolve("QUJD"));
+  }));
+  const view = await render(viewer(true));
+  await waitFor(() => expect(readAsStringAsync).toHaveBeenCalledTimes(1));
+  await view.rerender(viewer(false));
+  await act(async () => {});
+  expect(buildPdfPreviewHtml).not.toHaveBeenCalled();
+
+  // Opened again, nothing of it shows while the new read is out.
+  jest.mocked(readAsStringAsync).mockReturnValueOnce(new Promise(() => {}));
+  await view.rerender(viewer(true));
+  await waitFor(() => expect(readAsStringAsync).toHaveBeenCalledTimes(2));
+  expect(view.queryByTestId("pdf-webview")).toBeNull();
+  expect(buildPdfPreviewHtml).not.toHaveBeenCalled();
+});
+
 it("stops the download when the viewer closes", async () => {
   jest.mocked(ensureLocalAttachmentFile).mockReturnValueOnce(new Promise(() => {}));
   const view = await render(viewer(true));
@@ -243,4 +283,73 @@ it("opens again with no losses counted: the viewer stays mounted between files",
   await view.rerender(viewer(true));
   await view.findByTestId("pdf-webview");
   expect(view.queryByTestId("preview-lost")).toBeNull();
+});
+
+// Perf audit 2026-12-20: the page holds the whole PDF as base64. The hook kept a second copy
+// beside it, to rebuild the page; it now builds the page once and keeps only that, so a
+// theme change reads the cached file again instead.
+it("builds its page once, and keeps no copy of the PDF beside it", async () => {
+  const view = await render(viewer(true));
+  await view.findByTestId("pdf-webview");
+  expect(buildPdfPreviewHtml).toHaveBeenCalledTimes(1);
+  await view.rerender(viewer(true));
+  expect(buildPdfPreviewHtml).toHaveBeenCalledTimes(1);
+  expect(readAsStringAsync).toHaveBeenCalledTimes(1);
+  expect(mockWebViewMounts).toBe(1);
+
+  // Review of #3166: a theme change rebuilds the page once, the shown page staying on screen
+  // (no spinner) until the new one mounts in its place: one more mount, not two. The file read
+  // is held open, so the old page is seen while the new one is built.
+  let finishRead!: (base64: string) => void;
+  jest.mocked(readAsStringAsync).mockImplementationOnce(() => new Promise((resolve) => { finishRead = resolve; }));
+  mockTheme.current = darkTheme;
+  await view.rerender(viewer(true));
+  await waitFor(() => expect(readAsStringAsync).toHaveBeenCalledTimes(2));
+  expect(view.getByTestId("pdf-webview")).toBeOnTheScreen();
+  expect(view.queryByTestId("pdf-loading")).toBeNull();
+  expect(mockWebViewMounts).toBe(1);
+  expect(buildPdfPreviewHtml).toHaveBeenCalledTimes(1);
+  await act(async () => { finishRead("QUJD"); });
+  await waitFor(() => expect(buildPdfPreviewHtml).toHaveBeenCalledTimes(2));
+  // With no copy kept, the new page is built from the file, read again; nothing is downloaded.
+  expect(readAsStringAsync).toHaveBeenCalledTimes(2);
+  expect(ensureLocalAttachmentFile).toHaveBeenCalledTimes(1);
+  expect(buildPdfPreviewHtml).toHaveBeenLastCalledWith("QUJD", darkTheme, expect.anything());
+  await waitFor(() => expect(mockWebViewMounts).toBe(2));
+  // The one new mount starts on the dark page: the light one never remounts under the new key.
+  expect(mockMountedPages[1]).toContain(darkTheme.bg);
+  expect(mockMountedPages[1]).not.toContain(mockLightTheme.bg);
+});
+
+// Review of #3166: the theme was a dependency of the download, so a colour change mid-way
+// aborted it and started it again from the first byte.
+it("goes on downloading through a theme change, and builds the page in the new colours", async () => {
+  let finish!: (path: string) => void;
+  let signal!: AbortSignal;
+  jest.mocked(ensureLocalAttachmentFile).mockImplementationOnce((options) => {
+    signal = options.signal as AbortSignal;
+    return new Promise((resolve) => { finish = resolve; });
+  });
+  const view = await render(viewer(true));
+  mockTheme.current = darkTheme;
+  await view.rerender(viewer(true));
+  expect(ensureLocalAttachmentFile).toHaveBeenCalledTimes(1);
+  expect(signal.aborted).toBe(false);
+
+  await act(async () => { finish("file:///cache/att-1-2-doc.pdf"); });
+  await view.findByTestId("pdf-webview");
+  expect(buildPdfPreviewHtml).toHaveBeenCalledTimes(1);
+  expect(buildPdfPreviewHtml).toHaveBeenLastCalledWith("QUJD", darkTheme, expect.anything());
+  expect(mockWebViewMounts).toBe(1);
+});
+
+// Review of #3166: the page is built from the cached file in its own step; a file that can't
+// be read back says so, and is reported.
+it("says the preview failed, and reports it, when the cached file can't be read", async () => {
+  const unreadable = new Error("file gone");
+  jest.mocked(readAsStringAsync).mockRejectedValueOnce(unreadable);
+  const { findByText, queryByTestId } = await render(viewer(true));
+  await findByText("chat.pdf_preview_failed");
+  expect(queryByTestId("pdf-webview")).toBeNull();
+  expect(reportFailure).toHaveBeenCalledWith("pdf_preview", unreadable);
 });

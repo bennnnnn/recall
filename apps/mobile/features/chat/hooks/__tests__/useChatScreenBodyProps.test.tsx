@@ -35,6 +35,8 @@ const message: Message = {
 
 const renderItem = jest.fn(({ item }: { item: Message }) => <Text>{item.content}</Text>);
 const loadOlderMessages = jest.fn(async () => undefined);
+const setOlderSeen = jest.fn();
+const setSeenRows = jest.fn();
 const handleScroll = jest.fn();
 const handleScrollEnd = jest.fn();
 const handleSend = jest.fn();
@@ -116,6 +118,8 @@ function useHarness(
       newerPage: null,
       chatLoading: false,
       loadOlderMessages,
+      setOlderSeen,
+      setSeenRows,
     },
     messageList: { headerTitleLabel: "Trip", renderItem },
     chatActions: { setMenuVisible, actionBanner: null, dismissActionBanner, showActionBanner },
@@ -189,6 +193,8 @@ describe("useChatScreenBodyProps", () => {
       { initialProps: { streaming: false, messages: firstMessages } },
     );
     const initial = result.current.bodyProps;
+    expect(initial.list.onOlderSeen).toBe(setOlderSeen);
+    expect(initial.list.onRowsSeen).toBe(setSeenRows);
     const initialListCallbacks = {
       renderItem: initial.list.renderItem,
       onLoadOlder: initial.list.onLoadOlder,
