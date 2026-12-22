@@ -6,6 +6,7 @@ import { useAccountSession } from "@/contexts/accountSession";
 import type { ChatTurnEvent } from "@/features/chat/model/chatTurnCore";
 import { matchedTurn, mergeSavedTurn, droppedTurnWaitMs, duplicateTurnPollMs } from "@/features/chat/model/turnReconcile";
 import { api, type Message } from "@/lib/api";
+import { forgetChatIfGone } from "@/features/chat/model/chatGone";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { prioritizeRecovery, recoveryPaused, waitForRecovery } from "@/lib/network/recovery";
 import type { Outgoing } from "@/features/chat/model/composerDraftFile";
@@ -89,6 +90,9 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
           if (page.messages.some((row) => row.id === id)) return finish(page.messages);
         } else return finish([]);
       } catch (error) {
+        // Deleted on another device: the chat goes, and nothing more is asked of it (a lookup
+        // that kept the last processing state polled the gone chat for as long as it was open).
+        if (forgetChatIfGone(chatId, error)) return;
         if (error instanceof ApiRequestError) backoff = error.retryAfterMs ?? 0;
       }
       if (signal.aborted || !isCurrentView()) return;

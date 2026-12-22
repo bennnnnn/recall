@@ -7,6 +7,8 @@ import type { Message } from "@/lib/api";
 import { recoveryPaused } from "@/lib/network/recovery";
 
 jest.mock("@/features/chat/model/pageReads", () => ({ noteChatPageRead: jest.fn() }));
+const mockGone = jest.fn((_chat: string, error: unknown) => error instanceof Error && "status" in error && error.status === 404);
+jest.mock("@/features/chat/model/chatGone", () => ({ forgetChatIfGone: (chat: string, error: unknown) => mockGone(chat, error) }));
 const mockRead = jest.fn();
 const mockRelease = jest.fn();
 const mockAccount = { account: "one", getToken: () => "token" };
@@ -172,4 +174,14 @@ it("shares the pending reply cooldown with the reopened chat follower", async ()
   await act(async () => { await jest.advanceTimersByTimeAsync(1); });
   expect(mockRead).toHaveBeenCalledTimes(2);
   expect(settle).toHaveBeenCalledWith(expect.objectContaining({ state: "answered" }));
+});
+
+it("stops following a pending reply once its chat is gone", async () => {
+  mockRead.mockResolvedValueOnce({ state: "processing", messages: [] })
+    .mockRejectedValue(new ApiRequestError(404, ""));
+  const pending = { ...savedAnswer, content: "", pendingSaveId: "original" };
+  await renderHook(() => useTurnRecovery({ ...options, chatId: "deleted", messages: [savedQuestion, pending] }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(600_000); });
+  expect(mockRead).toHaveBeenCalledTimes(2);
+  expect(mockGone).toHaveBeenCalledWith("deleted", expect.any(ApiRequestError));
 });

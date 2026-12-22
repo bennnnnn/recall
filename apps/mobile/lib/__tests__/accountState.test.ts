@@ -119,6 +119,8 @@ const SCOPED_TO_SESSION = [
   "features/chat/drawer/drawer.ts#chatMutationRevisions",
   "features/chat/drawer/drawer.ts#mutationSession",
   "features/chat/model/pageReads.ts#pageReads",
+  // A turn lookup's Retry-After, kept per account session (a WeakMap on it).
+  "features/chat/model/turnStatusRead.ts#deadlines",
   "features/memory/model/memoryDocumentsCache.ts#resource",
   "features/todos/model/todoMutationState.ts#current",
   // A refresh the clock asked for whose token still looked expired, keyed to the session.

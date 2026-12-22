@@ -237,7 +237,26 @@ describe("a file's upload to storage", () => {
     const job = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
     controller.abort();
     await expect(job).rejects.toBeInstanceOf(UploadCancelledError);
-    expect(api.presignAttachment).toHaveBeenCalledWith("token", expect.anything(), controller.signal);
+    expect(api.presignAttachment).toHaveBeenCalledWith("token", expect.anything());
+    expect(mockUpload).not.toHaveBeenCalled();
+  });
+
+  it("refunds an upload whose presign the server committed after Cancel", async () => {
+    const controller = new AbortController();
+    let presigned: (value: { attachment_id: string; upload_url: string; api_upload: boolean; headers: Record<string, string> }) => void = () => {};
+    // As the real request does, a presign handed the signal rejects when it aborts.
+    jest.mocked(api.presignAttachment).mockImplementationOnce((_token, _body, signal) => new Promise((resolve, reject) => {
+      presigned = resolve;
+      signal?.addEventListener("abort", () => reject(new Error("aborted")));
+    }));
+    jest.mocked(api.cancelAttachment).mockResolvedValueOnce(undefined);
+    const job = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
+    controller.abort();
+    await expect(job).rejects.toBeInstanceOf(UploadCancelledError);
+    expect(api.cancelAttachment).not.toHaveBeenCalled();
+    presigned({ attachment_id: "late", upload_url: "/ignored", api_upload: true, headers: {} });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.cancelAttachment).toHaveBeenCalledWith("token", "late");
     expect(mockUpload).not.toHaveBeenCalled();
   });
 
@@ -502,7 +521,7 @@ it("reuploads a restored Library document after its rejected server ID is remove
   expect(File).toHaveBeenCalledWith("file:///cache/library-notes.pdf");
   expect(api.presignAttachment).toHaveBeenCalledWith("token", {
     content_type: "application/pdf", size_bytes: 3, filename: "notes.pdf", purpose: "chat",
-  }, expect.any(AbortSignal));
+  });
   expect(requestRaw).toHaveBeenCalledWith("/attachments/a1/upload", "token", expect.objectContaining({ method: "PUT", body: expect.any(ArrayBuffer) }), true, expect.any(Number));
 });
 
@@ -614,7 +633,7 @@ describe("every picked photo leaves without its metadata, as something the API t
     expect(jpegHasGps(sent)).toBe(false);
     expect(api.presignAttachment).toHaveBeenCalledWith("token", {
       content_type: "image/jpeg", size_bytes: reencoded.length, filename: "geotagged.jpg", purpose: "chat",
-    }, expect.any(AbortSignal));
+    });
   });
 
   it("sends a PNG too large as a PNG as a JPEG, and removes the PNG", async () => {

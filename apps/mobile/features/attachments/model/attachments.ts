@@ -329,13 +329,15 @@ async function upload(token: string, pending: PendingAttachment, purpose: Upload
   if (sizeBytes > MAX_ATTACHMENT_BYTES) throw new AttachmentError("too_large");
   const { signal } = transfer;
   const cancellable = <T>(job: Promise<T>) => signal ? untilAborted(job, signal) : job;
+  // The presign itself is not aborted on Cancel (the client's deadline still bounds it): Cancel
+  // ends the send at once, and a presign the server committed still names its upload to refund.
   const request = api.presignAttachment(token, {
     content_type: pending.contentType,
     size_bytes: sizeBytes,
     filename: pending.fileName,
     // Only the composer's own paste is sent as one; a picked file is a document whatever its name.
     purpose: isPastedText(pending) ? "paste" : purpose,
-  }, signal).then((result) => {
+  }).then((result) => {
     if (signal?.aborted) void refundUpload(token, result.attachment_id, generation);
     return result;
   });

@@ -49,7 +49,7 @@ type Options = {
   hasMoreNewer: boolean;
   sync: ChatPageSync | null;
   /** Reads the chat and merges it into the view, setting `sync` when it does (`silentRefetchChat`). */
-  resync: (chatId: string, cancelled: () => boolean, opts: { force: boolean }) => Promise<void>;
+  resync: (chatId: string, cancelled: () => boolean, opts: { force: boolean }) => Promise<unknown>;
 };
 
 /**
