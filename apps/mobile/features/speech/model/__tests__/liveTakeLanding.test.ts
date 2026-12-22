@@ -1,8 +1,13 @@
-import { landTake, takeText, type LiveTakeHost } from "@/features/speech/model/liveTake";
+import { createLiveTake, landTake, takeText, type LiveTakeHost } from "@/features/speech/model/liveTake";
 
 jest.mock("@/lib/api", () => ({ transcribeSpeech: jest.fn() }));
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 jest.mock("@/lib/speech/voiceAudio", () => ({ deleteVoiceRecording: jest.fn(), VOICE_MAX_RECORDING_MS: 60_000 }));
+const mockStartLiveDictation = jest.fn();
+jest.mock("@/features/speech/model/liveDictation", () => ({
+  isLiveDictationAvailable: () => true,
+  startLiveDictation: (...args: unknown[]) => mockStartLiveDictation(...args),
+}));
 
 // A release build: the take's dev log stays quiet.
 (globalThis as { __DEV__?: boolean }).__DEV__ = false;
@@ -76,6 +81,14 @@ describe("takeText", () => {
     ["a word in quotes on one side", "she said “hello", "hello” to me", "she said “hello” to me"],
     ["a Hindi word with its full stop", "मैं घर", "घर। फिर", "मैं घर। फिर"],
   ])("says %s once", (_name, preRoll, live, said) => {
+    expect(takeText(preRoll, live, true)).toBe(said);
+  });
+
+  // The handoff waits for a pause: a word repeated across a quiet seam was said twice.
+  it.each([
+    ["a word said again after a pause", "No.", "No, that's wrong.", "No. No, that's wrong."],
+    ["two words said again", "very very", "very very cold", "very very very very cold"],
+  ])("keeps %s at a quiet seam", (_name, preRoll, live, said) => {
     expect(takeText(preRoll, live)).toBe(said);
   });
 
@@ -88,5 +101,48 @@ describe("takeText", () => {
     ["a name and its sign", "I code in C", "C++ mostly", "I code in C C++ mostly"],
   ])("joins %s as said", (_name, preRoll, live, said) => {
     expect(takeText(preRoll, live)).toBe(said);
+  });
+});
+
+// The handoff waits for a pause; a word said again across a quiet seam is the user's own, and
+// only a seam that found none and cut the speech says the shared word once (review of #3198).
+describe("a whole take", () => {
+  afterEach(() => jest.useRealTimers());
+
+  it.each([
+    ["a pause", true, "No. No, that's wrong."],
+    ["no pause, the speech cut", false, "No, that's wrong."],
+  ])("joins the recording's words and the call's at a seam found at %s", async (_name, quiet, said) => {
+    jest.useFakeTimers();
+    jest.requireMock<{ transcribeSpeech: jest.Mock }>("@/lib/api").transcribeSpeech.mockResolvedValueOnce("No.");
+    mockStartLiveDictation.mockResolvedValueOnce({
+      callId: "c1",
+      maxMs: 60_000,
+      unmute: jest.fn(),
+      closed: Promise.resolve(),
+      finish: async () => ({ text: "No, that's wrong.", complete: true }),
+      cancel: jest.fn(),
+    });
+    const onTranscript = jest.fn();
+    const take = createLiveTake({
+      token: () => "token",
+      setRecording: jest.fn(),
+      setTranscribing: jest.fn(),
+      setLevel: jest.fn(),
+      onTranscript,
+      say: jest.fn(),
+      sayRefusal: jest.fn(),
+      dropRecording: jest.fn(),
+      meter: () => ({ quiet, db: quiet ? -60 : -20 }),
+      handOff: () => ({ heardSpeech: true, file: Promise.resolve("file:///take.m4a") }),
+      releaseAudio: jest.fn(),
+    });
+    const started = take.start();
+    await jest.advanceTimersByTimeAsync(2_000);
+    await started;
+    const finished = take.finish();
+    await jest.advanceTimersByTimeAsync(100);
+    await finished;
+    expect(onTranscript).toHaveBeenCalledWith(said, { cut: false });
   });
 });

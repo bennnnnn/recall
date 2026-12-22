@@ -19,8 +19,10 @@ import { deleteVoiceRecording, startVoiceRecording, type VoiceRecorder } from "@
 
 type EarMode = "listening" | "over_playback";
 
-/** What the user said: the recorded clip (the caller sends and deletes it), or the words the call's transcriber wrote (`liveListenEar.ts`). */
-/** A recorded clip, `leadMs` of it before the speech began; or the words a transcriber wrote. */
+/**
+ * What the user said: the recorded clip (the caller sends and deletes it), `leadMs` of it before
+ * the speech began; or the words the call's transcriber wrote (`liveListenEar.ts`).
+ */
 export type Utterance = { file: string; leadMs: number } | { text: string };
 
 export type EarHandlers = {
