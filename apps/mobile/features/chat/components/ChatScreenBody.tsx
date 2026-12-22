@@ -27,6 +27,7 @@ import type { Message } from "@/lib/api";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
 import type { ScannerSubject } from "@/lib/scanner/subjects";
 import type { ResolvedChatError } from "@/features/chat/model/errorMessage";
+import type { SeenRows } from "@/features/chat/model/historyWindow";
 import type { IconName } from "@/ui/icons/names";
 import type { Theme } from "@/lib/theme/colors";
 import { useDrawerOpen } from "@/contexts/DrawerContext";
@@ -66,6 +67,9 @@ export interface ChatScreenListProps {
   routeChatId?: string;
   renderItem: (info: ListRenderItemInfo<Message>) => ReactElement | null;
   onLoadOlder: () => void;
+  /** Whether the "Load earlier" row is on screen: a held page is read by itself only then. */
+  onOlderSeen: (seen: boolean) => void;
+  onRowsSeen: (rows: SeenRows | null) => void;
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** A momentum's end: its event measures the whole content (`useReaderDrag`). */
   onScrollEnd: (event?: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -210,7 +214,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
             routeChatId={list.routeChatId}
             emptyHeight={layout.emptyHeight}
             renderItem={list.renderItem}
-            onLoadOlder={list.onLoadOlder}
+            onLoadOlder={list.onLoadOlder} onOlderSeen={list.onOlderSeen} onRowsSeen={list.onRowsSeen}
             onScroll={list.onScroll}
             onScrollEnd={list.onScrollEnd}
             scroll={list.scroll}

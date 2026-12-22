@@ -168,6 +168,8 @@ const baseProps: ChatScreenBodyProps = {
     routeChatId: "chat-1",
     renderItem,
     onLoadOlder,
+    onOlderSeen: jest.fn(),
+    onRowsSeen: jest.fn(),
     onScroll,
     onScrollEnd,
     scroll: listScroll,
@@ -238,6 +240,8 @@ describe("ChatScreenBody", () => {
       expect.objectContaining({
         renderItem,
         onLoadOlder,
+        onOlderSeen: baseProps.list.onOlderSeen,
+        onRowsSeen: baseProps.list.onRowsSeen,
         onScroll,
         onScrollEnd,
         scroll: listScroll,
@@ -262,6 +266,8 @@ describe("ChatScreenBody", () => {
       expect.objectContaining({
         renderItem,
         onLoadOlder,
+        onOlderSeen: baseProps.list.onOlderSeen,
+        onRowsSeen: baseProps.list.onRowsSeen,
         onScroll,
         onScrollEnd,
       }),

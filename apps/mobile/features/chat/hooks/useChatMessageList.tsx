@@ -1,3 +1,4 @@
+import { isLiveRowId } from "@/features/chat/model/liveRow";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 
@@ -98,7 +99,7 @@ export function useChatMessageList({
     ({ item }: { item: Message; index: number }) => {
       const { prior: priorUserText, next: nextUserText } = neighbours.get(item.id) ?? NO_NEIGHBOURS;
       const imageGenPending = item.id === IMAGE_GEN_PENDING_ASSISTANT_ID;
-      const live = item.id === "streaming" || imageGenPending;
+      const live = isLiveRowId(item.id);
       const streamVisualActive =
         imageGenPending ||
         streamVisualActiveForRow(item.role, item.id, lastAssistantId, streaming, finalizing);

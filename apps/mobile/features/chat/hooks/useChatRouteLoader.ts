@@ -180,8 +180,9 @@ export function useChatRouteLoader({
     hasMoreOlder,
     loadingOlder: paging.loadingOlder,
     loadOlderMessages: paging.loadOlderMessages,
+    setOlderSeen: paging.setOlderSeen, setSeenRows: paging.setSeenRows,
     newerPage: paging.newerPage,
-    jumpToLatest: paging.jumpToLatest,
+    jumpToLatest: paging.jumpToLatest, preferLatest: paging.preferLatest,
     highlightedMessageId,
     startNewChat,
   };

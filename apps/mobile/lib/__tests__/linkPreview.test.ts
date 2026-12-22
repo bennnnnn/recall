@@ -1,6 +1,6 @@
 import { request } from "@/lib/api/client";
 import { ApiRequestError } from "@/lib/api/errorBody";
-import { clearLinkPreviewCache, fetchLinkPreview } from "@/lib/links/preview";
+import { clearLinkPreviewCache, fetchLinkPreview, linkPreviewAsked } from "@/lib/links/preview";
 
 jest.mock("@/lib/api/client", () => ({ request: jest.fn() }));
 jest.mock("@/lib/auth/session", () => ({ getToken: jest.fn(async () => "token") }));
@@ -127,4 +127,26 @@ it("never sends a preview still waiting for its turn when the account signs out"
   finish.forEach((resolve) => resolve(preview));
   await Promise.all(loading);
   expect(fetchPreview).toHaveBeenCalledTimes(3);
+});
+
+// Review of #3166: a card skips its settle wait only for a link answered without a request.
+it("counts a link as asked while its preview is kept or on its way, or its refusal still holds", async () => {
+  const now = Date.now();
+  const clock = jest.spyOn(Date, "now").mockReturnValue(now);
+  expect(linkPreviewAsked("https://a.example")).toBe(false);
+
+  let answer!: (value: typeof preview) => void;
+  fetchPreview.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+  const loading = fetchLinkPreview("https://a.example");
+  expect(linkPreviewAsked("https://a.example")).toBe(true);
+  await Promise.resolve();
+  answer(preview);
+  await loading;
+  expect(linkPreviewAsked("https://a.example")).toBe(true);
+
+  fetchPreview.mockRejectedValueOnce(new Error("dead page"));
+  await expect(fetchLinkPreview("https://b.example")).rejects.toThrow();
+  expect(linkPreviewAsked("https://b.example")).toBe(true);
+  clock.mockReturnValue(now + 5 * 60_000);
+  expect(linkPreviewAsked("https://b.example")).toBe(false);
 });
