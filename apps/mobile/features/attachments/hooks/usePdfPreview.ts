@@ -68,8 +68,10 @@ export function usePdfPreview(options: {
     })();
     return () => {
       controller.abort();
-      // A closed preview lets go of its copy of the PDF.
+      // A closed preview lets go of its copy of the PDF, and of the percent it reached: reopened,
+      // the new transfer starts from nothing, never under the old one's "47%".
       setLoaded(null);
+      setProgress(null);
     };
   }, [enabled, uri, account, getToken, fileName, attempt]);
 

@@ -424,10 +424,47 @@ it("does not upload changed bytes with a stale presigned size", async () => {
 });
 
 it("keeps cleanup best effort when an upload fails", async () => {
-  jest.mocked(requestRaw).mockRejectedValueOnce(new Error("Upload offline"));
-  jest.mocked(api.cancelAttachment).mockRejectedValueOnce(new Error("Cleanup offline"));
-  await expect(uploadChatAttachment("token", pending)).rejects.toThrow("Upload offline");
-  expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
+  jest.useFakeTimers();
+  try {
+    jest.mocked(requestRaw).mockRejectedValueOnce(new Error("Upload offline"));
+    jest.mocked(api.cancelAttachment).mockRejectedValueOnce(new Error("Cleanup offline"));
+    await expect(uploadChatAttachment("token", pending)).rejects.toThrow("Upload offline");
+    expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
+    // Its one retry runs out here, not after the test.
+    await jest.advanceTimersByTimeAsync(2000);
+    expect(api.cancelAttachment).toHaveBeenCalledTimes(2);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+// A refund the server could not take is tried once more: after its Retry-After (at most 5 s),
+// or 2 s with none. A refusal (4xx but 429) is final.
+it.each([
+  ["no answer", new Error("offline"), 2000],
+  ["a 503", new ApiRequestError(503, ""), 2000],
+  ["a 429 asking a minute", new ApiRequestError(429, "", 60_000), 5000],
+  ["a 503 asking a second", new ApiRequestError(503, "", 1000), 1000],
+  ["a 404", new ApiRequestError(404, ""), null],
+])("retries a refund once after %s", async (_name, failure, retryAfter) => {
+  jest.useFakeTimers();
+  try {
+    jest.mocked(requestRaw).mockRejectedValueOnce(new Error("Upload offline"));
+    jest.mocked(api.cancelAttachment).mockRejectedValue(failure);
+    await expect(uploadChatAttachment("token", pending)).rejects.toThrow("Upload offline");
+    expect(api.cancelAttachment).toHaveBeenCalledTimes(1);
+    if (retryAfter !== null) {
+      await jest.advanceTimersByTimeAsync(retryAfter - 1);
+      expect(api.cancelAttachment).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(api.cancelAttachment).toHaveBeenCalledTimes(2); // At the wait, never later.
+    }
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(api.cancelAttachment).toHaveBeenCalledTimes(retryAfter === null ? 1 : 2);
+  } finally {
+    jest.mocked(api.cancelAttachment).mockReset();
+    jest.useRealTimers();
+  }
 });
 
 it("converts a HEIC photo when the picker omits MIME metadata", async () => {

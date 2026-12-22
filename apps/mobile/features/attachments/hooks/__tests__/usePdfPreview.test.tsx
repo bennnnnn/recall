@@ -44,3 +44,20 @@ it("never shows one file's percent under another's spinner", async () => {
   await act(async () => reported.get("https://api.test/b")!(12));
   expect(hook.result.current).toEqual({ status: "loading", progress: 12 });
 });
+
+// Closed at 47% and reopened: the first frames showed "47%" until the new transfer's reset.
+it("starts a reopened file's percent from nothing", async () => {
+  const seen: (number | null)[] = [];
+  const hook = await renderHook(({ enabled }: { enabled: boolean }) => {
+    const preview = usePdfPreview({ uri: "https://api.test/a", fileName: "a.pdf", enabled, allPages: true });
+    if (preview.status === "loading") seen.push(preview.progress);
+    return preview;
+  }, { initialProps: { enabled: true } });
+  await act(async () => reported.get("https://api.test/a")!(47));
+  expect(hook.result.current).toEqual({ status: "loading", progress: 47 });
+  await hook.rerender({ enabled: false });
+  seen.length = 0;
+  await hook.rerender({ enabled: true });
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen.every((progress) => progress === null)).toBe(true);
+});

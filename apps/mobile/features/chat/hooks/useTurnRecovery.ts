@@ -1,4 +1,6 @@
-import { noteSettledRestore, readTurnStatus, settledRestore } from "@/features/chat/model/turnStatusRead";
+import {
+  noteRestoreClaim, noteSettledRestore, readTurnStatus, restoreClaimed, settledRestore,
+} from "@/features/chat/model/turnStatusRead";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
@@ -133,7 +135,6 @@ function useRestoredDelivery(
   const session = useAccountSession();
   const { account, getToken } = session;
   const [status, setStatus] = useState<{ owner: string; chat: string; key: string } | null>(null);
-  const claims = useRef(new Set<string>());
   useEffect(() => {
     const items = restored?.filter((item) => item.key === chatId);
     if (!account || !chatId || !items?.length) {
@@ -145,8 +146,6 @@ function useRestoredDelivery(
     const current = () => !signal.aborted && isCurrentView();
     const end = prioritizeRecovery(12_000);
     const working = new Set<string>();
-    // A claim seen for an ID holds across this effect's reruns (another send acknowledged).
-    const claimed = claims.current;
     const show = () => {
       if (current()) setStatus({ owner: account, chat: chatId,
         key: working.size ? "chat.delivery_processing" : "chat.delivery_checking" });
@@ -192,13 +191,17 @@ function useRestoredDelivery(
             return;
           }
           // A claim the server released with nothing saved is a refused turn: confirmed unsent.
-          if (refusedAfterClaim(claimed.has(id), delivery, id)) return restore(id, text, false);
+          // The claim seen holds across reruns of these checks, until a Retry sends it again.
+          if (refusedAfterClaim(restoreClaimed(session, id), delivery, id)) return restore(id, text, false);
           if (delivery.state === "processing") {
             working.add(id);
-            claimed.add(id);
+            noteRestoreClaim(session, id);
           } else working.delete(id);
           show();
         } catch (error) {
+          // Deleted on another device: the chat goes, and its gone turn is asked no more (one
+          // that read "processing" kept polling the gone chat while it stayed open).
+          if (forgetChatIfGone(chatId, error)) return;
           if (!current()) return;
           show();
           if (error instanceof ApiRequestError && error.retryAfterMs) continue;

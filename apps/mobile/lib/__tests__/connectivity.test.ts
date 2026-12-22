@@ -57,6 +57,14 @@ describe("api connectivity", () => {
     await expect(checkHealth()).resolves.toBe(false);
   });
 
+  // The native stack reports its own address normalised: lower-case host, default port dropped.
+  it("takes the API's own address, normalised, for no redirect", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true, status: 200, url: "http://TEST.local:80/health/dependencies", json: async () => ({ status: "ok" }),
+    });
+    await expect(checkHealth()).resolves.toBe(true);
+  });
+
   it("checkHealth returns false on network error", async () => {
     mockFetch.mockRejectedValueOnce(new Error("offline"));
     await expect(checkHealth()).resolves.toBe(false);

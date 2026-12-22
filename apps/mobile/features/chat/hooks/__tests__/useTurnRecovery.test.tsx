@@ -6,6 +6,7 @@ import type { RejectedSend } from "@/features/chat/model/sendLogic";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import type { Message } from "@/lib/api";
 import { recoveryPaused } from "@/lib/network/recovery";
+import { forgetSettledRestore } from "@/features/chat/model/turnStatusRead";
 
 jest.mock("@/features/chat/model/pageReads", () => ({ noteChatPageRead: jest.fn() }));
 const mockGone = jest.fn((_chat: string, error: unknown) => error instanceof Error && "status" in error && error.status === 404);
@@ -192,6 +193,35 @@ it("stops following a pending reply once its chat is gone", async () => {
   await act(async () => { await jest.advanceTimersByTimeAsync(600_000); });
   expect(mockRead).toHaveBeenCalledTimes(2);
   expect(mockGone).toHaveBeenCalledWith("deleted", expect.any(ApiRequestError));
+});
+
+it("stops checking a restored send once its chat is gone", async () => {
+  // It read "processing" first: before, nothing took it out of `working`, and the gone chat
+  // was polled every ~15 s while it stayed open.
+  mockRead.mockResolvedValueOnce({ state: "processing", messages: [] })
+    .mockRejectedValue(new ApiRequestError(404, ""));
+  await renderHook(() => useTurnRecovery(options));
+  await act(async () => { await jest.advanceTimersByTimeAsync(600_000); });
+  expect(mockRead).toHaveBeenCalledTimes(2);
+  expect(mockGone).toHaveBeenCalledWith("chat", expect.any(ApiRequestError));
+  expect(step).not.toHaveBeenCalledWith(expect.objectContaining({ type: "restore_outgoing" }));
+});
+
+// Retry sends the same ID again; the old claim must not call the retry's first "unknown"
+// (before the server claims it) a refusal.
+it("forgets a seen claim once Retry sends the restored message again", async () => {
+  mockRead.mockResolvedValueOnce({ state: "processing", messages: [] }).mockResolvedValue({ state: "unknown", messages: [] });
+  const first = await renderHook(() => useTurnRecovery(options));
+  await act(async () => { await jest.advanceTimersByTimeAsync(30_000); });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q" });
+  await first.unmount();
+  forgetSettledRestore(mockAccount, "original");
+  step.mockClear();
+  await renderHook(() => useTurnRecovery(options));
+  await act(async () => { await jest.advanceTimersByTimeAsync(2_000); });
+  expect(step).not.toHaveBeenCalledWith(expect.objectContaining({ type: "restore_outgoing" }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(120_000); });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q", uncertain: true });
 });
 
 it.each([

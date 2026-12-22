@@ -10,6 +10,7 @@ import { KEYBOARD_CHECK_MS } from "@/features/chat/hooks/useKeyboardCorrection";
 import HomeScreen from "@/features/chat/screens/ChatScreen";
 import { closeDrawer, isDrawerOpenGlobal, openDrawer } from "@/features/chat/drawer/drawer";
 import { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboardInsert";
+import type { OfflineFoot } from "@/features/chat/hooks/useOfflineRetry";
 import type { User } from "@/lib/api";
 import type { FirstReplyContext } from "@/features/chat/model/firstReply";
 
@@ -108,7 +109,20 @@ const mockChat = {
   regenerateResponse: mockAsyncNoop,
   stopGeneration: mockNoop,
   connect: mockNoop,
+  deliveryFoot: null as OfflineFoot | null,
 };
+/** The offline foot a failed send shows, laid over the real hook's answer. */
+let mockOfflineFoot: OfflineFoot | null = null;
+jest.mock("@/features/chat/hooks/useOfflineRetry", () => {
+  const actual = jest.requireActual("@/features/chat/hooks/useOfflineRetry");
+  return {
+    ...actual,
+    useOfflineRetry: (...args: Parameters<typeof actual.useOfflineRetry>) => {
+      const retry = actual.useOfflineRetry(...args);
+      return mockOfflineFoot ? { ...retry, offlineFoot: mockOfflineFoot } : retry;
+    },
+  };
+});
 const mockRouteLoader = {
   newerPage: null as { loading: boolean; load: () => Promise<void> } | null,
   jumpToLatest: async () => {},
@@ -404,6 +418,8 @@ beforeEach(() => {
   jest.useFakeTimers();
   mockMessages = [];
   mockChat.streaming = false;
+  mockChat.deliveryFoot = null;
+  mockOfflineFoot = null;
   mockAuth.user = null;
   mockQuotaNudge.outOfMessages = false;
   mockQuotaNudge.usageReady = true;
@@ -676,7 +692,7 @@ describe("ChatScreen under a screen pushed over it", () => {
 describe("ChatScreen wiring, with nothing bound after the render", () => {
   type WiredBody = {
     composer: { onStop: () => void };
-    chrome: { onQuotaUpgrade: () => void; quotaOut: boolean };
+    chrome: { onQuotaUpgrade: () => void; quotaOut: boolean; offlineFoot: OfflineFoot | null };
     sheets: { upgradeVisible: boolean; upgradeSource?: string };
   };
   const wiredBody = () => mockBodyProps.mock.calls.at(-1)?.[0] as WiredBody;
@@ -693,6 +709,19 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
     expect(wiredBody().sheets.upgradeVisible).toBe(false);
     await act(async () => wiredBody().chrome.onQuotaUpgrade());
     expect(wiredBody().sheets).toMatchObject({ upgradeVisible: true, upgradeSource: "quota" });
+  });
+
+  // A restored send's status ("Checking delivery…") reaches the screen's foot, and a failed
+  // send's offline foot, which holds its own Retry card, comes first.
+  it("shows the delivery line under the thread unless an offline foot is up", async () => {
+    const delivery: OfflineFoot = { statusKey: "chat.delivery_checking", cardKey: null, checking: true, onRetry: jest.fn() };
+    mockChat.deliveryFoot = delivery;
+    const view = await render(<HomeScreen />);
+    expect(wiredBody().chrome.offlineFoot).toBe(delivery);
+    const offline: OfflineFoot = { statusKey: "chat.waiting_to_send", cardKey: "chat.offline_card", checking: false, onRetry: jest.fn() };
+    mockOfflineFoot = offline;
+    await view.rerender(<HomeScreen />);
+    expect(wiredBody().chrome.offlineFoot).toBe(offline);
   });
 
   it("waits for initial usage before offering plans on an exhausted day's app open", async () => {

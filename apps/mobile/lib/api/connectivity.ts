@@ -16,6 +16,24 @@ export function liveTalkWebSocketUrl(chatId: string) {
   return `${base}${apiPath`/ws/live-talk/${chatId}`}`;
 }
 
+const ORIGIN = /^([a-z][a-z0-9+.-]*):\/\/([^/?#]*)/i;
+
+/** An address with its scheme and host lower-cased and the scheme's default port dropped, as a
+ * native stack reports it (React Native's `URL` is too partial to do this). */
+function normalisedUrl(url: string): string {
+  return url.replace(ORIGIN, (_all, scheme: string, host: string) => {
+    const lower = scheme.toLowerCase();
+    const port = lower === "https" ? ":443" : lower === "http" ? ":80" : null;
+    const name = host.toLowerCase();
+    return `${lower}://${port && name.endsWith(port) ? name.slice(0, -port.length) : name}`;
+  });
+}
+
+/** `https://Api.example.app:443/x` answered as `https://api.example.app/x` is no redirect. */
+function sameUrl(found: string, asked: string): boolean {
+  return normalisedUrl(found) === normalisedUrl(asked);
+}
+
 /**
  * Whether the API can serve: its database and Redis answer too. /health is liveness only and
  * answered 200 through their outage while every read failed, so the check found "online": no
@@ -28,7 +46,7 @@ export async function checkHealth(timeoutMs = 4000): Promise<boolean> {
       signal, cache: "no-store", headers: { [REQUEST_ID_HEADER]: newRequestId() },
     });
     const redirected = (response: Response, path: string) =>
-      response.redirected || (!!response.url && response.url !== apiUrl(path));
+      response.redirected || (!!response.url && !sameUrl(response.url, apiUrl(path)));
     let response = await read("/health/dependencies");
     if (redirected(response, "/health/dependencies")) return false;
     // Older deployments have only /health. A 404 by itself proves nothing.
