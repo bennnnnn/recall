@@ -45,7 +45,11 @@ function useReadAgain(readAgain: { current: () => void }) {
     if (away.current.now) away.current.owed = true;
     else retry.current.timer = setTimeout(() => readAgain.current(), retryDelayMs(2 + retry.current.tries++));
   }, [readAgain]);
-  const landed = useCallback(() => { retry.current.tries = 0; }, []);
+  // A read that landed ends any retry a newer read's failure set (review of #3197).
+  const landed = useCallback(() => {
+    retry.current.tries = 0;
+    stop();
+  }, [stop]);
   const watch = useCallback(() => {
     focused.current = true;
     // Left in the background and blurred before the return (a push opened a chat): the page comes

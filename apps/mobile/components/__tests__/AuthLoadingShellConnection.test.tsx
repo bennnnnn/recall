@@ -144,6 +144,18 @@ it("looks again at once for a link that changed while it was checking", async ()
   expect(onRetry).toHaveBeenCalledTimes(1);
 });
 
+// The first check answers online on a link that changed while it looked (a dead Wi-Fi left for
+// mobile data): the launch may have failed on the old link, so it is tried again (review of #3197).
+it("tries the launch again when the first check finds the internet on a new link", async () => {
+  let answer: (status: ConnectivityStatus) => void = () => {};
+  mockResolve.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+  const onRetry = jest.fn();
+  await render(<AuthLoadingShell failed onRetry={onRetry} onSignOut={async () => {}} />);
+  await act(async () => { mockLinkChange?.(); });
+  await act(async () => { answer("online"); });
+  expect(onRetry).toHaveBeenCalledTimes(1);
+});
+
 // A link change while the app is in the background checks nothing there (review of #3197).
 it("checks nothing for a link change in the background", async () => {
   mockResolve.mockResolvedValue("no_internet");

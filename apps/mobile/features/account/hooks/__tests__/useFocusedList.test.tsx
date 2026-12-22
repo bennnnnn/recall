@@ -394,3 +394,20 @@ it("reads nothing again by itself after a failure over an empty list", async () 
   expect(hold).toHaveBeenCalledTimes(1);
   await unmount();
 });
+
+// A reconnect read failed fast and set a retry, then the slower focus read landed: the retry
+// still ran, and every failure of it another (review of #3197). A read that lands ends it.
+it("stops reading again once an older read lands after the newer one failed", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0.5);
+  const { hold, settles } = settledRead<string>();
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { settles[0]!.resolve(["row"]); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[2]!.reject(new Error("500")); });
+  await act(async () => { settles[1]!.resolve(["row", "new"]); });
+  await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+  expect(hold).toHaveBeenCalledTimes(3);
+  await unmount();
+  jest.restoreAllMocks();
+});

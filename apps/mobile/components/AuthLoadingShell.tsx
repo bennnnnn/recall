@@ -54,7 +54,9 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
         });
       looking = false;
       if (stopped) return;
-      if (found === "online" && !first) {
+      // Online on a link that changed while it looked: the failure may have been the old link's,
+      // so sign in again, as for any later check (review of #3197).
+      if (found === "online" && (!first || relinked)) {
         onRetry();
         return;
       }
