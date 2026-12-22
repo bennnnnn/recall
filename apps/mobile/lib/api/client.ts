@@ -293,14 +293,17 @@ export async function freshAccessToken(token: string | null): Promise<string | n
   return generation === getSessionGeneration() ? (refreshed ?? token) : null;
 }
 
+let logoutRetryAt = 0;
+
 /** `pushToken` is this device's Expo push token: the server forgets it with the session, so
  * the signed-out account's reminders stop reaching this lock screen. False when it should be
- * sent again (no answer, a 5xx: lib/auth/pendingLogout.ts keeps it); a 4xx no retry changes is done. */
+ * sent again (no answer, a 429 or 5xx: lib/auth/pendingLogout.ts keeps it); a 4xx no retry changes is done. */
 export async function logoutSession(
   token: string,
   refreshToken: string | null,
   pushToken: string | null = null,
 ): Promise<boolean> {
+  if (Date.now() < logoutRetryAt) return false;
   try {
     const response = await fetchWithTimeout(apiUrl("/auth/logout"), {
       method: "POST",
@@ -313,6 +316,11 @@ export async function logoutSession(
         ...(pushToken ? { expo_push_token: pushToken } : {}),
       }),
     });
+    if (response.status === 429) {
+      const delay = readRetryAfter(responseHeader(response, "retry-after"));
+      if (delay) logoutRetryAt = Math.max(logoutRetryAt, Date.now() + delay);
+      return false;
+    }
     return response.status < 500;
   } catch (error) {
     reportFailure("sign_out", error); // No answer (offline, a timeout) is routine: not reported.

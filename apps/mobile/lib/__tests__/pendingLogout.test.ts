@@ -309,3 +309,27 @@ it("revokes old sessions without unregistering the device signed in during the t
   expect(mockLogoutSession.mock.calls).toEqual([["access-b", "refresh-b", null], ["access-a", "refresh-a", null]]);
   expect(owed()).toEqual([]);
 });
+
+it("omits push removal if a new sign-in wins the initial logout read", async () => {
+  mockLogoutSession.mockResolvedValue(true);
+  let release!: (entry: ServerLogout) => void;
+  const done = endServerSession(new Promise((resolve) => { release = resolve; }));
+  mockGeneration++;
+  release(LOGOUT_A);
+  await done;
+  expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", null);
+});
+
+it("makes a deferred logout durable after a write failure while still offline", async () => {
+  mockLogoutSession.mockResolvedValue(false);
+  await endServerSession(Promise.resolve(LOGOUT_A));
+  const store = jest.requireMock<{ setItemAsync: jest.Mock }>("expo-secure-store");
+  store.setItemAsync.mockRejectedValueOnce(new Error("locked"));
+  await endServerSession(Promise.resolve(LOGOUT_B));
+  expect(owed()).toEqual(["access-a"]);
+  await retryPendingLogouts(async () => null);
+  expect(owed()).toEqual(["access-a", "access-b"]);
+  mockLogoutSession.mockResolvedValue(true);
+  await retryPendingLogouts(async () => null);
+  expect(owed()).toEqual([]);
+});

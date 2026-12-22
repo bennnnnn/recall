@@ -35,8 +35,8 @@ export const PENDING_LOGOUT_MAX_AGE_MS = 30 * 24 * 60 * 60_000;
 
 /** Each store operation reads and writes inside its own catch, so none rejects. */
 let storage: Promise<unknown> = Promise.resolve();
-/** null until the store was read this run; false once nothing is owed. */
 let deferred: PendingLogout[] = [];
+/** null until the store was read this run; false once nothing is owed. */
 let hasPending: boolean | null = null;
 const failedLogout = createListenerSet();
 let retrying: Promise<void> | null = null;
@@ -118,12 +118,14 @@ function crossOff(accessTokens: ReadonlySet<string>): Promise<void> {
 
 /** Sign-out's server half: written down first, then sent, then crossed off when the server answered. */
 export async function endServerSession(logout: Promise<ServerLogout>): Promise<void> {
+  const generation = getSessionGeneration();
   const entry: PendingLogout = { ...(await logout), queuedAt: Date.now() };
   await serial(async () => {
     deferred = [...deferred, entry].slice(-MAX_PENDING);
     await mergedPending();
   });
-  if (await logoutSession(entry.accessToken, entry.refreshToken, entry.pushToken)) {
+  const pushToken = generation === getSessionGeneration() ? entry.pushToken : null;
+  if (await logoutSession(entry.accessToken, entry.refreshToken, pushToken)) {
     await crossOff(new Set([entry.accessToken]));
   }
   if (hasPending !== false) failedLogout.emit();

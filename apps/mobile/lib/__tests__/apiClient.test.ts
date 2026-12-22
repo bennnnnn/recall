@@ -318,6 +318,22 @@ describe("api client", () => {
     await expect(logoutSession("access", "refresh")).resolves.toBe(dealt);
   });
 
+  it("keeps a rate-limited logout pending and respects Retry-After", async () => {
+    const clock = jest.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      mockFetch.mockResolvedValueOnce({ status: 429, headers: { get: () => "30" } } as unknown as Response);
+      mockFetch.mockResolvedValueOnce({ status: 204 } as Response);
+      await expect(logoutSession("access", "refresh")).resolves.toBe(false);
+      clock.mockReturnValue(30_999);
+      await expect(logoutSession("access", "refresh")).resolves.toBe(false);
+      clock.mockReturnValue(31_000);
+      await expect(logoutSession("access", "refresh")).resolves.toBe(true);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("logoutSession says it must be sent again when the network fails", async () => {
     mockFetch.mockRejectedValueOnce(new TypeError("Network request failed"));
     await expect(logoutSession("access", "refresh")).resolves.toBe(false);
