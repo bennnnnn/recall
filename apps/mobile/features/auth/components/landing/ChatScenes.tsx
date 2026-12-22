@@ -12,7 +12,7 @@ import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
-import { ReplyLine, Reveal, SceneCard, SceneText, UserBubble } from "./SceneParts";
+import { ChatSceneCard, ReplyLine, Reveal, SceneText } from "./SceneParts";
 
 type SceneProps = { active: boolean };
 
@@ -24,14 +24,11 @@ export function ImageScene({ active }: SceneProps) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   return (
-    <SceneCard>
-      <Reveal active={active} step={0}>
-        <UserBubble text={t("onboarding.demo_image_ask")} />
-      </Reveal>
+    <ChatSceneCard active={active} ask={t("onboarding.demo_image_ask")}>
       <Reveal active={active} step={2} style={s.pictureFrame}>
         <Image source={FOX_PICTURE} style={s.picture} resizeMode="cover" accessibilityIgnoresInvertColors />
       </Reveal>
-    </SceneCard>
+    </ChatSceneCard>
   );
 }
 
@@ -42,10 +39,7 @@ export function NewsScene({ active }: SceneProps) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   return (
-    <SceneCard>
-      <Reveal active={active} step={0}>
-        <UserBubble text={t("onboarding.demo_news_ask")} />
-      </Reveal>
+    <ChatSceneCard active={active} ask={t("onboarding.demo_news_ask")}>
       {NEWS_POINTS.map((key, index) => (
         <Reveal key={key} active={active} step={index + 1}>
           <ReplyLine text={`• ${t(key)}`} />
@@ -55,7 +49,7 @@ export function NewsScene({ active }: SceneProps) {
         <Icon name="link" size={IconSize.xs} color={theme.textSecondary} />
         <SceneText style={s.sourcesText}>{t("onboarding.demo_news_sources")}</SceneText>
       </Reveal>
-    </SceneCard>
+    </ChatSceneCard>
   );
 }
 
