@@ -1,5 +1,5 @@
 import { MAX_DRAFTS } from "@/features/chat/model/composerThreadDraft";
-import { forgetPadMathDrafts, isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
+import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { durableFile } from "@/lib/storage/durableFile";
 import { parseJsonRecord } from "@/lib/fence/json";
 
@@ -68,8 +68,16 @@ export function writeComposerDrafts(
   return draftsFile.write(JSON.stringify(stored), onFailure);
 }
 
-/** Sign-out. */
-export function clearSavedComposerDrafts(): Promise<void> {
-  forgetPadMathDrafts();
+/**
+ * A chosen sign-out or a deleted account (`owner`, when known): its drafts go. Another
+ * account's file stays: one the server ended kept it for that account's return, and this
+ * account wrote nothing over it (review of #3197). The maths marks went with the session's reset.
+ */
+export async function clearSavedComposerDrafts(owner?: string): Promise<void> {
+  if (owner !== undefined) {
+    const raw = await draftsFile.read();
+    const stored = raw === null ? null : parseJsonRecord(raw);
+    if (typeof stored?.user_id === "string" && stored.user_id !== owner) return;
+  }
   return draftsFile.clear();
 }

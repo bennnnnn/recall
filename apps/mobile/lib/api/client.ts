@@ -502,8 +502,8 @@ export async function requestRaw(
   let streamingBodyReturned = false;
   /** The expired token this read asks the server about, when it is the one asking. */
   let asking: string | null = null;
-  /** The server answered (below 500): its answer, not this call, settles the session. */
-  let answered = false;
+  /** The status the server answered with, if it answered. */
+  let status: number | null = null;
   try {
     requireNotAborted(externalSignal);
     let effectiveToken = token;
@@ -532,7 +532,7 @@ export async function requestRaw(
     const response = await fetchApi(path, { ...init, signal: controller.signal, headers }, generation);
     requireSession(generation);
     requireNotAborted(controller.signal);
-    answered = response.status < 500;
+    status = response.status;
     if (response.status === 401 && effectiveToken) {
       const replaced = allowRefresh ? replacedToken(effectiveToken, generation) : null;
       // Returned unawaited: an asking read's `finally` lets go of the question before the newer
@@ -556,7 +556,7 @@ export async function requestRaw(
     clearTimeout(timeout);
     if (asking && askingWhy === generation) {
       askingWhy = null;
-      if (!answered) unanswered(asking, generation, callerLeft(externalSignal));
+      settleAsk(asking, generation, path, status, callerLeft(externalSignal));
     }
   }
 }
@@ -569,14 +569,23 @@ function callerLeft(signal: AbortSignal | null): boolean {
 /** The session whose refused refresh one read is asking the server about. */
 let askingWhy: number | null = null;
 
+/** The read that can always say why: it needs the session, and the server refuses it with why. */
+const ACCOUNT_PATH = "/auth/me";
+
 /**
- * The read asking why the refresh was refused ended with no answer, while the reads it held had
- * already failed (review of #3197). Its caller let go of it (a screen left): another read asks.
- * No answer, its deadline or a 5xx: the refusal already settled it, and the session ends with no
- * reason (its drafts kept).
+ * The read asking why the refresh was refused has ended, while the reads it held had already
+ * failed (review of #3197). Its own 401 ended the session with the server's reason. A read whose
+ * caller let it go (a screen left), or one that was answered and so cannot tell (a public page,
+ * a 404, a flood limit's 429), hands the question to the account read. No answer at its deadline,
+ * a 5xx, or the account read itself answered otherwise: the refusal already settled it, and the
+ * session ends with no reason (its drafts kept).
  */
-function unanswered(token: string, generation: number, callerLeft: boolean): void {
-  if (callerLeft) askWhyRefused(token, generation);
+function settleAsk(
+  token: string, generation: number, path: string, status: number | null, callerLeft: boolean,
+): void {
+  if (status === 401) return;
+  const answered = status !== null && status < 500;
+  if ((callerLeft && status === null) || (answered && path !== ACCOUNT_PATH)) askWhyRefused(token, generation);
   else notifyUnauthorized(generation);
 }
 
@@ -606,12 +615,12 @@ function isRead(init?: RequestInit): boolean {
  * asks in its place (its 401 carries the reason, e.g. `account_deleted`, and ends the session).
  * With no answer (a 5xx, an error, its deadline), the session ends with no reason, as a
  * transfer's own 401 ended it. An expired token's read is the asker (`afterRefusal`), whose own
- * end settles that (`unanswered`); a token still good by the clock is an ordinary read, which
+ * end settles that (`settleAsk`); a token still good by the clock is an ordinary read, which
  * no caller can let go of, so its no-answer is settled here (review of #3197).
  */
 function askWhyRefused(token: string, generation: number): void {
   const asker = accessTokenNeedsRefresh(token, undefined, 0);
-  void requestRaw("/auth/me", token).then(
+  void requestRaw(ACCOUNT_PATH, token).then(
     (response) => {
       if (!asker && response.status >= 500) notifyUnauthorized(generation);
     },

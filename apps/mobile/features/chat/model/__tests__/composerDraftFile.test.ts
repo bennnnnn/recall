@@ -3,7 +3,7 @@ import {
   readComposerDrafts,
   writeComposerDrafts,
 } from "@/features/chat/model/composerDraftFile";
-import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
+import { forgetPadMathDrafts, isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 
 const mockFiles = new Map<string, string>();
 jest.mock("react-native", () => ({ Platform: { OS: "android" } }));
@@ -52,14 +52,37 @@ it("remembers which drafts the math keyboard wrote, and only those", async () =>
   notePadMathDraft("$\\frac{5}{3}$");
   await writeComposerDrafts("user-1", new Map([["new", "$\\frac{5}{3}$"], ["chat-1", "The price is $5"]]));
   expect(JSON.parse(mockFiles.get(PATH) ?? "{}").math).toEqual(["new"]);
-  await clearSavedComposerDrafts();
-  expect(isPadMathDraft("$\\frac{5}{3}$")).toBe(false);
+  // A session's end forgets the marks (`resetComposerDraftsForAccount`).
+  forgetPadMathDrafts();
 
   mockFiles.set(PATH, JSON.stringify({ user_id: "user-1", drafts: { new: "$x^2$", "chat-1": "The price is $5" }, math: ["new"] }));
   await readComposerDrafts("user-1");
   expect(isPadMathDraft("$x^2$")).toBe(true);
   expect(isPadMathDraft("The price is $5")).toBe(false);
-  await clearSavedComposerDrafts();
+  forgetPadMathDrafts();
+});
+
+// A session that ended forgets the marks before its drafts are written: the writer says which
+// were maths, read before (review of #3197).
+it("marks as maths the drafts the writer says, not the marks held now", async () => {
+  await writeComposerDrafts(
+    "user-1",
+    new Map([["new", "$x^2$"], ["chat-1", "The price is $5"]]),
+    [],
+    undefined,
+    (text) => text === "$x^2$",
+  );
+  expect(isPadMathDraft("$x^2$")).toBe(false);
+  expect(JSON.parse(mockFiles.get(PATH) ?? "{}").math).toEqual(["new"]);
+});
+
+// The server ended user-1's session and kept its drafts; user-2 signs in and out (review of #3197).
+it("leaves another account's kept drafts when this account signs out", async () => {
+  await writeComposerDrafts("user-1", new Map([["new", "kept for user-1"]]));
+  await clearSavedComposerDrafts("user-2");
+  expect((await readComposerDrafts("user-1")).get("new")).toBe("kept for user-1");
+  await clearSavedComposerDrafts("user-1");
+  expect(mockFiles.has(PATH)).toBe(false);
 });
 
 it("never gives one account another's drafts", async () => {

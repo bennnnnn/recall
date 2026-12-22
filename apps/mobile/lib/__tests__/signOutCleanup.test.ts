@@ -103,8 +103,8 @@ it("forgets the quiz answers, link previews, maths, played figures and the reply
   expect(clearOpenedDocument).toHaveBeenCalled();
   // A share the last account left hanging does not hold the next one's.
   expect(resetShareGuard).toHaveBeenCalled();
-  // The unsent text of each chat's composer.
-  expect(clearSavedComposerDrafts).toHaveBeenCalled();
+  // The unsent text of each chat's composer: this account's file only.
+  expect(clearSavedComposerDrafts).toHaveBeenCalledWith("user-1");
 });
 
 it("keeps the saved drafts when the server ended the session: the file names its account", async () => {

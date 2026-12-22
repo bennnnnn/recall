@@ -45,6 +45,8 @@ type Server = {
   refusal?: string;
   /** A status every request (not a refresh) is answered with, in place of the token check. */
   status?: number;
+  /** A public path, answered 200 whatever the token (a shared chat's page). */
+  open?: string;
   /** The reasons the session ended with, one per end. */
   reasons: (string | undefined)[];
 };
@@ -75,6 +77,7 @@ function serve(latency: (n: number) => number): Server {
         reject(Object.assign(new Error("Aborted"), { name: "AbortError" }));
       }, { once: true });
     });
+    if (server.open && String(url).endsWith(server.open)) return new Response("{}");
     if (server.status) return new Response("", { status: server.status });
     return new Response(server.valid.has(token) ? "{}" : server.refusal ?? "", { status: server.valid.has(token) ? 200 : 401 });
   }) as typeof fetch;
@@ -230,15 +233,21 @@ it("ends the session with the reason the one request sent was told", async () =>
 // Delete account reached the server but its answer was lost; Delete again after the token
 // expired: the server refuses the refresh (the account is gone), and only the DELETE itself is
 // told `account_deleted`. A write the user asked for is still sent (review of #3197).
+// With a read already asking: the write is still sent, a second read is not (review of #3197).
 it("still sends a write waiting on a refused refresh, so its own answer reaches the caller", async () => {
   const server = serve(() => 20);
   server.revoked = true;
   const expired = jwt(Date.now() / 1000 - 10, 0);
-  const done = request("/auth/me", expired, { method: "DELETE" }).catch((error: unknown) => error);
+  const done = [
+    request("/r0", expired),
+    request("/r1", expired),
+    request("/w", expired, { method: "DELETE" }),
+  ].map((call) => call.catch((error: unknown) => error));
   await jest.advanceTimersByTimeAsync(1_000);
-  await done;
-  const sent = (globalThis.fetch as jest.Mock).mock.calls.filter(([url]) => String(url).endsWith("/auth/me"));
-  expect(sent).toHaveLength(1);
+  await Promise.all(done);
+  const sent = (globalThis.fetch as jest.Mock).mock.calls.map(([url]) => String(url).replace("http://test.local", ""));
+  expect(sent.filter((path) => path === "/w")).toHaveLength(1);
+  expect(sent.filter((path) => path === "/r1")).toHaveLength(0);
 });
 
 // A transfer waiting while the one read asks the server: ending the session itself, as
@@ -383,6 +392,37 @@ it("ends the session once when the read asking for an expired transfer gets a 5x
   expect(server.signedOut).toBe(1);
 });
 
+// The asking read was answered, but by a page anyone may read: it cannot say why, so the account
+// read asks, and its 401 ends the session with the reason (review of #3197).
+it("asks through the account read when the asking read is answered by a public page", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  server.open = "/shares/s1";
+  server.refusal = '{"detail":{"code":"account_deleted","message":"gone"}}';
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  const page = request("/shares/s1", expired);
+  await jest.advanceTimersByTimeAsync(1_000);
+  await page;
+  const sent = (globalThis.fetch as jest.Mock).mock.calls.map(([url]) => String(url).replace("http://test.local", ""));
+  expect(sent).toEqual(["/auth/refresh", "/shares/s1", "/auth/me"]);
+  expect(server.reasons).toStrictEqual(["account_deleted"]);
+});
+
+// A flood limit answers the asking read and the account read alike: asked once, the session ends.
+it("ends the session once, asking no further, when a flood limit answers the account read too", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  server.status = 429;
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  const done = request("/r0", expired).catch((error: unknown) => error);
+  await jest.advanceTimersByTimeAsync(1_000);
+  await done;
+  const sent = (globalThis.fetch as jest.Mock).mock.calls.map(([url]) => String(url).replace("http://test.local", ""));
+  expect(sent).toEqual(["/auth/refresh", "/r0", "/auth/me"]);
+  expect(server.signedOut).toBe(1);
+  expect(server.reasons).toStrictEqual([undefined]);
+});
+
 it("sends no native transfer waiting on a refused refresh once its token has expired", async () => {
   const server = serve(() => 20);
   server.revoked = true;
@@ -400,10 +440,13 @@ it("still sends a token in its last seconds when the refresh was refused: the se
   server.revoked = true;
   const lastSeconds = jwt(Date.now() / 1000 + 10, 0);
   server.valid.add(lastSeconds);
+  // Three at once: none is held for a read asking (review of #3197).
   await expect(Promise.all([
-    request("/a", lastSeconds),
+    ...["/a", "/b", "/c"].map((path) => request(path, lastSeconds)),
     jest.advanceTimersByTimeAsync(1_000),
   ])).resolves.toBeDefined();
+  const sent = (globalThis.fetch as jest.Mock).mock.calls.map(([url]) => String(url).replace("http://test.local", ""));
+  expect(sent.filter((path) => ["/a", "/b", "/c"].includes(path))).toHaveLength(3);
   expect(server.signedOut).toBe(0);
 });
 

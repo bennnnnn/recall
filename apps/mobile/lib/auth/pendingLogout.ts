@@ -3,8 +3,10 @@
  * logout request that revokes the session and forgets this device's push token can fail
  * (offline, a timeout, a 5xx). Then the server kept the token, and the signed-out
  * account's reminders kept arriving on this lock screen. The logout is written down
- * before it is sent and crossed off once the server answers; one still owed is sent again
- * at the next start, on each return to the app and when our API answers again.
+ * before it is sent and crossed off once the server settles it (any answer but a timeout's 408 or
+ * a flood limit's 429, which ask for it again); one still owed is sent again at the next start,
+ * on each return to the app and when our API answers again, after the wait a 429's Retry-After
+ * asked for.
  *
  * It holds tokens, so it lives in the secure store like the session itself (lib/auth/session.ts).
  */
@@ -129,7 +131,7 @@ function crossOff(accessTokens: ReadonlySet<string>): Promise<void> {
   return changeOwed((owed) => owed.filter((entry) => !accessTokens.has(entry.accessToken)));
 }
 
-/** Sign-out's server half: written down first, then sent, then crossed off when the server answered. */
+/** Sign-out's server half: written down first, then sent, then crossed off when the server settled it. */
 export async function endServerSession(logout: Promise<ServerLogout>): Promise<void> {
   const entry: PendingLogout = { ...(await logout), queuedAt: Date.now() };
   await changeOwed((owed) => [...owed, entry]);
@@ -178,8 +180,9 @@ async function retryOwed(readPushToken: () => Promise<string | null>): Promise<v
 }
 
 /**
- * Send every logout still owed; one run at a time. Stops at the first that does not reach
- * the server. `readPushToken` never rejects (it answers null when it cannot read one).
+ * Send every logout still owed; one run at a time. Stops at the first the server does not
+ * settle: one that does not reach it, or one it asks for again (a 408, or a 429, which also
+ * waits out its Retry-After). `readPushToken` never rejects (it answers null when it cannot read one).
  */
 export function retryPendingLogouts(readPushToken: () => Promise<string | null>): Promise<void> {
   retrying ??= retryOwed(readPushToken).finally(() => {

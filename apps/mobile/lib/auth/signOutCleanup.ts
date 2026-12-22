@@ -73,7 +73,7 @@ export async function clearSignedOutAccount(
     import("@/features/chat/model/emojiPlacement").then(({ clearPlacedDraft }) => clearPlacedDraft()),
     // The unsent text of each chat's composer, kept for the next run.
     ...(keepDrafts ? [] : [
-      import("@/features/chat/model/composerDraftFile").then(({ clearSavedComposerDrafts }) => clearSavedComposerDrafts()),
+      import("@/features/chat/model/composerDraftFile").then(({ clearSavedComposerDrafts }) => clearSavedComposerDrafts(userId)),
     ]),
     // A reply read aloud stops with the account, and its player closes.
     import("@/features/speech/model/pronunciation").then(({ stopReadingAloud }) => stopReadingAloud()),
