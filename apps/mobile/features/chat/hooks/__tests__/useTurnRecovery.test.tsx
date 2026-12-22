@@ -230,7 +230,8 @@ it("forgets a seen claim once Retry sends the restored message again", async () 
 // nothing followed the reply. Now the question goes to the pending-reply follower first.
 it("hands a restored question the page shows unanswered to the reply follower", async () => {
   mockRead.mockReturnValue(new Promise(() => {}));
-  await renderHook(() => useTurnRecovery({ ...options, messages: [savedQuestion] }));
+  const page = [savedQuestion]; // One page, as the thread's state holds it.
+  await renderHook(() => useTurnRecovery({ ...options, messages: page }));
   const edits = step.mock.calls.map(([event]) => event)
     .filter((event): event is Extract<ChatTurnEvent, { type: "thread_edit" }> => event.type === "thread_edit");
   expect(edits).toHaveLength(1);
@@ -244,7 +245,8 @@ it("hands a restored question the page shows unanswered to the reply follower", 
 
 it("hands nothing over for a restored question the page shows answered", async () => {
   mockRead.mockReturnValue(new Promise(() => {}));
-  await renderHook(() => useTurnRecovery({ ...options, messages: [savedQuestion, savedAnswer] }));
+  const page = [savedQuestion, savedAnswer];
+  await renderHook(() => useTurnRecovery({ ...options, messages: page }));
   expect(step).not.toHaveBeenCalledWith(expect.objectContaining({ type: "thread_edit" }));
 });
 

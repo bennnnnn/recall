@@ -107,8 +107,7 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
     isCurrentView,
     messages: () => messagesRef.current,
     attempt: () => turn.current.attempt, clientMessageId: () => turn.current.clientMessageId,
-    streaming: () => turn.current.phase !== "idle",
-    taken: () => serverTookSend(turn.current),
+    streaming: () => turn.current.phase !== "idle", taken: () => serverTookSend(turn.current),
   });
 
   const popForRegenerate = useRegenerateBackup(messagesRef, setMessages, turn);

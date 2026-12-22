@@ -427,7 +427,7 @@ async function upload(token: string, pending: PendingAttachment, purpose: Upload
   } catch (error) {
     // A PUT that ignored Cancel or the stall may still land: the refund (which deletes the
     // object) waits for it, else it would write the object again after, with no row to own it.
-    const put = unsettledPut;
+    const put = unsettledPut as Promise<void> | null; // Set inside the PUT's callback.
     if (put) trackRefund(generation, put.then(() => refundUpload(token, presign.attachment_id, generation)));
     else startRefund(token, presign.attachment_id, generation);
     requireCurrent();

@@ -138,7 +138,7 @@ describe("ensureLocalAttachmentFile", () => {
     const first: number[] = [];
     const late: number[] = [];
     const one = ensureLocalAttachmentFile({ uri, token: "tok", fileName: "big.pdf", onProgress: (p) => first.push(p) });
-    for (let turn = 0; turn < 3; turn++) await Promise.resolve();
+    while (!jest.mocked(downloadAttachmentFile).mock.calls.length) await new Promise((resolve) => setTimeout(resolve, 0));
     report(30);
     report(60);
     const two = ensureLocalAttachmentFile({ uri, token: "tok", fileName: "big.pdf", onProgress: (p) => late.push(p) });

@@ -31,7 +31,7 @@ beforeEach(() => {
 it("never shows one file's percent under another's spinner", async () => {
   const seen: { uri: string; progress: number | null }[] = [];
   const hook = await renderHook(({ uri }: { uri: string }) => {
-    const preview = usePdfPreview({ uri, fileName: "a.pdf", enabled: true, allPages: true });
+    const preview = usePdfPreview({ uri, fileName: "a.pdf", enabled: true });
     if (preview.status === "loading") seen.push({ uri, progress: preview.progress });
     return preview;
   }, { initialProps: { uri: "https://api.test/a" } });
@@ -49,7 +49,7 @@ it("never shows one file's percent under another's spinner", async () => {
 it("starts a reopened file's percent from nothing", async () => {
   const seen: (number | null)[] = [];
   const hook = await renderHook(({ enabled }: { enabled: boolean }) => {
-    const preview = usePdfPreview({ uri: "https://api.test/a", fileName: "a.pdf", enabled, allPages: true });
+    const preview = usePdfPreview({ uri: "https://api.test/a", fileName: "a.pdf", enabled });
     if (preview.status === "loading") seen.push(preview.progress);
     return preview;
   }, { initialProps: { enabled: true } });

@@ -33,7 +33,7 @@ export async function withTransferDeadline<T>(
   timer = arm();
   const operation = run(stop.signal, advance);
   let settled = false;
-  const done = operation.then(() => { settled = true; }, () => { settled = true; });
+  const done = Promise.allSettled([operation]).then(() => { settled = true; });
   try {
     return await untilAborted(operation, stop.signal);
   } catch (error) {
