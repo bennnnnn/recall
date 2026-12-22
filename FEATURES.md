@@ -379,7 +379,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   alias `speech-dictation-model`; no model answers in it). The mic records from the tap
   (`expo-audio`) while the call connects, with the call's mic muted; once the call is up, at a
   pause, the call's mic goes live and the recorder stops 100 ms later, so nothing said while it
-  connected is lost and nothing is heard twice. That recording is transcribed under the take
+  connected is lost. When no pause comes and the handoff cuts the speech, a word both
+  transcribers finished from that 100 ms is said once (up to two words, `takeText`); a word said
+  again across a pause stays. That recording is transcribed under the take
   (`/speech/transcribe` with `dictation_call_id`: the take's own slot, `dictation.claim_slot`)
   and its words go before the call's (owner, 2026-12-05: no "Starting…"). The composer's row
   shows only the full-width wave, never the words (owner, 2026-12-05): a Cancel X in a filled
@@ -387,7 +389,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   last audio is committed, and once the whole take's words land, about half a second later,
   the draft (typed text first, then the words) is sent, once; Send shows busy meanwhile. A take
   that heard nothing sends nothing, a failed transcription or a refused send says why and sends
-  nothing, and a take whose start was lost lands in the draft to be checked. The time limit or
+  nothing, and a take with words missing (its start lost, a stretch failed, or the stop's last
+  words never came) lands in the draft to be checked, saying so. The time limit or
   a dropped call ends a take without sending: its words land in the draft (after the draft,
   never over typed text). A cancelled take, a chat left mid-take or a failed send restored
   never finds half-heard words in a draft. The server mints the session and
@@ -902,8 +905,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   copy + full screen; Expo Go shows the source. Labels draw without the model's emoji, and a
   label's `>` and `<` draw as written (`lib/mermaid/displayLabels.ts`). No online-editor button
   (removed 2026-11-18). A flowchart is for a process or flow; a drawing of a thing is not one.
-- ✅ **PDF attachments** — uploaded PDFs show a file card + inline first-page preview (pdf.js in
-  sandboxed WebView, dev build); tap opens full viewer with share/export. Inline extract
+- ✅ **PDF attachments** — uploaded PDFs show a file card; a tap opens the full viewer (pdf.js in
+  a sandboxed WebView, dev build) with share/export. Inline extract
   is the first 25 pages / ~12k characters; the model is told when later pages were
   unread. A RAG miss is not treated as “not in the file.”
 - ✅ **Deeper file retrieval** — indexing reads up to 500 text-layer PDF pages / 200k
@@ -1418,8 +1421,13 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   is in view, or a pull) shows
   the chat changed; rows the server's page left unchanged are not redrawn.
 - ✅ **Long chats** — Pages hold 40 messages. The app keeps up to eight pages of saved
-  history on screen, with earlier and newer pages available at either end. While a reply
-  is still local, the window can grow to protect unsaved content.
+  history on screen, with earlier and newer pages available at either end. The window is
+  never trimmed past a message the server doesn't hold yet (a reply streaming, a picture being
+  made, a send waiting for its save), so "Load earlier" waits, showing "Loading earlier…", while
+  an earlier page would take the thread past eight pages. The wait ends once the rows are saved
+  and the window trimmed, or after 12 s without progress while nothing streams or draws. The
+  page loads only if "Load earlier" is still on screen. Otherwise the button returns for a new
+  tap. A row that timed out does not hold up that tap (`features/chat/model/olderPageHold.ts`).
 - ✅ **Chat screen** — single-purpose composer, top-right `＋` (new) and `⋯` (Share / Rename /
   Pin / Delete).
 - ✅ **States** — login, loading, empty chat ("How can I help?"), empty memory, drawer offline/retry.

@@ -1,9 +1,6 @@
 import { useCallback, memo, ReactElement, ReactNode, RefObject, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
-  Pressable,
   StyleSheet,
-  Text,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -13,13 +10,16 @@ import { useTranslation } from "react-i18next";
 
 import { PictureVisibility } from "@/features/images/model/pictureVisibility";
 import { useRichViewport } from "@/features/chat/hooks/useRichViewport";
+import { OlderPageButton, PageButton } from "@/features/chat/components/PageButton";
 import { RichViewportContext } from "@/lib/richViewport";
-import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
+import { isLiveRowId } from "@/features/chat/model/liveRow";
 import { createValueStore } from "@/lib/listenerSet";
 import { HomeContent } from "@/features/home/components/HomeContent";
 import type { ChatListScroll } from "@/features/chat/hooks/useChatScroll";
 import { useWarmRenderers } from "@/features/chat/hooks/useWarmRenderers";
 import { useComposerDraftActivity } from "@/features/chat/context/ComposerDraftContext";
+import type { SeenRows } from "@/features/chat/model/historyWindow";
+import { useFullScreenOpen } from "@/ui/overlay/fullScreenOpen";
 import { SkeletonChatBubbles } from "@/ui/feedback/SkeletonLoader";
 import { Message } from "@/lib/api";
 import {
@@ -28,9 +28,6 @@ import {
   messageListItemType,
   messageListKey,
 } from "@/lib/messageListLayout";
-import { Theme, useTheme } from "@/lib/theme/colors";
-import { Type } from "@/lib/theme/type";
-import { Radius } from "@/lib/theme/radius";
 import { useListContentStyle } from "@/features/chat/hooks/useReadingColumn";
 import { Space } from "@/lib/theme/space";
 
@@ -53,6 +50,13 @@ type Props = {
   emptyHeight: number;
   renderItem: (info: ListRenderItemInfo<Message>) => ReactElement | null;
   onLoadOlder: () => void;
+  /**
+   * Whether the "Load earlier" row is on screen, measured as rich blocks are
+   * (`useRichBlockPlace`): a page held for unsaved rows is read by itself only then.
+   */
+  onOlderSeen?: (seen: boolean) => void;
+  /** The rows on screen as the reader scrolls: the thread's window never drops one. */
+  onRowsSeen?: (rows: SeenRows | null) => void;
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** A momentum's end: its event measures the whole content (`useReaderDrag`). */
   onScrollEnd: (event?: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -68,12 +72,6 @@ type Props = {
    * 2026-12-18). It stays mounted, so it is where it was when the call ends.
    */
   covered?: boolean;
-  /**
-   * A full-screen sheet is over the thread (the maths scanner, the plans page): the thread is
-   * drawn and read as it was, but nobody sees it, so its figures hold still and a memory
-   * warning lets its WebViews go (review of #3173).
-   */
-  obscured?: boolean;
   /** What sits under the home's greeting: the screen's `HomeFoot`. */
   homeFoot?: ReactNode;
   /** A reply on an empty thread, visible even while the composer holds a draft. */
@@ -88,23 +86,37 @@ const LIST_WINDOW = { drawDistance: 280, maxItemsInRecyclePool: CHAT_RECYCLE_POO
 /** FlashList never scrolls to the bottom on its own: useChatScroll is the one writer. */
 const NO_AUTOSCROLL = -1;
 
+type ViewedRow = { item: Message; index: number | null };
+
+/** The oldest and newest of the rows on screen, in whatever order the list names them; none: null. */
+function seenRange(rows: ViewedRow[]): SeenRows | null {
+  if (rows.length === 0) return null;
+  const at = (row: ViewedRow) => row.index ?? 0;
+  const ordered = [...rows].sort((a, b) => at(a) - at(b));
+  return { oldest: ordered[0].item.id, newest: ordered[ordered.length - 1].item.id };
+}
+
 /** What the rows can see of the list: the picture in progress, and where each rich block is. */
 function useListVisibility(
   covered: boolean,
-  obscured: boolean,
-  { onScroll, scroll, headerInset, listBottomPad, seenBottomPad = listBottomPad }:
-    Pick<Props, "onScroll" | "scroll" | "headerInset" | "listBottomPad" | "seenBottomPad">,
+  { onScroll, onRowsSeen, scroll, headerInset, listBottomPad, seenBottomPad = listBottomPad }:
+    Pick<Props, "onScroll" | "onRowsSeen" | "scroll" | "headerInset" | "listBottomPad" | "seenBottomPad">,
 ) {
   const [picture] = useState(() => createValueStore(false));
   const [hidden] = useState(() => createValueStore(false));
   const inset = useMemo(() => ({ top: headerInset, bottom: seenBottomPad }), [headerInset, seenBottomPad]);
   const handlers = { onScroll, onContentSizeChange: scroll?.onContentSizeChange, onLayoutCommit: scroll?.onLayoutCommit };
+  // A full-screen page over the thread (the scanner, the plans page, a viewer) keeps it drawn
+  // and read, but nobody sees it: its figures hold still and a memory warning lets its
+  // WebViews go (reviews of #3173).
+  const obscured = useFullScreenOpen();
   const rich = useRichViewport(handlers, covered || obscured, inset);
   const { moved } = rich;
-  const visibility = useCallback(({ viewableItems }: { viewableItems: { item: Message }[] }) => {
-    picture.set(viewableItems.some(({ item }) => item.id === IMAGE_GEN_PENDING_ASSISTANT_ID || item.id === "streaming"));
+  const visibility = useCallback(({ viewableItems }: { viewableItems: ViewedRow[] }) => {
+    picture.set(viewableItems.some(({ item }) => isLiveRowId(item.id)));
+    onRowsSeen?.(seenRange(viewableItems));
     moved();
-  }, [picture, moved]);
+  }, [picture, moved, onRowsSeen]);
   return { visible: covered ? hidden : picture, visibility, viewport: rich.viewport, list: rich.list, areaRef: rich.areaRef };
 }
 
@@ -116,21 +128,19 @@ function ChatMessageListComponent({
   routeChatId,
   emptyHeight,
   renderItem,
-  onLoadOlder,
+  onLoadOlder, onOlderSeen, onRowsSeen,
   onScroll,
   onScrollEnd,
   scroll,
   header,
   footer,
-  covered = false, obscured = false,
+  covered = false,
   homeFoot,
   emptyReply, emptyHasMessage = false,
 }: Props) {
   const { t } = useTranslation();
-  const theme = useTheme();
   useWarmRenderers(messages);
-  const { visible, visibility, viewport, list, areaRef } = useListVisibility(covered || Boolean(scroll?.hidden), obscured, { onScroll, scroll, headerInset, listBottomPad, seenBottomPad });
-  const s = useMemo(() => makeStyles(theme), [theme]);
+  const { visible, visibility, viewport, list, areaRef } = useListVisibility(covered || Boolean(scroll?.hidden), { onScroll, onRowsSeen, scroll, headerInset, listBottomPad, seenBottomPad });
   const contentContainerStyle = useListContentStyle(s.listContent, headerInset, listBottomPad);
   // Latched per chat: a value kept from earlier renders, adjusted while rendering.
   const [startLatch, setStartLatch] = useState({ chatKey: "", value: false });
@@ -187,8 +197,8 @@ function ChatMessageListComponent({
           importantForAccessibility={covered ? "no-hide-descendants" : "auto"}
           ListHeaderComponent={
             hasMoreOlder ? (
-              <PageButton label={t("chat.load_earlier")} loadingLabel={t("chat.loading_earlier")}
-                loading={loadingOlder} onPress={onLoadOlder} styles={s} />
+              <OlderPageButton label={t("chat.load_earlier")} loadingLabel={t("chat.loading_earlier")}
+                loading={loadingOlder} onPress={onLoadOlder} onSeen={onOlderSeen} />
             ) : null
           }
           ListFooterComponent={
@@ -196,7 +206,7 @@ function ChatMessageListComponent({
               <>
                 {newerPage ? (
                   <PageButton label={t("chat.load_newer")} loadingLabel={t("chat.loading_newer")}
-                    loading={newerPage.loading} onPress={() => void newerPage.load()} styles={s} />
+                    loading={newerPage.loading} onPress={() => void newerPage.load()} />
                 ) : null}
                 {footer}
               </>
@@ -231,60 +241,9 @@ function EmptyChat({ height, loading, homeFoot, reply, hasMessage }: {
 
 const emptyStyle = { flexGrow: 1, alignItems: "stretch", justifyContent: "flex-start", paddingTop: Space.xxs } as const;
 
-/**
- * Load earlier (or newer) messages. While the page loads it says so, with a spinner, and a
- * screen reader hears it busy: it showed "…" and kept its old name.
- */
-function PageButton({
-  label,
-  loadingLabel,
-  loading,
-  onPress,
-  styles: s,
-}: {
-  label: string;
-  loadingLabel: string;
-  loading: boolean;
-  onPress: () => void;
-  styles: ReturnType<typeof makeStyles>;
-}) {
-  const theme = useTheme();
-  const shown = loading ? loadingLabel : label;
-  return (
-    <Pressable
-      style={s.loadEarlier}
-      hitSlop={{ top: 5, bottom: 5 }}
-      onPress={onPress}
-      disabled={loading}
-      accessibilityRole="button"
-      accessibilityLabel={shown}
-      accessibilityState={{ busy: loading, disabled: loading }}
-    >
-      {loading ? <ActivityIndicator size="small" color={theme.primary} /> : null}
-      <Text style={s.loadEarlierText}>{shown}</Text>
-    </Pressable>
-  );
-}
-
-function makeStyles(theme: Theme) {
-  return StyleSheet.create({
-    messagesArea: { flex: 1 },
-    list: { flex: 1 },
-    listHidden: { flex: 1, opacity: 0 },
-    listContent: { paddingVertical: Space.xs },
-    loadEarlier: {
-      alignSelf: "center",
-      flexDirection: "row",
-      alignItems: "center",
-      gap: Space.xs,
-      marginVertical: Space.sm,
-      paddingHorizontal: Space.md,
-      paddingVertical: Space.xs,
-      borderRadius: Radius.full,
-      backgroundColor: theme.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.border,
-    },
-    loadEarlierText: { ...Type.label, color: theme.primary },
-  });
-}
+const s = StyleSheet.create({
+  messagesArea: { flex: 1 },
+  list: { flex: 1 },
+  listHidden: { flex: 1, opacity: 0 },
+  listContent: { paddingVertical: Space.xs },
+});

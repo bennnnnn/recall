@@ -6,7 +6,8 @@
  * since their completions may arrive out of order.
  */
 
-type Segment = { id: string; partial: string; final: string | null };
+/** `failed`: the server could not transcribe the stretch; its words heard so far stand in. */
+type Segment = { id: string; partial: string; final: string | null; failed?: boolean };
 
 export type DictationTranscript = { readonly segments: readonly Segment[] };
 
@@ -66,7 +67,7 @@ export function applyTranscriptEvent(
       return withSegment(state, id, (segment) => ({ ...segment, final: text(event.transcript) ?? segment.partial }));
     case FAILED:
       // The words already shown stay: they are what was heard.
-      return withSegment(state, id, (segment) => ({ ...segment, final: segment.partial }));
+      return withSegment(state, id, (segment) => ({ ...segment, final: segment.partial, failed: true }));
     case COMMITTED:
       return placeCommitted(state, id, text(event.previous_item_id));
     default:
@@ -85,6 +86,11 @@ export function transcriptText(state: DictationTranscript): string {
 /** Every item the server opened has its final text. */
 export function transcriptSettled(state: DictationTranscript): boolean {
   return state.segments.every((segment) => segment.final != null);
+}
+
+/** Every item has the server's own final text: none failed, none still on its way. */
+export function transcriptComplete(state: DictationTranscript): boolean {
+  return state.segments.every((segment) => segment.final != null && !segment.failed);
 }
 
 /** The server had nothing to commit when the take stopped (the user said nothing after the last item). */

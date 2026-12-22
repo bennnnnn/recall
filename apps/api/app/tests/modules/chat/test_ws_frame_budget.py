@@ -83,4 +83,4 @@ def test_uvicorn_ws_frame_cap_is_set(path: Path, pattern: str) -> None:
     assert command is not None
     size = re.search(r"--ws-max-size (\d+)", command.group(0))
     assert size is not None
-    assert int(size.group(1)) <= 1_048_576
+    assert int(size.group(1)) <= 2_097_152

@@ -112,6 +112,8 @@ const mockChat = {
 const mockRouteLoader = {
   newerPage: null as { loading: boolean; load: () => Promise<void> } | null,
   jumpToLatest: async () => {},
+  preferLatest: jest.fn(),
+  setSeenRows: jest.fn(),
   chatLoading: false,
   hasMoreOlder: false,
   loadingOlder: false,
@@ -274,7 +276,7 @@ jest.mock("@/features/chat/hooks/useChatSend", () => ({
     return mockSend;
   },
 }));
-const mockLiveTalkOptions: { onFirstReply: (id?: string | null) => void }[] = [];
+const mockLiveTalkOptions: { onFirstReply: (id?: string | null, userText?: string) => void }[] = [];
 jest.mock("@/features/speech/hooks/useLiveTalk", () => ({
   useLiveTalk: (options: (typeof mockLiveTalkOptions)[number]) => {
     mockLiveTalkOptions.push(options);
@@ -408,6 +410,7 @@ beforeEach(() => {
   mockQuotaNudge.outOfMessages = false;
   mockQuotaNudge.usageReady = true;
   mockTakePlansOffer.mockClear();
+  mockRouteLoader.preferLatest.mockClear();
   mockTitle.titleGenerating = false;
   mockScreen.onTop = true;
   mockBody.content = null;
@@ -472,12 +475,36 @@ describe("ChatScreen renders", () => {
 describe("ChatScreen sends", () => {
   it("bring the newest message into view, even scrolled up with no newer page to load", async () => {
     // Live: a send while scrolled up left the bubble and the reply below the screen.
+    mockMessages = [{ id: "m1" }, { id: "m2" }];
     await render(<HomeScreen />);
+    const list = attachList(400);
     const beforeSend = mockSendOptions.at(-1)?.beforeSend;
     expect(beforeSend).toEqual(expect.any(Function));
     await act(async () => {
       await beforeSend?.();
     });
+    // Both: the deferred older window let go, and the list scrolled to its end (review of #3166).
+    expect(mockRouteLoader.preferLatest).toHaveBeenCalled();
+    expect(list.pinnedAt.length).toBeGreaterThan(0);
+  });
+
+  // Review of #3166: the scroll-to-latest button lets the deferred older window go too, and the
+  // list tells the paging which rows the reader sees, so a path back that skips it still counts.
+  it("scroll-to-latest lets the older window go and scrolls; paging hears what the reader sees", async () => {
+    mockMessages = [{ id: "m1" }, { id: "m2" }];
+    const view = await render(<HomeScreen />);
+    const list = attachList(400);
+    const chrome = (lastBody() as unknown as { chrome: { onScrollToLatest: () => void } }).chrome;
+    // A streamed frame renders the screen again: the button keeps its function, so the chrome's
+    // memo holds (review of #3166).
+    mockChat.streaming = true;
+    await view.rerender(<HomeScreen />);
+    expect((lastBody() as unknown as { chrome: { onScrollToLatest: () => void } }).chrome.onScrollToLatest)
+      .toBe(chrome.onScrollToLatest);
+    await act(async () => { chrome.onScrollToLatest(); });
+    expect(mockRouteLoader.preferLatest).toHaveBeenCalledTimes(1);
+    expect(list.pinnedAt.length).toBeGreaterThan(0);
+    expect((lastBody() as unknown as { list: { onRowsSeen: unknown } }).list.onRowsSeen).toBe(mockRouteLoader.setSeenRows);
   });
 });
 
@@ -713,9 +740,15 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
     await render(<HomeScreen />);
     expect(mockChatOptions.at(-1)?.onFirstReply).toBe(mockTitle.handleFirstReply);
     expect(mockRouteLoaderOptions.at(-1)?.title).toBe(mockTitle);
-    await act(async () => mockLiveTalkOptions.at(-1)?.onFirstReply("voice-chat"));
-    expect(mockTitle.handleFirstReply).toHaveBeenCalledWith({
-      chatId: "voice-chat", firstUserText: undefined, titleOnStream: false,
+    // A call's chat no longer on screen is named by its own line, never this thread's (review
+    // of #3193); the chat on screen by its thread.
+    await act(async () => mockLiveTalkOptions.at(-1)?.onFirstReply("voice-chat", "Why is the sky blue?"));
+    expect(mockTitle.handleFirstReply).toHaveBeenLastCalledWith({
+      chatId: "voice-chat", firstUserText: "Why is the sky blue?", titleOnStream: false,
+    });
+    await act(async () => mockLiveTalkOptions.at(-1)?.onFirstReply(null, "Why is the sky blue?"));
+    expect(mockTitle.handleFirstReply).toHaveBeenLastCalledWith({
+      chatId: null, firstUserText: undefined, titleOnStream: false,
     });
   });
 

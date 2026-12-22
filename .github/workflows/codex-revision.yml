@@ -1,0 +1,39 @@
+name: Codex revision review
+
+# The native integration handles opening and ready-for-review events. Ask once
+# per subsequent head. Never execute code from the PR with this token.
+on:
+  pull_request:
+    types: [synchronize]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: codex-revision-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  request:
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Request a fresh review for the current revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ ! -f scripts/check_codex_review.py ]; then
+            echo "::notice::The base branch does not contain the review checker yet. Request review manually."
+            exit 0
+          fi
+          python3 scripts/check_codex_review.py "$PR" --repo "$GITHUB_REPOSITORY" --request --request-only
