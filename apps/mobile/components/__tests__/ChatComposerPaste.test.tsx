@@ -33,7 +33,6 @@ jest.mock("expo-linear-gradient", () => {
 jest.mock("@/contexts/AuthContext", () => ({ useAuthToken: () => "t" }));
 jest.mock("@/features/speech/components/VoiceComposerWaveform", () => ({ VoiceComposerWaveform: () => null }));
 jest.mock("@/features/speech/components/VoiceMicButton", () => ({ VoiceMicButton: () => null }));
-jest.mock("@/features/speech/components/LiveTalkButton", () => ({ LiveTalkButton: () => null }));
 jest.mock("@/features/attachments/components/ComposerAttachmentPreview", () => ({
   ComposerAttachmentPreview: () => null,
 }));

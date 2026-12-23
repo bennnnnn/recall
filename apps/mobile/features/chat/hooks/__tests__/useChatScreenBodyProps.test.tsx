@@ -228,14 +228,12 @@ describe("useChatScreenBodyProps", () => {
     expect(result.current.bodyProps.composer.onNotice).toBe(showActionBanner);
   });
 
-  // Offline, the mic and live talk say why (the notice with Retry) instead of doing nothing.
-  it("routes the mic and live talk to the offline notice while offline", async () => {
+  // Offline, the mic says why (the notice with Retry) instead of doing nothing.
+  it("routes the mic to the offline notice while offline", async () => {
     const online = await renderHook(() => useHarness(false, [message]));
     expect(online.result.current.bodyProps.composer.onVoicePress).toBe(toggleVoiceInput);
-    expect(online.result.current.bodyProps.composer.onLiveTalkPress).toBe(openLiveTalk);
     const offline = await renderHook(() => useHarness(false, [message], false, true));
     expect(offline.result.current.bodyProps.composer.onVoicePress).toBe(onOfflineBlocked);
-    expect(offline.result.current.bodyProps.composer.onLiveTalkPress).toBe(onOfflineBlocked);
     // A take's Send still ends the take offline: its words stay, and the send says why.
     expect(offline.result.current.bodyProps.composer.onSendVoice).toBe(sendVoiceTake);
   });

@@ -12,6 +12,8 @@ export type ChatScreenMenuSheetsProps = {
   pinned: boolean;
   archived: boolean;
   onCloseMenu: () => void;
+  /** Live talk in this chat; none while a reply streams. */
+  onLiveTalk?: () => void;
   onShare: () => void;
   onExportPdf: () => void;
   onRename: () => void;
@@ -32,6 +34,7 @@ export function ChatScreenMenuSheets({
   pinned,
   archived,
   onCloseMenu,
+  onLiveTalk,
   onShare,
   onExportPdf,
   onRename,
@@ -53,6 +56,7 @@ export function ChatScreenMenuSheets({
         pinned={pinned}
         archived={archived}
         onClose={onCloseMenu}
+        onLiveTalk={onLiveTalk}
         onShare={onShare}
         onExportPdf={onExportPdf}
         onRename={onRename}

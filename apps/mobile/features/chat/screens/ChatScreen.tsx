@@ -231,7 +231,7 @@ function ChatScreen() {
 
   if (!token) return null;
 
-  const { chatTitle, pinned, archived } = metadata;
+  const menuLiveTalk = streamActive ? undefined : isOffline ? offline.notifyOfflineTap : composerWiring.voice.onLiveTalkPress;
   return (
     <ChatReplyProviders saveEmailDraft={chatActions.handleSaveEmailDraft} send={sendTappedLine} busy={streamActive || regenerating}>
       <View style={{ flex: 1 }}>
@@ -243,7 +243,7 @@ function ChatScreen() {
           bottomInset={idleComposerBottomPad}
         />
 
-        <ChatScreenMenuSheets menuAnchorRef={menuAnchorRef} {...chatMenuSheetProps(chatActions, { chatTitle, pinned, archived })} />
+        <ChatScreenMenuSheets menuAnchorRef={menuAnchorRef} {...chatMenuSheetProps(chatActions, metadata, menuLiveTalk)} />
       </View>
     </ChatReplyProviders>
   );

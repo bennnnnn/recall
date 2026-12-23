@@ -107,7 +107,6 @@ type Props = {
   onSendVoice?: () => void;
   /** Drops the open mic take, including a transcription already in flight. */
   onCancelVoice?: () => void;
-  onLiveTalkPress?: () => void;
   /**
    * A live talk call is up, from connecting to hang-up: the composer is not drawn (the
    * call's own mute and end buttons take the row). The draft stays in its context.
@@ -150,7 +149,6 @@ export const ChatComposer = memo(function ChatComposer({
   voiceMeterLevel,
   onVoicePress, onSendVoice,
   onCancelVoice,
-  onLiveTalkPress,
   liveTalkActive = false,
   onOpenMathScanner,
   onMathChromeHeightChange,
@@ -308,7 +306,8 @@ export const ChatComposer = memo(function ChatComposer({
         voiceRecording={voiceRecording}
         voiceTranscribing={voiceTranscribing} voiceSending={voiceSending}
         onVoicePress={onVoicePress} onSendVoice={onSendVoice}
-        onLiveTalkPress={mathBarOpen ? undefined : onLiveTalkPress}
+        onScanPress={mathBarOpen ? undefined : onOpenMathScanner}
+        scanDisabled={attachmentDisabled}
       />
     </View>
   );

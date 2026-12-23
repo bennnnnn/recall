@@ -19,10 +19,11 @@ describe("the chat menu sheets' props", () => {
   };
 
   it("passes the actions through and closes what it opened", () => {
-    const props = chatMenuSheetProps(actions, { chatTitle: "Chat", pinned: true, archived: false });
+    const liveTalk = jest.fn();
+    const props = chatMenuSheetProps(actions, { chatTitle: "Chat", pinned: true, archived: false }, liveTalk);
     expect(props).toMatchObject({
       chatTitle: "Chat", pinned: true, archived: false, menuVisible: true, renameVisible: false,
-      renameText: "Old title", onShare: actions.onShareFromMenu,
+      renameText: "Old title", onLiveTalk: liveTalk, onShare: actions.onShareFromMenu,
       onExportPdf: actions.onExportPdfFromMenu,
       onRename: actions.onRenameFromMenu,
       onTogglePin: actions.onTogglePinFromMenu, onToggleArchive: actions.onToggleArchiveFromMenu,
@@ -34,5 +35,10 @@ describe("the chat menu sheets' props", () => {
     expect(actions.setMenuVisible).toHaveBeenCalledWith(false);
     expect(actions.setRenameVisible).toHaveBeenCalledWith(false);
     expect(actions.confirmRename).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no live talk while a reply streams", () => {
+    const props = chatMenuSheetProps(actions, { chatTitle: "Chat", pinned: false, archived: false }, undefined);
+    expect(props.onLiveTalk).toBeUndefined();
   });
 });

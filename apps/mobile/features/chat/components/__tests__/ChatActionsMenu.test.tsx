@@ -36,6 +36,22 @@ describe("ChatActionsMenu", () => {
     expect(getByText("Trip ideas")).toBeTruthy();
   });
 
+  // The owner, 2026-12-23: live talk left the composer for the chat's ⋮, its first row.
+  it("starts live talk from its first row, when the chat header offers it", async () => {
+    const onLiveTalk = jest.fn();
+    const { getAllByRole, getByRole } = await render(<ChatActionsMenu {...baseProps} onLiveTalk={onLiveTalk} />);
+
+    expect(getAllByRole(menuItemRole())[0]).toBe(getByRole(menuItemRole(), { name: "chat.live_talk_a11y" }));
+    await fireEvent.press(getByRole(menuItemRole(), { name: "chat.live_talk_a11y" }));
+    expect(onLiveTalk).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no live talk row where none is offered (a drawer row's menu)", async () => {
+    const { queryByRole } = await render(<ChatActionsMenu {...baseProps} />);
+
+    expect(queryByRole(menuItemRole(), { name: "chat.live_talk_a11y" })).toBeNull();
+  });
+
   it("dismisses when the page behind is tapped", async () => {
     const onClose = jest.fn();
     const { getByTestId } = await render(

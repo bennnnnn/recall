@@ -14,6 +14,8 @@ type Props = {
   /** Or where a drawer row was long-pressed. */
   anchorPoint?: { x: number; y: number } | null;
   onClose: () => void;
+  /** Starts live talk in this chat (the chat header's ⋮ only, never the drawer). */
+  onLiveTalk?: () => void;
   /** A public link to the chat, in the OS share sheet. */
   onShare: () => void;
   /** The chat as a PDF. */
@@ -35,6 +37,7 @@ export function ChatActionsMenu({
   anchorRef,
   anchorPoint,
   onClose,
+  onLiveTalk,
   onShare,
   onExportPdf,
   onRename,
@@ -50,9 +53,11 @@ export function ChatActionsMenu({
   }, [visible]);
 
   const items = useMemo(() => {
-    const rows: MenuEntry[] = [
-      { key: "share", icon: "share", label: t("common.share"), onPress: onShare },
-    ];
+    const rows: MenuEntry[] = [];
+    if (onLiveTalk) {
+      rows.push({ key: "live-talk", icon: "live-talk", label: t("chat.live_talk_a11y"), onPress: onLiveTalk });
+    }
+    rows.push({ key: "share", icon: "share", label: t("common.share"), onPress: onShare });
     if (onExportPdf) {
       rows.push({ key: "export-pdf", icon: "file-text", label: t("chat.export_pdf"), onPress: onExportPdf });
     }
@@ -88,6 +93,7 @@ export function ChatActionsMenu({
     archived,
     onDelete,
     onExportPdf,
+    onLiveTalk,
     onRename,
     onSelectChats,
     onShare,

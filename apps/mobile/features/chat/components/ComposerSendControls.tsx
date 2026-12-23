@@ -4,11 +4,11 @@ import { useTranslation } from "react-i18next";
 import type { makeChatComposerStyles } from "@/features/chat/components/chatComposerStyles";
 import { useSendUpload } from "@/features/chat/hooks/useSendUpload";
 import { COMPOSER_CONTROL_SIZE } from "@/features/chat/model/composerLogic";
-import { LiveTalkButton } from "@/features/speech/components/LiveTalkButton";
 import { VoiceMicButton } from "@/features/speech/components/VoiceMicButton";
 import { useTheme } from "@/lib/theme/colors";
 import { Space } from "@/lib/theme/space";
 import { Type, Weight } from "@/lib/theme/type";
+import { IconButton } from "@/ui/controls/IconButton";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 
@@ -35,7 +35,10 @@ type Props = {
   onVoicePress?: () => void;
   /** Send during a take: ends it and sends once its words land (the composer's own Send). */
   onSendVoice?: () => void;
-  onLiveTalkPress?: () => void;
+  /** Opens the scanner. It stays while the user types; a take hides it as it hides the mic. */
+  onScanPress?: () => void;
+  /** A file is being picked or a send is on its way: the scanner waits, as the + does. */
+  scanDisabled?: boolean;
 };
 
 /** The accent Stop in Send's place: a reply streaming, or a send's file uploading. */
@@ -51,7 +54,8 @@ function StopButton({ s, onPress, label, testID }: Pick<Props, "s"> & { onPress:
 }
 
 /**
- * Stop while a reply streams; otherwise mic, live talk or send, whichever the draft calls for.
+ * Stop while a reply streams; otherwise the mic (nothing typed), the scanner, and Send once there
+ * is something to send (the owner, 2026-12-23: the scanner took live talk's place, icon only).
  * During a take Send stands where it always does, in the stop's old place: it ends the take and
  * sends, busy while the take's words land.
  */
@@ -73,7 +77,8 @@ export function ComposerSendControls({
   voiceSending = false,
   onVoicePress,
   onSendVoice,
-  onLiveTalkPress,
+  onScanPress,
+  scanDisabled = false,
 }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -103,8 +108,17 @@ export function ComposerSendControls({
           onPress={onVoicePress}
         />
       ) : null}
-      {onLiveTalkPress && !voiceActive && !showSend && !sendBusy ? (
-        <LiveTalkButton size={COMPOSER_CONTROL_SIZE} disabled={attachBusy} dimmed={isOffline} onPress={onLiveTalkPress} />
+      {onScanPress && !voiceActive ? (
+        <IconButton
+          name="scan"
+          size={IconSize.md}
+          color={theme.text}
+          onPress={onScanPress}
+          disabled={scanDisabled}
+          accessibilityLabel={t("chat.attach_solve_math_camera")}
+          style={scanStyle.button}
+          testID="composer-scan"
+        />
       ) : null}
       {showSend || busy ? (
         <Pressable
@@ -135,6 +149,11 @@ export function ComposerSendControls({
     </View>
   );
 }
+
+// The mic's square: the row's controls line up whatever the slot holds.
+const scanStyle = StyleSheet.create({
+  button: { width: COMPOSER_CONTROL_SIZE, height: COMPOSER_CONTROL_SIZE, minWidth: COMPOSER_CONTROL_SIZE, minHeight: COMPOSER_CONTROL_SIZE },
+});
 
 const mathAsk = StyleSheet.create({
   button: { width: undefined, minWidth: COMPOSER_CONTROL_SIZE, paddingHorizontal: Space.md },

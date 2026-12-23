@@ -48,15 +48,6 @@ jest.mock("@/features/speech/components/VoiceMicButton", () => {
   };
 });
 
-jest.mock("@/features/speech/components/LiveTalkButton", () => {
-  const { Pressable } = jest.requireActual("react-native") as typeof import("react-native");
-  return {
-    LiveTalkButton: ({ onPress }: { onPress: () => void }) => (
-      <Pressable testID="live-talk-button" onPress={onPress} />
-    ),
-  };
-});
-
 jest.mock("@/features/attachments/components/ComposerAttachmentPreview", () => ({
   ComposerAttachmentPreview: () => null,
 }));
@@ -146,17 +137,17 @@ describe("ChatComposer math keyboard", () => {
     expect(queryByTestId("composer-expand")).toBeNull();
   });
 
-  it("hides +, mic, live talk and the placeholder beside the maths pad, and clears the draft at once", async () => {
+  it("hides +, mic, the scanner and the placeholder beside the maths pad, and clears the draft at once", async () => {
     const { getByTestId, queryByTestId } = await render(
       <DraftHarness>
-        <ChatComposer {...baseProps} voiceAvailable onVoicePress={jest.fn()} onLiveTalkPress={jest.fn()} />
+        <ChatComposer {...baseProps} voiceAvailable onVoicePress={jest.fn()} onOpenMathScanner={jest.fn()} />
       </DraftHarness>,
     );
-    expect(getByTestId("live-talk-button")).toBeTruthy();
+    expect(getByTestId("composer-scan")).toBeTruthy();
     expect(getByTestId("voice-mic-button")).toBeTruthy();
     expect(getByTestId("chat-composer-placeholder", HIDDEN_TOO)).toBeTruthy();
     await openMathKeyboard();
-    for (const id of ["chat-composer-placeholder", "composer-attachment-button", "voice-mic-button", "live-talk-button"]) {
+    for (const id of ["chat-composer-placeholder", "composer-attachment-button", "voice-mic-button", "composer-scan"]) {
       expect(queryByTestId(id, HIDDEN_TOO)).toBeNull();
     }
     expect(queryByTestId("composer-math-clear")).toBeNull();
