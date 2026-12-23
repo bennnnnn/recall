@@ -104,7 +104,8 @@ describe("downloadAttachmentFile", () => {
   it("ends a hung download after 30 seconds without new bytes", async () => {
     jest.useFakeTimers();
     try {
-      mockDownloadFile.mockReturnValueOnce(new Promise(() => {}));
+      let complete!: () => void;
+      mockDownloadFile.mockReturnValueOnce(new Promise<void>((resolve) => { complete = resolve; }));
       const job = downloadAttachmentFile("https://external.test/file", "file:///cache/x", null);
       const failure = expect(job).rejects.toMatchObject({ name: "ServerUnreachableError" });
       const { signal, onProgress } = mockDownloadFile.mock.calls[0][2];
@@ -116,6 +117,7 @@ describe("downloadAttachmentFile", () => {
       await jest.advanceTimersByTimeAsync(10_000);
       await failure;
       expect(signal.aborted).toBe(true);
+      complete();
     } finally {
       jest.useRealTimers();
     }
@@ -157,9 +159,11 @@ describe("downloadAttachmentFile", () => {
           finish = resolve;
         }));
       const job = downloadAttachmentFile("https://api.test/v1/attachments/abc/file", "file:///cache/x", "access", undefined, (p) => percents.push(p));
-      await jest.advanceTimersByTimeAsync(0);
+      // The retry's first bytes come 20 s after the refusal's: fewer than the refusal wrote, yet
+      // new, so the stall timer starts again (counted from the refusal, it would end at 30 s).
+      await jest.advanceTimersByTimeAsync(20_000);
       retry({ bytesWritten: 40, totalBytes: 100_000 });
-      await jest.advanceTimersByTimeAsync(29_000);
+      await jest.advanceTimersByTimeAsync(25_000);
       retry({ bytesWritten: 50_000, totalBytes: 100_000 });
       await jest.advanceTimersByTimeAsync(29_000);
       finish();

@@ -5,7 +5,7 @@ import { createOnShouldStartLoadWithRequest } from "react-native-webview/lib/Web
 
 import { AttachmentPdfViewer } from "@/features/attachments/components/AttachmentPdfViewer";
 import { MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLimits";
-import { ensureLocalAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
+import { ensureLocalAttachmentFile, invalidateCachedAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
 import { buildPdfPreviewHtml } from "@/features/attachments/model/pdfPreviewHtml";
 import { darkTheme, lightTheme as mockLightTheme } from "@/lib/theme/colors";
 import { reportFailure } from "@/lib/sentry";
@@ -23,7 +23,7 @@ jest.mock("@/features/attachments/model/attachmentUri", () => ({
   resolveAttachmentUri: ({ attachmentId }: { attachmentId?: string }) => `https://api.test/attachments/${attachmentId}/file`,
 }));
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({
-  ensureLocalAttachmentFile: jest.fn(),
+  ensureLocalAttachmentFile: jest.fn(), invalidateCachedAttachmentFile: jest.fn(),
 }));
 jest.mock("@/lib/vendorAssets", () => ({
   readVendorLibraries: jest.fn(async () => ({ pdf: "/*pdf.js*/", pdfWorker: "/*worker*/" })),
@@ -300,6 +300,7 @@ it("shows download progress and retries a stalled transfer in place", async () =
   expect(view.getByText("chat.image_gen_percent").props.accessibilityValue).toEqual({ min: 0, max: 100, now: 47 });
   await act(async () => { fail(new Error("timeout")); });
   await fireEvent.press(await view.findByTestId("media-load-retry"));
+  expect(invalidateCachedAttachmentFile).toHaveBeenCalledWith(request.uri);
   await view.findByTestId("pdf-webview");
   expect(ensureLocalAttachmentFile).toHaveBeenCalledTimes(2);
 });

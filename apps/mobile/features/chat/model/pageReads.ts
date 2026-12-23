@@ -1,5 +1,5 @@
 import { getSessionGeneration } from "@/lib/auth/session";
-import { readStamp, sentSinceLost, type ReadStamp } from "@/lib/network/outage";
+import { connectionLostAt, readStamp, sentSinceLost, type ReadStamp } from "@/lib/network/outage";
 import { setRecent } from "@/lib/cache/recentEntries";
 
 /**
@@ -19,16 +19,29 @@ export const PAGE_READS_KEPT = 200;
 
 /**
  * The chat's newest page came from the server, by a read `stamp`ed as it was sent: a page sent
- * before a loss and landing after it predates the loss (lib/network/outage.ts).
+ * before a loss and landing after it predates the loss (lib/network/outage.ts). A read sent
+ * earlier than the one noted, landing after it, leaves the later one noted (review of #3190).
  */
 export function noteChatPageRead(chatId: string, stamp: ReadStamp): void {
-  setRecent(pageReads, chatId, { session: getSessionGeneration(), stamp }, PAGE_READS_KEPT);
+  const session = getSessionGeneration();
+  const noted = pageReads.get(chatId);
+  if (noted?.session === session && sentLater(noted.stamp, stamp)) return;
+  setRecent(pageReads, chatId, { session, stamp }, PAGE_READS_KEPT);
 }
 
-/** A page read sent now: the returned note records it, once it is the newest page. */
-export function pageReadStarted(chatId: string): () => void {
+/** `a` was sent after `b`: in a later outage, or later in the same one. */
+function sentLater(a: ReadStamp, b: ReadStamp): boolean {
+  return a.outage !== b.outage ? a.outage > b.outage : a.at > b.at;
+}
+
+/** A page read sent now: the returned note records it, once it is the newest page, and gives
+ * its stamp (the time its kept copy is as of). */
+export function pageReadStarted(chatId: string): () => ReadStamp {
   const stamp = readStamp();
-  return () => noteChatPageRead(chatId, stamp);
+  return () => {
+    noteChatPageRead(chatId, stamp);
+    return stamp;
+  };
 }
 
 /** Sign-out (with the cached threads, `clearAllCachedChatMessages`): the session fence
@@ -47,4 +60,13 @@ export function chatPageReadAt(chatId: string): number | undefined {
 export function pageReadAfterLoss(chatId: string): boolean {
   const read = pageReads.get(chatId);
   return !!read && read.session === getSessionGeneration() && sentSinceLost(read.stamp);
+}
+
+/**
+ * No outage made the chat's page stale: none began in this run, or a read sent since the last
+ * loss brought it. Every freshness gate (a silent read's skip, a kept page shown on reopen) asks
+ * this first: within the stale window or not, a page from before a loss is not current.
+ */
+export function pageOutlivedLoss(chatId: string): boolean {
+  return connectionLostAt() === 0 || pageReadAfterLoss(chatId);
 }

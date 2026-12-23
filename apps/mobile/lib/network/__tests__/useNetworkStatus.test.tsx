@@ -8,6 +8,7 @@ import { reportConnectionAnswered, reportConnectionFailure } from "@/lib/api/con
 import { resolveConnectivity } from "@/lib/network/probe";
 import { prioritizeRecovery, recoveryPaused, waitForRecovery } from "@/lib/network/recovery";
 import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
+import { backSinceLost } from "@/lib/network/outage";
 
 jest.mock("@react-native-community/netinfo", () => ({
   __esModule: true,
@@ -217,10 +218,12 @@ describe("useNetworkStatus degraded backoff", () => {
       await elapse(9_000);
       expect(probe.mock.calls.length).toBe(before + 2);
       await act(async () => { release(); await flush(); });
-      await elapse(50_000); // back at the minute: the next probe is 54 s away
-      expect(probe.mock.calls.length).toBe(before + 2);
-      await elapse(5_000);
+      await elapse(9_000); // keep the earlier probe already due, even as the cap rises
       expect(probe.mock.calls.length).toBe(before + 3);
+      await elapse(50_000);
+      expect(probe.mock.calls.length).toBe(before + 3);
+      await elapse(5_000);
+      expect(probe.mock.calls.length).toBe(before + 4);
     } finally {
       release();
     }
@@ -528,6 +531,8 @@ describe("useNetworkStatus reconnect signal", () => {
       await flush();
     });
     expect(status).toBe("online");
+    // Review of #3190: still noted, so a chat a screen covers reads on its return.
+    expect(backSinceLost()).toBe(true);
     await setAppState("active");
     await elapse(60_000);
     expect(reportReconnected).not.toHaveBeenCalled();

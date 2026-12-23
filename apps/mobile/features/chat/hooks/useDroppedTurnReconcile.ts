@@ -1,5 +1,5 @@
 import { useAccountSession } from "@/contexts/accountSession";
-import { claimSeen, noteClaim, readTurnStatus } from "@/features/chat/model/turnStatusRead";
+import { claimSeen, noteClaim, readTurnStatus, refusable } from "@/features/chat/model/turnStatusRead";
 import { useCallback, useEffect, useRef } from "react";
 
 import { prioritizeRecovery, waitForRecovery } from "@/lib/network/recovery";
@@ -7,6 +7,8 @@ import { api, type Message } from "@/lib/api";
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import { noteChatPageRead } from "@/features/chat/model/pageReads";
 import { readStamp, type ReadStamp } from "@/lib/network/outage";
+import { isGone } from "@/lib/api/gone";
+import { forgetChatIfGone } from "@/features/chat/model/chatGone";
 import {
   knownServerIds,
   pollDroppedTurn,
@@ -75,13 +77,22 @@ export function useDroppedTurnReconcile({
         if (current()) settle({ state: taken ? "processing" : "unknown", page: null, questionSaved });
       }, 55_000);
       const endPriority = prioritizeRecovery(12_000);
+      const handleGone = (error: unknown): never => {
+        if (!controller.signal.aborted && current() && isGone(error)) {
+          controller.abort();
+          // Queue the captured send before the synchronous deletion listener returns drafts.
+          settle({ state: "gone", page: null, questionSaved });
+          forgetChatIfGone(chatId, error);
+        }
+        throw error;
+      };
       void pollDroppedTurn({
         wait: (ms, minimum) => waitForRecovery(ms, controller.signal, minimum),
         target: clientId ? {
           clientId,
-          claimed: () => claimSeen(session, chatId, clientId),
+          refusable: () => refusable(session, chatId, clientId),
           read: async () => {
-            const status = await readTurnStatus(session, token, chatId, clientId, controller.signal);
+            const status = await readTurnStatus(session, token, chatId, clientId, controller.signal).catch(handleGone);
             if (current() && status.messages.some((row) => row.client_message_id === clientId)) {
               questionSaved = true;
               release?.(clientId);
@@ -92,7 +103,7 @@ export function useDroppedTurnReconcile({
         awaiting,
         fetchPage: async (limit) => {
           const sent = readStamp();
-          const { messages } = await api.listMessages(token, chatId, { limit, signal: controller.signal });
+          const { messages } = await api.listMessages(token, chatId, { limit, signal: controller.signal }).catch(handleGone);
           pageSent = sent;
           return messages;
         },
@@ -106,7 +117,11 @@ export function useDroppedTurnReconcile({
         clearTimeout(deadline);
         if (controller.signal.aborted || !current()) return;
         if (!clientId && result?.page && pageSent) noteChatPageRead(chatId, pageSent);
-        if (result) settle(result);
+        if (!result) return;
+        // Polls run out with no answer about a turn the server took: it is at work, as at the deadline.
+        if (result.state === "unknown" && clientId && (questionSaved || claimSeen(session, chatId, clientId))) {
+          settle({ ...result, state: "processing", questionSaved });
+        } else settle(result);
       });
     },
     [session, release, token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId],

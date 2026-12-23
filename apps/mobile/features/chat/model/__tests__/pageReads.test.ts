@@ -83,3 +83,29 @@ it("never counts a page read the same millisecond as the loss after it as read s
     now.mockRestore();
   }
 });
+
+// Review of #3190: a read sent before one already noted, landing after it, put its older
+// stamp in place, and the next return read the chat again for nothing.
+it("keeps the later read noted when an earlier one lands after it", () => {
+  const early = readStamp();
+  jest.advanceTimersByTime(1_000);
+  noteChatPageRead("late", readStamp());
+  noteChatPageRead("late", early);
+  expect(chatPageReadAt("late")).toBe(early.at + 1_000);
+  const before = readStamp();
+  beginOutage();
+  noteChatPageRead("across", readStamp());
+  noteChatPageRead("across", before);
+  expect(pageReadAfterLoss("across")).toBe(true);
+});
+
+// Review of #3190: within the stale window, a page read before the connection was lost was
+// taken as current, and the return's read skipped the chat.
+it("reads again within the stale window a page read before the connection was lost", async () => {
+  noteChatPageRead("window", readStamp());
+  jest.advanceTimersByTime(1_000);
+  beginOutage();
+  expect(await shouldSkipChatPageRead("window")).toBe(false);
+  noteChatPageRead("window", readStamp());
+  expect(await shouldSkipChatPageRead("window")).toBe(true);
+});

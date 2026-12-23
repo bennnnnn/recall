@@ -7,6 +7,7 @@ import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
 import { recoveryInterval, recoveryPaused, recoveryResumed } from "@/lib/network/recovery";
 import { isNetworkOffline } from "@/lib/network/status";
+import { noteBack } from "@/lib/network/outage";
 import { connectionLostAt, reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 import {
   configureNetInfo,
@@ -44,19 +45,23 @@ export function retryDelayMs(attempt: number, random: () => number = Math.random
  */
 function useDegradedProbes(probing: boolean, epoch: number, probe: () => Promise<ConnectivityStatus>, cap: number) {
   const attempt = useRef(0);
-  useEffect(() => { attempt.current = 0; }, [probing, epoch]);
+  const dueAt = useRef(Infinity);
+  useEffect(() => { attempt.current = 0; dueAt.current = Infinity; }, [probing, epoch]);
   useEffect(() => {
     if (!probing) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const waitThenProbe = () => {
+      const now = Date.now();
+      dueAt.current = Math.min(dueAt.current, now + retryDelayMs(attempt.current, Math.random, cap));
       timer = setTimeout(() => {
+        dueAt.current = Infinity;
         void probe().then((next) => {
           if (cancelled || next === "online") return;
           attempt.current += 1;
           waitThenProbe();
         });
-      }, retryDelayMs(attempt.current, Math.random, cap));
+      }, Math.max(0, dueAt.current - now));
     };
     waitThenProbe();
     return () => {
@@ -271,6 +276,9 @@ export function useNetworkStatus(): NetworkStatus {
     } else if (wasDegraded.current) {
       wasDegraded.current = false;
       if (!inBackground) { recoveryResumed.emit(); reportReconnected(); }
+      // Back while away: nothing is read now, but a chat a screen covers reads on its return
+      // (review of #3190).
+      else noteBack();
     }
   }, [degraded, inBackground]);
 

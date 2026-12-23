@@ -8,7 +8,7 @@ import { onAppEvent } from "@/lib/appEvents";
 import { useLatestRef } from "@/lib/latestRef";
 
 /**
- * A send the server refused waits under Retry on its chat. Once that chat is deleted (on
+ * A send the server refused, or one still being checked, waits under Retry on its chat. Once that chat is deleted (on
  * another device, found by the refusal itself, or here), nothing reaches it any more: its
  * unsent turns go back to New chat's composer, text and file, and leave the chat (review of
  * #2621: a message typed into a chat deleted on the laptop was lost). The turns of every chat
@@ -18,6 +18,15 @@ import { useLatestRef } from "@/lib/latestRef";
 export function useUnsentOfDeletedChats(turn: RefObject<ChatTurnState>, step: (event: ChatTurnEvent) => void): void {
   const composer = useLatestRef(useComposerDraftApiOptional());
   useEffect(() => onAppEvent("chatsDeleted", ({ chatIds }) => {
+    // What the deleted chats still check goes under Retry first, whichever read found the
+    // deletion: the open chat's followed and checked sends, and sends restored after a restart
+    // (review of #3190: each reader queued its own, and another reader's 404 lost it).
+    const deleted = (chatId: string | null) => chatId !== null && (chatIds === "all" || chatIds.includes(chatId));
+    const open = turn.current;
+    if (deleted(open.chatId) && (open.following || open.checking.size)) step({ type: "chat_gone" });
+    for (const item of composer.current?.restored ?? []) {
+      if (deleted(item.key)) step({ type: "restore_outgoing", chatId: item.key, id: item.id, text: item.text });
+    }
     const unsent: RejectedSend[] = [];
     for (const chatId of chatIds === "all" ? [...turn.current.rejected.keys()] : chatIds) {
       const turns = turn.current.rejected.get(chatId);

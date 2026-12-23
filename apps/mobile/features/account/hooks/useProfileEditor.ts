@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "@/contexts/AuthContext";
-import { api } from "@/lib/api";
 import {
   NativePickerBusyError,
   NativePickerTimeoutError,
@@ -11,6 +10,7 @@ import {
   type PendingAttachment,
 } from "@/features/attachments/model/attachments";
 import { profilePhotoFailureMessage } from "@/features/attachments/model/attachmentErrors";
+import { startRefund } from "@/features/attachments/model/uploadRefunds";
 import { apiPath } from "@/lib/api/path";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { planOf } from "@/lib/plan";
@@ -153,10 +153,9 @@ export function useProfileEditor() {
     let uploadedId: string | null = null;
     const cancelUpload = () => {
       if (!uploadedId || owner.session !== getSessionGeneration()) return;
-      // The server protects an active avatar if a successful PATCH lost its response.
-      void api.cancelAttachment(token, uploadedId).catch(() => {
-        // Upload cleanup is best-effort; keep the original save error actionable.
-      });
+      // The server protects an active avatar if a successful PATCH lost its response. Tracked
+      // as every refund is: the next upload waits for it, and it is tried again once.
+      startRefund(token, owner.session, uploadedId);
     };
     try {
       if (photo) uploadedId = await uploadChatAttachment(token, photo, "avatar");

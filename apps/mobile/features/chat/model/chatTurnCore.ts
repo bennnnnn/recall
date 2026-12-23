@@ -45,6 +45,8 @@ export type ChatTurnState = {
   rejected: ReadonlyMap<string, readonly RejectedSend[]>;
   /** Still awaiting proof of delivery after the foreground wait ended. */
   checking: ReadonlyMap<string, PendingSend>;
+  /** The send a dropped connection's follow is checking (`follow_dropped_turn`), until it settles. */
+  following: PendingSend | null;
   /** The reply streamed so far, and the streaming bubble's draft. */
   buffer: string;
   draft: StreamingDraft | null;
@@ -116,6 +118,8 @@ export type ChatTurnEvent =
   | { type: "rejected_draft_restored" }
   /** The chat was deleted: its unsent sends went back to New chat's composer. */
   | { type: "rejected_dropped"; chatId: string }
+  /** The open chat was deleted: what it still checks goes under Retry, for New chat to take. */
+  | { type: "chat_gone" }
   /** Any other change to the thread on screen (threadEdit.ts names every writer). */
   | {
       type: "thread_edit";
@@ -178,7 +182,7 @@ export type Out = ChatTurnCommand[];
 export function initialChatTurnState(chatId: string | null, session: number): ChatTurnState {
   return {
     chatId, session, heldEdits: new Map(), phase: "idle", sendingMessageId: null, attempt: 0, pending: null,
-    rejected: new Map(), checking: new Map(),
+    rejected: new Map(), checking: new Map(), following: null,
     buffer: "", draft: null, retracted: "", stoppedStreamedId: null, regenerating: false, regenerateBackup: null,
     ttftTurnId: null, firstReply: false, authFallback: null, earlyDots: null, unanswered: new Set(), openedFollow: false,
   };

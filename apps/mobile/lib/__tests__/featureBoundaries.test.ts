@@ -45,6 +45,7 @@ const PUBLIC: Record<string, readonly string[]> = {
     "model/openedDocument.ts",
     "model/pastedText.ts",
     "model/pendingComposerAttachment.ts",
+    "model/uploadRefunds.ts",
   ],
   auth: [],
   billing: [

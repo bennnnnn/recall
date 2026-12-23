@@ -19,10 +19,15 @@ type TurnEntry = {
   /** The server took the turn: its stream said `start` or `duplicate`, a token came, or a read
    * said "processing". Its later "unknown" with nothing saved is then a refusal. */
   claimSeen: boolean;
+  /** A read held the turn's question saved: no later "unknown" makes it a refusal (a replica
+   * behind), for any of its followers (review of #3190). */
+  questionSeen: boolean;
   /** A restored send found unsent: false surely (refused), true uncertain (no answer in time). */
   verdict?: boolean;
   /** Bumped when the message is sent again: what a check found before no longer holds. */
   epoch: number;
+  /** Restored-send checks running now: while one runs, it alone follows the turn. */
+  checks: number;
 };
 
 /** The turns a sign-in keeps: a long session checks many, and each kept its entry. */
@@ -33,12 +38,15 @@ function entryOf(session: Session, chat: string, client: string): TurnEntry {
   const ledger = ledgers.get(session) ?? new Map<string, TurnEntry>();
   ledgers.set(session, ledger);
   const key = JSON.stringify([chat, client]);
-  const entry = ledger.get(key) ?? { cooldownUntil: 0, claimSeen: false, epoch: 0 };
+  const entry = ledger.get(key) ?? { cooldownUntil: 0, claimSeen: false, questionSeen: false, epoch: 0, checks: 0 };
   setRecent(ledger, key, entry, TURNS_KEPT);
   return entry;
 }
 
-/** The turn's status, after any cooldown the server asked for; a "processing" answer is noted. */
+/**
+ * The turn's status, after any cooldown the server asked for. What it shows (the claim, the
+ * question saved) is noted for this sending only: a read a Retry outran notes nothing.
+ */
 export async function readTurnStatus(
   session: Session, token: string, chat: string, client: string, signal: AbortSignal,
 ) {
@@ -49,9 +57,13 @@ export async function readTurnStatus(
     await waitForRecovery(0, signal, remaining);
   }
   if (signal.aborted) throw new Error("Turn lookup cancelled");
+  const { epoch } = entry;
   try {
     const status = await api.turnStatus(session.getToken() ?? token, chat, client, signal);
-    if (status.state === "processing") entry.claimSeen = true;
+    if (entry.epoch === epoch) {
+      if (status.state === "processing") entry.claimSeen = true;
+      if (status.messages.some((row) => row.role === "user" && row.client_message_id === client)) entry.questionSeen = true;
+    }
     return status;
   } catch (error) {
     if (error instanceof ApiRequestError && error.retryAfterMs) {
@@ -66,9 +78,37 @@ export function claimSeen(session: Session, chat: string, client: string): boole
   return entryOf(session, chat, client).claimSeen;
 }
 
+/** A later "unknown" with nothing saved would be a refusal: the claim was seen, and no read ever
+ * held the question (`refusedAfterClaim`). One rule for every follower of the turn. */
+export function refusable(session: Session, chat: string, client: string): boolean {
+  const entry = entryOf(session, chat, client);
+  return entry.claimSeen && !entry.questionSeen;
+}
+
 /** The stream showed the server took the turn (`start`, `duplicate`, a token, a chat opened mid-turn). */
 export function noteClaim(session: Session, chat: string, client: string): void {
   entryOf(session, chat, client).claimSeen = true;
+}
+
+/**
+ * A restored send's check starts: until the returned end, it alone follows the turn (the page's
+ * acknowledgement and the opened-turn follower leave it be). Once it ends, with a verdict or
+ * none, they follow it again (review of #3190: a check that ended left it followed by none).
+ */
+export function beginRestoreCheck(session: Session, chat: string, client: string): () => void {
+  const entry = entryOf(session, chat, client);
+  entry.checks += 1;
+  let ended = false;
+  return () => {
+    if (ended) return;
+    ended = true;
+    entry.checks -= 1;
+  };
+}
+
+/** A restored send's check of the turn is running (`beginRestoreCheck`). */
+export function restoreUnderCheck(session: Session, chat: string, client: string): boolean {
+  return entryOf(session, chat, client).checks > 0;
 }
 
 /** Which sending of the message a check is about: a verdict is kept only for the same one. */
@@ -97,5 +137,6 @@ export function forgetTurn(session: Session, chat: string, client: string): void
   const entry = entryOf(session, chat, client);
   entry.verdict = undefined;
   entry.claimSeen = false;
+  entry.questionSeen = false;
   entry.epoch += 1;
 }

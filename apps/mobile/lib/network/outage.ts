@@ -61,3 +61,10 @@ export function sentSinceLost(stamp: ReadStamp | undefined): boolean {
 export function readSinceLost(readAt: number | undefined): boolean {
   return readAt !== undefined && sentSinceLost(stampAt(readAt));
 }
+
+/** A run with no outage yet: each test starts from it, as an app run does. */
+export function resetOutagesForTest(): void {
+  outage = 0;
+  lostAt = 0;
+  backFrom = -1;
+}

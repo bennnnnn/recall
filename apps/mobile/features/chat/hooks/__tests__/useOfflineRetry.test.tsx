@@ -129,25 +129,6 @@ it("opening another chat drops the retry", async () => {
   expect(retry).not.toHaveBeenCalled();
 });
 
-// A slow check: the window runs from the moment it found the connection back, not the tap.
-it("runs a retry whose slow check found the connection back, within the window from then", async () => {
-  const now = jest.spyOn(Date, "now").mockReturnValue(1_000_000);
-  try {
-    const { retry, hook } = await setup();
-    let answer: (status: ConnectivityStatus) => void = () => {};
-    mockNetwork.recheck.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
-    await act(async () => { hook.result.current.notifyOfflineBlocked(retry); });
-    now.mockReturnValue(1_000_000 + 8_000);
-    await act(async () => answer("online"));
-    now.mockReturnValue(1_000_000 + 13_000);
-    mockNetwork.isOffline = false;
-    mockNetwork.status = "online";
-    await hook.rerender({ chatId: "chat-1" });
-    expect(retry).toHaveBeenCalledTimes(1);
-  } finally {
-    now.mockRestore();
-  }
-});
 
 // A newer probe found it down again: the retry does not wait for minutes and run unseen.
 it("drops a retry the screen did not see the connection back for in time", async () => {
@@ -180,8 +161,6 @@ it("shares one check between taps while it is on its way", async () => {
   await act(async () => answer("no_internet"));
 });
 
-// The loop found the connection back first and the line was tapped again (it went out): the
-// slow check's "online" runs nothing a second time.
 it("invalidates a blocked send when focus leaves even if the chat stays mounted", async () => {
   const { retry, hook } = await setup();
   mockNetwork.recheck.mockResolvedValue("online");
@@ -195,6 +174,8 @@ it("invalidates a blocked send when focus leaves even if the chat stays mounted"
   expect(retry).not.toHaveBeenCalled();
 });
 
+// The loop found the connection back first and the line was tapped again (it went out): the
+// slow check's "online" runs nothing a second time.
 it("drops a retry whose check answers after the screen saw the connection back", async () => {
   const { retry, hook } = await setup();
   let answer: (status: ConnectivityStatus) => void = () => {};

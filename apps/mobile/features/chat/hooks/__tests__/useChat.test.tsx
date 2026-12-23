@@ -580,10 +580,10 @@ describe("useChat transport lifecycle", () => {
     expect(turnStatus).toHaveBeenCalledTimes(DROPPED_TURN_POLLS);
     expect(current.streaming).toBe(false);
     expect(current.messages).toEqual(expect.arrayContaining([
-      expect.objectContaining({ content: "partial reply", generationStopped: true }),
+      expect.objectContaining({ content: "partial reply", pendingSaveId: expect.any(String) }),
     ]));
     expect(current.messages.some((message) => message.id === "streaming")).toBe(false);
-    expect(onError).toHaveBeenCalledWith("chat.error_connection_lost", undefined);
+    expect(onError).not.toHaveBeenCalled();
   });
 
   it("swaps a dropped socket's bubbles for the reply the server saved", async () => {
@@ -641,7 +641,7 @@ describe("useChat transport lifecycle", () => {
     expect(onError).toHaveBeenCalledWith("chat.error_connection_lost", undefined);
   });
 
-  it("offers Retry for a taken send only when a reload shows it is not in the chat", async () => {
+  it("offers Retry for a taken send once a status read shows the server let it go unsaved", async () => {
     turnStatus.mockResolvedValue({ state: "unknown", messages: [] });
     await render(<Probe chatId="a" />);
     const socket = await openSocket();
@@ -962,9 +962,9 @@ describe("useChat transport lifecycle", () => {
     expect(current.rejectedSend).toBeNull();
     expect(current.messages).toEqual(expect.arrayContaining([
       expect.objectContaining({ content: "question", role: "user" }),
-      expect.objectContaining({ content: "partial reply", generationStopped: true }),
+      expect.objectContaining({ content: "partial reply", pendingSaveId: expect.any(String) }),
     ]));
-    expect(onError).toHaveBeenCalledWith("common.unreachable", undefined);
+    expect(onError).not.toHaveBeenCalled();
   });
 
   it("does not offer new-send retry for an error that may follow persistence", async () => {

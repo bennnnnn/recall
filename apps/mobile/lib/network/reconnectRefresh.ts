@@ -1,8 +1,8 @@
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { beginOutage, noteBack } from "@/lib/network/outage";
+import { createListenerSet } from "@/lib/listenerSet";
 
 export { connectionLostAt } from "@/lib/network/outage";
-import { createListenerSet } from "@/lib/listenerSet";
 
 /**
  * What the phone reads again once the API answers after an outage. A read that failed while

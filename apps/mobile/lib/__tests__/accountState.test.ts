@@ -137,6 +137,9 @@ const SCOPED_TO_SESSION = [
 const IN_FLIGHT = [
   // Upload refunds under way, each with its sign-in; only that sign-in's next upload waits.
   "features/attachments/model/uploadRefunds.ts#refunds",
+  // Publishes of a downloaded file to its cache path still under way, each removing itself when
+  // done; only cache paths, no account data.
+  "features/attachments/model/downloadChatAttachment.ts#publishing",
   // The file statuses asked for this tick, by the token they go out with; sent at once.
   "features/attachments/model/attachmentStatusBatch.ts#queued",
   "features/attachments/model/attachmentStatusBatch.ts#session",

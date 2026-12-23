@@ -116,7 +116,8 @@ it("goes back to the newest page, for a send from a window", async () => {
   expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40 });
   expect(contents(hook.result.current.messages)).toEqual(contents(range(960, 999)));
   expect(hook.result.current.paging.newerPage).toBeNull();
-  expect(writeCachedChatMessages).toHaveBeenCalledWith("chat-1", range(960, 999), true);
+  // Kept as of the read's send (review of #3190).
+  expect(writeCachedChatMessages).toHaveBeenCalledWith("chat-1", range(960, 999), true, expect.any(String));
 });
 
 it("prepends older pages above the thread", async () => {

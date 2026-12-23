@@ -102,9 +102,7 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
   });
   const { connect, sendViaSse, regenerateViaSse, currentSocket, detach } = transport;
   const followDroppedTurn = useDroppedTurnReconcile({
-    token,
-    chatId,
-    isCurrentView,
+    token, chatId, isCurrentView,
     messages: () => messagesRef.current,
     attempt: () => turn.current.attempt, clientMessageId: () => turn.current.clientMessageId,
     streaming: () => turn.current.phase !== "idle",

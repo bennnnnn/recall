@@ -58,8 +58,7 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
     if (!(await ensureConnected(pending)) || !isCurrentView() || turn.current.attempt !== attempt) {
       return pending?.takenBack !== "stop";
     }
-    // Sent again (a Retry, a restored send): what the checks found of this message (a verdict,
-    // the claim) no longer holds, and a check still running for it stops.
+    // Sent again (a Retry, a restored send): the checks' verdict and claim on it go, and its check stops.
     forgetTurn(session, chatId, clientMessageId);
     if (options?.offlineId) {
       // The adopted chat and this exact ID are saved before the first network write.

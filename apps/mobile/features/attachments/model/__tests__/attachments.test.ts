@@ -922,11 +922,13 @@ describe("discardDraftAttachment", () => {
     return (await pickDocument())!;
   };
 
+  // Review of #3190: refunded as every unlinked upload is, tracked so the next send waits for it.
   it("removes the picker's copy and cancels the draft's own unlinked upload", async () => {
     const draft = { ...(await picked()), existingAttachmentId: "up-1", uploadedForDraft: true };
-    jest.mocked(api.cancelAttachment).mockRejectedValueOnce(new Error("offline"));
+    jest.mocked(api.cancelAttachment).mockResolvedValueOnce(undefined);
     discardDraftAttachment("token", draft);
     expect(mockDeleted).toEqual(["file:///cache/DocumentPicker/notes.pdf"]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(api.cancelAttachment).toHaveBeenCalledWith("token", "up-1");
   });
 

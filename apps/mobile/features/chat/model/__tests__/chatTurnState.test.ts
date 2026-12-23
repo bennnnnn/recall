@@ -558,6 +558,15 @@ describe("a turn from send to the end", () => {
     const opened = play(restored.state, [{ type: "view_changed", chatId: "chat-2", session: 0 }]);
     expect(headRejectedSend(opened.state)).toMatchObject({ clientMessageId: "b-send" });
   });
+
+  it("rewords a restored send a later check found surely unsent, keeping its one entry", () => {
+    const restore = (uncertain: boolean): ChatTurnEvent =>
+      ({ type: "restore_outgoing", chatId: "chat-2", id: "b-send", text: "For B", uncertain });
+    const first = play(idle(), [restore(true)]).state.rejected.get("chat-2");
+    const settled = play(idle(), [restore(true), restore(false)]).state.rejected.get("chat-2");
+    expect(settled).toHaveLength(1);
+    expect(settled?.[0]).toEqual({ ...first?.[0], uncertain: false });
+  });
 });
 
 describe("dropped connections", () => {
@@ -592,6 +601,15 @@ describe("dropped connections", () => {
     expect(headRejectedSend(run.state)).toBeNull();
     expect(run.state).toMatchObject({ phase: "idle", pending: null });
     expect(run.of("report_error")[0]).toMatchObject({ key: "common.unreachable" });
+  });
+
+  it("follows a named send the first-event deadline cut off, carrying whether the server took it", () => {
+    const follow = (accepted: boolean) => play(
+      streaming({ pending: pending({ clientMessageId: "c-1", accepted }), ttftTurnId: "local-1" }),
+      [dropped(signal("first_event_timeout"))], [bubble],
+    ).of("follow_dropped_turn")[0];
+    expect(follow(true)).toMatchObject({ follow: { via: "socket" }, claimed: true });
+    expect(follow(false)).toMatchObject({ follow: { via: "socket" }, claimed: false });
   });
 
   it("replays a named message when a probe finds its socket dead before start", () => {
@@ -635,6 +653,49 @@ describe("dropped connections", () => {
     expect(landed.messages).toEqual(page);
     expect(cues(landed.commands)).toEqual(["complete"]);
     expect(landed.of("first_reply")).toHaveLength(1);
+  });
+
+  it("returns the captured send to the deletion listener when the chat disappeared", () => {
+    const sent = pending({ accepted: true });
+    const followed = play(streaming({ pending: sent }), [dropped(signal("disconnect"))], [bubble]);
+    const [{ follow }] = followed.of("follow_dropped_turn");
+    const gone = play(followed.state, [{ type: "dropped_turn", follow, result: { state: "gone", page: null } }], [bubble]);
+    expect(headRejectedSend(gone.state)).toMatchObject(sent);
+    expect(gone.of("report_error")).toHaveLength(0);
+  });
+
+  // Review of #3190: a question the server saved is no unsent draft, and an opened follow has
+  // no send of its own to give back.
+  it("gives no saved question back when the chat disappeared, and an opened follow's gone ends quietly", () => {
+    const followed = play(streaming({ pending: pending({ accepted: true }) }), [dropped(signal("disconnect"))], [bubble]);
+    const [{ follow }] = followed.of("follow_dropped_turn");
+    expect(followed.state.following).toMatchObject({ accepted: true });
+    const saved = play(followed.state, [{ type: "dropped_turn", follow, result: { state: "gone", page: null, questionSaved: true } }], [bubble]);
+    expect(headRejectedSend(saved.state)).toBeNull();
+    expect(saved.state.following).toBeNull();
+    const opened = play(streaming({ openedFollow: true }), [
+      { type: "dropped_turn", follow: { via: "opened", messageId: "m" }, result: { state: "gone", page: null } },
+    ], [bubble]);
+    expect(headRejectedSend(opened.state)).toBeNull();
+    expect(opened.state.phase).toBe("idle");
+  });
+
+  // Review of #3190: the SSE failure cleared the send before its follow asked whether the
+  // server took it, so a taken send counted as not taken.
+  it("carries that the server took an SSE send on its follow", () => {
+    const run = play(streaming({ pending: pending({ accepted: true }) }), [
+      { type: "send_failed", error: new TypeError("Network request failed"), ttftTurnId: null },
+    ], [bubble]);
+    expect(run.of("follow_dropped_turn")[0]?.claimed).toBe(true);
+  });
+
+  it("puts a followed and a checked send under Retry, unsent, when the open chat is deleted", () => {
+    const followed = play(streaming({ pending: pending({ accepted: true, clientMessageId: "f" }) }), [dropped(signal("disconnect"))], [bubble]);
+    const checked = pending({ clientMessageId: "c", messageId: "local-2" });
+    const gone = play({ ...followed.state, checking: new Map([["c", checked]]) }, [{ type: "chat_gone" }], [bubble]);
+    expect(gone.state.rejected.get("chat-1")?.map((item) => [item.clientMessageId, item.uncertain])).toEqual([["f", false], ["c", false]]);
+    expect(gone.state.following).toBeNull();
+    expect(gone.state.checking.size).toBe(0);
   });
 
   it("offers Retry for a send a reload shows is not in the chat", () => {

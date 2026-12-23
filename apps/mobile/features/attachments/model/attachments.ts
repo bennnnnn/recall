@@ -160,9 +160,9 @@ export function discardDraftAttachment(token: string | null, attachment: Pending
   if (!attachment) return;
   discardLocalCopy(attachment.localUri);
   if (token && attachment.uploadedForDraft && attachment.existingAttachmentId) {
-    void api.cancelAttachment(token, attachment.existingAttachmentId).catch(() => {
-      // Best-effort: the server reaps unlinked uploads.
-    });
+    // As every refund of an unlinked upload: tracked, so the next send waits for it, and tried
+    // again once (review of #3190: a replacement near the Library limit was refused as full).
+    startRefund(token, getSessionGeneration(), attachment.existingAttachmentId);
   }
 }
 

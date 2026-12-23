@@ -18,6 +18,22 @@ jest.mock("expo-router", () => {
   };
 });
 
+// The app's AppState listeners, so a test can send the app to the background and back.
+const mockAppListeners = new Set<(state: string) => void>();
+jest.mock("@/lib/foregroundRefresh", () => {
+  const actual = jest.requireActual<typeof import("@/lib/foregroundRefresh")>("@/lib/foregroundRefresh");
+  return {
+    ...actual,
+    onAppStateChange: (listener: (state: string) => void) => {
+      mockAppListeners.add(listener);
+      return () => { mockAppListeners.delete(listener); };
+    },
+  };
+});
+function appState(state: "background" | "active"): void {
+  for (const listener of mockAppListeners) listener(state);
+}
+
 let mockFocused = true;
 let busy = false;
 let drawerOpen = false;
@@ -163,6 +179,65 @@ it("waits out the server's Retry-After before reading again", async () => {
   expect(refetch).toHaveBeenCalledTimes(1);
   await wait(1);
   expect(refetch).toHaveBeenCalledTimes(2);
+});
+
+// Review of #3190: a retry due while the app was away waits for its return, and a return before
+// the server's Retry-After still waits it out.
+it("holds a scheduled read while the app is in the background, within the server's Retry-After", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0);
+  refetch.mockResolvedValueOnce(60_000);
+  await render(<Probe chatId="c1" />);
+  reportDisconnected();
+  await act(async () => { reportReconnected(); });
+  await wait(0);
+  expect(refetch).toHaveBeenCalledTimes(1);
+  await act(async () => { appState("background"); });
+  await act(async () => { appState("active"); });
+  await wait(30_000);
+  expect(refetch).toHaveBeenCalledTimes(1); // Back early: the Retry-After still stands.
+  await act(async () => { appState("background"); });
+  await wait(60_000);
+  expect(refetch).toHaveBeenCalledTimes(1); // Due while away: no read off screen.
+  await act(async () => { appState("active"); });
+  expect(refetch).toHaveBeenCalledTimes(2);
+  await wait(10_000); // Its last retry keeps its own wait.
+  expect(refetch).toHaveBeenCalledTimes(3);
+});
+
+// Review of #3190: a read that outlived the outage it was for kept its work "running", and the
+// return from a screen that covered the chat when the API came back again read nothing.
+it("lets a later return read the chat when its read outlived the outage it was for", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0);
+  let land: (value: undefined) => void = () => {};
+  refetch.mockImplementationOnce(() => new Promise((resolve) => { land = resolve; }));
+  const view = await render(<Probe chatId="c1" />);
+  reportDisconnected();
+  await act(async () => { reportReconnected(); });
+  await wait(0);
+  expect(refetch).toHaveBeenCalledTimes(1);
+  await act(async () => { reportDisconnected(); });
+  await act(async () => { land(undefined); });
+  mockFocused = false;
+  await view.rerender(<Probe chatId="c1" />);
+  await act(async () => { reportReconnected(); });
+  mockFocused = true;
+  await view.rerender(<Probe chatId="c1" />);
+  await wait(0);
+  expect(refetch).toHaveBeenCalledTimes(2);
+});
+
+// Review of #3190: the app left during the reconnect's wait, which the background cancels, and
+// came back within the stale window: the return's own read skipped the chat.
+it("reads on the app's return a chat whose reconnect wait the background cut short", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0.5);
+  await render(<Probe chatId="c1" />);
+  reportDisconnected();
+  await act(async () => { reportReconnected(); });
+  await act(async () => { appState("background"); });
+  await wait(20_000);
+  expect(refetch).not.toHaveBeenCalled();
+  await act(async () => { appState("active"); });
+  expect(refetch).toHaveBeenCalledTimes(1);
 });
 
 it("drops a scheduled read when the chat changes", async () => {

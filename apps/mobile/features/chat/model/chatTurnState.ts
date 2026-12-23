@@ -160,6 +160,7 @@ function onViewChanged(s: ChatTurnState, out: Out, chatId: string | null, sessio
   s.authFallback = null;
   s.openedFollow = false;
   s.checking = new Map();
+  s.following = null;
   s.clientMessageId = undefined;
   s.attempt += 1;
   dropUndispatchedRetry(s, out);
@@ -470,6 +471,15 @@ function onDroppedTurn(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent,
   // opened follow outlived: neither touches the turn on screen now (review of #2838).
   if ((follow.via === "opened") !== s.openedFollow) return;
   if (follow.via === "opened") s.openedFollow = false;
+  else s.following = null;
+  if (result.state === "gone") {
+    if (follow.via !== "opened" && follow.pending && !result.questionSaved) {
+      queueUnsaved(s, out, follow.pending, "send_rejected");
+    }
+    clearStreamingBubble(s, out);
+    s.phase = "idle";
+    return;
+  }
   if (result.state === "answered" && result.page) {
     settleWithServerPage(s, out, result.page);
     return;
@@ -510,13 +520,34 @@ function onDroppedTurn(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent,
  * the chat it names, not the open one, since a restore may run before the view says which is open.
  */
 function restoreOutgoing(s: ChatTurnState, event: Extract<ChatTurnEvent, { type: "restore_outgoing" }>) {
+  // One entry per message, kept whole (its file too): a later verdict (surely unsent after
+  // uncertain) changes only its wording (review of #3190).
   const queue = s.rejected.get(event.chatId) ?? [];
-  if (queue.some((item) => item.clientMessageId === event.id)) return;
+  const kept = queue.find((item) => item.clientMessageId === event.id);
+  if (kept) {
+    if (kept.uncertain !== event.uncertain) {
+      setRejected(s, event.chatId, queue.map((item) => item === kept ? { ...item, uncertain: event.uncertain } : item));
+    }
+    return;
+  }
   const composerDraft = { text: event.text, attachment: null, offlineId: event.id };
   setRejected(s, event.chatId, [...queue, {
     uncertain: event.uncertain, content: event.text, options: { offlineId: event.id, composerDraft }, messageId: null,
     retryingRejected: false, dispatched: true, clientMessageId: event.id, reason: "send_rejected",
   }]);
+}
+
+/**
+ * The open chat was deleted (here, on another device, found by any read): every send it still
+ * checks (a dropped connection's, one handed to its pending reply) goes under Retry, unsent,
+ * before the deletion's give-back takes the chat's Retry queue to New chat. Each reader used
+ * to queue its own before forgetting the chat, and another reader's 404 lost it (review of #3190).
+ */
+function onChatGone(s: ChatTurnState, out: Out): void {
+  const unconfirmed = [...(s.following ? [s.following] : []), ...s.checking.values()];
+  s.following = null;
+  s.checking = new Map();
+  for (const pending of unconfirmed) queueUnsaved(s, out, { ...pending, uncertain: false }, "send_rejected");
 }
 
 /** Retire retry entries proven saved, or queue a checked send that timed out. */
@@ -538,6 +569,14 @@ function reconcileDelivery(
     const kept = queue.filter((item) => !item.clientMessageId || !event.ids.has(item.clientMessageId));
     if (kept.length !== queue.length) setRejected(s, s.chatId, kept);
   }
+}
+
+/** A step that starts following a dropped turn: its send is the one followed, and its bubble recovers. */
+function noteFollow(s: ChatTurnState, out: Out): void {
+  const follow = out.find((command) => command.type === "follow_dropped_turn");
+  if (follow?.type !== "follow_dropped_turn") return;
+  if (follow.follow.via !== "opened") s.following = follow.follow.pending ?? null;
+  if (s.draft) s.draft = { ...s.draft, status: "recovering", statusDetail: undefined };
 }
 
 /** One step of the chat turn at `now`: the next state and what useChat must do, in order. */
@@ -616,6 +655,9 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
     case "rejected_dropped":
       setRejected(s, event.chatId, []);
       break;
+    case "chat_gone":
+      onChatGone(s, out);
+      break;
     case "dots_begin":
       onDotsBegin(s, out);
       break;
@@ -635,8 +677,6 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
       onThreadEdit(s, out, event);
       break;
   }
-  if (s.draft && out.some((command) => command.type === "follow_dropped_turn")) {
-    s.draft = { ...s.draft, status: "recovering", statusDetail: undefined };
-  }
+  noteFollow(s, out);
   return { state: s, commands: out };
 }

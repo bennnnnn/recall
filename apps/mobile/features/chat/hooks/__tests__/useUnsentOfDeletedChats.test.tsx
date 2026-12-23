@@ -25,6 +25,8 @@ const mockComposer = {
   getThreadKey: () => mockThread,
   inputRef: { current: "" },
   setInput: jest.fn((text: string) => { mockComposer.inputRef.current = text; }),
+  release: jest.fn(),
+  restored: [] as { key: string; id: string; text: string; dispatched: boolean }[],
 };
 jest.mock("@/features/chat/context/ComposerDraftContext", () => ({
   useComposerDraftApiOptional: () => mockComposer,
@@ -58,6 +60,7 @@ beforeEach(() => {
   resetComposerAttachmentQueueForTest();
   mockThread = "other";
   mockComposer.inputRef.current = "";
+  mockComposer.restored = [];
 });
 
 it("gives a deleted chat's unsent messages to New chat's composer, text and file, and drops them from the chat", async () => {
@@ -97,6 +100,32 @@ it("gives back the unsent messages of every chat deleted at once as one draft, t
   expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "First\n\nSecond\n\nThird");
   expect(takeQueuedComposerAttachment("new")).toBe(a2);
   expect(mockDiscard.mock.calls.map(([uri]) => uri).sort()).toEqual(["file://a1.jpg", "file://b1.jpg"]);
+});
+
+// Review of #3190: a send still being checked (a dropped connection's follow, one handed to its
+// pending reply, one restored after a restart) was lost when another read found the chat gone:
+// only what waited under Retry went back.
+it("gives back what the deleted chat still checks, and its restored sends, with its Retry queue", async () => {
+  const sending = (text: string, id: string, sentAt: number) =>
+    ({ ...rejected(text, null, sentAt), clientMessageId: id, options: { composerDraft: { text, attachment: null }, offlineId: id } });
+  const { turn, step } = harness({ gone: [rejected("Refused", null, 1)] });
+  turn.current = {
+    ...turn.current,
+    following: sending("Followed", "f", 3),
+    checking: new Map([["c", sending("Checked", "c", 2)]]),
+  };
+  mockComposer.restored = [
+    { key: "gone", id: "r", text: "Restored", dispatched: true },
+    { key: "other", id: "kept", text: "Elsewhere", dispatched: true },
+  ];
+  await renderHook(() => useUnsentOfDeletedChats(turn, step));
+  await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["gone"] }); });
+  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", expect.stringContaining("Refused\n\nChecked\n\nFollowed"));
+  expect(mockComposer.stashFailedDraftForThread.mock.calls[0][1]).toContain("Restored");
+  expect(mockComposer.stashFailedDraftForThread.mock.calls[0][1]).not.toContain("Elsewhere");
+  expect(turn.current.following).toBeNull();
+  expect(turn.current.checking.size).toBe(0);
+  expect(mockComposer.release.mock.calls.map(([id]) => id).sort()).toEqual(["c", "f", "r"]);
 });
 
 it("does nothing for a deleted chat with nothing unsent", async () => {

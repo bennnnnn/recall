@@ -1,3 +1,4 @@
+import { invalidateCachedAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -77,7 +78,10 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
         ) : preview.status !== "ready" || !WebView ? (
           <>
             <Text style={s.error}>{t("chat.pdf_preview_failed")}</Text>
-            {WebView && remoteUri ? <MediaLoadRetry onRetry={() => setAttempt((value) => value + 1)} /> : null}
+            {WebView && remoteUri ? <MediaLoadRetry onRetry={() => {
+              invalidateCachedAttachmentFile(remoteUri);
+              setAttempt((value) => value + 1);
+            }} /> : null}
           </>
         ) : recovery.lost ? (
           <PreviewLostNote onRetry={recovery.retry} style={s.lost} />

@@ -102,7 +102,7 @@ export function mergeSavedTurn(previous: Message[], rows: Message[], streaming: 
 
 export type DroppedTurnResult = {
   /** "unknown" when delivery could not be established, including an unknown server claim. */
-  state: DroppedTurnState | "unknown";
+  state: DroppedTurnState | "unknown" | "gone";
   page: Message[] | null;
   questionSaved?: boolean;
 };
@@ -144,11 +144,13 @@ export function mergeReconciledPage(previous: Message[], page: Message[]): Messa
  * The server released the turn's claim with nothing saved: it refused the turn (busy, quota,
  * consent). Only a read after the claim was seen (the stream's `start` or `duplicate`, or a read
  * that said "processing": the turn's ledger, turnStatusRead.ts) can tell; the server answers
- * "failed" only with the question's row, and "unknown" with no rows and no claim. Every reader of
- * a turn's status (the dropped send, the restored send, the pending reply) decides by this.
+ * "failed" only with the question's row, and "unknown" with no rows and no claim. A question
+ * any read held saved is never refused (a replica behind answers "unknown"): `refusable` is the
+ * ledger's claim seen and question never seen. Every reader of a turn's status (the dropped
+ * send, the restored send, the pending reply) decides by this.
  */
-export function refusedAfterClaim(claimSeen: boolean, status: TurnStatus, clientId: string): boolean {
-  return claimSeen && status.state === "unknown" && !status.messages.some((row) => row.client_message_id === clientId);
+export function refusedAfterClaim(refusable: boolean, status: TurnStatus, clientId: string): boolean {
+  return refusable && status.state === "unknown" && !status.messages.some((row) => row.client_message_id === clientId);
 }
 
 /** One poll's wait, somewhere in `baseMs` (by default `DROPPED_TURN_POLL_MS`) ± 25%. */
@@ -183,9 +185,9 @@ export async function pollDroppedTurn({
   wait = sleep,
   random = Math.random,
 }: {
-  /** The turn's own status read; `claimed`, whether the server took it (the turn's ledger:
-   * the stream's word, or a read's). */
-  target?: { clientId: string; read: () => Promise<TurnStatus>; claimed: () => boolean };
+  /** The turn's own status read; `refusable`, whether a later "unknown" is a refusal (the turn's
+   * ledger: its claim seen, its question never). */
+  target?: { clientId: string; read: () => Promise<TurnStatus>; refusable: () => boolean };
   awaiting?: string;
   fetchPage: (limit: number) => Promise<Message[]>;
   known: ReadonlySet<string>;
@@ -214,7 +216,7 @@ export async function pollDroppedTurn({
         const questionSaved = status.messages.some((row) => row.role === "user" && row.client_message_id === target.clientId);
         if (status.state === "cancelled" || (questionSaved && status.state === "failed")) return { state: "saved", page: null };
         if (questionSaved || status.state === "processing") last = { state: "processing", page: null, questionSaved };
-        else if (refusedAfterClaim(target.claimed(), status, target.clientId)) return { state: "missing", page: null };
+        else if (refusedAfterClaim(target.refusable(), status, target.clientId)) return { state: "missing", page: null };
         continue;
       }
       const probe = await fetchPage(DROPPED_TURN_PROBE_ROWS);

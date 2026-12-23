@@ -1,4 +1,5 @@
 import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
+import { resetOutagesForTest } from "@/lib/network/outage";
 import React, { memo, useLayoutEffect, useState } from "react";
 import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import { AppState, Text } from "react-native";
@@ -640,6 +641,8 @@ function ListProbe({ routeId }: { routeId: string }) {
 }
 
 describe("opening a chat", () => {
+  // An outage one test began would leave every later kept page stale.
+  beforeEach(() => resetOutagesForTest());
   it("fills the missing middle before joining a disjoint foreground page", async () => {
     const rows = Array.from({ length: 200 }, (_, i) => message(uuid(i + 1), String(i)));
     const view = await render(<RouteProbe routeId="chat-a" />);
@@ -726,9 +729,6 @@ describe("opening a chat", () => {
     }
   });
 
-  // Review of #3190: while a Library window shows an older part of the chat, the reconnect read
-  // waits (a read then would have spent its tries in ~15 s); the window ended by a page sent
-  // before the outage, the newest page is read once.
   // Review of #3190: a page read sent before the connection was lost and landing after it counted
   // as the read the API's return asks for, so what changed during the outage stayed hidden.
   it("reads again after an outage that began while the chat's open read was out", async () => {
@@ -757,6 +757,110 @@ describe("opening a chat", () => {
     }
   });
 
+  // Review of #3190: the API's return joined a read sent before the connection was lost again,
+  // which hung: no page was read after the loss.
+  it("reads the page itself after an outage rather than join a read sent before it", async () => {
+    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    (api.listMessages as jest.Mock).mockClear()
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockResolvedValue({ messages: rows, has_more: false });
+    jest.useFakeTimers();
+    jest.spyOn(Math, "random").mockReturnValue(0);
+    try {
+      await act(async () => {
+        reportDisconnected();
+        reportReconnected();
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      expect(api.listMessages).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        reportDisconnected();
+        reportReconnected();
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      // At once, not when the first read's tries run out.
+      expect(api.listMessages).toHaveBeenCalledTimes(2);
+      await view.unmount();
+    } finally {
+      jest.spyOn(Math, "random").mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  // The same, for a return's read still out when the connection drops: the API's return reads
+  // the page itself at once, not when that read gives up.
+  it("reads the page itself after an outage rather than join a return's read sent before it", async () => {
+    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    (api.listMessages as jest.Mock).mockClear()
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockResolvedValue({ messages: rows, has_more: false });
+    jest.useFakeTimers();
+    jest.spyOn(Math, "random").mockReturnValue(0);
+    try {
+      await act(async () => {
+        for (const listener of appStateHandlers) listener("background");
+        await jest.advanceTimersByTimeAsync(60_000);
+        for (const listener of appStateHandlers) listener("active");
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      expect(api.listMessages).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        reportDisconnected();
+        reportReconnected();
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      expect(api.listMessages).toHaveBeenCalledTimes(2);
+      await view.unmount();
+    } finally {
+      jest.spyOn(Math, "random").mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  // A read is dated when it was sent: one sent before the outage that lands after it holds a page
+  // from before, and the API's return still reads the chat.
+  it("reads the page on the API's return when a read sent before the outage lands during it", async () => {
+    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    let land = () => {};
+    (api.listMessages as jest.Mock).mockClear()
+      .mockImplementationOnce(() => new Promise((resolve) => { land = () => resolve({ messages: rows, has_more: false }); }))
+      .mockResolvedValue({ messages: rows, has_more: false });
+    jest.useFakeTimers();
+    jest.spyOn(Math, "random").mockReturnValue(0);
+    try {
+      await act(async () => {
+        for (const listener of appStateHandlers) listener("background");
+        await jest.advanceTimersByTimeAsync(60_000);
+        for (const listener of appStateHandlers) listener("active");
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      expect(api.listMessages).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        reportDisconnected();
+        land();
+        await jest.advanceTimersByTimeAsync(0);
+      });
+      await act(async () => {
+        reportReconnected();
+        await jest.advanceTimersByTimeAsync(20_000);
+      });
+      expect(api.listMessages).toHaveBeenCalledTimes(2);
+      await view.unmount();
+    } finally {
+      jest.spyOn(Math, "random").mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  // Review of #3190: while a Library window shows an older part of the chat, the reconnect read
+  // waits (a read then would have spent its tries in ~15 s); the window ended by a page sent
+  // before the outage, the newest page is read once.
   it("reads the newest page once after a Library window ends on a newer page sent before the outage", async () => {
     const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
     const view = await render(<RouteProbe routeId="chat-a" />);
