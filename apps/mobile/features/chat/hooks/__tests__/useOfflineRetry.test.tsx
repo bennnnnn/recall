@@ -254,6 +254,22 @@ describe("a message sent offline", () => {
     expect(message.send).toHaveBeenCalledTimes(1);
   });
 
+  it("drops a stopped suggestion when a composer message joins its pending check", async () => {
+    let answer!: (status: ConnectivityStatus) => void;
+    mockNetwork.recheck.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const hook = await withSender();
+    const suggestion = jest.fn();
+    const message = queued(async () => true);
+    await act(async () => { hook.result.current.notifyOfflineBlocked(suggestion); });
+    await act(async () => { hook.result.current.queueOfflineSend(message); });
+    expect(mockNetwork.recheck).toHaveBeenCalledTimes(1);
+    await act(async () => { answer("online"); });
+    goOnline();
+    await hook.rerender({ chatId: "chat-1", ready: true });
+    expect(suggestion).not.toHaveBeenCalled();
+    expect(message.send).toHaveBeenCalledTimes(1);
+  });
+
   // Review 2 of #3132: the send gave the words back itself, then this gave them back again,
   // telling the user twice that a draft could not come back.
   it("leaves a refused message's words to the send, which gives them back once itself", async () => {

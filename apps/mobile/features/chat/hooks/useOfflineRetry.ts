@@ -70,7 +70,7 @@ export function useOfflineRetry(chatId: string | null, { onShow }: { onShow?: ()
   const { t } = useTranslation();
   const focused = useIsFocused();
   const checking = useRef<Promise<ConnectivityStatus> | null>(null);
-  const holdRetry = useStoppedTapRetry(chatId, focused, isOffline);
+  const { holdRetry, cancelRetry } = useStoppedTapRetry(chatId, focused, isOffline);
   const [stopped, setStopped] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -100,7 +100,7 @@ export function useOfflineRetry(chatId: string | null, { onShow }: { onShow?: ()
     if (key) AccessibilityInfo.announceForAccessibility(t(key));
   }, [statusRef, t]);
 
-  const { waiting, waits, queueOfflineSend, takeWaiting, putBack } = useWaitingMessage(chatId, announce, check);
+  const { waiting, waits, queueOfflineSend, takeWaiting, putBack } = useWaitingMessage(chatId, announce, check, cancelRetry);
 
   const notifyOfflineBlocked = useCallback((retry?: () => void) => {
     announce(false);
@@ -145,7 +145,7 @@ export function useOfflineRetry(chatId: string | null, { onShow }: { onShow?: ()
 
 /**
  * A stopped tap's action, run when the screen sees the connection back, if `found` (the tap's
- * check) found it back within the retry window of that moment. A newer tap, another chat or the
+ * check) found it back within the retry window of that moment. A queued message, a newer tap, another chat or the
  * screen covered drops it.
  */
 function useStoppedTapRetry(chatId: string | null, focused: boolean, isOffline: boolean) {
@@ -161,12 +161,13 @@ function useStoppedTapRetry(chatId: string | null, focused: boolean, isOffline: 
     if (Date.now() - ready.foundAt <= RETRY_WINDOW_MS) ready.retry?.();
   }, [ready, isOffline, focused]);
 
-  useLayoutEffect(() => () => {
+  const cancelRetry = useCallback(() => {
     pending.current = null;
     setReady(null);
-  }, [chatId, focused]);
+  }, []);
+  useLayoutEffect(() => cancelRetry, [cancelRetry, chatId, focused]);
 
-  return useCallback((retry: (() => void) | undefined, found: Promise<ConnectivityStatus>) => {
+  const holdRetry = useCallback((retry: (() => void) | undefined, found: Promise<ConnectivityStatus>) => {
     const mine = { foundAt: Number.NaN, retry };
     pending.current = mine;
     void found.then((next) => {
@@ -178,6 +179,7 @@ function useStoppedTapRetry(chatId: string | null, focused: boolean, isOffline: 
       } else pending.current = null;
     });
   }, [offlineNow]);
+  return { holdRetry, cancelRetry };
 }
 
 /**
@@ -185,7 +187,12 @@ function useStoppedTapRetry(chatId: string | null, focused: boolean, isOffline: 
  * before React renders again. Another chat opened (or the screen gone), its words go back to
  * their own draft.
  */
-function useWaitingMessage(chatId: string | null, announce: (waits: boolean) => void, check: () => Promise<unknown>) {
+function useWaitingMessage(
+  chatId: string | null,
+  announce: (waits: boolean) => void,
+  check: () => Promise<unknown>,
+  cancelRetry: () => void,
+) {
   const [waiting, setWaitingState] = useState<OfflineQueued | null>(null);
   const waitingRef = useRef<OfflineQueued | null>(null);
   // Read through a ref: a new draft api (its file read) is no new message, nor a chat left.
@@ -194,8 +201,11 @@ function useWaitingMessage(chatId: string | null, announce: (waits: boolean) => 
   const setWaiting = useCallback((next: OfflineQueued | null) => {
     waitingRef.current = next;
     setWaitingState(next);
-    if (next) void holdRef.current?.remember({ id: next.id, key: next.threadKey, text: next.text });
-  }, [holdRef]);
+    if (!next) return;
+    // The waiting message owns the shared check, even if the user later cancels it.
+    cancelRetry();
+    void holdRef.current?.remember({ id: next.id, key: next.threadKey, text: next.text });
+  }, [cancelRetry, holdRef]);
   const waits = useCallback(() => waitingRef.current !== null, []);
 
   useEffect(() => () => {
