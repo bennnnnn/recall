@@ -287,12 +287,15 @@ it("opens again with no losses counted: the viewer stays mounted between files",
 
 it("retries an evicted picker copy using the saved attachment", async () => {
   jest.mocked(ensureLocalAttachmentFile).mockRejectedValueOnce(new Error("missing"));
-  const view = await render(<AttachmentPdfViewer visible onClose={jest.fn()} onShare={jest.fn()}
+  const onShare = jest.fn();
+  const view = await render(<AttachmentPdfViewer visible onClose={jest.fn()} onShare={onShare}
     attachmentId="doc" localUri="file:///gone.pdf" fileName="doc.pdf" />);
   await fireEvent.press(await view.findByTestId("media-load-retry"));
   await view.findByTestId("pdf-webview");
   expect(jest.mocked(ensureLocalAttachmentFile).mock.calls.map(([request]) => request.uri))
     .toEqual(["file:///gone.pdf", "https://api.test/attachments/doc/file"]);
+  await fireEvent.press(view.getByLabelText("chat.pdf_share_a11y"));
+  expect(onShare).toHaveBeenCalledWith("https://api.test/attachments/doc/file");
 });
 
 it("shows download progress and retries a stalled transfer in place", async () => {

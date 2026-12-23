@@ -55,13 +55,13 @@ export function ChatMessagePdf({
   const beginShare = useLatestAttempt();
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
-  const handleShare = useCallback(async () => {
-    if (!remoteUri) return;
+  const handleShare = useCallback(async (uri = remoteUri) => {
+    if (!uri) return;
     let isLatest = () => true;
     try {
       await share(() => {
         isLatest = beginShare();
-        return downloadChatAttachment({ uri: remoteUri, token, fileName });
+        return downloadChatAttachment({ uri, token, fileName });
       });
     } catch (error) {
       const message = await libraryFailureMessage(error, "chat.pdf_export_failed", t);

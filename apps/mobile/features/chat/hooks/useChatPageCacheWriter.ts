@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { isSettledThread } from "@/features/chat/model/historyWindow";
+import { schedulePageRead } from "@/features/chat/model/schedulePageRead";
 import type { Message } from "@/lib/api";
 import { getCachedChat } from "@/features/chat/model/chatListCache";
 import {
@@ -79,11 +80,6 @@ export function useChatPageCacheWriter({
   const unmergedChatId = sync?.fetchedAt === null ? sync.chatId : null;
   useEffect(() => {
     if (!unmergedChatId || unmergedChatId !== chatId || chatId !== routeChatId || busy) return;
-    let cancelled = false;
-    // A read that `messages` changed under is dropped (silentRefetchChat): this effect then runs again.
-    void resync(unmergedChatId, () => cancelled, { force: true });
-    return () => {
-      cancelled = true;
-    };
+    return schedulePageRead((cancelled) => resync(unmergedChatId, cancelled, { force: true }));
   }, [unmergedChatId, chatId, routeChatId, busy, messages, resync]);
 }
