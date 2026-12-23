@@ -829,22 +829,31 @@ async def test_fallback_render_preserves_page_numbers_across_a_damaged_page():
     settings = Settings(
         attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
     )
-    pdf = MagicMock()
-    pdf.__len__.return_value = 3
-    pdf.__getitem__.side_effect = [MagicMock(), RuntimeError("page damaged"), MagicMock()]
+    from pypdfium2 import PdfDocument
+
+    writer = PdfWriter()
+    for _ in range(3):
+        writer.add_blank_page(width=72, height=72)
+    pdf = io.BytesIO()
+    writer.write(pdf)
+    get_page = PdfDocument.get_page
+
+    def read_page(document, index):
+        if index == 1:
+            raise RuntimeError("page damaged")
+        return get_page(document, index)
+
+    # Keep PDFium in this process so the page failure applies during rendering.
+    async def render_here(render, *args, **_options):
+        return render(*args)
+
+    vision = AsyncMock(return_value=_vision_response("text"))
     with (
-        patch("pypdfium2.PdfDocument", return_value=pdf),
-        patch.object(pdf_render, "_jpeg", return_value=("image/jpeg", b"image")),
+        patch.object(PdfDocument, "get_page", read_page),
+        patch.object(ocr, "run_document", render_here),
+        patch.object(ocr.litellm_gateway, "vision_completion", vision),
     ):
-        rendered = pdf_render.render_pdf_pages_and_count(b"%PDF", max_pages=3, scale=1.0)
-    with (
-        patch.object(ocr, "run_document", AsyncMock(return_value=rendered)),
-        patch.object(
-            ocr.litellm_gateway,
-            "vision_completion",
-            AsyncMock(return_value=_vision_response("text")),
-        ),
-    ):
-        result = await ocr.ocr_scanned_pdf(settings, b"%PDF", max_pages=3)
+        result = await ocr.ocr_scanned_pdf(settings, pdf.getvalue(), max_pages=3)
+    assert vision.await_count == 2
     assert result is not None and result.text == "[page 1] text\n\n[page 3] text"
     assert result.unread_pages == (2,) and result.pages_read == 2 and result.total_pages == 3

@@ -147,19 +147,30 @@ _SCAN_PIXELS = 500_000
 
 def _drawn_image_pixels(page: Any) -> int:
     """The pixels of the images the page draws. A page's resources may list images it never
-    draws (LibreOffice lists every image of the file on every page): only a ``Do`` counts."""
+    draws. Count invoked resources and images embedded directly in the stream."""
     return _image_pixels(page.get("/Resources"), page.get_contents(), page.pdf)
 
 
 def _image_pixels(resources: Any, contents: Any, pdf: Any, depth: int = 0) -> int:
     """The pixels of the images ``contents`` draws from these resources, directly or inside a
     form XObject it draws (a few levels deep). References only: no image is decoded."""
-    objects = resources.get_object().get("/XObject") if resources else None
-    if contents is None or not objects or depth > 2:
+    if contents is None or depth > 2:
         return 0
-    objects = objects.get_object()
-    drawn = {operands[0] for operands, op in contents.operations if op == b"Do" and operands}
     total = 0
+    drawn = set()
+    for operands, op in contents.operations:
+        if op == b"Do" and operands:
+            drawn.add(operands[0])
+        elif op == b"INLINE IMAGE":
+            # BI ... EI has no XObject. Both abbreviated and full keys are legal.
+            settings = operands["settings"]
+            width = int(settings.get("/W", settings.get("/Width", 0)))
+            height = int(settings.get("/H", settings.get("/Height", 0)))
+            total += max(0, width) * max(0, height)
+    objects = resources.get_object().get("/XObject") if resources else None
+    if not objects:
+        return total
+    objects = objects.get_object()
     for name in drawn:
         ref = objects.get(name)
         if ref is None:

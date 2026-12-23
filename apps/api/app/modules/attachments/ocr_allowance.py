@@ -75,12 +75,15 @@ def may_need_ocr(content_type: str, settings: Settings) -> bool:
     return content_type == _OCR_CONTENT_TYPE and settings.attachment_ocr_enabled
 
 
-async def _change_slot(attachment_id: UUID, *, release: date | None = None) -> date | None:
-    """Join a held slot, or leave it. Return its day on joining or removing the last share.
+async def _change_slot(
+    attachment_id: UUID, *, release: tuple[UUID, date] | None = None
+) -> date | None:
+    """Join a held slot, or leave it. Return its day when joining.
 
     One job owns the day key. Other chats indexing the same Library file add a share
     before they can start OCR. A job that spent its share leaves it until expiry.
-    WATCH both keys so a refund and a new user cannot both take the last slot.
+    WATCH the slot, share count and (on last release) daily counter. The refund
+    and slot removal commit together, including when Redis loses the EXEC reply.
     """
     key = _slot_key(attachment_id)
     async with get_redis_client().pipeline(transaction=True) as pipe:
@@ -88,11 +91,18 @@ async def _change_slot(attachment_id: UUID, *, release: date | None = None) -> d
             try:
                 await pipe.watch(key)
                 held = _as_day(await pipe.get(key))
-                if held is None or (release is not None and held != release):
+                if held is None or (release is not None and held != release[1]):
                     return None
                 shares = f"{key}:extra:{held}"
                 await pipe.watch(shares)
                 extra = int(await pipe.get(shares) or 0)
+                counter = None
+                if release is not None and not extra:
+                    counter = counters.daily_key(
+                        counters.COUNTERS["document_ocr"].prefix, release[0], held
+                    )
+                    await pipe.watch(counter)
+                    usage = int(await pipe.get(counter) or 0)
                 pipe.multi()
                 if release is None:
                     pipe.incr(shares)
@@ -100,9 +110,11 @@ async def _change_slot(attachment_id: UUID, *, release: date | None = None) -> d
                 elif extra:
                     pipe.decr(shares)
                 else:
+                    if counter is not None and usage > 0:
+                        pipe.set(counter, usage - 1, keepttl=True)
                     pipe.delete(key, shares)
                 await pipe.execute()
-                return held if release is None or not extra else None
+                return held if release is None else None
             except WatchError:
                 continue
     raise RedisError("OCR reservation changed repeatedly")
@@ -150,9 +162,7 @@ async def refund_ocr(user_id: UUID, attachment_id: UUID, day: date | None) -> No
     """Give this file's slot back: no vision call ran for it."""
     if day is None:
         return
-    redis = get_redis_client()
-    if await _change_slot(attachment_id, release=day):
-        await counters.refund("document_ocr", redis, user_id, day=day)
+    await _change_slot(attachment_id, release=(user_id, day))
 
 
 async def release_unused_ocr(

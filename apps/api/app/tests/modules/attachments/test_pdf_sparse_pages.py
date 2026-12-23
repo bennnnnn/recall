@@ -228,3 +228,28 @@ def test_a_margin_on_two_pages_or_without_page_is_kept() -> None:
 
 def test_an_unpainted_clip_is_still_a_blank_page() -> None:
     assert text_extract._pdf_text(_pdf(("", "clip")), 50_000).unread_pages == ()
+
+
+@pytest.mark.parametrize("side, missing", [(800, (1,)), (24, ())])
+def test_caption_over_an_inline_image_counts_its_dimensions(
+    side: int, missing: tuple[int, ...]
+) -> None:
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=600, height=800)
+    page[NameObject("/Resources")] = DictionaryObject(
+        {NameObject("/Font"): DictionaryObject({NameObject("/F1"): _font()})}
+    )
+    stream = DecodedStreamObject()
+    stream.set_data(
+        b"BT /F1 10 Tf 10 400 Td (Lab notes) Tj ET\n"
+        + f"q 600 0 0 800 0 0 cm BI /W {side} /H {side} /BPC 1 /CS /G /F /AHx ID ".encode()
+        + b"aa" * (side * side // 8)
+        + b"> EI Q\n"
+    )
+    page[NameObject("/Contents")] = stream
+    buf = io.BytesIO()
+    writer.write(buf)
+    result = text_extract._pdf_text(buf.getvalue(), 50_000)
+    assert "Lab notes" in result.text
+    assert result.unread_pages == missing
+    assert result.pages_read == 1 - len(missing)

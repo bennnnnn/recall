@@ -520,3 +520,29 @@ async def test_concurrent_unused_shares_return_exactly_one_slot(fake_redis):
         assert await _slots_used(fake_redis, user) == 2
         await asyncio.gather(*(ocr_allowance.refund_ocr(user.id, file, day) for _ in range(3)))
         assert await _slots_used(fake_redis, user) == 1
+
+
+async def test_last_share_refund_survives_a_lost_transaction_reply(fake_redis):
+    """EXEC succeeded but the connection dropped before the worker got the result."""
+    user, file = _user(), uuid4()
+    with _owner(fake_redis, user):
+        day = await ocr_allowance.reserve_ocr(Settings(), user.id, _PDF, file)
+        assert day is not None
+        await ocr_allowance.reserve_ocr(Settings(), user.id, _PDF, uuid4())
+        pipe = fake_redis.pipeline(transaction=True)
+        execute = pipe.execute
+
+        async def lose_reply():
+            await execute()
+            raise ConnectionError("lost Redis reply")
+
+        with (
+            patch.object(fake_redis, "pipeline", return_value=pipe),
+            patch.object(pipe, "execute", lose_reply),
+            pytest.raises(ConnectionError),
+        ):
+            await ocr_allowance.refund_ocr(user.id, file, day)
+        await ocr_allowance.refund_ocr(user.id, file, day)
+        assert await _slots_used(fake_redis, user) == 1
+        key = counters.daily_key(counters.COUNTERS["document_ocr"].prefix, user.id, day)
+        assert await fake_redis.ttl(key) > 0

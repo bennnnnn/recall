@@ -99,3 +99,37 @@ async def test_concurrent_misses_share_the_result_even_when_storage_writes_fail(
     )
     assert results[0] and results[0] == results[1]
     assert store.reads.count("u/k") == 1
+
+
+async def test_cancelling_one_waiter_leaves_the_shared_resize_for_the_other() -> None:
+    from unittest.mock import patch
+
+    store = _Store({"u/k": _png(600)})
+    started, finish = asyncio.Event(), asyncio.Event()
+    original = thumbnails.run_blocking
+
+    async def pause_resize(*args, **kwargs):
+        started.set()
+        await finish.wait()
+        return await original(*args, **kwargs)
+
+    async def fetch() -> tuple[bytes, str] | None:
+        return await thumbnails.thumbnail_bytes(store, Settings(), "u/k", 128)  # type: ignore[arg-type]
+
+    with patch.object(thumbnails, "run_blocking", AsyncMock(side_effect=pause_resize)) as resize:
+        first = asyncio.create_task(fetch())
+        await asyncio.wait_for(started.wait(), 2)
+        second = asyncio.create_task(fetch())
+        await asyncio.sleep(0)  # The second cache miss joins the pending resize.
+        first.cancel()
+        finish.set()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        image = await second
+        assert image is not None and image[1] == "image/jpeg"
+        assert store.reads.count("u/k") == 1
+        resize.assert_awaited_once()
+        # A later cache miss must start fresh, not reuse a settled in-flight task.
+        del store.objects[thumbnails.thumbnail_key("u/k", 128)]
+        assert await fetch() == image
+        assert store.reads.count("u/k") == 2 and resize.await_count == 2
