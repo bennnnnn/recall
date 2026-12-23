@@ -105,6 +105,21 @@ it.each([
   expect(hook.result.current.hasMoreOlder).toBe(true);
 });
 
+it("merges the final newer page with an edit queued in the same commit", async () => {
+  const { hook } = await setup();
+  list.mockResolvedValueOnce({ messages: range(100, 419), has_more: true, has_more_after: true });
+  await act(async () => { await hook.result.current.paging.openAround(id(260)); });
+  list.mockResolvedValueOnce({ messages: range(420, 459), has_more: true, has_more_after: false });
+  await act(async () => {
+    const loading = hook.result.current.paging.newerPage?.load();
+    hook.result.current.setMessages((rows) => rows.map((row) => row.id === id(401) ? { ...row, content: "edited" } : row));
+    await loading;
+  });
+  expect(hook.result.current.messages.at(-1)?.id).toBe(id(459));
+  expect(hook.result.current.messages.find((row) => row.id === id(401))?.content).toBe("edited");
+  expect(hook.result.current.paging.newerPage).toBeNull();
+});
+
 it("goes back to the newest page, for a send from a window", async () => {
   const { hook } = await setup();
   list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
