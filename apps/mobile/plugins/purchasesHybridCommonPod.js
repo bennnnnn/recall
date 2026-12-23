@@ -8,14 +8,18 @@ const path = require("path");
  * (its Nov 1-7 2026 freeze), so `pod install` failed on every fresh iOS build. Since 12.0
  * RevenueCat publishes PurchasesHybridCommon to trunk no more (Swift Package Manager only), and
  * react-native-purchases-ui pins PurchasesHybridCommonUI the same way. The Podfile takes each
- * version's podspec from RevenueCat's own release tag; their dependencies, RevenueCat and
- * RevenueCatUI themselves, still come from trunk. Each version is read from the installed
- * package, so an upgrade moves with it.
+ * version's podspec from RevenueCat's own release tag. Both bridges also pin
+ * native SDKs that are absent from trunk. Keep that mapping explicit so an
+ * upgrade cannot silently mix SDKs or require a network call during prebuild.
  */
 const PODS = [
   { name: "PurchasesHybridCommon", pkg: "react-native-purchases", podspec: "RNPurchases.podspec" },
   { name: "PurchasesHybridCommonUI", pkg: "react-native-purchases-ui", podspec: "RNPaywalls.podspec" },
 ];
+
+// From purchases-hybrid-common/21.12.0/{PurchasesHybridCommon,PurchasesHybridCommonUI}.podspec.
+const NATIVE_VERSION = new Map([["21.12.0", "5.112.0"]]);
+const NATIVE_PODS = ["RevenueCat", "RevenueCatUI"];
 
 function podOf(name) {
   const pod = PODS.find((entry) => entry.name === name);
@@ -50,8 +54,10 @@ const podLine = (name) => new RegExp(`^[ \\t]*pod ['"]${name}['"][^\\r\\n]*(?:\\
  * the mismatch.
  */
 function withPodLine(contents, version, name = "PurchasesHybridCommon") {
-  podOf(name);
-  const spec = `https://raw.githubusercontent.com/RevenueCat/purchases-hybrid-common/${version}/${name}.podspec`;
+  const native = NATIVE_PODS.includes(name);
+  if (!native) podOf(name);
+  const repo = native ? "purchases-ios" : "purchases-hybrid-common";
+  const spec = `https://raw.githubusercontent.com/RevenueCat/${repo}/${version}/${name}.podspec`;
   const rest = contents.replace(podLine(name), "");
   if (!ANCHOR.test(rest)) {
     throw new Error(
@@ -70,9 +76,13 @@ function withPurchasesHybridCommonPod(config) {
       const podfilePath = path.join(cfg.modRequest.platformProjectRoot, "Podfile");
       const contents = await fs.promises.readFile(podfilePath, "utf8");
       let next = contents;
-      for (const { name } of PODS) {
-        next = withPodLine(next, requiredVersion(cfg.modRequest.projectRoot, name), name);
+      const versions = PODS.map(({ name }) => requiredVersion(cfg.modRequest.projectRoot, name));
+      const native = NATIVE_VERSION.get(versions[0]);
+      if (!native || versions.some((version) => version !== versions[0])) {
+        throw new Error(`purchasesHybridCommonPod: verify purchases-ios pins for hybrid versions ${versions.join(", ")}`);
       }
+      for (const { name } of PODS) next = withPodLine(next, versions[0], name);
+      for (const name of NATIVE_PODS) next = withPodLine(next, native, name);
       if (next !== contents) await fs.promises.writeFile(podfilePath, next);
       return cfg;
     },
