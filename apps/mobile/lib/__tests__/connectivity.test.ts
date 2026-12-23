@@ -65,6 +65,24 @@ describe("api connectivity", () => {
     await expect(checkHealth()).resolves.toBe(true);
   });
 
+  it("aborts a stalled health body when its own deadline expires", async () => {
+    jest.useFakeTimers();
+    try {
+      const json = jest.fn(() => new Promise(() => undefined));
+      mockFetch.mockResolvedValueOnce({ status: 200, json });
+      const result = checkHealth(100);
+      await jest.advanceTimersByTimeAsync(99);
+      const signal = mockFetch.mock.calls[0][1].signal as AbortSignal;
+      expect(json).toHaveBeenCalled();
+      expect(signal.aborted).toBe(false);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(signal.aborted).toBe(true);
+      await expect(result).resolves.toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("checkHealth returns false on network error", async () => {
     mockFetch.mockRejectedValueOnce(new Error("offline"));
     await expect(checkHealth()).resolves.toBe(false);
