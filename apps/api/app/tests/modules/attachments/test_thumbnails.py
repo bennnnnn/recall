@@ -182,32 +182,40 @@ async def test_failed_head_can_only_remove_the_thumbnail(
         queued.assert_not_awaited()
 
 
-async def test_late_r2_thumbnail_put_is_taken_back_after_original_deletion(monkeypatch):
+@pytest.mark.parametrize("shutdown", [False, True])
+async def test_late_r2_thumbnail_put_is_taken_back_after_original_deletion(monkeypatch, shutdown):
     gateway = object.__new__(R2StorageGateway)
     gateway._deadline = 0.03
     gateway._bucket = "files"
     gateway._client = MagicMock()
     release = threading.Event()
-    deleted = asyncio.Event()
+    started = threading.Event()
+    deleted = threading.Event()
     objects = {"u/k": _png(100)}
     key = thumbnails.thumbnail_key("u/k", 64)
 
     def put(*, Bucket, Key, Body):
+        started.set()
         assert release.wait(5)
         objects[Key] = Body
 
-    async def delete(name):
-        objects.pop(name)
+    def delete(*, Bucket, Key):
+        objects.pop(Key)
         deleted.set()
 
     gateway._client.put_object.side_effect = put
     monkeypatch.setattr(gateway, "read_bytes", AsyncMock(side_effect=objects.get))
-    monkeypatch.setattr(gateway, "object_size", AsyncMock(return_value=None))
-    monkeypatch.setattr(gateway, "delete_bytes", delete)
+    gateway._client.head_object.side_effect = FileNotFoundError()
+    gateway._client.delete_object.side_effect = delete
     try:
         assert await thumbnails.thumbnail_bytes(gateway, Settings(), "u/k", 64)
+        assert await asyncio.to_thread(started.wait, 2)
         objects.clear()
+        if shutdown:
+            task = next(t for t in asyncio.all_tasks() if t.get_name() == "verify-derived-write")
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
     finally:
         release.set()
-    await asyncio.wait_for(deleted.wait(), 2)
+    assert await asyncio.to_thread(deleted.wait, 2)
     assert key not in objects

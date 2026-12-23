@@ -6,6 +6,7 @@ import asyncio
 import base64
 import logging
 from concurrent.futures.process import BrokenProcessPool
+from dataclasses import replace
 from typing import Any
 
 from app.core.aio import gather_or_cancel
@@ -157,7 +158,7 @@ async def ocr_scanned_pdf(
                 raise
             # No vision call ran: the layer as read, not an OCR result (its slot goes back).
             logger.warning("Scanned-PDF render failed; keeping the text layer")
-            return layer
+            return replace(layer, render_failed=True)
         logger.warning("Scanned-PDF OCR timed out")
     except Exception:
         logger.warning("Scanned-PDF OCR failed", exc_info=True)

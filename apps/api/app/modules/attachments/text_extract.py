@@ -53,6 +53,8 @@ class ExtractedText:
     # Only needed between text extraction and selective OCR. Never split on
     # "[page N]" in untrusted document content to recover page boundaries.
     pdf_pages: tuple[tuple[int, str], ...] = ()
+    # A terminal render failure can be reused without billing a vision call.
+    render_failed: bool = False
 
 
 def pdf_excerpt(

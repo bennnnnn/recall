@@ -258,23 +258,32 @@ class R2StorageGateway:
         return url
 
     async def write_derived_bytes(
-        self, storage_key: str, data: bytes, verify: Callable[[], Awaitable[None]]
+        self, storage_key: str, data: bytes, original: str, verify: Callable[[], Awaitable[None]]
     ) -> None:
-        """Keep verification attached to the executor's PUT beyond the caller's deadline."""
+        """PUT and take-back share a worker: shutdown cannot cancel just the second half."""
+
+        def store_and_check() -> None:
+            try:
+                self._client.put_object(Bucket=self._bucket, Key=storage_key, Body=data)
+            except Exception:
+                # A lost acknowledgement does not prove the object was never stored.
+                logger.warning("Derived object write failed", exc_info=True)
+            try:
+                head = self._client.head_object(Bucket=self._bucket, Key=original)
+                if isinstance(head.get("ContentLength"), int):
+                    return
+            except Exception:
+                # Missing or unverifiable: only the derived copy is safe to delete.
+                logger.info("Could not verify source of derived object")
+            self._client.delete_object(Bucket=self._bucket, Key=storage_key)
 
         async def store() -> None:
             try:
-                await run_blocking(
-                    "storage",
-                    self._client.put_object,
-                    Bucket=self._bucket,
-                    Key=storage_key,
-                    Body=data,
-                )
+                await run_blocking("storage", store_and_check)
             except Exception:
-                # A lost acknowledgment does not prove the object was never stored.
-                logger.warning("Derived object write failed", exc_info=True)
-            await verify()
+                # Retry the take-back through the existing queued-delete path.
+                logger.warning("Derived object cleanup failed", exc_info=True)
+                await verify()
 
         task = create_background_task(store(), name="verify-derived-write")
         async with asyncio.timeout(self._deadline):

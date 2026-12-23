@@ -576,7 +576,8 @@ async def test_a_render_failure_keeps_a_read_text_layer_and_does_not_retry(failu
     assert result is not None and result.unread_pages == (2, 3)
     assert "[page 1] Workbook cover" in result.text and "[page 4] Last typed page" in result.text
     # No vision call ran: the layer as read, so its scanned-document slot goes back
-    # (`release_unused_ocr`) and nothing is kept for an hour as an OCR result.
+    # The terminal failure is still remembered across indexing retries.
+    assert result.render_failed
     assert result.via_ocr is False
 
 
@@ -600,20 +601,21 @@ async def test_a_page_cut_off_at_the_token_budget_keeps_its_text_but_stays_unrea
 
 
 def test_render_selected_keeps_page_numbers_and_closes_failed_page():
+    from PIL import Image
+
     from app.modules.attachments import pdf_render
 
     pages = [MagicMock() for _ in range(3)]
-    with (
-        patch("pypdfium2.PdfDocument") as document,
-        patch.object(
-            pdf_render,
-            "_jpeg",
-            side_effect=[("image/jpeg", b"one"), ValueError("broken"), ("image/jpeg", b"three")],
-        ),
-    ):
+    for page, colour in zip(pages, ("red", "green", "blue"), strict=True):
+        page.get_size.return_value = (10, 10)
+        page.render.return_value.to_pil.return_value = Image.new("RGB", (10, 10), colour)
+    pages[1].render.side_effect = ValueError("broken")
+    with patch("pypdfium2.PdfDocument") as document:
         document.return_value.__getitem__.side_effect = pages.__getitem__
         rendered = pdf_render.render_selected(b"pdf", (1, 2, 3), 1.5, 1000000)
-    assert rendered == {1: ("image/jpeg", b"one"), 3: ("image/jpeg", b"three")}
+    assert set(rendered) == {1, 3}
+    assert rendered[1][0] == rendered[3][0] == "image/jpeg"
+    assert rendered[1][1] != rendered[3][1]
     for page in pages:
         page.close.assert_called_once_with()
     document.return_value.close.assert_called_once_with()

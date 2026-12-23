@@ -113,7 +113,9 @@ async def test_reserve_ocr_skips_a_deleted_owner(fake_redis) -> None:
 @pytest.mark.parametrize(
     "details, refunded",
     [
-        (ExtractedText(text="typed pages"), True),  # text layer: no vision call ran
+        (ExtractedText(text="typed pages"), True),
+        (ExtractedText(text="partial", unread_pages=(2,), render_failed=True), True),
+        (ExtractedText(text="partial", unread_pages=(2,)), True),  # text layer: no vision call ran
         (ExtractedText(text="scanned pages", via_ocr=True), False),
         (None, False),  # OCR found nothing, or extraction timed out: keep it spent
     ],
@@ -208,6 +210,8 @@ async def test_refund_ocr_gives_the_slot_back_once(fake_redis) -> None:
     [
         (ExtractedText(text="scanned pages", page_capped=True, via_ocr=True), True),
         (ExtractedText(text="typed pages"), True),
+        (ExtractedText(text="partial", unread_pages=(2,), render_failed=True), True),
+        (ExtractedText(text="partial", unread_pages=(2,)), False),
         (ExtractedText(text="excerpt", char_capped=True), False),
         (ExtractedText(text="", via_ocr=True), False),  # Nothing read.
         # A blank scan, every page read: its coverage write may fail and be retried.
@@ -222,7 +226,7 @@ async def test_ocr_text_is_kept_for_a_retry(fake_redis, details: ExtractedText, 
 
     if kept:
         ttl = await fake_redis.ttl(ocr_allowance._text_key(attachment_id))
-        if details.via_ocr:
+        if details.via_ocr or details.render_failed:
             assert ttl > ocr_allowance.jobs.attempts_span_s(
                 ocr_allowance.get_settings().job_timeout_seconds
             )

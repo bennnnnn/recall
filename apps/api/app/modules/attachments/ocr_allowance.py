@@ -121,7 +121,7 @@ async def remember_ocr_text(attachment_id: UUID, details: ExtractedText) -> None
     """Share complete inline parses with indexing and OCR results with job retries. A blank
     scan's OCR is a result too (every page read, none with text): kept, a retry of its coverage
     write never renders and transcribes the pages again."""
-    if details.via_ocr:
+    if details.via_ocr or details.render_failed:
         if not details.text and not details.pages_read:
             return
     elif not details.text or details.char_capped or details.page_capped or details.unread_pages:
@@ -129,6 +129,7 @@ async def remember_ocr_text(attachment_id: UUID, details: ExtractedText) -> None
     fields = {
         "text": details.text,
         "via_ocr": details.via_ocr,
+        "render_failed": details.render_failed,
         "total_pages": details.total_pages,
         "pages_read": details.pages_read,
         "unread_pages": details.unread_pages,
@@ -138,7 +139,9 @@ async def remember_ocr_text(attachment_id: UUID, details: ExtractedText) -> None
     packed = base64.b64encode(zlib.compress(json.dumps(fields).encode())).decode("ascii")
     try:
         await get_redis_client().set(
-            _text_key(attachment_id), packed, ex=_ocr_text_ttl() if details.via_ocr else 300
+            _text_key(attachment_id),
+            packed,
+            ex=_ocr_text_ttl() if details.via_ocr or details.render_failed else 300,
         )
     except Exception:
         logger.warning("Could not keep OCR text attachment_id=%s", attachment_id, exc_info=True)
@@ -156,6 +159,7 @@ async def recall_ocr_text(attachment_id: UUID) -> ExtractedText | None:
             char_capped=bool(fields.get("char_capped")),
             page_capped=bool(fields.get("page_capped")),
             via_ocr=bool(fields["via_ocr"]),
+            render_failed=bool(fields.get("render_failed")),
             total_pages=int(fields["total_pages"]),
             pages_read=int(fields["pages_read"]),
             unread_pages=tuple(fields["unread_pages"]),

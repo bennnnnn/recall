@@ -149,7 +149,7 @@ async def _make_thumbnail(
     try:
         if isinstance(gateway, R2StorageGateway):
             await gateway.write_derived_bytes(
-                key, body, lambda: _unless_deleted_meanwhile(gateway, storage_key, key)
+                key, body, storage_key, lambda: _unless_deleted_meanwhile(gateway, storage_key, key)
             )
         else:
             await gateway.write_bytes(key, body)
