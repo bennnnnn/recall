@@ -259,11 +259,6 @@ describe("chatSocketReduce", () => {
     expect(none).toEqual({ type: "answer_photo", message_id: "m1", content: null });
   });
 
-  it("reads that the turn's exchange is naming the chat", () => {
-    expect(parseChatWsPayload('{"type":"done","message_id":"m1","title_due":"1"}')).toMatchObject({ title_due: true });
-    expect(parseChatWsPayload('{"type":"done","message_id":"m1"}')).not.toHaveProperty("title_due");
-  });
-
   it("buildDoneMergeInput parses stream metadata", () => {
     const input = buildDoneMergeInput(
       {
@@ -311,20 +306,6 @@ describe("chatSocketReduce", () => {
     expect(next[0].generationStopped).toBe(true);
     // The saved ending stays on the reply: its note says it was cut off, and offers Continue.
     expect(next[0].completion).toBe("interrupted");
-  });
-
-  it("keeps a stopped reply eligible for title lookup after its save settles", () => {
-    const input = buildDoneMergeInput(
-      { type: "done", pending_message_id: "saving", title_due: true },
-      { content: "Part" }, 123, "streamed-100",
-    );
-    const [reply] = mergeDoneIntoMessages(
-      [{ id: "streamed-100", role: "assistant", content: "Part", model: null, created_at: "t" }],
-      { ...input, clientMessageId: "question" },
-    );
-    expect(reply).toMatchObject({
-      completion: "user_stop", client_message_id: "question", pendingSaveId: "question", titleDue: true,
-    });
   });
 
   it("keeps a bubble the user stopped as stopped when the server cut it off first", () => {

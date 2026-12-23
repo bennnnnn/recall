@@ -269,7 +269,6 @@ async def run_turn(settings: Any, row: dict[str, Any]) -> tuple[str, str]:
         reserved_tokens=100,
         user=user,
         prior_count=len(rows),
-        run_title=len(rows) == 0,
     )
     _attach_reads(ctx, settings, read, misses, None)  # the reply builds its own
     reply = ctx.instant_reply or ""

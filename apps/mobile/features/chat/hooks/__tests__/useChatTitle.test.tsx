@@ -126,57 +126,6 @@ describe("useChatTitle", () => {
     expect(setGenerating).toHaveBeenLastCalledWith(null);
   });
 
-  it.each([true, false])("replaces a greeting's stale read when a title becomes due (stream %s)", async (titleOnStream) => {
-    peekCreated.mockReturnValue(created);
-    let finish!: (chat: { title: null }) => void;
-    getChat.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
-      .mockResolvedValueOnce({ ...created, title: "Entropy" });
-    await render(<Probe chatId="chat-a" />);
-    await act(async () => {
-      const first = current.handleFirstReply({ chatId: "chat-a", titleOnStream: false });
-      const next = current.handleFirstReply({ chatId: "chat-a", titleOnStream, titleDue: true });
-      finish({ title: null });
-      await jest.advanceTimersByTimeAsync(13_000);
-      await Promise.all([first, next]);
-    });
-    expect(getChat).toHaveBeenCalledTimes(2);
-    expect(screenTitle).toBe("Entropy");
-    expect(noteListChanged).not.toHaveBeenCalled();
-  });
-
-  it("keeps the HTTP fallback when two replies request the same replacement", async () => {
-    listedChat.mockReturnValue({ ...created, title: "Greeting" });
-    insertChat.mockImplementation((chat: Chat) => publishChatChange(chat.id, chat));
-    getChat.mockResolvedValue({ ...created, title: "Fotosíntesis" });
-    await render(<Probe chatId="chat-a" />);
-    await act(async () => {
-      const reply = { chatId: "chat-a", titleOnStream: true, titleDue: true };
-      const first = current.handleFirstReply(reply);
-      const second = current.handleFirstReply(reply);
-      await jest.advanceTimersByTimeAsync(60_000);
-      await Promise.all([first, second]);
-    });
-    expect(getChat).toHaveBeenCalledTimes(1);
-    expect(screenTitle).toBe("Fotosíntesis");
-    insertChat.mockReset();
-  });
-
-  it("waits past a placeholder the server is replacing, and only then", async () => {
-    // "Ayúdame con mi tarea" was named Greeting; a question over SSE renames it (`title_due`).
-    listedChat.mockReturnValue({ ...created, title: "Greeting" });
-    getChat.mockResolvedValue({ ...created, title: "Fotosíntesis" });
-    await render(<Probe chatId="chat-a" />);
-    await act(async () => { await current.handleFirstReply({ chatId: "chat-a", titleOnStream: false }); });
-    expect(getChat).not.toHaveBeenCalled();
-    await act(async () => {
-      await current.handleFirstReply({ chatId: "chat-a", titleOnStream: false, titleDue: true });
-    });
-    expect(getChat).toHaveBeenCalledTimes(1);
-    expect(getChat).toHaveBeenCalledWith("tok", "chat-a", WAITED);
-    expect(patchChat).toHaveBeenCalledWith("chat-a", { title: "Fotosíntesis" });
-    expect(screenTitle).toBe("Fotosíntesis");
-  });
-
   it("does not read again after its one read failed", async () => {
     peekCreated.mockReturnValue(created);
     getChat.mockRejectedValue(new TypeError("Network request failed"));
@@ -218,21 +167,6 @@ describe("useChatTitle", () => {
     expect(patchChat).toHaveBeenCalledWith("chat-a", { title: "Late title" });
     expect(screenTitle).toBe("Late title");
     expect(setGenerating).toHaveBeenLastCalledWith(null);
-  });
-
-  it("ignores a delayed empty frame once the fallback read has started", async () => {
-    let finish!: (chat: { title: string }) => void;
-    getChat.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
-    await render(<Probe chatId="chat-a" />);
-    await act(async () => {
-      const pending = current.awaitTitle("tok", "chat-a", true);
-      await jest.advanceTimersByTimeAsync(13_000);
-      emitAppEvent("chatTitleArrived", { chatId: "chat-a", title: null });
-      finish({ title: "Entropy" });
-      await pending;
-    });
-    expect(screenTitle).toBe("Entropy");
-    expect(noteListChanged).not.toHaveBeenCalled();
   });
 
   it("ends the stream wait at the frame saying no title came, and reads the chat once", async () => {

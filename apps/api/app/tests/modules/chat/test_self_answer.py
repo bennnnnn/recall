@@ -128,7 +128,6 @@ def test_the_turn_carries_the_prompts_self_note() -> None:
         reserved_tokens=10,
         user=SimpleNamespace(),  # type: ignore[arg-type]
         prior_count=0,
-        run_title=True,
     )
     assert ctx.self_note == _NOTE
 

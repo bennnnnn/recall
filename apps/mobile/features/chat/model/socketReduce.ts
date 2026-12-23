@@ -40,8 +40,6 @@ export type ChatWsPayload = {
   prompts?: unknown;
   /** On `done`: a `title` event follows on this stream (a new chat's first reply). */
   title_pending?: boolean;
-  /** On `done`: this turn's exchange is being named, on either transport (a later turn's too). */
-  title_due?: boolean;
   /** On `done`: the reply's photo was still on its way; an `answer_photo` event follows. */
   photo_pending?: boolean;
   /** On `title`: the chat's new title, or null when none came in the server's wait. */
@@ -100,7 +98,6 @@ function normalizeChatWsPayload(wire: Record<string, unknown>): ChatWsPayload {
     messages_used: messagesUsed,
     daily_messages: dailyMessages,
     title_pending: titlePending,
-    title_due: titleDue,
     photo_pending: photoPending,
     ...rest
   } = wire;
@@ -108,7 +105,6 @@ function normalizeChatWsPayload(wire: Record<string, unknown>): ChatWsPayload {
   const searchSources = searchSourcesFromField(sources);
   if (searchSources.length > 0) payload.search_sources = searchSources;
   if (titlePending === true || titlePending === "1") payload.title_pending = true;
-  if (titleDue === true || titleDue === "1") payload.title_due = true;
   if (photoPending === true || photoPending === "1") payload.photo_pending = true;
   const usage = turnUsageFrom(usedTokens, dailyLimit, messagesUsed, dailyMessages);
   if (usage) payload.usage = usage;
@@ -144,8 +140,6 @@ type DoneMergeInput = {
   clientMessageId?: string;
   messageId?: string;
   pendingMessageId?: string;
-  /** The chat is named from this reply (`title_due`). */
-  titleDue?: boolean;
   draftContent: string;
   finalContent?: string;
   search_sources?: SearchSource[];
@@ -172,14 +166,6 @@ type DoneMergeInput = {
 /** The saved reply's ending, so its bubble can say it was cut off (and offer Continue). */
 function endingOf(input: DoneMergeInput): Pick<Message, "completion"> {
   return input.completion ? { completion: input.completion } : {};
-}
-
-/** A reply still saving at `done`: the id its save is confirmed by, and whether the chat is
- * named from it (`title_due`), which that confirmation waits for. */
-function savingFields(input: DoneMergeInput): Pick<Message, "pendingSaveId" | "titleDue"> {
-  if (input.messageId) return {};
-  const pendingSaveId = input.clientMessageId ?? input.pendingMessageId ?? input.finalId;
-  return input.titleDue ? { pendingSaveId, titleDue: true } : { pendingSaveId };
 }
 
 /** Pure merge for the WebSocket `done` event — used by useChat and unit tests. */
@@ -216,7 +202,7 @@ export function mergeDoneIntoMessages(
             ...m,
             id: finalId,
             ...(input.clientMessageId ? { client_message_id: input.clientMessageId } : {}),
-            ...savingFields(input),
+            ...(!messageId ? { pendingSaveId: input.clientMessageId ?? input.pendingMessageId ?? finalId } : {}),
             renderKey: m.renderKey,
             content: stripSearchSourcesFromContent(
               finalContent ?? (draftContent || m.content),
@@ -252,8 +238,6 @@ export function mergeDoneIntoMessages(
             ...m,
             id: finalId,
             content,
-            ...(input.clientMessageId ? { client_message_id: input.clientMessageId } : {}),
-            ...(input.pendingMessageId || input.titleDue ? savingFields(input) : {}),
             search_sources: m.search_sources ?? parseSearchSources(kept),
             model: model ?? m.model,
             generationStopped: m.generationStopped || generationStopped,
@@ -355,7 +339,6 @@ export function buildDoneMergeInput(
     finalId: payload.message_id ?? `streamed-${now}`,
     messageId: payload.message_id,
     pendingMessageId: payload.pending_message_id,
-    titleDue: payload.title_due === true,
     draftContent: draft?.content ?? "",
     finalContent,
     search_sources: payload.search_sources,

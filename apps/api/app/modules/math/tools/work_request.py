@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.services.stem.function_names import MATH_FUNCTION_NAMES
+from app.modules.math.function_names import MATH_FUNCTION_NAMES
 from app.services.stem.student_claim import CLAIM_LEAD
 from app.services.text.glyphs import OPERATOR_GLYPHS
 from app.services.text.number_text import FRACTION_OR_DECIMAL

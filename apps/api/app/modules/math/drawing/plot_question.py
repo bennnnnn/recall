@@ -38,6 +38,7 @@ from app.modules.math.drawing.plot_x import (
     revolution_axis,
 )
 from app.modules.math.figure.grounding import written_numbers, written_pairs
+from app.modules.math.function_names import GREEK_NAMES, MATH_FUNCTION_NAMES
 from app.modules.math.match.numerical_methods import (
     estimates_named,
     interval_counts,
@@ -53,7 +54,6 @@ from app.modules.math.tool_check import (
     written_relations,
 )
 from app.services.solving import SolveServiceError
-from app.services.stem.function_names import GREEK_NAMES, MATH_FUNCTION_NAMES
 from app.services.stem.graph_facts import GraphFactReader, GraphFacts
 
 # Where a formula written after "=" ends: a clause's punctuation or a word of English.

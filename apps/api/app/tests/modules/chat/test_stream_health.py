@@ -357,7 +357,6 @@ def test_a_model_the_user_named_runs_without_a_probe() -> None:
         "reserved_tokens": 10,
         "user": SimpleNamespace(),
         "prior_count": 0,
-        "run_title": True,
     }
     routed = stream_context_from_bundle(bundle, **common)
     named = stream_context_from_bundle(bundle, **common, model_named=True)

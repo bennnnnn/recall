@@ -22,9 +22,9 @@ from typing import Any
 import sympy
 from sympy.core.function import Application
 
+from app.modules.math.function_names import names_longest_first
 from app.modules.math.function_table import SOLVED_SYMPY, UNSOLVED_WRITTEN
 from app.services.solving import SolveServiceError
-from app.services.stem.function_names import names_longest_first
 
 # The functions whose equations the solvers work (``function_table.py``): trig and hyperbolic
 # with their inverses, exp, log and absolute value. A root is a power, not a function.

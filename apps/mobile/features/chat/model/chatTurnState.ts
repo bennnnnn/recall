@@ -224,16 +224,14 @@ function settleWithServerPage(s: ChatTurnState, out: Out, page: Message[]): void
   s.draft = null;
   messages(out, (previous) => mergeReconciledPage(previous, page));
   cue(out, "complete");
-  // No done frame survived to carry title_due. A greeting may have
-  // consumed the first-reply lookup before this turn supplied the topic.
-  onCommitConfirmed(s, out, true);
+  onCommitConfirmed(s, out);
 }
 
-function onCommitConfirmed(s: ChatTurnState, out: Out, titleDue = false) {
-  if (!s.firstReply || titleDue) {
+function onCommitConfirmed(s: ChatTurnState, out: Out) {
+  if (!s.firstReply) {
     s.firstReply = true;
     // The reply came with a reload, not its stream: no title follows it.
-    out.push({ type: "first_reply", reply: { titleOnStream: false, ...(titleDue ? { titleDue } : {}) } });
+    out.push({ type: "first_reply", reply: { titleOnStream: false } });
   }
   out.push({ type: "reply_saved" });
 }
@@ -583,7 +581,7 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
       onDroppedTurn(s, out, event, now);
       break;
     case "commit_confirmed":
-      onCommitConfirmed(s, out, event.titleDue === true);
+      onCommitConfirmed(s, out);
       break;
     case "delivery_timeout":
     case "restore_outgoing":

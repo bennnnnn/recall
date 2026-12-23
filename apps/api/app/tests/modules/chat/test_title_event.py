@@ -101,27 +101,16 @@ async def test_the_topic_job_announces_only_a_title_it_applied(applied: bool) ->
 # ── after done, on the turn's socket (one over a socket: test_client_message.py) ──
 
 
-def test_done_announces_titles_only_for_a_saved_exchange_with_a_wait() -> None:
+def test_done_says_a_title_follows_only_on_a_socket_after_a_saved_first_reply() -> None:
     first = TurnOutcome(message_id="reply", title_wait=lambda _wanted: _landed("Bike chain"))
     assert DoneEvent.from_outcome(first, title_follows=True).model_dump()["title_pending"] == "1"
     later = DoneEvent.from_outcome(TurnOutcome(message_id="reply"), title_follows=True)
     assert "title_pending" not in later.model_dump()
-    # No transport support for a title event.
+    # SSE ends with its done: the phone reads the title once.
     assert "title_pending" not in DoneEvent.from_outcome(first).model_dump()
     # A reply still saving: the phone reloads the chat, which brings the title.
     saving = DoneEvent.from_outcome(first, persisting=True, title_follows=True)
     assert "title_pending" not in saving.model_dump()
-
-
-def test_done_says_the_chat_is_being_named_on_either_transport() -> None:
-    """ "hi" then "Explain photosynthesis" over SSE: the phone's one title wait went on "hi",
-    and the subject's reply named the chat with no frame saying so."""
-    named = TurnOutcome(message_id="reply", title_wait=lambda _wanted: _landed("Photosynthesis"))
-    assert DoneEvent.from_outcome(named).model_dump()["title_due"] == "1"
-    assert DoneEvent.from_outcome(named, title_follows=True).model_dump()["title_due"] == "1"
-    assert "title_due" not in DoneEvent.from_outcome(TurnOutcome(message_id="reply")).model_dump()
-    # Still saving: the phone keeps it for the reload that confirms the reply.
-    assert DoneEvent.from_outcome(named, persisting=True).model_dump()["title_due"] == "1"
 
 
 async def _landed(title: str | None) -> dict[str, Any]:
@@ -129,7 +118,7 @@ async def _landed(title: str | None) -> dict[str, Any]:
 
 
 @pytest.mark.asyncio
-async def test_after_done_waits_for_the_title_when_the_transport_requests_it() -> None:
+async def test_after_done_waits_for_the_title_only_on_a_socket() -> None:
     redis, chat_id = _redis(), uuid4()
     started: list[UUID] = []
 
@@ -139,7 +128,7 @@ async def test_after_done_waits_for_the_title_when_the_transport_requests_it() -
 
     await title_event.announce_title(redis, chat_id, "Lighthouse at sunset")
     first = TurnOutcome(message_id="reply", title_wait=wait)
-    # No transport request: no wait, and nothing was polled for it (the reply's follow-ups, none, still come).
+    # SSE: no wait, and nothing was polled for it (the reply's follow-ups, none, still come).
     assert [event async for event in after_done_events(first)] == [_NO_FOLLOW_UPS]
     assert started == []
     events = [event async for event in after_done_events(first, title_wanted=lambda: True)]
@@ -182,22 +171,6 @@ def _untitled_chat(chat_id: UUID) -> Any:
     return chat
 
 
-def _rows(*lines: str, stopped: str | None = None) -> AsyncMock:
-    """The chat's messages as the title wait reads them: user lines, each answered, then
-    ``stopped``, a line whose reply was stopped before any text was saved."""
-    from app.models.orm import Message
-
-    rows = []
-    for line in lines:
-        rows += [Message(role="user", content=line), Message(role="assistant", content="Sure.")]
-    if stopped is not None:
-        rows.append(Message(role="user", content=stopped))
-    return AsyncMock(return_value=rows)
-
-
-_A_SUBJECT = "app.modules.conversation.history.recent_messages"
-
-
 @pytest.mark.parametrize("wait", [True, False])
 def test_get_chat_waits_for_a_new_chats_title_only_when_asked(wait: bool) -> None:
     from app.core.deps import get_redis
@@ -214,10 +187,7 @@ def test_get_chat_waits_for_a_new_chats_title_only_when_asked(wait: bool) -> Non
         asyncio.get_running_loop().create_task(announce_soon())
         return _untitled_chat(chat_id)
 
-    with (
-        patch("app.modules.conversation.chats_repository.get_by_id", read_chat),
-        patch(_A_SUBJECT, _rows("Draw a red panda")),
-    ):
+    with patch("app.modules.conversation.chats_repository.get_by_id", read_chat):
         query = "?wait_for_title=true" if wait else ""
         response = TestClient(app).get(
             f"/chats/{chat_id}{query}", headers={"Authorization": "Bearer tok"}
@@ -238,7 +208,6 @@ def test_get_chat_reads_the_row_again_when_no_title_was_announced() -> None:
     reads = AsyncMock(side_effect=[_untitled_chat(chat_id), titled])
     with (
         patch("app.modules.conversation.chats_repository.get_by_id", reads),
-        patch(_A_SUBJECT, _rows("Explain entropy")),
         patch.object(title_event, "TITLE_WAIT_SECONDS", 0.05),
     ):
         response = TestClient(app).get(
@@ -271,202 +240,9 @@ async def test_the_title_wait_reads_the_user_before_its_rollback_expires_them() 
     reads = AsyncMock(side_effect=[_untitled_chat(chat_id), titled])
     with (
         patch("app.modules.conversation.history.get_chat", reads),
-        patch(_A_SUBJECT, _rows("Explain entropy")),
         patch.object(service, "await_title", AsyncMock(return_value=None)),
     ):
         chat = await service.get_chat_awaiting_title(session, _redis(), _User(), chat_id)  # type: ignore[arg-type]
 
     assert chat.title == "Written, not announced"
     assert [c.args[2] for c in reads.await_args_list] == [user_id, user_id]
-
-
-@pytest.mark.parametrize(
-    ("lines", "stopped"),
-    [(("Hi!",), None), (("Hi!", "Thanks!"), None), ((), None), (("Hi!",), "Explain entropy")],
-)
-async def test_a_chat_of_small_talk_answers_the_title_wait_at_once(
-    lines: tuple[str, ...], stopped: str | None
-) -> None:
-    """Greetings queue no topic job, so nothing will be announced: reopened any time later,
-    the chat said "Generating title…" for the whole 8 s wait and then had none (review of
-    #3201). It answers at once, untitled, without waiting or holding the session. So does a
-    question stopped before its reply: no job names a chat from a line with no answer."""
-    from app.modules.chat import service
-
-    chat_id = uuid4()
-    session = MagicMock()
-    session.rollback = AsyncMock()
-    waited = AsyncMock(return_value="never")
-    with (
-        patch(
-            "app.modules.conversation.history.get_chat",
-            AsyncMock(return_value=_untitled_chat(chat_id)),
-        ),
-        patch(_A_SUBJECT, _rows(*lines, stopped=stopped)),
-        patch.object(service, "await_title", waited),
-    ):
-        chat = await service.get_chat_awaiting_title(session, _redis(), api_user(), chat_id)
-
-    assert chat.title is None
-    waited.assert_not_awaited()
-    session.rollback.assert_not_awaited()
-
-
-async def test_a_line_with_a_subject_after_small_talk_waits_for_its_title() -> None:
-    from app.modules.chat import service
-
-    chat_id = uuid4()
-    session = MagicMock()
-    session.rollback = AsyncMock()
-    with (
-        patch(
-            "app.modules.conversation.history.get_chat",
-            AsyncMock(return_value=_untitled_chat(chat_id)),
-        ),
-        patch(_A_SUBJECT, _rows("Hi!", "Ayúdame con mi tarea de química")),
-        patch.object(service, "await_title", AsyncMock(return_value="Tarea de química")),
-    ):
-        chat = await service.get_chat_awaiting_title(session, _redis(), api_user(), chat_id)
-
-    assert chat.title == "Tarea de química"
-
-
-@pytest.mark.parametrize(
-    ("title", "noted", "waits"),
-    [
-        ("Greeting", "Greeting", True),
-        ("Photo", "Photo", True),
-        # Named "Greeting" by the user (no note), or a real name: nothing is coming.
-        ("Greeting", None, False),
-        ("Entropy", None, False),
-    ],
-)
-async def test_a_placeholder_being_replaced_is_waited_past(
-    title: str, noted: str | None, waits: bool
-) -> None:
-    """ "Ayúdame con mi tarea" (Greeting), then a question over SSE: its ``done`` says
-    ``title_due`` and the phone asks once; the read answered "Greeting" at once."""
-    from app.modules.chat import service, title_placeholder
-
-    chat_id, redis = uuid4(), _redis()
-    if noted is not None:
-        await title_placeholder.remember_placeholder(redis, chat_id, noted)
-    chat = _untitled_chat(chat_id)
-    chat.title = title
-    session = MagicMock()
-    session.rollback = AsyncMock()
-    waited = AsyncMock(return_value="Photosynthesis")
-    with (
-        patch("app.modules.conversation.history.get_chat", AsyncMock(return_value=chat)),
-        patch.object(service, "await_title", waited),
-    ):
-        named = await service.get_chat_awaiting_title(session, redis, api_user(), chat_id)
-
-    assert named.title == ("Photosynthesis" if waits else title)
-    assert waited.await_count == (1 if waits else 0)
-
-
-@pytest.mark.parametrize("streaming", [True, False])
-async def test_unanswered_question_waits_only_while_streaming(streaming):
-    from app.models.orm import Message
-    from app.modules.chat import service
-
-    user = MagicMock(id=uuid4())
-    chat_id = uuid4()
-    with (
-        patch(
-            "app.modules.conversation.history.get_chat",
-            AsyncMock(return_value=_untitled_chat(chat_id)),
-        ),
-        patch(
-            _A_SUBJECT, AsyncMock(return_value=[Message(role="user", content="Explain entropy")])
-        ),
-        patch.object(service, "await_title", AsyncMock(return_value=None)) as wait,
-    ):
-        redis = _redis()
-        if streaming:
-            await redis.set(f"chatprep:{chat_id}", "locked")
-        await service.get_chat_awaiting_title(AsyncMock(), redis, user, chat_id)
-    assert wait.await_count == int(streaming)
-
-
-async def test_sse_stops_waiting_for_the_title_once_the_client_left():
-    """The reply's disconnect watcher ends with the reply: a client gone during the title
-    wait kept the wait running its full length (review of #3201)."""
-    import json
-
-    from app.modules.chat.transport.stream_api import _stream_tokens_sse
-
-    wanted: list[bool] = []
-
-    async def wait(still_wanted):
-        for _ in range(40):
-            wanted.append(still_wanted())
-            if not wanted[-1]:
-                return {"type": "title", "title": None}
-            await asyncio.sleep(0.05)
-        return {"type": "title", "title": "Too late"}
-
-    async def turn(outcome, *_callbacks):
-        outcome.message_id = "reply"
-        outcome.title_wait = wait
-        yield "Plants use sunlight"
-
-    request = AsyncMock()
-    # Here through the reply; gone once the title wait has begun.
-    request.is_disconnected.side_effect = lambda: bool(wanted)
-    frames = [
-        json.loads(line.split("data:", 1)[1])
-        async for line in _stream_tokens_sse(chat_id=uuid4(), stream_factory=turn, request=request)
-        if "data:" in line
-    ]
-    assert wanted[-1] is False and len(wanted) < 40
-    assert {"type": "title", "title": "Too late"} not in frames
-
-
-async def test_sse_delivers_a_title_after_a_later_exchange():
-    import json
-
-    from app.modules.chat.transport.stream_api import _stream_tokens_sse
-
-    async def turn(outcome, *_callbacks):
-        outcome.message_id = "reply"
-        outcome.title_wait = lambda _wanted: _landed("Photosynthesis")
-        yield "Plants use sunlight"
-
-    request = AsyncMock()
-    request.is_disconnected.return_value = False
-    frames = [
-        json.loads(line.split("data:", 1)[1])
-        async for line in _stream_tokens_sse(chat_id=uuid4(), stream_factory=turn, request=request)
-        if "data:" in line
-    ]
-    done = next(frame for frame in frames if frame["type"] == "done")
-    assert done["title_pending"] == "1"
-    assert {"type": "title", "title": "Photosynthesis"} in frames[frames.index(done) + 1 :]
-
-
-@pytest.mark.asyncio
-async def test_closing_after_followups_stops_title_polling() -> None:
-    from app.modules.chat.transport.stream_api import _after_done_lines
-
-    started, check, stopped = asyncio.Event(), asyncio.Event(), asyncio.Event()
-
-    async def title(wanted: Callable[[], bool]) -> dict[str, Any]:
-        started.set()
-        await check.wait()
-        if not wanted():
-            stopped.set()
-        return {"type": "title", "title": None}
-
-    outcome = TurnOutcome()
-    outcome.message_id = "reply"
-    outcome.title_wait = title
-    request = MagicMock(is_disconnected=AsyncMock(return_value=False))
-    lines = _after_done_lines(outcome, request, asyncio.Event(), asyncio.Event())
-    async with asyncio.timeout(2):
-        assert "related_prompts" in await anext(lines)
-        await started.wait()
-        await lines.aclose()
-        check.set()
-        await stopped.wait()

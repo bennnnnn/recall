@@ -368,7 +368,7 @@ def _only_frame_words(
     body: str, feature: re.Match[str], also: frozenset[str] = frozenset()
 ) -> bool:
     """Nothing but the feature, the equation, a point and framing words (and ``also``)."""
-    from app.services.stem.function_names import MATH_FUNCTION_NAMES
+    from app.modules.math.function_names import MATH_FUNCTION_NAMES
 
     rest = body[: feature.start()] + " " + body[feature.end() :]
     for token in rest.split():

@@ -11,26 +11,19 @@ queued for indexing as soon as the user's message commits (``turn_prep/persist.p
 
 import logging
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
 from redis.asyncio import Redis
 
 from app.core import jobs
-from app.core.background_tasks import create_background_task
 from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.models.orm import Message, User
 from app.modules.chat import title_placeholder
 from app.modules.chat.context_window import FoldRule, estimate_tokens, total_tokens
-from app.modules.chat.title_turns import first_title_due_in_chat
-from app.modules.chat.titles import (
-    may_be_placeholder,
-    names_nothing,
-    title_job_key,
-    title_job_payload,
-)
+from app.modules.chat.titles import may_be_placeholder, title_job_key, title_job_payload
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.memory import (
     memory_extract_user_text,
@@ -71,8 +64,7 @@ class SavedTurn:
     assistant_message_id: UUID | None
     # Messages in the chat before this turn.
     prior_count: int
-    # This turn's exchange names the chat: its first with a subject, however many greetings
-    # came before (``title_turns.first_title_due``).
+    # The chat needs a title: a typed turn's first, or an untitled voice chat.
     run_title: bool
     # A quiz answer reads nothing new about the user.
     skip_memory_jobs: bool = False
@@ -188,15 +180,12 @@ async def _topic_job(turn: FinishedTurn) -> list[PostTurnJob]:
     assistant_message = saved.assistant_text or saved.user_message
     # A title is a model call: while spending is paused it waits, as the other jobs do
     # (its handler skipped it, after the job was queued and read the spend again).
-    # A placeholder title ("Greeting") a later turn may replace (``title_placeholder``).
-    # Small talk ("hi", "thanks") asks for no title: the first turn with a subject names
-    # the chat (``title_turns.first_title_due``), and a retitle's try is not spent on it.
-    placeholder = turn.title_placeholder
+    # "hi" named nothing, so a later turn may (``title_placeholder``).
+    placeholder = None if saved.run_title else turn.title_placeholder
     if (
         turn.spend_capped
         or not (saved.run_title or placeholder)
         or not (user_message and assistant_message)
-        or names_nothing(user_message)
     ):
         return []
     payload = title_job_payload(
@@ -210,7 +199,7 @@ async def _topic_job(turn: FinishedTurn) -> list[PostTurnJob]:
         return [
             PostTurnJob(
                 "topic",
-                {**payload, "replaces": placeholder, "turn": turn.turn_key},
+                {**payload, "replaces": placeholder},
                 title_placeholder.retitle_job_key(saved.chat_id, turn.turn_key),
             )
         ]
@@ -326,41 +315,17 @@ async def _spend_capped(redis: Redis, settings: Settings, saved: SavedTurn) -> b
 
 async def enqueue_saved_turn_jobs(redis: Redis, settings: Settings, saved: SavedTurn) -> None:
     """The jobs for any committed turn, in ``POST_TURN_JOBS`` order."""
-    await _enqueue_jobs(redis, settings, saved, POST_TURN_JOBS)
-
-
-async def enqueue_picture_title(redis: Redis, settings: Settings, saved: SavedTurn) -> bool:
-    """A regenerated picture replaces an answer. Only its naming work is missing."""
-    try:
-        return await _enqueue_jobs(redis, settings, saved, (_topic_job,))
-    except Exception:
-        logger.exception("Picture title not queued chat_id=%s", log_safe(saved.chat_id))
-        return False
-
-
-async def _enqueue_jobs(
-    redis: Redis,
-    settings: Settings,
-    saved: SavedTurn,
-    builders: tuple[Callable[[FinishedTurn], Awaitable[list[PostTurnJob]]], ...],
-) -> bool:
     spend_capped = await _spend_capped(redis, settings, saved)
-    # A full window of greetings can hide the first subject while the creation
-    # cache still says untitled. A recorded placeholder supersedes run_title.
-    # Only a chat past its first turn whose title may be the job's placeholder, while
+    # Only a chat past its first title whose title may be the job's placeholder, while
     # spending runs: one read, no model call. The note decides; the title only spares
     # every other chat the read. A turn saved without its chat's title (live talk, a
     # picture, a send before the first title landed) reads the note too.
     unknown_or_placeholder = saved.chat_title is None or may_be_placeholder(saved.chat_title)
     placeholder = (
         await title_placeholder.placeholder_title(redis, saved.chat_id)
-        if (saved.prior_count or not saved.run_title)
-        and not spend_capped
-        and unknown_or_placeholder
+        if not (saved.run_title or spend_capped) and unknown_or_placeholder
         else None
     )
-    if saved.chat_title is not None and saved.chat_title != placeholder:
-        placeholder = None
     turn = FinishedTurn(
         settings=settings,
         saved=saved,
@@ -377,7 +342,7 @@ async def _enqueue_jobs(
         spend_capped=spend_capped,
         title_placeholder=placeholder,
     )
-    queued = [job for build in builders for job in await build(turn)]
+    queued = [job for build in POST_TURN_JOBS for job in await build(turn)]
     # One round trip for all of them; one rejected XADD loses only its own job.
     results = await jobs.enqueue_many(
         redis,
@@ -386,7 +351,6 @@ async def _enqueue_jobs(
     for job, ok in zip(queued, results, strict=True):
         if not ok:
             logger.warning("Post-turn job %s not queued chat_id=%s", job.name, saved.chat_id)
-    return any(results)
 
 
 async def finish_turn(
@@ -404,10 +368,8 @@ async def finish_turn(
     """After a turn chat did not stream committed (conversation's ``turn_record`` saved it):
     its title, memory, indexing and compression jobs.
 
-    ``run_title`` defaults to a typed turn's rule (``title_turns.first_title_due``): the chat's
-    first turn, or the first with a subject after greetings that named nothing ("hi", then
-    "draw a cat"). Past the first turn that rule reads the chat, off the response's path: the
-    jobs are queued from a tracked task (drained at shutdown). Never raises: the turn is saved.
+    ``run_title`` defaults to a typed turn's rule, the chat's first turn. Never raises:
+    the turn is saved.
     """
     saved = SavedTurn(
         user_id=user.id,
@@ -417,25 +379,10 @@ async def finish_turn(
         assistant_text=assistant.content if assistant is not None else "",
         assistant_message_id=assistant.id if assistant is not None else None,
         prior_count=prior_count,
-        run_title=run_title is not False,
+        run_title=prior_count == 0 if run_title is None else run_title,
         user_message_id=user_message_id,
     )
-    if run_title is None and prior_count > 0:
-        create_background_task(_queue_after_title_read(redis, settings, saved), name="finish_turn")
-        return
-    await _queue_saved_turn(redis, settings, saved)
-
-
-async def _queue_after_title_read(redis: Redis, settings: Settings, saved: SavedTurn) -> None:
-    ids = {saved.user_message_id, saved.assistant_message_id}
-    due = await first_title_due_in_chat(
-        saved.chat_id, saved.user_id, turn={row_id for row_id in ids if row_id is not None}
-    )
-    await _queue_saved_turn(redis, settings, replace(saved, run_title=due))
-
-
-async def _queue_saved_turn(redis: Redis, settings: Settings, saved: SavedTurn) -> None:
     try:
         await enqueue_saved_turn_jobs(redis, settings, saved)
     except Exception:
-        logger.exception("Post-turn jobs not queued chat_id=%s", log_safe(saved.chat_id))
+        logger.exception("Post-turn jobs not queued chat_id=%s", log_safe(chat_id))

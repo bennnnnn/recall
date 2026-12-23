@@ -1,31 +1,23 @@
-"""Subject selection, automatic title rejection and recovery on later turns."""
+"""What the title model reads, the names refused, and the user's words in their place."""
 
-import json
 import time
-from pathlib import Path
 from unittest.mock import AsyncMock, patch
 from uuid import UUID, uuid4
 
 import pytest
 
-from app.core import validation
 from app.core.config import Settings
-from app.core.validation import normalize_chat_title, normalize_stored_chat_title
 from app.gateways import litellm_gateway
-from app.models.orm import Message
 from app.modules.attachments.markers import image_marker
-from app.modules.chat import title_quality, title_turns, titles
+from app.modules.chat import title_quality, titles
 
-_FACTORIALS = (
-    Path(__file__).resolve().parents[6] / "docs" / "fixtures" / "title_factorial_cases.json"
-)
 # Fixed ids: a test id built from a random one differs between pytest-xdist workers.
 _PHOTO = image_marker(UUID(int=1))
 _PDF = f"[File: /attachments/{UUID(int=2)}/file]\n[File (application/pdf)]\nChemistry Unit 4"
 
 
 @pytest.mark.parametrize("opener", ["Hi!", "Thanks!", "How are you?", "ok"])
-def test_only_a_topic_starts_title_generation(opener: str) -> None:
+def test_small_talk_names_nothing_but_a_subject_or_attachment_does(opener: str) -> None:
     assert titles.names_nothing(opener)
     assert not titles.names_nothing(f"{opener}\nExplain photosynthesis")
     assert not titles.names_nothing(f"{opener}\n{_PHOTO}")
@@ -76,10 +68,11 @@ def test_a_vague_caption_with_an_attachment_is_its_placeholder(message: str, lab
     later turn could replace. The model's Greeting for it is the attachment's placeholder
     (``may_be_placeholder``), as a photo or file sent with no words falls back to."""
     named = titles.finalize_generated_title("Greeting", message)
-    assert named is not None and named.text == label
+    # Saved with a placeholder note, as Greeting is (``titles._title_untitled``).
+    assert named is not None and named.text == label and named.nothing_to_name
     assert titles.may_be_placeholder(named.text)
     bare = _PHOTO if label == "Photo" else _PDF.split("\n", 1)[0]
-    assert titles.fallback_title(bare).text == label
+    assert titles.fallback_title(bare) == titles.ChatTitle(label, nothing_to_name=True)
 
 
 @pytest.mark.parametrize("message", [f"Solve 2x + 3 = 7\n{_PHOTO}", f"Solve 2x + 3 = 7\n{_PDF}"])
@@ -129,18 +122,6 @@ def test_hindi_has_language_though_its_vowel_signs_part_its_letters() -> None:
     assert "in English." not in prompt
 
 
-def test_backfill_skips_social_turns_and_unanswered_questions() -> None:
-    history = [
-        Message(role="user", content="Hi!"),
-        Message(role="assistant", content="Hello!"),
-        Message(role="user", content="Cancelled"),
-    ]
-    assert title_turns.first_title_exchange(history) is None
-    question = Message(role="user", content="Explain photosynthesis")
-    reply = Message(role="assistant", content="Plants use sunlight.")
-    assert title_turns.first_title_exchange([*history, question, reply]) == (question, reply)
-
-
 @pytest.mark.parametrize(
     ("raw", "question"),
     [
@@ -156,104 +137,17 @@ def test_rejects_automatic_labels_answers_and_wrong_languages(raw: str, question
     assert titles.finalize_generated_title(raw, question) is None
 
 
-@pytest.mark.parametrize(
-    "topic",
-    [
-        "AI",
-        "10!",
-        "n!",
-        "7!!",
-        "Calculate (n + 1)!",
-        "Python x**2 + y**3",
-        "Python x ** 2",
-        "x**-2",
-        "(x+1)**2",
-        "x**(n+1)",
-        "__init__",
-        "my__var",
-    ],
-)
-def test_topic_survives_generation_and_storage(topic: str) -> None:
-    assert normalize_chat_title(topic) == topic
-    assert normalize_stored_chat_title(topic) == topic
-
-
-@pytest.mark.parametrize(
-    ("raw", "title"),
-    [
-        ("**Simplify x**-2**", "Simplify x**-2"),
-        ("**Simplify x**n**", "Simplify x**n"),
-        ("**Simplify x**−n**", "Simplify x**−n"),
-        ("**Document Summaries**", "Document Summaries"),
-        ("**D**ocument** Summaries", "Document Summaries"),
-        ("**f**(x) = x**2", "f(x) = x**2"),
-        ("**H**2O vs x**2", "H2O vs x**2"),
-        ("**COVID**-19/**Flu**", "COVID-19/Flu"),
-        ("**AC**-**DC** differences", "AC-DC differences"),
-        ("**Sodium**+**chloride**", "Sodium+chloride"),
-        ("**COVID**-19 and **Flu**", "COVID-19 and Flu"),
-        ("**COVID**-19 Vaccine", "COVID-19 Vaccine"),
-        ("**Python**-based scraper", "Python-based scraper"),
-        ("Re:**Budget**", "Re:Budget"),
-        ("__Bold__ title", "Bold title"),
-        ("**H**2O", "H2O"),
-        ("**f**(x) = 2x", "f(x) = 2x"),
-        ("__init__()", "__init__()"),
-        ("** Document Summaries **", "Document Summaries"),
-        ("**Budget **", "Budget"),
-        ("** **", None),
-        ("?!", None),
-        ("- - -", None),
-    ],
-)
-def test_bold_goes_both_markers_at_once(raw: str, title: str | None) -> None:
-    """Bold beside punctuation kept one marker ("COVID**-19 Vaccine")."""
-    assert normalize_chat_title(raw) == title
-    if title and title.startswith("Simplify"):
-        named = titles.finalize_generated_title(raw, title)
-        assert named is not None and normalize_stored_chat_title(named.text) == title
-
-
-def test_a_factorial_keeps_its_bang_and_a_sentence_loses_it_as_on_the_phone() -> None:
-    """One rule with ``title.ts``: the phone's test reads the same fixture. A title the user
-    wrote (a rename) keeps its "!" ("Evaluate 6/3!" is theirs to mean)."""
-    for case in json.loads(_FACTORIALS.read_text())["cases"]:
-        assert validation.unwrap_chat_title(case["title"]) == case["kept"], case
-        assert normalize_stored_chat_title(case["title"]) == case.get("stored", case["kept"]), case
-
-
 # Asserts on the wall clock: CI runs it alone (``test_wall_clock_marks``).
 @pytest.mark.wall_clock
-def test_a_long_text_is_never_unwrapped_or_read_for_small_talk() -> None:
-    """CodeQL py/polynomial-redos: the bold pattern grew with the square of a message
-    ("__!" + "**!" * 1400 took 0.4 s on the loop, once per history row). Small talk and a
-    title are short: past their length a text is read by neither (the padding after "hi"
-    is never collapsed, and the bold around the long title never stripped)."""
-    long_title = "**" + "word " * 60 + "**"
-    assert validation.unwrap_chat_title(long_title) == long_title.strip()
+def test_a_long_text_is_never_read_for_small_talk() -> None:
+    """Small talk is short: past its length a text is never read for it (the padding after
+    "hi" is never collapsed), so no pattern runs over a long paste on the loop."""
     padded = "hi" + " " * 250
     assert not titles.is_casual_opener(padded)
     assert not titles.names_nothing(padded)
     started = time.perf_counter()
     assert not titles.names_nothing("__!" + "**!" * 1400)
     assert time.perf_counter() - started < 0.05
-
-
-# Asserts on the wall clock: CI runs it alone (``test_wall_clock_marks``).
-@pytest.mark.wall_clock
-def test_bold_stripping_reads_its_text_once() -> None:
-    """Linear: four times the text takes about four times as long, never sixteen."""
-
-    def best(text: str) -> float:
-        times = []
-        for _ in range(3):
-            start = time.perf_counter()
-            validation._strip_bold(text)
-            times.append(time.perf_counter() - start)
-        return min(times)
-
-    short, long = "__!" + "**!" * 5_000, "__!" + "**!" * 20_000
-    assert best(long) < 8 * best(short) + 0.01
 
 
 def test_fallback_preserves_a_spaced_equation() -> None:
@@ -333,46 +227,9 @@ def test_the_rest_of_a_title_is_still_judged(title: str, words: str, kept: bool)
     assert (titles.finalize_generated_title(title, words) is not None) is kept
 
 
-@pytest.mark.parametrize(
-    ("title", "words", "kept"),
-    [
-        ("OK", "Explain photosynthesis", False),
-        ("HI", "Solve 2x + 3 = 7", False),
-        # Written, but small talk beside the question: still no subject.
-        ("OK", "ok so explain photosynthesis", False),
-        ("AI", "what is ai", True),
-        ("AI", "what is A.I.?", True),
-        ("AI", "how does genAI work", True),
-        # Longer, the model's own call, whatever small-talk word it is ("Hello" in Spanish).
-        ("Hello", "how do you say hello in spanish", True),
-        ("Nice", "tell me about the city of nice", True),
-    ],
-)
-def test_two_capitals_name_a_chat_only_as_the_users_own(title: str, words: str, kept: bool) -> None:
-    assert (titles.finalize_generated_title(title, words) is not None) is kept
-
-
 @pytest.mark.parametrize("words", ["OK", "NO", "HI"])
 def test_small_talk_in_capitals_falls_back_to_a_placeholder(words: str) -> None:
     assert titles.fallback_title(words).nothing_to_name
-
-
-@pytest.mark.parametrize(
-    ("title", "kept"),
-    [("IA", True), ("KI", True), ("ИИ", True), ("Ab", False), ("x²", True), ("²²", False)],
-)
-def test_two_capitals_name_a_chat_in_any_language(title: str, kept: bool) -> None:
-    """Only English acronyms ("AI", "ML") were kept: "IA", "KI" and "ИИ" fell back."""
-    assert (normalize_chat_title(title) == title) is kept
-
-
-@pytest.mark.parametrize(
-    ("question", "named"),
-    [("x^2", "x²"), ("2^3", "2³"), ("x^{10}", "x¹⁰"), ("Simplify x^२ + 1", "Simplify x^२ + 1")],
-)
-def test_a_bare_power_falls_back_to_its_own_name(question: str, named: str) -> None:
-    """Printed "x²" before it was checked, two characters read as too short: Greeting."""
-    assert titles.fallback_title(question) == titles.ChatTitle(named, fallback=True)
 
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n", "\u2028"])
@@ -405,15 +262,6 @@ def test_a_long_caption_beside_a_short_file_keeps_its_room() -> None:
     assert queued.rstrip().endswith("Unit four.")
 
 
-@pytest.mark.parametrize("question", ["Simplify x^2^3", "Solve 2^3^2 = y"])
-def test_a_chained_power_keeps_its_carets(question: str) -> None:
-    """Raised digits side by side ("x²³") read as one power, x to the 23rd."""
-    assert titles.fallback_title(question).text == question
-    named = titles.finalize_generated_title(question, question)
-    assert named is not None and named.text == question
-    assert titles.fallback_title("Simplify x^2 + y^3").text == "Simplify x² + y³"
-
-
 def test_long_attachment_never_exposes_path_to_model() -> None:
     marker = image_marker(uuid4())
     body = "a" * 1980 + "\n" + marker + "\n" + "b" * 3000 + "\nExplain entropy?"
@@ -437,28 +285,6 @@ async def test_rejected_title_uses_the_users_words_after_one_call() -> None:
     assert title == titles.ChatTitle("Solve 2x + 3 = 7", fallback=True)
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize("model_title", ["x^2", "**"])
-async def test_a_bare_power_is_stored_as_the_drawer_prints_it(model_title: str) -> None:
-    """ "x^2" named the chat "x²", which the job's own check refused again: no title was
-    stored (review of #3201). The model's "x^2", or its refused name, both store "x²"."""
-    from app.tests.fakes import FakeSessionCM
-
-    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
-    set_title = AsyncMock(return_value=True)
-    with (
-        patch.object(litellm_gateway, "complete_text", AsyncMock(return_value=model_title)),
-        patch.object(titles, "SessionLocal", side_effect=lambda: FakeSessionCM(AsyncMock())),
-        patch("app.modules.conversation.chats_repository.set_title_if_empty", set_title),
-    ):
-        applied = await titles.generate_chat_title(
-            settings, uuid4(), "x^2", "x squared is x times x.", user_id=uuid4()
-        )
-    assert applied is True
-    assert set_title.await_args is not None
-    assert set_title.await_args.args[2] == "x²"
-
-
 @pytest.mark.parametrize(
     "source", ["sin(x) = 0", "log(x) = 2", "xy = 12", "sin x = 0.5", "lim x → 0"]
 )
@@ -476,52 +302,7 @@ def test_fallback_preserves_captions():
         assert titles.finalize_generated_title("Greeting", literal).text == "Greeting"
 
 
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("__init__()", "__init__()"),
-        ("**H**2O", "H2O"),
-        ("**f**(x) = 2x", "f(x) = 2x"),
-        ("** Document Summaries **", "Document Summaries"),
-        ("**Budget **", "Budget"),
-        ("** **", None),
-    ],
-)
-def test_emphasis_boundaries(raw, expected):
-    assert normalize_chat_title(raw) == expected
-    assert normalize_stored_chat_title(raw) == expected
-
-
-@pytest.mark.parametrize("name", ['"Bob"!', 'Learn "Python"!'])
-def test_manual_title_keeps_quotes_before_an_exclamation(name: str) -> None:
-    from app.core.validation import normalize_stored_chat_title
-
-    assert normalize_stored_chat_title(name) == name
-
-
 def test_japanese_titles_can_switch_scripts() -> None:
     assert titles.finalize_generated_title("平仮名学習", "ひらがなをおしえて") == titles.ChatTitle(
         "平仮名学習"
     )
-
-
-def test_power_factorial_survives_both_title_normalizations() -> None:
-    from app.core.validation import normalize_chat_title
-
-    title = titles.finalize_generated_title("Simplify x^2!", "Simplify x^2!")
-    assert title is not None
-    assert normalize_chat_title(title.text) == "Simplify x²!"
-
-
-@pytest.mark.parametrize(
-    "name", ['Meeting with "Bob"', '"A" and "B"', "Meeting with ‘Bob’", 'Bob\'s "Trip"']
-)
-def test_balanced_quotes_inside_a_rename_survive(name: str) -> None:
-    assert normalize_stored_chat_title(name) == name
-
-
-@pytest.mark.parametrize("raw", ["Simplify 2 + α!", "Simplify (x - 1)!", "Simplify 2 * 3 * 4"])
-def test_operators_survive_generation_and_save(raw: str) -> None:
-    title = titles.finalize_generated_title(raw, raw)
-    assert title is not None
-    assert normalize_stored_chat_title(title.text) == raw

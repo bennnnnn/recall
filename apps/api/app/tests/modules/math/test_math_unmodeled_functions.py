@@ -14,6 +14,7 @@ import pytest
 import sympy
 
 from app.modules.math.function_calls import _spelling, unread_functions, written_functions
+from app.modules.math.function_names import MATH_FUNCTION_NAMES
 from app.modules.math.function_table import (
     FUNCTIONS,
     REQUEST_WORDS,
@@ -29,7 +30,6 @@ from app.modules.math.solve.solved_functions import unsolved_function
 from app.modules.math.solve.systems import solve_system
 from app.modules.math.tools.extract import extract_math_intent
 from app.services.solving import SolveServiceError
-from app.services.stem.function_names import MATH_FUNCTION_NAMES
 
 
 @pytest.mark.parametrize(

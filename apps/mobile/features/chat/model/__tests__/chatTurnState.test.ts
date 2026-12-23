@@ -168,37 +168,6 @@ describe("frames", () => {
     expect(play(run.state, [frame({ type: "done", message_id: "m-2", final_content: "again" })]).of("first_reply")).toEqual([]);
   });
 
-  it("a later reply the chat is named from waits for its title, with no title frame (SSE)", () => {
-    const first = play(idle({ firstReply: true }), [
-      frame({ type: "done", message_id: "m-2", final_content: "Photosynthesis is…", title_due: true }),
-    ]);
-    expect(first.of("first_reply")).toEqual([{ type: "first_reply", reply: { titleOnStream: false, titleDue: true } }]);
-    const socket = play(idle({ firstReply: true }), [
-      frame({ type: "done", message_id: "m-2", final_content: "…", title_due: true, title_pending: true }),
-    ]);
-    expect(socket.of("first_reply")).toEqual([{ type: "first_reply", reply: { titleOnStream: true, titleDue: true } }]);
-  });
-
-  it("a named reply still saving at done carries its title wait to its save's confirmation", () => {
-    const saving = play(
-      idle({ firstReply: true }),
-      [frame({ type: "done", pending_message_id: "m-2", final_content: "Photosynthesis is…", title_due: true })],
-      [bubble],
-    );
-    expect(saving.of("first_reply")).toEqual([]);
-    const row = saving.messages.find((message) => message.pendingSaveId);
-    expect(row).toMatchObject({ pendingSaveId: "m-2", titleDue: true });
-    const confirmed = play(saving.state, [{ type: "commit_confirmed", titleDue: row?.titleDue }]);
-    expect(confirmed.of("first_reply")).toEqual([{ type: "first_reply", reply: { titleOnStream: false, titleDue: true } }]);
-    // Another save, or a dropped turn's page: nothing marked it, so nothing waits.
-    expect(play(saving.state, [{ type: "commit_confirmed" }]).of("first_reply")).toEqual([]);
-  });
-
-  it("a reply still saving the chat is not named from carries no title wait", () => {
-    const saving = play(idle({ firstReply: true }), [frame({ type: "done", pending_message_id: "m-3", final_content: "Sure." })], [bubble]);
-    expect(saving.messages.find((message) => message.pendingSaveId)?.titleDue).toBeUndefined();
-  });
-
   it("done after Stop reconciles the kept bubble without the reply cue", () => {
     const kept = answer("streamed-1", "Hel");
     const run = play(idle({ stoppedStreamedId: "streamed-1" }), [
@@ -643,16 +612,6 @@ describe("dropped connections", () => {
   it("ignores a duplicate that arrives after Stop", () => {
     const run = play(idle({ pending: pending() }), [frame({ type: "duplicate" })]);
     expect(run.of("follow_dropped_turn")).toEqual([]);
-  });
-
-  it("checks for a title after recovering a dropped answer beyond the greeting", () => {
-    const followed = play(streaming({ firstReply: true, pending: pending({ accepted: true }) }), [
-      dropped(signal("disconnect")),
-    ], [bubble]);
-    const [{ follow }] = followed.of("follow_dropped_turn");
-    const page = [answer("m-2", "Entropy")];
-    const landed = play(followed.state, [{ type: "dropped_turn", follow, result: { state: "answered", page } }], [bubble]);
-    expect(landed.of("first_reply")).toEqual([{ type: "first_reply", reply: { titleOnStream: false, titleDue: true } }]);
   });
 
   it("follows a turn the server took until the reply lands", () => {

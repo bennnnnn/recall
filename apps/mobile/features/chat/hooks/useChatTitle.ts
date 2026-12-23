@@ -23,11 +23,7 @@ type Options = {
   setChatTitle: (title: string | null) => void;
 };
 /** One chat's title on its way: `end` stops the wait, with the title or without one. */
-type TitleWait = {
-  end: (title: string | null) => void;
-  task: Promise<void>;
-  supersedeRead: () => boolean;
-};
+type TitleWait = { end: (title: string | null) => void; task: Promise<void> };
 /** The server waits 8 s for the topic job (title_event.TITLE_WAIT_SECONDS) before it says none came. */
 const STREAM_TITLE_WAIT_MS = 12_000;
 
@@ -57,10 +53,7 @@ function waitForTitle(tid: string, cid: string, onStream: boolean, ctx: WaitCont
     settled = true;
     end(null);
   });
-  let streaming = onStream;
-  const stopHearing = onAppEvent("chatTitleArrived", ({ chatId, title }) => {
-    if (chatId === cid && (streaming || title?.trim())) end(title);
-  });
+  const stopHearing = onAppEvent("chatTitleArrived", ({ chatId, title }) => { if (chatId === cid) end(title); });
   /** One step of the wait: the stream's frame (or its deadline), or one read the server holds. */
   const arrival = (fromStream: boolean) => new Promise<string | null>((resolve) => {
     end = resolve;
@@ -73,17 +66,7 @@ function waitForTitle(tid: string, cid: string, onStream: boolean, ctx: WaitCont
       resolve(null);
     });
   });
-  const wait: TitleWait = {
-    end: (title) => end(title),
-    task: Promise.resolve(),
-    supersedeRead: () => {
-      if (settled || streaming) return false;
-      settled = true;
-      end(null);
-      waits.delete(cid);
-      return true;
-    },
-  };
+  const wait: TitleWait = { end: (title) => end(title), task: Promise.resolve() };
   waits.set(cid, wait);
   setChatTitleGenerating(cid);
   if (ownsHeader()) ctx.setTitleGenerating(true);
@@ -91,10 +74,7 @@ function waitForTitle(tid: string, cid: string, onStream: boolean, ctx: WaitCont
     try {
       let title = await arrival(onStream);
       // None came on the stream (the topic job ran past the server's wait, or the socket went).
-      if (onStream && !title?.trim() && !settled && isCurrent()) {
-        streaming = false;
-        title = await arrival(false);
-      }
+      if (onStream && !title?.trim() && !settled && isCurrent()) title = await arrival(false);
       if (!isCurrent() || settled) return;
       if (title?.trim()) {
         patchChatGlobal(cid, { title });
@@ -106,19 +86,17 @@ function waitForTitle(tid: string, cid: string, onStream: boolean, ctx: WaitCont
       clearTimeout(timer);
       stopListening();
       stopHearing();
-      if (waits.get(cid) === wait || !waits.has(cid)) {
-        if (ownsHeader()) ctx.setTitleGenerating(false);
-        if (ownerSession === getSessionGeneration() && isChatTitleGenerating(cid)) setChatTitleGenerating(null);
-        waits.delete(cid);
-      }
+      if (ownsHeader()) ctx.setTitleGenerating(false);
+      if (ownerSession === getSessionGeneration() && isChatTitleGenerating(cid)) setChatTitleGenerating(null);
+      if (waits.get(cid) === wait) waits.delete(cid);
     }
   })();
   return wait.task;
 }
 
 /**
- * A chat's title after its first reply, or a later one the server names it from (`title_due`:
- * "hi", then a question). The topic job writes it a second or two after the reply; the turn's own stream brings it after `done` (a `title` frame the turn effects put in
+ * A new chat's title after its first reply. The topic job writes it a second or two after the
+ * reply; the turn's own stream brings it after `done` (a `title` frame the turn effects put in
  * the drawer, `onStream`), and a turn with no stream (a picture, live talk, a chat left first)
  * asks for it once, with a read that waits for it. It used to be polled every two seconds.
  */
@@ -154,25 +132,15 @@ export function useChatTitle({ token, chatId, setChatTitle }: Options) {
     });
   }, [session, setChatTitle, currentView, headerChatId]);
 
-  const handleFirstReply = useCallback(async ({ chatId: cid, firstUserText, titleOnStream, titleDue }: FirstReplyContext) => {
+  const handleFirstReply = useCallback(async ({ chatId: cid, firstUserText, titleOnStream }: FirstReplyContext) => {
     if (!token || !cid || !mounted.current || session !== getSessionGeneration()) return;
     const ownerSession = session;
     const owner = currentView();
     const isCurrent = () => mounted.current && ownerSession === getSessionGeneration();
     const ownsHeader = () => mounted.current && ownerSession === getSessionGeneration() &&
       owner === currentView() && cid === headerChatId.current;
-    // Publishing the cached placeholder would end the subscription that is
-    // already waiting for its replacement, before its fallback read runs.
-    const active = waits.current.get(cid);
-    if (active) {
-      // A greeting's GET may already have read null. A later naming turn
-      // owns its own stream deadline and fallback, even if that GET is late.
-      if (!titleDue || !active.supersedeRead()) return active.task;
-      return awaitTitle(token, cid, titleOnStream);
-    }
     const plan = firstReplyTitlePlan(peekCreatedChat(cid), getCachedChat(cid), firstUserText);
-    // A placeholder the server is replacing ("Greeting", then a question) is waited past too.
-    let shouldWait = plan.poll || titleDue === true;
+    let shouldWait = plan.poll;
     if (plan.insert) {
       insertChatGlobal(plan.insert);
       if (plan.insert.title && ownsHeader()) setChatTitle(plan.insert.title);
@@ -193,7 +161,7 @@ export function useChatTitle({ token, chatId, setChatTitle }: Options) {
         insertChatGlobal(chat);
         if (chat.title?.trim()) {
           if (ownsHeader()) setChatTitle(chat.title);
-          shouldWait = titleDue === true;
+          shouldWait = false;
         }
       } catch (error) {
         if (deleted || !isCurrent()) return;

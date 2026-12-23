@@ -175,34 +175,6 @@ async def _watch_disconnect(
         pass
 
 
-async def _watch_gone(request: Request, gone: asyncio.Event) -> None:
-    """The client left while the title is waited for after ``done``: the wait ends. The
-    reply's watcher stopped with the reply, so this one reads the connection meanwhile."""
-    with suppress(asyncio.CancelledError):
-        while not await request.is_disconnected():
-            with suppress(TimeoutError):
-                await asyncio.wait_for(gone.wait(), _DISCONNECT_POLL_SECONDS)
-        gone.set()
-
-
-async def _after_done_lines(
-    outcome: TurnOutcome, request: Request, left: asyncio.Event, cancel_event: asyncio.Event
-) -> AsyncGenerator[str]:
-    """The frames after ``done`` (the title, the follow-ups), waited for only while the
-    client is still here (``_watch_gone``) and no Stop was said."""
-    gone = asyncio.Event()
-    watch = create_background_task(_watch_gone(request, gone), name="sse_title_wait")
-    try:
-        async for event in after_done_events(
-            outcome,
-            title_wanted=lambda: not (gone.is_set() or left.is_set() or cancel_event.is_set()),
-        ):
-            yield _sse(event)
-    finally:
-        gone.set()
-        watch.cancel()
-
-
 def _queued_status(event_queue: _EventQueue) -> StreamStatusFn:
     """The turn's status emitter: each status goes on the queue the SSE lines read."""
 
@@ -370,13 +342,12 @@ async def _turn_sse_lines(
             raise exc
 
         yield _sse(StreamEndEvent.from_outcome(outcome).model_dump())
-        commit, settled = await await_settled_turn_event(outcome, title_follows=True)
+        commit, settled = await await_settled_turn_event(outcome)
         yield _sse(settled)
         if not outcome.done_reached_client(commit):
             return
-        async with aclosing(_after_done_lines(outcome, request, left, cancel_event)) as lines:
-            async for line in lines:
-                yield line
+        async for event in after_done_events(outcome):
+            yield _sse(event)
     except Exception as exc:
         if not isinstance(exc, EXPECTED_TURN_ERRORS):
             logger.exception("SSE chat stream failed chat_id=%s", log_safe(chat_id))

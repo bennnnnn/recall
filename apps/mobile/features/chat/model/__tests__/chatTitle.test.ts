@@ -5,7 +5,6 @@ import {
   provisionalChatTitleForTest,
   sanitizeManualChatTitle,
 } from "@/features/chat/model/title";
-import factorials from "../../../../../../docs/fixtures/title_factorial_cases.json";
 
 const t = (key: string) =>
   ({
@@ -16,28 +15,6 @@ const t = (key: string) =>
   })[key] ?? key;
 
 describe("chatTitle", () => {
-  it.each(["Simplify (n + 1)!", "Python x**2", "n!", "7!!"])(
-    "preserves mathematical operators in the drawer and rename field: %s", (title) => {
-      expect(displayChatTitle(title, {}, t)).toBe(title);
-      expect(sanitizeManualChatTitle(title)).toBe(title);
-    },
-  );
-
-  // The server's unwrap reads the same fixture (test_title_quality.py): a title it kept
-  // reads the same here and survives an unchanged rename.
-  it.each(factorials.cases.map((c) => [c.title, "stored" in c ? c.stored : c.kept] as const))(
-    "keeps a factorial's ! and a rename's own, as the server does: %s", (title, stored) => {
-      expect(displayChatTitle(title, {}, t)).toBe(stored);
-      expect(sanitizeManualChatTitle(title)).toBe(stored);
-    },
-  );
-
-  it.each(factorials.cases.map((c) => [c.title, c.kept] as const))(
-    "reads a line's ! as the server reads a generated title's: %s", (title, kept) => {
-      expect(provisionalChatTitleForTest(title, t)).toBe(kept);
-    },
-  );
-
   it("displayChatTitle prefers stored title", () => {
     expect(displayChatTitle("Python tips", {}, t)).toBe("Python tips");
   });

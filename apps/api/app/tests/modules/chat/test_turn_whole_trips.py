@@ -23,7 +23,7 @@ import json
 import re
 import sys
 from collections.abc import AsyncIterator, Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import FrameType
@@ -117,8 +117,6 @@ _FIRST_UNTOLD = ("memory", "topic", "compress", "message_index")
 # with a subject names the chat again (``title_placeholder``, 2026-11-28). A later turn whose
 # chat has no title yet (these chats, a send before the first title landed) reads that note
 # too, one HGETALL, so the turn that finally names something renames it (review, 2026-11-30).
-# A greeting the server reads as small talk queues no title job at all: the chat's first
-# exchange with a subject names it instead (#3201), so "hi" queues a later turn's jobs.
 # A background memory writer first reads whether a chat "forget …" waits for the lock (one
 # EXISTS, ``memory.locks``): it leaves the lock to that forget (pre-launch test S7, 2026-12-01).
 # That INCRBY runs in a background task: before the 2026-12-01 dependency upgrades one of a
@@ -138,7 +136,7 @@ CEILINGS: dict[str, Ceiling] = {
     "greeting": Ceiling(
         Counts(sql=5, checkouts=3, transactions=2, redis=20, models=1),
         Counts(sql=12, checkouts=5, transactions=5, redis=22, embeds=1),
-        _NEXT,
+        _FIRST,
     ),
     "question": Ceiling(
         Counts(sql=6, checkouts=4, transactions=3, redis=25, models=2),
@@ -687,28 +685,16 @@ async def test_each_kind_of_turn_stays_under_its_ceilings_to_its_last_job(
             print(f"--- {kind}: job {name}\n{job.detail()}")
     print({kind: (part.turn.counts(), part.jobs_total) for kind, part in seen.items()})
 
-    # The harness drains jobs only after SSE closes, so the title wait always runs
-    # to its limit. Budget only those reads and the job's placeholder catch-up here.
-    def reads(ledger: Ledger, command: str, maximum: int) -> int:
-        count = sum(line.startswith(command + " ") for line in ledger.redis)
-        assert count <= maximum, ledger.detail()
-        return count
-
-    over = {}
-    for kind, part in seen.items():
-        ceiling = CEILINGS[kind]
-        topic = part.jobs.get("topic")
-        polls = reads(part.turn, "GET chat_title_ready", 8 if topic else 0)
-        # Post-turn already checked the placeholder. A cached untitled chat also
-        # checks before announcing the wait, while the reply is still being saved.
-        extra = max(0, reads(part.turn, "HGETALL chat_title_placeholder", 2) - 1)
-        catch_up = reads(topic, "HGETALL chat_title_placeholder", 1) if topic else 0
-        turn = replace(ceiling.turn, redis=ceiling.turn.redis + polls + extra)
-        jobs = replace(ceiling.jobs, redis=ceiling.jobs.redis + catch_up)
-        problems = [f"request {p}" for p in part.turn.counts().over(turn)]
-        problems.extend(f"jobs {p}" for p in part.jobs_total.over(jobs))
-        if problems:
-            over[kind] = problems
+    over = {
+        kind: problems
+        for kind, part in seen.items()
+        if (
+            problems := [
+                *(f"request {p}" for p in part.turn.counts().over(CEILINGS[kind].turn)),
+                *(f"jobs {p}" for p in part.jobs_total.over(CEILINGS[kind].jobs)),
+            ]
+        )
+    }
     assert not over, over
     queued = {kind: tuple(part.jobs) for kind, part in seen.items()}
     assert queued == {kind: ceiling.queued for kind, ceiling in CEILINGS.items()}

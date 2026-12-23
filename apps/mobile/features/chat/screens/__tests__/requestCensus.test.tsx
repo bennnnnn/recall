@@ -292,9 +292,6 @@ const untitledChats = new Set<string>();
 let titleJob: "fast" | "late" | "failed" = "fast";
 /** Every socket refused (a proxy that drops sockets): sends go over SSE. */
 let refuseSockets = false;
-/** An SSE reply's stream ends before its title frame (the next send aborted it). */
-let sseTitleCut = false;
-let sseTitleAborted = false;
 let refreshes = 0;
 let created = 0;
 
@@ -339,9 +336,7 @@ function serverBody(method: string, path: string, body?: string): unknown {
     const reads = (titleReads.get(id) ?? 0) + 1;
     titleReads.set(id, reads);
     const titled = titleJob !== "failed" && (reads > TITLE_AFTER_READS || path.includes("wait_for_title=true"));
-    if (untitledChats.has(id)) return { ...CHATS[0], id, title: null };
-    const title = sseTitleCut ? "Bicycle budget" : "A new question";
-    return { ...CHATS[0], id, title: titled ? title : null };
+    return { ...CHATS[0], id, title: titled ? "A new question" : null };
   }
   if (p === "/memories/documents") return { documents: [], scanning: false };
   if (p === "/memories") return [];
@@ -419,17 +414,15 @@ function answerFrame(socket: FakeSocket, raw: string): void {
   if (titled && titleJob !== "fast") setTimeout(() => serverFrame(socket, { type: "title", title: null }), 8700);
 }
 
-/** The first subject can arrive after a greeting over the fallback stream. */
-function sseReply(chat: string, greeting: boolean): string {
+/** A reply over SSE (stream_api): its done carries no title_pending, so the phone reads it once. */
+function sseReply(chat: string): string {
   replies += 1;
-  const titled = !greeting && untitledChats.delete(chat);
+  untitledChats.delete(chat);
   const id = uuid(3, replies);
   const frames = [
     { type: "start" }, { type: "token", content: "over SSE" }, { type: "stream_end" },
-    { type: "done", message_id: id, title_pending: titled ? "1" : undefined, title_due: titled ? "1" : undefined,
-      usage: { used_tokens: 10, daily_limit: 100000 } },
+    { type: "done", message_id: id, usage: { used_tokens: 10, daily_limit: 100000 } },
     { type: "related_prompts", message_id: id, prompts: ["a?"] },
-    ...(titled && !sseTitleCut ? [{ type: "title", title: "Choosing a bicycle" }] : []),
   ];
   return frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join("");
 }
@@ -491,21 +484,7 @@ function installServer(): void {
     }
     if (method === "POST" && /^\/chats\/[^/]+\/messages\/stream$/.test(path)) {
       mockLog.push({ method, path, status: 200, at: Date.now() });
-      const reply = sseReply(path.split("/")[2], String(init?.body).includes('"Hi!"'));
-      const headers = { "content-type": "text/event-stream" };
-      if (sseTitleCut && reply.includes('"title_pending":"1"')) {
-        const stream = new ReadableStream<Uint8Array>({
-          start(controller) {
-            controller.enqueue(new TextEncoder().encode(reply));
-            init?.signal?.addEventListener("abort", () => {
-              sseTitleAborted = true;
-              controller.close();
-            }, { once: true });
-          },
-        });
-        return new Response(stream, { status: 200, headers });
-      }
-      return new Response(reply, { status: 200, headers });
+      return new Response(sseReply(path.split("/")[2]), { status: 200, headers: { "content-type": "text/event-stream" } });
     }
     const body = JSON.stringify(serverBody(method, path, typeof init?.body === "string" ? init.body : undefined));
     const etag = revalidated(method, path) ? `W/"${body.length}:${body.slice(-24)}"` : null;
@@ -1194,40 +1173,16 @@ it("brings a new chat's title, and leaves no socket or send hanging, off the hap
   await settle(3_000);
   expect(replies).toBe(sentBefore + 2);
 
-  // The greeting spent the first-reply lookup. The next SSE reply must supply its title.
+  // A proxy that drops sockets: the reply comes over SSE, without the title; one read brings it.
   refuseSockets = true;
   await newChat();
-  await send(app, "Hi!");
-  await settle(12_000);
-  step("greeting over SSE");
   await send(app, "What is a good first bike");
   await settle(12_000);
   step("the title over SSE");
   refuseSockets = false;
   expect(steps[steps.length - 1].requests).toContain(`POST /chats/${newest()}/messages/stream`);
-  expect(titleReads()).toEqual([]);
-  expect(getCachedChat(newest())?.title).toBe("Choosing a bicycle");
-
-  // A later send cut that stream before its title frame: the named reply's wait reads it once.
-  refuseSockets = true;
-  sseTitleCut = true;
-  await newChat();
-  await send(app, "Hi!");
-  await settle(12_000);
-  step("greeting before a cut stream");
-  expect(getCachedChat(newest())?.title).toBeNull();
-  sseTitleAborted = false;
-  await send(app, "What is a good first bike");
-  await settle(1000);
-  expect(sseTitleAborted).toBe(false);
-  await send(app, "How much should I spend?");
-  expect(sseTitleAborted).toBe(true);
-  await settle(15_000);
-  step("a title its stream lost");
-  sseTitleCut = false;
-  refuseSockets = false;
   expect(titleReads()).toEqual([`GET /chats/${newest()}?wait_for_title=true`]);
-  expect(getCachedChat(newest())?.title).toBe("Bicycle budget");
+  expect(getCachedChat(newest())?.title).toBe("A new question");
   if (process.env.CENSUS) console.log(steps.map((s) => `${s.title} (${s.requests.length})\n  ${s.requests.join("\n  ")}`).join("\n"));
 });
 

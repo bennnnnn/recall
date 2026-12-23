@@ -379,21 +379,26 @@ async def test_a_chat_whose_first_message_was_stopped_is_named_by_its_first_repl
     await sock.close()
 
 
-async def test_chat_waits_for_a_subject_after_greetings(chat: _Chat) -> None:
-    sock = await chat.socket()
-    # Small talk by its structure: no topic job, no title to wait for. Whether a request
-    # names its subject ("Help me with my homework") is the title model's call instead.
-    for message in ("Hi!", "Thanks!", "How are you?"):
-        sock.put(_message(message))
-        done = await sock.until("done")
-        assert not done.get("title_pending")
-        await finalize_registry.wait_for_inflight_stream(chat.chat_id)
-        assert "topic" not in await chat.jobs()
-    sock.put(_message("Hi!\nExplain photosynthesis"))
-    await sock.until("done")
-    await finalize_registry.wait_for_inflight_stream(chat.chat_id)
-    assert (await chat.jobs()).count("topic") == 1
-    await sock.close()
+@pytest.mark.parametrize(
+    "roles, prior_count, names_it",
+    [
+        ([], 0, True),  # the chat's first message
+        (["user"], 1, True),  # after a first message stopped before any text
+        (["user", "user"], 2, True),
+        (["user", "assistant"], 2, False),  # named by the first reply already
+        (["user"] * 3, 40, False),  # older rows than the window holds
+        (None, 3, False),  # no window read: only the first turn names it
+    ],
+)
+def test_the_chats_first_reply_names_it(
+    roles: list[str] | None, prior_count: int, names_it: bool
+) -> None:
+    from types import SimpleNamespace
+
+    from app.modules.chat.turn_prep.prepare import _first_reply
+
+    recent = None if roles is None else [SimpleNamespace(role=role) for role in roles]
+    assert _first_reply(recent, prior_count) is names_it
 
 
 async def test_ws_photo_lookup_on_the_chat_path_puts_up_its_label(

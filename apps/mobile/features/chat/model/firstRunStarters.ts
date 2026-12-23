@@ -30,7 +30,7 @@ function hasChats(list: ChatList): boolean {
 }
 
 // A new chat's first reply, and any list that holds a chat, whether or not a home is up: a
-// greeting or a picture may have no title event, and its chat may be deleted before
+// first turn over SSE or a picture sends no title event, and its chat may be deleted before
 // the home shows again.
 onAppEvent("chatTitleArrived", finishStarters);
 subscribeChatList(() => {

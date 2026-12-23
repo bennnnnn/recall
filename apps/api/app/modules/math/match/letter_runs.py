@@ -7,7 +7,7 @@ Linear scans, no regex (CodeQL-safe).
 
 from __future__ import annotations
 
-from app.services.stem.function_names import MATH_FUNCTION_NAMES
+from app.modules.math.function_names import MATH_FUNCTION_NAMES
 
 # Multi-letter tokens SymPy already treats as one name. Any other 3+ letter
 # run is English or a command — never g*r*a*p*h, and never ``squared``/``plus``

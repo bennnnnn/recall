@@ -1,5 +1,4 @@
-"""The function names the maths parser reads (``modules/math/solve/parse.py``), shared with
-the readers that tell notation from words (chat's title check).
+"""The function names the maths parser reads (``solve/parse.py``).
 
 Every gate that decides whether a letter run is a function or an English word
 reads this set, so a function the parser knows is never dropped as a word. The

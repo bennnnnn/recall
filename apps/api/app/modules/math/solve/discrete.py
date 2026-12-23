@@ -9,6 +9,12 @@ from typing import Any, Literal
 
 from sympy import Matrix, Rational, factorint, isprime, latex, mod_inverse, totient
 
+from app.modules.math.function_names import (
+    GREEK_LETTERS,
+    GREEK_NAMES,
+    MATH_FUNCTION_NAMES,
+    function_name_alternation,
+)
 from app.modules.math.match.letter_runs import mask_unknown_letter_runs
 from app.modules.math.schemas import (
     CombinatoricsInput,
@@ -21,12 +27,6 @@ from app.modules.math.schemas import (
     StatisticsResult,
 )
 from app.services.solving import SolveServiceError
-from app.services.stem.function_names import (
-    GREEK_LETTERS,
-    GREEK_NAMES,
-    MATH_FUNCTION_NAMES,
-    function_name_alternation,
-)
 
 # Letters around a name, not ``\b``: in ``2sin(t)`` the digit joins the word,
 # so ``sin`` stayed and the guesser solved for ``i`` ("no solution").

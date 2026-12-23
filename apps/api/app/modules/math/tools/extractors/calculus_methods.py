@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 
+from app.modules.math.function_names import variable_letters
 from app.modules.math.match.asked_operations import asked_operations
 from app.modules.math.match.derivative_order import asked_derivative_order
 from app.modules.math.schemas import MathIntent, declined_reading
@@ -16,7 +17,6 @@ from app.modules.math.tools.expr_rewrite import math_expr_or_none
 from app.modules.math.tools.extractors.derivative_givens import derivative_givens
 from app.modules.math.tools.function_def import peel_function_definition
 from app.modules.math.tools.request_text import strip_trailing_filler
-from app.services.stem.function_names import variable_letters
 from app.services.text.number_text import DECIMAL_LITERAL
 
 # dy/dx or y': the derivative of y in x, which a relation in both asks implicitly.

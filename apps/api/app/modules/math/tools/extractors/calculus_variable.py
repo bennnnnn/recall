@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import re
 
+from app.modules.math.function_names import variable_letters
 from app.modules.math.tools.expr_rewrite import VARIABLE_NAME
-from app.services.stem.function_names import variable_letters
 
 _WRT_VARIABLE = re.compile(rf"\b(?:with\s+respect\s+to|wrt)\s+({VARIABLE_NAME})\b", re.IGNORECASE)
 _LEIBNIZ_VARIABLE = re.compile(rf"/\s*d\s*({VARIABLE_NAME})\b")

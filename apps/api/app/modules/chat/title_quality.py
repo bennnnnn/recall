@@ -11,6 +11,7 @@ from itertools import pairwise
 
 from app.core.validation import normalize_locale_code
 from app.modules.turn_reading.readable import (
+    MATHS_FUNCTION_WORDS,
     has_english_word,
     has_other_language_word,
     in_other_script,
@@ -18,7 +19,6 @@ from app.modules.turn_reading.readable import (
     other_language,
     other_scripts,
 )
-from app.services.stem.function_names import MATH_FUNCTION_NAMES
 from app.services.text.text_language import script_of_language
 
 # A bare result ("x = 2", "42", "-3.5%"): the reply's verdict, unless the user wrote just that.
@@ -27,7 +27,7 @@ _RESULT = re.compile(r"(?:[a-z]\s*=\s*)?[-+\u2212]?\d+(?:[./]\d+)?%?", re.I)
 _MAX_WORDS = 10
 _WORD = re.compile(r"[^\W\d_]+")
 _WORDS = re.compile(r"[^\W\d_]{2,}")
-_NOTATION = MATH_FUNCTION_NAMES | {"lim", "pi"}
+_NOTATION = MATHS_FUNCTION_WORDS | {"lim"}
 
 
 def _folded(word: str) -> str:
@@ -104,31 +104,8 @@ def language_conflict(title: str, words: str, locale: str | None = None) -> bool
     return _preposition(title, said) and not has_english_word(rest)
 
 
-def _capital_runs(words: str) -> set[str]:
-    """Each run of capitals in the user's words: "AI" in "genAI"."""
-    runs: set[str] = set()
-    run: list[str] = []
-    for char in f"{words} ":
-        if char.isupper():
-            run.append(char)
-        elif run:
-            runs.add("".join(run))
-            run = []
-    return runs
-
-
-def wrote_capitals(title: str, words: str) -> bool:
-    """Two capitals the user wrote: a word of theirs, dots aside ("what is A.I.?"), or a run
-    of capitals in one ("how does genAI work")."""
-    return _folded(title) in _said(words.replace(".", "")) or title in _capital_runs(words)
-
-
 def poor_title(title: str, words: str, locale: str | None = None) -> bool:
     if len(title.split()) > _MAX_WORDS:
-        return True
-    # Two capitals name a chat only as the user's own ("AI" for "what is ai"): "OK" or
-    # "HI" for a question is a reply's word, not its subject.
-    if len(title) == 2 and title.isupper() and not wrote_capitals(title, words):
         return True
     if _RESULT.fullmatch(title) and title.replace(" ", "") != words.replace(" ", ""):
         return True

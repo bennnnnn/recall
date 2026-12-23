@@ -305,7 +305,9 @@ def misread_number(text: str, locale: str | None) -> bool:
 _MATHS_TOKEN = re.compile(r"^(?:[A-Za-z]|.*[\d+\-*/^=<>≤≥()\[\]√²³$\\].*)$")
 _RELATIONS = re.compile(r"<=|>=|[=<>≤≥]")
 _LETTERS = re.compile(r"[A-Za-z]+")
-_FUNCTIONS = frozenset({"sqrt", "sin", "cos", "tan", "log", "ln", "exp", "abs", "pi"})
+# Function names and a constant written in maths of any language (read by the chat title's
+# language check too, ``chat.title_quality``).
+MATHS_FUNCTION_WORDS = frozenset({"sqrt", "sin", "cos", "tan", "log", "ln", "exp", "abs", "pi"})
 # The imperative "solve" in each of the app's other languages, the one word the line may
 # hold beside its equation. Data, not a grammar: a form missing here only declines.
 _SOLVE_VERBS = frozenset(
@@ -355,7 +357,9 @@ def equation_beside_instruction(text: str) -> str | None:
     equation = " ".join(rest).strip(_WORD_MARKS + " ")
     if not all(_MATHS_TOKEN.match(token) for token in equation.split()):
         return None
-    letters = {run for run in _LETTERS.findall(equation) if run.casefold() not in _FUNCTIONS}
+    letters = {
+        run for run in _LETTERS.findall(equation) if run.casefold() not in MATHS_FUNCTION_WORDS
+    }
     if len(_RELATIONS.findall(equation)) != 1 or len(letters) != 1 or len(next(iter(letters))) != 1:
         return None
     return equation

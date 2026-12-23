@@ -24,8 +24,8 @@ from collections.abc import Iterable, Iterator
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 
+from app.modules.math.function_names import MATH_FUNCTION_NAMES, names_longest_first
 from app.modules.math.function_table import BY_NAME, REQUEST_WORDS, WRITTEN
-from app.services.stem.function_names import MATH_FUNCTION_NAMES, names_longest_first
 
 if TYPE_CHECKING:
     from app.modules.math.schemas import MathIntent

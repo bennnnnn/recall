@@ -3,7 +3,6 @@
 import asyncio
 import logging
 import re
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -128,9 +127,6 @@ _LATEX_INSIDE = re.compile(r"[\\^_{}]")
 # A whole-number power, as the title model writes it ("3x^2", "10^{-3}"); "x^2.5" and
 # "x^25.5" stay as they are (the digits never back off to make a whole number).
 _CARET_POWER = re.compile(r"\^(?:\{(-?[0-9]+)\}|(-?[0-9]+))(?!\d|[.,]\d)")
-# A power raised again ("x^2^3", "2^{3}^2"): raised digits side by side read as one number
-# ("x²³" is x to the 23rd), so a title holding one keeps its carets.
-_CHAINED_POWER = re.compile(r"\^\{?-?\d+\}?\s*\^")
 # Bound the queued content and the work of cleaning it.
 TITLE_SOURCE_CHARS = 4000
 _NO_WORDS = "(a photo or file, sent with no words)"
@@ -314,8 +310,6 @@ def title_messages(
 
 def _superscript_powers(title: str) -> str:
     """Powers as a book prints them, in the drawer: "3x^2 - 2x = 8" → "3x² - 2x = 8"."""
-    if _CHAINED_POWER.search(title):
-        return title
     return _CARET_POWER.sub(
         lambda power: (power.group(1) or power.group(2)).translate(TO_SUPERSCRIPT), title
     )
@@ -330,7 +324,7 @@ def needs_generated_title(title: str | None) -> bool:
 
 
 # Small talk is short: past this a message names something, and the readers below never
-# run over a long paste (they run on the event loop, once per row of a history page).
+# run over a long paste.
 _OPENER_MAX_CHARS = 40
 _SMALL_TALK_MAX_CHARS = 200
 
@@ -388,7 +382,7 @@ _SMALL_TALK = ChatTitle(GREETING_CHAT_TITLE, nothing_to_name=True)
 def _attachment_title(user_message: str) -> ChatTitle:
     """Photo or File: a placeholder (``may_be_placeholder``) a later turn's subject renames."""
     label = "Photo" if image_attachment_ids_from_text(user_message) else "File"
-    return ChatTitle(label, fallback=True)
+    return ChatTitle(label, nothing_to_name=True)
 
 
 def may_be_placeholder(title: str | None) -> bool:
@@ -422,10 +416,6 @@ def finalize_generated_title(
         return _attachment_title(user_message) if has_attachment_refs(user_message) else _SMALL_TALK
     if _speaks_of_the_user(title, words) or title_quality.poor_title(title, words, locale):
         return None
-    # Two capitals the user wrote as small talk beside their question ("ok so explain
-    # photosynthesis" named "OK") name nothing; any longer title is the model's own call.
-    if len(title) == 2 and title.isupper() and names_nothing(title):
-        return None
     if title.casefold() in {"photo", "file", "image", "document"}:
         return None
     return ChatTitle(_superscript_powers(title))
@@ -455,16 +445,7 @@ def fallback_title(user_message: str) -> ChatTitle:
         # caption with nothing to name ("thanks") is the placeholder's, and whether one names
         # its subject ("help me with this") was the title model's call (Greeting).
         caption = _own_words(before_attachment_refs(user_message))
-        if (
-            not text
-            or (caption and names_nothing(caption))
-            or re.fullmatch(
-                r"(?:(?:can|could|would) you )?(?:please )?"
-                r"(?:help(?: me)?(?: with)?|solve|explain|summarize|what is) (?:this|it|that)[!?.]*",
-                caption,
-                re.IGNORECASE,
-            )
-        ):
+        if not text or (caption and names_nothing(caption)):
             return _attachment_title(user_message)
         text = caption or text
     if len(text) > _MESSAGE_CHARS:
@@ -485,9 +466,8 @@ def fallback_title(user_message: str) -> ChatTitle:
     head = head[:_FALLBACK_CHARS]
     if words[0].isalpha() and words[0].islower():
         head = head[0].upper() + head[1:]
-    # Checked as written, then printed as a book prints it ("x^2" stored "x²").
     named = normalize_chat_title(head)
-    return ChatTitle(_superscript_powers(named), fallback=True) if named else _SMALL_TALK
+    return ChatTitle(named, fallback=True) if named else _SMALL_TALK
 
 
 async def generate_title(
@@ -532,18 +512,15 @@ async def generate_chat_title(
     locale: str | None = None,
     redis: Redis | None = None,
     replaces: str | None = None,
-    turn: str | None = None,
-    catch_up: Callable[[], Awaitable[bool]] | None = None,
 ) -> bool:
     """Title the chat from an exchange (the ``topic`` job); True when one applied.
 
-    The first exchange with a subject names an untitled chat. With ``replaces``, a later one
+    The chat's first exchange titles an untitled chat. With ``replaces``, a later one
     replaces that placeholder, made from a turn with nothing to name
     (``title_placeholder``), and only a title that names something does. False (nothing
     usable, or the chat already has a title) leaves the job not done, so a later request
     may try again; the caller says so to the queue. An applied title is announced on
-    ``redis`` for the phone waiting on it (``title_event``). A retitle names its ``turn``:
-    that exchange is asked once (``title_placeholder.claim_ask``).
+    ``redis`` for the phone waiting on it (``title_event``).
     """
     if not user_message.strip() or not assistant_message.strip():
         return False
@@ -552,9 +529,6 @@ async def generate_chat_title(
     if replaces is not None and redis is not None:
         if await title_placeholder.placeholder_title(redis, chat_id) != replaces:
             return False
-        if turn is not None and not await title_placeholder.claim_ask(redis, chat_id, turn):
-            return False
-    consumed = False
     try:
         title = await asyncio.wait_for(
             generate_title(settings, user_message, assistant_message, locale=locale),
@@ -568,29 +542,12 @@ async def generate_chat_title(
             applied = await _replace_placeholder(chat_id, replaces, named, user_id, redis)
         else:
             applied = await _title_untitled(chat_id, named, user_id, redis)
-        consumed = True
         if applied and redis is not None:
-            # Never wake a waiting client with a placeholder when a later
-            # exchange is already naming it. The replacement wakes the same wait.
-            pending = (
-                replaces is None
-                and may_be_placeholder(named.text)
-                and catch_up is not None
-                and await catch_up()
-            )
-            # A manual rename during catch-up clears the placeholder note.
-            if not pending and (
-                not may_be_placeholder(named.text)
-                or await title_placeholder.placeholder_title(redis, chat_id) == named.text
-            ):
-                await announce_title(redis, chat_id, named.text)
+            await announce_title(redis, chat_id, text)
         return applied
     except Exception:
         _logger.exception("Topic generation failed for chat_id=%s", chat_id)
         raise
-    finally:
-        if not consumed and replaces is not None and redis is not None and turn is not None:
-            await title_placeholder.release_ask(redis, chat_id, turn)
 
 
 async def _title_untitled(
@@ -601,7 +558,7 @@ async def _title_untitled(
             session, chat_id, title.text, user_id=user_id, commit=False
         )
         await session.commit()
-    if applied and (title.nothing_to_name or may_be_placeholder(title.text)) and redis is not None:
+    if applied and title.nothing_to_name and redis is not None:
         await title_placeholder.remember_placeholder(redis, chat_id, title.text)
     return applied
 
@@ -614,13 +571,6 @@ async def _replace_placeholder(
     if title.nothing_to_name or title.fallback:
         if redis is not None:
             await title_placeholder.count_try(redis, chat_id)
-        return False
-    # Renamed while the model wrote (even to the placeholder's own words): the rename dropped
-    # the note, and the user's title stands.
-    if (
-        redis is not None
-        and await title_placeholder.placeholder_title(redis, chat_id) != placeholder
-    ):
         return False
     async with SessionLocal() as session:
         applied = await conversation_service.replace_title(

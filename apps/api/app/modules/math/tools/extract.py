@@ -7,6 +7,7 @@ from collections.abc import Callable, Sequence
 
 from app.core.readings import reading
 from app.modules.math.function_calls import functions_dropped
+from app.modules.math.function_names import MATH_FUNCTION_NAMES
 from app.modules.math.match.literal_plot import literal_plot_point
 from app.modules.math.request_consumption import request_consumption_complete
 from app.modules.math.root_aggregate_request import root_aggregate_request
@@ -42,7 +43,6 @@ from app.modules.math.tools.keyboard_notation import (
 from app.modules.math.tools.request_text import _split_response_instruction_sentence
 from app.modules.math.tools.school import SCHOOL_EXTRACTORS
 from app.modules.math.tools.school.trig_said import TRIG_NAME
-from app.services.stem.function_names import MATH_FUNCTION_NAMES
 from app.services.text.glyphs import fold_primes
 
 _INTENT_EXTRACTORS: Sequence[Callable[[str], MathIntent | None]] = (

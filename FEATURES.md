@@ -1210,15 +1210,15 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - 🔜 Response caching.
 
 ## 8. Titles / topics
-- ✅ **Auto title** — a concise title is generated from the chat's first exchange with a
-  subject (cheap model). Small talk the server reads by its structure ("hi", "thanks", "ok")
-  queues no title and the chat stays untitled until a turn with a subject, a typed one, a
-  picture or a photo lookup, names it (`title_turns.first_title_due`); the phone's title wait
-  answers at once for such a chat. A message the title model says names nothing yet, in any
-  language ("Ayúdame con mi tarea"), is titled Greeting, and one with a photo or file
-  Photo or File: a placeholder the first later turn with a subject replaces (up to three
-  later turns ask; one Redis note, no extra model call for a named chat); a rename always
-  wins (`modules/chat/title_placeholder.py`).
+- ✅ **Auto title** — a concise title is generated after the first exchange (cheap model).
+  A chat that opened with small talk ("hi"), or with a request that names no subject yet in
+  any language ("Ayúdame con mi tarea"), is titled Greeting, and a photo or file with a vague
+  caption Photo or File; its first later turn with a subject names it again (up to three
+  later turns ask; one Redis note, no extra model call for a named chat); a rename always wins
+  (`modules/chat/title_placeholder.py`). The model reads both ends of a long message (the
+  question often follows a paste) and never a file's storage path; a name in another
+  language than the user's (their app's for a bare equation or a photo), a bare result or a
+  sentence is refused, and the user's own words name the chat (`modules/chat/title_quality.py`).
 - ✅ **Backfill** — missing titles are generated when a chat is opened.
 - ✅ **Manual rename** — overrides the generated title.
 
@@ -1889,9 +1889,8 @@ Infra + store steps live in Lists → **Launch** (local Dev User) and
   leaves (another chat, To-do, Settings, Library) or the app goes to the background. Reading,
   opening or switching chats opens none. A send after a token refresh
   opens one with the new token; a network change closes an idle one and probes a reply in
-  flight. A chat's title comes on the stream (WebSocket or SSE) of the reply to its first
-  exchange with a subject (a later turn's after "hi"; its `done` says `title_due`); with no
-  stream for the turn (a picture, live talk), or none in the server's wait, from one
+  flight. A new chat's title comes on its first reply's socket; with no socket for the turn
+  (SSE, a picture, live talk), or none in the server's wait, from one
   `GET /chats/{id}?wait_for_title=true`; never by polling. A send with no `start` within 3 s is probed
   (ping/pong); a dead socket's send is replayed over SSE under the message's
   `client_message_id`, which the server runs at most once (`modules/chat/client_message.py`);

@@ -298,7 +298,6 @@ async def test_requested_units_survive_turn_preparation_and_stream_decisions(fak
         reserved_tokens=100,
         user=user,
         prior_count=len(rows),
-        run_title=len(rows) == 0,
     )
     ctx.live_read = cast("Any", future)
     assert ctx.followup_problem == _QUESTION

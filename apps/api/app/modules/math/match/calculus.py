@@ -6,10 +6,10 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
+from app.modules.math.function_names import MATH_FUNCTION_NAMES
 from app.modules.math.match.dimensions import _parse_unsigned_number
 from app.modules.math.match.letter_runs import looks_like_math_expr
 from app.modules.math.match.scan import CALC_OP, CALC_OP_SPELLINGS, ddx_cue_at
-from app.services.stem.function_names import MATH_FUNCTION_NAMES
 
 
 def skip_optional_paren_var(text: str, start: int) -> int:

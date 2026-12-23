@@ -98,17 +98,10 @@ function onDone(s: ChatTurnState, out: Out, payload: ChatSsePayload, now: number
   messages(out, (previous) => markPhotoPending(mergeDoneIntoMessages(previous, done), done.messageId, photoUntil));
   // The server can charge an undrawn Stop even when no reply is saved.
   if (payload.usage) out.push({ type: "usage", usage: payload.usage });
-  // Still saving: the reload that confirms it (`onCommitConfirmed`) waits for the title, which
-  // the saving row carries (`titleDue`).
   if (!done.messageId) return;
-  // The view's first reply, or a later one the server is naming the chat from ("hi", then a
-  // question): the title is waited for either way, even if SSE closes before its title frame.
-  if (!s.firstReply || payload.title_due === true) {
+  if (!s.firstReply) {
     s.firstReply = true;
-    out.push({
-      type: "first_reply",
-      reply: { titleOnStream: payload.title_pending === true, ...(payload.title_due === true ? { titleDue: true } : {}) },
-    });
+    out.push({ type: "first_reply", reply: { titleOnStream: payload.title_pending === true } });
   }
   out.push({ type: "reply_saved" });
 }

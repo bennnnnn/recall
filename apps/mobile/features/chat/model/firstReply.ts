@@ -4,8 +4,6 @@ import type { Message } from "@/lib/api";
 export type FirstReplyContext = {
   chatId: string | null;
   titleOnStream: boolean;
-  /** The server is naming the chat from this reply: wait even past a placeholder title. */
-  titleDue?: boolean;
   firstUserText?: string;
 };
 

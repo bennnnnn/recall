@@ -61,7 +61,7 @@ export type ChatTurnState = {
   regenerateBackup: Message | null;
   /** The optimistic user message, for the first-token latency sample. */
   ttftTurnId: string | null;
-  /** This view announced its first reply (a later one the chat is named from announces again). */
+  /** This view announced its first reply. */
   firstReply: boolean;
   authFallback: AuthFallback | null;
   /** The attempt whose typing dots went up at the tap, before its send was dispatched. */
@@ -111,8 +111,7 @@ export type ChatTurnEvent =
   | { type: "dropped_turn"; follow: DroppedTurnFollow; result: DroppedTurnResult }
   | { type: "restore_outgoing"; id: string; text: string }
   | { type: "delivery_timeout"; id: string }
-  /** `titleDue`: the saving row said the chat is named from it (none: a dropped turn's page). */
-  | { type: "commit_confirmed"; titleDue?: boolean }
+  | { type: "commit_confirmed" }
   | { type: "confirmed"; ids: ReadonlySet<string> }
   | { type: "rejected_draft_restored" }
   /** The chat was deleted: its unsent sends went back to New chat's composer. */
@@ -147,7 +146,7 @@ export type ChatTurnCommand =
   // `cause`: the server's own code when an unsaved send is reported as its retry (a chat gone).
   | { type: "report_error"; message?: string; key: string; code?: string; cause?: string }
   | { type: "first_reply"; reply: FirstReply }
-  /** A chat's title, which followed the `done` of the reply it was named from on its stream (null: none came). */
+  /** A new chat's title, which followed the first reply's `done` on its stream (null: none came). */
   | { type: "title"; chatId: string | null; title: string | null }
   /** A reply was saved: its chat moved up the drawer's list, which reads it again on its next open. */
   | { type: "reply_saved" }
@@ -168,11 +167,8 @@ export type ChatTurnCommand =
 
 export type ChatTurnStep = { state: ChatTurnState; commands: ChatTurnCommand[] };
 
-/**
- * A view's first saved reply, or one the chat is named from (`titleDue`: the title is waited for
- * even when the chat already shows a placeholder); `titleOnStream`: it follows on the turn's stream.
- */
-export type FirstReply = { titleOnStream: boolean; titleDue?: boolean };
+/** A view's first saved reply; `titleOnStream`: the chat's title follows on the turn's stream. */
+export type FirstReply = { titleOnStream: boolean };
 
 /** The handlers update a copy of the state and append the commands it implies, in order. */
 export type Out = ChatTurnCommand[];

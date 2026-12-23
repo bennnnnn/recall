@@ -35,8 +35,6 @@ from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.figure_turn import start_figure
 from app.modules.chat.formal_turn import start_formal
 from app.modules.chat.model_routing.thinking import thinking_level
-from app.modules.chat.title_turns import first_title_due
-from app.modules.chat.transport import stream_pipeline
 from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 from app.modules.chat.transport.stream_status import StreamReasoningFn, StreamStatusFn
 from app.modules.chat.transport.turn_stops import (
@@ -446,8 +444,8 @@ async def _new_turn_intercepted(
     read: asyncio.Task[TurnDecision | None] | None,
     res: TurnResources,
 ) -> bool:
-    """Refund the model reservation for a photo or picture handled directly."""
-    wait = await stream_pipeline.picture_wait(res, turn, chat_id, content, outcome)
+    """A photo or a picture answered the new turn (``turn_intercepts``): no model reply, so
+    nothing asks the follow-up read and no reply's reservation is held."""
     handled = await intercept_new_turn(
         deps,
         settings,
@@ -464,12 +462,6 @@ async def _new_turn_intercepted(
     if handled:
         stop_posed_read()
         await res.refund()
-        if outcome is not None and wait is not None:
-            outcome.title_wait = wait
-        elif outcome is not None:
-            await stream_pipeline.intercepted_title(
-                res.redis, settings, turn, chat_id, content, outcome
-            )
     return handled
 
 
@@ -509,10 +501,10 @@ def _start_picture(
 
 async def _regenerate_intercepted(
     deps: ChatTurnDeps,
-    redis: Redis,
     settings: Settings,
     turn: RegenerateTurn,
-    outcome: TurnOutcome,
+    chat_id: UUID,
+    outcome: TurnOutcome | None,
     *,
     misses: set[str],
     status: StreamStatusFn | None,
@@ -524,7 +516,7 @@ async def _regenerate_intercepted(
         deps,
         settings,
         user=turn.user,
-        chat_id=turn.chat.id,
+        chat_id=chat_id,
         content=turn.content,
         backup=turn.backup,
         outcome=outcome,
@@ -535,9 +527,6 @@ async def _regenerate_intercepted(
     )
     if handled:
         stop_posed_read()
-        await stream_pipeline.intercepted_title(
-            redis, settings, turn, turn.chat.id, turn.content, outcome
-        )
     return handled
 
 
@@ -601,9 +590,7 @@ async def _regenerate_context(
         user=turn.user,
         prior_count=turn.prior_count,
         timing=timing,
-        # A line answered again names an untitled chat as its first answer would have: "hi",
-        # then a question stopped before its reply, then Regenerate.
-        run_title=first_title_due(turn.chat.title, turn.before_line),
+        run_title=False,
         regenerate_backup=turn.backup,
         user_message_id=turn.user_message_id,
         # Its model runs whatever its health and thinks a level more; an everyday line the read
@@ -614,7 +601,6 @@ async def _regenerate_context(
     )
     # The models whose breaker is open, as a new turn's (``turn_prep.prepare``).
     ctx.cooling_models = turn.unhealthy
-    ctx.chat_title = turn.chat.title
     return ctx
 
 
@@ -644,17 +630,18 @@ async def stream_regenerate_response(
         turn = await load_regenerate_turn(
             deps, redis, settings, user_id=user_id, chat_id=chat_id, model_alias=model_alias
         )
-        outcome = outcome or TurnOutcome()
         if turn.backup is None and turn.client_message_id is not None:
             identity = (user_id, chat_id, turn.client_message_id)
+            outcome = outcome or TurnOutcome()
             await scope.enter_async_context(regenerating_missing_reply(redis, identity, outcome))
-        outcome.mark_user_message_saved()  # The message answered again just loaded.
+        if outcome is not None:
+            outcome.mark_user_message_saved()  # The message answered again just loaded.
         await _refuse_a_spent_regenerate(deps, settings, res, turn)
         settings, live_read = _turn_settings(settings, turn, client_timezone)
         misses: set[str] = set()
         with reads_stopped_on_error(live_read):
             if await _regenerate_intercepted(
-                deps, redis, settings, turn, outcome, misses=misses, status=status, read=live_read
+                deps, settings, turn, chat_id, outcome, misses=misses, status=status, read=live_read
             ):
                 return
             current_image_ids, model = await _reserve_regenerate(res, settings, turn, model_alias)

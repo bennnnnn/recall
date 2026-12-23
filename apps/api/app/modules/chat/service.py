@@ -26,7 +26,6 @@ from app.modules.chat import title_placeholder
 from app.modules.chat.client_message import claim_key
 from app.modules.chat.email_fence import rewrite_first_email_fence
 from app.modules.chat.finalize import finalize_registry
-from app.modules.chat.finalize.finalize_registry import turn_in_flight
 from app.modules.chat.late_photo import drop_late_photos
 from app.modules.chat.related.related_prompts import (
     RELATED_PROMPTS_TTL_SECONDS,
@@ -34,13 +33,7 @@ from app.modules.chat.related.related_prompts import (
     load_related_prompts,
 )
 from app.modules.chat.title_event import await_title
-from app.modules.chat.title_turns import TITLE_HISTORY_ROWS, first_title_exchange
-from app.modules.chat.titles import (
-    may_be_placeholder,
-    names_nothing,
-    title_job_key,
-    title_job_payload,
-)
+from app.modules.chat.titles import title_job_key, title_job_payload
 from app.modules.conversation import history as conversation_history
 from app.modules.conversation import service as conversation_service
 from app.modules.notifications.engagement_state import note_chat_read
@@ -156,31 +149,11 @@ async def get_chat_awaiting_title(
     ``title_event``): one request where the phone polled. The wait holds no database
     connection. The rollback expires every row the session holds, the user's too, and reading
     an expired row's field is a query the async session cannot run: the user's id is read
-    before it. An idle chat with no complete exchange with a subject has no title coming: small
-    talk queues no topic job (``post_turn._topic_job``), and a question stopped before its
-    reply has nothing to name it from (``first_title_exchange``). It answers at once, never
-    after the whole wait, however late it is reopened.
-
-    A placeholder the topic job is replacing ("Greeting", then a question sent over SSE,
-    whose ``done`` said ``title_due``) is waited past while its note stands; any other
-    title answers at once."""
+    before it."""
     user_id = user.id
     chat = ChatOut.model_validate(await _owned_chat(session, user_id, chat_id))
     if chat.title:
-        if not may_be_placeholder(chat.title):
-            return chat
-        if await title_placeholder.placeholder_title(redis, chat_id) != chat.title:
-            return chat
-    else:
-        rows = await conversation_history.recent_messages(
-            session, chat_id, limit=TITLE_HISTORY_ROWS
-        )
-        if first_title_exchange(rows) is None:
-            # The phone may leave the chat while its first reply is still streaming.
-            if rows and (rows[-1].role != "user" or names_nothing(rows[-1].content)):
-                return chat
-            if not await turn_in_flight(redis, chat_id):
-                return chat
+        return chat
     await session.rollback()
     title = await await_title(redis, chat_id)
     if title is None:
@@ -199,9 +172,6 @@ async def rename_chat(
     if not cleaned:
         raise ChatsError("Invalid title", status_code=400)
     renamed = await conversation_service.set_title(session, chat, cleaned)
-    # The copy a new chat's turns read for two minutes (``peek_recent_chat``) held no name:
-    # a turn after the rename would ask for a title the job could never set.
-    conversation_service.forget_chat(chat_id)
     await title_placeholder.forget_placeholder(redis, chat_id)
     return renamed
 
@@ -424,13 +394,13 @@ async def list_messages_page(
         await note_chat_read(redis, user.id, chat_id, now=datetime.now(UTC))
 
     if not chat.title and newest and msgs:
-        exchange = first_title_exchange(msgs)
-        if exchange:
-            user_msg, asst_msg = exchange
+        user_msg = next((m for m in msgs if m.role == "user"), None)
+        asst_msg = next((m for m in msgs if m.role == "assistant"), None)
+        if user_msg and asst_msg:
             dedupe_key = f"topic_backfill:{chat_id}"
             try:
                 claimed = await redis.set(dedupe_key, "1", nx=True, ex=300)
-                # The exchange's own title job, queued or running, is the same job:
+                # The first reply's own title job, queued or running, is the same job:
                 # a page read before it lands used to pay for a second title call.
                 if claimed:
                     await jobs.enqueue(

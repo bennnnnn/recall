@@ -71,80 +71,19 @@ function stripEdgeQuotes(value: string): string {
   return value.slice(start, end);
 }
 
-// A slash is maths only beside an expression (`divides`): between bare numbers it is a
-// date's or a season's ("12/25!").
-const SUPERSCRIPTS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
-const MATHS_SIGNS = new Set(Array.from(SUPERSCRIPTS + "=+×÷^*<>≤≥≠−"));
-const LOWER = /\p{Ll}/u;
-const LETTER_OR_MARK = /[\p{L}\p{N}\p{M}]/u;
-/** Spaces a slash may stand between ("10! / 8!"); one list with the server's. */
-const SPACES = new Set([" ", "\t", "\u00a0"]);
-
-/** A slash with a factorial or a bracket beside it, spaced or not ("10!/8!", "10! / 8!",
- * "x / (n-1)"), or a lone lowercase letter right beside it ("n/2"), not one between bare
- * numbers or words ("12/25", "and/or", "A/B", "w/ friends", "w / friends"). */
-function divides(body: string): boolean {
-  const chars = [" ", ...Array.from(body), " "];
-  const lone = (at: number): boolean =>
-    LOWER.test(chars[at]!) && !LETTER_OR_MARK.test(chars[at - 1]!) && !LETTER_OR_MARK.test(chars[at + 1]!);
-  const near = (at: number, step: number): string => {
-    while (at > 0 && at < chars.length - 1 && SPACES.has(chars[at]!)) at += step;
-    return chars[at]!;
-  };
-  return chars.some((char, at) => char === "/" &&
-    ("!()[]".includes(near(at - 1, -1)) || "!()[]".includes(near(at + 1, 1)) ||
-      // A lone letter divides with the slash closed on both sides ("n/2", not "w/ x").
-      (!SPACES.has(chars[at + 1]!) && lone(at - 1)) || (!SPACES.has(chars[at - 1]!) && lone(at + 1))));
-}
-const OPERAND_ENDS = new Set(Array.from(SUPERSCRIPTS + "0123456789)]"));
-const LETTER_OR_NUMBER = /[\p{L}\p{N}]/u;
-const TWO_LETTERS = /\p{L}\p{L}/u;
-
-function withoutTrailingBangs(value: string): string {
+function stripTrailingPunct(value: string): string {
   let end = value.length;
-  while (end > 0 && value[end - 1] === "!") end -= 1;
+  while (end > 0 && TITLE_TRAIL_PUNCT.has(value[end - 1]!)) end -= 1;
   return value.slice(0, end);
 }
 
-/**
- * Whether the "!" run ending `title` is a factorial ("5!", "n!", "Simplify 10!/8!"), not a
- * sentence's mark ("Question 5!", "Tschüs!"): after a digit, a bracket or a lone lowercase
- * letter, in a title that reads as maths (one token with no word in it, or a maths sign).
- * The user's `own` title (a rename) keeps its "!" ("Evaluate 6/3!" is theirs to mean).
- * The server's rule is the same (`core/validation.keeps_factorial`), both held to
- * `docs/fixtures/title_factorial_cases.json`.
- */
-function keepsFactorial(title: string, own = false): boolean {
-  const body = withoutTrailingBangs(title);
-  if (body === title || !body) return false;
-  if (own) return true;
-  const chars = Array.from(body);
-  const last = chars[chars.length - 1]!;
-  const prev = chars[chars.length - 2];
-  const loneLetter = LOWER.test(last) && (prev === undefined || !LETTER_OR_NUMBER.test(prev));
-  if (!OPERAND_ENDS.has(last) && !loneLetter) return false;
-  if (!body.includes(" ")) return !TWO_LETTERS.test(body);
-  const subtraction = /(?:^|\s|\(|\[)(?:[0-9]+|[a-z]|\)) - (?:[0-9]+|[a-z]\b|\()/u.test(body);
-  return subtraction || divides(body) || chars.some((char) => MATHS_SIGNS.has(char));
-}
-
-function stripTrailingPunct(value: string, own: boolean): string {
-  let end = value.length;
-  while (end > 0 && TITLE_TRAIL_PUNCT.has(value[end - 1]!)) {
-    if (value[end - 1] !== "!") end -= 1;
-    else if (keepsFactorial(value.slice(0, end), own)) break;
-    else end = withoutTrailingBangs(value.slice(0, end)).length;
-  }
-  return value.slice(0, end);
-}
-
-/** Strip wrapping quotes + trailing sentence punctuation until stable; `own`: the user's title. */
-function unwrapChatTitle(raw: string, own = false): string {
+/** Strip wrapping quotes + trailing sentence punctuation until stable. */
+function unwrapChatTitle(raw: string): string {
   let title = raw.trim();
   for (;;) {
     const prev = title;
     title = stripEdgeQuotes(title).trim();
-    title = stripTrailingPunct(title, own).trim();
+    title = stripTrailingPunct(title).trim();
     title = stripEdgeQuotes(title).trim();
     if (title === prev) return title;
   }
@@ -156,7 +95,7 @@ export function displayChatTitle(
   options: ChatTitleDisplayOptions,
   t: (key: string) => string,
 ): string {
-  const trimmed = title ? unwrapChatTitle(title, true) : "";
+  const trimmed = title ? unwrapChatTitle(title) : "";
   if (trimmed) return trimmed;
   if (options.generating) return t("chat.title_generating");
   return t("common.untitled");
@@ -209,7 +148,7 @@ export function chatNeedsGeneratedTitle(title: string | null | undefined): boole
 
 /** Trim quotes and enforce max length before PATCH /chats/{id}. */
 export function sanitizeManualChatTitle(raw: string): string | null {
-  const title = unwrapChatTitle(raw, true);
+  const title = unwrapChatTitle(raw);
   if (!title || title.length > 80) return null;
   return title;
 }

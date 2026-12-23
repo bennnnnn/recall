@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from app.modules.math.function_names import variable_letters
 from app.modules.math.match.asked_operations import asked_operations
 from app.modules.math.schemas import MathIntent, declined_reading
 from app.modules.math.tools.expr_rewrite import math_expr_or_none
@@ -27,7 +28,6 @@ from app.modules.turn_reading.derivative_notation import (
     differentiated_letters,
     point_value,
 )
-from app.services.stem.function_names import variable_letters
 
 
 @dataclass(frozen=True)
