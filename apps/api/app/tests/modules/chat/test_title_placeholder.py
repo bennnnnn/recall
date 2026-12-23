@@ -754,11 +754,15 @@ async def test_a_failed_catch_up_never_fails_the_title_job() -> None:
         patch.object(title_turns, "SessionLocal", FakeSessionCM()),
         patch.object(
             conversation_history,
-            "recent_messages",
-            AsyncMock(side_effect=RuntimeError("db down")),
+            "get_chat",
+            AsyncMock(return_value=SimpleNamespace(title="Greeting")),
         ),
+        patch.object(
+            conversation_history, "recent_messages", AsyncMock(side_effect=RuntimeError("db down"))
+        ) as read,
     ):
-        await title_turns.catch_up_placeholder(redis, _CHAT, _USER, locale=None)
+        assert await title_turns.catch_up_placeholder(redis, _CHAT, _USER, locale=None) is False
+        read.assert_awaited_once()
 
 
 @pytest.mark.asyncio

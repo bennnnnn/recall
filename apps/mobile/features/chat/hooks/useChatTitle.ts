@@ -139,6 +139,10 @@ export function useChatTitle({ token, chatId, setChatTitle }: Options) {
     const isCurrent = () => mounted.current && ownerSession === getSessionGeneration();
     const ownsHeader = () => mounted.current && ownerSession === getSessionGeneration() &&
       owner === currentView() && cid === headerChatId.current;
+    // Publishing the cached placeholder would end the subscription that is
+    // already waiting for its replacement, before its fallback read runs.
+    const active = waits.current.get(cid);
+    if (active) return active.task;
     const plan = firstReplyTitlePlan(peekCreatedChat(cid), getCachedChat(cid), firstUserText);
     // A placeholder the server is replacing ("Greeting", then a question) is waited past too.
     let shouldWait = plan.poll || titleDue === true;

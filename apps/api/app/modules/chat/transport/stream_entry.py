@@ -11,7 +11,6 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AsyncExitStack
-from functools import partial
 from uuid import UUID
 
 from redis.asyncio import Redis
@@ -36,9 +35,9 @@ from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.figure_turn import start_figure
 from app.modules.chat.formal_turn import start_formal
 from app.modules.chat.model_routing.thinking import thinking_level
-from app.modules.chat.title_event import title_event
+from app.modules.chat.post_turn import SavedTurn, enqueue_picture_title
 from app.modules.chat.title_turns import first_title_due
-from app.modules.chat.transport.stream_pipeline import stream_and_finalize
+from app.modules.chat.transport.stream_pipeline import stream_and_finalize, title_wait_for_exchange
 from app.modules.chat.transport.stream_status import StreamReasoningFn, StreamStatusFn
 from app.modules.chat.transport.turn_stops import (
     end_new_turn,
@@ -338,10 +337,6 @@ async def stream_chat_response(
             if not attachment_ids and await _new_turn_intercepted(
                 deps, settings, turn, chat_id, content, outcome, misses, status, live_read, res
             ):
-                # Intercepted pictures skip stream_and_finalize, but the saved
-                # exchange still queues the same title job as a text reply.
-                if outcome is not None and first_title_due(turn.chat.title, turn.recent):
-                    outcome.title_wait = partial(title_event, redis, chat_id)
                 return
             timing.mark_phase("image_gen")
             rows = await _reserve_new_turn(
@@ -469,6 +464,16 @@ async def _new_turn_intercepted(
     if handled:
         stop_posed_read()
         await res.refund()
+        # Intercepted pictures skip stream_and_finalize, but the saved
+        # exchange still queues the same title job as a text reply.
+        if outcome is not None:
+            outcome.title_wait = await title_wait_for_exchange(
+                res.redis,
+                chat_id,
+                turn.chat.title,
+                first_title_due(turn.chat.title, turn.recent),
+                content,
+            )
     return handled
 
 
@@ -508,10 +513,11 @@ def _start_picture(
 
 async def _regenerate_intercepted(
     deps: ChatTurnDeps,
+    redis: Redis,
     settings: Settings,
     turn: RegenerateTurn,
     chat_id: UUID,
-    outcome: TurnOutcome | None,
+    outcome: TurnOutcome,
     *,
     misses: set[str],
     status: StreamStatusFn | None,
@@ -534,6 +540,24 @@ async def _regenerate_intercepted(
     )
     if handled:
         stop_posed_read()
+        # A regenerated picture bypasses finish_turn. Queue just its
+        # title after the replacement has committed.
+        due = first_title_due(turn.chat.title, turn.before_line)
+        wait = await title_wait_for_exchange(redis, chat_id, turn.chat.title, due, turn.content)
+        if wait and outcome.message_id:
+            saved = SavedTurn(
+                user_id=turn.user.id,
+                chat_id=chat_id,
+                user=turn.user,
+                user_message=turn.content,
+                assistant_text=outcome.final_content or "",
+                assistant_message_id=UUID(outcome.message_id),
+                prior_count=turn.prior_count,
+                run_title=due,
+                chat_title=turn.chat.title,
+            )
+            if await enqueue_picture_title(redis, settings, saved):
+                outcome.title_wait = wait
     return handled
 
 
@@ -640,23 +664,26 @@ async def stream_regenerate_response(
         turn = await load_regenerate_turn(
             deps, redis, settings, user_id=user_id, chat_id=chat_id, model_alias=model_alias
         )
+        outcome = outcome or TurnOutcome()
         if turn.backup is None and turn.client_message_id is not None:
             identity = (user_id, chat_id, turn.client_message_id)
-            outcome = outcome or TurnOutcome()
             await scope.enter_async_context(regenerating_missing_reply(redis, identity, outcome))
-        if outcome is not None:
-            outcome.mark_user_message_saved()  # The message answered again just loaded.
+        outcome.mark_user_message_saved()  # The message answered again just loaded.
         await _refuse_a_spent_regenerate(deps, settings, res, turn)
         settings, live_read = _turn_settings(settings, turn, client_timezone)
         misses: set[str] = set()
         with reads_stopped_on_error(live_read):
             if await _regenerate_intercepted(
-                deps, settings, turn, chat_id, outcome, misses=misses, status=status, read=live_read
+                deps,
+                redis,
+                settings,
+                turn,
+                chat_id,
+                outcome,
+                misses=misses,
+                status=status,
+                read=live_read,
             ):
-                # Intercepted pictures skip stream_and_finalize, but the saved
-                # exchange still queues the same title job as a text reply.
-                if outcome is not None and first_title_due(turn.chat.title, turn.before_line):
-                    outcome.title_wait = partial(title_event, redis, chat_id)
                 return
             current_image_ids, model = await _reserve_regenerate(res, settings, turn, model_alias)
             budget = res.search_budget(settings, turn.user)

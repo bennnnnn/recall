@@ -126,6 +126,23 @@ describe("useChatTitle", () => {
     expect(setGenerating).toHaveBeenLastCalledWith(null);
   });
 
+  it("keeps the HTTP fallback when two replies request the same replacement", async () => {
+    listedChat.mockReturnValue({ ...created, title: "Greeting" });
+    insertChat.mockImplementation((chat: Chat) => publishChatChange(chat.id, chat));
+    getChat.mockResolvedValue({ ...created, title: "Fotosíntesis" });
+    await render(<Probe chatId="chat-a" />);
+    await act(async () => {
+      const reply = { chatId: "chat-a", titleOnStream: true, titleDue: true };
+      const first = current.handleFirstReply(reply);
+      const second = current.handleFirstReply(reply);
+      await jest.advanceTimersByTimeAsync(60_000);
+      await Promise.all([first, second]);
+    });
+    expect(getChat).toHaveBeenCalledTimes(1);
+    expect(screenTitle).toBe("Fotosíntesis");
+    insertChat.mockReset();
+  });
+
   it("waits past a placeholder the server is replacing, and only then", async () => {
     // "Ayúdame con mi tarea" was named Greeting; a question over SSE renames it (`title_due`).
     listedChat.mockReturnValue({ ...created, title: "Greeting" });

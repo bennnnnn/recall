@@ -127,7 +127,7 @@ _DOLLAR_SPAN = re.compile(r"(\${1,2})([^$\n]+?)\1")
 _LATEX_INSIDE = re.compile(r"[\\^_{}]")
 # A whole-number power, as the title model writes it ("3x^2", "10^{-3}"); "x^2.5" and
 # "x^25.5" stay as they are (the digits never back off to make a whole number).
-_CARET_POWER = re.compile(r"\^(?:\{(-?\d+)\}|(-?\d+))(?!\d|[.,]\d)")
+_CARET_POWER = re.compile(r"\^(?:\{(-?[0-9]+)\}|(-?[0-9]+))(?!\d|[.,]\d)")
 # A power raised again ("x^2^3", "2^{3}^2"): raised digits side by side read as one number
 # ("x²³" is x to the 23rd), so a title holding one keeps its carets.
 _CHAINED_POWER = re.compile(r"\^\{?-?\d+\}?\s*\^")

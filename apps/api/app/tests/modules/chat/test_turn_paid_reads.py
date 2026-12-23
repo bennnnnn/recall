@@ -381,20 +381,32 @@ async def test_a_new_turn_tells_its_read_whether_a_photo_came_with_it(
     assert reads.start.call_args.kwargs["attached"] is photo
 
 
-async def test_picture_after_greeting_promises_a_title_on_the_stream(fake_redis: Any) -> None:
+@pytest.mark.parametrize("placeholder", [None, "Greeting"])
+async def test_picture_after_greeting_promises_a_title_on_the_stream(
+    fake_redis: Any, placeholder: str | None
+) -> None:
     from app.models.orm import Message
+    from app.modules.chat import title_placeholder
+    from app.modules.chat.title_event import announce_title
     from app.modules.chat.transport.stream_events import DoneEvent
     from app.modules.chat.turn_outcome import TurnOutcome
 
     user = make_user(plan="free")
     outcome = TurnOutcome()
-    rows = [Message(role="user", content="Hi!"), Message(role="assistant", content="Hello!")]
+    chat_id = uuid4()
+    if placeholder:
+        await title_placeholder.remember_placeholder(fake_redis, chat_id, placeholder)
+        await announce_title(fake_redis, chat_id, placeholder)
+    rows = [
+        Message(role="user", content="Ayúdame con mi tarea" if placeholder else "Hi!"),
+        Message(role="assistant", content="Hello!"),
+    ]
     with (
         _turn_load(),
         patch.object(
             chats_repository,
             "get_by_id",
-            AsyncMock(return_value=MagicMock(summary=None, title=None)),
+            AsyncMock(return_value=MagicMock(summary=None, title=placeholder)),
         ),
         patch.object(messages_repository, "list_recent", AsyncMock(return_value=rows)),
         _watched_reads(),
@@ -405,7 +417,7 @@ async def test_picture_after_greeting_promises_a_title_on_the_stream(fake_redis:
             fake_redis,
             Settings(),
             user_id=user.id,
-            chat_id=uuid4(),
+            chat_id=chat_id,
             content="Draw a cat",
             user=user,
             outcome=outcome,
@@ -414,3 +426,52 @@ async def test_picture_after_greeting_promises_a_title_on_the_stream(fake_redis:
             pass
     done = DoneEvent.from_outcome(outcome, title_follows=True).model_dump()
     assert done["title_pending"] == done["title_due"] == "1"
+
+    assert await fake_redis.get(f"chat_title_ready:{chat_id}") is None
+
+
+async def test_regenerated_picture_queues_only_its_title(fake_redis: Any) -> None:
+    from app.core import jobs
+    from app.models.orm import Chat, Message
+    from app.modules.chat.turn_outcome import TurnOutcome
+
+    user = make_user(plan="free")
+    chat_id = uuid4()
+    window = [
+        Message(id=uuid4(), role="user", content="Draw a cat", model=None),
+        Message(id=uuid4(), role="assistant", content="Cat", model="image-gen-model"),
+    ]
+    deps = turn_deps(
+        session_factory=FakeSessionCM,
+        users={"get_by_id": AsyncMock(return_value=user)},
+        chats={"get_by_id": AsyncMock(return_value=Chat(id=chat_id, user_id=user.id))},
+        messages={
+            "list_recent": AsyncMock(return_value=window),
+            "count_for_chat": AsyncMock(return_value=len(window)),
+        },
+        model_choice={"resolve_regenerate_model": lambda *_args, **_kwargs: "free-chat"},
+        locks={"acquire_lock": AsyncMock(return_value="tok"), "release_lock": AsyncMock()},
+    )
+    outcome = TurnOutcome()
+
+    async def replace(*args, **kwargs):
+        kwargs["outcome"].message_id = str(uuid4())
+        kwargs["outcome"].final_content = "Another cat"
+        return True
+
+    with (
+        _watched_reads(),
+        patch.object(turn_load, "wait_for_pending_finalize", AsyncMock()),
+        patch.object(stream_entry, "intercept_regenerate", replace),
+        patch.object(jobs, "enqueue_many", AsyncMock(return_value=[True])) as enqueue,
+    ):
+        async for _ in stream_entry.stream_regenerate_response(
+            deps, fake_redis, Settings(), user_id=user.id, chat_id=chat_id, outcome=outcome
+        ):
+            pass
+    assert outcome.title_wait is not None
+    assert enqueue.await_args is not None
+    (job,) = enqueue.await_args.args[1]
+    assert job.job_type == "topic"
+    assert job.payload["user_message"] == "Draw a cat"
+    assert job.payload["assistant_message"] == "Another cat"

@@ -26,7 +26,7 @@ import { getStreamingDraft, resetStreamingDraftStoreForTest } from "@/features/c
 import { beginOpenedPageRead, OPENED_PAGE_WAIT_MS } from "@/features/chat/model/openedPage";
 import { emitAppEvent } from "@/lib/appEvents";
 import { useImageGeneration } from "@/features/images/hooks/useImageGeneration";
-import { mergeOpenedPage } from "@/features/chat/model/messageMerge";
+import { mergeOpenedPage, refreshThread } from "@/features/chat/model/messageMerge";
 import { heldAwakeTags } from "@/lib/__tests__/support/screenAwake";
 
 const SERVER_USER_ID = "0190a000-0000-7000-8000-000000000001";
@@ -1987,6 +1987,26 @@ describe("useChat socket recovery", () => {
     expect(onFirstReply).toHaveBeenCalledWith(expect.objectContaining({ chatId: "a", titleDue: true }));
     // Spent: the saved rows carry no wait into the cache.
     expect(current.messages.some((row) => row.titleDue)).toBe(false);
+  });
+
+  it("recovers title intent when the saved page beats the status poll", async () => {
+    turnStatus.mockResolvedValue({ state: "processing", messages: [] });
+    await render(<Probe chatId="a" />);
+    const socket = await openSocket();
+    await act(async () => {
+      await current.sendMessage("Explain photosynthesis");
+      socket.emit({ type: "start" });
+      socket.emit({ type: "done", final_content: "Plants make food.", title_due: "1" });
+    });
+    expect(current.messages[1].pendingSaveId).toBeTruthy();
+    const client = current.messages[0].client_message_id;
+    await act(async () => current.editThread((rows) => refreshThread(rows, [
+      { ...rows[0], id: SERVER_USER_ID },
+      { id: SERVER_REPLY_ID, client_message_id: client, role: "assistant", content: "Plants make food.", model: null, created_at: "t" },
+    ], false), "page_refresh"));
+    await act(async () => { await jest.advanceTimersByTimeAsync(16_000); });
+    expect(onFirstReply).toHaveBeenCalledTimes(1);
+    expect(onFirstReply).toHaveBeenCalledWith(expect.objectContaining({ titleDue: true }));
   });
 
   it("leaves no title wait behind a named reply whose save failed", async () => {

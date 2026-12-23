@@ -356,7 +356,10 @@ def test_two_capitals_name_a_chat_in_any_language(title: str, kept: bool) -> Non
     assert (normalize_chat_title(title) == title) is kept
 
 
-@pytest.mark.parametrize(("question", "named"), [("x^2", "x²"), ("2^3", "2³"), ("x^{10}", "x¹⁰")])
+@pytest.mark.parametrize(
+    ("question", "named"),
+    [("x^2", "x²"), ("2^3", "2³"), ("x^{10}", "x¹⁰"), ("Simplify x^२ + 1", "Simplify x^२ + 1")],
+)
 def test_a_bare_power_falls_back_to_its_own_name(question: str, named: str) -> None:
     """Printed "x²" before it was checked, two characters read as too short: Greeting."""
     assert titles.fallback_title(question) == titles.ChatTitle(named, fallback=True)

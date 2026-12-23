@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import { useAccountSession } from "@/contexts/accountSession";
@@ -53,6 +53,24 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
 
   // The composer stays available during a delayed commit. A new turn must neither reset
   // this deadline nor become the destination of the previous turn's eventual reply.
+  // A foreground page can replace a saving row before the status poll
+  // returns. Only its own saved assistant confirms that row's title intent.
+  const lastPage = useRef({ account, chatId, messages });
+  useEffect(() => {
+    const previous = lastPage.current;
+    lastPage.current = { account, chatId, messages };
+    if (!account || !chatId || account !== previous.account || chatId !== previous.chatId || !isCurrentView()) return;
+    for (const row of previous.messages) {
+      if (!row.titleDue || !row.pendingSaveId || messages.some((m) => m.pendingSaveId === row.pendingSaveId)) continue;
+      const reply = messages.find((m) => m.role === "assistant" &&
+        (m.id === row.pendingSaveId || Boolean(row.client_message_id && m.client_message_id === row.client_message_id)));
+      if (reply && isServerId(reply.id) && !reply.pendingSaveId && !reply.replyNotSaved && !reply.saveUnconfirmed) {
+        step({ type: "commit_confirmed", titleDue: true });
+        break;
+      }
+    }
+  }, [account, chatId, messages, isCurrentView, step]);
+
   const pending = messages.find((row) => row.pendingSaveId);
   const id = pending?.pendingSaveId;
   const client = pending?.client_message_id;
@@ -68,7 +86,10 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
       if (signal.aborted || !isCurrentView()) return;
       const pair = client ? matchedTurn({ messages: rows, state: "completed" }, client) : null;
       const reply = client ? pair?.[1] : rows.find((row) => row.role === "assistant" && row.id === id);
-      if (reply) step({ type: "commit_confirmed", titleDue });
+      if (reply) {
+        if (titleDue) lastPage.current = { account, chatId, messages: lastPage.current.messages.filter((row) => row.pendingSaveId !== id) };
+        step({ type: "commit_confirmed", titleDue });
+      }
       else if (!delivered && client) step({ type: "delivery_timeout", id: client });
       step({ type: "thread_edit", source: "page_refresh", update: (previous) => {
         if (!previous.some((row) => row.pendingSaveId === id)) return previous;

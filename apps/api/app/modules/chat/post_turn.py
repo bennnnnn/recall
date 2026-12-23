@@ -326,6 +326,24 @@ async def _spend_capped(redis: Redis, settings: Settings, saved: SavedTurn) -> b
 
 async def enqueue_saved_turn_jobs(redis: Redis, settings: Settings, saved: SavedTurn) -> None:
     """The jobs for any committed turn, in ``POST_TURN_JOBS`` order."""
+    await _enqueue_jobs(redis, settings, saved, POST_TURN_JOBS)
+
+
+async def enqueue_picture_title(redis: Redis, settings: Settings, saved: SavedTurn) -> bool:
+    """A regenerated picture replaces an answer. Only its naming work is missing."""
+    try:
+        return await _enqueue_jobs(redis, settings, saved, (_topic_job,))
+    except Exception:
+        logger.exception("Picture title not queued chat_id=%s", log_safe(saved.chat_id))
+        return False
+
+
+async def _enqueue_jobs(
+    redis: Redis,
+    settings: Settings,
+    saved: SavedTurn,
+    builders: tuple[Callable[[FinishedTurn], Awaitable[list[PostTurnJob]]], ...],
+) -> bool:
     spend_capped = await _spend_capped(redis, settings, saved)
     # Only a chat past its first title whose title may be the job's placeholder, while
     # spending runs: one read, no model call. The note decides; the title only spares
@@ -355,7 +373,7 @@ async def enqueue_saved_turn_jobs(redis: Redis, settings: Settings, saved: Saved
         spend_capped=spend_capped,
         title_placeholder=placeholder,
     )
-    queued = [job for build in POST_TURN_JOBS for job in await build(turn)]
+    queued = [job for build in builders for job in await build(turn)]
     # One round trip for all of them; one rejected XADD loses only its own job.
     results = await jobs.enqueue_many(
         redis,
@@ -364,6 +382,7 @@ async def enqueue_saved_turn_jobs(redis: Redis, settings: Settings, saved: Saved
     for job, ok in zip(queued, results, strict=True):
         if not ok:
             logger.warning("Post-turn job %s not queued chat_id=%s", job.name, saved.chat_id)
+    return any(results)
 
 
 async def finish_turn(
