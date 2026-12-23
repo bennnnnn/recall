@@ -2,6 +2,7 @@ import React, { type ReactNode } from "react";
 import { AccessibilityInfo, Platform } from "react-native";
 import { act, renderHook } from "@testing-library/react-native";
 
+import { emitAppEvent } from "@/lib/appEvents";
 import { AccountSessionContext } from "@/contexts/accountSession";
 import type { Outgoing } from "@/features/chat/model/composerDraftFile";
 import { ComposerDraftProvider, useComposerDraftApi } from "@/features/chat/context/ComposerDraftContext";
@@ -483,6 +484,26 @@ describe("words waiting to send, on disk", () => {
   const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
   beforeEach(() => { mockStoredDrafts.clear(); mockOutgoing = []; });
+
+  it("moves a live waiting message to New chat when its chat disappears", async () => {
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    const hook = await renderHook(() => ({
+      ...useOfflineRetry("chat-1"), drafts: useComposerDraftApi(),
+    }), { wrapper: Account });
+    await settle();
+    const restore = jest.fn();
+    await act(async () => { hook.result.current.drafts.switchThread("chat-1"); });
+    await act(async () => {
+      hook.result.current.queueOfflineSend({ id: "waiting", text: "My question", threadKey: "chat-1", send: jest.fn(), restore });
+    });
+    await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["chat-1"] }); });
+    await act(async () => { hook.result.current.drafts.switchThread("new"); });
+    expect(hook.result.current.waiting).toBeNull();
+    expect(hook.result.current.drafts.inputRef.current).toBe("My question");
+    expect(hook.result.current.drafts.isOutgoing("waiting")).toBe(false);
+    await hook.unmount();
+    expect(restore).not.toHaveBeenCalled();
+  });
 
   it("keeps the offline copy through dispatch and restart until the server confirms delivery", async () => {
     mockNetwork.recheck.mockResolvedValue("no_internet");
