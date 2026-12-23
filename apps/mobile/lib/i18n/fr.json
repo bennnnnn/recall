@@ -1241,5 +1241,8 @@
   "settings.location_no_fix": "Position introuvable. Vérifiez que la localisation est activée.",
   "common.unreachable": "Impossible de joindre Raylem. Réessayez.",
   "common.offline_try_again": "Pas de connexion Internet. Réessayez une fois en ligne.",
-  "common.rate_limited": "Trop de tentatives. Attendez une minute et réessayez."
+  "common.rate_limited": "Trop de tentatives. Attendez une minute et réessayez.",
+  "update_required.title": "Mettez à jour Raylem",
+  "update_required.body": "Cette version ne fonctionne plus. Mettez l'app à jour pour continuer à utiliser Raylem.",
+  "update_required.action": "Mettre à jour"
 }

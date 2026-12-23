@@ -623,6 +623,27 @@ def _delete_everything_unconfirmed(path: str) -> Any:
     return _client(_user()).delete(path, headers=_AUTH)
 
 
+def _too_old_build() -> Any:
+    """A build below ``MIN_APP_VERSION``: refused before any route (core/app_version_gate.py)."""
+    settings = Settings(
+        min_app_version="1.4.0",
+        cors_origins="https://example.com",
+        share_app_store_url="https://apps.apple.com/app/raylem/id0000000000",
+        share_play_store_url="https://play.google.com/store/apps/details?id=com.raylem.app",
+    )
+    with patch("app.main.get_settings", return_value=settings):
+        client = _client(_user(), settings)
+    with patch("app.core.rest_rate_limit.allow_request", AsyncMock()) as limit:
+        response = client.get(
+            "/chats",
+            headers={**_AUTH, "X-App-Version": "1.3.0+40", "Origin": "https://example.com"},
+        )
+    assert response.headers["access-control-allow-origin"] == "https://example.com"
+    assert response.headers["x-request-id"]
+    limit.assert_not_awaited()
+    return response
+
+
 def _bodies() -> dict[str, dict[str, Any]]:
     with (
         patch("app.core.rest_rate_limit.allow_request", AsyncMock(return_value=True)),
@@ -709,6 +730,8 @@ def _bodies() -> dict[str, dict[str, Any]]:
         "image_upstream_failed": _refusal(_generate("upstream_failed")),
         "image_not_available": _refusal(_generate("not_available")),
         "image_invalid": _refusal(_generate("invalid")),
+        # A forced update: the phone shows only "Update Raylem", with its store's link.
+        "update_required": _refusal(_too_old_build()),
         **_sign_in_bodies(),
     }
 

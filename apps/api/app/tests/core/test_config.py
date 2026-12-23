@@ -356,8 +356,14 @@ async def test_allow_request_sets_ttl_on_first_hit(fake_redis):
     assert await fake_redis.ttl("rate:ttl") == 90
 
 
+# A text setting its section checks the shape of: a value of that shape.
+_SHAPED_TEXT = {"min_app_version": "9.8.7"}
+
+
 def _env_value(name: str, annotation: object, default: object, index: int) -> tuple[str, object]:
     """A value unlike the default for one field: its env text and what it must parse to."""
+    if name in _SHAPED_TEXT:
+        return _SHAPED_TEXT[name], _SHAPED_TEXT[name]
     if annotation is bool:
         return ("false" if default else "true"), not default
     # A plan allowance may be None (no cap); its env text is still a number.
@@ -401,3 +407,11 @@ def test_each_setting_is_declared_in_exactly_one_section():
     assert len(sections) >= 10
     assert len(declared) == len(set(declared)), "a setting is declared in two sections"
     assert set(declared) == set(Settings.model_fields), "every setting lives in a section"
+
+
+def test_store_link_needs_a_host_for_forced_updates() -> None:
+    from app.core.config import _store_url
+
+    assert not _store_url("https://")
+    assert not _store_url("https:///path")
+    assert _store_url("https://apps.apple.com/app/example")

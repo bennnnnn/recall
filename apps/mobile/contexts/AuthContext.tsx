@@ -38,7 +38,7 @@ import {
 import { clearCachedUser } from "@/lib/auth/cachedUser";
 import { useCachedUserWriter } from "@/contexts/useCachedUserWriter";
 import { AccountSessionContext } from "@/contexts/accountSession";
-import { endServerSession, watchPendingLogouts } from "@/lib/auth/pendingLogout";
+import { endServerSession } from "@/lib/auth/pendingLogout";
 import { clearSignedOutAccount, type SessionEnd } from "@/lib/auth/signOutCleanup";
 import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 import { useBootstrapSync } from "@/contexts/useBootstrapSync";
@@ -92,7 +92,7 @@ type AuthProviderProps = {
 };
 
 /** This device's Expo push token, loaded on demand so startup does not load expo-notifications. */
-const readDevicePushToken = (): Promise<string | null> =>
+export const readDevicePushToken = (): Promise<string | null> =>
   import("@/features/notifications/model/pushNotifications")
     .then(({ devicePushToken }) => devicePushToken())
     .catch(() => null);
@@ -121,11 +121,13 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   const localCleanupRef = useRef<Promise<void>>(Promise.resolve());
   const ignoreUnauthorizedRef = useRef(false);
   const updateUserGenRef = useRef(0);
+  const profileRevision = useRef(0);
   const launchSessionRef = useRef<LaunchSession>(NO_LAUNCH_SESSION);
 
   // Keep event-time identity current even before React paints a signout.
   const setCurrentUser = useCallback((value: SetStateAction<User | null>) => {
     const next = typeof value === "function" ? value(userRef.current) : value;
+    if (next !== userRef.current) profileRevision.current += 1;
     userRef.current = next;
     setUser(next);
   }, []);
@@ -144,10 +146,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     ignoreUnauthorizedRef.current = value;
   }, []);
 
-  /**
-   * Ends the session on this phone: its credentials and account data at once, the server's
-   * copy best-effort. `reason` says what is kept (`SessionEnd`).
-   */
+  /** End locally first, then revoke on the server. SessionEnd determines what stays. */
   const endSession = useCallback((
     userId: string | undefined,
     accessToken: string | null,
@@ -251,11 +250,8 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     return () => setUnauthorizedHandler(null);
   }, [endSession]);
 
-  // A sign-out the server did not hear (offline) is sent at start and when the network returns.
-  useEffect(() => watchPendingLogouts(readDevicePushToken), []);
-
   useRefreshedProfile({
-    mountedRef, userRef, revisionRef: updateUserGenRef, savesWaitingRef, setCurrentToken, setCurrentUser, markRead,
+    mountedRef, userRef, revisionRef: profileRevision, savesWaitingRef, setCurrentToken, setCurrentUser, markRead,
   });
 
   useEffect(() => {

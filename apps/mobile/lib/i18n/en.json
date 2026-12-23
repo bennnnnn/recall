@@ -1219,5 +1219,8 @@
   "settings.location_no_fix": "Couldn't find your location. Make sure Location is on.",
   "common.unreachable": "Couldn't reach Raylem. Try again.",
   "common.offline_try_again": "No internet connection. Try again once you're online.",
-  "common.rate_limited": "Too many tries. Wait a minute and try again."
+  "common.rate_limited": "Too many tries. Wait a minute and try again.",
+  "update_required.title": "Update Raylem",
+  "update_required.body": "This version no longer works. Update the app to keep using Raylem.",
+  "update_required.action": "Update"
 }

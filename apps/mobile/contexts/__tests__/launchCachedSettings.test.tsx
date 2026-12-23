@@ -55,7 +55,7 @@ jest.mock("@/lib/auth/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn()
 jest.mock("@/lib/sentry", () => ({ reportCorruptSessionCleared: jest.fn(), reportFailure: jest.fn() }));
 jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
 jest.mock("@/lib/images/imageCaches", () => ({ clearImageCaches: jest.fn(async () => undefined) }));
-jest.mock("@/lib/auth/pendingLogout", () => ({ endServerSession: jest.fn(async () => undefined), watchPendingLogouts: jest.fn(() => () => {}) }));
+jest.mock("@/lib/auth/pendingLogout", () => ({ endServerSession: jest.fn(async () => undefined) }));
 
 function tokenFor(sub: string): string {
   const encode = (value: unknown) => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");

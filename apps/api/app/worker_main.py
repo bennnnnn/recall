@@ -12,12 +12,19 @@ from app import process_bootstrap
 from app.background import periodic
 from app.core import jobs
 from app.core.config import get_settings
+from app.core.jobs.beacon import write_stale_schedulers
+from app.core.redis import get_jobs_redis_client
 from app.worker_health import create_worker_health_app
 
 logger = logging.getLogger(__name__)
 
 # How often the worker checks that its jobs loop and schedulers still run.
 WATCHDOG_INTERVAL_SECONDS = 10.0
+# A stop waits at most this for Redis to take its scheduler note away.
+NOTE_CLEAR_TIMEOUT_SECONDS = 2.0
+# A watchdog look waits at most this on its note: a hung Redis must not delay noticing a
+# stop or a dead loop.
+NOTE_WRITE_TIMEOUT_SECONDS = 0.5
 # Exit status when a critical loop died. Fly restarts a Machine only when its
 # process exits (fly.toml [[restart]] policy "always"); a failing health check
 # alone never restarts it, so a worker whose loop died used to idle forever.
@@ -36,7 +43,13 @@ def dead_loops() -> list[str]:
 
 
 async def wait_for_stop_or_death(stop: asyncio.Event, interval: float) -> list[str]:
-    """Wait for ``stop``; return the dead loops instead if any die first."""
+    """Wait for ``stop``; return the dead loops instead if any die first.
+
+    Each look also notes in Redis the schedulers that went quiet without ending, for the
+    API's ``/health/worker`` (``core/jobs/beacon.py``): a hung reminder cycle keeps this
+    process up and its jobs loop writing the beacon, and would otherwise page no one.
+    """
+    noted: list[str] | None = None
     while True:
         try:
             await asyncio.wait_for(stop.wait(), timeout=interval)
@@ -45,6 +58,17 @@ async def wait_for_stop_or_death(stop: asyncio.Event, interval: float) -> list[s
             dead = dead_loops()
             if dead:
                 return dead
+            stale = periodic.started_periodic_unhealthy()
+            # Refreshed while any is quiet (the note expires); cleared once Redis took the
+            # clear, then left: a clear lost to a Redis blip is tried again on the next look.
+            if stale or noted != []:
+                try:
+                    async with asyncio.timeout(NOTE_WRITE_TIMEOUT_SECONDS):
+                        if await write_stale_schedulers(get_jobs_redis_client(), stale):
+                            noted = stale
+                except TimeoutError:
+                    # Retry next tick without blocking shutdown or dead-loop detection.
+                    continue
 
 
 async def _run_worker() -> int:
@@ -99,6 +123,13 @@ async def _run_worker() -> int:
                 await health_task
             except asyncio.CancelledError:
                 pass
+        # Its schedulers end with it: its note of a quiet one goes too, or a deploy (a new
+        # Machine, beacon.py) answered schedulers_stale for a healthy release until it expired.
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(
+                write_stale_schedulers(get_jobs_redis_client(), []),
+                timeout=NOTE_CLEAR_TIMEOUT_SECONDS,
+            )
         await process_bootstrap.shutdown_process(
             stop_worker=True,
             drain_before_stop=False,

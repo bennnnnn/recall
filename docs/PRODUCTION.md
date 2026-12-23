@@ -662,8 +662,11 @@ at the cheaper price; the take still lands whole at the stop, its last words a l
     Profiles → Keys with Apple Push Notifications service).
   - Leave Expo's "Enhanced push security" off: the API sends without an Expo access
     token (`gateways/expo_push_gateway.py`).
-- [ ] Optional crash reporting: `EXPO_PUBLIC_SENTRY_DSN` turns on Sentry. A
-      release build then uploads source maps and debug symbols, and Sentry's
+- [ ] Crash reporting: `EXPO_PUBLIC_SENTRY_DSN` turns on Sentry. A **production**
+      build or update stops at its config check without it (`easBuildConfig.js`): without it a
+      crash on a user's phone reaches no one, and an update without it would turn
+      reports off on every phone that takes it. A preview build may go without. A
+      release build with it uploads source maps and debug symbols, and Sentry's
       Xcode and Gradle steps fail the build at its end when that upload fails. So
       when the DSN is set, the config guard stops the build on the EAS worker
       unless all three are set:
@@ -1087,6 +1090,8 @@ host needs (`/s/*`, `/s/assets/*`, `/.well-known/apple-app-site-association`,
 - [ ] `SHARE_APP_STORE_URL` and `SHARE_PLAY_STORE_URL` (Fly secrets) set to the store listings:
       the page's **Get Raylem** goes to the App Store on an iPhone or iPad, Google Play
       elsewhere, with `?ref=share_page` added. Neither set: the page has no button.
+      A forced update (`MIN_APP_VERSION`, [ROLLBACK.md](./ROLLBACK.md#mobile-release-recovery))
+      sends old builds to the same two listings.
 - [ ] `APPLE_TEAM_ID` (Fly secret, Apple Developer → Membership; the same one Sign in with Apple's
       revoke uses, §4) and, if the bundle id is not
       `com.raylem.app`, `IOS_BUNDLE_ID`: the association file is served only with a team id.
@@ -1156,12 +1161,27 @@ host needs (`/s/*`, `/s/assets/*`, `/.well-known/apple-app-site-association`,
     `https://<app>.fly.dev/health/does-not-exist` (404), confirm the page reaches
     the phone, and delete that monitor. Add `/health` too only if you want to
     tell "machines down" from "Postgres or Redis down" in the alert.
-  - The worker has no public URL: its health shows in Fly (next item). For a
-    page when it stops, Better Stack's heartbeat monitor can expect a ping; the
-    worker sends none today.
-- [ ] Alert on the worker's `worker-health` check (Fly metrics / Grafana). A
-      failing check never restarts a Machine; the worker exits by itself (and
-      `[[restart]]` brings it back) only when its jobs loop or a scheduler dies.
+- [ ] **Second monitor, for the worker**, on `https://<app>.fly.dev/health/worker`,
+      set up as the first (same frequency, timeout, confirmation and on-call). The
+      worker has no public URL, so every jobs loop writes the time to Redis every 30 s
+      (`core/jobs/beacon.py`) and this API route reads it: `200 {"status":"ok"}` while
+      one wrote within 3 minutes, else 503 with `"problem"`: `worker_silent` (no jobs
+      loop ran: crashed, hung, or scaled to zero), `schedulers_stale` (the jobs loop runs
+      but a scheduler, such as reminder pushes, engagement or billing reconcile, stopped
+      checking in for 2 minutes without ending: the worker's watchdog notes it in Redis
+      every 10 s, the same staleness its own `worker-health` check fails on),
+      `jobs_waiting` (the oldest job no worker took has waited 10 minutes, the age the
+      worker's own Sentry report warns at), or `redis_unreachable`. It reads Redis, never the worker, so a
+      dead worker still pages; each Machine reads it at most once per 15 s. No Fly
+      check reads it: a stopped worker pages, it never takes the API out of routing.
+      `scripts/qa-smoke.sh --live` checks it too.
+      (Dead letters are still reported by the worker alone, to Sentry: only a running
+      worker makes them.)
+- [ ] The worker's own `worker-health` check (port 8001) gates its deploys and shows in
+      `fly checks list`; the monitor above is what pages, a quiet scheduler included, so
+      no separate alert on `worker-health` is needed. A failing check never
+      restarts a Machine; the worker exits by itself (and `[[restart]]` brings it back)
+      only when its jobs loop or a scheduler dies.
 - [ ] Email (Resend). `EMAIL_ENABLED` defaults to on. Set `RESEND_API_KEY` and
       `EMAIL_FROM` (an address on a domain verified in Resend) for the welcome and
       receipt emails and the sign-in codes (reminders are push only). Sign-in by code
@@ -1215,7 +1235,9 @@ second maths turn inside the 2 s slot wait gets an unverified answer.
 Documents parse and PDF pages render in their own processes
 (`DOCUMENT_POOL_WORKERS`, 2), each about 70 MB, started on a machine's first
 document and killed at the parse timeout; the `worker` machine runs no more
-index jobs at once than it has of them.
+index jobs at once than it has of them. The `worker` machine imports the whole API
+too (355 MB on Python 3.14) and indexes documents in those two processes: about
+500 MB at peak, all of the 512 MB it had, so `fly.toml` gives it 1 GB.
 
 | Setting | Default | What it protects |
 |---------|---------|------------------|

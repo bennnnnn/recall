@@ -252,6 +252,8 @@ const NO_ACCOUNT_DATA = [
   "lib/theme/accentRuntime.ts#accent",
   // This build's version and native build: the same for every account.
   "lib/api/appVersionHeader.ts#tag",
+  // Whether the API still serves this build, and its store links: the build's, no account's.
+  "lib/api/updateRequired.ts#required",
   "lib/api/client.ts#onTokenRefresh",
   "lib/api/client.ts#onTokenRefreshStart",
   "lib/api/client.ts#onUnauthorized",

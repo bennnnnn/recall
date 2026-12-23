@@ -40,7 +40,7 @@ _DLQ_DEPTH_KEY = "recall:jobs:dlq:reported_depth"
 _PENDING_ALERT_THRESHOLD = 50
 # Jobs not yet delivered to any worker, and how long the oldest has waited.
 _BACKLOG_ALERT_THRESHOLD = 1_000
-_BACKLOG_AGE_ALERT_S = 600
+BACKLOG_AGE_ALERT_S = 600
 # One worker reports per interval; the rest skip.
 _METRICS_LOCK_KEY = "recall:jobs:metrics:lock"
 # Types safe to run again by themselves once their dependency is back: replaying one
@@ -170,11 +170,10 @@ def _entry_age_s(entry_id: str, now: float) -> float:
     return max(0.0, now - ms / 1000)
 
 
-async def _backlog(redis: Redis, now: float) -> tuple[int, float | None]:
-    """Entries no worker has been given yet, and the age of the oldest.
+async def _first_undelivered(redis: Redis) -> tuple[dict[str, Any] | None, str | None]:
+    """The jobs group's info, and the id of the first entry no worker has been given.
 
-    Undelivered entries follow the group's last-delivered id. The pending count could
-    not see a backlog: a worker holds at most its running and waiting entries.
+    Undelivered entries follow the group's last-delivered id.
     """
     groups = cast(list[dict[str, Any]], await redis.xinfo_groups(JOBS_STREAM))
     group = next((g for g in groups if g.get("name") == JOBS_GROUP), None)
@@ -183,13 +182,35 @@ async def _backlog(redis: Redis, now: float) -> tuple[int, float | None]:
         list[tuple[str, dict[str, Any]]],
         await redis.xrange(JOBS_STREAM, min=f"({last}" if last != "0-0" else "-", max="+", count=1),
     )
-    if not first:
+    return group, first[0][0] if first else None
+
+
+async def _backlog(redis: Redis, now: float) -> tuple[int, float | None]:
+    """Entries no worker has been given yet, and the age of the oldest.
+
+    The pending count could not see a backlog: a worker holds at most its running and
+    waiting entries.
+    """
+    group, first_id = await _first_undelivered(redis)
+    if first_id is None:
         return 0, None
     lag = group.get("lag") if group else None
     if not isinstance(lag, int):
         # Redis below 7 has no lag field: count from the first undelivered id.
-        lag = len(cast(list[Any], await redis.xrange(JOBS_STREAM, min=first[0][0], max="+")))
-    return lag, _entry_age_s(first[0][0], now)
+        lag = len(cast(list[Any], await redis.xrange(JOBS_STREAM, min=first_id, max="+")))
+    return lag, _entry_age_s(first_id, now)
+
+
+async def oldest_undelivered_age_s(redis: Redis, now: float) -> float | None:
+    """How long the oldest job no worker has been given has waited; None when none waits.
+
+    Three reads at most whatever the backlog: the count ``_backlog`` may scan is not needed here.
+    No stream (a Redis flushed or never enqueued to) holds no job.
+    """
+    if not await redis.exists(JOBS_STREAM):
+        return None
+    _group, first_id = await _first_undelivered(redis)
+    return _entry_age_s(first_id, now) if first_id is not None else None
 
 
 async def collect_queue_metrics(redis: Redis) -> QueueMetrics:
@@ -242,8 +263,8 @@ def _alerts(metrics: QueueMetrics, dlq_growth: int) -> list[str]:
     if backlog is not None and backlog >= _BACKLOG_ALERT_THRESHOLD:
         alerts.append(f"Jobs backlog {backlog} >= {_BACKLOG_ALERT_THRESHOLD}")
     age = metrics["oldest_undelivered_age_s"]
-    if age is not None and age >= _BACKLOG_AGE_ALERT_S:
-        alerts.append(f"Oldest undelivered job waited {int(age)}s >= {_BACKLOG_AGE_ALERT_S}s")
+    if age is not None and age >= BACKLOG_AGE_ALERT_S:
+        alerts.append(f"Oldest undelivered job waited {int(age)}s >= {BACKLOG_AGE_ALERT_S}s")
     cap, length = hard_maxlen(), metrics["stream_length"]
     if cap is not None and length is not None and length >= cap * 0.9:
         alerts.append(f"Jobs stream at {length} of its {cap} cap: the oldest jobs are dropped next")

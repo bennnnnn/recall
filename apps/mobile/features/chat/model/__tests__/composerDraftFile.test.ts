@@ -70,6 +70,14 @@ it("marks as maths the drafts the writer says, not the marks held now", async ()
   expect(JSON.parse(mockFiles.get(PATH) ?? "{}").math).toEqual(["new"]);
 });
 
+it("preserves a previous account's drafts when sign-out cannot read their owner", async () => {
+  await writeComposerDrafts("user-1", new Map([["new", "private draft"]]), noMath);
+  const fs = jest.requireMock("expo-file-system/legacy");
+  fs.readAsStringAsync.mockRejectedValueOnce(new Error("temporarily unreadable"));
+  await clearSavedComposerDrafts("user-2");
+  expect((await readComposerDrafts("user-1", ignore, notePadMathDraft)).get("new")).toBe("private draft");
+});
+
 // The server ended user-1's session and kept its drafts; user-2 signs in and out.
 it("leaves another account's kept drafts when this account signs out", async () => {
   await writeComposerDrafts("user-1", new Map([["new", "kept for user-1"]]), noMath);

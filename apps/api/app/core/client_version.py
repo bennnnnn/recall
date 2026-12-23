@@ -7,8 +7,9 @@ said which build that was. The phone sends its version and native build on every
 parameter, since a socket's headers are not every client's to set). ``RequestIdMiddleware``
 reads it once per request into ``app_version_context``: every log line of the request names
 it (``core/logging.py``), and code a turn runs, finalize included, reads it with
-``app_version_context.get()`` (a socket's turn tasks inherit it). No negotiation yet: an
-unknown or missing version changes nothing.
+``app_version_context.get()`` (a socket's turn tasks inherit it). One negotiation: a
+version below ``MIN_APP_VERSION`` is refused (``core/app_version_gate.py``); an unknown or
+missing version changes nothing.
 """
 
 from __future__ import annotations

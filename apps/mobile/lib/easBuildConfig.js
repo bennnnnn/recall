@@ -150,6 +150,11 @@ function requireReleaseBuildSecrets(buildProfile, buildPlatform, env, hasGoogleS
       env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY,
     ]);
   }
+  // Without it a crash on a user's phone reaches no one. An update without it would turn
+  // crash reports off on every phone that takes it. A preview build may go without.
+  if (buildProfile === "production") {
+    required.push(["EXPO_PUBLIC_SENTRY_DSN", env.EXPO_PUBLIC_SENTRY_DSN]);
+  }
 
   const missing = required.filter(([, value]) => !value?.trim()).map(([key]) => key);
   missing.push(...missingAndroidPushConfig(buildPlatform, env, hasGoogleServicesFile));

@@ -1219,5 +1219,8 @@
   "settings.location_no_fix": "Konumunuz bulunamadı. Konumun açık olduğundan emin olun.",
   "common.unreachable": "Raylem'e ulaşılamadı. Tekrar deneyin.",
   "common.offline_try_again": "İnternet bağlantısı yok. Çevrimiçi olunca tekrar deneyin.",
-  "common.rate_limited": "Çok fazla deneme. Bir dakika bekleyip tekrar deneyin."
+  "common.rate_limited": "Çok fazla deneme. Bir dakika bekleyip tekrar deneyin.",
+  "update_required.title": "Raylem'i güncelleyin",
+  "update_required.body": "Bu sürüm artık çalışmıyor. Raylem'i kullanmaya devam etmek için uygulamayı güncelleyin.",
+  "update_required.action": "Güncelle"
 }

@@ -22,11 +22,9 @@ jest.mock("@/lib/installationId", () => ({
   getInstallationId: jest.fn().mockResolvedValue("installation-1"),
 }));
 
-jest.mock("expo-constants", () => ({
-  __esModule: true,
-  default: {
-    expoConfig: { version: "1.2.3" },
-  },
+// The installed binary's version, which differs from the config an update was published from.
+jest.mock("@/lib/appVersion", () => ({
+  appVersion: () => ({ version: "1.5.0", build: "51", update: null }),
 }));
 
 let mockOnAppState: ((state: string) => void) | undefined;
@@ -84,7 +82,7 @@ describe("trackProductEvent", () => {
         name: "paywall_viewed",
         properties: { source: "settings" },
         platform: "ios",
-        app_version: "1.2.3",
+        app_version: "1.5.0",
         installation_id: "installation-1",
         client_at: expect.any(String),
       },

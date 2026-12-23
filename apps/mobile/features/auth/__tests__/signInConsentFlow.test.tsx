@@ -95,7 +95,6 @@ jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ devicePushToken: jest.fn(async () => null) }));
 jest.mock("@/lib/auth/pendingLogout", () => ({
   endServerSession: jest.fn(async () => undefined),
-  watchPendingLogouts: jest.fn(() => () => {}),
 }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
 // The sign-in screen's connection line reads the network; this flow runs online.

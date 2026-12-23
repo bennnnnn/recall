@@ -2,7 +2,7 @@ import React, { useLayoutEffect } from "react";
 import { Text } from "react-native";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
-import { AuthProvider, useAuth, useAuthUserReader } from "@/contexts/AuthContext";
+import { AuthProvider, readDevicePushToken, useAuth, useAuthUserReader } from "@/contexts/AuthContext";
 import { api, loginWithDev, loginWithEmail, setTokenRefreshHandler, type User } from "@/lib/api";
 import { logoutSession } from "@/lib/api/logout";
 import { clearOnboarded, clearToken, CorruptSessionError, getToken, setTokenPair } from "@/lib/auth/session";
@@ -58,7 +58,6 @@ jest.mock("@/lib/auth/pendingLogout", () => ({
     const entry = await logout;
     await send(entry.accessToken, entry.refreshToken, entry.pushToken);
   },
-  watchPendingLogouts: jest.fn(() => () => {}),
 }));
 jest.mock("@/ui/overlay/dialogs", () => ({ confirmDialog: jest.fn(async () => true) }));
 
@@ -513,6 +512,22 @@ it("lets a read that lands after a token refresh's profile replace it", async ()
   expect(current.user?.plan).toBe("pro");
 });
 
+it("keeps a subscription sync that landed while a token refresh was outstanding", async () => {
+  await mount();
+  const sync = deferred<User>();
+  let pending!: Promise<User | null>;
+  await act(async () => { pending = current.refreshUser(() => sync.promise); });
+  const [refresh, began] = (setTokenRefreshHandler as jest.Mock).mock.calls.at(-1);
+  const snapshot = began();
+  await act(async () => {
+    sync.resolve({ ...userA, plan: "pro" } as User);
+    await pending;
+  });
+  await act(async () => { refresh("rotated", { ...userA, plan: "free" }, snapshot); });
+  expect(current.token).toBe("rotated");
+  expect(current.user?.plan).toBe("pro");
+});
+
 it("keeps a change made while a token refresh was out over the refresh's older profile", async () => {
   await mount();
   const [refresh, began] = (setTokenRefreshHandler as jest.Mock).mock.calls.at(-1);
@@ -645,14 +660,12 @@ it("hands the server this device's push token with the logout", async () => {
   expect(logoutSession).toHaveBeenCalledWith("access-a", "refresh-a", "ExponentPushToken[this-phone]");
 });
 
-it("sends an owed logout at start, reading this device's push token on demand", async () => {
-  const { watchPendingLogouts } = jest.requireMock("@/lib/auth/pendingLogout");
+it("reads this device's push token on demand for an owed logout (the root layout watches)", async () => {
   const { devicePushToken } = jest.requireMock("@/features/notifications/model/pushNotifications");
   devicePushToken.mockResolvedValueOnce("ExponentPushToken[this-phone]");
-  await mount();
-  expect(watchPendingLogouts).toHaveBeenCalledTimes(1);
-  const readPushToken = watchPendingLogouts.mock.calls[0][0] as () => Promise<string | null>;
-  await expect(readPushToken()).resolves.toBe("ExponentPushToken[this-phone]");
+  await expect(readDevicePushToken()).resolves.toBe("ExponentPushToken[this-phone]");
+  devicePushToken.mockRejectedValueOnce(new Error("expo push service down"));
+  await expect(readDevicePushToken()).resolves.toBeNull();
 });
 
 it("still logs out when the push token cannot be read", async () => {

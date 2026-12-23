@@ -1219,5 +1219,8 @@
   "settings.location_no_fix": "आपकी लोकेशन नहीं मिली। देखें कि लोकेशन चालू है।",
   "common.unreachable": "Raylem से जुड़ नहीं सका। फिर से कोशिश करें।",
   "common.offline_try_again": "इंटरनेट कनेक्शन नहीं है। ऑनलाइन होने पर फिर से कोशिश करें।",
-  "common.rate_limited": "बहुत ज़्यादा कोशिशें। एक मिनट रुककर फिर कोशिश करें।"
+  "common.rate_limited": "बहुत ज़्यादा कोशिशें। एक मिनट रुककर फिर कोशिश करें।",
+  "update_required.title": "Raylem अपडेट करें",
+  "update_required.body": "यह वर्ज़न अब काम नहीं करता। Raylem इस्तेमाल करते रहने के लिए ऐप अपडेट करें।",
+  "update_required.action": "अपडेट करें"
 }

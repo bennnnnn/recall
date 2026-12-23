@@ -1241,5 +1241,8 @@
   "settings.location_no_fix": "Não foi possível encontrar sua localização. Verifique se a localização está ativada.",
   "common.unreachable": "Não foi possível conectar ao Raylem. Tente de novo.",
   "common.offline_try_again": "Sem conexão com a internet. Tente de novo quando estiver on-line.",
-  "common.rate_limited": "Tentativas demais. Espere um minuto e tente de novo."
+  "common.rate_limited": "Tentativas demais. Espere um minuto e tente de novo.",
+  "update_required.title": "Atualize o Raylem",
+  "update_required.body": "Esta versão não funciona mais. Atualize o app para continuar usando o Raylem.",
+  "update_required.action": "Atualizar"
 }

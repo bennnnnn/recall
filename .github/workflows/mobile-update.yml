@@ -10,7 +10,8 @@ name: Publish app update
 # (scripts/check-update-runtime.cjs; a platform with none is skipped with a note), so
 # an update that would reach no phone fails here, saying a store build must ship first.
 #
-# With EXPO_PUBLIC_SENTRY_DSN set in the channel's EAS environment, the update's
+# With EXPO_PUBLIC_SENTRY_DSN set in the channel's EAS environment (production must
+# set it: apps/mobile/lib/easBuildConfig.js refuses an update without it), the update's
 # source maps go to Sentry after it is published, matched to crashes by Debug ID.
 # That needs the GitHub secret SENTRY_AUTH_TOKEN in the channel's GitHub
 # environment (SENTRY_ORG and SENTRY_PROJECT come from EAS, as for a build), or

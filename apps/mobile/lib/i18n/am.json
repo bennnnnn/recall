@@ -1219,5 +1219,8 @@
   "settings.location_no_fix": "አካባቢዎን ማግኘት አልተቻለም። የአካባቢ አገልግሎት መብራቱን ያረጋግጡ።",
   "common.unreachable": "Raylemን ማግኘት አልተቻለም። እንደገና ይሞክሩ።",
   "common.offline_try_again": "የበይነመረብ ግንኙነት የለም። መስመር ላይ ሲሆኑ እንደገና ይሞክሩ።",
-  "common.rate_limited": "በጣም ብዙ ሙከራዎች። አንድ ደቂቃ ቆይተው እንደገና ይሞክሩ።"
+  "common.rate_limited": "በጣም ብዙ ሙከራዎች። አንድ ደቂቃ ቆይተው እንደገና ይሞክሩ።",
+  "update_required.title": "Raylemን ያዘምኑ",
+  "update_required.body": "ይህ ስሪት ከእንግዲህ አይሰራም። Raylemን መጠቀም ለመቀጠል መተግበሪያውን ያዘምኑ።",
+  "update_required.action": "አዘምን"
 }
