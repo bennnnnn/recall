@@ -211,6 +211,22 @@ describe("cachedUser", () => {
     expect(mergeCachedUser((await readCachedUser())!).locale).toBe("es");
   });
 
+  // Review of #3163: the launch's snapshot is the file as it was; a write or a clear before the
+  // restore reads it makes the restore read the file again.
+  it.each(["clear", "write"])("drops the launch snapshot on a %s", async (change) => {
+    try {
+      await writeCachedUser(user);
+      mockSyncFiles.set("/mock-cache/cached-user.json", (writeAsStringAsync as jest.Mock).mock.calls[0][1]);
+      expect(readCachedLocaleSync()).toBe("en");
+      if (change === "clear") await clearCachedUser();
+      else await writeCachedUser({ ...user, id: "u2" });
+      (getInfoAsync as jest.Mock).mockResolvedValue({ exists: false });
+      await expect(readCachedUser()).resolves.toBeNull();
+    } finally {
+      mockSyncFiles.delete("/mock-cache/cached-user.json");
+    }
+  });
+
   it("keeps the AI-consent time so a cold start does not ask again", async () => {
     await writeCachedUser({ ...user, ai_data_consent_at: "2026-10-19T12:00:00Z" });
     const written = (writeAsStringAsync as jest.Mock).mock.calls[0][1] as string;
