@@ -1239,16 +1239,17 @@ describe("opening a chat", () => {
 
   // A Library hit painted from this device's copy lets Send work; the window read then failed and
   // its fallback painted the copy over the turn, so the reply streamed under no question (review of #3163).
-  it("keeps a turn sent over a Library hit when its window's read fails", async () => {
+  it.each([true, false])("reconciles a turn over a failed Library read, sent before failure %s", async (early) => {
     const page = deferred<Page>();
     (api.listMessages as jest.Mock).mockReturnValueOnce(page.promise);
     const view = await render(<RouteProbe routeId="chat-a" highlight={answer.id} />);
     await act(async () => {});
+    if (!early) await act(async () => { page.reject(new ApiRequestError(503, "Unavailable")); });
     await act(async () => {
       setThread((prev) => [...prev, sent, streamingRow]);
       view.rerender(<RouteProbe routeId="chat-a" highlight={answer.id} streaming />);
     });
-    await act(async () => { page.reject(new ApiRequestError(503, "Unavailable")); });
+    if (early) await act(async () => { page.reject(new ApiRequestError(503, "Unavailable")); });
     expect(visibleMessages.map((m) => m.id)).toEqual([uuid(1), uuid(2), "local-9", "streaming"]);
     const gap = message(uuid(5), "From another phone");
     const saved = userRow(uuid(3), "Next question");

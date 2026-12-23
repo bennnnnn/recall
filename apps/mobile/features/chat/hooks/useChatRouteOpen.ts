@@ -310,18 +310,21 @@ async function readOpenedChat(
     if (!isCurrent()) return;
     if (isGone(error)) return gone();
     reportLoad(error);
+    let unchanged = options.messagesRef.current;
+    const sent = read.hasSend() || addedSincePaint(unchanged, [], painted);
     if (around) {
       const fallback = await cache();
       // Under what was sent meanwhile, and this device's latest row (review of #3163).
       if (isCurrent() && fallback) {
-        options.editThread((prev) => mergeOpenedPage(prev, fallback.messages, painted), "cached_paint");
+        if (!unchanged.length && !painted.size) unchanged = fallback.messages;
+        options.editThread((prev) => !prev.length && !painted.size
+          ? fallback.messages : mergeOpenedPage(prev, fallback.messages, painted), "cached_paint");
         options.setHasMoreOlder(fallback.has_more); applyRow();
       }
     } else if (!shown && disk) paint(await disk);
-    // A failed read can release a send over stale cached history, too.
-    if (isCurrent() && (read.hasSend() || addedSincePaint(options.messagesRef.current, [], painted))) {
-      options.notePageUnmerged(chatId);
-    }
+    // Keep a cached page still until a send changes it, whether that send
+    // began before the failed read or only after the fallback was painted.
+    if (isCurrent() && (sent || unchanged.length)) options.notePageUnmerged(chatId, sent ? undefined : unchanged);
     if (isCurrent()) sayUnlessOffline(error, () => {
       if (isCurrent()) options.showActionBanner(options.t("chat.load_failed"), "alert-circle", "error");
     });
