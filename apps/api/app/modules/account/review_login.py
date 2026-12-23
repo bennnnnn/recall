@@ -1,7 +1,8 @@
 """The store-review sign-in: one email and password, for App Review and Play review.
 
-The app signs in only with Google and Apple, and a store reviewer needs an account of
-their own to try it with (owner, 2026-12-06). ``POST /auth/email`` accepts exactly one
+A store reviewer needs an account of their own to try the app with (owner, 2026-12-06),
+and can receive neither our sign-in codes (``email_code.py``) nor a Google or Apple sign-in
+of ours. ``POST /auth/email`` accepts exactly one
 account, set by ``REVIEW_LOGIN_EMAIL`` and ``REVIEW_LOGIN_PASSWORD_HASH``
 (``core/settings/auth.py``); with either unset the route answers 404, as if it were not
 there. The account is an ordinary Free one, so a reviewer tries the purchase in the
@@ -50,6 +51,14 @@ def subject(email: str) -> str:
 def _digest(email: str) -> bytes:
     # Equal-length digests: compare_digest on the raw text would leak its length.
     return hashlib.sha256(normal_email(email).encode()).digest()
+
+
+def is_review_address(settings: Settings, email: str) -> bool:
+    """``email`` is the review account's, while the review sign-in is on: email-code sign-in
+    sends it no code, and the phone asks its password (``email_code.start``)."""
+    return enabled(settings) and hmac.compare_digest(
+        _digest(email), _digest(settings.review_login_email)
+    )
 
 
 class PasswordCheckBusyError(Exception):

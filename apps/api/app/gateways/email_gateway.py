@@ -13,6 +13,7 @@ and give up on a refused message.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from dataclasses import dataclass
@@ -22,9 +23,13 @@ from typing import Any
 import httpx
 
 from app.core.config import Settings
+from app.core.log_text import log_safe
 from app.gateways.http_client import get_pooled_client
 
 logger = logging.getLogger(__name__)
+
+# Resend's send endpoint: a constant, never a setting (no request reaches a URL it chose).
+RESEND_API_URL = "https://api.resend.com/emails"
 
 # Without a provider key, only these environments log the message as if sent.
 _MOCK_ENVIRONMENTS = frozenset({"development", "test"})
@@ -51,17 +56,18 @@ def warn_if_unavailable(settings: Settings) -> None:
     if settings.email_enabled and not can_send(settings):
         logger.warning(
             "EMAIL_ENABLED=true but RESEND_API_KEY is not set (ENVIRONMENT=%s): welcome, "
-            "receipt emails are not sent. "
+            "receipt and sign-in code emails are not sent, so email sign-in answers 503. "
             "Set RESEND_API_KEY, or EMAIL_ENABLED=false to silence this.",
             settings.environment,
         )
 
 
 def _recipient_log_label(to: str) -> str:
-    """Domain-only label for logs — never the full mailbox address."""
+    """Domain-only label for logs — never the full mailbox address. The domain is the
+    sender's to choose (a sign-in address is typed by whoever asks), so it is one line."""
     at = to.rfind("@")
     if at >= 0 and at + 1 < len(to):
-        return f"*@{to[at + 1 :]}"
+        return log_safe(f"*@{to[at + 1 :]}")
     return "(invalid-recipient)"
 
 
@@ -79,9 +85,16 @@ class EmailOutcome(StrEnum):
     SKIPPED = "skipped"
 
 
+# The request went out and its answer was lost: the provider may have taken the message.
+_ANSWER_LOST = (httpx.ReadTimeout, httpx.ReadError, httpx.RemoteProtocolError)
+
+
 @dataclass(frozen=True)
 class EmailResult:
     outcome: EmailOutcome
+    # A RETRY whose request reached the provider and whose answer was lost: the message may
+    # arrive (a sign-in code keeps its code for it, ``email_code.py``).
+    maybe_delivered: bool = False
 
     @property
     def sent(self) -> bool:
@@ -141,12 +154,27 @@ async def deliver_email(
     if idempotency_key:
         headers["Idempotency-Key"] = idempotency_key[:_IDEMPOTENCY_KEY_MAX_CHARS]
     try:
-        response = await get_pooled_client(RESEND_TIMEOUT_SECONDS).post(
-            settings.resend_api_url, json=payload, headers=headers
-        )
-    except Exception:
+        # The client's timeout is per phase (pool, connect, write, read): a slow connect and
+        # then a slow read took twice ``RESEND_TIMEOUT_SECONDS``, past what the sign-in
+        # code's waits allow for (review of #3199). This bounds the whole call.
+        async with asyncio.timeout(RESEND_TIMEOUT_SECONDS):
+            response = await get_pooled_client(RESEND_TIMEOUT_SECONDS).post(
+                RESEND_API_URL,
+                json=payload,
+                headers=headers,
+                timeout=httpx.Timeout(
+                    RESEND_TIMEOUT_SECONDS,
+                    pool=RESEND_TIMEOUT_SECONDS / 4,
+                    connect=RESEND_TIMEOUT_SECONDS / 3,
+                ),
+            )
+    except TimeoutError:
+        # Ended in an unknown phase: the request may have gone out.
+        logger.exception("Transactional email send timed out to=%s", to_label)
+        return EmailResult(EmailOutcome.RETRY, maybe_delivered=True)
+    except Exception as exc:
         logger.exception("Transactional email send failed to=%s", to_label)
-        return EmailResult(EmailOutcome.RETRY)
+        return EmailResult(EmailOutcome.RETRY, maybe_delivered=isinstance(exc, _ANSWER_LOST))
     return _result(response, to_label)
 
 
@@ -187,7 +215,7 @@ def _result(response: httpx.Response, to_label: str) -> EmailResult:
 
 # Resend answers a key, sender or domain problem with these for any message: 401 and 403
 # (missing, invalid or restricted key; a domain not verified), 404 and 405 (a wrong
-# ``resend_api_url``). A 400 or 422 is about the request, and a refused sender says so
+# ``RESEND_API_URL``). A 400 or 422 is about the request, and a refused sender says so
 # in its error ``name`` or names the ``from`` field.
 _ACCOUNT_STATUSES = frozenset({401, 403, 404, 405})
 _SENDER_ERROR_NAMES = frozenset(

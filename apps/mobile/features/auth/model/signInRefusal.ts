@@ -30,7 +30,7 @@ const UNAVAILABLE_KEY = "login.error_unavailable";
 const RATE_LIMITED_KEY = "common.rate_limited";
 const TOKEN_INVALID_KEY = "login.error_generic";
 
-/** The line for each code `/auth/google`, `/auth/apple`, `/auth/dev` and `/auth/email` refuse with. */
+/** The line for each code `/auth/google`, `/auth/apple`, `/auth/dev` and the `/auth/email` routes refuse with. */
 const CODE_KEYS: Readonly<Record<string, string>> = {
   sign_in_rate_limited: RATE_LIMITED_KEY,
   // The API's request limiter over its minute (core/rest_rate_limit.py): dev login passes it.
@@ -52,6 +52,13 @@ const CODE_KEYS: Readonly<Record<string, string>> = {
   dev_auth_disabled: "login.error_dev_disabled",
   // The store-review login: a wrong email and a wrong password are one refusal.
   email_sign_in_failed: "login.error_email_credentials",
+  // Email-code sign-in (modules/account/email_code.py).
+  email_code_wrong: "login.error_code_wrong",
+  email_code_expired: "login.error_code_expired",
+  email_code_unsent: "login.error_code_unsent",
+  email_code_undeliverable: "login.error_email_undeliverable",
+  // Past a window of an hour or a day: "Wait a minute" sent the user back to be refused again.
+  email_code_limited: "login.error_code_limited",
 };
 
 /** A refusal that names no code: a gateway's 503 or 429 in front of the API. */
