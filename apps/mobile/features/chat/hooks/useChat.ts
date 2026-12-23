@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Message } from "@/lib/api";
 import { getSessionGeneration } from "@/lib/auth/session";
-import { useDeliveryNotice, useTurnRecovery } from "@/features/chat/hooks/useTurnRecovery";
+import { useDeliveryNotice, useTurnRecovery, type PageEdges } from "@/features/chat/hooks/useTurnRecovery";
 import { useChatTransport } from "@/features/chat/hooks/useChatTransport";
 import { useChatTurnActions } from "@/features/chat/hooks/useChatTurnActions";
 import { useDroppedTurnReconcile } from "@/features/chat/hooks/useDroppedTurnReconcile";
@@ -58,7 +58,7 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
   const sessionGeneration = getSessionGeneration();
   const turn = useRef(initialChatTurnState(chatId, sessionGeneration));
   const messagesRef = useRef(messages);
-  const windowedRef = useRef(false); // The thread ends before the newest message (useChatRouteLoader).
+  const pageEdgesRef = useRef<PageEdges>({ older: false, newer: false }); // Kept by useChatRouteLoader.
   const [effects] = useState(() => createTurnEffectsSlot<ChatTurnEffects>(runChatTurnCommands));
   const { viewIdentity, isCurrentView } = useChatView(chatId, token != null, sessionGeneration);
 
@@ -81,7 +81,7 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
     if (shown.draft !== previous.draft) publishDraft(shown.draft);
   }, [effects, publishDraft]);
 
-  const { acknowledge, status } = useTurnRecovery({ chatId, isCurrentView, messages, step, windowed: windowedRef });
+  const { acknowledge, status } = useTurnRecovery({ chatId, isCurrentView, messages, step, edges: pageEdgesRef });
   const transport = useChatTransport({
     chatId,
     isCurrentView,
@@ -149,7 +149,7 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
   const sendStart = useTurnStart({ canStart: Boolean(token && chatId), isCurrentView, turn, step, streaming, finalizing });
 
   const delivery = useDeliveryNotice(rejectedSend, status, unacknowledged);
-  return { messages, windowedRef, editThread, streaming, finalizing, sendingMessageId, ...delivery, ...actions, sendStart, connect, followOpenedTurn };
+  return { messages, pageEdgesRef, editThread, streaming, finalizing, sendingMessageId, ...delivery, ...actions, sendStart, connect, followOpenedTurn };
 }
 
 function useChatView(chatId: string | null, authenticated: boolean, sessionGeneration: number) {

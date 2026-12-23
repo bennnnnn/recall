@@ -19,11 +19,13 @@ import {
   markUnanswered,
   cue,
   dropUndispatchedRetry,
+  keepLeftSends,
   keepStreamedBubble,
   messages,
   openStream,
   preservePartialStream,
   queueUnsaved,
+  recheckLeftSends,
   reportError,
   restoreRegenerateBackup,
   setRejected,
@@ -156,20 +158,10 @@ function onStop(s: ChatTurnState, out: Out, now: number): void {
   s.stoppedStreamedId = stoppedId;
 }
 
-function onViewChanged(s: ChatTurnState, out: Out, chatId: string | null, session: number): void {
+function onViewChanged(s: ChatTurnState, out: Out, chatId: string | null, session: number, now: number): void {
   s.authFallback = null;
   s.openedFollow = false;
-  // Leaving cancels the readers and detaches an unanswered send: their sends (`start` precedes any
-  // save) stay on the old chat as Retry until a matching row retires them. Never replay.
-  if (session === s.session) {
-    const unconfirmed = [...s.checking.values()];
-    if (s.following) unconfirmed.push(s.following);
-    if (s.pending?.dispatched && !s.pending.accepted) unconfirmed.push(s.pending);
-    for (const pending of unconfirmed) {
-      if (!pending.clientMessageId || pending.takenBack) continue;
-      queueUnsaved(s, out, { ...pending, uncertain: true }, "send_rejected");
-    }
-  }
+  if (session === s.session) keepLeftSends(s, out); // Never replayed on navigation.
   s.checking = new Map();
   s.following = null;
   s.clientMessageId = undefined;
@@ -184,6 +176,7 @@ function onViewChanged(s: ChatTurnState, out: Out, chatId: string | null, sessio
   }
   s.session = session;
   s.chatId = chatId;
+  if (chatId) recheckLeftSends(s, chatId, now);
   const held = chatId ? s.heldEdits.get(chatId) : undefined;
   if (chatId && held) {
     const rest = new Map(s.heldEdits);
@@ -552,9 +545,11 @@ function restoreOutgoing(s: ChatTurnState, event: Extract<ChatTurnEvent, { type:
  * to queue its own before forgetting the chat, and another reader's 404 lost it (review of #3190).
  */
 function onChatGone(s: ChatTurnState, out: Out): void {
-  const unconfirmed = [...(s.following ? [s.following] : []), ...s.checking.values()];
+  const live = s.pending?.dispatched && !s.pending.takenBack ? [s.pending] : [];
+  const unconfirmed = [...(s.following ? [s.following] : []), ...s.checking.values(), ...live];
   s.following = null;
   s.checking = new Map();
+  if (s.pending && live.length) s.pending = { ...s.pending, takenBack: "page" }; // Given back once.
   for (const pending of unconfirmed) queueUnsaved(s, out, { ...pending, uncertain: false }, "send_rejected");
 }
 
@@ -601,7 +596,7 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
   const out: ChatTurnCommand[] = [];
   switch (event.type) {
     case "view_changed":
-      onViewChanged(s, out, event.chatId, event.session);
+      onViewChanged(s, out, event.chatId, event.session, now);
       break;
     case "send":
       onSend(s, out, event, now);

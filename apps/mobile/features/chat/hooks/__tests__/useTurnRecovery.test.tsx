@@ -53,25 +53,29 @@ it("keeps processing with no rows, then installs only the named pair", async () 
   expect(edit.update([])).toEqual(messages);
 });
 
-// Review of #3190: a pair past the end of an older window (a highlighted message's) left a gap,
-// and Load newer's cursor skipped the rows between. It is confirmed and left for that page.
-it("confirms a restored pair past an older window's end without adding it there", async () => {
+// Review of #3190: a pair placed past a pageable end of the thread (after an older window's last
+// row, or before the head with more pages above) left a gap, and Load newer or earlier paged from
+// it, skipping the rows between. It is confirmed and left for those pages to bring.
+it("places a restored turn only where no page is missing", async () => {
   const row = (role: string, n: number, client?: string): Message => ({
     role: role as Message["role"], id: `0190a000-0000-7000-8000-${String(n).padStart(12, "0")}`, client_message_id: client,
     content: role, created_at: `2026-01-01T00:00:${String(n).padStart(2, "0")}Z`, model: null,
   });
-  const pair = [row("user", 50, "original"), row("assistant", 51, "original")];
   const window = [row("user", 10), row("assistant", 11)];
+  const pair = [row("user", 50, "original"), row("assistant", 51, "original")];
+  const early = [row("user", 1, "original"), row("assistant", 2, "original")];
   const questionOnly = { state: "processing", messages: [pair[0]] };
-  for (const [reply, windowed, expected] of [
-    [{ state: "completed", messages: pair }, true, window],
-    [{ state: "completed", messages: pair }, false, [...window, ...pair]],
-    [questionOnly, true, window],
+  for (const [reply, edges, expected] of [
+    [{ state: "completed", messages: pair }, { older: false, newer: true }, window],
+    [{ state: "completed", messages: pair }, { older: false, newer: false }, [...window, ...pair]],
+    [questionOnly, { older: false, newer: true }, window],
+    [{ state: "completed", messages: early }, { older: true, newer: false }, window],
+    [{ state: "completed", messages: early }, { older: false, newer: false }, [...early, ...window]],
   ] as const) {
     step.mockClear();
     mockAccount = { account: "one", getToken: () => "token" }; // A fresh sign-in: nothing kept.
     mockRead.mockReset().mockResolvedValueOnce(reply);
-    const shown = { ...options, windowed: { current: windowed } };
+    const shown = { ...options, edges: { current: edges } };
     const hook = await renderHook(() => useTurnRecovery(shown));
     await act(async () => { await jest.advanceTimersByTimeAsync(0); });
     const edit = step.mock.calls.find(([event]) => event.type === "thread_edit")?.[0];

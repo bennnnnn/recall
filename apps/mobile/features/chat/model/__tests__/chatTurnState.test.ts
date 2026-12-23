@@ -692,13 +692,16 @@ describe("dropped connections", () => {
     ["an accepted socket send", { accepted: true }, [dropped(signal("disconnect"))]],
     ["a send from the offline wait", { offlineId: "w-1" }, [lost]],
     ["a send the server has not answered", {}, []],
+    ["a send the server accepted, then nothing", { accepted: true }, []],
   ])("keeps %s on its own chat when leaving during recovery", (_name, { accepted, offlineId }, failure) => {
     const options = { attachmentIds: ["file-1"], composerDraft: { text: "hello", attachment: null }, ...(offlineId ? { offlineId } : {}) };
     const run = play(streaming({ pending: pending({ options, clientMessageId: "c-1", accepted }) }), failure, [bubble]);
     const away = play(run.state, [{ type: "view_changed", chatId: "chat-2", session: 0 }]);
     expect(headRejectedSend(away.state)).toBeNull();
     const back = play(away.state, [{ type: "view_changed", chatId: "chat-1", session: 0 }]);
-    expect(headRejectedSend(back.state)).toMatchObject({ clientMessageId: "c-1", options, uncertain: true });
+    // Back in the chat, its page has a moment to show it saved before Retry is offered.
+    expect(headRejectedSend(back.state)).toMatchObject({ clientMessageId: "c-1", options, uncertain: true, retryNotice: "chat.delivery_checking" });
+    expect(headRejectedSend(back.state)?.retryAt).toBeGreaterThan(0);
     const saved = play(back.state, [{ type: "confirmed", ids: new Set(["c-1"]) }]);
     expect(headRejectedSend(saved.state)).toBeNull();
   });
@@ -717,6 +720,15 @@ describe("dropped connections", () => {
     expect(gone.state.rejected.get("chat-1")?.map((item) => [item.clientMessageId, item.uncertain])).toEqual([["f", false], ["c", false]]);
     expect(gone.state.following).toBeNull();
     expect(gone.state.checking.size).toBe(0);
+  });
+
+  // Review of #3190: a send still out when its chat was deleted had no owner the deletion asked.
+  it("gives a live send back once when its chat is deleted, never queuing it again", () => {
+    const live = streaming({ pending: pending({ dispatched: true, clientMessageId: "l" }) });
+    const gone = play(live, [{ type: "chat_gone" }], [bubble]);
+    expect(gone.state.rejected.get("chat-1")?.map((item) => item.clientMessageId)).toEqual(["l"]);
+    const dropped = play(gone.state, [{ type: "rejected_dropped", chatId: "chat-1" }, lost, { type: "view_changed", chatId: null, session: 0 }], [bubble]);
+    expect([...dropped.state.rejected.values()].flat()).toEqual([]);
   });
 
   // Review of #3190: Stop ended the follow with no settle, and a later deletion gave its question

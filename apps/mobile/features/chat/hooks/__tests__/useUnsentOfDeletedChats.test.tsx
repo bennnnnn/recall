@@ -132,6 +132,18 @@ it("gives back what the deleted chat still checks, and its restored sends, with 
   expect(mockComposer.release.mock.calls.map(([id]) => id).sort()).toEqual(["c", "f", "r"]);
 });
 
+// Review of #3190: a send still out when its chat was deleted was stopped by the forced
+// navigation, and its words were lost.
+it("gives back a send still out when its chat is deleted", async () => {
+  const { turn, step } = harness({});
+  const live = { ...rejected("Still out", null, 1), clientMessageId: "l", dispatched: true, options: { composerDraft: { text: "Still out", attachment: null } } };
+  turn.current = { ...turn.current, pending: live };
+  await renderHook(() => useUnsentOfDeletedChats(turn, step));
+  await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["gone"] }); });
+  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "Still out", true);
+  expect(turn.current.pending?.takenBack).toBe("page");
+});
+
 // The file of a followed or checked send goes to New chat with its words, its copy kept.
 it("gives a followed or checked send's file back with its words, keeping its local copy", async () => {
   const followedFile = { ...picked, localUri: "file://followed.jpg" };

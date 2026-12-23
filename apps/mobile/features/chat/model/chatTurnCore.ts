@@ -233,7 +233,8 @@ export function setRejected(s: ChatTurnState, chatId: string, queue: readonly Re
 
 /** The server never saved this send: drop its bubble and keep it as Retry. */
 export function queueUnsaved(s: ChatTurnState, out: Out, pending: PendingSend, reason: RejectedSend["reason"]): void {
-  if (!s.chatId) return;
+  // A live send given back with its deleted chat is never queued again (its failure, its follow).
+  if (!s.chatId || (pending.dispatched && pending.takenBack)) return;
   const rejected: RejectedSend = { ...pending, reason };
   // One entry per message: a send queued again (a check's verdict after a Retry's refusal)
   // replaces its earlier entry.
@@ -242,6 +243,30 @@ export function queueUnsaved(s: ChatTurnState, out: Out, pending: PendingSend, r
   setRejected(s, s.chatId, rejected.retryingRejected ? [rejected, ...queue] : [...queue, rejected]);
   const id = rejected.messageId;
   if (id) messages(out, (previous) => previous.filter((message) => message.id !== id || message.role !== "user"));
+}
+
+/** How long a chat returned to has for its page to show a left send saved before Retry shows. */
+const LEFT_SEND_CONFIRM_MS = 15_000;
+
+/**
+ * Leaving cancels the readers and detaches a live send. What none of them saw saved (`start`
+ * precedes any save) stays on the old chat as uncertain Retry until a matching row retires it.
+ */
+export function keepLeftSends(s: ChatTurnState, out: Out): void {
+  const left = [...s.checking.values(), ...(s.following ? [s.following] : []), ...(s.pending?.dispatched ? [s.pending] : [])];
+  for (const pending of left) {
+    if (!pending.clientMessageId || pending.takenBack) continue;
+    queueUnsaved(s, out, { ...pending, uncertain: true, retryNotice: "chat.delivery_checking" }, "send_rejected");
+  }
+}
+
+/** Back in a chat: its page has a moment to show a left send saved, "Checking message status…"
+ * meanwhile, before Retry is offered (a reply that went on while away is no failure). */
+export function recheckLeftSends(s: ChatTurnState, chatId: string, now: number): void {
+  const queue = s.rejected.get(chatId);
+  if (!queue?.some((item) => item.retryNotice === "chat.delivery_checking")) return;
+  setRejected(s, chatId, queue.map((item) =>
+    item.retryNotice === "chat.delivery_checking" ? { ...item, retryAt: now + LEFT_SEND_CONFIRM_MS } : item));
 }
 
 /** A retry of a rejected send that never left the phone takes its bubble with it. */

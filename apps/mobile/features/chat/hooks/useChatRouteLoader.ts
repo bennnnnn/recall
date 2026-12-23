@@ -51,8 +51,8 @@ type Options = {
   stopGeneration: () => void;
   /** `useChat`'s `followOpenedTurn`: a page read that ends on the user's message, sent moments ago. */
   followOpenedTurn?: (messageId: string) => void;
-  /** `useChat`'s `windowedRef`: set while the thread is a window ending before the newest message. */
-  windowedRef?: { current: boolean };
+  /** `useChat`'s `pageEdgesRef`: which ends of the thread have more pages beyond them. */
+  pageEdgesRef?: { current: { older: boolean; newer: boolean } };
   listRef: React.RefObject<FlashListRef<Message> | null>;
   /** The open chat's title and flags (useChatMetadata): an open sets them, leaving puts them back. */
   metadata: Pick<ChatMetadata, "setChatTitle" | "applyMetadata" | "resetMetadata">;
@@ -92,6 +92,11 @@ function useLeaveOpenChat({ routeChatId, chatId, stopGeneration, draft, messages
   );
 }
 
+/** Keep `useChat`'s view of the thread's pageable ends current. */
+function usePageEdgesRef(edgesRef: { current: { older: boolean; newer: boolean } } | undefined, older: boolean, newer: boolean) {
+  useLayoutEffect(() => { if (edgesRef) edgesRef.current = { older, newer }; }, [edgesRef, older, newer]);
+}
+
 /** Paging can enqueue a replacement before React commits the new rows: each one bumps the
  * revision, so a refresh read against the old rows knows it is stale. */
 function usePageEdits(editThread: EditThread) {
@@ -105,7 +110,7 @@ function usePageEdits(editThread: EditThread) {
 
 export function useChatRouteLoader({
   token, routeChatId, routeHighlightMessage, view, router, draft, chatId, setChatId, editThread, messages, streaming,
-  imageGenerating = false, stopGeneration, followOpenedTurn, windowedRef, listRef, metadata, title, showActionBanner, t,
+  imageGenerating = false, stopGeneration, followOpenedTurn, pageEdgesRef, listRef, metadata, title, showActionBanner, t,
 }: Options) {
   const messagesRef = useLatestRef(messages);
   const { ref: viewRef, advance } = view;
@@ -119,7 +124,7 @@ export function useChatRouteLoader({
   const paging = useChatPaging({ token, chatId, chatLoading, messages, editThread: editPage, hasMoreOlder, setHasMoreOlder,
     viewRef, activeChatRef, showActionBanner, t });
   const { resetPaging, hasMoreNewer } = paging;
-  useLayoutEffect(() => { if (windowedRef) windowedRef.current = hasMoreNewer; }, [windowedRef, hasMoreNewer]);
+  usePageEdgesRef(pageEdgesRef, hasMoreOlder, hasMoreNewer);
   // A chat left mid-reply and opened again: the reply may still be coming (useOpenedTurnFollow).
   const noteOpenedRead = useOpenedTurnFollow({
     // A highlighted message's window is on its way while its message is named (review of #2838).

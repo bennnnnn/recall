@@ -19,11 +19,12 @@ export function useUnsentOfDeletedChats(turn: RefObject<ChatTurnState>, step: (e
   const composer = useLatestRef(useComposerDraftApiOptional());
   useEffect(() => onAppEvent("chatsDeleted", ({ chatIds }) => {
     // What the deleted chats still check goes under Retry first, whichever read found the
-    // deletion: the open chat's followed and checked sends, and sends restored after a restart
-    // (review of #3190: each reader queued its own, and another reader's 404 lost it).
+    // deletion: the open chat's live, followed and checked sends, and sends restored after a
+    // restart (review of #3190: each reader queued its own, and another reader's 404 lost it;
+    // a live send was stopped by the forced navigation and lost).
     const deleted = (chatId: string | null) => chatId !== null && (chatIds === "all" || chatIds.includes(chatId));
     const open = turn.current;
-    if (deleted(open.chatId) && (open.following || open.checking.size)) step({ type: "chat_gone" });
+    if (deleted(open.chatId) && (open.following || open.checking.size || open.pending?.dispatched)) step({ type: "chat_gone" });
     for (const item of composer.current?.restored ?? []) {
       // A sibling lookup can release a confirmed send before React renders the shorter list.
       if (!composer.current?.isOutgoing(item.id)) continue;
