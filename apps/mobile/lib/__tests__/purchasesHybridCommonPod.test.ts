@@ -123,9 +123,19 @@ describe("the iOS mod", () => {
       expected = plugin.withPodLine(expected, version, pod.name);
     }
 
+    for (const name of ["RevenueCat", "RevenueCatUI"]) {
+      stale = plugin.withPodLine(stale, "5.106.0", name);
+      expected = plugin.withPodLine(expected, "5.112.0", name);
+    }
     ts.sys.writeFile(`${iosDir}/Podfile`, stale);
     await run();
     expect(podfile()).toBe(expected);
+    await run();
+    expect(podfile()).toBe(expected);
+    for (const name of ["RevenueCat", "RevenueCatUI"]) {
+      expect(podfile()).toContain(`https://raw.githubusercontent.com/RevenueCat/purchases-ios/5.112.0/${name}.podspec`);
+      expect(podfile()?.split(`pod '${name}'`)).toHaveLength(2);
+    }
   });
 
   it("rejects, and leaves the Podfile alone, when the anchor is missing", async () => {
