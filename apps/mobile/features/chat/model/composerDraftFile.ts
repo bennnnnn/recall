@@ -1,5 +1,4 @@
 import { MAX_DRAFTS } from "@/features/chat/model/composerThreadDraft";
-import { forgetPadMathDrafts, isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { durableFile } from "@/lib/storage/durableFile";
 import { parseJsonRecord } from "@/lib/fence/json";
 
@@ -34,8 +33,12 @@ function joinDrafts(current: string, former: string): string {
   return JSON.stringify(joined);
 }
 
-/** This account's drafts by thread key; empty when there is none, it is unreadable or another account wrote it. */
-export async function readComposerDrafts(owner: string, restore?: (item: Outgoing) => void): Promise<Map<string, string>> {
+/** This account's drafts by thread key; empty when there is none, it is unreadable or another account wrote it.
+ * `restore` takes each message waiting to send, `mark` each draft the math keyboard wrote: the caller
+ * marks them once it knows the read is still its session's. */
+export async function readComposerDrafts(
+  owner: string, restore: (item: Outgoing) => void, mark: (text: string) => void,
+): Promise<Map<string, string>> {
   const drafts = new Map<string, string>();
   const raw = await draftsFile.read();
   const stored = raw === null ? null : parseJsonRecord(raw);
@@ -43,31 +46,42 @@ export async function readComposerDrafts(owner: string, restore?: (item: Outgoin
   if (typeof saved !== "object" || saved === null) return drafts;
   if (Array.isArray(stored?.outgoing)) {
     for (const item of stored.outgoing) {
-      if (typeof item?.id === "string" && typeof item.key === "string" && typeof item.text === "string" && item.text.trim()) restore?.(item);
+      if (typeof item?.id === "string" && typeof item.key === "string" && typeof item.text === "string" && item.text.trim()) restore(item);
     }
   }
   const math = new Set(Array.isArray(stored?.math) ? stored.math : []);
   for (const [key, text] of Object.entries(saved)) {
     if (typeof text !== "string" || !text.trim()) continue;
     drafts.set(key, text);
-    if (math.has(key)) notePadMathDraft(text);
+    if (math.has(key)) mark(text);
   }
   return drafts;
 }
 
-/** Keep `drafts` (the least recently written first) for `owner`; with none left, the file goes. */
+/** Keep `drafts` (the least recently written first) for `owner`; with none left, the file goes.
+ * `isMath` says which were written on the math keyboard, as the caller read it before the write:
+ * a session's end may forget the marks while this module loads. */
 export function writeComposerDrafts(
-  owner: string, drafts: Map<string, string>, outgoing: Outgoing[] = [], onFailure?: () => void,
+  owner: string, drafts: Map<string, string>, isMath: (text: string) => boolean,
+  outgoing: Outgoing[] = [], onFailure?: () => void,
 ): Promise<void> {
   const kept = [...drafts].filter(([, text]) => text.trim()).slice(-MAX_DRAFTS);
   if (!kept.length && !outgoing.length) return draftsFile.clear(onFailure);
-  const math = kept.filter(([, text]) => isPadMathDraft(text)).map(([key]) => key);
+  const math = kept.filter(([, text]) => isMath(text)).map(([key]) => key);
   const stored: Stored = { user_id: owner, ...(outgoing.length ? { outgoing } : {}), drafts: Object.fromEntries(kept), ...(math.length ? { math } : {}) };
   return draftsFile.write(JSON.stringify(stored), onFailure);
 }
 
-/** Sign-out. */
-export function clearSavedComposerDrafts(): Promise<void> {
-  forgetPadMathDrafts();
+/**
+ * A chosen sign-out or a deleted account (`owner`, when known): its drafts go. Another
+ * account's file stays: one the server ended kept it for that account's return, and this
+ * account wrote nothing over it. The maths marks went with the session's reset.
+ */
+export async function clearSavedComposerDrafts(owner?: string): Promise<void> {
+  if (owner !== undefined) {
+    const raw = await draftsFile.read();
+    const stored = raw === null ? null : parseJsonRecord(raw);
+    if (typeof stored?.user_id === "string" && stored.user_id !== owner) return;
+  }
   return draftsFile.clear();
 }

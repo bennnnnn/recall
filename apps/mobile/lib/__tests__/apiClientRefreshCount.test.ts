@@ -9,6 +9,7 @@ import {
   freshAccessToken,
   refreshedAccount,
   request,
+  requestRaw,
   setTokenRefreshHandler,
   setUnauthorizedHandler,
 } from "@/lib/api/client";
@@ -189,4 +190,94 @@ it("answers a launch with the account the refresh returned, for the token it iss
   expect(fresh).not.toBe(expired);
   expect(refreshedAccount(fresh)).toBeNull();
   expect(refreshedAccount(expired)).toBeNull();
+});
+
+// What the handler noted as the refresh began comes back with its result: a profile changed
+// since is newer than the one the refresh answers with.
+it("hands the refresh handler back what it noted as the refresh began", async () => {
+  serve(() => 20);
+  // The profile's revision moves while /auth/refresh is out (a Settings save): the note must be
+  // the value from before the request, not one read with the answer.
+  let revision = 7;
+  const served = globalThis.fetch;
+  globalThis.fetch = jest.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (String(url).endsWith("/auth/refresh")) revision += 1;
+    return served(url, init);
+  }) as typeof fetch;
+  const refreshed = jest.fn();
+  const began = jest.fn(() => revision);
+  setTokenRefreshHandler(refreshed, began);
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  const done = request("/a", expired).catch(() => null);
+  await jest.advanceTimersByTimeAsync(1_000);
+  await done;
+  expect(began).toHaveBeenCalledTimes(1);
+  expect(refreshed).toHaveBeenCalledWith(expect.any(String), undefined, 7);
+});
+
+// Twenty reads waited on a refresh the server refused: each went out with the expired token for
+// its own 401. None is sent: the first ends the session (answered 401), and the others find the
+// session gone.
+it("sends no read waiting on a refused refresh once its token has expired, and ends the session once", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  // As the app's handler does: the session's end starts a new session at once.
+  setUnauthorizedHandler(() => {
+    server.signedOut += 1;
+    mockGeneration += 1;
+  });
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  const settled = Promise.allSettled(Array.from({ length: 20 }, (_, n) => requestRaw(`/r${n}`, expired, { method: n % 2 ? "HEAD" : "GET" })));
+  await jest.advanceTimersByTimeAsync(1_000);
+  const answers = await settled;
+  expect(server.refreshes).toBe(1);
+  const sent = (globalThis.fetch as jest.Mock).mock.calls.filter(([url]) => !String(url).endsWith("/auth/refresh"));
+  expect(sent).toHaveLength(0);
+  expect(answers.filter((answer) => answer.status === "fulfilled").map((answer) => answer.value.status)).toEqual([401]);
+  expect(server.signedOut).toBe(1);
+});
+
+it("sends no native transfer waiting on a refused refresh once its token has expired", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  const send = jest.fn(async () => 200);
+  const status = authorizeNativeTransfer(expired, send);
+  await jest.advanceTimersByTimeAsync(1_000);
+  await expect(status).resolves.toBe(401);
+  expect(send).not.toHaveBeenCalled();
+  expect(server.signedOut).toBe(1);
+});
+
+it("still sends a token in its last seconds when the refresh was refused: the server takes it", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  const lastSeconds = jwt(Date.now() / 1000 + 10, 0);
+  server.valid.add(lastSeconds);
+  await expect(Promise.all([
+    ...["/a", "/b", "/c"].map((path) => request(path, lastSeconds)),
+    jest.advanceTimersByTimeAsync(1_000),
+  ])).resolves.toBeDefined();
+  const sent = (globalThis.fetch as jest.Mock).mock.calls.map(([url]) => String(url).replace("http://test.local", ""));
+  expect(sent.filter((path) => ["/a", "/b", "/c"].includes(path))).toHaveLength(3);
+  expect(server.signedOut).toBe(0);
+});
+
+// An account delete whose reply was lost, retried after the token expired: the refresh is refused
+// (the account is gone), and only the delete's own answer, `account_deleted` for an expired token,
+// says it was done. A write is sent.
+it("still sends a write waiting on a refused refresh, so its own answer reaches the caller", async () => {
+  const server = serve(() => 20);
+  server.revoked = true;
+  const deleted = JSON.stringify({ detail: { code: "account_deleted", message: "gone" } });
+  const served = globalThis.fetch;
+  globalThis.fetch = jest.fn(async (url: RequestInfo | URL, init?: RequestInit) => (
+    String(url).endsWith("/auth/me") ? new Response(deleted, { status: 401 }) : served(url, init)
+  )) as typeof fetch;
+  const expired = jwt(Date.now() / 1000 - 10, 0);
+  const answer = requestRaw("/auth/me", expired, { method: "DELETE" });
+  await jest.advanceTimersByTimeAsync(1_000);
+  const response = await answer;
+  expect(response.status).toBe(401);
+  expect(await response.text()).toBe(deleted);
 });

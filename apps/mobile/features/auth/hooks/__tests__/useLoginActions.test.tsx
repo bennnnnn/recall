@@ -195,6 +195,24 @@ it.each([
   },
 );
 
+// Android shows no Apple button: "Continue with Apple" asked for one it cannot show (auth review,
+// 2026-12-21). The account is reached by Continue with email, on the same screen.
+it("sends an Apple account to Continue with email on a phone with no Apple button", async () => {
+  jest.replaceProperty(Platform, "OS", "android");
+  mockGoogle.mockRejectedValueOnce(new AccountExistsError("apple"));
+  const { result } = await renderHook(useLoginActions);
+  await act(async () => result.current.handleGoogle());
+  expect(mockFeedback.error).toHaveBeenCalledWith("login.error_account_exists_apple_elsewhere");
+});
+
+// On an iPhone the Apple button is the way back in.
+it("sends an Apple account to Continue with Apple on an iPhone", async () => {
+  mockGoogle.mockRejectedValueOnce(new AccountExistsError("apple"));
+  const { result } = await renderHook(useLoginActions);
+  await act(async () => result.current.handleGoogle());
+  expect(mockFeedback.error).toHaveBeenCalledWith("login.error_account_exists_apple");
+});
+
 it.each([
   ["handleGoogle", mockGoogle, "common.rate_limited"],
   ["handleApple", mockApple, "login.error_apple_email_missing"],
