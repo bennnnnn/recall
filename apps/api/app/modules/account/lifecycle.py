@@ -11,7 +11,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import user_cache
-from app.core.access_tokens import REVOKED_SINCE_PREFIX, signed_session_id
+from app.core.access_tokens import REVOKED_SINCE_PREFIX, revoked_session_key, signed_session_id
 from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.core.jobs import JobSkipped, enqueue, purge_user_jobs, schedule_job
@@ -121,17 +121,15 @@ async def logout(
     """End this device's session; with ``expo_push_token``, this device stops getting the
     account's reminders too. Signed out, a phone kept showing them on its lock screen.
     """
-    if expo_push_token:
-        # Before the revokes: the live session proves whose token this is, so a token
-        # string alone never silences another account's device. Only this session's own
-        # registration goes: an owed logout sent late must not unregister the phone a
-        # later sign-in of the same account registered again.
-        owner = await _session_owner(redis, settings, access_token, refresh_token)
-        if owner is not None:
-            user_id, session_id = owner
-            await push_tokens_repo.delete_token(
-                session, user_id, expo_push_token, registered_by=session_id
-            )
+    # Resolve the owner before revocation. Registration takes the same user lock,
+    # then checks the credential again, so a stalled old request cannot reclaim it.
+    owner = (
+        await _session_owner(redis, settings, access_token, refresh_token)
+        if expo_push_token
+        else None
+    )
+    if owner is not None:
+        await users_repo.lock_for_delete(session, owner[0])
     if access_token and not refresh_token:
         # No refresh token (the phone could not read it): this device's session only, and
         # its refresh token too while the account's set still holds it.
@@ -143,6 +141,17 @@ async def logout(
     await tokens_service.end_own_session(
         redis, settings, access_token=access_token, refresh_token=refresh_token
     )
+    if owner is not None and expo_push_token:
+        user_id, registered_by = owner
+        previous = await push_tokens_repo.registration_session(session, user_id, expo_push_token)
+        # An older session revoked elsewhere can no longer unregister its device.
+        if previous and previous != registered_by:
+            if not await redis.exists(revoked_session_key(previous)):
+                return
+            registered_by = previous
+        await push_tokens_repo.delete_token(
+            session, user_id, expo_push_token, registered_by=registered_by
+        )
 
 
 async def logout_everywhere(

@@ -211,6 +211,15 @@ async def delete_stale_tokens_for_device(
     return int(cast(CursorResult[Any], result).rowcount or 0)
 
 
+async def registration_session(session: AsyncSession, user_id: UUID, token: str) -> str | None:
+    """Who last registered this account's device, while the caller holds the user lock."""
+    return await session.scalar(
+        select(PushToken.session_id).where(
+            PushToken.user_id == user_id, PushToken.expo_push_token == token
+        )
+    )
+
+
 async def delete_token(
     session: AsyncSession,
     user_id: UUID,

@@ -10,6 +10,7 @@ from httpx import ASGITransport, AsyncClient
 from app.core.access_tokens import create_access_token
 from app.core.config import Settings
 from app.core.db import get_db
+from app.exceptions import AuthenticationError
 from app.modules.notifications import api as push_api
 from app.tests.api_support import api_user, app_with_user
 
@@ -17,15 +18,27 @@ _TOKEN = "ExponentPushToken[abc123_DEF-456]"
 
 
 async def _call(
-    method: str, body: dict[str, object], *, session_id: str | None = "session-1"
+    method: str,
+    body: dict[str, object],
+    *,
+    session_id: str | None = "session-1",
+    revoked: bool = False,
 ) -> tuple[int, AsyncMock, AsyncMock]:
     user = api_user()
     # Signed as the app's settings sign (app_with_user's), naming the caller's session.
     bearer = create_access_token(user.id, Settings(), session_id=session_id)
     app = app_with_user(user)
-    app.dependency_overrides[get_db] = lambda: MagicMock()
+    app.dependency_overrides[get_db] = lambda: AsyncMock()
+    app.dependency_overrides[push_api.get_redis] = lambda: MagicMock()
     upsert, delete = AsyncMock(), AsyncMock()
     with (
+        patch.object(
+            push_api,
+            "verify_access_token",
+            AsyncMock(
+                return_value=user.id, side_effect=AuthenticationError("Ended") if revoked else None
+            ),
+        ),
         patch.object(push_api.push_repo, "upsert", upsert),
         patch.object(push_api.push_repo, "delete_token", delete),
     ):
@@ -78,3 +91,12 @@ async def test_a_registration_names_the_session_that_made_it(session_id: str | N
     )
     assert status == 204 and upsert.await_args is not None
     assert upsert.await_args.kwargs["session_id"] == session_id
+
+
+@pytest.mark.asyncio
+async def test_registration_rechecks_session_before_upserting() -> None:
+    status, upsert, _ = await _call(
+        "POST", {"expo_push_token": _TOKEN, "platform": "ios"}, revoked=True
+    )
+    assert status == 401
+    upsert.assert_not_awaited()

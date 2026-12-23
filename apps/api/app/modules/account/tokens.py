@@ -23,7 +23,7 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError, WatchError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.access_tokens import create_access_token
+from app.core.access_tokens import create_access_token, signed_session_id
 from app.core.access_tokens import redis_str as _redis_str
 from app.core.access_tokens import revoked_key as _revoked_key
 from app.core.access_tokens import revoked_session_key as _revoked_session_key
@@ -129,12 +129,7 @@ def _refresh_payload(
 
 
 def session_id_from_access_token(token: str, settings: Settings) -> str | None:
-    try:
-        payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
-    except jwt.PyJWTError:
-        return None
-    sid = payload.get("sid")
-    return str(sid) if isinstance(sid, str) and sid else None
+    return signed_session_id(token, settings)
 
 
 async def issue_token_pair(
@@ -478,9 +473,24 @@ async def refresh_token_user(redis: Redis, refresh_token: str) -> UUID | None:
 
 
 async def refresh_token_session(redis: Redis, refresh_token: str) -> tuple[UUID, str] | None:
-    """The account and session a live refresh token belongs to, read without using it up."""
+    """Identify a logout credential, including a rotation whose response was lost.
+
+    A rotation record identifies only the original family and never authorizes a sign-in.
+    """
+    if not _is_refresh_token(refresh_token):
+        return None
     record = await _live_refresh_record(redis, refresh_token)
-    return (UUID(str(record["user_id"])), str(record["session_id"])) if record else None
+    if record:
+        return UUID(str(record["user_id"])), str(record["session_id"])
+    try:
+        owner, sid = await redis.mget(
+            _tombstone_key(refresh_token), _tombstone_session_key(refresh_token)
+        )
+    except RedisError as exc:
+        raise RedisUnavailableError() from exc
+    if not owner or not sid:
+        return None
+    return UUID(_redis_str(owner)), _redis_str(sid)
 
 
 async def revoke_access_token(redis: Redis, access_token: str, settings: Settings) -> None:
@@ -633,9 +643,11 @@ async def end_own_session(
     """
     session_ids: set[str] = set()
     if refresh_token:
-        record = await _live_refresh_record(redis, refresh_token)
-        if record is not None:
-            session_ids.add(str(record["session_id"]))
+        owner = await refresh_token_session(redis, refresh_token)
+        if owner is not None:
+            user_id, family = owner
+            await end_session(redis, user_id, family, settings=settings)
+            session_ids.add(family)
     if access_token:
         sid = session_id_from_access_token(access_token, settings)
         if sid:

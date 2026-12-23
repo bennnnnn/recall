@@ -1,5 +1,6 @@
 import logging
 from functools import lru_cache
+from urllib.parse import urlsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -26,6 +27,18 @@ from app.core.settings.stem import StemSettings
 from app.core.settings.worker import WorkerSettings
 
 logger = logging.getLogger(__name__)
+
+
+def _store_url(value: str) -> bool:
+    try:
+        url = urlsplit(value.strip())
+        return (
+            url.scheme == "https"
+            and bool(url.hostname)
+            and not any(c.isspace() for c in url.netloc)
+        )
+    except ValueError:
+        return False
 
 
 class Settings(
@@ -119,7 +132,7 @@ def _required_service_errors(settings: Settings) -> list[str]:
         errors.append("SUPPORT_EMAIL is required in production (the /legal pages' contact)")
     # A forced update with nowhere to update from would leave old phones with no way on.
     stores = (settings.share_app_store_url, settings.share_play_store_url)
-    if settings.min_app_version and not all(url.strip().startswith("https://") for url in stores):
+    if settings.min_app_version and not all(_store_url(url) for url in stores):
         errors.append(
             "SHARE_APP_STORE_URL and SHARE_PLAY_STORE_URL must be https:// store pages "
             "while MIN_APP_VERSION is set (the update screen's links)"

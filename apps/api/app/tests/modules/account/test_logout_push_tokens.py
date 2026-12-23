@@ -190,3 +190,41 @@ async def test_logout_without_a_session_proof_keeps_every_row(
     )
 
     assert await _tokens(db_session, user) == {phone}
+
+
+async def test_lost_rotation_reply_still_unregisters_and_ends_the_family(db_session, fake_redis):
+    user = await _user(db_session)
+    access, refresh = await tokens_service.issue_token_pair(fake_redis, user.id, _SETTINGS)
+    phone = await _register(db_session, user, "phone", by=signed_session_id(access, _SETTINGS))
+    _, successor, _ = await tokens_service.refresh_token_pair(
+        fake_redis, refresh, db_session, _SETTINGS
+    )
+    await lifecycle.logout(
+        db_session,
+        fake_redis,
+        _SETTINGS,
+        access_token="expired",
+        refresh_token=refresh,
+        expo_push_token=phone,
+    )
+    assert await _tokens(db_session, user) == set()
+    assert await tokens_service.refresh_token_user(fake_redis, successor) is None
+
+
+async def test_logout_cleans_a_revoked_registration_on_the_same_phone(db_session, fake_redis):
+    user = await _user(db_session)
+    old, _ = await tokens_service.issue_token_pair(fake_redis, user.id, _SETTINGS)
+    sid = signed_session_id(old, _SETTINGS)
+    assert sid
+    phone = await _register(db_session, user, "phone", by=sid)
+    await tokens_service.end_session(fake_redis, user.id, sid, settings=_SETTINGS)
+    access, refresh = await tokens_service.issue_token_pair(fake_redis, user.id, _SETTINGS)
+    await lifecycle.logout(
+        db_session,
+        fake_redis,
+        _SETTINGS,
+        access_token=access,
+        refresh_token=refresh,
+        expo_push_token=phone,
+    )
+    assert await _tokens(db_session, user) == set()

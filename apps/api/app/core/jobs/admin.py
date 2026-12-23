@@ -204,7 +204,7 @@ async def _backlog(redis: Redis, now: float) -> tuple[int, float | None]:
 async def oldest_undelivered_age_s(redis: Redis, now: float) -> float | None:
     """How long the oldest job no worker has been given has waited; None when none waits.
 
-    Two reads whatever the backlog: the count ``_backlog`` may scan is not needed here.
+    Three reads at most whatever the backlog: the count ``_backlog`` may scan is not needed here.
     No stream (a Redis flushed or never enqueued to) holds no job.
     """
     if not await redis.exists(JOBS_STREAM):

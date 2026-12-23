@@ -102,6 +102,8 @@ async function writePending(entries: PendingLogout[]): Promise<void> {
     else await secureSet(PENDING_LOGOUTS_KEY, JSON.stringify(entries));
     deferred = [];
   } catch (error) {
+    // A failed removal leaves a durable queue to retry, even if memory is empty.
+    hasPending = null;
     // Keep any deferred entries for the next successful write.
     reportFailure("sign_out", error);
   }

@@ -400,3 +400,21 @@ it("makes a deferred logout durable after a write failure while still offline", 
   await retryPendingLogouts(async () => null);
   expect(owed()).toEqual([]);
 });
+
+it("keeps recovery active until removing a settled logout succeeds", async () => {
+  jest.useFakeTimers();
+  mockStore.set(KEY, JSON.stringify([{ ...LOGOUT_A, queuedAt: Date.now() }]));
+  const store = jest.requireMock<{ deleteItemAsync: jest.Mock }>("expo-secure-store");
+  store.deleteItemAsync.mockRejectedValueOnce(new Error("store locked"));
+  mockLogoutSession.mockResolvedValue(true);
+  const stop = watchPendingLogouts(async () => null);
+  try {
+    await jest.advanceTimersByTimeAsync(0);
+    expect(mockStore.has(KEY)).toBe(true);
+    await jest.advanceTimersByTimeAsync(5_001);
+    expect(mockStore.has(KEY)).toBe(false);
+  } finally {
+    stop();
+    jest.useRealTimers();
+  }
+});
