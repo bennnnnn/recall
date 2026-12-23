@@ -224,7 +224,9 @@ function settleWithServerPage(s: ChatTurnState, out: Out, page: Message[]): void
   s.draft = null;
   messages(out, (previous) => mergeReconciledPage(previous, page));
   cue(out, "complete");
-  onCommitConfirmed(s, out);
+  // No done frame survived to carry title_due. A greeting may have
+  // consumed the first-reply lookup before this turn supplied the topic.
+  onCommitConfirmed(s, out, true);
 }
 
 function onCommitConfirmed(s: ChatTurnState, out: Out, titleDue = false) {

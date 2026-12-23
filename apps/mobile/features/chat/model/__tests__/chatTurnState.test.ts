@@ -645,6 +645,16 @@ describe("dropped connections", () => {
     expect(run.of("follow_dropped_turn")).toEqual([]);
   });
 
+  it("checks for a title after recovering a dropped answer beyond the greeting", () => {
+    const followed = play(streaming({ firstReply: true, pending: pending({ accepted: true }) }), [
+      dropped(signal("disconnect")),
+    ], [bubble]);
+    const [{ follow }] = followed.of("follow_dropped_turn");
+    const page = [answer("m-2", "Entropy")];
+    const landed = play(followed.state, [{ type: "dropped_turn", follow, result: { state: "answered", page } }], [bubble]);
+    expect(landed.of("first_reply")).toEqual([{ type: "first_reply", reply: { titleOnStream: false, titleDue: true } }]);
+  });
+
   it("follows a turn the server took until the reply lands", () => {
     const followed = play(streaming({ pending: pending({ accepted: true }) }), [dropped(signal("disconnect"))], [bubble]);
     const [follow] = followed.of("follow_dropped_turn");

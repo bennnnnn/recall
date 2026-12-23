@@ -447,6 +447,21 @@ async def test_a_retitle_sends_the_new_title_not_the_first_turns(
         assert await redis.get(f"chat_title_ready:{_CHAT}") is None
 
 
+@pytest.mark.asyncio
+async def test_a_cached_chat_past_the_greeting_window_waits_for_the_replacement() -> None:
+    from app.modules.chat.title_event import announce_title
+    from app.modules.chat.transport import stream_pipeline
+
+    redis = _redis()
+    await announce_title(redis, _CHAT, "Greeting")
+    await title_placeholder.remember_placeholder(redis, _CHAT, "Greeting")
+    wait = await stream_pipeline.title_wait_for_exchange(
+        redis, _CHAT, None, True, "Explain entropy"
+    )
+    assert wait is not None
+    assert await redis.get(f"chat_title_ready:{_CHAT}") is None
+
+
 def test_a_turn_carries_its_chats_title_as_loaded() -> None:
 
     from app.modules.chat.turn_prep import prepare

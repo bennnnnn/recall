@@ -224,7 +224,7 @@ def _strip_bold(title: str) -> str:
     for match in reversed(list(re.finditer(r"\*\*", title))):
         pos = match.start()
         left, right = title[pos - 1 : pos], title[pos + 2 : pos + 3]
-        if not left.strip() or left in ("/", ":", ",", ";", "|"):
+        if not left.strip() or left in ("/", ":", ",", ";", "|", "-", "+", "−"):
             closing = False
         elif not right.strip():
             closing = True

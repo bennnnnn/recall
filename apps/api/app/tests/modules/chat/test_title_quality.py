@@ -189,6 +189,8 @@ def test_topic_survives_generation_and_storage(topic: str) -> None:
         ("**f**(x) = x**2", "f(x) = x**2"),
         ("**H**2O vs x**2", "H2O vs x**2"),
         ("**COVID**-19/**Flu**", "COVID-19/Flu"),
+        ("**AC**-**DC** differences", "AC-DC differences"),
+        ("**Sodium**+**chloride**", "Sodium+chloride"),
         ("**COVID**-19 and **Flu**", "COVID-19 and Flu"),
         ("**COVID**-19 Vaccine", "COVID-19 Vaccine"),
         ("**Python**-based scraper", "Python-based scraper"),

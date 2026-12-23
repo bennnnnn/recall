@@ -162,12 +162,11 @@ async def title_wait_for_exchange(
         return None
     if not source.strip() or names_nothing(source):
         return None
-    if run_title:
-        return partial(title_event, redis, chat_id)
-    # A detached copy from chat creation may still be untitled.
+    # A detached creation record can still say untitled after the first
+    # subject has fallen outside the recent greeting window.
     placeholder = await title_placeholder.placeholder_title(redis, chat_id)
     if placeholder is None or (chat_title is not None and placeholder != chat_title):
-        return None
+        return partial(title_event, redis, chat_id) if run_title else None
     # The placeholder (Greeting, Photo, File) stays announced for minutes: the wait is for
     # the new title.
     await forget_announced(redis, chat_id)
