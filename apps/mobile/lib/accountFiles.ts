@@ -180,10 +180,10 @@ export async function deleteAccountFiles(): Promise<void> {
 }
 
 /**
- * Once a run, before anything can be picked: delete picker copies older than a week.
+ * List picker copies before the first pick. Check dates and remove week-old copies at idle.
  * A sent photo's copy draws its bubble (and its viewer) for as long as the chat is
  * open, so a send never deletes it; a new run holds none of them (the chat file
- * keeps no local preview). Read before any pick: a Files pick's copy keeps the
+ * keeps no local preview). Only inspect the original paths: a Files pick's copy keeps the
  * original's date on iOS, so a fresh one can look old.
  */
 export async function sweepOldPickerCopies(now: number = Date.now()): Promise<void> {

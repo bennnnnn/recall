@@ -17,7 +17,6 @@ import {
   loginWithEmail,
   loginWithGoogle,
   setConsentRequiredHandler,
-  setTokenRefreshHandler,
   setUnauthorizedHandler,
   type User,
   type AuthResult,
@@ -39,13 +38,14 @@ import {
 import { clearCachedUser } from "@/lib/auth/cachedUser";
 import { useCachedUserWriter } from "@/contexts/useCachedUserWriter";
 import { AccountSessionContext } from "@/contexts/accountSession";
-import { endServerSession, watchPendingLogouts } from "@/lib/auth/pendingLogout";
-import { clearSignedOutAccount } from "@/lib/auth/signOutCleanup";
+import { endServerSession } from "@/lib/auth/pendingLogout";
+import { clearSignedOutAccount, type SessionEnd } from "@/lib/auth/signOutCleanup";
 import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 import { useBootstrapSync } from "@/contexts/useBootstrapSync";
 import { useUpdateUser } from "@/contexts/useUpdateUser";
 import { ProfileRereadContext } from "@/contexts/profileReread";
 import { useProfileReread } from "@/contexts/useProfileReread";
+import { useRefreshedProfile } from "@/contexts/useRefreshedProfile";
 import { useAuthRestore, NO_LAUNCH_SESSION, type LaunchSession } from "@/contexts/useAuthRestore";
 import { AuthLoadingShell } from "@/components/AuthLoadingShell";
 
@@ -73,7 +73,7 @@ type AuthContextValue = {
   mergeUser: (patch: Partial<User>) => void;
   onboarded: boolean;
   completeOnboarding: () => Promise<void>;
-  /** Pause 401→signOut (account wipe purges sessions before the DELETE finishes). */
+  /** Pause 401→session end (account wipe purges sessions before the DELETE finishes). */
   setIgnoreUnauthorized: (value: boolean) => void;
 };
 
@@ -92,7 +92,7 @@ type AuthProviderProps = {
 };
 
 /** This device's Expo push token, loaded on demand so startup does not load expo-notifications. */
-const readDevicePushToken = (): Promise<string | null> =>
+export const readDevicePushToken = (): Promise<string | null> =>
   import("@/features/notifications/model/pushNotifications")
     .then(({ devicePushToken }) => devicePushToken())
     .catch(() => null);
@@ -144,14 +144,13 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   }, []);
 
   /**
-   * Ends the session on this phone: its credentials and account data at once,
-   * the server's copy best-effort. `keepOnboarded` opens on sign-in itself
-   * rather than the introduction before it.
+   * Ends the session on this phone: its credentials and account data at once, the server's
+   * copy best-effort. `reason` says what is kept (`SessionEnd`).
    */
   const endSession = useCallback((
     userId: string | undefined,
     accessToken: string | null,
-    keepOnboarded = false,
+    reason: SessionEnd = "signed_out",
   ) => {
     const refreshToken = getRefreshToken().catch(() => null);
     // clearToken invalidates the shared session synchronously before its disk
@@ -160,7 +159,8 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     setCurrentToken(null);
     setCurrentUser(null);
     setProfileValidated(false);
-    if (!keepOnboarded) setOnboardedState(false);
+    // Restoring a stored token skips the onboarding read. A rejected session returns to sign-in.
+    if (reason !== "unreadable") setOnboardedState(reason === "rejected");
     setLoading(false);
     setStartupFailed(false);
     ignoreUnauthorizedRef.current = false;
@@ -168,9 +168,9 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     const cleanup = Promise.allSettled([
       clearCredentials,
       clearCachedUser(),
-      keepOnboarded ? undefined : clearOnboarded(),
+      reason === "signed_out" ? clearOnboarded() : undefined,
       localCleanupRef.current.catch(() => {}),
-      clearSignedOutAccount(userId),
+      clearSignedOutAccount(userId, { keepDrafts: reason !== "signed_out" }),
     ]).then((results) => {
       // Even a credential-store failure must wait for every local cleanup;
       // otherwise a new login can race a still-running old-account deletion.
@@ -190,7 +190,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   /** A launch that could not finish: sign out of what it read; none read keeps the introduction. */
   const signOutFromLaunch = useCallback(() => {
     const { userId, accessToken } = launchSessionRef.current;
-    return endSession(userId, accessToken, accessToken === null);
+    return endSession(userId, accessToken, accessToken === null ? "unreadable" : "signed_out");
   }, [endSession]);
 
   const { hydrationAttempt, retryStartup, sessionRead } = useAuthRestore({
@@ -238,30 +238,16 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       if (ignoreUnauthorizedRef.current) return;
-      void signOut().catch(() => {
+      void endSession(userRef.current?.id ?? launchSessionRef.current.userId, tokenRef.current, "rejected").catch(() => {
         console.warn("[auth] could not clear saved credentials");
       });
     });
     return () => setUnauthorizedHandler(null);
-  }, [signOut]);
+  }, [endSession]);
 
-  // A sign-out the server did not hear (offline) is sent at start and when the network returns.
-  useEffect(() => watchPendingLogouts(readDevicePushToken), []);
-
-  useEffect(() => {
-    setTokenRefreshHandler((accessToken, refreshedUser) => {
-      if (!mountedRef.current) return;
-      // The transport only emits after a current-generation secure write.
-      // Ignore an impossible identity mismatch rather than merge accounts.
-      if (userRef.current && refreshedUser && userRef.current.id !== refreshedUser.id) return;
-      setCurrentToken(accessToken);
-      if (refreshedUser) {
-        markRead();
-        setCurrentUser((previous) => previous ? { ...previous, ...refreshedUser } : refreshedUser);
-      }
-    });
-    return () => setTokenRefreshHandler(null);
-  }, [setCurrentToken, setCurrentUser, markRead]);
+  useRefreshedProfile({
+    mountedRef, userRef, revisionRef: updateUserGenRef, savesWaitingRef, setCurrentToken, setCurrentUser, markRead,
+  });
 
   useEffect(() => {
     if (user?.locale) void ensureLocale(user.locale);

@@ -514,7 +514,9 @@ export type FailureArea =
    * A list's body and ETag kept on disk for the next launch (`lib/api/validatorFiles.ts`) could
    * not be read or written; that read downloads the whole body, as before there were any.
    */
-  | "validator_file";
+  | "validator_file"
+  /** A refusal for an old build could not be read, or its store listing would not open. */
+  | "update_required";
 
 /** A handled failure reports once per area and kind every ten minutes, twenty an hour in all. */
 const failureAllowed = reportLimit(10 * 60_000, 20);

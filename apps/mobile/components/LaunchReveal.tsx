@@ -83,7 +83,11 @@ export function LaunchReveal() {
     playReveal({ page, icon, scale }, reduceMotion ?? true, finish);
   }, [icon, page, reduceMotion, scale, splashGone]);
 
-  const pageStyle = useAnimatedStyle(() => ({ opacity: page.value }));
+  // Stop intercepting taps on the UI thread even if JS is too busy to unmount the cover.
+  const pageStyle = useAnimatedStyle(() => ({
+    opacity: page.value,
+    display: page.value > 0 ? "flex" : "none",
+  }));
   const iconStyle = useAnimatedStyle(() => ({ opacity: icon.value, transform: [{ scale: scale.value }] }));
 
   if (done) return null;

@@ -262,6 +262,22 @@ fly scale count app=2 worker=1 --app "$FLY_APP"
 fly ssh console --app "$FLY_APP" --process-group worker -C 'curl -sf http://127.0.0.1:8001/health/ready'
 ```
 
+From outside Fly, the API's `GET /health/worker` reads what the worker writes to Redis
+(`apps/api/app/core/jobs/beacon.py`): 200 `{"status":"ok"}`, or 503 with a `problem`.
+The deploy's smoke check reads it too; a failure there comes after the release is live,
+so it is a reason to look, not to roll back on its own:
+
+- `worker_silent`: no jobs loop wrote for 3 minutes. Check the worker exists and runs
+  (the commands above, `fly logs --process-group worker`).
+- `schedulers_stale`: the jobs loop runs but a scheduler (reminders, engagement, billing)
+  stopped checking in for 2 minutes. Read the worker's logs; restarting its Machine clears it.
+- `jobs_waiting`: the oldest job no worker took waited 10 minutes: too few workers or a
+  stuck one. Inspect the queue (below) and scale the worker if it is only behind.
+- `redis_unreachable`: the API could not read Redis.
+
+Rolling the API back to an image from before `/health/worker` existed makes that route
+404, so the outside monitor pages: pause it while that image runs.
+
 The worker restarts itself: it exits with status 1 when its jobs consumer or a
 scheduler dies, and Fly's `[[restart]] policy = "always"` starts it again. A
 failing health check alone never restarts a Machine, so a worker that is up but
@@ -299,6 +315,24 @@ A bad native release must be replaced through App Store Connect and Play Console
 3. Build the fix from a reviewed commit with the production EAS profile.
 4. Re-run the physical-device sections in `docs/QA_MATRIX.md`.
 5. Submit an expedited review only when user impact justifies it.
+6. Once the fixed version is live in both stores, and only if the bad one must not be
+   used at all (it corrupts data, or the API can no longer serve it), set
+   `MIN_APP_VERSION` (Fly secret) to the fixed version, e.g. `1.4.1`. The gate compares
+   the release, never the build number (iOS and Android count builds apart, and EAS
+   raises only those): the fix must ship with a higher `version` in
+   `apps/mobile/app.json`, and every phone must be able to get it before you set the
+   secret: the Google Play release rolled out to 100 % (a staged rollout offers the fix to
+   only part of the users, and the rest would see "Update Raylem" with no update in their
+   store) and the iOS release live on the App Store for every user (not waiting for or
+   held after review, nor in a phased release). Set it earlier and a phone its store offers
+   no fix is told to update anyway; set it above the fix's `version` and every phone, the
+   fixed ones included, is. Every call from an
+   older build gets 426 `update_required`, and the phone shows only "Update Raylem" with
+   a link to its store (`SHARE_APP_STORE_URL` / `SHARE_PLAY_STORE_URL`; production boot
+   refuses the setting without both). Health routes, sign-out and calls naming no
+   version are still served. Remove the secret to serve every version again (a phone already showing the
+   update screen keeps it until the app is reopened). Builds from before the update
+   screen existed show the 426 as an ordinary error.
 
 Never rotate `JWT_SECRET` as a rollback shortcut; rotation signs every user out. Never
 force a database downgrade solely to match a mobile version.

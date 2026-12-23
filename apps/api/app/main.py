@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import process_bootstrap
+from app.core.app_version_gate import AppVersionGateMiddleware
 from app.core.body_limit import RequestBodyLimitMiddleware
 from app.core.compression import CompressionMiddleware
 from app.core.config import cors_allow_origins, get_settings
@@ -82,6 +83,14 @@ def create_app() -> FastAPI:
     # innermost so its 413 still carries CORS / request-id / security headers.
     app.add_middleware(RequestBodyLimitMiddleware, upload_paths=UPLOAD_BODY_PATHS)
     app.add_middleware(RestRateLimitMiddleware)
+    # Inside the request id (a 426 is logged with its build), outside the rate limit (an
+    # old build is refused before it spends any of its budget).
+    app.add_middleware(
+        AppVersionGateMiddleware,
+        minimum=settings.min_app_version,
+        app_store_url=settings.share_app_store_url,
+        play_store_url=settings.share_play_store_url,
+    )
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(
         CORSMiddleware,

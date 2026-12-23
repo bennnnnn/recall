@@ -449,6 +449,7 @@
   "login.dev_expo_hint": "O login com Google precisa de uma build de desenvolvimento. O login Dev funciona no Expo Go.",
   "login.dev_expo_ios_hint": "Entrar com Google e Apple precisa de um dev build. O login de Dev funciona no Expo Go.",
   "login.error_account_exists_apple": "Você se cadastrou com a Apple. Continue com a Apple.",
+  "login.error_account_exists_apple_elsewhere": "Você se cadastrou com a Apple. Toque em Continuar com e-mail.",
   "login.error_account_exists_google": "Você se cadastrou com o Google. Continue com o Google.",
   "login.error_android_google": "O login com Google no Android precisa de um cliente OAuth no Google Cloud com o pacote com.raylem.app e o seu SHA-1 de depuração. Execute: ./scripts/android-debug-sha1.sh",
   "login.error_bundle": "A build de dev perdeu o Metro. Mantenha `pnpm expo start`, recarregue o app (⌘R), ou use login Dev.",
@@ -944,6 +945,7 @@
   "settings.licenses": "Licenças de código aberto",
   "settings.link_failed": "Não foi possível abrir. Verifique se há um app instalado para isso.",
   "settings.licenses_summary": "O Raylem usa estes pacotes de código aberto.",
+  "settings.list_refresh_failed": "Não deu para atualizar esta lista. Ela pode estar desatualizada.",
   "settings.location_expo_go": "A localização requer um build de desenvolvimento — não está disponível no Expo Go.",
   "settings.mail_copied": "Nenhum app de e-mail encontrado. Copiamos {{email}} para você colar em qualquer app de e-mail.",
   "settings.manage_subscription": "Gerenciar assinatura",
@@ -1240,5 +1242,8 @@
   "settings.location_no_fix": "Não foi possível encontrar sua localização. Verifique se a localização está ativada.",
   "common.unreachable": "Não foi possível conectar ao Raylem. Tente de novo.",
   "common.offline_try_again": "Sem conexão com a internet. Tente de novo quando estiver on-line.",
-  "common.rate_limited": "Tentativas demais. Espere um minuto e tente de novo."
+  "common.rate_limited": "Tentativas demais. Espere um minuto e tente de novo.",
+  "update_required.title": "Atualize o Raylem",
+  "update_required.body": "Esta versão não funciona mais. Atualize o app para continuar usando o Raylem.",
+  "update_required.action": "Atualizar"
 }

@@ -65,6 +65,7 @@ describe("easBuildConfig", () => {
     EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: "ios.apps.googleusercontent.com",
     EXPO_PUBLIC_REVENUECAT_IOS_API_KEY: "appl_test",
     EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: "goog_test",
+    EXPO_PUBLIC_SENTRY_DSN: "https://key@o1.ingest.sentry.io/2",
   };
 
   it("requires beta-critical service keys for release builds", () => {
@@ -124,7 +125,14 @@ describe("easBuildConfig", () => {
   });
 
   it("requires the committed google-services.json on an EAS Android release build", () => {
-    const onEas = { ...completeEnv, EAS_BUILD: "true" };
+    // On the EAS worker a production build's DSN uploads its source maps: with its credentials.
+    const onEas = {
+      ...completeEnv,
+      EAS_BUILD: "true",
+      SENTRY_ORG: "recall",
+      SENTRY_PROJECT: "recall-mobile",
+      SENTRY_AUTH_TOKEN: "sntrys_test",
+    };
     expect(() => requireReleaseBuildSecrets("production", "android", onEas, false)).toThrow(
       /Missing EAS secrets for production android build: google-services\.json\. Android push needs google-services\.json: download it from the Firebase console .* commit it beside app\.json as google-services\.json/,
     );
@@ -172,6 +180,20 @@ describe("easBuildConfig", () => {
     ).toThrow(/EXPO_PUBLIC_EAS_PROJECT_ID, SENTRY_PROJECT/);
   });
 
+  it("requires a Sentry DSN for a production build or update, never for preview or development", () => {
+    const noDsn = { ...completeEnv, EXPO_PUBLIC_SENTRY_DSN: " " };
+    expect(() => requireReleaseBuildSecrets("production", "ios", noDsn)).toThrow(
+      /Missing EAS secrets for production ios build: EXPO_PUBLIC_SENTRY_DSN/,
+    );
+    expect(() => requireReleaseBuildSecrets("production", "android", { ...noDsn, EXPO_PUBLIC_SENTRY_DSN: undefined })).toThrow(
+      /EXPO_PUBLIC_SENTRY_DSN/,
+    );
+    // An over-the-air update names no platform: it would turn crash reports off too.
+    expect(() => requireReleaseBuildSecrets("production", "", noDsn)).toThrow(/EXPO_PUBLIC_SENTRY_DSN/);
+    expect(() => requireReleaseBuildSecrets("preview", "ios", noDsn)).not.toThrow();
+    expect(() => requireReleaseBuildSecrets("development", "ios", noDsn)).not.toThrow();
+  });
+
   it("skips the Sentry check without a DSN, off the EAS worker, or with uploads off", () => {
     const noCredentials = {
       ...completeEnv,
@@ -181,7 +203,7 @@ describe("easBuildConfig", () => {
       SENTRY_AUTH_TOKEN: undefined,
     };
     expect(() =>
-      requireReleaseBuildSecrets("production", "ios", {
+      requireReleaseBuildSecrets("preview", "ios", {
         ...noCredentials,
         EXPO_PUBLIC_SENTRY_DSN: "  ",
       }),

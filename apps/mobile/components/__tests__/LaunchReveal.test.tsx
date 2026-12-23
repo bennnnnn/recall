@@ -32,6 +32,7 @@ async function goneNow(): Promise<void> {
 
 type TimingConfig = { duration?: number; reduceMotion?: string };
 const reanimated = jest.requireMock("react-native-reanimated") as {
+  runOnJS: (callback: (done: boolean) => void) => (done: boolean) => void;
   withTiming: (value: number, config?: TimingConfig, done?: (finished?: boolean) => void) => number;
 };
 /** Every timing the reveal starts; each one finishes at once. */
@@ -83,6 +84,17 @@ it("covers the first frame, blocking hidden controls, until the splash goes", as
   expect(page.props.pointerEvents).toBe("box-only");
   expect(page).toHaveStyle({ backgroundColor: SPLASH_BACKGROUND.light });
   expect(timings).toEqual([]);
+});
+
+it.each([false, true])("removes the cover from hit testing before JS unmounts it (reduced %s)", async (reduced) => {
+  mockReduceMotion.mockReturnValue(reduced);
+  jest.spyOn(reanimated, "runOnJS").mockReturnValue(() => {});
+  const view = await render(<LaunchReveal />);
+  expect(view.getByTestId("launch-reveal", HIDDEN)).toHaveStyle({ display: "flex" });
+  await goneNow();
+  // The mock evaluates animated styles on render. Read the final UI values with setDone blocked.
+  await view.rerender(<LaunchReveal />);
+  expect(view.getByTestId("launch-reveal", HIDDEN)).toHaveStyle({ opacity: 0, display: "none" });
 });
 
 it("plays the full reveal when the splash goes, then leaves the app", async () => {

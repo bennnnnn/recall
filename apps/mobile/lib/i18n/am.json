@@ -439,6 +439,7 @@
   "login.dev_expo_hint": "የGoogle መግቢያ ዴቭ ቢልድ ይፈልጋል። የDev መግቢያ በExpo Go ይሰራል።",
   "login.dev_expo_ios_hint": "የGoogle እና የApple መግቢያ ዴቭ ቢልድ ይፈልጋሉ። የDev መግቢያ በExpo Go ይሰራል።",
   "login.error_account_exists_apple": "በApple ተመዝግበዋል። በApple ይቀጥሉ።",
+  "login.error_account_exists_apple_elsewhere": "በApple ተመዝግበዋል። «በኢሜይል ይቀጥሉ»ን ይንኩ።",
   "login.error_account_exists_google": "በGoogle ተመዝግበዋል። በGoogle ይቀጥሉ።",
   "login.error_android_google": "በAndroid ላይ በGoogle ለመግባት በGoogle Cloud ውስጥ com.raylem.app ጥቅልና የእርስዎ debug SHA-1 ያለው OAuth client ያስፈልጋል። ያሂዱ፦ ./scripts/android-debug-sha1.sh",
   "login.error_bundle": "ዴቭ ቢልዱ ከMetro ጋር ያለው ግንኙነት ተቋርጧል። `pnpm expo start` እየሰራ ይቆይ፣ መተግበሪያውን እንደገና ይጫኑ (⌘R)፣ ወይም የDev መግቢያን ይጠቀሙ።",
@@ -932,6 +933,7 @@
   "settings.licenses": "የክፍት ምንጭ ፈቃዶች",
   "settings.link_failed": "ያን መክፈት አልተቻለም። የሚከፍተው መተግበሪያ መጫኑን ያረጋግጡ።",
   "settings.licenses_summary": "Raylem እነዚህን የክፍት ምንጭ ጥቅሎች ይጠቀማል።",
+  "settings.list_refresh_failed": "ይህን ዝርዝር ማዘመን አልተቻለም። ወቅታዊ ላይሆን ይችላል።",
   "settings.location_expo_go": "አካባቢ ዴቭ ቢልድ ይፈልጋል — በExpo Go ውስጥ አይገኝም።",
   "settings.mail_copied": "የኢሜይል መተግበሪያ አልተገኘም። {{email}}ን ገልብጠናል፤ በማንኛውም የኢሜይል መተግበሪያ ውስጥ መለጠፍ ይችላሉ።",
   "settings.manage_subscription": "ደንበኝነትን አስተዳድር",
@@ -1218,5 +1220,8 @@
   "settings.location_no_fix": "አካባቢዎን ማግኘት አልተቻለም። የአካባቢ አገልግሎት መብራቱን ያረጋግጡ።",
   "common.unreachable": "Raylemን ማግኘት አልተቻለም። እንደገና ይሞክሩ።",
   "common.offline_try_again": "የበይነመረብ ግንኙነት የለም። መስመር ላይ ሲሆኑ እንደገና ይሞክሩ።",
-  "common.rate_limited": "በጣም ብዙ ሙከራዎች። አንድ ደቂቃ ቆይተው እንደገና ይሞክሩ።"
+  "common.rate_limited": "በጣም ብዙ ሙከራዎች። አንድ ደቂቃ ቆይተው እንደገና ይሞክሩ።",
+  "update_required.title": "Raylemን ያዘምኑ",
+  "update_required.body": "ይህ ስሪት ከእንግዲህ አይሰራም። Raylemን መጠቀም ለመቀጠል መተግበሪያውን ያዘምኑ።",
+  "update_required.action": "አዘምን"
 }

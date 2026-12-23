@@ -459,6 +459,7 @@
   "login.dev_expo_hint": "Вход через Google требует dev-сборку. Dev-вход работает в Expo Go.",
   "login.dev_expo_ios_hint": "Вход через Google и Apple требует dev-сборку. Вход Dev работает в Expo Go.",
   "login.error_account_exists_apple": "Вы регистрировались через Apple. Продолжите с Apple.",
+  "login.error_account_exists_apple_elsewhere": "Вы регистрировались через Apple. Нажмите «Продолжить через почту».",
   "login.error_account_exists_google": "Вы регистрировались через Google. Продолжите с Google.",
   "login.error_android_google": "Для входа через Google на Android нужен OAuth-клиент в Google Cloud с пакетом com.raylem.app и вашим отладочным SHA-1. Выполните: ./scripts/android-debug-sha1.sh",
   "login.error_bundle": "Dev-сборка потеряла Metro. Держите `pnpm expo start`, перезагрузите приложение (⌘R) или используйте Dev-вход.",
@@ -956,6 +957,7 @@
   "settings.licenses": "Лицензии открытого ПО",
   "settings.link_failed": "Не удалось открыть. Проверьте, что установлено подходящее приложение.",
   "settings.licenses_summary": "Raylem использует эти пакеты с открытым исходным кодом.",
+  "settings.list_refresh_failed": "Не удалось обновить список. Возможно, он устарел.",
   "settings.location_expo_go": "Для геопозиции нужна dev-сборка — в Expo Go она недоступна.",
   "settings.mail_copied": "Почтовое приложение не найдено. Мы скопировали {{email}} — вставьте адрес в любое почтовое приложение.",
   "settings.manage_subscription": "Управление подпиской",
@@ -1262,5 +1264,8 @@
   "settings.location_no_fix": "Не удалось определить местоположение. Проверьте, что геолокация включена.",
   "common.unreachable": "Не удалось связаться с Raylem. Попробуйте ещё раз.",
   "common.offline_try_again": "Нет подключения к интернету. Попробуйте ещё раз, когда появится сеть.",
-  "common.rate_limited": "Слишком много попыток. Подождите минуту и попробуйте ещё раз."
+  "common.rate_limited": "Слишком много попыток. Подождите минуту и попробуйте ещё раз.",
+  "update_required.title": "Обновите Raylem",
+  "update_required.body": "Эта версия больше не работает. Обновите приложение, чтобы продолжить пользоваться Raylem.",
+  "update_required.action": "Обновить"
 }

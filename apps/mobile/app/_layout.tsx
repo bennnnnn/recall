@@ -18,7 +18,8 @@ import { useEffect, type ReactNode } from "react";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { AuthProvider, useAuthToken } from "@/contexts/AuthContext";
+import { watchPendingLogouts } from "@/lib/auth/pendingLogout";
+import { AuthProvider, readDevicePushToken, useAuthToken } from "@/contexts/AuthContext";
 import { NavigationActionsProvider } from "@/contexts/NavigationActions";
 import { AppStack } from "@/components/AppStack";
 import { AiConsentRedirect } from "@/features/auth/components/AiConsentRedirect";
@@ -44,6 +45,7 @@ import { restoreLaunchPrefs } from "@/lib/launchPrefs";
 import { markLaunchReady } from "@/lib/launchSplash";
 import { watchMemoryWarnings } from "@/lib/power/memoryRelief";
 import { LaunchReveal } from "@/components/LaunchReveal";
+import { UnlessUpdateRequired } from "@/components/UpdateRequired";
 import { subscribeUnknownLatexCommands } from "@/lib/math/latexNames";
 import { reportUnknownLatexCommandName } from "@/lib/sentry";
 import { useTheme } from "@/lib/theme/colors";
@@ -77,8 +79,40 @@ function RootNavigator() {
   );
 }
 
+/** Every screen and what runs behind them: the app as the API serves it. */
+function ServedApp({ fontsReady }: { fontsReady: boolean }) {
+  return (
+    <ActionFeedbackProvider>
+      <AuthProvider onRestored={markSessionRestored}>
+        {fontsReady ? (
+          <ModelsProvider>
+            <TodosProvider>
+              <NavigationScope>
+                <NetworkProvider>
+                  <PushNotificationBootstrap />
+                  <OpenedDocumentBootstrap />
+                  <ChatGoneNotice />
+                  <AiConsentRedirect />
+                  <RootNavigator />
+                  <ProWelcome />
+                  <DialogHost />
+                </NetworkProvider>
+              </NavigationScope>
+            </TodosProvider>
+          </ModelsProvider>
+        ) : null}
+      </AuthProvider>
+    </ActionFeedbackProvider>
+  );
+}
+
 export default function RootLayout() {
   const fontsReady = useLaunchFonts();
+
+  // A sign-out the server did not hear (offline) is sent at start, on a return to the app
+  // and when the API answers again: here, so it still is under "Update Raylem", which
+  // unmounts AuthProvider (the API serves an old build's /auth/logout).
+  useEffect(() => watchPendingLogouts(readDevicePushToken), []);
 
   // Dates follow the phone's zone and 12/24-hour setting as they change.
   useEffect(() => watchPhoneClock(), []);
@@ -95,27 +129,10 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <AppearanceProvider>
-        <ActionFeedbackProvider>
-          <AuthProvider onRestored={markSessionRestored}>
-            {fontsReady ? (
-              <ModelsProvider>
-                <TodosProvider>
-                  <NavigationScope>
-                    <NetworkProvider>
-                      <PushNotificationBootstrap />
-                      <OpenedDocumentBootstrap />
-                      <ChatGoneNotice />
-                      <AiConsentRedirect />
-                      <RootNavigator />
-                      <ProWelcome />
-                      <DialogHost />
-                    </NetworkProvider>
-                  </NavigationScope>
-                </TodosProvider>
-              </ModelsProvider>
-            ) : null}
-          </AuthProvider>
-        </ActionFeedbackProvider>
+        {/* Once the API no longer serves this build: only "Update Raylem". */}
+        <UnlessUpdateRequired>
+          <ServedApp fontsReady={fontsReady} />
+        </UnlessUpdateRequired>
         <LaunchReveal />
       </AppearanceProvider>
     </GestureHandlerRootView>

@@ -102,7 +102,11 @@ jobs:
 
       - name: Smoke check the new release
         # Postgres and Redis must both answer (/health/dependencies); Fly's own
-        # readiness check tolerates Redis down on purpose.
+        # readiness check tolerates Redis down on purpose. The worker must be running
+        # jobs too (/health/worker): this step also fails on worker_silent,
+        # schedulers_stale or jobs_waiting, a backlog from before this release
+        # included. The release is live by then: a failure here is an alert to look,
+        # not a rollback (docs/ROLLBACK.md).
         env:
           API_URL: https://${{ env.FLY_APP }}.fly.dev
         run: ./scripts/qa-smoke.sh --live-only
@@ -145,5 +149,7 @@ jobs:
         # GOOGLE_WEB/IOS_CLIENT_ID, DEV_AUTH_ENABLED=false, REVENUECAT_*_API_KEY,
         # SENTRY_DSN) as EAS Secrets (dashboard → Secrets, or `eas env:push`).
         # app.config.ts fails release builds when the API URL, EAS project ID,
-        # Google client IDs, or platform RevenueCat key is missing.
+        # Google client IDs, or platform RevenueCat key is missing, and a production
+        # build or update without EXPO_PUBLIC_SENTRY_DSN (with Sentry's org, project and
+        # auth token for its source maps, or SENTRY_DISABLE_AUTO_UPLOAD=true).
         run: eas build --platform all --profile production --non-interactive --no-wait

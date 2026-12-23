@@ -354,6 +354,15 @@
    "message": "Reference must be an image"
   }
  },
+ "update_required": {
+  "status": 426,
+  "detail": {
+   "code": "update_required",
+   "message": "This version of Raylem is no longer supported. Update it to continue.",
+   "app_store_url": "https://apps.apple.com/app/raylem/id0000000000",
+   "play_store_url": "https://play.google.com/store/apps/details?id=com.raylem.app"
+  }
+ },
  "sign_in_rate_limited": {
   "status": 429,
   "detail": {

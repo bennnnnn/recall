@@ -106,7 +106,10 @@ kill_timeout = 45
   processes = ["app"]
 
 [[vm]]
-  memory = "512mb"
+  # The worker imports the whole API (355 MB on Python 3.14) and parses documents in up
+  # to DOCUMENT_POOL_WORKERS (2) processes of about 70 MB each: about 500 MB at peak,
+  # the whole of a 512 MB machine without swap (docs/PRODUCTION.md, "Memory").
+  memory = "1gb"
   cpu_kind = "shared"
   cpus = 1
   processes = ["worker"]
@@ -123,7 +126,8 @@ kill_timeout = 45
 # Worker health check: the worker exposes a tiny /health/ready on port 8001
 # (worker_health_port): Redis reachable, jobs consumer and schedulers alive.
 # Fly uses it to gate deploys and shows it in `fly checks list`; it does not
-# restart the Machine. Alert on its status from Fly's metrics (Grafana).
+# restart the Machine. What pages is the outside monitor on the API's /health/worker
+# (docs/PRODUCTION.md §8), which reads the same jobs loop and schedulers from Redis.
 [[checks]]
   name = "worker-health"
   port = 8001
