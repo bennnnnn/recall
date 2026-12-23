@@ -19,7 +19,11 @@ from app.services.text.text_language import script_of_language
 # 2" of "x = 2, 3"): the reply's verdict, unless the user wrote it. "2x = 8" holds none.
 _NUMBER = r"[-+\u2212\u00b1]?\d+(?:[./]\d+)?%?"
 _BARE_NUMBER = re.compile(_NUMBER)
-_ASSIGNED = re.compile(rf"(?<![\w)\]])[^\W\d_]\s*=\s*{_NUMBER}(?![\w.])")
+_ASSIGNED = re.compile(rf"(?<![\w)\]])[^\W\d_]\s*=\s*{_NUMBER}(?!\w|[.,/]\d)")
+# What follows a value: a word, or one character.
+_AFTER = re.compile(r"\s*([^\W\d_]+|\S)?")
+# An expression that goes on past its number ("y = 2 sin(x)", "y = 2 x + 1").
+_GOES_ON = "+-\u2212*/^(\u00d7\u00b7"
 # A history row's name, not a sentence: the rules ask for two to six words.
 _MAX_WORDS = 10
 _WORDS = re.compile(r"[^\W\d_]{2,}")
@@ -36,18 +40,45 @@ def _latin_prose(words: str) -> bool:
     )
 
 
+def _mostly_latin(words: str) -> bool:
+    """More words of Latin prose than words of another script."""
+    latin = other = 0
+    for word in words.split():
+        if in_other_script(word):
+            other += 1
+        elif _latin_prose(word):
+            latin += 1
+    return latin > other
+
+
 def has_language(words: str) -> bool:
     """Prose in any script: a letter of another script ("हिंदी सीखें", whose vowel signs part
     its letters), or two letters in a row. A bare equation ("2x + 3 = 7") or a photo has none."""
     return in_other_script(words) or _latin_prose(words)
 
 
+def _values(text: str) -> set[str]:
+    """Each letter given a whole value ("x = 2" in "x = 2, 3" or "Given x = 2."), spaces aside:
+    never the "y = 2" of "y = 2 sin(x)", whose side goes on past its number."""
+    found = set()
+    for match in _ASSIGNED.finditer(text):
+        after = _AFTER.match(text, match.end())
+        nxt = after.group(1) if after else None
+        if nxt and (
+            nxt[0] in _GOES_ON
+            or nxt[0].isdigit()
+            or (nxt.isalpha() and (len(nxt) == 1 or nxt.casefold() in _NOTATION))
+        ):
+            continue
+        found.add(match.group().replace(" ", ""))
+    return found
+
+
 def _states_a_result(title: str, words: str) -> bool:
     """A bare number, or a letter given a value the user's words do not give it."""
     if _BARE_NUMBER.fullmatch(title):
         return title.replace(" ", "") != words.replace(" ", "")
-    said = {found.replace(" ", "") for found in _ASSIGNED.findall(words)}
-    return any(found.replace(" ", "") not in said for found in _ASSIGNED.findall(title))
+    return not _values(title) <= _values(words)
 
 
 def language_conflict(title: str, words: str, locale: str | None = None) -> bool:
@@ -67,9 +98,10 @@ def language_conflict(title: str, words: str, locale: str | None = None) -> bool
         if source & japanese and proposed & japanese:
             return False
         if not in_other_script(title):
-            # Latin prose around the other script ("Translate नमस्ते into English") is the
-            # request's own language.
-            return not _latin_prose(words)
+            # A request mostly in Latin prose around the other script ("Translate नमस्ते into
+            # English") is in its own language; one naming a Latin thing ("Научи меня
+            # Python") is not.
+            return not _mostly_latin(words)
         return source.isdisjoint(proposed)
     if in_other_script(title):
         return other_scripts(title) != {script_of_language(normalize_locale_code(locale))}

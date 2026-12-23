@@ -355,6 +355,8 @@ def test_a_long_paste_beside_a_file_never_exposes_a_path() -> None:
     ("title", "words"),
     [
         ("Finding y when x = 3", "If x = 3, find y"),
+        ("Finding y when x = 2", "Given x = 2. Find y in y = 3x + 1."),
+        ("Graphing y = 2 sin(x)", "Graph y = 2sin(x)"),
         ("Translate Hindi greeting", "Translate नमस्ते into English"),
         ("Solve 2x = 8", "Solve 2x = 8"),
     ],
@@ -398,6 +400,38 @@ def test_a_photo_before_a_long_paste_keeps_its_caption(caption: str, title: str 
         assert named == titles.ChatTitle("Quantum mechanics summary")
     else:
         assert titles.fallback_title(queued) == titles.ChatTitle(title, nothing_to_name=True)
+
+
+@pytest.mark.parametrize(
+    ("title", "words"),
+    [
+        ("Installing Python on Windows", "Как установить Python на Windows?"),
+        ("Learning Python", "Научи меня Python"),
+        ("Learning Python", "Python सीखें"),
+        ("How React works", "Объясни, как работает React"),
+        ("DNA lesson", "ስለ DNA አስተምረኝ"),
+    ],
+)
+def test_a_latin_name_in_another_scripts_request_keeps_it_to_that_script(
+    title: str, words: str
+) -> None:
+    """One Latin name ("Python", "DNA") counted as Latin prose and let an English title
+    through for a Russian, Hindi or Amharic request."""
+    for locale in ("en", "ru"):
+        assert titles.finalize_generated_title(title, words, locale=locale) is None
+
+
+@pytest.mark.asyncio
+async def test_a_title_in_the_apps_script_is_kept_through_generation() -> None:
+    """``generate_title`` hands the app's language to the check: without it a Russian app's
+    "Выбор ноутбука" for "Recommend me a laptop" was refused for the user's first words."""
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    model = AsyncMock(return_value="Выбор ноутбука")
+    with patch.object(litellm_gateway, "complete_text", model):
+        title = await titles.generate_title(
+            settings, "Recommend me a laptop", "Here are three.", locale="ru"
+        )
+    assert title == titles.ChatTitle("Выбор ноутбука")
 
 
 @pytest.mark.asyncio
