@@ -1,5 +1,6 @@
 """A turn with a scan still being read waits a little for its index job, no longer than needed."""
 
+import asyncio
 import json
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
@@ -79,6 +80,27 @@ def test_scan_checks_wait_about_six_seconds_in_all() -> None:
     """Inside the six-second bound, so the last check is never cut off."""
     assert rag.SCAN_CHECK_WAITS[0] <= 0.5
     assert sum(rag.SCAN_CHECK_WAITS) < 6
+
+
+async def test_scan_deadline_cancels_a_stalled_read_and_returns_to_the_turn() -> None:
+    loop = asyncio.get_running_loop()
+    read = loop.create_future()
+    deadline = asyncio.timeout(None)
+
+    async def stalled(*_args):
+        # Expire the real timeout only once the query is pending, without a six-second sleep.
+        deadline.reschedule(loop.time())
+        return await read
+
+    chunks = AsyncMock(side_effect=stalled)
+    a, b, c, d = _patches(chunks, AsyncMock())
+    async with asyncio.timeout(2):  # guard the test itself if the read is left pending
+        with a, b, c, d, patch.object(rag.asyncio, "timeout", return_value=deadline) as timeout:
+            await rag.wait_for_scans(uuid4(), [uuid4()])
+
+    timeout.assert_called_once_with(6)
+    chunks.assert_awaited_once()
+    assert deadline.expired() and read.cancelled()
 
 
 async def test_wait_for_scans_never_raises_into_the_turn() -> None:
