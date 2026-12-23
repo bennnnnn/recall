@@ -2,7 +2,7 @@ name: Claude Review
 
 # Claude is an optional reviewer when a pull request gets the `review-claude` label.
 # Codex reviews new PRs automatically through the connected GitHub integration (AGENTS.md).
-# Claude's credits are exhausted, so the routine `review` label no longer starts this job.
+# The routine `review` label does not start Claude or consume its credits.
 # One pass on Opus reads
 # the change and the code around it (read-only) and posts each problem as an inline comment
 # from the Claude GitHub App, marked high, medium or low: a bug it can trigger with a
@@ -203,18 +203,49 @@ jobs:
             --model opus --effort high --max-turns 200
             --allowedTools "Read,Grep,Glob,Task,Agent,mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(git show:*),Bash(git diff:*),Bash(git log:*)"
 
-      # A green check must mean a review ran (2026-11-01). The action skips itself, and the
-      # job would still pass, when this file on the pull request's branch differs from
-      # main's; and with no credential (a fork or Dependabot pull request gets no secrets)
-      # every step skips. Both fail here instead.
+      # A failed action can leave its conclusion empty, just like a skipped one.
+      # The pinned action writes its SDK messages before throwing. Only print fixed
+      # classifications, never provider text, prompts, file contents or credentials.
       - name: Fail when the review did not run
-        if: ${{ !cancelled() && steps.claude.outputs.conclusion != 'success' }}
+        if: ${{ !cancelled() && (steps.claude.outcome != 'success' || steps.claude.outputs.conclusion != 'success') }}
         env:
-          CONCLUSION: ${{ steps.claude.outputs.conclusion }}
+          OUTCOME: ${{ steps.claude.outcome }}
+        shell: python3 -I {0}
         run: |
-          if [ "$HAS_CLAUDE_AUTH" != "true" ]; then
-            echo "::error::Claude review did not run: no Claude credential here (a fork or Dependabot pull request gets no secrets, or CLAUDE_CODE_OAUTH_TOKEN is unset)."
-          else
-            echo "::error::Claude review did not run (conclusion: '${CONCLUSION:-skipped}'). If this branch is older than the last change to .github/workflows/claude-review.yml, merge main into it, then remove and re-add the review-claude label."
-          fi
-          exit 1
+          import json
+          import os
+          from pathlib import Path
+
+          def failure_reason():
+              if os.environ["HAS_CLAUDE_AUTH"] != "true":
+                  return "Claude review skipped because no credential was available to this run."
+              if os.environ["OUTCOME"] != "failure":
+                  return "Claude did not confirm a completed review. Check the action's workflow validation."
+
+              # This runner-local file is not uploaded. Large or malformed traces
+              # stay unclassified. Only SDK error codes can select a specific reason.
+              fallback = "Claude execution failed. Check the Claude action and account availability."
+              trace = Path(os.environ["RUNNER_TEMP"]) / "claude-execution-output.json"
+              try:
+                  if trace.is_symlink() or not trace.is_file() or trace.stat().st_size > 8_000_000:
+                      return fallback
+                  messages = json.loads(trace.read_bytes())
+              except (OSError, ValueError, RecursionError):
+                  return fallback
+              if not isinstance(messages, list):
+                  return fallback
+              for message in reversed(messages):
+                  if not isinstance(message, dict) or message.get("type") != "assistant":
+                      continue
+                  code = message.get("error")
+                  if code == "rate_limit":
+                      return "Claude reported a usage limit. Retry when the limit resets."
+                  if code == "authentication_failed":
+                      return "Claude authentication failed. Check the configured credential."
+                  if code == "billing_error":
+                      return "Claude reported a billing error. Check the account before retrying."
+                  return fallback
+              return fallback
+
+          print("::error::" + failure_reason())
+          raise SystemExit(1)
