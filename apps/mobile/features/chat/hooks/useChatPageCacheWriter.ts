@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { isSettledThread } from "@/features/chat/model/historyWindow";
-import { schedulePageRead } from "@/features/chat/model/schedulePageRead";
 import type { Message } from "@/lib/api";
 import { getCachedChat } from "@/features/chat/model/chatListCache";
 import {
@@ -9,7 +8,6 @@ import {
   markCachedChatPageStale,
 } from "@/features/chat/model/messageCache";
 import { noteChatPageRead } from "@/features/chat/model/pageReads";
-import type { ReadStamp } from "@/lib/network/outage";
 
 /** The server read the shown thread rests on; none until this open's read lands. */
 type ChatPageSync = {
@@ -24,16 +22,15 @@ type ChatPageSync = {
 
 /**
  * The read the shown thread rests on, kept in one place: a page that landed (`notePageRead`)
- * is also this sign-in's newest read of the chat (`noteChatPageRead`), stamped as it was sent.
- * A return within the stale window then reads it no more, unless the connection was lost after
- * that read went out; the API coming back reads it again unless it was sent since the loss
- * (`pageReadAfterLoss`). A page left unmerged (`notePageUnmerged`) backs nothing yet.
+ * is also this sign-in's newest read of the chat (`noteChatPageRead`), so a return or the API
+ * coming back within the stale window reads it no more; a page left unmerged
+ * (`notePageUnmerged`) backs nothing yet.
  */
 export function useChatPageSync() {
   const [sync, setSync] = useState<ChatPageSync | null>(null);
-  const notePageRead = useCallback((chatId: string, stamp: ReadStamp) => {
-    noteChatPageRead(chatId, stamp);
-    setSync({ chatId, fetchedAt: stamp.at });
+  const notePageRead = useCallback((chatId: string, fetchedAt = Date.now()) => {
+    noteChatPageRead(chatId, fetchedAt);
+    setSync({ chatId, fetchedAt });
   }, []);
   const notePageUnmerged = useCallback((chatId: string) => setSync({ chatId, fetchedAt: null }), []);
   const clearPageSync = useCallback(() => setSync(null), []);
@@ -52,7 +49,7 @@ type Options = {
   hasMoreNewer: boolean;
   sync: ChatPageSync | null;
   /** Reads the chat and merges it into the view, setting `sync` when it does (`silentRefetchChat`). */
-  resync: (chatId: string, cancelled: () => boolean, opts: { force: boolean; signal: AbortSignal }) => Promise<unknown>;
+  resync: (chatId: string, cancelled: () => boolean, opts: { force: boolean }) => Promise<void>;
 };
 
 /**
@@ -80,6 +77,11 @@ export function useChatPageCacheWriter({
   const unmergedChatId = sync?.fetchedAt === null ? sync.chatId : null;
   useEffect(() => {
     if (!unmergedChatId || unmergedChatId !== chatId || chatId !== routeChatId || busy) return;
-    return schedulePageRead((cancelled, signal) => resync(unmergedChatId, cancelled, { force: true, signal }));
+    let cancelled = false;
+    // A read that `messages` changed under is dropped (silentRefetchChat): this effect then runs again.
+    void resync(unmergedChatId, () => cancelled, { force: true });
+    return () => {
+      cancelled = true;
+    };
   }, [unmergedChatId, chatId, routeChatId, busy, messages, resync]);
 }

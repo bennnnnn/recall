@@ -39,8 +39,6 @@ const mockRead = jest.fn();
 // The system's upload of a file to storage (File.upload): its URL and options.
 const mockUpload = jest.fn();
 let mockGeneration = 0;
-// Each test is its own sign-in: what an earlier one left under way (a refund) is not its own.
-let testSignIns = 0;
 jest.mock("expo-file-system", () => ({
   File: jest.fn(),
   Paths: { cache: { uri: "file:///cache/" } },
@@ -107,8 +105,7 @@ let mockBytes: Record<string, Uint8Array> = {};
 const mockDeleted: string[] = [];
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(api.confirmAttachment).mockResolvedValue(undefined);
-  mockGeneration = testSignIns += 100; // Room for a test's own sign-outs.
+  mockGeneration = 0;
   mockDecoded = { width: 100, height: 100 };
   mockSizes = {};
   mockBytes = {};
@@ -150,14 +147,14 @@ it("never adds Recall authorization to a storage URL sharing only the API host p
   await uploadChatAttachment("token", pending);
   const remote = mockUpload.mock.calls.find(([, url]) => url === "https://api.test.external.test/upload");
   expect(remote?.[2].headers).not.toHaveProperty("Authorization");
-  expect(api.confirmAttachment).toHaveBeenCalledWith("token", "a1", expect.any(AbortSignal));
+  expect(api.confirmAttachment).toHaveBeenCalledWith("token", "a1");
 });
 
 describe("a file's upload to storage", () => {
   const storage = { attachment_id: "a1", upload_url: "https://r2.example/put", api_upload: false, headers: { "Content-Length": "3" } };
   beforeEach(() => {
     jest.mocked(api.presignAttachment).mockResolvedValue(storage);
-    jest.mocked(api.confirmAttachment).mockReset().mockResolvedValue(undefined);
+    jest.mocked(api.confirmAttachment).mockReset();
   });
 
   it("is the system's own upload of the file, with its progress, never one fetch of its bytes", async () => {
@@ -199,7 +196,6 @@ describe("a file's upload to storage", () => {
         await jest.advanceTimersByTimeAsync(20_000);
       }
       expect(settled).toBe(false);
-      tick({ bytesSent: 220, totalBytes: 10_000 }); // Repeated progress cannot rearm the timer.
       // 29 s since the last byte: still going. 31 s: stalled.
       await jest.advanceTimersByTimeAsync(9_000);
       expect(settled).toBe(false);
@@ -225,128 +221,12 @@ describe("a file's upload to storage", () => {
     expect(api.confirmAttachment).not.toHaveBeenCalled();
   });
 
-  // Review of #3190: a native PUT can ignore Cancel and land later. Refunded at once, the
-  // server deleted the object, then the PUT wrote it again with no row left to own it.
-  it("refunds a cancelled upload only once a PUT that ignored the Cancel has settled", async () => {
-    const controller = new AbortController();
-    let land = () => {};
-    mockUpload.mockImplementationOnce(() => new Promise((resolve) => {
-      land = () => resolve({ status: 200, body: "", headers: {} });
-    }));
-    const upload = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    controller.abort();
-    await expect(upload).rejects.toBeInstanceOf(UploadCancelledError); // The draft is back at once.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(api.cancelAttachment).not.toHaveBeenCalled();
-    land();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
-    expect(api.confirmAttachment).not.toHaveBeenCalled();
-  });
-
-  it("refunds a stalled upload only once a PUT that ignored the stall has settled", async () => {
-    jest.useFakeTimers();
-    try {
-      let land = () => {};
-      mockUpload.mockImplementationOnce(() => new Promise((resolve) => {
-        land = () => resolve({ status: 200, body: "", headers: {} });
-      }));
-      const outcome = uploadChatAttachment("token", pending).catch((error: unknown) => error);
-      await jest.advanceTimersByTimeAsync(31_000);
-      expect(await outcome).toMatchObject({ reason: "upload_failed" });
-      expect(api.cancelAttachment).not.toHaveBeenCalled();
-      land();
-      await jest.advanceTimersByTimeAsync(0);
-      expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  // Review of #3190: a stuck refund held every later send for 10 s. It holds sends for 10 s from
-  // when it began, then none.
-  it("holds sends for a stuck refund only within its first 10 s", async () => {
-    jest.useFakeTimers();
-    try {
-      jest.mocked(api.cancelAttachment).mockReturnValueOnce(new Promise<void>(() => {}));
-      const controller = new AbortController();
-      mockUpload.mockImplementationOnce((_uri, _url, options: { signal: AbortSignal }) =>
-        new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(new Error("AbortError")))),
-      );
-      const first = uploadChatAttachment("token", pending, "chat", { signal: controller.signal }).catch((error: unknown) => error);
-      await jest.advanceTimersByTimeAsync(0);
-      controller.abort();
-      expect(await first).toBeInstanceOf(UploadCancelledError);
-      jest.mocked(api.presignAttachment).mockClear();
-      const second = uploadChatAttachment("token", pending);
-      await jest.advanceTimersByTimeAsync(9_000);
-      expect(api.presignAttachment).not.toHaveBeenCalled();
-      await jest.advanceTimersByTimeAsync(1_000);
-      await expect(second).resolves.toBe("a1");
-      const third = uploadChatAttachment("token", pending);
-      await jest.advanceTimersByTimeAsync(0);
-      expect(api.presignAttachment).toHaveBeenCalledTimes(2); // No second wait for the same refund.
-      await expect(third).resolves.toBe("a1");
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
   it.each([403, 413, 500])("fails an upload the storage refuses (%s) and refunds it, never sending it", async (status) => {
     // An expired presign answers 403, a file too large 413: no message may name a file never stored.
     mockUpload.mockResolvedValueOnce({ status, body: "", headers: {} });
     await expect(uploadChatAttachment("token", pending)).rejects.toMatchObject({ reason: "upload_failed" });
     expect(api.confirmAttachment).not.toHaveBeenCalled();
     expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
-  });
-
-  it("stops during presign even when native cancellation is ignored", async () => {
-    const controller = new AbortController();
-    jest.mocked(api.presignAttachment).mockReturnValueOnce(new Promise(() => {}));
-    const job = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
-    controller.abort();
-    await expect(job).rejects.toBeInstanceOf(UploadCancelledError);
-    expect(api.presignAttachment).toHaveBeenCalledWith("token", expect.anything());
-    expect(mockUpload).not.toHaveBeenCalled();
-  });
-
-  it("refunds an upload whose presign the server committed after Cancel", async () => {
-    const controller = new AbortController();
-    let presigned: (value: { attachment_id: string; upload_url: string; api_upload: boolean; headers: Record<string, string> }) => void = () => {};
-    jest.mocked(api.presignAttachment).mockReturnValueOnce(new Promise((resolve) => { presigned = resolve; }));
-    jest.mocked(api.cancelAttachment).mockResolvedValueOnce(undefined);
-    const job = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
-    controller.abort();
-    await expect(job).rejects.toBeInstanceOf(UploadCancelledError);
-    expect(api.cancelAttachment).not.toHaveBeenCalled();
-    presigned({ attachment_id: "late", upload_url: "/ignored", api_upload: true, headers: {} });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(api.cancelAttachment).toHaveBeenCalledWith("token", "late");
-    expect(mockUpload).not.toHaveBeenCalled();
-  });
-
-  // Cancel while the presign is out, then Send again: the server may yet commit the first presign,
-  // so the resend waits for that presign to answer and its refund to land.
-  it("holds a resend for a presign cancelled while it was out, until its refund lands", async () => {
-    const controller = new AbortController();
-    let presigned: (value: { attachment_id: string; upload_url: string; api_upload: boolean; headers: Record<string, string> }) => void = () => {};
-    jest.mocked(api.presignAttachment).mockReturnValueOnce(new Promise((resolve) => { presigned = resolve; }));
-    let refunded: () => void = () => undefined;
-    jest.mocked(api.cancelAttachment).mockReturnValueOnce(new Promise<void>((resolve) => { refunded = resolve; }));
-    const first = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
-    controller.abort();
-    await expect(first).rejects.toBeInstanceOf(UploadCancelledError);
-    jest.mocked(api.presignAttachment).mockClear();
-    const again = uploadChatAttachment("token", pending, "chat");
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(api.presignAttachment).not.toHaveBeenCalled();
-    presigned({ attachment_id: "late", upload_url: "/ignored", api_upload: true, headers: {} });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(api.cancelAttachment).toHaveBeenCalledWith("token", "late");
-    expect(api.presignAttachment).not.toHaveBeenCalled();
-    refunded();
-    await expect(again).resolves.toBe("a1");
   });
 
   it("still stops on Cancel once the file is up, while its confirm is on its way", async () => {
@@ -358,36 +238,11 @@ describe("a file's upload to storage", () => {
     const upload = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(api.confirmAttachment).toHaveBeenCalled();
-    expect(api.confirmAttachment).toHaveBeenCalledWith("token", "a1", controller.signal);
-    let refunded: () => void = () => undefined;
-    jest.mocked(api.cancelAttachment).mockReturnValueOnce(new Promise<void>((resolve) => { refunded = resolve; }));
+    // "Uploading… 100%": Cancel, then the confirm lands.
     controller.abort();
-    await expect(upload).rejects.toBeInstanceOf(UploadCancelledError);
     confirmed();
+    await expect(upload).rejects.toBeInstanceOf(UploadCancelledError);
     expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
-    refunded(); // The next upload waits for a refund under way.
-  });
-
-  // Near the Library's limit, Cancel then Send again: the server still counts the cancelled
-  // upload until its refund lands, so the resend's presign goes only after it.
-  it("presigns a resend only once the cancelled upload's refund has landed", async () => {
-    const controller = new AbortController();
-    mockUpload.mockImplementationOnce((_uri, _url, options: { signal: AbortSignal }) =>
-      new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(new Error("AbortError")))),
-    );
-    let refunded: () => void = () => undefined;
-    jest.mocked(api.cancelAttachment).mockReturnValueOnce(new Promise<void>((resolve) => { refunded = resolve; }));
-    const first = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    controller.abort();
-    await expect(first).rejects.toBeInstanceOf(UploadCancelledError);
-    jest.mocked(api.presignAttachment).mockClear();
-    const again = uploadChatAttachment("token", pending, "chat");
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(api.presignAttachment).not.toHaveBeenCalled();
-    refunded();
-    await expect(again).resolves.toBe("a1");
-    expect(api.presignAttachment).toHaveBeenCalledTimes(1);
   });
 
   // Review: the server's "still being checked" (409 `upload_verifying`, Retry-After 2) made the
@@ -492,47 +347,10 @@ it("does not upload changed bytes with a stale presigned size", async () => {
 });
 
 it("keeps cleanup best effort when an upload fails", async () => {
-  jest.useFakeTimers();
-  try {
-    jest.mocked(requestRaw).mockRejectedValueOnce(new Error("Upload offline"));
-    jest.mocked(api.cancelAttachment).mockRejectedValueOnce(new Error("Cleanup offline"));
-    await expect(uploadChatAttachment("token", pending)).rejects.toThrow("Upload offline");
-    expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
-    // Its one retry runs out here, not after the test.
-    await jest.advanceTimersByTimeAsync(2000);
-    expect(api.cancelAttachment).toHaveBeenCalledTimes(2);
-  } finally {
-    jest.useRealTimers();
-  }
-});
-
-// A refund the server could not take is tried once more: after its Retry-After (at most 5 s),
-// or 2 s with none. A refusal (4xx but 429) is final.
-it.each([
-  ["no answer", new Error("offline"), 2000],
-  ["a 503", new ApiRequestError(503, ""), 2000],
-  ["a 429 asking a minute", new ApiRequestError(429, "", 60_000), 5000],
-  ["a 503 asking a second", new ApiRequestError(503, "", 1000), 1000],
-  ["a 404", new ApiRequestError(404, ""), null],
-])("retries a refund once after %s", async (_name, failure, retryAfter) => {
-  jest.useFakeTimers();
-  try {
-    jest.mocked(requestRaw).mockRejectedValueOnce(new Error("Upload offline"));
-    jest.mocked(api.cancelAttachment).mockRejectedValue(failure);
-    await expect(uploadChatAttachment("token", pending)).rejects.toThrow("Upload offline");
-    expect(api.cancelAttachment).toHaveBeenCalledTimes(1);
-    if (retryAfter !== null) {
-      await jest.advanceTimersByTimeAsync(retryAfter - 1);
-      expect(api.cancelAttachment).toHaveBeenCalledTimes(1);
-      await jest.advanceTimersByTimeAsync(1);
-      expect(api.cancelAttachment).toHaveBeenCalledTimes(2); // At the wait, never later.
-    }
-    await jest.advanceTimersByTimeAsync(60_000);
-    expect(api.cancelAttachment).toHaveBeenCalledTimes(retryAfter === null ? 1 : 2);
-  } finally {
-    jest.mocked(api.cancelAttachment).mockReset();
-    jest.useRealTimers();
-  }
+  jest.mocked(requestRaw).mockRejectedValueOnce(new Error("Upload offline"));
+  jest.mocked(api.cancelAttachment).mockRejectedValueOnce(new Error("Cleanup offline"));
+  await expect(uploadChatAttachment("token", pending)).rejects.toThrow("Upload offline");
+  expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
 });
 
 it("converts a HEIC photo when the picker omits MIME metadata", async () => {
@@ -922,21 +740,12 @@ describe("discardDraftAttachment", () => {
     return (await pickDocument())!;
   };
 
-  // Review of #3190: refunded as every unlinked upload is, tracked so the next send waits for it.
   it("removes the picker's copy and cancels the draft's own unlinked upload", async () => {
     const draft = { ...(await picked()), existingAttachmentId: "up-1", uploadedForDraft: true };
-    let refunded!: () => void;
-    jest.mocked(api.cancelAttachment).mockReturnValueOnce(new Promise<void>((resolve) => { refunded = resolve; }));
+    jest.mocked(api.cancelAttachment).mockRejectedValueOnce(new Error("offline"));
     discardDraftAttachment("token", draft);
     expect(mockDeleted).toEqual(["file:///cache/DocumentPicker/notes.pdf"]);
-    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(api.cancelAttachment).toHaveBeenCalledWith("token", "up-1");
-    jest.mocked(api.presignAttachment).mockClear();
-    const next = uploadChatAttachment("token", pending, "chat");
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(api.presignAttachment).not.toHaveBeenCalled();
-    refunded();
-    await expect(next).resolves.toBe("a1");
   });
 
   it.each([

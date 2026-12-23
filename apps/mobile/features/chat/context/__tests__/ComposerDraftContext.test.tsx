@@ -46,27 +46,6 @@ function TypingProbe() {
 }
 
 describe("ComposerDraftContext", () => {
-  // An offline-blocked send retries only while its draft is untouched: typing, even back to the
-  // same words, is a new edit the screen reads off this count.
-  it("counts every edit of the draft, one that types it back to its words included", async () => {
-    const seen = jest.fn<void, [ReturnType<typeof useComposerDraftApi>]>();
-    function RevisionProbe() {
-      const api = useComposerDraftApi();
-      React.useLayoutEffect(() => seen(api));
-      return null;
-    }
-    await act(async () => render(<ComposerDraftProvider><RevisionProbe /></ComposerDraftProvider>));
-    const api = () => seen.mock.calls.at(-1)![0];
-    const revision = () => api().editRevision.current;
-    await act(async () => api().typeInput("Draft"));
-    const typed = revision();
-    await act(async () => api().typeInput("Draftx"));
-    expect(revision()).toBeGreaterThan(typed);
-    const edited = revision();
-    await act(async () => api().typeInput("Draft"));
-    expect(revision()).toBeGreaterThan(edited);
-  });
-
   it("drops autocorrect giving a sent message back, then takes typing again", async () => {
     const now = jest.spyOn(Date, "now").mockReturnValue(10_000);
     const view = await act(async () =>

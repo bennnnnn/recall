@@ -32,7 +32,7 @@ import Animated, {
 
 import { ConversationList } from "@/features/chat/drawer/ConversationList";
 import { DrawerProvider } from "@/contexts/DrawerContext";
-import { drawerClosed, registerDrawer } from "@/features/chat/drawer/drawer";
+import { registerDrawer } from "@/features/chat/drawer/drawer";
 import { cappedDrawerWidth } from "@/features/chat/drawer/drawerPan";
 import { tap } from "@/lib/haptics";
 import { useReduceMotion } from "@/lib/theme/reduceMotion";
@@ -138,7 +138,7 @@ export function DrawerShell({ children }: { children: ReactNode }) {
 
   // A screen reader moves into the panel when it opens, as it does into a Sheet.
   useEffect(() => {
-    if (!drawerOpen) return drawerClosed.emit();
+    if (!drawerOpen) return;
     const frame = requestAnimationFrame(() => {
       const tag = findNodeHandle(panelRef.current);
       if (tag != null) AccessibilityInfo.setAccessibilityFocus(tag);

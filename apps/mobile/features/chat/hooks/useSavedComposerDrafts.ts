@@ -131,7 +131,6 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
   // A failed send put back in the composer must be written with the new field value.
   const [returned, setReturned] = useState(0);
   useEffect(() => { if (returned) saveNow(); }, [returned, saveNow]);
-  const isOutgoing = useCallback((id: string) => outgoing.current.has(id), []);
   const release = useCallback((id: string, returnedToDraft = false) => {
     if (!outgoing.current.delete(id)) return;
     file.current.dirty = true;
@@ -178,5 +177,5 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
   // So does leaving the chat screen.
   useEffect(() => saveNow, [saveNow]);
 
-  return { saveSoon, noteEdited, loaded, remember, release, isOutgoing, restored };
+  return { saveSoon, noteEdited, loaded, remember, release, restored };
 }

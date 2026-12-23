@@ -7,7 +7,7 @@ export const OPENED_PAGE_WAIT_MS = 4_000;
 
 /** The composer a held turn's text goes back to, by thread (`ComposerDraftContext`). */
 type DraftHome = {
-  stashFailedDraftForThread: (thread: string, text: string, join?: boolean) => void;
+  stashFailedDraftForThread: (thread: string, text: string) => void;
 };
 
 /** A send or regeneration waiting for the page. */
@@ -59,7 +59,6 @@ export type OpenedPageRead = {
  */
 function giveBack(turns: PendingSend[], thread: string, home: DraftHome | null, chatGone: boolean): void {
   for (const turn of turns) {
-    if (turn.takenBack) continue; // Its chat's deletion, or Stop, gave it back already.
     turn.takenBack = "page";
     if (turn.retryingRejected && !chatGone) continue;
     const draft = turn.options.composerDraft ?? { text: turn.content, attachment: null };
@@ -67,8 +66,7 @@ function giveBack(turns: PendingSend[], thread: string, home: DraftHome | null, 
       discardLocalCopy(draft.attachment?.localUri);
       continue;
     }
-    if (chatGone) home.stashFailedDraftForThread(thread, draft.text, true);
-    else home.stashFailedDraftForThread(thread, draft.text);
+    home.stashFailedDraftForThread(thread, draft.text);
     // Queued once the view that moved on has settled: a composer still listening for the old thread
     // (its effect cleans up after this one) must not take the file into the thread now shown.
     const file = draft.attachment;
@@ -107,7 +105,7 @@ export function giveBackToNewChat(turns: PendingSend[], home: NewChatHome | null
   if (!home || texts.length === 0) return;
   const text = texts.join("\n\n");
   if (home.getThreadKey() !== COMPOSER_NEW_THREAD_KEY) {
-    home.stashFailedDraftForThread(COMPOSER_NEW_THREAD_KEY, text, true);
+    home.stashFailedDraftForThread(COMPOSER_NEW_THREAD_KEY, text);
     return;
   }
   const open = home.inputRef.current.trim();

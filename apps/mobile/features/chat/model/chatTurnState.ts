@@ -19,14 +19,11 @@ import {
   markUnanswered,
   cue,
   dropUndispatchedRetry,
-  endPassedCooldown,
-  keepLeftSends,
   keepStreamedBubble,
   messages,
   openStream,
   preservePartialStream,
   queueUnsaved,
-  recheckLeftSends,
   reportError,
   restoreRegenerateBackup,
   setRejected,
@@ -159,12 +156,10 @@ function onStop(s: ChatTurnState, out: Out, now: number): void {
   s.stoppedStreamedId = stoppedId;
 }
 
-function onViewChanged(s: ChatTurnState, out: Out, chatId: string | null, session: number, now: number): void {
+function onViewChanged(s: ChatTurnState, out: Out, chatId: string | null, session: number): void {
   s.authFallback = null;
   s.openedFollow = false;
-  if (session === s.session) keepLeftSends(s, out); // Never replayed on navigation.
   s.checking = new Map();
-  s.following = null;
   s.clientMessageId = undefined;
   s.attempt += 1;
   dropUndispatchedRetry(s, out);
@@ -177,7 +172,6 @@ function onViewChanged(s: ChatTurnState, out: Out, chatId: string | null, sessio
   }
   s.session = session;
   s.chatId = chatId;
-  if (chatId) recheckLeftSends(s, chatId, now);
   const held = chatId ? s.heldEdits.get(chatId) : undefined;
   if (chatId && held) {
     const rest = new Map(s.heldEdits);
@@ -268,7 +262,7 @@ function settleDroppedSocketTurn(s: ChatTurnState, out: Out, pending: PendingSen
   } else if (!failedBackup) {
     if (pending && !messageSaved) {
       queueUnsaved(s, out, pending, "send_rejected");
-      reportError(out, { key: "common.unreachable", code: pending.uncertain ? "send_uncertain" : "send_rejected" });
+      reportError(out, { key: "common.unreachable", code: "send_rejected" });
     } else {
       reportError(out, { key: "chat.error_connection_lost" });
     }
@@ -297,13 +291,11 @@ function settleFailedSend(
   s.phase = "idle";
   if (!preservePartialStream(s, out, now)) {
     clearStreamingBubble(s, out);
-    if (pending && !messageSaved && (!isAbortError(error) || pending.clientMessageId)) {
-      if (error instanceof ApiRequestError && error.retryAfterMs) {
-        const retryNotice = error.status === 429 ? "common.rate_limited" : "common.service_unavailable";
-        return queueUnsaved(s, out, { ...pending, retryAt: now + error.retryAfterMs, retryNotice }, "send_rejected");
-      }
+    // A private HTTP timeout may come after the server received the turn. Only caller
+    // cancellation is silent; uncertain delivery stays out of the unsaved queue.
+    if (pending && !messageSaved && !isAbortError(error)) {
       queueUnsaved(s, out, pending, "send_rejected");
-      reportError(out, { key: "common.unreachable", code: pending.uncertain ? "send_uncertain" : "send_rejected" });
+      reportError(out, { key: "common.unreachable", code: "send_rejected" });
       return;
     }
   }
@@ -344,7 +336,7 @@ function onSocketFallback(s: ChatTurnState, out: Out, transport: ChatWsTransport
     const pending = s.pending;
     s.pending = null;
     s.authFallback = null;
-    out.push({ type: "follow_dropped_turn", follow: { via: "socket", pending }, claimed: serverTookSend(s, pending) });
+    out.push({ type: "follow_dropped_turn", follow: { via: "socket", pending } });
     return;
   }
   if (signal.reason === "first_event_timeout" || unacknowledged) {
@@ -365,7 +357,7 @@ function onSocketFallback(s: ChatTurnState, out: Out, transport: ChatWsTransport
   s.pending = null;
   if (serverTookSend(s, pending) && s.phase !== "idle") {
     // The server finishes a turn whose socket dropped (and saves it on a deploy).
-    out.push({ type: "follow_dropped_turn", follow: { via: "socket", pending }, claimed: true });
+    out.push({ type: "follow_dropped_turn", follow: { via: "socket", pending } });
     return;
   }
   settleDroppedSocketTurn(s, out, pending, false, now);
@@ -374,15 +366,9 @@ function onSocketFallback(s: ChatTurnState, out: Out, transport: ChatWsTransport
 function onSendFailed(s: ChatTurnState, out: Out, error: unknown, ttftTurnId: string | null, now: number): void {
   const pending = s.pending;
   s.pending = null;
-  // Explicit Stop is consumed by useChatTransport. An internal abort or EOF before
-  // acknowledgement leaves the original request in doubt.
-  const uncertain = pending?.clientMessageId && !(error instanceof ApiRequestError);
-  if ((uncertain || serverTookSend(s, pending)) && s.phase !== "idle") {
+  if (!isAbortError(error) && serverTookSend(s, pending) && s.phase !== "idle") {
     // Named SSE and socket producers both finish on the server after a drop.
-    out.push({
-      type: "follow_dropped_turn", follow: { via: "sse", pending, error, ttftTurnId },
-      claimed: serverTookSend(s, pending), polls: SSE_DROPPED_TURN_POLLS,
-    });
+    out.push({ type: "follow_dropped_turn", follow: { via: "sse", pending, error, ttftTurnId }, polls: SSE_DROPPED_TURN_POLLS });
     return;
   }
   settleFailedSend(s, out, { error, ttftTurnId, pending, messageSaved: false }, now);
@@ -430,7 +416,7 @@ function onUnconfirmedReply(s: ChatTurnState, out: Out, now: number): void {
     settleDroppedSocketTurn(s, out, null, true, now);
     return;
   }
-  out.push({ type: "follow_dropped_turn", follow: { via: "socket", pending: null }, claimed: true });
+  out.push({ type: "follow_dropped_turn", follow: { via: "socket", pending: null } });
 }
 
 /**
@@ -451,7 +437,6 @@ function onFollowOpenedTurn(s: ChatTurnState, out: Out, messageId: string, clien
   out.push({
     type: "follow_dropped_turn",
     follow: { via: "opened", messageId },
-    claimed: true, // Its question is saved and the server is still writing its reply.
     polls: OPENED_TURN_POLLS,
     pollMs: duplicateTurnPollMs,
   });
@@ -472,25 +457,14 @@ function onDroppedTurn(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent,
   // A late answer of a follow that already ended (Stop, another chat), or one this view's
   // opened follow outlived: neither touches the turn on screen now (review of #2838).
   if ((follow.via === "opened") !== s.openedFollow) return;
-  // Still this follow's own: a deletion (onChatGone) or a confirmation may have taken it already.
-  const owned = follow.via !== "opened" && follow.pending !== undefined && s.following === follow.pending;
   if (follow.via === "opened") s.openedFollow = false;
-  else s.following = null;
-  if (result.state === "gone") {
-    if (owned && follow.pending && !result.questionSaved) {
-      queueUnsaved(s, out, follow.pending, "send_rejected");
-    }
-    clearStreamingBubble(s, out);
-    s.phase = "idle";
-    return;
-  }
   if (result.state === "answered" && result.page) {
     settleWithServerPage(s, out, result.page);
     return;
   }
   if (result.state === "processing" && s.clientMessageId) {
     const id = s.clientMessageId;
-    if (owned && follow.pending && !result.questionSaved) {
+    if (follow.via !== "opened" && follow.pending && !result.questionSaved) {
       s.checking = new Map(s.checking).set(id, follow.pending);
     }
     const draft = s.draft;
@@ -512,87 +486,38 @@ function onDroppedTurn(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent,
     s.phase = "idle";
     return;
   }
-  // An inconclusive lookup keeps the same ID and gets distinct wording on Retry.
+  // Offer again only what a reload showed is not in the chat.
   const messageSaved = result.state !== "missing" && !(result.state === "unknown" && follow.pending?.clientMessageId);
-  const pending = follow.pending && result.state === "unknown" ? { ...follow.pending, uncertain: true } : follow.pending;
-  if (follow.via === "duplicate" || follow.via === "socket") settleDroppedSocketTurn(s, out, pending, messageSaved, now);
-  else settleFailedSend(s, out, { error: follow.error, ttftTurnId: follow.ttftTurnId, pending, messageSaved }, now);
+  if (follow.via === "duplicate" || follow.via === "socket") settleDroppedSocketTurn(s, out, follow.pending, messageSaved, now);
+  else settleFailedSend(s, out, { error: follow.error, ttftTurnId: follow.ttftTurnId, pending: follow.pending, messageSaved }, now);
 }
 
-/**
- * A send from before launch that the server never saved, back as Retry in its own chat's queue:
- * the chat it names, not the open one, since a restore may run before the view says which is open.
- */
-function restoreOutgoing(s: ChatTurnState, event: Extract<ChatTurnEvent, { type: "restore_outgoing" }>) {
-  // One entry per message, kept whole (its file too): a later verdict (surely unsent after
-  // uncertain) changes only its wording (review of #3190).
-  const queue = s.rejected.get(event.chatId) ?? [];
-  const kept = queue.find((item) => item.clientMessageId === event.id);
-  if (kept) {
-    if (kept.uncertain !== event.uncertain) {
-      setRejected(s, event.chatId, queue.map((item) => item === kept ? { ...item, uncertain: event.uncertain } : item));
-    }
-    return;
-  }
-  const composerDraft = { text: event.text, attachment: null, offlineId: event.id };
-  setRejected(s, event.chatId, [...queue, {
-    uncertain: event.uncertain, content: event.text, options: { offlineId: event.id, composerDraft }, messageId: null,
-    retryingRejected: false, dispatched: true, clientMessageId: event.id, reason: "send_rejected",
-  }]);
-}
-
-/**
- * The open chat was deleted (here, on another device, found by any read): every send it still
- * checks (a dropped connection's, one handed to its pending reply) goes under Retry, unsent,
- * before the deletion's give-back takes the chat's Retry queue to New chat. Each reader used
- * to queue its own before forgetting the chat, and another reader's 404 lost it (review of #3190).
- */
-function onChatGone(s: ChatTurnState, out: Out): void {
-  const live = s.pending && !s.pending.takenBack ? [s.pending] : [];
-  const unconfirmed = [...(s.following ? [s.following] : []), ...s.checking.values(), ...live];
-  s.following = null;
-  s.checking = new Map();
-  for (const pending of unconfirmed) queueUnsaved(s, out, { ...pending, uncertain: false }, "send_rejected");
-  // Given back once. The mark lives on the send its sender holds, as Stop's does: one still
-  // connecting returns no draft of its own to the deleted chat.
-  if (s.pending && live.length) s.pending.takenBack = "page";
-}
-
-/** Retire retry entries proven saved, or queue a checked send that timed out. */
+/** Rebuild the retry list after launch and retire entries proven saved. */
 function reconcileDelivery(
-  s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type: "confirmed" | "delivery_timeout" }>,
+  s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type: "restore_outgoing" | "confirmed" | "delivery_timeout" }>,
 ) {
   if (!s.chatId) return;
   const queue = s.rejected.get(s.chatId) ?? [];
   if (event.type === "delivery_timeout") {
     const pending = s.checking.get(event.id);
     if (pending) {
-      queueUnsaved(s, out, { ...pending, uncertain: event.uncertain }, "send_rejected");
+      queueUnsaved(s, out, pending, "send_rejected");
       s.checking = new Map([...s.checking].filter(([id]) => id !== event.id));
     }
     return;
   }
   if (event.type === "confirmed") {
     if (s.checking.size) s.checking = new Map([...s.checking].filter(([id]) => !event.ids.has(id)));
-    // Its question saved: a deletion has nothing of it to give back.
-    if (s.following?.clientMessageId && event.ids.has(s.following.clientMessageId)) s.following = null;
     const kept = queue.filter((item) => !item.clientMessageId || !event.ids.has(item.clientMessageId));
     if (kept.length !== queue.length) setRejected(s, s.chatId, kept);
+    return;
   }
-}
-
-/**
- * A step that starts following a dropped turn: its send is the one followed, and its bubble
- * recovers. A step that moved to a new attempt (Stop, a new send) ended the follow before it
- * without a settle: its send is followed no more (review of #3190: a deletion gave a stopped
- * question back to New chat).
- */
-function noteFollow(s: ChatTurnState, out: Out, attemptBefore: number): void {
-  if (s.attempt !== attemptBefore) s.following = null;
-  const follow = out.find((command) => command.type === "follow_dropped_turn");
-  if (follow?.type !== "follow_dropped_turn") return;
-  if (follow.follow.via !== "opened") s.following = follow.follow.pending ?? null;
-  if (s.draft) s.draft = { ...s.draft, status: "recovering", statusDetail: undefined };
+  if (queue.some((item) => item.clientMessageId === event.id)) return;
+  const composerDraft = { text: event.text, attachment: null, offlineId: event.id };
+  setRejected(s, s.chatId, [...queue, {
+    content: event.text, options: { offlineId: event.id, composerDraft }, messageId: null,
+    retryingRejected: false, dispatched: true, clientMessageId: event.id, reason: "send_rejected",
+  }]);
 }
 
 /** One step of the chat turn at `now`: the next state and what useChat must do, in order. */
@@ -601,14 +526,15 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
   const out: ChatTurnCommand[] = [];
   switch (event.type) {
     case "view_changed":
-      onViewChanged(s, out, event.chatId, event.session, now);
+      onViewChanged(s, out, event.chatId, event.session);
       break;
     case "send":
       onSend(s, out, event, now);
       break;
     case "send_dispatched": {
+      const retrying = event.retrying;
       // Retry stays offered while the handshake runs; it is used up only when sending begins.
-      if (event.retrying && s.chatId) setRejected(s, s.chatId, (s.rejected.get(s.chatId) ?? []).filter((item) => item !== event.retrying));
+      if (retrying && s.chatId) setRejected(s, s.chatId, (s.rejected.get(s.chatId) ?? []).filter((item) => item !== retrying));
       if (s.pending) s.pending = { ...s.pending, dispatched: true };
       break;
     }
@@ -657,10 +583,8 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
     case "commit_confirmed":
       onCommitConfirmed(s, out);
       break;
-    case "restore_outgoing":
-      restoreOutgoing(s, event);
-      break;
     case "delivery_timeout":
+    case "restore_outgoing":
     case "confirmed":
       reconcileDelivery(s, out, event);
       break;
@@ -669,9 +593,6 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
       break;
     case "rejected_dropped":
       setRejected(s, event.chatId, []);
-      break;
-    case "chat_gone":
-      onChatGone(s, out);
       break;
     case "dots_begin":
       onDotsBegin(s, out);
@@ -692,7 +613,8 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
       onThreadEdit(s, out, event);
       break;
   }
-  noteFollow(s, out, state.attempt);
-  endPassedCooldown(s, now);
+  if (s.draft && out.some((command) => command.type === "follow_dropped_turn")) {
+    s.draft = { ...s.draft, status: "recovering", statusDetail: undefined };
+  }
   return { state: s, commands: out };
 }

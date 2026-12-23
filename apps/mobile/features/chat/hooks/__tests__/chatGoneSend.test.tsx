@@ -109,6 +109,6 @@ it("takes a chat found gone by a refused send away, says so once, and keeps the 
   expect(getChat).toHaveBeenCalledWith("token", "deleted-on-laptop");
   expect(feedback.info).toHaveBeenCalledTimes(1);
   expect(feedback.info).toHaveBeenCalledWith("chat.gone_toast", expect.anything());
-  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "A long message typed before I knew", true);
+  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "A long message typed before I knew");
   expect(current.rejectedSend).toBeNull();
 });

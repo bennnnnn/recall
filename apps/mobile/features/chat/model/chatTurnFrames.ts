@@ -52,9 +52,6 @@ function returnsDraft(payload: ChatSsePayload): boolean {
   return payload.user_message_saved === false && OWN_RECOVERY_CODES.has(payload.code ?? "");
 }
 
-/** The chat send limit's window (`stream_api.py` answers its 429 with Retry-After 60). */
-const RATE_LIMIT_WAIT_MS = 60_000;
-
 /** Why a failed send can be offered again: the server says its message is not in the chat. */
 function unsavedReason(payload: ChatSsePayload): RejectedSend["reason"] | null {
   if (payload.code === "attachment_rejected") return "attachment_rejected";
@@ -127,10 +124,7 @@ function onError(s: ChatTurnState, out: Out, payload: ChatSsePayload, ttftTurnId
   out.push({ type: "clear_ttft", turnId: ttftTurnId ?? pending?.messageId });
   s.ttftTurnId = null;
   const reason = unsavedReason(payload);
-  // The socket's per-message limit is the SSE route's: Retry waits out its window, as a 429 does.
-  const limited = payload.code === "rate_limited"
-    ? { retryAt: now + RATE_LIMIT_WAIT_MS, retryNotice: "common.rate_limited" as const } : {};
-  if (pending && reason) queueUnsaved(s, out, { ...pending, ...limited }, reason);
+  if (pending && reason) queueUnsaved(s, out, pending, reason);
   else if (pending && returnsDraft(payload)) returnUnsaved(out, pending);
   s.regenerating = false;
   s.authFallback = null;
@@ -174,7 +168,6 @@ function onDuplicate(s: ChatTurnState, out: Out): void {
   out.push({
     type: "follow_dropped_turn",
     follow: { via: "duplicate", pending },
-    claimed: true, // The server says an earlier send of this message took the turn.
     polls: DUPLICATE_TURN_POLLS,
     pollMs: duplicateTurnPollMs,
   });

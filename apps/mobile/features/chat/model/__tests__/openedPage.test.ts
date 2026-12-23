@@ -113,7 +113,7 @@ describe("a turn sent while the opened chat's page is read", () => {
     expect(await settled(waiting)).toEqual({ done: true, value: false });
     // Marked, so a Stop that follows (New Chat stops the turn) does not hand it back a second time.
     expect(held.takenBack).toBe("page");
-    expect(home.stashFailedDraftForThread).toHaveBeenCalledWith("new", "Next question", true);
+    expect(home.stashFailedDraftForThread).toHaveBeenCalledWith("new", "Next question");
     expect(takeQueuedComposerAttachment("new")).toBe(photo);
   });
 
@@ -121,7 +121,7 @@ describe("a turn sent while the opened chat's page is read", () => {
     const read = beginOpenedPageRead("chat-1");
     void whenOpenedPageSettled("chat-1", turn({ content: "A follow-up question", options: {} }));
     read.chatGone(home);
-    expect(home.stashFailedDraftForThread).toHaveBeenCalledWith("new", "A follow-up question", true);
+    expect(home.stashFailedDraftForThread).toHaveBeenCalledWith("new", "A follow-up question");
   });
 
   it("leaves a retried send to its Retry when the view moves on, but not when the chat is gone", async () => {
@@ -132,7 +132,7 @@ describe("a turn sent while the opened chat's page is read", () => {
     const gone = beginOpenedPageRead("chat-1");
     void whenOpenedPageSettled("chat-1", turn({ retryingRejected: true }));
     gone.chatGone(home);
-    expect(home.stashFailedDraftForThread).toHaveBeenCalledWith("new", "Next question", true);
+    expect(home.stashFailedDraftForThread).toHaveBeenCalledWith("new", "Next question");
   });
 
   it("gives nothing back after sign-out, and cleans up the file's local copy", async () => {

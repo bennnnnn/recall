@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 
-import { schedulePageRead } from "@/features/chat/model/schedulePageRead";
 import type { Message } from "@/lib/api";
 import { pendingPhotoDeadline } from "@/features/chat/model/latePhoto";
 import { useLatestRef } from "@/lib/latestRef";
@@ -12,7 +11,7 @@ type Options = {
   /** The page is loading or a turn is under way: that read, or the turn, comes first. */
   busy: boolean;
   /** `silentRefetchChat`. */
-  refetch: (chatId: string, cancelled: () => boolean, opts?: { force?: boolean; signal?: AbortSignal }) => Promise<unknown>;
+  refetch: (chatId: string, cancelled: () => boolean, opts?: { force?: boolean }) => Promise<void>;
 };
 
 /**
@@ -33,10 +32,14 @@ export function useChatPendingPhotoRead({ chatId, messages, busy, refetch }: Opt
     if (!chatId || until === null || busy) return;
     const wait = `${chatId}:${until}`;
     if (readFor.current === wait) return;
-    return schedulePageRead(
-      (cancelled, signal) => refetchRef.current(chatId, cancelled, { force: true, signal }),
-      Math.max(0, until - Date.now()),
-      () => { readFor.current = wait; },
-    );
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      readFor.current = wait;
+      void refetchRef.current(chatId, () => cancelled, { force: true });
+    }, Math.max(0, until - Date.now()));
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [chatId, until, busy, refetchRef]);
 }

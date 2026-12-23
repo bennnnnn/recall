@@ -107,7 +107,7 @@ describe("ensureLocalAttachmentFile", () => {
     const uri = "https://api.test/attachments/abc/file";
     const local = await ensureLocalAttachmentFile({ uri, token: "tok", fileName: "cat.jpg" });
 
-    expect(downloadAttachmentFile).toHaveBeenCalledWith(uri, expect.stringMatching(/\.part$/), "tok", expect.any(AbortSignal), expect.any(Function));
+    expect(downloadAttachmentFile).toHaveBeenCalledWith(uri, expect.stringMatching(/\.part$/), "tok", expect.any(AbortSignal));
     expect(local).toMatch(/^file:\/\/\/cache\/att-[0-9a-f]{16}-[0-9a-f]{8}-cat\.jpg$/);
     expect(mockDisk.has(local)).toBe(true);
     expect(getCachedAttachmentFile(uri)).toBe(local);
@@ -141,31 +141,6 @@ describe("ensureLocalAttachmentFile", () => {
     });
     await expect(ensureLocalAttachmentFile({ uri: "https://api.test/attachments/missing/file", token: "tok" }))
       .rejects.toThrow("Could not load attachment.");
-    expect(mockDisk.size).toBe(0);
-  });
-
-  // Review of #3190: a native download that ignored Cancel could write its partial file after the
-  // cleanup removed it, leaving an orphan in the cache.
-  it("removes a cancelled download's partial file only once the download has settled", async () => {
-    let land = () => {};
-    jest.mocked(downloadAttachmentFile).mockImplementationOnce((_uri, dest, _token, signal, onAbandoned) => {
-      const settled = new Promise<void>((resolve) => { land = () => { downloadWrites(dest); resolve(); }; });
-      return new Promise<void>((_resolve, reject) => {
-        signal?.addEventListener("abort", () => {
-          onAbandoned?.(settled);
-          reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
-        });
-      });
-    });
-    const controller = new AbortController();
-    const job = ensureLocalAttachmentFile({ uri: "https://api.test/attachments/slow/file", token: "tok", signal: controller.signal });
-    while (!jest.mocked(downloadAttachmentFile).mock.calls.length) await new Promise((resolve) => setTimeout(resolve, 0));
-    controller.abort();
-    await expect(job).rejects.toMatchObject({ name: "AbortError" });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(deleteAsync).not.toHaveBeenCalledWith(expect.stringMatching(/\.part$/), expect.anything());
-    land();
-    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(mockDisk.size).toBe(0);
   });
 
@@ -249,27 +224,6 @@ describe("ensureLocalAttachmentFile", () => {
     expect(result.endsWith(".pdf")).toBe(true);
   });
 
-  it.each(["reset", "new session"])("aborts an outstanding transfer on %s", async (event) => {
-    let finish!: () => void;
-    let transfer!: AbortSignal;
-    jest.mocked(downloadAttachmentFile).mockImplementationOnce((_uri, dest, _token, signal) =>
-      new Promise<void>((resolve) => {
-        transfer = signal!;
-        finish = () => { downloadWrites(dest); resolve(); };
-      }));
-    const uri = "https://files.test/late.jpg";
-    const rejected = expect(ensureLocalAttachmentFile({ uri, token: "tok" })).rejects.toThrow();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    if (event === "reset") resetLocalAttachmentFileCache();
-    else {
-      mockGeneration++;
-      getCachedAttachmentFile(uri);
-    }
-    expect(transfer.aborted).toBe(true);
-    finish();
-    await rejected;
-  });
-
   it("removes a file when logout happens during the download", async () => {
     jest.mocked(downloadAttachmentFile).mockImplementationOnce(async (_uri, dest) => {
       downloadWrites(dest);
@@ -291,85 +245,20 @@ describe("ensureLocalAttachmentFile", () => {
     expect(getCachedAttachmentFile(uri)).toBe(retry);
   });
 
-  // A Share waiting on the photo while the stage's Retry replaces its download: the Share gets
-  // the fresh file, never the old one, and never an abort it did not cause.
-  it("moves a caller off an invalidated download onto the fresh one", async () => {
+  it("ignores the invalidated in-flight download", async () => {
     const uri = "https://api.test/attachments/retry/file";
     let finishOld!: () => void;
-    let oldSignal!: AbortSignal;
-    jest.mocked(downloadAttachmentFile).mockImplementationOnce((_uri, dest, _token, signal) => {
-      oldSignal = signal!;
-      return new Promise<void>((resolve) => { finishOld = () => { downloadWrites(dest); resolve(); }; });
-    });
-    const share = ensureLocalAttachmentFile({ uri, token: "tok" });
+    jest.mocked(downloadAttachmentFile).mockImplementationOnce((_uri, dest) =>
+      new Promise<void>((resolve) => { finishOld = () => { downloadWrites(dest); resolve(); }; }));
+    const first = ensureLocalAttachmentFile({ uri, token: "tok" });
+    const rejected = expect(first).rejects.toThrow("Attachment changed");
     await new Promise((resolve) => setTimeout(resolve, 0));
     invalidateCachedAttachmentFile(uri);
-    expect(oldSignal.aborted).toBe(true);
     const retry = await ensureLocalAttachmentFile({ uri, token: "tok" });
-    finishOld(); // The old transfer ignored its abort and finished anyway.
-    await expect(share).resolves.toBe(retry);
+    finishOld();
+    await rejected;
     expect(getCachedAttachmentFile(uri)).toBe(retry);
     expect(mockDisk.has(retry)).toBe(true);
-  });
-
-  it("finishes obsolete promotion cleanup before publishing a replacement", async () => {
-    const uri = "https://api.test/attachments/race/file";
-    let finish!: () => void;
-    jest.mocked(moveAsync).mockImplementationOnce(({ from, to }) => new Promise<void>((resolve) => {
-      mockDisk.delete(from);
-      downloadWrites(to);
-      finish = resolve;
-    }));
-    const first = ensureLocalAttachmentFile({ uri, token: "tok" });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    invalidateCachedAttachmentFile(uri);
-    const replacement = ensureLocalAttachmentFile({ uri, token: "tok" });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(moveAsync).toHaveBeenCalledTimes(1);
-    finish();
-    const file = await replacement;
-    await expect(first).resolves.toBe(file);
-    expect(mockDisk.has(file)).toBe(true);
-    expect(getCachedAttachmentFile(uri)).toBe(file);
-  });
-
-  // Review of #3190: a caller follows a replaced download only a few times, then reports the failure.
-  it("gives up after following three replaced downloads", async () => {
-    const uri = "https://api.test/attachments/churn/file";
-    jest.mocked(downloadAttachmentFile).mockImplementation((_uri, _dest, _token, signal) => new Promise<void>((_resolve, reject) => {
-      signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
-    }));
-    const share = ensureLocalAttachmentFile({ uri, token: "tok" });
-    const failure = expect(share).rejects.toThrow();
-    for (let retry = 0; retry < 3; retry++) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      invalidateCachedAttachmentFile(uri);
-    }
-    await failure;
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(downloadAttachmentFile).toHaveBeenCalledTimes(3);
-  });
-
-  it("starts nothing for a caller that left before it asked", async () => {
-    const controller = new AbortController();
-    controller.abort();
-    await expect(ensureLocalAttachmentFile({ uri: "https://api.test/attachments/left/file", token: "tok", signal: controller.signal }))
-      .rejects.toMatchObject({ name: "AbortError" });
-    expect(downloadAttachmentFile).not.toHaveBeenCalled();
-  });
-
-  it("still ends a caller's own wait on its own abort", async () => {
-    const uri = "https://api.test/attachments/closed/file";
-    jest.mocked(downloadAttachmentFile).mockImplementationOnce(() => new Promise<void>(() => {}));
-    const controller = new AbortController();
-    const viewer = ensureLocalAttachmentFile({ uri, token: "tok", signal: controller.signal });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    invalidateCachedAttachmentFile(uri);
-    controller.abort();
-    await expect(viewer).rejects.toMatchObject({ name: "AbortError" });
-    // It left: it never joins (or starts) the replacement download a Retry would.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(downloadAttachmentFile).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -442,8 +331,6 @@ describe("cache cleanup", () => {
     const rejected = expect(download).rejects.toThrow("Attachment changed");
     await new Promise((resolve) => setTimeout(resolve, 0));
     await removeCachedAttachmentFiles("deleted");
-    // Review of #3190: not aborted, which a waiter (a Library Share) read as no connection.
-    expect(jest.mocked(downloadAttachmentFile).mock.calls.at(-1)?.[3]?.aborted).toBe(false);
     finish();
     await rejected;
     expect(getCachedAttachmentFile(uri)).toBeNull();

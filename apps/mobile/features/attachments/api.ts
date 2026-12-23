@@ -67,9 +67,8 @@ export const attachmentsApi = {
     request<{ used_bytes: number; limit_bytes: number }>("/attachments/storage", token),
   /** Composer cancel of an unlinked upload — same DELETE as Library delete. */
   cancelAttachment: deleteAttachment,
-  confirmAttachment: (token: string, attachmentId: string, signal?: AbortSignal) =>
+  confirmAttachment: (token: string, attachmentId: string) =>
     stampLibraryChange(request<void>(apiPath`/attachments/${attachmentId}/confirm`, token, {
-      signal,
       method: "POST",
     })),
   /**
@@ -122,10 +121,7 @@ export type UploadTarget = {
 };
 
 /** How far the upload has got, and its Cancel (features/chat/model/sendUpload.ts). */
-export type AttachmentTransfer = {
-  signal?: AbortSignal;
-  onProgress?: (fraction: number) => void;
-};
+export type AttachmentTransfer = { signal?: AbortSignal; onProgress?: (fraction: number) => void };
 
 /**
  * A development API's upload (`api_upload`, local storage) goes through the shared client

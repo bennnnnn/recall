@@ -11,7 +11,6 @@ import {
   takeQueuedComposerAttachment,
 } from "@/features/attachments/model/pendingComposerAttachment";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
-import { stashFailedSendDraft } from "@/features/chat/model/composerThreadDraft";
 import { emitAppEvent } from "@/lib/appEvents";
 
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
@@ -26,9 +25,6 @@ const mockComposer = {
   getThreadKey: () => mockThread,
   inputRef: { current: "" },
   setInput: jest.fn((text: string) => { mockComposer.inputRef.current = text; }),
-  release: jest.fn(),
-  isOutgoing: (id: string) => id !== "confirmed",
-  restored: [] as { key: string; id: string; text: string; dispatched: boolean }[],
 };
 jest.mock("@/features/chat/context/ComposerDraftContext", () => ({
   useComposerDraftApiOptional: () => mockComposer,
@@ -62,7 +58,6 @@ beforeEach(() => {
   resetComposerAttachmentQueueForTest();
   mockThread = "other";
   mockComposer.inputRef.current = "";
-  mockComposer.restored = [];
 });
 
 it("gives a deleted chat's unsent messages to New chat's composer, text and file, and drops them from the chat", async () => {
@@ -74,7 +69,7 @@ it("gives a deleted chat's unsent messages to New chat's composer, text and file
     await Promise.resolve();
   });
 
-  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "A long message", true);
+  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "A long message");
   expect(takeQueuedComposerAttachment("new")).toBe(picked);
   expect(turn.current.rejected.get("gone") ?? []).toEqual([]);
   expect(headRejectedSend({ ...turn.current, chatId: "other" })?.content).toBe("Keep me");
@@ -99,68 +94,9 @@ it("gives back the unsent messages of every chat deleted at once as one draft, t
   });
   expect(turn.current.rejected.size).toBe(0);
   expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledTimes(1);
-  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "First\n\nSecond\n\nThird", true);
+  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "First\n\nSecond\n\nThird");
   expect(takeQueuedComposerAttachment("new")).toBe(a2);
   expect(mockDiscard.mock.calls.map(([uri]) => uri).sort()).toEqual(["file://a1.jpg", "file://b1.jpg"]);
-});
-
-// Review of #3190: a send still being checked (a dropped connection's follow, one handed to its
-// pending reply, one restored after a restart) was lost when another read found the chat gone:
-// only what waited under Retry went back.
-it("gives back what the deleted chat still checks, and its restored sends, with its Retry queue", async () => {
-  const sending = (text: string, id: string, sentAt: number) =>
-    ({ ...rejected(text, null, sentAt), clientMessageId: id, options: { composerDraft: { text, attachment: null }, offlineId: id } });
-  const { turn, step } = harness({ gone: [rejected("Refused", null, 1)] });
-  turn.current = {
-    ...turn.current,
-    following: sending("Followed", "f", 3),
-    checking: new Map([["c", sending("Checked", "c", 2)]]),
-  };
-  mockComposer.restored = [
-    { key: "gone", id: "confirmed", text: "Already sent", dispatched: true },
-    { key: "gone", id: "r", text: "Restored", dispatched: true },
-    { key: "other", id: "kept", text: "Elsewhere", dispatched: true },
-  ];
-  await renderHook(() => useUnsentOfDeletedChats(turn, step));
-  await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["gone"] }); });
-  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", expect.stringContaining("Refused\n\nChecked\n\nFollowed"), true);
-  expect(mockComposer.stashFailedDraftForThread.mock.calls[0][1]).toContain("Restored");
-  expect(mockComposer.stashFailedDraftForThread.mock.calls[0][1]).not.toContain("Elsewhere");
-  expect(mockComposer.stashFailedDraftForThread.mock.calls[0][1]).not.toContain("Already sent");
-  expect(turn.current.following).toBeNull();
-  expect(turn.current.checking.size).toBe(0);
-  expect(mockComposer.release.mock.calls.map(([id]) => id).sort()).toEqual(["c", "f", "r"]);
-});
-
-// Review of #3190: a send still out (or still connecting) when its chat was deleted was stopped by
-// the forced navigation, and its words were lost or went back to the deleted chat.
-it.each([["sent", true], ["still connecting", false]])("gives back a send %s when its chat is deleted", async (_name, dispatched) => {
-  const { turn, step } = harness({});
-  const live = { ...rejected("Still out", null, 1), clientMessageId: "l", dispatched, options: { composerDraft: { text: "Still out", attachment: null } } };
-  turn.current = { ...turn.current, pending: live };
-  await renderHook(() => useUnsentOfDeletedChats(turn, step));
-  await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["gone"] }); });
-  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "Still out", true);
-  expect(turn.current.pending?.takenBack).toBe("page");
-});
-
-// The file of a followed or checked send goes to New chat with its words, its copy kept.
-it("gives a followed or checked send's file back with its words, keeping its local copy", async () => {
-  const followedFile = { ...picked, localUri: "file://followed.jpg" };
-  const checkedFile = { ...picked, localUri: "file://checked.jpg" };
-  const sending = (text: string, id: string, sentAt: number, attachment: PendingAttachment) =>
-    ({ ...rejected(text, attachment, sentAt), clientMessageId: id, options: { composerDraft: { text, attachment }, offlineId: id } });
-  const { turn, step } = harness({});
-  turn.current = {
-    ...turn.current,
-    following: sending("Followed", "f", 2, followedFile),
-    checking: new Map([["c", sending("Checked", "c", 1, checkedFile)]]),
-  };
-  await renderHook(() => useUnsentOfDeletedChats(turn, step));
-  await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["gone"] }); });
-  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "Checked\n\nFollowed", true);
-  expect(takeQueuedComposerAttachment("new")).toBe(followedFile);
-  expect(mockDiscard.mock.calls.map(([uri]) => uri)).toEqual(["file://checked.jpg"]);
 });
 
 it("does nothing for a deleted chat with nothing unsent", async () => {
@@ -193,17 +129,5 @@ it("gives back every refused send as one draft, a blank line between them", asyn
   await renderHook(() => useUnsentOfDeletedChats(turn, step));
   await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["gone"] }); });
   expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledTimes(1);
-  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "First\n\nSecond", true);
-});
-
-it("joins a deleted chat's restored send to the draft already in New chat", async () => {
-  const drafts = new Map([["new", "A fresh idea"]]);
-  mockComposer.stashFailedDraftForThread.mockImplementationOnce((key, text, join) =>
-    stashFailedSendDraft(drafts, key, text, join));
-  mockComposer.restored = [{ id: "waiting", key: "gone", text: "Question", dispatched: true }];
-  const { turn, step } = harness({});
-  await renderHook(() => useUnsentOfDeletedChats(turn, step));
-  await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["gone"] }); });
-  expect(drafts.get("new")).toBe("Question\n\nA fresh idea");
-  expect(mockComposer.release).toHaveBeenCalledWith("waiting", true);
+  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "First\n\nSecond");
 });

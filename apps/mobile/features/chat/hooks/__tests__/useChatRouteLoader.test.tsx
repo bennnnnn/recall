@@ -1,5 +1,4 @@
 import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
-import { resetOutagesForTest } from "@/lib/network/outage";
 import React, { memo, useLayoutEffect, useState } from "react";
 import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import { AppState, Text } from "react-native";
@@ -36,7 +35,6 @@ let mockRevision = 0;
 let mockChatChange: ((id: string, patch: Record<string, unknown> | null) => void) | undefined;
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/features/chat/drawer/drawer", () => ({
-  drawerClosed: jest.requireActual("@/lib/listenerSet").createListenerSet(),
   isDrawerOpenGlobal: () => false,
   getChatMutationRevision: () => mockRevision,
   subscribeChatChanges: (fn: typeof mockChatChange) => { mockChatChange = fn; return () => { mockChatChange = undefined; }; },
@@ -77,13 +75,8 @@ jest.mock("@/features/chat/model/messageCache", () => {
   };
 });
 
-/** The window-around read the highlight hook is handed: a test opens a Library window with it. */
-let mockOpenAround: (messageId: string) => Promise<boolean> = async () => false;
 jest.mock("@/features/chat/hooks/useChatHighlightScroll", () => ({
-  useChatHighlightScroll: ({ openAround }: { openAround: (messageId: string) => Promise<boolean> }) => {
-    mockOpenAround = openAround;
-    return { highlightedMessageId: null };
-  },
+  useChatHighlightScroll: () => ({ highlightedMessageId: null }),
 }));
 const mockComposer = { stashFailedDraftForThread: jest.fn() };
 jest.mock("@/features/chat/context/ComposerDraftContext", () => ({ useComposerDraftApiOptional: () => mockComposer }));
@@ -348,8 +341,6 @@ const routeDraft = {
 const banner = jest.fn();
 const translate = (key: string) => key;
 let setThread: React.Dispatch<React.SetStateAction<Message[]>>;
-/** `useChat`'s view of the thread's pageable ends, as the route loader keeps it. */
-const pageEdges = { current: { older: false, newer: false } };
 function useRouteProbe(routeId: string, token: string, streaming: boolean) {
   const [chatId, updateChatId] = useState<string | null>(null);
   const [messages, updateMessages] = useState<Message[]>([]);
@@ -362,7 +353,7 @@ function useRouteProbe(routeId: string, token: string, streaming: boolean) {
     draft: routeDraft as never,
     chatId, setChatId: updateChatId, messages, editThread: updateMessages,
     streaming, stopGeneration: jest.fn(), listRef: { current: null }, metadata, title,
-    showActionBanner: banner, t: translate, pageEdgesRef: pageEdges,
+    showActionBanner: banner, t: translate,
   });
   useLayoutEffect(() => { routeState = { ...result, ...metadata }; visibleMessages = messages; });
   useLayoutEffect(() => { setThread = updateMessages; }, [updateMessages]);
@@ -643,8 +634,6 @@ function ListProbe({ routeId }: { routeId: string }) {
 }
 
 describe("opening a chat", () => {
-  // An outage one test began would leave every later kept page stale.
-  beforeEach(() => resetOutagesForTest());
   it("fills the missing middle before joining a disjoint foreground page", async () => {
     const rows = Array.from({ length: 200 }, (_, i) => message(uuid(i + 1), String(i)));
     const view = await render(<RouteProbe routeId="chat-a" />);
@@ -697,367 +686,6 @@ describe("opening a chat", () => {
       expect(api.listMessages).toHaveBeenCalledTimes(1);
     } finally {
       jest.useRealTimers();
-    }
-  });
-
-  // A server refusing reads after an outage names when to come back: the page is read again then,
-  // not at the 5 s backoff.
-  it.each([true, false])("retries a foreground read only while active, backgrounded %s", async (backgrounded) => {
-    const view = await render(<RouteProbe routeId="chat-a" />);
-    await waitFor(() => expect(routeState.chatLoading).toBe(false));
-    (api.listMessages as jest.Mock).mockClear()
-      .mockRejectedValueOnce(new ApiRequestError(429, "", 60_000))
-      .mockResolvedValue({ messages: [hello, answer], has_more: false });
-    jest.useFakeTimers();
-    const foreground = async () => {
-      for (const listener of [...appStateHandlers]) listener("background");
-      for (const listener of [...appStateHandlers]) listener("active");
-      await jest.advanceTimersByTimeAsync(10);
-    };
-    try {
-      await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
-      await act(foreground);
-      await act(foreground);
-      expect(api.listMessages).toHaveBeenCalledTimes(1);
-      if (backgrounded) {
-        await act(async () => {
-          for (const listener of [...appStateHandlers]) listener("background");
-          await jest.advanceTimersByTimeAsync(65_000);
-        });
-        expect(api.listMessages).toHaveBeenCalledTimes(1);
-        await act(foreground);
-      }
-      await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
-      expect(api.listMessages).toHaveBeenCalledTimes(2);
-    } finally {
-      jest.useRealTimers();
-      await view.unmount();
-    }
-  });
-
-  // Review of #3190: a foreground read held for a reply under way went without the scheduler's
-  // signal, so leaving the chat left its request running.
-  it("cancels a foreground read held for a reply when the chat is left", async () => {
-    const view = await render(<RouteProbe routeId="chat-a" streaming />);
-    await waitFor(() => expect(routeState.chatLoading).toBe(false));
-    let signal: AbortSignal | undefined; // The held read's: chat-b's open reads with its own.
-    (api.listMessages as jest.Mock).mockClear().mockImplementation((_token, _id, opts: { signal?: AbortSignal }) => {
-      signal ??= opts.signal;
-      return new Promise(() => undefined);
-    });
-    await act(async () => {
-      for (const listener of [...appStateHandlers]) listener("background");
-      for (const listener of [...appStateHandlers]) listener("active");
-    });
-    expect(api.listMessages).not.toHaveBeenCalled();
-    await view.rerender(<RouteProbe routeId="chat-a" />); // The reply ends: the held read goes.
-    await waitFor(() => expect(api.listMessages).toHaveBeenCalled());
-    expect(signal?.aborted).toBe(false);
-    await view.rerender(<RouteProbe routeId="chat-b" />);
-    expect(signal?.aborted).toBe(true);
-    await view.unmount();
-  });
-
-  // Review of #3190: a refreshed access token ran the foreground listener's cleanup, and a read
-  // owed to the same chat and account was dropped.
-  it("keeps a foreground read owed across a refreshed access token", async () => {
-    const view = await render(<RouteProbe routeId="chat-a" streaming />);
-    await waitFor(() => expect(routeState.chatLoading).toBe(false));
-    (api.listMessages as jest.Mock).mockClear();
-    await act(async () => {
-      for (const listener of [...appStateHandlers]) listener("background");
-      for (const listener of [...appStateHandlers]) listener("active");
-    });
-    await view.rerender(<RouteProbe routeId="chat-a" token="token-2" streaming />);
-    expect(api.listMessages).not.toHaveBeenCalled();
-    await view.rerender(<RouteProbe routeId="chat-a" token="token-2" />);
-    await waitFor(() => expect(api.listMessages).toHaveBeenCalledWith("token-2", "chat-a", expect.anything()));
-    await view.unmount();
-  });
-
-  it("reads the page again after a refused reconnect read only once its Retry-After has passed", async () => {
-    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
-    const view = await render(<RouteProbe routeId="chat-a" />);
-    await waitFor(() => expect(routeState.chatLoading).toBe(false));
-    await act(async () => { setThread(rows); });
-    (api.listMessages as jest.Mock).mockClear()
-      .mockRejectedValueOnce(new ApiRequestError(503, "", 60_000))
-      .mockResolvedValue({ messages: rows, has_more: false });
-    jest.useFakeTimers();
-    jest.spyOn(Math, "random").mockReturnValue(0); // The reconnect read goes at once, not spread.
-    try {
-      await act(async () => {
-        await jest.advanceTimersByTimeAsync(60_000); // The outage starts after the page was read.
-        reportDisconnected();
-        reportReconnected();
-        await jest.advanceTimersByTimeAsync(1_000);
-      });
-      expect(api.listMessages).toHaveBeenCalledTimes(1);
-      await act(async () => {
-        for (const listener of [...appStateHandlers]) listener("background");
-        for (const listener of [...appStateHandlers]) listener("active");
-        await jest.advanceTimersByTimeAsync(58_000);
-      });
-      expect(api.listMessages).toHaveBeenCalledTimes(1);
-      await act(async () => { await jest.advanceTimersByTimeAsync(2_000); });
-      expect(api.listMessages).toHaveBeenCalledTimes(2);
-    } finally {
-      jest.spyOn(Math, "random").mockRestore();
-      jest.useRealTimers();
-      await view.unmount();
-    }
-  });
-
-  // Review of #3190: a page read sent before the connection was lost and landing after it counted
-  // as the read the API's return asks for, so what changed during the outage stayed hidden.
-  it("reads again after an outage that began while the chat's open read was out", async () => {
-    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
-    let land: (page: Page) => void = () => {};
-    (api.listMessages as jest.Mock).mockClear()
-      .mockImplementationOnce(() => new Promise((resolve) => { land = resolve; }))
-      .mockResolvedValue({ messages: rows, has_more: false });
-    jest.useFakeTimers();
-    jest.spyOn(Math, "random").mockReturnValue(0);
-    try {
-      const view = await render(<RouteProbe routeId="chat-a" />);
-      await act(async () => {
-        reportDisconnected();
-        reportReconnected();
-        land({ messages: rows, has_more: false });
-        await jest.advanceTimersByTimeAsync(20_000);
-      });
-      expect(api.listMessages).toHaveBeenCalledTimes(2);
-      await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
-      expect(api.listMessages).toHaveBeenCalledTimes(2);
-      await view.unmount();
-    } finally {
-      jest.spyOn(Math, "random").mockRestore();
-      jest.useRealTimers();
-    }
-  });
-
-  // Review of #3190: the API's return joined a read sent before the connection was lost again,
-  // which hung: no page was read after the loss.
-  it("reads the page itself after an outage rather than join a read sent before it", async () => {
-    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
-    const view = await render(<RouteProbe routeId="chat-a" />);
-    await waitFor(() => expect(routeState.chatLoading).toBe(false));
-    (api.listMessages as jest.Mock).mockClear()
-      .mockImplementationOnce(() => new Promise(() => {}))
-      .mockResolvedValue({ messages: rows, has_more: false });
-    jest.useFakeTimers();
-    jest.spyOn(Math, "random").mockReturnValue(0);
-    try {
-      await act(async () => {
-        reportDisconnected();
-        reportReconnected();
-        await jest.advanceTimersByTimeAsync(0);
-      });
-      expect(api.listMessages).toHaveBeenCalledTimes(1);
-      await act(async () => {
-        reportDisconnected();
-        reportReconnected();
-        await jest.advanceTimersByTimeAsync(0);
-      });
-      // At once, not when the first read's tries run out.
-      expect(api.listMessages).toHaveBeenCalledTimes(2);
-      await view.unmount();
-    } finally {
-      jest.spyOn(Math, "random").mockRestore();
-      jest.useRealTimers();
-    }
-  });
-
-  // The same, for a return's read still out when the connection drops: the API's return reads
-  // the page itself at once, not when that read gives up.
-  it("reads the page itself after an outage rather than join a return's read sent before it", async () => {
-    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
-    const view = await render(<RouteProbe routeId="chat-a" />);
-    await waitFor(() => expect(routeState.chatLoading).toBe(false));
-    (api.listMessages as jest.Mock).mockClear()
-      .mockImplementationOnce(() => new Promise(() => {}))
-      .mockResolvedValue({ messages: rows, has_more: false });
-    jest.useFakeTimers();
-    jest.spyOn(Math, "random").mockReturnValue(0);
-    try {
-      await act(async () => {
-        for (const listener of appStateHandlers) listener("background");
-        await jest.advanceTimersByTimeAsync(60_000);
-        for (const listener of appStateHandlers) listener("active");
-        await jest.advanceTimersByTimeAsync(0);
-      });
-      expect(api.listMessages).toHaveBeenCalledTimes(1);
-      await act(async () => {
-        reportDisconnected();
-        reportReconnected();
-        await jest.advanceTimersByTimeAsync(0);
-      });
-      expect(api.listMessages).toHaveBeenCalledTimes(2);
-      await view.unmount();
-    } finally {
-      jest.spyOn(Math, "random").mockRestore();
-      jest.useRealTimers();
-    }
-  });
-
-  // A read is dated when it was sent: one sent before the outage that lands after it holds a page
-  // from before, and the API's return still reads the chat.
-  it("reads the page on the API's return when a read sent before the outage lands during it", async () => {
-    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
-    const view = await render(<RouteProbe routeId="chat-a" />);
-    await waitFor(() => expect(routeState.chatLoading).toBe(false));
-    let land = () => {};
-    (api.listMessages as jest.Mock).mockClear()
-      .mockImplementationOnce(() => new Promise((resolve) => { land = () => resolve({ messages: rows, has_more: false }); }))
-      .mockResolvedValue({ messages: rows, has_more: false });
-    jest.useFakeTimers();
-    jest.spyOn(Math, "random").mockReturnValue(0);
-    try {
-      await act(async () => {
-        for (const listener of appStateHandlers) listener("background");
-        await jest.advanceTimersByTimeAsync(60_000);
-        for (const listener of appStateHandlers) listener("active");
-        await jest.advanceTimersByTimeAsync(0);
-      });
-      expect(api.listMessages).toHaveBeenCalledTimes(1);
-      await act(async () => {
-        reportDisconnected();
-        land();
-        await jest.advanceTimersByTimeAsync(0);
-      });
-      await act(async () => {
-        reportReconnected();
-        await jest.advanceTimersByTimeAsync(20_000);
-      });
-      expect(api.listMessages).toHaveBeenCalledTimes(2);
-      await view.unmount();
-    } finally {
-      jest.spyOn(Math, "random").mockRestore();
-      jest.useRealTimers();
-    }
-  });
-
-  // Review of #3190: while a Library window shows an older part of the chat, the reconnect read
-  // waits (a read then would have spent its tries in ~15 s); the window ended by a page sent
-  // before the outage, the newest page is read once.
-  it("reads the newest page once after a Library window ends on a newer page sent before the outage", async () => {
-    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
-    const view = await render(<RouteProbe routeId="chat-a" />);
-    await waitFor(() => expect(routeState.chatLoading).toBe(false));
-    (api.listMessages as jest.Mock).mockClear()
-      .mockResolvedValueOnce({ messages: rows.slice(0, 1), has_more: false, has_more_after: true });
-    await act(async () => { await mockOpenAround(uuid(1)); });
-    let landNewer = () => {};
-    (api.listMessages as jest.Mock).mockClear()
-      .mockImplementationOnce(() => new Promise((resolve) => {
-        landNewer = () => resolve({ messages: rows.slice(1), has_more: false, has_more_after: false });
-      }))
-      .mockResolvedValue({ messages: rows, has_more: false });
-    jest.useFakeTimers();
-    jest.spyOn(Math, "random").mockReturnValue(0);
-    try {
-      await act(async () => {
-        void routeState.newerPage?.load(); // Sent before the outage...
-        reportDisconnected();
-        reportReconnected();
-        await jest.advanceTimersByTimeAsync(20_000);
-      });
-      expect(api.listMessages).toHaveBeenCalledTimes(1); // Held: the window is still shown.
-      await act(async () => {
-        landNewer(); // ...landing after it: the window ends, and is no read since the loss.
-        await jest.advanceTimersByTimeAsync(10_000);
-      });
-      expect(api.listMessages).toHaveBeenCalledTimes(2);
-      await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
-      expect(api.listMessages).toHaveBeenCalledTimes(2);
-    } finally {
-      jest.spyOn(Math, "random").mockRestore();
-      jest.useRealTimers();
-      await view.unmount();
-    }
-  });
-
-  // Review of #3190: restored turns are placed by the thread's pageable ends; nothing held the
-  // loader to keeping them for useChat.
-  it("keeps the thread's pageable ends for useChat as a window opens and reaches the end", async () => {
-    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
-    const view = await render(<RouteProbe routeId="chat-a" />);
-    await waitFor(() => expect(routeState.chatLoading).toBe(false));
-    expect(pageEdges.current).toEqual({ older: false, newer: false });
-    (api.listMessages as jest.Mock).mockClear()
-      .mockResolvedValueOnce({ messages: rows.slice(0, 1), has_more: true, has_more_after: true })
-      .mockResolvedValueOnce({ messages: rows.slice(1), has_more: false, has_more_after: false });
-    await act(async () => { await mockOpenAround(uuid(1)); });
-    expect(pageEdges.current).toEqual({ older: true, newer: true });
-    await act(async () => { await routeState.newerPage?.load(); });
-    expect(pageEdges.current).toEqual({ older: true, newer: false });
-    await view.unmount();
-  });
-
-  it("holds a reconnect read through a Library window, then reads the newest page once", async () => {
-    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
-    const view = await render(<RouteProbe routeId="chat-a" />);
-    await waitFor(() => expect(routeState.chatLoading).toBe(false));
-    (api.listMessages as jest.Mock).mockClear()
-      .mockResolvedValueOnce({ messages: rows, has_more: false, has_more_after: true });
-    await act(async () => { await mockOpenAround(uuid(1)); });
-    let landJump = () => {};
-    (api.listMessages as jest.Mock).mockClear()
-      .mockImplementationOnce(() => new Promise((resolve) => {
-        landJump = () => resolve({ messages: rows, has_more: false, has_more_after: false });
-      }))
-      .mockResolvedValue({ messages: rows, has_more: false });
-    jest.useFakeTimers();
-    jest.spyOn(Math, "random").mockReturnValue(0);
-    try {
-      await act(async () => {
-        await jest.advanceTimersByTimeAsync(60_000);
-        void routeState.jumpToLatest(); // Sent before the outage...
-        reportDisconnected();
-        reportReconnected();
-        await jest.advanceTimersByTimeAsync(20_000);
-      });
-      expect(api.listMessages).toHaveBeenCalledTimes(1); // Held: the window is still shown.
-      await act(async () => {
-        landJump(); // ...and landing after it: the window ends.
-        await jest.advanceTimersByTimeAsync(10_000);
-      });
-      expect(api.listMessages).toHaveBeenCalledTimes(2);
-      await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
-      expect(api.listMessages).toHaveBeenCalledTimes(2);
-    } finally {
-      jest.spyOn(Math, "random").mockRestore();
-      jest.useRealTimers();
-      await view.unmount();
-    }
-  });
-
-  // A reconnect read held while a reply streams, then a drawer tap opens chat B: the read of A,
-  // the chat being left, never goes.
-  it("drops a held reconnect read of the chat the route is leaving", async () => {
-    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
-    const view = await render(<RouteProbe routeId="chat-a" streaming />);
-    await waitFor(() => expect(routeState.chatLoading).toBe(false));
-    await act(async () => { setThread(rows); });
-    (api.listMessages as jest.Mock).mockClear().mockResolvedValue({ messages: rows, has_more: false });
-    jest.useFakeTimers();
-    jest.spyOn(Math, "random").mockReturnValue(0);
-    try {
-      await act(async () => {
-        await jest.advanceTimersByTimeAsync(60_000);
-        reportDisconnected();
-        reportReconnected();
-        await jest.advanceTimersByTimeAsync(1_000);
-      });
-      expect(api.listMessages).not.toHaveBeenCalled(); // Held: a reply is streaming.
-      await view.rerender(<RouteProbe routeId="chat-b" />);
-      await act(async () => { await jest.advanceTimersByTimeAsync(30_000); });
-      const readsOfA = (api.listMessages as jest.Mock).mock.calls.filter((call) => call[1] === "chat-a");
-      expect(readsOfA).toEqual([]);
-    } finally {
-      jest.spyOn(Math, "random").mockRestore();
-      jest.useRealTimers();
-      await view.unmount();
     }
   });
 
@@ -1192,7 +820,7 @@ describe("opening a chat", () => {
     await act(async () => { page.reject(new ApiRequestError(404, "Gone")); });
     expect(verdict).toBe(false);
     expect(visibleMessages).toEqual([]);
-    expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "Next question", true);
+    expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "Next question");
     expect(takeQueuedComposerAttachment("new")).toBe(picked);
   });
 
@@ -1461,36 +1089,6 @@ describe("opening a chat", () => {
     }
   });
 
-  it("keeps an older window when a foreground reply lands in the same React commit", async () => {
-    const rows = Array.from({ length: 320 }, (_, i) => message(uuid(100 + i), "Row"));
-    const older = Array.from({ length: 40 }, (_, i) => message(uuid(60 + i), "Earlier"));
-    (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: rows, has_more: true });
-    const view = await render(<RouteProbe routeId="chat-a" />);
-    await waitFor(() => expect(routeState.chatLoading).toBe(false));
-    const refresh = deferred<Page>();
-    const page = deferred<Page>();
-    (api.listMessages as jest.Mock).mockClear().mockReturnValueOnce(refresh.promise).mockReturnValueOnce(page.promise);
-    const now = Date.now();
-    const clock = jest.spyOn(Date, "now").mockReturnValue(now);
-    try {
-      await act(async () => { for (const handler of [...appStateHandlers]) handler("background"); });
-      clock.mockReturnValue(now + 10 * 60_000);
-      await view.rerender(<RouteProbe routeId="chat-a" />);
-      await act(async () => { for (const handler of [...appStateHandlers]) handler("active"); });
-    } finally {
-      clock.mockRestore();
-    }
-    await waitFor(() => expect(api.listMessages).toHaveBeenCalledTimes(1));
-    await act(async () => {
-      const loading = routeState.loadOlderMessages();
-      page.resolve({ messages: older, has_more: true });
-      await loading;
-      refresh.resolve({ messages: rows.slice(-40), has_more: true });
-    });
-    expect(visibleMessages[0]?.id).toBe(uuid(60));
-    expect(visibleMessages.at(-1)?.id).toBe(uuid(379));
-  });
-
   // Pre-launch review 2026-11-27: a chat deleted on another device stayed on screen after a
   // return to the app, its failed read reported and the thread left as it was.
   it("takes the open chat away when the read on a return finds it deleted elsewhere", async () => {
@@ -1509,32 +1107,6 @@ describe("opening a chat", () => {
       await act(async () => { for (const handler of [...appStateHandlers]) handler("active"); });
       await waitFor(() => expect(deleted).toEqual(["chat-a"]));
       expect(abandonActiveChatIfDeleted).toHaveBeenCalledWith(["chat-a"]);
-    } finally {
-      stop();
-      clock.mockRestore();
-    }
-  });
-
-  // Review of #3190: a 404 that came back after the thread changed (a feedback tap) was dropped
-  // with the stale page, and the deleted chat stayed on screen.
-  it("takes the open chat away when a read finds it deleted even after its thread changed", async () => {
-    const deleted: string[] = [];
-    const stop = onAppEvent("chatsDeleted", ({ chatIds }) => void deleted.push(...chatIds));
-    const now = Date.now();
-    const clock = jest.spyOn(Date, "now").mockReturnValue(now);
-    try {
-      const view = await render(<RouteProbe routeId="chat-a" />);
-      await waitFor(() => expect(routeState.chatLoading).toBe(false));
-      await act(async () => { for (const handler of [...appStateHandlers]) handler("background"); });
-      const page = deferred<Page>();
-      (api.listMessages as jest.Mock).mockClear().mockReturnValue(page.promise);
-      clock.mockReturnValue(now + 10 * 60_000);
-      await view.rerender(<RouteProbe routeId="chat-a" />);
-      await act(async () => { for (const handler of [...appStateHandlers]) handler("active"); });
-      await waitFor(() => expect(api.listMessages).toHaveBeenCalled());
-      await act(async () => { setThread((rows) => rows.map((row) => ({ ...row }))); });
-      await act(async () => { page.reject(new ApiRequestError(404, "Gone")); });
-      await waitFor(() => expect(deleted).toEqual(["chat-a"]));
     } finally {
       stop();
       clock.mockRestore();

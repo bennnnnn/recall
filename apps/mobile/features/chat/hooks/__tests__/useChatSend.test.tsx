@@ -1,5 +1,4 @@
 import { ApiRequestError } from "@/lib/api/client";
-import { emitAppEvent } from "@/lib/appEvents";
 import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import type { Message } from "@/lib/api";
 import { getSessionGeneration } from "@/lib/auth/session";
@@ -289,21 +288,6 @@ describe("useChatSend", () => {
     });
     return queued;
   }
-
-  it("returns a resumed send to New chat when its newest-page read finds deletion", async () => {
-    mockThreadKey = "chat-1";
-    const sendMessage = sent();
-    const beforeSend = jest.fn(async () => {});
-    const queued = await waitedInChat1({ sendMessage, beforeSend });
-    beforeSend.mockImplementationOnce(async () => {
-      emitAppEvent("chatsDeleted", { chatIds: ["chat-1"] });
-      mockThreadKey = "new";
-      inputRef.current = "";
-    });
-    await act(async () => { await queued.send(queued.text, jest.fn()); });
-    expect(mockSetInput).toHaveBeenCalledWith("hello");
-    expect(sendMessage).not.toHaveBeenCalled();
-  });
 
   it("uses the named chat picture intercept for a queued drawing even after reconnect", async () => {
     mockThreadKey = "chat-1";
@@ -1055,27 +1039,6 @@ describe("useChatSend", () => {
     expect(setMessages).not.toHaveBeenCalled();
     expect(sendMessage).not.toHaveBeenCalled();
     expect(mockStashFailedDraftForThread).toHaveBeenCalledWith("chat-1", "and then?");
-  });
-
-  // Review of #3190: a tapped send whose chat a newest-page read found deleted went to New chat
-  // unjoined, so a draft already there kept its place and the sent words were lost.
-  it.each([
-    ["open", "new"],
-    ["not open", "chat-1"],
-  ])("joins a send whose chat was deleted while its page loaded to New chat's draft (%s)", async (_name, after) => {
-    mockThreadKey = "chat-1";
-    inputRef.current = "and then?";
-    const beforeSend = jest.fn(async () => {
-      emitAppEvent("chatsDeleted", { chatIds: ["chat-1"] });
-      mockThreadKey = after;
-      inputRef.current = after === "new" ? "A fresh idea" : "";
-    });
-    const sendMessage = sent();
-    await render(<Probe chatId="chat-1" routeChatId="chat-1" sendMessage={sendMessage} beforeSend={beforeSend} />);
-    await act(async () => { await current.handleSend(); });
-    expect(sendMessage).not.toHaveBeenCalled();
-    if (after === "new") expect(mockSetInput).toHaveBeenCalledWith("and then?\n\nA fresh idea");
-    else expect(mockStashFailedDraftForThread).toHaveBeenCalledWith("new", "and then?", true);
   });
 
   it("gives the draft back when geo is cancelled", async () => {

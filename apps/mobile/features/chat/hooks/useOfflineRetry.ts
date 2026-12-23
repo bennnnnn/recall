@@ -5,12 +5,9 @@ import { useTranslation } from "react-i18next";
 
 import { useNetwork } from "@/contexts/NetworkContext";
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
-import { COMPOSER_NEW_THREAD_KEY, joinWaitingWords } from "@/features/chat/model/composerThreadDraft";
-import { onAppEvent } from "@/lib/appEvents";
 import { notifyWarning } from "@/lib/haptics";
 import { useLatestRef } from "@/lib/latestRef";
 import { connectionLineKey, registerConnectionDownNotice } from "@/lib/network/connectionLine";
-import { prioritizeRecovery } from "@/lib/network/recovery";
 import type { ConnectivityStatus } from "@/lib/network/probe";
 
 /** A check that found the connection back hands its retry to the screen within this; past
@@ -37,7 +34,6 @@ export type OfflineQueued = {
 
 /** What the thread shows while a send or tap is stopped: the waiting message, why, and Retry. */
 export type OfflineFoot = {
-  statusKey?: string;
   /** The message waiting to send; none for a stopped tap (the mic, a picture). */
   text?: string;
   /** Which card: offline, or Raylem not answering; none while the connection is up (the message
@@ -105,9 +101,6 @@ export function useOfflineRetry(chatId: string | null, { onShow }: { onShow?: ()
   }, [statusRef, t]);
 
   const { waiting, waits, queueOfflineSend, takeWaiting, putBack } = useWaitingMessage(chatId, announce, check);
-
-  const interval = !focused ? null : waiting ? 10_000 : chatId ? 30_000 : null;
-  useEffect(() => interval ? prioritizeRecovery(interval) : undefined, [interval]);
 
   const notifyOfflineBlocked = useCallback((retry?: () => void) => {
     announce(false);
@@ -204,20 +197,6 @@ function useWaitingMessage(chatId: string | null, announce: (waits: boolean) => 
     if (next) void holdRef.current?.remember({ id: next.id, key: next.threadKey, text: next.text });
   }, [holdRef]);
   const waits = useCallback(() => waitingRef.current !== null, []);
-
-  // A live offline message has no Retry row and is not in the restored list.
-  // Move it before navigation can restore it under the deleted thread's key.
-  useEffect(() => onAppEvent("chatsDeleted", ({ chatIds }) => {
-    const message = waitingRef.current;
-    const home = holdRef.current;
-    if (!home || !message || message.threadKey === COMPOSER_NEW_THREAD_KEY) return;
-    if (chatIds !== "all" && !chatIds.includes(message.threadKey)) return;
-    setWaiting(null);
-    if (home.getThreadKey() === COMPOSER_NEW_THREAD_KEY) {
-      home.setInput(joinWaitingWords(home.inputRef.current, message.text));
-    } else home.stashFailedDraftForThread(COMPOSER_NEW_THREAD_KEY, message.text, true);
-    home.release(message.id, true);
-  }), [holdRef, setWaiting]);
 
   useEffect(() => () => {
     const left = waitingRef.current;

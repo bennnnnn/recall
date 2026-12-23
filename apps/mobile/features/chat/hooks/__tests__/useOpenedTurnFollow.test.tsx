@@ -2,12 +2,8 @@ import { useLayoutEffect } from "react";
 import { act, render } from "@testing-library/react-native";
 
 import { useOpenedTurnFollow } from "@/features/chat/hooks/useOpenedTurnFollow";
-import { AccountSessionContext } from "@/contexts/accountSession";
-import { beginRestoreCheck } from "@/features/chat/model/turnStatusRead";
 import { OPENED_TURN_RECENT_MS } from "@/features/chat/model/turnReconcile";
 import type { Message } from "@/lib/api";
-
-jest.mock("@/lib/api", () => ({ api: {} }));
 
 /**
  * The user left a chat mid-reply and came back before the server saved it: the page read
@@ -98,20 +94,6 @@ it("follows the same question again when its chat opens again after another", as
 it("follows a question once while its chat stays open", async () => {
   await render(<Probe messages={unanswered} />);
   await act(async () => noteRead("c1"));
-  await act(async () => noteRead("c1"));
-  expect(follow).toHaveBeenCalledTimes(1);
-});
-
-// Review of #3190: a send restored after a restart has its own check while it runs (one
-// follower per turn); once that check ends, with no answer, the question is followed here again.
-it("leaves a question to its restored send's check while that runs, and follows it after", async () => {
-  const session = { account: "a", getToken: () => "t" };
-  const asked = [...earlier, { ...row(id(3), "user"), client_message_id: "sent" }];
-  const ended = beginRestoreCheck(session, "c1", "sent");
-  await render(<AccountSessionContext.Provider value={session}><Probe messages={asked} /></AccountSessionContext.Provider>);
-  await act(async () => noteRead("c1"));
-  expect(follow).not.toHaveBeenCalled();
-  ended();
   await act(async () => noteRead("c1"));
   expect(follow).toHaveBeenCalledTimes(1);
 });

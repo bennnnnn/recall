@@ -1,6 +1,4 @@
 import { useCallback, type RefObject } from "react";
-import { useAccountSession } from "@/contexts/accountSession";
-import { forgetTurn } from "@/features/chat/model/turnStatusRead";
 import { randomUUID } from "expo-crypto";
 
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
@@ -30,7 +28,6 @@ type Options = {
  */
 export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, messagesRef, transport, onUnreachable }: Options) {
   const remember = useComposerDraftApiOptional()?.remember;
-  const session = useAccountSession();
   const { connect, sendViaSse, regenerateViaSse, currentSocket } = transport;
 
   const ensureConnected = useTurnConnection(chatId, connect, onUnreachable);
@@ -58,16 +55,18 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
     if (!(await ensureConnected(pending)) || !isCurrentView() || turn.current.attempt !== attempt) {
       return pending?.takenBack !== "stop";
     }
-    // Sent again (a Retry, a restored send): the checks' verdict and claim on it go, and its check stops.
-    forgetTurn(session, chatId, clientMessageId);
     if (options?.offlineId) {
-      // The adopted chat and this exact ID are saved before the first network write.
+      // Save the adopted chat and this exact ID before the first network write.
       await remember?.({ id: clientMessageId, key: chatId, text: content, dispatched: true });
       if (!isCurrentView() || turn.current.attempt !== attempt) return pending?.takenBack !== "stop";
     }
     step({ type: "send_dispatched", retrying });
     const sseOptions = {
-      attachmentIds: options?.attachmentIds, model: options?.model, clientGeo: options?.clientGeo, ttftTurnId, clientMessageId,
+      attachmentIds: options?.attachmentIds,
+      model: options?.model,
+      clientGeo: options?.clientGeo,
+      ttftTurnId,
+      clientMessageId,
     };
     const socket = currentSocket();
     if (!socket?.isOpen() || socket.shouldUseSse()) {
@@ -86,7 +85,7 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
       ...clientGeoWsFields(options?.clientGeo),
     });
     return true;
-  }, [token, chatId, isCurrentView, turn, step, ensureConnected, sendViaSse, currentSocket, remember, session]);
+  }, [token, chatId, isCurrentView, turn, step, ensureConnected, sendViaSse, currentSocket, remember]);
 
   const sendMessage = useCallback(
     (content: string, options?: SendMessageOptions) => dispatchSend(content, options),
@@ -96,7 +95,7 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
   const retryRejectedSend = useCallback(async (): Promise<boolean> => {
     if (!token || !chatId || !isCurrentView() || turn.current.phase !== "idle") return false;
     const rejected = headRejectedSend(turn.current);
-    if (!rejected || rejected.reason !== "send_rejected" || (rejected.retryAt ?? 0) > Date.now()) return false;
+    if (!rejected || rejected.reason !== "send_rejected") return false;
     const attempt = turn.current.attempt + 1;
     await dispatchSend(rejected.content, rejected.options, rejected);
     return isCurrentView() && turn.current.attempt === attempt;

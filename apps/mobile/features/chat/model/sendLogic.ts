@@ -28,12 +28,6 @@ export type SendMessageOptions = {
 };
 
 export type PendingSend = {
-  /** Earliest retry permitted by the server. */
-  retryAt?: number;
-  retryNotice?: "common.rate_limited" | "common.service_unavailable";
-  /** Left unconfirmed when the user left its chat: a return holds its Retry a moment, quietly. */
-  leftUnconfirmed?: boolean;
-  uncertain?: boolean;
   content: string;
   options: SendMessageOptions;
   messageId: string | null;
@@ -48,7 +42,6 @@ export type PendingSend = {
   /**
    * Taken back before it went out: by the opened chat's page read (`page`; its chat is gone or the
    * view left, and the read returned the draft) or by Stop (`stop`; its sender returns the draft).
-   * A send whose chat was deleted, sent or still connecting, is `page` too: its words went back to New chat.
    */
   takenBack?: "page" | "stop";
 };

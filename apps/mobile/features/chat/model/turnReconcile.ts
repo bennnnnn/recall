@@ -32,13 +32,7 @@ export const DROPPED_TURN_POLLS = 6;
  * waits as long as it asks, and a turn saved after a minute of 503s is still found (review of
  * the network audit: the six polls ran out at about 40 s; fifteen once lasted about 80 s).
  */
-export const REFUSED_POLLS_MAX = 15;
-/**
- * The longest a reply the server says is still being written is followed: the server's running
- * claim lasts 15 minutes (`CLAIM_RUNNING_TTL_SECONDS`), but a machine that died while the reply
- * saved can leave it answering "processing" for a day (review of #3190).
- */
-export const PROCESSING_FOLLOW_MAX_MS = 15 * 60_000;
+const REFUSED_POLLS_MAX = 15;
 /** One foreground budget for every transport. A slow turn can settle in the background. */
 export const SSE_DROPPED_TURN_POLLS = DROPPED_TURN_POLLS;
 export const DUPLICATE_TURN_POLLS = DROPPED_TURN_POLLS;
@@ -107,16 +101,11 @@ export function mergeSavedTurn(previous: Message[], rows: Message[], streaming: 
 }
 
 export type DroppedTurnResult = {
-  /** "unknown" when delivery could not be established, including an unknown server claim. */
-  state: DroppedTurnState | "unknown" | "gone";
+  /** "unknown" when no reload succeeded. */
+  state: DroppedTurnState | "unknown";
   page: Message[] | null;
   questionSaved?: boolean;
 };
-
-/** The turn's question among `rows`, saved by the server (its own id, the send's client id). */
-export function savedQuestion(rows: readonly Message[], clientId: string): boolean {
-  return rows.some((row) => row.role === "user" && row.client_message_id === clientId && SERVER_ID.test(row.id));
-}
 
 /** The server rows the phone shows already: everything from before the dropped turn. */
 export function knownServerIds(messages: Message[]): Set<string> {
@@ -151,19 +140,6 @@ export function mergeReconciledPage(previous: Message[], page: Message[]): Messa
   return [...older, ...mergeLocalAttachmentUris(previous, page), ...later];
 }
 
-/**
- * The server released the turn's claim with nothing saved: it refused the turn (busy, quota,
- * consent). Only a read after the claim was seen (the stream's `start` or `duplicate`, or a read
- * that said "processing": the turn's ledger, turnStatusRead.ts) can tell; the server answers
- * "failed" only with the question's row, and "unknown" with no rows and no claim. A question
- * any read held saved is never refused (a replica behind answers "unknown"): `refusable` is the
- * ledger's claim seen and question never seen. Every reader of a turn's status (the dropped
- * send, the restored send, the pending reply) decides by this.
- */
-export function refusedAfterClaim(refusable: boolean, status: TurnStatus, clientId: string): boolean {
-  return refusable && status.state === "unknown" && !status.messages.some((row) => row.client_message_id === clientId);
-}
-
 /** One poll's wait, somewhere in `baseMs` (by default `DROPPED_TURN_POLL_MS`) ± 25%. */
 export function droppedTurnWaitMs(random: () => number = Math.random, baseMs = DROPPED_TURN_POLL_MS): number {
   return Math.round(baseMs * (1 - POLL_JITTER + 2 * POLL_JITTER * random()));
@@ -196,9 +172,7 @@ export async function pollDroppedTurn({
   wait = sleep,
   random = Math.random,
 }: {
-  /** The turn's own status read; `refusable`, whether a later "unknown" is a refusal (the turn's
-   * ledger: its claim seen, its question never). */
-  target?: { clientId: string; read: () => Promise<TurnStatus>; refusable: () => boolean };
+  target?: { clientId: string; read: () => Promise<TurnStatus> };
   awaiting?: string;
   fetchPage: (limit: number) => Promise<Message[]>;
   known: ReadonlySet<string>;
@@ -206,16 +180,14 @@ export async function pollDroppedTurn({
   polls?: number;
   /** The wait before each poll (from 0), spread by ±25%. */
   pollMs?: (poll: number) => number;
-  wait?: (ms: number, minimum?: number) => Promise<void>;
+  wait?: (ms: number) => Promise<void>;
   random?: () => number;
 }): Promise<DroppedTurnResult | null> {
   let last: DroppedTurnResult = { state: "unknown", page: null };
   let asked = 0;
   let refused = 0;
   for (let poll = 0; poll < polls; poll += 1) {
-    const delay = droppedTurnWaitMs(random, pollMs(poll));
-    if (asked) await wait(Math.max(delay, asked), asked);
-    else await wait(delay);
+    await wait(Math.max(droppedTurnWaitMs(random, pollMs(poll)), asked));
     asked = 0;
     if (!stillWaiting()) return null;
     try {
@@ -225,9 +197,9 @@ export async function pollDroppedTurn({
         const page = matchedTurn(status, target.clientId);
         if (page) return { state: "answered", page };
         const questionSaved = status.messages.some((row) => row.role === "user" && row.client_message_id === target.clientId);
-        if (status.state === "cancelled" || (questionSaved && status.state === "failed")) return { state: "saved", page: null };
+        if (questionSaved && (status.state === "failed" || status.state === "cancelled")) return { state: "saved", page: null };
         if (questionSaved || status.state === "processing") last = { state: "processing", page: null, questionSaved };
-        else if (refusedAfterClaim(target.refusable(), status, target.clientId)) return { state: "missing", page: null };
+        else if (!last.questionSaved) last = { state: "missing", page: null };
         continue;
       }
       const probe = await fetchPage(DROPPED_TURN_PROBE_ROWS);
