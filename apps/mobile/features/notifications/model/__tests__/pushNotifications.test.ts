@@ -134,7 +134,7 @@ describe("push gating on user.push_notifications_enabled", () => {
     resetNotificationAskForTest();
   });
 
-  it("waits for the previous logout before registering the same Expo token", async () => {
+  it.each([false, true])("waits for logout and respects a push opt-out while waiting (%s)", async (disable) => {
     let finish!: () => void;
     jest.mocked(logoutSession).mockImplementationOnce(() => new Promise((resolve) => {
       finish = () => resolve({ done: true, retryAfterMs: null });
@@ -147,10 +147,11 @@ describe("push gating on user.push_notifications_enabled", () => {
     const registering = registerRemotePushToken("new", true);
     await new Promise<void>((resolve) => setImmediate(resolve));
     expect(registerMock).not.toHaveBeenCalled();
+    if (disable) await unregisterRemotePushToken("new");
     finish();
     await logout;
-    await expect(registering).resolves.toBe("registered");
-    expect(registerMock).toHaveBeenCalledTimes(1);
+    await expect(registering).resolves.toBe(disable ? "skipped" : "registered");
+    expect(registerMock).toHaveBeenCalledTimes(disable ? 0 : 1);
   });
 
   it("registerRemotePushToken registers when pushNotificationsEnabled=true", async () => {

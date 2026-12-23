@@ -182,6 +182,15 @@ async function resolveExpoPushToken(
   }
 }
 
+// Invalidate a pending registration as soon as push is switched off.
+let pushRevision = 0;
+let pendingWrites = Promise.resolve();
+function writePush(change: () => Promise<unknown>): Promise<void> {
+  const write = pendingWrites.then(async () => { await change(); });
+  pendingWrites = write.catch(() => {});
+  return write;
+}
+
 type PushRegisterResult = "registered" | "skipped" | "no_permission";
 
 /** Register Expo push token with the backend for remote notifications.
@@ -204,16 +213,22 @@ export async function registerRemotePushToken(
   feedback?: ActionFeedbackApi | null,
 ): Promise<PushRegisterResult> {
   if (!pushNotificationsEnabled) {
+    ++pushRevision;
     setRemotePushRegistered(false);
     return "skipped";
   }
+  const revision = pushRevision;
+  const session = getSessionGeneration();
+  const current = () => revision === pushRevision && session === getSessionGeneration();
   await ensureReminderChannel();
   if (!(await getNotificationPermissionGranted())) {
+    if (!current()) return "skipped";
     setRemotePushRegistered(false);
     return "no_permission";
   }
 
   const expoPushToken = await resolveExpoPushToken(feedback);
+  if (!current()) return "skipped";
   if (!expoPushToken) {
     setRemotePushRegistered(false);
     // A simulator can allow and schedule local alerts without a remote push token.
@@ -223,12 +238,17 @@ export async function registerRemotePushToken(
 
   const deviceId = await getInstallationId();
   await waitForPushRemoval(apiToken, expoPushToken);
-  await api.registerPushToken(apiToken, {
-    expo_push_token: expoPushToken,
-    platform: Platform.OS,
-    device_id: deviceId ?? undefined,
-    ...(Platform.OS === "android" ? { android_channels: UPDATES_ANDROID_CHANNELS } : {}),
+  if (!current()) return "skipped";
+  await writePush(async () => {
+    if (!current()) return;
+    await api.registerPushToken(apiToken, {
+      expo_push_token: expoPushToken,
+      platform: Platform.OS,
+      device_id: deviceId ?? undefined,
+      ...(Platform.OS === "android" ? { android_channels: UPDATES_ANDROID_CHANNELS } : {}),
+    });
   });
+  if (!current()) return "skipped";
   setRemotePushRegistered(true);
   void rememberRegisteredPushToken(expoPushToken);
   return "registered";
@@ -256,12 +276,14 @@ export async function unregisterRemotePushToken(
   apiToken: string,
   feedback?: ActionFeedbackApi | null,
 ): Promise<boolean> {
+  ++pushRevision;
+  lastPushSync = null;
   // Off means the server stops sending, so the phone takes its reminders back now.
   setRemotePushRegistered(false);
   const expoPushToken = await resolveExpoPushToken(feedback);
   if (!expoPushToken) return false;
   try {
-    await api.unregisterPushToken(apiToken, { expo_push_token: expoPushToken });
+    await writePush(() => api.unregisterPushToken(apiToken, { expo_push_token: expoPushToken }));
     // The server holds it no more: a sign-out has nothing of it to hand over.
     void rememberRegisteredPushToken(null);
     return true;
@@ -296,6 +318,7 @@ function pushSyncIsFresh(session: number, account: string | undefined, enabled: 
 
 /** Sign-out: the next sign-in, whoever's, registers this device again. */
 export async function clearPushSyncRecord(): Promise<void> {
+  ++pushRevision;
   lastPushSync = null;
   setRemotePushRegistered(false);
   await forgetSyncRecords();
@@ -319,10 +342,14 @@ export function attachPushForegroundSync(
   if (!apiToken) return () => {};
   const session = getSessionGeneration();
 
+  if (!pushNotificationsEnabled) ++pushRevision;
   const syncNow = async () => {
+    const revision = pushRevision;
+    const current = () => session === getSessionGeneration() && revision === pushRevision;
     const enabled = pushNotificationsEnabled;
     // Not allowed (yet): nothing to register, and nothing to ask the push service for.
     if (enabled && !(await getNotificationPermissionGranted())) {
+      if (!current()) return;
       lastPushSync = null;
       return setRemotePushRegistered(false);
     }
@@ -334,9 +361,11 @@ export function attachPushForegroundSync(
       if (device !== null) {
         savedKey = `${enabled ? "on" : "off"}:${device}`;
         const at = await recentSyncAt("push", account, PUSH_RESYNC_INTERVAL_MS, savedKey);
+        if (!current()) return;
         if (at !== null) lastPushSync = { session, account, enabled, at };
       }
     }
+    if (!current()) return;
     if (pushSyncIsFresh(session, account, enabled)) {
       // Turning the permission off in Settings must still reach the server.
       if (!enabled) return setRemotePushRegistered(false);

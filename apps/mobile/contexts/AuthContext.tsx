@@ -119,11 +119,15 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   const localCleanupRef = useRef<Promise<void>>(Promise.resolve());
   const ignoreUnauthorizedRef = useRef(false);
   const updateUserGenRef = useRef(0);
+  // Include bootstrap patches (subscription and time zone) without taking
+  // ownership of an unrelated profile save or its rollback.
+  const profileWrites = useRef(0);
   const launchSessionRef = useRef<LaunchSession>(NO_LAUNCH_SESSION);
 
   // Keep event-time identity current even before React paints a signout.
   const setCurrentUser = useCallback((value: SetStateAction<User | null>) => {
     const next = typeof value === "function" ? value(userRef.current) : value;
+    if (next !== userRef.current) ++profileWrites.current;
     userRef.current = next;
     setUser(next);
   }, []);
@@ -253,6 +257,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   useEffect(() => watchPendingLogouts(readDevicePushToken), []);
 
   useEffect(() => {
+    const revision = () => updateUserGenRef.current + profileWrites.current;
     setTokenRefreshHandler((accessToken, refreshedUser, began) => {
       if (!mountedRef.current) return;
       // The transport only emits after a current-generation secure write.
@@ -260,11 +265,11 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
       if (userRef.current && refreshedUser && userRef.current.id !== refreshedUser.id) return;
       setCurrentToken(accessToken);
       // Begun or answered while a save waited, or before a change since (-1: begun during a save).
-      if (refreshedUser && savesWaitingRef.current === 0 && (began ?? updateUserGenRef.current) === updateUserGenRef.current) {
+      if (refreshedUser && savesWaitingRef.current === 0 && (began ?? revision()) === revision()) {
         markRead();
         setCurrentUser((previous) => previous ? { ...previous, ...refreshedUser } : refreshedUser);
       }
-    }, () => (savesWaitingRef.current > 0 ? -1 : updateUserGenRef.current));
+    }, () => (savesWaitingRef.current > 0 ? -1 : revision()));
     return () => setTokenRefreshHandler(null);
   }, [setCurrentToken, setCurrentUser, markRead, savesWaitingRef]);
 
