@@ -136,6 +136,7 @@ def test_hindi_has_language_though_its_vowel_signs_part_its_letters() -> None:
         ("x = ±2", "Solve x^2 = 4"),
         ("x = 2, 3", "Solve x^2 - 5x + 6 = 0"),
         ("x = -2 or x = 2", "Solve x^2 = 4"),
+        ("x = 2,5", "Résoudre 2x = 5"),
         ("A title that runs on for many more words than any history row needs", "Plan a trip"),
         ("Document", "Summarize my essay"),
         ("Photo", "What breed is this dog?"),
@@ -359,6 +360,9 @@ def test_a_long_paste_beside_a_file_never_exposes_a_path() -> None:
         ("Graphing y = 2 sin(x)", "Graph y = 2sin(x)"),
         ("Translate Hindi greeting", "Translate नमस्ते into English"),
         ("Solve 2x = 8", "Solve 2x = 8"),
+        ("Ball of mass m = 2 kg thrown upward", "A ball of mass m=2kg is thrown upward"),
+        ("User interface guidelines summary", f"Summarize this\n{_PDF}\nUser interface rules"),
+        ("Finding y when x = 3", f"Solve this\n{_PDF}\nGiven x = 3, find y"),
     ],
 )
 def test_the_users_own_values_and_latin_prose_name_a_chat(title: str, words: str) -> None:

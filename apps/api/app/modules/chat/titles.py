@@ -462,8 +462,11 @@ def finalize_generated_title(
         if _at_attachment(user_message) is not None:
             return _attachment_title(user_message)
         return _SMALL_TALK if greeting else None
-    words = _subject_words(user_message)
-    if _speaks_of_the_user(title, words) or title_quality.poor_title(title, words, locale):
+    words = _own_words(user_message)
+    language = _subject_words(user_message)
+    if _speaks_of_the_user(title, words) or title_quality.poor_title(
+        title, words, locale, language_words=language
+    ):
         return None
     return ChatTitle(_superscript_powers(title))
 

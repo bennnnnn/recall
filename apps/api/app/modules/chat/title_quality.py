@@ -15,15 +15,11 @@ from app.modules.turn_reading.readable import (
 )
 from app.services.text.text_language import script_of_language
 
-# A bare number ("42", "-3.5%"), and a lone letter given a value ("x = 2", "x = ±2", the "x =
-# 2" of "x = 2, 3"): the reply's verdict, unless the user wrote it. "2x = 8" holds none.
-_NUMBER = r"[-+\u2212\u00b1]?\d+(?:[./]\d+)?%?"
-_BARE_NUMBER = re.compile(_NUMBER)
-_ASSIGNED = re.compile(rf"(?<![\w)\]])[^\W\d_]\s*=\s*{_NUMBER}(?!\w|[.,/]\d)")
-# What follows a value: a word, or one character.
-_AFTER = re.compile(r"\s*([^\W\d_]+|\S)?")
-# An expression that goes on past its number ("y = 2 sin(x)", "y = 2 x + 1").
-_GOES_ON = "+-\u2212*/^(\u00d7\u00b7"
+# A title that is only the reply's result: a number, or values for letters, alone or in a
+# list ("42", "x = 2", "x = ±2", "x = 2,5", "x = 2, 3", "x = -2 or x = 2"). A title that
+# says more ("Ball of mass m = 2 kg thrown upward") is a name.
+_VALUE = r"(?:[^\W\d_]\s*=\s*)?[-+\u2212\u00b1]?\d+(?:[.,/]\d+)?%?"
+_RESULT = re.compile(rf"{_VALUE}(?:(?:\s*[,;]\s+|\s+[^\W\d_]{{1,3}}\s+){_VALUE})*")
 # A history row's name, not a sentence: the rules ask for two to six words.
 _MAX_WORDS = 10
 _WORDS = re.compile(r"[^\W\d_]{2,}")
@@ -57,30 +53,6 @@ def has_language(words: str) -> bool:
     return in_other_script(words) or _latin_prose(words)
 
 
-def _values(text: str) -> set[str]:
-    """Each letter given a whole value ("x = 2" in "x = 2, 3" or "Given x = 2."), spaces aside:
-    never the "y = 2" of "y = 2 sin(x)", whose side goes on past its number."""
-    found = set()
-    for match in _ASSIGNED.finditer(text):
-        after = _AFTER.match(text, match.end())
-        nxt = after.group(1) if after else None
-        if nxt and (
-            nxt[0] in _GOES_ON
-            or nxt[0].isdigit()
-            or (nxt.isalpha() and (len(nxt) == 1 or nxt.casefold() in _NOTATION))
-        ):
-            continue
-        found.add(match.group().replace(" ", ""))
-    return found
-
-
-def _states_a_result(title: str, words: str) -> bool:
-    """A bare number, or a letter given a value the user's words do not give it."""
-    if _BARE_NUMBER.fullmatch(title):
-        return title.replace(" ", "") != words.replace(" ", "")
-    return not _values(title) <= _values(words)
-
-
 def language_conflict(title: str, words: str, locale: str | None = None) -> bool:
     """Use the message when it has language. A bare equation or photo has none.
 
@@ -111,9 +83,13 @@ def language_conflict(title: str, words: str, locale: str | None = None) -> bool
     return False
 
 
-def poor_title(title: str, words: str, locale: str | None = None) -> bool:
+def poor_title(
+    title: str, words: str, locale: str | None = None, *, language_words: str | None = None
+) -> bool:
+    """``words`` are the message's; ``language_words`` the user's own before an attachment,
+    which the language check reads (a file's text may be in any language)."""
     if len(title.split()) > _MAX_WORDS:
         return True
-    if _states_a_result(title, words):
+    if _RESULT.fullmatch(title) and title.replace(" ", "") != words.replace(" ", ""):
         return True
-    return language_conflict(title, words, locale)
+    return language_conflict(title, words if language_words is None else language_words, locale)
