@@ -520,8 +520,8 @@ def test_balanced_quotes_inside_a_rename_survive(name: str) -> None:
     assert normalize_stored_chat_title(name) == name
 
 
-def test_greek_factorial_survives_generation_and_save() -> None:
-    raw = "Simplify 2 + α!"
+@pytest.mark.parametrize("raw", ["Simplify 2 + α!", "Simplify (x - 1)!", "Simplify 2 * 3 * 4"])
+def test_operators_survive_generation_and_save(raw: str) -> None:
     title = titles.finalize_generated_title(raw, raw)
     assert title is not None
     assert normalize_stored_chat_title(title.text) == raw

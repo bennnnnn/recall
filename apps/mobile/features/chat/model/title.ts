@@ -124,7 +124,7 @@ function keepsFactorial(title: string, own = false): boolean {
   const loneLetter = LOWER.test(last) && (prev === undefined || !LETTER_OR_NUMBER.test(prev));
   if (!OPERAND_ENDS.has(last) && !loneLetter) return false;
   if (!body.includes(" ")) return !TWO_LETTERS.test(body);
-  const subtraction = /(?:^|\s)(?:[0-9]+|[a-z]|\)) - (?:[0-9]+|[a-z]\b|\()/u.test(body);
+  const subtraction = /(?:^|\s|\(|\[)(?:[0-9]+|[a-z]|\)) - (?:[0-9]+|[a-z]\b|\()/u.test(body);
   return subtraction || divides(body) || chars.some((char) => MATHS_SIGNS.has(char));
 }
 

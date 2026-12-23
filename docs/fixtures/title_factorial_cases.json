@@ -11,6 +11,7 @@
     { "title": "7!!", "kept": "7!!" },
     { "title": "(n+1)!", "kept": "(n+1)!" },
     { "title": "Calculate (n + 1)!", "kept": "Calculate (n + 1)!" },
+    { "title": "Simplify (x - 1)!", "kept": "Simplify (x - 1)!", "stored": "Simplify (x - 1)!" },
     { "title": "Simplify 10!/8!", "kept": "Simplify 10!/8!" },
     { "title": "Simplify (2n)!/n!", "kept": "Simplify (2n)!/n!" },
     { "title": "Simplify x/(n-1)!", "kept": "Simplify x/(n-1)!" },

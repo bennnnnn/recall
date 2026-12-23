@@ -202,7 +202,7 @@ def _strip_edge_quotes(value: str) -> str:
 # Markdown emphasis the title model occasionally emits ("**Document Summaries**",
 # once "**D**ocument** Summaries"). Single `*`/`_` pairs are stripped only at word
 # boundaries so "x*2" and snake_case survive; each scan stops at the next marker.
-_TITLE_EM_STAR_RE = re.compile(r"(?<![\w*])\*([^*\n]+)\*(?![\w*])")
+_TITLE_EM_STAR_RE = re.compile(r"(?<![\w*])\*(?!\s)([^*\n]+)(?<!\s)\*(?![\w*])")
 _TITLE_EM_UNDER_RE = re.compile(r"(?<!\w)_([^_\n]+)_(?!\w)")
 _TITLE_UNWRAP_MAX_CHARS = 200  # no title is longer (a rename holds 80): no message is read
 # Signs making a spaced title maths ("!" a factorial). A slash is one only beside an
@@ -224,7 +224,7 @@ def _strip_bold(title: str) -> str:
     for match in reversed(list(re.finditer(r"\*\*", title))):
         pos = match.start()
         left, right = title[pos - 1 : pos], title[pos + 2 : pos + 3]
-        if not left.strip() or left in ("/", ":", ",", ";", "|", "-", "+", "−"):
+        if not left.strip() or left in ("/", ":", ",", ";", "|", "-", "+", "\u2212"):
             closing = False
         elif not right.strip():
             closing = True
@@ -296,7 +296,7 @@ def keeps_factorial(title: str, *, own: bool = False) -> bool:
         return False
     if " " not in body:
         return not any(a.isalpha() and b.isalpha() for a, b in pairwise(body))
-    subtraction = re.search(r"(?:^|\s)(?:[0-9]+|[a-z]|\)) - (?:[0-9]+|[a-z]\b|\()", body)
+    subtraction = re.search(r"(?:^|\s|\(|\[)(?:[0-9]+|[a-z]|\)) - (?:[0-9]+|[a-z]\b|\()", body)
     return (
         subtraction is not None
         or _divides(body)
