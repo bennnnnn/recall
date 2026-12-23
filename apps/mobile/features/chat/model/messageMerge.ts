@@ -84,7 +84,9 @@ function orphanLocalFiles(previous: Message[], incomingIds: ReadonlySet<string>)
   const images: string[] = [];
   const files: OrphanFile[] = [];
   for (const m of previous) {
-    if (incomingIds.has(m.id) || m.role !== "user") continue;
+    // A missing server row is usually outside the new history window.
+    // Identified sends match by client id above, never by position.
+    if (!m.id.startsWith("local-") || m.client_message_id || incomingIds.has(m.id) || m.role !== "user") continue;
     if (m.local_image_uri) images.push(m.local_image_uri);
     if (m.local_file_uri && !/^https?:/i.test(m.local_file_uri)) {
       files.push({ uri: m.local_file_uri, name: m.local_file_name, contentType: m.local_file_content_type });
@@ -94,7 +96,7 @@ function orphanLocalFiles(previous: Message[], incomingIds: ReadonlySet<string>)
 }
 
 function adoptOrphanFiles(msg: Message, orphans: ReturnType<typeof orphanLocalFiles>): Message {
-  if (msg.role !== "user" || (msg.local_image_uri && msg.local_file_uri)) return msg;
+  if (msg.role !== "user" || msg.client_message_id || (msg.local_image_uri && msg.local_file_uri)) return msg;
   const parsed = parseUserMessageContent(msg.content);
   let local_image_uri = msg.local_image_uri ?? null;
   let local_file_uri = msg.local_file_uri ?? null;
