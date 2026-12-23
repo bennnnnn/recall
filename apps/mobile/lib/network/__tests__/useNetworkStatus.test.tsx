@@ -709,18 +709,17 @@ describe("useNetworkStatus failed requests", () => {
     expect(probe).toHaveBeenCalledTimes(2);
   });
 
+  // Review of #3190: the launch's own check went out from the background too.
   it("starts nothing for a launch in the background until the app comes forward", async () => {
     (AppState as { currentState: unknown }).currentState = "background";
     await launch();
-    const launched = probe.mock.calls.length;
     await fail(10);
     await elapse(5_000);
-    expect(probe).toHaveBeenCalledTimes(launched);
+    expect(probe).not.toHaveBeenCalled();
 
+    (AppState as { currentState: unknown }).currentState = "active";
     await setAppState("active");
-    await fail();
-    await elapse(1_500);
-    expect(probe).toHaveBeenCalledTimes(launched + 1); // the failure's; online, the return checks nothing
+    expect(probe).toHaveBeenCalledTimes(1); // the launch's check, owed until now
   });
 });
 

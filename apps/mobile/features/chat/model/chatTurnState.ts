@@ -19,6 +19,7 @@ import {
   markUnanswered,
   cue,
   dropUndispatchedRetry,
+  endPassedCooldown,
   keepLeftSends,
   keepStreamedBubble,
   messages,
@@ -471,10 +472,12 @@ function onDroppedTurn(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent,
   // A late answer of a follow that already ended (Stop, another chat), or one this view's
   // opened follow outlived: neither touches the turn on screen now (review of #2838).
   if ((follow.via === "opened") !== s.openedFollow) return;
+  // Still this follow's own: a deletion (onChatGone) or a confirmation may have taken it already.
+  const owned = follow.via !== "opened" && follow.pending !== undefined && s.following === follow.pending;
   if (follow.via === "opened") s.openedFollow = false;
   else s.following = null;
   if (result.state === "gone") {
-    if (follow.via !== "opened" && follow.pending && !result.questionSaved) {
+    if (owned && follow.pending && !result.questionSaved) {
       queueUnsaved(s, out, follow.pending, "send_rejected");
     }
     clearStreamingBubble(s, out);
@@ -487,7 +490,7 @@ function onDroppedTurn(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent,
   }
   if (result.state === "processing" && s.clientMessageId) {
     const id = s.clientMessageId;
-    if (follow.via !== "opened" && follow.pending && !result.questionSaved) {
+    if (owned && follow.pending && !result.questionSaved) {
       s.checking = new Map(s.checking).set(id, follow.pending);
     }
     const draft = s.draft;
@@ -545,12 +548,14 @@ function restoreOutgoing(s: ChatTurnState, event: Extract<ChatTurnEvent, { type:
  * to queue its own before forgetting the chat, and another reader's 404 lost it (review of #3190).
  */
 function onChatGone(s: ChatTurnState, out: Out): void {
-  const live = s.pending?.dispatched && !s.pending.takenBack ? [s.pending] : [];
+  const live = s.pending && !s.pending.takenBack ? [s.pending] : [];
   const unconfirmed = [...(s.following ? [s.following] : []), ...s.checking.values(), ...live];
   s.following = null;
   s.checking = new Map();
-  if (s.pending && live.length) s.pending = { ...s.pending, takenBack: "page" }; // Given back once.
   for (const pending of unconfirmed) queueUnsaved(s, out, { ...pending, uncertain: false }, "send_rejected");
+  // Given back once. The mark lives on the send its sender holds, as Stop's does: one still
+  // connecting returns no draft of its own to the deleted chat.
+  if (s.pending && live.length) s.pending.takenBack = "page";
 }
 
 /** Retire retry entries proven saved, or queue a checked send that timed out. */
@@ -602,9 +607,8 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
       onSend(s, out, event, now);
       break;
     case "send_dispatched": {
-      const retrying = event.retrying;
       // Retry stays offered while the handshake runs; it is used up only when sending begins.
-      if (retrying && s.chatId) setRejected(s, s.chatId, (s.rejected.get(s.chatId) ?? []).filter((item) => item !== retrying));
+      if (event.retrying && s.chatId) setRejected(s, s.chatId, (s.rejected.get(s.chatId) ?? []).filter((item) => item !== event.retrying));
       if (s.pending) s.pending = { ...s.pending, dispatched: true };
       break;
     }
@@ -689,5 +693,6 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
       break;
   }
   noteFollow(s, out, state.attempt);
+  endPassedCooldown(s, now);
   return { state: s, commands: out };
 }

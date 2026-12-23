@@ -245,6 +245,15 @@ export function queueUnsaved(s: ChatTurnState, out: Out, pending: PendingSend, r
   if (id) messages(out, (previous) => previous.filter((message) => message.id !== id || message.role !== "user"));
 }
 
+/** The open chat's next Retry whose cooldown already ended waits no more: it never had a timer
+ * (it became the head after its time passed), so it shows Retry at once (review of #3190). */
+export function endPassedCooldown(s: ChatTurnState, now: number): void {
+  const [head, ...rest] = (s.chatId && s.rejected.get(s.chatId)) || [];
+  // The head a Retry is sending keeps its identity: its dispatch takes it off the queue by it.
+  if (head?.clientMessageId && head.clientMessageId === s.pending?.clientMessageId) return;
+  if (s.chatId && head?.retryAt && head.retryAt <= now) setRejected(s, s.chatId, [{ ...head, retryAt: undefined }, ...rest]);
+}
+
 /** How long a chat returned to has for its page to show a left send saved before Retry shows. */
 const LEFT_SEND_CONFIRM_MS = 15_000;
 

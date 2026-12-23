@@ -120,6 +120,22 @@ it("merges the final newer page with an edit queued in the same commit", async (
   expect(hook.result.current.paging.newerPage).toBeNull();
 });
 
+// Review of #3190: a refresh's merge queued before an earlier page's dropped that page, but its
+// paging flag still committed, and "Load earlier" went for good with the first page unread.
+it("keeps Load earlier when the earlier page is dropped for a change queued before it", async () => {
+  const { hook } = await setup(range(960, 999));
+  let land: (page: { messages: Message[]; has_more: boolean }) => void = () => {};
+  list.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+  await act(async () => {
+    const loading = hook.result.current.paging.loadOlderMessages();
+    hook.result.current.setMessages((rows) => [...rows.slice(1), msg(1000)]);
+    land({ messages: range(920, 959), has_more: false });
+    await loading;
+  });
+  expect(hook.result.current.messages[0].id).toBe(id(961));
+  expect(hook.result.current.hasMoreOlder).toBe(true);
+});
+
 it("goes back to the newest page, for a send from a window", async () => {
   const { hook } = await setup();
   list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });

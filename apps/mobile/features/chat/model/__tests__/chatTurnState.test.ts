@@ -538,6 +538,17 @@ describe("a turn from send to the end", () => {
     expect(dispatched.state.pending).toMatchObject({ retryingRejected: true, dispatched: true });
   });
 
+  // Review of #3190: a refused send that became the head after its cooldown ended never had a
+  // timer, and hid Retry behind the cooldown line for a render.
+  it("offers the next refused send at once when its cooldown ended while it waited", () => {
+    const refused = (id: string) => ({ ...pending({ clientMessageId: id }), reason: "send_rejected" as const, retryAt: NOW - 1000 });
+    const first = refused("a");
+    const state = idle({ rejected: new Map([["chat-1", [first, refused("b")]]]) });
+    const retrying = play(state, [send(first.content, { retrying: first, clientMessageId: "a" }), { type: "send_dispatched", retrying: first }]);
+    expect(headRejectedSend(retrying.state)).toMatchObject({ clientMessageId: "b" });
+    expect(headRejectedSend(retrying.state)?.retryAt).toBeUndefined();
+  });
+
   it("a new chat or account resets the turn; only an account change drops Retry", () => {
     const rejected = play(streaming({ pending: pending() }), [frame({ type: "error", code: "busy" })], [bubble]).state;
     const otherChat = play(rejected, [{ type: "view_changed", chatId: "chat-2", session: 0 }]);
@@ -730,6 +741,16 @@ describe("dropped connections", () => {
     expect(gone.state.rejected.get("chat-1")?.map((item) => item.clientMessageId)).toEqual(["l"]);
     const dropped = play(gone.state, [{ type: "rejected_dropped", chatId: "chat-1" }, lost, { type: "view_changed", chatId: null, session: 0 }], [bubble]);
     expect([...dropped.state.rejected.values()].flat()).toEqual([]);
+  });
+
+  // Review of #3190: a deletion took the followed send, then the follow's own read found the chat
+  // gone and queued it again: New chat got its words twice.
+  it("queues a followed send once when its chat is deleted before its follow ends", () => {
+    const followed = play(streaming({ pending: pending({ accepted: true, clientMessageId: "f" }) }), [dropped(signal("disconnect"))], [bubble]);
+    const [{ follow }] = followed.of("follow_dropped_turn");
+    const gone = play(followed.state, [{ type: "chat_gone" }, { type: "rejected_dropped", chatId: "chat-1" },
+      { type: "dropped_turn", follow, result: { state: "gone", page: null } }], [bubble]);
+    expect(gone.state.rejected.get("chat-1") ?? []).toEqual([]);
   });
 
   // Review of #3190: Stop ended the follow with no settle, and a later deletion gave its question

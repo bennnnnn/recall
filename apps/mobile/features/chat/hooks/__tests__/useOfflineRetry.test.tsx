@@ -8,6 +8,7 @@ import type { Outgoing } from "@/features/chat/model/composerDraftFile";
 import { ComposerDraftProvider, useComposerDraftApi } from "@/features/chat/context/ComposerDraftContext";
 import { useOfflineRetry, useSendWaiting, type OfflineQueued } from "@/features/chat/hooks/useOfflineRetry";
 import type { ConnectivityStatus } from "@/lib/network/probe";
+import { recoveryInterval } from "@/lib/network/recovery";
 
 // The account's drafts file, in memory (thread key -> text), for the words kept on disk.
 let mockOutgoing: Outgoing[] = [];
@@ -230,6 +231,22 @@ describe("a message sent offline", () => {
     expect(message.send).toHaveBeenCalledWith("Hi", expect.any(Function));
     expect(hook.result.current.offlineFoot).toBeNull();
     expect(message.restore).not.toHaveBeenCalled();
+  });
+
+  // Review of #3190: the probe's pace for a waiting message and an open chat had no test.
+  it("checks every 10 s while a message waits, 30 s on a chat, and not at all once it is covered", async () => {
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    const hook = await withSender();
+    expect(recoveryInterval.get()).toBe(30_000);
+    await act(async () => { hook.result.current.queueOfflineSend(queued(async () => true)); });
+    expect(recoveryInterval.get()).toBe(10_000);
+    goOnline();
+    await act(async () => hook.rerender({ chatId: "chat-1", ready: true }));
+    expect(recoveryInterval.get()).toBe(30_000); // Taken: back to the chat's pace.
+    mockFocused = false;
+    await act(async () => hook.rerender({ chatId: "chat-1", ready: true }));
+    expect(recoveryInterval.get()).toBe(60_000);
+    await hook.unmount();
   });
 
   // Review of #3132: a second send replaced the first, which was lost.

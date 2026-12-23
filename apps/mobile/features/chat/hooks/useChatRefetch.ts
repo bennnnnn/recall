@@ -5,6 +5,7 @@ import { api, type Chat, type Message } from "@/lib/api";
 import { isAbortError } from "@/lib/api/abort";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { getSessionGeneration } from "@/lib/auth/session";
+import { useLatestRef } from "@/lib/latestRef";
 import { reportFailure } from "@/lib/sentry";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { getCachedChat, getFetchedChat } from "@/features/chat/model/chatListCache";
@@ -174,6 +175,9 @@ export function useForegroundRefetch({
   const wasStreamingWhenBackgroundedRef = useRef(false);
   const deferred = useRef<string | null>(null);
   const retry = useRef<(() => void) | null>(null);
+  // A token refreshed for the same account is no move: a read owed (a Retry-After) stays owed.
+  const latest = useLatestRef({ token, refetch });
+  const signedIn = Boolean(token);
   // Each read is the scheduler's: a newer one, the app going away, or the chat or account moving
   // on cancels it, its request too.
   const refresh = useCallback((id: string, force: boolean) => {
@@ -184,9 +188,9 @@ export function useForegroundRefetch({
         deferred.current = id;
         return;
       }
-      return refetch(id, cancelled, { force, signal });
+      return latest.current.refetch(id, cancelled, { force, signal });
     });
-  }, [refetch, session, streamingRef, imageGeneratingRef, chatLoadingRef]);
+  }, [latest, session, streamingRef, imageGeneratingRef, chatLoadingRef]);
   useEffect(() => {
     const id = deferred.current;
     if (!id || id !== (routeChatId ?? chatId) || streamingRef.current || chatLoadingRef.current || imageGeneratingRef.current) return;
@@ -217,6 +221,7 @@ export function useForegroundRefetch({
       // bubble. When we return to foreground with streaming finished, pull the
       // server's full reply without requiring the user to leave the chat.
       const openChatId = routeChatId ?? chatId;
+      const token = latest.current.token;
       if (openChatId && token && (streamingRef.current || imageGeneratingRef.current || chatLoadingRef.current)) {
         deferred.current = openChatId;
         return;
@@ -246,5 +251,5 @@ export function useForegroundRefetch({
       retry.current?.(); // The chat or account moving on stops a read still out for the last one.
       stopAppState();
     };
-  }, [chatId, routeChatId, token, refresh, session, imageGeneratingRef, chatLoadingRef, streamingRef]);
+  }, [chatId, routeChatId, signedIn, latest, refresh, session, imageGeneratingRef, chatLoadingRef, streamingRef]);
 }

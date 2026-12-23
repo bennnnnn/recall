@@ -348,6 +348,8 @@ const routeDraft = {
 const banner = jest.fn();
 const translate = (key: string) => key;
 let setThread: React.Dispatch<React.SetStateAction<Message[]>>;
+/** `useChat`'s view of the thread's pageable ends, as the route loader keeps it. */
+const pageEdges = { current: { older: false, newer: false } };
 function useRouteProbe(routeId: string, token: string, streaming: boolean) {
   const [chatId, updateChatId] = useState<string | null>(null);
   const [messages, updateMessages] = useState<Message[]>([]);
@@ -360,7 +362,7 @@ function useRouteProbe(routeId: string, token: string, streaming: boolean) {
     draft: routeDraft as never,
     chatId, setChatId: updateChatId, messages, editThread: updateMessages,
     streaming, stopGeneration: jest.fn(), listRef: { current: null }, metadata, title,
-    showActionBanner: banner, t: translate,
+    showActionBanner: banner, t: translate, pageEdgesRef: pageEdges,
   });
   useLayoutEffect(() => { routeState = { ...result, ...metadata }; visibleMessages = messages; });
   useLayoutEffect(() => { setThread = updateMessages; }, [updateMessages]);
@@ -756,6 +758,23 @@ describe("opening a chat", () => {
     await view.unmount();
   });
 
+  // Review of #3190: a refreshed access token ran the foreground listener's cleanup, and a read
+  // owed to the same chat and account was dropped.
+  it("keeps a foreground read owed across a refreshed access token", async () => {
+    const view = await render(<RouteProbe routeId="chat-a" streaming />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    (api.listMessages as jest.Mock).mockClear();
+    await act(async () => {
+      for (const listener of [...appStateHandlers]) listener("background");
+      for (const listener of [...appStateHandlers]) listener("active");
+    });
+    await view.rerender(<RouteProbe routeId="chat-a" token="token-2" streaming />);
+    expect(api.listMessages).not.toHaveBeenCalled();
+    await view.rerender(<RouteProbe routeId="chat-a" token="token-2" />);
+    await waitFor(() => expect(api.listMessages).toHaveBeenCalledWith("token-2", "chat-a", expect.anything()));
+    await view.unmount();
+  });
+
   it("reads the page again after a refused reconnect read only once its Retry-After has passed", async () => {
     const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
     const view = await render(<RouteProbe routeId="chat-a" />);
@@ -956,6 +975,23 @@ describe("opening a chat", () => {
       jest.useRealTimers();
       await view.unmount();
     }
+  });
+
+  // Review of #3190: restored turns are placed by the thread's pageable ends; nothing held the
+  // loader to keeping them for useChat.
+  it("keeps the thread's pageable ends for useChat as a window opens and reaches the end", async () => {
+    const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    expect(pageEdges.current).toEqual({ older: false, newer: false });
+    (api.listMessages as jest.Mock).mockClear()
+      .mockResolvedValueOnce({ messages: rows.slice(0, 1), has_more: true, has_more_after: true })
+      .mockResolvedValueOnce({ messages: rows.slice(1), has_more: false, has_more_after: false });
+    await act(async () => { await mockOpenAround(uuid(1)); });
+    expect(pageEdges.current).toEqual({ older: true, newer: true });
+    await act(async () => { await routeState.newerPage?.load(); });
+    expect(pageEdges.current).toEqual({ older: true, newer: false });
+    await view.unmount();
   });
 
   it("holds a reconnect read through a Library window, then reads the newest page once", async () => {

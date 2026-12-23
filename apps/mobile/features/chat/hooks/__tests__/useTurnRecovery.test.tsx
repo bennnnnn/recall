@@ -440,6 +440,17 @@ it("offers Retry on the first render back in a chat whose cooldown ended while a
   expect(seen.length).toBeGreaterThan(0);
 });
 
+// Review of #3190: a restored send the server kept calling "processing" was checked for as long as
+// the server held its claim (a day, when a machine died mid-save).
+it("gives a restored send still processing past the server's running claim its Retry", async () => {
+  mockRead.mockResolvedValue({ state: "processing", messages: [] });
+  await renderHook(() => useTurnRecovery(options));
+  await act(async () => { await jest.advanceTimersByTimeAsync(14 * 60_000); });
+  expect(step).not.toHaveBeenCalledWith(expect.objectContaining({ type: "restore_outgoing" }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(2 * 60_000); });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q", uncertain: true });
+});
+
 // Owner's rule (no unasked UI): a send left unconfirmed shows nothing new while its chat's page has
 // its moment back, no notice and no Retry, then Retry.
 it("shows nothing for a left send while its return hold lasts, then Retry", async () => {

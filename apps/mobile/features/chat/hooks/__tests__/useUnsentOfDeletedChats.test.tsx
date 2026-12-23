@@ -132,11 +132,11 @@ it("gives back what the deleted chat still checks, and its restored sends, with 
   expect(mockComposer.release.mock.calls.map(([id]) => id).sort()).toEqual(["c", "f", "r"]);
 });
 
-// Review of #3190: a send still out when its chat was deleted was stopped by the forced
-// navigation, and its words were lost.
-it("gives back a send still out when its chat is deleted", async () => {
+// Review of #3190: a send still out (or still connecting) when its chat was deleted was stopped by
+// the forced navigation, and its words were lost or went back to the deleted chat.
+it.each([["sent", true], ["still connecting", false]])("gives back a send %s when its chat is deleted", async (_name, dispatched) => {
   const { turn, step } = harness({});
-  const live = { ...rejected("Still out", null, 1), clientMessageId: "l", dispatched: true, options: { composerDraft: { text: "Still out", attachment: null } } };
+  const live = { ...rejected("Still out", null, 1), clientMessageId: "l", dispatched, options: { composerDraft: { text: "Still out", attachment: null } } };
   turn.current = { ...turn.current, pending: live };
   await renderHook(() => useUnsentOfDeletedChats(turn, step));
   await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["gone"] }); });

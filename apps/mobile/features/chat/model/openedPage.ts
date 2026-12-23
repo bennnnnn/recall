@@ -59,6 +59,7 @@ export type OpenedPageRead = {
  */
 function giveBack(turns: PendingSend[], thread: string, home: DraftHome | null, chatGone: boolean): void {
   for (const turn of turns) {
+    if (turn.takenBack) continue; // Its chat's deletion, or Stop, gave it back already.
     turn.takenBack = "page";
     if (turn.retryingRejected && !chatGone) continue;
     const draft = turn.options.composerDraft ?? { text: turn.content, attachment: null };

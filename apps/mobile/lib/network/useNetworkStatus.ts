@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 import NetInfo, { type NetInfoState } from "@react-native-community/netinfo";
 
@@ -194,6 +194,65 @@ function useProbes(
   return { probe, publish };
 }
 
+/** NetInfo's link reports and the app's returns: each news a check. */
+function useLinkAndReturns({ runProbe, statusRef, setStatus, setLinkDown, setRetryEpoch, setInBackground }: {
+  runProbe: (fresh: boolean) => void;
+  statusRef: { current: ConnectivityStatus };
+  setStatus: (status: ConnectivityStatus) => void;
+  setLinkDown: (down: boolean) => void;
+  setRetryEpoch: Dispatch<SetStateAction<number>>;
+  setInBackground: (away: boolean) => void;
+}) {
+  useEffect(() => {
+    configureNetInfo();
+    // NetInfo repeats its report: once per subscription at launch, and again
+    // after each probe's own refresh. Only a change of link, or the OS saying
+    // the internet is unreachable, is news; its reachability check settling
+    // to "reachable" just after launch is not.
+    let active = true;
+    let lastLink: string | null = null;
+    // A link reported while the app is away (a launch in the background) is checked on its return.
+    let owed = false;
+    const onNetInfo = (state: NetInfoState) => {
+      setLinkDown(state.isConnected === false);
+      const offline = isNetworkOffline(state);
+      const link = `${state.type}:${offline}:${state.isInternetReachable === false}:${linkAddress(state)}`;
+      if (link === lastLink) return;
+      // A new link alone does not prove the API is reachable.
+      lastLink = link;
+      if (state.isConnected === false) {
+        statusRef.current = "no_internet";
+        setStatus("no_internet");
+      }
+      setRetryEpoch((epoch) => epoch + 1);
+      if (AppState.currentState === "background") owed = true;
+      else runProbe(true);
+    };
+
+    void NetInfo.fetch().then((state) => { if (active && !lastLink) onNetInfo(state); });
+    const unsubscribe = NetInfo.addEventListener(onNetInfo);
+
+    // A return probes only while degraded (a stale "No internet" clears); online, its own reads
+    // find an outage (a failed one asks for a check, `useFailureChecks`). An iOS blip is no return.
+    const onAppState = (next: AppStateStatus, returned: boolean) => {
+      setInBackground(next === "background");
+      if (returned) {
+        setRetryEpoch((epoch) => epoch + 1);
+        const fresh = owed;
+        owed = false;
+        if (fresh || statusRef.current !== "online") runProbe(fresh);
+      }
+    };
+    const stopAppState = onAppStateChange(onAppState);
+
+    return () => {
+      active = false;
+      unsubscribe();
+      stopAppState();
+    };
+  }, [runProbe, statusRef, setStatus, setLinkDown, setRetryEpoch, setInBackground]);
+}
+
 export function useNetworkStatus(): NetworkStatus {
   const [status, setStatus] = useState<ConnectivityStatus>("online");
   // The status a return reads (the AppState listener is set up once).
@@ -209,50 +268,7 @@ export function useNetworkStatus(): NetworkStatus {
   const { settle, wait } = useProbeWaiters();
   const { probe, publish } = useProbes(statusRef, setStatus, settle);
   const runProbe = useCallback((fresh: boolean) => { void probe(fresh); }, [probe]);
-
-  useEffect(() => {
-    configureNetInfo();
-    // NetInfo repeats its report: once per subscription at launch, and again
-    // after each probe's own refresh. Only a change of link, or the OS saying
-    // the internet is unreachable, is news; its reachability check settling
-    // to "reachable" just after launch is not.
-    let active = true;
-    let lastLink: string | null = null;
-    const onNetInfo = (state: NetInfoState) => {
-      setLinkDown(state.isConnected === false);
-      const offline = isNetworkOffline(state);
-      const link = `${state.type}:${offline}:${state.isInternetReachable === false}:${linkAddress(state)}`;
-      if (link === lastLink) return;
-      // A new link alone does not prove the API is reachable.
-      lastLink = link;
-      if (state.isConnected === false) {
-        statusRef.current = "no_internet";
-        setStatus("no_internet");
-      }
-      setRetryEpoch((epoch) => epoch + 1);
-      runProbe(true);
-    };
-
-    void NetInfo.fetch().then((state) => { if (active && !lastLink) onNetInfo(state); });
-    const unsubscribe = NetInfo.addEventListener(onNetInfo);
-
-    // A return probes only while degraded (a stale "No internet" clears); online, its own reads
-    // find an outage (a failed one asks for a check, `useFailureChecks`). An iOS blip is no return.
-    const onAppState = (next: AppStateStatus, returned: boolean) => {
-      setInBackground(next === "background");
-      if (returned) {
-        setRetryEpoch((epoch) => epoch + 1);
-        if (statusRef.current !== "online") runProbe(false);
-      }
-    };
-    const stopAppState = onAppStateChange(onAppState);
-
-    return () => {
-      active = false;
-      unsubscribe();
-      stopAppState();
-    };
-  }, [runProbe, statusRef]);
+  useLinkAndReturns({ runProbe, statusRef, setStatus, setLinkDown, setRetryEpoch, setInBackground });
 
   // While degraded, keep probing so a reconnect is seen even when NetInfo
   // never emits an "online" event, backing off between probes.

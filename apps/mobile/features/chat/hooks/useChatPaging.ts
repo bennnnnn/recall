@@ -153,12 +153,15 @@ function usePageRequests(
 }
 
 /** Lay a page's window over the rows it was read against. A content-only change (feedback, for
- * instance) queued in the same commit is kept; any other change wins and the page is dropped. */
-function pageOver(rows: Message[], window: Message[], inView: () => boolean) {
+ * instance) queued in the same commit is kept; any other change wins and the page is dropped.
+ * `applied` (its paging flags) runs only with the page: a dropped page's flags would hide the
+ * rows it never added (review of #3190). */
+function pageOver(rows: Message[], window: Message[], inView: () => boolean, applied: () => void) {
   return (prev: Message[]): Message[] => {
     if (!inView()) return prev;
+    if (prev !== rows && (prev.length !== rows.length || prev.some((row, i) => row.id !== rows[i].id))) return prev;
+    void Promise.resolve().then(applied); // After the update: never a state change inside it.
     if (prev === rows) return window;
-    if (prev.length !== rows.length || prev.some((row, i) => row.id !== rows[i].id)) return prev;
     const live = new Map(prev.map((row) => [row.id, row]));
     return window.map((row) => live.get(row.id) ?? row);
   };
@@ -213,10 +216,9 @@ export function useChatPaging({
       if (!read.isCurrent() || !sameEdges(messages, rows)) return;
       const { added, joined } = joinPage(rows, page.messages, older);
       const { window, cut } = pageWindow(picks, older, added, joined);
-      editThread(pageOver(rows, window, read.inView), older ? "older_page" : "newer_page");
-      if (older) setHasMoreOlder(page.has_more);
-      else setHasMoreNewer(moreAfter(page, noteRead));
-      if (cut) (cut === "newer" ? setHasMoreNewer : setHasMoreOlder)(true);
+      const more = older ? page.has_more : moreAfter(page, noteRead);
+      const flags = () => { (older ? setHasMoreOlder : setHasMoreNewer)(more); if (cut) (cut === "newer" ? setHasMoreNewer : setHasMoreOlder)(true); };
+      editThread(pageOver(rows, window, read.inView, flags), older ? "older_page" : "newer_page");
     } catch (error) {
       stale = sameEdges(messages, latest.current) && anchorGone(error, read, { showActionBanner, t }, read.chatId,
         older ? "chat.load_older_failed" : "chat.load_newer_failed");

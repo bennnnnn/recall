@@ -262,6 +262,7 @@ function useRestoredDelivery(
       if (claimSeen(session, chatId, id)) working.add(id);
       let failures = 0; // Reads failed in a row.
       let quietPolls = 0;
+      const startedAt = Date.now();
       for (let poll = 0; mine(); poll++) {
         if (poll || recoveryPaused.get()) {
           const delay = poll ? droppedTurnWaitMs(Math.random, duplicateTurnPollMs(poll - 1)) : 0;
@@ -296,6 +297,8 @@ function useRestoredDelivery(
           if (error instanceof ApiRequestError && error.retryAfterMs) continue;
         }
         if ((quietPolls >= 6 || (settled && !claimSeen(session, chatId, id))) && !working.has(id)) return restore(true);
+        // Still "processing" past the server's running claim: a machine died mid-save (review of #3190).
+        if (Date.now() - startedAt > PROCESSING_FOLLOW_MAX_MS) return restore(true);
       }
     };
     show();
