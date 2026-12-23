@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from concurrent.futures.process import BrokenProcessPool
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -43,6 +44,9 @@ from app.modules.attachments.text_extract import PDF_INDEX_MAX_PAGES as PDF_INDE
 from app.modules.attachments.text_extract import ExtractedText as ExtractedText
 from app.modules.attachments.text_extract import extract_text_details as extract_text_details
 from app.services.prompt_safety import PASTED_TEXT_HEADER, without_pasted_header
+
+if TYPE_CHECKING:
+    from app.modules.attachments.ocr_allowance import OcrAttempt
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +90,7 @@ async def extract_text_details_async(
     ocr_max_pages: int | None = None,
     timeout_seconds: float | None = None,
     raise_on_timeout: bool = False,
+    attempt: OcrAttempt | None = None,
 ) -> ExtractedText | None:
     """Parse in a document worker process, killed at the timeout, so a large or
     adversarially crafted PDF/DOCX holds neither the event loop nor a thread
@@ -147,6 +152,7 @@ async def extract_text_details_async(
                 data,
                 max_chars=max_chars,
                 max_pages=pages_for_ocr,
+                attempt=attempt,
                 **({"layer": details} if details else {}),
             )
         except (WorkerBusyError, OcrUnavailableError):

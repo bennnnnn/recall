@@ -244,7 +244,7 @@ async def test_extract_async_ocr_index_uses_index_caps(monkeypatch):
     )
     captured: dict = {}
 
-    async def _ocr(_settings, _data, *, max_chars=None, max_pages=None):
+    async def _ocr(_settings, _data, *, max_chars=None, max_pages=None, attempt=None):
         captured["max_chars"] = max_chars
         captured["max_pages"] = max_pages
         from app.modules.attachments.content import ExtractedText
@@ -777,3 +777,48 @@ def test_render_selected_keeps_page_numbers_and_closes_failed_page():
     for page in pages:
         page.close.assert_called_once_with()
     document.return_value.close.assert_called_once_with()
+
+
+@pytest.mark.parametrize("stage", ["parse", "render", "vision"])
+async def test_cancelled_index_refunds_only_before_first_vision_call(stage):
+    import asyncio
+    from datetime import date
+    from uuid import uuid4
+
+    from app.modules.attachments import content, ocr_allowance, rag
+
+    settings = Settings(
+        attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
+    )
+    owner, attachment, day = uuid4(), uuid4(), date(2026, 10, 16)
+    started = asyncio.Event()
+
+    async def stall(*args, **kwargs):
+        started.set()
+        await asyncio.Future()
+
+    work = {
+        "parse": (content, "run_document"),
+        "render": (ocr, "run_document"),
+        "vision": (ocr.litellm_gateway, "vision_completion"),
+    }
+    with (
+        patch.object(rag, "get_storage_gateway"),
+        patch.object(content, "read_attachment_bytes", AsyncMock(return_value=_mixed_pdf())),
+        patch.object(ocr_allowance, "reserve_ocr", AsyncMock(return_value=day)),
+        patch.object(ocr_allowance, "refund_ocr", AsyncMock()) as refund,
+        patch.object(*work[stage], stall),
+    ):
+        task = asyncio.create_task(
+            rag._extract_for_index(settings, attachment, owner, "key", "application/pdf")
+        )
+        try:
+            await asyncio.wait_for(started.wait(), 5)
+        finally:
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+    if stage == "vision":
+        refund.assert_not_awaited()
+    else:
+        refund.assert_awaited_once_with(owner, attachment, day)

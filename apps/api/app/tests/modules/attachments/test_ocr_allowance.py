@@ -184,7 +184,11 @@ async def test_reserve_ocr_charges_one_slot_per_file_across_retries(fake_redis) 
     with _owner(fake_redis, user):
         counted = Settings()
         first = await ocr_allowance.reserve_ocr(counted, user.id, _PDF, attachment_id)
-        retry = await ocr_allowance.reserve_ocr(counted, user.id, _PDF, attachment_id)
+        replay = ocr_allowance.OcrAttempt()
+        retry = await ocr_allowance.reserve_ocr(
+            counted, user.id, _PDF, attachment_id, attempt=replay
+        )
+        assert replay.reused
         other = await ocr_allowance.reserve_ocr(counted, user.id, _PDF, uuid4())
 
     assert first is not None and retry == first and other is not None

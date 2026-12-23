@@ -28,6 +28,7 @@ import json
 import logging
 import math
 import zlib
+from dataclasses import dataclass
 from datetime import date
 from uuid import UUID
 
@@ -72,8 +73,21 @@ def may_need_ocr(content_type: str, settings: Settings) -> bool:
     return content_type == _OCR_CONTENT_TYPE and settings.attachment_ocr_enabled
 
 
+@dataclass
+class OcrAttempt:
+    """A cancelled retry cannot give back a previous run's slot or a call already sent."""
+
+    reused: bool = False
+    vision_started: bool = False
+
+
 async def reserve_ocr(
-    settings: Settings, user_id: UUID, content_type: str, attachment_id: UUID
+    settings: Settings,
+    user_id: UUID,
+    content_type: str,
+    attachment_id: UUID,
+    *,
+    attempt: OcrAttempt | None = None,
 ) -> date | None:
     """The UTC day this file's slot came from, or None: OCR is off, not a PDF, or at the cap."""
     if not may_need_ocr(content_type, settings):
@@ -81,6 +95,8 @@ async def reserve_ocr(
     redis = get_redis_client()
     held = _as_day(await redis.get(_slot_key(attachment_id)))
     if held is not None:
+        if attempt is not None:
+            attempt.reused = True
         return held
     async with SessionLocal() as session:
         user = await users_repo.get_by_id(session, user_id)
@@ -96,6 +112,8 @@ async def reserve_ocr(
     if await redis.set(_slot_key(attachment_id), day.isoformat(), nx=True, ex=_SLOT_TTL_SECONDS):
         return day
     # A concurrent run of the same file recorded its slot first: use that one.
+    if attempt is not None:
+        attempt.reused = True
     await counters.refund("document_ocr", redis, user_id, day=day)
     return _as_day(await redis.get(_slot_key(attachment_id)))
 

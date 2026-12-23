@@ -4,7 +4,7 @@ import { getInfoAsync } from "expo-file-system/legacy";
 import { pdfBridge } from "@/features/attachments/model/pdfBridge";
 import { useAccountSession } from "@/contexts/accountSession";
 import { MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLimits";
-import { ensureLocalAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
+import { ensureLocalAttachmentFile, getCachedAttachmentFile, invalidateCachedAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
 import {
   buildPdfPreviewHtml,
   PDF_LIBRARIES,
@@ -90,7 +90,14 @@ export function usePdfPreview(options: {
 
   const current = loaded?.uri === uri && loaded.account === account ? loaded : null;
   const bridge = useMemo(
-    () => current && pdfBridge(current, position, (reason) => setFailure({ uri: current.uri, reason })),
+    () => current && pdfBridge(current, position, (reason) => {
+      // Only the remote copy this viewer read can be stale. A password prompt
+      // says nothing about the bytes, and local originals are never in the cache.
+      if (reason === "failed" && getCachedAttachmentFile(current.uri) === current.pdf) {
+        invalidateCachedAttachmentFile(current.uri);
+      }
+      setFailure({ uri: current.uri, reason });
+    }),
     [current, position],
   );
   const colors = pdfPreviewColors(theme);

@@ -170,14 +170,15 @@ def test_a_page_number_margin_on_three_scans_marks_them_unread() -> None:
     assert result.unread_pages == (1, 2, 3)
 
 
-def test_a_page_number_margin_over_drawn_pages_marks_them_unread() -> None:
+@pytest.mark.parametrize("kind", ["outlines", "short"])
+def test_a_page_number_margin_over_drawn_pages_marks_them_unread(kind: str) -> None:
     """No scan image: each page's body is text drawn as outlines, which only OCR reads, under a
     "- Page N -" margin the text layer holds. Repeated on three pages, it is not their text."""
     result = text_extract._pdf_text(
         _pdf(
-            ("- Page 1 -", "outlines"),
-            ("- Page 2 -", "outlines"),
-            ("- Page 3 -", "outlines"),
+            ("- Page 1 -", kind),
+            ("- Page 2 -", kind),
+            ("- Page 3 -", kind),
             (_BODY, None),
         ),
         50_000,

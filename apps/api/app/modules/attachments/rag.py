@@ -193,7 +193,10 @@ async def _extract_for_index(
     if not data:
         raise AttachmentIndexError(f"Failed to read attachment bytes for {attachment_id}")
 
-    ocr_day = await ocr_allowance.reserve_ocr(settings, owner_id, content_type, attachment_id)
+    attempt = ocr_allowance.OcrAttempt()
+    ocr_day = await ocr_allowance.reserve_ocr(
+        settings, owner_id, content_type, attachment_id, attempt=attempt
+    )
     try:
         details = await attachment_content_service.extract_text_details_async(
             content_type,
@@ -204,7 +207,15 @@ async def _extract_for_index(
             ocr_max_pages=settings.attachment_ocr_index_max_pages,
             timeout_seconds=settings.attachment_index_extract_timeout_seconds,
             raise_on_timeout=True,
+            attempt=attempt,
         )
+    except asyncio.CancelledError:
+        if ocr_day is not None and not attempt.reused and not attempt.vision_started:
+            try:
+                await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
+            except Exception:
+                logger.warning("OCR refund failed during cancellation", exc_info=True)
+        raise
     except WorkerBusyError as exc:
         await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
         raise AttachmentIndexError(f"Document worker unavailable for {attachment_id}") from exc

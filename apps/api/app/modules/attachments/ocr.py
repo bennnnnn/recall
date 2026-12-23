@@ -7,7 +7,7 @@ import base64
 import logging
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.core.aio import gather_or_cancel
 from app.core.config import Settings
@@ -23,6 +23,9 @@ from app.modules.attachments.pdf_render import (
     render_pdf_pages_and_count as render_pdf_pages_and_count,
 )
 from app.modules.attachments.text_extract import MAX_EXTRACT_CHARS, ExtractedText, pdf_excerpt
+
+if TYPE_CHECKING:
+    from app.modules.attachments.ocr_allowance import OcrAttempt
 
 logger = logging.getLogger(__name__)
 
@@ -107,6 +110,7 @@ async def ocr_scanned_pdf(
     max_chars: int | None = None,
     max_pages: int | None = None,
     layer: ExtractedText | None = None,
+    attempt: OcrAttempt | None = None,
 ) -> ExtractedText | None:
     """Keep completed pages. A render that failed before vision started is propagated, unless
     a text layer was read: that layer is kept, its other pages left unread, and no retry renders
@@ -155,7 +159,7 @@ async def ocr_scanned_pdf(
                 # Not one page rendered: the layer as read, kept for a retry as a failed render is.
                 return replace(layer, render_failed=True) if layer else None
             rendered = True
-            await _transcribe(settings, images, results, cut_short, pages_limit)
+            await _transcribe(settings, images, results, cut_short, pages_limit, attempt)
     except WorkerBusyError as exc:
         # No page was tried: the pool was full (only the render asks for a worker). It is not a
         # waiting worker's fault.
@@ -207,6 +211,7 @@ async def _transcribe(
     results: dict[int, str],
     cut_short: set[int],
     budget: int,
+    attempt: OcrAttempt | None,
 ) -> None:
     """Publish each page as it finishes. Retry exceptions once within the same call cap."""
     sem = asyncio.Semaphore(_OCR_CONCURRENCY)
@@ -216,6 +221,8 @@ async def _transcribe(
         async with sem:
             try:
                 async with asyncio.timeout(settings.attachment_ocr_page_timeout_seconds):
+                    if attempt is not None:
+                        attempt.vision_started = True
                     text, short = await _ocr_one_page(settings, *images[number])
                 # A retry's whole page clears its first try's cut-off one.
                 if short:

@@ -133,7 +133,9 @@ def _draws_a_page(page: Any, *, no_words: bool = False) -> bool:
     # Short outlines can paint whole letters with just a handful of operators.
     # Ignore transforms, path construction and unpainted clipping rectangles.
     paint = {b"S", b"s", b"f", b"F", b"f*", b"B", b"B*", b"b", b"b*", b"Do", b"sh", b"INLINE IMAGE"}
-    return no_words and any(op in paint for _, op in contents.operations)
+    # A short painted body can sit under a selectable "- Page N -" header.
+    # On pages with words this only nominates a candidate for the repeated-margin check.
+    return any(op in paint for _, op in contents.operations)
 
 
 # A page scan at 100 dpi is about 850 x 1100 pixels; a logo or an icon beside a typed cover or

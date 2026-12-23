@@ -24,6 +24,8 @@ jest.mock("@/features/attachments/model/attachmentUri", () => ({
 }));
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({
   ensureLocalAttachmentFile: jest.fn(),
+  getCachedAttachmentFile: jest.fn(() => "file:///cache/att-1-2-doc.pdf"),
+  invalidateCachedAttachmentFile: jest.fn(),
 }));
 jest.mock("@/lib/vendorAssets", () => ({
   readVendorLibraries: jest.fn(async () => ({ pdf: "/*pdf.js*/", pdfWorker: "/*worker*/" })),
