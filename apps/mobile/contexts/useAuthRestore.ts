@@ -51,8 +51,7 @@ export function useAuthRestore({
   const [hydrationAttempt, setHydrationAttempt] = useState(0);
   const attempt = useRef(0);
   const [sessionRead, setSessionRead] = useState(false);
-  /** The check failed without refusing the session (a refusal signs out first): the cache stands. */
-  const [launchStands, setLaunchStands] = useState(false);
+  const [sessionChecked, setSessionChecked] = useState(false);
   useEffect(() => {
     mountedRef.current = true;
     const generation = getSessionGeneration();
@@ -116,6 +115,7 @@ export function useAuthRestore({
         const currentToken = await getToken();
         if (!current() || !currentToken) return;
         setCurrentToken(currentToken);
+        setSessionChecked(true);
         if (revision === revisionRef.current) {
           setCurrentUser(me);
           markRead();
@@ -124,7 +124,7 @@ export function useAuthRestore({
         console.warn("[auth] could not validate the stored sign-in");
         // Offline or a failed check, a cached account stands. Without one, keep a
         // recoverable startup screen: read/network failures are not logout.
-        if (current()) (hasCachedAccount ? setLaunchStands : setStartupFailed)(true);
+        if (current()) (hasCachedAccount ? setSessionChecked : setStartupFailed)(true);
       } finally {
         if (current()) setLoading(false);
       }
@@ -142,5 +142,5 @@ export function useAuthRestore({
     setLoading(true);
     setHydrationAttempt(hydrationAttempt + 1);
   };
-  return { hydrationAttempt, retryStartup, sessionRead, launchStands };
+  return { hydrationAttempt, retryStartup, sessionRead, sessionChecked };
 }

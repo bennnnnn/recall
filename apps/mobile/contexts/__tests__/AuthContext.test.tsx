@@ -385,7 +385,7 @@ it("preserves matching cached first paint during a temporary startup outage", as
   // Review of #3163: a check that failed without refusing the session lets the cached sign-in
   // stand, so a notification tap or an opened file is not held for good.
   expect(current.profileValidated).toBe(false);
-  expect(current.launchStands).toBe(true);
+  expect(current.sessionChecked).toBe(true);
 });
 
 it("lets no refused launch session stand", async () => {
@@ -396,7 +396,7 @@ it("lets no refused launch session stand", async () => {
   });
   const rendered = await mount();
   expect(rendered.getByText("signed-out")).toBeTruthy();
-  expect(current.launchStands).toBe(false);
+  expect(current.sessionChecked).toBe(false);
 });
 
 it("keeps bootstrap gated when a profile edit supersedes startup validation and then fails", async () => {
@@ -416,6 +416,10 @@ it("keeps bootstrap gated when a profile edit supersedes startup validation and 
   await act(async () => { update.reject(new Error("offline")); await pending; });
   expect(current.user).toEqual(cached);
   expect(useBootstrapSync.mock.calls.at(-1)[0]).toEqual(expect.objectContaining({ token: null, user: null }));
+  // Review of #3163: the server accepted the session, so a notification tap or a file is not held,
+  // though the profile it sent gave way to the edit.
+  expect(current.profileValidated).toBe(false);
+  expect(current.sessionChecked).toBe(true);
 
   (api.me as jest.Mock).mockResolvedValueOnce(verified);
   await act(async () => { await current.refreshUser(); });

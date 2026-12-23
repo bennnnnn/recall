@@ -37,7 +37,7 @@ jest.mock("@/contexts/AuthContext", () => ({
     token: mockToken,
     user: mockToken ? { id: mockToken, ai_data_consent_at: mockConsent } : null,
     profileValidated: mockValidated,
-    launchStands: mockStands,
+    sessionChecked: mockStands,
   }),
 }));
 jest.mock("@/contexts/NetworkContext", () => ({ useNetwork: () => ({ isOffline: mockOffline }) }));

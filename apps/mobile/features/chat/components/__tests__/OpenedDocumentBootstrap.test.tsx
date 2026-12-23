@@ -27,7 +27,7 @@ const PDF: PendingAttachment = {
 };
 
 let mockSession = { generation: 1, signedIn: true };
-let mockAuth: { token: string | null; profileValidated: boolean; launchStands?: boolean } = { token: "token-a", profileValidated: true };
+let mockAuth: { token: string | null; profileValidated: boolean; sessionChecked?: boolean } = { token: "token-a", profileValidated: true };
 let mockOffline = false;
 let mockPathname = "/";
 let mockParams: { chatId?: string } = {};
@@ -198,7 +198,7 @@ it("takes it when the launch check failed without refusing the saved sign-in", a
   const screen = await render(<OpenedDocumentBootstrap />);
   await open();
   signIn(0, false);
-  mockAuth = { ...mockAuth, launchStands: true };
+  mockAuth = { ...mockAuth, sessionChecked: true };
   await screen.rerender(<OpenedDocumentBootstrap />);
   await settle();
   expect(takeQueuedComposerAttachment("new")).toBe(PDF);
