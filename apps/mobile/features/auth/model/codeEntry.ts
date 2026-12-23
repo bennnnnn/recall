@@ -92,6 +92,11 @@ function replacedBefore(
   const prefix = left.slice(0, -CODE_LENGTH);
   const suffix = text.slice(cursor);
   if (left.length < CODE_LENGTH || prefix.length + suffix.length > before.length) return null;
+  // A collapsed cursor cannot tell how many digits were selected. If the
+  // candidate borrows unchanged leading digits, a short replacement would
+  // spend a try on a guessed code. Keep the old field in that case.
+  if (before[prefix.length] === left[prefix.length] &&
+      changedRun(before, text).replace(/\D/g, "").length < CODE_LENGTH - 1) return null;
   return before.startsWith(prefix) && before.endsWith(suffix) ? left.slice(-CODE_LENGTH) : null;
 }
 

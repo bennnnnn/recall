@@ -33,6 +33,13 @@ describe("enteredCode", () => {
     expect(enteredCode("04281", `04281${typed.slice(-1)}`, { start: 5, end: 5 })).toBe("042817");
   });
 
+  it("does not submit a short replacement when the new cursor arrives first", () => {
+    expect(enteredCode("042817", "0428199", { start: 7, end: 7 })).toBe("042817");
+    expect(enteredCode("042817", "04281  9  9", { start: 11, end: 11 })).toBe("042817");
+    expect(enteredCode("042817", "04281999", { start: 8, end: 8 })).toBe("042817");
+    expect(enteredCode("042817", "0428199", { start: 5, end: 6 })).toBe("042817");
+  });
+
   it("keeps a full code when a digit is typed into it", () => {
     expect(enteredCode("042817", "0428179", { start: 7, end: 7 })).toBe("042817");
     expect(enteredCode("042817", "0452817", { start: 2, end: 2 })).toBe("042817");
