@@ -23,6 +23,7 @@ for the same vision calls twice.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import logging
@@ -94,9 +95,11 @@ async def _start_slot(pipe: Pipeline, key: str, owner: UUID, cap: int | None) ->
 
 async def _change_slot(
     attachment_id: UUID,
+    user_id: UUID,
     *,
-    create: tuple[UUID, int | None] | None = None,
-    release: tuple[UUID, date] | None = None,
+    create: bool = False,
+    cap: int | None = None,
+    release: date | None = None,
 ) -> date | None:
     """Start, join or leave a slot. Return its day when reserving.
 
@@ -109,6 +112,32 @@ async def _change_slot(
     # One receipt per operation, shared by its transaction retries. Redis can
     # report a lost EXEC reply as a WatchError, even after applying the change.
     receipt = f"{key}:change:{uuid4()}"
+    try:
+        return await _apply_slot(
+            key,
+            receipt,
+            (user_id, cap) if create else None,
+            (user_id, release) if release is not None else None,
+        )
+    except asyncio.CancelledError:
+        if release is None:
+            # EXEC may still be in flight. Claiming its watched receipt first
+            # invalidates a late commit. If it won, give back exactly our share.
+            try:
+                redis = get_redis_client()
+                if not await redis.set(receipt, "cancelled", nx=True, ex=3600):
+                    await refund_ocr(user_id, attachment_id, _as_day(await redis.get(receipt)))
+            except Exception:
+                logger.warning("OCR reservation cleanup failed during cancellation", exc_info=True)
+        raise
+
+
+async def _apply_slot(
+    key: str,
+    receipt: str,
+    create: tuple[UUID, int | None] | None,
+    release: tuple[UUID, date] | None,
+) -> date | None:
     redis = get_redis_client()
     for attempt in range(8):
         try:
@@ -180,7 +209,7 @@ async def reserve_ocr(
     """The UTC day this file's slot came from, or None: OCR is off, not a PDF, or at the cap."""
     if not may_need_ocr(content_type, settings):
         return None
-    held = await _change_slot(attachment_id)
+    held = await _change_slot(attachment_id, user_id)
     if held is not None:
         return held
     async with SessionLocal() as session:
@@ -195,7 +224,7 @@ async def reserve_ocr(
         if counters.unlimited("document_ocr", user, settings)
         else counters.limit("document_ocr", user, settings)
     )
-    day = await _change_slot(attachment_id, create=(user_id, cap))
+    day = await _change_slot(attachment_id, user_id, create=True, cap=cap)
     if day is None:
         logger.info("Scanned-PDF OCR skipped at the day's scanned-document cap user_id=%s", user_id)
     return day
@@ -205,7 +234,7 @@ async def refund_ocr(user_id: UUID, attachment_id: UUID, day: date | None) -> No
     """Give this file's slot back: no vision call ran for it."""
     if day is None:
         return
-    await _change_slot(attachment_id, release=(user_id, day))
+    await _change_slot(attachment_id, user_id, release=day)
 
 
 async def release_unused_ocr(

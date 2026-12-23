@@ -4,6 +4,9 @@ import http.client
 import io
 import json
 import re
+import subprocess
+import sys
+import textwrap
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,6 +15,53 @@ from urllib.error import HTTPError
 
 import check_codex_review as codex
 import openrouter_review as review
+
+
+class ClaudeReviewTests(unittest.TestCase):
+    def diagnostic(self, outcome, messages=None, *, auth=True):
+        workflow = (Path(__file__).parents[1] / ".github/workflows/claude-review.yml").read_text()
+        step = workflow.split("      - name: Fail when the review did not run", 1)[1]
+        self.assertIn("steps.claude.outcome != 'success'", step)
+        self.assertIn("steps.claude.outputs.conclusion != 'success'", step)
+        self.assertIn("OUTCOME: ${{ steps.claude.outcome }}", step)
+        source = textwrap.dedent(step.split("        run: |", 1)[1])
+        with TemporaryDirectory() as temp:
+            if messages is not None:
+                (Path(temp) / "claude-execution-output.json").write_text(json.dumps(messages))
+            run = subprocess.run(
+                [sys.executable, "-I", "-c", source],
+                env={"RUNNER_TEMP": temp, "OUTCOME": outcome, "HAS_CLAUDE_AUTH": str(auth).lower()},
+                capture_output=True,
+                text=True,
+            )
+        self.assertEqual(run.returncode, 1)
+        self.assertEqual(run.stderr, "")
+        self.assertTrue(run.stdout.startswith("::error::"))
+        return run.stdout
+
+    def test_execution_failure_is_not_a_workflow_mismatch(self):
+        failed = {"type": "result", "is_error": True, "result": "private details", "modelUsage": {}}
+        for trace in (None, [failed], [{"type": "user", "text": "rate limit"}, failed]):
+            message = self.diagnostic("failure", trace)
+            self.assertIn("execution failed", message)
+            self.assertNotIn("private", message)
+            self.assertNotIn("skipped", message)
+            self.assertNotIn("usage limit", message)
+
+    def test_known_provider_errors_are_classified_without_printing_the_transcript(self):
+        for code, expected in [
+            ("rate_limit", "usage limit"),
+            ("authentication_failed", "authentication"),
+            ("billing_error", "billing"),
+        ]:
+            trace = [{"type": "assistant", "error": code, "message": "do not print this"}]
+            message = self.diagnostic("failure", trace)
+            self.assertIn(expected, message)
+            self.assertNotIn("do not print", message)
+
+    def test_missing_credential_and_success_without_confirmation_both_fail(self):
+        self.assertIn("no credential", self.diagnostic("skipped", auth=False))
+        self.assertIn("did not confirm", self.diagnostic("success"))
 
 
 class ReviewTests(unittest.TestCase):
