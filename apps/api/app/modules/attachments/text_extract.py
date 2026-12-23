@@ -92,17 +92,22 @@ def pdf_excerpt(
     )
 
 
-def _needs_ocr(page: Any, text: str) -> bool:
+def _needs_ocr(page: Any, text: str, drawn: bool) -> bool:
+    """``drawn``: the page shows something to read (``_draws_a_page``), checked once by the
+    caller for every page with little text."""
     if not text or _PAGE_NUMBER.fullmatch(text):
         # No words, or only its number: a scan, or a blank page (a typed PDF's page break)
         # that needs no OCR slot nor a turn's scan wait (review of #3191).
-        return _draws_a_page(page)
+        return drawn
     # A short caption over a scan is not a text layer. Inspect references
     # without decoding images. Repeated margins are handled after the pass.
     if len(text) > 160:
         return False
     return _image_pixels(page.get("/Resources")) >= _SCAN_PIXELS
 
+
+# A page with no more text than this may be a scan with a caption or a running header.
+_SHORT_PAGE_CHARS = 100
 
 _PAGE_NUMBER = re.compile(r"(?:page\s*)?\d+(?:\s*(?:of|/)\s*\d+)?", re.I)
 
@@ -164,9 +169,10 @@ def _pdf_text(data: bytes, limit: int) -> ExtractedText:
             unread.add(number)
             continue
         try:
-            if _needs_ocr(page, text):
+            # Only a page with little text may be a scan: a long one is never inspected.
+            drawn = len(text) <= _SHORT_PAGE_CHARS and _draws_a_page(page)
+            if _needs_ocr(page, text, drawn):
                 unread.add(number)
-            drawn = len(text) <= 100 and _draws_a_page(page)
         except Exception:
             # Its resources are malformed: OCR may read it, and the text read stays (review
             # of #3191: it was dropped with them).
@@ -174,7 +180,7 @@ def _pdf_text(data: bytes, limit: int) -> ExtractedText:
             unread.add(number)
             drawn = True
         if text:
-            if len(text) <= 100 and drawn:
+            if len(text) <= _SHORT_PAGE_CHARS and drawn:
                 margins.setdefault(re.sub(r"\d+", "#", text), []).append(number)
             pages[number] = text[:limit]
             size += len(text) + len(f"[page {number}] ") + (2 if len(pages) > 1 else 0)

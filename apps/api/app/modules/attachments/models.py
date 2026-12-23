@@ -87,8 +87,8 @@ class Attachment(Base):
     linked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # JSON, the last index run's outcome (``rag._index_coverage_payload``): its ``state``
     # (ready, partial, failed), via_ocr, max_pages, max_chars, page_capped, char_capped,
-    # pages_read, total_pages and unread_pages. Written for a file read with no chunks too (a blank or
-    # unreadable one); cleared when a message links the row again.
+    # pages_read, total_pages and unread_pages. Written for a file read with no chunks too (a
+    # blank or unreadable one); cleared when a message links the row again.
     index_coverage_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

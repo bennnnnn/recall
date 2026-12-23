@@ -1743,7 +1743,9 @@ A consolidated list of what's intentionally **not** (or only partially) in this 
   at turn start (excludes the recent window). Same shape as attachment RAG.
 - ✅ **Scanned-PDF OCR** — prepare uses pypdf. The index job uses pypdfium2
   and vision OCR for scanned pages, including those in mixed files. It keeps
-  successful pages when others fail. The normal scanned-document allowance applies.
+  successful pages when others fail; a scan the vision model reads no page of is retried,
+  its OCR slot given back. A blank page (a typed PDF's page break) is not sent to OCR.
+  The normal scanned-document allowance applies.
 - ✅ **Owned tool loop enabled** — `mcp_tool_loop_enabled` defaults true. Heuristic
   SymPy still runs. Web search is the model's own call on the reply (source chips + wrap). See [§29](#29-next-actions-product-decisions).
 - 🔜 **Plugins / arbitrary user MCP servers** — owned server-side tools only today.
