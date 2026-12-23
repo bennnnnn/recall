@@ -1370,8 +1370,11 @@ describe("opening a chat", () => {
     (getCachedChat as jest.Mock).mockImplementation((id: string) =>
       listedChat(id, id === "chat-a" ? "2026-01-02T00:00:00Z" : undefined));
     const around = [userRow(uuid(7), "Before"), answer, userRow(uuid(8), "After")];
-    (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: around, has_more: true, has_more_after: true });
+    const page = deferred<{ messages: Message[]; has_more: boolean; has_more_after: boolean }>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(page.promise);
     await view.rerender(<RouteProbe routeId="chat-a" highlight={answer.id} />);
+    expect(visibleMessages).toContainEqual(answer);
+    await act(async () => page.resolve({ messages: around, has_more: true, has_more_after: true }));
     await waitFor(() => expect(visibleMessages).toEqual(around));
     expect(api.listMessages).toHaveBeenCalledTimes(1);
     expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", expect.objectContaining({ around: answer.id }));

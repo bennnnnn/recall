@@ -529,7 +529,8 @@ describe("launch restore", () => {
     try {
       const old = deferred<User>();
       (readCachedUser as jest.Mock).mockResolvedValue(null);
-      (api.me as jest.Mock).mockReturnValueOnce(old.promise);
+      const next = deferred<User>();
+      (api.me as jest.Mock).mockReturnValueOnce(old.promise).mockReturnValueOnce(next.promise);
       const screen = await mount();
       await act(async () => jest.advanceTimersByTime(4000));
       expect(screen.getByText("login.slow_restore")).toBeTruthy();
@@ -540,31 +541,14 @@ describe("launch restore", () => {
         await pressed;
         await settle();
       });
+      expect(screen.queryByText("login.slow_restore")).toBeNull();
+      await act(async () => jest.advanceTimersByTime(4000));
+      expect(screen.getByText("login.slow_restore")).toBeTruthy();
+      await act(async () => { next.resolve(userA); await settle(); });
       // First read, Retry read, Retry validation. The obsolete validation must
       // already be fenced at the tap, before cleanup of the previous effect.
       expect(getToken).toHaveBeenCalledTimes(3);
       expect(current.user).toEqual(userA);
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  // Retry restarts the slow line's wait through the shell's key; nothing held it (review of #3163).
-  it("clears the slow line on Retry and shows it again after another wait", async () => {
-    jest.useFakeTimers();
-    try {
-      (readCachedUser as jest.Mock).mockResolvedValue(null);
-      (api.me as jest.Mock).mockReturnValue(new Promise<User>(() => {}));
-      const screen = await mount();
-      await act(async () => jest.advanceTimersByTime(4000));
-      expect(screen.getByText("login.slow_restore")).toBeTruthy();
-      await act(async () => {
-        await fireEvent.press(screen.getByRole("button", { name: "common.retry" }));
-        await settle();
-      });
-      expect(screen.queryByText("login.slow_restore")).toBeNull();
-      await act(async () => jest.advanceTimersByTime(4000));
-      expect(screen.getByText("login.slow_restore")).toBeTruthy();
     } finally {
       jest.useRealTimers();
     }
