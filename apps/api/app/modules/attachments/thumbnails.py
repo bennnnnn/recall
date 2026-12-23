@@ -17,8 +17,7 @@ import weakref
 
 from app.core.blocking import run_blocking
 from app.core.config import Settings
-from app.gateways.storage_gateway import R2StorageGateway, StorageGateway
-from app.modules.attachments.delete_queue import enqueue_failed_storage_deletes
+from app.gateways.storage_gateway import StorageGateway
 from app.modules.attachments.image_decode import (
     DEFAULT_IMAGE_MAX_DECODE_PIXELS,
     decode_upright,
@@ -147,40 +146,10 @@ async def _make_thumbnail(
         )
         del data
     try:
-        if isinstance(gateway, R2StorageGateway):
-            await gateway.write_derived_bytes(
-                key, body, storage_key, lambda: _unless_deleted_meanwhile(gateway, storage_key, key)
-            )
-        else:
-            await gateway.write_bytes(key, body)
-            await _unless_deleted_meanwhile(gateway, storage_key, key)
+        await gateway.write_bytes(key, body)
     except Exception:
         logger.warning("Thumbnail store failed key=%s", key, exc_info=True)
     return body, content_type
-
-
-async def _unless_deleted_meanwhile(gateway: StorageGateway, storage_key: str, key: str) -> None:
-    """Take the copy back when the image was deleted while it was made. A delete removes the
-    original, then the thumbnail prefix: an original still there after the write means the
-    prefix delete is yet to come and takes the copy with it; one gone may have missed it.
-
-    A failed take-back is queued with the deletes to retry (by the original's key, which the
-    retry deletes again, then its thumbnails): with the row and the original gone, nothing else
-    would ever find the copy (review of #3191). Only an original confirmed gone is queued."""
-    retry_key = storage_key
-    try:
-        if await gateway.object_size(storage_key) is not None:
-            return
-    except Exception:
-        # When verification fails, only the derived copy is safe to remove or retry.
-        # A retained original can always supply another thumbnail.
-        logger.warning("Could not verify original after thumbnail write", exc_info=True)
-        retry_key = key
-    try:
-        await gateway.delete_bytes(key)
-    except Exception:
-        logger.warning("Thumbnail take-back failed key=%s; queued", key, exc_info=True)
-        await enqueue_failed_storage_deletes([retry_key])
 
 
 async def delete_thumbnails(gateway: StorageGateway, storage_key: str) -> bool:

@@ -16,7 +16,6 @@ from app.gateways.storage_gateway import (
     StorageUnavailableError,
 )
 from app.modules.attachments import content as attachment_content
-from app.modules.attachments import delete_queue
 from app.modules.attachments import lifecycle as attachment_lifecycle
 from app.modules.attachments import upload as attachment_upload
 from app.modules.attachments import workflow as attachment_workflow
@@ -64,10 +63,7 @@ def _r2(*, failing: frozenset[str] = frozenset()) -> R2StorageGateway:
 @pytest.mark.asyncio
 async def test_a_failed_r2_delete_stays_queued_and_backs_off(fake_redis):
     await attachment_lifecycle.enqueue_failed_storage_deletes([])
-    with (
-        patch.object(attachment_lifecycle, "get_redis_client", return_value=fake_redis),
-        patch.object(delete_queue, "get_redis_client", return_value=fake_redis),
-    ):
+    with patch.object(attachment_lifecycle, "get_redis_client", return_value=fake_redis):
         await attachment_lifecycle.enqueue_failed_storage_deletes(["u/ok", "u/retry"])
         with patch.object(
             attachment_lifecycle,
@@ -89,8 +85,7 @@ async def test_the_pending_delete_queue_is_bounded_and_paged(fake_redis):
     keys = [f"u/{i}" for i in range(15)]
     with (
         patch.object(attachment_lifecycle, "get_redis_client", return_value=fake_redis),
-        patch.object(delete_queue, "get_redis_client", return_value=fake_redis),
-        patch.object(delete_queue, "_PENDING_MAX", 10),
+        patch.object(attachment_lifecycle, "_PENDING_MAX", 10),
         patch.object(attachment_lifecycle, "_PENDING_PAGE", 4),
         patch.object(attachment_lifecycle, "delete_storage_keys", AsyncMock(return_value=[])),
     ):
@@ -258,41 +253,3 @@ async def test_invalid_confirmation_refunds_only_the_call_that_deleted_row(remov
         await attachment_workflow.confirm_upload(AsyncMock(), Settings(), user, row.id)
     assert refund.await_count == removed
     assert gateway.delete_bytes.await_count == removed
-
-
-@pytest.mark.asyncio
-async def test_retry_keeps_the_original_key_until_thumbnail_cleanup_succeeds(fake_redis):
-    key = "u/thumbnail-retry"
-    with (
-        patch.object(attachment_lifecycle, "get_redis_client", return_value=fake_redis),
-        patch.object(delete_queue, "get_redis_client", return_value=fake_redis),
-        patch.object(
-            attachment_lifecycle, "get_storage_gateway", return_value=_r2(failing=frozenset())
-        ),
-        patch.object(attachment_lifecycle, "delete_thumbnails", return_value=False),
-    ):
-        await attachment_lifecycle.enqueue_failed_storage_deletes([key])
-        assert await attachment_lifecycle.retry_pending_storage_deletes(Settings()) == 0
-        assert (
-            await fake_redis.zscore(attachment_lifecycle.PENDING_STORAGE_DELETE_KEY, key)
-            is not None
-        )
-
-
-@pytest.mark.asyncio
-async def test_a_late_corrective_delete_survives_the_retry_ack(fake_redis):
-    key = "u/k.thumbs/w128"
-
-    async def delete(settings, keys, *, retrying):
-        assert keys == [key] and retrying
-        await delete_queue.enqueue_failed_storage_deletes([key])
-        return []
-
-    with (
-        patch.object(attachment_lifecycle, "get_redis_client", return_value=fake_redis),
-        patch.object(delete_queue, "get_redis_client", return_value=fake_redis),
-        patch.object(attachment_lifecycle, "delete_storage_keys", delete),
-    ):
-        await delete_queue.enqueue_failed_storage_deletes([key])
-        assert await attachment_lifecycle.retry_pending_storage_deletes(Settings()) == 0
-        assert await fake_redis.zscore(delete_queue.PENDING_STORAGE_DELETE_KEY, key) <= time.time()

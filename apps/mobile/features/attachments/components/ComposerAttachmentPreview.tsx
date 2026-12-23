@@ -1,13 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { Image, type ImageLoadEventData } from "expo-image";
 import { useTranslation } from "react-i18next";
 
 import { Icon } from "@/ui/icons/Icon";
 import { useFileShare } from "@/hooks/useFileShare";
-import { useAccountSession } from "@/contexts/accountSession";
-import { shareChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
-import { isServerAttachmentUri } from "@/features/attachments/model/serverAttachmentUri";
 import {
   LazyAttachmentPdfViewer,
   LazyAttachmentTextViewer,
@@ -51,9 +48,8 @@ function fileViewer(contentType: string): "pdf" | "text" | null {
 
 /**
  * A picked attachment can be seen before it is sent: the photo enlarges over the chat, a
- * PDF or a text file opens in its reader, from the file on the phone, or from the server's
- * copy for a Library document (its draft names that copy). The composer's thumbnail and file
- * row were not tappable at all.
+ * PDF or a text file opens in its reader, from the file on the phone. The composer's
+ * thumbnail and file row were not tappable at all.
  */
 function PendingAttachmentViewer({ attachment, open, onClose }: {
   attachment: PendingAttachment;
@@ -62,32 +58,14 @@ function PendingAttachmentViewer({ attachment, open, onClose }: {
 }) {
   const { t } = useTranslation();
   const { sharing, share } = useFileShare();
-  const { getToken } = useAccountSession();
-  // Closing the viewer stops a share still downloading, as a chat's file card does: its sheet
-  // never opens over the chat afterwards.
-  const exportRun = useRef<AbortController | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    return () => exportRun.current?.abort();
-  }, [open]);
   const { localUri, fileName, contentType } = attachment;
   if (attachment.kind === "image") {
     return <LazyComposerImageEnlarge visible={open} uri={localUri} onClose={onClose} />;
   }
-  // A Library document travels by its server id: its draft names the API's copy, not a file on
-  // the phone, so it is shared as a chat's file is (downloaded, named, held while it goes).
-  const controller = new AbortController();
-  const task = isServerAttachmentUri(localUri)
-    ? () => {
-      exportRun.current = controller;
-      return shareChatAttachment({ uri: localUri, token: getToken(), fileName, contentType, signal: controller.signal });
-    }
-    : () => shareLocalFile(localUri, { title: fileName, mimeType: contentType });
   const onShare = () => {
-    void share(task).catch((error: unknown) => {
-      if (controller.signal.aborted) return;
-      void alertDialog({ title: t(shareFailureKey(error, "common.share_failed")) });
-    });
+    void share(() => shareLocalFile(localUri, { title: fileName, mimeType: contentType })).catch((error: unknown) =>
+      alertDialog({ title: t(shareFailureKey(error, "common.share_failed")) }),
+    );
   };
   const props = { visible: open, onClose, localUri, fileName: attachmentDisplayName(fileName, t), onShare, sharing };
   const viewer = fileViewer(contentType);

@@ -16,18 +16,16 @@ from app.core.db import SessionLocal
 from app.core.redis import REDIS_FAILURES, get_redis_client
 from app.gateways.storage_gateway import get_storage_gateway
 from app.modules.attachments import repository as attachments_repo
-from app.modules.attachments.delete_queue import (
-    PENDING_STORAGE_DELETE_KEY as PENDING_STORAGE_DELETE_KEY,
-)
-from app.modules.attachments.delete_queue import (
-    enqueue_failed_storage_deletes as enqueue_failed_storage_deletes,
-)
 from app.modules.attachments.quota import has_current_upload_reservation, refund_upload
 from app.modules.attachments.thumbnails import delete_thumbnails
 
 logger = logging.getLogger(__name__)
 
+# Failed R2 deletes, retried by the orphan reaper: member = storage key, score = when the
+# next attempt is due. A plain set had no bound and was read whole every cycle.
+PENDING_STORAGE_DELETE_KEY = "recall:storage:pending_delete:due"
 _PENDING_ATTEMPTS_KEY = "recall:storage:pending_delete:attempts"
+_PENDING_MAX = 50_000
 _PENDING_PAGE = 500
 _PENDING_MAX_ATTEMPTS = 10
 _PENDING_FIRST_RETRY_S = 3_600
@@ -58,9 +56,7 @@ async def detach_attachments_for_messages(
     return storage_keys
 
 
-async def delete_storage_keys(
-    settings: Settings, storage_keys: list[str], *, retrying: bool = False
-) -> list[str]:
+async def delete_storage_keys(settings: Settings, storage_keys: list[str]) -> list[str]:
     """Best-effort byte delete. Returns keys whose delete failed (keep those rows)."""
     if not storage_keys:
         return []
@@ -77,79 +73,70 @@ async def delete_storage_keys(
     thumbs_failed = [
         key for key, done in zip(storage_keys, thumbs, strict=True) if done is not True
     ]
-    if thumbs_failed and not retrying:
+    if thumbs_failed:
         await enqueue_failed_storage_deletes(thumbs_failed)
     failed: list[str] = []
     for key, result in zip(storage_keys, results, strict=False):
         if isinstance(result, Exception):
             logger.warning("Failed to delete attachment bytes key=%s", key, exc_info=result)
             failed.append(key)
-    # On a retry the original key already represents both deletes. Leave it
-    # queued for backoff until both succeeded.
-    return failed + thumbs_failed if retrying else failed
+    return failed
+
+
+async def enqueue_failed_storage_deletes(keys: list[str]) -> None:
+    """Keep failed R2 deletes so the orphan reaper can retry after rows are gone."""
+    if not keys:
+        return
+    try:
+        redis = get_redis_client()
+        await redis.zadd(PENDING_STORAGE_DELETE_KEY, dict.fromkeys(keys, time.time()), nx=True)
+        size = int(await redis.zcard(PENDING_STORAGE_DELETE_KEY))
+        if size > _PENDING_MAX:
+            # Past the cap the latest-due keys go: those objects stay in R2 until a sweep.
+            await redis.zremrangebyrank(PENDING_STORAGE_DELETE_KEY, _PENDING_MAX, -1)
+            logger.error("Pending storage deletes over %s; dropped the latest-due", _PENDING_MAX)
+    except Exception:
+        logger.warning("Could not enqueue failed storage deletes", exc_info=True)
 
 
 async def retry_pending_storage_deletes(settings: Settings) -> int:
-    """Lease a page while deleting. A crashed worker leaves its keys due again."""
-    now = time.time()
-    lease = now + 900
+    """Retry the deletes that are due, a page at a time, backing off up to a day each."""
     try:
         redis = get_redis_client()
-        async with redis.pipeline() as claim:
-            await claim.watch(PENDING_STORAGE_DELETE_KEY)
-            keys = cast(
-                list[str],
-                await claim.zrangebyscore(
-                    PENDING_STORAGE_DELETE_KEY, "-inf", now, start=0, num=_PENDING_PAGE
-                ),
-            )
-            if not keys:
-                return 0
-            claim.multi()
-            claim.zadd(PENDING_STORAGE_DELETE_KEY, dict.fromkeys(keys, lease))
-            await claim.execute()
+        now = time.time()
+        keys = cast(
+            list[str],
+            await redis.zrangebyscore(
+                PENDING_STORAGE_DELETE_KEY, "-inf", now, start=0, num=_PENDING_PAGE
+            ),
+        )
     except REDIS_FAILURES:
         logger.debug("Pending storage-delete retry skipped", exc_info=True)
         return 0
-    failed = set(await delete_storage_keys(settings, keys, retrying=True))
+    if not keys:
+        return 0
+    still_failed = set(await delete_storage_keys(settings, keys))
+    succeeded = [key for key in keys if key not in still_failed]
     try:
-        return await _finish_deletes(redis, keys, failed, now, lease)
+        if succeeded:
+            await redis.zrem(PENDING_STORAGE_DELETE_KEY, *succeeded)
+            await redis.hdel(_PENDING_ATTEMPTS_KEY, *succeeded)
+        for key in still_failed:
+            await _back_off_pending(redis, key, now)
     except REDIS_FAILURES:
         logger.debug("Could not update pending storage deletes", exc_info=True)
-        return 0
+    return len(succeeded)
 
 
-async def _finish_deletes(
-    redis: Redis, keys: list[str], failed: set[str], now: float, lease: float
-) -> int:
-    # Only acknowledge our lease. A re-enqueue during DELETE resets the score
-    # to now, and WATCH also covers a re-enqueue between this read and EXEC.
-    async with redis.pipeline() as ack:
-        await ack.watch(PENDING_STORAGE_DELETE_KEY)
-        scores = await ack.zmscore(PENDING_STORAGE_DELETE_KEY, keys)
-        ours = [key for key, score in zip(keys, scores, strict=True) if score == lease]
-        succeeded = [key for key in ours if key not in failed]
-        retry = [key for key in ours if key in failed]
-        counts = await ack.hmget(_PENDING_ATTEMPTS_KEY, retry) if retry else []
-        ack.multi()
-        if succeeded:
-            ack.zrem(PENDING_STORAGE_DELETE_KEY, *succeeded)
-            ack.hdel(_PENDING_ATTEMPTS_KEY, *succeeded)
-        for key, count in zip(retry, counts, strict=True):
-            _back_off_pending(ack, key, now, int(count or 0) + 1)
-        await ack.execute()
-        return len(succeeded)
-
-
-def _back_off_pending(redis: Redis, key: str, now: float, attempts: int) -> None:
+async def _back_off_pending(redis: Redis, key: str, now: float) -> None:
+    attempts = int(await redis.hincrby(_PENDING_ATTEMPTS_KEY, key, 1))
     if attempts >= _PENDING_MAX_ATTEMPTS:
         logger.error("Storage delete gave up after %s attempts key=%s", attempts, key)
-        redis.zrem(PENDING_STORAGE_DELETE_KEY, key)
-        redis.hdel(_PENDING_ATTEMPTS_KEY, key)
+        await redis.zrem(PENDING_STORAGE_DELETE_KEY, key)
+        await redis.hdel(_PENDING_ATTEMPTS_KEY, key)
         return
     wait = min(_PENDING_MAX_RETRY_S, _PENDING_FIRST_RETRY_S * 2 ** (attempts - 1))
-    redis.hset(_PENDING_ATTEMPTS_KEY, key, attempts)
-    redis.zadd(PENDING_STORAGE_DELETE_KEY, {key: now + wait})
+    await redis.zadd(PENDING_STORAGE_DELETE_KEY, {key: now + wait})
 
 
 async def purge_attachments_for_messages(

@@ -15,12 +15,11 @@ import logging
 import os
 import shutil
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from app.core.background_tasks import create_background_task
 from app.core.blocking import run_blocking
 from app.core.config import Settings
 
@@ -256,38 +255,6 @@ class R2StorageGateway:
             ExpiresIn=self._expiry,
         )
         return url
-
-    async def write_derived_bytes(
-        self, storage_key: str, data: bytes, original: str, verify: Callable[[], Awaitable[None]]
-    ) -> None:
-        """PUT and take-back share a worker: shutdown cannot cancel just the second half."""
-
-        def store_and_check() -> None:
-            try:
-                self._client.put_object(Bucket=self._bucket, Key=storage_key, Body=data)
-            except Exception:
-                # A lost acknowledgement does not prove the object was never stored.
-                logger.warning("Derived object write failed", exc_info=True)
-            try:
-                head = self._client.head_object(Bucket=self._bucket, Key=original)
-                if isinstance(head.get("ContentLength"), int):
-                    return
-            except Exception:
-                # Missing or unverifiable: only the derived copy is safe to delete.
-                logger.info("Could not verify source of derived object")
-            self._client.delete_object(Bucket=self._bucket, Key=storage_key)
-
-        async def store() -> None:
-            try:
-                await run_blocking("storage", store_and_check)
-            except Exception:
-                # Retry the take-back through the existing queued-delete path.
-                logger.warning("Derived object cleanup failed", exc_info=True)
-                await verify()
-
-        task = create_background_task(store(), name="verify-derived-write")
-        async with asyncio.timeout(self._deadline):
-            await asyncio.shield(task)
 
     async def write_bytes(self, storage_key: str, data: bytes) -> None:
         try:

@@ -66,7 +66,7 @@ describe("pendingFromLibraryItem", () => {
     });
   });
 
-  it("attaches a document by server id without downloading", async () => {
+  it("keeps the composer's own copy of a document, as of an image", async () => {
     const pending = await pendingFromLibraryItem(
       {
         id: "doc-1",
@@ -77,18 +77,16 @@ describe("pendingFromLibraryItem", () => {
       "tok",
     );
 
-    expect(ensureLocalAttachmentFile).not.toHaveBeenCalled();
-    expect(pending).toMatchObject({
-      kind: "file",
-      fileName: "notes.pdf",
-      existingAttachmentId: "doc-1",
-      localUri: "http://api.test/attachments/doc-1/file",
-    });
+    expect(ensureLocalAttachmentFile).toHaveBeenCalledWith(expect.objectContaining({
+      uri: "http://api.test/attachments/doc-1/file", token: "tok", fileName: "notes.pdf",
+    }));
+    expect(pending.localUri).toMatch(/^file:\/\/\/cache\/OpenedFiles\/opened-.*\.pdf$/);
+    expect(pending).toMatchObject({ kind: "file", fileName: "notes.pdf", existingAttachmentId: "doc-1" });
   });
 });
 
 
-it.each(["image/jpeg", "text/plain"])("does not return a previous account's Library selection after downloading %s", async (contentType) => {
+it.each(["image/jpeg", "application/pdf", "text/plain"])("does not return a previous account's Library selection after downloading %s", async (contentType) => {
   jest.mocked(ensureLocalAttachmentFile).mockImplementationOnce(async () => {
     mockGeneration++;
     return "file:///old-account.jpg";
@@ -99,7 +97,7 @@ it.each(["image/jpeg", "text/plain"])("does not return a previous account's Libr
 });
 
 
-it("surfaces a failed download when a paste needs its text", async () => {
+it("surfaces a failed download instead of a draft with no file", async () => {
   jest.mocked(ensureLocalAttachmentFile).mockRejectedValueOnce(new Error("Download offline"));
   await expect(pendingFromLibraryItem({
     id: "doc-1", content_type: "text/plain", pasted: true, original_filename: "notes.txt", download_url: "/attachments/doc-1/file",

@@ -8,6 +8,7 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.attachments import lifecycle as attachment_lifecycle
+from app.tests.fakes import redis_mock
 
 
 @pytest.mark.asyncio
@@ -210,7 +211,7 @@ async def test_reap_orphan_attachments_no_orphans_is_noop():
 
 
 @pytest.mark.asyncio
-async def test_reap_orphan_attachments_refunds_image_upload_quota(fake_redis):
+async def test_reap_orphan_attachments_refunds_image_upload_quota():
     """Reaping an uploaded image orphan must refund the daily image-upload slot —
     without this, an abandoned presign (never sent/confirmed) permanently
     consumes a slot the user can never get back."""
@@ -233,6 +234,7 @@ async def test_reap_orphan_attachments_refunds_image_upload_quota(fake_redis):
     )
     gateway = MagicMock()
     gateway.delete_bytes = AsyncMock()
+    fake_redis = redis_mock()
     refund = AsyncMock()
 
     with (
@@ -282,7 +284,7 @@ async def test_reap_orphan_attachments_passes_pending_grace_to_list():
 
 
 @pytest.mark.asyncio
-async def test_reap_orphan_attachments_does_not_refund_generated_reuse_clones(fake_redis):
+async def test_reap_orphan_attachments_does_not_refund_generated_reuse_clones():
     """Reaping a generated-image orphan must refund imggen, not imgup."""
     settings = Settings()
     user_id = uuid4()
@@ -294,6 +296,7 @@ async def test_reap_orphan_attachments_does_not_refund_generated_reuse_clones(fa
     orphan.source = "generated"
     gateway = MagicMock()
     gateway.delete_bytes = AsyncMock()
+    fake_redis = redis_mock()
     refund = AsyncMock()
 
     with (
@@ -322,7 +325,7 @@ async def test_reap_orphan_attachments_does_not_refund_generated_reuse_clones(fa
 
 
 @pytest.mark.asyncio
-async def test_reap_orphan_attachments_does_not_refund_for_non_image(fake_redis):
+async def test_reap_orphan_attachments_does_not_refund_for_non_image():
     """Non-image orphans (e.g. PDFs) don't consume an image slot, so no refund."""
     settings = Settings()
     user_id = uuid4()
@@ -333,6 +336,7 @@ async def test_reap_orphan_attachments_does_not_refund_for_non_image(fake_redis)
     orphan.storage_key = "user/doc"
     gateway = MagicMock()
     gateway.delete_bytes = AsyncMock()
+    fake_redis = redis_mock()
     refund_mock = AsyncMock()
 
     with (
@@ -364,7 +368,7 @@ async def test_reap_orphan_attachments_does_not_refund_for_non_image(fake_redis)
 
 
 @pytest.mark.asyncio
-async def test_reap_orphan_attachments_skips_refund_when_row_linked_after_list(fake_redis):
+async def test_reap_orphan_attachments_skips_refund_when_row_linked_after_list():
     """If a row gets linked between list and delete, it's NOT reaped and must
     NOT be refunded — the slot is still in use by the linked message."""
     settings = Settings()
@@ -376,6 +380,7 @@ async def test_reap_orphan_attachments_skips_refund_when_row_linked_after_list(f
     orphan.storage_key = "user/img"
     gateway = MagicMock()
     gateway.delete_bytes = AsyncMock()
+    fake_redis = redis_mock()
     refund_mock = AsyncMock()
 
     with (

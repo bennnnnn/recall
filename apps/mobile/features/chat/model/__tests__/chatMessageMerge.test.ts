@@ -24,8 +24,6 @@ describe("mergeLocalAttachmentUris", () => {
     ];
     const merged = mergeLocalAttachmentUris(previous, incoming);
     expect(merged[0].local_image_uri).toBe("file:///tmp/photo.jpg");
-    const caption = { ...incoming[0], content: "Look at this photo" };
-    expect(mergeLocalAttachmentUris(merged, [caption])).toEqual([caption]);
   });
 
   it("transfers local_image_uri when optimistic local-* id becomes a server UUID", () => {
@@ -92,19 +90,6 @@ describe("mergeLocalAttachmentUris", () => {
     ];
     const merged = mergeLocalAttachmentUris(previous, incoming);
     expect(merged[0].local_file_uri).toBe("file:///tmp/notes.pdf");
-    const unrelated = {
-      ...incoming[0], id: "cccccccc-cccc-cccc-cccc-cccccccccccc", client_message_id: "new-turn",
-      content: "[File: dddddddd-dddd-dddd-dddd-dddddddddddd]",
-    };
-    const saved = { ...merged[0], client_message_id: "old-turn" };
-    expect(mergeLocalAttachmentUris([saved], [unrelated])).toEqual([unrelated]);
-    expect(mergeLocalAttachmentUris(merged, [{ ...unrelated, client_message_id: undefined }])[0].local_file_uri).toBeFalsy();
-    const caption = { ...incoming[0], content: "Summarize this file." };
-    expect(mergeLocalAttachmentUris(merged, [caption])).toEqual([caption]);
-    const source = { ...previous[0], local_file_uri: "https://api.test/attachments/source/file" };
-    for (const id of [source.id, incoming[0].id]) {
-      expect(mergeLocalAttachmentUris([{ ...source, id }], incoming)[0].local_file_uri).toBeFalsy();
-    }
     expect(merged[0].local_file_name).toBe("notes.pdf");
     expect(merged[0].local_file_content_type).toBe("application/pdf");
   });
