@@ -217,10 +217,12 @@ describe("useNetworkStatus degraded backoff", () => {
       await elapse(9_000);
       expect(probe.mock.calls.length).toBe(before + 2);
       await act(async () => { release(); await flush(); });
-      await elapse(50_000); // back at the minute: the next probe is 54 s away
-      expect(probe.mock.calls.length).toBe(before + 2);
-      await elapse(5_000);
+      await elapse(9_000); // keep the earlier probe already due, even as the cap rises
       expect(probe.mock.calls.length).toBe(before + 3);
+      await elapse(50_000);
+      expect(probe.mock.calls.length).toBe(before + 3);
+      await elapse(5_000);
+      expect(probe.mock.calls.length).toBe(before + 4);
     } finally {
       release();
     }

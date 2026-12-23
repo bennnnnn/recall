@@ -12,6 +12,8 @@ jest.mock("@/lib/api/client", () => ({
     send({ Authorization: `Bearer ${token}` })),
 }));
 
+const mockDelete = jest.fn(async (_path: string, _opts: object) => undefined);
+jest.mock("expo-file-system/legacy", () => ({ deleteAsync: (path: string, opts: object) => mockDelete(path, opts) }));
 const mockFileRead = jest.fn();
 let mockGeneration = 0;
 const mockDownloadFile = jest.fn();
@@ -104,7 +106,8 @@ describe("downloadAttachmentFile", () => {
   it("ends a hung download after 30 seconds without new bytes", async () => {
     jest.useFakeTimers();
     try {
-      mockDownloadFile.mockReturnValueOnce(new Promise(() => {}));
+      let complete!: () => void;
+      mockDownloadFile.mockReturnValueOnce(new Promise<void>((resolve) => { complete = resolve; }));
       const job = downloadAttachmentFile("https://external.test/file", "file:///cache/x", null);
       const failure = expect(job).rejects.toMatchObject({ name: "ServerUnreachableError" });
       const { signal, onProgress } = mockDownloadFile.mock.calls[0][2];
@@ -116,6 +119,9 @@ describe("downloadAttachmentFile", () => {
       await jest.advanceTimersByTimeAsync(10_000);
       await failure;
       expect(signal.aborted).toBe(true);
+      complete();
+      await Promise.resolve();
+      expect(mockDelete).toHaveBeenCalledWith("file:///cache/x", { idempotent: true });
     } finally {
       jest.useRealTimers();
     }

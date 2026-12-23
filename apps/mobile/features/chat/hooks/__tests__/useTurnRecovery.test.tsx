@@ -175,7 +175,6 @@ it("shares the pending reply cooldown with the reopened chat follower", async ()
   const follower = await renderHook(() => useDroppedTurnReconcile({
     token: "token", chatId: "reopen", isCurrentView: options.isCurrentView,
     messages: () => [savedQuestion], attempt: () => 1, streaming: () => true, clientMessageId: () => undefined,
-    taken: () => false,
   }));
   const settle = jest.fn();
   follower.result.current(settle, 2, () => 2000, savedQuestion.id);
@@ -205,7 +204,8 @@ it("stops checking a restored send once its chat is gone", async () => {
   await act(async () => { await jest.advanceTimersByTimeAsync(600_000); });
   expect(mockRead).toHaveBeenCalledTimes(2);
   expect(mockGone).toHaveBeenCalledWith("chat", expect.any(ApiRequestError));
-  expect(step).not.toHaveBeenCalledWith(expect.objectContaining({ type: "restore_outgoing" }));
+  expect(step).toHaveBeenCalledWith(expect.objectContaining({ type: "restore_outgoing", id: "original", text: "Q" }));
+  expect(step.mock.invocationCallOrder[0]).toBeLessThan(mockGone.mock.invocationCallOrder[0]);
 });
 
 // Retry sends the same ID again; the old claim must not call the retry's first "unknown"
@@ -302,10 +302,9 @@ it.each([
   const follower = await renderHook(() => useDroppedTurnReconcile({
     token: "token", chatId: "offline", isCurrentView: options.isCurrentView,
     messages: () => [], attempt: () => 1, streaming: () => true, clientMessageId: () => "sent",
-    taken: () => taken,
   }));
   const settle = jest.fn();
-  follower.result.current(settle);
+  follower.result.current(settle, undefined, undefined, undefined, taken);
   await act(async () => { await jest.advanceTimersByTimeAsync(56_000); });
   expect(settle).toHaveBeenCalledWith(expect.objectContaining({ state }));
 });
@@ -393,4 +392,32 @@ it("keeps a claim seen across a rerun of the restore checks", async () => {
   } finally {
     mockDrafts.restored = original;
   }
+});
+
+it("stops a dropped turn after one deleted-chat refusal", async () => {
+  mockRead.mockRejectedValue(new ApiRequestError(404, ""));
+  const follower = await renderHook(() => useDroppedTurnReconcile({
+    token: "token", chatId: "gone", isCurrentView: options.isCurrentView,
+    messages: () => [], attempt: () => 1, streaming: () => true, clientMessageId: () => "sent",
+  }));
+  const settle = jest.fn();
+  follower.result.current(settle);
+  await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
+  expect(mockGone).toHaveBeenCalledWith("gone", expect.any(ApiRequestError));
+  expect(mockRead).toHaveBeenCalledTimes(1);
+  expect(settle).toHaveBeenCalledWith(expect.objectContaining({ state: "gone", questionSaved: false }));
+  expect(settle.mock.invocationCallOrder[0]).toBeLessThan(mockGone.mock.invocationCallOrder[0]);
+});
+
+it("keeps acceptance when all status calls fail before the deadline", async () => {
+  mockRead.mockRejectedValue(new Error("unavailable"));
+  const follower = await renderHook(() => useDroppedTurnReconcile({
+    token: "token", chatId: "unreachable", isCurrentView: options.isCurrentView,
+    messages: () => [], attempt: () => 1, streaming: () => true, clientMessageId: () => "sent",
+  }));
+  const settle = jest.fn();
+  follower.result.current(settle, 2, () => 1000, undefined, true);
+  await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
+  expect(mockRead).toHaveBeenCalledTimes(2);
+  expect(settle).toHaveBeenCalledWith(expect.objectContaining({ state: "processing" }));
 });

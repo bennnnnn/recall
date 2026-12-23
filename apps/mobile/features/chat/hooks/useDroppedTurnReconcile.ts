@@ -5,7 +5,9 @@ import { useCallback, useEffect, useRef } from "react";
 import { prioritizeRecovery, waitForRecovery } from "@/lib/network/recovery";
 import { api, type Message } from "@/lib/api";
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
-import { noteChatPageRead } from "@/features/chat/model/pageReads";
+import { isGone } from "@/lib/api/gone";
+import { forgetChatIfGone } from "@/features/chat/model/chatGone";
+import { pageReadStarted } from "@/features/chat/model/pageReads";
 import {
   knownServerIds,
   pollDroppedTurn,
@@ -22,8 +24,6 @@ type Options = {
   clientMessageId: () => string | undefined;
   attempt: () => number;
   streaming: () => boolean;
-  /** Whether the server took the send (its `start` arrived, or a token): it is at work on it. */
-  taken: () => boolean;
 };
 
 /**
@@ -33,7 +33,7 @@ type Options = {
  * message whose reply is followed when it is on screen already (a chat opened mid-turn).
  */
 export function useDroppedTurnReconcile({
-  token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId, taken,
+  token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId,
 }: Options) {
   const session = useAccountSession();
   const release = useComposerDraftApiOptional()?.release;
@@ -46,6 +46,7 @@ export function useDroppedTurnReconcile({
       polls?: number,
       pollMs?: (poll: number) => number,
       awaiting?: string,
+      accepted = false,
     ) => {
       if (!token || !chatId) {
         settle({ state: "unknown", page: null });
@@ -66,16 +67,26 @@ export function useDroppedTurnReconcile({
       let questionSaved = false;
       // A send the server took, or a read that saw its claim or question, makes it "processing"
       // at the deadline; with none (offline throughout), it is unknown, and Retry comes at once.
-      let claimed = taken();
+      let claimed = accepted || !!awaiting;
+      let notePage: (() => number) | undefined;
       const deadline = setTimeout(() => {
         controller.abort();
         if (current()) settle({ state: clientId && claimed ? "processing" : "unknown", page: null, questionSaved });
       }, 55_000);
       const endPriority = prioritizeRecovery(12_000);
+      const handleGone = (error: unknown): never => {
+        if (!controller.signal.aborted && current() && isGone(error)) {
+          controller.abort();
+          // Queue the captured send before the synchronous deletion listener returns drafts.
+          settle({ state: "gone", page: null, questionSaved });
+          forgetChatIfGone(chatId, error);
+        }
+        throw error;
+      };
       void pollDroppedTurn({
         wait: (ms, minimum) => waitForRecovery(ms, controller.signal, minimum),
         target: clientId ? { clientId, read: async () => {
-          const status = await readTurnStatus(session, token, chatId, clientId, controller.signal);
+          const status = await readTurnStatus(session, token, chatId, clientId, controller.signal).catch(handleGone);
           if (status.state === "processing") claimed = true;
           if (current() && status.messages.some((row) => row.client_message_id === clientId)) {
             questionSaved = claimed = true;
@@ -84,7 +95,10 @@ export function useDroppedTurnReconcile({
           return status;
         } } : undefined,
         awaiting,
-        fetchPage: async (limit) => (await api.listMessages(token, chatId, { limit, signal: controller.signal })).messages,
+        fetchPage: async (limit) => {
+          notePage = pageReadStarted(chatId);
+          return (await api.listMessages(token, chatId, { limit, signal: controller.signal }).catch(handleGone)).messages;
+        },
         known,
         stillWaiting: () => !controller.signal.aborted && current(),
         polls,
@@ -94,10 +108,13 @@ export function useDroppedTurnReconcile({
         endPriority();
         clearTimeout(deadline);
         if (controller.signal.aborted || !current()) return;
-        if (!clientId && result?.page) noteChatPageRead(chatId);
-        if (result) settle(result);
+        if (!clientId && result?.page) notePage?.();
+        if (!result) return;
+        if (result.state === "unknown" && clientId && claimed) {
+          settle({ ...result, state: "processing", questionSaved });
+        } else settle(result);
       });
     },
-    [session, release, token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId, taken],
+    [session, release, token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId],
   );
 }

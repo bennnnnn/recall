@@ -1,3 +1,4 @@
+import { isGone } from "@/lib/api/gone";
 import {
   noteRestoreClaim, noteSettledRestore, readTurnStatus, restoreClaimed, settledRestore,
 } from "@/features/chat/model/turnStatusRead";
@@ -227,8 +228,13 @@ function useRestoredDelivery(
         } catch (error) {
           // Deleted on another device: the chat goes, and its gone turn is asked no more (one
           // that read "processing" kept polling the gone chat while it stayed open).
-          if (forgetChatIfGone(chatId, error)) return;
           if (!current()) return;
+          if (isGone(error)) {
+            // The deletion listener returns rejected text to New chat synchronously.
+            restore(id, text, true);
+            forgetChatIfGone(chatId, error);
+            return;
+          }
           show();
           // A refusal (Retry-After) is no answer, up to a point: past it Retry is offered.
           if (error instanceof ApiRequestError && error.retryAfterMs && ++refused < REFUSED_POLLS_MAX) continue;

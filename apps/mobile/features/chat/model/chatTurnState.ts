@@ -466,6 +466,14 @@ function onDroppedTurn(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent,
   // opened follow outlived: neither touches the turn on screen now (review of #2838).
   if ((follow.via === "opened") !== s.openedFollow) return;
   if (follow.via === "opened") s.openedFollow = false;
+  if (result.state === "gone") {
+    if (follow.via !== "opened" && follow.pending && !result.questionSaved) {
+      queueUnsaved(s, out, follow.pending, "send_rejected");
+    }
+    clearStreamingBubble(s, out);
+    s.phase = "idle";
+    return;
+  }
   if (result.state === "answered" && result.page) {
     settleWithServerPage(s, out, result.page);
     return;

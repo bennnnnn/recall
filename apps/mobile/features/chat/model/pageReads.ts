@@ -17,14 +17,17 @@ const pageReads = new Map<string, { session: number; at: number; outage: number 
  */
 export const PAGE_READS_KEPT = 200;
 
-/** The chat's newest page landed from the server `at` (now). */
 /** A page read starting now: its result, if it is the newest page, is noted as sent now. */
-export function pageReadStarted(chatId: string): () => void {
+export function pageReadStarted(chatId: string): () => number {
   const [at, outage] = [Date.now(), outageNumber()];
-  return () => noteChatPageRead(chatId, at, outage);
+  return () => {
+    noteChatPageRead(chatId, at, outage);
+    return at;
+  };
 }
 
-/** `outage`: the outage the read was sent in; a page sent before a loss and landing after it
+/** The chat's newest page was read from the server at `at`.
+ * `outage`: the outage the read was sent in; a page sent before a loss and landing after it
  * (even in the same millisecond) predates it. */
 export function noteChatPageRead(chatId: string, at = Date.now(), outage = outageNumber()): void {
   setRecent(pageReads, chatId, { session: getSessionGeneration(), at, outage }, PAGE_READS_KEPT);

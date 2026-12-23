@@ -726,6 +726,15 @@ describe("deadlines past the headers (NET-17)", () => {
     const outcome = fetchExportText("access").catch((error: unknown) => error);
     await jest.advanceTimersByTimeAsync(120_000);
     await expect(outcome).resolves.toMatchObject({ name: "AbortError" });
+    expect(mockFetch.mock.calls.at(-1)?.[1]?.signal?.aborted).toBe(true);
+  });
+
+  it("cancels a revalidated transfer whose response body stalls", async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 200, json: () => new Promise(() => undefined) });
+    const outcome = requestRevalidated("/chats", "access", undefined, 5000).catch((error: unknown) => error);
+    await jest.advanceTimersByTimeAsync(5001);
+    await expect(outcome).resolves.toMatchObject({ name: "AbortError" });
+    expect(mockFetch.mock.calls.at(-1)?.[1]?.signal?.aborted).toBe(true);
   });
 
   it("fails a stalled refresh for every request behind it, and the next request starts a new one", async () => {

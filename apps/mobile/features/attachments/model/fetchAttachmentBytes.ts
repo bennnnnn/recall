@@ -1,3 +1,4 @@
+import { deleteAsync } from "expo-file-system/legacy";
 import { File } from "expo-file-system";
 import { recallAttachmentPath } from "@/features/attachments/model/attachmentUri";
 import { attachmentSessionGuard } from "@/features/attachments/model/attachmentSession";
@@ -130,6 +131,9 @@ export async function downloadAttachmentFile(
         const status = failedStatus(error);
         if (status !== null) return status;
         throw noAnswer(error) ? Object.assign(serverUnreachableError(), { cause: error }) : error;
+      } finally {
+        // Native can recreate the unique partial after the caller's abort cleanup.
+        if (stop.aborted) await deleteAsync(dest, { idempotent: true }).catch(() => undefined);
       }
     };
     const status = recallAttachmentPath(uri) ? await authorizeNativeTransfer(token, send) : await send({});

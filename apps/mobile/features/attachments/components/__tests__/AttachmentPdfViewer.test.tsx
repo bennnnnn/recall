@@ -302,10 +302,10 @@ it("shows download progress and retries a stalled transfer in place", async () =
   expect(view.getByText("chat.image_gen_percent").props.accessibilityValue).toEqual({ min: 0, max: 100, now: 47 });
   await act(async () => { fail(new Error("timeout")); });
   await fireEvent.press(await view.findByTestId("media-load-retry"));
+  // The copy on disk may be the unreadable one: Retry downloads fresh bytes.
+  expect(invalidateCachedAttachmentFile).toHaveBeenCalledWith(request.uri);
   await view.findByTestId("pdf-webview");
   expect(ensureLocalAttachmentFile).toHaveBeenCalledTimes(2);
-  // The copy on disk may be the unreadable one: Retry downloads fresh bytes.
-  expect(invalidateCachedAttachmentFile).toHaveBeenCalledWith("https://api.test/attachments/doc/file");
 });
 
 it("shows the localized password requirement instead of PDF.js internals", async () => {

@@ -110,7 +110,7 @@ export function useChatRouteLoader({
     chatId, messages, busy: chatLoading || streaming || imageGenerating || hasMoreNewer || Boolean(routeHighlightMessage),
     follow: followOpenedTurn,
   });
-  const notePageRead = useCallback((readChatId: string, fetchedAt?: number) => {
+  const notePageRead = useCallback((readChatId: string, fetchedAt?: number | (() => number)) => {
     notePageSynced(readChatId, fetchedAt);
     noteOpenedRead(readChatId);
   }, [notePageSynced, noteOpenedRead]);

@@ -1,3 +1,4 @@
+import { pageReadStarted } from "@/features/chat/model/pageReads";
 import { useEffect, useRef, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from "react";
 
 import type { IconName } from "@/ui/icons/names";
@@ -46,7 +47,7 @@ type Options = {
   resetMetadata: () => void;
   /** No chat on screen: the thread, its title and flags, as New chat leaves them. */
   clearView: () => void;
-  notePageRead: (chatId: string, fetchedAt?: number) => void;
+  notePageRead: (chatId: string, fetchedAt?: number | (() => number)) => void;
   notePageUnmerged: (chatId: string) => void;
   clearPageSync: () => void;
   resetPaging: () => void;
@@ -187,6 +188,7 @@ async function readOpenedChat(
     showCachedPage(open, cached);
     const painted = new Set(cached?.messages.map((m) => m.id));
     const revision = getChatMutationRevision(chatId);
+    const sent = pageReadStarted(chatId);
     const [chat, page] = await Promise.all([
       getFetchedChat(chatId) ?? api.getChat(token, chatId, { signal }),
       api.listMessages(token, chatId, { limit: MESSAGE_PAGE_SIZE, signal }),
@@ -199,7 +201,7 @@ async function readOpenedChat(
     if (read.release() || !addedSincePaint(options.messagesRef.current, page.messages, painted)) {
       options.editThread((prev) => mergeOpenedPage(prev, page.messages, painted), "opened_page");
       options.setHasMoreOlder(page.has_more);
-      options.notePageRead(chatId);
+      options.notePageRead(chatId, sent);
     } else options.notePageUnmerged(chatId);
     if (currentChat && !currentChat.title && page.messages.length > 0) {
       options.awaitTitle(token, chatId);

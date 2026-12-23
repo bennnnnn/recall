@@ -44,19 +44,23 @@ export function retryDelayMs(attempt: number, random: () => number = Math.random
  */
 function useDegradedProbes(probing: boolean, epoch: number, probe: () => Promise<ConnectivityStatus>, cap: number) {
   const attempt = useRef(0);
-  useEffect(() => { attempt.current = 0; }, [probing, epoch]);
+  const dueAt = useRef(Infinity);
+  useEffect(() => { attempt.current = 0; dueAt.current = Infinity; }, [probing, epoch]);
   useEffect(() => {
     if (!probing) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const waitThenProbe = () => {
+      const now = Date.now();
+      dueAt.current = Math.min(dueAt.current, now + retryDelayMs(attempt.current, Math.random, cap));
       timer = setTimeout(() => {
+        dueAt.current = Infinity;
         void probe().then((next) => {
           if (cancelled || next === "online") return;
           attempt.current += 1;
           waitThenProbe();
         });
-      }, retryDelayMs(attempt.current, Math.random, cap));
+      }, Math.max(0, dueAt.current - now));
     };
     waitThenProbe();
     return () => {

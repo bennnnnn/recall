@@ -579,10 +579,10 @@ describe("useChat transport lifecycle", () => {
     expect(turnStatus).toHaveBeenCalledTimes(DROPPED_TURN_POLLS);
     expect(current.streaming).toBe(false);
     expect(current.messages).toEqual(expect.arrayContaining([
-      expect.objectContaining({ content: "partial reply", generationStopped: true }),
+      expect.objectContaining({ content: "partial reply", pendingSaveId: expect.any(String) }),
     ]));
     expect(current.messages.some((message) => message.id === "streaming")).toBe(false);
-    expect(onError).toHaveBeenCalledWith("chat.error_connection_lost", undefined);
+    expect(onError).not.toHaveBeenCalled();
   });
 
   it("swaps a dropped socket's bubbles for the reply the server saved", async () => {
@@ -640,7 +640,7 @@ describe("useChat transport lifecycle", () => {
     expect(onError).toHaveBeenCalledWith("chat.error_connection_lost", undefined);
   });
 
-  it("offers Retry for a taken send only when a reload shows it is not in the chat", async () => {
+  it("hands an accepted send to pending reply recovery when the first polls are inconclusive", async () => {
     turnStatus.mockResolvedValue({ state: "unknown", messages: [] });
     await render(<Probe chatId="a" />);
     const socket = await openSocket();
@@ -650,8 +650,11 @@ describe("useChat transport lifecycle", () => {
     });
     await act(async () => { socket.onclose(); });
     await waitOutReconcile();
-    expect(current.rejectedSend?.content).toBe("question");
-    expect(onError).toHaveBeenCalledWith("common.unreachable", "send_uncertain");
+    expect(current.rejectedSend).toBeNull();
+    const question = current.messages.find((row) => row.role === "user");
+    expect(question?.client_message_id).toBeTruthy();
+    expect(current.messages.find((row) => row.role === "assistant")?.pendingSaveId).toBe(question?.client_message_id);
+    expect(onError).not.toHaveBeenCalled();
   });
 
   it("replays a send the server closed unread (over the socket cap) over SSE, silently", async () => {
@@ -935,9 +938,9 @@ describe("useChat transport lifecycle", () => {
     expect(current.rejectedSend).toBeNull();
     expect(current.messages).toEqual(expect.arrayContaining([
       expect.objectContaining({ content: "question", role: "user" }),
-      expect.objectContaining({ content: "partial reply", generationStopped: true }),
+      expect.objectContaining({ content: "partial reply", pendingSaveId: expect.any(String) }),
     ]));
-    expect(onError).toHaveBeenCalledWith("common.unreachable", undefined);
+    expect(onError).not.toHaveBeenCalled();
   });
 
   it("does not offer new-send retry for an error that may follow persistence", async () => {
