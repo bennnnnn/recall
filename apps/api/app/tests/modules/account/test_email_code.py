@@ -747,6 +747,16 @@ async def test_past_the_no_account_cap_a_lost_answer_is_answered_as_sends_are(si
     assert sorted([int(await fake_redis.get(key)) for key in hours]) == [2, 2]
 
 
+# Each machine kept its own record: one that had seen no failure answered a no-account start 200
+# while another's account start failed (review of #3199). A failure is shared through Redis.
+async def test_a_failure_another_machine_saw_is_answered_as_it_failed(fake_redis):
+    await email_code_pace.note(fake_redis, 12.0, EmailResult(EmailOutcome.RETRY))
+    email_code_pace.forget()  # This machine saw nothing.
+    with patch("asyncio.sleep", AsyncMock()):
+        result = await email_code_pace.stand_in(fake_redis, _SETTINGS)
+    assert result.outcome is EmailOutcome.RETRY
+
+
 async def test_past_the_no_account_cap_email_off_answers_as_a_send(fake_redis):
     off = Settings(jwt_secret=_SECRET, email_enabled=False)
     assert (await email_code_pace.stand_in(fake_redis, off)).outcome is EmailOutcome.SKIPPED
