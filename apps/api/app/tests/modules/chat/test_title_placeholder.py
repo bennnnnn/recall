@@ -333,6 +333,8 @@ def _turn(
     [
         # The chat's first reply: its title, as before.
         (True, None, None, False, (f"topic:{_CHAT}", None)),
+        # A full recent window of greetings hides an older subject on a cached chat.
+        (True, None, "Greeting", False, (f"topic:{_CHAT}:retitle:{_ASSISTANT}", "Greeting")),
         # A later turn in a chat titled from "hi": it asks once, replacing that title.
         (False, "Greeting", "Greeting", False, (f"topic:{_CHAT}:retitle:{_ASSISTANT}", "Greeting")),
         # A chat the user named "Greeting" has no note; a named chat is not read at all.
@@ -372,9 +374,10 @@ async def test_a_later_turn_asks_for_a_title_only_while_a_placeholder_stands(
             AsyncMock(return_value=spend_capped),
         ),
     ):
-        await post_turn.enqueue_post_turn_jobs(
-            redis, Settings(), _turn(run_title=run_title, chat_title=chat_title), "Here is a plan."
-        )
+        turn = _turn(run_title=run_title, chat_title=chat_title)
+        if run_title and noted:
+            turn.prior_count = 22
+        await post_turn.enqueue_post_turn_jobs(redis, Settings(), turn, "Here is a plan.")
     assert topics == ([] if expected is None else [expected])
 
 

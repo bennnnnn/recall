@@ -291,7 +291,7 @@ def keeps_factorial(title: str, *, own: bool = False) -> bool:
     if not (
         last in "0123456789)]"
         or last in _SUPERSCRIPT_DIGITS
-        or ("a" <= last <= "z" and not prev.isalnum())
+        or (unicodedata.category(last) == "Ll" and not prev.isalnum())
     ):
         return False
     if " " not in body:

@@ -516,3 +516,10 @@ def test_power_factorial_survives_both_title_normalizations() -> None:
 )
 def test_balanced_quotes_inside_a_rename_survive(name: str) -> None:
     assert normalize_stored_chat_title(name) == name
+
+
+def test_greek_factorial_survives_generation_and_save() -> None:
+    raw = "Simplify 2 + α!"
+    title = titles.finalize_generated_title(raw, raw)
+    assert title is not None
+    assert normalize_stored_chat_title(title.text) == raw

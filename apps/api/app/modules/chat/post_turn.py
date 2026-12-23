@@ -191,7 +191,7 @@ async def _topic_job(turn: FinishedTurn) -> list[PostTurnJob]:
     # A placeholder title ("Greeting") a later turn may replace (``title_placeholder``).
     # Small talk ("hi", "thanks") asks for no title: the first turn with a subject names
     # the chat (``title_turns.first_title_due``), and a retitle's try is not spent on it.
-    placeholder = None if saved.run_title else turn.title_placeholder
+    placeholder = turn.title_placeholder
     if (
         turn.spend_capped
         or not (saved.run_title or placeholder)
@@ -345,14 +345,18 @@ async def _enqueue_jobs(
     builders: tuple[Callable[[FinishedTurn], Awaitable[list[PostTurnJob]]], ...],
 ) -> bool:
     spend_capped = await _spend_capped(redis, settings, saved)
-    # Only a chat past its first title whose title may be the job's placeholder, while
+    # A full window of greetings can hide the first subject while the creation
+    # cache still says untitled. A recorded placeholder supersedes run_title.
+    # Only a chat past its first turn whose title may be the job's placeholder, while
     # spending runs: one read, no model call. The note decides; the title only spares
     # every other chat the read. A turn saved without its chat's title (live talk, a
     # picture, a send before the first title landed) reads the note too.
     unknown_or_placeholder = saved.chat_title is None or may_be_placeholder(saved.chat_title)
     placeholder = (
         await title_placeholder.placeholder_title(redis, saved.chat_id)
-        if not (saved.run_title or spend_capped) and unknown_or_placeholder
+        if (saved.prior_count or not saved.run_title)
+        and not spend_capped
+        and unknown_or_placeholder
         else None
     )
     if saved.chat_title is not None and saved.chat_title != placeholder:

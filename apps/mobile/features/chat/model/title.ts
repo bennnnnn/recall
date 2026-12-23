@@ -121,7 +121,7 @@ function keepsFactorial(title: string, own = false): boolean {
   const chars = Array.from(body);
   const last = chars[chars.length - 1]!;
   const prev = chars[chars.length - 2];
-  const loneLetter = last >= "a" && last <= "z" && (prev === undefined || !LETTER_OR_NUMBER.test(prev));
+  const loneLetter = LOWER.test(last) && (prev === undefined || !LETTER_OR_NUMBER.test(prev));
   if (!OPERAND_ENDS.has(last) && !loneLetter) return false;
   if (!body.includes(" ")) return !TWO_LETTERS.test(body);
   const subtraction = /(?:^|\s)(?:[0-9]+|[a-z]|\)) - (?:[0-9]+|[a-z]\b|\()/u.test(body);

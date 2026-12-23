@@ -47,6 +47,7 @@
     { "title": "Tschüs!", "kept": "Tschüs", "stored": "Tschüs!" },
     { "title": "Café x!", "kept": "Café x", "stored": "Café x!" },
     { "title": "Calculate ५!", "kept": "Calculate ५", "stored": "Calculate ५!" },
+    { "title": "Simplify 2 + α!", "kept": "Simplify 2 + α!", "stored": "Simplify 2 + α!" },
     { "title": "Révision n!", "kept": "Révision n", "stored": "Révision n!" }
   ]
 }
