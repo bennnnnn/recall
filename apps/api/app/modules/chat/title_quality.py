@@ -98,10 +98,13 @@ def _supplied_value(title: str, words: str) -> bool:
         text = " ".join(text.split())
         return re.sub(rf" *([,;{operators}]) *", r"\1", text)
 
-    value = re.escape(normalize(title))
-    return bool(
-        re.search(rf"(?<![\w.{operators}]){value}(?![\w{operators}]|[.,]\d)", normalize(words))
-    )
+    # Permit both "42kg" and "42 kg". Only loosen the boundary where the
+    # proposed title has a unit, so a numeric prefix still cannot match "2y".
+    parts = re.split(r"(?<=\d) *(?=[^\W\d_])", normalize(title))
+    value = " *".join(map(re.escape, parts))
+    # A following factor can be implicit: 2(y + 1), 2 y or 2 sin (y).
+    continued = rf"[\w{operators}]|[.,]\d| *[([]| +[^\W\d_]+ *\(| +[^\W\d_]\b"
+    return bool(re.search(rf"(?<![\w.{operators}]){value}(?!{continued})", normalize(words)))
 
 
 def poor_title(
