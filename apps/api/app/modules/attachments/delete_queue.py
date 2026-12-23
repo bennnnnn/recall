@@ -25,7 +25,9 @@ async def enqueue_failed_storage_deletes(keys: list[str]) -> None:
         return
     try:
         redis = get_redis_client()
-        await redis.zadd(PENDING_STORAGE_DELETE_KEY, dict.fromkeys(keys, time.time()), nx=True)
+        # Supersede even an in-flight retry's future lease. Its acknowledgement
+        # must not erase a corrective delete requested after it started.
+        await redis.zadd(PENDING_STORAGE_DELETE_KEY, dict.fromkeys(keys, time.time()))
         size = int(await redis.zcard(PENDING_STORAGE_DELETE_KEY))
         if size > _PENDING_MAX:
             # Past the cap the latest-due keys go: those objects stay in R2 until a sweep.

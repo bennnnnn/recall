@@ -700,7 +700,7 @@ describe("opening a chat", () => {
 
   // A server refusing reads after an outage names when to come back: the page is read again then,
   // not at the 5 s backoff.
-  it("retries a foreground read after Retry-After even without a reconnect", async () => {
+  it.each([true, false])("retries a foreground read only while active, backgrounded %s", async (backgrounded) => {
     const view = await render(<RouteProbe routeId="chat-a" />);
     await waitFor(() => expect(routeState.chatLoading).toBe(false));
     (api.listMessages as jest.Mock).mockClear()
@@ -717,6 +717,14 @@ describe("opening a chat", () => {
       await act(foreground);
       await act(foreground);
       expect(api.listMessages).toHaveBeenCalledTimes(1);
+      if (backgrounded) {
+        await act(async () => {
+          for (const listener of [...appStateHandlers]) listener("background");
+          await jest.advanceTimersByTimeAsync(65_000);
+        });
+        expect(api.listMessages).toHaveBeenCalledTimes(1);
+        await act(foreground);
+      }
       await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
       expect(api.listMessages).toHaveBeenCalledTimes(2);
     } finally {
@@ -1125,7 +1133,7 @@ describe("opening a chat", () => {
     await act(async () => { page.reject(new ApiRequestError(404, "Gone")); });
     expect(verdict).toBe(false);
     expect(visibleMessages).toEqual([]);
-    expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "Next question");
+    expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "Next question", true);
     expect(takeQueuedComposerAttachment("new")).toBe(picked);
   });
 
@@ -1392,6 +1400,36 @@ describe("opening a chat", () => {
     } finally {
       subscribe.mockRestore();
     }
+  });
+
+  it("keeps an older window when a foreground reply lands in the same React commit", async () => {
+    const rows = Array.from({ length: 320 }, (_, i) => message(uuid(100 + i), "Row"));
+    const older = Array.from({ length: 40 }, (_, i) => message(uuid(60 + i), "Earlier"));
+    (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: rows, has_more: true });
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    const refresh = deferred<Page>();
+    const page = deferred<Page>();
+    (api.listMessages as jest.Mock).mockClear().mockReturnValueOnce(refresh.promise).mockReturnValueOnce(page.promise);
+    const now = Date.now();
+    const clock = jest.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      await act(async () => { for (const handler of [...appStateHandlers]) handler("background"); });
+      clock.mockReturnValue(now + 10 * 60_000);
+      await view.rerender(<RouteProbe routeId="chat-a" />);
+      await act(async () => { for (const handler of [...appStateHandlers]) handler("active"); });
+    } finally {
+      clock.mockRestore();
+    }
+    await waitFor(() => expect(api.listMessages).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      const loading = routeState.loadOlderMessages();
+      page.resolve({ messages: older, has_more: true });
+      await loading;
+      refresh.resolve({ messages: rows.slice(-40), has_more: true });
+    });
+    expect(visibleMessages[0]?.id).toBe(uuid(60));
+    expect(visibleMessages.at(-1)?.id).toBe(uuid(379));
   });
 
   // Pre-launch review 2026-11-27: a chat deleted on another device stayed on screen after a

@@ -219,3 +219,19 @@ async def test_late_r2_thumbnail_put_is_taken_back_after_original_deletion(monke
         release.set()
     assert await asyncio.to_thread(deleted.wait, 2)
     assert key not in objects
+
+
+async def test_r2_worker_keeps_the_thumbnail_when_its_source_exists():
+    gateway = object.__new__(R2StorageGateway)
+    gateway._deadline = 5
+    gateway._bucket = "files"
+    gateway._client = MagicMock()
+    gateway._client.head_object.return_value = {"ContentLength": 42}
+    verify = AsyncMock()
+    await gateway.write_derived_bytes("u/k.thumbs/w128", b"preview", "u/k", verify)
+    gateway._client.put_object.assert_called_once_with(
+        Bucket="files", Key="u/k.thumbs/w128", Body=b"preview"
+    )
+    gateway._client.head_object.assert_called_once_with(Bucket="files", Key="u/k")
+    gateway._client.delete_object.assert_not_called()
+    verify.assert_not_awaited()

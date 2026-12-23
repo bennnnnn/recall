@@ -48,9 +48,11 @@ function withLocalFields(row: Message, prior: Message, now: number): Message {
   const attachments = prior.local_file_uri || prior.local_image_uri || prior.local_file_name
     ? parseUserMessageContent(row.content) : null;
   for (const field of LOCAL_FILE_FIELDS) {
-    // A remote Library deletion can leave the caption, but no file marker.
-    if (attachments && row.role === "user" && field !== "local_image_uri"
-      && !attachments.files.length && !attachments.hasFileAttachment) continue;
+    // Remote Library deletion can leave just the caption, or one kind of attachment.
+    if (attachments && row.role === "user") {
+      if (field === "local_image_uri" ? !attachments.images.length
+        : !attachments.files.length && !attachments.hasFileAttachment) continue;
+    }
     // A Library URL belongs to the source document. The saved message may own a clone.
     if (field === "local_file_uri" && /^https?:/i.test(prior.local_file_uri ?? "")) continue;
     if (row[field] == null && prior[field] != null) carried[field] = prior[field];

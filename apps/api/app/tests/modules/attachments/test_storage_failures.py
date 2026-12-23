@@ -277,3 +277,22 @@ async def test_retry_keeps_the_original_key_until_thumbnail_cleanup_succeeds(fak
             await fake_redis.zscore(attachment_lifecycle.PENDING_STORAGE_DELETE_KEY, key)
             is not None
         )
+
+
+@pytest.mark.asyncio
+async def test_a_late_corrective_delete_survives_the_retry_ack(fake_redis):
+    key = "u/k.thumbs/w128"
+
+    async def delete(settings, keys, *, retrying):
+        assert keys == [key] and retrying
+        await delete_queue.enqueue_failed_storage_deletes([key])
+        return []
+
+    with (
+        patch.object(attachment_lifecycle, "get_redis_client", return_value=fake_redis),
+        patch.object(delete_queue, "get_redis_client", return_value=fake_redis),
+        patch.object(attachment_lifecycle, "delete_storage_keys", delete),
+    ):
+        await delete_queue.enqueue_failed_storage_deletes([key])
+        assert await attachment_lifecycle.retry_pending_storage_deletes(Settings()) == 0
+        assert await fake_redis.zscore(delete_queue.PENDING_STORAGE_DELETE_KEY, key) <= time.time()

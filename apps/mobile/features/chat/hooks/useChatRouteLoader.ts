@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FlashListRef } from "@shopify/flash-list";
 import type { useRouter } from "expo-router";
 
@@ -102,7 +102,13 @@ export function useChatRouteLoader({
   const [hasMoreOlder, setHasMoreOlder] = useState(false);
   const { sync: pageSync, notePageRead: notePageSynced, notePageUnmerged, clearPageSync } = useChatPageSync();
   const activeChatRef = useLatestRef(chatId);
-  const paging = useChatPaging({ token, chatId, chatLoading, messages, editThread, hasMoreOlder, setHasMoreOlder,
+  // Paging can enqueue a replacement before React commits the new rows.
+  const pageRevision = useRef(0);
+  const editPage = useCallback<typeof editThread>((rows, source) => {
+    ++pageRevision.current;
+    editThread(rows, source);
+  }, [editThread]);
+  const paging = useChatPaging({ token, chatId, chatLoading, messages, editThread: editPage, hasMoreOlder, setHasMoreOlder,
     viewRef, activeChatRef, showActionBanner, t });
   const { resetPaging, hasMoreNewer } = paging;
   // A chat left mid-reply and opened again: the reply may still be coming (useOpenedTurnFollow).
@@ -150,7 +156,7 @@ export function useChatRouteLoader({
     [advance, leaveOpenChat, resetPaging, clearView, routeChatId, router],
   );
 
-  const silentRefetchChat = useSilentRefetchChat({ token, viewRef, activeChatRef, messagesRef, setChatId, editThread,
+  const silentRefetchChat = useSilentRefetchChat({ token, pageRevision, viewRef, activeChatRef, messagesRef, setChatId, editThread,
     setHasMoreOlder, applyMetadata, notePageRead, turnBusy, hasMoreNewer });
   useForegroundRefetch({ token, chatId, routeChatId, streamingRef, chatLoadingRef, imageGeneratingRef,
     refetch: silentRefetchChat });

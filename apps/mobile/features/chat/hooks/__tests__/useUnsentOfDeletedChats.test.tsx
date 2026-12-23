@@ -11,6 +11,7 @@ import {
   takeQueuedComposerAttachment,
 } from "@/features/attachments/model/pendingComposerAttachment";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
+import { stashFailedSendDraft } from "@/features/chat/model/composerThreadDraft";
 import { emitAppEvent } from "@/lib/appEvents";
 
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
@@ -73,7 +74,7 @@ it("gives a deleted chat's unsent messages to New chat's composer, text and file
     await Promise.resolve();
   });
 
-  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "A long message");
+  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "A long message", true);
   expect(takeQueuedComposerAttachment("new")).toBe(picked);
   expect(turn.current.rejected.get("gone") ?? []).toEqual([]);
   expect(headRejectedSend({ ...turn.current, chatId: "other" })?.content).toBe("Keep me");
@@ -98,7 +99,7 @@ it("gives back the unsent messages of every chat deleted at once as one draft, t
   });
   expect(turn.current.rejected.size).toBe(0);
   expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledTimes(1);
-  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "First\n\nSecond\n\nThird");
+  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "First\n\nSecond\n\nThird", true);
   expect(takeQueuedComposerAttachment("new")).toBe(a2);
   expect(mockDiscard.mock.calls.map(([uri]) => uri).sort()).toEqual(["file://a1.jpg", "file://b1.jpg"]);
 });
@@ -122,7 +123,7 @@ it("gives back what the deleted chat still checks, and its restored sends, with 
   ];
   await renderHook(() => useUnsentOfDeletedChats(turn, step));
   await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["gone"] }); });
-  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", expect.stringContaining("Refused\n\nChecked\n\nFollowed"));
+  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", expect.stringContaining("Refused\n\nChecked\n\nFollowed"), true);
   expect(mockComposer.stashFailedDraftForThread.mock.calls[0][1]).toContain("Restored");
   expect(mockComposer.stashFailedDraftForThread.mock.calls[0][1]).not.toContain("Elsewhere");
   expect(mockComposer.stashFailedDraftForThread.mock.calls[0][1]).not.toContain("Already sent");
@@ -145,7 +146,7 @@ it("gives a followed or checked send's file back with its words, keeping its loc
   };
   await renderHook(() => useUnsentOfDeletedChats(turn, step));
   await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["gone"] }); });
-  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "Checked\n\nFollowed");
+  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "Checked\n\nFollowed", true);
   expect(takeQueuedComposerAttachment("new")).toBe(followedFile);
   expect(mockDiscard.mock.calls.map(([uri]) => uri)).toEqual(["file://checked.jpg"]);
 });
@@ -180,5 +181,17 @@ it("gives back every refused send as one draft, a blank line between them", asyn
   await renderHook(() => useUnsentOfDeletedChats(turn, step));
   await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["gone"] }); });
   expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledTimes(1);
-  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "First\n\nSecond");
+  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "First\n\nSecond", true);
+});
+
+it("joins a deleted chat's restored send to the draft already in New chat", async () => {
+  const drafts = new Map([["new", "A fresh idea"]]);
+  mockComposer.stashFailedDraftForThread.mockImplementationOnce((key, text, join) =>
+    stashFailedSendDraft(drafts, key, text, join));
+  mockComposer.restored = [{ id: "waiting", key: "gone", text: "Question", dispatched: true }];
+  const { turn, step } = harness({});
+  await renderHook(() => useUnsentOfDeletedChats(turn, step));
+  await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["gone"] }); });
+  expect(drafts.get("new")).toBe("Question\n\nA fresh idea");
+  expect(mockComposer.release).toHaveBeenCalledWith("waiting", true);
 });

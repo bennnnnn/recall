@@ -27,6 +27,7 @@ type Refetch = (
 ) => Promise<number | undefined>;
 
 type RefetchOptions = {
+  pageRevision: RefObject<number>;
   token: string | null;
   /** The route loader's view: a read that finishes after it moved on is dropped. */
   viewRef: MutableRefObject<{ version: number }>;
@@ -76,7 +77,7 @@ type InFlightRead = {
  * goes (`forgetChatIfGone`).
  */
 export function useSilentRefetchChat({
-  token, viewRef, activeChatRef, messagesRef, setChatId, editThread, setHasMoreOlder, applyMetadata, notePageRead,
+  token, pageRevision, viewRef, activeChatRef, messagesRef, setChatId, editThread, setHasMoreOlder, applyMetadata, notePageRead,
   turnBusy, hasMoreNewer,
 }: RefetchOptions): Refetch {
   const session = getSessionGeneration();
@@ -89,9 +90,10 @@ export function useSilentRefetchChat({
       const version = viewRef.current.version;
       const ownerSession = getSessionGeneration();
       const previousMessages = messagesRef.current;
+      const page = pageRevision.current;
       const stale = () =>
         cancelled() || opts?.signal?.aborted === true || ownerSession !== getSessionGeneration() || version !== viewRef.current.version ||
-        turnBusy() || messagesRef.current !== previousMessages;
+        turnBusy() || pageRevision.current !== page || messagesRef.current !== previousMessages;
       if (await shouldSkipChatPageRead(openChatId, opts?.force)) return;
       if (stale()) return;
       const key = String(session) + ":" + openChatId;
@@ -139,7 +141,7 @@ export function useSilentRefetchChat({
       return read.done;
     },
     [
-      token, session, viewRef, activeChatRef, messagesRef, setChatId, editThread, setHasMoreOlder, applyMetadata,
+      token, session, pageRevision, viewRef, activeChatRef, messagesRef, setChatId, editThread, setHasMoreOlder, applyMetadata,
       notePageRead, turnBusy, hasMoreNewer,
     ],
   );
@@ -195,7 +197,11 @@ export function useForegroundRefetch({
       if (state === "background" || state === "inactive") {
         // Another device may write to any chat while this one is away.
         deferred.current = null;
-        if (state === "background") markCachedChatPagesStale();
+        if (state === "background") {
+          // The next foreground read observes the same per-chat cooldown.
+          retry.current?.();
+          markCachedChatPagesStale();
+        }
         if (streamingRef.current || imageGeneratingRef.current) {
           wasStreamingWhenBackgroundedRef.current = true;
         }

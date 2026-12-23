@@ -24,6 +24,8 @@ describe("mergeLocalAttachmentUris", () => {
     ];
     const merged = mergeLocalAttachmentUris(previous, incoming);
     expect(merged[0].local_image_uri).toBe("file:///tmp/photo.jpg");
+    const caption = { ...incoming[0], content: "Look at this photo" };
+    expect(mergeLocalAttachmentUris(merged, [caption])).toEqual([caption]);
   });
 
   it("transfers local_image_uri when optimistic local-* id becomes a server UUID", () => {
