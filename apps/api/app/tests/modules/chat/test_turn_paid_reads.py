@@ -382,10 +382,16 @@ async def test_a_new_turn_tells_its_read_whether_a_photo_came_with_it(
 
 
 @pytest.mark.parametrize(
-    ("placeholder", "fast"), [(None, False), ("Greeting", False), ("Greeting", True)]
+    ("placeholder", "fast", "stale"),
+    [
+        (None, False, False),
+        ("Greeting", False, False),
+        ("Greeting", True, False),
+        ("Greeting", True, True),
+    ],
 )
 async def test_picture_after_greeting_promises_a_title_on_the_stream(
-    fake_redis: Any, placeholder: str | None, fast: bool
+    fake_redis: Any, placeholder: str | None, fast: bool, stale: bool
 ) -> None:
     from app.models.orm import Message
     from app.modules.chat import title_placeholder
@@ -415,7 +421,7 @@ async def test_picture_after_greeting_promises_a_title_on_the_stream(
         patch.object(
             chats_repository,
             "get_by_id",
-            AsyncMock(return_value=MagicMock(summary=None, title=placeholder)),
+            AsyncMock(return_value=MagicMock(summary=None, title=None if stale else placeholder)),
         ),
         patch.object(messages_repository, "list_recent", AsyncMock(return_value=rows)),
         _watched_reads(),

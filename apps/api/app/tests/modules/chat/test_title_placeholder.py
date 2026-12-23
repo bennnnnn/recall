@@ -563,7 +563,7 @@ async def test_terminal_image_tool_promises_the_title_before_finalizing() -> Non
     ctx.terminal_image_content = "Cat"
     outcome = TurnOutcome()
     with (
-        patch.object(stream_pipeline, "_refund_turn", AsyncMock()),
+        patch.object(stream_pipeline, "refund_turn_quota", AsyncMock()),
         patch.object(stream_pipeline, "await_user_message_persist", AsyncMock()),
         patch.object(stream_pipeline, "finalize_terminal_image_turn", AsyncMock()),
     ):

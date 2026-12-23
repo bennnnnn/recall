@@ -140,7 +140,6 @@ def supported_locale_code(value: str | None) -> str | None:
 
 
 # Straight + curly quotes models often wrap titles with.
-_TITLE_QUOTES = "\"'" + "\u201c\u201d\u2018\u2019"
 # Trailing sentence punctuation that can sit outside the closing quote, in every script a
 # title comes in: Ethiopic (full stop, question mark, commas), CJK full-width, Arabic,
 # Devanagari, Greek, Armenian, and an ellipsis. "ዜና።" is the title "ዜና".
@@ -153,10 +152,53 @@ _TITLE_TRAIL_PUNCT = (
 # Scripts where two characters make a word ("ዜና" news, "问候" greeting, "인사"): two
 # Latin, Cyrillic or Greek letters ("ab", a Russian "yes") do not name a chat.
 _SHORT_WORD_SCRIPTS = ("ETHIOPIC", "CJK", "HIRAGANA", "KATAKANA", "HANGUL")
-# One-shot unwrap: leading quotes, or trailing quotes + optional punct.
-_TITLE_WRAP_RE = re.compile(
-    rf"^[{re.escape(_TITLE_QUOTES)}]+|[{re.escape(_TITLE_QUOTES)}]+[{re.escape(_TITLE_TRAIL_PUNCT)}]*$"
-)
+# Same quote families as the phone's title display.
+_QUOTE_KIND = {
+    ch: i
+    for i, group in enumerate(
+        ('"\u201c\u201d\u201e\u201f', "'\u2018\u2019\u201a\u201b", "\u00ab\u00bb", "\u2039\u203a")
+    )
+    for ch in group
+}
+
+
+def _strip_edge_quotes(value: str) -> str:
+    """Pair each kind as on the phone, keeping internal quotes and apostrophes."""
+    if not value or (value[0] not in _QUOTE_KIND and value[-1] not in _QUOTE_KIND):
+        return value
+    opened: dict[int, list[int]] = {}
+    pairs: dict[int, int] = {}
+    last_open = -2
+    for at, char in enumerate(value):
+        kind = _QUOTE_KIND.get(char)
+        if kind is None:
+            continue
+        left, right = value[at - 1 : at], value[at + 1 : at + 2]
+        if char in "'\u2019" and left.isalnum() and right.isalnum():
+            continue
+        stack = opened.setdefault(kind, [])
+        if char in "\u201e\u201a\u00ab\u2039" or (
+            char not in "\u201d\u2019\u00bb\u203a"
+            and (
+                not left.strip()
+                or left in "([{"
+                or last_open == at - 1
+                or (not stack and right.isalnum())
+            )
+        ):
+            stack.append(at)
+            last_open = at
+        elif stack:
+            start = stack.pop()
+            pairs[at], pairs[start] = start, at
+    last = len(value) - 1
+    if pairs.get(0) == last:
+        return value[1:last]
+    start = 1 if value[0] in _QUOTE_KIND and 0 not in pairs else 0
+    end = last if value[-1] in _QUOTE_KIND and last not in pairs else len(value)
+    return value[start:end]
+
+
 # Markdown emphasis the title model occasionally emits ("**Document Summaries**",
 # once "**D**ocument** Summaries"). Single `*`/`_` pairs are stripped only at word
 # boundaries so "x*2" and snake_case survive; each scan stops at the next marker.
@@ -182,7 +224,7 @@ def _strip_bold(title: str) -> str:
     for match in reversed(list(re.finditer(r"\*\*", title))):
         pos = match.start()
         left, right = title[pos - 1 : pos], title[pos + 2 : pos + 3]
-        if not left.strip():
+        if not left.strip() or left in ("/", ":", ",", ";", "|"):
             closing = False
         elif not right.strip():
             closing = True
@@ -323,11 +365,9 @@ def unwrap_chat_title(raw: str, *, own: bool = False) -> str:
     while True:
         prev = title
         title = _strip_title_emphasis(title)
-        if own and title.endswith("!") and title.rstrip("!").endswith(tuple(_TITLE_QUOTES)):
-            return title
-        title = _TITLE_WRAP_RE.sub("", title).strip()
+        title = _strip_edge_quotes(title).strip()
         title = _strip_trailing_punct(title, own=own).strip()
-        title = title.strip(_TITLE_QUOTES).strip()
+        title = _strip_edge_quotes(title).strip()
         if title == prev:
             return title
 

@@ -188,6 +188,7 @@ def test_topic_survives_generation_and_storage(topic: str) -> None:
         ("**D**ocument** Summaries", "Document Summaries"),
         ("**f**(x) = x**2", "f(x) = x**2"),
         ("**H**2O vs x**2", "H2O vs x**2"),
+        ("**COVID**-19/**Flu**", "COVID-19/Flu"),
         ("**COVID**-19 and **Flu**", "COVID-19 and Flu"),
         ("**COVID**-19 Vaccine", "COVID-19 Vaccine"),
         ("**Python**-based scraper", "Python-based scraper"),
@@ -508,3 +509,10 @@ def test_power_factorial_survives_both_title_normalizations() -> None:
     title = titles.finalize_generated_title("Simplify x^2!", "Simplify x^2!")
     assert title is not None
     assert normalize_chat_title(title.text) == "Simplify x²!"
+
+
+@pytest.mark.parametrize(
+    "name", ['Meeting with "Bob"', '"A" and "B"', "Meeting with ‘Bob’", 'Bob\'s "Trip"']
+)
+def test_balanced_quotes_inside_a_rename_survive(name: str) -> None:
+    assert normalize_stored_chat_title(name) == name

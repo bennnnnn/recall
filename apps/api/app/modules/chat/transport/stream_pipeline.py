@@ -99,16 +99,22 @@ async def _title_wait(
 
 
 async def picture_wait(
-    redis: Redis,
+    resources: TurnResources,
     turn: NewTurn,
     chat_id: UUID,
     content: str,
     outcome: TurnOutcome | None,
 ) -> Callable[[Callable[[], bool]], Coroutine[Any, Any, dict[str, Any]]] | None:
     """A picture can finish its retitle inside the intercept and clear the note."""
-    if outcome is None or turn.chat.title is None:
+    if outcome is None:
         return None
-    return await title_wait_for_exchange(redis, chat_id, turn.chat.title, False, content)
+    return await title_wait_for_exchange(
+        resources.redis,
+        chat_id,
+        turn.chat.title,
+        first_title_due(turn.chat.title, turn.recent),
+        content,
+    )
 
 
 async def intercepted_title(

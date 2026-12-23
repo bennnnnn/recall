@@ -57,7 +57,10 @@ function waitForTitle(tid: string, cid: string, onStream: boolean, ctx: WaitCont
     settled = true;
     end(null);
   });
-  const stopHearing = onAppEvent("chatTitleArrived", ({ chatId, title }) => { if (chatId === cid) end(title); });
+  let streaming = onStream;
+  const stopHearing = onAppEvent("chatTitleArrived", ({ chatId, title }) => {
+    if (chatId === cid && (streaming || title?.trim())) end(title);
+  });
   /** One step of the wait: the stream's frame (or its deadline), or one read the server holds. */
   const arrival = (fromStream: boolean) => new Promise<string | null>((resolve) => {
     end = resolve;
@@ -70,7 +73,6 @@ function waitForTitle(tid: string, cid: string, onStream: boolean, ctx: WaitCont
       resolve(null);
     });
   });
-  let streaming = onStream;
   const wait: TitleWait = {
     end: (title) => end(title),
     task: Promise.resolve(),

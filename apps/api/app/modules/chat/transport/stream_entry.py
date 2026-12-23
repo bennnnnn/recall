@@ -447,7 +447,7 @@ async def _new_turn_intercepted(
     res: TurnResources,
 ) -> bool:
     """Refund the model reservation for a photo or picture handled directly."""
-    wait = await stream_pipeline.picture_wait(res.redis, turn, chat_id, content, outcome)
+    wait = await stream_pipeline.picture_wait(res, turn, chat_id, content, outcome)
     handled = await intercept_new_turn(
         deps,
         settings,

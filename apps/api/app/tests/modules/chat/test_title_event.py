@@ -444,3 +444,29 @@ async def test_sse_delivers_a_title_after_a_later_exchange():
     done = next(frame for frame in frames if frame["type"] == "done")
     assert done["title_pending"] == "1"
     assert {"type": "title", "title": "Photosynthesis"} in frames[frames.index(done) + 1 :]
+
+
+@pytest.mark.asyncio
+async def test_closing_after_followups_stops_title_polling() -> None:
+    from app.modules.chat.transport.stream_api import _after_done_lines
+
+    started, check, stopped = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+    async def title(wanted: Callable[[], bool]) -> dict[str, Any]:
+        started.set()
+        await check.wait()
+        if not wanted():
+            stopped.set()
+        return {"type": "title", "title": None}
+
+    outcome = TurnOutcome()
+    outcome.message_id = "reply"
+    outcome.title_wait = title
+    request = MagicMock(is_disconnected=AsyncMock(return_value=False))
+    lines = _after_done_lines(outcome, request, asyncio.Event(), asyncio.Event())
+    async with asyncio.timeout(2):
+        assert "related_prompts" in await anext(lines)
+        await started.wait()
+        await lines.aclose()
+        check.set()
+        await stopped.wait()

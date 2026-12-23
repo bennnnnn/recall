@@ -220,6 +220,21 @@ describe("useChatTitle", () => {
     expect(setGenerating).toHaveBeenLastCalledWith(null);
   });
 
+  it("ignores a delayed empty frame once the fallback read has started", async () => {
+    let finish!: (chat: { title: string }) => void;
+    getChat.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    await render(<Probe chatId="chat-a" />);
+    await act(async () => {
+      const pending = current.awaitTitle("tok", "chat-a", true);
+      await jest.advanceTimersByTimeAsync(13_000);
+      emitAppEvent("chatTitleArrived", { chatId: "chat-a", title: null });
+      finish({ title: "Entropy" });
+      await pending;
+    });
+    expect(screenTitle).toBe("Entropy");
+    expect(noteListChanged).not.toHaveBeenCalled();
+  });
+
   it("ends the stream wait at the frame saying no title came, and reads the chat once", async () => {
     peekCreated.mockReturnValue(created);
     getChat.mockResolvedValue({ ...created, title: null });

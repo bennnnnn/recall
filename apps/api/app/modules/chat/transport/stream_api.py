@@ -199,6 +199,7 @@ async def _after_done_lines(
         ):
             yield _sse(event)
     finally:
+        gone.set()
         watch.cancel()
 
 
@@ -373,8 +374,9 @@ async def _turn_sse_lines(
         yield _sse(settled)
         if not outcome.done_reached_client(commit):
             return
-        async for line in _after_done_lines(outcome, request, left, cancel_event):
-            yield line
+        async with aclosing(_after_done_lines(outcome, request, left, cancel_event)) as lines:
+            async for line in lines:
+                yield line
     except Exception as exc:
         if not isinstance(exc, EXPECTED_TURN_ERRORS):
             logger.exception("SSE chat stream failed chat_id=%s", log_safe(chat_id))
