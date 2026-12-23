@@ -285,6 +285,18 @@ it("opens again with no losses counted: the viewer stays mounted between files",
   expect(view.queryByTestId("preview-lost")).toBeNull();
 });
 
+it("retries a PDF whose cached bytes fail inside the page parser", async () => {
+  const view = await render(<AttachmentPdfViewer visible onClose={jest.fn()} onShare={jest.fn()}
+    attachmentId="doc" localUri="file:///corrupt.pdf" fileName="doc.pdf" />);
+  await view.findByTestId("pdf-webview");
+  const fail = lastProps().onMessage as (event: unknown) => void;
+  await act(async () => { fail({ nativeEvent: { data: "failed" } }); });
+  await fireEvent.press(await view.findByTestId("media-load-retry"));
+  await view.findByTestId("pdf-webview");
+  expect(jest.mocked(ensureLocalAttachmentFile).mock.calls.map(([request]) => request.uri))
+    .toEqual(["file:///corrupt.pdf", "https://api.test/attachments/doc/file"]);
+});
+
 it("retries an evicted picker copy using the saved attachment", async () => {
   jest.mocked(ensureLocalAttachmentFile).mockRejectedValueOnce(new Error("missing"));
   const onShare = jest.fn();

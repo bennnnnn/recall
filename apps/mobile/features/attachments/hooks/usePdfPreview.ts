@@ -118,6 +118,11 @@ export function usePdfPreview(options: {
     // The page's own colours: a theme change keeps the shown page until its new one is built.
     webViewKey: `${uri}|${current.colorKey}`,
     webViewProps: {
+      onMessage: ({ nativeEvent }: { nativeEvent: { data: string } }) => {
+        if (nativeEvent.data === "failed") {
+          setPage((shown) => shown === current ? { ...current, html: null } : shown);
+        }
+      },
       // No allowFileAccess (react-native-webview leaves it off on Android), no
       // allowingReadAccessToURL (iOS loads the string with no file read access).
       source: { html },

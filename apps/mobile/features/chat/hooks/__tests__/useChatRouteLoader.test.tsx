@@ -1402,6 +1402,36 @@ describe("opening a chat", () => {
     }
   });
 
+  it("keeps an older window when a foreground reply lands in the same React commit", async () => {
+    const rows = Array.from({ length: 320 }, (_, i) => message(uuid(100 + i), "Row"));
+    const older = Array.from({ length: 40 }, (_, i) => message(uuid(60 + i), "Earlier"));
+    (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: rows, has_more: true });
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    const refresh = deferred<Page>();
+    const page = deferred<Page>();
+    (api.listMessages as jest.Mock).mockClear().mockReturnValueOnce(refresh.promise).mockReturnValueOnce(page.promise);
+    const now = Date.now();
+    const clock = jest.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      await act(async () => { for (const handler of [...appStateHandlers]) handler("background"); });
+      clock.mockReturnValue(now + 10 * 60_000);
+      await view.rerender(<RouteProbe routeId="chat-a" />);
+      await act(async () => { for (const handler of [...appStateHandlers]) handler("active"); });
+    } finally {
+      clock.mockRestore();
+    }
+    await waitFor(() => expect(api.listMessages).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      const loading = routeState.loadOlderMessages();
+      page.resolve({ messages: older, has_more: true });
+      await loading;
+      refresh.resolve({ messages: rows.slice(-40), has_more: true });
+    });
+    expect(visibleMessages[0]?.id).toBe(uuid(60));
+    expect(visibleMessages.at(-1)?.id).toBe(uuid(379));
+  });
+
   // Pre-launch review 2026-11-27: a chat deleted on another device stayed on screen after a
   // return to the app, its failed read reported and the thread left as it was.
   it("takes the open chat away when the read on a return finds it deleted elsewhere", async () => {
