@@ -5,7 +5,7 @@ import { setTokenRefreshHandler, type User } from "@/lib/api";
 type Options = {
   mountedRef: MutableRefObject<boolean>;
   userRef: MutableRefObject<User | null>;
-  /** Moved by every change made to the user here (an edit, a merge): the latest wins. */
+  /** Advances when a read, an edit or a merge replaces the displayed profile. */
   revisionRef: MutableRefObject<number>;
   savesWaitingRef: MutableRefObject<number>;
   setCurrentToken: (token: string) => void;
@@ -14,10 +14,9 @@ type Options = {
 };
 
 /**
- * A refreshed token, and the account the refresh answered with. The account is taken only when no
- * save waited while the refresh was out and no edit changed the user since it began: its profile
- * was read before them, and used to put an edited setting back. Taking it moves nothing: a read
- * that lands after it (a subscription sync it was refreshed for) still wins.
+ * Always take the session's rotated credentials. Skip its profile if a save was pending or
+ * another profile landed in the meantime. This revision is separate from the edit counter
+ * so a subscription sync that needed these credentials can still publish its answer later.
  */
 export function useRefreshedProfile({
   mountedRef, userRef, revisionRef, savesWaitingRef, setCurrentToken, setCurrentUser, markRead,
