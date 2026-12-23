@@ -283,6 +283,38 @@ def test_the_users_own_words_are_no_other_language(title: str, words: str) -> No
 
 
 @pytest.mark.parametrize(
+    ("title", "words", "kept"),
+    [
+        ("Receta de crème brûlée", "Explain how to make creme brulee", False),
+        ("Wavelength of de Broglie", "what is a matter wavelength", True),
+        ("Vincent de Paul", "tell me about saint vincent", True),
+        ("Making crème de menthe", "how do I make creme de menthe", True),
+    ],
+)
+def test_the_rest_of_a_title_is_still_judged(title: str, words: str, kept: bool) -> None:
+    """With the user's own words left out, "Receta de" was too little to call Spanish: a
+    particle before a lowercase word is a preposition, a name's sits before a capital."""
+    assert (titles.finalize_generated_title(title, words) is not None) is kept
+
+
+@pytest.mark.parametrize(
+    ("title", "words", "kept"),
+    [
+        ("OK", "Explain photosynthesis", False),
+        ("HI", "Solve 2x + 3 = 7", False),
+        ("AI", "what is ai", True),
+    ],
+)
+def test_two_capitals_name_a_chat_only_as_the_users_own(title: str, words: str, kept: bool) -> None:
+    assert (titles.finalize_generated_title(title, words) is not None) is kept
+
+
+@pytest.mark.parametrize("words", ["OK", "NO", "HI"])
+def test_small_talk_in_capitals_falls_back_to_a_placeholder(words: str) -> None:
+    assert titles.fallback_title(words).nothing_to_name
+
+
+@pytest.mark.parametrize(
     ("title", "kept"), [("IA", True), ("KI", True), ("ИИ", True), ("Ab", False)]
 )
 def test_two_capitals_name_a_chat_in_any_language(title: str, kept: bool) -> None:

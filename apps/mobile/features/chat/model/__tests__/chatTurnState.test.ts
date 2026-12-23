@@ -179,15 +179,28 @@ describe("frames", () => {
     expect(socket.of("first_reply")).toEqual([{ type: "first_reply", reply: { titleOnStream: true, titleDue: true } }]);
   });
 
-  it("a named reply still saving at done waits for its title once the save is confirmed", () => {
+  it("a named reply still saving at done waits for its title once that save is confirmed", () => {
+    const saving = play(
+      idle({ firstReply: true }),
+      [frame({ type: "done", pending_message_id: "m-2", final_content: "Photosynthesis is…", title_due: true })],
+      [bubble],
+    );
+    expect(saving.of("first_reply")).toEqual([]);
+    const saveId = saving.messages.find((row) => row.pendingSaveId)?.pendingSaveId;
+    expect(saveId).toBe("m-2");
+    const confirmed = play(saving.state, [{ type: "commit_confirmed", saveId }]);
+    expect(confirmed.of("first_reply")).toEqual([{ type: "first_reply", reply: { titleOnStream: false, titleDue: true } }]);
+    // Once: a later confirmation is the next turn's, which says so itself.
+    expect(play(confirmed.state, [{ type: "commit_confirmed", saveId }]).of("first_reply")).toEqual([]);
+  });
+
+  it("a named reply whose save failed leaves no title wait for a later turn's", () => {
     const saving = play(idle({ firstReply: true }), [
       frame({ type: "done", pending_message_id: "m-2", final_content: "Photosynthesis is…", title_due: true }),
     ]);
-    expect(saving.of("first_reply")).toEqual([]);
-    const confirmed = play(saving.state, [{ type: "commit_confirmed" }]);
-    expect(confirmed.of("first_reply")).toEqual([{ type: "first_reply", reply: { titleOnStream: false, titleDue: true } }]);
-    // Once: a later confirmation is the next turn's, which says so itself.
-    expect(play(confirmed.state, [{ type: "commit_confirmed" }]).of("first_reply")).toEqual([]);
+    // Never confirmed; the next reply's save, or a dropped turn's page, is confirmed instead.
+    expect(play(saving.state, [{ type: "commit_confirmed", saveId: "m-4" }]).of("first_reply")).toEqual([]);
+    expect(play(saving.state, [{ type: "commit_confirmed" }]).of("first_reply")).toEqual([]);
   });
 
   it("done after Stop reconciles the kept bubble without the reply cue", () => {

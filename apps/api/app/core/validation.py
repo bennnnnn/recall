@@ -163,7 +163,8 @@ _TITLE_WRAP_RE = re.compile(
 _TITLE_EM_STAR_RE = re.compile(r"(?<![\w*])\*([^*\n]+)\*(?![\w*])")
 _TITLE_EM_UNDER_RE = re.compile(r"(?<!\w)_([^_\n]+)_(?!\w)")
 _TITLE_UNWRAP_MAX_CHARS = 200  # no title is longer (a rename holds 80): no message is read
-# Signs making a spaced title maths ("!" a factorial); a slash only after "!" or ")": "12/25!".
+# Signs making a spaced title maths ("!" a factorial). A slash is one only beside an
+# expression (``_divides``): between bare numbers it is a date's or a season's ("12/25!").
 _MATHS_SIGNS = frozenset("=+^*<>\u00d7\u00f7\u2264\u2265\u2260\u2212\u00b7")
 
 
@@ -225,7 +226,23 @@ def keeps_factorial(title: str) -> bool:
         return False
     if " " not in body:
         return not any(a.isalpha() and b.isalpha() for a, b in pairwise(body))
-    return any(sign in body for sign in (" - ", "!/", ")/")) or any(c in _MATHS_SIGNS for c in body)
+    return " - " in body or _divides(body) or any(c in _MATHS_SIGNS for c in body)
+
+
+def _divides(body: str) -> bool:
+    """A slash beside a factorial, a bracket or a lone letter ("10!/8!", "x/(n-1)", "n/2"),
+    not between bare numbers or words ("12/25", "2024/25", "and/or")."""
+    padded = f" {body} "
+
+    def operand(at: int) -> bool:
+        char = padded[at]
+        if char in "!()[]":
+            return True
+        return char.isalpha() and not padded[at - 1].isalpha() and not padded[at + 1].isalpha()
+
+    return any(
+        char == "/" and (operand(at - 1) or operand(at + 1)) for at, char in enumerate(padded)
+    )
 
 
 def _strip_trailing_punct(title: str) -> str:

@@ -67,7 +67,7 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
       if (signal.aborted || !isCurrentView()) return;
       const pair = client ? matchedTurn({ messages: rows, state: "completed" }, client) : null;
       const reply = client ? pair?.[1] : rows.find((row) => row.role === "assistant" && row.id === id);
-      if (reply) step({ type: "commit_confirmed" });
+      if (reply) step({ type: "commit_confirmed", saveId: id });
       else if (!delivered && client) step({ type: "delivery_timeout", id: client });
       step({ type: "thread_edit", source: "page_refresh", update: (previous) => {
         if (!previous.some((row) => row.pendingSaveId === id)) return previous;

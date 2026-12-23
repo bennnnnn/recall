@@ -1969,6 +1969,24 @@ describe("useChat socket recovery", () => {
     expect(current.rejectedSend).toBeNull();
   });
 
+  it("waits for the title of a named reply once its delayed save is confirmed", async () => {
+    turnStatus.mockResolvedValue({ state: "processing", messages: [] });
+    await render(<Probe chatId="a" />);
+    const socket = await openSocket();
+    await act(async () => {
+      await current.sendMessage("Explain photosynthesis");
+      socket.emit({ type: "start" });
+      socket.emit({ type: "done", final_content: "Plants make food.", title_due: "1" });
+    });
+    expect(current.messages[1].pendingSaveId).toBeTruthy();
+    expect(onFirstReply).not.toHaveBeenCalled();
+    savedStatus([{ ...current.messages[0], id: SERVER_USER_ID },
+      { id: SERVER_REPLY_ID, role: "assistant", content: "Plants make food.", model: null, created_at: "t" }]);
+    await act(async () => { await jest.advanceTimersByTimeAsync(16000); });
+    expect(onFirstReply).toHaveBeenCalledTimes(1);
+    expect(onFirstReply).toHaveBeenCalledWith(expect.objectContaining({ chatId: "a", titleDue: true }));
+  });
+
   it("keeps the same request identity after duplicate recovery times out", async () => {
     // A held claim whose turn never saved: a machine that died mid-turn keeps
     // the name for 15 min, so the same name would be told duplicate again.

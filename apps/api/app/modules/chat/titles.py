@@ -429,10 +429,12 @@ def fallback_title(user_message: str) -> ChatTitle:
     short or too long): the user's own first words. Left unnamed, the chat was read again
     and titled again every 5 minutes (the message-page backfill), paying a call each time.
 
-    Words too few to name anything ("Sí", "ok") are small talk: Greeting. A photo or file
+    Small talk ("OK", "HI") or words too few to name anything ("Sí") are Greeting. A photo or file
     with no words is Photo or File, a placeholder a later turn's subject renames; with a
     caption, its words name it ("Solve 2x + 3 = 7" with a photo).
     """
+    if names_nothing(user_message):
+        return _SMALL_TALK
     text = _own_words(user_message)
     if len(text) > _MESSAGE_CHARS:
         # A trailing question after a pasted article is a better label than its opening.

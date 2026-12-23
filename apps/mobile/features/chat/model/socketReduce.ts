@@ -139,6 +139,11 @@ export function relatedPromptsFromEvent(payload: ChatWsPayload): string[] | unde
   return relatedPromptsFrom(payload.prompts);
 }
 
+/** The id a reply still saving at `done` is tracked by until its save is confirmed. */
+export function pendingSaveIdOf(input: DoneMergeInput): string {
+  return input.clientMessageId ?? input.pendingMessageId ?? input.finalId;
+}
+
 type DoneMergeInput = {
   finalId: string;
   clientMessageId?: string;
@@ -206,7 +211,7 @@ export function mergeDoneIntoMessages(
             ...m,
             id: finalId,
             ...(input.clientMessageId ? { client_message_id: input.clientMessageId } : {}),
-            ...(!messageId ? { pendingSaveId: input.clientMessageId ?? input.pendingMessageId ?? finalId } : {}),
+            ...(!messageId ? { pendingSaveId: pendingSaveIdOf(input) } : {}),
             renderKey: m.renderKey,
             content: stripSearchSourcesFromContent(
               finalContent ?? (draftContent || m.content),

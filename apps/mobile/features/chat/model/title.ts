@@ -71,9 +71,22 @@ function stripEdgeQuotes(value: string): string {
   return value.slice(start, end);
 }
 
-// A slash is a date's or a season's ("12/25!") unless a factorial or a bracket is divided.
+// A slash is maths only beside an expression (`divides`): between bare numbers it is a
+// date's or a season's ("12/25!").
 const MATHS_SIGNS = new Set(Array.from("=+×÷^*<>≤≥≠−·"));
-const DIVIDED = [" - ", "!/", ")/"];
+const LETTER = /\p{L}/u;
+
+/** A slash beside a factorial, a bracket or a lone letter ("10!/8!", "x/(n-1)", "n/2"),
+ * not between bare numbers or words ("12/25", "2024/25", "and/or"). */
+function divides(body: string): boolean {
+  const chars = [" ", ...Array.from(body), " "];
+  const operand = (at: number): boolean => {
+    const char = chars[at]!;
+    if ("!()[]".includes(char)) return true;
+    return LETTER.test(char) && !LETTER.test(chars[at - 1]!) && !LETTER.test(chars[at + 1]!);
+  };
+  return chars.some((char, at) => char === "/" && (operand(at - 1) || operand(at + 1)));
+}
 const OPERAND_ENDS = new Set(Array.from("0123456789)]"));
 const LETTER_OR_NUMBER = /[\p{L}\p{N}]/u;
 const TWO_LETTERS = /\p{L}\p{L}/u;
@@ -100,7 +113,7 @@ function keepsFactorial(title: string): boolean {
   const loneLetter = last >= "a" && last <= "z" && (prev === undefined || !LETTER_OR_NUMBER.test(prev));
   if (!OPERAND_ENDS.has(last) && !loneLetter) return false;
   if (!body.includes(" ")) return !TWO_LETTERS.test(body);
-  return DIVIDED.some((sign) => body.includes(sign)) || chars.some((char) => MATHS_SIGNS.has(char));
+  return body.includes(" - ") || divides(body) || chars.some((char) => MATHS_SIGNS.has(char));
 }
 
 function stripTrailingPunct(value: string): string {

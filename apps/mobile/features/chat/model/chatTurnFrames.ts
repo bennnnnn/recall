@@ -11,6 +11,7 @@ import {
   buildDoneMergeInput,
   markPhotoPending,
   mergeDoneIntoMessages,
+  pendingSaveIdOf,
   relatedPromptsFromEvent,
   shouldIgnoreStoppedStreamEvent,
 } from "@/features/chat/model/socketReduce";
@@ -100,7 +101,7 @@ function onDone(s: ChatTurnState, out: Out, payload: ChatSsePayload, now: number
   if (payload.usage) out.push({ type: "usage", usage: payload.usage });
   // Still saving: the reload that confirms it (`onCommitConfirmed`) waits for the title.
   if (!done.messageId) {
-    s.titleDue ||= payload.title_due === true;
+    if (payload.title_due === true) s.titleDue = pendingSaveIdOf(done);
     return;
   }
   // The view's first reply, or a later one the server is naming the chat from ("hi", then a
@@ -109,7 +110,7 @@ function onDone(s: ChatTurnState, out: Out, payload: ChatSsePayload, now: number
     s.firstReply = true;
     out.push({
       type: "first_reply",
-      reply: { titleOnStream: payload.title_pending === true, titleDue: payload.title_due === true },
+      reply: { titleOnStream: payload.title_pending === true, ...(payload.title_due === true ? { titleDue: true } : {}) },
     });
   }
   out.push({ type: "reply_saved" });

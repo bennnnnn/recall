@@ -7,12 +7,14 @@ reads the user's wording. A manual rename can be any valid stored title.
 
 import re
 import unicodedata
+from itertools import pairwise
 
 from app.core.validation import normalize_locale_code
 from app.modules.turn_reading.readable import (
     has_english_word,
     has_other_language_word,
     in_other_script,
+    is_name_particle,
     other_language,
     other_scripts,
 )
@@ -31,11 +33,23 @@ def _folded(word: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKD", word.casefold()) if c.isalpha())
 
 
-def _beyond_users_words(title: str, words: str) -> str:
+def _said(words: str) -> set[str]:
+    return {_folded(word) for word in _WORD.findall(words)}
+
+
+def _beyond_users_words(title: str, said: set[str]) -> str:
     """The title's words the user did not write: a name they wrote ("creme brulee") is
     theirs, whatever accents the title gives it."""
-    said = {_folded(word) for word in _WORD.findall(words)}
     return " ".join(word for word in _WORD.findall(title) if _folded(word) not in said)
+
+
+def _preposition(title: str, said: set[str]) -> bool:
+    """A particle the user did not write, before a lowercase word: a name's sits before a
+    capital ("de Broglie"), so this one is its language's preposition ("Receta de crème")."""
+    return any(
+        is_name_particle(word) and _folded(word) not in said and after[:1].islower()
+        for word, after in pairwise(_WORD.findall(title))
+    )
 
 
 def has_language(words: str) -> bool:
@@ -59,18 +73,24 @@ def language_conflict(title: str, words: str, locale: str | None = None) -> bool
         return other_scripts(title) != {script_of_language(normalize_locale_code(locale))}
     if normalize_locale_code(locale) != "en":
         return False
+    if not has_english_word(words) or has_other_language_word(words):
+        return False
     # Stronger evidence than a loanword or a name such as "Las Vegas", and none from the
-    # user's own words ("Crème brûlée recipe" for "how to make creme brulee").
-    rest = _beyond_users_words(title, words)
-    return (
-        has_english_word(words)
-        and not has_other_language_word(words)
-        and other_language(rest[:1].lower() + rest[1:])
-    )
+    # user's own words ("Crème brûlée recipe" for "how to make creme brulee"), which leave
+    # the rest to judge: "Receta de" is a preposition and no English.
+    said = _said(words)
+    rest = _beyond_users_words(title, said)
+    if other_language(rest[:1].lower() + rest[1:]):
+        return True
+    return _preposition(title, said) and not has_english_word(rest)
 
 
 def poor_title(title: str, words: str, locale: str | None = None) -> bool:
     if len(title.split()) > _MAX_WORDS:
+        return True
+    # Two capitals name a chat only as the user's own ("AI" for "what is ai"): "OK" or
+    # "HI" for a question is a reply's word, not its subject.
+    if len(title) == 2 and title.isupper() and _folded(title) not in _said(words):
         return True
     if _RESULT.fullmatch(title) and title.replace(" ", "") != words.replace(" ", ""):
         return True
