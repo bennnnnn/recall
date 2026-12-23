@@ -167,7 +167,7 @@ export function useChatPaging({
   const { held: heldOlder, step: stepHold, topSeen, setOlderSeen } = useOlderHold(setLoadingOlder);
   const latest = useLatestRef(messages);
 
-  const { olderHeadRef, latestPicks, preferLatest, setSeenRows, pageWindow } = useBoundLiveEnd({
+  const { olderHeadRef, latestPicks, preferLatest: selectLatest, setSeenRows, pageWindow } = useBoundLiveEnd({
     chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder, setHasMoreNewer, heldOlder });
 
   const { requestRef, begin, jumpToLatest } = usePageRequests(
@@ -215,6 +215,12 @@ export function useChatPaging({
   const cancelWindow = useCallback(() => {
     if (requestRef.current?.window) requestRef.current = null;
   }, [requestRef]);
+
+  // Send and the live-end button supersede a Library read just as another hit does.
+  const preferLatest = useCallback(() => {
+    cancelWindow();
+    selectLatest();
+  }, [cancelWindow, selectLatest]);
 
   /** Show the window around `messageId`; false when it could not be read. */
   const openAround = useCallback(async (messageId: string): Promise<boolean> => {

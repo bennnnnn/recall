@@ -691,6 +691,24 @@ describe("chat history navigation races", () => {
     await waitFor(() => expect(visibleMessages).toEqual([hit]));
   });
 
+  it("preserves a send admitted after a pending Library window on the live page", async () => {
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    const around = deferred<Page>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(around.promise);
+    const other = message(uuid(91), "Far back");
+    await view.rerender(<RouteProbe routeId="chat-a" highlight={other.id} />);
+    await waitFor(() => expect(api.listMessages).toHaveBeenLastCalledWith("token", "chat-a", expect.objectContaining({ around: other.id })));
+    const sent = message("local-sent", "Sending now");
+    await act(async () => {
+      const admitted = await beforeChatSend(routeState, jest.fn())();
+      expect(admitted).toBe(true);
+      setThread((rows) => [...rows, sent]);
+    });
+    await act(async () => around.resolve({ messages: [other], has_more: true }));
+    expect(visibleMessages).toEqual([current, sent]);
+  });
+
   it("keeps a loaded Library hit when an older window lands late", async () => {
     const view = await render(<RouteProbe routeId="chat-a" />);
     await waitFor(() => expect(routeState.chatLoading).toBe(false));
