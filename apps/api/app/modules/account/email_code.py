@@ -13,10 +13,11 @@ account's Google or Apple sign-in (an Apple account on Android, a lost phone; ow
   address and the code, in one hash with the account's id and the tries, under an HMAC of
   the address, for ``email_code_store.CODE_TTL_SECONDS``. A new code replaces the last once
   its email is sent (a resend that fails leaves the code already sent working; one whose
-  answer was lost leaves both; ``email_code_store.py``). ``MAX_TRIES`` wrong
-  tries end it, and a right one is used once. Each try is one WATCH transaction on all live hashes:
-  tries sent at once are each counted before any is compared, and a try that overlapped a
-  new code is read again against it, so a right old code never spends the new one.
+  answer was lost is kept beside the codes already out; ``email_code_store.py``).
+  ``MAX_TRIES`` wrong tries end them, and a right one is used once. Each try is one WATCH
+  transaction on every code kept: tries sent at once are each counted before any is
+  compared, and a try that overlapped a new code is read again against it, so a right old
+  code never spends the new one.
 * **Sending** is limited per IP and per address before anything is read
   (``signin_limit.code_send_allowed``), and the code is checked under the sign-in limits.
 * **The store-review address** (``review_login.py``) gets no code: the start answers
@@ -28,7 +29,6 @@ Redis down fails closed (``RedisUnavailableError``, answered 503 ``sign_in_unava
 
 from __future__ import annotations
 
-import hmac
 import logging
 import secrets
 import time
@@ -37,10 +37,10 @@ from uuid import UUID
 
 from redis import exceptions as redis_exc
 from redis.asyncio import Redis
-from redis.asyncio.client import Pipeline
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.redis_watch import WatchContendedError
 from app.exceptions import AuthenticationError, DomainError, RedisUnavailableError
 from app.gateways import email_gateway
 from app.models.orm import User
@@ -173,21 +173,18 @@ async def redeem(
     key = email_code_store.code_key(settings, address)
     digest = email_code_store.code_digest(settings, address, code.strip())
     try:
-        async with redis.pipeline(transaction=True) as pipe:
-            for _ in range(email_code_store.WATCH_ROUNDS):
-                try:
-                    user_id = await _try_code(pipe, key, digest)
-                    break
-                except redis_exc.WatchError:
-                    continue
-            else:
-                raise wrong_code()
-    except redis_exc.RedisError as exc:
-        raise RedisUnavailableError("email code store unavailable") from exc
-    except _WrongCode as wrong:
+        user_id = await email_code_store.try_code(redis, key, digest, MAX_TRIES)
+    except email_code_store.NoCode:
+        raise expired_code() from None
+    except WatchContendedError:
+        # A flood of tries at one address: this one answers wrong, checking nothing.
+        raise wrong_code() from None
+    except email_code_store.WrongCode as wrong:
         # Counted toward the address's wrong codes a day (``signin_limit``).
         await signin_limit.note_wrong_code(redis, settings, address)
         raise expired_code() if wrong.ended else wrong_code() from None
+    except redis_exc.RedisError as exc:
+        raise RedisUnavailableError("email code store unavailable") from exc
     if not user_id:
         # The code kept for an address with no account: nothing to sign in to.
         raise expired_code()
@@ -196,42 +193,6 @@ async def redeem(
     if user is None or normal_address(user.email) != address:
         raise expired_code()
     return user
-
-
-async def _try_code(pipe: Pipeline, key: str, digest: str) -> str:
-    """One try at the code in ``key``, as one transaction: the account id ("" for an address
-    with none) for a right code, which it uses up. Raises ``WatchError`` when the hash
-    changed under it (another try, a new code), for the caller to read it again."""
-    keys = (key, email_code_store.uncertain_key(key), email_code_store.staged_key(key))
-    await pipe.watch(*keys)
-    records = []
-    for candidate in keys:
-        fields = {
-            email_code_store.as_text(k): email_code_store.as_text(v)
-            for k, v in (await pipe.hgetall(candidate)).items()
-        }
-        if "digest" in fields:
-            records.append((candidate, fields))
-    if not records:
-        raise expired_code()
-    match = next((row for _, row in records if hmac.compare_digest(row["digest"], digest)), None)
-    ended = any(int(row["tries"]) + 1 >= MAX_TRIES for _, row in records)
-    pipe.multi()
-    if match is not None or ended:
-        pipe.delete(*keys)
-    else:
-        for candidate, _ in records:
-            pipe.hincrby(candidate, "tries", 1)
-    await pipe.execute()
-    if match is not None:
-        return match["user"]
-    raise _WrongCode(ended=ended)
-
-
-class _WrongCode(Exception):
-    def __init__(self, *, ended: bool) -> None:
-        super().__init__("wrong code")
-        self.ended = ended
 
 
 def _require_sent(result: email_gateway.EmailResult) -> None:

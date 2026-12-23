@@ -13,6 +13,7 @@ and give up on a refused message.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from dataclasses import dataclass
@@ -153,9 +154,17 @@ async def deliver_email(
     if idempotency_key:
         headers["Idempotency-Key"] = idempotency_key[:_IDEMPOTENCY_KEY_MAX_CHARS]
     try:
-        response = await get_pooled_client(RESEND_TIMEOUT_SECONDS).post(
-            RESEND_API_URL, json=payload, headers=headers
-        )
+        # The client's timeout is per phase (pool, connect, write, read): a slow connect and
+        # then a slow read took twice ``RESEND_TIMEOUT_SECONDS``, past what the sign-in
+        # code's waits allow for (review of #3199). This bounds the whole call.
+        async with asyncio.timeout(RESEND_TIMEOUT_SECONDS):
+            response = await get_pooled_client(RESEND_TIMEOUT_SECONDS).post(
+                RESEND_API_URL, json=payload, headers=headers
+            )
+    except TimeoutError:
+        # Ended in an unknown phase: the request may have gone out.
+        logger.exception("Transactional email send timed out to=%s", to_label)
+        return EmailResult(EmailOutcome.RETRY, maybe_delivered=True)
     except Exception as exc:
         logger.exception("Transactional email send failed to=%s", to_label)
         return EmailResult(EmailOutcome.RETRY, maybe_delivered=isinstance(exc, _ANSWER_LOST))

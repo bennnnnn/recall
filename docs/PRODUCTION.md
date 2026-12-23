@@ -357,7 +357,7 @@ exact production web origin and only the headers used by presigned uploads.
 | `TRUST_X_FORWARDED_FOR` | yes (set in `fly.toml` `[env]`) | `true` behind Fly. Unset, every per-IP rate limit keys on Fly's proxy address and becomes one global bucket; production boot logs a warning. |
 | `DAILY_GLOBAL_SPEND_USD` | yes | UTC-day provider $ cap (every model call, images, voice, live talk's calls); must be > 0. At the cap new chat turns are refused: see [Load and abuse limits](#load-and-abuse-limits) |
 | R2 vars | yes | See §3 |
-| `RESEND_API_KEY` | yes | Without it nothing is emailed, and "Continue with email" (the sign-in code) answers that it couldn't send (§8) |
+| `RESEND_API_KEY` | yes (boot only warns; it does not refuse) | Without it nothing is emailed, and "Continue with email" (the sign-in code) answers that it couldn't send (§8). Production boot logs `EMAIL_ENABLED=true but RESEND_API_KEY is not set` and starts, so check it is set |
 
 Validate the file you import before `fly secrets import`:
 `./scripts/validate-prod-env.sh apps/api/.env.production`. It reads only that

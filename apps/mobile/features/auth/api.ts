@@ -145,13 +145,19 @@ export function loginWithEmail(email: string, secret: EmailSecret): Promise<Auth
   });
 }
 
-/** Email sign-in's first step (`POST /auth/email/start`): the server emails a code to the
- * account at `email` (or tells an address with no account so), and says what to ask next:
- * the code, or, for the store-review address only, its password. */
 /** What the phone asks next, and whether this start sent a code (false: the last code sent
  * still works, and none was sent now). */
 type EmailStart = { next: "code" | "password"; sent: boolean };
 
+/** The start waits on the email provider (at most 15 s, the server's
+ * `RESEND_TIMEOUT_SECONDS`, now the whole call's bound) after its account and store reads:
+ * the 15 s every sign-in call has ended first, showing "unreachable" for a code already in
+ * the inbox (review of #3199). */
+const EMAIL_START_DEADLINE_MS = 25_000;
+
+/** Email sign-in's first step (`POST /auth/email/start`): the server emails a code to the
+ * account at `email` (or tells an address with no account so), and says what to ask next:
+ * the code, or, for the store-review address only, its password. */
 export function startEmailSignIn(email: string): Promise<EmailStart> {
   const body = { email, locale: i18n.language || "en" };
   return signIn("/auth/email/start", body, async (response) => {
@@ -160,7 +166,7 @@ export function startEmailSignIn(email: string): Promise<EmailStart> {
     const next = answer.next === "password" ? "password" : "code";
     // Only a plain "not sent" says so: any other answer was a send, as before the field.
     return { next, sent: next === "code" && answer.sent !== false };
-  }, 25_000); // Allow for the provider's 15 s deadline plus the account and store reads.
+  }, EMAIL_START_DEADLINE_MS);
 }
 
 /** Record that an account without the agreement (one from before sign-in recorded it)

@@ -39,6 +39,13 @@ describe("enteredCode", () => {
     ["before the typed digit, cursor after the paste", "7", "0428177", { start: 6, end: 6 }],
     ["between typed digits", "12", "1042 8172", { start: 1, end: 1 }],
     ["over a selection", "123", "1042817", { start: 1, end: 3 }],
+    // A full field (kept after a refusal) with a code pasted before it, the new cursor
+    // reported first: the old digits were read as the paste (review of #3199).
+    ["before a full field, cursor after the paste", "111111", "042817111111", { start: 6, end: 6 }],
+    ["before a full field, cursor before the paste", "111111", "042817111111", { start: 0, end: 0 }],
+    ["after a full field, cursor after the paste", "111111", "111111042817", { start: 12, end: 12 }],
+    ["over a selection, a selection event that matches neither", "123", "1042817", { start: 2, end: 2 }],
+    ["before a full field, a cursor event that matches neither", "111111", "042817111111", { start: 12, end: 12 }],
   ])("takes a full code pasted %s", (_name, before, text, selection) => {
     expect(enteredCode(before, text, selection)).toBe("042817");
   });

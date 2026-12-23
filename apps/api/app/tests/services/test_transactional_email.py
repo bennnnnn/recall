@@ -348,6 +348,30 @@ async def test_gateway_says_when_a_lost_answer_may_hide_a_send(monkeypatch, erro
     assert result.maybe_delivered is maybe_delivered
 
 
+# The client's timeout is per phase: a slow connect and a slow read took twice the deadline
+# (review of #3199). The whole call is bounded, and its end may hide a send.
+@pytest.mark.asyncio
+async def test_gateway_bounds_the_whole_call(monkeypatch):
+    import asyncio
+
+    class FakeClient:
+        async def post(self, *a, **kw):
+            await asyncio.sleep(3600)
+
+    monkeypatch.setattr(
+        "app.gateways.email_gateway.get_pooled_client", lambda *_a, **_kw: FakeClient()
+    )
+    monkeypatch.setattr(email_gateway, "RESEND_TIMEOUT_SECONDS", 0.05)
+    result = await asyncio.wait_for(
+        email_gateway.deliver_email(
+            Settings(resend_api_key="rk_test"), to="a@b.com", subject="Hi", html="<p/>", text="t"
+        ),
+        timeout=5,
+    )
+    assert result.outcome is email_gateway.EmailOutcome.RETRY
+    assert result.maybe_delivered is True
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "status, headers, outcome",

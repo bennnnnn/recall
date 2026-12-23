@@ -19,18 +19,18 @@ export function enteredCode(before: string, typed: string, selection: CodeSelect
   // The old selection indexes the ASCII field. The new cursor indexes native UTF-16
   // text, where supplementary digits each occupy two code units before normalization.
   const cursor = asciiDigits(typed.slice(0, selection.end)).length;
-  const pasted = [pastedAt(before, text, selection), pastedBefore(before, text, cursor)]
+  // Each reading of the change counts only when the text around its run is the field as it
+  // was: "111111" with "042817" pasted before it and the new cursor reported first read the
+  // old digits as the paste and sent nothing (review of #3199).
+  const pasted = [
+    pastedAt(before, text, selection),
+    pastedBefore(before, text, cursor),
+    replacedBefore(before, text, selection, cursor),
+    changedRun(before, text),
+  ]
     .map((run) => run?.replace(/\D/g, "") ?? "")
     .find((run) => run.length >= CODE_LENGTH);
   if (pasted) return pasted.slice(0, CODE_LENGTH);
-  // Some keyboards report the new cursor after replacing a selection.
-  if (selection.start === selection.end && cursor > before.length && selection.end <= typed.length) {
-    const left = text.slice(0, cursor).replace(/\D/g, "");
-    const prefix = left.slice(0, -CODE_LENGTH);
-    const suffix = text.slice(cursor);
-    if (left.length >= CODE_LENGTH && before.startsWith(prefix) && before.endsWith(suffix) &&
-      prefix.length + suffix.length <= before.length) return left.slice(-CODE_LENGTH);
-  }
   // A digit typed into a full code (kept after a refusal that did not clear it) changes
   // nothing: it would make a code nobody typed and send it (review of #3199).
   if (before.length >= CODE_LENGTH) return before;
@@ -54,17 +54,49 @@ function asciiDigits(text: string): string {
   });
 }
 
-/** The run put in at `selection` as it was before the change (what it replaced gone). */
+/** The run put in at `selection` as it was before the change (what it replaced gone), when
+ * the text before and after it is the field's own. */
 function pastedAt(before: string, text: string, selection: CodeSelection): string | null {
   const start = Math.min(selection.start, selection.end);
   const keptAfter = before.length - Math.max(selection.start, selection.end);
   if (start < 0 || keptAfter < 0 || start + keptAfter > text.length) return null;
+  const kept = text.slice(0, start) + text.slice(text.length - keptAfter);
+  if (kept !== before.slice(0, start) + before.slice(before.length - keptAfter)) return null;
   return text.slice(start, text.length - keptAfter);
 }
 
-/** The run that ends at the cursor after the change (nothing was selected). */
+/** The run that ends at the cursor after the change (nothing was selected), when the rest
+ * is the field as it was. */
 function pastedBefore(before: string, text: string, end: number): string | null {
   const length = text.length - before.length;
   if (length <= 0 || end - length < 0 || end > text.length) return null;
+  if (text.slice(0, end - length) + text.slice(end) !== before) return null;
   return text.slice(end - length, end);
+}
+
+/** A code that ends at the cursor after the change, over a selection it replaced: some
+ * keyboards report the new cursor after replacing one. The digits before the code and the
+ * text after the cursor are the field's own, with the selection between them gone. */
+function replacedBefore(
+  before: string,
+  text: string,
+  selection: CodeSelection,
+  cursor: number,
+): string | null {
+  if (selection.start !== selection.end || cursor <= before.length || cursor > text.length) return null;
+  const left = text.slice(0, cursor).replace(/\D/g, "");
+  const prefix = left.slice(0, -CODE_LENGTH);
+  const suffix = text.slice(cursor);
+  if (left.length < CODE_LENGTH || prefix.length + suffix.length > before.length) return null;
+  return before.startsWith(prefix) && before.endsWith(suffix) ? left.slice(-CODE_LENGTH) : null;
+}
+
+/** Last, whatever the selection says: what the change put between the text it kept at the
+ * start and at the end. */
+function changedRun(before: string, text: string): string {
+  let start = 0;
+  while (start < before.length && before[start] === text[start]) start += 1;
+  let end = 0;
+  while (end < before.length - start && before[before.length - 1 - end] === text[text.length - 1 - end]) end += 1;
+  return text.slice(start, text.length - end);
 }

@@ -3,11 +3,11 @@
 Past ``signin_limit.NO_ACCOUNT_EMAILS_PER_HOUR`` a no-account start sends nothing, yet must
 answer as a send would: a fast answer, or a 200 while the provider is down, would say the
 address has no account (review of #3199). ``stand_in`` takes as long as this process's recent
-sends took and observes provider failures across API machines. Email off or unconfigured
-answers as a skipped send. A
-provider that failed the last send within ``_FAILURE_HOLDS_SECONDS`` as a failed one, after as
-long as that failed call took (a timeout's 15 s, not a good send's 0.4 s), and with its lost
-answer when it had one: an account address's code is then kept, and so is this start's.
+good sends took. Email off or unconfigured answers as a skipped send. A provider failure any
+API machine saw within ``_FAILURE_HOLDS_SECONDS`` (kept in Redis, without the address) is
+answered as that failure, after as long as that failed call took (a timeout's 15 s, not a
+good send's 0.4 s), and with its lost answer when it had one: an account address's code is
+then kept, and so is this start's. With Redis unreadable, this process's own last send says.
 """
 
 from __future__ import annotations

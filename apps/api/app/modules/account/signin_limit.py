@@ -69,15 +69,18 @@ import hashlib
 import hmac
 import ipaddress
 import logging
+from functools import partial
 from typing import Literal, NamedTuple
 
 from fastapi import Request
 from redis.asyncio import Redis
+from redis.asyncio.client import Pipeline
 
 from app.core.client_ip import client_ip
 from app.core.config import Settings
 from app.core.rate_limit import allow_request_unless_down
 from app.core.redis_counters import incr_with_ttl
+from app.core.redis_watch import watched
 from app.exceptions import RedisUnavailableError
 from app.modules.account.email_authority import SignInProvider
 
@@ -204,6 +207,16 @@ async def code_send_allowed(
     return CodeSendAnswer("send")
 
 
+async def _give_back(counter: str, pipe: Pipeline) -> None:
+    """One count back to ``counter`` while it holds any: a refund landing after its window
+    ended must never make it -1 in a new one (review of #3199)."""
+    await pipe.watch(counter)
+    if int(await pipe.get(counter) or 0) > 0:
+        pipe.multi()
+        pipe.decr(counter)
+        await pipe.execute()
+
+
 async def _window_left(redis: Redis, key: str, window: int) -> int:
     """Seconds until ``key``'s window ends; the whole window when its TTL cannot be read
     (a refusal must still say when to come back, and a wait too long is only cautious)."""
@@ -244,13 +257,7 @@ async def code_send_refund(
     budgets = _address_budgets(settings, address)
     try:
         for counter, _, _ in budgets[:1] if minute_only else budgets:
-            # A late refund must never create a negative counter in a new window.
-            async with redis.pipeline(transaction=True) as pipe:
-                await pipe.watch(counter)
-                if int(await pipe.get(counter) or 0) > 0:
-                    pipe.multi()
-                    pipe.decr(counter)
-                    await pipe.execute()
+            await watched(redis, partial(_give_back, counter))
     except Exception:
         logger.warning("Email-code send count not given back", exc_info=True)
 

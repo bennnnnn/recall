@@ -915,6 +915,35 @@ async def test_three_case_variants_prioritize_exact_address_before_the_limit():
         assert await users_repo.get_by_address(session, _ADDRESS) is rows[-1]
 
 
+# A flood of tries at one address lost every round: the try answers wrong, checking nothing,
+# and is no wrong code of the address's (it was never compared).
+async def test_a_try_that_loses_every_round_answers_wrong(fake_redis):
+    from app.core.redis_watch import WatchContendedError
+
+    with (
+        patch.object(email_code_store, "try_code", AsyncMock(side_effect=WatchContendedError())),
+        pytest.raises(AuthenticationError) as wrong,
+    ):
+        await _redeem_now(fake_redis, "042817")
+    assert wrong.value.code == "email_code_wrong"
+    assert [key async for key in fake_redis.scan_iter("*wrong*")] == []
+
+
+# Two sends in a row lost their answers: keeping the second overwrote the first, which failed if
+# only its email arrived (review of #3199). Every possibly delivered code is kept.
+@pytest.mark.parametrize("arrived", [0, 1])
+def test_consecutive_lost_answers_keep_every_code(signin, arrived):
+    client = signin.client()
+    signin.mail.outcome, signin.mail.answer_lost = EmailOutcome.RETRY, True
+    codes = []
+    for _ in range(2):
+        assert _start(client).status_code == 503
+        codes.append(signin.mail.code())
+    assert _redeem(client, codes[arrived]).status_code == 200
+    # Used once: the right code used them all up.
+    assert _redeem(client, codes[1 - arrived]).json()["detail"]["code"] == "email_code_expired"
+
+
 def test_a_failed_resend_preserves_a_possibly_delivered_first_code(signin):
     client = signin.client()
     signin.mail.outcome, signin.mail.answer_lost = EmailOutcome.RETRY, True

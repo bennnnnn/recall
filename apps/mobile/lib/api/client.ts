@@ -76,10 +76,15 @@ function noteServerDate(init: RequestInit, response: Response): void {
 
 export const AUTH_FETCH_TIMEOUT_MS = 15_000;
 
-/** A fetch outside a session (sign-in, sign-out) that gives up after 15 s without
- * headers; `init.signal` aborts it too. The caller bounds the body it reads. It carries
- * a call id like every call to the API (`requestId.ts`). */
-export async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = AUTH_FETCH_TIMEOUT_MS): Promise<Response> {
+/** A fetch outside a session (sign-in, sign-out) that gives up after `timeoutMs` (15 s
+ * unless its caller waits longer, as the email start does) without headers; `init.signal`
+ * aborts it too. The caller bounds the body it reads. It carries a call id like every call
+ * to the API (`requestId.ts`). */
+export async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = AUTH_FETCH_TIMEOUT_MS,
+): Promise<Response> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   const forwardAbort = () => controller.abort();
