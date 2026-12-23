@@ -382,7 +382,9 @@ it("does not wait for good on a push token read that never answers", async () =>
 });
 
 it("answers a push token read that rejects as unread", async () => {
-  await expect(pushTokenWithin(() => Promise.reject(new Error("no permission")))).resolves.toBeNull();
+  const failure = new Error("no permission");
+  await expect(pushTokenWithin(() => Promise.reject(failure))).resolves.toBeNull();
+  expect(jest.requireMock<{ reportFailure: jest.Mock }>("@/lib/sentry").reportFailure).toHaveBeenCalledWith("sign_out", failure);
   await expect(pushTokenWithin(async () => "Expo[phone]")).resolves.toBe("Expo[phone]");
 });
 

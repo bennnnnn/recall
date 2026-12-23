@@ -171,6 +171,7 @@ const IN_FLIGHT = [
   "features/speech/model/pronunciation.ts#ttsTapAt",
   // An ended session's logout still owed to the server, keyed by its own tokens; the next
   // account never reads it, and it must outlive the sign-out that wrote it.
+  "lib/auth/pendingLogout.ts#deferred",
   "lib/auth/pendingLogout.ts#hasPending",
   "lib/auth/pendingLogout.ts#retrying",
   "lib/auth/pendingLogout.ts#storage",
@@ -248,6 +249,9 @@ const NO_ACCOUNT_DATA = [
   "lib/api/appVersionHeader.ts#tag",
   // Whether the API still serves this build, and its store links: the build's, no account's.
   "lib/api/updateRequired.ts#required",
+  // When the server's rate limit lets a logout be sent again: the API's, no account's, and it
+  // must outlive the sign-out whose logout it held back.
+  "lib/api/client.ts#logoutRetryAt",
   "lib/api/client.ts#onTokenRefresh",
   "lib/api/client.ts#onUnauthorized",
   "lib/api/consentRefusal.ts#onConsentRequired",

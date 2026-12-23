@@ -130,7 +130,10 @@ export function pushTokenWithin(read: () => Promise<string | null>): Promise<str
       clearTimeout(timer);
       resolve(token);
     };
-    read().then(settle, () => settle(null));
+    read().then(settle, (error: unknown) => {
+      reportFailure("sign_out", error);
+      settle(null);
+    });
   });
 }
 
