@@ -13,7 +13,10 @@ import {
   setUnauthorizedHandler,
 } from "@/lib/api/client";
 import { apiPath } from "@/lib/api/path";
+import { fetchAttachmentBytes } from "@/features/attachments/model/fetchAttachmentBytes";
 import { chatsApi } from "@/features/chat/api";
+
+jest.mock("expo-file-system", () => ({ File: jest.fn() }));
 
 jest.mock("@/lib/config", () => ({
   getApiUrl: () => "http://test.local",
@@ -61,6 +64,26 @@ beforeEach(() => {
 });
 
 describe("api client", () => {
+  it("closing a text attachment stops the API fetch even after headers arrive", async () => {
+    const viewer = new AbortController();
+    let reading!: () => void;
+    const started = new Promise<void>((resolve) => { reading = resolve; });
+    mockFetch.mockResolvedValueOnce({
+      ok: true, status: 200, headers: { get: () => null },
+      arrayBuffer: () => {
+        reading();
+        return new Promise<ArrayBuffer>(() => undefined);
+      },
+    });
+    const pending = fetchAttachmentBytes("http://test.local/attachments/abc/file", "access", viewer.signal);
+    await started;
+    const fetchSignal = mockFetch.mock.calls[0][1].signal;
+    expect(fetchSignal.aborted).toBe(false);
+    viewer.abort();
+    expect(fetchSignal.aborted).toBe(true);
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  });
+
   it("apiUrl prefixes paths with configured base", () => {
     expect(apiUrl("/chats")).toBe("http://test.local/chats");
   });

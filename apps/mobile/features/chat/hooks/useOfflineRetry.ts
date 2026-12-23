@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { useNetwork } from "@/contexts/NetworkContext";
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
+import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { notifyWarning } from "@/lib/haptics";
 import { useLatestRef } from "@/lib/latestRef";
 import { connectionLineKey, registerConnectionDownNotice } from "@/lib/network/connectionLine";
@@ -166,6 +167,9 @@ function useStoppedTapRetry(chatId: string | null, focused: boolean, isOffline: 
     setReady(null);
   }, []);
   useLayoutEffect(() => cancelRetry, [cancelRetry, chatId, focused]);
+  useLayoutEffect(() => onAppStateChange((state) => {
+    if (state === "background") cancelRetry();
+  }), [cancelRetry]);
 
   const holdRetry = useCallback((retry: (() => void) | undefined, found: Promise<ConnectivityStatus>) => {
     const mine = { foundAt: Number.NaN, retry };

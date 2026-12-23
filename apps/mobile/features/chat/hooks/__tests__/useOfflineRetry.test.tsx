@@ -1,5 +1,5 @@
 import React, { type ReactNode } from "react";
-import { AccessibilityInfo, Platform } from "react-native";
+import { AccessibilityInfo, AppState, Platform } from "react-native";
 import { act, renderHook } from "@testing-library/react-native";
 
 import { AccountSessionContext } from "@/contexts/accountSession";
@@ -114,6 +114,26 @@ it("a check that finds the connection still down runs nothing later", async () =
   mockNetwork.status = "online";
   await hook.rerender({ chatId: "chat-1" });
   expect(retry).not.toHaveBeenCalled();
+});
+
+it("drops a stopped tap on background even if the route stays focused", async () => {
+  const listen = jest.spyOn(AppState, "addEventListener");
+  try {
+    const { retry, hook } = await setup();
+    let finish!: (status: ConnectivityStatus) => void;
+    mockNetwork.recheck.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    await act(async () => { hook.result.current.notifyOfflineBlocked(retry); });
+    const change = listen.mock.calls.find(([event]) => event === "change")![1];
+    await act(async () => { change("background"); });
+    await act(async () => { finish("online"); });
+    mockNetwork.isOffline = false;
+    mockNetwork.status = "online";
+    await hook.rerender({ chatId: "chat-1" });
+    await act(async () => { change("active"); });
+    expect(retry).not.toHaveBeenCalled();
+  } finally {
+    listen.mockRestore();
+  }
 });
 
 it("opening another chat drops the retry", async () => {
