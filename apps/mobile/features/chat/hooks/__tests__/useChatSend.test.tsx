@@ -1,4 +1,5 @@
 import { ApiRequestError } from "@/lib/api/client";
+import { emitAppEvent } from "@/lib/appEvents";
 import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import type { Message } from "@/lib/api";
 import { getSessionGeneration } from "@/lib/auth/session";
@@ -2032,6 +2033,41 @@ describe("useChatSend send steps", () => {
     expect(current.pendingAttachment).toEqual(file);
     expect(sendMessage).not.toHaveBeenCalled();
     expect(current.sendPhase).toBe("idle");
+  });
+
+  it("returns a question and file to New chat when its chat is deleted during upload", async () => {
+    let progress: (fraction: number) => void = () => undefined;
+    uploadAttachment.mockImplementationOnce(
+      (_token, _file, _purpose, transfer: { signal: AbortSignal; onProgress: (fraction: number) => void }) =>
+        new Promise((_, reject) => {
+          progress = transfer.onProgress;
+          transfer.signal.addEventListener("abort", () => reject(new UploadCancelledError()));
+        }),
+    );
+    const sendMessage = sent();
+    const view = await render(<Probe chatId="chat-1" routeChatId="chat-1" sendMessage={sendMessage} />);
+    await act(async () => { current.setPendingAttachment(file); });
+    let sending: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      sending = current.handleSend();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const upload = sendUploadStore.get();
+    expect(upload).not.toBeNull();
+    await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["chat-1"] }); });
+    mockThreadKey = "new";
+    inputRef.current = "";
+    await view.rerender(<Probe sendMessage={sendMessage} />);
+    expect(sendUploadStore.get()).toBeNull();
+    await act(async () => progress(0.5));
+    expect(sendUploadStore.get()).toBeNull();
+    await act(async () => {
+      upload?.cancel();
+      await sending;
+    });
+    expect(mockSetInput).toHaveBeenCalledWith("hello");
+    expect(current.pendingAttachment).toEqual(file);
+    expect(sendMessage).not.toHaveBeenCalled();
   });
 
   it("keeps one chat's upload out of another chat", async () => {

@@ -727,6 +727,21 @@ describe("chat history navigation races", () => {
     expect(visibleMessages).toEqual([hit, local]);
   });
 
+  it("keeps a cached Library hit selected after a normal open while the newest page is outstanding", async () => {
+    const hit = message(uuid(60), "Library");
+    (readCachedChatMessages as jest.Mock).mockResolvedValue({
+      messages: [hit], has_more: true, cached_at: new Date().toISOString(),
+    });
+    const page = deferred<Page>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(page.promise);
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(visibleMessages).toEqual([hit]));
+    await view.rerender(<RouteProbe routeId="chat-a" highlight={hit.id} />);
+    await act(async () => page.resolve({ messages: [message(uuid(120), "Latest")], has_more: true }));
+    expect(visibleMessages).toEqual([hit]);
+    expect(routeState.chatLoading).toBe(false);
+  });
+
   it("keeps a loaded Library hit when an older window lands late", async () => {
     const view = await render(<RouteProbe routeId="chat-a" />);
     await waitFor(() => expect(routeState.chatLoading).toBe(false));

@@ -8,7 +8,8 @@ import { uploadSendAttachment } from "@/features/chat/hooks/useSendAttachment";
 import { buildPendingSendAfterCreate, type SendMessageOptions } from "@/features/chat/model/sendLogic";
 import { clearPendingChatTtft } from "@/features/chat/model/latency";
 import { resolveSendIntercept, type SendIntercept } from "@/features/chat/model/sendIntercept";
-import { joinWaitingWords, shouldRestoreFailedSend } from "@/features/chat/model/composerThreadDraft";
+import { onAppEvent } from "@/lib/appEvents";
+import { COMPOSER_NEW_THREAD_KEY, joinWaitingWords, shouldRestoreFailedSend } from "@/features/chat/model/composerThreadDraft";
 import { attachmentErrorMessage, isUploadCancelled } from "@/features/attachments/model/attachmentErrors";
 import { startSendUpload } from "@/features/chat/model/sendUpload";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
@@ -161,7 +162,7 @@ export function useChatSendRoute({
     ],
   );
 
-  return useCallback(
+  const prepare = useCallback(
     async (send: PaintedSend) => {
       const drafts = flushEmailDrafts();
       const gates = dispatchGates(send, sendStart);
@@ -235,4 +236,22 @@ export function useChatSendRoute({
       setPendingOutboundId, sendInFlightRef, reportUploadFailure,
     ],
   );
+
+  return useCallback(async (send: PaintedSend) => {
+    if (!chatId) return prepare(send);
+    // Upload and location checks precede the turn reducer's pending send.
+    // A deleted destination must never take the draft back during that gap.
+    let deleted = false;
+    const tracked = { ...send, isCurrentView: () => !deleted && send.isCurrentView() };
+    const stop = onAppEvent("chatsDeleted", ({ chatIds }) => {
+      if (chatIds !== "all" && !chatIds.includes(chatId)) return;
+      deleted = true;
+      tracked.threadKey = COMPOSER_NEW_THREAD_KEY;
+    });
+    try {
+      return await prepare(tracked);
+    } finally {
+      stop();
+    }
+  }, [chatId, prepare]);
 }

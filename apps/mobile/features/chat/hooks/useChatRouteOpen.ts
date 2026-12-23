@@ -73,7 +73,7 @@ type Open = { options: Options; chatId: string; token: string; isCurrent: () => 
  * falls back to the cached page. A rotated token or a recreated callback does not open it again.
  */
 export function useChatRouteOpen(options: Options) {
-  const openingWindow = useRef<{ id: string; cancel: () => void } | null>(null);
+  const openingWindow = useRef<{ id: string | undefined; cancel: () => void } | null>(null);
   const initialWindowRef = useRef<string | undefined>(undefined);
   const { token, routeChatId } = options;
   const composer = useComposerDraftApiOptional();
@@ -124,21 +124,19 @@ export function useChatRouteOpen(options: Options) {
       options.setHasMoreOlder(false);
       const read = beginOpenedPageRead(openChatId);
       opened = read;
-      if (around) {
-        openingWindow.current = {
-          id: around,
-          cancel: () => {
-            // A cached hit still has an unverified tail. Do not replace the
-            // chosen hit now, but reconcile after the next turn changes it.
-            options.notePageUnmerged(openChatId, read.hasSend() ? undefined : messagesRef.current);
-            reads.abort();
-            // Still in this thread. The superseded page is finished, so let
-            // its held send proceed instead of stashing it in the open draft.
-            read.release();
-            options.setChatLoading(false);
-          },
-        };
-      }
+      openingWindow.current = {
+        id: target,
+        cancel: () => {
+          // A cached hit still has an unverified tail. Do not replace the
+          // chosen hit now, but reconcile after the next turn changes it.
+          options.notePageUnmerged(openChatId, read.hasSend() ? undefined : messagesRef.current);
+          reads.abort();
+          // Still in this thread. The superseded page is finished, so let
+          // its held send proceed instead of stashing it in the open draft.
+          read.release();
+          options.setChatLoading(false);
+        },
+      };
       await readOpenedChat(open, read, kept, composer, { signal: metadata.signal, sameChat }, around);
       if (isCurrent()) openingWindow.current = null;
     })();
