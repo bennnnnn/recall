@@ -539,10 +539,52 @@ async def test_last_share_refund_survives_a_lost_transaction_reply(fake_redis):
         with (
             patch.object(fake_redis, "pipeline", return_value=pipe),
             patch.object(pipe, "execute", lose_reply),
-            pytest.raises(ConnectionError),
         ):
             await ocr_allowance.refund_ocr(user.id, file, day)
         await ocr_allowance.refund_ocr(user.id, file, day)
         assert await _slots_used(fake_redis, user) == 1
         key = counters.daily_key(counters.COUNTERS["document_ocr"].prefix, user.id, day)
         assert await fake_redis.ttl(key) > 0
+
+
+@pytest.mark.parametrize("committed", [True, False])
+@pytest.mark.parametrize("joining", [True, False])
+async def test_shared_slot_recovers_ambiguous_transaction(fake_redis, committed, joining):
+    """A dropped connection on either side of EXEC must leave exactly one share per job."""
+    from redis.exceptions import ConnectionError as RedisConnectionError
+
+    user, file = _user(), uuid4()
+    settings = Settings()
+    with _owner(fake_redis, user):
+        day = await ocr_allowance.reserve_ocr(settings, user.id, _PDF, file)
+        assert day is not None
+        if not joining:
+            assert await ocr_allowance.reserve_ocr(settings, user.id, _PDF, file) == day
+
+        pipe = fake_redis.pipeline(transaction=True)
+        execute = pipe.execute
+        dropped = False
+
+        async def disconnect_once():
+            nonlocal dropped
+            if dropped:
+                return await execute()
+            dropped = True
+            if committed:
+                await execute()
+            raise RedisConnectionError("lost EXEC reply")
+
+        with (
+            patch.object(fake_redis, "pipeline", return_value=pipe),
+            patch.object(pipe, "execute", disconnect_once),
+        ):
+            if joining:
+                assert await ocr_allowance.reserve_ocr(settings, user.id, _PDF, file) == day
+            else:
+                await ocr_allowance.refund_ocr(user.id, file, day)
+        assert dropped
+        if joining:
+            await ocr_allowance.refund_ocr(user.id, file, day)
+        assert await _slots_used(fake_redis, user) == 1
+        await ocr_allowance.refund_ocr(user.id, file, day)
+        assert await _slots_used(fake_redis, user) == 0

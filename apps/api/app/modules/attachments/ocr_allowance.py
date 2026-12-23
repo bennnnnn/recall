@@ -30,9 +30,11 @@ import math
 import zlib
 from dataclasses import dataclass
 from datetime import date
-from uuid import UUID
+from uuid import UUID, uuid4
 
+from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import RedisError, WatchError
+from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from app.core import jobs
 from app.core.config import Settings, get_settings
@@ -86,10 +88,18 @@ async def _change_slot(
     and slot removal commit together, including when Redis loses the EXEC reply.
     """
     key = _slot_key(attachment_id)
-    async with get_redis_client().pipeline(transaction=True) as pipe:
-        for _ in range(8):
-            try:
-                await pipe.watch(key)
+    # One receipt per operation, shared by its transaction retries. Redis can
+    # report a lost EXEC reply as a WatchError, even after applying the change.
+    receipt = f"{key}:change:{uuid4()}"
+    redis = get_redis_client()
+    for attempt in range(8):
+        try:
+            async with redis.pipeline(transaction=True) as pipe:
+                await pipe.watch(key, receipt)
+                if attempt:
+                    committed = _as_day(await pipe.get(receipt))
+                    if committed is not None:
+                        return committed if release is None else None
                 held = _as_day(await pipe.get(key))
                 if held is None or (release is not None and held != release[1]):
                     return None
@@ -113,10 +123,19 @@ async def _change_slot(
                     if counter is not None and usage > 0:
                         pipe.set(counter, usage - 1, keepttl=True)
                     pipe.delete(key, shares)
-                await pipe.execute()
+                pipe.set(receipt, held.isoformat(), ex=3600)
+                try:
+                    await pipe.execute()
+                except (RedisConnectionError, RedisTimeoutError, ConnectionError, TimeoutError):
+                    # Only a lost transaction reply warrants a transport retry.
+                    continue
                 return held if release is None else None
-            except WatchError:
-                continue
+        except WatchError:
+            continue
+    # The final EXEC can lose its reply too.
+    committed = _as_day(await redis.get(receipt))
+    if committed is not None:
+        return committed if release is None else None
     raise RedisError("OCR reservation changed repeatedly")
 
 
