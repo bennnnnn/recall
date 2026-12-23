@@ -102,6 +102,7 @@ export function useAuthRestore({
         if (!current() || !currentToken) return;
         setCurrentToken(currentToken);
         if (revision === revisionRef.current) {
+          ++revisionRef.current;
           setCurrentUser(me);
           markRead();
         }

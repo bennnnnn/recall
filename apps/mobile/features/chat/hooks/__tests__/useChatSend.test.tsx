@@ -1,3 +1,4 @@
+import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { ApiRequestError } from "@/lib/api/client";
 import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import type { Message } from "@/lib/api";
@@ -242,6 +243,16 @@ describe("useChatSend", () => {
   });
 
   // The owner, 2026-12-18, after ChatGPT: the words leave the composer and wait in the thread.
+  it("keeps the math keyboard mark on the trimmed offline message", async () => {
+    const onOfflineQueued = jest.fn(() => true);
+    await act(async () => { render(<Probe offline chatId="chat-1" onOfflineQueued={onOfflineQueued} />); });
+    inputRef.current = "  $\\frac{5}{3}$";
+    notePadMathDraft(inputRef.current);
+    await act(async () => { await current.handleSend(); });
+    expect(onOfflineQueued).toHaveBeenCalledWith(expect.objectContaining({ text: "$\\frac{5}{3}$" }));
+    expect(isPadMathDraft("$\\frac{5}{3}$")).toBe(true);
+  });
+
   it("moves a composer send offline into the thread, sent as it was once back", async () => {
     const sendMessage = sent();
     const onOfflineQueued = jest.fn(() => true);

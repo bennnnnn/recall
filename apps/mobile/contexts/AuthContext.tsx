@@ -289,9 +289,13 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     const revision = updateUserGenRef.current;
     const me = await read(token);
     if (!isCurrent(sessionGeneration)) return null;
-    if (revision === updateUserGenRef.current) { setCurrentUser(me); markRead(); }
+    if (revision === updateUserGenRef.current && savesWaitingRef.current === 0) {
+      ++updateUserGenRef.current;
+      setCurrentUser(me);
+      markRead();
+    }
     return me;
-  }, [token, sessionGeneration, isCurrent, setCurrentUser, markRead]);
+  }, [token, sessionGeneration, isCurrent, setCurrentUser, markRead, savesWaitingRef]);
 
   const completeOnboarding = useCallback(async () => {
     if (!isCurrent(sessionGeneration)) return;

@@ -2,6 +2,7 @@ import React, { useLayoutEffect } from "react";
 import { Text } from "react-native";
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 
+import { useRereadProfile } from "@/contexts/profileReread";
 import { AuthProvider, useAuth, useAuthUserReader } from "@/contexts/AuthContext";
 import { api, loginWithDev, loginWithEmail, setTokenRefreshHandler, type User } from "@/lib/api";
 import { logoutSession } from "@/lib/api/logout";
@@ -72,10 +73,12 @@ jest.mock("@/ui/overlay/dialogs", () => ({ confirmDialog: jest.fn(async () => tr
 const userA = { id: "account-a", name: "Alice", locale: "en" } as User;
 const userB = { id: "account-b", name: "Bob", locale: "en" } as User;
 let current: ReturnType<typeof useAuth>;
+let reread: ReturnType<typeof useRereadProfile>;
 
 function Probe() {
   const auth = useAuth();
-  useLayoutEffect(() => { current = auth; }, [auth]);
+  const read = useRereadProfile();
+  useLayoutEffect(() => { current = auth; reread = read; }, [auth, read]);
   return <Text>{auth.user?.name ?? "signed-out"}</Text>;
 }
 
@@ -901,4 +904,16 @@ it("writes nothing back to the cache after a sign-out", async () => {
   (writeCachedUser as jest.Mock).mockClear();
   await act(async () => { await current.signOut(); });
   expect(writeCachedUser).not.toHaveBeenCalled();
+});
+
+it("accepts a rotated token without reverting a newer profile read", async () => {
+  await mount();
+  const [refresh, began] = (setTokenRefreshHandler as jest.Mock).mock.calls.at(-1);
+  const snapshot = began();
+  (api.me as jest.Mock).mockResolvedValueOnce({ ...userA, name: "Remote edit" });
+  await act(async () => { reread(0); });
+  expect(current.user?.name).toBe("Remote edit");
+  await act(async () => { refresh("rotated", userA, snapshot); });
+  expect(current.token).toBe("rotated");
+  expect(current.user?.name).toBe("Remote edit");
 });
