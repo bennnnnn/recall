@@ -13,6 +13,7 @@ import {
 } from "@/lib/api/client";
 import { logoutSession } from "@/lib/api/logout";
 import { apiPath } from "@/lib/api/path";
+import { clearReadingCache, ensureChunk, ensurePrefetchState } from "@/features/speech/model/ttsClipFetch";
 import { fetchAttachmentBytes } from "@/features/attachments/model/fetchAttachmentBytes";
 import { chatsApi } from "@/features/chat/api";
 
@@ -64,6 +65,39 @@ beforeEach(() => {
 });
 
 describe("api client", () => {
+  it.each(["stop", "timeout", "refusal"] as const)("releases a stalled speech body on %s and lets the same reply play", async (action) => {
+    jest.useFakeTimers();
+    try {
+      const stop = new AbortController();
+      const state = ensurePrefetchState("A short reply.", { voice: null, language: "en" });
+      const stalled = jest.fn(() => new Promise<never>(() => undefined));
+      mockFetch.mockResolvedValueOnce({
+        ok: action !== "refusal", status: action === "refusal" ? 429 : 200,
+        headers: { get: () => null }, json: stalled, text: stalled,
+      });
+      const pending = ensureChunk(state, 0, "access", stop.signal);
+      const result = action === "stop"
+        ? expect(pending).resolves.toBeNull()
+        : expect(pending).rejects.toMatchObject({ name: "AbortError" });
+      await jest.advanceTimersByTimeAsync(0);
+      expect(stalled).toHaveBeenCalledTimes(1);
+      const signal = mockFetch.mock.calls[0][1].signal;
+      expect(signal.aborted).toBe(false);
+      if (action === "stop") stop.abort();
+      else await jest.advanceTimersByTimeAsync(60_000);
+      expect(signal.aborted).toBe(true);
+      await result;
+      expect(state.inflight[0]).toBeNull();
+      mockFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ audio_base64: "YWJj" }) });
+      await expect(ensureChunk(state, 0, "access", new AbortController().signal)).resolves.toMatchObject({
+        audio_base64: "YWJj",
+      });
+    } finally {
+      clearReadingCache();
+      jest.useRealTimers();
+    }
+  });
+
   it("closing a text attachment stops the API fetch even after headers arrive", async () => {
     const viewer = new AbortController();
     let reading!: () => void;

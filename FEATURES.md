@@ -1211,9 +1211,14 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 
 ## 8. Titles / topics
 - ✅ **Auto title** — a concise title is generated after the first exchange (cheap model).
-  A chat that opened with small talk ("hi") is titled Greeting and named again by its first
-  later turn with a subject (up to three later turns ask; one Redis note, no extra model call
-  for a named chat); a rename always wins (`modules/chat/title_placeholder.py`).
+  A chat that opened with small talk ("hi"), or with a request that names no subject yet in
+  any language ("Ayúdame con mi tarea"), is titled Greeting, and a photo or file with a vague
+  caption Photo or File; its first later turn with a subject names it again (up to three
+  later turns ask; one Redis note, no extra model call for a named chat); a rename always wins
+  (`modules/chat/title_placeholder.py`). The model reads both ends of a long message (the
+  question often follows a paste) and never a file's storage path; a name in another
+  script than the user's own words (a caption's, not its file's; one in the app's language,
+  or for only maths or a photo, is kept), a bare result or a sentence is refused, and the user's own words name the chat (`modules/chat/title_quality.py`).
 - ✅ **Backfill** — missing titles are generated when a chat is opened.
 - ✅ **Manual rename** — overrides the generated title.
 

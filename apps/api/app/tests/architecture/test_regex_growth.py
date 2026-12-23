@@ -57,6 +57,9 @@ _MODULES = (
     "app.services.part.part_cards",
     "app.services.stem.answer_check",
     "app.services.stem.remark_after_answer",
+    # A chat's title, read on the loop from a model's answer (review of #3201).
+    "app.modules.chat.title_quality",
+    "app.modules.chat.titles",
     # The safety net a failed pass falls back on, which runs unbounded.
     "app.modules.chat.control_tokens",
     "app.modules.chat.prompt.prompt_leaks",

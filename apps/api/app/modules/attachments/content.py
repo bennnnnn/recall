@@ -308,7 +308,7 @@ def _scanned_pdf_note(settings: Settings, may_index: bool = False) -> str:
     )
     if may_index:
         return (
-            f"{lead}Subject to availability and the daily photo allowance, "
+            f"{lead}Subject to availability and the daily scanned-document allowance, "
             "its text may appear in this file's indexed "
             "excerpts. If those excerpts do not answer, say the scan could not be read yet. "
             "Do not guess.]"
@@ -316,7 +316,7 @@ def _scanned_pdf_note(settings: Settings, may_index: bool = False) -> str:
     if settings.attachment_ocr_enabled and settings.attachment_rag_enabled:
         return (
             f"{lead}Raylem may try to read its pages in the background, within the user's "
-            "daily photo allowance; if that works, the text can be searched on later turns. "
+            "daily scanned-document allowance. If it works, text is searchable on later turns. "
             "Do not promise it; suggest a text-based PDF or pasting the text if needed.]"
         )
     return f"{lead}Raylem cannot read scanned pages; suggest a text-based PDF or pasting the text.]"

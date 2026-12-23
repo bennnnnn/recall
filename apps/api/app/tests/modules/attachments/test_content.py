@@ -315,6 +315,7 @@ async def test_format_attachment_lines_scanned_pdf_empty_text():
     assert is_image is False
     assert "scanned" in lines[1].lower() or "OCR" in lines[1]
     assert "bytes]" not in lines[1]
+    assert "daily scanned-document allowance" in lines[1]
     # Turn prepare must not claim OCR already ran.
     assert "did not recover" not in lines[1].lower()
     assert "background" in lines[1].lower()
@@ -360,6 +361,7 @@ async def test_a_pdf_with_no_text_is_told_as_it_is_read(
         )
     assert says in lines[1]
     assert never not in lines[1]
+    assert ("daily scanned-document allowance" in lines[1]) == bool(excerpt.unread_pages)
 
 
 @pytest.mark.asyncio
@@ -668,3 +670,23 @@ def test_docx_keeps_tables_next_to_their_headings():
         < details.text.index("February")
         < details.text.index("| 10 |")
     )
+
+
+@pytest.mark.parametrize(
+    ("text", "attached"),
+    [
+        ("What is this?\n[Image: /attachments/00000000-0000-0000-0000-000000000001/file]", True),
+        (
+            "  [File: /attachments/00000000-0000-0000-0000-000000000002/file]  \n[File (application/pdf)]\nNotes",
+            True,
+        ),
+        ("In my log it says [File: config.yaml] not found, what does that mean?", False),
+        ("How do I parse [Image: …] markers in Python?", False),
+        ("[Image:]", False),
+        ("", False),
+    ],
+)
+def test_only_a_whole_marker_line_is_an_attachment(text: str, attached: bool) -> None:
+    from app.modules.attachments.markers import has_attachment_refs
+
+    assert has_attachment_refs(text) is attached
