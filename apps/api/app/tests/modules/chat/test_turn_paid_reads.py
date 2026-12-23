@@ -381,9 +381,11 @@ async def test_a_new_turn_tells_its_read_whether_a_photo_came_with_it(
     assert reads.start.call_args.kwargs["attached"] is photo
 
 
-@pytest.mark.parametrize("placeholder", [None, "Greeting"])
+@pytest.mark.parametrize(
+    ("placeholder", "fast"), [(None, False), ("Greeting", False), ("Greeting", True)]
+)
 async def test_picture_after_greeting_promises_a_title_on_the_stream(
-    fake_redis: Any, placeholder: str | None
+    fake_redis: Any, placeholder: str | None, fast: bool
 ) -> None:
     from app.models.orm import Message
     from app.modules.chat import title_placeholder
@@ -397,6 +399,13 @@ async def test_picture_after_greeting_promises_a_title_on_the_stream(
     if placeholder:
         await title_placeholder.remember_placeholder(fake_redis, chat_id, placeholder)
         await announce_title(fake_redis, chat_id, placeholder)
+
+    async def intercept(*args: Any, **kwargs: Any) -> bool:
+        if fast:
+            await title_placeholder.forget_placeholder(fake_redis, chat_id)
+            await announce_title(fake_redis, chat_id, "Cat")
+        return True
+
     rows = [
         Message(role="user", content="Ayúdame con mi tarea" if placeholder else "Hi!"),
         Message(role="assistant", content="Hello!"),
@@ -410,7 +419,7 @@ async def test_picture_after_greeting_promises_a_title_on_the_stream(
         ),
         patch.object(messages_repository, "list_recent", AsyncMock(return_value=rows)),
         _watched_reads(),
-        patch.object(stream_entry, "intercept_new_turn", AsyncMock(return_value=True)),
+        patch.object(stream_entry, "intercept_new_turn", side_effect=intercept),
     ):
         async for _ in stream_entry.stream_chat_response(
             _deps(),
@@ -427,7 +436,11 @@ async def test_picture_after_greeting_promises_a_title_on_the_stream(
     done = DoneEvent.from_outcome(outcome, title_follows=True).model_dump()
     assert done["title_pending"] == done["title_due"] == "1"
 
-    assert await fake_redis.get(f"chat_title_ready:{chat_id}") is None
+    if fast:
+        assert outcome.title_wait is not None
+        assert (await outcome.title_wait(lambda: False))["title"] == "Cat"
+    else:
+        assert await fake_redis.get(f"chat_title_ready:{chat_id}") is None
 
 
 async def test_regenerated_picture_queues_only_its_title(fake_redis: Any) -> None:

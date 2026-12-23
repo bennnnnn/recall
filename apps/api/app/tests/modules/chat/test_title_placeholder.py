@@ -530,16 +530,47 @@ _CAUGHT_UP = [
 ]
 
 
-def _answer_ids(rows: list[Message]) -> list[int]:
-    return [answer.id.int for _, answer in title_turns.later_title_exchanges(rows)]
+@pytest.mark.asyncio
+@pytest.mark.parametrize("extra", [0, 1, 80])
+async def test_catch_up_keeps_a_subject_when_the_first_is_on_an_older_page(extra: int) -> None:
+    rows = [*_CAUGHT_UP[:2]]
+    for i in range(20 + extra):
+        rows.extend(_exchange("Hi!", "Hello!", 100 + i))
+    rows.extend(_CAUGHT_UP[2:4])
+    if extra == 1:
+        rows.append(Message(role="user", content="unfinished"))
+
+    async def older(_session: Any, _chat: UUID, row: Message, *, limit: int) -> list[Message]:
+        index = rows.index(row)
+        return rows[max(0, index - limit) : index]
+
+    with (
+        patch.object(conversation_history, "recent_messages", AsyncMock(return_value=rows[-40:])),
+        patch.object(conversation_history, "messages_before", side_effect=older),
+    ):
+        assert await title_turns._catch_up_exchange(AsyncMock(), _CHAT, None) == tuple(
+            _CAUGHT_UP[2:4]
+        )
+        assert await title_turns._catch_up_exchange(AsyncMock(), _CHAT, str(UUID(int=11))) is None
 
 
-def test_the_exchanges_after_the_first_with_a_subject_newest_first() -> None:
-    assert _answer_ids(_CAUGHT_UP) == [11]
-    more = [*_CAUGHT_UP, *_exchange("And respiration?", "Cells burn sugar.", 14)]
-    assert _answer_ids(more) == [14, 11]
-    assert _answer_ids(_CAUGHT_UP[:2]) == []
-    assert _answer_ids(_exchange("Hi!", "Hello!", 13)) == []
+@pytest.mark.asyncio
+async def test_terminal_image_tool_promises_the_title_before_finalizing() -> None:
+    from app.modules.chat.transport import stream_pipeline
+    from app.modules.chat.turn_outcome import TurnOutcome
+
+    ctx = _turn(run_title=True, chat_title=None, message="Draw a cat")
+    ctx.terminal_image_content = "Cat"
+    outcome = TurnOutcome()
+    with (
+        patch.object(stream_pipeline, "_refund_turn", AsyncMock()),
+        patch.object(stream_pipeline, "await_user_message_persist", AsyncMock()),
+        patch.object(stream_pipeline, "finalize_terminal_image_turn", AsyncMock()),
+    ):
+        await stream_pipeline._finish_terminal_image_turn(
+            MagicMock(), _redis(), Settings(), ctx, outcome=outcome, resources=None
+        )
+    assert outcome.title_wait is not None
 
 
 def _four_later() -> list[Message]:
@@ -766,9 +797,10 @@ async def test_a_failed_catch_up_never_fails_the_title_job() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("pending", [True, False])
+@pytest.mark.parametrize(("pending", "renamed"), [(True, False), (False, False), (False, True)])
 async def test_only_the_final_title_wakes_a_wait_when_a_later_exchange_exists(
     pending: bool,
+    renamed: bool,
 ) -> None:
     from app.background import handlers
 
@@ -780,7 +812,13 @@ async def test_only_the_final_title_wakes_a_wait_when_a_later_exchange_exists(
         "assistant_message": "¡Claro!",
         "locale": "es",
     }
-    catch_up = AsyncMock(return_value=pending)
+
+    async def while_waiting(*args: Any, **kwargs: Any) -> bool:
+        if renamed:
+            await title_placeholder.forget_placeholder(redis, _CHAT)
+        return pending
+
+    catch_up = AsyncMock(side_effect=while_waiting)
     with (
         patch.object(titles, "SessionLocal", side_effect=lambda: FakeSessionCM(AsyncMock())),
         patch.object(titles, "generate_title", AsyncMock(return_value=_SMALL_TALK)),
@@ -795,7 +833,7 @@ async def test_only_the_final_title_wakes_a_wait_when_a_later_exchange_exists(
         await handlers._handle_topic(Settings(), payload)
     catch_up.assert_awaited_once_with(redis, _CHAT, _USER, locale="es")
     key = f"chat_title_ready:{_CHAT}"
-    assert await redis.get(key) == (None if pending else "Greeting")
+    assert await redis.get(key) == (None if pending or renamed else "Greeting")
     if pending:
         await _title(ChatTitle("Entropy"), redis=redis, chat_id=_CHAT, replaces="Greeting")
         assert await redis.get(key) == "Entropy"

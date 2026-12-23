@@ -82,7 +82,12 @@ def language_conflict(title: str, words: str, locale: str | None = None) -> bool
     if not has_language(words):
         return False
     if in_other_script(words):
-        return not in_other_script(title) or other_scripts(words).isdisjoint(other_scripts(title))
+        source, proposed = other_scripts(words), other_scripts(title)
+        # Japanese can express the same subject entirely in kana or in kanji.
+        japanese = {"HIRAGANA", "KATAKANA", "CJK"}
+        if source & japanese and proposed & japanese:
+            return False
+        return not in_other_script(title) or source.isdisjoint(proposed)
     if in_other_script(title):
         return other_scripts(title) != {script_of_language(normalize_locale_code(locale))}
     if normalize_locale_code(locale) != "en":

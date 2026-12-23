@@ -252,6 +252,8 @@ export function mergeDoneIntoMessages(
             ...m,
             id: finalId,
             content,
+            ...(input.clientMessageId ? { client_message_id: input.clientMessageId } : {}),
+            ...(input.pendingMessageId || input.titleDue ? savingFields(input) : {}),
             search_sources: m.search_sources ?? parseSearchSources(kept),
             model: model ?? m.model,
             generationStopped: m.generationStopped || generationStopped,

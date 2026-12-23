@@ -1,5 +1,6 @@
 import re
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -380,6 +381,42 @@ class EmailAuthRequest(SignInRequest):
     email: UserText = Field(min_length=1, max_length=254)
     # Secret: never in a repr, a log line or an error's input echo.
     password: SecretStr = Field(min_length=1, max_length=1024)
+
+
+class EmailCodeStartRequest(BaseModel):
+    """Email-code sign-in's first step (``modules/account/email_code.py``)."""
+
+    email: UserText = Field(max_length=254)
+    # The language of the no-account email: the phone's, as the sign-in page was shown in.
+    locale: str | None = None
+
+    @field_validator("email")
+    @classmethod
+    def _is_an_email(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not _EMAIL_SHAPE.fullmatch(cleaned):
+            raise ValueError("not an email address")
+        return cleaned
+
+    @field_validator("locale")
+    @classmethod
+    def _supported_locale(cls, value: str | None) -> str | None:
+        return supported_locale_code(value)
+
+
+class EmailCodeStartOut(BaseModel):
+    """What the phone asks next: the emailed code, or the store-review password. ``sent``:
+    this start sent a code; false, the last code sent still works (a start within the
+    address's minute, or past its hour), and the phone says to use it. An address with no
+    account keeps a code too, so this tells nothing about accounts."""
+
+    next: Literal["code", "password"]
+    sent: bool = False
+
+
+class EmailCodeAuthRequest(SignInRequest):
+    email: UserText = Field(min_length=1, max_length=254)
+    code: str = Field(min_length=1, max_length=16)
 
 
 class AuthResponse(BaseModel):

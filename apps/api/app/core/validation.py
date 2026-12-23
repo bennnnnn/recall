@@ -231,12 +231,20 @@ def keeps_factorial(title: str, *, own: bool = False) -> bool:
     if own:
         return True
     last, prev = body[-1], body[-2:-1]
-    if not (last in "0123456789)]" or ("a" <= last <= "z" and not prev.isalnum())):
+    if not (
+        last in "0123456789)]"
+        or last in _SUPERSCRIPT_DIGITS
+        or ("a" <= last <= "z" and not prev.isalnum())
+    ):
         return False
     if " " not in body:
         return not any(a.isalpha() and b.isalpha() for a, b in pairwise(body))
     subtraction = re.search(r"(?:^|\s)(?:[0-9]+|[a-z]|\)) - (?:[0-9]+|[a-z]\b|\()", body)
-    return subtraction is not None or _divides(body) or any(c in _MATHS_SIGNS for c in body)
+    return (
+        subtraction is not None
+        or _divides(body)
+        or any(c in _MATHS_SIGNS or c in _SUPERSCRIPT_DIGITS for c in body)
+    )
 
 
 _SUPERSCRIPT_DIGITS = frozenset("\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079")

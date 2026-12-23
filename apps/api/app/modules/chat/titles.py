@@ -578,7 +578,11 @@ async def generate_chat_title(
                 and catch_up is not None
                 and await catch_up()
             )
-            if not pending:
+            # A manual rename during catch-up clears the placeholder note.
+            if not pending and (
+                not may_be_placeholder(named.text)
+                or await title_placeholder.placeholder_title(redis, chat_id) == named.text
+            ):
                 await announce_title(redis, chat_id, named.text)
         return applied
     except Exception:

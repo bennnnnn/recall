@@ -73,7 +73,8 @@ function stripEdgeQuotes(value: string): string {
 
 // A slash is maths only beside an expression (`divides`): between bare numbers it is a
 // date's or a season's ("12/25!").
-const MATHS_SIGNS = new Set(Array.from("=+×÷^*<>≤≥≠−"));
+const SUPERSCRIPTS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+const MATHS_SIGNS = new Set(Array.from(SUPERSCRIPTS + "=+×÷^*<>≤≥≠−"));
 const LOWER = /\p{Ll}/u;
 const LETTER_OR_MARK = /[\p{L}\p{N}\p{M}]/u;
 /** Spaces a slash may stand between ("10! / 8!"); one list with the server's. */
@@ -95,7 +96,7 @@ function divides(body: string): boolean {
       // A lone letter divides with the slash closed on both sides ("n/2", not "w/ x").
       (!SPACES.has(chars[at + 1]!) && lone(at - 1)) || (!SPACES.has(chars[at - 1]!) && lone(at + 1))));
 }
-const OPERAND_ENDS = new Set(Array.from("0123456789)]"));
+const OPERAND_ENDS = new Set(Array.from(SUPERSCRIPTS + "0123456789)]"));
 const LETTER_OR_NUMBER = /[\p{L}\p{N}]/u;
 const TWO_LETTERS = /\p{L}\p{L}/u;
 

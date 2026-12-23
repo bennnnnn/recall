@@ -487,3 +487,17 @@ def test_manual_title_keeps_quotes_before_an_exclamation(name: str) -> None:
     from app.core.validation import normalize_stored_chat_title
 
     assert normalize_stored_chat_title(name) == name
+
+
+def test_japanese_titles_can_switch_scripts() -> None:
+    assert titles.finalize_generated_title("平仮名学習", "ひらがなをおしえて") == titles.ChatTitle(
+        "平仮名学習"
+    )
+
+
+def test_power_factorial_survives_both_title_normalizations() -> None:
+    from app.core.validation import normalize_chat_title
+
+    title = titles.finalize_generated_title("Simplify x^2!", "Simplify x^2!")
+    assert title is not None
+    assert normalize_chat_title(title.text) == "Simplify x²!"

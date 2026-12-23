@@ -35,9 +35,9 @@ from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.figure_turn import start_figure
 from app.modules.chat.formal_turn import start_formal
 from app.modules.chat.model_routing.thinking import thinking_level
-from app.modules.chat.post_turn import SavedTurn, enqueue_picture_title
 from app.modules.chat.title_turns import first_title_due
-from app.modules.chat.transport.stream_pipeline import stream_and_finalize, title_wait_for_exchange
+from app.modules.chat.transport import stream_pipeline
+from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 from app.modules.chat.transport.stream_status import StreamReasoningFn, StreamStatusFn
 from app.modules.chat.transport.turn_stops import (
     end_new_turn,
@@ -446,8 +446,8 @@ async def _new_turn_intercepted(
     read: asyncio.Task[TurnDecision | None] | None,
     res: TurnResources,
 ) -> bool:
-    """A photo or a picture answered the new turn (``turn_intercepts``): no model reply, so
-    nothing asks the follow-up read and no reply's reservation is held."""
+    """Refund the model reservation for a photo or picture handled directly."""
+    wait = await stream_pipeline.picture_wait(res.redis, turn, chat_id, content, outcome)
     handled = await intercept_new_turn(
         deps,
         settings,
@@ -464,15 +464,11 @@ async def _new_turn_intercepted(
     if handled:
         stop_posed_read()
         await res.refund()
-        # Intercepted pictures skip stream_and_finalize, but the saved
-        # exchange still queues the same title job as a text reply.
-        if outcome is not None:
-            outcome.title_wait = await title_wait_for_exchange(
-                res.redis,
-                chat_id,
-                turn.chat.title,
-                first_title_due(turn.chat.title, turn.recent),
-                content,
+        if outcome is not None and wait is not None:
+            outcome.title_wait = wait
+        elif outcome is not None:
+            await stream_pipeline.intercepted_title(
+                res.redis, settings, turn, chat_id, content, outcome
             )
     return handled
 
@@ -516,7 +512,6 @@ async def _regenerate_intercepted(
     redis: Redis,
     settings: Settings,
     turn: RegenerateTurn,
-    chat_id: UUID,
     outcome: TurnOutcome,
     *,
     misses: set[str],
@@ -529,7 +524,7 @@ async def _regenerate_intercepted(
         deps,
         settings,
         user=turn.user,
-        chat_id=chat_id,
+        chat_id=turn.chat.id,
         content=turn.content,
         backup=turn.backup,
         outcome=outcome,
@@ -540,24 +535,9 @@ async def _regenerate_intercepted(
     )
     if handled:
         stop_posed_read()
-        # A regenerated picture bypasses finish_turn. Queue just its
-        # title after the replacement has committed.
-        due = first_title_due(turn.chat.title, turn.before_line)
-        wait = await title_wait_for_exchange(redis, chat_id, turn.chat.title, due, turn.content)
-        if wait and outcome.message_id:
-            saved = SavedTurn(
-                user_id=turn.user.id,
-                chat_id=chat_id,
-                user=turn.user,
-                user_message=turn.content,
-                assistant_text=outcome.final_content or "",
-                assistant_message_id=UUID(outcome.message_id),
-                prior_count=turn.prior_count,
-                run_title=due,
-                chat_title=turn.chat.title,
-            )
-            if await enqueue_picture_title(redis, settings, saved):
-                outcome.title_wait = wait
+        await stream_pipeline.intercepted_title(
+            redis, settings, turn, turn.chat.id, turn.content, outcome
+        )
     return handled
 
 
@@ -674,15 +654,7 @@ async def stream_regenerate_response(
         misses: set[str] = set()
         with reads_stopped_on_error(live_read):
             if await _regenerate_intercepted(
-                deps,
-                redis,
-                settings,
-                turn,
-                chat_id,
-                outcome,
-                misses=misses,
-                status=status,
-                read=live_read,
+                deps, redis, settings, turn, outcome, misses=misses, status=status, read=live_read
             ):
                 return
             current_image_ids, model = await _reserve_regenerate(res, settings, turn, model_alias)

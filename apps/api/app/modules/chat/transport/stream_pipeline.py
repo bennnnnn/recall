@@ -31,11 +31,12 @@ from app.modules.chat.finalize.finalize_registry import (
 from app.modules.chat.follow_up_read import followed_for_questions
 from app.modules.chat.late_photo import follow_late_photo
 from app.modules.chat.painted_ask import paint_what_the_read_asks
-from app.modules.chat.post_turn import enqueue_post_turn_jobs
+from app.modules.chat.post_turn import SavedTurn, enqueue_picture_title, enqueue_post_turn_jobs
 from app.modules.chat.prompt.prompt_inject import conversation_turns
 from app.modules.chat.quality import detect_quality_issues
 from app.modules.chat.related.related_prompts import schedule_related_prompts
 from app.modules.chat.title_event import forget_announced, title_event
+from app.modules.chat.title_turns import first_title_due
 from app.modules.chat.titles import may_be_placeholder, names_nothing
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.transport.stream_events import await_ignoring_cancel, clear_task_cancellation
@@ -46,6 +47,7 @@ from app.modules.chat.transport.stream_paths import (
 )
 from app.modules.chat.transport.stream_status import StreamReasoningFn, StreamStatusFn
 from app.modules.chat.turn_deps import ChatTurnDeps
+from app.modules.chat.turn_load import NewTurn, RegenerateTurn
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext, await_user_message_persist
 from app.modules.chat.turn_resources import TurnResources, refund_turn_quota
@@ -94,6 +96,52 @@ async def _title_wait(
         ctx.run_title,
         ctx.stored_user_message or ctx.user_message_content or assistant_text,
     )
+
+
+async def picture_wait(
+    redis: Redis,
+    turn: NewTurn,
+    chat_id: UUID,
+    content: str,
+    outcome: TurnOutcome | None,
+) -> Callable[[Callable[[], bool]], Coroutine[Any, Any, dict[str, Any]]] | None:
+    """A picture can finish its retitle inside the intercept and clear the note."""
+    if outcome is None or turn.chat.title is None:
+        return None
+    return await title_wait_for_exchange(redis, chat_id, turn.chat.title, False, content)
+
+
+async def intercepted_title(
+    redis: Redis,
+    settings: Settings,
+    turn: NewTurn | RegenerateTurn,
+    chat_id: UUID,
+    content: str,
+    outcome: TurnOutcome,
+) -> None:
+    """Pictures bypass stream finalization. Only new ones already ran finish_turn."""
+    earlier = turn.before_line if isinstance(turn, RegenerateTurn) else turn.recent
+    due = first_title_due(turn.chat.title, earlier)
+    wait = await title_wait_for_exchange(redis, chat_id, turn.chat.title, due, content)
+    if wait is None:
+        return
+    if isinstance(turn, RegenerateTurn):
+        if not outcome.message_id:
+            return
+        saved = SavedTurn(
+            user_id=turn.user.id,
+            chat_id=chat_id,
+            user=turn.user,
+            user_message=content,
+            assistant_text=outcome.final_content or "",
+            assistant_message_id=UUID(outcome.message_id),
+            prior_count=turn.prior_count,
+            run_title=due,
+            chat_title=turn.chat.title,
+        )
+        if not await enqueue_picture_title(redis, settings, saved):
+            return
+    outcome.title_wait = wait
 
 
 async def title_wait_for_exchange(
@@ -334,6 +382,7 @@ async def _finish_terminal_image_turn(
         outcome.message_id = ctx.terminal_image_message_id
         outcome.final_content = ctx.terminal_image_content
         outcome.resolved_model = ctx.terminal_image_model or "image-gen-model"
+        outcome.title_wait = await _title_wait(redis, ctx, ctx.terminal_image_content or "")
     await _refund_turn(deps, redis, ctx, resources)
     await await_user_message_persist(ctx)
     await finalize_terminal_image_turn(deps, redis, settings, ctx, outcome)

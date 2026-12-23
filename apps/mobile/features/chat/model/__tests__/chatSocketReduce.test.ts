@@ -313,6 +313,20 @@ describe("chatSocketReduce", () => {
     expect(next[0].completion).toBe("interrupted");
   });
 
+  it("keeps a stopped reply eligible for title lookup after its save settles", () => {
+    const input = buildDoneMergeInput(
+      { type: "done", pending_message_id: "saving", title_due: true },
+      { content: "Part" }, 123, "streamed-100",
+    );
+    const [reply] = mergeDoneIntoMessages(
+      [{ id: "streamed-100", role: "assistant", content: "Part", model: null, created_at: "t" }],
+      { ...input, clientMessageId: "question" },
+    );
+    expect(reply).toMatchObject({
+      completion: "user_stop", client_message_id: "question", pendingSaveId: "question", titleDue: true,
+    });
+  });
+
   it("keeps a bubble the user stopped as stopped when the server cut it off first", () => {
     // Review: Stop crossed the server's length limit; the bubble keeps what the user saw,
     // and is not "cut off" with a Continue under it.

@@ -12,6 +12,7 @@ from itertools import pairwise
 from uuid import UUID
 
 from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import jobs
 from app.core.db import SessionLocal
@@ -57,15 +58,6 @@ def first_title_exchange(messages: Sequence[Message]) -> tuple[Message, Message]
     )
 
 
-def later_title_exchanges(messages: Sequence[Message]) -> list[tuple[Message, Message]]:
-    """The complete exchanges with a subject after the first one, newest first."""
-    first = first_title_exchange(messages)
-    if first is None:
-        return []
-    rest = messages[list(messages).index(first[1]) + 1 :]
-    return [(q, a) for q, a in pairwise(rest) if _names_from(q, a)][::-1]
-
-
 # The rows a turn saved without a stream reads for ``first_title_due``: a streamed turn's
 # prompt window holds no more.
 TITLE_HISTORY_ROWS = 40
@@ -93,6 +85,36 @@ async def first_title_due_in_chat(chat_id: UUID, user_id: UUID, *, turn: Collect
     return False
 
 
+async def _catch_up_exchange(
+    session: AsyncSession,
+    chat_id: UUID,
+    before: str | None,
+) -> tuple[Message, Message] | None:
+    """Scan backwards until a candidate has a proven predecessor, keeping one page.
+    A question and its reply can straddle the page boundary."""
+    page = await conversation_history.recent_messages(session, chat_id, limit=TITLE_HISTORY_ROWS)
+    boundary: list[Message] = []
+    candidate = None
+    while page:
+        for answer, question in pairwise(reversed(page + boundary)):
+            if not _names_from(question, answer):
+                continue
+            if before is not None:
+                if str(answer.id) == before:
+                    before = None
+                continue
+            if candidate is not None:
+                return candidate
+            candidate = (question, answer)
+        if len(page) < TITLE_HISTORY_ROWS:
+            break
+        boundary = page[:1]
+        page = await conversation_history.messages_before(
+            session, chat_id, page[0], limit=TITLE_HISTORY_ROWS
+        )
+    return None
+
+
 async def catch_up_placeholder(
     redis: Redis,
     chat_id: UUID,
@@ -118,16 +140,10 @@ async def catch_up_placeholder(
             # Renamed, or named since: the placeholder is no longer the chat's.
             if chat is None or chat.title != placeholder:
                 return False
-            rows = await conversation_history.recent_messages(
-                session, chat_id, limit=TITLE_HISTORY_ROWS
-            )
-        later = later_title_exchanges(rows)
-        if before is not None:
-            seen = [str(answer.id) for _, answer in later]
-            later = later[seen.index(before) + 1 :] if before in seen else []
-        if not later:
+            exchange = await _catch_up_exchange(session, chat_id, before)
+        if exchange is None:
             return False
-        question, answer = later[0]
+        question, answer = exchange
         if await title_placeholder.was_asked(redis, chat_id, str(answer.id)):
             return True
         payload = title_job_payload(
