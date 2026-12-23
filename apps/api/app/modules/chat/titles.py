@@ -243,6 +243,12 @@ REMIND_BY_SUBJECT = (
     "A remind or remember request is named by its subject, never as a reminder or a note: "
     "'Essay due Friday 3pm', 'Penicillin allergy'.\n"
 )
+# Whether a message names its subject yet is the model's call, in any language: the server
+# reads no request's words for it, and this answer is the placeholder a later turn renames.
+_NO_SUBJECT_RULE = (
+    "A message that names no subject yet, in any language (hi, how are you, help me with "
+    f"my homework) is named {GREETING_CHAT_TITLE}, in English whatever its language."
+)
 _TITLE_RULES = (
     "Name this chat for a history list. Reply with only the name.\n"
     "Use the specific topic and task. Ignore greetings, filler and instructions about "
@@ -258,9 +264,7 @@ _TITLE_RULES = (
     "'user'.\n"
     "Plain text, no quotes, no end punctuation. Maths in symbols (2x + 5 = 17), never in "
     "words. Times, dates and numbers as written (4:14 AM, 3.5%, 300k). No generic label "
-    "(New chat, Untitled, Chat).\n"
-    "A message that names no subject yet, in any language (hi, how are you, help me with "
-    f"my homework) is named {GREETING_CHAT_TITLE}, in English whatever its language."
+    "(New chat, Untitled, Chat).\n" + _NO_SUBJECT_RULE
 )
 # Room for six words in any script: a four-word Amharic title is 24 tokens; an unused
 # budget costs nothing.

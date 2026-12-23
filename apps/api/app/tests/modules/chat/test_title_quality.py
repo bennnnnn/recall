@@ -42,7 +42,7 @@ def test_a_request_without_its_subject_is_the_title_models_call(ask: str) -> Non
     """The model is told to name it Greeting, a placeholder the first turn with a subject
     replaces, in every language alike (review of #3201: only English ones were held for a
     topic)."""
-    assert "names no subject yet" in titles.title_messages(ask, "Sure!")[0]["content"]
+    assert titles._NO_SUBJECT_RULE in titles.title_messages(ask, "Sure!")[0]["content"]
     assert not titles.names_nothing(ask)
     named = titles.finalize_generated_title("Greeting", ask)
     assert named is not None and named.nothing_to_name
