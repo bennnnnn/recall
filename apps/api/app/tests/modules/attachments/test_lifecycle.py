@@ -555,18 +555,29 @@ async def test_reap_orphan_attachments_stops_when_a_full_batch_removes_nothing()
 
 
 @pytest.mark.asyncio
-async def test_a_failed_thumbnail_delete_is_queued_for_the_retry():
+async def test_a_failed_thumbnail_delete_is_returned_to_the_caller_for_retry():
     gateway = MagicMock()
     gateway.delete_bytes = AsyncMock()
     gateway.delete_prefix = AsyncMock(side_effect=RuntimeError("r2 down"))
-    with (
-        patch("app.modules.attachments.lifecycle.get_storage_gateway", return_value=gateway),
-        patch(
-            "app.modules.attachments.lifecycle.enqueue_failed_storage_deletes", AsyncMock()
-        ) as enqueue,
-    ):
+    with patch.object(attachment_lifecycle, "get_storage_gateway", return_value=gateway):
         failed = await attachment_lifecycle.delete_storage_keys(Settings(), ["u/a", "u/b"])
 
-    # The objects went; their thumbnails did not, so both keys wait for the retry.
-    assert failed == []
-    enqueue.assert_awaited_once_with(["u/a", "u/b"])
+    assert failed == ["u/a", "u/b"]
+
+
+async def test_pending_delete_retries_until_the_thumbnail_prefix_is_gone():
+    redis = attachment_lifecycle.get_redis_client()
+    gateway = MagicMock()
+    gateway.delete_bytes = AsyncMock()
+    gateway.delete_prefix = AsyncMock(side_effect=[OSError("busy"), OSError("busy"), 1])
+    key = "owner/photo"
+    queue = attachment_lifecycle.PENDING_STORAGE_DELETE_KEY
+    await attachment_lifecycle.enqueue_failed_storage_deletes([key])
+    with patch.object(attachment_lifecycle, "get_storage_gateway", return_value=gateway):
+        for _ in range(2):
+            assert await attachment_lifecycle.retry_pending_storage_deletes(Settings()) == 0
+            assert await redis.zscore(queue, key) is not None
+            await redis.zadd(queue, {key: 0})
+        assert await attachment_lifecycle.retry_pending_storage_deletes(Settings()) == 1
+    assert await redis.zscore(queue, key) is None
+    assert gateway.delete_prefix.await_count == 3

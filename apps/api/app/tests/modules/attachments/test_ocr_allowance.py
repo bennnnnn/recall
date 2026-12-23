@@ -670,10 +670,40 @@ async def test_cancelled_slot_change_leaves_only_the_other_jobs_share(
             assert await _slots_used(fake_redis, user) == 0
 
 
-@pytest.mark.parametrize("complete_first", [False, True])
-async def test_relinked_file_retry_keeps_complete_ocr_despite_a_late_partial_result(
-    fake_redis, complete_first
-):
+async def _commit_partial_last(redis, row_id, complete, partial):
+    """Hold the first transaction after its read until a second writer has committed."""
+    import asyncio
+
+    ready = asyncio.Event()
+    resume = asyncio.Event()
+    pipeline = redis.pipeline
+    first = pipeline(transaction=True)
+    execute = first.execute
+
+    async def delayed_commit():
+        ready.set()
+        await resume.wait()
+        return await execute()
+
+    def next_pipeline(*args, **kwargs):
+        return pipeline(*args, **kwargs) if ready.is_set() else first
+
+    with (
+        patch.object(redis, "pipeline", side_effect=next_pipeline),
+        patch.object(first, "execute", delayed_commit),
+    ):
+        job = asyncio.create_task(ocr_allowance.remember_ocr_text(row_id, partial))
+        try:
+            await asyncio.wait_for(ready.wait(), 3)
+            await ocr_allowance.remember_ocr_text(row_id, complete)
+            assert await ocr_allowance.recall_ocr_text(row_id) == complete
+        finally:
+            resume.set()
+            await job
+
+
+@pytest.mark.parametrize("order", ["partial_first", "complete_first", "overlap"])
+async def test_relinked_file_retry_keeps_complete_ocr_despite_a_late_partial_result(order):
     from app.modules.attachments import rag
 
     row = _pdf_row()
@@ -690,8 +720,11 @@ async def test_relinked_file_retry_keeps_complete_ocr_despite_a_late_partial_res
         via_ocr=True,
         unread_pages=(2,),
     )
-    for result in (complete, partial) if complete_first else (partial, complete):
-        await ocr_allowance.remember_ocr_text(row.id, result)
+    if order == "overlap":
+        await _commit_partial_last(ocr_allowance.get_redis_client(), row.id, complete, partial)
+    else:
+        for result in (complete, partial) if order == "complete_first" else (partial, complete):
+            await ocr_allowance.remember_ocr_text(row.id, result)
     replace = AsyncMock(return_value=True)
     with (
         patch.object(rag, "SessionLocal", _session),

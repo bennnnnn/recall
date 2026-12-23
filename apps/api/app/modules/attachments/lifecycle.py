@@ -72,7 +72,7 @@ async def delete_thumbnails(gateway: StorageGateway, storage_key: str) -> bool:
 
 
 async def delete_storage_keys(settings: Settings, storage_keys: list[str]) -> list[str]:
-    """Best-effort byte delete. Returns keys whose delete failed (keep those rows)."""
+    """Return every key with bytes left to clean up. The caller queues or backs off once."""
     if not storage_keys:
         return []
     gateway = get_storage_gateway(settings)
@@ -85,15 +85,11 @@ async def delete_storage_keys(settings: Settings, storage_keys: list[str]) -> li
     thumbs = await asyncio.gather(
         *(delete_thumbnails(gateway, key) for key in storage_keys), return_exceptions=True
     )
-    thumbs_failed = [
-        key for key, done in zip(storage_keys, thumbs, strict=True) if done is not True
-    ]
-    if thumbs_failed:
-        await enqueue_failed_storage_deletes(thumbs_failed)
     failed: list[str] = []
-    for key, result in zip(storage_keys, results, strict=False):
-        if isinstance(result, Exception):
+    for key, result, removed in zip(storage_keys, results, thumbs, strict=True):
+        if isinstance(result, BaseException):
             logger.warning("Failed to delete attachment bytes key=%s", key, exc_info=result)
+        if isinstance(result, BaseException) or removed is not True:
             failed.append(key)
     return failed
 
