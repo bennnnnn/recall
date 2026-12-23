@@ -1,4 +1,4 @@
-import { ApiRequestError, readErrorBody, readRetryAfter, UNAVAILABLE_STATUSES } from "@/lib/api/errorBody";
+import { ApiRequestError, readErrorBody, UNAVAILABLE_STATUSES } from "@/lib/api/errorBody";
 import { isAbortError } from "@/lib/api/abort";
 import { abortError, cancelAsAbort, serverUnreachableError, untilAborted, withDeadline } from "@/lib/api/deadline";
 import { getApiUrl } from "@/lib/config";
@@ -11,7 +11,8 @@ import {
 } from "@/lib/auth/session";
 
 import { reportConnectionAnswered, reportConnectionFailure } from "@/lib/api/connectionFailures";
-import { newRequestId, REQUEST_ID_HEADER, responseRequestId } from "@/lib/api/requestId";
+import { newRequestId, REQUEST_ID_HEADER } from "@/lib/api/requestId";
+import { refusal, responseHeader } from "@/lib/api/refusal";
 import { isRefusedApiPath } from "@/lib/api/path";
 import { appVersionHeaders } from "@/lib/api/appVersionHeader";
 import { shareRefresh } from "@/lib/api/refreshFlight";
@@ -132,16 +133,6 @@ export function refreshedAccount(token: string | null): User | null {
  * Each request used to ask: ten refreshes in 20 s against a limit that said "60 s".
  */
 let refreshRefused: { generation: number; until: number; error: ApiRequestError } | null = null;
-
-/** A refused response as the error a caller throws, with its `Retry-After`. */
-async function refusal(response: Response): Promise<ApiRequestError> {
-  return new ApiRequestError(
-    response.status,
-    await response.text(),
-    readRetryAfter(responseHeader(response, "retry-after")),
-    responseRequestId(response),
-  );
-}
 
 /** The token this sign-in's last refresh put in place of `token`, if it did. */
 function replacedToken(token: string, generation: number): string | null {
@@ -396,10 +387,6 @@ export async function request<T>(
 const MAX_REVALIDATED = 40;
 const revalidated = new Map<string, { generation: number; etag: string; data: unknown }>();
 
-function responseHeader(response: Response, name: string): string | null {
-  // Test doubles and some transports have no headers object.
-  return typeof response.headers?.get === "function" ? response.headers.get(name) : null;
-}
 
 export async function requestRevalidated<T>(
   path: string,

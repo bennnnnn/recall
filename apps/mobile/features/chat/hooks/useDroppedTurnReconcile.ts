@@ -1,5 +1,5 @@
 import { useAccountSession } from "@/contexts/accountSession";
-import { claimSeen, noteClaim, readTurnStatus, refusable } from "@/features/chat/model/turnStatusRead";
+import { claimSeen, noteClaim, noteQuestion, readTurnStatus, refusable } from "@/features/chat/model/turnStatusRead";
 import { useCallback, useEffect, useRef } from "react";
 
 import { prioritizeRecovery, waitForRecovery } from "@/lib/network/recovery";
@@ -12,6 +12,7 @@ import { forgetChatIfGone } from "@/features/chat/model/chatGone";
 import {
   knownServerIds,
   pollDroppedTurn,
+  savedQuestion,
   type DroppedTurnResult,
 } from "@/features/chat/model/turnReconcile";
 
@@ -66,7 +67,8 @@ export function useDroppedTurnReconcile({
       // The turn's ledger holds the claim: the stream's word, and any read's that saw it. A chat
       // opened mid-turn shows its question saved.
       if (clientId && claimed) noteClaim(session, chatId, clientId);
-      let questionSaved = Boolean(awaiting);
+      let questionSaved = Boolean(awaiting) || Boolean(clientId && savedQuestion(messages(), clientId));
+      if (clientId && questionSaved) noteQuestion(session, chatId, clientId);
       let pageSent: ReadStamp | null = null; // When the page the result holds was asked for.
       // Bound real elapsed time too, including slow reads and Retry-After. A turn the server
       // took (or whose question a read saw) is "processing" then; with none (offline throughout),
@@ -105,6 +107,10 @@ export function useDroppedTurnReconcile({
           const sent = readStamp();
           const { messages } = await api.listMessages(token, chatId, { limit, signal: controller.signal }).catch(handleGone);
           pageSent = sent;
+          if (clientId && savedQuestion(messages, clientId)) {
+            questionSaved = true;
+            noteQuestion(session, chatId, clientId);
+          }
           return messages;
         },
         known,

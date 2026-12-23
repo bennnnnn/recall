@@ -566,13 +566,21 @@ function reconcileDelivery(
   }
   if (event.type === "confirmed") {
     if (s.checking.size) s.checking = new Map([...s.checking].filter(([id]) => !event.ids.has(id)));
+    // Its question saved: a deletion has nothing of it to give back.
+    if (s.following?.clientMessageId && event.ids.has(s.following.clientMessageId)) s.following = null;
     const kept = queue.filter((item) => !item.clientMessageId || !event.ids.has(item.clientMessageId));
     if (kept.length !== queue.length) setRejected(s, s.chatId, kept);
   }
 }
 
-/** A step that starts following a dropped turn: its send is the one followed, and its bubble recovers. */
-function noteFollow(s: ChatTurnState, out: Out): void {
+/**
+ * A step that starts following a dropped turn: its send is the one followed, and its bubble
+ * recovers. A step that moved to a new attempt (Stop, a new send) ended the follow before it
+ * without a settle: its send is followed no more (review of #3190: a deletion gave a stopped
+ * question back to New chat).
+ */
+function noteFollow(s: ChatTurnState, out: Out, attemptBefore: number): void {
+  if (s.attempt !== attemptBefore) s.following = null;
   const follow = out.find((command) => command.type === "follow_dropped_turn");
   if (follow?.type !== "follow_dropped_turn") return;
   if (follow.follow.via !== "opened") s.following = follow.follow.pending ?? null;
@@ -677,6 +685,6 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
       onThreadEdit(s, out, event);
       break;
   }
-  noteFollow(s, out);
+  noteFollow(s, out, state.attempt);
   return { state: s, commands: out };
 }

@@ -467,14 +467,22 @@ describe("useNetworkStatus reconnect signal", () => {
     expect(status).toBe("no_internet");
   });
 
-  // Turn lookups wait with waitForRecovery: paused while nothing could answer them (no internet,
-  // the app away), and woken the moment the API answers again, not at the end of their wait.
-  it("pauses recovery waits offline or in the background, and wakes them as the API comes back", async () => {
+  // Turn lookups wait with waitForRecovery: paused while nothing could answer them (the phone with
+  // no link, the app away), and woken the moment the API answers again, not at the end of their
+  // wait. A failed public check on a live link (a proxy that blocks it) pauses nothing: the API
+  // may still answer them (review of #3190).
+  it("pauses recovery waits with no link or in the background, and wakes them as the API comes back", async () => {
     probe.mockResolvedValue("no_internet");
     await render(<Probe />);
     await act(async () => { await flush(); });
     expect(status).toBe("no_internet");
     expect(recoveryPaused.get()).toBe(true);
+    await act(async () => {
+      netInfoListener?.({ type: "wifi", isConnected: true, isInternetReachable: null });
+      await flush();
+    });
+    expect(status).toBe("no_internet"); // The public check still fails on this network.
+    expect(recoveryPaused.get()).toBe(false);
     probe.mockResolvedValue("api_unreachable");
     await elapse(5_000);
     expect(status).toBe("api_unreachable");

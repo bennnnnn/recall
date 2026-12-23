@@ -698,6 +698,21 @@ describe("dropped connections", () => {
     expect(gone.state.checking.size).toBe(0);
   });
 
+  // Review of #3190: Stop ended the follow with no settle, and a later deletion gave its question
+  // (which the server may have saved) back to New chat.
+  it("follows a send no more once Stop ends its follow or its question is confirmed saved", () => {
+    const followed = play(streaming({ pending: pending({ accepted: true, clientMessageId: "f" }) }), [dropped(signal("disconnect"))], [bubble]);
+    expect(followed.state.following).toMatchObject({ clientMessageId: "f" });
+    const stopped = play(followed.state, [{ type: "stop" }, { type: "chat_gone" }], [bubble]);
+    expect(stopped.state.following).toBeNull();
+    expect(stopped.state.rejected.get("chat-1") ?? []).toEqual([]);
+    const confirmed = play(followed.state, [{ type: "confirmed", ids: new Set(["f"]) }, { type: "chat_gone" }], [bubble]);
+    expect(confirmed.state.following).toBeNull();
+    expect(confirmed.state.rejected.get("chat-1") ?? []).toEqual([]);
+    const other = play(followed.state, [{ type: "confirmed", ids: new Set(["x"]) }]);
+    expect(other.state.following).toMatchObject({ clientMessageId: "f" });
+  });
+
   it("offers Retry for a send a reload shows is not in the chat", () => {
     const followed = play(streaming({ pending: pending({ accepted: true }) }), [dropped(signal("disconnect"))], [bubble]);
     const [follow] = followed.of("follow_dropped_turn");
