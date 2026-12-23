@@ -682,14 +682,19 @@ describe("dropped connections", () => {
 
   // Review of #3190: the SSE failure cleared the send before its follow asked whether the
   // server took it, so a taken send counted as not taken.
-  // Review of #3190: an accepted send is not a saved one (the server says `start` before saving).
-  it.each([
-    ["an unacknowledged SSE send", false, { type: "send_failed", error: new TypeError("Network request failed"), ttftTurnId: null } as const],
-    ["an accepted SSE send", true, { type: "send_failed", error: new TypeError("Network request failed"), ttftTurnId: null } as const],
-    ["an accepted socket send", true, dropped(signal("disconnect"))],
-  ])("keeps %s on its own chat when leaving during recovery", (_name, accepted, failure) => {
-    const options = { attachmentIds: ["file-1"], composerDraft: { text: "hello", attachment: null } };
-    const run = play(streaming({ pending: pending({ options, clientMessageId: "c-1", accepted }) }), [failure], [bubble]);
+  // Review of #3190: an accepted send is not a saved one (the server says `start` before saving);
+  // one sent from the offline wait has no other owner in this run; and one the server has not
+  // answered yet is detached by leaving, its failure never heard.
+  const lost: ChatTurnEvent = { type: "send_failed", error: new TypeError("Network request failed"), ttftTurnId: null };
+  it.each<[string, { accepted?: boolean; offlineId?: string }, ChatTurnEvent[]]>([
+    ["an unacknowledged SSE send", {}, [lost]],
+    ["an accepted SSE send", { accepted: true }, [lost]],
+    ["an accepted socket send", { accepted: true }, [dropped(signal("disconnect"))]],
+    ["a send from the offline wait", { offlineId: "w-1" }, [lost]],
+    ["a send the server has not answered", {}, []],
+  ])("keeps %s on its own chat when leaving during recovery", (_name, { accepted, offlineId }, failure) => {
+    const options = { attachmentIds: ["file-1"], composerDraft: { text: "hello", attachment: null }, ...(offlineId ? { offlineId } : {}) };
+    const run = play(streaming({ pending: pending({ options, clientMessageId: "c-1", accepted }) }), failure, [bubble]);
     const away = play(run.state, [{ type: "view_changed", chatId: "chat-2", session: 0 }]);
     expect(headRejectedSend(away.state)).toBeNull();
     const back = play(away.state, [{ type: "view_changed", chatId: "chat-1", session: 0 }]);
@@ -792,6 +797,16 @@ describe("dropped connections", () => {
       resolveChatError({ message: report.message ?? report.key, code: report.code, isPaid: false, t: (key) => key }).message);
     expect(lines).toEqual(["common.rate_limited"]);
     expect(run.messages).toEqual([old]);
+  });
+
+  // Review of #3190: the SSE route's 429 waited out its Retry-After; the socket's limit frame
+  // offered Retry at once, to be refused again.
+  it.each<[string, ChatTurnEvent]>([
+    ["SSE", { type: "send_failed", error: new ApiRequestError(429, "", 60_000), ttftTurnId: null }],
+    ["the socket", frame({ type: "error", code: "rate_limited", message: "Too many requests. Try again shortly.", user_message_saved: false })],
+  ])("a send the chat limit refused over %s waits out its minute", (_name, event) => {
+    const run = play(streaming({ pending: pending({ clientMessageId: "c-1" }) }), [event], [bubble]);
+    expect(headRejectedSend(run.state)).toMatchObject({ clientMessageId: "c-1", retryAt: NOW + 60_000, retryNotice: "common.rate_limited" });
   });
 
   it("a failed Regenerate keeps what streamed, or brings the old answer back", () => {

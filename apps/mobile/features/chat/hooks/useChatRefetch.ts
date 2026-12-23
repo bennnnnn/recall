@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, t
 import type { AppStateStatus } from "react-native";
 
 import { api, type Chat, type Message } from "@/lib/api";
+import { isAbortError } from "@/lib/api/abort";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { reportFailure } from "@/lib/sentry";
@@ -126,8 +127,10 @@ export function useSilentRefetchChat({
           if (!page.retainedPrefix) setHasMoreOlder(page.has_more);
           notePageRead(openChatId, read.sent);
         } catch (error) {
-          // Deleted on another device: it goes, and the screen gives way to New chat.
-          if (superseded()) return;
+          // The server's word holds however the thread moved meanwhile (review of #3190): a chat
+          // deleted on another device goes (the screen gives way to New chat), and a refusal's
+          // Retry-After is kept. Only a cancelled read or another sign-in hears nothing.
+          if (isAbortError(error) || ownerSession !== getSessionGeneration()) return;
           if (forgetChatIfGone(openChatId, error)) return;
           reportFailure("chat_refresh", error); // The messages on screen stay.
           if (error instanceof ApiRequestError && error.retryAfterMs) {
@@ -171,9 +174,11 @@ export function useForegroundRefetch({
   const wasStreamingWhenBackgroundedRef = useRef(false);
   const deferred = useRef<string | null>(null);
   const retry = useRef<(() => void) | null>(null);
-  const refresh = useCallback((id: string, force: boolean, signal?: AbortSignal) => {
+  // Each read is the scheduler's: a newer one, the app going away, or the chat or account moving
+  // on cancels it, its request too.
+  const refresh = useCallback((id: string, force: boolean) => {
     retry.current?.();
-    retry.current = schedulePageRead(async (cancelled) => {
+    retry.current = schedulePageRead(async (cancelled, signal) => {
       if (session !== getSessionGeneration()) return;
       if (streamingRef.current || imageGeneratingRef.current || chatLoadingRef.current) {
         deferred.current = id;
@@ -190,8 +195,6 @@ export function useForegroundRefetch({
     refresh(id, true);
   });
   useEffect(() => {
-    // The chat or account moving on stops a read still out for the last one.
-    const reads = new AbortController();
     const onAppState = (state: AppStateStatus, returned: boolean) => {
       if (session !== getSessionGeneration()) return;
       if (state === "background" || state === "inactive") {
@@ -235,13 +238,12 @@ export function useForegroundRefetch({
         wasStreamingWhenBackgrounded: wasStreamingWhenBackgroundedRef.current,
       });
       wasStreamingWhenBackgroundedRef.current = false;
-      refresh(openChatId, force, reads.signal);
+      refresh(openChatId, force);
     };
     const stopAppState = onAppStateChange(onAppState);
     return () => {
       deferred.current = null;
-      retry.current?.();
-      reads.abort();
+      retry.current?.(); // The chat or account moving on stops a read still out for the last one.
       stopAppState();
     };
   }, [chatId, routeChatId, token, refresh, session, imageGeneratingRef, chatLoadingRef, streamingRef]);

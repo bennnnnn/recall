@@ -53,6 +53,35 @@ it("keeps processing with no rows, then installs only the named pair", async () 
   expect(edit.update([])).toEqual(messages);
 });
 
+// Review of #3190: a pair past the end of an older window (a highlighted message's) left a gap,
+// and Load newer's cursor skipped the rows between. It is confirmed and left for that page.
+it("confirms a restored pair past an older window's end without adding it there", async () => {
+  const row = (role: string, n: number, client?: string): Message => ({
+    role: role as Message["role"], id: `0190a000-0000-7000-8000-${String(n).padStart(12, "0")}`, client_message_id: client,
+    content: role, created_at: `2026-01-01T00:00:${String(n).padStart(2, "0")}Z`, model: null,
+  });
+  const pair = [row("user", 50, "original"), row("assistant", 51, "original")];
+  const window = [row("user", 10), row("assistant", 11)];
+  const questionOnly = { state: "processing", messages: [pair[0]] };
+  for (const [reply, windowed, expected] of [
+    [{ state: "completed", messages: pair }, true, window],
+    [{ state: "completed", messages: pair }, false, [...window, ...pair]],
+    [questionOnly, true, window],
+  ] as const) {
+    step.mockClear();
+    mockAccount = { account: "one", getToken: () => "token" }; // A fresh sign-in: nothing kept.
+    mockRead.mockReset().mockResolvedValueOnce(reply);
+    const shown = { ...options, windowed: { current: windowed } };
+    const hook = await renderHook(() => useTurnRecovery(shown));
+    await act(async () => { await jest.advanceTimersByTimeAsync(0); });
+    const edit = step.mock.calls.find(([event]) => event.type === "thread_edit")?.[0];
+    if (edit?.type !== "thread_edit" || typeof edit.update !== "function") throw Error("No page update");
+    expect(edit.update(window)).toEqual(expected);
+    expect(step).toHaveBeenCalledWith({ type: "confirmed", ids: new Set(["original"]) });
+    await hook.unmount();
+  }
+});
+
 it("pauses after a failed status read, wakes on reconnect, and offers Retry only on confirmed failure", async () => {
   // Confirmed: the server held the turn's claim, then released it with nothing saved.
   mockRead.mockRejectedValueOnce(new Error("offline"))
@@ -213,19 +242,22 @@ it("stops checking a restored send once its chat is gone", async () => {
 
 // Retry sends the same ID again; the old claim must not call the retry's first "unknown"
 // (before the server claims it) a refusal.
-it("forgets a seen claim once Retry sends the restored message again", async () => {
+// Review of #3190: a restored send the user sent again was checked again when the chat reopened
+// (or another restored send settled), and its saved question drew a second reply bubble beside
+// the live one. Once Retry sends it, the live send owns it.
+it("leaves a restored message to its live send once Retry sends it again", async () => {
   mockRead.mockResolvedValueOnce({ state: "processing", messages: [] }).mockResolvedValue({ state: "unknown", messages: [] });
   const first = await renderHook(() => useTurnRecovery(options));
   await act(async () => { await jest.advanceTimersByTimeAsync(30_000); });
   expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q" });
   await first.unmount();
-  forgetTurn(mockAccount, "chat", "original");
+  forgetTurn(mockAccount, "chat", "original"); // The Retry.
   step.mockClear();
+  mockRead.mockClear();
   await renderHook(() => useTurnRecovery(options));
-  await act(async () => { await jest.advanceTimersByTimeAsync(2_000); });
-  expect(step).not.toHaveBeenCalledWith(expect.objectContaining({ type: "restore_outgoing" }));
   await act(async () => { await jest.advanceTimersByTimeAsync(120_000); });
-  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q", uncertain: true });
+  expect(mockRead).not.toHaveBeenCalled();
+  expect(step).not.toHaveBeenCalled();
 });
 
 // Review of #3190: on a cold reopen the page shows a restored send's question before its lookup

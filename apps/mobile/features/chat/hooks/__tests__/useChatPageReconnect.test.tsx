@@ -206,23 +206,34 @@ it("holds a scheduled read while the app is in the background, within the server
 
 // Review of #3190: a screen pushed over the chat dropped the retry with its timer, and the return
 // read at once, inside the server's Retry-After.
+// The deadline is the refetch's own (`useSilentRefetchChat`): asked inside it, it sends nothing
+// and answers the time left, which the hook waits out.
 it("keeps the server's Retry-After across a screen pushed over the chat", async () => {
   jest.spyOn(Math, "random").mockReturnValue(0);
-  refetch.mockResolvedValueOnce(60_000);
+  let until = 0;
+  const sent: number[] = [];
+  refetch.mockImplementation(async () => {
+    if (Date.now() < until) return until - Date.now();
+    sent.push(Date.now());
+    if (sent.length > 1) return undefined;
+    until = Date.now() + 60_000;
+    return 60_000;
+  });
   const view = await render(<Probe chatId="c1" />);
   reportDisconnected();
   await act(async () => { reportReconnected(); });
   await wait(0);
-  expect(refetch).toHaveBeenCalledTimes(1);
+  expect(sent).toHaveLength(1);
   mockFocused = false;
   await view.rerender(<Probe chatId="c1" />);
   await wait(5_000);
   mockFocused = true;
   await view.rerender(<Probe chatId="c1" />);
   await wait(54_999);
-  expect(refetch).toHaveBeenCalledTimes(1);
+  expect(sent).toHaveLength(1);
   await wait(1);
-  expect(refetch).toHaveBeenCalledTimes(2);
+  expect(sent).toHaveLength(2);
+  refetch.mockImplementation(async () => undefined);
 });
 
 // Review of #3190: a read that outlived the outage it was for kept its work "running", and the

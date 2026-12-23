@@ -149,7 +149,7 @@ function ChatScreen() {
   const routeLoader = useChatRouteLoader({
     token, routeChatId, routeHighlightMessage, view, router, draft, chatId, setChatId, editThread, messages,
     streaming: llmBusy, imageGenerating: imageGen.generating, stopGeneration: stopTurn, listRef: scroll.listRef,
-    metadata, title, showActionBanner, t, followOpenedTurn: chat.followOpenedTurn,
+    metadata, title, showActionBanner, t, followOpenedTurn: chat.followOpenedTurn, windowedRef: chat.windowedRef,
   });
   const { historyPending, newerPage, jumpToLatest, preferLatest, highlightedMessageId, startNewChat } = routeLoader;
   useScrollHoldForHighlight(scroll.holdForHighlight, highlightedMessageId !== null && !llmBusy);

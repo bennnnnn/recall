@@ -159,13 +159,14 @@ function onStop(s: ChatTurnState, out: Out, now: number): void {
 function onViewChanged(s: ChatTurnState, out: Out, chatId: string | null, session: number): void {
   s.authFallback = null;
   s.openedFollow = false;
-  // Leaving cancels the readers. Their sends, accepted ones too (`start` precedes any save), stay
-  // on the old chat as Retry until a matching server row retires them. Never replay on navigation.
+  // Leaving cancels the readers and detaches an unanswered send: their sends (`start` precedes any
+  // save) stay on the old chat as Retry until a matching row retires them. Never replay.
   if (session === s.session) {
     const unconfirmed = [...s.checking.values()];
     if (s.following) unconfirmed.push(s.following);
+    if (s.pending?.dispatched && !s.pending.accepted) unconfirmed.push(s.pending);
     for (const pending of unconfirmed) {
-      if (!pending.clientMessageId || pending.takenBack || pending.options.offlineId) continue;
+      if (!pending.clientMessageId || pending.takenBack) continue;
       queueUnsaved(s, out, { ...pending, uncertain: true }, "send_rejected");
     }
   }
@@ -304,11 +305,8 @@ function settleFailedSend(
     clearStreamingBubble(s, out);
     if (pending && !messageSaved && (!isAbortError(error) || pending.clientMessageId)) {
       if (error instanceof ApiRequestError && error.retryAfterMs) {
-        queueUnsaved(s, out, {
-          ...pending, retryAt: now + error.retryAfterMs,
-          retryNotice: error.status === 429 ? "common.rate_limited" : "common.service_unavailable",
-        }, "send_rejected");
-        return;
+        const retryNotice = error.status === 429 ? "common.rate_limited" : "common.service_unavailable";
+        return queueUnsaved(s, out, { ...pending, retryAt: now + error.retryAfterMs, retryNotice }, "send_rejected");
       }
       queueUnsaved(s, out, pending, "send_rejected");
       reportError(out, { key: "common.unreachable", code: pending.uncertain ? "send_uncertain" : "send_rejected" });

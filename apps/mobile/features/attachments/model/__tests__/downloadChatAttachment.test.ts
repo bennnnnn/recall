@@ -417,7 +417,8 @@ describe("cache cleanup", () => {
     const rejected = expect(download).rejects.toThrow("Attachment changed");
     await new Promise((resolve) => setTimeout(resolve, 0));
     await removeCachedAttachmentFiles("deleted");
-    expect(jest.mocked(downloadAttachmentFile).mock.calls.at(-1)?.[3]?.aborted).toBe(true);
+    // Review of #3190: not aborted, which a waiter (a Library Share) read as no connection.
+    expect(jest.mocked(downloadAttachmentFile).mock.calls.at(-1)?.[3]?.aborted).toBe(false);
     finish();
     await rejected;
     expect(getCachedAttachmentFile(uri)).toBeNull();

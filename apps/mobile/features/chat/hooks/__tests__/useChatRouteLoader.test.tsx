@@ -733,6 +733,29 @@ describe("opening a chat", () => {
     }
   });
 
+  // Review of #3190: a foreground read held for a reply under way went without the scheduler's
+  // signal, so leaving the chat left its request running.
+  it("cancels a foreground read held for a reply when the chat is left", async () => {
+    const view = await render(<RouteProbe routeId="chat-a" streaming />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    let signal: AbortSignal | undefined; // The held read's: chat-b's open reads with its own.
+    (api.listMessages as jest.Mock).mockClear().mockImplementation((_token, _id, opts: { signal?: AbortSignal }) => {
+      signal ??= opts.signal;
+      return new Promise(() => undefined);
+    });
+    await act(async () => {
+      for (const listener of [...appStateHandlers]) listener("background");
+      for (const listener of [...appStateHandlers]) listener("active");
+    });
+    expect(api.listMessages).not.toHaveBeenCalled();
+    await view.rerender(<RouteProbe routeId="chat-a" />); // The reply ends: the held read goes.
+    await waitFor(() => expect(api.listMessages).toHaveBeenCalled());
+    expect(signal?.aborted).toBe(false);
+    await view.rerender(<RouteProbe routeId="chat-b" />);
+    expect(signal?.aborted).toBe(true);
+    await view.unmount();
+  });
+
   it("reads the page again after a refused reconnect read only once its Retry-After has passed", async () => {
     const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
     const view = await render(<RouteProbe routeId="chat-a" />);
@@ -1450,6 +1473,32 @@ describe("opening a chat", () => {
       await act(async () => { for (const handler of [...appStateHandlers]) handler("active"); });
       await waitFor(() => expect(deleted).toEqual(["chat-a"]));
       expect(abandonActiveChatIfDeleted).toHaveBeenCalledWith(["chat-a"]);
+    } finally {
+      stop();
+      clock.mockRestore();
+    }
+  });
+
+  // Review of #3190: a 404 that came back after the thread changed (a feedback tap) was dropped
+  // with the stale page, and the deleted chat stayed on screen.
+  it("takes the open chat away when a read finds it deleted even after its thread changed", async () => {
+    const deleted: string[] = [];
+    const stop = onAppEvent("chatsDeleted", ({ chatIds }) => void deleted.push(...chatIds));
+    const now = Date.now();
+    const clock = jest.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      const view = await render(<RouteProbe routeId="chat-a" />);
+      await waitFor(() => expect(routeState.chatLoading).toBe(false));
+      await act(async () => { for (const handler of [...appStateHandlers]) handler("background"); });
+      const page = deferred<Page>();
+      (api.listMessages as jest.Mock).mockClear().mockReturnValue(page.promise);
+      clock.mockReturnValue(now + 10 * 60_000);
+      await view.rerender(<RouteProbe routeId="chat-a" />);
+      await act(async () => { for (const handler of [...appStateHandlers]) handler("active"); });
+      await waitFor(() => expect(api.listMessages).toHaveBeenCalled());
+      await act(async () => { setThread((rows) => rows.map((row) => ({ ...row }))); });
+      await act(async () => { page.reject(new ApiRequestError(404, "Gone")); });
+      await waitFor(() => expect(deleted).toEqual(["chat-a"]));
     } finally {
       stop();
       clock.mockRestore();

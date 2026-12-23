@@ -58,6 +58,7 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
   const sessionGeneration = getSessionGeneration();
   const turn = useRef(initialChatTurnState(chatId, sessionGeneration));
   const messagesRef = useRef(messages);
+  const windowedRef = useRef(false); // The thread ends before the newest message (useChatRouteLoader).
   const [effects] = useState(() => createTurnEffectsSlot<ChatTurnEffects>(runChatTurnCommands));
   const { viewIdentity, isCurrentView } = useChatView(chatId, token != null, sessionGeneration);
 
@@ -80,7 +81,7 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
     if (shown.draft !== previous.draft) publishDraft(shown.draft);
   }, [effects, publishDraft]);
 
-  const { acknowledge, status } = useTurnRecovery({ chatId, isCurrentView, messages, step });
+  const { acknowledge, status } = useTurnRecovery({ chatId, isCurrentView, messages, step, windowed: windowedRef });
   const transport = useChatTransport({
     chatId,
     isCurrentView,
@@ -148,7 +149,7 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
   const sendStart = useTurnStart({ canStart: Boolean(token && chatId), isCurrentView, turn, step, streaming, finalizing });
 
   const delivery = useDeliveryNotice(rejectedSend, status, unacknowledged);
-  return { messages, editThread, streaming, finalizing, sendingMessageId, ...delivery, ...actions, sendStart, connect, followOpenedTurn };
+  return { messages, windowedRef, editThread, streaming, finalizing, sendingMessageId, ...delivery, ...actions, sendStart, connect, followOpenedTurn };
 }
 
 function useChatView(chatId: string | null, authenticated: boolean, sessionGeneration: number) {
