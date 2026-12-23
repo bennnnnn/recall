@@ -357,7 +357,7 @@ exact production web origin and only the headers used by presigned uploads.
 | `TRUST_X_FORWARDED_FOR` | yes (set in `fly.toml` `[env]`) | `true` behind Fly. Unset, every per-IP rate limit keys on Fly's proxy address and becomes one global bucket; production boot logs a warning. |
 | `DAILY_GLOBAL_SPEND_USD` | yes | UTC-day provider $ cap (every model call, images, voice, live talk's calls); must be > 0. At the cap new chat turns are refused: see [Load and abuse limits](#load-and-abuse-limits) |
 | R2 vars | yes | See §3 |
-| `RESEND_API_KEY` | if email | Without it nothing is emailed (§8) |
+| `RESEND_API_KEY` | yes (boot only warns; it does not refuse) | Without it nothing is emailed, and "Continue with email" (the sign-in code) answers that it couldn't send (§8). Production boot logs `EMAIL_ENABLED=true but RESEND_API_KEY is not set` and starts, so check it is set |
 
 Validate the file you import before `fly secrets import`:
 `./scripts/validate-prod-env.sh apps/api/.env.production`. It reads only that
@@ -751,7 +751,8 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
 - [ ] **App Review notes:** sign in with the store-review account: give its
       email and password in the review notes (App Store Connect: App Review
       Information → Sign-In Information; Play Console: App content → App access),
-      and tell the reviewer to tap "Sign in with email" under the sign-in buttons
+      and tell the reviewer to tap "Continue with email" under the sign-in buttons, type
+      the email, then the password (the review address is asked its password, never sent a code)
       ([Store-review sign-in](#store-review-sign-in-owner)). The line under the
       sign-in buttons says "By continuing, you agree that AI services like OpenAI and
       Anthropic answer your chats, and to the Terms and Privacy Policy", with both
@@ -778,12 +779,12 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
 
 #### Store-review sign-in (owner)
 
-App Review and Play review need an account to sign in with, and the app signs in only with
-Google and Apple. `POST /auth/email` accepts exactly one email and password, the
-store-review account's (`modules/account/review_login.py`); the login screen's quiet "Sign
-in with email" link opens its form. The link shows only while the sign-in is on (the screen
-asks `GET /auth/email`, 204 on, 404 off), so turn it on for each store review and off
-after: no one else sees a form that would refuse them. It is off, and both routes answer 404,
+App Review and Play review need an account to sign in with, and they cannot receive our
+sign-in codes or use our Google or Apple accounts. `POST /auth/email` accepts exactly one email and password, the
+store-review account's (`modules/account/review_login.py`). The reviewer taps the login
+screen's "Continue with email" and types the address: for this one address the server sends
+no code and the screen asks its password (`POST /auth/email/start` answers `password`). Turn
+it on for each store review and off after. It is off, and `POST /auth/email` answers 404,
 unless both
 `REVIEW_LOGIN_EMAIL` and `REVIEW_LOGIN_PASSWORD_HASH` are set; production refuses to boot
 with only one of them, or with a hash that is not one. The account is an ordinary Free
@@ -813,9 +814,10 @@ email.
 
 4. Put the email and password in each store's review notes (App Store Connect: App Review
    Information → Sign-In Information; Play Console: App content → App access, "All or some
-   functionality is restricted", with the instruction to tap "Sign in with email").
-5. To change the password, make a new hash and set it again. To turn the sign-in off once
-   the review is done (the link then leaves the login screen), unset both
+   functionality is restricted", with the instruction to tap "Continue with email").
+5. To change the password, make a new hash and set it again. To turn the password sign-in off once
+   the review is done (the "Continue with email" link stays: it sends everyone else codes),
+   unset both
    (`fly secrets unset REVIEW_LOGIN_EMAIL REVIEW_LOGIN_PASSWORD_HASH`); the account stays
    and can be deleted in the app like any other. Set them again before the next update goes
    to review: every update is reviewed.
@@ -872,7 +874,7 @@ every row, and the manifest says `NSPrivacyTracking: false`.
 
 | App Store Connect data type | Linked | Tracking | Purposes | What the app collects |
 |---|---|---|---|---|
-| Contact Info → Email Address | Yes | No | App Functionality | Google or Apple sign-in; welcome and receipt emails |
+| Contact Info → Email Address | Yes | No | App Functionality | Google or Apple sign-in; email sign-in codes; welcome and receipt emails |
 | Contact Info → Name | Yes | No | App Functionality, Product Personalization | Sign-in and profile name; the greeting and the model's answers use it |
 | Location → Precise Location | Yes | No | App Functionality | A nearby or "where am I" message carries the phone's coordinates; when the phone finds no place name, the label sent is the coordinates to four decimals, which reaches the model and the web search |
 | Location → Coarse Location | Yes | No | App Functionality | The city, region and country saved while Use my location is on |
@@ -926,7 +928,7 @@ whenever either changes.
 | Location → Approximate location | Yes | Optional (Use my location) | App functionality | City, region and country saved while Use my location is on |
 | Location → Precise location | Yes | Optional | App functionality | A nearby or "where am I" message carries the phone's coordinates (not saved to the account) |
 | Personal info → Name | Yes | Required | App functionality, Personalization, Account management | Google or Apple sign-in name; profile name |
-| Personal info → Email address | Yes | Required | App functionality, Account management, Developer communications | Sign-in; welcome and receipt emails |
+| Personal info → Email address | Yes | Required | App functionality, Account management, Developer communications | Sign-in, including email sign-in codes; welcome and receipt emails |
 | Personal info → User IDs | Yes | Required | App functionality, Analytics, Account management | Account id (also RevenueCat's app user id); product events and server error reports carry it |
 | Personal info → Other info | Yes | Optional | App functionality, Personalization | Optional profile fields (age, country, job), custom instructions |
 | Financial info → Purchase history | Yes | Optional | App functionality, Analytics | Plan and subscription status (RevenueCat); purchase outcome events. Payment itself is Google's |
@@ -1162,10 +1164,18 @@ host needs (`/s/*`, `/s/assets/*`, `/.well-known/apple-app-site-association`,
       `[[restart]]` brings it back) only when its jobs loop or a scheduler dies.
 - [ ] Email (Resend). `EMAIL_ENABLED` defaults to on. Set `RESEND_API_KEY` and
       `EMAIL_FROM` (an address on a domain verified in Resend) for the welcome and
-      receipt emails (reminders are push only). Without a key outside development
+      receipt emails and the sign-in codes (reminders are push only). Sign-in by code
+      (`modules/account/email_code.py`) is how an account gets back in without its
+      Google or Apple sign-in, so launch with email on. Without a key outside development
       and test nothing is sent: each send reports "not sent" and both processes log
-      `EMAIL_ENABLED=true but RESEND_API_KEY is not set` at boot. To launch without
-      email, set `EMAIL_ENABLED=false`.
+      `EMAIL_ENABLED=true but RESEND_API_KEY is not set` at boot. `EMAIL_ENABLED=false`
+      turns every email off, "Continue with email" included: its starts answer 503
+      `email_code_unsent`, and only the store-review address still signs in there.
+- [ ] Apple's Private Email Relay: in Apple Developer → Certificates, Identifiers &
+      Profiles → Services → Sign in with Apple for Email Communication, register the
+      sending domain (and `EMAIL_FROM`) and pass its SPF check. Without it Apple drops
+      every email to a Hide My Email address: those accounts get no welcome and no
+      sign-in code.
 - [ ] Engagement pushes. `ENGAGEMENT_PUSH_ENABLED` defaults to on (it needs
       `PUSH_ENABLED`): the worker sends answer-ready pushes every minute and nudges
       every half hour. Set it to `false` to stop both at once.

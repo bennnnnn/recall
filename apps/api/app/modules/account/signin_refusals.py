@@ -2,8 +2,9 @@
 
 The login screen showed the server's English as it came ("Invalid Google ID token",
 "Google sign-in is unavailable right now", "Apple email address is not verified") in
-every language. Each refusal of ``/auth/google``, ``/auth/apple``, ``/auth/dev`` and
-``/auth/email`` now names a code (``docs/fixtures/error_codes.json``), and the phone shows
+every language. Each refusal of ``/auth/google``, ``/auth/apple``, ``/auth/dev``,
+``/auth/email`` and the email-code routes (``/auth/email/start``, ``/auth/email/code``) now
+names a code (``docs/fixtures/error_codes.json``), and the phone shows
 its own line for it:
 
 * **401** ``google_token_invalid``, ``apple_token_invalid``, ``apple_key_unknown``: the
@@ -12,12 +13,18 @@ its own line for it:
   ``apple_email_missing``: a new account, and the provider shared no address.
   ``apple_not_configured``: this server has no Apple client id. ``email_sign_in_failed``:
   the store-review login's email or password is wrong, one answer for both
-  (``review_login.py``).
+  (``review_login.py``). ``email_code_wrong``, ``email_code_expired``: an emailed code that
+  is not the one sent, or none to check (``email_code.py``).
 * **403** ``dev_auth_disabled``: dev login is off.
 * **409** ``account_exists`` (``email_authority.py``).
 * **429** ``sign_in_rate_limited``: this identity or address signed in too often
-  (``signin_limit.py``).
-* **503** ``google_unavailable``, ``apple_unavailable``: the provider's keys could not be
+  (``signin_limit.py``), or an email-code start came within the address's minute with no
+  code live. ``email_code_limited``: an email-code start past its IP's hour or its
+  address's wrong codes for the day, a wait of up to a day the phone words as "later".
+  Each sends the window's own ``Retry-After``.
+* **422** ``email_code_undeliverable``: the email provider refused the address for good.
+* **503** ``email_code_unsent``: the code's email could not be sent.
+  ``google_unavailable``, ``apple_unavailable``: the provider's keys could not be
   fetched, so the token was not judged: retry, never a 401 the app reads as signed out.
   ``sign_in_unavailable``: Redis (the limits, the sessions) or Postgres (the account) is
   down, or the store-review login's password thread is busy with another try. The limits
@@ -54,12 +61,23 @@ class SignInRefusedError(DomainError):
     default_code = "sign_in_failed"
 
 
-def rate_limited() -> SignInRefusedError:
+def rate_limited(wait: int = signin_limit.WINDOW_SECONDS) -> SignInRefusedError:
     return SignInRefusedError(
         "Too many login attempts. Try again shortly.",
         status_code=429,
         code="sign_in_rate_limited",
-        headers={"Retry-After": str(signin_limit.WINDOW_SECONDS)},
+        headers={"Retry-After": str(wait)},
+    )
+
+
+def code_limited(wait: int) -> SignInRefusedError:
+    """An email-code start past a window of an hour or a day (``signin_limit``): "a minute"
+    would send its user back every minute to be refused again (review of #3199)."""
+    return SignInRefusedError(
+        "Too many sign-in codes asked for. Try again later.",
+        status_code=429,
+        code="email_code_limited",
+        headers={"Retry-After": str(wait)},
     )
 
 

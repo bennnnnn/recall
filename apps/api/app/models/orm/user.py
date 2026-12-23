@@ -39,6 +39,8 @@ class User(Base):
             "age IS NULL OR (age >= 13 AND age <= 120)",
             name="ck_users_age_range",
         ),
+        # Email-code sign-in finds the account whatever the address's case (0154).
+        Index("ix_users_email_lower", text("lower(email)")),
         # The nudge cycle's scan reads only users the nudges reach (0140).
         Index(
             "ix_users_engagement_scan",
