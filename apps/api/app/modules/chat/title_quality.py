@@ -16,11 +16,15 @@ from app.modules.turn_reading.readable import (
 from app.services.text.text_language import script_of_language
 
 # A title that is only the reply's result: a number, or values for letters, alone or in a
-# list ("42", "x = 2", "x = ±2", "x = 2,5", "x = 2, 3", "x = -2 or x = 2"). A title that
-# says more ("Ball of mass m = 2 kg thrown upward") is a name.
-_VALUE = r"(?:[^\W\d_]\s*=\s*)?[-+\u2212\u00b1]?\d+(?:[.,/]\d+)?%?"
-_RESULT = re.compile(rf"{_VALUE}(?:(?:\s*[,;]\s+|\s+[^\W\d_]{{1,3}}\s+){_VALUE})*")
-# A history row's name, not a sentence: the rules ask for two to six words.
+# list, the last with its unit ("42", "x = 2", "x = ±2", "x = 2,5", "x = 1e3", "x = 2, 3",
+# "x = -2 or x = 2", "v = 10 m/s"). A title that says more ("Ball of mass m = 2 kg thrown
+# upward") is a name.
+_VALUE = r"(?:[^\W\d_]\s*=\s*)?[-+\u2212\u00b1]?\d+(?:[.,/]\d+)?(?:[eE][-+\u2212]?\d+)?%?"
+_SYMBOL = r"[^\W\d_]{1,3}(?:[²³]|\^[23])?"
+_UNIT = rf"(?:\s*{_SYMBOL}(?:/{_SYMBOL})?)?"
+_RESULT = re.compile(rf"{_VALUE}(?:(?:\s*[,;]\s+|\s+[^\W\d_]{{1,3}}\s+){_VALUE})*{_UNIT}")
+# A history row's name, not a sentence: the rules ask for two to six words. Only words count,
+# never maths' spaced signs ("Solving 2x + 3y = 7 and x - y = 1" has two).
 _MAX_WORDS = 10
 _WORDS = re.compile(r"[^\W\d_]{2,}")
 _NOTATION = MATHS_FUNCTION_WORDS | {"lim"}
@@ -88,7 +92,10 @@ def poor_title(
 ) -> bool:
     """``words`` are the message's; ``language_words`` the user's own before an attachment,
     which the language check reads (a file's text may be in any language)."""
-    if len(title.split()) > _MAX_WORDS:
+    if (
+        sum(bool(_WORDS.search(part)) or in_other_script(part) for part in title.split())
+        > _MAX_WORDS
+    ):
         return True
     if _RESULT.fullmatch(title) and title.replace(" ", "") != words.replace(" ", ""):
         return True

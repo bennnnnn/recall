@@ -145,6 +145,45 @@ async def test_a_later_turn_with_a_subject_replaces_the_placeholder_once() -> No
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("question", "proposed", "accepted"),
+    [
+        ("Solve 2x + 3y = 7 and x - y = 1", "Solving 2x + 3y = 7 and x - y = 1", True),
+        ("How fast is a car that goes 50 m in 5 s?", "v = 10 m/s", False),
+        ("Solve x/100 = 10", "x = 1e3", False),
+    ],
+)
+async def test_only_a_substantive_generated_title_replaces_a_greeting(
+    question: str, proposed: str, accepted: bool
+) -> None:
+    redis, chat_id = _redis(), uuid4()
+    await title_placeholder.remember_placeholder(redis, chat_id, "Greeting")
+    with (
+        patch("app.gateways.litellm_gateway.complete_text", AsyncMock(return_value=proposed)),
+        patch.object(titles, "SessionLocal", side_effect=lambda: FakeSessionCM(AsyncMock())),
+        patch(
+            "app.modules.conversation.chats_repository.replace_title", AsyncMock(return_value=True)
+        ) as replace,
+    ):
+        applied = await titles.generate_chat_title(
+            Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test"),
+            chat_id,
+            question,
+            "Here is the solution.",
+            user_id=_USER,
+            redis=redis,
+            replaces="Greeting",
+        )
+    assert applied is accepted
+    if accepted:
+        replace.assert_awaited_once()
+        assert replace.await_args is not None
+        assert replace.await_args.args[2:] == ("Greeting", proposed)
+    else:
+        replace.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_a_rename_in_between_wins_over_the_later_title() -> None:
     redis, chat_id = _redis(), uuid4()
     await title_placeholder.remember_placeholder(redis, chat_id, "Greeting")
