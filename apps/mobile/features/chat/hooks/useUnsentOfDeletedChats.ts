@@ -25,8 +25,11 @@ export function useUnsentOfDeletedChats(turn: RefObject<ChatTurnState>, step: (e
     const state = turn.current;
     const pending = state.pending;
     if (state.chatId && (chatIds === "all" || chatIds.includes(state.chatId)) &&
-      pending?.dispatched && !pending.takenBack && !serverTookSend(state, pending)) {
-      unsent.push(pending);
+      pending && !pending.takenBack && !serverTookSend(state, pending)) {
+      // The superseded page may have released a waiter before connection.
+      // Its retry, if any, is still in the queue until dispatch.
+      if (!pending.dispatched && pending.retryingRejected) pending.takenBack = "page";
+      else unsent.push(pending);
     }
     for (const chatId of chatIds === "all" ? [...turn.current.rejected.keys()] : chatIds) {
       const turns = turn.current.rejected.get(chatId);

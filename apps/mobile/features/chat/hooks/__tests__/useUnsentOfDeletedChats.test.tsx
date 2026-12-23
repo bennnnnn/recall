@@ -60,12 +60,13 @@ beforeEach(() => {
   mockComposer.inputRef.current = "";
 });
 
-it.each([true, false])("returns an early send on deletion only before acceptance (accepted %s)", async (accepted) => {
+it.each(["connecting", "dispatched", "accepted"])("returns an early send exactly once on deletion (%s)", async (phase) => {
+  const accepted = phase === "accepted";
   const { turn, step } = harness({});
   await renderHook(() => useUnsentOfDeletedChats(turn, step));
   step({ type: "send", content: "question", clientMessageId: "request",
     options: { composerDraft: { text: "draft", attachment: picked } } });
-  step({ type: "send_dispatched" });
+  if (phase !== "connecting") step({ type: "send_dispatched" });
   if (accepted) step({ type: "frame", payload: { type: "start" } });
   await act(async () => {
     emitAppEvent("chatsDeleted", { chatIds: ["other"] });
