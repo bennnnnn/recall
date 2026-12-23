@@ -19,6 +19,11 @@ jest.mock("expo-file-system/legacy", () => ({
   readDirectoryAsync: jest.fn(async () => []),
 }));
 
+let mockIdle: (task: () => void) => void = (task) => task();
+jest.mock("@/lib/scheduleIdle", () => ({
+  scheduleIdleTask: (task: () => void) => { mockIdle(task); return () => {}; },
+}));
+
 const listing: Record<string, string[]> = {
   "file:///cache/": ["raylem-export-1.json", "other.txt"],
   "file:///cache/Print/": ["3F2A.pdf", "Spanish verbs.pdf", "Café #2.pdf", "notes.txt"],
@@ -47,6 +52,7 @@ const ageDays: Record<string, number> = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockIdle = (task) => task();
   jest.mocked(readDirectoryAsync).mockImplementation(async (dir) => listing[dir] ?? []);
   jest.mocked(getInfoAsync).mockImplementation(async (uri) => ({
     exists: true,
@@ -99,6 +105,40 @@ it("the launch sweep deletes only picker copies older than a week", async () => 
       "file:///cache/PastedText/paste-1.txt",
     ].sort(),
   );
+});
+
+// Review of #3163: the sweep lists its copies before the idle wait and reads their dates after it.
+it("the launch sweep waits for no idle moment when there is no picker copy", async () => {
+  jest.mocked(readDirectoryAsync).mockImplementation(async () => []);
+  const idle = jest.fn();
+  mockIdle = idle;
+  await sweepOldPickerCopies(NOW);
+  expect(idle).not.toHaveBeenCalled();
+  expect(getInfoAsync).not.toHaveBeenCalled();
+});
+
+it("the launch sweep leaves a copy picked during its idle wait alone", async () => {
+  let release!: () => void;
+  mockIdle = (task) => { release = task; };
+  const sweeping = sweepOldPickerCopies(NOW);
+  // Bounded: a sweep that never waits fails here instead of hanging the worker.
+  for (let turn = 0; turn < 50 && !release; turn++) await Promise.resolve();
+  expect(release).toBeDefined();
+  expect(getInfoAsync).not.toHaveBeenCalled();
+  // Picked while the sweep waited: its Files copy keeps the original's old date.
+  const picked = "file:///cache/DocumentPicker/picked.pdf";
+  listing["file:///cache/DocumentPicker/"] = ["B2.pdf", "picked.pdf"];
+  ageDays[picked] = 40;
+  try {
+    release();
+    await sweeping;
+  } finally {
+    listing["file:///cache/DocumentPicker/"] = ["B2.pdf"];
+    delete ageDays[picked];
+  }
+  expect(jest.mocked(getInfoAsync).mock.calls.map(([uri]) => uri)).not.toContain(picked);
+  expect(jest.mocked(deleteAsync).mock.calls.map(([uri]) => uri)).not.toContain(picked);
+  expect(jest.mocked(deleteAsync).mock.calls.map(([uri]) => uri)).toContain("file:///cache/ImagePicker/A1.jpg");
 });
 
 describe("share folders", () => {

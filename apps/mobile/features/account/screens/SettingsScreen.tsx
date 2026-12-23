@@ -13,6 +13,7 @@ import {
   useSettingsAction,
 } from "@/features/account/components/settingsUi";
 import { useAccent, useAppearance } from "@/contexts/AppearanceContext";
+import { useNavigationActions } from "@/contexts/NavigationActions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useModels } from "@/hooks/useModels";
 import { heardVoiceLabel } from "@/features/speech/model/voices";
@@ -23,27 +24,36 @@ import { getNotificationPermissionGranted } from "@/features/notifications/model
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
 
-export default function SettingsScreen() {
-  const { token, user, signOut, updateUser } = useAuth();
-  const { t } = useTranslation();
-  const { autoEnabled, modelEnabledSet } = useModels();
-  const theme = useTheme();
-  const router = useRouter();
-  const { preference, setPreference } = useAppearance();
-  const { accent, setAccent } = useAccent();
-  const action = useSettingsAction();
-
+function usePushPermission(token: string | null) {
   const [osPushGranted, setOsPushGranted] = useState<boolean | null>(null);
 
   // Focus runs on the first visit too, so the OS permission is read once per visit.
   useFocusEffect(
     useCallback(() => {
       if (!token) return;
+      let active = true;
       void getNotificationPermissionGranted()
-        .then(setOsPushGranted)
-        .catch(() => setOsPushGranted(false));
+        .catch(() => false)
+        .then((granted) => { if (active) setOsPushGranted(granted); });
+      return () => { active = false; };
     }, [token]),
   );
+
+  return osPushGranted;
+}
+
+export default function SettingsScreen() {
+  const { token, user, signOut, updateUser } = useAuth();
+  const { t } = useTranslation();
+  const { autoEnabled, modelEnabledSet } = useModels();
+  const theme = useTheme();
+  const router = useRouter();
+  const navigation = useNavigationActions();
+  const { preference, setPreference } = useAppearance();
+  const { accent, setAccent } = useAccent();
+  const action = useSettingsAction();
+
+  const osPushGranted = usePushPermission(token);
 
   const appearanceOptions = useMemo(
     () => APPEARANCE_OPTIONS.map((key) => ({ key, label: t(`settings.appearance_${key}`) })),
@@ -80,7 +90,7 @@ export default function SettingsScreen() {
       <View style={s.profileHeader}>
         <ProfileHeader
           label={t("settings.profile")}
-          onPress={() => router.push("/settings/profile")}
+          onPress={() => navigation.run(() => router.push("/settings/profile"))}
         />
       </View>
 

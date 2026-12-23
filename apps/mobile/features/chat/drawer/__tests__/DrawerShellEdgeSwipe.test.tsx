@@ -5,9 +5,10 @@
  * gesture. Android cancels a failed active gesture; iOS ignores it. A claimed drag stays
  * claimed.
  */
-import { render } from "@testing-library/react-native";
+import { act, render } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 
+import { openDrawer, isDrawerOpenGlobal } from "@/features/chat/drawer/drawer";
 import { DrawerShell } from "@/features/chat/drawer/DrawerShell";
 
 type Handlers = {
@@ -16,7 +17,10 @@ type Handlers = {
     event: { changedTouches: { absoluteX: number; absoluteY: number }[] },
     manager: { activate: () => void; fail: () => void },
   ) => void;
+  onEnd: (event: { translationX: number; velocityX: number }, success: boolean) => void;
   onStart: (event: object) => void;
+  onFinalize: (event: object, success: boolean) => void;
+  onUpdate: (event: { translationX: number }) => void;
 };
 
 const captured: { gesture?: { handlers: Handlers } } = {};
@@ -76,4 +80,71 @@ it("still lets a tap or a vertical scroll go to what is under it", async () => {
 
   expect(manager.activate).not.toHaveBeenCalled();
   expect(manager.fail).toHaveBeenCalledTimes(1);
+});
+
+it("waits through short leftward moves before claiming and settling a panel drag", async () => {
+  await render(<DrawerShell>{null}</DrawerShell>);
+  await act(async () => openDrawer());
+  const handlers = captured.gesture!.handlers;
+  const manager = { activate: jest.fn(), fail: jest.fn() };
+  handlers.onBegin({ absoluteX: 150, absoluteY: 400 });
+  for (const dx of [5, 11, 23]) handlers.onTouchesMove(move(150 - dx), manager);
+  expect(manager.activate).not.toHaveBeenCalled();
+  handlers.onTouchesMove(move(125), manager);
+  expect(manager.fail).not.toHaveBeenCalled();
+  expect(manager.activate).toHaveBeenCalledTimes(1);
+  handlers.onStart({});
+  await act(async () => handlers.onEnd({ translationX: -100, velocityX: -900 }, true));
+  expect(isDrawerOpenGlobal()).toBe(false);
+});
+
+// Review of #3163: a cancelled drag settles once, where it was left, in onFinalize, never from
+// its end event's fling as well.
+it.each([
+  ["barely moved", -10, true],
+  ["dragged most of the way shut", -10_000, false],
+])("settles a cancelled panel drag by where it was left (%s), not by its fling", async (_, dx, open) => {
+  await render(<DrawerShell>{null}</DrawerShell>);
+  await act(async () => openDrawer());
+  const handlers = captured.gesture!.handlers;
+  const manager = { activate: jest.fn(), fail: jest.fn() };
+  handlers.onBegin({ absoluteX: 150, absoluteY: 400 });
+  handlers.onTouchesMove(move(110), manager);
+  expect(manager.activate).toHaveBeenCalledTimes(1);
+  handlers.onStart({});
+  handlers.onUpdate({ translationX: dx });
+  // The system cancels the drag mid-fling, a fling that would close the drawer if it counted.
+  await act(async () => handlers.onEnd({ translationX: dx, velocityX: -900 }, false));
+  expect(isDrawerOpenGlobal()).toBe(true);
+  await act(async () => handlers.onFinalize({}, false));
+  expect(isDrawerOpenGlobal()).toBe(open);
+});
+
+// Review of #3163: a released swipe starts settling on the UI thread, in `onEnd` itself; React
+// hears of it afterwards, through `runOnJS`, which here waits as the JS thread would.
+it("starts settling a released swipe before the JS thread hears of it", async () => {
+  const reanimated = jest.requireMock<Record<string, unknown>>("react-native-reanimated");
+  const queued: (() => void)[] = [];
+  const runOnJS = jest.spyOn(reanimated as { runOnJS: (fn: (...a: unknown[]) => void) => unknown }, "runOnJS")
+    .mockImplementation((fn) => (...args: unknown[]) => { queued.push(() => fn(...args)); });
+  const spring = jest.spyOn(reanimated as { withSpring: (x: number) => number }, "withSpring");
+  try {
+    await render(<DrawerShell>{null}</DrawerShell>);
+    const handlers = captured.gesture!.handlers;
+    const manager = { activate: jest.fn(), fail: jest.fn() };
+    handlers.onBegin({ absoluteX: 6, absoluteY: 400 });
+    handlers.onTouchesMove(move(18), manager);
+    handlers.onStart({});
+    handlers.onUpdate({ translationX: 120 });
+    spring.mockClear();
+    handlers.onEnd({ translationX: 120, velocityX: 2000 }, true);
+    // The panel is already springing open; the drawer's React state has not moved yet.
+    expect(spring).toHaveBeenCalledWith(0, expect.anything());
+    expect(isDrawerOpenGlobal()).toBe(false);
+    await act(async () => { queued.splice(0).forEach((call) => call()); });
+    expect(isDrawerOpenGlobal()).toBe(true);
+  } finally {
+    runOnJS.mockRestore();
+    spring.mockRestore();
+  }
 });

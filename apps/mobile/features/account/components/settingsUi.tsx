@@ -4,6 +4,7 @@ import { type Href, router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
+import { useNavigationActions } from "@/contexts/NavigationActions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { SETTINGS_PROFILE_STALE_MS, useRereadProfile } from "@/contexts/profileReread";
@@ -118,7 +119,8 @@ function rowLabel(title: string, value?: string): string {
 /**
  * A row you tap. With `href` it opens that page and shows a chevron;
  * `onPress` still runs first (to prefetch, say). A row that navigates in
- * its own `onPress` passes `chevron`.
+ * its own `onPress` passes `chevron`: its tap is held like a link's, so a
+ * second tap pushes nothing more (review of #3163).
  */
 export function SettingsLinkRow({
   href,
@@ -134,6 +136,7 @@ export function SettingsLinkRow({
   danger?: boolean;
   accent?: boolean;
 }) {
+  const navigation = useNavigationActions();
   return (
     <ListRow
       {...row}
@@ -142,8 +145,11 @@ export function SettingsLinkRow({
       accessory={href || chevron ? "chevron" : undefined}
       accessibilityLabel={rowLabel(row.title, row.value)}
       onPress={() => {
-        onPress?.();
-        if (href) router.push(href);
+        if (!href && !chevron) return onPress?.();
+        navigation.run(() => {
+          onPress?.();
+          if (href) router.push(href);
+        });
       }}
     />
   );

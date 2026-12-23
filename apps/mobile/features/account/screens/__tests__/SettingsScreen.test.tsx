@@ -3,7 +3,10 @@ import { Alert } from "react-native";
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 
 import SettingsScreen from "@/features/account/screens/SettingsScreen";
+import { NavigationActionsProvider } from "@/contexts/NavigationActions";
 import { getNotificationPermissionGranted } from "@/features/notifications/model/pushNotifications";
+
+declare const __dirname: string;
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
@@ -12,6 +15,7 @@ const mockSetAccent = jest.fn();
 const mockUpdateUser = jest.fn();
 const mockSignOut = jest.fn();
 let mockIsPro = true;
+const mockFocus = { again: () => {} };
 
 jest.mock("expo-router", () => {
   const React = jest.requireActual<typeof import("react")>("react");
@@ -19,7 +23,15 @@ jest.mock("expo-router", () => {
     Redirect: () => null,
     router: { push: (...args: unknown[]) => mockPush(...args) },
     useRouter: () => ({ push: mockPush, replace: mockReplace }),
-    useFocusEffect: (cb: () => void) => React.useEffect(cb, [cb]),
+    // Focus runs the effect; `mockFocus.again` blurs the screen and focuses it again.
+    useFocusEffect: (cb: () => (() => void) | void) => React.useEffect(() => {
+      let cleanup = cb();
+      mockFocus.again = () => {
+        cleanup?.();
+        cleanup = cb();
+      };
+      return () => cleanup?.();
+    }, [cb]),
   };
 });
 jest.mock("@/contexts/AuthContext", () => ({
@@ -136,6 +148,51 @@ describe("settings home", () => {
     const { findByLabelText } = await render(<SettingsScreen />);
     await findByLabelText("settings.notifications, settings.on");
     expect(getNotificationPermissionGranted).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of #3163: a read from the last visit landing late must not overwrite this visit's answer.
+  it("keeps this visit's notification permission over a late read from the last one", async () => {
+    let grantEarlier!: (granted: boolean) => void;
+    jest.mocked(getNotificationPermissionGranted)
+      .mockReturnValueOnce(new Promise((done) => { grantEarlier = done; }))
+      .mockResolvedValueOnce(false);
+    const { findByLabelText, getByLabelText } = await render(<SettingsScreen />);
+    await act(async () => mockFocus.again());
+    await findByLabelText("settings.notifications, settings.off");
+    await act(async () => grantEarlier(true));
+    expect(getByLabelText("settings.notifications, settings.off")).toBeTruthy();
+  });
+
+  it("opens a page once for a double tap", async () => {
+    const { getByText, getByLabelText } = await render(<SettingsScreen />);
+    await fireEvent.press(getByText("settings.personalization"));
+    await fireEvent.press(getByText("settings.personalization"));
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    mockPush.mockClear();
+    await fireEvent.press(getByLabelText("settings.profile"));
+    await fireEvent.press(getByLabelText("settings.profile"));
+    expect(mockPush).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of #3163: inside the app's one navigation scope every row shares a claim, so two
+  // different rows tapped together open one page.
+  it("opens one page when two rows are tapped together", async () => {
+    const { getByText, getByLabelText } = await render(
+      <NavigationActionsProvider path="/settings"><SettingsScreen /></NavigationActionsProvider>,
+    );
+    await fireEvent.press(getByText("settings.personalization"));
+    await fireEvent.press(getByLabelText("settings.profile"));
+    expect(mockPush).toHaveBeenCalledTimes(1);
+  });
+
+  it("is under the app's one navigation scope", () => {
+    const { readFileSync } = jest.requireActual<{ readFileSync(path: string, encoding: "utf8"): string }>("node:fs");
+    const layout = readFileSync(`${__dirname}/../../../../app/_layout.tsx`, "utf8");
+    expect(layout).toMatch(/<NavigationActionsProvider path=\{usePathname\(\)\}>/);
+    const scoped = layout.slice(layout.indexOf("<NavigationScope>"), layout.indexOf("</NavigationScope>"));
+    for (const child of ["<PushNotificationBootstrap />", "<OpenedDocumentBootstrap />", "<RootNavigator />"]) {
+      expect(scoped).toContain(child);
+    }
   });
 
   it("shows the reply voice, the one Listen plays, on the Voice row", async () => {

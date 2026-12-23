@@ -116,7 +116,15 @@ function readSettings(parsed: Record<string, unknown>): CachedSettings {
  * Best-effort — the cache directory can be purged by the OS at any time, in
  * which case cold start just falls back to the normal loading state. */
 export async function readCachedUser(): Promise<CachedUser | null> {
-  const raw = await cachedUserFile.read();
+  const launch = launchSnapshot;
+  launchSnapshot = null;
+  return launch ?? parseCachedUser(await cachedUserFile.read());
+}
+
+// Consumed once, checked against the stored token by useAuthRestore before display.
+let launchSnapshot: CachedUser | null = null;
+
+function parseCachedUser(raw: string | null): CachedUser | null {
   if (raw === null) return null;
   try {
     const parsed = JSON.parse(raw) as Record<string, unknown> | null;
@@ -142,18 +150,10 @@ export async function readCachedUser(): Promise<CachedUser | null> {
 
 /** The cached account's language, read before the first render so the first
  * frame is drawn in it (`lib/launchPrefs.ts`); null without one, or from an older build's file,
- * which `readCachedUser` clears (it may be another account's). */
+ * which this read clears (`parseCachedUser`; it may be another account's). */
 export function readCachedLocaleSync(): string | null {
-  const raw = cachedUserFile.readSync();
-  if (raw === null) return null;
-  try {
-    const parsed = JSON.parse(raw) as { locale?: unknown; v?: unknown } | null;
-    if (parsed?.v !== CACHE_VERSION) return null;
-    const locale = parsed.locale;
-    return typeof locale === "string" && locale.trim() ? locale.trim() : null;
-  } catch {
-    return null;
-  }
+  launchSnapshot = parseCachedUser(cachedUserFile.readSync());
+  return launchSnapshot?.locale?.trim() || null;
 }
 
 /** Persist only the display fields and the settings above to the filesystem cache:
@@ -173,9 +173,11 @@ export function writeCachedUser(user: User): Promise<void> {
     locale: user.locale,
     ...settings,
   };
+  launchSnapshot = null;
   return cachedUserFile.write(JSON.stringify(cached));
 }
 
 export function clearCachedUser(): Promise<void> {
+  launchSnapshot = null;
   return cachedUserFile.clear();
 }

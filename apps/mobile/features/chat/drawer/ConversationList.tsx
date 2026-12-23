@@ -201,7 +201,7 @@ export function ConversationList() {
 
   return (
     <View style={s.root}>
-      <ChatActionsMenu
+      {isOpen && <ChatActionsMenu
         visible={menuChat != null}
         anchorPoint={menuPoint}
         title={menuChat?.title ?? null}
@@ -215,14 +215,14 @@ export function ConversationList() {
         onToggleArchive={() => void toggleArchiveChat()}
         onDelete={confirmDeleteChat}
         onSelectChats={handleSelectFromMenu}
-      />
-      <ChatRenameSheet
+      />}
+      {isOpen && <ChatRenameSheet
         visible={renameVisible}
         value={renameText}
         onChangeText={setRenameText}
         onClose={closeRename}
         onSave={() => void confirmRename()}
-      />
+      />}
       <ChatRowActions.Provider value={rowAction}>
         <DrawerChatFlashList
           groups={groups}

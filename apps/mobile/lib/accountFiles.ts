@@ -1,5 +1,7 @@
 import { cacheDirectory, deleteAsync, getInfoAsync, makeDirectoryAsync, readDirectoryAsync } from "expo-file-system/legacy";
 
+import { scheduleIdleTask } from "@/lib/scheduleIdle";
+
 /**
  * Files in the cache directory that hold one account's content. Each writer names
  * its file with its prefix here, so sign-out can find every one, including those
@@ -178,16 +180,19 @@ export async function deleteAccountFiles(): Promise<void> {
 }
 
 /**
- * Once a run, before anything can be picked: delete picker copies older than a week.
+ * List picker copies before the first pick. Check dates and remove week-old copies at idle.
  * A sent photo's copy draws its bubble (and its viewer) for as long as the chat is
  * open, so a send never deletes it; a new run holds none of them (the chat file
- * keeps no local preview). Read before any pick: a Files pick's copy keeps the
+ * keeps no local preview). Only inspect the original paths: a Files pick's copy keeps the
  * original's date on iOS, so a fresh one can look old.
  */
 export async function sweepOldPickerCopies(now: number = Date.now()): Promise<void> {
   const cache = cacheDirectory;
   if (!cache) return;
   const copies = await pickerCopies(cache);
+  if (!copies.length) return;
+  // Snapshot paths before the picker can open. Defer the per-file stats and deletes.
+  await new Promise<void>((resolve) => scheduleIdleTask(resolve));
   const old = await Promise.all(copies.map(async (path) => {
     const info = await getInfoAsync(path).catch(() => null);
     // Legacy file info reports seconds.

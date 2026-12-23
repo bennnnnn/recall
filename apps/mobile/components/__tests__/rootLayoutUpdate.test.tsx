@@ -21,6 +21,7 @@ jest.mock("@/features/memory/model/memoryListCache", () => ({}));
 jest.mock("@/features/memory/model/memoryDocumentsCache", () => ({}));
 jest.mock("@/features/chat/model/firstRunStarters", () => ({}));
 jest.mock("expo-status-bar", () => ({ StatusBar: () => null }));
+jest.mock("expo-router", () => ({ usePathname: () => "/" }));
 jest.mock("react-native-gesture-handler", () => ({ GestureHandlerRootView: pass }));
 jest.mock("@/contexts/AuthContext", () => ({
   readDevicePushToken: jest.fn(),
@@ -33,7 +34,7 @@ jest.mock("@/contexts/AuthContext", () => ({
       </>
     );
   },
-  useAuth: () => ({ token: null }),
+  useAuthToken: () => null,
 }));
 jest.mock("@/components/AppStack", () => ({ AppStack: () => null }));
 jest.mock("@/features/auth/components/AiConsentRedirect", () => ({ AiConsentRedirect: () => null }));

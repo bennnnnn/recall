@@ -1,4 +1,4 @@
-import { useEffect, type MutableRefObject } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 
 import { api, type User } from "@/lib/api";
 import { accessTokenNeedsRefresh, freshAccessToken, refreshedAccount } from "@/lib/api/client";
@@ -16,7 +16,6 @@ export type LaunchSession = { userId: string | undefined; accessToken: string | 
 export const NO_LAUNCH_SESSION: LaunchSession = { userId: undefined, accessToken: null };
 
 type Options = {
-  hydrationAttempt: number;
   isCurrent: (generation: number) => boolean;
   mountedRef: MutableRefObject<boolean>;
   launchSessionRef: MutableRefObject<LaunchSession>;
@@ -31,38 +30,59 @@ type Options = {
 };
 
 /** The stored access token; `corrupt` when a record is there but is no session. */
-async function readStoredSession(): Promise<{ token: string | null; corrupt: boolean }> {
+async function readStoredSession(
+  current: () => boolean, setOnboarded: Options["setOnboarded"],
+): Promise<{ token: string | null; corrupt: boolean }> {
   try {
     return { token: await getToken(), corrupt: false };
   } catch (error) {
     if (error instanceof CorruptSessionError) return { token: null, corrupt: true };
+    // Its Sign out opens sign-in itself: the introduction is read before that shows, so leaving
+    // never passes through it on the way (review of #3163).
+    const done = await getOnboarded();
+    if (current()) setOnboarded(done);
     throw error;
   }
 }
 
 /** Restores this launch's account; a retry, sign-out or unmount fences every late read. */
 export function useAuthRestore({
-  hydrationAttempt, isCurrent, mountedRef, launchSessionRef, revisionRef, setOnboarded,
+  isCurrent, mountedRef, launchSessionRef, revisionRef, setOnboarded,
   setCurrentToken, setCurrentUser, setLoading, setStartupFailed, endSession, markRead,
 }: Options) {
+  const [hydrationAttempt, setHydrationAttempt] = useState(0);
+  const attempt = useRef(0);
+  const [sessionRead, setSessionRead] = useState(false);
   useEffect(() => {
     mountedRef.current = true;
     const generation = getSessionGeneration();
     let cancelled = false;
-    const current = () => !cancelled && isCurrent(generation);
+    const current = () => !cancelled && attempt.current === hydrationAttempt && isCurrent(generation);
     let hasCachedAccount = false;
     launchSessionRef.current = NO_LAUNCH_SESSION;
     void (async () => {
       try {
-        const [read, onb, cachedUser] = await Promise.all([
-          readStoredSession(), getOnboarded(), readCachedUser(),
-        ]);
+        const read = await readStoredSession(current, setOnboarded);
         if (!current()) return;
-        setOnboarded(onb);
         const stored = read.token;
-        const cacheIsThisAccount = Boolean(
-          stored && cachedUser && cachedUserMatchesToken(cachedUser, stored),
-        );
+        if (stored) {
+          // Sign out only for a session to leave; signed out or corrupt (cleared below), Retry alone.
+          setSessionRead(true);
+          launchSessionRef.current = { userId: tokenSubject(stored) ?? undefined, accessToken: stored };
+        } else {
+          // Only the signed-out routes depend on onboarding. They never need a profile.
+          const onboarded = await getOnboarded();
+          if (!current()) return;
+          setOnboarded(onboarded);
+          if (!read.corrupt) {
+            void clearCachedUser();
+            void ensureLocale(deviceLanguage());
+            return;
+          }
+        }
+        const cachedUser = await readCachedUser();
+        if (!current()) return;
+        const cacheIsThisAccount = Boolean(stored && cachedUser && cachedUserMatchesToken(cachedUser, stored));
         if (cachedUser && !cacheIsThisAccount) {
           // Left by another account, or a sign-out whose delete failed. Its
           // language was applied before the first render (lib/launchPrefs.ts).
@@ -80,8 +100,6 @@ export function useAuthRestore({
           return;
         }
         if (!stored) return;
-        // Read to clear this account's local data: its Sign out, or the server ending its session.
-        launchSessionRef.current = { userId: tokenSubject(stored) ?? undefined, accessToken: stored };
         if (cachedUser && cacheIsThisAccount) {
           hasCachedAccount = true;
           setCurrentToken(stored);
@@ -93,6 +111,7 @@ export function useAuthRestore({
         const refreshed = accessTokenNeedsRefresh(stored) ? await freshAccessToken(stored) : null;
         if (!current()) return;
         const me = refreshedAccount(refreshed) ?? await api.me(stored);
+        if (!current()) return;
         // /me may have rotated credentials. Never put the startup token back.
         const currentToken = await getToken();
         if (!current() || !currentToken) return;
@@ -115,4 +134,13 @@ export function useAuthRestore({
     hydrationAttempt, isCurrent, mountedRef, launchSessionRef, revisionRef, setOnboarded,
     setCurrentToken, setCurrentUser, setLoading, setStartupFailed, endSession, markRead,
   ]);
+  // Fence an outstanding read at the tap, before React runs effect cleanups.
+  const retryStartup = () => {
+    attempt.current = hydrationAttempt + 1;
+    setSessionRead(false);
+    setStartupFailed(false);
+    setLoading(true);
+    setHydrationAttempt(hydrationAttempt + 1);
+  };
+  return { hydrationAttempt, retryStartup, sessionRead };
 }

@@ -453,6 +453,7 @@
   "login.error_account_exists_google": "Vous vous êtes inscrit avec Google. Continuez avec Google.",
   "login.error_android_google": "La connexion Google sur Android nécessite un client OAuth dans Google Cloud avec le package com.raylem.app et votre SHA-1 de débogage. Lancez : ./scripts/android-debug-sha1.sh",
   "login.error_bundle": "La build de dev a perdu Metro. Gardez `pnpm expo start` actif, rechargez l'app (⌘R), ou utilisez la connexion Dev.",
+  "login.slow_restore": "Cela prend plus de temps que prévu. Vérifiez votre connexion et réessayez.",
   "login.error_generic": "Connexion impossible. Réessayez.",
   "login.error_native_module": "Module natif Google Sign-In manquant. Reconstruisez :\n\ncd apps/mobile && pnpm expo run:ios",
   "login.error_not_configured": "Google OAuth n'est pas configuré. Ajoutez EXPO_PUBLIC_GOOGLE_* dans apps/mobile/.env, reconstruisez, ou utilisez la connexion Dev.",

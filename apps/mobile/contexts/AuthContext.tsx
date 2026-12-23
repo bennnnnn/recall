@@ -112,7 +112,6 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   const [token, setTokenState] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [startupFailed, setStartupFailed] = useState(false);
-  const [hydrationAttempt, setHydrationAttempt] = useState(0);
   const [onboarded, setOnboardedState] = useState(false);
   const [profileValidated, setProfileValidated] = useState(false);
   const userRef = useRef<User | null>(null);
@@ -159,7 +158,8 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     setCurrentToken(null);
     setCurrentUser(null);
     setProfileValidated(false);
-    if (reason === "signed_out") setOnboardedState(false); // only it shows the intro again: SessionEnd
+    // Restoring a stored token skips the onboarding read. A rejected session returns to sign-in.
+    if (reason !== "unreadable") setOnboardedState(reason === "rejected");
     setLoading(false);
     setStartupFailed(false);
     ignoreUnauthorizedRef.current = false;
@@ -186,14 +186,14 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     [endSession],
   );
 
-  /** A launch that could not finish: sign out of the session it read, as Settings would. */
+  /** A launch that could not finish: sign out of what it read; none read keeps the introduction. */
   const signOutFromLaunch = useCallback(() => {
     const { userId, accessToken } = launchSessionRef.current;
-    return endSession(userId, accessToken);
+    return endSession(userId, accessToken, accessToken === null ? "unreadable" : "signed_out");
   }, [endSession]);
 
-  useAuthRestore({
-    hydrationAttempt, isCurrent, mountedRef, launchSessionRef, revisionRef: updateUserGenRef,
+  const { hydrationAttempt, retryStartup, sessionRead } = useAuthRestore({
+    isCurrent, mountedRef, launchSessionRef, revisionRef: updateUserGenRef,
     setOnboarded: setOnboardedState, setCurrentToken, setCurrentUser, setLoading, setStartupFailed,
     endSession, markRead,
   });
@@ -202,12 +202,6 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   useEffect(() => {
     if (restored) onRestored?.();
   }, [restored, onRestored]);
-
-  const retryStartup = useCallback(() => {
-    setStartupFailed(false);
-    setLoading(true);
-    setHydrationAttempt((attempt) => attempt + 1);
-  }, []);
 
   const signIn = useCallback(async (login: (current: () => boolean) => Promise<AuthResult | null>) => {
     const generation = invalidateSession();
@@ -328,7 +322,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
           <AuthContext.Provider value={value}>
             <ProfileRereadContext.Provider value={rereadProfile}>
               {loading || startupFailed
-                ? <AuthLoadingShell failed={startupFailed} onRetry={retryStartup} onSignOut={signOutFromLaunch} />
+                ? <AuthLoadingShell key={hydrationAttempt} failed={startupFailed} onRetry={retryStartup} onSignOut={sessionRead || startupFailed ? signOutFromLaunch : undefined} />
                 : children}
             </ProfileRereadContext.Provider>
           </AuthContext.Provider>

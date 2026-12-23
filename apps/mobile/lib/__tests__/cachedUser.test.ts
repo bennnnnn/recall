@@ -198,6 +198,9 @@ describe("cachedUser", () => {
     expect(readCachedLocaleSync()).toBeNull();
     mockSyncFiles.set("/mock-cache/cached-user.json", written);
     expect(readCachedLocaleSync()).toBe("es");
+    const reads = jest.mocked(readAsStringAsync).mock.calls.length;
+    await expect(readCachedUser()).resolves.toMatchObject({ id: user.id, locale: "es" });
+    expect(readAsStringAsync).toHaveBeenCalledTimes(reads);
     mockSyncFiles.set("/mock-cache/cached-user.json", JSON.stringify({ id: "u1", plan: "free" }));
     expect(readCachedLocaleSync()).toBeNull();
     mockSyncFiles.set("/mock-cache/cached-user.json", "{half a file");
@@ -206,6 +209,22 @@ describe("cachedUser", () => {
     (getInfoAsync as jest.Mock).mockResolvedValue({ exists: true });
     (readAsStringAsync as jest.Mock).mockResolvedValue(written);
     expect(mergeCachedUser((await readCachedUser())!).locale).toBe("es");
+  });
+
+  // Review of #3163: the launch's snapshot is the file as it was; a write or a clear before the
+  // restore reads it makes the restore read the file again.
+  it.each(["clear", "write"])("drops the launch snapshot on a %s", async (change) => {
+    try {
+      await writeCachedUser(user);
+      mockSyncFiles.set("/mock-cache/cached-user.json", (writeAsStringAsync as jest.Mock).mock.calls[0][1]);
+      expect(readCachedLocaleSync()).toBe("en");
+      if (change === "clear") await clearCachedUser();
+      else await writeCachedUser({ ...user, id: "u2" });
+      (getInfoAsync as jest.Mock).mockResolvedValue({ exists: false });
+      await expect(readCachedUser()).resolves.toBeNull();
+    } finally {
+      mockSyncFiles.delete("/mock-cache/cached-user.json");
+    }
   });
 
   it("keeps the AI-consent time so a cold start does not ask again", async () => {

@@ -82,6 +82,7 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "lib/api/validatorFiles.ts#clearing": "clearHeldValidators",
   "lib/api/validatorFiles.ts#chatDeletedAt": "clearHeldValidators",
   "lib/api/validatorFiles.ts#allDeletedAt": "clearHeldValidators",
+  "lib/auth/cachedUser.ts#launchSnapshot": "clearCachedUser",
   "lib/auth/cachedUser.ts#cachedUserFile": "clearCachedUser",
   // Only whether a share is busy, but one the last account left hanging must not hold the next's.
   "lib/share/file.ts#shareGeneration": "resetShareGuard",

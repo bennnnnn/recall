@@ -66,3 +66,12 @@ it("selects all of what is on screen, never the archived chats", async () => {
   await act(async () => { selection.selectAllListed(); });
   expect([...selection.selectedIds]).toEqual(["first"]);
 });
+
+// Review of #3163: with nothing picked, a list change (each row refresh, each page) kept making a
+// new empty set, and the chat list's rows were rebuilt for it.
+it("keeps the empty selection the same set as the list changes", async () => {
+  const view = await render(<Probe />);
+  const empty = selection.selectedIds;
+  await view.rerender(<Probe listedChats={[...chats, { id: "third" } as Chat]} />);
+  expect(selection.selectedIds).toBe(empty);
+});

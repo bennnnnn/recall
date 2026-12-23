@@ -5,7 +5,6 @@ import {
   LaunchReveal,
   REDUCED_FADE_MS,
   resetLaunchRevealForTest,
-  SETTING_WAIT_MS,
   SPLASH_BACKGROUND,
   SPLASH_ICON_SIZE,
 } from "@/components/LaunchReveal";
@@ -33,6 +32,7 @@ async function goneNow(): Promise<void> {
 
 type TimingConfig = { duration?: number; reduceMotion?: string };
 const reanimated = jest.requireMock("react-native-reanimated") as {
+  runOnJS: (callback: (done: boolean) => void) => (done: boolean) => void;
   withTiming: (value: number, config?: TimingConfig, done?: (finished?: boolean) => void) => number;
 };
 /** Every timing the reveal starts; each one finishes at once. */
@@ -77,46 +77,39 @@ it("draws the native splash again: its icon, size and both page colours", () => 
   expect(splash.dark?.backgroundColor).toBe(SPLASH_BACKGROUND.dark);
 });
 
-it("covers the first frame, touch-through, until the splash goes", async () => {
+it("covers the first frame, blocking hidden controls, until the splash goes", async () => {
   const { getByTestId } = await render(<LaunchReveal />);
   // Hidden from VoiceOver on purpose: it is the splash, not content.
   const page = getByTestId("launch-reveal", HIDDEN);
-  expect(page.props.pointerEvents).toBe("none");
+  expect(page.props.pointerEvents).toBe("box-only");
   expect(page).toHaveStyle({ backgroundColor: SPLASH_BACKGROUND.light });
   expect(timings).toEqual([]);
+});
+
+it.each([false, true])("removes the cover from hit testing before JS unmounts it (reduced %s)", async (reduced) => {
+  mockReduceMotion.mockReturnValue(reduced);
+  jest.spyOn(reanimated, "runOnJS").mockReturnValue(() => {});
+  const view = await render(<LaunchReveal />);
+  expect(view.getByTestId("launch-reveal", HIDDEN)).toHaveStyle({ display: "flex" });
+  await goneNow();
+  // The mock evaluates animated styles on render. Read the final UI values with setDone blocked.
+  await view.rerender(<LaunchReveal />);
+  expect(view.getByTestId("launch-reveal", HIDDEN)).toHaveStyle({ opacity: 0, display: "none" });
 });
 
 it("plays the full reveal when the splash goes, then leaves the app", async () => {
   const { queryByTestId } = await render(<LaunchReveal />);
   await goneNow();
-  expect(timings.map((timing) => timing.duration)).toEqual([200, 360, 260, 320]);
+  expect(timings.map((timing) => timing.duration)).toEqual([80, 140, 180, 220]);
   // The motion follows Reanimated's own reading of the OS setting.
   expect(timings.every((timing) => timing.reduceMotion === undefined)).toBe(true);
   expect(queryByTestId("launch-reveal", HIDDEN)).toBeNull();
 });
 
-it("waits for the OS to answer Reduce Motion, so a guess never starts the motion", async () => {
-  mockReduceMotion.mockReturnValue(null);
-  const { rerender, queryByTestId } = await render(<LaunchReveal />);
-  await goneNow();
-  expect(timings).toEqual([]);
-  expect(queryByTestId("launch-reveal", HIDDEN)).not.toBeNull();
-
-  // Reduce Motion on: a real short fade, never Reanimated's cut to the end.
-  mockReduceMotion.mockReturnValue(true);
-  await rerender(<LaunchReveal />);
-  expect(timings).toEqual([{ duration: REDUCED_FADE_MS, reduceMotion: "never" }]);
-  expect(queryByTestId("launch-reveal", HIDDEN)).toBeNull();
-});
-
-it("takes the short fade if the OS never answers, rather than staying over the app", async () => {
-  jest.useFakeTimers();
+it("immediately takes the short fade while Reduce Motion is unknown", async () => {
   mockReduceMotion.mockReturnValue(null);
   const { queryByTestId } = await render(<LaunchReveal />);
   await goneNow();
-  await act(async () => jest.advanceTimersByTime(SETTING_WAIT_MS - 1));
-  expect(timings).toEqual([]);
-  await act(async () => jest.advanceTimersByTime(1));
   expect(timings).toEqual([{ duration: REDUCED_FADE_MS, reduceMotion: "never" }]);
   expect(queryByTestId("launch-reveal", HIDDEN)).toBeNull();
 });
