@@ -6,7 +6,7 @@ import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 /**
  * A list a Settings page reads again each time it gains focus (archived chats,
  * signed-in devices), and once more when the API answers after an outage, while it
- * has focus, unless a read landed since the connection was lost (lib/network/useReconnectRefresh.ts).
+ * has focus, unless a read landed since the connection was lost and no newer failure remains.
  * A failed read sets `loadError` (and `loadFailure`, the error itself, for a page that words a
  * refusal) and keeps the rows it had: it must never look like an empty list. `read` and `ends` must
  * keep their identity. `readAt` says when a list `read` takes from a cache last
@@ -60,9 +60,11 @@ export function useFocusedList<T>(
       if (own <= outdatedUpTo.current) return;
       outdatedUpTo.current = own;
       // An older read's rows show, under a newer read's failure: they may still be out of date.
-      if (own > failedRead.current) setLoadFailure(null);
+      if (own > failedRead.current) {
+        setLoadFailure(null);
+        landedAt.current = Date.now();
+      }
       show(fresh);
-      landedAt.current = Date.now();
     } catch (error) {
       // Only the last read's failure shows: a change outdating it reads again, after it. The read a
       // change makes stays quiet (the change worked and shows); the next focus reads again.
@@ -98,7 +100,10 @@ export function useFocusedList<T>(
       void load();
     }, [load]),
   );
-  useReconnectRefresh(() => void load(), { readAt: readAt ?? (() => landedAt.current) });
+  // A late response can also advance the shared cache clock while a newer failure still shows.
+  useReconnectRefresh(() => void load(), {
+    readAt: loadFailure !== null ? undefined : readAt ?? (() => landedAt.current),
+  });
 
   return { items, setItems: change, addItems: show, loading, loadError: loadFailure !== null, loadFailure, load };
 }
