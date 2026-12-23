@@ -9,7 +9,7 @@ import type { Message } from "@/lib/api";
  * now reads itself once that wait is over, unless the photo came on its socket first.
  */
 const NOW = Date.parse("2026-11-09T14:58:00Z");
-const refetch = jest.fn(async () => {});
+const refetch = jest.fn(async (): Promise<number | undefined> => undefined);
 
 const reply = (extra: Partial<Message> = {}): Message => ({
   id: "m1", role: "assistant", content: "Ethiopia lies in the Horn of Africa.", model: null,
@@ -72,4 +72,21 @@ it("reads nothing for a thread with no photo on its way", async () => {
   await render(<Probe messages={[reply()]} />);
   await wait(60_000);
   expect(refetch).not.toHaveBeenCalled();
+});
+
+it("reads a late photo after the server cooldown, unless its chat was left", async () => {
+  refetch.mockResolvedValueOnce(60_000);
+  const messages = [reply({ photo_pending_until: NOW + 1000 })];
+  const view = await render(<Probe messages={messages} />);
+  await wait(1000);
+  await wait(59_999);
+  expect(refetch).toHaveBeenCalledTimes(1);
+  await wait(1);
+  expect(refetch).toHaveBeenCalledTimes(2);
+  refetch.mockResolvedValueOnce(60_000);
+  await view.rerender(<Probe messages={messages} chatId="second" />);
+  await wait(0);
+  await view.unmount();
+  await wait(60_000);
+  expect(refetch).toHaveBeenCalledTimes(3);
 });

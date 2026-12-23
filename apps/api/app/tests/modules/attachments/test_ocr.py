@@ -597,3 +597,23 @@ async def test_a_page_cut_off_at_the_token_budget_keeps_its_text_but_stays_unrea
     assert "The first half of a dense page" in result.text
     assert result.pages_read == 3 and result.total_pages == 4
     assert len(result.unread_pages) == 1
+
+
+def test_render_selected_keeps_page_numbers_and_closes_failed_page():
+    from app.modules.attachments import pdf_render
+
+    pages = [MagicMock() for _ in range(3)]
+    with (
+        patch("pypdfium2.PdfDocument") as document,
+        patch.object(
+            pdf_render,
+            "_jpeg",
+            side_effect=[("image/jpeg", b"one"), ValueError("broken"), ("image/jpeg", b"three")],
+        ),
+    ):
+        document.return_value.__getitem__.side_effect = pages.__getitem__
+        rendered = pdf_render.render_selected(b"pdf", (1, 2, 3), 1.5, 1000000)
+    assert rendered == {1: ("image/jpeg", b"one"), 3: ("image/jpeg", b"three")}
+    for page in pages:
+        page.close.assert_called_once_with()
+    document.return_value.close.assert_called_once_with()

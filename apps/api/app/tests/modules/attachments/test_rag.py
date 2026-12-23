@@ -839,7 +839,7 @@ async def test_a_file_whose_owner_withdrew_consent_records_failed_at_once(
         )
 
     assert count == 0
-    assert get.await_args_list[0].kwargs == {"owner_consented": True}
+    assert get.await_args_list[0].kwargs == {"owner_consented": True, "index_chat_id": chat_id}
     if still_there:
         coverage.assert_awaited_once()
         assert coverage.await_args_list[0].kwargs["coverage"]["state"] == "failed"

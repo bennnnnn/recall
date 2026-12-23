@@ -230,7 +230,7 @@ async def _indexable_source(
         # Indexing OCRs and embeds with outside models: a consent withdrawn after the turn
         # queued the file stops it here.
         row = await attachments_repo.get_by_id(
-            session, attachment_id, user_id, owner_consented=True
+            session, attachment_id, user_id, owner_consented=True, index_chat_id=chat_id
         )
         if row is not None and row.verified_at is not None and is_indexable_attachment(row):
             return row.id, row.user_id, row.storage_key, row.content_type

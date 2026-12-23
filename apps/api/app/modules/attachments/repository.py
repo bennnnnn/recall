@@ -153,6 +153,16 @@ async def insert_verified_clone(
     return row
 
 
+def _linked_to(user_id: UUID, chat_id: UUID | None) -> ColumnElement[bool]:
+    return (
+        Attachment.message_id.in_(
+            select(Message.id).where(Message.chat_id == chat_id, Message.user_id == user_id)
+        )
+        if chat_id is not None
+        else Attachment.message_id.is_(None)
+    )
+
+
 async def get_by_id(
     session: AsyncSession,
     attachment_id: UUID,
@@ -160,6 +170,7 @@ async def get_by_id(
     *,
     for_update: bool = False,
     owner_consented: bool = False,
+    index_chat_id: UUID | None = None,
     fresh: bool = False,
 ) -> Attachment | None:
     """``fresh`` overwrites a row this session already holds with the database's: the
@@ -169,7 +180,9 @@ async def get_by_id(
         Attachment.id == attachment_id, Attachment.user_id == user_id
     )
     if owner_consented:  # only while the owner has AI data consent (indexing OCRs and embeds)
-        statement = statement.join(User).where(User.ai_data_consent_at.is_not(None))
+        statement = statement.join(User).where(
+            User.ai_data_consent_at.is_not(None), _linked_to(user_id, index_chat_id)
+        )
     if for_update:
         statement = statement.with_for_update()
     if for_update or fresh:
@@ -445,13 +458,11 @@ async def set_index_coverage(
     (review of #3191)."""
     from sqlalchemy import update as sql_update
 
-    linked = (
-        Attachment.message_id.in_(
-            select(Message.id).where(Message.chat_id == chat_id, Message.user_id == user_id)
-        )
-        if chat_id is not None
-        else Attachment.message_id.is_(None)
-    )
+    linked = _linked_to(user_id, chat_id)
+    # A deadline may fire after the index transaction commits, during cache
+    # notification. A terminal failure only settles a still-unsettled row.
+    if coverage.get("state") == "failed":
+        linked = and_(linked, Attachment.index_coverage_json.is_(None))
     await session.execute(
         sql_update(Attachment)
         .where(Attachment.id == attachment_id, Attachment.user_id == user_id, linked)

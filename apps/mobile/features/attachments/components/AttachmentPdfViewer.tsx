@@ -23,7 +23,8 @@ import { Space } from "@/lib/theme/space";
 import { Type, Weight } from "@/lib/theme/type";
 import { getPreviewWebView } from "@/lib/webView";
 
-type Props = AttachmentViewerProps & {
+type Props = Omit<AttachmentViewerProps, "onShare"> & {
+  onShare: (uri?: string) => void;
   attachmentId?: string | null;
   localUri?: string | null;
   path?: string | null;
@@ -56,6 +57,7 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
   return (
     <AttachmentViewerChrome
       {...chrome}
+      onShare={() => chrome.onShare(remoteUri ?? undefined)}
       visible={visible}
       closeLabel={t("chat.pdf_close_a11y")}
       shareLabel={t("chat.pdf_share_a11y")}
