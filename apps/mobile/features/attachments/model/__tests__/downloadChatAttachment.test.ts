@@ -107,7 +107,7 @@ describe("ensureLocalAttachmentFile", () => {
     const uri = "https://api.test/attachments/abc/file";
     const local = await ensureLocalAttachmentFile({ uri, token: "tok", fileName: "cat.jpg" });
 
-    expect(downloadAttachmentFile).toHaveBeenCalledWith(uri, expect.stringMatching(/\.part$/), "tok", expect.any(AbortSignal), expect.any(Function), expect.any(Function));
+    expect(downloadAttachmentFile).toHaveBeenCalledWith(uri, expect.stringMatching(/\.part$/), "tok", expect.any(AbortSignal), expect.any(Function));
     expect(local).toMatch(/^file:\/\/\/cache\/att-[0-9a-f]{16}-[0-9a-f]{8}-cat\.jpg$/);
     expect(mockDisk.has(local)).toBe(true);
     expect(getCachedAttachmentFile(uri)).toBe(local);
@@ -122,31 +122,6 @@ describe("ensureLocalAttachmentFile", () => {
     resetLocalAttachmentFileCache(); // A cold restart loses all in-memory ownership.
     const second = await ensureLocalAttachmentFile({ uri, token: "tok", fileName: "cat.jpg" });
     expect(second).toBe(first);
-    expect(downloadAttachmentFile).toHaveBeenCalledTimes(1);
-  });
-
-  // Review of #3190: the native percent reaches every caller, and one joining late gets the
-  // current percent at once.
-  it("hands the download's percent to its callers, a late joiner at once", async () => {
-    let report: (percent: number) => void = () => {};
-    let finish = () => {};
-    jest.mocked(downloadAttachmentFile).mockImplementationOnce((_uri, dest, _token, _signal, onProgress) => {
-      report = onProgress ?? (() => {});
-      return new Promise<void>((resolve) => { finish = () => { downloadWrites(dest); resolve(); }; });
-    });
-    const uri = "https://api.test/attachments/big/file";
-    const first: number[] = [];
-    const late: number[] = [];
-    const one = ensureLocalAttachmentFile({ uri, token: "tok", fileName: "big.pdf", onProgress: (p) => first.push(p) });
-    while (!jest.mocked(downloadAttachmentFile).mock.calls.length) await new Promise((resolve) => setTimeout(resolve, 0));
-    report(30);
-    report(60);
-    const two = ensureLocalAttachmentFile({ uri, token: "tok", fileName: "big.pdf", onProgress: (p) => late.push(p) });
-    for (let turn = 0; turn < 3; turn++) await Promise.resolve();
-    expect(late).toEqual([60]);
-    finish();
-    await Promise.all([one, two]);
-    expect(first).toEqual([30, 60]);
     expect(downloadAttachmentFile).toHaveBeenCalledTimes(1);
   });
 
@@ -173,7 +148,7 @@ describe("ensureLocalAttachmentFile", () => {
   // cleanup removed it, leaving an orphan in the cache.
   it("removes a cancelled download's partial file only once the download has settled", async () => {
     let land = () => {};
-    jest.mocked(downloadAttachmentFile).mockImplementationOnce((_uri, dest, _token, signal, _progress, onAbandoned) => {
+    jest.mocked(downloadAttachmentFile).mockImplementationOnce((_uri, dest, _token, signal, onAbandoned) => {
       const settled = new Promise<void>((resolve) => { land = () => { downloadWrites(dest); resolve(); }; });
       return new Promise<void>((_resolve, reject) => {
         signal?.addEventListener("abort", () => {

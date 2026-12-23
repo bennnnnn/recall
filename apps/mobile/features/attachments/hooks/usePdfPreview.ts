@@ -21,8 +21,7 @@ type Downloaded = { uri: string; path: string; sources: PdfSources };
 type Page = { uri: string; colorKey: string; html: string | null };
 
 type PdfPreview =
-  | { status: "idle" | "failed" }
-  | { status: "loading"; progress: number | null }
+  | { status: "idle" | "loading" | "failed" }
   | { status: "ready"; webViewKey: string; webViewProps: Record<string, unknown> };
 
 /**
@@ -40,16 +39,12 @@ export function usePdfPreview(options: {
   uri: string | null;
   fileName: string;
   enabled: boolean;
-  /** Retry's count: a new attempt downloads again. */
-  attempt?: number;
 }): PdfPreview {
-  const { uri, fileName, enabled, attempt } = options;
+  const { uri, fileName, enabled } = options;
   const { account, getToken } = useAccountSession();
   const theme = useTheme();
   const [downloaded, setDownloaded] = useState<Downloaded | null>(null);
   const [page, setPage] = useState<Page | null>(null);
-  // Which file the percent is for: another file's never shows under this one's spinner.
-  const [progress, setProgress] = useState<{ uri: string; percent: number } | null>(null);
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const colors = pdfPreviewColors(theme);
   const colorKey = `${colors.bg}|${colors.text}|${colors.danger}`;
@@ -58,12 +53,9 @@ export function usePdfPreview(options: {
     if (!enabled || !uri) return;
     const controller = new AbortController();
     setFailedUri(null);
-    setProgress(null);
     void (async () => {
       try {
-        const onProgress = (percent: number) => setProgress({ uri, percent });
-        const path = await ensureLocalAttachmentFile({ uri, token: getToken(), fileName, signal: controller.signal, onProgress });
-        if (controller.signal.aborted) return;
+        const path = await ensureLocalAttachmentFile({ uri, token: getToken(), fileName, signal: controller.signal });
         // The page holds the whole file, as base64, in memory: no preview past the upload cap.
         const info = await getInfoAsync(path);
         if (info.exists && info.size > MAX_ATTACHMENT_BYTES) throw new Error("PDF too large to preview");
@@ -75,13 +67,11 @@ export function usePdfPreview(options: {
     })();
     return () => {
       controller.abort();
-      // A closed preview lets go of its copy of the PDF, and of the percent it reached: reopened,
-      // the new transfer starts from nothing, never under the old one's "47%".
+      // A closed preview lets go of its copy of the PDF.
       setDownloaded(null);
       setPage(null);
-      setProgress(null);
     };
-  }, [enabled, uri, account, getToken, fileName, attempt]);
+  }, [enabled, uri, account, getToken, fileName]);
 
   // The viewer closing (or another file) ends this step in the same commit that stops the
   // download, before a read that lands then can build a page: it waits on `enabled` and `uri`
@@ -110,7 +100,7 @@ export function usePdfPreview(options: {
 
   if (!enabled || !uri) return { status: "idle" };
   if (failedUri === uri && !current) return { status: "failed" };
-  if (!current) return { status: "loading", progress: progress?.uri === uri ? progress.percent : null };
+  if (!current) return { status: "loading" };
   const { html } = current;
   if (html === null) return { status: "failed" };
   return {
@@ -118,11 +108,6 @@ export function usePdfPreview(options: {
     // The page's own colours: a theme change keeps the shown page until its new one is built.
     webViewKey: `${uri}|${current.colorKey}`,
     webViewProps: {
-      onMessage: ({ nativeEvent }: { nativeEvent: { data: string } }) => {
-        if (nativeEvent.data === "failed") {
-          setPage((shown) => shown === current ? { ...current, html: null } : shown);
-        }
-      },
       // No allowFileAccess (react-native-webview leaves it off on Android), no
       // allowingReadAccessToURL (iOS loads the string with no file read access).
       source: { html },

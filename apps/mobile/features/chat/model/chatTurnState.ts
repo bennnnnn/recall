@@ -159,11 +159,11 @@ function onStop(s: ChatTurnState, out: Out, now: number): void {
 function onViewChanged(s: ChatTurnState, out: Out, chatId: string | null, session: number): void {
   s.authFallback = null;
   s.openedFollow = false;
-  // Leaving cancels the readers. Keep their unconfirmed sends on the old
-  // chat until a matching server row retires Retry. Never replay on navigation.
+  // Leaving cancels the readers. Their sends, accepted ones too (`start` precedes any save), stay
+  // on the old chat as Retry until a matching server row retires them. Never replay on navigation.
   if (session === s.session) {
     const unconfirmed = [...s.checking.values()];
-    if (s.following && !serverTookSend(s, s.following)) unconfirmed.push(s.following);
+    if (s.following) unconfirmed.push(s.following);
     for (const pending of unconfirmed) {
       if (!pending.clientMessageId || pending.takenBack || pending.options.offlineId) continue;
       queueUnsaved(s, out, { ...pending, uncertain: true }, "send_rejected");

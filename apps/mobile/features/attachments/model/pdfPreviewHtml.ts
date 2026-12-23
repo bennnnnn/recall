@@ -32,7 +32,6 @@ const PAGE_SCRIPT = `(function () {
   var errBox = document.getElementById('err');
   var pages = document.getElementById('pages');
   function fail(err) {
-    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage('failed');
     errBox.textContent = 'PDF preview: ' + (err && err.message ? err.message : String(err));
     errBox.style.display = 'block';
   }

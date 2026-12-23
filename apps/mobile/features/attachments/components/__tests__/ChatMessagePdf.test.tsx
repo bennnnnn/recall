@@ -18,7 +18,7 @@ jest.mock("@/features/attachments/model/attachmentUri", () => ({
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({
   downloadChatAttachment: jest.fn(),
 }));
-let mockShare: ((uri?: string) => Promise<void>) | null = null;
+let mockShare: (() => Promise<void>) | null = null;
 let mockSharing: boolean | undefined;
 jest.mock("@/features/attachments/components/AttachmentPdfViewer", () => ({
   AttachmentPdfViewer: ({ onShare, sharing }: { onShare: () => Promise<void>; sharing?: boolean }) => {
@@ -144,12 +144,4 @@ it("drops a failed share's alert once a later share began, or the card left the 
   } finally {
     unregister();
   }
-});
-
-it("shares the source the viewer recovered", async () => {
-  const recovered = "https://api.test/attachments/recovered/file";
-  jest.mocked(downloadChatAttachment).mockResolvedValueOnce(undefined);
-  await render(<ChatMessagePdf attachmentId="doc" localUri="file:///gone.pdf" fileName="doc.pdf" />);
-  await act(async () => { await mockShare?.(recovered); });
-  expect(downloadChatAttachment).toHaveBeenCalledWith(expect.objectContaining({ uri: recovered }));
 });

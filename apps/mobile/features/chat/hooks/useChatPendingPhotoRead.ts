@@ -12,7 +12,7 @@ type Options = {
   /** The page is loading or a turn is under way: that read, or the turn, comes first. */
   busy: boolean;
   /** `silentRefetchChat`. */
-  refetch: (chatId: string, cancelled: () => boolean, opts?: { force?: boolean }) => Promise<unknown>;
+  refetch: (chatId: string, cancelled: () => boolean, opts?: { force?: boolean; signal?: AbortSignal }) => Promise<unknown>;
 };
 
 /**
@@ -34,7 +34,7 @@ export function useChatPendingPhotoRead({ chatId, messages, busy, refetch }: Opt
     const wait = `${chatId}:${until}`;
     if (readFor.current === wait) return;
     return schedulePageRead(
-      (cancelled) => refetchRef.current(chatId, cancelled, { force: true }),
+      (cancelled, signal) => refetchRef.current(chatId, cancelled, { force: true, signal }),
       Math.max(0, until - Date.now()),
       () => { readFor.current = wait; },
     );

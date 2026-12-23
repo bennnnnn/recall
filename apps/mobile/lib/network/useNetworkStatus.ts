@@ -258,20 +258,16 @@ export function useNetworkStatus(): NetworkStatus {
   // never emits an "online" event, backing off between probes.
   const degraded = status !== "online";
   const cap = useSyncExternalStore(recoveryInterval.subscribe, recoveryInterval.get);
-  // A public uplink with a 503 can still answer a turn lookup after Retry-After, and so can a
-  // network that blocks the public check (a school proxy): only the OS's word that the phone has
-  // no link pauses them, or the app away (review of #3190).
-  // A successful probe supersedes a stale offline report even if NetInfo never
-  // sends a matching connected event. Resume timers before recoveryResumed fires.
+  // Only the OS's word that the phone has no link pauses recovery, or the app away: a 503 or a
+  // blocked public check (a school proxy) does not, and a probe's "online" outranks a stale
+  // offline report (review of #3190). Declared first: timers resume before recoveryResumed.
   useEffect(() => recoveryPaused.set((linkDown && degraded) || inBackground), [linkDown, degraded, inBackground]);
   useEffect(() => () => recoveryPaused.set(false), []);
   useDegradedProbes(degraded && !inBackground, retryEpoch, probe, cap);
 
   useFailureChecks(degraded, inBackground, runProbe);
 
-  useAnswerClears(degraded, inBackground, () => {
-    publish("online");
-  });
+  useAnswerClears(degraded, inBackground, () => { publish("online"); });
 
   // The API answering again: the list on screen is read again (lib/network/reconnectRefresh.ts). Back
   // while the app is in the background, the return reads what every return does.

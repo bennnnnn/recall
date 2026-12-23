@@ -73,10 +73,8 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
       setFinalizing(shown.phase === "finalizing");
     }
     if (shown.sendingMessageId !== previous.sendingMessageId) setSendingMessageId(shown.sendingMessageId);
-    if (shown.pending !== previous.pending) {
-      const send = shown.pending;
-      setUnacknowledged(send?.dispatched && !send.accepted ? send.clientMessageId ?? null : null);
-    }
+    const send = shown.pending;
+    if (send !== previous.pending) setUnacknowledged(send?.dispatched && !send.accepted ? send.clientMessageId ?? null : null);
     const head = headRejectedSend(shown);
     if (head !== headRejectedSend(previous)) setRejectedSend(head);
     if (shown.draft !== previous.draft) publishDraft(shown.draft);

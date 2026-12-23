@@ -52,7 +52,7 @@ type Options = {
   hasMoreNewer: boolean;
   sync: ChatPageSync | null;
   /** Reads the chat and merges it into the view, setting `sync` when it does (`silentRefetchChat`). */
-  resync: (chatId: string, cancelled: () => boolean, opts: { force: boolean }) => Promise<unknown>;
+  resync: (chatId: string, cancelled: () => boolean, opts: { force: boolean; signal: AbortSignal }) => Promise<unknown>;
 };
 
 /**
@@ -80,6 +80,6 @@ export function useChatPageCacheWriter({
   const unmergedChatId = sync?.fetchedAt === null ? sync.chatId : null;
   useEffect(() => {
     if (!unmergedChatId || unmergedChatId !== chatId || chatId !== routeChatId || busy) return;
-    return schedulePageRead((cancelled) => resync(unmergedChatId, cancelled, { force: true }));
+    return schedulePageRead((cancelled, signal) => resync(unmergedChatId, cancelled, { force: true, signal }));
   }, [unmergedChatId, chatId, routeChatId, busy, messages, resync]);
 }

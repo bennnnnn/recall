@@ -152,6 +152,18 @@ function usePageRequests(
   return { requestRef, begin, jumpToLatest };
 }
 
+/** Lay a page's window over the rows it was read against. A content-only change (feedback, for
+ * instance) queued in the same commit is kept; any other change wins and the page is dropped. */
+function pageOver(rows: Message[], window: Message[], inView: () => boolean) {
+  return (prev: Message[]): Message[] => {
+    if (!inView()) return prev;
+    if (prev === rows) return window;
+    if (prev.length !== rows.length || prev.some((row, i) => row.id !== rows[i].id)) return prev;
+    const live = new Map(prev.map((row) => [row.id, row]));
+    return window.map((row) => live.get(row.id) ?? row);
+  };
+}
+
 /** Both edges matter. An earlier page must never evict a new turn that
  * arrived after the read began, even when its head cursor still matches. */
 function sameEdges(before: Message[], after: Message[]) {
@@ -201,15 +213,7 @@ export function useChatPaging({
       if (!read.isCurrent() || !sameEdges(messages, rows)) return;
       const { added, joined } = joinPage(rows, page.messages, older);
       const { window, cut } = pageWindow(picks, older, added, joined);
-      editThread((prev) => {
-        if (!read.inView()) return prev;
-        if (prev === rows) return window;
-        // A content-only change (feedback, for instance) may have been
-        // queued in this same commit. Keep it when installing the page.
-        if (prev.length !== rows.length || prev.some((row, i) => row.id !== rows[i].id)) return prev;
-        const live = new Map(prev.map((row) => [row.id, row]));
-        return window.map((row) => live.get(row.id) ?? row);
-      }, older ? "older_page" : "newer_page");
+      editThread(pageOver(rows, window, read.inView), older ? "older_page" : "newer_page");
       if (older) setHasMoreOlder(page.has_more);
       else setHasMoreNewer(moreAfter(page, noteRead));
       if (cut) (cut === "newer" ? setHasMoreNewer : setHasMoreOlder)(true);

@@ -2346,7 +2346,7 @@ describe("useChat while the opened chat's page is read", () => {
     await act(async () => { read.chatGone({ stashFailedDraftForThread: stash }); await sending; });
     expect(sentTypes(socket)).not.toContain("message");
     expect(streamChatMessageSse).not.toHaveBeenCalled();
-    expect(stash).toHaveBeenCalledWith("new", "question");
+    expect(stash).toHaveBeenCalledWith("new", "question", true); // Joined to any draft New chat holds.
   });
 
   it("holds a regeneration until the page is in", async () => {
@@ -2410,7 +2410,7 @@ describe("useChat while the opened chat's page is read", () => {
     });
     expect(sent).toBe(true);
     expect(stash).toHaveBeenCalledTimes(1);
-    expect(stash).toHaveBeenCalledWith("new", "question");
+    expect(stash).toHaveBeenCalledWith("new", "question", true); // Joined to any draft New chat holds.
   });
 
   it("never sends a regeneration stopped while it waits for the page, and that page still merges", async () => {

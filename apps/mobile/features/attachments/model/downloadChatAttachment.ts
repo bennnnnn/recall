@@ -1,5 +1,4 @@
 import { copyAsync, deleteAsync, getInfoAsync, moveAsync } from "expo-file-system/legacy";
-import { createValueStore } from "@/lib/listenerSet";
 import { randomUUID } from "expo-crypto";
 import * as MediaLibrary from "expo-media-library";
 
@@ -27,7 +26,6 @@ type Download = {
   /** Callers still waiting; the last one to leave cancels the transfer. */
   waiters: number;
   controller: AbortController;
-  progress: ReturnType<typeof createValueStore<number | null>>;
   /** A Retry replaced it with a fresh download: its waiters move to that one. */
   superseded?: boolean;
 };
@@ -174,7 +172,6 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
     }
   };
   const controller = new AbortController();
-  const progress = createValueStore<number | null>(null);
   const promise = (async () => {
     const cached = localFileCache.get(uri);
     if (cached) {
@@ -194,7 +191,7 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
     // removed once that download settles, never before (review of #3190).
     let unsettled: Promise<void> | null = null;
     try {
-      await downloadAttachmentFile(uri, partial, token, controller.signal, progress.set, (settled) => {
+      await downloadAttachmentFile(uri, partial, token, controller.signal, (settled) => {
         unsettled = settled;
       });
       return await publishFile(dest, async () => {
@@ -220,7 +217,7 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
       throw error;
     }
   })();
-  return { uri, promise, waiters: 0, controller, progress };
+  return { uri, promise, waiters: 0, controller };
 }
 
 /** Wait for a shared download; an aborted caller stops waiting, and the last one stops the transfer. */
@@ -257,7 +254,6 @@ export async function ensureLocalAttachmentFile(options: {
   fileName?: string;
   /** Stop waiting (a closed viewer); the transfer stops when nobody else waits. */
   signal?: AbortSignal;
-  onProgress?: (percent: number) => void;
 }): Promise<string> {
   const { uri, token = null, fileName = "attachment.jpg", signal } = options;
   if (signal?.aborted) throw abortError();
@@ -273,7 +269,7 @@ export async function ensureLocalAttachmentFile(options: {
   for (let joins = 1; ; joins++) {
     const download = sharedDownload(uri, token, fileName);
     try {
-      const local = await waitForDownload(download, signal, options.onProgress);
+      const local = await joinDownload(download, signal);
       requireCurrent();
       return local;
     } catch (error) {
@@ -295,22 +291,6 @@ function sharedDownload(uri: string, token: string | null, fileName: string): Do
     if (downloadsInFlight.get(uri) === started) downloadsInFlight.delete(uri);
   });
   return started;
-}
-
-/** Join `download`, reporting its percent to `onProgress` while this caller waits. */
-async function waitForDownload(download: Download, signal?: AbortSignal, onProgress?: (percent: number) => void) {
-  const { progress } = download;
-  const notify = () => {
-    const percent = progress.get();
-    if (percent !== null && !signal?.aborted) onProgress?.(percent);
-  };
-  const stop = onProgress ? progress.subscribe(notify) : undefined;
-  try {
-    notify();
-    return await joinDownload(download, signal);
-  } finally {
-    stop?.();
-  }
 }
 
 /** Open the system share sheet for a local or remote attachment. */

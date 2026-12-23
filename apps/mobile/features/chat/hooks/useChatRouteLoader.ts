@@ -90,6 +90,17 @@ function useLeaveOpenChat({ routeChatId, chatId, stopGeneration, draft, messages
   );
 }
 
+/** Paging can enqueue a replacement before React commits the new rows: each one bumps the
+ * revision, so a refresh read against the old rows knows it is stale. */
+function usePageEdits(editThread: EditThread) {
+  const pageRevision = useRef(0);
+  const editPage = useCallback<EditThread>((rows, source) => {
+    ++pageRevision.current;
+    editThread(rows, source);
+  }, [editThread]);
+  return { pageRevision, editPage };
+}
+
 export function useChatRouteLoader({
   token, routeChatId, routeHighlightMessage, view, router, draft, chatId, setChatId, editThread, messages, streaming,
   imageGenerating = false, stopGeneration, followOpenedTurn, listRef, metadata, title, showActionBanner, t,
@@ -102,12 +113,7 @@ export function useChatRouteLoader({
   const [hasMoreOlder, setHasMoreOlder] = useState(false);
   const { sync: pageSync, notePageRead: notePageSynced, notePageUnmerged, clearPageSync } = useChatPageSync();
   const activeChatRef = useLatestRef(chatId);
-  // Paging can enqueue a replacement before React commits the new rows.
-  const pageRevision = useRef(0);
-  const editPage = useCallback<typeof editThread>((rows, source) => {
-    ++pageRevision.current;
-    editThread(rows, source);
-  }, [editThread]);
+  const { pageRevision, editPage } = usePageEdits(editThread);
   const paging = useChatPaging({ token, chatId, chatLoading, messages, editThread: editPage, hasMoreOlder, setHasMoreOlder,
     viewRef, activeChatRef, showActionBanner, t });
   const { resetPaging, hasMoreNewer } = paging;
