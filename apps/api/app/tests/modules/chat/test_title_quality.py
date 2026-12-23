@@ -39,8 +39,10 @@ _SUBJECTLESS_ASKS = [
 
 @pytest.mark.parametrize("ask", _SUBJECTLESS_ASKS)
 def test_a_request_without_its_subject_is_the_title_models_call(ask: str) -> None:
-    """The model names it Greeting, a placeholder the first turn with a subject replaces, in
-    every language alike (review of #3201: only English ones were held for a topic)."""
+    """The model is told to name it Greeting, a placeholder the first turn with a subject
+    replaces, in every language alike (review of #3201: only English ones were held for a
+    topic)."""
+    assert "names no subject yet" in titles.title_messages(ask, "Sure!")[0]["content"]
     assert not titles.names_nothing(ask)
     named = titles.finalize_generated_title("Greeting", ask)
     assert named is not None and named.nothing_to_name
@@ -132,6 +134,8 @@ def test_hindi_has_language_though_its_vowel_signs_part_its_letters() -> None:
         ("Learning Hindi", "हिंदी सीखें"),
         ("x = 2", "Solve 2x + 3 = 7"),
         ("x = ±2", "Solve x^2 = 4"),
+        ("x = 2, 3", "Solve x^2 - 5x + 6 = 0"),
+        ("x = -2 or x = 2", "Solve x^2 = 4"),
         ("A title that runs on for many more words than any history row needs", "Plan a trip"),
         ("Document", "Summarize my essay"),
         ("Photo", "What breed is this dog?"),
@@ -345,6 +349,55 @@ def test_a_long_paste_beside_a_file_never_exposes_a_path() -> None:
     prompt = titles.title_messages(job["user_message"], "Sure.")[-1]["content"]
     assert "/attachments/" not in prompt and "[File" not in prompt
     assert titles.fallback_title(job["user_message"]).text.startswith("Notes.")
+
+
+@pytest.mark.parametrize(
+    ("title", "words"),
+    [
+        ("Finding y when x = 3", "If x = 3, find y"),
+        ("Translate Hindi greeting", "Translate नमस्ते into English"),
+        ("Solve 2x = 8", "Solve 2x = 8"),
+    ],
+)
+def test_the_users_own_values_and_latin_prose_name_a_chat(title: str, words: str) -> None:
+    """A value the user gave is no verdict, and Latin prose around another script is the
+    request's language: "Translate Hindi greeting" was refused for the Devanagari."""
+    assert titles.finalize_generated_title(title, words, locale="en") == titles.ChatTitle(title)
+
+
+def test_a_paste_link_at_the_cut_never_reaches_the_model() -> None:
+    """A paste is no attachment, so the queued copy was cut as plain text, through its link."""
+    caption = "Please look at this. " + " " * 1930
+    paste = f"[File: /attachments/{UUID(int=8)}/file]\n{PASTED_TEXT_HEADER}\n" + "Notes. " * 900
+    for at in range(-40, 41, 8):
+        message = caption[: len(caption) + at] + "\n" + paste
+        job = titles.title_job_payload(
+            chat_id=uuid4(), user_id=uuid4(), user_message=message, assistant_message="Sure."
+        )
+        assert "/attachments/" not in job["user_message"]
+        assert (
+            "/attachments/"
+            not in titles.title_messages(job["user_message"], "Sure.")[-1]["content"]
+        )
+
+
+@pytest.mark.parametrize(("caption", "title"), [("Summarize this", None), ("Thanks!", "Photo")])
+def test_a_photo_before_a_long_paste_keeps_its_caption(caption: str, title: str | None) -> None:
+    """The queued copy put its photo marker right above the paste header, which read as a
+    paste: the caption's split was lost, and the Russian paste refused an English title."""
+    paste = f"[File: /attachments/{UUID(int=9)}/file]\n{PASTED_TEXT_HEADER}\n" + (
+        "Квантовая механика изучает поведение частиц. " * 120
+    )
+    message = f"{caption}\n{_PHOTO}\n{paste}"
+    queued = titles.title_job_payload(
+        chat_id=uuid4(), user_id=uuid4(), user_message=message, assistant_message="Sure."
+    )["user_message"]
+    assert len(queued) <= titles.TITLE_SOURCE_CHARS
+    if title is None:
+        named = titles.finalize_generated_title("Quantum mechanics summary", queued, locale="en")
+        assert named == titles.ChatTitle("Quantum mechanics summary")
+    else:
+        assert titles.fallback_title(queued) == titles.ChatTitle(title, nothing_to_name=True)
 
 
 @pytest.mark.asyncio

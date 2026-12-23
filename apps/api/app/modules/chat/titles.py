@@ -159,21 +159,25 @@ def _share(caption: str, body: str, room: int) -> tuple[str, str]:
     return caption, cap_text_head_tail(body, room - len(caption))
 
 
+def _without_links(text: str) -> str:
+    """``text`` without its attachment links and the paste header: a cut through one would
+    leave half a storage path to read as prose. A paste's text stays, the user's own words."""
+    lines = without_attachment_refs(text).splitlines()
+    return "\n".join(line for line in lines if line.strip() != PASTED_TEXT_HEADER)
+
+
 def _bounded_source(text: str) -> str:
     if len(text) <= TITLE_SOURCE_CHARS:
         return text
-    # Preserve whole marker lines, a cut through a path would read as prose, and the caption
-    # before them, which ``fallback_title`` tells from the file's text by that boundary.
+    # One marker line for the attachments, whole, and the caption before it, which
+    # ``fallback_title`` tells from the file's text by that boundary.
     split = _at_attachment(text)
     if split is None:
-        return cap_text_head_tail(text, TITLE_SOURCE_CHARS)
+        return cap_text_head_tail(_without_links(text), TITLE_SOURCE_CHARS)
     ids = image_attachment_ids_from_text(text)
     marker = image_marker(ids[0]) if ids else "[File: attached]"
     room = TITLE_SOURCE_CHARS - len(marker) - 2
-    # A pasted block's link goes too: a cut through it would read as prose.
-    caption, body = _share(
-        without_attachment_refs(split[0]), without_attachment_refs(split[1]), room
-    )
+    caption, body = _share(_without_links(split[0]), _without_links(split[1]), room)
     return "\n".join(part for part in (caption, marker, body) if part)
 
 

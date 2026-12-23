@@ -250,5 +250,5 @@ async def test_the_title_job_carries_only_what_the_title_reads() -> None:
     topic = payloads["topic"]
     assert len(topic["user_message"]) == TITLE_SOURCE_CHARS
     assert topic["user_message"].startswith("Summarize these")
-    assert topic["user_message"].endswith("word ")
+    assert topic["user_message"].endswith("word")
     assert len(topic["assistant_message"]) == TITLE_SOURCE_CHARS

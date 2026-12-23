@@ -15,24 +15,39 @@ from app.modules.turn_reading.readable import (
 )
 from app.services.text.text_language import script_of_language
 
-# A bare result ("x = 2", "x = ±2", "42", "-3.5%"): the reply's verdict, unless the user
-# wrote just that.
-_RESULT = re.compile(r"(?:[a-z]\s*=\s*)?[-+\u2212\u00b1]?\d+(?:[./]\d+)?%?", re.I)
+# A bare number ("42", "-3.5%"), and a lone letter given a value ("x = 2", "x = ±2", the "x =
+# 2" of "x = 2, 3"): the reply's verdict, unless the user wrote it. "2x = 8" holds none.
+_NUMBER = r"[-+\u2212\u00b1]?\d+(?:[./]\d+)?%?"
+_BARE_NUMBER = re.compile(_NUMBER)
+_ASSIGNED = re.compile(rf"(?<![\w)\]])[^\W\d_]\s*=\s*{_NUMBER}(?![\w.])")
 # A history row's name, not a sentence: the rules ask for two to six words.
 _MAX_WORDS = 10
 _WORDS = re.compile(r"[^\W\d_]{2,}")
 _NOTATION = MATHS_FUNCTION_WORDS | {"lim"}
 
 
+def _latin_prose(words: str) -> bool:
+    """A word of two or more letters outside another script and maths notation ("sin", "xy")."""
+    return any(
+        word not in _NOTATION
+        and not all(letter in "xyz" for letter in word)
+        and not in_other_script(word)
+        for word in _WORDS.findall(words.casefold())
+    )
+
+
 def has_language(words: str) -> bool:
     """Prose in any script: a letter of another script ("हिंदी सीखें", whose vowel signs part
     its letters), or two letters in a row. A bare equation ("2x + 3 = 7") or a photo has none."""
-    if in_other_script(words):
-        return True
-    for word in _WORDS.findall(words.casefold()):
-        if word not in _NOTATION and not all(letter in "xyz" for letter in word):
-            return True
-    return False
+    return in_other_script(words) or _latin_prose(words)
+
+
+def _states_a_result(title: str, words: str) -> bool:
+    """A bare number, or a letter given a value the user's words do not give it."""
+    if _BARE_NUMBER.fullmatch(title):
+        return title.replace(" ", "") != words.replace(" ", "")
+    said = {found.replace(" ", "") for found in _ASSIGNED.findall(words)}
+    return any(found.replace(" ", "") not in said for found in _ASSIGNED.findall(title))
 
 
 def language_conflict(title: str, words: str, locale: str | None = None) -> bool:
@@ -51,7 +66,11 @@ def language_conflict(title: str, words: str, locale: str | None = None) -> bool
         japanese = {"HIRAGANA", "KATAKANA", "CJK"}
         if source & japanese and proposed & japanese:
             return False
-        return not in_other_script(title) or source.isdisjoint(proposed)
+        if not in_other_script(title):
+            # Latin prose around the other script ("Translate नमस्ते into English") is the
+            # request's own language.
+            return not _latin_prose(words)
+        return source.isdisjoint(proposed)
     if in_other_script(title):
         return other_scripts(title) != {script_of_language(normalize_locale_code(locale))}
     # Latin letters on both sides: a loanword or a name ("Crème brûlée", "Día de los
@@ -63,6 +82,6 @@ def language_conflict(title: str, words: str, locale: str | None = None) -> bool
 def poor_title(title: str, words: str, locale: str | None = None) -> bool:
     if len(title.split()) > _MAX_WORDS:
         return True
-    if _RESULT.fullmatch(title) and title.replace(" ", "") != words.replace(" ", ""):
+    if _states_a_result(title, words):
         return True
     return language_conflict(title, words, locale)
