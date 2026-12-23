@@ -225,3 +225,28 @@ async def test_in_flight_skips_do_not_count_toward_the_poison_limit(
     assert await fake_redis.xlen(jobs.JOBS_DLQ_STREAM) == expected_dlq
     pending = await fake_redis.xpending(jobs.JOBS_STREAM, jobs.JOBS_GROUP)
     assert pending["pending"] == 0
+
+
+@pytest.mark.parametrize("attempt, last", [(None, False), ("5", False), ("6", True)])
+async def test_a_handler_knows_its_last_attempt(
+    fake_redis: Any, attempt: str | None, last: bool
+) -> None:
+    """Only the sixth attempt's failure is final: a handler records a lasting failure then."""
+    seen: list[bool] = []
+
+    async def handler(_settings: Settings, _payload: dict[str, Any]) -> None:
+        seen.append(jobs.is_last_attempt())
+
+    jobs.register("last_attempt", handler)
+    entry_id = await _queued_entry(fake_redis, "last_attempt")
+    fields = await _fields(fake_redis)
+    if attempt is not None:
+        fields["attempt"] = attempt
+    await worker._process_entries(fake_redis, Settings(), [(entry_id, fields)])
+    assert seen == [last]
+    assert jobs.is_last_attempt() is False
+
+
+def test_attempts_span_counts_every_attempts_deadline() -> None:
+    assert jobs.attempts_span_s(900) - jobs.attempts_span_s(0) == 6 * 900
+    assert jobs.attempts_span_s(0) == jobs.retry_span_s()

@@ -31,7 +31,7 @@ from app.modules.chat.turn_prep.context import (
     build_stream_prompt_context,
     stream_context_from_bundle,
 )
-from app.modules.chat.turn_prep.mode import _TurnMode
+from app.modules.chat.turn_prep.mode import _TurnMode, with_photo
 from app.modules.chat.turn_prep.persist import (
     UserTurn,
     image_model,
@@ -89,14 +89,13 @@ async def prepare_chat_turn(
         on_status=on_status,
         rows=attachment_rows,
     )
-    if attachments.resolved_attachment_ids is not None:
-        attachment_ids = attachments.resolved_attachment_ids
-    content = attachments.content
+    if (resolved := attachments.resolved_attachment_ids) is not None:
+        attachment_ids = resolved
     turn = UserTurn(
         user_id=user_id,
         chat_id=chat_id,
         message_id=uuid7(),
-        content=content,
+        content=attachments.content,
         stored_content=attachments.user_content,
         attachment_ids=attachment_ids,
         has_image_attachment=attachments.has_image_attachment,
@@ -110,13 +109,15 @@ async def prepare_chat_turn(
         turn_mode=turn_mode,
         unhealthy=unhealthy,
     )
-    history = await _history_or_saved(turn, settings, timing, on_user_saved)
+    history = await _history_or_saved(
+        turn, settings, timing, on_user_saved, attachments.pending_scans
+    )
     if turn.user is None or turn.model is None:
         raise ChatNotFoundError("User not found.")
     request = TurnRequest(
         user_id=user_id,
         chat_id=chat_id,
-        content=content,
+        content=attachments.content,
         model=turn.model,
         client_timezone=client_timezone,
         client_location=client_location,
@@ -185,12 +186,23 @@ async def _history_or_saved(
     settings: Settings,
     timing: TurnTimingTracker | None,
     on_user_saved: Callable[[], None] | None,
+    pending_scans: list[UUID] | None = None,
 ) -> list[Any] | None:
     """The history the prompt is built from beside the user's save, or None after saving.
 
     When the caller read everything the save would, the model is settled and the
     pending row closes the history; otherwise the save goes first and reads them.
     """
+    if pending_scans:
+        from app.modules.attachments import service as attachments_service
+
+        await _persist_and_report(turn, settings, timing, on_user_saved)
+        # Only a file a job will read is worth the wait (none under the spend cap), and only for
+        # a turn that will search its excerpts: one with words to search by, not a light one.
+        queued = [scan for scan in pending_scans if str(scan) in turn.index_queued]
+        if queued and _searches_files(turn):
+            await attachments_service.wait_for_scans(turn.user_id, queued)
+        return None
     if (
         turn.user is not None
         and turn.chat is not None
@@ -228,6 +240,16 @@ def _probe_attachment_rag(turn: UserTurn, history: list[Any] | None, settings: S
     if history is None:
         return prior_count > 0
     return messages_have_attachment_marker(history) or prior_count >= settings.recent_message_window
+
+
+def _searches_files(turn: UserTurn) -> bool:
+    """Whether the prompt will search the chat's file excerpts: a slim turn (a light or barely
+    personal one) never does, nor one with no words (a file sent alone, its caption blank). A
+    photo makes a light turn a full one, as the prompt's mode does (``mode.with_photo``)."""
+    if turn.turn_mode is None:
+        return False
+    mode = with_photo(turn.turn_mode, has_image_attachment=turn.has_image_attachment)
+    return bool(turn.content.strip()) and not mode.lightweight and not mode.minimal_personal
 
 
 async def _persist_and_report(

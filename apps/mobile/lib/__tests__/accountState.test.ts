@@ -32,6 +32,9 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "features/attachments/model/downloadChatAttachment.ts#cachedFiles": "clearLocalAttachmentFileCache",
   "features/attachments/model/downloadChatAttachment.ts#downloadRevisions": "clearLocalAttachmentFileCache",
   "features/attachments/model/downloadChatAttachment.ts#downloadsInFlight": "clearLocalAttachmentFileCache",
+  "features/attachments/model/downloadChatAttachment.ts#evicting": "clearLocalAttachmentFileCache",
+  "features/attachments/model/downloadChatAttachment.ts#recent": "clearLocalAttachmentFileCache",
+  "features/attachments/model/downloadChatAttachment.ts#readers": "clearLocalAttachmentFileCache",
   "features/attachments/model/downloadChatAttachment.ts#localFileCache": "clearLocalAttachmentFileCache",
   "features/attachments/model/downloadChatAttachment.ts#refetch": "clearLocalAttachmentFileCache",
   "features/attachments/model/galleryListCache.ts#resource": "invalidateGalleryCache",
@@ -138,6 +141,11 @@ const SCOPED_TO_SESSION = [
 
 /** Work in progress for one chat, request or clip, keyed by ids another account never has. */
 const IN_FLIGHT = [
+  // Upload refunds under way, each with its sign-in; only that sign-in's next upload waits.
+  "features/attachments/model/uploadRefunds.ts#refunds",
+  // Publishes of a downloaded file to its cache path still under way, each removing itself when
+  // done; only cache paths, no account data.
+  "features/attachments/model/downloadChatAttachment.ts#publishing",
   // The file statuses asked for this tick, by the token they go out with; sent at once.
   "features/attachments/model/attachmentStatusBatch.ts#queued",
   "features/attachments/model/attachmentStatusBatch.ts#session",
@@ -211,7 +219,9 @@ const NO_ACCOUNT_DATA = [
   "features/attachments/model/attachmentIndexStatus.ts#stopWatchingNetwork",
   "features/attachments/model/attachments.ts#nativePickerActive",
   "features/attachments/model/attachments.ts#nativePickerGeneration",
-  "features/attachments/model/downloadChatAttachment.ts#swept",
+  "features/attachments/model/downloadChatAttachment.ts#sweeping",
+  "features/attachments/model/downloadChatAttachment.ts#sweepPending",
+  "lib/images/decoder.ts#available",
   "features/attachments/model/galleryLayout.ts#layoutPref",
   // How many opened files were taken: a copy a newer one overtook gives way.
   "features/attachments/model/openedDocument.ts#claims",

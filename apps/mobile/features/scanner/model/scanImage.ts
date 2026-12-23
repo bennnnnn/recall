@@ -1,3 +1,4 @@
+import { withImageDecoder } from "@/lib/images/decoder";
 import { deleteAsync } from "expo-file-system/legacy";
 import { ImageManipulator, type ImageRef, SaveFormat } from "expo-image-manipulator";
 
@@ -10,6 +11,9 @@ import { regionToContainedImageCrop, type ScanRegion } from "@/features/scanner/
  */
 export const SCAN_MAX_EDGE = 2048;
 export const SCAN_JPEG_QUALITY = 0.8;
+
+// Both passes over a camera photo must use the same coordinate space.
+const CAPTURE_BOUNDS = { maxWidth: 4096, maxHeight: 4096 };
 
 type ImageSize = { width: number; height: number };
 type PixelCrop = { originX: number; originY: number; width: number; height: number };
@@ -74,7 +78,11 @@ function validSize(image: ImageRef): ImageSize {
  * the stored, unrotated size instead.
  */
 export async function measureScanImage(uri: string): Promise<ImageSize> {
-  const context = ImageManipulator.manipulate(uri);
+  return withImageDecoder(() => measure(uri));
+}
+
+async function measure(uri: string): Promise<ImageSize> {
+  const context = ImageManipulator.manipulate(uri, CAPTURE_BOUNDS);
   let image: ImageRef | undefined;
   try {
     image = await context.renderAsync();
@@ -94,7 +102,7 @@ export async function cropScanImage(
   cropFor: (size: ImageSize) => PixelCrop,
   maxEdge = SCAN_MAX_EDGE,
 ): Promise<{ uri: string } & ImageSize> {
-  return savedScan(uri, maxEdge, cropFor);
+  return withImageDecoder(() => savedScan(uri, maxEdge, cropFor));
 }
 
 /**
@@ -106,7 +114,7 @@ async function savedScan(
   maxEdge: number,
   cropFor?: (size: ImageSize) => PixelCrop,
 ): Promise<{ uri: string } & ImageSize> {
-  const context = ImageManipulator.manipulate(uri);
+  const context = ImageManipulator.manipulate(uri, cropFor ? CAPTURE_BOUNDS : { maxWidth: maxEdge, maxHeight: maxEdge });
   let source: ImageRef | undefined;
   let result: ImageRef | undefined;
   try {
@@ -120,6 +128,8 @@ async function savedScan(
     const resize = scanResize(size, maxEdge);
     if (resize) context.resize(resize);
     result = await context.renderAsync();
+    if (result !== source) source.release();
+    source = undefined;
     const saved = await result.saveAsync({ compress: SCAN_JPEG_QUALITY, format: SaveFormat.JPEG });
     return { uri: saved.uri, width: saved.width, height: saved.height };
   } finally {
@@ -157,7 +167,7 @@ export function solveCut(
 
 /** A copy of a scan no longer than `maxEdge` on its long side; the caller deletes it. */
 export async function shrinkScanImage(uri: string, maxEdge: number): Promise<{ uri: string } & ImageSize> {
-  return savedScan(uri, maxEdge);
+  return withImageDecoder(() => savedScan(uri, maxEdge));
 }
 
 /** Delete a scan file from the cache. Idempotent; a failed delete never blocks the scanner. */

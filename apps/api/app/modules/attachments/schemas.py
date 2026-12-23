@@ -46,6 +46,9 @@ class AttachmentStatusOut(BaseModel):
 
     id: UUID
     indexed: bool
+    state: Literal["processing", "ready", "partial", "failed"] = "processing"
+    pages_read: int = 0
+    total_pages: int = 0
     created_at: datetime
     # The name it was uploaded with; the stored message only links the file.
     original_filename: str | None = None

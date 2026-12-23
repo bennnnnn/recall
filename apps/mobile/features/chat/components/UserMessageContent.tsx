@@ -9,6 +9,7 @@ import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { LinkPreviewTrust } from "@/components/markdown/LinkPreviewTrust";
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
 import { sentMessageShowsMathPreview } from "@/lib/math/keyboard/draftText";
+import { documentStatusLabel } from "@/features/attachments/model/attachmentErrors";
 import { useAttachmentIndexed } from "@/features/attachments/hooks/useAttachmentIndexed";
 import { attachmentDisplayName, PASTED_TEXT_FILE_NAME } from "@/features/attachments/model/pastedText";
 import { Message } from "@/lib/api";
@@ -55,33 +56,28 @@ export function UserMessageContent({ message, actionsHint }: Props) {
   const s = useMemo(() => makeStyles(C), [C]);
   const parsed = useMemo(() => parseUserMessageContent(message.content), [message.content]);
   const hasImages = parsed.images.length > 0 || Boolean(message.local_image_uri);
-  const pdfFile = parsed.files.find((file) => isPdfContentType(file.contentType));
   const localPdf =
     message.local_file_uri &&
     isPdfContentType(message.local_file_content_type ?? "application/pdf");
+  // A scan's saved line names no type the parser reads: this phone's PDF copy is that file.
+  const pdfFile =
+    parsed.files.find((file) => isPdfContentType(file.contentType)) ??
+    (localPdf ? parsed.files.find((file) => !file.contentType) : undefined);
   const showPdf = Boolean(pdfFile || localPdf);
   // A reopened message links only the file; its name comes from the server's attachment row.
-  const { fileName: pdfUploadName } = useAttachmentIndexed(pdfFile?.attachmentId);
+  const { fileName: pdfUploadName } = useAttachmentIndexed(pdfFile?.attachmentId, message.id);
   const pdfFileName =
     message.local_file_name ??
     pdfUploadName ??
     guessFileNameFromCaption(parsed.caption, "document.pdf");
-  const nonPdfFile = parsed.files.find((file) => !isPdfContentType(file.contentType));
-  const {
-    indexed: fileIndexed,
-    failed: fileIndexFailed,
-    fileName: fileUploadName,
-  } = useAttachmentIndexed(nonPdfFile?.attachmentId);
-  const nonPdfFileName = message.local_file_name ?? fileUploadName;
+  const nonPdfFile = parsed.files.find((file) => file !== pdfFile && !isPdfContentType(file.contentType));
+  const fileStatus = useAttachmentIndexed(nonPdfFile?.attachmentId, message.id);
+  const nonPdfFileName = message.local_file_name ?? fileStatus.fileName;
   const nonPdfFileLabel =
     nonPdfFileName ? attachmentDisplayName(nonPdfFileName, t) : fileLabelFromContentType(nonPdfFile?.contentType, t);
   // A paste being sent has no marker in its text yet: it draws as its chip from the start.
   const fileChip = (parsed.hasFileAttachment || message.local_file_name === PASTED_TEXT_FILE_NAME) && !showPdf;
-  const nonPdfFileStatus = fileIndexFailed
-    ? t("chat.file_index_failed")
-    : fileIndexed
-      ? nonPdfFileLabel
-      : t("chat.file_indexing");
+  const nonPdfFileStatus = documentStatusLabel(fileStatus, nonPdfFileLabel, t);
   const showCaption =
     parsed.caption.length > 0 &&
     !(showPdf && (parsed.caption === pdfFileName || parsed.caption.endsWith(".pdf")));
@@ -115,6 +111,7 @@ export function UserMessageContent({ message, actionsHint }: Props) {
       {showPdf ? (
         <Suspense fallback={null}>
           <ChatMessagePdfLazy
+            messageId={message.id}
             attachmentId={pdfFile?.attachmentId}
             path={pdfFile?.path}
             localUri={message.local_file_uri}

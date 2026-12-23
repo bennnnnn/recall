@@ -349,8 +349,10 @@ async def enqueue_saved_turn_jobs(redis: Redis, settings: Settings, saved: Saved
         [jobs.JobRequest(job.name, job.payload, job.dedupe_key) for job in queued],
     )
     for job, ok in zip(queued, results, strict=True):
-        if not ok:
-            logger.warning("Post-turn job %s not queued chat_id=%s", job.name, saved.chat_id)
+        if not ok:  # Refused, or no answer came (``None``: it may be queued).
+            logger.warning(
+                "Post-turn job %s not confirmed queued chat_id=%s", job.name, saved.chat_id
+            )
 
 
 async def finish_turn(

@@ -14,7 +14,9 @@ from app.services.prompt_safety import PASTED_TEXT_HEADER
 
 # Fixed ids: a test id built from a random one differs between pytest-xdist workers.
 _PHOTO = image_marker(UUID(int=1))
-_PDF = f"[File: /attachments/{UUID(int=2)}/file]\n[File (application/pdf)]\nChemistry Unit 4"
+_PDF = (
+    f"[File: /attachments/{UUID(int=2)}/file]\n[File (application/pdf)]\n[page 1] Chemistry Unit 4"
+)
 
 
 @pytest.mark.parametrize("opener", ["Hi!", "Thanks!", "How are you?", "ok"])
@@ -112,7 +114,7 @@ def test_marker_words_in_a_sentence_are_no_attachment(message: str) -> None:
 
 def test_a_files_header_is_no_word_of_the_title() -> None:
     prompt = titles.title_messages(_PDF, "A study guide.")[-1]["content"]
-    assert "[File (" not in prompt and "Chemistry Unit 4" in prompt
+    assert "[File (" not in prompt and "[page 1]" not in prompt and "Chemistry Unit 4" in prompt
 
 
 def test_hindi_has_language_though_its_vowel_signs_part_its_letters() -> None:
@@ -492,3 +494,16 @@ def test_japanese_titles_can_switch_scripts() -> None:
     assert titles.finalize_generated_title("平仮名学習", "ひらがなをおしえて") == titles.ChatTitle(
         "平仮名学習"
     )
+
+
+def test_pdf_fallback_uses_the_subject_across_pages_without_generated_labels() -> None:
+    from app.modules.attachments.text_extract import pdf_excerpt
+
+    excerpt = pdf_excerpt(
+        {1: "Chemistry", 12: "Unit 4 Study Guide"}, set(), 12, 500, page_capped=False
+    )
+    header = _PDF.rsplit("\n", 1)[0]
+    message = f"{header}\n{excerpt.text}"
+    assert titles.fallback_title(message).text == "Chemistry Unit 4 Study Guide"
+    assert titles.fallback_title(f"[page 3] notes\n{message}").text == "[page 3] notes"
+    assert titles.fallback_title("[page 3] notes").text == "[page 3] notes"

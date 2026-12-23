@@ -2,6 +2,7 @@ import { ApiRequestError } from "@/lib/api/client";
 import {
   AttachmentError,
   attachmentErrorMessage,
+  documentStatusLabel,
   profilePhotoFailureMessage,
   presignFailure,
   type AttachmentFailure,
@@ -53,6 +54,7 @@ describe("presignFailure", () => {
 describe("attachmentErrorMessage", () => {
   it.each<[unknown, string]>([
     [new AttachmentError("too_large"), "chat.attach_too_large:10"],
+    [new AttachmentError("too_large", 64 * 1024 * 1024), "chat.attach_too_large:64"],
     [new AttachmentError("unsupported_type"), "chat.attach_unsupported_type:10"],
     [new AttachmentError("messages_used"), "chat.quota_exceeded_free:10"],
     [new AttachmentError("unavailable"), "common.service_unavailable:10"],
@@ -84,4 +86,15 @@ describe("attachmentErrorMessage", () => {
     expect(profilePhotoFailureMessage(full, key, { isPaid: true })).toBe("chat.attach_storage_full");
     expect(attachmentErrorMessage(full, key)).toBe("chat.attach_storage_full");
   });
+});
+
+it("shows incomplete page counts even when searchable chunks exist", () => {
+  const partial = { partial: true, indexed: true, failed: false, totalPages: 12, pagesRead: 8 };
+  const t = jest.fn(translate);
+  expect(documentStatusLabel(partial, "PDF", t)).toBe("chat.file_partial_pages");
+  expect(t).toHaveBeenCalledWith("chat.file_partial_pages", { read: 8, total: 12 });
+  expect(documentStatusLabel({ ...partial, pagesRead: 12 }, "PDF", t)).toBe("chat.file_partial");
+  // A one-page scan cut off at its token budget: its text is read, no page counted (review of
+  // #3191). Never "Read 0 of 1 pages".
+  expect(documentStatusLabel({ ...partial, pagesRead: 0, totalPages: 1 }, "PDF", t)).toBe("chat.file_partial");
 });

@@ -127,7 +127,7 @@ it("calls a copy that fails unreadable, and leaves no part of it behind", async 
   expect(mockRemoved).toEqual(mockCopies);
   expect(assetToPending).not.toHaveBeenCalled();
   // Logged by kind only: a file system error's text can carry the file's path.
-  expect(warn).toHaveBeenCalledWith("[openedFile]", { stage: "copy", error: "Error" });
+  expect(warn).toHaveBeenCalledWith("[composerFileCopy]", { stage: "copy", error: "Error" });
   warn.mockRestore();
 });
 

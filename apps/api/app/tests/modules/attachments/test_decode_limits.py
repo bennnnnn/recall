@@ -57,6 +57,7 @@ def test_pdf_page_render_respects_the_pixel_budget(
         max_pixels=max_pixels,
     )
     assert total == 1
+    assert pages[0] is not None
     rendered = Image.open(io.BytesIO(pages[0][1]))
     width, height = rendered.size
     assert width * height <= max_pixels * 1.01
@@ -116,6 +117,7 @@ async def test_thumbnail_decode_runs_off_the_event_loop() -> None:
     original = _image("PNG", 64)
     gateway.read_bytes = AsyncMock(side_effect=lambda key: original if key == "u/k" else None)
     gateway.write_bytes = AsyncMock()
+    gateway.object_size = AsyncMock(return_value=len(original))
     calls: list[tuple[str, str]] = []
     real_run_blocking = thumbnails.run_blocking
 

@@ -1,12 +1,12 @@
 import { useCallback, useSyncExternalStore } from "react";
 
+import type { AttachmentIndexStatus } from "@/features/attachments/model/attachmentErrors";
 import { useAuthToken } from "@/contexts/AuthContext";
 import {
   INDEX_PENDING,
   INDEX_READY,
   readAttachmentIndexStatus,
   subscribeAttachmentIndexStatus,
-  type AttachmentIndexStatus,
 } from "@/features/attachments/model/attachmentIndexStatus";
 
 const unsubscribed = () => undefined;
@@ -17,17 +17,18 @@ const unsubscribed = () => undefined;
  */
 export function useAttachmentIndexed(
   attachmentId: string | null | undefined,
+  messageId?: string,
 ): AttachmentIndexStatus {
   const token = useAuthToken();
   const polled = attachmentId && token ? attachmentId : null;
   const subscribe = useCallback(
     (listener: () => void) =>
-      polled && token ? subscribeAttachmentIndexStatus(polled, token, listener) : unsubscribed,
-    [polled, token],
+      polled && token ? subscribeAttachmentIndexStatus(polled, token, listener, messageId) : unsubscribed,
+    [polled, token, messageId],
   );
   const read = useCallback(
-    () => (!attachmentId ? INDEX_READY : polled ? readAttachmentIndexStatus(polled) : INDEX_PENDING),
-    [attachmentId, polled],
+    () => (!attachmentId ? INDEX_READY : polled ? readAttachmentIndexStatus(polled, messageId) : INDEX_PENDING),
+    [attachmentId, polled, messageId],
   );
   return useSyncExternalStore(subscribe, read, read);
 }

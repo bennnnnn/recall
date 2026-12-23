@@ -3,11 +3,14 @@ import * as ImagePicker from "expo-image-picker";
 import { Directory, File, Paths } from "expo-file-system";
 
 import { accountTransfer } from "@/lib/auth/accountTransfer";
+import { untilAborted } from "@/lib/api/deadline";
 import { api } from "@/lib/api";
 import { type AttachmentTransfer, uploadAttachmentBytes, type UploadPurpose } from "@/features/attachments/api";
 import { uploadAttachmentFile } from "@/features/attachments/model/uploadTransfer";
 import { AttachmentError, presignFailure, UploadCancelledError } from "@/features/attachments/model/attachmentErrors";
 import { confirmUpload } from "@/features/attachments/model/confirmUpload";
+import { startRefund } from "@/features/attachments/model/refundUpload";
+import { refundsLanded } from "@/features/attachments/model/uploadRefunds";
 import { DOCUMENT_MIME_TYPES, MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLimits";
 import { localFileSize, preparePickedAsset, type PickedAsset } from "@/features/attachments/model/attachmentPrep";
 import { adoptLocalCopy, discardLocalCopy } from "@/features/attachments/model/localAttachmentFile";
@@ -158,9 +161,9 @@ export function discardDraftAttachment(token: string | null, attachment: Pending
   if (!attachment) return;
   discardLocalCopy(attachment.localUri);
   if (token && attachment.uploadedForDraft && attachment.existingAttachmentId) {
-    void api.cancelAttachment(token, attachment.existingAttachmentId).catch(() => {
-      // Best-effort: the server reaps unlinked uploads.
-    });
+    // As every refund of an unlinked upload: tracked, so the next send waits for it, and tried
+    // again once (review of #3190: a replacement near the Library limit was refused as full).
+    startRefund(token, getSessionGeneration(), attachment.existingAttachmentId);
   }
 }
 
@@ -227,7 +230,7 @@ export async function pickFromPhotoLibrary(
 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      quality: 0.85,
+      quality: options.squareCrop ? 0.85 : 1,
       allowsEditing: options.squareCrop ?? false,
       ...(options.squareCrop ? { aspect: [1, 1] as [number, number] } : {}),
     });
@@ -254,20 +257,21 @@ export async function pickFromPhotoLibrary(
 
 async function pickDocumentWithTypes(types: string[]): Promise<PendingAttachment | null> {
   return withNativePicker(async () => {
+    const { boundedPickerCopy } = await import("@/features/attachments/model/pickerCopy");
+    const copy = boundedPickerCopy();
     const result = await DocumentPicker.getDocumentAsync({
       type: types,
-      copyToCacheDirectory: true,
+      copyToCacheDirectory: !copy,
       multiple: false,
     });
 
     if (result.canceled || !result.assets[0]) return null;
 
     const asset = result.assets[0];
-    return await assetToPending({
-      uri: asset.uri,
-      contentType: asset.mimeType ?? "application/octet-stream",
-      fileName: asset.name ?? `file-${Date.now()}`,
-    });
+    const fileName = asset.name || "file";
+    const contentType = normalizeContentType(asset.mimeType, fileName);
+    const uri = copy ? await copy(asset, contentType.startsWith("image/")) : asset.uri;
+    return await preparePickedAsset({ uri, contentType, fileName });
   });
 }
 
@@ -297,7 +301,9 @@ export async function uploadChatAttachment(
   }
 }
 
-async function upload(token: string, pending: PendingAttachment, purpose: UploadPurpose, transfer: AttachmentTransfer) {
+async function upload(
+  token: string, pending: PendingAttachment, purpose: UploadPurpose, transfer: AttachmentTransfer,
+) {
   requireTokenSession(token);
   const generation = getSessionGeneration();
   // Every step after the presign stops on a sign-out, and on Cancel: one tapped after the
@@ -308,30 +314,51 @@ async function upload(token: string, pending: PendingAttachment, purpose: Upload
   };
   requireCurrent();
   if (pending.existingAttachmentId) return pending.existingAttachmentId;
-
   const sizeBytes = localFileSize(pending.localUri);
   // Picks are checked when chosen; a restored or Library draft is checked here, before presign.
   if (sizeBytes > MAX_ATTACHMENT_BYTES) throw new AttachmentError("too_large");
-  const presign = await api.presignAttachment(token, {
+  const { signal } = transfer;
+  const cancellable = <T>(job: Promise<T>) => signal ? untilAborted(job, signal) : job;
+  // A Cancel then Send again near the Library's limit: the cancelled upload's bytes go first.
+  const refunding = refundsLanded(generation);
+  if (refunding) {
+    // The wait never fails by itself: only a Cancel or sign-out ends it, as that.
+    await cancellable(refunding).catch((error: unknown) => {
+      requireCurrent();
+      throw error;
+    });
+    requireCurrent();
+  }
+  // The presign itself is not aborted on Cancel (the client's deadline still bounds it): Cancel
+  // ends the send at once, and a presign the server committed still names its upload to refund.
+  const request = api.presignAttachment(token, {
     content_type: pending.contentType,
     size_bytes: sizeBytes,
     filename: pending.fileName,
     // Only the composer's own paste is sent as one; a picked file is a document whatever its name.
     purpose: isPastedText(pending) ? "paste" : purpose,
-  }).catch((error: unknown) => {
+  });
+  const presign = await cancellable(request).catch((error: unknown) => {
+    // Cancelled while the presign was out: a presign the server commits names an upload to
+    // refund, and that refund is under way from now on, so a resend waits for it too.
+    if (signal?.aborted) startRefund(token, generation, request.then((result) => result.attachment_id));
+    requireCurrent();
     throw presignFailure(error);
   });
+  let unsettledPut: Promise<void> | null = null;
   try {
     requireCurrent();
     if (presign.api_upload) {
-      const bytes = await new File(pending.localUri).arrayBuffer();
+      const bytes = await cancellable(new File(pending.localUri).arrayBuffer());
       requireCurrent();
       if (bytes.byteLength !== sizeBytes) throw new AttachmentError("changed");
-      await uploadAttachmentBytes(token, presign, pending.contentType, bytes, transfer.signal);
+      await cancellable(uploadAttachmentBytes(token, presign, pending.contentType, bytes, signal));
     } else {
       // The system reads the file as it sends it: one that changed since the presign is refused first.
       if (localFileSize(pending.localUri) !== sizeBytes) throw new AttachmentError("changed");
-      await uploadAttachmentFile(presign, pending.contentType, pending.localUri, transfer);
+      await uploadAttachmentFile(presign, pending.contentType, pending.localUri, transfer, (settled) => {
+        unsettledPut = settled;
+      });
     }
     transfer.onProgress?.(1);
     requireCurrent();
@@ -351,11 +378,10 @@ async function upload(token: string, pending: PendingAttachment, purpose: Upload
     requireCurrent();
     return presign.attachment_id;
   } catch (error) {
-    try {
-      await api.cancelAttachment(token, presign.attachment_id);
-    } catch {
-      /* best-effort refund */
-    }
+    // A PUT that ignored Cancel or the stall may still land: the refund (which deletes the
+    // object) waits for it, else it would write the object again after, with no row to own it.
+    startRefund(token, generation, presign.attachment_id, unsettledPut ?? undefined);
+    requireCurrent();
     throw error;
   }
 }

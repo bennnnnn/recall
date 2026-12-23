@@ -23,7 +23,7 @@ export type AttachmentFailure =
 
 export class AttachmentError extends Error {
   readonly reason: AttachmentFailure;
-  constructor(reason: AttachmentFailure) {
+  constructor(reason: AttachmentFailure, readonly limitBytes?: number) {
     super(`ATTACHMENT_${reason.toUpperCase()}`);
     this.name = "AttachmentError";
     this.reason = reason;
@@ -71,7 +71,8 @@ export function attachmentErrorMessage(error: unknown, t: Translate, plan?: { is
   if (!(error instanceof AttachmentError)) return t("chat.attach_failed");
   // A full Library on Free: the server's own words, which offer more room with an upgrade.
   if (error.reason === "storage_full" && plan?.isPaid === false) return t("chat.attach_storage_full_free");
-  return t(MESSAGE_KEYS[error.reason], { limit: MAX_ATTACHMENT_MEGABYTES, pages: PASTE_MAX_PAGES });
+  const limit = error.limitBytes === undefined ? MAX_ATTACHMENT_MEGABYTES : error.limitBytes / (1024 * 1024);
+  return t(MESSAGE_KEYS[error.reason], { limit, pages: PASTE_MAX_PAGES });
 }
 
 /** An upload refused for this reason (`presignFailure`). */
@@ -176,4 +177,33 @@ export function presignFailure(error: unknown): unknown {
     return new AttachmentError("too_large");
   }
   return new AttachmentError("upload_failed");
+}
+
+export type AttachmentIndexStatus = {
+  indexed: boolean;
+  failed: boolean;
+  partial?: boolean;
+  checking?: boolean;
+  missing?: boolean;
+  pagesRead?: number;
+  totalPages?: number;
+  /** The name it was uploaded with, once the server has answered; a sent message links only the file. */
+  fileName?: string | null;
+};
+
+/** Only the server can say a document was unreadable or incompletely read. */
+export function documentStatusLabel(
+  status: AttachmentIndexStatus, label: string, t: Translate,
+): string {
+  if (status.missing) return t("chat.file_missing");
+  if (status.checking) return t("chat.checking_file");
+  if (status.failed) return t("chat.file_index_failed");
+  if (status.partial) {
+    const { pagesRead, totalPages } = status;
+    // No page counted read (one cut off at its token budget is kept but not counted): no count.
+    return pagesRead && totalPages && pagesRead < totalPages
+      ? t("chat.file_partial_pages", { read: pagesRead, total: totalPages })
+      : t("chat.file_partial");
+  }
+  return status.indexed ? label : t("chat.file_indexing");
 }

@@ -1,4 +1,4 @@
-import { requestRaw } from "@/lib/api/client";
+import { authorizeNativeTransfer, requestRaw } from "@/lib/api/client";
 import { File } from "expo-file-system";
 import { downloadAttachmentFile, fetchAttachmentBytes } from "@/features/attachments/model/fetchAttachmentBytes";
 import { libraryActionMessage } from "@/features/attachments/model/attachmentErrors";
@@ -44,7 +44,7 @@ it("uses the shared authenticated request boundary for Recall attachments", asyn
   rawMock.mockResolvedValueOnce({ ok: true, arrayBuffer: async () => bytes } as Response);
   await expect(fetchAttachmentBytes("https://api.test/v1/attachments/abc/file?download=1", "access"))
     .resolves.toBe(bytes);
-  expect(rawMock).toHaveBeenCalledWith("/attachments/abc/file?download=1", "access", { signal: undefined }, true, undefined, true);
+  expect(rawMock).toHaveBeenCalledWith("/attachments/abc/file?download=1", "access", { signal: expect.any(AbortSignal) }, true, 30_000, true);
   expect(mockFetch).not.toHaveBeenCalled();
 });
 
@@ -56,7 +56,7 @@ it.each([
 ])("never sends credentials to a non-API attachment URI: %s", async (uri) => {
   mockFetch.mockResolvedValueOnce({ ok: true, arrayBuffer: async () => bytes } as Response);
   await expect(fetchAttachmentBytes(uri, "access")).resolves.toBe(bytes);
-  expect(mockFetch).toHaveBeenCalledWith(uri, { signal: undefined });
+  expect(mockFetch).toHaveBeenCalledWith(uri, { signal: expect.any(AbortSignal) });
   expect(rawMock).not.toHaveBeenCalled();
 });
 
@@ -83,20 +83,99 @@ it("rejects an attachment body that finishes after account change", async () => 
 
 it("passes a closed viewer's signal to the request", async () => {
   const controller = new AbortController();
-  rawMock.mockResolvedValueOnce({ ok: true, arrayBuffer: async () => bytes } as Response);
-  await fetchAttachmentBytes("https://api.test/v1/attachments/abc/file", "access", controller.signal);
-  expect(rawMock).toHaveBeenCalledWith("/attachments/abc/file", "access", { signal: controller.signal }, true, undefined, true);
+  rawMock.mockReturnValueOnce(new Promise(() => {}));
+  const pending = fetchAttachmentBytes("https://api.test/v1/attachments/abc/file", "access", controller.signal);
+  controller.abort();
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  expect(rawMock.mock.calls[0][2]?.signal?.aborted).toBe(true);
 });
 
 describe("downloadAttachmentFile", () => {
+  it("lets cleanup follow a cancelled native download until its late write", async () => {
+    let finish!: () => void;
+    let partial = false;
+    mockDownloadFile.mockImplementationOnce(() => new Promise<void>((resolve) => {
+      finish = () => { partial = true; resolve(); };
+    }));
+    const controller = new AbortController();
+    const cleanup = jest.fn((settled: Promise<void>) => settled.then(() => { partial = false; }));
+    const pending = downloadAttachmentFile("https://api.test/v1/attachments/abc/file",
+      "file:///cache/x.part", "access", controller.signal, cleanup);
+    await Promise.resolve();
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    finish();
+    expect(partial).toBe(true);
+    await cleanup.mock.results[0].value;
+    expect(partial).toBe(false);
+  });
+
   it("downloads a Recall attachment natively with the Bearer header", async () => {
     const controller = new AbortController();
     await downloadAttachmentFile("https://api.test/v1/attachments/abc/file", "file:///cache/att-a.part", "access", controller.signal);
     expect(mockDownloadFile).toHaveBeenCalledWith(
       "https://api.test/v1/attachments/abc/file",
       expect.objectContaining({ uri: "file:///cache/att-a.part" }),
-      { headers: { Authorization: "Bearer access" }, idempotent: true, signal: controller.signal },
+      { headers: { Authorization: "Bearer access" }, idempotent: true, signal: expect.any(AbortSignal), onProgress: expect.any(Function) },
     );
+  });
+
+  it("ends a hung download after 30 seconds without new bytes", async () => {
+    jest.useFakeTimers();
+    try {
+      let complete!: () => void;
+      mockDownloadFile.mockReturnValueOnce(new Promise<void>((resolve) => { complete = resolve; }));
+      const job = downloadAttachmentFile("https://external.test/file", "file:///cache/x", null);
+      const failure = expect(job).rejects.toMatchObject({ name: "ServerUnreachableError" });
+      const { signal, onProgress } = mockDownloadFile.mock.calls[0][2];
+      await jest.advanceTimersByTimeAsync(20_000);
+      onProgress({ bytesWritten: 10 });
+      await jest.advanceTimersByTimeAsync(20_000);
+      expect(signal.aborted).toBe(false);
+      onProgress({ bytesWritten: 10 });
+      await jest.advanceTimersByTimeAsync(10_000);
+      await failure;
+      expect(signal.aborted).toBe(true);
+      complete();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  // A refused token's error body (written before its 401 is read) is no progress of the file:
+  // the retry's first bytes still count against the stall timer.
+  it("counts a refused send's retry bytes from the start", async () => {
+    jest.useFakeTimers();
+    try {
+      jest.mocked(authorizeNativeTransfer).mockImplementationOnce(async (_token, send) => {
+        const first = await send({});
+        return first === 401 ? send({}) : first;
+      });
+      let retry: (p: object) => void = () => {};
+      let finish = () => {};
+      mockDownloadFile
+        .mockImplementationOnce(async (_uri, _file, { onProgress }) => {
+          onProgress({ bytesWritten: 60, totalBytes: 60 });
+          throw new Error("Unable to download a file: response has status: 401");
+        })
+        .mockImplementationOnce((_uri, _file, { onProgress }) => new Promise<void>((resolve) => {
+          retry = onProgress;
+          finish = resolve;
+        }));
+      const job = downloadAttachmentFile("https://api.test/v1/attachments/abc/file", "file:///cache/x", "access");
+      // The retry's first bytes come 20 s after the refusal's: fewer than the refusal wrote, yet
+      // new, so the stall timer starts again (counted from the refusal, it would end at 30 s).
+      await jest.advanceTimersByTimeAsync(20_000);
+      retry({ bytesWritten: 40, totalBytes: 100_000 });
+      await jest.advanceTimersByTimeAsync(25_000);
+      retry({ bytesWritten: 50_000, totalBytes: 100_000 });
+      await jest.advanceTimersByTimeAsync(29_000);
+      finish();
+      await expect(job).resolves.toBeUndefined();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("never sends credentials to another host", async () => {
@@ -183,5 +262,31 @@ describe("a native download that got no answer", () => {
     await expect(downloadAttachmentFile("https://api.test/v1/attachments/abc/file", "file:///cache/x", "access"))
       .rejects.toBe(native);
     expect(libraryActionMessage(native, "common.share_failed", t)).toBe("common.share_failed");
+  });
+});
+
+describe("the body read's deadline", () => {
+  afterEach(() => jest.useRealTimers());
+
+  it("keeps reading a large body past 30 s on a slow link, and ends one that runs past its time", async () => {
+    jest.useFakeTimers();
+    let arrive: (value: ArrayBuffer) => void = () => {};
+    const slow = () => ({
+      ok: true,
+      headers: { get: () => String(5 * 1024 * 1024) },
+      arrayBuffer: () => new Promise<ArrayBuffer>((resolve) => { arrive = resolve; }),
+    } as unknown as Response);
+    rawMock.mockResolvedValueOnce(slow());
+    const read = fetchAttachmentBytes("https://api.test/v1/attachments/abc/file", "access");
+    await jest.advanceTimersByTimeAsync(60_000);
+    arrive(bytes);
+    await expect(read).resolves.toBe(bytes);
+
+    rawMock.mockResolvedValueOnce(slow());
+    const stalled = fetchAttachmentBytes("https://api.test/v1/attachments/abc/file", "access");
+    const outcome = stalled.catch((error: unknown) => error);
+    await jest.advanceTimersByTimeAsync(320_001);
+    expect(isServerUnreachable(await outcome)).toBe(true);
+    expect(rawMock.mock.calls.at(-1)?.[2]?.signal?.aborted).toBe(true);
   });
 });

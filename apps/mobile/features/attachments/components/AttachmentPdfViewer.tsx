@@ -59,10 +59,11 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
       shareLabel={t("chat.pdf_share_a11y")}
     >
       <View style={[s.body, (preview.status !== "ready" || !WebView) && s.centered]}>
-        {preview.status === "loading" ? (
+        {/* Closing: nothing under the sliding sheet (idle is no failure). */}
+        {!visible && preview.status === "idle" ? null : preview.status === "loading" ? (
           <ActivityIndicator testID="pdf-loading" color={theme.primary} size="large" />
         ) : preview.status !== "ready" || !WebView ? (
-          <Text style={s.error}>{t("chat.pdf_preview_failed")}</Text>
+          <Text style={s.error}>{t(preview.status === "password" ? "chat.pdf_password_required" : "chat.pdf_preview_failed")}</Text>
         ) : recovery.lost ? (
           <PreviewLostNote onRetry={recovery.retry} style={s.lost} />
         ) : (

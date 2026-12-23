@@ -69,5 +69,6 @@ async def test_enqueue_many_never_raises_when_redis_is_down(fake_redis):
         queued = await jobs.enqueue_many(
             fake_redis, [JobRequest("memory", {}), JobRequest("topic", {})]
         )
-    assert queued == [False, False]
+    # No answer came: Redis may have added them (a drop after the write), so not "refused".
+    assert queued == [None, None]
     assert reported.call_count == 2

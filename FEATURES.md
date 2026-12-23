@@ -909,17 +909,18 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   copy + full screen; Expo Go shows the source. Labels draw without the model's emoji, and a
   label's `>` and `<` draw as written (`lib/mermaid/displayLabels.ts`). No online-editor button
   (removed 2026-11-18). A flowchart is for a process or flow; a drawing of a thing is not one.
-- ✅ **PDF attachments** — uploaded PDFs show a file card; a tap opens the full viewer (pdf.js in
-  a sandboxed WebView, dev build) with share/export. Inline extract
-  is the first 25 pages / ~12k characters; the model is told when later pages were
-  unread. A RAG miss is not treated as “not in the file.”
-- ✅ **Deeper file retrieval** — indexing reads up to 500 text-layer PDF pages / 200k
-  characters (256 chunks by default), independently of the small inline excerpt.
-  Scanned-PDF OCR on the index job is a separate ceiling (20 pages / 200k chars,
-  not 500 vision pages). Stored coverage drives the RAG prefix so OCR files are
-  not described as 500-page extracts. Existing indexes require re-upload/reindex
-  to gain the expanded coverage.
-- ✅ **Office text** — XLSX cells/formula text and PPTX text/tables/speaker notes.
+- ✅ **PDF attachments** — a file card; a tap opens the sandboxed PDF.js viewer (dev build)
+  with share/export. The viewer requests one 192 KiB chunk at a time from the app, with no direct file
+  access, and keeps canvases near the viewport. Android builds with the bounded
+  picker check file size before copying and enforce the limit during the copy.
+- ✅ **Deeper file retrieval** — the inline excerpt covers up to 25 pages and
+  12,000 characters. Indexing can read 500 text-layer pages and 200,000 characters
+  (256 chunks by default). Only pages without usable selectable text are candidates
+  for OCR. The 20-page vision budget includes a retry for transient failures when
+  room remains. Excerpts retain original page numbers. Missing or capped content
+  results in partial coverage when some text could be indexed. Existing indexes
+  require reindexing to gain page-level coverage.
+- ✅ **Office text** — DOCX paragraphs and tables in document order, XLSX cells/formula text and PPTX text/tables/speaker notes.
   No formula execution, macros, embedded chart/image understanding, or external-link loading.
 - ✅ **Image edits** — owned reference bytes reach the image provider; hidden copies
   preserve edit inputs. Regeneration replaces the assistant using the original input.
@@ -1162,13 +1163,12 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   learning toggle before saving.
 - ✅ **Structured profile fields** — name, age, country, and job are discrete account fields
   (editable in Settings → Profile) and injected into the chat system profile block.
-- ✅ **Attachment RAG** — chunk + embed PDF/doc text into pgvector; retrieve top chunks
-  into the system prompt on **later turns in the same chat** (`chat_id` on chunks — **not**
-  a user-wide file library). Prepare uses the **text layer only**; scanned-PDF vision OCR
-  runs on the **index job**, not the pre-stream path. First turn uses the inline
-  text-layer excerpt. File chip shows “still indexing” until chunks exist; inject
-  includes filename (and `[page n]` when known). Invalidated on attachment delete. Flag: `attachment_rag_enabled`
-  (default on).
+- ✅ **Attachment RAG** — retrieve indexed excerpts within the current chat.
+  The first turn uses a text-layer excerpt. If that excerpt reveals scanned pages,
+  the saved turn allows up to six seconds for the index job before retrieval.
+  Unreadable files and partial coverage are reported from server results. The phone
+  pauses polling on timeout and rechecks unresolved files on reconnect or reopen.
+  Indexing is gated by `attachment_rag_enabled` (default on).
   Reusing a retained Library file in another chat schedules a separate index job;
   late jobs recheck ownership, verification, and the current chat before replacing chunks.
 - ✅ **Chat-history semantic RAG** — background `message_index` embeds past turns into
@@ -1755,12 +1755,11 @@ A consolidated list of what's intentionally **not** (or only partially) in this 
   English in non-en locales (Claude review wave 3 strings are keyed; prose translation deferred).
 - ✅ **Full chat-history semantic RAG** — `message_chunks` + `message_index` job + top-k
   at turn start (excludes the recent window). Same shape as attachment RAG.
-- ✅ **Scanned-PDF OCR** — text-layer `pypdf` on **prepare** (no vision). Empty PDFs
-  render pages (`pypdfium2`) and transcribe via `vision-chat` on the **index job**,
-  then the same excerpt + attachment RAG path. Inline OCR stays at 6 pages / 12k
-  chars; index OCR uses 20 pages / 200k chars (`attachment_ocr_index_*`). Coverage is
-  stored on the attachment and the RAG prefix uses those ceilings, not a static
-  500/200k claim. Not a second extract pipeline.
+- ✅ **Scanned-PDF OCR** — prepare uses pypdf. The index job uses pypdfium2
+  and vision OCR for scanned pages, including those in mixed files. It keeps
+  successful pages when others fail; a scan the vision model reads no page of is retried,
+  its OCR slot given back. A blank page (a typed PDF's page break) is not sent to OCR.
+  The normal scanned-document allowance applies.
 - ✅ **Owned tool loop enabled** — `mcp_tool_loop_enabled` defaults true. Heuristic
   SymPy still runs. Web search is the model's own call on the reply (source chips + wrap). See [§29](#29-next-actions-product-decisions).
 - 🔜 **Plugins / arbitrary user MCP servers** — owned server-side tools only today.
@@ -2138,8 +2137,9 @@ weakness. No video generation. Native share is enough unless we later decide we 
    `search_image` (if image search on). Heuristic SymPy still runs. Web search is
    the owned tool loop (source chips + wrap); a skipped `web_search` still runs
    one cached search. Add Docs/GitHub later as owned tools — not user MCP servers.
-2. ✅ **Scanned-PDF OCR** — text-layer extract on prepare (no vision); empty PDFs
-   render pages → `vision-chat` on the **index job** (20 pages / 200k chars, not 500
+2. ✅ **Scanned-PDF OCR** — text-layer extract on prepare (no vision); pages with no
+   usable text layer (an empty PDF's, a mixed PDF's scanned pages) render → `vision-chat`
+   on the **index job** (20 pages / 200k chars, not 500
    vision calls) → same excerpt + chunk/embed RAG. Coverage is stored; the prompt
    prefix uses those ceilings. No second pipeline.
 3. ✅ **Chat-history semantic RAG** — `message_index` after finalize; top-k at turn

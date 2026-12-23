@@ -1,3 +1,4 @@
+import { untilAborted } from "@/lib/api/deadline";
 import { api } from "@/lib/api";
 import { isUploadStillVerifying, UploadCancelledError } from "@/features/attachments/model/attachmentErrors";
 
@@ -42,14 +43,16 @@ export async function confirmUpload(
 ): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     try {
-      await api.confirmAttachment(token, attachmentId);
+      requireCurrent();
+      const request = api.confirmAttachment(token, attachmentId, signal);
+      await (signal ? untilAborted(request, signal) : request);
       return;
     } catch (error) {
       // Cancel tapped while a try was on its way: the upload was cancelled, whatever it answered.
       if (signal?.aborted) throw new UploadCancelledError();
       if (!isUploadStillVerifying(error) || attempt >= CONFIRM_TRIES) throw error;
+      // The next try checks the sign-in first.
       await pause(Math.min(error.retryAfterMs ?? DEFAULT_WAIT_MS, MAX_WAIT_MS), signal);
-      requireCurrent();
     }
   }
 }

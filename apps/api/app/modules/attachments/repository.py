@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.models.orm import Attachment, Chat, Message, User
+from app.models.orm import Attachment, AttachmentChunk, Chat, Message, User
 from app.repositories.keyset import after, decode_cursor, encode_cursor, page_of
 
 # Library is the user's archive. Reference-photo lookup copies (`search`)
@@ -153,6 +153,16 @@ async def insert_verified_clone(
     return row
 
 
+def _linked_to(user_id: UUID, chat_id: UUID | None) -> ColumnElement[bool]:
+    return (
+        Attachment.message_id.in_(
+            select(Message.id).where(Message.chat_id == chat_id, Message.user_id == user_id)
+        )
+        if chat_id is not None
+        else Attachment.message_id.is_(None)
+    )
+
+
 async def get_by_id(
     session: AsyncSession,
     attachment_id: UUID,
@@ -160,6 +170,7 @@ async def get_by_id(
     *,
     for_update: bool = False,
     owner_consented: bool = False,
+    index_chat_id: UUID | None = None,
     fresh: bool = False,
 ) -> Attachment | None:
     """``fresh`` overwrites a row this session already holds with the database's: the
@@ -169,13 +180,38 @@ async def get_by_id(
         Attachment.id == attachment_id, Attachment.user_id == user_id
     )
     if owner_consented:  # only while the owner has AI data consent (indexing OCRs and embeds)
-        statement = statement.join(User).where(User.ai_data_consent_at.is_not(None))
+        statement = statement.join(User).where(
+            User.ai_data_consent_at.is_not(None), _linked_to(user_id, index_chat_id)
+        )
     if for_update:
         statement = statement.with_for_update()
     if for_update or fresh:
         statement = statement.execution_options(populate_existing=True)
     result = await session.execute(statement)
     return result.scalar_one_or_none()
+
+
+async def index_snapshot(
+    session: AsyncSession, attachment_ids: list[UUID], user_id: UUID
+) -> list[tuple[Attachment, bool]]:
+    """Read coverage and chunk readiness from the same committed snapshot."""
+    if not attachment_ids:
+        return []
+    indexed = (
+        select(AttachmentChunk.id)
+        .where(
+            AttachmentChunk.user_id == user_id,
+            AttachmentChunk.attachment_id == Attachment.id,
+            AttachmentChunk.embedding.isnot(None),
+        )
+        .exists()
+    )
+    result = await session.execute(
+        select(Attachment, indexed)
+        .where(Attachment.id.in_(attachment_ids), Attachment.user_id == user_id)
+        .execution_options(populate_existing=True)
+    )
+    return [(row, bool(ready)) for row, ready in result.all()]
 
 
 async def get_by_ids(
@@ -230,9 +266,13 @@ async def link_to_message(
                 Attachment.message_id.is_(None),
                 ~_referenced_as_avatar(),
             )
+            # A Library file whose chat was deleted is linked again: its chunks went with that
+            # chat, so its last index outcome is no answer for this one, and the window its
+            # status waits on starts now, with its new job (review of #3191).
             .values(
                 message_id=message_id,
-                linked_at=func.coalesce(Attachment.linked_at, func.now()),
+                linked_at=func.now(),
+                index_coverage_json=None,
             )
         ),
     )
@@ -408,15 +448,24 @@ async def set_index_coverage(
     *,
     attachment_id: UUID,
     user_id: UUID,
+    chat_id: UUID | None,
     coverage: dict[str, Any],
     commit: bool = True,
 ) -> None:
-    """Persist extract ceilings used for this file's RAG chunks."""
+    """Persist an index run's outcome, only while the file is still linked to the chat its job
+    was queued for (as ``replace_chunks`` holds its chunks): a job for a deleted chat's copy of
+    a Library file, finishing late, never writes over the outcome of the chat it went to since
+    (review of #3191)."""
     from sqlalchemy import update as sql_update
 
+    linked = _linked_to(user_id, chat_id)
+    # A deadline may fire after the index transaction commits, during cache
+    # notification. A terminal failure only settles a still-unsettled row.
+    if coverage.get("state") == "failed":
+        linked = and_(linked, Attachment.index_coverage_json.is_(None))
     await session.execute(
         sql_update(Attachment)
-        .where(Attachment.id == attachment_id, Attachment.user_id == user_id)
+        .where(Attachment.id == attachment_id, Attachment.user_id == user_id, linked)
         .values(index_coverage_json=json.dumps(coverage))
     )
     if commit:

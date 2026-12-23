@@ -1,15 +1,18 @@
 """Attachment gallery, upload verification, and download policy."""
 
+import json
 import logging
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core import presence_cache
-from app.core.config import Settings
+from app.core import jobs, presence_cache
+from app.core.config import Settings, get_settings
 from app.core.log_text import log_safe
 from app.core.redis import get_redis_client
 from app.exceptions import DomainError
@@ -28,6 +31,7 @@ from app.modules.attachments.content_types import bytes_match_claimed, is_image_
 from app.modules.attachments.lifecycle import delete_storage_keys, enqueue_failed_storage_deletes
 from app.modules.attachments.markers import strip_attachment_from_content
 from app.modules.attachments.quota import has_current_upload_reservation, refund_upload
+from app.modules.attachments.rag import recorded_index_state
 from app.modules.attachments.schemas import (
     AttachmentListItemOut,
     AttachmentOut,
@@ -357,32 +361,64 @@ async def get_file_access(
     )
 
 
+def _index_window() -> timedelta:
+    """How long after its latest link a file's index job can still be at work: every retry's
+    wait and every attempt run to its deadline. A job that gives up records "failed" itself;
+    past this, a file with no outcome was lost (a spend-capped turn queued none, or it
+    predates outcomes)."""
+    return timedelta(seconds=jobs.attempts_span_s(get_settings().job_timeout_seconds))
+
+
+def _file_status(row: Attachment, indexed: bool, now: datetime) -> AttachmentStatusOut:
+    try:
+        coverage = json.loads(row.index_coverage_json or "{}")
+        if not isinstance(coverage, dict):
+            coverage = {}
+    except (TypeError, ValueError):
+        coverage = {}
+    partial = (
+        coverage.get("state") == "partial"
+        or coverage.get("char_capped")
+        or coverage.get("page_capped")
+    )
+    state: Literal["processing", "ready", "partial", "failed"] = "processing"
+    stored = recorded_index_state(row.index_coverage_json)
+    if indexed:
+        state = "partial" if partial else "ready"
+    elif stored == "failed" or stored == "ready":
+        # A document read whole with no text in it (a blank scan) has no chunks, yet is read.
+        state = stored
+    elif stored is None and now - (row.linked_at or row.created_at) > _index_window():
+        # Nothing will read it now: "processing" would read "Reading file…" for good.
+        state = "failed"
+    return AttachmentStatusOut(
+        id=row.id,
+        indexed=indexed,
+        created_at=row.created_at,
+        original_filename=row.original_filename,
+        state=state,
+        pages_read=coverage.get("pages_read", 0),
+        total_pages=coverage.get("total_pages", 0),
+    )
+
+
 async def index_statuses(
     session: AsyncSession, user: User, attachment_ids: list[UUID]
 ) -> AttachmentStatusesOut:
-    """Whether each file is indexed for chat, in two queries and with no presign: a chat's
+    """Whether each file is indexed for chat, in one query and with no presign: a chat's
     page shows a line for each document still being read, and asked one file at a time
     (``get_download``) it cost a request, a presign and a query per file (network audit
     2026-12-05). A file the user no longer has is left out. An image is always ready; a
     document whose upload is not yet verified is not yet indexed."""
     ids = list(dict.fromkeys(attachment_ids))
-    rows = await attachments_repo.get_by_ids(session, ids, user.id)
-    documents = [
-        row.id
-        for row in rows
-        if row.verified_at is not None and not is_image_content_type(row.content_type)
-    ]
-    with_chunks = await chunks_repo.attachments_with_chunks(session, user.id, documents)
+    snapshot = await attachments_repo.index_snapshot(session, ids, user.id)
     await session.commit()
-    by_id = {row.id: row for row in rows}
+    by_id = {row.id: row for row, _ in snapshot}
+    with_chunks = {row.id for row, ready in snapshot if ready and row.verified_at is not None}
+    now = datetime.now(UTC)
     return AttachmentStatusesOut(
         statuses=[
-            AttachmentStatusOut(
-                id=row.id,
-                indexed=is_image_content_type(row.content_type) or row.id in with_chunks,
-                created_at=row.created_at,
-                original_filename=row.original_filename,
-            )
+            _file_status(row, is_image_content_type(row.content_type) or row.id in with_chunks, now)
             for row in (by_id[attachment_id] for attachment_id in ids if attachment_id in by_id)
         ]
     )

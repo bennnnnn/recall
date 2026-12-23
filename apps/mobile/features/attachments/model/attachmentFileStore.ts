@@ -90,15 +90,33 @@ async function statFile(path: string): Promise<CachedFile | null> {
 export async function sweepAttachmentFiles(
   inUse: (path: string) => boolean,
   now: number = Date.now(),
+  recent?: ReadonlyMap<string, number>,
+  onEvicted?: (path: string) => void,
+  /** Told before a file's delete starts, with the delete: a reader arriving meanwhile awaits it. */
+  onEvicting?: (path: string, deleted: Promise<unknown>) => void,
 ): Promise<void> {
-  const stats = await Promise.all((await listAttachmentFiles()).map(statFile));
+  const paths = await listAttachmentFiles();
+  const stats = [];
+  for (let start = 0; start < paths.length; start += 8) {
+    stats.push(...await Promise.all(paths.slice(start, start + 8).map(statFile)));
+  }
   const files = stats.filter((file): file is CachedFile => file !== null)
-    .sort((a, b) => a.modifiedAt - b.modifiedAt);
+    .sort((a, b) => (recent?.get(a.path) ?? a.modifiedAt) - (recent?.get(b.path) ?? b.modifiedAt));
   let total = files.reduce((sum, file) => sum + file.size, 0);
   for (const file of files) {
-    const over = now - file.modifiedAt > ATTACHMENT_FILE_MAX_AGE_MS || total > ATTACHMENT_FILES_MAX_BYTES;
+    // A copy this run read counts from that read: an old file just reopened is not stale.
+    const usedAt = recent?.get(file.path) ?? file.modifiedAt;
+    const over = now - usedAt > ATTACHMENT_FILE_MAX_AGE_MS || total > ATTACHMENT_FILES_MAX_BYTES;
     if ((!over && !file.path.endsWith(PARTIAL_SUFFIX)) || inUse(file.path)) continue;
-    total -= file.size;
-    await deleteAsync(file.path, { idempotent: true }).catch(() => undefined);
+    try {
+      const deleted = deleteAsync(file.path, { idempotent: true });
+      onEvicting?.(file.path, deleted);
+      await deleted;
+      total -= file.size;
+      onEvicted?.(file.path);
+    } catch (error) {
+      // Keep its bytes in the budget and try the next candidate.
+      console.warn("[attachments] cache eviction failed", error instanceof Error ? error.name : typeof error);
+    }
   }
 }

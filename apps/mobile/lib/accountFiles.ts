@@ -124,7 +124,9 @@ const RECORDING_PREFIX = "recording-";
 
 /**
  * Where a file another app opened in Recall (Open in, Open with, Share) is copied for
- * the composer (features/attachments/model/openedDocumentCopy.ts).
+ * the composer (features/attachments/model/openedDocumentCopy.ts), and a Library item
+ * (image, document or paste) used in chat gets its private copy (pendingFromLibraryItem.ts), both through
+ * composerFileCopy.ts.
  */
 export const OPENED_FILE_DIRECTORY = "OpenedFiles";
 
@@ -135,10 +137,11 @@ export const OPENED_FILE_DIRECTORY = "OpenedFiles";
 export const PASTED_TEXT_DIRECTORY = "PastedText";
 
 /**
- * The copy of each photo or file picked (expo-image-picker, expo-document-picker),
- * each re-encode or crop (expo-image-manipulator: composer photos, scanner crops,
- * profile photos), each file opened in Recall from another app, and each long paste
- * sent as a file. Every file in them is one the person chose.
+ * The copy of each photo or file picked (expo-image-picker, expo-document-picker, or the
+ * bounded Android picker copy, OpenedDocumentModule.kt), each re-encode or crop
+ * (expo-image-manipulator: composer photos, scanner crops, profile photos), each file opened
+ * in Recall from another app or used in chat from Library, and each long paste sent as a
+ * file. Every file in them is one the person chose.
  */
 const PICKER_COPY_DIRECTORIES = [
   "ImagePicker/", "DocumentPicker/", "ImageManipulator/", `${OPENED_FILE_DIRECTORY}/`, `${PASTED_TEXT_DIRECTORY}/`,

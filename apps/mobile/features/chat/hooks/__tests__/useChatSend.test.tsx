@@ -2050,6 +2050,7 @@ describe("useChatSend send steps", () => {
     const upload = sendUploadStore.get();
     expect(upload?.progress).toBe(0.42);
     const t = ((key: string, options?: object) => `${key} ${JSON.stringify(options)}`) as Translate;
+    expect(sendStatusLine("uploading", { progress: 1, cancel: jest.fn() }, t)).toContain("chat.checking_file");
     expect(sendStatusLine("uploading", upload, t)).toBe('chat.uploading_percent {"percent":42}');
 
     await act(async () => {

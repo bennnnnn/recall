@@ -1,3 +1,5 @@
+import type { PendingAttachment } from "@/features/attachments/model/attachments";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { queueComposerAttachment } from "@/features/attachments/model/pendingComposerAttachment";
 import { COMPOSER_NEW_THREAD_KEY } from "@/features/chat/model/composerThreadDraft";
 import type { PendingSend } from "@/features/chat/model/sendLogic";
@@ -43,6 +45,15 @@ function discardLocalCopy(uri: string | undefined): void {
     .catch(() => {});
 }
 
+/** The old composer must unsubscribe first, but a new sign-in must never inherit its file. */
+function returnFile(file: PendingAttachment, thread: string): void {
+  const session = getSessionGeneration();
+  void Promise.resolve().then(() => {
+    if (session === getSessionGeneration()) queueComposerAttachment(file, thread);
+    else discardLocalCopy(file.localUri);
+  });
+}
+
 export type OpenedPageRead = {
   /** The page landed or the read failed: held turns go out. False when one went first, so the page may hold it. */
   release: () => boolean;
@@ -70,7 +81,7 @@ function giveBack(turns: PendingSend[], thread: string, home: DraftHome | null, 
     // Queued once the view that moved on has settled: a composer still listening for the old thread
     // (its effect cleans up after this one) must not take the file into the thread now shown.
     const file = draft.attachment;
-    if (file) void Promise.resolve().then(() => queueComposerAttachment(file, thread));
+    if (file) returnFile(file, thread);
   }
 }
 
@@ -101,7 +112,7 @@ export function giveBackToNewChat(turns: PendingSend[], home: NewChatHome | null
   const kept = home ? files.at(-1) : undefined;
   for (const file of files) if (file !== kept) discardLocalCopy(file.localUri);
   // Queued once the view that moved on has settled, as giveBack does.
-  if (kept) void Promise.resolve().then(() => queueComposerAttachment(kept, COMPOSER_NEW_THREAD_KEY));
+  if (kept) returnFile(kept, COMPOSER_NEW_THREAD_KEY);
   if (!home || texts.length === 0) return;
   const text = texts.join("\n\n");
   if (home.getThreadKey() !== COMPOSER_NEW_THREAD_KEY) {

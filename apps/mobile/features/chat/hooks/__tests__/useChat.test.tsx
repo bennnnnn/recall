@@ -1132,6 +1132,27 @@ describe("useChat transport lifecycle", () => {
     else expect(streamChatMessageSse).toHaveBeenCalledTimes(1);
   });
 
+  // Review of #3191: the refused reference goes, and so does the draft's claim to it, so the
+  // local copy's next upload is the draft's own (removing it refunds that upload).
+  it("restores a refused Library item as its local copy, owning no upload", async () => {
+    const attachment = {
+      kind: "file" as const, localUri: "file:///cache/OpenedFiles/opened-1.pdf", fileName: "notes.pdf",
+      contentType: "application/pdf", existingAttachmentId: "gone", uploadedForDraft: false,
+    };
+    const composerDraft = { text: "What does it say?", attachment };
+    await render(<Probe chatId="a" />);
+    const socket = await openSocket();
+    await act(async () => {
+      await current.sendMessage("What does it say?", { attachmentIds: ["gone"], composerDraft });
+      socket.emit({ type: "start" });
+      socket.emit({ type: "error", code: "attachment_rejected", message: "File unavailable" });
+    });
+    const restore = jest.fn(() => true);
+    await act(async () => { expect(current.restoreRejectedAttachmentDraft(restore)).toBe(true); });
+    const { existingAttachmentId: _id, uploadedForDraft: _owned, ...local } = attachment;
+    expect(restore).toHaveBeenCalledWith({ text: "What does it say?", attachment: local });
+  });
+
   it("retains rejected attachment recovery for its chat and refuses stale or cross-account callbacks", async () => {
     const view = await render(<Probe chatId="a" />);
     const socket = await openSocket();

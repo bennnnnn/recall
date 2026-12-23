@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
-from app.core import pool_liveness, presence_cache
+from app.core import jobs, pool_liveness, presence_cache
 from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.core.sympy_executor import WorkerBusyError
@@ -20,6 +21,7 @@ from app.modules.attachments import ocr_allowance
 from app.modules.attachments import repository as attachments_repo
 from app.modules.attachments.content import ExtractedText, ExtractTimeoutError
 from app.modules.attachments.content_types import EXTRACTABLE_CONTENT_TYPES
+from app.modules.attachments.ocr import OcrUnavailableError
 from app.services.chunking import chunk_text
 from app.services.prompt_safety import wrap_untrusted
 
@@ -40,6 +42,26 @@ def _default_coverage_prefix() -> str:
 _RAG_COVERAGE_PREFIX = _default_coverage_prefix()
 
 
+RecordedIndexState = Literal["ready", "partial", "failed"]
+_RECORDED_STATES: dict[object, RecordedIndexState] = {
+    "ready": "ready",
+    "partial": "partial",
+    "failed": "failed",
+}
+
+
+def recorded_index_state(raw: object) -> RecordedIndexState | None:
+    """What the file's last index run recorded: "ready", "partial" or "failed". None when no run
+    has recorded one: still queued or running, or a run that ended without a word."""
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        data = json.loads(raw)
+    except (json.JSONDecodeError, TypeError):
+        return None
+    return _RECORDED_STATES.get(data.get("state")) if isinstance(data, dict) else None
+
+
 def _parse_index_coverage(raw: object) -> dict[str, Any] | None:
     if not isinstance(raw, str) or not raw.strip():
         return None
@@ -58,6 +80,8 @@ def _parse_index_coverage(raw: object) -> dict[str, Any] | None:
         return None
     return {
         "via_ocr": bool(data.get("via_ocr")),
+        "partial": data.get("state") == "partial",
+        "page_aware": bool(data.get("total_pages")),
         "max_pages": max_pages,
         "max_chars": max_chars,
     }
@@ -71,6 +95,18 @@ def _coverage_prefix_for(rows: list[Attachment]) -> str:
     max_pages = min(int(item["max_pages"]) for item in usable)
     max_chars = min(int(item["max_chars"]) for item in usable)
     via_ocr = any(bool(item["via_ocr"]) for item in usable)
+    if any(item["partial"] for item in usable):
+        return (
+            "Some file content was not indexed. Only when these excerpts do not answer the "
+            "question, say that part of the file could not be read. "
+            "Do not infer missing content from the available excerpts.\n\n"
+        )
+    if via_ocr and any(item["page_aware"] for item in usable):
+        return (
+            "Excerpts include PDF text and page-specific optical transcriptions. "
+            "Page numbers refer to the original file. A retrieval miss does not prove "
+            "content is absent. Answer only from the available excerpts.\n\n"
+        )
     pages_bit = f"first {max_pages} OCR'd PDF pages" if via_ocr else f"first {max_pages} PDF pages"
     return (
         f"Indexed file text covers at most the {pages_bit} and the first "
@@ -89,6 +125,15 @@ def _index_coverage_payload(details: ExtractedText, settings: Settings) -> dict[
     )
     return {
         "via_ocr": details.via_ocr,
+        "pages_read": details.pages_read,
+        "total_pages": details.total_pages,
+        "unread_pages": details.unread_pages,
+        "state": "partial"
+        if details.unread_pages
+        or details.page_capped
+        or details.char_capped
+        or details.format_capped
+        else "ready",
         "max_pages": max_pages,
         "max_chars": attachment_content_service.MAX_INDEX_EXTRACT_CHARS,
         "page_capped": details.page_capped,
@@ -137,16 +182,21 @@ async def _extract_for_index(
     storage_key: str,
     content_type: str,
 ) -> ExtractedText | None:
-    """The whole file's text, OCR'd within the owner's allowance when it has no text layer.
+    """Read the whole file, using the owner's OCR allowance on pages that need it.
 
-    A read failure or a parse past its budget raises :class:`AttachmentIndexError`
-    (retried) and gives back an OCR slot no vision call used.
+    A failed read of the bytes, no free document worker, or a scan whose every page the vision
+    model failed raises :class:`AttachmentIndexError` (retried; on the last try a mixed PDF whose
+    text layer was read, its scanned pages unrendered or unread, indexes that layer alone); a
+    parse or a page render past its budget raises :class:`AttachmentUnreadableError` (not
+    retried: it fails the same way again). Each gives back an OCR slot no page was transcribed
+    with.
     """
     gateway = get_storage_gateway(settings)
     data = await attachment_content_service.read_attachment_bytes(gateway, storage_key)
     if not data:
         raise AttachmentIndexError(f"Failed to read attachment bytes for {attachment_id}")
 
+    attempt = ocr_allowance.OcrAttempt()
     ocr_day = await ocr_allowance.reserve_ocr(settings, owner_id, content_type, attachment_id)
     try:
         details = await attachment_content_service.extract_text_details_async(
@@ -158,17 +208,62 @@ async def _extract_for_index(
             ocr_max_pages=settings.attachment_ocr_index_max_pages,
             timeout_seconds=settings.attachment_index_extract_timeout_seconds,
             raise_on_timeout=True,
+            attempt=attempt,
         )
+    except asyncio.CancelledError:
+        if ocr_day is not None and not attempt.vision_started:
+            try:
+                await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
+            except Exception:
+                logger.warning("OCR refund failed during cancellation", exc_info=True)
+        raise
     except WorkerBusyError as exc:
         await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
-        raise AttachmentIndexError(f"No document worker free for {attachment_id}") from exc
-    except ExtractTimeoutError as exc:
+        raise AttachmentIndexError(f"Document worker unavailable for {attachment_id}") from exc
+    except OcrUnavailableError as exc:
+        # No page came back, or no worker rendered one: the slot is the owner's again, and the
+        # job's retry reads it.
         await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
+        if exc.layer is None or not jobs.is_last_attempt():
+            raise AttachmentIndexError(f"Vision OCR unavailable for {attachment_id}") from exc
+        # No retry is left: a mixed PDF's typed pages are indexed, its scanned ones unread.
+        ocr_day = None  # This attempt already released its share above.
+        details = exc.layer
+    except ExtractTimeoutError as exc:
+        try:
+            await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
+        except Exception:
+            logger.warning("OCR refund failed after terminal parse timeout", exc_info=True)
         raise AttachmentUnreadableError(f"Could not read {attachment_id} in time") from exc
     await ocr_allowance.release_unused_ocr(owner_id, attachment_id, ocr_day, details)
     if details is not None:
         await ocr_allowance.remember_ocr_text(attachment_id, details)
     return details
+
+
+async def _indexable_source(
+    user_id: UUID, attachment_id: UUID, chat_id: UUID | None
+) -> tuple[UUID, UUID, str, str] | None:
+    """The row's id, owner, storage key and type, when the file is one to index; else None."""
+    async with SessionLocal() as session:
+        # Indexing OCRs and embeds with outside models: a consent withdrawn after the turn
+        # queued the file stops it here.
+        row = await attachments_repo.get_by_id(
+            session, attachment_id, user_id, owner_consented=True, index_chat_id=chat_id
+        )
+        if row is not None and row.verified_at is not None and is_indexable_attachment(row):
+            return row.id, row.user_id, row.storage_key, row.content_type
+        # A consent withdrawn leaves the row: nothing will read it, and its status says so now,
+        # not when the index window runs out (review of #3191). In this session: no second one.
+        if row is None and await attachments_repo.get_by_id(session, attachment_id, user_id):
+            await attachments_repo.set_index_coverage(
+                session,
+                attachment_id=attachment_id,
+                user_id=user_id,
+                chat_id=chat_id,
+                coverage=_failed_outcome(None),
+            )
+    return None
 
 
 async def index_attachment(
@@ -191,32 +286,41 @@ async def index_attachment(
     if not settings.attachment_rag_enabled:
         return 0
 
-    async with SessionLocal() as session:
-        # Indexing OCRs and embeds with outside models: a consent withdrawn after the turn
-        # queued the file stops it here.
-        row = await attachments_repo.get_by_id(
-            session, attachment_id, user_id, owner_consented=True
-        )
-        if row is None or row.verified_at is None or not is_indexable_attachment(row):
-            return 0
-        storage_key = row.storage_key
-        content_type = row.content_type
-        owner_id = row.user_id
-        row_id = row.id
+    source = await _indexable_source(user_id, attachment_id, chat_id)
+    if source is None:
+        return 0
+    row_id, owner_id, storage_key, content_type = source
 
     details = await ocr_allowance.recall_ocr_text(row_id)
     if details is None:
-        details = await _extract_for_index(settings, row_id, owner_id, storage_key, content_type)
+        try:
+            details = await _extract_for_index(
+                settings, row_id, owner_id, storage_key, content_type
+            )
+        except AttachmentUnreadableError:
+            try:
+                await _record_unreadable(owner_id, row_id, chat_id, None)
+            except Exception:
+                # A status write must never turn a terminal parse failure into another parse.
+                logger.warning("Failed to store terminal attachment status", exc_info=True)
+            raise
+    if details is not None and not details.text and _read_blank(details):
+        # Every page was read and none holds text: read, with nothing to search.
+        await _record_coverage(
+            owner_id, row_id, chat_id, _index_coverage_payload(details, settings)
+        )
+        return 0
     if details is None or not details.text:
-        # Legitimate "no text" — scanned PDF with no OCR, or genuinely empty doc.
-        # Not a transient failure; don't raise.
+        await _record_unreadable(owner_id, row_id, chat_id, details)
         return 0
 
     pieces = chunk_text(
         details.text,
         chunk_chars=settings.attachment_rag_chunk_chars,
         overlap=settings.attachment_rag_chunk_overlap,
-    )[: settings.attachment_rag_max_chunks_per_file]
+    )
+    truncated = len(pieces) > settings.attachment_rag_max_chunks_per_file
+    pieces = pieces[: settings.attachment_rag_max_chunks_per_file]
     if not pieces:
         return 0
 
@@ -250,10 +354,86 @@ async def index_attachment(
         )
 
     coverage = _index_coverage_payload(details, settings)
+    if truncated or failed_count:
+        coverage["state"] = "partial"
     stored = await _store_index(owner_id, row_id, chat_id, successful, coverage)
     if stored and chat_id is not None:
         await presence_cache.mark_present(presence_cache.documents_key(chat_id))
     return len(successful) if stored else 0
+
+
+def _read_blank(details: ExtractedText) -> bool:
+    """A document every page of which was read (a blank scan's [empty] included), none skipped."""
+    return (
+        details.total_pages > 0
+        and details.pages_read == details.total_pages
+        and not (
+            details.unread_pages
+            or details.page_capped
+            or details.char_capped
+            or details.format_capped
+        )
+    )
+
+
+async def record_index_failed(owner_id: UUID, row_id: UUID, chat_id: UUID | None) -> None:
+    """The index job gave up on the file (its last attempt failed, or it ran out its deadline):
+    "failed" is its lasting outcome, so the status never waits on a job that will not come."""
+    await _record_unreadable(owner_id, row_id, chat_id, None)
+
+
+async def _record_unreadable(
+    owner_id: UUID, row_id: UUID, chat_id: UUID | None, details: ExtractedText | None
+) -> None:
+    await _record_coverage(owner_id, row_id, chat_id, _failed_outcome(details))
+
+
+def _failed_outcome(details: ExtractedText | None) -> dict[str, Any]:
+    """What a file no run could read records: nothing read, nothing to search."""
+    total = details.total_pages if details else 0
+    return {"state": "failed", "pages_read": 0, "total_pages": total}
+
+
+async def _record_coverage(
+    owner_id: UUID, row_id: UUID, chat_id: UUID | None, coverage: dict[str, Any]
+) -> None:
+    """An outcome with no chunks, for the chat the job was queued for only."""
+    async with SessionLocal() as session:
+        await attachments_repo.set_index_coverage(
+            session, attachment_id=row_id, user_id=owner_id, chat_id=chat_id, coverage=coverage
+        )
+
+
+# The checks' waits: about six seconds in all, the first soon after the save.
+SCAN_CHECK_WAITS = (0.5, 1, 1.5, 2.5)
+
+
+async def wait_for_scans(user_id: UUID, ids: list[UUID]) -> None:
+    """Give the turn's queued index jobs a short head start on retrieval, about six seconds at
+    most. It ends once every file is settled: its chunks stored, or its run's outcome recorded
+    with nothing to search (an unreadable scan, a blank one). An outcome an earlier run recorded
+    ends it too: that file read the same way before."""
+    try:
+        async with asyncio.timeout(6):
+            for delay in SCAN_CHECK_WAITS:
+                await asyncio.sleep(delay)
+                if not await _scans_unsettled(user_id, ids):
+                    return
+    except TimeoutError:
+        return
+    except Exception:
+        logger.warning("Scan readiness check failed", exc_info=True)
+
+
+async def _scans_unsettled(user_id: UUID, ids: list[UUID]) -> list[UUID]:
+    async with SessionLocal() as session:
+        found = await chunks_repo.attachments_with_chunks(session, user_id, ids)
+        waiting = [attachment_id for attachment_id in ids if attachment_id not in found]
+        if not waiting:
+            return []
+        rows = await attachments_repo.get_by_ids(session, waiting, user_id)
+    # A file the user no longer has will never settle: nothing is left to wait for.
+    return [row.id for row in rows if recorded_index_state(row.index_coverage_json) is None]
 
 
 async def _store_index(
@@ -278,6 +458,7 @@ async def _store_index(
                     session,
                     attachment_id=attachment_id,
                     user_id=owner_id,
+                    chat_id=chat_id,
                     coverage=coverage,
                     commit=False,
                 )

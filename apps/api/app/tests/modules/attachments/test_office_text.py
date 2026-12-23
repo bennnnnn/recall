@@ -67,3 +67,56 @@ def test_pdf_index_reaches_page_40_without_bloating_inline_excerpt():
     assert "[page 40]" not in inline.text
     assert "[page 40] Content 40" in indexed.text
     assert not indexed.page_capped
+
+
+def test_exact_fit_at_a_row_boundary_marks_only_an_incomplete_excerpt() -> None:
+    from openpyxl import Workbook
+
+    book = Workbook()
+    book.active.append(["first row"])
+    buf = io.BytesIO()
+    book.save(buf)
+    first = extract_text_details(XLSX, buf.getvalue())
+    assert first is not None
+    limit = len(first.text)
+    exact = extract_text_details(XLSX, buf.getvalue(), max_chars=limit)
+    assert exact is not None and not exact.char_capped
+    book.active.append(["This row must still be indexed"])
+    buf = io.BytesIO()
+    book.save(buf)
+    excerpt = extract_text_details(XLSX, buf.getvalue(), max_chars=limit)
+    assert excerpt is not None and excerpt.text == first.text and excerpt.char_capped
+
+
+def test_sparse_spreadsheet_limits_are_partial_without_hitting_the_character_cap():
+    from openpyxl import Workbook
+
+    from app.core.config import Settings
+    from app.modules.attachments.rag import _index_coverage_payload
+
+    for cell in ("A10001", "IW1"):
+        book = Workbook()
+        book.active["A1"] = "first"
+        book.active[cell] = "unseen"
+        buffer = io.BytesIO()
+        book.save(buffer)
+        details = extract_text_details(XLSX, buffer.getvalue(), max_chars=MAX_INDEX_EXTRACT_CHARS)
+        assert details is not None and not details.char_capped and "unseen" not in details.text
+        assert _index_coverage_payload(details, Settings())["state"] == "partial"
+
+
+def test_slide_limit_is_partial_even_on_a_short_deck_of_blank_slides():
+    from pptx import Presentation
+
+    from app.core.config import Settings
+    from app.modules.attachments.rag import _index_coverage_payload
+
+    deck = Presentation()
+    deck.slides.add_slide(deck.slide_layouts[6])
+    output = io.BytesIO()
+    deck.save(output)
+    slide = MagicMock(has_notes_slide=False, shapes=[])
+    with patch("pptx.Presentation", return_value=MagicMock(slides=[slide] * 501)):
+        details = extract_text_details(PPTX, output.getvalue(), max_chars=MAX_INDEX_EXTRACT_CHARS)
+    assert details is not None and not details.char_capped and "slides after 500" in details.text
+    assert _index_coverage_payload(details, Settings())["state"] == "partial"

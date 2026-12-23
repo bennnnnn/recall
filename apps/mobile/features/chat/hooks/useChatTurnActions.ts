@@ -22,6 +22,18 @@ type Options = {
 };
 
 /**
+ * The rejected draft's attachment to put back. The server rejected its reference: the local copy
+ * uploads again on send, a fresh upload the draft owns (cancelled and refunded if removed).
+ */
+function restorableAttachment(draft: ComposerSendDraft): ComposerSendDraft["attachment"] {
+  if (!draft.attachment) return null;
+  const attachment = { ...draft.attachment };
+  delete attachment.existingAttachmentId;
+  delete attachment.uploadedForDraft;
+  return attachment;
+}
+
+/**
  * What the user does to a turn: send, retry a rejected send, regenerate, stop. Each
  * steps the turn machine, then talks to the server over the socket or, when the socket
  * is not open, over SSE; an attempt the user has since replaced goes no further.
@@ -106,10 +118,7 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
     const rejected = headRejectedSend(turn.current);
     if (!rejected || rejected.reason !== "attachment_rejected") return false;
     const original = rejected.options.composerDraft ?? { text: rejected.content, attachment: null };
-    const attachment = original.attachment ? { ...original.attachment } : null;
-    // The server rejected this reference: a local file uploads again on send, or is replaced.
-    if (attachment) delete attachment.existingAttachmentId;
-    if (!restore({ text: original.text, attachment })) return false;
+    if (!restore({ text: original.text, attachment: restorableAttachment(original) })) return false;
     step({ type: "rejected_draft_restored" });
     return true;
   }, [token, chatId, isCurrentView, turn, step]);

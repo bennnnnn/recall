@@ -68,3 +68,12 @@ it("leaves other cache owners and directories alone", async () => {
   await sweepAttachmentFiles(() => false, NOW);
   expect(left()).toEqual(["att-folder", "cached-user.json", "pdf-viewer.html"]);
 });
+
+it("spares a recently opened older file under byte pressure", async () => {
+  const half = ATTACHMENT_FILES_MAX_BYTES / 2;
+  put("att-a.pdf", 3_000, half);
+  put("att-b.pdf", 2_000, half);
+  put("att-c.pdf", 1_000, half);
+  await sweepAttachmentFiles(() => false, NOW, new Map([["file:///cache/att-a.pdf", NOW]]));
+  expect(left()).toEqual(["att-a.pdf", "att-c.pdf"]);
+});

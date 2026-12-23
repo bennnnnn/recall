@@ -177,9 +177,10 @@ def may_need_ocr(content_type: str, settings: Settings) -> bool:
 
 async def enqueue_index_jobs(
     settings: Settings, *, user_id: UUID, chat_id: UUID, attachment_ids: list[str]
-) -> None:
-    """Index a turn's documents once its user message committed; never raises."""
-    await _jobs.enqueue_index_jobs(
+) -> set[str]:
+    """Index a turn's documents once its user message committed; never raises. Returns the
+    files queued."""
+    return await _jobs.enqueue_index_jobs(
         settings, user_id=user_id, chat_id=chat_id, attachment_ids=attachment_ids
     )
 
@@ -208,3 +209,7 @@ async def delete_user_rows(session: AsyncSession, user_id: UUID) -> list[str]:
     row lock no attachment can be added between the read and the delete.
     """
     return await _account_rows.delete_all_for_user(session, user_id)
+
+
+async def wait_for_scans(user_id: UUID, ids: list[UUID]) -> None:
+    await _rag.wait_for_scans(user_id, ids)

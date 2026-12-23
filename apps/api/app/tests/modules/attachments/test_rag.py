@@ -1,3 +1,4 @@
+import json
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
@@ -772,3 +773,202 @@ async def test_index_attachment_commits_chunks_and_coverage_once():
 
     assert count == 1
     assert order[-3:] == ["chunks", "coverage commit=False", "commit"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("details", "state"),
+    [
+        (ExtractedText(text="", total_pages=2, pages_read=2), "ready"),
+        (ExtractedText(text="", total_pages=2, pages_read=1, unread_pages=(2,)), "failed"),
+        (ExtractedText(text=""), "failed"),
+    ],
+)
+async def test_index_attachment_records_a_blank_document_read_whole_as_ready(details, state):
+    """A PDF whose every page was read and held no text (blank scans) is read, not
+    unreadable: the phone shows it ready, not "Couldn't read this file"."""
+    settings = Settings(attachment_rag_enabled=True, mock_llm_enabled=True)
+    row = MagicMock()
+    row.id, row.user_id = uuid4(), uuid4()
+    row.storage_key, row.content_type = "user/doc", "application/pdf"
+    coverage = AsyncMock()
+    stored = AsyncMock()
+    with (
+        patch("app.modules.attachments.rag.SessionLocal", _session_cm()),
+        patch(
+            "app.modules.attachments.rag.attachments_repo.get_by_id",
+            AsyncMock(return_value=row),
+        ),
+        patch(
+            "app.modules.attachments.rag.ocr_allowance.recall_ocr_text",
+            AsyncMock(return_value=details),
+        ),
+        patch("app.modules.attachments.rag.chunks_repo.replace_chunks", stored),
+        patch("app.modules.attachments.rag.attachments_repo.set_index_coverage", coverage),
+    ):
+        count = await index_attachment(settings, user_id=row.user_id, attachment_id=row.id)
+    assert count == 0
+    stored.assert_not_awaited()
+    coverage.assert_awaited_once()
+    assert coverage.await_args_list[0].kwargs["coverage"]["state"] == state
+
+
+@pytest.mark.parametrize("still_there", [True, False])
+async def test_a_file_whose_owner_withdrew_consent_records_failed_at_once(
+    still_there: bool,
+) -> None:
+    """Review of #3191: a consent withdrawn after the turn queued the file left its status
+    "processing" until the index window ran out; a deleted file has no status to record."""
+    user_id, attachment_id, chat_id = uuid4(), uuid4(), uuid4()
+    rows = [None, MagicMock() if still_there else None]
+    coverage = AsyncMock()
+    sessions = MagicMock(side_effect=_session_cm())
+    with (
+        patch("app.modules.attachments.rag.SessionLocal", sessions),
+        patch(
+            "app.modules.attachments.rag.attachments_repo.get_by_id",
+            AsyncMock(side_effect=rows),
+        ) as get,
+        patch("app.modules.attachments.rag.attachments_repo.set_index_coverage", coverage),
+    ):
+        count = await index_attachment(
+            Settings(attachment_rag_enabled=True),
+            user_id=user_id,
+            attachment_id=attachment_id,
+            chat_id=chat_id,
+        )
+
+    assert count == 0
+    assert get.await_args_list[0].kwargs == {"owner_consented": True, "index_chat_id": chat_id}
+    if still_there:
+        coverage.assert_awaited_once()
+        assert coverage.await_args_list[0].kwargs["coverage"]["state"] == "failed"
+        assert coverage.await_args_list[0].kwargs["attachment_id"] == attachment_id
+        # Written for the chat its job was queued for only.
+        assert coverage.await_args_list[0].kwargs["chat_id"] == chat_id
+    else:
+        coverage.assert_not_awaited()
+    # Read and written in one session: one connection, not a second for the outcome.
+    assert sessions.call_count == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("chunks", "vectors", "state"),
+    [
+        (2, [[0.1] * 8, [0.2] * 8], "ready"),
+        (3, [[0.1] * 8, [0.2] * 8], "partial"),  # Past the per-file chunk budget.
+        (2, [[0.1] * 8, None], "partial"),  # One chunk's embedding failed.
+    ],
+)
+async def test_index_attachment_records_partial_coverage_for_chunks_it_did_not_store(
+    chunks: int, vectors: list[list[float] | None], state: str
+) -> None:
+    """Review of #3191: a file cut at the chunk budget, or with a chunk left unembedded, is
+    searchable only in part: its status and prompt say so, not "ready"."""
+    settings = Settings(
+        attachment_rag_enabled=True,
+        mock_llm_enabled=True,
+        attachment_rag_chunk_chars=100,
+        attachment_rag_chunk_overlap=0,
+        attachment_rag_max_chunks_per_file=2,
+    )
+    row = MagicMock()
+    row.id, row.user_id = uuid4(), uuid4()
+    row.storage_key, row.content_type = "user/doc", "text/plain"
+    text = " ".join(f"part{n} " + "x" * 90 for n in range(chunks))
+    coverage = AsyncMock()
+
+    async def _replace(*_args, **_kwargs):
+        return True
+
+    with (
+        patch("app.modules.attachments.rag.SessionLocal", _session_cm()),
+        patch(
+            "app.modules.attachments.rag.attachments_repo.get_by_id",
+            AsyncMock(return_value=row),
+        ),
+        patch(
+            "app.modules.attachments.rag.attachment_content_service.read_attachment_bytes",
+            AsyncMock(return_value=text.encode()),
+        ),
+        patch(
+            "app.modules.attachments.rag.attachment_content_service.extract_text_details_async",
+            AsyncMock(return_value=ExtractedText(text=text)),
+        ),
+        patch(
+            "app.modules.attachments.rag.embedding_gateway.embed_many",
+            AsyncMock(return_value=vectors),
+        ),
+        patch("app.modules.attachments.rag.chunks_repo.replace_chunks", _replace),
+        patch("app.modules.attachments.rag.attachments_repo.set_index_coverage", coverage),
+    ):
+        await index_attachment(settings, user_id=row.user_id, attachment_id=row.id, chat_id=uuid4())
+
+    coverage.assert_awaited_once()
+    assert coverage.await_args_list[0].kwargs["coverage"]["state"] == state
+
+
+def _covered(**coverage: object) -> MagicMock:
+    row = MagicMock()
+    row.index_coverage_json = json.dumps({"max_pages": 500, "max_chars": 200_000, **coverage})
+    return row
+
+
+@pytest.mark.parametrize(
+    ("coverage", "says", "never"),
+    [
+        # A partial file: the model says so only when the excerpts do not answer.
+        ({"state": "partial"}, "Only when these excerpts do not answer", "Tell the user"),
+        # Text and OCR pages, page numbered: no page cap to quote.
+        ({"via_ocr": True, "total_pages": 4}, "page-specific optical transcriptions", "first"),
+        ({"state": "ready"}, "first 500 PDF pages", "optical"),
+    ],
+)
+def test_coverage_prefix_names_what_the_index_holds(
+    coverage: dict[str, object], says: str, never: str
+) -> None:
+    from app.modules.attachments.rag import _coverage_prefix_for
+
+    prefix = _coverage_prefix_for([_covered(**coverage)])
+    assert says in prefix
+    assert never not in prefix
+
+
+@pytest.mark.parametrize("failing", ["refund", "status"])
+async def test_a_parse_past_its_budget_stays_terminal_when_its_cleanup_fails(failing: str) -> None:
+    """Review of #3191: a failed OCR refund or status write after a parse timeout replaced the
+    terminal error, so the job retried and parsed the same hostile file again."""
+    from app.modules.attachments import rag
+
+    settings = Settings(attachment_rag_enabled=True, mock_llm_enabled=True)
+    row = MagicMock()
+    row.id, row.user_id = uuid4(), uuid4()
+    row.storage_key, row.content_type = "user/doc", "application/pdf"
+    broken = AsyncMock(side_effect=OSError("down"))
+    with (
+        patch.object(rag, "SessionLocal", _session_cm()),
+        patch.object(rag.attachments_repo, "get_by_id", AsyncMock(return_value=row)),
+        patch.object(rag.ocr_allowance, "recall_ocr_text", AsyncMock(return_value=None)),
+        patch.object(rag.ocr_allowance, "reserve_ocr", AsyncMock(return_value="2026-12-23")),
+        patch.object(
+            rag.ocr_allowance, "refund_ocr", broken if failing == "refund" else AsyncMock()
+        ),
+        patch.object(
+            rag.attachments_repo,
+            "set_index_coverage",
+            broken if failing == "status" else AsyncMock(),
+        ),
+        patch.object(rag, "get_storage_gateway", return_value=MagicMock()),
+        patch.object(
+            rag.attachment_content_service, "read_attachment_bytes", AsyncMock(return_value=b"%PDF")
+        ),
+        patch.object(
+            rag.attachment_content_service,
+            "extract_text_details_async",
+            AsyncMock(side_effect=rag.ExtractTimeoutError()),
+        ),
+        pytest.raises(rag.AttachmentUnreadableError),
+    ):
+        await index_attachment(settings, user_id=row.user_id, attachment_id=row.id)
+    broken.assert_awaited_once()

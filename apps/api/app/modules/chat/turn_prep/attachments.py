@@ -69,6 +69,7 @@ class AttachmentProcessResult:
     photo_uncertain: bool = False
     # The user's own words with a photo: no text the turn read off it (``TurnRequest.said``).
     said: str | None = None
+    pending_scans: list[UUID] | None = None
 
 
 async def _process_attachments(
@@ -132,8 +133,14 @@ async def _process_attachment_inputs(
         await on_status("reading_files")
 
     gateway = get_storage_gateway(settings)
+    pending_scans: list[UUID] = []
     attachment_lines, image_attachments, bytes_by_key = await _read_turn_attachments(
-        gateway, attachment_rows, settings=settings, redis=redis, user_id=user_id
+        gateway,
+        attachment_rows,
+        settings=settings,
+        redis=redis,
+        user_id=user_id,
+        pending_scans=pending_scans,
     )
     reading, kept = await _read_photo_problem(
         content,
@@ -149,6 +156,7 @@ async def _process_attachment_inputs(
     return AttachmentProcessResult(
         user=user,
         user_content=user_content,
+        pending_scans=pending_scans,
         content=content,
         has_image_attachment=bool(image_attachments),
         # A document attachment is any non-image row — images are not
@@ -349,6 +357,7 @@ async def _read_turn_attachments(
     settings: Settings,
     redis: Redis,
     user_id: UUID,
+    pending_scans: list[UUID],
 ) -> tuple[list[str], list[tuple[str, str]], dict[str, bytes]]:
     """Each row's lines (a marker, and a document's excerpt) and the images, in row order.
 
@@ -387,6 +396,7 @@ async def _read_turn_attachments(
                 settings=settings,
                 data=data,
                 pasted=row.pasted,
+                pending_scans=pending_scans,
             )
             if is_image and data:
                 image_bytes[row.storage_key] = data

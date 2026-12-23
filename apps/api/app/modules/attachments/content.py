@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from concurrent.futures.process import BrokenProcessPool
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,12 +45,15 @@ from app.modules.attachments.text_extract import ExtractedText as ExtractedText
 from app.modules.attachments.text_extract import extract_text_details as extract_text_details
 from app.services.prompt_safety import PASTED_TEXT_HEADER, without_pasted_header
 
+if TYPE_CHECKING:
+    from app.modules.attachments.ocr_allowance import OcrAttempt
+
 logger = logging.getLogger(__name__)
 
 
 class ExtractTimeoutError(TimeoutError):
-    """The file could not be read in time: the parse ran past its budget (or its worker
-    died on it). The file may still have text; it is not a scan."""
+    """The file could not be read in time: the parse ran past its budget, or a scanned page's
+    render did (or its worker died on either). A slow parse is not a missing text layer."""
 
 
 def file_excerpt_limit_note(
@@ -86,12 +90,13 @@ async def extract_text_details_async(
     ocr_max_pages: int | None = None,
     timeout_seconds: float | None = None,
     raise_on_timeout: bool = False,
+    attempt: OcrAttempt | None = None,
 ) -> ExtractedText | None:
     """Parse in a document worker process, killed at the timeout, so a large or
     adversarially crafted PDF/DOCX holds neither the event loop nor a thread
     (``core/document_executor.py``).
 
-    When a PDF has no text layer, fall through to vision OCR (scanned /
+    When a PDF has pages without usable text, fall through to vision OCR (scanned /
     photographed pages) using a separate network timeout — unless
     *allow_ocr* is False (turn prepare; OCR belongs on the index job).
     A CPU-extract timeout does not then spend another 30s on vision.
@@ -123,7 +128,7 @@ async def extract_text_details_async(
             raise ExtractTimeoutError(content_type) from exc
         timed_out = True
         details = None
-    if details:
+    if details and not details.unread_pages:
         return details
     if timed_out:
         return None
@@ -139,18 +144,34 @@ async def extract_text_details_async(
                 else settings.attachment_ocr_max_pages
             )
         )
-        ocr_result = await ocr_scanned_pdf(
-            settings,
-            data,
-            max_chars=max_chars,
-            max_pages=pages_for_ocr,
-        )
+        from app.modules.attachments.ocr import OcrUnavailableError
+
+        try:
+            ocr_result = await ocr_scanned_pdf(
+                settings,
+                data,
+                max_chars=max_chars,
+                max_pages=pages_for_ocr,
+                attempt=attempt,
+                **({"layer": details} if details else {}),
+            )
+        except (WorkerBusyError, OcrUnavailableError):
+            # The pool was full, or the vision model read no page: a retry may read it.
+            if raise_on_timeout:
+                raise
+            return details
+        except (TimeoutError, BrokenProcessPool) as exc:
+            # A page whose render runs out its time or kills its worker does so on every try:
+            # the file could not be read in time, as a parse past its budget (no retry).
+            if raise_on_timeout:
+                raise ExtractTimeoutError(content_type) from exc
+            return details
         if ocr_result is None:
-            return None
+            return details
         if isinstance(ocr_result, ExtractedText):
             return ocr_result
         return ExtractedText(text=ocr_result, via_ocr=True)
-    return None
+    return details
 
 
 async def read_attachment_bytes(gateway: StorageGateway, storage_key: str) -> bytes | None:
@@ -271,25 +292,51 @@ def _unread_in_time_note(content_type: str, settings: Settings) -> str:
     )
     if settings.attachment_rag_enabled:
         return (
-            f"{lead}It is being read in the background; on a later turn its text may be "
+            f"{lead}If background indexing succeeds, on a later turn its text may be "
             "searchable. Suggest pasting the relevant part if the user needs it now.]"
         )
     return f"{lead}Suggest pasting the relevant part.]"
 
 
-def _scanned_pdf_note(settings: Settings) -> str:
-    """What the model may promise about a PDF with no text layer: only what will run."""
+def _scanned_pdf_note(settings: Settings, may_index: bool = False) -> str:
+    """What the model may promise about a PDF with no text layer: only what will run. One whose
+    pages are being read while the turn waits may have them in this file's excerpts already
+    (review of #3191: the note said "later turns" beside them)."""
     lead = (
         "[File attached: application/pdf. No extractable text layer — this is likely a "
         "scanned or image-only PDF. "
     )
+    if may_index:
+        return (
+            f"{lead}Subject to availability and the daily scanned-document allowance, "
+            "its text may appear in this file's indexed "
+            "excerpts. If those excerpts do not answer, say the scan could not be read yet. "
+            "Do not guess.]"
+        )
     if settings.attachment_ocr_enabled and settings.attachment_rag_enabled:
         return (
-            f"{lead}Raylem will try to read its pages in the background, within the user's "
-            "daily photo allowance; if that works, the text can be searched on later turns. "
+            f"{lead}Raylem may try to read its pages in the background, within the user's "
+            "daily scanned-document allowance. If it works, text is searchable on later turns. "
             "Do not promise it; suggest a text-based PDF or pasting the text if needed.]"
         )
     return f"{lead}Raylem cannot read scanned pages; suggest a text-based PDF or pasting the text.]"
+
+
+def _unread_pages_note(pages: tuple[int, ...], may_index: bool) -> str:
+    """What the model is told of pages this excerpt lacks. The note stays in the saved message,
+    so it never says what a later turn will find untrue: pages being read may be searched then."""
+    missing = ", ".join(map(str, pages))
+    if may_index:
+        return (
+            f"[File note: Pages {missing} are missing from this excerpt. "
+            "If indexing succeeds, their text may appear in this file's "
+            "indexed excerpts. If neither this excerpt nor those excerpts answer, say which pages "
+            "are missing. Do not guess.]"
+        )
+    return (
+        f"[File note: Pages {missing} could not be read fully. "
+        "Tell the user the excerpt is incomplete. Do not guess.]"
+    )
 
 
 async def format_attachment_lines(
@@ -302,6 +349,7 @@ async def format_attachment_lines(
     settings: Settings,
     data: bytes | None = None,
     pasted: bool = False,
+    pending_scans: list[UUID] | None = None,
 ) -> tuple[list[str], bool]:
     """Return prompt lines and whether the attachment is an image.
 
@@ -334,12 +382,26 @@ async def format_attachment_lines(
         except (ExtractTimeoutError, WorkerBusyError):
             # Told "likely a scanned PDF" before: a slow parse is not a missing text layer.
             return [file_ref, _unread_in_time_note(content_type, settings)], False
-        if excerpt:
+        # Its unread pages go to the index job, which reads them while the turn waits a little.
+        may_index = False
+        if pending_scans is not None and settings.attachment_rag_enabled and not pasted:
+            # Only the turn reader passes this, after checking ownership and bytes.
+            if content_type == "application/pdf" and (not excerpt or excerpt.unread_pages):
+                if settings.attachment_ocr_enabled:
+                    pending_scans.append(UUID(attachment_id))
+                    may_index = True
+            elif excerpt and excerpt.text:
+                from app.modules.attachments.ocr_allowance import remember_ocr_text
+
+                await remember_ocr_text(UUID(attachment_id), excerpt)
+        if excerpt and excerpt.text:
             note = file_excerpt_limit_note(
                 char_capped=excerpt.char_capped,
                 page_capped=excerpt.page_capped,
                 max_chars=max_chars,
             )
+            if excerpt.unread_pages:
+                note = _unread_pages_note(excerpt.unread_pages, may_index) + " " + (note or "")
             # Only a paste is the user's own words; a file's text never claims to be one.
             text = excerpt.text if pasted else without_pasted_header(excerpt.text)
             body = f"{note}\n{text}" if note else text
@@ -354,8 +416,8 @@ async def format_attachment_lines(
                 ],
                 False,
             )
-        if content_type == "application/pdf":
-            return [file_ref, _scanned_pdf_note(settings)], False
+        if content_type == "application/pdf" and (excerpt is None or excerpt.unread_pages):
+            return [file_ref, _scanned_pdf_note(settings, may_index)], False
         return (
             [
                 file_ref,

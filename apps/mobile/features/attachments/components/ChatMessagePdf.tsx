@@ -11,7 +11,7 @@ import { useLatestAttempt } from "@/hooks/useLatestAttempt";
 import { useAttachmentIndexed } from "@/features/attachments/hooks/useAttachmentIndexed";
 import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
 import { downloadChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
-import { libraryFailureMessage } from "@/features/attachments/model/attachmentErrors";
+import { documentStatusLabel, libraryFailureMessage } from "@/features/attachments/model/attachmentErrors";
 import { IconSize } from "@/ui/icons/sizes";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Radius } from "@/lib/theme/radius";
@@ -20,6 +20,7 @@ import { Type } from "@/lib/theme/type";
 import { alertDialog } from "@/ui/overlay/dialogs";
 
 type Props = {
+  messageId?: string;
   attachmentId?: string | null;
   localUri?: string | null;
   path?: string | null;
@@ -31,6 +32,7 @@ type Props = {
  * second bubble showing page 1 repeated the card and read as another message (2026-11-07).
  */
 export function ChatMessagePdf({
+  messageId,
   attachmentId,
   localUri,
   path,
@@ -40,7 +42,7 @@ export function ChatMessagePdf({
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const token = useAuthToken();
-  const { indexed, failed: indexFailed } = useAttachmentIndexed(attachmentId);
+  const status = useAttachmentIndexed(attachmentId, messageId);
   const [viewerOpen, setViewerOpen] = useState(false);
 
   const remoteUri = useMemo(
@@ -53,19 +55,22 @@ export function ChatMessagePdf({
   // The failure is worded after the button is free (the connection check takes seconds): a
   // later share, or a card gone from the screen, drops it rather than alert over them.
   const beginShare = useLatestAttempt();
-  const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false; }, []);
+  const exportRef = useRef<AbortController | null>(null);
+  useEffect(() => () => exportRef.current?.abort(), [remoteUri, viewerOpen]);
   const handleShare = useCallback(async () => {
     if (!remoteUri) return;
+    const controller = new AbortController();
     let isLatest = () => true;
     try {
       await share(() => {
         isLatest = beginShare();
-        return downloadChatAttachment({ uri: remoteUri, token, fileName });
+        exportRef.current = controller;
+        return downloadChatAttachment({ uri: remoteUri, token, fileName, signal: controller.signal });
       });
     } catch (error) {
+      if (controller.signal.aborted) return;
       const message = await libraryFailureMessage(error, "chat.pdf_export_failed", t);
-      if (!mounted.current || !isLatest()) return;
+      if (controller.signal.aborted || !isLatest()) return;
       void alertDialog({ title: t("common.download_failed"), message });
     }
   }, [remoteUri, token, fileName, t, share, beginShare]);
@@ -88,7 +93,7 @@ export function ChatMessagePdf({
             {fileName}
           </Text>
           <Text style={s.kind}>
-            {indexFailed ? t("chat.file_index_failed") : indexed ? "PDF" : t("chat.file_indexing")}
+            {documentStatusLabel(status, "PDF", t)}
           </Text>
         </View>
         <Icon name="chevron-right" size={IconSize.sm} color={theme.textTertiary} />

@@ -1,8 +1,7 @@
 import { File, Paths } from "expo-file-system";
 
-// Copies the pickers and the image manipulator wrote for a composer pick. A
-// Library pick's local file is the download cache, and a library original is
-// the user's: neither is ever listed here, so neither is ever deleted.
+// Only temporary copies made for the composer. Never adopt a user's original
+// or a shared download cache entry, even when a Library pick uses its bytes.
 const ownedCopies = new Set<string>();
 
 function inCacheDirectory(uri: string): boolean {

@@ -6,9 +6,11 @@ import { attachmentSessionGuard } from "@/features/attachments/model/attachmentS
 import { galleryFileName } from "@/features/attachments/model/gallery";
 import { pastedTextPreview } from "@/features/attachments/model/pastedText";
 import { charCount } from "@/lib/charCount";
+import { copyIntoCache } from "@/features/attachments/model/composerFileCopy";
+import { adoptLocalCopy, discardLocalCopy } from "@/features/attachments/model/localAttachmentFile";
 import { File } from "expo-file-system";
 
-/** Retain local bytes so a restored Library attachment can be uploaded again. */
+/** The composer holds its own copy of a Library item: the draft can be seen, shared and sent again. */
 export async function pendingFromLibraryItem(
   item: Pick<AttachmentListItem, "id" | "content_type" | "original_filename" | "download_url"> &
     Partial<Pick<AttachmentListItem, "source" | "pasted">>,
@@ -24,18 +26,27 @@ export async function pendingFromLibraryItem(
   if (!remoteUri) {
     throw new Error("Could not attach");
   }
-  const localUri = await ensureLocalAttachmentFile({ uri: remoteUri, token, fileName });
-  requireCurrent();
-  // A paste sent again is a paste on the phone too (its chip, no "Summarize this file."), as
-  // the API's copy of the row keeps it one.
-  const text = item.pasted ? await new File(localUri).text() : null;
-  requireCurrent();
-  return {
-    localUri,
-    contentType: item.content_type,
-    fileName,
-    kind,
-    existingAttachmentId: item.id,
-    ...(text !== null ? { pasted: { chars: charCount(text), preview: pastedTextPreview(text) } } : {}),
-  };
+  // A cache sweep may start as soon as the download finishes. Hold the source
+  // until the draft owns an independent file, including for a rejected send.
+  const reader = new AbortController();
+  let localUri: string | undefined;
+  try {
+    const cached = await ensureLocalAttachmentFile({ uri: remoteUri, token, fileName, signal: reader.signal });
+    requireCurrent();
+    const copy = await copyIntoCache(new File(cached), fileName);
+    localUri = copy.uri;
+    adoptLocalCopy(localUri);
+    requireCurrent();
+    const text = item.pasted ? await copy.text() : null;
+    requireCurrent();
+    return {
+      localUri, contentType: item.content_type, fileName, kind, existingAttachmentId: item.id,
+      ...(text !== null ? { pasted: { chars: charCount(text), preview: pastedTextPreview(text) } } : {}),
+    };
+  } catch (error) {
+    discardLocalCopy(localUri);
+    throw error;
+  } finally {
+    reader.abort();
+  }
 }

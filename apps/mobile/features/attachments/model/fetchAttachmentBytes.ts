@@ -2,9 +2,23 @@ import { File } from "expo-file-system";
 import { recallAttachmentPath } from "@/features/attachments/model/attachmentUri";
 import { attachmentSessionGuard } from "@/features/attachments/model/attachmentSession";
 import { authorizeNativeTransfer, requestRaw } from "@/lib/api/client";
-import { serverUnreachableError, untilAborted } from "@/lib/api/deadline";
+import { withTransferDeadline } from "@/features/attachments/model/transferDeadline";
+import { abortError, serverUnreachableError, untilAborted } from "@/lib/api/deadline";
 
-/** Read an attachment into memory; for small files the screen shows as text. */
+const HEADERS_MS = 30_000;
+/** The slowest link a body read waits for (~128 kbps): a 5 MB file gets 5 minutes. */
+const SLOWEST_BYTES_PER_SECOND = 16 * 1024;
+
+/** The body's own deadline: never under the headers' 30 s, longer for a larger file. */
+function bodyDeadlineMs(contentLength: number): number {
+  return Math.max(HEADERS_MS, Math.ceil((contentLength / SLOWEST_BYTES_PER_SECOND) * 1000));
+}
+
+/**
+ * Read an attachment into memory; for small files the screen shows as text. The headers
+ * come within 30 s, and the body within a time its size allows (`bodyDeadlineMs`): one
+ * fixed total cut a large file off on a slow link while its bytes were still arriving.
+ */
 export async function fetchAttachmentBytes(
   uri: string,
   token: string | null,
@@ -17,17 +31,38 @@ export async function fetchAttachmentBytes(
     return bytes;
   }
   const path = recallAttachmentPath(uri);
-  // External and local file URLs never receive Recall credentials. API
-  // downloads share the same session fences and refresh policy as JSON/SSE.
-  // A viewer can close between the headers and the last byte.
-  const response = path
-    ? await requestRaw(path, token, { signal }, true, undefined, true)
-    : await fetch(uri, { signal });
-  if (!response.ok) throw new Error("Could not load attachment.");
-  const body = response.arrayBuffer();
-  const bytes = await (signal ? untilAborted(body, signal) : body);
-  requireCurrent();
-  return bytes;
+  const transfer = new AbortController();
+  const cancel = () => transfer.abort();
+  let timedOut = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const within = <T>(ms: number, work: Promise<T>) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timedOut = true;
+      transfer.abort();
+    }, ms);
+    return untilAborted(work, transfer.signal);
+  };
+  signal?.addEventListener("abort", cancel, { once: true });
+  if (signal?.aborted) transfer.abort();
+  try {
+    // External and local file URLs never receive Recall credentials. API
+    // downloads share the same session fences and refresh policy as JSON/SSE.
+    const stop = transfer.signal;
+    const response = await within(HEADERS_MS, path
+      ? requestRaw(path, token, { signal: stop }, true, HEADERS_MS, true)
+      : fetch(uri, { signal: stop }));
+    if (!response.ok) throw new Error("Could not load attachment.");
+    const size = Number(response.headers?.get("content-length")) || 0;
+    const bytes = await within(bodyDeadlineMs(size), response.arrayBuffer());
+    requireCurrent();
+    return bytes;
+  } catch (error) {
+    throw timedOut ? serverUnreachableError() : error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", cancel);
+  }
 }
 
 const HTTP_STATUS = /status:? (\d{3})|HTTP (\d{3})/;
@@ -78,17 +113,31 @@ export async function downloadAttachmentFile(
   dest: string,
   token: string | null,
   signal?: AbortSignal,
+  onAbandoned?: (settled: Promise<void>) => void,
 ): Promise<void> {
-  const send = async (headers: Record<string, string>): Promise<number> => {
-    try {
-      await File.downloadFileAsync(uri, new File(dest), { headers, idempotent: true, signal });
-      return 200;
-    } catch (error) {
-      const status = failedStatus(error);
-      if (status !== null) return status;
-      throw noAnswer(error) ? Object.assign(serverUnreachableError(), { cause: error }) : error;
-    }
-  };
-  const status = recallAttachmentPath(uri) ? await authorizeNativeTransfer(token, send) : await send({});
-  if (status !== 200) throw new Error("Could not load attachment.");
+  return withTransferDeadline(signal, async (stop, advance) => {
+    // Bytes of a refused send (its error body): the stall timer counts on past them.
+    let carried = 0;
+    const send = async (headers: Record<string, string>): Promise<number> => {
+      let written = 0;
+      try {
+        if (stop.aborted) throw abortError();
+        await File.downloadFileAsync(uri, new File(dest), {
+          headers, idempotent: true, signal: stop,
+          onProgress: ({ bytesWritten }) => {
+            written = Math.max(written, bytesWritten);
+            advance(carried + bytesWritten);
+          },
+        });
+        return 200;
+      } catch (error) {
+        const status = failedStatus(error);
+        if (status === null) throw noAnswer(error) ? Object.assign(serverUnreachableError(), { cause: error }) : error;
+        carried += written;
+        return status;
+      }
+    };
+    const status = recallAttachmentPath(uri) ? await authorizeNativeTransfer(token, send) : await send({});
+    if (status !== 200) throw new Error("Could not load attachment.");
+  }, undefined, undefined, onAbandoned);
 }

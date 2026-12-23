@@ -60,6 +60,8 @@ class UserTurn:
     turn_mode: _TurnMode | None = None
     # Models whose provider is failing, as read when the turn loaded (None: not read).
     unhealthy: frozenset[str] | None = None
+    # The documents the save queued for indexing (a job will read them), set once it commits.
+    index_queued: frozenset[str] = frozenset()
 
 
 def turn_model(turn: UserTurn, user: User, settings: Settings) -> str:
@@ -122,9 +124,10 @@ async def persist_user_turn(
     indexable = await pool_liveness.run_unit(SessionLocal, save)
     if timing is not None:
         timing.mark_phase("persist_done")
-    await attachments_service.enqueue_index_jobs(
+    queued = await attachments_service.enqueue_index_jobs(
         settings, user_id=turn.user_id, chat_id=turn.chat_id, attachment_ids=indexable
     )
+    turn.index_queued = frozenset(queued)
 
 
 async def _read_missing(session: AsyncSession, turn: UserTurn, settings: Settings) -> User:

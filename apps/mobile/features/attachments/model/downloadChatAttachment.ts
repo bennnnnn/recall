@@ -26,33 +26,93 @@ type Download = {
   /** Callers still waiting; the last one to leave cancels the transfer. */
   waiters: number;
   controller: AbortController;
+  /** A Retry replaced it with a fresh download: its waiters move to that one. */
+  superseded?: boolean;
 };
 
 const localFileCache = new Map<string, string>();
 const downloadsInFlight = new Map<string, Download>();
-/** Files this run wrote, reused or is writing → their URL. The sweep and sign-out spare them. */
+/** Files this run wrote, reused or is writing → their URL. A sweep spares one while it has a reader
+ * or a download in flight, and counts its age from its last use (`recent`); sign-out spares one a
+ * download wrote after it began. */
 const cachedFiles = new Map<string, string>();
 const downloadRevisions = new Map<string, number>();
 /** Retry asked for fresh bytes: the copy on disk may be the unreadable one. */
 const refetch = new Set<string>();
 let cacheGeneration: number | null = null;
 let cacheRevision = 0;
-let swept = false;
+const recent = new Map<string, number>();
+const readers = new Map<string, number>();
+/**
+ * Files a sweep is deleting → that delete, settled. A reader arriving after the sweep chose a file
+ * waits for it to go and downloads afresh, never takes a path about to vanish (review of #3191).
+ */
+const evicting = new Map<string, Promise<void>>();
+let sweeping = false;
+let sweepPending = false;
 
 function scopeCacheToSession(): void {
   if (cacheGeneration === getSessionGeneration()) return;
   localFileCache.clear();
+  recent.clear();
+  readers.clear();
+  for (const download of downloadsInFlight.values()) download.controller.abort();
   downloadsInFlight.clear();
   downloadRevisions.clear();
   cacheGeneration = getSessionGeneration();
   cacheRevision++;
 }
 
-/** Once per run, before the first download: earlier runs' copies are bounded here. */
-function sweepOnce(): void {
-  if (swept) return;
-  swept = true;
-  void sweepAttachmentFiles((path) => cachedFiles.has(path)).catch(() => undefined);
+/** Coalesce concurrent completions. Keep active readers and writers out of eviction. */
+async function sweep(): Promise<void> {
+  sweepPending = true;
+  if (sweeping) return;
+  sweeping = true;
+  try {
+    while (sweepPending) {
+      sweepPending = false;
+      const revision = cacheRevision;
+      const busy = (path: string) => {
+        const uri = cachedFiles.get(path);
+        // The native move can make a file visible before its promise settles and
+        // remember() associates it with the reader. Pin it through rollback as well.
+        if (publishing.has(path)) return true;
+        return revision !== cacheRevision || Boolean(uri && (readers.has(uri) || downloadsInFlight.has(uri)));
+      };
+      await sweepAttachmentFiles(busy, Date.now(), recent, (path) => {
+        if (revision !== cacheRevision) return;
+        const uri = cachedFiles.get(path);
+        if (uri && localFileCache.get(uri) === path) localFileCache.delete(uri);
+        cachedFiles.delete(path);
+        recent.delete(path);
+      }, markEvicting);
+    }
+  } finally {
+    sweeping = false;
+  }
+}
+
+function markEvicting(path: string, deleted: Promise<unknown>): void {
+  // Failed or done, the delete is over (the sweep logs a failure).
+  const settled = Promise.allSettled([deleted]).then(() => undefined);
+  evicting.set(path, settled);
+  void settled.then(() => {
+    if (evicting.get(path) === settled) evicting.delete(path);
+  });
+}
+
+function hold(uri: string, signal: AbortSignal): void {
+  const revision = cacheRevision;
+  readers.set(uri, (readers.get(uri) ?? 0) + 1);
+  signal.addEventListener("abort", () => {
+    if (revision !== cacheRevision) return;
+    const left = (readers.get(uri) ?? 1) - 1;
+    if (left) readers.set(uri, left);
+    else {
+      readers.delete(uri);
+      void sweep();
+    }
+  }, { once: true });
 }
 
 function abortError(): Error {
@@ -63,12 +123,29 @@ function abortError(): Error {
 
 export function getCachedAttachmentFile(uri: string): string | null {
   scopeCacheToSession();
-  return localFileCache.get(uri) ?? null;
+  const path = localFileCache.get(uri);
+  if (!path || evicting.has(path)) return null;
+  recent.set(path, Date.now());
+  return path;
 }
 
 /** Force Retry to fetch fresh bytes instead of reusing an unreadable cache file. */
 export function invalidateCachedAttachmentFile(uri: string): void {
+  dropCachedFile(uri, true);
+}
+
+/**
+ * Forget `uri`'s copy. `replaced`: a Retry fetches it afresh, so its download stops and the
+ * waiters (a Share) wait for the new one. A deleted file's download runs on and its waiters fail
+ * as the file changed (`requireCurrentDownload`), never as if the connection had.
+ */
+function dropCachedFile(uri: string, replaced: boolean): void {
   localFileCache.delete(uri);
+  const running = downloadsInFlight.get(uri);
+  if (running && replaced) {
+    running.superseded = true;
+    running.controller.abort();
+  }
   downloadsInFlight.delete(uri);
   downloadRevisions.set(uri, (downloadRevisions.get(uri) ?? 0) + 1);
   refetch.add(uri);
@@ -81,22 +158,27 @@ export async function removeCachedAttachmentFiles(attachmentId: string): Promise
     recallAttachmentPath(uri)?.split("?")[0] === apiPath`/attachments/${attachmentId}/file`;
   const remembered = [...cachedFiles].filter(([, uri]) => isThisFile(uri)).map(([path]) => path);
   for (const uri of new Set([...localFileCache.keys(), ...downloadsInFlight.keys(), ...cachedFiles.values()])) {
-    if (isThisFile(uri)) invalidateCachedAttachmentFile(uri);
+    if (isThisFile(uri)) dropCachedFile(uri, false);
   }
   const onDisk = await listRecallAttachmentFiles(attachmentId).catch(() => [] as string[]);
   await Promise.allSettled([...new Set([...remembered, ...onDisk])].map(async (path) => {
     await deleteAsync(path, { idempotent: true });
     cachedFiles.delete(path);
+    recent.delete(path);
   }));
 }
 
 /** Test helper — drop cache references between cases. */
 export function resetLocalAttachmentFileCache(): void {
   localFileCache.clear();
+  recent.clear();
+  readers.clear();
+  for (const download of downloadsInFlight.values()) download.controller.abort();
   downloadsInFlight.clear();
   downloadRevisions.clear();
   cachedFiles.clear();
   refetch.clear();
+  evicting.clear();
   cacheGeneration = getSessionGeneration();
   cacheRevision++;
 }
@@ -123,9 +205,25 @@ async function hasContent(path: string): Promise<boolean> {
 }
 
 function remember(uri: string, path: string): string {
+  recent.set(path, Date.now());
   localFileCache.set(uri, path);
   cachedFiles.set(path, uri);
   return path;
+}
+
+// Transfers use unique partials. Only publishing and rolling back a final path must serialize.
+const publishing = new Map<string, Promise<void>>();
+
+async function publishFile(dest: string, publish: () => Promise<string>): Promise<string> {
+  const previous = publishing.get(dest) ?? Promise.resolve();
+  const result = previous.then(publish);
+  const done = Promise.allSettled([result]).then(() => undefined);
+  publishing.set(dest, done);
+  try {
+    return await result;
+  } finally {
+    if (publishing.get(dest) === done) publishing.delete(dest);
+  }
 }
 
 function startDownload(uri: string, token: string | null, fileName: string): Download {
@@ -143,33 +241,58 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
   const promise = (async () => {
     const cached = localFileCache.get(uri);
     if (cached) {
+      const deleting = evicting.get(cached);
+      if (deleting) await deleting; // No wait otherwise, not even a tick.
       const exists = await hasContent(cached);
       requireCurrentDownload();
-      if (exists) return cached;
+      if (exists) return remember(uri, cached);
       localFileCache.delete(uri);
+      cachedFiles.delete(cached);
+      recent.delete(cached);
     }
     const dest = await attachmentFilePath(uri, fileName);
+    // Held while it is checked, as a partial is: a sweep another release starts meanwhile must
+    // not delete an earlier run's file this read is about to reuse.
+    const held = cachedFiles.has(dest);
+    cachedFiles.set(dest, uri);
+    // Waited for before anything is written here: the sweep's delete never lands on new bytes.
+    const deleting = evicting.get(dest);
+    if (deleting) await deleting;
     if (!refetch.has(uri) && await hasContent(dest)) {
       requireCurrentDownload();
       return remember(uri, dest);
     }
-    const partial = partialFilePath(dest, randomUUID().slice(0, 8));
+    if (!held) cachedFiles.delete(dest);
+    const partial = partialFilePath(dest, randomUUID());
     cachedFiles.set(partial, uri);
-    let placed = false;
+    // A native download the wait gave up on (Cancel, a stall) may still write `partial`: it is
+    // removed once that download settles, never before (review of #3190).
+    let unsettled: Promise<void> | null = null;
     try {
-      await downloadAttachmentFile(uri, partial, token, controller.signal);
-      requireCurrentDownload();
-      await deleteAsync(dest, { idempotent: true });
-      await moveAsync({ from: partial, to: dest });
-      placed = true;
-      requireCurrentDownload();
-      refetch.delete(uri);
-      return remember(uri, dest);
+      await downloadAttachmentFile(uri, partial, token, controller.signal, (settled) => {
+        unsettled = settled;
+      });
+      return await publishFile(dest, async () => {
+        requireCurrentDownload();
+        await deleteAsync(dest, { idempotent: true });
+        requireCurrentDownload();
+        await moveAsync({ from: partial, to: dest });
+        try {
+          requireCurrentDownload();
+        } catch (error) {
+          await removeCacheFile(dest);
+          throw error;
+        }
+        refetch.delete(uri);
+        cachedFiles.delete(partial);
+        return remember(uri, dest);
+      });
     } catch (error) {
-      await deleteAsync(placed ? dest : partial, { idempotent: true }).catch(() => undefined);
+      const clear = () => removeCacheFile(partial).finally(() => cachedFiles.delete(partial));
+      const download = unsettled as Promise<void> | null; // Set inside the download's callback.
+      if (download) void download.then(clear);
+      else await clear();
       throw error;
-    } finally {
-      cachedFiles.delete(partial);
     }
   })();
   return { uri, promise, waiters: 0, controller };
@@ -177,7 +300,7 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
 
 /** Wait for a shared download; an aborted caller stops waiting, and the last one stops the transfer. */
 function joinDownload(download: Download, signal?: AbortSignal): Promise<string> {
-  // A caller without a signal (share, save) always wants the file, so it never leaves.
+  // A caller without a signal waits for the entire transfer.
   download.waiters++;
   if (!signal) return download.promise;
   if (signal.aborted) {
@@ -211,25 +334,46 @@ export async function ensureLocalAttachmentFile(options: {
   signal?: AbortSignal;
 }): Promise<string> {
   const { uri, token = null, fileName = "attachment.jpg", signal } = options;
+  if (signal?.aborted) throw abortError();
   const requireCurrent = attachmentSessionGuard(token);
   if (uri.startsWith("file://") || uri.startsWith("content://")) return uri;
   if (!uri.startsWith("http://") && !uri.startsWith("https://")) {
     throw new Error("Could not open this attachment.");
   }
   scopeCacheToSession();
-  sweepOnce();
-  let download = downloadsInFlight.get(uri);
-  if (!download) {
-    const started = startDownload(uri, token, fileName);
-    download = started;
-    downloadsInFlight.set(uri, started);
-    void started.promise.catch(() => undefined).finally(() => {
-      if (downloadsInFlight.get(uri) === started) downloadsInFlight.delete(uri);
-    });
+  if (signal) hold(uri, signal);
+  // A Retry elsewhere (the photo stage's) replaces the download this caller waits on: it waits
+  // for the fresh one instead of failing as if the connection had (a few times at most).
+  for (let joins = 1; ; joins++) {
+    const download = sharedDownload(uri, token, fileName);
+    try {
+      const local = await joinDownload(download, signal);
+      requireCurrent();
+      return local;
+    } catch (error) {
+      if (!download.superseded || signal?.aborted || joins >= MAX_DOWNLOAD_JOINS) throw error;
+    }
   }
-  const local = await joinDownload(download, signal);
-  requireCurrent();
-  return local;
+}
+
+/** How many replaced downloads one caller follows before it reports the failure. */
+const MAX_DOWNLOAD_JOINS = 3;
+
+/** The download of `uri` under way, or a new one every later caller shares. */
+function sharedDownload(uri: string, token: string | null, fileName: string): Download {
+  const running = downloadsInFlight.get(uri);
+  if (running) return running;
+  const cached = localFileCache.get(uri);
+  const started = startDownload(uri, token, fileName);
+  downloadsInFlight.set(uri, started);
+  void started.promise.catch(() => undefined).finally(() => {
+    if (downloadsInFlight.get(uri) === started) {
+      downloadsInFlight.delete(uri);
+      // A new file on disk: the cache is bounded again.
+      if (!cached || localFileCache.get(uri) !== cached) void sweep();
+    }
+  });
+  return started;
 }
 
 /** Open the system share sheet for a local or remote attachment. */
@@ -237,13 +381,31 @@ export async function shareChatAttachment(options: {
   uri: string;
   token?: string | null;
   fileName?: string;
+  signal?: AbortSignal;
   /** MIME type for Android's share targets; guessed from the file name when missing. */
   contentType?: string | null;
 }): Promise<void> {
+  return duringExport(options.signal, (signal) => shareFile({ ...options, signal }));
+}
+
+async function duringExport<T>(cancel: AbortSignal | undefined, run: (signal: AbortSignal) => Promise<T>) {
+  if (cancel?.aborted) throw abortError();
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  cancel?.addEventListener("abort", stop);
+  try {
+    return await run(controller.signal);
+  } finally {
+    cancel?.removeEventListener("abort", stop);
+    stop();
+  }
+}
+
+async function shareFile(options: Parameters<typeof shareChatAttachment>[0]) {
   const { uri, token = null, fileName = "attachment.jpg", contentType } = options;
   const requireCurrent = attachmentSessionGuard(token);
   const safeName = safeFileName(fileName, `recall-${Date.now()}.jpg`);
-  const localUri = await ensureLocalAttachmentFile({ uri, token, fileName: safeName });
+  const localUri = await ensureLocalAttachmentFile({ uri, token, fileName: safeName, signal: options.signal });
   requireCurrent();
 
   const mimeType = contentType?.split(";")[0]?.trim() || contentTypeForFileName(safeName);
@@ -251,6 +413,7 @@ export async function shareChatAttachment(options: {
   const shared = await sharedCopy(localUri, name);
   try {
     requireCurrent();
+    if (options.signal?.aborted) throw abortError();
   } catch (error) {
     // Signed out during the copy: the copy is that account's file.
     if (shared.folder) await discardShareFolder(shared.folder);
@@ -311,6 +474,13 @@ async function sharedCopy(localUri: string, name: string): Promise<SharedCopy> {
   }
 }
 
+/** A cache file a failed or obsolete download leaves: removed, and a failure only noted (the next
+ * sweep, after a download or when the last reader leaves, removes what is left). */
+async function removeCacheFile(path: string): Promise<void> {
+  await deleteAsync(path, { idempotent: true }).catch((error: unknown) =>
+    console.warn("[attachments] could not delete a cache file", error instanceof Error ? error.name : typeof error));
+}
+
 async function discardShareFolder(folder: string): Promise<void> {
   await deleteAsync(folder, { idempotent: true }).catch((error: unknown) =>
     console.warn("[share] could not delete a share folder", error instanceof Error ? error.name : typeof error));
@@ -324,10 +494,15 @@ export async function saveChatAttachmentToLibrary(options: {
   uri: string;
   token?: string | null;
   fileName?: string;
+  signal?: AbortSignal;
 }): Promise<"saved" | "shared"> {
+  return duringExport(options.signal, (signal) => saveFile({ ...options, signal }));
+}
+
+async function saveFile(options: Parameters<typeof saveChatAttachmentToLibrary>[0]): Promise<"saved" | "shared"> {
   const { uri, token = null, fileName = "image.jpg" } = options;
   const requireCurrent = attachmentSessionGuard(token);
-  const localUri = await ensureLocalAttachmentFile({ uri, token, fileName });
+  const localUri = await ensureLocalAttachmentFile({ uri, token, fileName, signal: options.signal });
   requireCurrent();
 
   let granted = false;
@@ -337,6 +512,7 @@ export async function saveChatAttachmentToLibrary(options: {
     // Missing Photos support still allows exporting through the share sheet.
   }
   requireCurrent();
+  if (options.signal?.aborted) throw abortError();
   if (granted) {
     try {
       await MediaLibrary.Asset.create(localUri);
@@ -347,7 +523,7 @@ export async function saveChatAttachmentToLibrary(options: {
     }
   }
   // A share sheet, like every other: one at a time.
-  await shareOneAtATime(() => shareChatAttachment({ uri: localUri, fileName }));
+  await shareOneAtATime(() => shareChatAttachment({ uri: localUri, token, fileName, signal: options.signal }));
   return "shared";
 }
 
@@ -356,6 +532,7 @@ export async function downloadChatAttachment(options: {
   uri: string;
   token?: string | null;
   fileName?: string;
+  signal?: AbortSignal;
 }): Promise<void> {
   await shareChatAttachment(options);
 }

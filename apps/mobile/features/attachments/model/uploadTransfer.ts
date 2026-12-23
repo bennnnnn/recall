@@ -7,6 +7,7 @@
  * could not beat below about 0.7 Mbps. An upload now fails only when it stalls: no
  * progress for `UPLOAD_STALL_MS`, however long the whole file takes.
  */
+import { withTransferDeadline } from "@/features/attachments/model/transferDeadline";
 import { File, UploadType } from "expo-file-system";
 
 import type { AttachmentTransfer, UploadTarget } from "@/features/attachments/api";
@@ -17,6 +18,8 @@ import { getSessionGeneration, SessionChangedError } from "@/lib/auth/session";
 const UPLOAD_STALL_MS = 30_000;
 
 type StorageUpload = AttachmentTransfer & {
+  /** The wait ended (Cancel, a stall) while the system's own transfer had not: when it settles. */
+  onAbandoned?: (settled: Promise<void>) => void;
   url: string;
   localUri: string;
   headers: Record<string, string>;
@@ -29,42 +32,24 @@ async function putFileToStorage({
   localUri,
   headers,
   onProgress,
+  onAbandoned,
   signal,
   stallMs = UPLOAD_STALL_MS,
 }: StorageUpload): Promise<number> {
-  if (signal?.aborted) throw new UploadCancelledError();
-  const stop = new AbortController();
-  let stalled = false;
-  let watchdog: ReturnType<typeof setTimeout> | undefined;
-  const rearm = () => {
-    clearTimeout(watchdog);
-    watchdog = setTimeout(() => {
-      stalled = true;
-      stop.abort();
-    }, stallMs);
-  };
-  const onCancel = () => stop.abort();
-  signal?.addEventListener("abort", onCancel, { once: true });
-  rearm();
   try {
-    const result = await new File(localUri).upload(url, {
+    const result = await withTransferDeadline(signal, (stop, advance) => new File(localUri).upload(url, {
       httpMethod: "PUT",
       uploadType: UploadType.BINARY_CONTENT,
       headers,
-      signal: stop.signal,
+      signal: stop,
       onProgress: ({ bytesSent, totalBytes }) => {
-        rearm();
-        if (totalBytes > 0) onProgress?.(bytesSent / totalBytes);
+        if (advance(bytesSent) && totalBytes > 0) onProgress?.(bytesSent / totalBytes);
       },
-    });
+    }), stallMs, () => new AttachmentError("upload_failed"), onAbandoned);
     return result.status;
   } catch (error) {
     if (signal?.aborted) throw new UploadCancelledError();
-    if (stalled) throw new AttachmentError("upload_failed");
     throw error;
-  } finally {
-    clearTimeout(watchdog);
-    signal?.removeEventListener("abort", onCancel);
   }
 }
 
@@ -74,6 +59,7 @@ export async function uploadAttachmentFile(
   contentType: string,
   localUri: string,
   transfer: AttachmentTransfer = {},
+  onAbandoned?: (settled: Promise<void>) => void,
 ): Promise<void> {
   const url = new URL(target.upload_url);
   if (url.protocol !== "https:" || url.username || url.password) {
@@ -85,6 +71,7 @@ export async function uploadAttachmentFile(
     localUri,
     headers: { "Content-Type": contentType, ...target.headers },
     ...transfer,
+    onAbandoned,
   });
   if (generation !== getSessionGeneration()) throw new SessionChangedError();
   if (status < 200 || status >= 300) throw new AttachmentError("upload_failed");

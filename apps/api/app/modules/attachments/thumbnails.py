@@ -18,6 +18,7 @@ import weakref
 from app.core.blocking import run_blocking
 from app.core.config import Settings
 from app.gateways.storage_gateway import StorageGateway
+from app.modules.attachments import lifecycle
 from app.modules.attachments.image_decode import (
     DEFAULT_IMAGE_MAX_DECODE_PIXELS,
     decode_upright,
@@ -71,13 +72,8 @@ def thumbnail_edge(width: int | None) -> int | None:
     return next(edge for edge in THUMB_EDGES if edge >= wanted)
 
 
-def thumbnail_prefix(storage_key: str) -> str:
-    """Where an object's thumbnails live; deleting the object deletes this prefix."""
-    return f"{storage_key}.thumbs/"
-
-
 def thumbnail_key(storage_key: str, edge: int) -> str:
-    return f"{thumbnail_prefix(storage_key)}w{edge}"
+    return f"{lifecycle.thumbnail_prefix(storage_key)}w{edge}"
 
 
 def _limiter(settings: Settings) -> asyncio.Semaphore:
@@ -93,6 +89,12 @@ def _thumbnail_type(body: bytes) -> str:
     return "image/png" if body.startswith(_PNG_MAGIC) else "image/jpeg"
 
 
+# Only concurrent misses share work. Never keep completed images in process memory.
+_making: dict[
+    tuple[asyncio.AbstractEventLoop, int, str], asyncio.Task[tuple[bytes, str] | None]
+] = {}
+
+
 async def thumbnail_bytes(
     gateway: StorageGateway, settings: Settings, storage_key: str, edge: int
 ) -> tuple[bytes, str] | None:
@@ -104,6 +106,25 @@ async def thumbnail_bytes(
     cached = await gateway.read_bytes(key)
     if cached:
         return cached, _thumbnail_type(cached)
+    identity = (asyncio.get_running_loop(), id(gateway), key)
+    task = _making.get(identity)
+    if task is None:
+        task = asyncio.create_task(_make_thumbnail(gateway, settings, storage_key, edge, key))
+        _making[identity] = task
+
+        def finished(done: asyncio.Task[tuple[bytes, str] | None]) -> None:
+            _making.pop(identity, None)
+            # All callers may have disconnected before a resize failed.
+            if not done.cancelled():
+                done.exception()
+
+        task.add_done_callback(finished)
+    return await asyncio.shield(task)
+
+
+async def _make_thumbnail(
+    gateway: StorageGateway, settings: Settings, storage_key: str, edge: int, key: str
+) -> tuple[bytes, str] | None:
     async with _limiter(settings):
         # Another request may have made it while this one waited.
         cached = await gateway.read_bytes(key)
@@ -121,17 +142,38 @@ async def thumbnail_bytes(
         )
         del data
     try:
-        await gateway.write_bytes(key, body)
-    except Exception:
+        await gateway.write_bytes(key, body, on_late_write=lambda: _discard_thumbnail(gateway, key))
+    except (Exception, asyncio.CancelledError) as exc:
+        # A timed-out PUT can outlive even the process's background task drain.
+        # Keep a second delete in Redis past the SDK retry budget. The derivative
+        # is disposable whether or not the original survives.
+        attempt_s = settings.r2_connect_timeout_seconds + settings.r2_read_timeout_seconds + 20
+        delay = max(
+            300, settings.r2_call_deadline_seconds + attempt_s * max(1, settings.r2_max_attempts)
+        )
+        await lifecycle.enqueue_failed_storage_deletes([key], delay_seconds=delay)
+        if isinstance(exc, asyncio.CancelledError):
+            raise
         logger.warning("Thumbnail store failed key=%s", key, exc_info=True)
-    return body, content_type
-
-
-async def delete_thumbnails(gateway: StorageGateway, storage_key: str) -> bool:
-    """Best-effort; False when the delete failed (the caller queues a retry)."""
+    # The original is immutable. Deletion removes it before sweeping its
+    # thumbnails, possibly on another worker. Check *after* publication (even
+    # after a lost PUT reply): either that sweep includes us, or we undo the
+    # late write ourselves. A HEAD here costs no second image download.
     try:
-        await gateway.delete_prefix(thumbnail_prefix(storage_key))
+        if await gateway.object_size(storage_key) is not None:
+            return body, content_type
+    except (Exception, asyncio.CancelledError):
+        # Unknown is not missing: let the caller retry without dropping the row.
+        await _discard_thumbnail(gateway, key)
+        raise
+    await _discard_thumbnail(gateway, key)
+    return None
+
+
+async def _discard_thumbnail(gateway: StorageGateway, key: str) -> None:
+    """Only this derivative is safe to delete if the original could not be checked."""
+    try:
+        await gateway.delete_bytes(key)
     except Exception:
-        logger.warning("Thumbnail delete failed storage_key=%s", storage_key, exc_info=True)
-        return False
-    return True
+        logger.warning("Could not discard late thumbnail key=%s", key, exc_info=True)
+        await lifecycle.enqueue_failed_storage_deletes([key])

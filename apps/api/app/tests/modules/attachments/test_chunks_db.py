@@ -1,16 +1,18 @@
 """Verify late attachment indexing against real ownership and cascade constraints."""
 
+import json
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, event, select, update
 
 from app.core.config import Settings
 from app.models.orm import Attachment, AttachmentChunk, Chat, Message
 from app.modules.attachments import chunks_repository as attachment_chunks
 from app.modules.attachments import lifecycle as attachment_lifecycle
+from app.modules.attachments import repository as attachments_repo
 from app.modules.attachments import service as attachments_service
 from app.modules.attachments import workflow as attachment_workflow
 from app.modules.conversation import chats_repository as chats
@@ -199,3 +201,66 @@ async def test_library_delete_of_a_chats_last_document_ends_its_retrieval(db_ses
         )
     assert block == ""
     embed.assert_not_awaited()
+
+
+async def test_index_snapshot_refreshes_loaded_coverage_in_one_statement(db_session):
+    user, _, _, attachment = await _seed(db_session)
+    coverage = '{"unread_pages":[2]}'
+    await db_session.execute(
+        update(Attachment)
+        .where(Attachment.id == attachment.id)
+        .values(index_coverage_json=coverage)
+        .execution_options(synchronize_session=False)
+    )
+    assert attachment.index_coverage_json is None
+    connection = (await db_session.connection()).sync_connection
+    statements = []
+
+    def counted(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(connection, "before_cursor_execute", counted)
+    try:
+        rows = await attachments_repo.index_snapshot(db_session, [attachment.id, uuid4()], user.id)
+    finally:
+        event.remove(connection, "before_cursor_execute", counted)
+    assert len(statements) == 1
+    assert rows == [(attachment, True)]
+    assert attachment.index_coverage_json == coverage
+
+
+async def test_stale_index_link_is_refused_before_extraction(db_session):
+    user, original, other, row = await _seed(db_session)
+    user.ai_data_consent_at = datetime.now(UTC)
+    await db_session.flush()
+
+    async def source(chat_id):
+        return await attachments_repo.get_by_id(
+            db_session, row.id, user.id, owner_consented=True, index_chat_id=chat_id
+        )
+
+    assert await source(original.id) is row
+    assert await source(other.id) is None
+    assert await source(None) is None
+    row.message_id = None
+    await db_session.flush()
+    assert await source(original.id) is None
+    assert await source(None) is row
+
+
+async def test_post_commit_timeout_keeps_partial_index_coverage(db_session):
+    user, chat, _, row = await _seed(db_session)
+
+    async def write(coverage):
+        await attachments_repo.set_index_coverage(
+            db_session, attachment_id=row.id, user_id=user.id, chat_id=chat.id, coverage=coverage
+        )
+
+    await write({"state": "partial", "pages_read": 2, "total_pages": 3})
+    await write({"state": "failed", "pages_read": 0, "total_pages": 0})
+    await db_session.refresh(row)
+    assert json.loads(row.index_coverage_json) == {
+        "state": "partial",
+        "pages_read": 2,
+        "total_pages": 3,
+    }

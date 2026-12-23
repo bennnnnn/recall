@@ -27,7 +27,7 @@ from app.core.jobs.dedupe import (
     _refresh_running_claim_loop,
     _release_dedupe,
 )
-from app.core.jobs.delayed import move_due
+from app.core.jobs.delayed import attempt_scope, move_due
 from app.core.jobs.inflight import InFlight
 from app.core.jobs.outcomes import hold_unknown_type, retry_later
 from app.core.jobs.pending import _ack_trimmed_entries, _drop_poison_entries, _forget_consumer
@@ -35,6 +35,7 @@ from app.core.jobs.queue import (
     JOBS_GROUP,
     JOBS_STREAM,
     JobDiscardError,
+    JobGaveUpError,
     JobSkipped,
     UnknownJobTypeError,
     _dispatch,
@@ -159,7 +160,8 @@ async def _dispatch_with_retries(
     deadline = asyncio.timeout(job_timeout)
     try:
         async with deadline:
-            await _dispatch(settings, fields)
+            with attempt_scope(fields):
+                await _dispatch(settings, fields)
         # Success — overwrite the short running claim so a later duplicate
         # enqueue skips and acks. Crash before this line leaves the running
         # TTL; reclaim must not xack until it expires (or the keepalive dies
@@ -171,6 +173,9 @@ async def _dispatch_with_retries(
     except JobDiscardError as exc:
         logger.warning("Discarding job id=%s: %s", entry_id, exc)
         await _dead_letter(redis, entry_id, fields, dedupe_key, str(exc), discarded=True)
+    except JobGaveUpError as exc:
+        logger.error("Job id=%s gave up: %s", entry_id, exc)
+        await _dead_letter(redis, entry_id, fields, dedupe_key, str(exc))
     except UnknownJobTypeError as exc:
         await hold_unknown_type(redis, entry_id, fields, dedupe_key, str(exc))
     except Exception as exc:

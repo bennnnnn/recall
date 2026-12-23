@@ -1,17 +1,11 @@
 import NetInfo from "@react-native-community/netinfo";
 
+import type { AttachmentIndexStatus } from "@/features/attachments/model/attachmentErrors";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { reportFailure } from "@/lib/sentry";
 import { isNetworkOffline } from "@/lib/network/status";
 import type { SettledStatus } from "@/features/attachments/model/attachmentStatusFile";
 import { forgetQueuedStatusReads, readAttachmentStatus } from "@/features/attachments/model/attachmentStatusBatch";
-
-export type AttachmentIndexStatus = {
-  indexed: boolean;
-  failed: boolean;
-  /** The name it was uploaded with, once the server has answered; a sent message links only the file. */
-  fileName?: string | null;
-};
 
 export const INDEX_READY: AttachmentIndexStatus = Object.freeze({ indexed: true, failed: false });
 export const INDEX_PENDING: AttachmentIndexStatus = Object.freeze({ indexed: false, failed: false });
@@ -20,26 +14,28 @@ const INDEX_FAILED: AttachmentIndexStatus = Object.freeze({ indexed: false, fail
 const FIRST_POLL_DELAY_MS = 2000;
 const MAX_POLL_DELAY_MS = 15_000;
 const POLL_BACKOFF = 1.5;
-/** Match jobs.py `_JOB_DONE_CLAIM_TTL_SECONDS` (300s) plus one poll slack. */
+/** A first run's reading, the job's claim (300 s) plus one poll's slack: past it the poller asks
+ * less often, and stops asking only when its requests fail. */
 export const INDEX_POLL_MAX_MS = 360_000;
-/**
- * An attachment older than this has had its indexing job run (or give up),
- * so its first answer is final. Well past INDEX_POLL_MAX_MS so a phone clock
- * that runs a few minutes ahead never fails a fresh upload.
- */
-const INDEX_SETTLED_AGE_MS = 15 * 60_000;
-
+/** A retried job can take over an hour; until the server says ready or failed, ask each minute. */
+export const LATE_POLL_DELAY_MS = 60_000;
+/** Late reads that fail in a row before the poller pauses: a deploy's restart is outlasted. */
+export const LATE_FAILURES_BEFORE_PAUSE = 3;
+/** A failed index run is replayed by the server's hourly pass: a row shown again past this asks
+ * once more, a recycled row before it does not. */
+export const FAILED_RECHECK_MS = 3_600_000;
 /** One status per attachment, however many rows show it or remount. */
 type Poller = {
   id: string;
+  attachmentId: string;
   token: string;
   status: AttachmentIndexStatus;
   settled: boolean;
   /** Its settled status is in the settled file: a later mount reads it there. */
   kept: boolean;
   startedAt: number | null;
-  /** A read past the deadline threw and was asked again: the next one past it is the last. */
-  lateRetry: boolean;
+  /** Reads past the deadline that threw in a row: LATE_FAILURES_BEFORE_PAUSE of them pause it. */
+  lateFailures: number;
   delay: number;
   timer: ReturnType<typeof setTimeout> | undefined;
   inFlight: boolean;
@@ -54,11 +50,6 @@ let settledLoad: { session: number; writing?: boolean; statuses: Promise<Map<str
 const statusFile = () => import("@/features/attachments/model/attachmentStatusFile");
 let offline = false;
 let stopWatchingNetwork: (() => void) | null = null;
-
-function settledByAge(createdAt: string | undefined): boolean {
-  const created = createdAt ? Date.parse(createdAt) : Number.NaN;
-  return Number.isFinite(created) && Date.now() - created >= INDEX_SETTLED_AGE_MS;
-}
 
 /** Another account's statuses (and timers) go with the session that read them. */
 function current(): Map<string, Poller> {
@@ -84,7 +75,9 @@ function publish(poller: Poller, status: AttachmentIndexStatus, settled = false)
   // A name once known stays with every later status.
   const fileName = status.fileName ?? poller.status.fileName;
   const prev = poller.status;
-  if (prev.indexed === status.indexed && prev.failed === status.failed && prev.fileName === fileName) return;
+  if (prev.indexed === status.indexed && prev.failed === status.failed && prev.fileName === fileName &&
+      prev.checking === status.checking && prev.partial === status.partial && prev.missing === status.missing &&
+      prev.pagesRead === status.pagesRead && prev.totalPages === status.totalPages) return;
   poller.status = fileName ? { ...status, fileName } : status;
   poller.listeners.forEach((listener) => listener());
 }
@@ -137,14 +130,14 @@ function resume(poller: Poller): void {
   if (waiting(poller) && poller.timer === undefined && !poller.inFlight) void poll(poller);
 }
 
-function schedule(poller: Poller): void {
+function schedule(poller: Poller, late = false): void {
   // Offline, the next reconnect resumes it; with nothing on screen, the next mount does.
   if (!waiting(poller) || offline) return;
   poller.timer = setTimeout(() => {
     poller.timer = undefined;
     void poll(poller);
-  }, poller.delay);
-  poller.delay = Math.min(MAX_POLL_DELAY_MS, poller.delay * POLL_BACKOFF);
+  }, late ? LATE_POLL_DELAY_MS : poller.delay);
+  if (!late) poller.delay = Math.min(MAX_POLL_DELAY_MS, poller.delay * POLL_BACKOFF);
 }
 
 /** Publish the status an earlier run settled. False when there is none: the server is asked. */
@@ -153,6 +146,7 @@ async function publishKept(poller: Poller): Promise<boolean> {
   const kept = (await settledStatuses(poller.token)).get(poller.id);
   // Signed out meanwhile: this poller is gone with its session.
   if (session !== generation || pollers.get(poller.id) !== poller) return true;
+  // Only an indexed file is kept (``readStatus``).
   if (!kept) return false;
   publish(poller, kept, true);
   poller.kept = true;
@@ -160,9 +154,6 @@ async function publishKept(poller: Poller): Promise<boolean> {
   watchNetwork();
   return true;
 }
-
-/** The status read left the file out: the account no longer has it. */
-const goneFile = new Error("attachment gone");
 
 async function poll(poller: Poller): Promise<void> {
   if (!waiting(poller) || offline) return;
@@ -178,44 +169,55 @@ async function poll(poller: Poller): Promise<void> {
     }
   }
   poller.startedAt ??= Date.now();
-  let answered = false;
   try {
     // Read with every other status asked for this tick, in one request.
-    const row = await readAttachmentStatus(poller.token, poller.id);
+    const row = await readAttachmentStatus(poller.token, poller.attachmentId);
     if (session !== generation || pollers.get(poller.id) !== poller) return;
-    if (row === null) throw goneFile;
-    answered = true;
-    const fileName = row.original_filename?.trim() || null;
-    const named = (status: AttachmentIndexStatus) => (fileName ? { ...status, fileName } : status);
-    if (row.indexed !== false) publish(poller, named(INDEX_READY), true);
-    // A file with no extractable text stays unindexed forever: one answer is enough.
-    else if (settledByAge(row.created_at)) publish(poller, named(INDEX_FAILED), true);
-    else publish(poller, named(poller.status));
-    if (poller.settled) void keepSettled(poller);
-  } catch (error) {
-    // Gone (deleted, or an upload the server threw away: the status read left it out): nothing
-    // will index it, so it shows no indexing line, as an image does. Taken for pending, it read "Indexing…" for six
-    // minutes, then "Couldn't index", and again on every launch.
-    if (session === generation && error === goneFile) {
-      publish(poller, INDEX_READY, true);
-      void keepSettled(poller);
+    if (!row) {
+      publish(poller, { ...INDEX_PENDING, missing: true }, true);
+    } else {
+      const fileName = row.original_filename?.trim() || undefined;
+      if (row.state === "partial") {
+        publish(poller, {
+          indexed: true, failed: false, partial: true, fileName,
+          pagesRead: row.pages_read, totalPages: row.total_pages,
+        }, true);
+      } else if (row.state === "failed") {
+        publish(poller, { ...INDEX_FAILED, fileName }, true);
+      } else if (row.indexed === true || row.state === "ready") {
+        publish(poller, { ...INDEX_READY, fileName }, true);
+        void keepSettled(poller);
+      } else {
+        publish(poller, { ...INDEX_PENDING, fileName });
+      }
     }
-    // Any other failure is still pending; the backoff spaces out the next try.
+  } catch (error) {
+    // A failed status request says nothing about whether the server read the file. Nothing
+    // cancels a status read: an AbortError is its own 30 s deadline, a failed read like any other.
+    console.warn("[attachmentIndex] status read failed", error instanceof Error ? error.name : typeof error);
+    if (session === generation && pollers.get(poller.id) === poller && !poller.status.failed) {
+      publish(poller, { ...INDEX_PENDING, checking: true });
+    }
   } finally {
     poller.inFlight = false;
   }
   if (session !== generation || poller.settled) return void watchNetwork();
-  // Past the deadline the file failed, but one read that threw there (a timeout, a 5xx, the one
-  // ask of a row back after a long time away) is asked once more first; a server that keeps
-  // failing still ends it (review of #3166).
-  if (Date.now() - poller.startedAt >= INDEX_POLL_MAX_MS) {
-    if (answered || poller.lateRetry) {
-      publish(poller, INDEX_FAILED, true);
-      return void watchNetwork();
-    }
-    poller.lateRetry = true;
+  const late = Date.now() - (poller.startedAt ?? Date.now()) >= INDEX_POLL_MAX_MS;
+  if (late && (poller.status.checking || poller.status.failed)) {
+    // A read that threw there (a timeout, a 5xx, an API restarting for a deploy, the one ask of a
+    // row back after a long time away) is asked again at the late pace (review of #3166).
+    poller.lateFailures += 1;
+    if (poller.lateFailures < LATE_FAILURES_BEFORE_PAUSE) return schedule(poller, true);
+    // Its requests keep failing (an older API, the server down): pause until a reconnect or a
+    // new subscription, without inventing a failure.
+    poller.lateFailures = 0;
+    poller.startedAt = null;
+    poller.delay = FIRST_POLL_DELAY_MS;
+    return;
   }
-  schedule(poller);
+  poller.lateFailures = 0;
+  // The server still reads it (a retried job): it says ready or failed in the end.
+  schedule(poller, late);
 }
 
 /** Listen for reconnects only while some status is still waiting on the server. */
@@ -231,30 +233,50 @@ function watchNetwork(): void {
   stopWatchingNetwork = NetInfo.addEventListener((state) => {
     const wasOffline = offline;
     offline = isNetworkOffline(state);
-    if (wasOffline && !offline) pollers.forEach(resume);
+    if (wasOffline && !offline) pollers.forEach((poller) => {
+      if (poller.settled) return;
+      pause(poller);
+      poller.startedAt = null;
+      resume(poller);
+    });
   });
 }
 
-export function readAttachmentIndexStatus(attachmentId: string): AttachmentIndexStatus {
-  return current().get(attachmentId)?.status ?? INDEX_PENDING;
+// Deleting a chat retains Library files. A new message linking the same ID gets a
+// fresh index, so neither an in-memory answer nor a persisted one can follow it.
+function statusKey(attachmentId: string, messageId?: string): string {
+  return messageId ? messageId + ":" + attachmentId : attachmentId;
+}
+
+export function readAttachmentIndexStatus(attachmentId: string, messageId?: string): AttachmentIndexStatus {
+  return current().get(statusKey(attachmentId, messageId))?.status ?? INDEX_PENDING;
 }
 
 export function subscribeAttachmentIndexStatus(
   attachmentId: string,
   token: string,
   listener: () => void,
+  messageId?: string,
 ): () => void {
+  const id = statusKey(attachmentId, messageId);
   const map = current();
-  let poller = map.get(attachmentId);
+  let poller = map.get(id);
   if (!poller) {
     poller = {
-      id: attachmentId, token, status: INDEX_PENDING, settled: false, kept: false, startedAt: null,
-      lateRetry: false, delay: FIRST_POLL_DELAY_MS, timer: undefined, inFlight: false, listeners: new Set(),
+      id, attachmentId, token, status: INDEX_PENDING, settled: false, kept: false, startedAt: null,
+      lateFailures: 0, delay: FIRST_POLL_DELAY_MS, timer: undefined, inFlight: false, listeners: new Set(),
     };
-    map.set(attachmentId, poller);
+    map.set(id, poller);
   }
   const subscribed = poller;
   subscribed.token = token;
+  if (subscribed.settled && subscribed.status.failed && !subscribed.listeners.size &&
+      Date.now() - (subscribed.startedAt ?? 0) >= FAILED_RECHECK_MS) {
+    // Its failure stays on screen until the server says otherwise (review of #3191).
+    subscribed.settled = false;
+    subscribed.startedAt = null;
+    subscribed.delay = FIRST_POLL_DELAY_MS;
+  }
   subscribed.listeners.add(listener);
   watchNetwork();
   resume(subscribed);
@@ -262,9 +284,9 @@ export function subscribeAttachmentIndexStatus(
     subscribed.listeners.delete(listener);
     if (!subscribed.listeners.size) {
       pause(subscribed);
-      // A status still waiting keeps its poll's start and backoff, paused, and one that ran
-      // out of time keeps its failure: a remount (a recycled row, a chat opened again) went
-      // on from a fresh deadline (perf audit 2026-12-20). Only one in the settled file, or one
+      // A status still waiting keeps its poll's start and backoff, paused, and one the server
+      // failed keeps its failure: a remount (a recycled row, a chat opened again) went on from
+      // a fresh start (perf audit 2026-12-20). Only one in the settled file, or one
       // that never asked the server, goes (forgetIfUnshown); sign-out clears the rest.
       forgetIfUnshown(subscribed);
     }

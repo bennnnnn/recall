@@ -2,7 +2,7 @@ import { cacheFile } from "@/lib/storage/cacheFile";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
 
 /**
- * The index statuses the server gave as final (indexed, or never will be), kept
+ * The index statuses the server gave as final (successfully indexed), kept
  * on disk for this account. A file's name and status never change once settled,
  * yet every app run asked again for each file a chat showed: one request per
  * file per launch, and "Indexing…" until it came back.
@@ -20,7 +20,7 @@ type Stored = { user_id: string; statuses: Record<string, SettledStatus> };
 function readStatus(value: unknown): SettledStatus | null {
   if (typeof value !== "object" || value === null) return null;
   const { indexed, failed, fileName } = value as Record<string, unknown>;
-  if (typeof indexed !== "boolean" || typeof failed !== "boolean") return null;
+  if (indexed !== true || failed !== false) return null;
   if (fileName !== undefined && fileName !== null && typeof fileName !== "string") return null;
   return { indexed, failed, fileName };
 }

@@ -10,6 +10,10 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
+class _LimitNote(str):
+    """A parser-generated limit, never inferred from untrusted cell or slide text."""
+
+
 def _spreadsheet_lines(data: bytes) -> Generator[str]:
     from openpyxl import load_workbook
 
@@ -31,7 +35,7 @@ def _spreadsheet_lines(data: bytes) -> Generator[str]:
                 if values:
                     yield " | ".join(values)
             if (sheet.max_row or 0) > 10000 or (sheet.max_column or 0) > 256:
-                yield (
+                yield _LimitNote(
                     "[File note: this sheet exceeds 10000 rows or 256 columns; "
                     "later cells were not read.]"
                 )
@@ -57,7 +61,7 @@ def _presentation_lines(data: bytes) -> Generator[str]:
     yield "[Slide text and speaker notes only; embedded images/charts and animations are not read.]"
     for index, slide in enumerate(presentation.slides, 1):
         if index > 500:
-            yield "[File note: slides after 500 were not read.]"
+            yield _LimitNote("[File note: slides after 500 were not read.]")
             break
         yield f"[slide {index}]"
         yield from _shape_text(slide.shapes)
@@ -67,7 +71,9 @@ def _presentation_lines(data: bytes) -> Generator[str]:
                 yield f"[speaker notes] {notes}"
 
 
-def extract_office_text(content_type: str, data: bytes, *, max_chars: int) -> str | None:
+def extract_office_text(
+    content_type: str, data: bytes, *, max_chars: int
+) -> tuple[str, bool] | None:
     lines = (
         _spreadsheet_lines(data)
         if content_type.endswith("spreadsheetml.sheet")
@@ -75,13 +81,20 @@ def extract_office_text(content_type: str, data: bytes, *, max_chars: int) -> st
     )
     parts: list[str] = []
     size = 0
+    format_capped = False
     try:
         for line in lines:
+            if isinstance(line, _LimitNote):
+                format_capped = True
+            # Count only separators actually present in the joined text. An extra
+            # line after an exact fit must reach the caller's truncation sentinel.
+            if parts:
+                size += 1
             parts.append(line[: max_chars - size])
-            size += len(parts[-1]) + 1
+            size += len(parts[-1])
             if size >= max_chars:
                 break
-        return "\n".join(parts)[:max_chars] or None
+        return "\n".join(parts)[:max_chars], format_capped
     except Exception:
         logger.warning(
             "Office text extraction failed; the file has no text for search", exc_info=True

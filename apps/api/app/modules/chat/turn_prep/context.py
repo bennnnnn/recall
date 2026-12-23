@@ -24,7 +24,7 @@ from app.modules.chat.prompt.prompt_builder import PromptStats, build_prompt_mes
 from app.modules.chat.transport.stream_status import announced_if_slow
 from app.modules.chat.turn_prep.augment import Augmentation, augment_after_prompt
 from app.modules.chat.turn_prep.instant import recurring_pay_reply, resolve_instant_reply
-from app.modules.chat.turn_prep.mode import classify_turn_mode
+from app.modules.chat.turn_prep.mode import classify_turn_mode, with_photo
 from app.modules.chat.turn_prep.money import server_parts, with_money_block
 from app.modules.chat.turn_prep.reading import read_turn, read_turn_message
 from app.modules.chat.turn_prep.request import (
@@ -396,10 +396,7 @@ async def _load_turn_identity(request: TurnRequest, settings: Settings) -> TurnI
                 mode = classify_turn_mode(recent, request.content)
     if request.force_rich_context and not mode.rich_context:
         mode = replace(mode, rich_context=True)
-    # A photo is what the turn is about, sent alone or with a "hi": never small talk. A
-    # homework photo with no caption was answered on the small-talk prompt (2026-11-06).
-    if request.has_image_attachment and mode.lightweight:
-        mode = replace(mode, lightweight=False, lightweight_reason="not_light")
+    mode = with_photo(mode, has_image_attachment=request.has_image_attachment)
     geo = resolve_client_geo(
         user,
         request.content,

@@ -195,11 +195,18 @@ def _prompt_words(user_message: str) -> str:
 def _without_file_headers(text: str) -> str:
     """A file's ``[File (application/pdf)]`` line is the server's label, never the user's:
     read as words it named a chat "this? [File (application/pdf)] Chemistry Unit 4"."""
-    return "\n".join(
-        line
-        for line in text.splitlines()
-        if not (line.lstrip().startswith("[File (") and line.rstrip().endswith("]"))
-    )
+    lines = []
+    pdf = False
+    for line in text.splitlines():
+        if line.lstrip().startswith("[File (") and line.rstrip().endswith("]"):
+            pdf = line.strip() == "[File (application/pdf)]"
+            continue
+        # Only the PDF excerpt has generated page prefixes. Keep the same
+        # notation in a caption, a pasted question or another kind of file.
+        if line.strip() == PASTED_TEXT_HEADER:
+            pdf = False
+        lines.append(re.sub(r"^\[page [0-9]+\] ", "", line) if pdf else line)
+    return "\n".join(lines)
 
 
 def _own_words(user_message: str) -> str:

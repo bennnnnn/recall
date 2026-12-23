@@ -1,39 +1,47 @@
-import { useEffect, useState } from "react";
-import { EncodingType, getInfoAsync, readAsStringAsync } from "expo-file-system/legacy";
+import { useEffect, useMemo, useState } from "react";
+import { getInfoAsync } from "expo-file-system/legacy";
 
+import { pdfBridge } from "@/features/attachments/model/pdfBridge";
 import { useAccountSession } from "@/contexts/accountSession";
 import { MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLimits";
-import { ensureLocalAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
+import { ensureLocalAttachmentFile, getCachedAttachmentFile, invalidateCachedAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
 import {
   buildPdfPreviewHtml,
   PDF_LIBRARIES,
   pdfPreviewColors,
   type PdfSources,
 } from "@/features/attachments/model/pdfPreviewHtml";
-import { useTheme, type Theme } from "@/lib/theme/colors";
-import { reportFailure } from "@/lib/sentry";
+import { useTheme } from "@/lib/theme/colors";
 import { readVendorLibraries } from "@/lib/vendorAssets";
 import { allowPdfPageNavigation, PDF_PAGE_ORIGIN_WHITELIST } from "@/lib/webView";
 
-/** The PDF, downloaded into the cache: its path, never its bytes. */
-type Downloaded = { uri: string; path: string; sources: PdfSources };
-/** The viewer's page, built for one set of colours: the PDF is held only inside it, never beside it. */
-type Page = { uri: string; colorKey: string; html: string | null };
+type Loaded = { uri: string; account: string | null; pdf: string; size: number; signal: AbortSignal; sources: PdfSources };
+
+type PdfPosition = { page: number; fraction: number };
+
+/** Files remembered per viewer: enough for a session's reading, never every PDF opened. */
+const MAX_POSITIONS = 20;
+
+function positionOf(positions: Map<string, PdfPosition>, account: string | null, uri: string | null): PdfPosition {
+  if (!uri) return { page: 1, fraction: 0 };
+  const key = JSON.stringify([account, uri]);
+  const kept = positions.get(key) ?? { page: 1, fraction: 0 };
+  positions.delete(key); // Most recent last: the oldest goes first.
+  positions.set(key, kept);
+  if (positions.size > MAX_POSITIONS) positions.delete(positions.keys().next().value!);
+  return kept;
+}
 
 type PdfPreview =
-  | { status: "idle" | "loading" | "failed" }
+  | { status: "idle" | "loading" | "failed" | "password" }
   | { status: "ready"; webViewKey: string; webViewProps: Record<string, unknown> };
 
 /**
- * The PDF viewer's page (`AttachmentPdfViewer`, opened on tap). The PDF is downloaded
- * natively into the attachment cache, shared with Share, and the download stops when the
- * viewer closes. The WebView gets one page holding pdf.js and the PDF itself
- * (`source: { html }`): a PDF is untrusted content, so its page reads no file and has no
- * file access on either platform. The page is built as the file is read, and only it is
- * kept: a 10 MB PDF is about 13 MB of base64, and a second copy beside the page doubled
- * what the open viewer held (perf audit 2026-12-20). The download knows nothing of the
- * theme: a colour change builds the page again from the cached file, keeping the old page on
- * screen until the new one is ready, and never stops a download (review of #3166).
+ * The PDF viewer's page (`AttachmentPdfViewer`, opened on tap). The PDF is
+ * downloaded natively into the attachment cache, shared with Share, and the
+ * download stops when the viewer closes. The download knows nothing of the
+ * theme: a colour change builds the page again around the same cached file. The sandboxed viewer asks for the next chunk after decoding the
+ * preceding one. It never gets a file URL or filesystem access.
  */
 export function usePdfPreview(options: {
   uri: string | null;
@@ -43,71 +51,68 @@ export function usePdfPreview(options: {
   const { uri, fileName, enabled } = options;
   const { account, getToken } = useAccountSession();
   const theme = useTheme();
-  const [downloaded, setDownloaded] = useState<Downloaded | null>(null);
-  const [page, setPage] = useState<Page | null>(null);
-  const [failedUri, setFailedUri] = useState<string | null>(null);
-  const colors = pdfPreviewColors(theme);
-  const colorKey = `${colors.bg}|${colors.text}|${colors.danger}`;
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  // Which file failed: a password-protected PDF's message never opens over the next file.
+  const [failure, setFailure] = useState<{ uri: string; reason: "failed" | "password" } | null>(null);
+  // Where each file was left, by account and file: Library's viewer closes by clearing its uri,
+  // and the same PDF reopened returns to that page (review of #3191). Only a file the viewer
+  // opens takes a place: Library's closed viewer is handed every file it lists.
+  const [positions] = useState(() => new Map<string, PdfPosition>());
+  const position = useMemo(
+    () => positionOf(positions, account, enabled ? uri : null),
+    [positions, account, enabled, uri],
+  );
 
   useEffect(() => {
     if (!enabled || !uri) return;
     const controller = new AbortController();
-    setFailedUri(null);
+    setFailure(null);
     void (async () => {
       try {
-        const path = await ensureLocalAttachmentFile({ uri, token: getToken(), fileName, signal: controller.signal });
-        // The page holds the whole file, as base64, in memory: no preview past the upload cap.
-        const info = await getInfoAsync(path);
-        if (info.exists && info.size > MAX_ATTACHMENT_BYTES) throw new Error("PDF too large to preview");
+        const pdf = await ensureLocalAttachmentFile({ uri, token: getToken(), fileName, signal: controller.signal });
+        if (controller.signal.aborted) return;
+        const info = await getInfoAsync(pdf);
+        if (!info.exists || !info.size || info.size > MAX_ATTACHMENT_BYTES) throw new Error("Invalid PDF size");
         const sources = await readVendorLibraries(PDF_LIBRARIES);
-        if (!controller.signal.aborted) setDownloaded({ uri, path, sources });
+        if (!controller.signal.aborted) setLoaded({ uri, account, pdf, size: info.size, sources, signal: controller.signal });
       } catch {
-        if (!controller.signal.aborted) setFailedUri(uri);
+        if (!controller.signal.aborted) setFailure({ uri, reason: "failed" });
       }
     })();
     return () => {
       controller.abort();
       // A closed preview lets go of its copy of the PDF.
-      setDownloaded(null);
-      setPage(null);
+      setLoaded(null);
+      // Nor does its failure outlive it: reopened, the file opens without the last error.
+      setFailure(null);
     };
   }, [enabled, uri, account, getToken, fileName]);
 
-  // The viewer closing (or another file) ends this step in the same commit that stops the
-  // download, before a read that lands then can build a page: it waits on `enabled` and `uri`
-  // too, not only on the download being let go a render later (review of #3166).
-  useEffect(() => {
-    if (!downloaded || !enabled || downloaded.uri !== uri) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const base64 = await readAsStringAsync(downloaded.path, { encoding: EncodingType.Base64 });
-        // Closed, or the colours changed, while the file was read: no page is built.
-        if (cancelled) return;
-        const html = pageFor(base64, theme, downloaded.sources);
-        setPage({ uri: downloaded.uri, colorKey, html });
-      } catch (error) {
-        reportFailure("pdf_preview", error);
-        if (!cancelled) setFailedUri(downloaded.uri);
+  const current = loaded?.uri === uri && loaded.account === account ? loaded : null;
+  const bridge = useMemo(
+    () => current && pdfBridge(current, position, (reason) => {
+      // Only the remote copy this viewer read can be stale. A password prompt
+      // says nothing about the bytes, and local originals are never in the cache.
+      if (reason === "failed" && getCachedAttachmentFile(current.uri) === current.pdf) {
+        invalidateCachedAttachmentFile(current.uri);
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [downloaded, enabled, uri, theme, colorKey]);
-
-  const current = page?.uri === uri ? page : null;
+      setFailure({ uri: current.uri, reason });
+    }),
+    [current, position],
+  );
+  const colors = pdfPreviewColors(theme);
+  const colorKey = `${colors.bg}|${colors.text}`;
+  // The load checked the size, the only thing the page builder refuses.
+  const html = useMemo(() => current && buildPdfPreviewHtml(current.size, theme, current.sources), [current, theme]);
 
   if (!enabled || !uri) return { status: "idle" };
-  if (failedUri === uri && !current) return { status: "failed" };
-  if (!current) return { status: "loading" };
-  const { html } = current;
-  if (html === null) return { status: "failed" };
+  if (failure?.uri === uri) return { status: failure.reason };
+  if (!current || !html) return { status: "loading" };
   return {
     status: "ready",
-    // The page's own colours: a theme change keeps the shown page until its new one is built.
-    webViewKey: `${uri}|${current.colorKey}`,
+    webViewKey: `${uri}|${colorKey}`,
     webViewProps: {
+      ...bridge,
       // No allowFileAccess (react-native-webview leaves it off on Android), no
       // allowingReadAccessToURL (iOS loads the string with no file read access).
       source: { html },
@@ -120,12 +125,4 @@ export function usePdfPreview(options: {
       allowsLinkPreview: false,
     },
   };
-}
-
-function pageFor(base64: string, theme: Theme, sources: PdfSources): string | null {
-  try {
-    return buildPdfPreviewHtml(base64, theme, sources);
-  } catch {
-    return null;
-  }
 }

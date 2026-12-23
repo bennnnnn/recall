@@ -50,6 +50,16 @@ let mockGeneration = 0;
 const onClose = () => undefined;
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockGeneration }));
 
+const WIDTH = 750; // the jest window width
+const photos = (...ids: string[]) => ids.map((id) => ({ attachmentId: id, fileName: `${id}.png` }));
+const pageTo = async (view: Awaited<ReturnType<typeof render>>, index: number) => {
+  await act(async () => {
+    await fireEvent(view.getByTestId("attachment-viewer-pager"), "momentumScrollEnd", {
+      nativeEvent: { contentOffset: { x: index * WIDTH, y: 0 } },
+    });
+  });
+};
+
 describe("AttachmentImageViewer", () => {
   beforeEach(() => {
     mockGeneration = 0;
@@ -300,16 +310,6 @@ describe("AttachmentImageViewer", () => {
   });
 
   describe("paging by photo, not by position", () => {
-    const WIDTH = 750; // the jest window width
-    const photos = (...ids: string[]) => ids.map((id) => ({ attachmentId: id, fileName: `${id}.png` }));
-    const pageTo = async (view: Awaited<ReturnType<typeof render>>, index: number) => {
-      await act(async () => {
-        await fireEvent(view.getByTestId("attachment-viewer-pager"), "momentumScrollEnd", {
-          nativeEvent: { contentOffset: { x: index * WIDTH, y: 0 } },
-        });
-      });
-    };
-
     it("deletes the photo on screen and then acts on the next one", async () => {
       const onDelete = jest.fn();
       const onIndexChange = jest.fn();
@@ -392,6 +392,34 @@ describe("AttachmentImageViewer", () => {
       });
       expect(view.getByText("common.saved_to_photos")).toBeTruthy();
       expect(alertDialog).not.toHaveBeenCalled();
+    });
+
+    // Review of #3191: swiping on while a big photo downloads still saves it; closing stops it.
+    it("finishes a save across a swipe and stops it when the viewer closes", async () => {
+      const signals: AbortSignal[] = [];
+      let finish = (_result: "saved") => {};
+      jest.mocked(saveChatAttachmentToLibrary).mockImplementation(({ signal }) => {
+        if (signal) signals.push(signal);
+        return new Promise((resolve) => { finish = resolve; });
+      });
+      const view = await render(
+        <AttachmentImageViewer onClose={onClose} visible images={photos("a", "b")} initialIndex={0} />,
+      );
+      await act(async () => {
+        await fireEvent.press(view.getByLabelText("common.download"));
+      });
+      await pageTo(view, 1);
+      expect(signals[0]?.aborted).toBe(false);
+      await act(async () => finish("saved"));
+      expect(view.getByText("common.saved_to_photos")).toBeTruthy();
+
+      await act(async () => {
+        await fireEvent.press(view.getByLabelText("common.download"));
+      });
+      await view.rerender(
+        <AttachmentImageViewer onClose={onClose} visible={false} images={photos("a", "b")} initialIndex={0} />,
+      );
+      expect(signals[1]?.aborted).toBe(true);
     });
 
     it("shows a failed share as a toast in the viewer", async () => {

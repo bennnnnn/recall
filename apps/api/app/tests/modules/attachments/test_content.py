@@ -8,6 +8,7 @@ from app.core.config import Settings
 from app.modules.attachments.content import extract_text_details
 from app.modules.attachments.content_types import ALLOWED_CONTENT_TYPES, is_image_content_type
 from app.modules.attachments.markers import strip_attachment_from_content
+from app.modules.attachments.text_extract import ExtractedText
 
 _DOCX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
@@ -203,6 +204,23 @@ async def test_extract_text_details_async_times_out_gracefully(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_an_index_extract_with_no_free_worker_stays_retryable(monkeypatch):
+    """Review of #3191: a busy pool (``WorkerBusyError``, a ``TimeoutError``) read nothing, so
+    the index job retries it; a parse past its time is no retry (``ExtractTimeoutError``)."""
+    from app.core.sympy_slots import WorkerBusyError
+    from app.modules.attachments import content
+
+    async def busy(*_args: object, **_kwargs: object) -> None:
+        raise WorkerBusyError("busy")
+
+    monkeypatch.setattr(content, "run_document", busy)
+    with pytest.raises(WorkerBusyError):
+        await content.extract_text_details_async(
+            "application/pdf", b"x", Settings(), raise_on_timeout=True
+        )
+
+
+@pytest.mark.asyncio
 async def test_format_attachment_lines_includes_file_ref():
     from unittest.mock import AsyncMock, MagicMock
 
@@ -297,9 +315,53 @@ async def test_format_attachment_lines_scanned_pdf_empty_text():
     assert is_image is False
     assert "scanned" in lines[1].lower() or "OCR" in lines[1]
     assert "bytes]" not in lines[1]
+    assert "daily scanned-document allowance" in lines[1]
     # Turn prepare must not claim OCR already ran.
     assert "did not recover" not in lines[1].lower()
     assert "background" in lines[1].lower()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("excerpt", "says", "never"),
+    [
+        # A scan read while the turn waits: its pages may be in this turn's excerpts.
+        (
+            ExtractedText(text="", total_pages=2, unread_pages=(1, 2)),
+            "may appear in this file's indexed excerpts",
+            "later turns",
+        ),
+        # Every page read and none holds text: an empty file, with no read promised.
+        (ExtractedText(text="", total_pages=2, pages_read=2), "appears empty", "background"),
+    ],
+)
+async def test_a_pdf_with_no_text_is_told_as_it_is_read(
+    excerpt: ExtractedText, says: str, never: str
+) -> None:
+    """Review of #3191: a scan read during the turn was told "searched on later turns" beside
+    its own excerpts, and a blank PDF was promised a background read that never runs."""
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from app.modules.attachments.content import format_attachment_lines
+
+    pending: list[object] = []
+    with patch(
+        "app.modules.attachments.content.extract_text_details_async",
+        AsyncMock(return_value=excerpt),
+    ):
+        lines, _ = await format_attachment_lines(
+            MagicMock(),
+            attachment_id="550e8400-e29b-41d4-a716-446655440000",
+            content_type="application/pdf",
+            storage_key="key",
+            size_bytes=1200,
+            settings=Settings(attachment_rag_enabled=True, attachment_ocr_enabled=True),
+            data=b"%PDF-1.4",
+            pending_scans=pending,  # type: ignore[arg-type]
+        )
+    assert says in lines[1]
+    assert never not in lines[1]
+    assert ("daily scanned-document allowance" in lines[1]) == bool(excerpt.unread_pages)
 
 
 @pytest.mark.asyncio
@@ -589,6 +651,25 @@ async def test_a_file_not_read_in_time_is_not_called_a_scan(failure: str) -> Non
 
     assert "could not read it in time" in lines[1]
     assert "scanned" not in lines[1]
+
+
+def test_docx_keeps_tables_next_to_their_headings():
+    from docx import Document
+
+    document = Document()
+    for heading, value in [("January", "20"), ("February", "10")]:
+        document.add_paragraph(heading)
+        document.add_table(rows=1, cols=1).cell(0, 0).text = value
+    buf = io.BytesIO()
+    document.save(buf)
+    details = extract_text_details(_DOCX_CONTENT_TYPE, buf.getvalue())
+    assert details is not None
+    assert (
+        details.text.index("January")
+        < details.text.index("| 20 |")
+        < details.text.index("February")
+        < details.text.index("| 10 |")
+    )
 
 
 @pytest.mark.parametrize(
