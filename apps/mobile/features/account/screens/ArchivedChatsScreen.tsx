@@ -12,6 +12,7 @@ import {
   useSettingsAction,
   useSettingsContentStyle,
 } from "@/features/account/components/settingsUi";
+import { SettingsListRefreshFailed } from "@/features/account/components/SettingsListRefreshFailed";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFocusedList } from "@/features/account/hooks/useFocusedList";
 import { api, type Chat } from "@/lib/api";
@@ -57,13 +58,8 @@ export default function ArchivedChatsScreen() {
   const theme = useTheme();
   const contentStyle = useSettingsContentStyle();
   const action = useSettingsAction();
-  const {
-    items: chats,
-    setItems: setChats,
-    loading,
-    loadError,
-    load,
-  } = useFocusedList(token, readArchivedChats, getChatListFetchedAt);
+  const { items: chats, setItems: setChats, addItems, loading, loadError, load } =
+    useFocusedList(token, readArchivedChats, getChatListFetchedAt);
 
   const drop = (chat: Chat) => setChats((rows) => rows.filter((row) => row.id !== chat.id));
 
@@ -75,7 +71,7 @@ export default function ArchivedChatsScreen() {
     try {
       const grown = await fetchMoreArchivedChats(token);
       if (!grown) return;
-      setChats((rows) => {
+      addItems((rows) => {
         const shown = new Set(rows.map((row) => row.id));
         return [...rows, ...grown.archived.filter((chat) => !shown.has(chat.id))];
       });
@@ -144,6 +140,7 @@ export default function ArchivedChatsScreen() {
       contentContainerStyle={[contentStyle, s.list]}
       onEndReached={() => void loadMore()}
       onEndReachedThreshold={0.5}
+      ListHeaderComponent={<SettingsListRefreshFailed failed={loadError} />}
       ItemSeparatorComponent={ListSeparator}
       renderItem={({ item: chat, index }) => (
         <ArchivedChatRow

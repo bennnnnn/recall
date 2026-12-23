@@ -59,6 +59,12 @@ function sayFailure(
   else show(message);
 }
 
+/** No Apple button off iOS (Android): the account is reached by Continue with email, on the same
+ * screen. An iPhone keeps Continue with Apple, a build with no button included (Expo Go, `ios:sim`). */
+function appleAccountKey(): string {
+  return Platform.OS === "ios" ? "login.error_account_exists_apple" : "login.error_account_exists_apple_elsewhere";
+}
+
 export function useLoginActions() {
   const { signInWithApple, signInWithGoogle, signInWithDev } = useAuth();
   const { t } = useTranslation();
@@ -77,9 +83,7 @@ export function useLoginActions() {
   const signInErrorMessage = useCallback(
     (error: unknown, provider: Exclude<LoginProvider, "dev">) => {
       if (error instanceof AccountExistsError) {
-        return error.signInWith === "apple"
-          ? t("login.error_account_exists_apple")
-          : t("login.error_account_exists_google");
+        return t(error.signInWith === "google" ? "login.error_account_exists_google" : appleAccountKey());
       }
       if (error instanceof SignInRefusedError) return t(error.key);
       const key =

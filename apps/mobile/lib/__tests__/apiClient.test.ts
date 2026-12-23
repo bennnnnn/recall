@@ -4,7 +4,6 @@ import {
   authorizeNativeTransfer,
   fetchWithTimeout,
   fetchExportText,
-  logoutSession,
   request,
   requestRaw,
   requestRevalidated,
@@ -12,6 +11,7 @@ import {
   setTokenRefreshHandler,
   setUnauthorizedHandler,
 } from "@/lib/api/client";
+import { logoutSession } from "@/lib/api/logout";
 import { apiPath } from "@/lib/api/path";
 import { clearReadingCache, ensureChunk, ensurePrefetchState } from "@/features/speech/model/ttsClipFetch";
 import { fetchAttachmentBytes } from "@/features/attachments/model/fetchAttachmentBytes";
@@ -201,7 +201,7 @@ describe("api client", () => {
     expect(mockSetTokenPair).toHaveBeenCalledWith("new-access", "new-refresh", mockSessionGeneration);
     // L2: onRefresh now also receives the user payload (undefined when the
     // refresh response omits it).
-    expect(onRefresh).toHaveBeenCalledWith("new-access", undefined);
+    expect(onRefresh).toHaveBeenCalledWith("new-access", undefined, undefined);
     expect(mockFetch.mock.calls[2][1]?.headers).toMatchObject({
       Authorization: "Bearer new-access",
     });
@@ -415,14 +415,27 @@ describe("api client", () => {
     ["a 204", { ok: true, status: 204 }, true],
     ["a 401 (the session already ended)", { ok: false, status: 401 }, true],
     ["a 503", { ok: false, status: 503 }, false],
+    ["a 408 (the server timed out)", { ok: false, status: 408 }, false],
+    ["a 429 (rate limited)", { ok: false, status: 429 }, false],
   ])("logoutSession says the server dealt with it after %s", async (_name, response, dealt) => {
     mockFetch.mockResolvedValueOnce(response as unknown as Response);
-    await expect(logoutSession("access", "refresh")).resolves.toBe(dealt);
+    await expect(logoutSession("access", "refresh")).resolves.toMatchObject({ done: dealt });
+  });
+
+  // A 408 with no wait was sent again after every answer from our API, back to back: it waits too.
+  it.each([
+    ["its Retry-After", 429, { "retry-after": "30" }, 30_000],
+    ["the limit's window, with none", 429, {}, 60_000],
+    ["a timeout's Retry-After", 408, { "retry-after": "5" }, 5_000],
+    ["a short wait after a timeout, with none", 408, {}, 10_000],
+  ])("logoutSession not done waits %s", async (_name, status, headers, wait) => {
+    mockFetch.mockResolvedValueOnce(new Response(null, { status, headers }));
+    await expect(logoutSession("access", "refresh")).resolves.toEqual({ done: false, retryAfterMs: wait });
   });
 
   it("logoutSession says it must be sent again when the network fails", async () => {
     mockFetch.mockRejectedValueOnce(new TypeError("Network request failed"));
-    await expect(logoutSession("access", "refresh")).resolves.toBe(false);
+    await expect(logoutSession("access", "refresh")).resolves.toEqual({ done: false, retryAfterMs: null });
   });
 
   it("requestRaw omits Authorization when token is null", async () => {

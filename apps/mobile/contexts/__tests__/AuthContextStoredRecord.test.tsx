@@ -24,13 +24,17 @@ jest.mock("@/lib/onboarding", () => ({
 jest.mock("@/lib/api", () => ({
   api: { me: jest.fn(), updateMe: jest.fn() },
   loginWithGoogle: jest.fn(), loginWithApple: jest.fn(), loginWithDev: jest.fn(),
-  logoutSession: jest.fn(async () => undefined), setTokenRefreshHandler: jest.fn(),
+  setTokenRefreshHandler: jest.fn(),
   setUnauthorizedHandler: jest.fn(), setConsentRequiredHandler: jest.fn(),
 }));
+// The stored token expired (`mockExpired`): it is refreshed first, and the refresh may answer with
+// the account (`mockRefreshedAccount`, by the token it issued).
+let mockExpired = false;
+const mockRefreshedAccount = jest.fn((_token: string | null): User | null => null);
 jest.mock("@/lib/api/client", () => ({
-  accessTokenNeedsRefresh: () => false,
-  freshAccessToken: jest.fn(),
-  refreshedAccount: () => null,
+  accessTokenNeedsRefresh: () => mockExpired,
+  freshAccessToken: jest.fn(async () => "access-a2"),
+  refreshedAccount: (token: string | null) => mockRefreshedAccount(token),
 }));
 jest.mock("@/lib/auth/cachedUser", () => ({
   cachedUserMatchesToken: jest.fn(() => true),
@@ -59,6 +63,8 @@ function Probe() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockExpired = false;
+  mockRefreshedAccount.mockImplementation(() => null);
   mockKeychain.clear();
   (api.me as jest.Mock).mockResolvedValue(alice);
 });
@@ -69,6 +75,19 @@ it("opens the app from a valid record", async () => {
 
   expect(rendered.getByText("Alice")).toBeTruthy();
   expect(mockKeychain.get(SESSION_KEY)).toContain("access-a");
+});
+
+// Most launches come more than the token's hour after the last: the refresh's own account answer
+// opens the app, with no /auth/me after it.
+it("opens with the account the launch's refresh answered, reading /auth/me no more", async () => {
+  mockKeychain.set(SESSION_KEY, JSON.stringify({ accessToken: "access-a", refreshToken: "refresh-a" }));
+  mockExpired = true;
+  mockRefreshedAccount.mockImplementation((token) => (token === "access-a2" ? { ...alice, name: "Alice B" } : null));
+  const rendered = await render(<AuthProvider><Probe /></AuthProvider>);
+
+  expect(await rendered.findByText("Alice B")).toBeTruthy();
+  expect(mockRefreshedAccount).toHaveBeenCalledWith("access-a2");
+  expect(api.me).not.toHaveBeenCalled();
 });
 
 it("clears a record cut short and opens on sign-in, where Retry once led nowhere", async () => {

@@ -53,3 +53,223 @@ it("goes by the cache's time for a list it reads through a cache", async () => {
   await apiBack();
   expect(read).toHaveBeenCalledTimes(2);
 });
+
+/** A read the test answers when it chooses. */
+function heldRead<T>() {
+  const answers: ((rows: T[]) => void)[] = [];
+  const hold = jest.fn(() => new Promise<T[]>((resolve) => { answers.push(resolve); }));
+  return { hold, answer: (n: number, rows: T[]) => answers[n](rows) };
+}
+
+// A slow earlier read landed after a newer one and after a device was signed out: the device
+// came back on the list (auth review, 2026-12-21). Only the newest read lands.
+it("keeps a slow earlier read from replacing a newer one", async () => {
+  const { hold, answer } = heldRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { void result.current.load(); });
+  await act(async () => { answer(1, ["phone"]); });
+  expect(result.current.items).toEqual(["phone"]);
+  await act(async () => { answer(0, ["phone", "tablet"]); });
+  expect(result.current.items).toEqual(["phone"]);
+  expect(result.current.loading).toBe(false);
+});
+
+it("keeps a read still on its way from undoing a change the page made", async () => {
+  const { hold, answer } = heldRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { answer(0, ["phone", "tablet"]); });
+  await act(async () => { void result.current.load(); });
+  // The tablet was signed out while the read was on its way.
+  await act(async () => { result.current.setItems((rows) => rows.filter((row) => row !== "tablet")); });
+  await act(async () => { answer(1, ["phone", "tablet"]); });
+  expect(result.current.items).toEqual(["phone"]);
+  // The read it outdated is made again, from after the change: a laptop signed in meanwhile
+  // is not lost with it (review of #3197).
+  expect(hold).toHaveBeenCalledTimes(3);
+  await act(async () => { answer(2, ["phone", "laptop"]); });
+  expect(result.current.items).toEqual(["phone", "laptop"]);
+  expect(result.current.loading).toBe(false);
+});
+
+// Delete all worked while a focus read was on its way: the page is the empty list at once. The
+// read made again shows no loading, and its failure no full-page error (review of #3197).
+it("shows an emptied list at once while it reads again, and keeps that read's failure off the page", async () => {
+  const fail: ((error: Error) => void)[] = [];
+  const answers: ((rows: string[]) => void)[] = [];
+  const read = jest.fn()
+    .mockImplementationOnce(() => new Promise<string[]>((resolve) => { answers.push(resolve); }))
+    .mockImplementationOnce(() => new Promise<string[]>((resolve) => { answers.push(resolve); }))
+    .mockImplementation(() => new Promise<string[]>((_, reject) => { fail.push(reject); }));
+  const { result } = await renderHook(() => useFocusedList("token", read));
+  await act(async () => { answers[0](["link-a", "link-b"]); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { result.current.setItems([]); });
+  expect(read).toHaveBeenCalledTimes(3);
+  expect(result.current.loading).toBe(false);
+  expect(result.current.items).toEqual([]);
+  await act(async () => { fail[0](new Error("offline")); });
+  expect(result.current.loadError).toBe(false);
+  expect(result.current.loading).toBe(false);
+});
+
+it("reads nothing again after a change made with no read on its way", async () => {
+  const { hold, answer } = heldRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { answer(0, ["phone", "tablet"]); });
+  await act(async () => { result.current.setItems(["phone"]); });
+  expect(hold).toHaveBeenCalledTimes(1);
+});
+
+// Leaving and coming back offline: the line under rows shown used to go for the whole read,
+// the rows jumping up and down again (review of #3197).
+it("keeps a failure line over rows shown until a read lands", async () => {
+  const { hold, answer } = heldRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { answer(0, ["phone"]); });
+  hold.mockImplementationOnce(() => Promise.reject(new Error("offline")));
+  await act(async () => { await result.current.load(); });
+  expect(result.current.loadError).toBe(true);
+  await act(async () => { void result.current.load(); });
+  expect(result.current.loadError).toBe(true);
+  await act(async () => { answer(1, ["phone", "tablet"]); });
+  expect(result.current.loadError).toBe(false);
+});
+
+it("shows an emptied list as empty, not as the failure a read over its rows left", async () => {
+  const { hold, answer } = heldRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { answer(0, ["phone"]); });
+  hold.mockImplementationOnce(() => Promise.reject(new Error("offline")));
+  await act(async () => { await result.current.load(); });
+  expect(result.current.loadError).toBe(true);
+  await act(async () => { result.current.setItems((rows) => rows.filter((row) => row !== "phone")); });
+  expect(result.current.items).toEqual([]);
+  expect(result.current.loadError).toBe(false);
+});
+
+// Only the newest read lands: an older one failing, or answering first, changes nothing.
+it("keeps an older read that fails after a newer one landed from showing a failure", async () => {
+  const fail: ((error: Error) => void)[] = [];
+  const answers: ((rows: string[]) => void)[] = [];
+  const read = jest.fn()
+    .mockImplementationOnce(() => new Promise<string[]>((_, reject) => { fail.push(reject); }))
+    .mockImplementation(() => new Promise<string[]>((resolve) => { answers.push(resolve); }));
+  const { result } = await renderHook(() => useFocusedList("token", read));
+  await act(async () => { void result.current.load(); });
+  await act(async () => { answers[0](["phone"]); });
+  await act(async () => { fail[0](new Error("offline")); });
+  expect(result.current.loadError).toBe(false);
+  expect(result.current.items).toEqual(["phone"]);
+});
+
+// A newer read only on its way outdates nothing: the older one's rows show while it reads, and
+// its own rows replace them (review of #3197).
+it("shows an older read's rows while the newer one is on its way, then the newer one's", async () => {
+  const { hold, answer } = heldRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { void result.current.load(); });
+  await act(async () => { answer(0, ["phone"]); });
+  expect(result.current.loading).toBe(true);
+  expect(result.current.items).toEqual(["phone"]);
+  await act(async () => { answer(1, ["phone", "tablet"]); });
+  expect(result.current.items).toEqual(["phone", "tablet"]);
+  expect(result.current.loading).toBe(false);
+});
+
+it("keeps the rows an older read brought when the newer read fails", async () => {
+  const fail: ((error: Error) => void)[] = [];
+  const answers: ((rows: string[]) => void)[] = [];
+  const read = jest.fn()
+    .mockImplementationOnce(() => new Promise<string[]>((resolve) => { answers.push(resolve); }))
+    .mockImplementation(() => new Promise<string[]>((_, reject) => { fail.push(reject); }));
+  const { result } = await renderHook(() => useFocusedList("token", read));
+  await act(async () => { void result.current.load(); });
+  await act(async () => { answers[0](["phone"]); });
+  await act(async () => { fail[0](new Error("offline")); });
+  expect(result.current.items).toEqual(["phone"]);
+  expect(result.current.loadError).toBe(true);
+  expect(result.current.loading).toBe(false);
+});
+
+it("lets an empty list's failure give way to its retry at once", async () => {
+  const { hold } = heldRead<string>();
+  hold.mockImplementationOnce(() => Promise.reject(new Error("offline")));
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => {});
+  expect(result.current.loadError).toBe(true);
+  await act(async () => { void result.current.load(); });
+  expect(result.current.loadError).toBe(false);
+  expect(result.current.loading).toBe(true);
+});
+
+it("lets a next page join the rows without outdating the read on its way", async () => {
+  const { hold, answer } = heldRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { result.current.addItems((rows) => [...rows, "older"]); });
+  await act(async () => { answer(0, ["newest"]); });
+  expect(result.current.items).toEqual(["newest"]);
+  expect(hold).toHaveBeenCalledTimes(1);
+});
+
+it.each(["screen", "cache"])("retries a newer failure on reconnect despite an older read updating the %s time", async (source) => {
+  const { hold, settles } = settledRead<string>();
+  let cachedAt: number | undefined;
+  const readAt = source === "cache" ? () => cachedAt : undefined;
+  const { result } = await renderHook(() => useFocusedList("token", hold, readAt));
+  await act(async () => { void result.current.load(); });
+  reportDisconnected();
+  await act(async () => { settles[1]!.reject(new Error("offline")); });
+  jest.advanceTimersByTime(1000);
+  cachedAt = Date.now();
+  await act(async () => { settles[0]!.resolve(["phone", "tablet"]); });
+  expect(result.current.items).toEqual(["phone", "tablet"]);
+  expect(result.current.loadError).toBe(true);
+
+  await apiBack();
+  expect(hold).toHaveBeenCalledTimes(3);
+  await act(async () => { settles[2]!.resolve(["phone"]); });
+  expect(result.current.items).toEqual(["phone"]);
+  expect(result.current.loadError).toBe(false);
+  await apiBack();
+  expect(hold).toHaveBeenCalledTimes(3);
+});
+
+/** A read the test answers or refuses when it chooses. */
+function settledRead<T>() {
+  const settles: { resolve: (rows: T[]) => void; reject: (error: unknown) => void }[] = [];
+  const hold = jest.fn(() => new Promise<T[]>((resolve, reject) => { settles.push({ resolve, reject }); }));
+  return { hold, settles };
+}
+const GONE = new Error("gone");
+const isGoneError = (error: unknown) => error === GONE;
+
+// A list gone (the feature turned off) takes its rows; an older read answering after it must not
+// put them back (review of #3197).
+it("keeps a gone list empty when an older read answers after it", async () => {
+  const { hold, settles } = settledRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold, undefined, isGoneError));
+  await act(async () => { settles[0]!.resolve(["link"]); });
+  expect(result.current.items).toEqual(["link"]);
+  await act(async () => { void result.current.load(); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[2]!.reject(GONE); });
+  expect(result.current.items).toEqual([]);
+  expect(result.current.loadFailure).toBe(GONE);
+  await act(async () => { settles[1]!.resolve(["link"]); });
+  expect(result.current.items).toEqual([]);
+});
+
+// A delete re-reads in the background; its gone answer must say the list is gone, not leave an
+// empty list (review of #3197).
+it("says a list is gone when a background read finds it so", async () => {
+  const { hold, settles } = settledRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold, undefined, isGoneError));
+  await act(async () => { settles[0]!.resolve(["a", "b"]); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { result.current.setItems(["b"]); });
+  await act(async () => { settles[1]!.reject(new Error("offline")); });
+  expect(hold).toHaveBeenCalledTimes(3);
+  await act(async () => { settles[2]!.reject(GONE); });
+  expect(result.current.items).toEqual([]);
+  expect(result.current.loadFailure).toBe(GONE);
+});
