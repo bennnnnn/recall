@@ -125,6 +125,8 @@ export function useDroppedTurnReconcile({
         // Polls run out with no answer about a turn the server took: it is at work, as at the deadline.
         if (result.state === "unknown" && clientId && (questionSaved || claimSeen(session, chatId, clientId))) {
           settle({ ...result, state: "processing", questionSaved });
+        } else if (result.state === "processing" && questionSaved) {
+          settle({ ...result, questionSaved: true });
         } else settle(result);
       });
     },

@@ -544,3 +544,27 @@ it("confirms a restored send the page shows saved as soon as its check gives up"
   expect(step).toHaveBeenLastCalledWith({ type: "confirmed", ids: new Set(["original"]) });
   expect(mockRelease).toHaveBeenCalledWith("original");
 });
+
+it("keeps following a saved question across an inconclusive read after long processing", async () => {
+  const answered = { ...savedAnswer, client_message_id: "original" };
+  for (let i = 0; i < 13; i++) mockRead.mockResolvedValueOnce({ state: "processing", messages: [] });
+  mockRead.mockResolvedValueOnce({ state: "unknown", messages: [] })
+    .mockResolvedValue({ state: "completed", messages: [savedQuestion, answered] });
+  const pending = { ...savedAnswer, content: "", pendingSaveId: "original" };
+  await renderHook(() => useTurnRecovery({ ...options, chatId: "delayed", messages: [savedQuestion, pending] }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(600_000); });
+  expect(step).toHaveBeenCalledWith({ type: "commit_confirmed" });
+});
+
+it("keeps the saved-question evidence when the last processing read omits it", async () => {
+  mockRead.mockResolvedValueOnce({ state: "processing", messages: [savedQuestion] })
+    .mockResolvedValue({ state: "processing", messages: [] });
+  const follower = await renderHook(() => useDroppedTurnReconcile({
+    token: "token", chatId: "delayed", isCurrentView: options.isCurrentView,
+    messages: () => [], attempt: () => 1, streaming: () => true, clientMessageId: () => "original",
+  }));
+  const settle = jest.fn();
+  follower.result.current(settle, { claimed: true, polls: 2, pollMs: () => 1000 });
+  await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
+  expect(settle).toHaveBeenCalledWith(expect.objectContaining({ state: "processing", questionSaved: true }));
+});
