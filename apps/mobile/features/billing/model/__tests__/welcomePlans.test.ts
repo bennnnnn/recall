@@ -65,22 +65,3 @@ it("keeps the day as every other day key on the phone spells it", async () => {
   await takePlansOffer("open", new Date(2027, 0, 3, 8).getTime());
   expect(mockFiles.get("recall.plans_offers.txt")?.split("|")[0]).toBe("2027-01-03");
 });
-
-it("does not consume a welcome offer when the screen becomes unavailable during the read", async () => {
-  await offerPlansAfterSignIn();
-  expect(await takePlansOffer("chatted", morning, () => false)).toBeNull();
-  expect(await takePlansOffer("chatted", morning)).toBe("welcome");
-});
-
-it("shows the welcome while it is still due, before persistence can delay it", async () => {
-  await offerPlansAfterSignIn();
-  const present = jest.fn(() => {
-    expect(mockFiles.get("recall.welcome_plans.txt")).toBe("1");
-    expect(mockFiles.has("recall.plans_offers.txt")).toBe(false);
-    return true;
-  });
-  await takePlansOffer("chatted", morning, present);
-  expect(present).toHaveBeenCalledWith("welcome");
-  expect(mockFiles.get("recall.welcome_plans.txt")).toBe("0");
-  expect(await takePlansOffer("chatted", morning)).toBeNull();
-});

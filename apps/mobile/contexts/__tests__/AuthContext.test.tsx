@@ -382,6 +382,21 @@ it("preserves matching cached first paint during a temporary startup outage", as
   expect(rendered.getByText("Alice")).toBeTruthy();
   expect(current.token).toBe("access-a");
   expect(rendered.queryByText("login.error_generic")).toBeNull();
+  // Review of #3163: a check that failed without refusing the session lets the cached sign-in
+  // stand, so a notification tap or an opened file is not held for good.
+  expect(current.profileValidated).toBe(false);
+  expect(current.launchStands).toBe(true);
+});
+
+it("lets no refused launch session stand", async () => {
+  (api.me as jest.Mock).mockImplementation(async () => {
+    const { setUnauthorizedHandler } = jest.requireMock("@/lib/api");
+    setUnauthorizedHandler.mock.calls.at(-1)[0]();
+    throw new Error("unauthorized");
+  });
+  const rendered = await mount();
+  expect(rendered.getByText("signed-out")).toBeTruthy();
+  expect(current.launchStands).toBe(false);
 });
 
 it("keeps bootstrap gated when a profile edit supersedes startup validation and then fails", async () => {

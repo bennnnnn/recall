@@ -15,7 +15,6 @@ import {
   takeQueuedComposerAttachment,
 } from "@/features/attachments/model/pendingComposerAttachment";
 import { OpenedDocumentBootstrap } from "@/features/chat/components/OpenedDocumentBootstrap";
-import { NavigationActionsProvider, useNavigationActions } from "@/contexts/NavigationActions";
 import { closeDrawer, startNewChatGlobal } from "@/features/chat/drawer/drawer";
 
 /** iOS's Inbox copy of a PDF opened in Recall from Files. */
@@ -134,95 +133,6 @@ it("on another chat, starts New chat with the file in its composer", async () =>
   expect(takeQueuedComposerAttachment("new")).toBe(PDF);
   expect(closeDrawer).toHaveBeenCalled();
   expect(startNewChatGlobal).toHaveBeenCalledTimes(1);
-});
-
-// Review of #3163: a claimed file moves the app, so the automatic plans sheet stays off its screen.
-it("tells the app a file is moving it", async () => {
-  let actions!: ReturnType<typeof useNavigationActions>;
-  function Probe() {
-    actions = useNavigationActions();
-    return null;
-  }
-  await render(
-    <NavigationActionsProvider path="/">
-      <Probe />
-      <OpenedDocumentBootstrap />
-    </NavigationActionsProvider>,
-  );
-  expect(actions.pending()).toBe(false);
-  await open();
-  expect(takeQueuedComposerAttachment("new")).toBe(PDF);
-  expect(actions.pending()).toBe(true);
-});
-
-// A copy (or a sign-in wait) longer than the arrival mark lasts: New chat opens for the file after
-// it, and is marked again as the file's move (review of #3163).
-it("marks the move again when a slow copy lands", async () => {
-  let actions!: ReturnType<typeof useNavigationActions>;
-  function Probe() {
-    actions = useNavigationActions();
-    return null;
-  }
-  let copied!: (document: typeof PDF) => void;
-  copy.mockReturnValue(new Promise((resolve) => { copied = resolve; }));
-  const now = jest.spyOn(Date, "now").mockReturnValue(10_000);
-  try {
-    await render(
-      <NavigationActionsProvider path="/">
-        <Probe />
-        <OpenedDocumentBootstrap />
-      </NavigationActionsProvider>,
-    );
-    await open();
-    now.mockReturnValue(20_000);
-    expect(actions.pending()).toBe(false);
-    await act(async () => { copied(PDF); });
-    await settle();
-    expect(takeQueuedComposerAttachment("new")).toBe(PDF);
-    expect(actions.pending()).toBe(true);
-  } finally {
-    now.mockRestore();
-  }
-});
-
-// A large file's copy took long enough for the day's plans offer to open over New chat: the move is
-// marked as the file arrives, before it is taken (review of #3163).
-it("marks the move as a file arrives, before it is taken", async () => {
-  mockAuth = { token: null, profileValidated: false };
-  let actions!: ReturnType<typeof useNavigationActions>;
-  function Probe() {
-    actions = useNavigationActions();
-    return null;
-  }
-  await render(
-    <NavigationActionsProvider path="/">
-      <Probe />
-      <OpenedDocumentBootstrap />
-    </NavigationActionsProvider>,
-  );
-  expect(actions.externalSince(0)).toBe(false);
-  await open();
-  expect(takeQueuedComposerAttachment("new")).toBeNull();
-  expect(actions.externalSince(0)).toBe(true);
-});
-
-// An iOS cold start hands the file over while the app routes, before this mounts: its claim's copy
-// was the only mark, and the plans offer opened meanwhile (review of #3163).
-it("marks the move for a file that arrived before it mounted", async () => {
-  copy.mockReturnValue(new Promise(() => {}));
-  receiveOpenedDocument(OPENED);
-  let actions!: ReturnType<typeof useNavigationActions>;
-  function Probe() {
-    actions = useNavigationActions();
-    return null;
-  }
-  await render(
-    <NavigationActionsProvider path="/">
-      <Probe />
-      <OpenedDocumentBootstrap />
-    </NavigationActionsProvider>,
-  );
-  expect(actions.externalSince(0)).toBe(true);
 });
 
 it("on New chat, only fills the composer", async () => {

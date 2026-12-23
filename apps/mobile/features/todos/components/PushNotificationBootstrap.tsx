@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import * as Notifications from "expo-notifications";
 import { usePathname, useRootNavigationState, useRouter } from "expo-router";
 
-import { useNavigationActions } from "@/contexts/NavigationActions";
 import { needsAiDataConsent, SIGN_IN_ROUTES } from "@/features/auth/model/aiConsent";
 import { useSignInConfirmed } from "@/features/auth/hooks/useSignInConfirmed";
 import { useAuthOptional } from "@/contexts/AuthContext";
@@ -41,9 +40,8 @@ function consume(response: Response) {
 
 /** Register before reading the SDK's synchronous launch response. Both sources
  * enter one queue, where a more recent tap supersedes a pending destination. */
-function useNotificationTap(account: string | undefined, arrived: () => void) {
+function useNotificationTap(account: string | undefined) {
   const owner = useLatestRef(account);
-  const arrivedRef = useLatestRef(arrived);
   const [tap, setTap] = useState<Tap | null>(null);
   const seen = useRef(new Set<string>());
   useEffect(() => {
@@ -56,8 +54,6 @@ function useNotificationTap(account: string | undefined, arrived: () => void) {
       seen.current.add(id);
       if (seen.current.size > 32) seen.current.delete(Array.from(seen.current)[0]);
       setTap({ response, account: owner.current });
-      // The tap moved the app as it came, not once it is acted on (review of #3163).
-      arrivedRef.current();
     };
     const responseSub = Notifications.addNotificationResponseReceivedListener(accept);
     try {
@@ -82,7 +78,7 @@ function useNotificationTap(account: string | undefined, arrived: () => void) {
       responseSub.remove();
       receivedSub.remove();
     };
-  }, [owner, arrivedRef]);
+  }, [owner]);
   return { tap, setTap };
 }
 
@@ -92,9 +88,8 @@ export function PushNotificationBootstrap() {
   const pathname = usePathname();
   const ready = Boolean(useRootNavigationState()?.key);
   const auth = useAuthOptional();
-  const navigation = useNavigationActions();
   const account = auth?.user?.id;
-  const { tap, setTap } = useNotificationTap(account, navigation.external);
+  const { tap, setTap } = useNotificationTap(account);
   const signInConfirmed = useSignInConfirmed();
 
   useEffect(() => {
@@ -113,13 +108,12 @@ export function PushNotificationBootstrap() {
       return;
     }
     setTap((pending) => pending === tap ? null : pending);
-    navigation.external();
     const data = tap.response.notification.request.content.data;
     void handlePushNotificationResponse(router, data, pathname).then(
       () => consume(tap.response),
       () => console.warn("[notifications] Could not open notification"),
     );
-  }, [account, auth, navigation, pathname, ready, router, setTap, signInConfirmed, tap]);
+  }, [account, auth, pathname, ready, router, setTap, signInConfirmed, tap]);
 
   return null;
 }

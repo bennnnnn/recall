@@ -5,9 +5,6 @@ const CANCELLED_PUSH_MS = 600;
 
 function createActions() {
   let pendingUntil = 0;
-  let externalUntil = 0;
-  /** When a notification or file last moved the app: 0 for never. */
-  let externalAt = 0;
   /** A claim's own push has not landed yet: the path change it brings keeps the claim. */
   let landing = false;
   /** The path now, and the screen the claim was made on. */
@@ -24,14 +21,6 @@ function createActions() {
       if (landing) landing = false;
       else pendingUntil = 0;
     },
-    // A notification or file can change the chat without changing the pathname.
-    external: () => {
-      externalAt = Date.now();
-      externalUntil = externalAt + CANCELLED_PUSH_MS;
-    },
-    /** A notification or file moved the app at or after `time`. */
-    externalSince: (time: number) => externalAt > 0 && externalAt >= time,
-    pending: () => Date.now() < Math.max(pendingUntil, externalUntil),
     /** Runs a forward move from the screen at `from`, unless that screen's last one is still
      * landing: a tap on the screen it opened, or any other, goes through (review of #3163). */
     run(action: () => void, from: string) {

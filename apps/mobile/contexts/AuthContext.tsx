@@ -57,6 +57,9 @@ type AuthContextValue = {
    * only the launch cache: its settings are the last ones this phone saw, and the fields it
    * does not keep (push and reminder switches, Location, personal details) are placeholders. */
   profileValidated: boolean;
+  /** The launch's account check failed without refusing the session (a server error, a timeout):
+   * its cached sign-in stands, as it does offline. A later sign-in is the server's own. */
+  launchStands: boolean;
   signInWithGoogle: () => Promise<void>;
   signInWithApple: () => Promise<void>;
   signInWithDev: () => Promise<void>;
@@ -193,7 +196,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     return endSession(userId, accessToken, accessToken === null);
   }, [endSession]);
 
-  const { hydrationAttempt, retryStartup, sessionRead } = useAuthRestore({
+  const { hydrationAttempt, retryStartup, sessionRead, launchStands } = useAuthRestore({
     isCurrent, mountedRef, launchSessionRef, revisionRef: updateUserGenRef,
     setOnboarded: setOnboardedState, setCurrentToken, setCurrentUser, setLoading, setStartupFailed,
     endSession, markRead,
@@ -313,10 +316,10 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   }, [mergeUser]);
 
   const value = useMemo(() => ({
-    user, token, loading, profileValidated, signInWithGoogle, signInWithApple, signInWithDev,
+    user, token, loading, profileValidated, launchStands, signInWithGoogle, signInWithApple, signInWithDev,
     signInWithEmail, signOut, refreshUser, updateUser, mergeUser, onboarded, completeOnboarding, setIgnoreUnauthorized,
   }), [
-    user, token, loading, profileValidated, signInWithGoogle, signInWithApple, signInWithDev,
+    user, token, loading, profileValidated, launchStands, signInWithGoogle, signInWithApple, signInWithDev,
     signInWithEmail, signOut, refreshUser, updateUser, mergeUser, onboarded, completeOnboarding, setIgnoreUnauthorized,
   ]);
 

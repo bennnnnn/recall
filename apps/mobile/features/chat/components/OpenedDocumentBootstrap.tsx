@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 
 import { useActionFeedbackOptional } from "@/contexts/ActionFeedbackContext";
 import { useAuthOptional } from "@/contexts/AuthContext";
-import { useNavigationActions } from "@/contexts/NavigationActions";
 import { watchAndroidOpenedDocuments } from "@/features/attachments/model/androidOpenedDocuments";
 import { openedFileErrorMessage } from "@/features/attachments/model/attachmentErrors";
 import { discardLocalCopy } from "@/features/attachments/model/localAttachmentFile";
@@ -12,7 +11,6 @@ import { SIGN_IN_ROUTES } from "@/features/auth/model/aiConsent";
 import { useSignInConfirmed } from "@/features/auth/hooks/useSignInConfirmed";
 import {
   claimOpenedDocument,
-  holdsOpenedDocument,
   setOpenedDocumentSignIn,
   subscribeOpenedDocument,
   sweepOpenedInboxCopies,
@@ -61,7 +59,6 @@ function showNewChat(router: Router, { pathname, chatId }: Place): boolean {
 export function OpenedDocumentBootstrap() {
   const { t } = useTranslation();
   const router = useRouter();
-  const navigation = useNavigationActions();
   const pathname = usePathname();
   const { chatId } = useGlobalSearchParams<{ chatId?: string }>();
   const auth = useAuthOptional();
@@ -76,15 +73,7 @@ export function OpenedDocumentBootstrap() {
   useEffect(() => watchAndroidOpenedDocuments(), []);
   // After a cold start's file is held: the Inbox copies a run that was killed left behind go.
   useEffect(() => sweepOpenedInboxCopies(), []);
-  // The file moved the app as it arrived, not once its copy is made: the plans offer of the visit
-  // it opened checks for it meanwhile. A cold start's file arrives before this mounts (review of #3163).
-  useEffect(() => {
-    if (holdsOpenedDocument()) navigation.external();
-    return subscribeOpenedDocument(() => {
-      navigation.external();
-      setArrivals((count) => count + 1);
-    });
-  }, [navigation]);
+  useEffect(() => subscribeOpenedDocument(() => setArrivals((count) => count + 1)), []);
 
   useEffect(() => {
     setOpenedDocumentSignIn(signedIn && signInConfirmed);
@@ -92,7 +81,6 @@ export function OpenedDocumentBootstrap() {
     claimOpenedDocument().then(
       (pending) => {
         if (!pending) return;
-        navigation.external();
         // A file still waiting for New chat's composer gives way to the newer one, and its copy goes.
         const waiting = takeQueuedComposerAttachment(COMPOSER_NEW_THREAD_KEY);
         if (waiting) discardLocalCopy(waiting.localUri);
@@ -101,7 +89,7 @@ export function OpenedDocumentBootstrap() {
       },
       (error: unknown) => feedback?.error(openedFileErrorMessage(error, t)),
     );
-  }, [signedIn, signInConfirmed, arrivals, router, navigation, place, feedback, t]);
+  }, [signedIn, signInConfirmed, arrivals, router, place, feedback, t]);
 
   useEffect(() => {
     if (leftRef.current === null || pathname === leftRef.current) return;

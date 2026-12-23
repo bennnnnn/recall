@@ -187,7 +187,7 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 | 12.4 | New chat from the drawer's top bar; first message creates the chat | ☐ | ☐ | No empty chat rows left behind |
 | 12.5 | Cold launch with cached credentials and with missing profile | ☐ | ☐ | Check immediate fade, blocked taps and Reduce Motion. Stall credential storage for 4 s and check Retry. Once credentials load, stall validation and check Sign Out too. |
 | 12.6 | Close the drawer slowly during a long reply, then double-tap a destination | ☐ | ☐ | Check Android and iOS. Vertical scrolling wins, a horizontal swipe settles smoothly, one Back returns to chat. |
-| 12.7 | Open a notification during sign-in, then tap a newer one | ☐ | ☐ | Only the newest destination opens. Check that a file, keyboard, drawer or other screen suppresses automatic plan offers. |
+| 12.7 | Open a notification during sign-in, then tap a newer one | ☐ | ☐ | Only the newest destination opens. |
 | 12.8 | Time cached cold start, warm return, drawer opening and cached chat switching on release builds | ☐ | ☐ | Record device, network, sample count, median and p95 for each. Include a midrange Android and a long chat. |
 
 ---

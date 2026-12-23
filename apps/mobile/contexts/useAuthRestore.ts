@@ -51,6 +51,8 @@ export function useAuthRestore({
   const [hydrationAttempt, setHydrationAttempt] = useState(0);
   const attempt = useRef(0);
   const [sessionRead, setSessionRead] = useState(false);
+  /** The check failed without refusing the session (a refusal signs out first): the cache stands. */
+  const [launchStands, setLaunchStands] = useState(false);
   useEffect(() => {
     mountedRef.current = true;
     const generation = getSessionGeneration();
@@ -62,10 +64,10 @@ export function useAuthRestore({
       try {
         const read = await readStoredSession(current, setOnboarded);
         if (!current()) return;
-        // Sign out only for a session to leave; signed out or corrupt (cleared below), Retry alone.
-        if (read.token) setSessionRead(true);
         const stored = read.token;
         if (stored) {
+          // Sign out only for a session to leave; signed out or corrupt (cleared below), Retry alone.
+          setSessionRead(true);
           launchSessionRef.current = { userId: tokenSubject(stored) ?? undefined, accessToken: stored };
         } else {
           // Only the signed-out routes depend on onboarding. They never need a profile.
@@ -80,9 +82,7 @@ export function useAuthRestore({
         }
         const cachedUser = await readCachedUser();
         if (!current()) return;
-        const cacheIsThisAccount = Boolean(
-          stored && cachedUser && cachedUserMatchesToken(cachedUser, stored),
-        );
+        const cacheIsThisAccount = Boolean(stored && cachedUser && cachedUserMatchesToken(cachedUser, stored));
         if (cachedUser && !cacheIsThisAccount) {
           // Left by another account, or a sign-out whose delete failed. Its
           // language was applied before the first render (lib/launchPrefs.ts).
@@ -122,9 +122,9 @@ export function useAuthRestore({
         }
       } catch {
         console.warn("[auth] could not validate the stored sign-in");
-        // Offline launches retain a cached account. Without one, keep a
+        // Offline or a failed check, a cached account stands. Without one, keep a
         // recoverable startup screen: read/network failures are not logout.
-        if (current() && !hasCachedAccount) setStartupFailed(true);
+        if (current()) (hasCachedAccount ? setLaunchStands : setStartupFailed)(true);
       } finally {
         if (current()) setLoading(false);
       }
@@ -142,5 +142,5 @@ export function useAuthRestore({
     setLoading(true);
     setHydrationAttempt(hydrationAttempt + 1);
   };
-  return { hydrationAttempt, retryStartup, sessionRead };
+  return { hydrationAttempt, retryStartup, sessionRead, launchStands };
 }

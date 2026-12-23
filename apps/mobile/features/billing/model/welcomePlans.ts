@@ -68,29 +68,25 @@ export async function offerPlansAfterSignIn(): Promise<void> {
   await writePrefFile(prefFilePath(WELCOME_FILE), "1");
 }
 
-/** Present synchronously after the last read. Only a displayed offer consumes
- * its slot, even if navigation or composition starts during the writes. */
+/** The offer due at this moment, if any; one returned is used up. */
 export function takePlansOffer(
   moment: OfferMoment,
   now: number = Date.now(),
-  present: (offer: PlansOffer) => boolean = () => true,
 ): Promise<PlansOffer | null> {
-  return inTurn(() => nextPlansOffer(moment, now, present));
+  return inTurn(() => nextPlansOffer(moment, now));
 }
 
 async function nextPlansOffer(
   moment: OfferMoment,
   now: number,
-  present: (offer: PlansOffer) => boolean,
 ): Promise<PlansOffer | null> {
   const welcome = prefFilePath(WELCOME_FILE);
   const stored = await readOffers();
   const day = localDayKey(new Date(now));
   const offers = stored.day === day ? stored : { ...stored, day, shown: 0 };
-  const firstReply = (await readPrefFile(welcome)) === "1";
-  if (firstReply) {
+  if ((await readPrefFile(welcome)) === "1") {
     // Before the first answer, nothing is offered: no plans ahead of any value.
-    if (moment !== "chatted" || !present("welcome")) return null;
+    if (moment !== "chatted") return null;
     await Promise.all([
       writePrefFile(welcome, "0"),
       writeOffers({ ...offers, shown: 1, lastAt: now }),
@@ -102,7 +98,7 @@ async function nextPlansOffer(
     moment === "chatted" &&
     offers.shown < OFFERS_A_DAY &&
     now - offers.lastAt >= SECOND_OFFER_AFTER_MS;
-  if ((!first && !second) || !present("nudge")) return null;
+  if (!first && !second) return null;
   await writeOffers({ ...offers, shown: offers.shown + 1, lastAt: now });
   return "nudge";
 }
