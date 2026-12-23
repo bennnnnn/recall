@@ -15,11 +15,12 @@ function createActions() {
     /** The path now, seen as the provider renders: a screen that path opens renders in the same
      * pass, before any effect, and takes it as its own. */
     see: (next: string) => { path = next; },
-    // The claim's own push landing keeps it: a second tap ~150 ms later, on the screen it left,
-    // pushed again (review of #3163). Any later path change (Back) lets the next tap through.
+    // The claim's own push landing keeps it until the next path change (Back): the screen it left
+    // is covered, and a second tap handled late on a busy JS thread pushes nothing more (review
+    // of #3163).
     reset: () => {
-      if (landing) landing = false;
-      else pendingUntil = 0;
+      pendingUntil = landing ? Infinity : 0;
+      landing = false;
     },
     /** Runs a forward move from the screen at `from`, unless that screen's last one is still
      * landing: a tap on the screen it opened, or any other, goes through (review of #3163). */

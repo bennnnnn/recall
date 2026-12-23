@@ -39,3 +39,17 @@ it("lets the opened screen's first tap through while the screen it left waits", 
   await act(async () => screens.profile!.run(() => pushes.push("name")));
   expect(pushes).toEqual(["profile", "name"]);
 });
+
+// Review of #3163: on a busy JS thread the second tap is handled after the push landed, past the
+// 600 ms a cancelled push waits; the screen it left is covered, so the claim holds until Back.
+it("holds a landed push's claim until the next path change", async () => {
+  const pushes: string[] = [];
+  const view = await render(app("/settings"));
+  await act(async () => screens.settings!.run(() => pushes.push("profile")));
+  await view.rerender(app("/settings/profile"));
+  jest.advanceTimersByTime(700);
+  await act(async () => screens.settings!.run(() => pushes.push("profile again")));
+  await view.rerender(app("/settings"));
+  await act(async () => screens.settings!.run(() => pushes.push("profile after Back")));
+  expect(pushes).toEqual(["profile", "profile after Back"]);
+});

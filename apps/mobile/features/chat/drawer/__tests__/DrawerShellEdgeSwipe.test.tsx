@@ -119,3 +119,32 @@ it.each([
   await act(async () => handlers.onFinalize({}, false));
   expect(isDrawerOpenGlobal()).toBe(open);
 });
+
+// Review of #3163: a released swipe starts settling on the UI thread, in `onEnd` itself; React
+// hears of it afterwards, through `runOnJS`, which here waits as the JS thread would.
+it("starts settling a released swipe before the JS thread hears of it", async () => {
+  const reanimated = jest.requireMock<Record<string, unknown>>("react-native-reanimated");
+  const queued: (() => void)[] = [];
+  const runOnJS = jest.spyOn(reanimated as { runOnJS: (fn: (...a: unknown[]) => void) => unknown }, "runOnJS")
+    .mockImplementation((fn) => (...args: unknown[]) => { queued.push(() => fn(...args)); });
+  const spring = jest.spyOn(reanimated as { withSpring: (x: number) => number }, "withSpring");
+  try {
+    await render(<DrawerShell>{null}</DrawerShell>);
+    const handlers = captured.gesture!.handlers;
+    const manager = { activate: jest.fn(), fail: jest.fn() };
+    handlers.onBegin({ absoluteX: 6, absoluteY: 400 });
+    handlers.onTouchesMove(move(18), manager);
+    handlers.onStart({});
+    handlers.onUpdate({ translationX: 120 });
+    spring.mockClear();
+    handlers.onEnd({ translationX: 120, velocityX: 2000 }, true);
+    // The panel is already springing open; the drawer's React state has not moved yet.
+    expect(spring).toHaveBeenCalledWith(0, expect.anything());
+    expect(isDrawerOpenGlobal()).toBe(false);
+    await act(async () => { queued.splice(0).forEach((call) => call()); });
+    expect(isDrawerOpenGlobal()).toBe(true);
+  } finally {
+    runOnJS.mockRestore();
+    spring.mockRestore();
+  }
+});
