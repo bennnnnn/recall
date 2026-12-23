@@ -933,3 +933,42 @@ def test_coverage_prefix_names_what_the_index_holds(
     prefix = _coverage_prefix_for([_covered(**coverage)])
     assert says in prefix
     assert never not in prefix
+
+
+@pytest.mark.parametrize("failing", ["refund", "status"])
+async def test_a_parse_past_its_budget_stays_terminal_when_its_cleanup_fails(failing: str) -> None:
+    """Review of #3191: a failed OCR refund or status write after a parse timeout replaced the
+    terminal error, so the job retried and parsed the same hostile file again."""
+    from app.modules.attachments import rag
+
+    settings = Settings(attachment_rag_enabled=True, mock_llm_enabled=True)
+    row = MagicMock()
+    row.id, row.user_id = uuid4(), uuid4()
+    row.storage_key, row.content_type = "user/doc", "application/pdf"
+    broken = AsyncMock(side_effect=OSError("down"))
+    with (
+        patch.object(rag, "SessionLocal", _session_cm()),
+        patch.object(rag.attachments_repo, "get_by_id", AsyncMock(return_value=row)),
+        patch.object(rag.ocr_allowance, "recall_ocr_text", AsyncMock(return_value=None)),
+        patch.object(rag.ocr_allowance, "reserve_ocr", AsyncMock(return_value="2026-12-23")),
+        patch.object(
+            rag.ocr_allowance, "refund_ocr", broken if failing == "refund" else AsyncMock()
+        ),
+        patch.object(
+            rag.attachments_repo,
+            "set_index_coverage",
+            broken if failing == "status" else AsyncMock(),
+        ),
+        patch.object(rag, "get_storage_gateway", return_value=MagicMock()),
+        patch.object(
+            rag.attachment_content_service, "read_attachment_bytes", AsyncMock(return_value=b"%PDF")
+        ),
+        patch.object(
+            rag.attachment_content_service,
+            "extract_text_details_async",
+            AsyncMock(side_effect=rag.ExtractTimeoutError()),
+        ),
+        pytest.raises(rag.AttachmentUnreadableError),
+    ):
+        await index_attachment(settings, user_id=row.user_id, attachment_id=row.id)
+    broken.assert_awaited_once()

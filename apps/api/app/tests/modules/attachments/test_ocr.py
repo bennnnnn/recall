@@ -322,7 +322,10 @@ def _mixed_pdf() -> bytes:
     return buf.getvalue()
 
 
-@pytest.mark.parametrize("failure", [TimeoutError(), None])
+# Review of #3191: a completion with no transcript (no content, or only spaces) is a failed read.
+@pytest.mark.parametrize(
+    "failure", [TimeoutError(), None, _vision_response(None), _vision_response("  ")]
+)
 async def test_mixed_pdf_keeps_positions_retries_only_failed_pages(failure):
     from app.modules.attachments.content import extract_text_details_async
 

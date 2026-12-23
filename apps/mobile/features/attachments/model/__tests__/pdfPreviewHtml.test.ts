@@ -110,8 +110,9 @@ describe("pdfPreviewHtml exports", () => {
   });
 });
 
-it.each([[true, 400], [false, 400], [false, 800]] as const)(
-  "measures mixed pages before drawing, restoring %s at width %s", async (restore, width) => {
+// The last case's tall page is bound by the canvas's pixel budget, the others' by its height.
+it.each([[true, 400, 40_000], [false, 400, 40_000], [false, 800, 40_000], [false, 400, 4000]] as const)(
+  "measures mixed pages before drawing, restoring %s at width %s, pages %s tall", async (restore, width, tallHeight) => {
   const html = buildPdfPreviewHtml(3, theme, SOURCES);
   const start = html.lastIndexOf("<script>") + "<script>".length;
   const body = html.slice(start, html.indexOf("</script>", start));
@@ -120,7 +121,7 @@ it.each([[true, 400], [false, 400], [false, 800]] as const)(
   const target = restore ? { page: 29, fraction: 0.75 } : null;
   const render = jest.fn(() => ({ promise: Promise.resolve(), cancel: jest.fn() }));
   const viewport = {
-    RECALL_PDF: { size: 3 }, innerWidth: width + 16, innerHeight: 800, scrollY: 0,
+    RECALL_PDF: { size: 3 }, innerWidth: width + 16, innerHeight: 800, scrollY: 0, devicePixelRatio: 3,
     addEventListener: jest.fn(), ReactNativeWebView: { postMessage: jest.fn() },
     scrollTo: (_x: number, y: number) => { viewport.scrollY = Math.min(y, parseFloat(pages.style.height) - 800); },
     receivePdf: jest.fn(),
@@ -128,7 +129,7 @@ it.each([[true, 400], [false, 400], [false, 800]] as const)(
   const getPage = jest.fn(async (n: number) => ({
     getViewport: ({ scale }: { scale: number }) => ({
       width: width * scale,
-      height: scale * (restore ? (n === 1 ? 120 : 900) : (n === 1 ? 10 : 40_000)),
+      height: scale * (restore ? (n === 1 ? 120 : 900) : (n === 1 ? 10 : tallHeight)),
     }),
     render, cleanup: jest.fn(),
   }));
@@ -154,6 +155,8 @@ it.each([[true, 400], [false, 400], [false, 800]] as const)(
     expect(tall.height).toBeGreaterThan(1000);
     expect(tall.height).toBeLessThanOrEqual(8192);
     expect(tall.width * tall.height).toBeLessThanOrEqual(4_000_001);
+    if (tallHeight === 4000) expect(tall.width * tall.height).toBeGreaterThan(3_990_000);
+    else expect(tall.height).toBeGreaterThan(8100);
     return;
   }
   expect(getPage).toHaveBeenCalledWith(29);

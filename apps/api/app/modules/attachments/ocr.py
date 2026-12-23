@@ -212,6 +212,9 @@ async def _transcribe(
                     results[number] = ""  # Explicit blank, distinct from a missing response.
                 elif text and (clean := text.replace("\x00", "").strip()):
                     results[number] = clean
+                else:
+                    # A completion with no transcript read nothing: the retry may.
+                    failed.append(number)
             except Exception:
                 failed.append(number)
                 logger.warning("OCR failed for page %s", number, exc_info=True)
