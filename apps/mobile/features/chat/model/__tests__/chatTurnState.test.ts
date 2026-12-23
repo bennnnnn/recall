@@ -682,6 +682,19 @@ describe("dropped connections", () => {
 
   // Review of #3190: the SSE failure cleared the send before its follow asked whether the
   // server took it, so a taken send counted as not taken.
+  it("keeps an unacknowledged send on its own chat when leaving during recovery", () => {
+    const options = { attachmentIds: ["file-1"], composerDraft: { text: "hello", attachment: null } };
+    const run = play(streaming({ pending: pending({ options, clientMessageId: "c-1" }) }), [
+      { type: "send_failed", error: new TypeError("Network request failed"), ttftTurnId: null },
+    ], [bubble]);
+    const away = play(run.state, [{ type: "view_changed", chatId: "chat-2", session: 0 }]);
+    expect(headRejectedSend(away.state)).toBeNull();
+    const back = play(away.state, [{ type: "view_changed", chatId: "chat-1", session: 0 }]);
+    expect(headRejectedSend(back.state)).toMatchObject({ clientMessageId: "c-1", options, uncertain: true });
+    const saved = play(back.state, [{ type: "confirmed", ids: new Set(["c-1"]) }]);
+    expect(headRejectedSend(saved.state)).toBeNull();
+  });
+
   it("carries that the server took an SSE send on its follow", () => {
     const run = play(streaming({ pending: pending({ accepted: true }) }), [
       { type: "send_failed", error: new TypeError("Network request failed"), ttftTurnId: null },

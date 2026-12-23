@@ -63,13 +63,15 @@ describe("buildPdfPreviewHtml", () => {
     expect(html).toContain("getDocument({ data: bytes, isEvalSupported: false })");
   });
 
-  it("hands pdf.js the exact bytes reconstructed from chunks, dropping the receiver", async () => {
+  it.each([true, false])("delivers the exact PDF bytes and signals parser rejection %s", async (rejects) => {
     const html = buildPdfPreviewHtml(5, theme, SOURCES);
     const start = html.lastIndexOf("<script>") + "<script>".length;
     const body = html.slice(start, html.indexOf("</script>", start));
     const elements: Record<string, unknown> = { pages: { appendChild: () => undefined } };
     const postMessage = jest.fn();
-    const getDocument = jest.fn(() => ({ promise: new Promise(() => undefined) }));
+    const getDocument = jest.fn(() => ({
+      promise: rejects ? Promise.reject(new Error("corrupt PDF")) : new Promise(() => undefined),
+    }));
     const page = {
       window: { RECALL_PDF: { colors: {}, size: 5 }, ReactNativeWebView: { postMessage }, innerWidth: 320, devicePixelRatio: 2 },
       document: { documentElement: { style: { setProperty: () => undefined } }, getElementById: (id: string) => elements[id] },
@@ -87,6 +89,8 @@ describe("buildPdfPreviewHtml", () => {
       isEvalSupported: false,
     });
     expect(receiver.receivePdf).toBeUndefined();
+    if (rejects) expect(postMessage).toHaveBeenCalledWith("failed");
+    else expect(postMessage).not.toHaveBeenCalledWith("failed");
   });
 
   it("ships a page script that parses", () => {
