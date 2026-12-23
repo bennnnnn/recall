@@ -184,11 +184,7 @@ async def test_reserve_ocr_charges_one_slot_per_file_across_retries(fake_redis) 
     with _owner(fake_redis, user):
         counted = Settings()
         first = await ocr_allowance.reserve_ocr(counted, user.id, _PDF, attachment_id)
-        replay = ocr_allowance.OcrAttempt()
-        retry = await ocr_allowance.reserve_ocr(
-            counted, user.id, _PDF, attachment_id, attempt=replay
-        )
-        assert replay.reused
+        retry = await ocr_allowance.reserve_ocr(counted, user.id, _PDF, attachment_id)
         other = await ocr_allowance.reserve_ocr(counted, user.id, _PDF, uuid4())
 
     assert first is not None and retry == first and other is not None
@@ -472,3 +468,55 @@ async def test_an_ocr_outage_retries_and_its_last_try_keeps_the_text_layer(last:
             with pytest.raises(rag.AttachmentIndexError):
                 await rag._extract_for_index(Settings(), row.id, row.user_id, row.storage_key, _PDF)
     refund.assert_awaited()
+
+
+@pytest.mark.parametrize("other_spent", [False, True])
+async def test_cancelling_an_index_while_another_uses_its_slot(fake_redis, other_spent):
+    import asyncio
+
+    from app.modules.attachments import content, rag
+
+    user, file = _user(), uuid4()
+    settings = Settings(attachment_ocr_enabled=True)
+    started = asyncio.Event()
+
+    async def parse(*args, **kwargs):
+        started.set()
+        await asyncio.Future()
+
+    with (
+        _owner(fake_redis, user),
+        patch.object(rag, "get_storage_gateway"),
+        patch.object(content, "read_attachment_bytes", AsyncMock(return_value=b"%PDF")),
+        patch.object(content, "run_document", parse),
+    ):
+        job = asyncio.create_task(rag._extract_for_index(settings, file, user.id, "key", _PDF))
+        try:
+            await asyncio.wait_for(started.wait(), 5)
+            day = await ocr_allowance.reserve_ocr(settings, user.id, _PDF, file)
+            assert day is not None
+        finally:
+            job.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await job
+        assert await _slots_used(fake_redis, user) == 1
+        if not other_spent:
+            await ocr_allowance.refund_ocr(user.id, file, day)
+            assert await _slots_used(fake_redis, user) == 0
+
+
+async def test_concurrent_unused_shares_return_exactly_one_slot(fake_redis):
+    import asyncio
+
+    user, file = _user(), uuid4()
+    with _owner(fake_redis, user):
+        day = await ocr_allowance.reserve_ocr(Settings(), user.id, _PDF, file)
+        assert day is not None
+        # Keep an unrelated charge so that a second refund cannot hide at zero.
+        await ocr_allowance.reserve_ocr(Settings(), user.id, _PDF, uuid4())
+        await asyncio.gather(
+            *(ocr_allowance.reserve_ocr(Settings(), user.id, _PDF, file) for _ in range(2))
+        )
+        assert await _slots_used(fake_redis, user) == 2
+        await asyncio.gather(*(ocr_allowance.refund_ocr(user.id, file, day) for _ in range(3)))
+        assert await _slots_used(fake_redis, user) == 1

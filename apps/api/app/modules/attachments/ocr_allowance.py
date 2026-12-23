@@ -32,6 +32,8 @@ from dataclasses import dataclass
 from datetime import date
 from uuid import UUID
 
+from redis.exceptions import RedisError, WatchError
+
 from app.core import jobs
 from app.core.config import Settings, get_settings
 from app.core.db import SessionLocal
@@ -57,7 +59,7 @@ def _slot_key(attachment_id: UUID) -> str:
 
 
 def _text_key(attachment_id: UUID) -> str:
-    return f"recall:attachment_ocr_text:v2:{attachment_id}"
+    return f"recall:attachment_ocr_text:v3:{attachment_id}"
 
 
 def _as_day(raw: object) -> date | None:
@@ -73,11 +75,43 @@ def may_need_ocr(content_type: str, settings: Settings) -> bool:
     return content_type == _OCR_CONTENT_TYPE and settings.attachment_ocr_enabled
 
 
+async def _change_slot(attachment_id: UUID, *, release: date | None = None) -> date | None:
+    """Join a held slot, or leave it. Return its day on joining or removing the last share.
+
+    One job owns the day key. Other chats indexing the same Library file add a share
+    before they can start OCR. A job that spent its share leaves it until expiry.
+    WATCH both keys so a refund and a new user cannot both take the last slot.
+    """
+    key = _slot_key(attachment_id)
+    async with get_redis_client().pipeline(transaction=True) as pipe:
+        for _ in range(8):
+            try:
+                await pipe.watch(key)
+                held = _as_day(await pipe.get(key))
+                if held is None or (release is not None and held != release):
+                    return None
+                shares = f"{key}:extra:{held}"
+                await pipe.watch(shares)
+                extra = int(await pipe.get(shares) or 0)
+                pipe.multi()
+                if release is None:
+                    pipe.incr(shares)
+                    pipe.expire(shares, _SLOT_TTL_SECONDS)
+                elif extra:
+                    pipe.decr(shares)
+                else:
+                    pipe.delete(key, shares)
+                await pipe.execute()
+                return held if release is None or not extra else None
+            except WatchError:
+                continue
+    raise RedisError("OCR reservation changed repeatedly")
+
+
 @dataclass
 class OcrAttempt:
-    """A cancelled retry cannot give back a previous run's slot or a call already sent."""
+    """Cancellation gives back this attempt's share only before vision begins."""
 
-    reused: bool = False
     vision_started: bool = False
 
 
@@ -86,17 +120,13 @@ async def reserve_ocr(
     user_id: UUID,
     content_type: str,
     attachment_id: UUID,
-    *,
-    attempt: OcrAttempt | None = None,
 ) -> date | None:
     """The UTC day this file's slot came from, or None: OCR is off, not a PDF, or at the cap."""
     if not may_need_ocr(content_type, settings):
         return None
     redis = get_redis_client()
-    held = _as_day(await redis.get(_slot_key(attachment_id)))
+    held = await _change_slot(attachment_id)
     if held is not None:
-        if attempt is not None:
-            attempt.reused = True
         return held
     async with SessionLocal() as session:
         user = await users_repo.get_by_id(session, user_id)
@@ -112,10 +142,8 @@ async def reserve_ocr(
     if await redis.set(_slot_key(attachment_id), day.isoformat(), nx=True, ex=_SLOT_TTL_SECONDS):
         return day
     # A concurrent run of the same file recorded its slot first: use that one.
-    if attempt is not None:
-        attempt.reused = True
     await counters.refund("document_ocr", redis, user_id, day=day)
-    return _as_day(await redis.get(_slot_key(attachment_id)))
+    return await _change_slot(attachment_id)
 
 
 async def refund_ocr(user_id: UUID, attachment_id: UUID, day: date | None) -> None:
@@ -123,7 +151,7 @@ async def refund_ocr(user_id: UUID, attachment_id: UUID, day: date | None) -> No
     if day is None:
         return
     redis = get_redis_client()
-    if await redis.delete(_slot_key(attachment_id)):
+    if await _change_slot(attachment_id, release=day):
         await counters.refund("document_ocr", redis, user_id, day=day)
 
 
@@ -143,7 +171,13 @@ async def remember_ocr_text(attachment_id: UUID, details: ExtractedText) -> None
     if details.via_ocr or details.render_failed:
         if not details.text and not details.pages_read:
             return
-    elif not details.text or details.char_capped or details.page_capped or details.unread_pages:
+    elif (
+        not details.text
+        or details.char_capped
+        or details.page_capped
+        or details.unread_pages
+        or details.format_capped
+    ):
         return
     fields = {
         "text": details.text,

@@ -74,6 +74,9 @@ async function sweep(): Promise<void> {
       const revision = cacheRevision;
       const busy = (path: string) => {
         const uri = cachedFiles.get(path);
+        // The native move can make a file visible before its promise settles and
+        // remember() associates it with the reader. Pin it through rollback as well.
+        if (publishing.has(path)) return true;
         return revision !== cacheRevision || Boolean(uri && (readers.has(uri) || downloadsInFlight.has(uri)));
       };
       await sweepAttachmentFiles(busy, Date.now(), recent, (path) => {

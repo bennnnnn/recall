@@ -46,6 +46,7 @@ class ExtractedText:
     text: str
     char_capped: bool = False
     page_capped: bool = False
+    format_capped: bool = False
     via_ocr: bool = False
     total_pages: int = 0
     pages_read: int = 0
@@ -297,8 +298,11 @@ def extract_text_details(
             return None
         office_text = extract_office_text(content_type, data, max_chars=max_chars + 1)
         if office_text:
+            body, format_capped = office_text
             return ExtractedText(
-                text=office_text[:max_chars], char_capped=len(office_text) > max_chars
+                text=body[:max_chars],
+                char_capped=len(body) > max_chars,
+                format_capped=format_capped,
             )
 
     # Legacy .doc (application/msword) and anything else: no parser. Handled

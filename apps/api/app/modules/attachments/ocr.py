@@ -154,7 +154,7 @@ async def ocr_scanned_pdf(
                     settings.attachment_ocr_max_page_pixels,
                     timeout=timeout,
                 )
-                images = dict(enumerate(pages, 1))
+                images = {n: image for n, image in enumerate(pages, 1) if image is not None}
             if not images:
                 # Not one page rendered: the layer as read, kept for a retry as a failed render is.
                 return replace(layer, render_failed=True) if layer else None

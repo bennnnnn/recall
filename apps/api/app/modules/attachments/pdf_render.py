@@ -26,7 +26,7 @@ def render_pdf_pages_and_count(
     max_pages: int,
     scale: float,
     max_pixels: int = DEFAULT_MAX_PAGE_PIXELS,
-) -> tuple[list[tuple[str, bytes]], int]:
+) -> tuple[list[tuple[str, bytes] | None], int]:
     """Render pages and the document's page count (0 if unknown). Never raises. Only for a PDF
     pypdf could not read (one it reads has a text layer, and ``render_selected``): its embedded
     images, read by pypdf too, are no fallback."""
@@ -57,20 +57,24 @@ def _render_with_pdfium(
     max_pages: int,
     scale: float,
     max_pixels: int = DEFAULT_MAX_PAGE_PIXELS,
-) -> tuple[list[tuple[str, bytes]], int]:
+) -> tuple[list[tuple[str, bytes] | None], int]:
     import pypdfium2 as pdfium
 
     pdf = pdfium.PdfDocument(data)
-    out: list[tuple[str, bytes]] = []
     try:
         total = len(pdf)
         page_count = min(total, max_pages)
+        out: list[tuple[str, bytes] | None] = [None] * page_count
         for index in range(page_count):
-            page = pdf[index]
             try:
-                out.append(_jpeg(page, scale, max_pixels))
-            finally:
-                page.close()
+                page = pdf[index]
+                try:
+                    out[index] = _jpeg(page, scale, max_pixels)
+                finally:
+                    page.close()
+            except Exception:
+                # Keep a hole so the following scans retain their actual page numbers.
+                logger.warning("PDF render failed for page %s", index + 1, exc_info=True)
     finally:
         pdf.close()
     return out, total
@@ -111,7 +115,7 @@ def _embedded_images(
 
 def render_in_worker(
     data: bytes, max_pages: int, scale: float, max_pixels: int
-) -> tuple[list[tuple[str, bytes]], int]:
+) -> tuple[list[tuple[str, bytes] | None], int]:
     """``render_pdf_pages_and_count`` with positional arguments, as a pool job takes them."""
     return render_pdf_pages_and_count(data, max_pages=max_pages, scale=scale, max_pixels=max_pixels)
 

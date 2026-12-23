@@ -129,7 +129,10 @@ def _index_coverage_payload(details: ExtractedText, settings: Settings) -> dict[
         "total_pages": details.total_pages,
         "unread_pages": details.unread_pages,
         "state": "partial"
-        if details.unread_pages or details.page_capped or details.char_capped
+        if details.unread_pages
+        or details.page_capped
+        or details.char_capped
+        or details.format_capped
         else "ready",
         "max_pages": max_pages,
         "max_chars": attachment_content_service.MAX_INDEX_EXTRACT_CHARS,
@@ -194,9 +197,7 @@ async def _extract_for_index(
         raise AttachmentIndexError(f"Failed to read attachment bytes for {attachment_id}")
 
     attempt = ocr_allowance.OcrAttempt()
-    ocr_day = await ocr_allowance.reserve_ocr(
-        settings, owner_id, content_type, attachment_id, attempt=attempt
-    )
+    ocr_day = await ocr_allowance.reserve_ocr(settings, owner_id, content_type, attachment_id)
     try:
         details = await attachment_content_service.extract_text_details_async(
             content_type,
@@ -210,7 +211,7 @@ async def _extract_for_index(
             attempt=attempt,
         )
     except asyncio.CancelledError:
-        if ocr_day is not None and not attempt.reused and not attempt.vision_started:
+        if ocr_day is not None and not attempt.vision_started:
             try:
                 await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
             except Exception:
@@ -226,6 +227,7 @@ async def _extract_for_index(
         if exc.layer is None or not jobs.is_last_attempt():
             raise AttachmentIndexError(f"Vision OCR unavailable for {attachment_id}") from exc
         # No retry is left: a mixed PDF's typed pages are indexed, its scanned ones unread.
+        ocr_day = None  # This attempt already released its share above.
         details = exc.layer
     except ExtractTimeoutError as exc:
         try:
@@ -365,7 +367,12 @@ def _read_blank(details: ExtractedText) -> bool:
     return (
         details.total_pages > 0
         and details.pages_read == details.total_pages
-        and not (details.unread_pages or details.page_capped or details.char_capped)
+        and not (
+            details.unread_pages
+            or details.page_capped
+            or details.char_capped
+            or details.format_capped
+        )
     )
 
 

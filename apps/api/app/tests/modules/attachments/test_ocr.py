@@ -34,6 +34,7 @@ def _vision_response(text: str | None) -> MagicMock:
 def test_render_pdf_pages_returns_jpeg():
     pages, _total = ocr.render_pdf_pages_and_count(_blank_pdf_bytes(), max_pages=2, scale=1.5)
     assert len(pages) == 1
+    assert pages[0] is not None
     mime, data = pages[0]
     assert mime == "image/jpeg"
     assert data[:3] == b"\xff\xd8\xff"
@@ -822,3 +823,28 @@ async def test_cancelled_index_refunds_only_before_first_vision_call(stage):
         refund.assert_not_awaited()
     else:
         refund.assert_awaited_once_with(owner, attachment, day)
+
+
+async def test_fallback_render_preserves_page_numbers_across_a_damaged_page():
+    settings = Settings(
+        attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
+    )
+    pdf = MagicMock()
+    pdf.__len__.return_value = 3
+    pdf.__getitem__.side_effect = [MagicMock(), RuntimeError("page damaged"), MagicMock()]
+    with (
+        patch("pypdfium2.PdfDocument", return_value=pdf),
+        patch.object(pdf_render, "_jpeg", return_value=("image/jpeg", b"image")),
+    ):
+        rendered = pdf_render.render_pdf_pages_and_count(b"%PDF", max_pages=3, scale=1.0)
+    with (
+        patch.object(ocr, "run_document", AsyncMock(return_value=rendered)),
+        patch.object(
+            ocr.litellm_gateway,
+            "vision_completion",
+            AsyncMock(return_value=_vision_response("text")),
+        ),
+    ):
+        result = await ocr.ocr_scanned_pdf(settings, b"%PDF", max_pages=3)
+    assert result is not None and result.text == "[page 1] text\n\n[page 3] text"
+    assert result.unread_pages == (2,) and result.pages_read == 2 and result.total_pages == 3

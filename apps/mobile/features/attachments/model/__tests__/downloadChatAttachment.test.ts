@@ -712,3 +712,26 @@ it("cancels a pending share without canceling another viewer of that file", asyn
   await expect(viewer).resolves.toMatch(/^file:/);
   expect(shareAsync).not.toHaveBeenCalled();
 });
+
+it("keeps the destination through a sweep between the native move and its completion", async () => {
+  const viewer = new AbortController();
+  await ensureLocalAttachmentFile({ uri: "https://api.test/other", token: "tok", signal: viewer.signal });
+  const move = jest.mocked(moveAsync).getMockImplementation()!;
+  let checked = false;
+  jest.mocked(moveAsync).mockImplementationOnce(async (args) => {
+    await move(args);
+    mockDisk.set(args.to, { size: 4, mtime: 0 });
+    const stat = jest.mocked(getInfoAsync).getMockImplementation()!;
+    jest.mocked(getInfoAsync).mockImplementation(async (path, options) => {
+      if (path === args.to) checked = true;
+      return stat(path, options);
+    });
+    viewer.abort();
+    for (let i = 0; i < 10; i++) await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  const uri = "https://api.test/publishing";
+  const file = await ensureLocalAttachmentFile({ uri, token: "tok", fileName: "doc.pdf" });
+  expect(checked).toBe(true);
+  expect(mockDisk.has(file)).toBe(true);
+  expect(getCachedAttachmentFile(uri)).toBe(file);
+});

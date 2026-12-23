@@ -57,6 +57,7 @@ def test_pdf_page_render_respects_the_pixel_budget(
         max_pixels=max_pixels,
     )
     assert total == 1
+    assert pages[0] is not None
     rendered = Image.open(io.BytesIO(pages[0][1]))
     width, height = rendered.size
     assert width * height <= max_pixels * 1.01
