@@ -163,11 +163,6 @@ _ENGLISH_REQUEST = frozenset(
 )
 
 
-def is_name_particle(word: str) -> bool:
-    """A name's particle ("de Broglie", "le Chatelier"), which several languages also write."""
-    return word.casefold() in _PARTICLES
-
-
 def has_english_word(text: str) -> bool:
     """``text`` holds a word only English writes: a question word ("the", "of", "what") or an
     everyday request's ("my", "please", "draw"). "Quiero aprender guitarra" holds none."""

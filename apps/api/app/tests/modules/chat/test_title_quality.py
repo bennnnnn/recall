@@ -126,15 +126,27 @@ def test_hindi_has_language_though_its_vowel_signs_part_its_letters() -> None:
     ("raw", "question"),
     [
         ("Photosynthesis\nHere's why", "Explain photosynthesis"),
-        ("La fotosíntesis", "Explain photosynthesis"),
         ("x = 2", "Solve 2x=22"),
         ("التمثيل الضوئي", "ስለ ፎቶሲንተሲስ አስተምረኝ"),
+        ("Learning Hindi", "हिंदी सीखें"),
         ("x = 2", "Solve 2x + 3 = 7"),
+        ("x = ±2", "Solve x^2 = 4"),
         ("A title that runs on for many more words than any history row needs", "Plan a trip"),
+        ("Document", "Summarize my essay"),
+        ("Photo", "What breed is this dog?"),
     ],
 )
 def test_rejects_automatic_labels_answers_and_wrong_languages(raw: str, question: str) -> None:
     assert titles.finalize_generated_title(raw, question) is None
+
+
+@pytest.mark.asyncio
+async def test_a_plus_or_minus_result_falls_back_to_the_question() -> None:
+    """ "x = ±2" for "Solve x^2 = 4" is the reply's answer, not the chat's subject."""
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    with patch.object(litellm_gateway, "complete_text", AsyncMock(return_value="x = ±2")):
+        title = await titles.generate_title(settings, "Solve x^2 = 4", "x = ±2")
+    assert title == titles.ChatTitle("Solve x^2 = 4", fallback=True)
 
 
 # Asserts on the wall clock: CI runs it alone (``test_wall_clock_marks``).
@@ -183,48 +195,27 @@ def test_a_title_in_the_apps_script_answers_what_the_prompt_asked(
 
 def test_a_title_in_a_latin_apps_language_answers_what_the_prompt_asked() -> None:
     """A Spanish app's prompt asks for "the language the user wrote it in (their app is in
-    Spanish)": its Spanish name was refused, and a Russian app's Russian one was not."""
+    Spanish)": its Spanish name was refused."""
     words = "Explain photosynthesis please"
     assert titles.finalize_generated_title("Explicación de la fotosíntesis", words, locale="es")
-    assert titles.finalize_generated_title("La fotosíntesis", words, locale="en") is None
 
 
 @pytest.mark.parametrize(
     ("title", "words"),
     [
         ("Crème brûlée recipe", "Explain how to make creme brulee"),
-        ("Crème brûlée recipe", "How do I make crème brûlée?"),
+        ("Crème brûlée recipe", "How do I make French burnt cream?"),
+        ("Crème brûlée", "what's that french dessert with burnt sugar on top"),
+        ("Día de los Muertos", "what is the mexican day of the dead holiday"),
+        ("Pão de queijo recipe", "how do I make brazilian cheese bread"),
+        ("Le Chatelier's Principle", "explain chatelier's principle"),
     ],
 )
-def test_the_users_own_words_are_no_other_language(title: str, words: str) -> None:
-    """Two accented words the user wrote read as French, and the name was refused."""
-    assert titles.finalize_generated_title(title, words) is not None
-
-
-@pytest.mark.parametrize(
-    ("title", "words", "kept"),
-    [
-        ("Receta de crème brûlée", "Explain how to make creme brulee", False),
-        ("Receta de tacos", "how do I make tacos", False),
-        ("Wavelength of de Broglie", "what is a matter wavelength", True),
-        ("Vincent de Paul", "tell me about saint vincent", True),
-        # A particle before a capital is a name's, the user's word or not.
-        ("Le Chatelier's Principle", "explain chatelier's principle", True),
-        ("De Broglie wavelength", "how do I find the broglie wavelength", True),
-        ("La Niña effects", "what are the effects of nina", True),
-        ("Making crème de menthe", "how do I make creme de menthe", True),
-        # A loan phrase of the title's own frames none of the user's words.
-        ("De novo purine synthesis", "how does purine synthesis work from scratch in cells", True),
-        ("Tour de force novels", "recommend some brilliant novels", True),
-        ("Smith et al. paper summary", "summarize this paper by Smith and colleagues", True),
-        ("Da capo in music", "what does the repeat sign mean in sheet music", True),
-    ],
-)
-def test_the_rest_of_a_title_is_still_judged(title: str, words: str, kept: bool) -> None:
-    """With the user's own words left out, "Receta de" was too little to call Spanish: a
-    particle the user did not write before a word they did frames theirs in another
-    language, and a loan phrase ("de novo") frames nothing of theirs."""
-    assert (titles.finalize_generated_title(title, words) is not None) is kept
+def test_a_loanword_or_a_name_in_latin_letters_is_kept(title: str, words: str) -> None:
+    """Read as French, Spanish or Portuguese, these English titles were refused and the chat
+    was named from the user's first words ("What's that french dessert with burnt")."""
+    for locale in ("en", "es", None):
+        assert titles.finalize_generated_title(title, words, locale=locale) is not None
 
 
 @pytest.mark.parametrize("words", ["OK", "NO", "HI"])
@@ -272,6 +263,20 @@ def test_long_attachment_never_exposes_path_to_model() -> None:
     prompt = titles.title_messages(job["user_message"], "Context")[-1]["content"]
     assert "Explain entropy?" in prompt and "(with a photo)" in prompt
     assert "/attachments/" not in prompt and marker.split("/")[2] not in prompt
+
+
+def test_a_long_captions_question_reaches_the_model_beside_its_file() -> None:
+    """Kept in the queued job, the question ending a long caption was cut from the prompt,
+    which read only the caption's opening and the file's ending."""
+    caption = "Here are three proposals from our vendors. " * 40 + "Compare the costs of these?"
+    message = f"{caption}\n[File: /attachments/{UUID(int=3)}/file]\n" + "Line item 12 USD. " * 400
+    job = titles.title_job_payload(
+        chat_id=uuid4(), user_id=uuid4(), user_message=message, assistant_message="Sure."
+    )
+    prompt = titles.title_messages(job["user_message"], "Sure.")[-1]["content"]
+    assert "Compare the costs of these?" in prompt
+    assert "Here are three proposals" in prompt and "Line item 12 USD." in prompt
+    assert "/attachments/" not in prompt
 
 
 @pytest.mark.asyncio

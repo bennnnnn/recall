@@ -35,16 +35,6 @@ def _is_file_ref_line(line: str) -> bool:
     return s.startswith("[File:") and s.endswith("]") and len(s) > len("[File:]")
 
 
-def before_attachment_refs(text: str) -> str:
-    """The caption before the first storage marker and any extracted file body."""
-    lines = []
-    for line in text.splitlines():
-        if _is_image_marker_line(line) or _is_file_ref_line(line):
-            break
-        lines.append(line)
-    return "\n".join(lines)
-
-
 def image_attachment_ids_from_text(content: str) -> list[UUID]:
     """Parse ``[Image: /attachments/{uuid}/file]`` markers with a linear scan: at most the
     photos one send may carry (``MESSAGE_MAX_ATTACHMENTS``), the first ones written.

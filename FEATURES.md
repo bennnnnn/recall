@@ -1217,8 +1217,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   later turns ask; one Redis note, no extra model call for a named chat); a rename always wins
   (`modules/chat/title_placeholder.py`). The model reads both ends of a long message (the
   question often follows a paste) and never a file's storage path; a name in another
-  language than the user's (their app's for a bare equation or a photo), a bare result or a
-  sentence is refused, and the user's own words name the chat (`modules/chat/title_quality.py`).
+  script than the user's words (their app's for a bare equation or a photo), a bare result or
+  a sentence is refused, and the user's own words name the chat (`modules/chat/title_quality.py`).
 - ✅ **Backfill** — missing titles are generated when a chat is opened.
 - ✅ **Manual rename** — overrides the generated title.
 

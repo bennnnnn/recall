@@ -6,59 +6,22 @@ reads the user's wording. A manual rename can be any valid stored title.
 """
 
 import re
-import unicodedata
-from itertools import pairwise
 
 from app.core.validation import normalize_locale_code
 from app.modules.turn_reading.readable import (
     MATHS_FUNCTION_WORDS,
-    has_english_word,
-    has_other_language_word,
     in_other_script,
-    is_name_particle,
-    other_language,
     other_scripts,
 )
 from app.services.text.text_language import script_of_language
 
-# A bare result ("x = 2", "42", "-3.5%"): the reply's verdict, unless the user wrote just that.
-_RESULT = re.compile(r"(?:[a-z]\s*=\s*)?[-+\u2212]?\d+(?:[./]\d+)?%?", re.I)
+# A bare result ("x = 2", "x = ±2", "42", "-3.5%"): the reply's verdict, unless the user
+# wrote just that.
+_RESULT = re.compile(r"(?:[a-z]\s*=\s*)?[-+\u2212\u00b1]?\d+(?:[./]\d+)?%?", re.I)
 # A history row's name, not a sentence: the rules ask for two to six words.
 _MAX_WORDS = 10
-_WORD = re.compile(r"[^\W\d_]+")
 _WORDS = re.compile(r"[^\W\d_]{2,}")
 _NOTATION = MATHS_FUNCTION_WORDS | {"lim"}
-
-
-def _folded(word: str) -> str:
-    """A word without case or accents: "Crème" and "creme" are one."""
-    return "".join(c for c in unicodedata.normalize("NFKD", word.casefold()) if c.isalpha())
-
-
-def _said(words: str) -> set[str]:
-    return {_folded(word) for word in _WORD.findall(words)}
-
-
-def _beyond_users_words(title: str, said: set[str]) -> str:
-    """The title's words the user did not write: a name they wrote ("creme brulee") is
-    theirs, whatever accents the title gives it."""
-    return " ".join(word for word in _WORD.findall(title) if _folded(word) not in said)
-
-
-def _preposition(title: str, said: set[str]) -> bool:
-    """A particle the user did not write, before a lowercase word they did: the title puts
-    their words in another language's frame ("Receta de crème brûlée" for "how to make creme
-    brulee"). Before a capital it is a name's ("Le Chatelier", "De Broglie", "La Niña"), and a
-    loan phrase of the title's own ("De novo synthesis", "Tour de force", "et al.") frames
-    nothing of theirs. Only the name particles ``other_language`` already knows are read
-    ("du", "do", "del" are not): a frame it misses is accepted, never a true title refused."""
-    return any(
-        is_name_particle(word)
-        and _folded(word) not in said
-        and after[:1].islower()
-        and _folded(after) in said
-        for word, after in pairwise(_WORD.findall(title))
-    )
 
 
 def has_language(words: str) -> bool:
@@ -75,10 +38,11 @@ def has_language(words: str) -> bool:
 def language_conflict(title: str, words: str, locale: str | None = None) -> bool:
     """Use the message when it has language. A bare equation or photo has none.
 
-    Words in Latin letters or maths ("sin x = 0.5", "Recommend me a laptop") from a user whose
-    app is in another language are named "in the language the user wrote it in (their app is in
-    Russian)" (``titles.title_messages``): a title in the app's language answers that too, in
-    its script or in Latin letters ("Explicación de la fotosíntesis" in a Spanish app)."""
+    A title in another script than the user's words is refused ("Learning Hindi" for "हिंदी
+    सीखें"). Words in Latin letters or maths ("sin x = 0.5", "Recommend me a laptop") from a
+    user whose app is in another language are named "in the language the user wrote it in
+    (their app is in Russian)" (``titles.title_messages``): a title in the app's script
+    answers that too."""
     if not has_language(words):
         return False
     if in_other_script(words):
@@ -90,18 +54,10 @@ def language_conflict(title: str, words: str, locale: str | None = None) -> bool
         return not in_other_script(title) or source.isdisjoint(proposed)
     if in_other_script(title):
         return other_scripts(title) != {script_of_language(normalize_locale_code(locale))}
-    if normalize_locale_code(locale) != "en":
-        return False
-    if not has_english_word(words) or has_other_language_word(words):
-        return False
-    # Stronger evidence than a loanword or a name such as "Las Vegas", and none from the
-    # user's own words ("Crème brûlée recipe" for "how to make creme brulee"), which leave
-    # the rest to judge: "Receta de" is a preposition and no English.
-    said = _said(words)
-    rest = _beyond_users_words(title, said)
-    if other_language(rest[:1].lower() + rest[1:]):
-        return True
-    return _preposition(title, said) and not has_english_word(rest)
+    # Latin letters on both sides: a loanword or a name ("Crème brûlée", "Día de los
+    # Muertos") reads as another language as easily as a translated title does, so the
+    # prompt's language line decides, and no title is refused for it.
+    return False
 
 
 def poor_title(title: str, words: str, locale: str | None = None) -> bool:

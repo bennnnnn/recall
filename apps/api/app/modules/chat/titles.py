@@ -19,7 +19,6 @@ from app.core.validation import (
 from app.gateways import litellm_gateway, mock_llm
 from app.models.routing_lanes import ROUTING
 from app.modules.attachments.markers import (
-    before_attachment_refs,
     has_attachment_refs,
     image_attachment_ids_from_text,
     image_marker,
@@ -132,24 +131,46 @@ TITLE_SOURCE_CHARS = 4000
 _NO_WORDS = "(a photo or file, sent with no words)"
 
 
+def _at_attachment(text: str) -> tuple[str, str] | None:
+    """The caption before a message's first attachment line, and that line on; None for a
+    message with no attachment."""
+    lines = text.splitlines(keepends=True)
+    first = next((at for at, line in enumerate(lines) if has_attachment_refs(line)), None)
+    return None if first is None else ("".join(lines[:first]), "".join(lines[first:]))
+
+
+def _share(caption: str, body: str, room: int) -> tuple[str, str]:
+    """``room`` shared by a caption and the file's text after it, each cut in its middle: the
+    caption keeps what the body leaves it (a long one beside a short file loses none), and
+    the question that ends it."""
+    caption = cap_text_head_tail(caption, room - min(len(body), room // 2)) if caption else ""
+    return caption, cap_text_head_tail(body, room - len(caption))
+
+
 def _bounded_source(text: str) -> str:
     if len(text) <= TITLE_SOURCE_CHARS:
         return text
     # Preserve whole marker lines, a cut through a path would read as prose, and the caption
     # before them, which ``fallback_title`` tells from the file's text by that boundary.
-    if has_attachment_refs(text):
-        ids = image_attachment_ids_from_text(text)
-        marker = image_marker(ids[0]) if ids else "[File: attached]"
-        lines = text.splitlines(keepends=True)
-        first = next((at for at, line in enumerate(lines) if has_attachment_refs(line)), 0)
-        caption = "".join(lines[:first]).strip()
-        body = without_attachment_refs("".join(lines[first:]))
-        # The caption keeps what the body leaves it: a long one beside a short file loses none.
-        room = TITLE_SOURCE_CHARS - len(marker) - 2
-        caption = cap_text_head_tail(caption, room - min(len(body), room // 2)) if caption else ""
-        body = cap_text_head_tail(body, room - len(caption))
-        return "\n".join(part for part in (caption, marker, body) if part)
-    return cap_text_head_tail(text, TITLE_SOURCE_CHARS)
+    split = _at_attachment(text)
+    if split is None:
+        return cap_text_head_tail(text, TITLE_SOURCE_CHARS)
+    ids = image_attachment_ids_from_text(text)
+    marker = image_marker(ids[0]) if ids else "[File: attached]"
+    room = TITLE_SOURCE_CHARS - len(marker) - 2
+    caption, body = _share(split[0].strip(), without_attachment_refs(split[1]), room)
+    return "\n".join(part for part in (caption, marker, body) if part)
+
+
+def _prompt_words(user_message: str) -> str:
+    """What the title model reads of the message, both ends of it: a caption and its file's
+    text each keep theirs, so the question that ends a long caption is read."""
+    split = _at_attachment(user_message)
+    caption = _own_words(split[0]) if split else ""
+    if not split or not caption:
+        return cap_text_head_tail(_title_source(user_message), _MESSAGE_CHARS)
+    caption, body = _share(caption, _own_words(split[1]), _MESSAGE_CHARS - 1)
+    return f"{caption} {body}".strip()
 
 
 def _without_file_headers(text: str) -> str:
@@ -270,7 +291,7 @@ def title_messages(
         messages.append({"role": "assistant", "content": title})
     source = _title_source(user_message)
     chat = _title_turn(
-        cap_text_head_tail(source, _MESSAGE_CHARS).replace("\n", " "),
+        _prompt_words(user_message).replace("\n", " "),
         photo=bool(image_attachment_ids_from_text(user_message)),
         reply=cap_text_head_tail(collapse_ws(assistant_message), _REPLY_CHARS).replace("\n", " "),
     )
@@ -440,11 +461,12 @@ def fallback_title(user_message: str) -> ChatTitle:
     if names_nothing(user_message):
         return _SMALL_TALK
     text = _own_words(user_message)
-    if has_attachment_refs(user_message):
+    split = _at_attachment(user_message)
+    if split is not None:
         # The caption names it, not the file's text after it; with none, the text may. A
         # caption with nothing to name ("thanks") is the placeholder's, and whether one names
         # its subject ("help me with this") was the title model's call (Greeting).
-        caption = _own_words(before_attachment_refs(user_message))
+        caption = _own_words(split[0])
         if not text or (caption and names_nothing(caption)):
             return _attachment_title(user_message)
         text = caption or text
