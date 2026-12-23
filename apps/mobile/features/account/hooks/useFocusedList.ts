@@ -21,6 +21,7 @@ import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
  */
 function useReadAgain(readAgain: { current: () => void }) {
   const focused = useRef(false);
+  const notBefore = useRef(0);
   /** In the background; `owed`: a read again put off to the return. */
   const away = useRef({ now: false, owed: false });
   const retry = useRef<{ timer: ReturnType<typeof setTimeout> | null; tries: number }>({ timer: null, tries: 0 });
@@ -30,8 +31,9 @@ function useReadAgain(readAgain: { current: () => void }) {
   }, []);
   const failed = useCallback((minimum = 0) => {
     if (!focused.current) return;
+    notBefore.current = Math.max(notBefore.current, Date.now() + minimum);
     if (away.current.now) away.current.owed = true;
-    else retry.current.timer = setTimeout(() => readAgain.current(), Math.max(minimum, retryDelayMs(2 + retry.current.tries++)));
+    else retry.current.timer = setTimeout(() => readAgain.current(), Math.max(notBefore.current - Date.now(), retryDelayMs(2 + retry.current.tries++)));
   }, [readAgain]);
   const outage = useCallback(() => {
     if (focused.current) away.current.owed = true;
@@ -40,6 +42,7 @@ function useReadAgain(readAgain: { current: () => void }) {
   // what an outage owed.
   const landed = useCallback(() => {
     retry.current.tries = 0;
+    notBefore.current = 0;
     away.current.owed = false;
     stop();
   }, [stop]);
@@ -60,7 +63,11 @@ function useReadAgain(readAgain: { current: () => void }) {
         // Only a return from the background pays what is owed: a glance at Control Centre or Face
         // ID ("inactive", then back) read nothing (review of #3197).
         if (!returned) return;
-        if (away.current.owed) readAgain.current();
+        if (away.current.owed) {
+          const remaining = notBefore.current - Date.now();
+          if (remaining > 0) retry.current.timer = setTimeout(() => readAgain.current(), remaining);
+          else readAgain.current();
+        }
         away.current.owed = false;
       }
     });

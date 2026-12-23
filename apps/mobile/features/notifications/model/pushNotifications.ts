@@ -182,7 +182,7 @@ async function resolveExpoPushToken(
   }
 }
 
-// Invalidate a pending registration as soon as push is switched off.
+// Only the latest push preference may change the registration after an async read.
 let pushRevision = 0;
 let pendingWrites = Promise.resolve();
 function writePush(change: () => Promise<unknown>): Promise<void> {
@@ -217,7 +217,7 @@ export async function registerRemotePushToken(
     setRemotePushRegistered(false);
     return "skipped";
   }
-  const revision = pushRevision;
+  const revision = ++pushRevision;
   const session = getSessionGeneration();
   const current = () => revision === pushRevision && session === getSessionGeneration();
   await ensureReminderChannel();
@@ -276,14 +276,19 @@ export async function unregisterRemotePushToken(
   apiToken: string,
   feedback?: ActionFeedbackApi | null,
 ): Promise<boolean> {
-  ++pushRevision;
+  const revision = ++pushRevision;
+  const session = getSessionGeneration();
+  const current = () => revision === pushRevision && session === getSessionGeneration();
   lastPushSync = null;
   // Off means the server stops sending, so the phone takes its reminders back now.
   setRemotePushRegistered(false);
   const expoPushToken = await resolveExpoPushToken(feedback);
-  if (!expoPushToken) return false;
+  if (!expoPushToken || !current()) return false;
   try {
-    await writePush(() => api.unregisterPushToken(apiToken, { expo_push_token: expoPushToken }));
+    await writePush(async () => {
+      if (current()) await api.unregisterPushToken(apiToken, { expo_push_token: expoPushToken });
+    });
+    if (!current()) return false;
     // The server holds it no more: a sign-out has nothing of it to hand over.
     void rememberRegisteredPushToken(null);
     return true;

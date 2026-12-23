@@ -154,6 +154,19 @@ describe("push gating on user.push_notifications_enabled", () => {
     expect(registerMock).toHaveBeenCalledTimes(disable ? 0 : 1);
   });
 
+  it("ignores a slow removal after push was enabled again", async () => {
+    let finish!: (token: { data: string }) => void;
+    (Notifications.getExpoPushTokenAsync as jest.Mock).mockReturnValueOnce(
+      new Promise((resolve) => { finish = resolve; }),
+    );
+    const removal = unregisterRemotePushToken("tok");
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    await expect(registerRemotePushToken("tok", true)).resolves.toBe("registered");
+    finish({ data: "ExponentPushToken[abc]" });
+    await expect(removal).resolves.toBe(false);
+    expect(unregisterMock).not.toHaveBeenCalled();
+  });
+
   it("registerRemotePushToken registers when pushNotificationsEnabled=true", async () => {
     await expect(registerRemotePushToken("tok", true)).resolves.toBe("registered");
     expect(registerMock).toHaveBeenCalledTimes(1);

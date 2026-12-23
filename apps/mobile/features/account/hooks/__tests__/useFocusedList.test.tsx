@@ -264,6 +264,23 @@ it("says a list is gone when a background read finds it so", async () => {
 
 // A failed read over rows while the connection is up (a 500, a 429) brought no reconnect, and the
 // failure line has no button: the list stayed out of date until the page was left (review of #3197).
+it.each([true, false])("preserves Retry-After across a return, refused while away %s", async (away) => {
+  const { hold, settles } = settledRead<string>();
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { settles[0]!.resolve(["row"]); });
+  await act(async () => { void result.current.load(); });
+  if (away) await appGoes("background");
+  await act(async () => { settles[1]!.reject(new ApiRequestError(429, "slow down", 60_000)); });
+  if (!away) await appGoes("background");
+  await act(async () => { await jest.advanceTimersByTimeAsync(2_000); });
+  await appGoes("active", true);
+  await act(async () => { await jest.advanceTimersByTimeAsync(57_999); });
+  expect(hold).toHaveBeenCalledTimes(2);
+  await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+  expect(hold).toHaveBeenCalledTimes(3);
+  await unmount();
+});
+
 it("respects a longer Retry-After over displayed rows", async () => {
   const { hold, settles } = settledRead<string>();
   const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
