@@ -668,3 +668,44 @@ async def test_cancelled_slot_change_leaves_only_the_other_jobs_share(
         if joining:
             await ocr_allowance.refund_ocr(user.id, file, original)
             assert await _slots_used(fake_redis, user) == 0
+
+
+@pytest.mark.parametrize("complete_first", [False, True])
+async def test_relinked_file_retry_keeps_complete_ocr_despite_a_late_partial_result(
+    fake_redis, complete_first
+):
+    from app.modules.attachments import rag
+
+    row = _pdf_row()
+    complete = ExtractedText(
+        text="[page 1] Introduction\n\n[page 2] Conservation of energy",
+        total_pages=2,
+        pages_read=2,
+        via_ocr=True,
+    )
+    partial = ExtractedText(
+        text="[page 1] Introduction",
+        total_pages=2,
+        pages_read=1,
+        via_ocr=True,
+        unread_pages=(2,),
+    )
+    for result in (complete, partial) if complete_first else (partial, complete):
+        await ocr_allowance.remember_ocr_text(row.id, result)
+    replace = AsyncMock(return_value=True)
+    with (
+        patch.object(rag, "SessionLocal", _session),
+        patch.object(rag.attachments_repo, "get_by_id", AsyncMock(return_value=row)),
+        patch.object(rag.attachment_content_service, "read_attachment_bytes", AsyncMock()) as read,
+        patch.object(rag.embedding_gateway, "embed_many", AsyncMock(return_value=[[0.1] * 8])),
+        patch.object(rag.chunks_repo, "replace_chunks", replace),
+        patch.object(rag.attachments_repo, "set_index_coverage", AsyncMock()),
+    ):
+        assert (
+            await index_attachment(
+                Settings(attachment_rag_enabled=True), user_id=row.user_id, attachment_id=row.id
+            )
+            == 1
+        )
+    read.assert_not_awaited()
+    assert "Conservation of energy" in replace.await_args.kwargs["chunks"][0][1]

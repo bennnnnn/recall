@@ -276,20 +276,43 @@ async def remember_ocr_text(attachment_id: UUID, details: ExtractedText) -> None
         "page_capped": details.page_capped,
     }
     packed = base64.b64encode(zlib.compress(json.dumps(fields).encode())).decode("ascii")
+    ttl = _ocr_text_ttl() if details.via_ocr or details.render_failed else 300
+    key = _text_key(attachment_id)
     try:
-        await get_redis_client().set(
-            _text_key(attachment_id),
-            packed,
-            ex=_ocr_text_ttl() if details.via_ocr or details.render_failed else 300,
-        )
+        redis = get_redis_client()
+        for _ in range(4):
+            try:
+                async with redis.pipeline(transaction=True) as pipe:
+                    await pipe.watch(key)
+                    previous = _unpack_text(await pipe.get(key))
+                    if previous is not None and _coverage(previous) >= _coverage(details):
+                        return
+                    if previous is not None:
+                        ttl = max(ttl, int(await pipe.ttl(key)))
+                    pipe.multi()
+                    pipe.set(key, packed, ex=ttl)
+                    await pipe.execute()
+                    return
+            except WatchError:
+                continue
     except Exception:
         logger.warning("Could not keep OCR text attachment_id=%s", attachment_id, exc_info=True)
 
 
-async def recall_ocr_text(attachment_id: UUID) -> ExtractedText | None:
-    """Only after checking the immutable attachment row and its owner."""
+def _coverage(details: ExtractedText) -> tuple[bool, int, int, int]:
+    """Relinking an immutable file can overlap two jobs. Prefer whole, then more pages."""
+    complete = not (
+        details.char_capped
+        or details.page_capped
+        or details.render_failed
+        or details.unread_pages
+        or details.pages_read < details.total_pages
+    )
+    return complete, details.pages_read, -len(details.unread_pages), len(details.text)
+
+
+def _unpack_text(packed: object) -> ExtractedText | None:
     try:
-        packed = await get_redis_client().get(_text_key(attachment_id))
         if not isinstance(packed, str) or not packed:
             return None
         fields = json.loads(zlib.decompress(base64.b64decode(packed)))
@@ -303,6 +326,15 @@ async def recall_ocr_text(attachment_id: UUID) -> ExtractedText | None:
             pages_read=int(fields["pages_read"]),
             unread_pages=tuple(fields["unread_pages"]),
         )
+    except (TypeError, KeyError, ValueError, zlib.error):
+        logger.warning("Could not decode cached attachment text", exc_info=True)
+        return None
+
+
+async def recall_ocr_text(attachment_id: UUID) -> ExtractedText | None:
+    """Only after checking the immutable attachment row and its owner."""
+    try:
+        return _unpack_text(await get_redis_client().get(_text_key(attachment_id)))
     except Exception:
         logger.warning("Kept OCR text unreadable attachment_id=%s", attachment_id, exc_info=True)
         return None

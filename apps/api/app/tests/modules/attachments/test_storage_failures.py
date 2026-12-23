@@ -253,3 +253,27 @@ async def test_invalid_confirmation_refunds_only_the_call_that_deleted_row(remov
         await attachment_workflow.confirm_upload(AsyncMock(), Settings(), user, row.id)
     assert refund.await_count == removed
     assert gateway.delete_bytes.await_count == removed
+
+
+@pytest.mark.parametrize("failed", [False, True])
+async def test_older_delete_cannot_acknowledge_or_reschedule_a_later_put(fake_redis, failed):
+    key = "owner/photo.thumbs/w128"
+    queue = attachment_lifecycle.PENDING_STORAGE_DELETE_KEY
+    await attachment_lifecycle.enqueue_failed_storage_deletes([key])
+    due = None
+
+    async def overlapping_delete(settings, selected):
+        nonlocal due
+        assert selected == [key]
+        await attachment_lifecycle.enqueue_failed_storage_deletes([key], delay_seconds=300)
+        due = await fake_redis.zscore(queue, key)
+        return [key] if failed else []
+
+    with patch.object(attachment_lifecycle, "delete_storage_keys", overlapping_delete):
+        await attachment_lifecycle.retry_pending_storage_deletes(Settings())
+    assert due is not None and await fake_redis.zscore(queue, key) == due
+    with patch.object(attachment_lifecycle, "delete_storage_keys", AsyncMock(return_value=[])):
+        assert await attachment_lifecycle.retry_pending_storage_deletes(Settings()) == 0
+        await fake_redis.zadd(queue, {key: 0})
+        assert await attachment_lifecycle.retry_pending_storage_deletes(Settings()) == 1
+    assert await fake_redis.zscore(queue, key) is None

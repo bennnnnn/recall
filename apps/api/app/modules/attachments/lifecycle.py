@@ -9,6 +9,7 @@ from typing import cast
 from uuid import UUID
 
 from redis.asyncio import Redis
+from redis.exceptions import WatchError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -126,39 +127,68 @@ async def retry_pending_storage_deletes(settings: Settings) -> int:
     try:
         redis = get_redis_client()
         now = time.time()
-        keys = cast(
-            list[str],
+        selected = cast(
+            list[tuple[str, float]],
             await redis.zrangebyscore(
-                PENDING_STORAGE_DELETE_KEY, "-inf", now, start=0, num=_PENDING_PAGE
+                PENDING_STORAGE_DELETE_KEY, "-inf", now, start=0, num=_PENDING_PAGE, withscores=True
             ),
         )
     except REDIS_FAILURES:
         logger.debug("Pending storage-delete retry skipped", exc_info=True)
         return 0
-    if not keys:
+    if not selected:
         return 0
-    still_failed = set(await delete_storage_keys(settings, keys))
-    succeeded = [key for key in keys if key not in still_failed]
+    failed = set(await delete_storage_keys(settings, [key for key, _ in selected]))
     try:
-        if succeeded:
-            await redis.zrem(PENDING_STORAGE_DELETE_KEY, *succeeded)
-            await redis.hdel(_PENDING_ATTEMPTS_KEY, *succeeded)
-        for key in still_failed:
-            await _back_off_pending(redis, key, now)
+        return await _settle_deletes(redis, selected, failed, now)
     except REDIS_FAILURES:
         logger.debug("Could not update pending storage deletes", exc_info=True)
-    return len(succeeded)
+        return 0
 
 
-async def _back_off_pending(redis: Redis, key: str, now: float) -> None:
-    attempts = int(await redis.hincrby(_PENDING_ATTEMPTS_KEY, key, 1))
-    if attempts >= _PENDING_MAX_ATTEMPTS:
-        logger.error("Storage delete gave up after %s attempts key=%s", attempts, key)
-        await redis.zrem(PENDING_STORAGE_DELETE_KEY, key)
-        await redis.hdel(_PENDING_ATTEMPTS_KEY, key)
-        return
-    wait = min(_PENDING_MAX_RETRY_S, _PENDING_FIRST_RETRY_S * 2 ** (attempts - 1))
-    await redis.zadd(PENDING_STORAGE_DELETE_KEY, {key: now + wait})
+async def _settle_deletes(
+    redis: Redis, selected: list[tuple[str, float]], failed: set[str], now: float
+) -> int:
+    """Acknowledge only the due times we tried. Never hold WATCH across storage I/O."""
+    keys = [key for key, _ in selected]
+    for _ in range(4):
+        try:
+            async with redis.pipeline(transaction=True) as pipe:
+                await pipe.watch(PENDING_STORAGE_DELETE_KEY, _PENDING_ATTEMPTS_KEY)
+                scores = await pipe.zmscore(PENDING_STORAGE_DELETE_KEY, keys)
+                current = [
+                    key for (key, due), score in zip(selected, scores, strict=True) if score == due
+                ]
+                if not current:
+                    return 0
+                retry = [key for key in current if key in failed]
+                counts = await pipe.hmget(_PENDING_ATTEMPTS_KEY, retry) if retry else []
+                done = [key for key in current if key not in failed]
+                expired = []
+                pipe.multi()
+                for key, count in zip(retry, counts, strict=True):
+                    attempts = int(count or 0) + 1
+                    if attempts >= _PENDING_MAX_ATTEMPTS:
+                        expired.append(key)
+                        continue
+                    wait = min(_PENDING_MAX_RETRY_S, _PENDING_FIRST_RETRY_S * 2 ** (attempts - 1))
+                    pipe.hset(_PENDING_ATTEMPTS_KEY, key, attempts)
+                    pipe.zadd(PENDING_STORAGE_DELETE_KEY, {key: now + wait})
+                if done or expired:
+                    pipe.zrem(PENDING_STORAGE_DELETE_KEY, *done, *expired)
+                    pipe.hdel(_PENDING_ATTEMPTS_KEY, *done, *expired)
+                await pipe.execute()
+                for key in expired:
+                    logger.error(
+                        "Storage delete gave up after %s attempts key=%s",
+                        _PENDING_MAX_ATTEMPTS,
+                        key,
+                    )
+                return len(done)
+        except WatchError:
+            continue
+    # Still due on the next pass. Repeating a delete is safe.
+    return 0
 
 
 async def purge_attachments_for_messages(
