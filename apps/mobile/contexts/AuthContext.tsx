@@ -152,7 +152,9 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     accessToken: string | null,
     keepOnboarded = false,
   ) => {
-    const refreshToken = accessToken ? getRefreshToken(true) : Promise.resolve(null);
+    // A locked refresh record must not discard a still-usable access token.
+    // The server queue still gates erasure on persistence or a successful response.
+    const refreshToken = accessToken ? getRefreshToken(true).catch(() => null) : Promise.resolve(null);
     // clearToken invalidates the shared session synchronously before its disk
     // write, fencing refreshes, startup requests and pending login attempts.
     const queued = accessToken ? logOutOfServer(accessToken, refreshToken) : undefined;

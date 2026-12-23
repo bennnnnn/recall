@@ -185,7 +185,8 @@ async function retryOwed(readPushToken: () => Promise<string | null>): Promise<v
   const done = new Set<string>();
   for (const entry of entries) {
     const age = Date.now() - entry.queuedAt;
-    if (age < 0 || age > PENDING_LOGOUT_MAX_AGE_MS) {
+    // A clock correction can make a recent queue entry appear to be in the future.
+    if (age > PENDING_LOGOUT_MAX_AGE_MS) {
       done.add(entry.accessToken);
       continue;
     }

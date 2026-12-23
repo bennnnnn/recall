@@ -182,6 +182,19 @@ describe("retryPendingLogouts", () => {
     expect(owed()).toEqual(["access-a", "access-b"]);
   });
 
+  it("retries an offline logout after the phone clock moves backward", async () => {
+    await owe(LOGOUT_A);
+    const clock = jest.spyOn(Date, "now").mockReturnValue(Date.now() - 3_600_000);
+    try {
+      mockLogoutSession.mockResolvedValue(true);
+      await retryPendingLogouts(async () => null);
+      expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", "Expo[phone]");
+      expect(owed()).toEqual([]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("drops a logout older than the refresh token's life without sending it", async () => {
     const now = Date.now();
     const spy = jest.spyOn(Date, "now").mockReturnValue(now);

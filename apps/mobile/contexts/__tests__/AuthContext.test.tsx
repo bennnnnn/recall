@@ -1,6 +1,6 @@
 import React, { useLayoutEffect } from "react";
 import { Text } from "react-native";
-import { act, fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 
 import { AuthProvider, readDevicePushToken, useAuth, useAuthUserReader } from "@/contexts/AuthContext";
 import { api, loginWithDev, loginWithEmail, logoutSession, setTokenRefreshHandler, type User } from "@/lib/api";
@@ -535,6 +535,14 @@ it("clears the last account's pictures before another signs in, should its sign-
   await act(async () => { cleared.resolve(); await signingIn; });
   expect(setTokenPair).toHaveBeenCalledWith("access-b", "refresh-b", expect.any(Number));
   expect(current.user?.id).toBe(userB.id);
+});
+
+it("still queues the access token if the refresh record stays locked", async () => {
+  await mount();
+  const session = jest.requireMock("@/lib/auth/session");
+  session.getRefreshToken.mockRejectedValueOnce(new Error("locked"));
+  await act(async () => { await current.signOut(); });
+  await waitFor(() => expect(logoutSession).toHaveBeenCalledWith("access-a", null, null));
 });
 
 it("hands the server this device's push token with the logout", async () => {
