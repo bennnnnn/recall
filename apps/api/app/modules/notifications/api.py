@@ -27,12 +27,7 @@ async def register_push_token(
     credentials: HTTPAuthorizationCredentials = Depends(security),
     redis: Redis = Depends(get_redis),
 ) -> None:
-    # Serialize with logout and verify again after waiting for the user lock.
-    await users_repo.lock_for_delete(session, user.id)
-    try:
-        await verify_access_token(redis, credentials.credentials, settings)
-    except AuthenticationError as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
+    await _lock_registration(session, user, redis, credentials, settings)
     try:
         await push_repo.upsert(
             session,
@@ -57,5 +52,29 @@ async def unregister_push_token(
     body: PushTokenDeleteIn,
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings_dep),
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    redis: Redis = Depends(get_redis),
 ) -> None:
-    await push_repo.delete_token(session, user.id, body.expo_push_token)
+    await _lock_registration(session, user, redis, credentials, settings)
+    await push_repo.delete_token(
+        session,
+        user.id,
+        body.expo_push_token,
+        registered_by=signed_session_id(credentials.credentials, settings),
+    )
+
+
+async def _lock_registration(
+    session: AsyncSession,
+    user: User,
+    redis: Redis,
+    credentials: HTTPAuthorizationCredentials,
+    settings: Settings,
+) -> None:
+    # Serialize with logout and verify again after waiting for the user lock.
+    await users_repo.lock_for_delete(session, user.id)
+    try:
+        await verify_access_token(redis, credentials.credentials, settings)
+    except AuthenticationError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc

@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, func, or_, select, true
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -234,7 +234,7 @@ async def delete_token(
     owned = (
         or_(PushToken.session_id.is_(None), PushToken.session_id == registered_by)
         if registered_by is not None
-        else true()
+        else PushToken.session_id.is_(None)
     )
     result = await session.execute(
         delete(PushToken).where(
@@ -245,6 +245,16 @@ async def delete_token(
     )
     await session.commit()
     return cast(CursorResult[Any], result).rowcount > 0
+
+
+async def stage_session_removal(session: AsyncSession, user_id: UUID, session_id: str) -> None:
+    """Drop only this session's registrations, even if the Expo token rotated."""
+    await session.execute(
+        delete(PushToken).where(
+            PushToken.user_id == user_id,
+            PushToken.session_id == session_id,
+        )
+    )
 
 
 async def delete_for_user(session: AsyncSession, user_id: UUID) -> int:

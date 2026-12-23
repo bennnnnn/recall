@@ -107,3 +107,13 @@ async def test_registration_rechecks_session_before_upserting() -> None:
     )
     assert status == 401
     upsert.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_unregister_rechecks_and_matches_the_calling_session() -> None:
+    status, _, delete = await _call("DELETE", {"expo_push_token": _TOKEN}, session_id="S1")
+    assert status == 204 and delete.await_args is not None
+    assert delete.await_args.kwargs["registered_by"] == "S1"
+    status, _, delete = await _call("DELETE", {"expo_push_token": _TOKEN}, revoked=True)
+    assert status == 401
+    delete.assert_not_awaited()

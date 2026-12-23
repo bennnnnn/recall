@@ -260,3 +260,74 @@ async def test_logout_retries_push_cleanup_after_revocation(
     await db_session.refresh(user)
     assert await _tokens(db_session, user) == set()
     assert not await fake_redis.keys("logout:push:*")
+
+
+async def test_remote_revoke_removes_only_that_sessions_phone(db_session, fake_redis):
+    user = await _user(db_session)
+    phone, _ = await tokens_service.issue_token_pair(fake_redis, user.id, _SETTINGS)
+    tablet, _ = await tokens_service.issue_token_pair(fake_redis, user.id, _SETTINGS)
+    sid = signed_session_id(phone, _SETTINGS)
+    other = signed_session_id(tablet, _SETTINGS)
+    assert sid and other
+    await _register(db_session, user, "phone", by=sid)
+    kept = await _register(db_session, user, "tablet", by=other)
+    await lifecycle.revoke_device(
+        db_session, fake_redis, user.id, sid, current_session_id=other, settings=_SETTINGS
+    )
+    assert await _tokens(db_session, user) == {kept}
+
+
+@pytest.mark.parametrize("remembered", [True, False])
+async def test_logout_cleans_a_rotation_whose_response_was_lost(db_session, fake_redis, remembered):
+    user = await _user(db_session)
+    access, refresh = await tokens_service.issue_token_pair(fake_redis, user.id, _SETTINGS)
+    sid = signed_session_id(access, _SETTINGS)
+    old = await _register(db_session, user, "phone", by=sid)
+    new = await _register(db_session, user, "phone", by=sid)
+    assert await _tokens(db_session, user) == {new}
+    await lifecycle.logout(
+        db_session,
+        fake_redis,
+        _SETTINGS,
+        access_token=access,
+        refresh_token=refresh,
+        expo_push_token=old if remembered else None,
+    )
+    assert not await _tokens(db_session, user)
+
+
+async def test_newer_owner_rotating_during_logout_is_rechecked(db_session, fake_redis):
+    user = await _user(db_session)
+    old, old_refresh = await tokens_service.issue_token_pair(fake_redis, user.id, _SETTINGS)
+    new, refresh = await tokens_service.issue_token_pair(fake_redis, user.id, _SETTINGS)
+    phone = await _register(db_session, user, "phone", by=signed_session_id(new, _SETTINGS))
+    pipeline = type(fake_redis.pipeline())
+    original = pipeline.smembers
+    checks = 0
+
+    async def rotate_after_read(pipe, key):
+        nonlocal checks
+        members = await original(pipe, key)
+        if key == tokens_service._user_refresh_set_key(user.id):
+            checks += 1
+            if checks == 1:
+                await tokens_service.refresh_token_pair(fake_redis, refresh, db_session, _SETTINGS)
+        return members
+
+    live = tokens_service.session_is_live
+
+    async def checking(*args):
+        with patch.object(pipeline, "smembers", rotate_after_read):
+            return await live(*args)
+
+    with patch.object(tokens_service, "session_is_live", checking):
+        await lifecycle.logout(
+            db_session,
+            fake_redis,
+            _SETTINGS,
+            access_token=old,
+            refresh_token=old_refresh,
+            expo_push_token=phone,
+        )
+    assert checks >= 2
+    assert await _tokens(db_session, user) == {phone}

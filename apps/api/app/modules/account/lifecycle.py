@@ -127,7 +127,7 @@ async def logout(
     # then checks the credential again, so a stalled old request cannot reclaim it.
     owner = None
     proof = None
-    if expo_push_token:
+    if access_token or refresh_token:
         owner = await _session_owner(redis, settings, access_token, refresh_token)
         # A database failure after revocation must not strand a push registration.
         # Bind this single-purpose retry to the exact logout and device. No raw
@@ -161,6 +161,11 @@ async def logout(
     await tokens_service.end_own_session(
         redis, settings, access_token=access_token, refresh_token=refresh_token
     )
+    if owner is not None and owner[1]:
+        # A committed rotation may have lost its response. The phone may
+        # still remember the previous Expo token, or none at all.
+        await push_tokens_repo.stage_session_removal(session, owner[0], owner[1])
+    committed = False
     if owner is not None and expo_push_token:
         user_id, registered_by = owner
         previous = await push_tokens_repo.registration_session(session, user_id, expo_push_token)
@@ -175,8 +180,31 @@ async def logout(
             await push_tokens_repo.delete_token(
                 session, user_id, expo_push_token, registered_by=registered_by
             )
-        if proof:
-            await redis.delete(proof)
+            committed = True
+    if owner is not None and proof:
+        if not committed:
+            await session.commit()
+        await redis.delete(proof)
+
+
+async def revoke_device(
+    session: AsyncSession,
+    redis: Redis,
+    user_id: UUID,
+    session_id: str,
+    *,
+    current_session_id: str | None,
+    settings: Settings,
+) -> None:
+    """Remote sign-out removes the device's notifications without waiting for it to reconnect."""
+    if current_session_id and session_id == current_session_id:
+        raise tokens_service.CurrentSessionError("Cannot revoke the current session")
+    await users_repo.lock_for_delete(session, user_id)
+    await tokens_service.revoke_session(
+        redis, user_id, session_id, current_session_id=current_session_id, settings=settings
+    )
+    await push_tokens_repo.stage_session_removal(session, user_id, session_id)
+    await session.commit()
 
 
 async def logout_everywhere(
