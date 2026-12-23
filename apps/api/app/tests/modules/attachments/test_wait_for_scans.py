@@ -4,7 +4,7 @@ import asyncio
 import json
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import UUID, uuid4
 
 import pytest
@@ -86,6 +86,8 @@ async def test_scan_deadline_cancels_a_stalled_read_and_returns_to_the_turn() ->
     loop = asyncio.get_running_loop()
     read = loop.create_future()
     deadline = asyncio.timeout(None)
+    timeout = Mock(return_value=deadline)
+    clock = SimpleNamespace(sleep=asyncio.sleep, timeout=timeout)
 
     async def stalled(*_args):
         # Expire the real timeout only once the query is pending, without a six-second sleep.
@@ -95,7 +97,7 @@ async def test_scan_deadline_cancels_a_stalled_read_and_returns_to_the_turn() ->
     chunks = AsyncMock(side_effect=stalled)
     a, b, c, d = _patches(chunks, AsyncMock())
     async with asyncio.timeout(2):  # guard the test itself if the read is left pending
-        with a, b, c, d, patch.object(rag.asyncio, "timeout", return_value=deadline) as timeout:
+        with a, b, c, d, patch.object(rag, "asyncio", clock):
             await rag.wait_for_scans(uuid4(), [uuid4()])
 
     timeout.assert_called_once_with(6)
