@@ -177,6 +177,29 @@ describe("a record that is there but is no session", () => {
   });
 });
 
+it("captures a rotating refresh token before the sign-out barrier erases the pair", async () => {
+  await auth.setTokenPair("access-a", "refresh-a");
+  const started = deferred<void>();
+  const finish = deferred<void>();
+  const queued = deferred<void>();
+  mockSetItem.mockImplementationOnce(async (key: string, value: string) => {
+    started.resolve();
+    await finish.promise;
+    storage.set(key, value);
+  });
+  const write = auth.setTokenPair("access-b", "refresh-b");
+  await started.promise;
+  const refresh = auth.getRefreshToken(true);
+  const clearing = auth.clearToken(queued.promise);
+  finish.resolve();
+  await expect(write).resolves.toBe(false);
+  await expect(refresh).resolves.toBe("refresh-b");
+  expect(JSON.parse(storage.get("recall_session_v1")!)).toMatchObject({ refreshToken: "refresh-b" });
+  queued.resolve();
+  await clearing;
+  expect(storage.get("recall_session_v1")).toBe("null");
+});
+
 it("invalidates immediately but retains the session record until the logout is durable", async () => {
   await auth.setTokenPair("access-a", "refresh-a");
   const generation = auth.getSessionGeneration();
