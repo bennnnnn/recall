@@ -65,24 +65,12 @@ export function useGalleryLibrary(
   const deletingRef = useRef(new Set<string>());
   const itemsRef = useLatestRef(items);
   const layoutEditedRef = useRef(false);
-  const viewerShare = useRef<AbortController | null>(null);
-  useLayoutEffect(() => {
-    if (!fileItem) return;
-    const controller = new AbortController();
-    viewerShare.current = controller;
-    return () => {
-      viewerShare.current?.abort();
-      viewerShare.current = null;
-    };
-  }, [fileItem]);
-  const viewRef = useRef({ focused: true, version: 0, sharing: new AbortController() });
+  const viewRef = useRef({ focused: true, version: 0 });
   // The latest attempt of each action ("share", app-wide like the share itself) or item's delete.
   const beginAttempt = useLatestAttemptBy();
   useFocusEffect(useCallback(() => {
     viewRef.current.focused = true;
-    if (viewerShare.current?.signal.aborted) viewerShare.current = new AbortController();
-    viewRef.current.sharing = new AbortController();
-    return () => { viewRef.current.focused = false; viewRef.current.version++; viewRef.current.sharing.abort(); viewerShare.current?.abort(); };
+    return () => { viewRef.current.focused = false; viewRef.current.version++; };
   }, []));
   const isCurrent = useCallback((version: number) =>
     viewRef.current.focused && viewRef.current.version === version && session === getSessionGeneration(), [session]);
@@ -116,8 +104,7 @@ export function useGalleryLibrary(
     async (item: AttachmentListItem) => {
       const version = viewRef.current.version;
       if (!token || !isCurrent(version)) return;
-      const signal = (fileItem?.id === item.id && viewerShare.current
-        ? viewerShare.current : viewRef.current.sharing).signal;
+      // A share refused while another downloads never began: it is no attempt.
       let isLatest = () => true;
       const uri = resolveAttachmentUri({ attachmentId: item.id, path: item.download_url });
       if (!uri) {
@@ -130,18 +117,18 @@ export function useGalleryLibrary(
           isLatest = beginAttempt("share");
           setBusyItemId(item.id);
           await shareChatAttachment({
-            uri, token, signal,
+            uri,
+            token,
             fileName: galleryFileName(item.content_type, item.original_filename, item.source),
             contentType: item.content_type,
           }).finally(() => setBusyItemId((current) => (current === item.id ? null : current)));
         });
         if (isCurrent(version)) setActionItem((current) => current?.id === item.id ? null : current);
       } catch (shareError) {
-        if (signal.aborted) return;
         reportLibraryFailure(shareError, "common.share_failed", t, feedback, () => isCurrent(version) && isLatest());
       }
     },
-    [t, token, feedback, isCurrent, beginAttempt, fileItem],
+    [t, token, feedback, isCurrent, beginAttempt],
   );
 
   const openChat = useCallback(

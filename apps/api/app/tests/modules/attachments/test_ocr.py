@@ -23,7 +23,7 @@ def _blank_pdf_bytes() -> bytes:
     return buf.getvalue()
 
 
-def _vision_response(text: str) -> MagicMock:
+def _vision_response(text: str | None) -> MagicMock:
     message = MagicMock()
     message.content = text
     response = MagicMock()
