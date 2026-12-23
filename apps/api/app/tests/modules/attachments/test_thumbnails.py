@@ -26,6 +26,12 @@ class _Store:
         self.reads.append(key)
         return self.objects.get(key)
 
+    async def object_size(self, key: str) -> int | None:
+        return len(self.objects[key]) if key in self.objects else None
+
+    async def delete_bytes(self, key: str) -> None:
+        self.objects.pop(key, None)
+
     async def write_bytes(self, key: str, data: bytes) -> None:
         self.objects[key] = data
 
@@ -133,3 +139,59 @@ async def test_cancelling_one_waiter_leaves_the_shared_resize_for_the_other() ->
         del store.objects[thumbnails.thumbnail_key("u/k", 128)]
         assert await fetch() == image
         assert store.reads.count("u/k") == 2 and resize.await_count == 2
+
+
+@pytest.mark.parametrize("pause_at", ["resize", "write"])
+async def test_thumbnail_miss_cannot_republish_a_deleted_photo(tmp_path, pause_at):
+    from unittest.mock import patch
+
+    from app.gateways.storage_gateway import LocalStorageGateway
+    from app.modules.attachments import lifecycle
+
+    reader = LocalStorageGateway(tmp_path)
+    deleter = LocalStorageGateway(tmp_path)
+    settings = Settings()
+    key = "owner/photo"
+    await reader.write_bytes(key, _png(100))
+    paused, resume = asyncio.Event(), asyncio.Event()
+    target, name = (thumbnails, "run_blocking") if pause_at == "resize" else (reader, "write_bytes")
+    original = getattr(target, name)
+
+    async def pause(*args, **kwargs):
+        paused.set()
+        await resume.wait()
+        return await original(*args, **kwargs)
+
+    with (
+        patch.object(target, name, side_effect=pause),
+        patch.object(lifecycle, "get_storage_gateway", return_value=deleter),
+    ):
+        pending = asyncio.create_task(thumbnails.thumbnail_bytes(reader, settings, key, 128))
+        try:
+            await asyncio.wait_for(paused.wait(), 3)
+            assert await lifecycle.delete_storage_keys(settings, [key]) == []
+        finally:
+            resume.set()
+        result = await pending
+
+    assert await reader.read_bytes(thumbnails.thumbnail_key(key, 128)) is None
+    assert result is None
+
+
+async def test_uncertain_original_queues_only_the_thumbnail_if_cleanup_fails(tmp_path):
+    from unittest.mock import patch
+
+    from app.gateways.storage_gateway import LocalStorageGateway, StorageUnavailableError
+    from app.modules.attachments import lifecycle
+
+    store = LocalStorageGateway(tmp_path)
+    await store.write_bytes("u/k", _png(100))
+    with (
+        patch.object(store, "object_size", side_effect=StorageUnavailableError("unavailable")),
+        patch.object(store, "delete_bytes", side_effect=OSError("delete failed")),
+        patch.object(lifecycle, "enqueue_failed_storage_deletes", AsyncMock()) as retry,
+        pytest.raises(StorageUnavailableError),
+    ):
+        await thumbnails.thumbnail_bytes(store, Settings(), "u/k", 128)
+    retry.assert_awaited_once_with(["u/k.thumbs/w128"])
+    assert await store.read_bytes("u/k")

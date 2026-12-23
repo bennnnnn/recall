@@ -149,7 +149,29 @@ async def _make_thumbnail(
         await gateway.write_bytes(key, body)
     except Exception:
         logger.warning("Thumbnail store failed key=%s", key, exc_info=True)
-    return body, content_type
+    # The original is immutable. Deletion removes it before sweeping its
+    # thumbnails, possibly on another worker. Check *after* publication (even
+    # after a lost PUT reply): either that sweep includes us, or we undo the
+    # late write ourselves. A HEAD here costs no second image download.
+    try:
+        if await gateway.object_size(storage_key) is not None:
+            return body, content_type
+    except (Exception, asyncio.CancelledError):
+        # Unknown is not missing: let the caller retry without dropping the row.
+        await _discard_thumbnail(gateway, key)
+        raise
+    await _discard_thumbnail(gateway, key)
+    return None
+
+
+async def _discard_thumbnail(gateway: StorageGateway, key: str) -> None:
+    """Only this derivative is safe to delete if the original could not be checked."""
+    try:
+        await gateway.delete_bytes(key)
+    except Exception:
+        from app.modules.attachments.lifecycle import enqueue_failed_storage_deletes
+
+        await enqueue_failed_storage_deletes([key])
 
 
 async def delete_thumbnails(gateway: StorageGateway, storage_key: str) -> bool:
