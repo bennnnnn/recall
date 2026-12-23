@@ -16,8 +16,6 @@ type Options = {
   routeHighlightMessage: string | undefined;
   router: Router;
   messages: Message[];
-  hasMoreOlder: boolean;
-  hasMoreNewer: boolean;
   chatLoading?: boolean;
   token: string | null;
   chatId: string | null;
@@ -33,7 +31,7 @@ const HIGHLIGHT_MS = 3500;
  * at a time (code-health audit NET-18).
  */
 export function useChatHighlightScroll({
-  initialWindowRef, routeChatId, routeHighlightMessage, router, messages, hasMoreOlder, hasMoreNewer, chatLoading = false,
+  initialWindowRef, routeChatId, routeHighlightMessage, router, messages, chatLoading = false,
   token, chatId, openAround, listRef,
 }: Options) {
   const session = getSessionGeneration();
@@ -112,7 +110,9 @@ export function useChatHighlightScroll({
       setHighlight((value) => value === request ? null : value);
       return;
     }
-    if (messages.length === 0 || (!hasMoreOlder && !hasMoreNewer)) return;
+    // Read even when nothing more is to be paged: the hit may be newer than the thread shown,
+    // sent from another device to a chat this view loaded whole (review of #3163).
+    if (messages.length === 0) return;
     request.loading = true;
     void openAround(request.id).then((shown) => {
       request.loading = false;
@@ -121,7 +121,8 @@ export function useChatHighlightScroll({
       pending.current = null;
       if (current()) setHighlight((value) => (value === request ? null : value));
     });
-  }, [owner, current, chatId, messages, hasMoreOlder, hasMoreNewer, chatLoading, openAround, listRef, latest]);
+    // `highlight`: a request on a view where nothing else changes (the same chat, loaded) still runs.
+  }, [highlight, owner, current, chatId, messages, chatLoading, openAround, listRef, latest]);
 
   return { highlightedMessageId: highlight?.owner === owner && token ? highlight.id : null };
 }

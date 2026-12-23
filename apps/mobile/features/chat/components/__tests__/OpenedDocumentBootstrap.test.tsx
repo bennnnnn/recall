@@ -155,6 +155,36 @@ it("tells the app a file is moving it", async () => {
   expect(actions.pending()).toBe(true);
 });
 
+// A copy (or a sign-in wait) longer than the arrival mark lasts: New chat opens for the file after
+// it, and is marked again as the file's move (review of #3163).
+it("marks the move again when a slow copy lands", async () => {
+  let actions!: ReturnType<typeof useNavigationActions>;
+  function Probe() {
+    actions = useNavigationActions();
+    return null;
+  }
+  let copied!: (document: typeof PDF) => void;
+  copy.mockReturnValue(new Promise((resolve) => { copied = resolve; }));
+  const now = jest.spyOn(Date, "now").mockReturnValue(10_000);
+  try {
+    await render(
+      <NavigationActionsProvider path="/">
+        <Probe />
+        <OpenedDocumentBootstrap />
+      </NavigationActionsProvider>,
+    );
+    await open();
+    now.mockReturnValue(20_000);
+    expect(actions.pending()).toBe(false);
+    await act(async () => { copied(PDF); });
+    await settle();
+    expect(takeQueuedComposerAttachment("new")).toBe(PDF);
+    expect(actions.pending()).toBe(true);
+  } finally {
+    now.mockRestore();
+  }
+});
+
 // A large file's copy took long enough for the day's plans offer to open over New chat: the move is
 // marked as the file arrives, before it is taken (review of #3163).
 it("marks the move as a file arrives, before it is taken", async () => {

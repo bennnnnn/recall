@@ -13,9 +13,10 @@ import { noteChatPageRead } from "@/features/chat/model/pageReads";
 type ChatPageSync = {
   chatId: string;
   /**
-   * Null when this open's page landed after a turn that went out first and was
-   * left unmerged (it may hold that turn): the chat is read again once no turn
-   * is under way.
+   * Null when this open's page backs nothing: it landed after a turn that went
+   * out first and was left unmerged (it may hold that turn), a turn that went
+   * first stopped its read, or a Library window stopped short of a turn sent
+   * over it. The chat is read again once no turn is under way.
    */
   fetchedAt: number | null;
 };

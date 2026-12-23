@@ -167,7 +167,7 @@ export function useChatRouteLoader({
   useChatPendingPhotoRead({ chatId, messages, busy: chatLoading || streaming || imageGenerating, refetch: silentRefetchChat });
 
   const { highlightedMessageId } = useChatHighlightScroll({
-    initialWindowRef, chatLoading, routeChatId, routeHighlightMessage, router, messages, hasMoreOlder, hasMoreNewer,
+    initialWindowRef, chatLoading, routeChatId, routeHighlightMessage, router, messages,
     token, chatId, openAround: paging.openAround, listRef,
   });
 

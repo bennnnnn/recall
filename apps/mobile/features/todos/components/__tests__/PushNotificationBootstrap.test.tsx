@@ -165,6 +165,40 @@ describe("PushNotificationBootstrap", () => {
     expect(actions.externalSince(0)).toBe(true);
   });
 
+  // A tap held past the arrival mark (waiting for /auth/me, consent or the navigator) is marked
+  // again as it is acted on: its move is still the tap's (review of #3163).
+  it("marks the move again when a held tap is acted on", async () => {
+    let actions!: ReturnType<typeof useNavigationActions>;
+    function Probe() {
+      actions = useNavigationActions();
+      return null;
+    }
+    const now = jest.spyOn(Date, "now").mockReturnValue(10_000);
+    try {
+      mockValidated = false;
+      mockLast.mockReturnValue(tap("a"));
+      const screen = await render(
+        <NavigationActionsProvider path="/">
+          <Probe />
+          <PushNotificationBootstrap />
+        </NavigationActionsProvider>,
+      );
+      now.mockReturnValue(20_000);
+      expect(actions.pending()).toBe(false);
+      mockValidated = true;
+      await screen.rerender(
+        <NavigationActionsProvider path="/">
+          <Probe />
+          <PushNotificationBootstrap />
+        </NavigationActionsProvider>,
+      );
+      expect(handlePushNotificationResponse).toHaveBeenCalledTimes(1);
+      expect(actions.pending()).toBe(true);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it("keeps the newest tap through sign-in and navigator readiness", async () => {
     mockReady = false;
     mockToken = null;

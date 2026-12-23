@@ -14,12 +14,12 @@ const listRef = { current: { scrollToIndex: scroll } };
 const message = (id: string): Message => ({ id, role: "user", content: id, model: null, created_at: "2026-01-01" });
 const initial = [message("latest")];
 let highlight: string | null;
-function Probe({ routeId = "chat-a", chatId = routeId, target, messages = initial, more = false, newer = false, chatLoading = false }: {
-  routeId?: string; chatId?: string; target?: string; messages?: Message[]; more?: boolean; newer?: boolean; chatLoading?: boolean;
+function Probe({ routeId = "chat-a", chatId = routeId, target, messages = initial, chatLoading = false }: {
+  routeId?: string; chatId?: string; target?: string; messages?: Message[]; chatLoading?: boolean;
 }) {
   const result = useChatHighlightScroll({
     routeChatId: routeId, chatId, routeHighlightMessage: target, messages,
-    hasMoreOlder: more, hasMoreNewer: newer, chatLoading, token: "token", openAround: load,
+    chatLoading, token: "token", openAround: load,
     router: router as never, listRef: listRef as never,
   });
   React.useLayoutEffect(() => { highlight = result.highlightedMessageId; });
@@ -49,8 +49,9 @@ it.each(["navigate", "logout", "unmount"])("drops a queued search-result scroll 
 });
 
 it("does not page a different conversation for an old search hit", async () => {
-  const view = await render(<Probe target="old-a" />);
-  await view.rerender(<Probe routeId="chat-b" more />);
+  // Chat A's hit waits for A's history; chat B opens before it lands.
+  const view = await render(<Probe target="old-a" chatLoading />);
+  await view.rerender(<Probe routeId="chat-b" />);
   expect(load).not.toHaveBeenCalled();
   expect(highlight).toBeNull();
 });
@@ -69,10 +70,10 @@ it("does not let an older highlight timeout clear the next search hit", async ()
 
 it("does not read the window again when it could not be read", async () => {
   load.mockResolvedValueOnce(false);
-  const view = await render(<Probe target="old-a" more />);
+  const view = await render(<Probe target="old-a" />);
   expect(load).toHaveBeenCalledTimes(1);
   await act(async () => {});
-  await view.rerender(<Probe target="old-a" more messages={[message("other"), ...initial]} />);
+  await view.rerender(<Probe target="old-a" messages={[message("other"), ...initial]} />);
   expect(load).toHaveBeenCalledTimes(1);
   expect(highlight).toBeNull();
 });
@@ -80,27 +81,34 @@ it("does not read the window again when it could not be read", async () => {
 it("reaches a hit far back in the chat with one read of its window (NET-18)", async () => {
   let shown!: (value: boolean) => void;
   load.mockReturnValueOnce(new Promise((resolve) => { shown = resolve; }));
-  const view = await render(<Probe target="hit-1000" more />);
+  const view = await render(<Probe target="hit-1000" />);
   expect(load).toHaveBeenCalledWith("hit-1000");
   // Re-renders while the window is on its way read nothing more.
-  await view.rerender(<Probe target="hit-1000" more messages={[message("noise"), ...initial]} />);
+  await view.rerender(<Probe target="hit-1000" messages={[message("noise"), ...initial]} />);
   const window = [message("before"), message("hit-1000"), message("after")];
   await act(async () => { shown(true); });
-  await view.rerender(<Probe target="hit-1000" more newer messages={window} />);
+  await view.rerender(<Probe target="hit-1000" messages={window} />);
   await flushFrames();
   expect(load).toHaveBeenCalledTimes(1);
   expect(scroll).toHaveBeenCalledWith({ index: 1, animated: true, viewPosition: 0.5 });
 });
 
+// Library's "Open in chat" for a row another device added, in a chat this view loaded whole: nothing
+// was left to page, so its window was never read and the request stayed set (review of #3163).
+it("reads the window of a hit missing from a thread with nothing more to page", async () => {
+  await render(<Probe target="from-laptop" />);
+  expect(load).toHaveBeenCalledWith("from-laptop");
+});
+
 it("waits for the destination conversation before paging a search hit", async () => {
-  const view = await render(<Probe routeId="chat-b" chatId="chat-a" target="old-b" more />);
+  const view = await render(<Probe routeId="chat-b" chatId="chat-a" target="old-b" />);
   expect(load).not.toHaveBeenCalled();
-  await view.rerender(<Probe routeId="chat-b" target="old-b" more />);
+  await view.rerender(<Probe routeId="chat-b" target="old-b" />);
   expect(load).toHaveBeenCalledTimes(1);
 });
 
 it("scrolls to the hit's latest index once its window is shown", async () => {
-  const view = await render(<Probe target="old-a" more />);
+  const view = await render(<Probe target="old-a" />);
   expect(load).toHaveBeenCalledTimes(1);
   await view.rerender(<Probe target="old-a" messages={[message("old-a"), ...initial]} />);
   await view.rerender(<Probe target="old-a" messages={[message("even-older"), message("old-a"), ...initial]} />);
@@ -109,16 +117,16 @@ it("scrolls to the hit's latest index once its window is shown", async () => {
 });
 
 it("waits for cached history revalidation before trying its first older page", async () => {
-  const view = await render(<Probe target="older-hit" more chatLoading />);
+  const view = await render(<Probe target="older-hit" chatLoading />);
   expect(load).not.toHaveBeenCalled();
-  await view.rerender(<Probe target="older-hit" more />);
+  await view.rerender(<Probe target="older-hit" />);
   expect(load).toHaveBeenCalledTimes(1);
 });
 
 it.each(["latest", "older-hit"])("cancels the prior same-chat %s target when a title result is selected", async (target) => {
-  const view = await render(<Probe target={target} />);
+  const view = await render(<Probe target={target} chatLoading />);
   await act(async () => { clearChatHighlightGlobal(); });
-  await view.rerender(<Probe more />);
+  await view.rerender(<Probe />);
   await flushFrames();
   expect(highlight).toBeNull();
   expect(load).not.toHaveBeenCalled();

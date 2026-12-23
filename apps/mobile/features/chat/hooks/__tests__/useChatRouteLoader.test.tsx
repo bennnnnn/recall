@@ -487,6 +487,20 @@ describe("chat history navigation races", () => {
     expect(routeState.newerPage).toBeNull();
   });
 
+  // Library's "Open in chat" for a row another device added, back on this chat loaded whole: the
+  // route stays, nothing was left to page, and the hit was never read (review of #3163).
+  it("reads the window of a same-chat Library hit the whole loaded chat lacks", async () => {
+    (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: [current], has_more: false });
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    const hit = message(uuid(80), "From the laptop");
+    (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: [current, hit], has_more: false, has_more_after: false });
+    await view.rerender(<RouteProbe routeId="chat-a" highlight={hit.id} />);
+    await waitFor(() => expect(visibleMessages).toEqual([current, hit]));
+    expect(api.listMessages).toHaveBeenLastCalledWith("token", "chat-a", expect.objectContaining({ around: hit.id }));
+    expect(routeState.highlightedMessageId).toBe(hit.id);
+  });
+
   // Review of #3163: a Library open whose read fails (not a replaced anchor) shows the chat's saved page.
   it("shows the saved page when a Library hit's read fails", async () => {
     const saved = [message(uuid(70), "Saved earlier")];
