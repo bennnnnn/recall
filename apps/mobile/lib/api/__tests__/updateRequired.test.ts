@@ -118,3 +118,21 @@ it("reports a refusal it could not read, and shows nothing", async () => {
   expect(updateRequiredLinks()).toBeNull();
   expect(reportFailure).toHaveBeenCalledWith("update_required", unreadable);
 });
+
+it("fills in a store link a later refusal names that the screen has none for", () => {
+  // Review of #3149: an iPhone shown only Google Play's link never took the App Store's.
+  const only = (field: string, url: string) =>
+    JSON.stringify({ detail: { code: "update_required", message: "old", [field]: url } });
+  noteUpdateRequired(only("play_store_url", "https://play.google.com/store/apps/details?id=x"));
+  expect(updateRequiredLinks()?.appStore).toBeNull();
+  noteUpdateRequired(only("app_store_url", "https://apps.apple.com/app/x"));
+  expect(updateRequiredLinks()?.appStore).toBe("https://apps.apple.com/app/x");
+});
+
+it("reads an upper-case scheme as https, as the API's boot check does", () => {
+  // Review of #3149: "HTTPS://…" passed the boot check and left the screen with no button.
+  noteUpdateRequired(
+    JSON.stringify({ detail: { code: "update_required", message: "old", app_store_url: "HTTPS://apps.apple.com/app/x" } }),
+  );
+  expect(updateRequiredLinks()?.appStore).toBe("HTTPS://apps.apple.com/app/x");
+});

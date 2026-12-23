@@ -38,7 +38,7 @@ jest.mock("@/lib/auth/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn()
 jest.mock("@/lib/sentry", () => ({ reportCorruptSessionCleared: jest.fn() }));
 jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
 jest.mock("@/lib/images/imageCaches", () => ({ clearImageCaches: jest.fn(async () => undefined) }));
-jest.mock("@/lib/auth/pendingLogout", () => ({ endServerSession: jest.fn(async () => undefined), watchPendingLogouts: jest.fn(() => () => {}) }));
+jest.mock("@/lib/auth/pendingLogout", () => ({ endServerSession: jest.fn(async () => undefined) }));
 
 const userA = { id: "account-a", name: "Alice", locale: "en", reply_voice: "alloy" } as unknown as User;
 /** The same account after another device picked a voice. */

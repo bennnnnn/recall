@@ -47,7 +47,6 @@ jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ devicePushToken: jest.fn(async () => null) }));
 jest.mock("@/lib/auth/pendingLogout", () => ({
   endServerSession: jest.fn(async () => undefined),
-  watchPendingLogouts: jest.fn(() => () => {}),
 }));
 
 const SESSION_KEY = "recall_session_v1";

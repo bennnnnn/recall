@@ -262,6 +262,22 @@ fly scale count app=2 worker=1 --app "$FLY_APP"
 fly ssh console --app "$FLY_APP" --process-group worker -C 'curl -sf http://127.0.0.1:8001/health/ready'
 ```
 
+From outside Fly, the API's `GET /health/worker` reads what the worker writes to Redis
+(`apps/api/app/core/jobs/beacon.py`): 200 `{"status":"ok"}`, or 503 with a `problem`.
+The deploy's smoke check reads it too; a failure there comes after the release is live,
+so it is a reason to look, not to roll back on its own:
+
+- `worker_silent`: no jobs loop wrote for 3 minutes. Check the worker exists and runs
+  (the commands above, `fly logs --process-group worker`).
+- `schedulers_stale`: the jobs loop runs but a scheduler (reminders, engagement, billing)
+  stopped checking in for 2 minutes. Read the worker's logs; restarting its Machine clears it.
+- `jobs_waiting`: the oldest job no worker took waited 10 minutes: too few workers or a
+  stuck one. Inspect the queue (below) and scale the worker if it is only behind.
+- `redis_unreachable`: the API could not read Redis.
+
+Rolling the API back to an image from before `/health/worker` existed makes that route
+404, so the outside monitor pages: pause it while that image runs.
+
 The worker restarts itself: it exits with status 1 when its jobs consumer or a
 scheduler dies, and Fly's `[[restart]] policy = "always"` starts it again. A
 failing health check alone never restarts a Machine, so a worker that is up but

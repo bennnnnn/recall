@@ -20,20 +20,24 @@ export type StoreLinks = { appStore: string | null; playStore: string | null };
 
 const required = createValueStore<StoreLinks | null>(null);
 
-/** An https address with a host: `https://` alone opens nothing. */
+/** An https address with a host (any case, as the API's boot check reads it): `https://`
+ * alone opens nothing. */
 function storePage(value: unknown): string | null {
-  return typeof value === "string" && /^https:\/\/[^/?#\s]/.test(value) ? value : null;
+  return typeof value === "string" && /^https:\/\/[^/?#\s]/i.test(value) ? value : null;
 }
 
 /** A refused call's body: one naming `update_required` shows the update screen. A later
- * refusal changes nothing, unless the screen has no store link yet and it names one. */
+ * refusal only fills in a store link the screen has none for (an iPhone shown only Google
+ * Play's still takes the App Store's). */
 export function noteUpdateRequired(body: string): void {
   const { code, fields } = readErrorBody(body);
   if (code !== UPDATE_REQUIRED_CODE) return;
   const shown = required.get();
-  if (shown && (shown.appStore || shown.playStore)) return;
-  const links = { appStore: storePage(fields.app_store_url), playStore: storePage(fields.play_store_url) };
-  if (!shown || links.appStore || links.playStore) required.set(links);
+  const links = {
+    appStore: shown?.appStore ?? storePage(fields.app_store_url),
+    playStore: shown?.playStore ?? storePage(fields.play_store_url),
+  };
+  if (!shown || links.appStore !== shown.appStore || links.playStore !== shown.playStore) required.set(links);
 }
 
 /** Reads a 426's body without taking the caller's: it is read again for the error it throws. */
