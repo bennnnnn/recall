@@ -159,7 +159,14 @@ async def deliver_email(
         # code's waits allow for (review of #3199). This bounds the whole call.
         async with asyncio.timeout(RESEND_TIMEOUT_SECONDS):
             response = await get_pooled_client(RESEND_TIMEOUT_SECONDS).post(
-                RESEND_API_URL, json=payload, headers=headers
+                RESEND_API_URL,
+                json=payload,
+                headers=headers,
+                timeout=httpx.Timeout(
+                    RESEND_TIMEOUT_SECONDS,
+                    pool=RESEND_TIMEOUT_SECONDS / 4,
+                    connect=RESEND_TIMEOUT_SECONDS / 3,
+                ),
             )
     except TimeoutError:
         # Ended in an unknown phase: the request may have gone out.

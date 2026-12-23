@@ -67,17 +67,36 @@ async def stage(
     redis: Redis, settings: Settings, address: str, code: str, user_id: UUID | None
 ) -> None:
     """Store the replacement before sending, without extending the previous code."""
-    key = staged_key(code_key(settings, address))
+    base = code_key(settings, address)
+    key, uncertain = staged_key(base), uncertain_key(base)
     fields: dict[FieldT, EncodableT] = {
         "digest": code_digest(settings, address, code),
         "user": "" if user_id is None else str(user_id),
         "tries": 0,
     }
+
+    async def replace(pipe: Pipeline) -> None:
+        # A delivered code can still be staged if finalizing it lost Redis.
+        # Preserve its remaining lifetime and attempts until delivery is confirmed.
+        await pipe.watch(key, uncertain)
+        old = _fields(await pipe.hgetall(key))
+        held = None
+        if old:
+            held = _live_uncertain(await pipe.hgetall(uncertain))
+            remaining = await pipe.pttl(key)
+            if remaining > 0:
+                held[old["digest"]] = _Uncertain(
+                    old["user"], int(old["tries"]), time.time() + remaining / 1000
+                )
+        pipe.multi()
+        if held is not None:
+            _write_uncertain(pipe, uncertain, held)
+        pipe.hset(key, mapping=fields)
+        pipe.expire(key, CODE_TTL_SECONDS)
+        await pipe.execute()
+
     try:
-        async with redis.pipeline(transaction=True) as pipe:
-            pipe.hset(key, mapping=fields)
-            pipe.expire(key, CODE_TTL_SECONDS)
-            await pipe.execute()
+        await watched(redis, replace)
     except redis_exc.RedisError as exc:
         raise RedisUnavailableError("email code store unavailable") from exc
 

@@ -278,7 +278,7 @@ async def test_gateway_real_path_posts_to_resend(monkeypatch):
         async def __aexit__(self, *a):
             return False
 
-        async def post(self, url, json, headers):
+        async def post(self, url, json, headers, **kwargs):
             captured["url"] = url
             captured["json"] = json
             captured["headers"] = headers
@@ -391,7 +391,7 @@ async def test_deliver_email_says_what_became_of_the_send(monkeypatch, status, h
     sent_headers: dict = {}
 
     class FakeClient:
-        async def post(self, url, json, headers):
+        async def post(self, url, json, headers, **kwargs):
             sent_headers.update(headers)
             return httpx.Response(status, headers=response_headers)
 
@@ -418,7 +418,7 @@ async def test_deliver_email_without_a_key_sends_no_idempotency_header(monkeypat
     sent_headers: dict = {}
 
     class FakeClient:
-        async def post(self, url, json, headers):
+        async def post(self, url, json, headers, **kwargs):
             sent_headers.update(headers)
             return httpx.Response(200)
 
@@ -886,7 +886,7 @@ async def test_an_account_or_sender_refusal_is_retried_not_given_up(
     import httpx
 
     class FakeClient:
-        async def post(self, url, json, headers):
+        async def post(self, url, json, headers, **kwargs):
             if body is None:
                 return httpx.Response(status, text="<html>")
             return httpx.Response(status, json={"statusCode": status, **body})

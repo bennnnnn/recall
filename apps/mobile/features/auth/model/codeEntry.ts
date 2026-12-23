@@ -31,10 +31,8 @@ export function enteredCode(before: string, typed: string, selection: CodeSelect
     .map((run) => run?.replace(/\D/g, "") ?? "")
     .find((run) => run.length >= CODE_LENGTH);
   if (pasted) return pasted.slice(0, CODE_LENGTH);
-  // A digit typed into a full code (kept after a refusal that did not clear it) changes
-  // nothing: it would make a code nobody typed and send it (review of #3199).
-  if (before.length >= CODE_LENGTH) return before;
-  return digits.slice(0, CODE_LENGTH);
+  // An overflow without a full pasted run is not a code the user entered.
+  return before;
 }
 
 const DIGIT = /\p{Nd}/u;
@@ -83,7 +81,7 @@ function replacedBefore(
   selection: CodeSelection,
   cursor: number,
 ): string | null {
-  if (selection.start !== selection.end || cursor <= before.length || cursor > text.length) return null;
+  if (selection.start !== selection.end || cursor < before.length || cursor > text.length) return null;
   const left = text.slice(0, cursor).replace(/\D/g, "");
   const prefix = left.slice(0, -CODE_LENGTH);
   const suffix = text.slice(cursor);

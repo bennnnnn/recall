@@ -64,6 +64,10 @@ it("keeps only digits, and signs in at the sixth", async () => {
   await act(async () => {
     fireEvent.changeText(view.getByLabelText("login.code_label"), "042-8179");
   });
+  expect(mockSignInWithEmail).not.toHaveBeenCalled();
+  await act(async () => {
+    fireEvent.changeText(view.getByLabelText("login.code_label"), "042-817");
+  });
   expect(mockSignInWithEmail).toHaveBeenCalledTimes(1);
   expect(mockSignInWithEmail).toHaveBeenCalledWith("maya@example.com", { code: "042817" });
 });
@@ -192,11 +196,23 @@ it("shows a failed resend's refusal and starts no new wait", async () => {
   jest.useFakeTimers();
   const view = await sent();
   await act(async () => { jest.advanceTimersByTime(60_000); });
+  await fireEvent.changeText(view.getByLabelText("login.code_label"), "042");
   mockStart.mockRejectedValue(new SignInRefusedError("login.error_code_unsent"));
   await act(async () => { fireEvent.press(view.getByText("login.code_resend")); });
+  expect(view.getByLabelText("login.code_label").props.value).toBe("042");
   expect(view.getByText("login.error_code_unsent")).toBeOnTheScreen();
   expect(view.getByLabelText("login.code_resend")).toBeEnabled();
   jest.useRealTimers();
+});
+
+it("keeps a previous address's cooldown out of another address's failed send", async () => {
+  const view = await sent();
+  expect(view.getByLabelText("login.code_resend")).toBeDisabled();
+  await fireEvent.press(view.getByLabelText("common.cancel"));
+  await fireEvent.changeText(view.getByLabelText("login.email_label"), "other@example.com");
+  mockStart.mockRejectedValueOnce(new SignInRefusedError("login.error_code_unsent"));
+  await fireEvent.press(view.getByLabelText("login.email_next"));
+  expect(view.getByLabelText("login.code_resend")).toBeEnabled();
 });
 
 it("names a typo in the email before asking the server", async () => {
@@ -205,10 +221,10 @@ it("names a typo in the email before asking the server", async () => {
   expect(view.getByText("login.error_email_invalid")).toBeOnTheScreen();
 });
 
-it("accepts a delivered code when the provider lost its answer", async () => {
-  mockStart.mockRejectedValue(new SignInRefusedError("login.error_code_unsent"));
+it.each(["login.error_code_unsent", "common.unreachable"] as const)("accepts a delivered code after %s", async (key) => {
+  mockStart.mockRejectedValue(new SignInRefusedError(key));
   const view = await sent();
-  expect(view.getByText("login.error_code_unsent")).toBeOnTheScreen();
+  expect(view.getByText(key)).toBeOnTheScreen();
   await act(async () => { fireEvent.changeText(view.getByLabelText("login.code_label"), "042817"); });
   expect(mockSignInWithEmail).toHaveBeenCalledWith("maya@example.com", { code: "042817" });
   expect(mockStart).toHaveBeenCalledTimes(1);

@@ -72,3 +72,17 @@ async def test_wrong_tries_end_codes_whose_sends_lost_their_answers(fake_redis):
     assert wrong.value.ended
     with pytest.raises(store.NoCode):
         await store.try_code(fake_redis, _KEY, _digest("111111"), 5)
+
+
+async def test_staged_delivery_survives_a_failed_resend(fake_redis):
+    user = uuid4()
+    await store.stage(fake_redis, _SETTINGS, _ADDRESS, "111111", user)
+    assert 598 <= await fake_redis.ttl(store.staged_key(_KEY)) <= 600
+    # The first delivery succeeded but Redis was down for finish().
+    await _send(fake_redis, "222222", sent=False)
+    assert await store.try_code(fake_redis, _KEY, _digest("111111"), 5) == str(user)
+
+
+async def test_confirmed_code_lives_ten_minutes(fake_redis):
+    await _send(fake_redis, "111111", sent=True)
+    assert 598 <= await fake_redis.ttl(_KEY) <= 600

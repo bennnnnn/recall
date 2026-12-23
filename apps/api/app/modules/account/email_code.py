@@ -88,8 +88,7 @@ def expired_code() -> AuthenticationError:
     return AuthenticationError("That code has expired", code="email_code_expired")
 
 
-def normal_address(email: str) -> str:
-    return email.strip().lower()
+normal_address = review_login.normal_email
 
 
 def _new_code() -> str:
@@ -119,7 +118,7 @@ async def start(
     user_id = None if account is None else account[0]
     await email_code_store.stage(redis, settings, address, code, user_id)
     if account is None:
-        if await signin_limit.no_account_email_allowed(redis):
+        if await signin_limit.no_account_email_allowed(redis, settings, address):
             sent = await _send(redis, settings, address, *no_account_email(locale))
         else:
             # Answered as a send: as slow, and failing as sends do now (``email_code_pace``).

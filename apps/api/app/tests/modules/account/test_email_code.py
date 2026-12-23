@@ -963,3 +963,25 @@ def test_a_failed_resend_preserves_a_possibly_delivered_first_code(signin):
     assert _start(client).status_code == 503
     assert _redeem(client, first).status_code == 200
     assert _redeem(client, first).json()["detail"]["code"] == "email_code_expired"
+
+
+async def test_gmail_aliases_share_delivery_limits_only(fake_redis):
+    a, b = "ma.ya+1@gmail.com", "maya+2@googlemail.com"
+    assert signin_limit._address_budgets(_SETTINGS, a) == signin_limit._address_budgets(
+        _SETTINGS, b
+    )
+    assert email_code_store.code_key(_SETTINGS, a) != email_code_store.code_key(_SETTINGS, b)
+    for _ in range(signin_limit.CODE_SENDS_PER_HOUR):
+        assert await signin_limit.no_account_email_allowed(fake_redis, _SETTINGS, a)
+    assert not await signin_limit.no_account_email_allowed(fake_redis, _SETTINGS, b)
+
+
+async def test_overlap_does_not_keep_a_failed_send_reserved(fake_redis):
+    from starlette.requests import Request
+
+    request = Request({"type": "http", "client": ("127.0.0.1", 443), "headers": []})
+    args = (fake_redis, request, _SETTINGS, _ADDRESS)
+    assert (await signin_limit.code_send_allowed(*args)).verdict == "send"
+    assert (await signin_limit.code_send_allowed(*args)).verdict == "recent"
+    await signin_limit.code_send_refund(fake_redis, _SETTINGS, _ADDRESS)
+    assert (await signin_limit.code_send_allowed(*args)).verdict == "send"

@@ -43,8 +43,8 @@ same (``refresh_limit.py``).
   wrong tries), the start waits out the minute. Past the hour with no live code, a code is
   sent: whoever starts for an address cannot keep its owner from one, and the hour still
   bounds the mail to one live code at a time. Each refusal says when its window ends
-  (``Retry-After``). A start refused gives back the address's minute, and one whose
-  email failed the address's minute and hour; the IP's count stays spent, so one IP cannot
+  (``Retry-After``). A refusal or uncertain delivery gives back the minute. A failure
+  before delivery gives back both the minute and hour; the IP's count stays spent, so one IP cannot
   keep asking a failing provider. ``NO_ACCOUNT_EMAILS_PER_HOUR`` caps the "no account uses
   this address" emails over all addresses (``email_code.py`` makes a start past it look like
   a send). Guessing
@@ -190,9 +190,12 @@ async def code_send_allowed(
     ):
         return CodeSendAnswer("refused", await _window_left(redis, ip_key, _HOUR_SECONDS))
     minute, hour = _address_budgets(settings, address)
-    if not await allow_request_unless_down(
-        redis, minute[0], limit=minute[1], window_seconds=minute[2]
-    ):
+    # One reservation. A second start must not increment a failed send's debt.
+    try:
+        reserved = await redis.set(minute[0], 1, nx=True, ex=minute[2])
+    except Exception as exc:
+        raise RedisUnavailableError() from exc
+    if not reserved:
         return CodeSendAnswer("recent", await _window_left(redis, minute[0], minute[2]))
     wrong_key = _wrong_key(settings, address)
     try:
@@ -213,7 +216,10 @@ async def _give_back(counter: str, pipe: Pipeline) -> None:
     await pipe.watch(counter)
     if int(await pipe.get(counter) or 0) > 0:
         pipe.multi()
-        pipe.decr(counter)
+        if counter.endswith(":send:minute"):
+            pipe.delete(counter)
+        else:
+            pipe.decr(counter)
         await pipe.execute()
 
 
@@ -236,9 +242,22 @@ async def note_wrong_code(redis: Redis, settings: Settings, address: str) -> Non
         raise RedisUnavailableError() from exc
 
 
-async def no_account_email_allowed(redis: Redis) -> bool:
+def _mailbox(address: str) -> str:
+    """Recipient for delivery limits only. Account identity and code lookup stay exact."""
+    local, _, domain = address.rpartition("@")
+    if domain in {"gmail.com", "googlemail.com"}:
+        return local.partition("+")[0].replace(".", "") + "@gmail.com"
+    return address
+
+
+async def no_account_email_allowed(redis: Redis, settings: Settings, address: str) -> bool:
     """Counts one "no account uses this address" email: False past
     ``NO_ACCOUNT_EMAILS_PER_HOUR`` over every address."""
+    recipient = identity_key(settings, "email", _mailbox(address))
+    if not await allow_request_unless_down(
+        redis, f"{recipient}:no_account", limit=CODE_SENDS_PER_HOUR, window_seconds=_HOUR_SECONDS
+    ):
+        return False
     return await allow_request_unless_down(
         redis,
         "rate:auth:email_code:no_account",
@@ -278,7 +297,7 @@ def _wrong_key(settings: Settings, address: str) -> str:
 
 
 def _address_budgets(settings: Settings, address: str) -> tuple[tuple[str, int, int], ...]:
-    key = identity_key(settings, "email", address)
+    key = identity_key(settings, "email", _mailbox(address))
     return (
         (f"{key}:send:minute", 1, WINDOW_SECONDS),
         (f"{key}:send:hour", CODE_SENDS_PER_HOUR, _HOUR_SECONDS),

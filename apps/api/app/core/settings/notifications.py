@@ -1,4 +1,4 @@
-"""Push notifications and transactional email (welcome and receipts)."""
+"""Push notifications and transactional email (welcome, receipts and sign-in codes)."""
 
 from pydantic import BaseModel
 

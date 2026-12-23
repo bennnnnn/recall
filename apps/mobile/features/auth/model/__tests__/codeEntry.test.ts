@@ -1,6 +1,13 @@
 import { enteredCode } from "@/features/auth/model/codeEntry";
 
 describe("enteredCode", () => {
+  it("accepts a full replacement paste ending at the old field length", () => {
+    expect(enteredCode("111111", "12345611111", { start: 6, end: 6 })).toBe("123456");
+  });
+
+  it("does not submit a truncated paste over a partial code", () => {
+    expect(enteredCode("1234", "1234567", { start: 4, end: 4 })).toBe("1234");
+  });
   it("takes a code pasted over selected digits when the new cursor arrives first", () => {
     expect(enteredCode("123", "1042817", { start: 7, end: 7 })).toBe("042817");
   });

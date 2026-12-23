@@ -60,18 +60,25 @@ export function EmailSignInLink({ disabled }: { disabled: boolean }) {
 const RESEND_WAIT_MS = 60_000;
 
 /** Whether a new code may be asked for, and `sent()` to note a code just sent. */
-function useResendWait(): [boolean, () => void] {
-  const [ready, setReady] = useState(true);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
+function useResendWait(email: string): [boolean, () => void] {
+  const address = email.trim().toLowerCase();
+  const [until, setUntil] = useState(() => new Map<string, number>());
+  const expires = until.get(address) ?? 0;
+  useEffect(() => {
+    if (!expires) return;
+    const timer = setTimeout(() => setUntil((current) => {
+      if (current.get(address) !== expires) return current;
+      const next = new Map(current);
+      next.delete(address);
+      return next;
+    }), Math.max(0, expires - Date.now()));
+    return () => clearTimeout(timer);
+  }, [address, expires]);
   const sent = () => {
-    if (timer.current) clearTimeout(timer.current);
-    setReady(false);
-    timer.current = setTimeout(() => setReady(true), RESEND_WAIT_MS);
+    const now = Date.now();
+    setUntil((current) => new Map([...current].filter(([, end]) => end > now)).set(address, now + RESEND_WAIT_MS));
   };
-  return [ready, sent];
+  return [!expires, sent];
 }
 
 /** Email sign-in's steps: the email, then the code the server emailed or the review password. */
@@ -84,7 +91,7 @@ function useEmailSignIn(onClose: () => void) {
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [resendReady, codeSent] = useResendWait();
+  const [resendReady, codeSent] = useResendWait(email);
 
   const close = () => {
     if (busy) return;
@@ -225,6 +232,7 @@ function StepField({ flow }: { flow: ReturnType<typeof useEmailSignIn> }) {
       keyboardType="email-address"
       textContentType="username"
       returnKeyType="next"
+      submitBehavior="submit"
       onSubmitEditing={submit}
       maxLength={254}
       editable={!busy}

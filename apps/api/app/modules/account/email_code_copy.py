@@ -10,6 +10,7 @@ from __future__ import annotations
 import html as html_lib
 from typing import TypedDict
 
+from app.modules.account.email_code_store import CODE_TTL_SECONDS
 from app.services.text import locale as locale_service
 
 # subject (with the code: the lock screen shows it), the line before the code, and the
@@ -18,44 +19,46 @@ _CODE: dict[str, dict[str, str]] = {
     "en": {
         "subject": "Your Raylem code: {code}",
         "lead": "Your code to sign in to Raylem:",
-        "after": "It works for 10 minutes. If you didn't ask for it, ignore this email.",
+        "after": "It works for {minutes} minutes. If you didn't ask for it, ignore this email.",
     },
     "es": {
         "subject": "Tu código de Raylem: {code}",
         "lead": "Tu código para iniciar sesión en Raylem:",
-        "after": "Sirve durante 10 minutos. Si no lo pediste, ignora este correo.",
+        "after": "Sirve durante {minutes} minutos. Si no lo pediste, ignora este correo.",
     },
     "fr": {
         "subject": "Votre code Raylem : {code}",
         "lead": "Votre code pour vous connecter à Raylem :",
-        "after": "Il est valable 10 minutes. Si vous ne l'avez pas demandé, ignorez cet e-mail.",
+        "after": "Il est valable {minutes} minutes. "
+        "Si vous ne l'avez pas demandé, ignorez cet e-mail.",
     },
     "pt": {
         "subject": "Seu código do Raylem: {code}",
         "lead": "Seu código para entrar no Raylem:",
-        "after": "Ele vale por 10 minutos. Se você não pediu, ignore este e-mail.",
+        "after": "Ele vale por {minutes} minutos. Se você não pediu, ignore este e-mail.",
     },
     "ru": {
         "subject": "Ваш код Raylem: {code}",
         "lead": "Ваш код для входа в Raylem:",
         "after": (
-            "Он действует 10 минут. Если вы его не запрашивали, просто проигнорируйте это письмо."
+            "Он действует {minutes} минут. "
+            "Если вы его не запрашивали, просто проигнорируйте это письмо."
         ),
     },
     "tr": {
         "subject": "Raylem kodunuz: {code}",
         "lead": "Raylem'e giriş kodunuz:",
-        "after": "10 dakika geçerlidir. Bu kodu siz istemediyseniz bu e-postayı yok sayın.",
+        "after": "{minutes} dakika geçerlidir. Bu kodu siz istemediyseniz bu e-postayı yok sayın.",
     },
     "am": {
         "subject": "የRaylem ኮድዎ፦ {code}",
         "lead": "ወደ Raylem ለመግባት ኮድዎ፦",
-        "after": "ለ10 ደቂቃ ያገለግላል። እርስዎ ካልጠየቁት ይህን ኢሜይል ችላ ይበሉት።",
+        "after": "ለ{minutes} ደቂቃ ያገለግላል። እርስዎ ካልጠየቁት ይህን ኢሜይል ችላ ይበሉት።",
     },
     "hi": {
         "subject": "आपका Raylem कोड: {code}",
         "lead": "Raylem में साइन इन करने के लिए आपका कोड:",
-        "after": "यह 10 मिनट तक काम करेगा। अगर आपने इसे नहीं माँगा था, तो इस ईमेल को अनदेखा करें।",
+        "after": "यह {minutes} मिनट तक काम करेगा। अगर आपने इसे नहीं माँगा था, तो इस ईमेल को अनदेखा करें।",
     },
 }
 
@@ -171,13 +174,14 @@ def _locale(locale: str | None) -> str:
 def code_email(code: str, locale: str | None) -> tuple[str, str, str]:
     """(subject, html, text) of the code email in ``locale``."""
     copy = _CODE[_locale(locale)]
-    lead, after = html_lib.escape(copy["lead"]), html_lib.escape(copy["after"])
+    lifetime = copy["after"].format(minutes=CODE_TTL_SECONDS // 60)
+    lead, after = html_lib.escape(copy["lead"]), html_lib.escape(lifetime)
     html = (
         f"<p>{lead}</p>"
         f'<p style="font-size:28px;font-weight:bold;letter-spacing:4px">{code}</p>'
         f"<p>{after}</p><p>{_SIGN_OFF}</p>"
     )
-    text = f"{copy['lead']}\n\n{code}\n\n{copy['after']}\n\n{_SIGN_OFF}"
+    text = f"{copy['lead']}\n\n{code}\n\n{lifetime}\n\n{_SIGN_OFF}"
     return copy["subject"].format(code=code), html, text
 
 
