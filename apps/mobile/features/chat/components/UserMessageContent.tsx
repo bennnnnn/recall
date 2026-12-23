@@ -56,10 +56,13 @@ export function UserMessageContent({ message, actionsHint }: Props) {
   const s = useMemo(() => makeStyles(C), [C]);
   const parsed = useMemo(() => parseUserMessageContent(message.content), [message.content]);
   const hasImages = parsed.images.length > 0 || Boolean(message.local_image_uri);
-  const pdfFile = parsed.files.find((file) => isPdfContentType(file.contentType));
   const localPdf =
     message.local_file_uri &&
     isPdfContentType(message.local_file_content_type ?? "application/pdf");
+  // A scan's saved line names no type the parser reads: this phone's PDF copy is that file.
+  const pdfFile =
+    parsed.files.find((file) => isPdfContentType(file.contentType)) ??
+    (localPdf ? parsed.files.find((file) => !file.contentType) : undefined);
   const showPdf = Boolean(pdfFile || localPdf);
   // A reopened message links only the file; its name comes from the server's attachment row.
   const { fileName: pdfUploadName } = useAttachmentIndexed(pdfFile?.attachmentId, message.id);
@@ -67,7 +70,7 @@ export function UserMessageContent({ message, actionsHint }: Props) {
     message.local_file_name ??
     pdfUploadName ??
     guessFileNameFromCaption(parsed.caption, "document.pdf");
-  const nonPdfFile = parsed.files.find((file) => !isPdfContentType(file.contentType));
+  const nonPdfFile = parsed.files.find((file) => file !== pdfFile && !isPdfContentType(file.contentType));
   const fileStatus = useAttachmentIndexed(nonPdfFile?.attachmentId, message.id);
   const nonPdfFileName = message.local_file_name ?? fileStatus.fileName;
   const nonPdfFileLabel =

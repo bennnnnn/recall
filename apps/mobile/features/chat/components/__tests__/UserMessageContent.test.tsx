@@ -25,7 +25,10 @@ jest.mock("@/features/attachments/components/ChatMessageImage", () => ({
 jest.mock("@/features/attachments/components/ChatMessagePdf", () => {
   const { Text: RNText } = jest.requireActual("react-native");
   return {
-    ChatMessagePdf: ({ fileName }: { fileName: string }) => <RNText>{`pdf:${fileName}`}</RNText>,
+    // The card's attachment, for a test to read: its status comes from it.
+    ChatMessagePdf: ({ fileName, attachmentId }: { fileName: string; attachmentId?: string | null }) => (
+      <RNText accessibilityHint={attachmentId ?? undefined}>{`pdf:${fileName}`}</RNText>
+    ),
   };
 });
 jest.mock("@/features/chat/components/CollapsibleMessageBody", () => {
@@ -327,6 +330,20 @@ describe("UserMessageContent attachments", () => {
     const message = { ...userMessage(content), local_file_name: "Lease 2026.pdf" };
     const { findByText } = await render(<UserMessageContent message={message} />);
     expect(await findByText("pdf:Lease 2026.pdf")).toBeOnTheScreen();
+  });
+
+  // Review of #3191: a scan's saved line ("[File attached: application/pdf. …]") names no type the
+  // parser reads, so this phone's PDF card had no attachment, and its index status no file.
+  it("gives a scanned PDF sent from this phone its saved attachment", async () => {
+    const content = `[File: /attachments/${LEASE}/file]\n[File attached: application/pdf. No extractable text layer.]`;
+    const message = {
+      ...userMessage(content),
+      local_file_uri: "file:///cache/scan.pdf",
+      local_file_name: "scan.pdf",
+      local_file_content_type: "application/pdf",
+    };
+    const { findByText } = await render(<UserMessageContent message={message} />);
+    expect((await findByText("pdf:scan.pdf")).props.accessibilityHint).toBe(LEASE);
   });
 
   it("calls a sent paste Pasted text and never shows its text in the bubble", async () => {

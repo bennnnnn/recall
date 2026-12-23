@@ -121,9 +121,12 @@ it.each([[true, 400, 40_000], [false, 400, 40_000], [false, 800, 40_000], [false
   const target = restore ? { page: 29, fraction: 0.75 } : null;
   const render = jest.fn(() => ({ promise: Promise.resolve(), cancel: jest.fn() }));
   const viewport = {
-    RECALL_PDF: { size: 3 }, innerWidth: width + 16, innerHeight: 800, scrollY: 0, devicePixelRatio: 3,
+    RECALL_PDF: { size: 3 }, innerWidth: width + 16, innerHeight: 800, scrollX: 0, scrollY: 0, devicePixelRatio: 3,
     addEventListener: jest.fn(), ReactNativeWebView: { postMessage: jest.fn() },
-    scrollTo: (_x: number, y: number) => { viewport.scrollY = Math.min(y, parseFloat(pages.style.height) - 800); },
+    scrollTo: (x: number, y: number) => {
+      viewport.scrollX = x;
+      viewport.scrollY = Math.min(y, parseFloat(pages.style.height) - 800);
+    },
     receivePdf: jest.fn(),
   };
   const getPage = jest.fn(async (n: number) => ({
@@ -162,7 +165,10 @@ it.each([[true, 400, 40_000], [false, 400, 40_000], [false, 800, 40_000], [false
   expect(getPage).toHaveBeenCalledWith(29);
   expect(viewport.scrollY).toBe(28 * 128 + 0.75 * 908);
   expect(frames.length).toBeGreaterThan(0);
+  // Zoomed in and panned right: keeping the page's anchor moves the view up or down, never left.
+  viewport.scrollX = 120;
   frames.shift()?.();
+  expect(viewport.scrollX).toBe(120);
   const above = getPage.mock.calls.filter(([n]) => n > 1 && n < 29).length;
   expect(above).toBeGreaterThan(0);
   expect(viewport.scrollY).toBe(28 * 128 + above * (908 - 128) + 0.75 * 908);

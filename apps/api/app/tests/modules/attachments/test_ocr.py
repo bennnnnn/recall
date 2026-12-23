@@ -457,18 +457,60 @@ async def test_a_scan_that_renders_no_page_gives_its_ocr_slot_back():
 
 def test_a_pdf_pdfium_cannot_open_sends_its_pages_embedded_scans():
     """pypdf read it (a text layer named the pages), pdfium did not: before, the embedded
-    images were tried; the selected pages' render had no such fallback (review of #3191)."""
+    images were tried; the selected pages' render had no such fallback (review of #3191). A
+    page stored as two strips stays unread: one strip is not the page."""
+    from pypdf.generic import NameObject
+
     from app.modules.attachments import pdf_render
 
     writer = PdfWriter()
-    for _ in range(2):
+    for _ in range(3):
         _with_scan(writer, writer.add_blank_page(width=200, height=200))
+    # The third page's second strip: the same picture again, as its own object.
+    second = PdfWriter()
+    _with_scan(second, second.add_blank_page(width=200, height=200))
+    strip = second.pages[0]["/Resources"]["/XObject"]["/Scan"].get_object()
+    xobjects = writer.pages[2]["/Resources"]["/XObject"]
+    xobjects[NameObject("/Strip")] = writer._add_object(strip)
     buffer = io.BytesIO()
     writer.write(buffer)
     with patch("pypdfium2.PdfDocument", side_effect=RuntimeError("cannot open")):
-        rendered = pdf_render.render_selected(buffer.getvalue(), (2,), 1.5, 1_000_000)
+        rendered = pdf_render.render_selected(buffer.getvalue(), (2, 3), 1.5, 1_000_000)
     assert list(rendered) == [2]
     assert rendered[2][1]
+
+
+async def test_a_mixed_pdf_none_of_whose_scanned_pages_render_is_kept_for_a_retry():
+    """Every selected page failed to render: the layer comes back marked a failed render, which
+    a retry of a later step reuses instead of rendering the same pages again (review of #3191)."""
+    from app.modules.attachments.text_extract import extract_text_details
+
+    settings = Settings(
+        attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
+    )
+    data = _mixed_pdf()
+    layer = extract_text_details("application/pdf", data)
+    assert layer is not None
+    with patch.object(ocr, "render_selected", return_value={}):
+        result = await ocr.ocr_scanned_pdf(settings, data, layer=layer)
+    assert result is not None and result.render_failed and not result.via_ocr
+    assert result.unread_pages == layer.unread_pages
+
+
+async def test_a_busy_render_pool_carries_the_text_layer_for_a_last_try():
+    from app.modules.attachments.text_extract import extract_text_details
+
+    settings = Settings(
+        attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
+    )
+    data = _mixed_pdf()
+    layer = extract_text_details("application/pdf", data)
+    with (
+        patch.object(ocr, "run_document", AsyncMock(side_effect=WorkerBusyError("busy"))),
+        pytest.raises(ocr.OcrUnavailableError) as raised,
+    ):
+        await ocr.ocr_scanned_pdf(settings, data, layer=layer)
+    assert raised.value.layer is layer
 
 
 async def test_inline_scan_discloses_the_holes_and_requests_index_wait():

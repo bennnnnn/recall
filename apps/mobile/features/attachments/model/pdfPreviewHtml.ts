@@ -168,7 +168,7 @@ const PAGE_SCRIPT = `(function () {
         top = end;
       }
       pages.style.height = top + 'px';
-      if (anchor && Math.abs(window.scrollY - y) >= 0.5) window.scrollTo(0, y);
+      if (anchor && Math.abs(window.scrollY - y) >= 0.5) window.scrollTo(window.scrollX, y);
       live.forEach(function (item, n) {
         if (keep.has(n)) return;
         live.delete(n);

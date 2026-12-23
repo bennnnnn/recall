@@ -91,8 +91,9 @@ async def _ocr_one_page(
 
 class OcrUnavailableError(Exception):
     """A scan's pages were rendered and sent, and none came back (the vision model down or
-    slow): nothing was read, and a later try may read it. Not a scan with no text. ``layer``:
-    the text layer read beside them, for a last try to index on its own."""
+    slow), or no document worker was free to render them: nothing was read, and a later try may
+    read it. Not a scan with no text. ``layer``: the text layer read beside them, for a last
+    try to index on its own."""
 
     def __init__(self, message: str, layer: ExtractedText | None = None) -> None:
         super().__init__(message)
@@ -107,12 +108,11 @@ async def ocr_scanned_pdf(
     max_pages: int | None = None,
     layer: ExtractedText | None = None,
 ) -> ExtractedText | None:
-    """Keep completed pages. A busy worker pool is propagated, so the job retries. So is a
-    render that failed before vision started, unless a text layer was read: that layer is kept,
-    its other pages left unread, and no retry renders the same hostile page again. Pages sent
-    of which none came back raise :class:`OcrUnavailableError`, a text layer beside them or
-    not (review of #3191: an outage recorded a scan unreadable, or a mixed PDF partial, for
-    good)."""
+    """Keep completed pages. A render that failed before vision started is propagated, unless
+    a text layer was read: that layer is kept, its other pages left unread, and no retry renders
+    the same hostile page again. A busy worker pool, and pages sent of which none came back,
+    raise :class:`OcrUnavailableError` with the layer, so the job retries (review of #3191: an
+    outage recorded a scan unreadable, or a mixed PDF partial, for good)."""
     if not data or not settings.attachment_ocr_enabled:
         return None
     if mock_llm.should_mock_llm(settings):
@@ -151,13 +151,14 @@ async def ocr_scanned_pdf(
                 )
                 images = dict(enumerate(pages, 1))
             if not images:
-                return layer
+                # Not one page rendered: the layer as read, kept for a retry as a failed render is.
+                return replace(layer, render_failed=True) if layer else None
             rendered = True
             await _transcribe(settings, images, results, cut_short, pages_limit)
-    except WorkerBusyError:
+    except WorkerBusyError as exc:
         # No page was tried: the pool was full (only the render asks for a worker). It is not a
         # waiting worker's fault.
-        raise
+        raise OcrUnavailableError("No document worker free to render the scan", layer) from exc
     except (TimeoutError, BrokenProcessPool):
         if not rendered:
             if not (layer and layer.text):

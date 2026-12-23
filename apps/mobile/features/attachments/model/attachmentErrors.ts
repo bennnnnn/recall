@@ -199,7 +199,8 @@ export function documentStatusLabel(
   if (status.failed) return t("chat.file_index_failed");
   if (status.partial) {
     const { pagesRead, totalPages } = status;
-    return pagesRead !== undefined && totalPages && pagesRead < totalPages
+    // No page counted read (one cut off at its token budget is kept but not counted): no count.
+    return pagesRead && totalPages && pagesRead < totalPages
       ? t("chat.file_partial_pages", { read: pagesRead, total: totalPages })
       : t("chat.file_partial");
   }

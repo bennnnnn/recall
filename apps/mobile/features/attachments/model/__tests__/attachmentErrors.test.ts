@@ -93,4 +93,7 @@ it("shows incomplete page counts even when searchable chunks exist", () => {
   expect(documentStatusLabel(partial, "PDF", t)).toBe("chat.file_partial_pages");
   expect(t).toHaveBeenCalledWith("chat.file_partial_pages", { read: 8, total: 12 });
   expect(documentStatusLabel({ ...partial, pagesRead: 12 }, "PDF", t)).toBe("chat.file_partial");
+  // A one-page scan cut off at its token budget: its text is read, no page counted (review of
+  // #3191). Never "Read 0 of 1 pages".
+  expect(documentStatusLabel({ ...partial, pagesRead: 0, totalPages: 1 }, "PDF", t)).toBe("chat.file_partial");
 });

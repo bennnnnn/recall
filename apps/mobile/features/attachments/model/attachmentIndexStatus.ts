@@ -21,6 +21,9 @@ export const INDEX_POLL_MAX_MS = 360_000;
 export const LATE_POLL_DELAY_MS = 60_000;
 /** Late reads that fail in a row before the poller pauses: a deploy's restart is outlasted. */
 export const LATE_FAILURES_BEFORE_PAUSE = 3;
+/** A failed index run is replayed by the server's hourly pass: a row shown again past this asks
+ * once more, a recycled row before it does not. */
+export const FAILED_RECHECK_MS = 3_600_000;
 /** One status per attachment, however many rows show it or remount. */
 type Poller = {
   id: string;
@@ -266,6 +269,13 @@ export function subscribeAttachmentIndexStatus(
   }
   const subscribed = poller;
   subscribed.token = token;
+  if (subscribed.settled && subscribed.status.failed && !subscribed.listeners.size &&
+      Date.now() - (subscribed.startedAt ?? 0) >= FAILED_RECHECK_MS) {
+    // Its failure stays on screen until the server says otherwise (review of #3191).
+    subscribed.settled = false;
+    subscribed.startedAt = null;
+    subscribed.delay = FIRST_POLL_DELAY_MS;
+  }
   subscribed.listeners.add(listener);
   watchNetwork();
   resume(subscribed);

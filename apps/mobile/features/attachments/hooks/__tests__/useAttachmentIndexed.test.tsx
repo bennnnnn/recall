@@ -4,6 +4,7 @@ import { act, render, waitFor } from "@testing-library/react-native";
 
 import { useAttachmentIndexed } from "@/features/attachments/hooks/useAttachmentIndexed";
 import {
+  FAILED_RECHECK_MS,
   INDEX_POLL_MAX_MS,
   LATE_FAILURES_BEFORE_PAUSE,
   LATE_POLL_DELAY_MS,
@@ -737,6 +738,33 @@ it("keeps a file the server failed failed when its row remounts, asking nothing 
     });
     expect(failed).toBe(true);
     expect(mockFileStatus).toHaveBeenCalledTimes(asked);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+// Review of #3191: the server's hourly pass replays a failed index run, and a file it then read
+// said "Couldn't read this file" for the rest of the session.
+it("asks again about a failed file shown again an hour on, and shows a replay's answer", async () => {
+  jest.useFakeTimers();
+  mockFileStatus.mockResolvedValue({ indexed: false, state: "failed" });
+  try {
+    const first = await render(<Probe attachmentId="replayed" />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(GATHERED);
+    });
+    expect(failed).toBe(true);
+    await first.unmount();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(FAILED_RECHECK_MS);
+    });
+    mockFileStatus.mockResolvedValue({ indexed: true, state: "ready" });
+    await render(<Probe attachmentId="replayed" />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(GATHERED + 2_000);
+    });
+    expect(failed).toBe(false);
+    expect(indexed).toBe(true);
   } finally {
     jest.useRealTimers();
   }

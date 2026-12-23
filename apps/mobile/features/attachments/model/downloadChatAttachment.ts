@@ -32,7 +32,9 @@ type Download = {
 
 const localFileCache = new Map<string, string>();
 const downloadsInFlight = new Map<string, Download>();
-/** Files this run wrote, reused or is writing → their URL. The sweep and sign-out spare them. */
+/** Files this run wrote, reused or is writing → their URL. A sweep spares one while it has a reader
+ * or a download in flight, and counts its age from its last use (`recent`); sign-out spares one a
+ * download wrote after it began. */
 const cachedFiles = new Map<string, string>();
 const downloadRevisions = new Map<string, number>();
 /** Retry asked for fresh bytes: the copy on disk may be the unreadable one. */
@@ -469,8 +471,8 @@ async function sharedCopy(localUri: string, name: string): Promise<SharedCopy> {
   }
 }
 
-/** A cache file a failed or obsolete download leaves: removed, and a failure only noted (the
- * launch sweep removes what is left). */
+/** A cache file a failed or obsolete download leaves: removed, and a failure only noted (the next
+ * sweep, after a download or when the last reader leaves, removes what is left). */
 async function removeCacheFile(path: string): Promise<void> {
   await deleteAsync(path, { idempotent: true }).catch((error: unknown) =>
     console.warn("[attachments] could not delete a cache file", error instanceof Error ? error.name : typeof error));

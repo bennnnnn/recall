@@ -29,19 +29,6 @@ class _Store:
     async def write_bytes(self, key: str, data: bytes) -> None:
         self.objects[key] = data
 
-    async def object_size(self, key: str) -> int | None:
-        data = self.objects.get(key)
-        return None if data is None else len(data)
-
-    async def delete_bytes(self, key: str) -> None:
-        self.objects.pop(key, None)
-
-    async def delete_prefix(self, prefix: str) -> int:
-        gone = [key for key in self.objects if key.startswith(prefix)]
-        for key in gone:
-            del self.objects[key]
-        return len(gone)
-
 
 @pytest.mark.parametrize(
     "width, edge",
@@ -83,12 +70,6 @@ async def test_a_failed_thumbnail_store_still_answers() -> None:
     assert thumb is not None
 
 
-async def test_a_thumbnail_of_an_image_still_there_is_kept() -> None:
-    store = _Store({"u/k": _png(300)})
-    await thumbnails.thumbnail_bytes(store, Settings(), "u/k", 128)  # type: ignore[arg-type]
-    assert set(store.objects) == {"u/k", "u/k.thumbs/w128"}
-
-
 async def test_delete_thumbnails_is_best_effort() -> None:
     gateway = MagicMock()
     gateway.delete_prefix = AsyncMock(side_effect=RuntimeError("storage down"))
@@ -99,7 +80,6 @@ async def test_delete_thumbnails_is_best_effort() -> None:
 
 
 async def test_concurrent_cache_misses_share_the_original_read() -> None:
-
     store = _Store({"u/k": _png(600)})
     results = await asyncio.gather(
         *(
@@ -112,7 +92,6 @@ async def test_concurrent_cache_misses_share_the_original_read() -> None:
 
 
 async def test_concurrent_misses_share_the_result_even_when_storage_writes_fail() -> None:
-
     store = _Store({"u/k": _png(100)})
     store.write_bytes = AsyncMock(side_effect=OSError("disk full"))  # type: ignore[method-assign]
     results = await asyncio.gather(

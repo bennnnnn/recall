@@ -3,6 +3,7 @@ import * as MediaLibrary from "expo-media-library";
 import { shareAsync } from "expo-sharing";
 import { Platform, Share } from "react-native";
 
+import { ATTACHMENT_FILE_MAX_AGE_MS } from "@/features/attachments/model/attachmentFileStore";
 import { downloadAttachmentFile } from "@/features/attachments/model/fetchAttachmentBytes";
 import { shareOneAtATime } from "@/lib/share/file";
 import { ShareInProgressError } from "@/lib/share/unavailable";
@@ -167,6 +168,9 @@ describe("ensureLocalAttachmentFile", () => {
     for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
     if (cold) resetLocalAttachmentFileCache();
     mockDisk.set(aged, { size: 4, mtime: 0 }); // Past its age: the next sweep's candidate.
+    // A week on, even its use this run is past the age limit.
+    const realNow = Date.now();
+    const clock = jest.spyOn(Date, "now").mockReturnValue(realNow + ATTACHMENT_FILE_MAX_AGE_MS + 1);
     let finishDelete: (() => void) | null = null;
     const remove = jest.mocked(deleteAsync).getMockImplementation()!;
     jest.mocked(deleteAsync).mockImplementation(async (path, options) => {
@@ -188,6 +192,23 @@ describe("ensureLocalAttachmentFile", () => {
     expect(downloadAttachmentFile).toHaveBeenCalledTimes(3); // Aged, other, and aged again.
     viewer.abort();
     for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
+    clock.mockRestore();
+  });
+
+  // Review of #3191: an old copy just read (a PDF reopened to its page) was the next sweep's,
+  // by its disk time, once its viewer closed, and downloaded again on the next open.
+  it("keeps an old copy this run just read through the sweep after its viewer closes", async () => {
+    const uri = "https://api.test/attachments/kept/file";
+    const kept = await ensureLocalAttachmentFile({ uri, token: "tok", fileName: "kept.pdf" });
+    for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
+    mockDisk.set(kept, { size: 4, mtime: 0 }); // Written long ago, by its disk time.
+    const viewer = new AbortController();
+    expect(await ensureLocalAttachmentFile({ uri, token: "tok", fileName: "kept.pdf", signal: viewer.signal })).toBe(kept);
+    viewer.abort();
+    // Another download's finish sweeps.
+    await ensureLocalAttachmentFile({ uri: "https://api.test/attachments/next/file", token: "tok", fileName: "next.pdf" });
+    for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(mockDisk.has(kept)).toBe(true);
   });
 
   it("names a file by its URL without credentials, and keeps thumbnails apart", async () => {

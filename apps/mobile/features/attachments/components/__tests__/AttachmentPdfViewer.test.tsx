@@ -352,6 +352,29 @@ it("passes the last valid page anchor to a replacement WebView", async () => {
   expect(injectJavaScript).toHaveBeenCalledWith(expect.stringContaining('{"page":29,"fraction":0.75}'));
 });
 
+// Review of #3191: a chunk read for a WebView that was replaced meanwhile goes to neither, and
+// the new page's first ask starts a fresh read.
+it("sends a replaced WebView's chunk nowhere, and reads afresh for the new one", async () => {
+  const { props } = await shownPage();
+  const attach = props.ref as (view: unknown) => void;
+  const ask = props.onMessage as (event: unknown) => Promise<void>;
+  const send = (data: string) => ask({ nativeEvent: { data } });
+  let finish!: (chunk: string) => void;
+  jest.mocked(readAsStringAsync).mockImplementationOnce(() => new Promise<string>((resolve) => { finish = resolve; }));
+  const old = jest.fn();
+  attach({ injectJavaScript: old });
+  const held = send("read:0");
+  attach(null);
+  const injectJavaScript = jest.fn();
+  attach({ injectJavaScript });
+  finish("QUJD");
+  await held;
+  expect(old).not.toHaveBeenCalled();
+  expect(injectJavaScript).not.toHaveBeenCalled();
+  await send("read:0");
+  expect(injectJavaScript).toHaveBeenCalledWith(expect.stringContaining("window.receivePdf(0,"));
+});
+
 // Perf audit 2026-12-20 and review of #3166: the page is built once per set of colours, and a
 // theme change builds it again around the same cached file, downloading nothing again.
 it("builds its page once, and once more in new colours, without downloading again", async () => {

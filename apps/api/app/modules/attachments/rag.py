@@ -182,10 +182,11 @@ async def _extract_for_index(
     """Read the whole file, using the owner's OCR allowance on pages that need it.
 
     A failed read of the bytes, no free document worker, or a scan whose every page the vision
-    model failed raises :class:`AttachmentIndexError` (retried; on the last try a mixed PDF's text
-    layer is indexed alone, its scanned pages unread); a parse or a page render past
-    its budget raises :class:`AttachmentUnreadableError` (not retried: it fails the same way
-    again). Each gives back an OCR slot no page was transcribed with.
+    model failed raises :class:`AttachmentIndexError` (retried; on the last try a mixed PDF whose
+    text layer was read, its scanned pages unrendered or unread, indexes that layer alone); a
+    parse or a page render past its budget raises :class:`AttachmentUnreadableError` (not
+    retried: it fails the same way again). Each gives back an OCR slot no page was transcribed
+    with.
     """
     gateway = get_storage_gateway(settings)
     data = await attachment_content_service.read_attachment_bytes(gateway, storage_key)
@@ -208,7 +209,8 @@ async def _extract_for_index(
         await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
         raise AttachmentIndexError(f"Document worker unavailable for {attachment_id}") from exc
     except OcrUnavailableError as exc:
-        # No page came back: the slot is the owner's again, and the job's retry reads it.
+        # No page came back, or no worker rendered one: the slot is the owner's again, and the
+        # job's retry reads it.
         await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
         if exc.layer is None or not jobs.is_last_attempt():
             raise AttachmentIndexError(f"Vision OCR unavailable for {attachment_id}") from exc

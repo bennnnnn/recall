@@ -21,6 +21,10 @@ const mockRoot = mockFs.mkdtempSync(jest.requireActual<{ tmpdir(): string }>("no
 const mockPath = (uri: string) => mockRoot + uri.slice(uri.lastIndexOf("/") + 1);
 const mockContents = "Private Library notes";
 let mockSource: string;
+/** How far the clock moved past the download: its copy, a week on, is a sweep's to evict. */
+let mockClockOffset = 0;
+const realNow = Date.now;
+jest.spyOn(Date, "now").mockImplementation(() => realNow() + mockClockOffset);
 jest.mock("expo-file-system/legacy", () => ({
   cacheDirectory: "file:///cache/",
   getInfoAsync: async (uri: string) => ({
@@ -41,6 +45,7 @@ jest.mock("expo-file-system", () => ({
     async text() { return mockFs.readFileSync(mockPath(this.uri), "utf8"); }
     async copy(dest: { uri: string }) {
       mockSource = mockPath(this.uri);
+      mockClockOffset = 8 * 24 * 60 * 60_000;
       await new Promise((resolve) => setTimeout(resolve, 0));
       mockFs.copyFileSync(mockSource, mockPath(dest.uri));
     }
@@ -68,7 +73,10 @@ jest.mock("@/features/attachments/model/confirmUpload", () => ({}));
 jest.mock("@/features/chat/context/ComposerDraftContext", () => ({ useComposerDraftApiOptional: () => null }));
 
 afterAll(() => mockFs.rmSync(mockRoot, { recursive: true, force: true }));
-afterEach(() => resetLocalAttachmentFileCache());
+afterEach(() => {
+  resetLocalAttachmentFileCache();
+  mockClockOffset = 0;
+});
 
 it.each(["dismiss", "sign out"])("keeps a rejected Library paste after eviction until %s", async (action) => {
   const attachment = await pendingFromLibraryItem({

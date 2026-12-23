@@ -77,19 +77,20 @@ def _render_with_pdfium(
 
 
 def _embedded_images(data: bytes, numbers: tuple[int, ...]) -> dict[int, tuple[str, bytes]]:
-    """Each page's first embedded image, as pypdf reads it: a scanned page is usually one."""
+    """Each page that is one embedded image, as pypdf reads it: a scanned page usually is. A page
+    of several (a scan stored as strips) stays a hole: one of them is not the whole page."""
     from pypdf import PdfReader
 
     reader = PdfReader(io.BytesIO(data))
     out: dict[int, tuple[str, bytes]] = {}
     for number in numbers:
         try:
-            image = next((img for img in reader.pages[number - 1].images if img.data), None)
+            images = [img for img in reader.pages[number - 1].images if img.data]
         except Exception:
             logger.warning("No embedded image read on PDF page %s", number, exc_info=True)
             continue
-        if image is not None:
-            out[number] = (_image_mime(image.data, str(image.name or "")), image.data)
+        if len(images) == 1:
+            out[number] = (_image_mime(images[0].data, str(images[0].name or "")), images[0].data)
     return out
 
 

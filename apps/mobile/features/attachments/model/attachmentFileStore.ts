@@ -104,7 +104,9 @@ export async function sweepAttachmentFiles(
     .sort((a, b) => (recent?.get(a.path) ?? a.modifiedAt) - (recent?.get(b.path) ?? b.modifiedAt));
   let total = files.reduce((sum, file) => sum + file.size, 0);
   for (const file of files) {
-    const over = now - file.modifiedAt > ATTACHMENT_FILE_MAX_AGE_MS || total > ATTACHMENT_FILES_MAX_BYTES;
+    // A copy this run read counts from that read: an old file just reopened is not stale.
+    const usedAt = recent?.get(file.path) ?? file.modifiedAt;
+    const over = now - usedAt > ATTACHMENT_FILE_MAX_AGE_MS || total > ATTACHMENT_FILES_MAX_BYTES;
     if ((!over && !file.path.endsWith(PARTIAL_SUFFIX)) || inUse(file.path)) continue;
     try {
       const deleted = deleteAsync(file.path, { idempotent: true });
