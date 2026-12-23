@@ -20,7 +20,7 @@ jest.mock("@/contexts/AuthContext", () => ({
   useAuthToken: () => "tok",
 }));
 jest.mock("@/features/attachments/model/attachmentUri", () => ({
-  resolveAttachmentUri: ({ attachmentId }: { attachmentId?: string }) => `https://api.test/attachments/${attachmentId}/file`,
+  resolveAttachmentUri: ({ attachmentId, localUri }: { attachmentId?: string; localUri?: string }) => localUri ?? `https://api.test/attachments/${attachmentId}/file`,
 }));
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({
   ensureLocalAttachmentFile: jest.fn(), invalidateCachedAttachmentFile: jest.fn(),
@@ -283,6 +283,16 @@ it("opens again with no losses counted: the viewer stays mounted between files",
   await view.rerender(viewer(true));
   await view.findByTestId("pdf-webview");
   expect(view.queryByTestId("preview-lost")).toBeNull();
+});
+
+it("retries an evicted picker copy using the saved attachment", async () => {
+  jest.mocked(ensureLocalAttachmentFile).mockRejectedValueOnce(new Error("missing"));
+  const view = await render(<AttachmentPdfViewer visible onClose={jest.fn()} onShare={jest.fn()}
+    attachmentId="doc" localUri="file:///gone.pdf" fileName="doc.pdf" />);
+  await fireEvent.press(await view.findByTestId("media-load-retry"));
+  await view.findByTestId("pdf-webview");
+  expect(jest.mocked(ensureLocalAttachmentFile).mock.calls.map(([request]) => request.uri))
+    .toEqual(["file:///gone.pdf", "https://api.test/attachments/doc/file"]);
 });
 
 it("shows download progress and retries a stalled transfer in place", async () => {

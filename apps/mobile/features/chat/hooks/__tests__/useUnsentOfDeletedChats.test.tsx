@@ -26,6 +26,7 @@ const mockComposer = {
   inputRef: { current: "" },
   setInput: jest.fn((text: string) => { mockComposer.inputRef.current = text; }),
   release: jest.fn(),
+  isOutgoing: (id: string) => id !== "confirmed",
   restored: [] as { key: string; id: string; text: string; dispatched: boolean }[],
 };
 jest.mock("@/features/chat/context/ComposerDraftContext", () => ({
@@ -115,6 +116,7 @@ it("gives back what the deleted chat still checks, and its restored sends, with 
     checking: new Map([["c", sending("Checked", "c", 2)]]),
   };
   mockComposer.restored = [
+    { key: "gone", id: "confirmed", text: "Already sent", dispatched: true },
     { key: "gone", id: "r", text: "Restored", dispatched: true },
     { key: "other", id: "kept", text: "Elsewhere", dispatched: true },
   ];
@@ -123,6 +125,7 @@ it("gives back what the deleted chat still checks, and its restored sends, with 
   expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", expect.stringContaining("Refused\n\nChecked\n\nFollowed"));
   expect(mockComposer.stashFailedDraftForThread.mock.calls[0][1]).toContain("Restored");
   expect(mockComposer.stashFailedDraftForThread.mock.calls[0][1]).not.toContain("Elsewhere");
+  expect(mockComposer.stashFailedDraftForThread.mock.calls[0][1]).not.toContain("Already sent");
   expect(turn.current.following).toBeNull();
   expect(turn.current.checking.size).toBe(0);
   expect(mockComposer.release.mock.calls.map(([id]) => id).sort()).toEqual(["c", "f", "r"]);

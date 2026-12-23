@@ -24,7 +24,7 @@ import {
 } from "@/features/chat/model/composerThreadDraft";
 import { useLatestRef } from "@/lib/latestRef";
 
-type ComposerDraftApi = Pick<ReturnType<typeof useSavedComposerDrafts>, "remember" | "release" | "restored"> & {
+type ComposerDraftApi = Pick<ReturnType<typeof useSavedComposerDrafts>, "remember" | "release" | "isOutgoing" | "restored"> & {
   setInput: Dispatch<SetStateAction<string>>;
   /** What the user typed; a cleared message autocorrect gives back is dropped. */
   typeInput: (text: string) => void;
@@ -78,7 +78,7 @@ export function ComposerDraftProvider({ children }: { children: ReactNode }) {
     setRevision((value) => value + 1);
   }, [setInputState]);
   // On disk too: the phone closing the app in the background took every draft with it.
-  const { saveSoon: saveDraftsSoon, noteEdited, loaded: draftsLoaded, remember, release, restored } = useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, restoreOpenDraft });
+  const { saveSoon: saveDraftsSoon, noteEdited, loaded: draftsLoaded, remember, release, isOutgoing, restored } = useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, restoreOpenDraft });
   useEffect(() => saveDraftsSoon(input === ""), [input, revision, saveDraftsSoon]);
   const typeInput = useCallback(
     (text: string) => {
@@ -144,12 +144,12 @@ export function ComposerDraftProvider({ children }: { children: ReactNode }) {
         noteEdited(key);
         saveDraftsSoon();
       },
-      remember, release, restored,
+      remember, release, isOutgoing, restored,
       resetForNewSession,
       getThreadKey: () => threadKeyRef.current,
       draftsLoaded,
     }),
-    [resetForNewSession, inputRef, editRevision, setInputState, setOpenInput, typeInput, noteFieldFocused, saveDraftsSoon, noteEdited, draftsLoaded, remember, release, restored],
+    [resetForNewSession, inputRef, editRevision, setInputState, setOpenInput, typeInput, noteFieldFocused, saveDraftsSoon, noteEdited, draftsLoaded, remember, release, isOutgoing, restored],
   );
   const value = useMemo<ComposerDraftValue>(() => ({ input, revision }), [input, revision]);
   const hasContent = input.length > 0;

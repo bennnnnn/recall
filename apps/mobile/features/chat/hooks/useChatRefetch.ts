@@ -79,6 +79,8 @@ export function useSilentRefetchChat({
   turnBusy, hasMoreNewer,
 }: RefetchOptions): Refetch {
   const session = getSessionGeneration();
+  // Reconnect and foreground reads share the same server deadline.
+  const cooldowns = useRef(new Map<string, number>());
   const inFlight = useRef<InFlightRead | null>(null);
   return useCallback(
     async (openChatId, cancelled, opts) => {
@@ -91,6 +93,11 @@ export function useSilentRefetchChat({
         turnBusy() || messagesRef.current !== previousMessages;
       if (await shouldSkipChatPageRead(openChatId, opts?.force)) return;
       if (stale()) return;
+      const key = String(session) + ":" + openChatId;
+      const now = Date.now();
+      for (const [id, until] of cooldowns.current) if (until <= now) cooldowns.current.delete(id);
+      const until = cooldowns.current.get(key);
+      if (until) return until - now;
       // The same read already out is joined, and its result awaited; one sent before the
       // connection was last lost is not the read the API's return asks for (review of #3190).
       const running = inFlight.current;
@@ -120,7 +127,10 @@ export function useSilentRefetchChat({
           if (superseded()) return;
           if (forgetChatIfGone(openChatId, error)) return;
           reportFailure("chat_refresh", error); // The messages on screen stay.
-          if (error instanceof ApiRequestError && error.retryAfterMs) return error.retryAfterMs;
+          if (error instanceof ApiRequestError && error.retryAfterMs) {
+            cooldowns.current.set(key, Date.now() + error.retryAfterMs);
+            return error.retryAfterMs;
+          }
         } finally {
           if (inFlight.current === read) inFlight.current = null;
         }
