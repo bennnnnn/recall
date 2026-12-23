@@ -5,7 +5,7 @@ import { createOnShouldStartLoadWithRequest } from "react-native-webview/lib/Web
 
 import { AttachmentPdfViewer } from "@/features/attachments/components/AttachmentPdfViewer";
 import { MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLimits";
-import { ensureLocalAttachmentFile, invalidateCachedAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
+import { ensureLocalAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
 import { buildPdfPreviewHtml } from "@/features/attachments/model/pdfPreviewHtml";
 import { darkTheme, lightTheme as mockLightTheme } from "@/lib/theme/colors";
 import { reportFailure } from "@/lib/sentry";
@@ -20,11 +20,10 @@ jest.mock("@/contexts/AuthContext", () => ({
   useAuthToken: () => "tok",
 }));
 jest.mock("@/features/attachments/model/attachmentUri", () => ({
-  resolveAttachmentUri: ({ attachmentId, localUri }: { attachmentId?: string; localUri?: string }) => localUri ?? `https://api.test/attachments/${attachmentId}/file`,
+  resolveAttachmentUri: ({ attachmentId }: { attachmentId?: string }) => `https://api.test/attachments/${attachmentId}/file`,
 }));
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({
   ensureLocalAttachmentFile: jest.fn(),
-  invalidateCachedAttachmentFile: jest.fn(),
 }));
 jest.mock("@/lib/vendorAssets", () => ({
   readVendorLibraries: jest.fn(async () => ({ pdf: "/*pdf.js*/", pdfWorker: "/*worker*/" })),
@@ -309,40 +308,6 @@ it("opens again with no losses counted: the viewer stays mounted between files",
   await view.rerender(viewer(true));
   await view.findByTestId("pdf-webview");
   expect(view.queryByTestId("preview-lost")).toBeNull();
-});
-
-it("retries an evicted picker copy using the saved attachment", async () => {
-  jest.mocked(ensureLocalAttachmentFile).mockRejectedValueOnce(new Error("missing"));
-  const onShare = jest.fn();
-  const view = await render(<AttachmentPdfViewer visible onClose={jest.fn()} onShare={onShare}
-    attachmentId="doc" localUri="file:///gone.pdf" fileName="doc.pdf" />);
-  await fireEvent.press(await view.findByTestId("media-load-retry"));
-  await view.findByTestId("pdf-webview");
-  expect(jest.mocked(ensureLocalAttachmentFile).mock.calls.map(([request]) => request.uri))
-    .toEqual(["file:///gone.pdf", "https://api.test/attachments/doc/file"]);
-  await fireEvent.press(view.getByLabelText("chat.pdf_share_a11y"));
-  expect(onShare).toHaveBeenCalledWith("https://api.test/attachments/doc/file");
-});
-
-it("shows download progress and retries a stalled transfer in place", async () => {
-  let fail!: (error: Error) => void;
-  jest.mocked(ensureLocalAttachmentFile).mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
-  const view = await render(viewer(true));
-  // The percent's line is there, empty, before the first percent: the spinner does not jump.
-  const line = view.getByTestId("pdf-percent-line");
-  expect(StyleSheet.flatten(line.props.style)).toMatchObject({ minHeight: expect.any(Number) });
-  expect(view.queryByText("chat.image_gen_percent")).toBeNull();
-  const request = jest.mocked(ensureLocalAttachmentFile).mock.calls[0][0];
-  await act(async () => request.onProgress?.(47));
-  expect(view.getByTestId("pdf-percent-line")).toBe(line);
-  // The percent is the locale's own ("47%", "47 %", "%47"); this test's t gives the key.
-  expect(view.getByText("chat.image_gen_percent").props.accessibilityValue).toEqual({ min: 0, max: 100, now: 47 });
-  await act(async () => { fail(new Error("timeout")); });
-  await fireEvent.press(await view.findByTestId("media-load-retry"));
-  // The copy on disk may be the unreadable one: Retry downloads fresh bytes.
-  expect(invalidateCachedAttachmentFile).toHaveBeenCalledWith(request.uri);
-  await view.findByTestId("pdf-webview");
-  expect(ensureLocalAttachmentFile).toHaveBeenCalledTimes(2);
 });
 
 it("shows the localized password requirement instead of PDF.js internals", async () => {

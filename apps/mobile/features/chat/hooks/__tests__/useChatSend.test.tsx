@@ -1057,6 +1057,27 @@ describe("useChatSend", () => {
     expect(mockStashFailedDraftForThread).toHaveBeenCalledWith("chat-1", "and then?");
   });
 
+  // Review of #3190: a tapped send whose chat a newest-page read found deleted went to New chat
+  // unjoined, so a draft already there kept its place and the sent words were lost.
+  it.each([
+    ["open", "new"],
+    ["not open", "chat-1"],
+  ])("joins a send whose chat was deleted while its page loaded to New chat's draft (%s)", async (_name, after) => {
+    mockThreadKey = "chat-1";
+    inputRef.current = "and then?";
+    const beforeSend = jest.fn(async () => {
+      emitAppEvent("chatsDeleted", { chatIds: ["chat-1"] });
+      mockThreadKey = after;
+      inputRef.current = after === "new" ? "A fresh idea" : "";
+    });
+    const sendMessage = sent();
+    await render(<Probe chatId="chat-1" routeChatId="chat-1" sendMessage={sendMessage} beforeSend={beforeSend} />);
+    await act(async () => { await current.handleSend(); });
+    expect(sendMessage).not.toHaveBeenCalled();
+    if (after === "new") expect(mockSetInput).toHaveBeenCalledWith("and then?\n\nA fresh idea");
+    else expect(mockStashFailedDraftForThread).toHaveBeenCalledWith("new", "and then?", true);
+  });
+
   it("gives the draft back when geo is cancelled", async () => {
     inputRef.current = "coffee near me";
     needsGeo.mockReturnValue(true);

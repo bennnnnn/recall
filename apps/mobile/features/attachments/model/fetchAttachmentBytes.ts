@@ -6,9 +6,6 @@ import { withTransferDeadline } from "@/features/attachments/model/transferDeadl
 import { abortError, serverUnreachableError, untilAborted } from "@/lib/api/deadline";
 
 const HEADERS_MS = 30_000;
-/** Fewer bytes may be an error body (a refused token's JSON, written before its status is read):
- * no percent is shown for them. */
-const PERCENT_MIN_BYTES = 4096;
 /** The slowest link a body read waits for (~128 kbps): a 5 MB file gets 5 minutes. */
 const SLOWEST_BYTES_PER_SECOND = 16 * 1024;
 
@@ -116,11 +113,10 @@ export async function downloadAttachmentFile(
   dest: string,
   token: string | null,
   signal?: AbortSignal,
-  onProgress?: (percent: number) => void,
   onAbandoned?: (settled: Promise<void>) => void,
 ): Promise<void> {
   return withTransferDeadline(signal, async (stop, advance) => {
-    // Bytes of a refused send (its error body): the stall timer counts on past them, never the percent.
+    // Bytes of a refused send (its error body): the stall timer counts on past them.
     let carried = 0;
     const send = async (headers: Record<string, string>): Promise<number> => {
       let written = 0;
@@ -128,10 +124,9 @@ export async function downloadAttachmentFile(
         if (stop.aborted) throw abortError();
         await File.downloadFileAsync(uri, new File(dest), {
           headers, idempotent: true, signal: stop,
-          onProgress: ({ bytesWritten, totalBytes }) => {
+          onProgress: ({ bytesWritten }) => {
             written = Math.max(written, bytesWritten);
-            if (!advance(carried + bytesWritten) || totalBytes <= 0 || bytesWritten < PERCENT_MIN_BYTES) return;
-            onProgress?.(Math.min(100, Math.floor(100 * bytesWritten / totalBytes)));
+            advance(carried + bytesWritten);
           },
         });
         return 200;

@@ -9,7 +9,7 @@ import type { Message } from "@/lib/api";
  * now reads itself once that wait is over, unless the photo came on its socket first.
  */
 const NOW = Date.parse("2026-11-09T14:58:00Z");
-const refetch = jest.fn(async (): Promise<number | undefined> => undefined);
+const refetch = jest.fn(async (..._args: [string, () => boolean, { signal?: AbortSignal }?]): Promise<number | undefined> => undefined);
 
 const reply = (extra: Partial<Message> = {}): Message => ({
   id: "m1", role: "assistant", content: "Ethiopia lies in the Horn of Africa.", model: null,
@@ -43,7 +43,7 @@ it("reads the chat once, when the photo's wait is over", async () => {
   expect(refetch).not.toHaveBeenCalled();
   await wait(1);
   expect(refetch).toHaveBeenCalledTimes(1);
-  expect(refetch).toHaveBeenCalledWith("c1", expect.any(Function), { force: true });
+  expect(refetch).toHaveBeenCalledWith("c1", expect.any(Function), { force: true, signal: expect.any(AbortSignal) });
   // The read changed nothing (no photo came): it is not read again.
   await view.rerender(<Probe messages={[...waiting]} />);
   await wait(60_000);
@@ -89,4 +89,18 @@ it("reads a late photo after the server cooldown, unless its chat was left", asy
   await view.unmount();
   await wait(60_000);
   expect(refetch).toHaveBeenCalledTimes(3);
+});
+
+// Review of #3190: leaving the chat dropped the stale page but left its request running.
+it("cancels a read still out when its chat is left", async () => {
+  let answer: (retry: undefined) => void = () => undefined;
+  refetch.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+  const messages = [reply({ photo_pending_until: NOW + 1000 })];
+  const view = await render(<Probe messages={messages} />);
+  await wait(1000);
+  const signal = refetch.mock.calls[0]?.[2]?.signal;
+  expect(signal?.aborted).toBe(false);
+  await view.rerender(<Probe messages={messages} chatId="second" />);
+  expect(signal?.aborted).toBe(true);
+  answer(undefined);
 });

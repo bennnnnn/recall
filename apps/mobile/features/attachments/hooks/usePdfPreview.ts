@@ -33,8 +33,7 @@ function positionOf(positions: Map<string, PdfPosition>, account: string | null,
 }
 
 type PdfPreview =
-  | { status: "idle" | "failed" | "password" }
-  | { status: "loading"; progress: number | null }
+  | { status: "idle" | "loading" | "failed" | "password" }
   | { status: "ready"; webViewKey: string; webViewProps: Record<string, unknown> };
 
 /**
@@ -48,14 +47,11 @@ export function usePdfPreview(options: {
   uri: string | null;
   fileName: string;
   enabled: boolean;
-  attempt?: number;
 }): PdfPreview {
-  const { uri, fileName, enabled, attempt } = options;
+  const { uri, fileName, enabled } = options;
   const { account, getToken } = useAccountSession();
   const theme = useTheme();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  // Which file the percent is for: another file's never shows under this one's spinner.
-  const [progress, setProgress] = useState<{ uri: string; percent: number } | null>(null);
   // Which file failed: a password-protected PDF's message never opens over the next file.
   const [failure, setFailure] = useState<{ uri: string; reason: "failed" | "password" } | null>(null);
   // Where each file was left, by account and file: Library's viewer closes by clearing its uri,
@@ -67,11 +63,9 @@ export function usePdfPreview(options: {
     if (!enabled || !uri) return;
     const controller = new AbortController();
     setFailure(null);
-    setProgress(null);
     void (async () => {
       try {
-        const onProgress = (percent: number) => setProgress({ uri, percent });
-        const pdf = await ensureLocalAttachmentFile({ uri, token: getToken(), fileName, signal: controller.signal, onProgress });
+        const pdf = await ensureLocalAttachmentFile({ uri, token: getToken(), fileName, signal: controller.signal });
         if (controller.signal.aborted) return;
         const info = await getInfoAsync(pdf);
         if (!info.exists || !info.size || info.size > MAX_ATTACHMENT_BYTES) throw new Error("Invalid PDF size");
@@ -83,14 +77,12 @@ export function usePdfPreview(options: {
     })();
     return () => {
       controller.abort();
-      // A closed preview lets go of its copy of the PDF, and of the percent it reached: reopened,
-      // the new transfer starts from nothing, never under the old one's "47%".
+      // A closed preview lets go of its copy of the PDF.
       setLoaded(null);
-      setProgress(null);
       // Nor does its failure outlive it: reopened, the file opens without the last error.
       setFailure(null);
     };
-  }, [enabled, uri, account, getToken, fileName, attempt]);
+  }, [enabled, uri, account, getToken, fileName]);
 
   const current = loaded?.uri === uri && loaded.account === account ? loaded : null;
   const bridge = useMemo(
@@ -110,7 +102,7 @@ export function usePdfPreview(options: {
 
   if (!enabled || !uri) return { status: "idle" };
   if (failure?.uri === uri) return { status: failure.reason };
-  if (!current) return { status: "loading", progress: progress?.uri === uri ? progress.percent : null };
+  if (!current) return { status: "loading" };
   if (html === null) return { status: "failed" };
   return {
     status: "ready",

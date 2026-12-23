@@ -88,7 +88,9 @@ async function prepareAdmittedSend(turn: SendTurn, tappedAt: number, version: nu
       if (turn.isCurrentView() && turn.isCurrentSend()) p.sendInFlightRef.current = false;
     }
     if (deleted || !turn.isCurrentView() || !turn.isCurrentSend()) {
-      const draft = deleted ? { ...turn, threadKey: COMPOSER_NEW_THREAD_KEY } : turn;
+      // Cleared at the tap, its words exist nowhere else: like a waited message, they join
+      // whatever New chat holds (review of #3190).
+      const draft = deleted ? { ...turn, threadKey: COMPOSER_NEW_THREAD_KEY, waited: true } : turn;
       p.restoreFailedSend(draft, `local-${tappedAt}`, turn.attachment);
       return false;
     }

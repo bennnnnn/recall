@@ -19,31 +19,9 @@ jest.mock("@/lib/theme/colors", () => ({
   useTheme: () => mockLightTheme,
 }));
 
-// The download reports its percent and never ends, as one still under way.
-const reported = new Map<string, (percent: number) => void>();
+// The download never ends, as one still under way.
 beforeEach(() => {
-  reported.clear();
-  jest.mocked(ensureLocalAttachmentFile).mockReset().mockImplementation(({ uri, onProgress }) => {
-    if (onProgress) reported.set(uri, onProgress);
-    return new Promise<string>(() => {});
-  });
-});
-
-it("never shows one file's percent under another's spinner", async () => {
-  const seen: { uri: string; progress: number | null }[] = [];
-  const hook = await renderHook(({ uri }: { uri: string }) => {
-    const preview = usePdfPreview({ uri, fileName: "a.pdf", enabled: true });
-    if (preview.status === "loading") seen.push({ uri, progress: preview.progress });
-    return preview;
-  }, { initialProps: { uri: "https://api.test/a" } });
-  await act(async () => reported.get("https://api.test/a")!(100));
-  expect(hook.result.current).toEqual({ status: "loading", progress: 100 });
-  seen.length = 0;
-  await hook.rerender({ uri: "https://api.test/b" });
-  expect(seen.length).toBeGreaterThan(0);
-  expect(seen.every((frame) => frame.uri === "https://api.test/b" && frame.progress === null)).toBe(true);
-  await act(async () => reported.get("https://api.test/b")!(12));
-  expect(hook.result.current).toEqual({ status: "loading", progress: 12 });
+  jest.mocked(ensureLocalAttachmentFile).mockReset().mockImplementation(() => new Promise<string>(() => {}));
 });
 
 // Review of #3191: a password-protected PDF's message is that file's, never the next one's.
@@ -70,23 +48,6 @@ it("opens the next file without the last one's password message", async () => {
   await hook.rerender({ uri: "https://api.test/b" });
   expect(seen.length).toBeGreaterThan(0);
   expect(seen.every((frame) => frame.uri === "https://api.test/b" && frame.status !== "password")).toBe(true);
-});
-
-// Closed at 47% and reopened: the first frames showed "47%" until the new transfer's reset.
-it("starts a reopened file's percent from nothing", async () => {
-  const seen: (number | null)[] = [];
-  const hook = await renderHook(({ enabled }: { enabled: boolean }) => {
-    const preview = usePdfPreview({ uri: "https://api.test/a", fileName: "a.pdf", enabled });
-    if (preview.status === "loading") seen.push(preview.progress);
-    return preview;
-  }, { initialProps: { enabled: true } });
-  await act(async () => reported.get("https://api.test/a")!(47));
-  expect(hook.result.current).toEqual({ status: "loading", progress: 47 });
-  await hook.rerender({ enabled: false });
-  seen.length = 0;
-  await hook.rerender({ enabled: true });
-  expect(seen.length).toBeGreaterThan(0);
-  expect(seen.every((progress) => progress === null)).toBe(true);
 });
 
 // Review of #3191: a failure stayed with its file across a close, so a reopened viewer's first

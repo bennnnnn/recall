@@ -100,7 +100,7 @@ describe("downloadAttachmentFile", () => {
     const controller = new AbortController();
     const cleanup = jest.fn((settled: Promise<void>) => settled.then(() => { partial = false; }));
     const pending = downloadAttachmentFile("https://api.test/v1/attachments/abc/file",
-      "file:///cache/x.part", "access", controller.signal, undefined, cleanup);
+      "file:///cache/x.part", "access", controller.signal, cleanup);
     await Promise.resolve();
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
@@ -143,26 +143,11 @@ describe("downloadAttachmentFile", () => {
     }
   });
 
-  // Review of #3190: the native progress becomes a whole percent; an unknown total says nothing,
-  // and neither do the first bytes, which may be an error body read before its status.
-  it("reports the native download's progress as a whole percent", async () => {
-    const percents: number[] = [];
-    mockDownloadFile.mockImplementationOnce(async (_uri, _file, { onProgress }) => {
-      onProgress({ bytesWritten: 100, totalBytes: 200 });
-      onProgress({ bytesWritten: 50_000, totalBytes: 200_000 });
-      onProgress({ bytesWritten: 60_000, totalBytes: -1 });
-      onProgress({ bytesWritten: 199_000, totalBytes: 200_000 });
-    });
-    await downloadAttachmentFile("https://external.test/file", "file:///cache/x", null, undefined, (p) => percents.push(p));
-    expect(percents).toEqual([25, 99]);
-  });
-
-  // A refused token's error body (written before its 401 is read) is no progress of the file,
-  // and the retry's first bytes still count against the stall timer.
-  it("shows no percent for a refused send, and counts its retry's bytes from the start", async () => {
+  // A refused token's error body (written before its 401 is read) is no progress of the file:
+  // the retry's first bytes still count against the stall timer.
+  it("counts a refused send's retry bytes from the start", async () => {
     jest.useFakeTimers();
     try {
-      const percents: number[] = [];
       jest.mocked(authorizeNativeTransfer).mockImplementationOnce(async (_token, send) => {
         const first = await send({});
         return first === 401 ? send({}) : first;
@@ -178,7 +163,7 @@ describe("downloadAttachmentFile", () => {
           retry = onProgress;
           finish = resolve;
         }));
-      const job = downloadAttachmentFile("https://api.test/v1/attachments/abc/file", "file:///cache/x", "access", undefined, (p) => percents.push(p));
+      const job = downloadAttachmentFile("https://api.test/v1/attachments/abc/file", "file:///cache/x", "access");
       // The retry's first bytes come 20 s after the refusal's: fewer than the refusal wrote, yet
       // new, so the stall timer starts again (counted from the refusal, it would end at 30 s).
       await jest.advanceTimersByTimeAsync(20_000);
@@ -188,7 +173,6 @@ describe("downloadAttachmentFile", () => {
       await jest.advanceTimersByTimeAsync(29_000);
       finish();
       await expect(job).resolves.toBeUndefined();
-      expect(percents).toEqual([50]);
     } finally {
       jest.useRealTimers();
     }

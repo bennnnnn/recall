@@ -1420,10 +1420,12 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   that lands after the 4 s is merged once nothing of the message that went first is left on screen
   (it was refused), else the chat is read again when that turn is over. A chat reopened within
   20 s of this phone keeping its page is not read again, unless the app went to the background
-  since or the drawer's last read of the chat list (its first open, an open past its 20 s stale
-  window or after this phone changed a chat, a return from the background while the chat screen
-  is in view, or a pull) shows
-  the chat changed; rows the server's page left unchanged are not redrawn.
+  since, the connection was lost after that page's read was sent, or the drawer's last read of
+  the chat list (its first open, an open past its 20 s stale window or after this phone changed a
+  chat, a return from the background while the chat screen is in view, or a pull) shows the chat
+  changed; rows the server's page left unchanged are not redrawn. When the API answers again
+  after an outage, the open chat reads its newest page once (on its return, if a screen covered
+  it), unless a read sent since the loss already brought it.
 - ✅ **Long chats** — Pages hold 40 messages. The app keeps up to eight pages of saved
   history on screen, with earlier and newer pages available at either end. The window is
   never trimmed past a message the server doesn't hold yet (a reply streaming, a picture being

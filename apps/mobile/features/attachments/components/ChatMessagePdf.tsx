@@ -57,15 +57,15 @@ export function ChatMessagePdf({
   const beginShare = useLatestAttempt();
   const exportRef = useRef<AbortController | null>(null);
   useEffect(() => () => exportRef.current?.abort(), [remoteUri, viewerOpen]);
-  const handleShare = useCallback(async (uri = remoteUri) => {
-    if (!uri) return;
+  const handleShare = useCallback(async () => {
+    if (!remoteUri) return;
     const controller = new AbortController();
     let isLatest = () => true;
     try {
       await share(() => {
         isLatest = beginShare();
         exportRef.current = controller;
-        return downloadChatAttachment({ uri, token, fileName, signal: controller.signal });
+        return downloadChatAttachment({ uri: remoteUri, token, fileName, signal: controller.signal });
       });
     } catch (error) {
       if (controller.signal.aborted) return;
