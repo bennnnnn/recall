@@ -700,6 +700,31 @@ describe("opening a chat", () => {
 
   // A server refusing reads after an outage names when to come back: the page is read again then,
   // not at the 5 s backoff.
+  it("retries a foreground read after Retry-After even without a reconnect", async () => {
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    (api.listMessages as jest.Mock).mockClear()
+      .mockRejectedValueOnce(new ApiRequestError(429, "", 60_000))
+      .mockResolvedValue({ messages: [hello, answer], has_more: false });
+    jest.useFakeTimers();
+    const foreground = async () => {
+      for (const listener of [...appStateHandlers]) listener("background");
+      for (const listener of [...appStateHandlers]) listener("active");
+      await jest.advanceTimersByTimeAsync(10);
+    };
+    try {
+      await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
+      await act(foreground);
+      await act(foreground);
+      expect(api.listMessages).toHaveBeenCalledTimes(1);
+      await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
+      expect(api.listMessages).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+      await view.unmount();
+    }
+  });
+
   it("reads the page again after a refused reconnect read only once its Retry-After has passed", async () => {
     const rows = [userRow(uuid(1), "Q"), message(uuid(2), "A")];
     const view = await render(<RouteProbe routeId="chat-a" />);

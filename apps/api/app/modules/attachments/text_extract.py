@@ -124,7 +124,14 @@ def _draws_a_page(page: Any, *, no_words: bool = False) -> bool:
     if _image_pixels(page.get("/Resources")) >= (1 if no_words else _SCAN_PIXELS):
         return True
     contents = page.get_contents()
-    return contents is not None and len(contents.get_data()) >= _DRAWN_CONTENT_BYTES
+    if contents is None:
+        return False
+    if len(contents.get_data()) >= _DRAWN_CONTENT_BYTES:
+        return True
+    # Short outlines can paint whole letters with just a handful of operators.
+    # Ignore transforms, path construction and unpainted clipping rectangles.
+    paint = {b"S", b"s", b"f", b"F", b"f*", b"B", b"B*", b"b", b"b*", b"Do", b"sh", b"INLINE IMAGE"}
+    return no_words and any(op in paint for _, op in contents.operations)
 
 
 # A page scan at 100 dpi is about 850 x 1100 pixels; a logo or an icon beside a typed cover or

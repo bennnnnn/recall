@@ -89,7 +89,7 @@ def _pdf(*pages: tuple[str, str | None]) -> bytes:
         )
         if kind == "broken":
             resources[NameObject("/XObject")] = NullObject()
-        elif kind and kind != "outlines":
+        elif kind and kind not in {"outlines", "short", "clip"}:
             count = 5 if kind == "strip" else 1
             resources[NameObject("/XObject")] = DictionaryObject(
                 {NameObject(f"/Im{n}"): writer._add_object(_xobject(kind)) for n in range(count)}
@@ -97,6 +97,10 @@ def _pdf(*pages: tuple[str, str | None]) -> bytes:
         page[NameObject("/Resources")] = resources
         stream = DecodedStreamObject()
         drawing = "0 0 m 100 100 l 50 20 l h f\n" * 300 if kind == "outlines" else ""
+        if kind == "short":
+            drawing = "10 10 m 10 30 l 10 20 m 20 20 l 20 10 m 20 30 l 30 10 m 30 30 l S\n"
+        elif kind == "clip":
+            drawing = "0 0 600 800 re W n\n"
         stream.set_data(f"{drawing}BT /F1 6 Tf 10 400 Td ({text}) Tj ET".encode())
         page[NameObject("/Contents")] = stream
     buf = io.BytesIO()
@@ -169,7 +173,7 @@ def test_blank_pages_of_a_typed_pdf_need_no_ocr() -> None:
     assert result.pages_read == 6
 
 
-@pytest.mark.parametrize("kind", ["/Image", "outlines", "strip"])
+@pytest.mark.parametrize("kind", ["/Image", "outlines", "strip", "short"])
 def test_a_page_with_no_text_that_draws_one_is_read_by_ocr(kind: str) -> None:
     result = text_extract._pdf_text(_pdf(("", kind), ("7", kind), (_BODY, None)), 50_000)
     assert result.unread_pages == (1, 2)
@@ -189,3 +193,7 @@ def test_a_margin_on_two_pages_or_without_page_is_kept() -> None:
         _pdf(("Unit 1 notes", None), ("Unit 2 notes", None), ("Unit 3 notes", None)), 50_000
     )
     assert titled.unread_pages == ()
+
+
+def test_an_unpainted_clip_is_still_a_blank_page() -> None:
+    assert text_extract._pdf_text(_pdf(("", "clip")), 50_000).unread_pages == ()

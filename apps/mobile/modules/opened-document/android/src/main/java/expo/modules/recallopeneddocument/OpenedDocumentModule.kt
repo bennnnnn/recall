@@ -46,28 +46,10 @@ class OpenedDocumentModule : Module() {
       require(uri.scheme == "content" && limit in 1..MAX_PICKED_COPY_BYTES)
       val suffix = if (Regex("^\\.[A-Za-z0-9]{1,8}$").matches(extension)) extension else ".tmp"
       val dir = File(context.cacheDir, "DocumentPicker").apply { mkdirs() }
-      val copy = File.createTempFile("picked-", suffix, dir)
-      var complete = false
-      try {
-        requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
-          copy.outputStream().use { output ->
-            val buffer = ByteArray(64 * 1024)
-            var remaining = limit
-            while (true) {
-              val count = input.read(buffer, 0, minOf(buffer.size, remaining + 1))
-              if (count < 0) break
-              if (count > remaining) return@AsyncFunction null
-              check(count > 0)
-              output.write(buffer, 0, count)
-              remaining -= count
-            }
-          }
-        }
-        complete = true
-        Uri.fromFile(copy).toString()
-      } finally {
-        if (!complete) copy.delete()
+      val copy = copyPickedFile(dir, suffix, limit) {
+        requireNotNull(context.contentResolver.openInputStream(uri))
       }
+      copy?.let { Uri.fromFile(it).toString() }
     }
 
     AsyncFunction("markLaunchHandledAsync") { launch: String ->

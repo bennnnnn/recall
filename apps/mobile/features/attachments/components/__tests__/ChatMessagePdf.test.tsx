@@ -148,7 +148,7 @@ it("drops a failed share's alert once a later share began, or the card left the 
 
 it("shares the source the viewer recovered", async () => {
   const recovered = "https://api.test/attachments/recovered/file";
-  jest.mocked(downloadChatAttachment).mockResolvedValueOnce("file:///recovered.pdf");
+  jest.mocked(downloadChatAttachment).mockResolvedValueOnce(undefined);
   await render(<ChatMessagePdf attachmentId="doc" localUri="file:///gone.pdf" fileName="doc.pdf" />);
   await act(async () => { await mockShare?.(recovered); });
   expect(downloadChatAttachment).toHaveBeenCalledWith(expect.objectContaining({ uri: recovered }));

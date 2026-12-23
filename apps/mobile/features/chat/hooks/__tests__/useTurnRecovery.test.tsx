@@ -568,3 +568,22 @@ it("keeps the saved-question evidence when the last processing read omits it", a
   await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
   expect(settle).toHaveBeenCalledWith(expect.objectContaining({ state: "processing", questionSaved: true }));
 });
+
+it("keeps looking for a restored answer when the page beats a lagging status after processing", async () => {
+  for (let i = 0; i < 6; i++) mockRead.mockResolvedValueOnce({ state: "processing", messages: [] });
+  let lag!: (result: unknown) => void;
+  mockRead.mockReturnValueOnce(new Promise((resolve) => { lag = resolve; }))
+    .mockResolvedValue({ state: "completed", messages: [savedQuestion, savedAnswer] });
+  const view = await renderHook((messages: Message[]) => useTurnRecovery({ ...options, messages }),
+    { initialProps: [] as Message[] });
+  await act(async () => { await jest.advanceTimersByTimeAsync(600_000); });
+  expect(mockRead).toHaveBeenCalledTimes(7);
+  await view.rerender([savedQuestion]);
+  await act(async () => {
+    lag({ state: "unknown", messages: [] });
+    await jest.advanceTimersByTimeAsync(60_000);
+  });
+  expect(mockRead).toHaveBeenCalledTimes(8);
+  expect(step).not.toHaveBeenCalledWith(expect.objectContaining({ type: "restore_outgoing" }));
+  expect(step).toHaveBeenCalledWith(expect.objectContaining({ type: "thread_edit" }));
+});

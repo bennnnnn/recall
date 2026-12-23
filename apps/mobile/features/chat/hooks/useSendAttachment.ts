@@ -131,6 +131,6 @@ export async function uploadSendAttachment(
     throw error;
   });
   // A Library pick was already on the server; only a fresh upload is this draft's to cancel.
-  const uploadedForDraft = attachment.uploadedForDraft ?? !attachment.existingAttachmentId;
+  const uploadedForDraft = !attachment.existingAttachmentId || attachment.uploadedForDraft === true;
   return { ids: [id], attachment: { ...attachment, existingAttachmentId: id, uploadedForDraft } };
 }

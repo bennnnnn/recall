@@ -10,6 +10,7 @@ import { getCachedChat, getFetchedChat } from "@/features/chat/model/chatListCac
 import { forgetChatIfGone } from "@/features/chat/model/chatGone";
 import { shouldForceForegroundChatRecovery, shouldRefetchChatOnForeground } from "@/features/chat/model/foregroundRefetch";
 import { markCachedChatPagesStale, shouldSkipChatPageRead } from "@/features/chat/model/messageCache";
+import { schedulePageRead } from "@/features/chat/model/schedulePageRead";
 import { refreshThread } from "@/features/chat/model/messageMerge";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
 import { getChatMutationRevision } from "@/features/chat/drawer/drawer";
@@ -167,15 +168,26 @@ export function useForegroundRefetch({
   const session = getSessionGeneration();
   const wasStreamingWhenBackgroundedRef = useRef(false);
   const deferred = useRef<string | null>(null);
+  const retry = useRef<(() => void) | null>(null);
+  const refresh = useCallback((id: string, force: boolean, signal?: AbortSignal) => {
+    retry.current?.();
+    retry.current = schedulePageRead(async (cancelled) => {
+      if (session !== getSessionGeneration()) return;
+      if (streamingRef.current || imageGeneratingRef.current || chatLoadingRef.current) {
+        deferred.current = id;
+        return;
+      }
+      return refetch(id, cancelled, { force, signal });
+    });
+  }, [refetch, session, streamingRef, imageGeneratingRef, chatLoadingRef]);
   useEffect(() => {
     const id = deferred.current;
     if (!id || id !== (routeChatId ?? chatId) || streamingRef.current || chatLoadingRef.current || imageGeneratingRef.current) return;
     deferred.current = null;
     wasStreamingWhenBackgroundedRef.current = false;
-    void refetch(id, () => session !== getSessionGeneration(), { force: true });
+    refresh(id, true);
   });
   useEffect(() => {
-    let cancelled = false;
     // The chat or account moving on stops a read still out for the last one.
     const reads = new AbortController();
     const onAppState = (state: AppStateStatus, returned: boolean) => {
@@ -217,14 +229,14 @@ export function useForegroundRefetch({
         wasStreamingWhenBackgrounded: wasStreamingWhenBackgroundedRef.current,
       });
       wasStreamingWhenBackgroundedRef.current = false;
-      void refetch(openChatId, () => cancelled, { force, signal: reads.signal });
+      refresh(openChatId, force, reads.signal);
     };
     const stopAppState = onAppStateChange(onAppState);
     return () => {
       deferred.current = null;
-      cancelled = true;
+      retry.current?.();
       reads.abort();
       stopAppState();
     };
-  }, [chatId, routeChatId, token, refetch, session, imageGeneratingRef, chatLoadingRef, streamingRef]);
+  }, [chatId, routeChatId, token, refresh, session, imageGeneratingRef, chatLoadingRef, streamingRef]);
 }

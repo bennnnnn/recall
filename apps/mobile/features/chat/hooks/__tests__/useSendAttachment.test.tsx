@@ -69,6 +69,7 @@ describe("useSendAttachment thread drafts", () => {
 
 describe("uploadSendAttachment", () => {
   it.each([
+    ["a rejected Library copy uploaded again", { ...file("local.pdf"), uploadedForDraft: false }, true],
     ["a fresh pick", file("new.pdf"), true],
     ["a Library pick", { ...file("lib.pdf"), existingAttachmentId: "lib-1" }, false],
     ["a re-upload of a draft's own rejected file", { ...file("again.pdf"), uploadedForDraft: true }, true],

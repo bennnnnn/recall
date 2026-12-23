@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 
 import { useNetwork } from "@/contexts/NetworkContext";
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
+import { COMPOSER_NEW_THREAD_KEY, joinWaitingWords } from "@/features/chat/model/composerThreadDraft";
+import { onAppEvent } from "@/lib/appEvents";
 import { notifyWarning } from "@/lib/haptics";
 import { useLatestRef } from "@/lib/latestRef";
 import { connectionLineKey, registerConnectionDownNotice } from "@/lib/network/connectionLine";
@@ -202,6 +204,20 @@ function useWaitingMessage(chatId: string | null, announce: (waits: boolean) => 
     if (next) void holdRef.current?.remember({ id: next.id, key: next.threadKey, text: next.text });
   }, [holdRef]);
   const waits = useCallback(() => waitingRef.current !== null, []);
+
+  // A live offline message has no Retry row and is not in the restored list.
+  // Move it before navigation can restore it under the deleted thread's key.
+  useEffect(() => onAppEvent("chatsDeleted", ({ chatIds }) => {
+    const message = waitingRef.current;
+    const home = holdRef.current;
+    if (!home || !message || message.threadKey === COMPOSER_NEW_THREAD_KEY) return;
+    if (chatIds !== "all" && !chatIds.includes(message.threadKey)) return;
+    setWaiting(null);
+    if (home.getThreadKey() === COMPOSER_NEW_THREAD_KEY) {
+      home.setInput(joinWaitingWords(home.inputRef.current, message.text));
+    } else home.stashFailedDraftForThread(COMPOSER_NEW_THREAD_KEY, message.text, true);
+    home.release(message.id, true);
+  }), [holdRef, setWaiting]);
 
   useEffect(() => () => {
     const left = waitingRef.current;
