@@ -176,7 +176,7 @@ function Probe({
   draft?: Record<string, unknown>;
   updateUser?: jest.Mock;
   locationSwitch?: LocationSwitch;
-  beforeSend?: () => Promise<void>;
+  beforeSend?: () => Promise<boolean | void>;
   reportUploadFailure?: (error: unknown) => void;
 }) {
   const chatView = useChatViewVersion(routeChatId);
@@ -955,6 +955,16 @@ describe("useChatSend", () => {
     let tapped: boolean | undefined;
     await act(async () => { tapped = await current.handleSend("A follow-up", { leaveComposer: true }); });
     expect(tapped).toBe(false);
+  });
+
+  it("returns the draft when a Library selection supersedes the send's jump", async () => {
+    inputRef.current = "and then?";
+    const sendMessage = sent();
+    await render(<Probe chatId="chat-1" sendMessage={sendMessage} beforeSend={async () => false} />);
+    await act(async () => { expect(await current.handleSend()).toBe(false); });
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(current.sendPhase).toBe("idle");
+    expect(inputRef.current).toBe("and then?");
   });
 
   it("still sends the text from the tap when going back to the newest page fails", async () => {

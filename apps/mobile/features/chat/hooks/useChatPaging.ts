@@ -81,23 +81,25 @@ function anchorGone(
 }
 
 type LatestRead = { token: string; chatId: string; isCurrent: () => boolean; inView: () => boolean };
-type PageRequest = LatestRead & { jump?: Promise<void> };
+type PageRequest = LatestRead & { window?: boolean; jump?: Promise<boolean> };
 type LatestDeps = Pick<Options, "editThread" | "setHasMoreOlder" | "showActionBanner" | "t"> & {
   setHasMoreNewer: (value: boolean) => void;
   requestRef: MutableRefObject<PageRequest | null>;
 };
 
 /** Read the newest page into the thread (a window going back to the end of it). */
-async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<void> {
+async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<boolean> {
   try {
     const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE });
-    if (!read.isCurrent()) return;
+    if (!read.isCurrent()) return false;
     deps.editThread((prev) => mergeLocalAttachmentUris(prev, page.messages), "latest_page");
     deps.setHasMoreOlder(page.has_more);
     deps.setHasMoreNewer(false);
     void writeCachedChatMessages(read.chatId, page.messages, page.has_more);
+    return true;
   } catch (error) {
     pageReadFailed(error, read, deps, read.chatId, "chat.load_failed");
+    return read.isCurrent();
   } finally {
     if (read.isCurrent()) deps.requestRef.current = null;
   }
@@ -127,15 +129,15 @@ function usePageRequests(
     }
     const version = viewRef.current.version;
     const inView = () => session === getSessionGeneration() && version === viewRef.current.version && chatId === activeChatRef.current;
-    const request: PageRequest = { token, chatId, inView, isCurrent: () => inView() && requestRef.current === request };
+    const request: PageRequest = { window: kind === "window", token, chatId, inView, isCurrent: () => inView() && requestRef.current === request };
     requestRef.current = request;
     return request;
   }, [token, chatId, session, activeChatRef, viewRef, setLoadingOlder, setLoadingNewer]);
 
   // Send and the scroll button share a single jump, superseding only ordinary paging.
-  const jumpToLatest = useCallback((): Promise<void> => {
+  const jumpToLatest = useCallback((): Promise<boolean> => {
     const read = begin("jump");
-    if (!read) return Promise.resolve();
+    if (!read) return Promise.resolve(false);
     read.jump ??= readLatestPage(read, { editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef });
     return read.jump;
   }, [begin, editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t]);
@@ -210,6 +212,10 @@ export function useChatPaging({
   useOlderHoldEvents({ held: heldOlder, step: stepHold, loadOlder: loadOlderMessages, topSeen,
     rows: readHeldRows(messages, liveEndTrim(chatLoading, hasMoreNewer, messages) !== null) });
 
+  const cancelWindow = useCallback(() => {
+    if (requestRef.current?.window) requestRef.current = null;
+  }, [requestRef]);
+
   /** Show the window around `messageId`; false when it could not be read. */
   const openAround = useCallback(async (messageId: string): Promise<boolean> => {
     // A Library hit supersedes a page or jump under way: it is the user's newest move (review of #3163).
@@ -252,6 +258,6 @@ export function useChatPaging({
   return {
     loadingOlder, loadOlderMessages, setOlderSeen, setSeenRows,
     hasMoreNewer, setHasMoreNewer, newerPage,
-    openAround, jumpToLatest, preferLatest, resetPaging,
+    openAround, cancelWindow, jumpToLatest, preferLatest, resetPaging,
   };
 }

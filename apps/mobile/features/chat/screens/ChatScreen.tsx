@@ -107,10 +107,10 @@ function useStopTurn(cancelImage: () => void, stopGeneration: () => void, dismis
  * not per render, so the chrome's memo holds through a stream (review of #3166).
  */
 function useScrollToLatest(
-  newerPage: unknown, jumpToLatest: () => Promise<void>, preferLatest: () => void, toEnd: () => void,
+  newerPage: unknown, jumpToLatest: () => Promise<boolean>, preferLatest: () => void, toEnd: () => void,
 ): () => void {
   return useCallback(() => {
-    if (newerPage) return void jumpToLatest().then(toEnd);
+    if (newerPage) return void jumpToLatest().then((current) => { if (current !== false) toEnd(); });
     preferLatest();
     toEnd();
   }, [newerPage, jumpToLatest, preferLatest, toEnd]);
@@ -189,7 +189,11 @@ function ChatScreen() {
     sendMessage: chat.sendMessage, sendStart: chat.sendStart, editThread, messages, selectedModel, updateUser,
     locationSwitch, t, onStreamBusy: errors.handleStreamBusy, onOfflineBlocked: offline.notifyOfflineBlocked, onOfflineQueued: offline.queueOfflineSend, isOffline, quotaBlocked: quotaNudge.outOfMessages,
     // A send shows the newest message, scrolled up or not; from an old highlighted message's window, the newest page first.
-    beforeSend: newerPage ? () => jumpToLatest().then(scroll.scrollToLatest) : async () => { preferLatest(); scroll.scrollToLatest(); },
+    beforeSend: newerPage ? async () => {
+      if (await jumpToLatest() === false) return false;
+      scroll.scrollToLatest();
+      return true;
+    } : async () => { preferLatest(); scroll.scrollToLatest(); },
     imageGenerating: imageGen.generating,
     onGenerateImage: (request) => void imageGen.submitPrompt(request), reportUploadFailure,
   });

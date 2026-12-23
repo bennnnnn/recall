@@ -663,12 +663,25 @@ describe("chat history navigation races", () => {
     expect(visibleMessages).toEqual(window);
   });
 
+  it("keeps a loaded Library hit when an older window lands late", async () => {
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    const around = deferred<{ messages: Message[]; has_more: boolean }>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(around.promise);
+    const other = message(uuid(91), "Far back");
+    await view.rerender(<RouteProbe routeId="chat-a" highlight={other.id} />);
+    await waitFor(() => expect(api.listMessages).toHaveBeenLastCalledWith("token", "chat-a", expect.objectContaining({ around: other.id })));
+    await view.rerender(<RouteProbe routeId="chat-a" highlight={current.id} />);
+    await act(async () => around.resolve({ messages: [other], has_more: true }));
+    expect(visibleMessages).toEqual([current]);
+  });
+
   it("reads a Library hit's window over a jump to the newest page still under way", async () => {
     const view = await render(<RouteProbe routeId="chat-a" />);
     await waitFor(() => expect(routeState.chatLoading).toBe(false));
     const latest = deferred<{ messages: Message[]; has_more: boolean }>();
     (api.listMessages as jest.Mock).mockReturnValueOnce(latest.promise);
-    let jumping!: Promise<void>;
+    let jumping!: Promise<boolean>;
     await act(async () => { jumping = routeState.jumpToLatest(); });
     const hit = message(uuid(91), "Far back");
     const window = [message(uuid(88), "Before"), hit];
@@ -679,7 +692,7 @@ describe("chat history navigation races", () => {
     // The jump the window replaced lands first: nothing of it shows.
     await act(async () => {
       latest.resolve({ messages: [current, message(uuid(92), "Newest")], has_more: false });
-      await jumping;
+      expect(await jumping).toBe(false);
     });
     expect(visibleMessages).toEqual([current]);
     await act(async () => around.resolve({ messages: window, has_more: true, has_more_after: true }));

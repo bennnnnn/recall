@@ -20,6 +20,7 @@ type Options = {
   token: string | null;
   chatId: string | null;
   /** Show the window of messages around one; false when it could not be read. */
+  cancelWindow?: () => void;
   openAround: (messageId: string) => Promise<boolean>;
   listRef: React.RefObject<FlashListRef<Message> | null>;
 };
@@ -32,7 +33,7 @@ const HIGHLIGHT_MS = 3500;
  */
 export function useChatHighlightScroll({
   initialWindowRef, routeChatId, routeHighlightMessage, router, messages, chatLoading = false,
-  token, chatId, openAround, listRef,
+  token, chatId, openAround, cancelWindow, listRef,
 }: Options) {
   const session = getSessionGeneration();
   const destination = routeChatId ?? chatId;
@@ -71,6 +72,7 @@ export function useChatHighlightScroll({
   useEffect(() => {
     if (!routeHighlightMessage || !owner.chatId || !current()) return;
     cancelScheduled();
+    cancelWindow?.();
     // A window already requested on route open (including a missing anchor)
     // must not be requested again when the fallback page arrives.
     const request = { owner, id: routeHighlightMessage, windowed: initialWindowRef?.current === routeHighlightMessage };
@@ -78,7 +80,7 @@ export function useChatHighlightScroll({
     pending.current = request;
     setHighlight(request);
     router.setParams({ highlightMessage: undefined });
-  }, [initialWindowRef, routeHighlightMessage, owner, current, router, cancelScheduled]);
+  }, [initialWindowRef, routeHighlightMessage, owner, current, router, cancelScheduled, cancelWindow]);
 
   useEffect(() => {
     const request = pending.current;

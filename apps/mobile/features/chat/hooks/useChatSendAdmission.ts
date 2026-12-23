@@ -45,7 +45,7 @@ type Options = {
   onOfflineBlocked?: (retry?: () => void) => void;
   /** A message sent offline waits in the thread (`useOfflineRetry`) instead of the composer. */
   onOfflineQueued?: (queued: OfflineQueued) => boolean;
-  beforeSend?: () => Promise<void>;
+  beforeSend?: () => Promise<boolean | void>;
   clearComposer: ReturnType<typeof usePaintUserTurn>["clearComposer"];
   paintUserTurn: ReturnType<typeof usePaintUserTurn>["paintUserTurn"];
   routeSend: ReturnType<typeof useChatSendRoute>;
@@ -66,15 +66,16 @@ async function prepareAdmittedSend(turn: SendTurn, tappedAt: number, version: nu
     if (clearedAtTap) p.clearComposer();
     p.sendInFlightRef.current = true;
     p.setSendPhase("preparing");
+    let superseded = false;
     try {
-      await p.beforeSend();
+      superseded = await p.beforeSend() === false;
     } catch (error) {
       // A failed newest-page read says so itself; the send still goes on.
       reportFailure("chat_page", error);
     } finally {
       if (turn.isCurrentView() && turn.isCurrentSend()) p.sendInFlightRef.current = false;
     }
-    if (!turn.isCurrentView() || !turn.isCurrentSend()) {
+    if (superseded || !turn.isCurrentView() || !turn.isCurrentSend()) {
       p.restoreFailedSend(turn, `local-${tappedAt}`, turn.attachment);
       return false;
     }

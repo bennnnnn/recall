@@ -168,7 +168,7 @@ export function useChatRouteLoader({
 
   const { highlightedMessageId } = useChatHighlightScroll({
     initialWindowRef, chatLoading, routeChatId, routeHighlightMessage, router, messages,
-    token, chatId, openAround: paging.openAround, listRef,
+    token, chatId, openAround: paging.openAround, cancelWindow: paging.cancelWindow, listRef,
   });
 
   return {
