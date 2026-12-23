@@ -50,8 +50,7 @@ export function useAuthRestore({
 }: Options) {
   const [hydrationAttempt, setHydrationAttempt] = useState(0);
   const attempt = useRef(0);
-  const [sessionRead, setSessionRead] = useState<LaunchSession | null>(null);
-  const [sessionChecked, setSessionChecked] = useState(false);
+  const [sessionRead, setSessionRead] = useState(false);
   useEffect(() => {
     mountedRef.current = true;
     const generation = getSessionGeneration();
@@ -66,8 +65,8 @@ export function useAuthRestore({
         const stored = read.token;
         if (stored) {
           // Sign out only for a session to leave; signed out or corrupt (cleared below), Retry alone.
+          setSessionRead(true);
           launchSessionRef.current = { userId: tokenSubject(stored) ?? undefined, accessToken: stored };
-          setSessionRead(launchSessionRef.current);
         } else {
           // Only the signed-out routes depend on onboarding. They never need a profile.
           const onboarded = await getOnboarded();
@@ -115,16 +114,15 @@ export function useAuthRestore({
         const currentToken = await getToken();
         if (!current() || !currentToken) return;
         setCurrentToken(currentToken);
-        setSessionChecked(true);
         if (revision === revisionRef.current) {
           setCurrentUser(me);
           markRead();
         }
       } catch {
         console.warn("[auth] could not validate the stored sign-in");
-        // Offline or a failed check, a cached account stands. Without one, keep a
+        // Offline launches retain a cached account. Without one, keep a
         // recoverable startup screen: read/network failures are not logout.
-        if (current()) (hasCachedAccount ? setSessionChecked : setStartupFailed)(true);
+        if (current() && !hasCachedAccount) setStartupFailed(true);
       } finally {
         if (current()) setLoading(false);
       }
@@ -137,10 +135,10 @@ export function useAuthRestore({
   // Fence an outstanding read at the tap, before React runs effect cleanups.
   const retryStartup = () => {
     attempt.current = hydrationAttempt + 1;
-    setSessionRead(null);
+    setSessionRead(false);
     setStartupFailed(false);
     setLoading(true);
     setHydrationAttempt(hydrationAttempt + 1);
   };
-  return { hydrationAttempt, retryStartup, sessionRead, sessionChecked };
+  return { hydrationAttempt, retryStartup, sessionRead };
 }

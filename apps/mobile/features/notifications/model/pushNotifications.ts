@@ -23,12 +23,10 @@ import { forgetSyncRecords, recentSyncAt, recordSync } from "@/lib/storage/syncR
 import { setRemotePushRegistered } from "@/features/notifications/model/pushRegistration";
 import { readRegisteredPushToken, rememberRegisteredPushToken } from "@/features/notifications/model/registeredPushToken";
 
-type TodoTarget = { pathname: "/todos"; params: { highlight?: string } };
-
 type AppRouter = {
-  push: (href: TodoTarget) => void;
-  replace: (href: TodoTarget) => void;
-  dismissTo: (href: { pathname: "/"; params: { chatId: string } }) => void;
+  push: (href: unknown) => void;
+  replace: (href: unknown) => void;
+  dismissTo: (href: unknown) => void;
   setParams: (params: Record<string, string | undefined>) => void;
 };
 
@@ -389,9 +387,10 @@ type PushData = {
 function navigateToTarget(
   router: AppRouter,
   currentPathname: string | null,
-  href: TodoTarget,
+  href: string | { pathname: string; params?: Record<string, string> },
 ): void {
-  if (currentPathname === href.pathname) {
+  const target = typeof href === "string" ? href : href.pathname;
+  if (currentPathname && currentPathname === target) {
     router.replace(href);
   } else {
     router.push(href);

@@ -4,11 +4,10 @@ import { useTranslation } from "react-i18next";
 
 import { useActionFeedbackOptional } from "@/contexts/ActionFeedbackContext";
 import { useAuthOptional } from "@/contexts/AuthContext";
+import { useNetwork } from "@/contexts/NetworkContext";
 import { watchAndroidOpenedDocuments } from "@/features/attachments/model/androidOpenedDocuments";
 import { openedFileErrorMessage } from "@/features/attachments/model/attachmentErrors";
 import { discardLocalCopy } from "@/features/attachments/model/localAttachmentFile";
-import { SIGN_IN_ROUTES } from "@/features/auth/model/aiConsent";
-import { useSignInConfirmed } from "@/features/auth/hooks/useSignInConfirmed";
 import {
   claimOpenedDocument,
   setOpenedDocumentSignIn,
@@ -25,6 +24,9 @@ import { useLatestRef } from "@/lib/latestRef";
 
 type Router = ReturnType<typeof useRouter>;
 type Place = { pathname: string; chatId: string | undefined };
+
+/** The sign-in flow, which ends on New chat by itself: the file waits for it there. */
+const SIGN_IN_ROUTES: ReadonlySet<string> = new Set(["/login", "/onboarding", "/consent"]);
 
 /**
  * Brings New chat to the front, its composer holding the file. On a chat it starts New chat
@@ -62,9 +64,10 @@ export function OpenedDocumentBootstrap() {
   const pathname = usePathname();
   const { chatId } = useGlobalSearchParams<{ chatId?: string }>();
   const auth = useAuthOptional();
+  const { isOffline } = useNetwork();
   const feedback = useActionFeedbackOptional();
   const signedIn = Boolean(auth?.token);
-  const signInConfirmed = useSignInConfirmed();
+  const signInConfirmed = Boolean(auth?.profileValidated) || isOffline;
   const [arrivals, setArrivals] = useState(0);
   const place = useLatestRef<Place>({ pathname, chatId });
   /** The screen left for the chat; the next route the router shows settles it. */

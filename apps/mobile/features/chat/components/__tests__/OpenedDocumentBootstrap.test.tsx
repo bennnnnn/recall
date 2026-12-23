@@ -27,7 +27,7 @@ const PDF: PendingAttachment = {
 };
 
 let mockSession = { generation: 1, signedIn: true };
-let mockAuth: { token: string | null; profileValidated: boolean; sessionChecked?: boolean } = { token: "token-a", profileValidated: true };
+let mockAuth: { token: string | null; profileValidated: boolean } = { token: "token-a", profileValidated: true };
 let mockOffline = false;
 let mockPathname = "/";
 let mockParams: { chatId?: string } = {};
@@ -187,18 +187,6 @@ it("takes it offline too, where the API cannot confirm the saved sign-in", async
   await open();
   signIn(0, false);
   mockOffline = true;
-  await screen.rerender(<OpenedDocumentBootstrap />);
-  await settle();
-  expect(takeQueuedComposerAttachment("new")).toBe(PDF);
-});
-
-// Review of #3163: online, a launch check that answered 500 or timed out refuses nothing.
-it("takes it when the launch check failed without refusing the saved sign-in", async () => {
-  mockSession = { generation: 0, signedIn: false };
-  const screen = await render(<OpenedDocumentBootstrap />);
-  await open();
-  signIn(0, false);
-  mockAuth = { ...mockAuth, sessionChecked: true };
   await screen.rerender(<OpenedDocumentBootstrap />);
   await settle();
   expect(takeQueuedComposerAttachment("new")).toBe(PDF);

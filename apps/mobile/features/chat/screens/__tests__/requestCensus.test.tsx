@@ -93,7 +93,6 @@ jest.mock("expo-router", () => {
     usePreventRemove: () => () => {},
     useGlobalSearchParams: () => mockParams,
     usePathname: () => "/",
-    useRootNavigationState: () => ({ key: "root" }),
     useSegments: () => [],
     useFocusEffect: (effect: () => void | (() => void)) => {
       const focused = React.useContext(Focus);
@@ -230,7 +229,7 @@ jest.mock("expo-notifications", () => ({
   requestPermissionsAsync: async () => ({ status: "granted" }),
   getExpoPushTokenAsync: async () => ({ data: "ExponentPushToken[abc]" }),
   getDevicePushTokenAsync: async () => ({ data: "apns-token", type: "ios" }),
-  getLastNotificationResponse: () => null,
+  getLastNotificationResponseAsync: async () => null,
   addNotificationResponseReceivedListener: () => ({ remove: () => {} }),
   addNotificationReceivedListener: () => ({ remove: () => {} }),
   setNotificationHandler: () => {},

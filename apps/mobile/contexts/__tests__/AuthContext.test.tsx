@@ -382,36 +382,6 @@ it("preserves matching cached first paint during a temporary startup outage", as
   expect(rendered.getByText("Alice")).toBeTruthy();
   expect(current.token).toBe("access-a");
   expect(rendered.queryByText("login.error_generic")).toBeNull();
-  // Review of #3163: a check that failed without refusing the session lets the cached sign-in
-  // stand, so a notification tap or an opened file is not held for good.
-  expect(current.profileValidated).toBe(false);
-  expect(current.sessionChecked).toBe(true);
-});
-
-// Review of #3163: with no cached profile, a refused launch still says whose sign-in it read, so a
-// notification tap read meanwhile is kept for that account and never opens for the next one.
-it("keeps the account a refused uncached launch read", async () => {
-  (readCachedUser as jest.Mock).mockResolvedValue(null);
-  (getToken as jest.Mock).mockResolvedValue(`h.${btoa(JSON.stringify({ sub: "account-a" }))}.s`);
-  (api.me as jest.Mock).mockImplementation(async () => {
-    const { setUnauthorizedHandler } = jest.requireMock("@/lib/api");
-    setUnauthorizedHandler.mock.calls.at(-1)[0]();
-    throw new Error("unauthorized");
-  });
-  const rendered = await mount();
-  expect(rendered.getByText("signed-out")).toBeTruthy();
-  expect(current.launchAccount).toBe("account-a");
-});
-
-it("lets no refused launch session stand", async () => {
-  (api.me as jest.Mock).mockImplementation(async () => {
-    const { setUnauthorizedHandler } = jest.requireMock("@/lib/api");
-    setUnauthorizedHandler.mock.calls.at(-1)[0]();
-    throw new Error("unauthorized");
-  });
-  const rendered = await mount();
-  expect(rendered.getByText("signed-out")).toBeTruthy();
-  expect(current.sessionChecked).toBe(false);
 });
 
 it("keeps bootstrap gated when a profile edit supersedes startup validation and then fails", async () => {
@@ -431,10 +401,6 @@ it("keeps bootstrap gated when a profile edit supersedes startup validation and 
   await act(async () => { update.reject(new Error("offline")); await pending; });
   expect(current.user).toEqual(cached);
   expect(useBootstrapSync.mock.calls.at(-1)[0]).toEqual(expect.objectContaining({ token: null, user: null }));
-  // Review of #3163: the server accepted the session, so a notification tap or a file is not held,
-  // though the profile it sent gave way to the edit.
-  expect(current.profileValidated).toBe(false);
-  expect(current.sessionChecked).toBe(true);
 
   (api.me as jest.Mock).mockResolvedValueOnce(verified);
   await act(async () => { await current.refreshUser(); });
