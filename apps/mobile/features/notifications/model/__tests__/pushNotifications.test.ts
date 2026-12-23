@@ -1,3 +1,5 @@
+import { endServerSession } from "@/lib/auth/pendingLogout";
+import { logoutSession } from "@/lib/api/logout";
 import type { ActionFeedbackApi } from "@/contexts/actionFeedbackCore";
 
 import { Platform } from "react-native";
@@ -26,6 +28,14 @@ jest.mock("@/lib/api", () => ({
 }));
 
 // Analytics reads the session's token when it sends; a sign-out moves the generation.
+jest.mock("@/lib/api/logout", () => ({ logoutSession: jest.fn() }));
+jest.mock("@/lib/storage/secureStore", () => ({
+  SECURE_KEYS: { pendingLogouts: "owed" },
+  secureGet: async () => null,
+  secureSet: async () => {},
+  secureDelete: async () => {},
+}));
+
 let mockGeneration = 1;
 const mockReportUnregisterFailed = jest.fn();
 jest.mock("@/lib/sentry", () => ({
@@ -122,6 +132,25 @@ describe("push gating on user.push_notifications_enabled", () => {
     (Notifications.requestPermissionsAsync as jest.Mock).mockReset();
     (Notifications.requestPermissionsAsync as jest.Mock).mockResolvedValue({ status: "granted" });
     resetNotificationAskForTest();
+  });
+
+  it("waits for the previous logout before registering the same Expo token", async () => {
+    let finish!: () => void;
+    jest.mocked(logoutSession).mockImplementationOnce(() => new Promise((resolve) => {
+      finish = () => resolve({ done: true, retryAfterMs: null });
+    }));
+    const logout = endServerSession(Promise.resolve({
+      accessToken: "tok", refreshToken: "old", pushToken: "ExponentPushToken[abc]",
+    }));
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(logoutSession).toHaveBeenCalledWith("tok", "old", "ExponentPushToken[abc]");
+    const registering = registerRemotePushToken("new", true);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(registerMock).not.toHaveBeenCalled();
+    finish();
+    await logout;
+    await expect(registering).resolves.toBe("registered");
+    expect(registerMock).toHaveBeenCalledTimes(1);
   });
 
   it("registerRemotePushToken registers when pushNotificationsEnabled=true", async () => {

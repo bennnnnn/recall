@@ -7,7 +7,7 @@ import { retryDelayMs } from "@/lib/network/retryDelay";
 import { useNetworkStatus } from "@/lib/network/useNetworkStatus";
 import { reportConnectionAnswered, reportConnectionFailure } from "@/lib/api/connectionFailures";
 import { resolveConnectivity } from "@/lib/network/probe";
-import { reportConnectionBack, reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
+import { connectionDown, reportConnectionBack, reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 
 jest.mock("@react-native-community/netinfo", () => ({
   __esModule: true,
@@ -22,10 +22,12 @@ jest.mock("@/lib/network/probe", () => ({
 }));
 jest.mock("@/lib/network/reconnectRefresh", () => {
   let lostAt = 0;
+  let down = false;
   return {
-    reportReconnected: jest.fn(),
-    reportConnectionBack: jest.fn(),
-    reportDisconnected: jest.fn(() => { lostAt = Date.now(); }),
+    connectionDown: () => down,
+    reportReconnected: jest.fn(() => { down = false; }),
+    reportConnectionBack: jest.fn(() => { down = false; }),
+    reportDisconnected: jest.fn(() => { lostAt = Date.now(); down = true; }),
     connectionLostAt: () => lostAt,
   };
 });
@@ -69,6 +71,7 @@ describe("useNetworkStatus offline polling", () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
+    reportConnectionBack();
     jest.clearAllMocks();
     jest.spyOn(Math, "random").mockReturnValue(0.5); // no jitter: delays are exact
     handlers.clear();
@@ -80,6 +83,19 @@ describe("useNetworkStatus offline polling", () => {
       return { remove: () => handlers.delete(handler) };
     });
   });
+  it("clears the previous provider's outage once the remount probe succeeds", async () => {
+    const view = await render(<Probe />);
+    await act(flush);
+    expect(connectionDown()).toBe(true);
+    await view.unmount();
+    probe.mockResolvedValue("online");
+    await render(<Probe />);
+    await act(flush);
+    expect(status).toBe("online");
+    expect(connectionDown()).toBe(false);
+    expect(reportReconnected).toHaveBeenCalledTimes(1);
+  });
+
   afterEach(() => {
     jest.clearAllTimers();
     jest.useRealTimers();
@@ -115,6 +131,7 @@ describe("useNetworkStatus degraded backoff", () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
+    reportConnectionBack();
     jest.clearAllMocks();
     jest.spyOn(Math, "random").mockReturnValue(0.5);
     probe.mockResolvedValue("api_unreachable");
@@ -217,6 +234,7 @@ describe("useNetworkStatus launch probe", () => {
   };
 
   beforeEach(() => {
+    reportConnectionBack();
     jest.clearAllMocks();
     values = [];
     appHandlers.clear();
@@ -386,6 +404,7 @@ describe("useNetworkStatus reconnect signal", () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
+    reportConnectionBack();
     jest.clearAllMocks();
     jest.spyOn(Math, "random").mockReturnValue(0.5);
     appHandlers.clear();
@@ -491,6 +510,7 @@ describe("useNetworkStatus failed requests", () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
+    reportConnectionBack();
     jest.clearAllMocks();
     jest.spyOn(Math, "random").mockReturnValue(0.5); // the loop's first wait is 1.5 s
     appHandlers.clear();
@@ -645,6 +665,7 @@ describe("useNetworkStatus answered requests", () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
+    reportConnectionBack();
     jest.clearAllMocks();
     jest.spyOn(Math, "random").mockReturnValue(0.5);
     appHandlers.clear();

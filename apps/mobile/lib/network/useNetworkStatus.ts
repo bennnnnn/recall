@@ -7,7 +7,7 @@ import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
 import { isNetworkOffline } from "@/lib/network/status";
 import {
-  connectionLostAt, reportConnectionBack, reportDisconnected, reportReconnected,
+  connectionDown, connectionLostAt, reportConnectionBack, reportDisconnected, reportReconnected,
 } from "@/lib/network/reconnectRefresh";
 import { outageChecks } from "@/lib/network/outageChecks";
 import { MAX_RETRY_MS, retryDelayMs } from "@/lib/network/retryDelay";
@@ -123,7 +123,8 @@ type NetworkStatus = {
 };
 
 export function useNetworkStatus(): NetworkStatus {
-  const [status, setStatus] = useState<ConnectivityStatus>("online");
+  const [status, setStatus] = useState<ConnectivityStatus>(() =>
+    connectionDown() ? "api_unreachable" : "online");
   // The status a return reads (the AppState listener is set up once).
   const statusRef = useLatestRef(status);
   // The degraded-state loop finds the connection back for the screen (a Retry, a
