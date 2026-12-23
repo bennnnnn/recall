@@ -19,6 +19,12 @@ export function enteredCode(before: string, typed: string, selection: CodeSelect
   // The old selection indexes the ASCII field. The new cursor indexes native UTF-16
   // text, where supplementary digits each occupy two code units before normalization.
   const cursor = asciiDigits(typed.slice(0, selection.end)).length;
+  // A single extra key in a full field is never a replacement code. The
+  // native cursor may already have advanced past the end of the old text.
+  if (before.length === CODE_LENGTH && digits.length === CODE_LENGTH + 1 &&
+      (pastedAt(before, text, selection)?.length === 1 || pastedBefore(before, text, cursor)?.length === 1)) {
+    return before;
+  }
   // Each reading of the change counts only when the text around its run is the field as it
   // was: "111111" with "042817" pasted before it and the new cursor reported first read the
   // old digits as the paste and sent nothing (review of #3199).

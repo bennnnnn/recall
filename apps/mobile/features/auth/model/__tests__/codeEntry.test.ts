@@ -34,6 +34,7 @@ describe("enteredCode", () => {
   });
 
   it("keeps a full code when a digit is typed into it", () => {
+    expect(enteredCode("042817", "0428179", { start: 7, end: 7 })).toBe("042817");
     expect(enteredCode("042817", "0452817", { start: 2, end: 2 })).toBe("042817");
     expect(enteredCode("042817", "0452817", { start: 3, end: 3 })).toBe("042817");
   });
