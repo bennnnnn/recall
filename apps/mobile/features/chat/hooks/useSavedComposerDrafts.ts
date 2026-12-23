@@ -15,6 +15,9 @@ const draftFile = () => import("@/features/chat/model/composerDraftFile");
 /** Typing writes the file this long after the last key. */
 const SAVE_AFTER_MS = 800;
 
+// The composer can unmount between sign-ins. The single drafts file outlives it.
+let lastSave: Promise<void> = Promise.resolve();
+
 type Options = {
   /** Every other thread's draft; the open thread's is the field's text. */
   draftsRef: RefObject<Map<string, string>>;
@@ -26,20 +29,22 @@ type Options = {
 
 /** Waiting words joined to a draft; maths the math keyboard wrote in either keeps the joined text
  * drawn as maths, which is marked by its exact text (review of #3197). */
-function joinMarked(draft: string, words: string): string {
+function joinMarked(draft: string, words: string, math?: Set<string>): string {
   const joined = joinWaitingWords(draft, words);
-  if (isPadMathDraft(draft) || isPadMathDraft(words)) notePadMathDraft(joined);
+  if (math) {
+    if (math.has(draft) || math.has(words)) math.add(joined);
+  } else if (isPadMathDraft(draft) || isPadMathDraft(words)) notePadMathDraft(joined);
   return joined;
 }
 
-function restoreWaiting(drafts: Map<string, string>, queued: Outgoing[], openKey: string, open: string) {
+function restoreWaiting(drafts: Map<string, string>, queued: Outgoing[], openKey: string, open: string, math?: Set<string>) {
   // A restart never dispatches unseen work. Apply queued words *after* the
   // newer typing wins over stale drafts, including when the user changed chats.
   for (const item of queued) {
     if (item.dispatched) continue;
-    if (item.key === openKey) open = joinMarked(open, item.text);
+    if (item.key === openKey) open = joinMarked(open, item.text, math);
     else {
-      const combined = joinMarked(drafts.get(item.key) ?? "", item.text);
+      const combined = joinMarked(drafts.get(item.key) ?? "", item.text, math);
       drafts.delete(item.key);
       drafts.set(item.key, combined);
     }
@@ -50,7 +55,7 @@ function restoreWaiting(drafts: Map<string, string>, queued: Outgoing[], openKey
 
 function mergeDrafts(
   current: Map<string, string>, saved: Map<string, string>, edited: Set<string>,
-  openKey: string, input: string, queued: Outgoing[],
+  openKey: string, input: string, queued: Outgoing[], math?: Set<string>,
 ): string {
   // Typing, emptying or sending during startup wins over a saved draft.
   const drafts = new Map([...saved].filter(([key]) => key !== openKey && !edited.has(key)));
@@ -60,7 +65,7 @@ function mergeDrafts(
     drafts.set(key, text);
   });
   const typed = input || (edited.has(openKey) ? "" : saved.get(openKey) ?? "");
-  const open = restoreWaiting(drafts, queued, openKey, typed);
+  const open = restoreWaiting(drafts, queued, openKey, typed, math);
   current.clear();
   drafts.forEach((text, key) => current.set(key, text));
   return open;
@@ -79,8 +84,6 @@ type FileState = {
   holds?: boolean;
   dirty?: boolean;
   pending?: Promise<void>;
-  /** The last session's last save, which the next load reads after. */
-  lastSave?: Promise<void>;
   timer: ReturnType<typeof setTimeout> | null;
 };
 
@@ -92,7 +95,7 @@ function hasDraftText(drafts: ReadonlyMap<string, string>): boolean {
 
 async function saveSnapshot(
   state: FileState, owner: string, accountRef: RefObject<string | null>,
-  current: Map<string, string>, key: string, text: string, queued: Outgoing[],
+  current: Map<string, string>, key: string, text: string, queued: Outgoing[], marks?: Set<string>,
 ) {
   const account = state.account;
   const drafts = new Map(current);
@@ -103,7 +106,7 @@ async function saveSnapshot(
   if (!empty) state.holds = true;
   // Which are maths, read now, the messages waiting to send included: a session's end forgets the
   // marks while the file module loads.
-  const math = new Set([...drafts.values(), ...queued.map((item) => item.text)].filter(isPadMathDraft));
+  const math = marks ?? new Set([...drafts.values(), ...queued.map((item) => item.text)].filter(isPadMathDraft));
   const stored = await draftFile();
   if (account !== accountRef.current) return;
   await stored.writeComposerDrafts(owner, drafts, (written) => math.has(written), queued, () => {
@@ -128,9 +131,9 @@ function letGoOfFile(
   // Detached: the next session's state is not this one's.
   const ended: FileState = { ...state };
   if (keep && state.owner && state.loaded && state.dirty) {
-    state.lastSave = saveSnapshot(ended, state.owner, { current: state.account }, new Map(current), key, text, queued);
+    lastSave = saveSnapshot(ended, state.owner, { current: state.account }, new Map(current), key, text, queued);
   } else if (keep && state.owner && !state.loaded && (edited.size > 0 || queued.length > 0)) {
-    state.lastSave = saveBeforeLoad(ended, state.owner, new Map(current), key, text, queued, new Set(edited));
+    lastSave = saveBeforeLoad(ended, state.owner, new Map(current), key, text, queued, new Set(edited));
   }
   Object.assign(state, { owner: null, timer: null, dirty: false });
 }
@@ -144,14 +147,16 @@ async function saveBeforeLoad(
   ended: FileState, owner: string, current: Map<string, string>, key: string, text: string,
   queued: Outgoing[], edited: Set<string>,
 ) {
-  const stored = await draftFile();
+  // Capture these before the reset clears the old session's math keyboard marks.
+  const math = new Set([text, ...current.values(), ...queued.map((item) => item.text)].filter(isPadMathDraft));
+  const stored = await lastSave.then(draftFile, draftFile);
   const fromFile: Outgoing[] = [];
-  const saved = await stored.readComposerDrafts(owner, (item) => fromFile.push(item));
-  const open = mergeDrafts(current, saved, edited, key, text, fromFile);
+  const saved = await stored.readComposerDrafts(owner, (item) => fromFile.push(item), (value) => { math.add(value); });
+  const open = mergeDrafts(current, saved, edited, key, text, fromFile, math);
   const ids = new Set(queued.map((item) => item.id));
   const sending = [...fromFile.filter((item) => item.dispatched && !ids.has(item.id)), ...queued];
   ended.holds = saved.size > 0 || fromFile.length > 0;
-  await saveSnapshot(ended, owner, { current: ended.account }, current, key, open, sending);
+  await saveSnapshot(ended, owner, { current: ended.account }, current, key, open, sending, math);
 }
 
 /**
@@ -225,7 +230,7 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     let cancelled = false;
     const queued: Outgoing[] = [];
     // After the last session's last save: the same account's return reads what it wrote.
-    void (state.lastSave ?? Promise.resolve()).then(draftFile, draftFile)
+    void lastSave.then(draftFile, draftFile)
       .then((stored) => stored.readComposerDrafts(owner, (item) => queued.push(item))).then((saved) => {
       if (cancelled) return;
       const dispatched = queued.filter((item) => item.dispatched);

@@ -36,7 +36,7 @@ function joinDrafts(current: string, former: string): string {
 }
 
 /** This account's drafts by thread key; empty when there is none, it is unreadable or another account wrote it. */
-export async function readComposerDrafts(owner: string, restore?: (item: Outgoing) => void): Promise<Map<string, string>> {
+export async function readComposerDrafts(owner: string, restore?: (item: Outgoing) => void, mark = notePadMathDraft): Promise<Map<string, string>> {
   const drafts = new Map<string, string>();
   const raw = await draftsFile.read();
   const stored = raw === null ? null : parseJsonRecord(raw);
@@ -45,7 +45,7 @@ export async function readComposerDrafts(owner: string, restore?: (item: Outgoin
   if (Array.isArray(stored?.outgoing)) {
     for (const item of stored.outgoing) {
       if (typeof item?.id !== "string" || typeof item.key !== "string" || typeof item.text !== "string" || !item.text.trim()) continue;
-      if (item.math === true) notePadMathDraft(item.text);
+      if (item.math === true) mark(item.text);
       restore?.(item);
     }
   }
@@ -53,7 +53,7 @@ export async function readComposerDrafts(owner: string, restore?: (item: Outgoin
   for (const [key, text] of Object.entries(saved)) {
     if (typeof text !== "string" || !text.trim()) continue;
     drafts.set(key, text);
-    if (math.has(key)) notePadMathDraft(text);
+    if (math.has(key)) mark(text);
   }
   return drafts;
 }

@@ -13,6 +13,7 @@
 import { logoutSession } from "@/lib/api/logout";
 import { waitEnded } from "@/lib/api/waitEnded";
 import { onConnectionAnswered } from "@/lib/api/connectionFailures";
+import { onReconnect } from "@/lib/network/reconnectRefresh";
 import { getToken } from "@/lib/auth/session";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { SECURE_KEYS, secureDelete, secureGet, secureSet } from "@/lib/storage/secureStore";
@@ -136,9 +137,11 @@ function crossOff(accessTokens: ReadonlySet<string>): Promise<void> {
 }
 
 /** Someone is signed in on this phone; a store that cannot say counts as yes. */
-async function signedIn(): Promise<boolean> {
+async function anotherSession(ending: string): Promise<boolean> {
   try {
-    return (await getToken()) !== null;
+    // A failed secure-store deletion can leave the session being revoked on disk.
+    const current = await getToken();
+    return current !== null && current !== ending;
   } catch (error) {
     reportFailure("sign_out", error);
     return true;
@@ -152,9 +155,9 @@ async function signedIn(): Promise<boolean> {
  * (review of #3197). The session is revoked either way.
  */
 async function ownPushToken(entry: ServerLogout, readPushToken: () => Promise<string | null>): Promise<string | null> {
-  if (await signedIn()) return null;
+  if (await anotherSession(entry.accessToken)) return null;
   const pushToken = entry.pushToken ?? (await readPushToken());
-  return pushToken !== null && !(await signedIn()) ? pushToken : null;
+  return pushToken !== null && !(await anotherSession(entry.accessToken)) ? pushToken : null;
 }
 
 /**
@@ -218,9 +221,11 @@ export function watchPendingLogouts(readPushToken: () => Promise<string | null>)
     if (state === "active") retry();
   });
   const stopAnswers = onConnectionAnswered(retry);
+  const stopReconnect = onReconnect(retry);
   return () => {
     stopForeground();
     stopAnswers();
+    stopReconnect();
   };
 }
 

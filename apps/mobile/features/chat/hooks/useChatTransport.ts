@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, type MutableRefObject } from "react";
 import { AppState } from "react-native";
-import NetInfo, { type NetInfoState } from "@react-native-community/netinfo";
 import { useFocusEffect } from "expo-router";
 
 import { useAccountSession } from "@/contexts/accountSession";
@@ -8,7 +7,7 @@ import { chatWebSocketUrl } from "@/lib/api";
 import { accessTokenNeedsRefresh, freshAccessToken } from "@/lib/api/client";
 import type { ClientGeo } from "@/features/chat/model/clientGeo";
 import { getDeviceTimezone } from "@/lib/datetime/deviceTimezone";
-import { isNetworkPathChange } from "@/lib/network/status";
+import { onLinkChange } from "@/lib/network/probe";
 import { streamChatMessageSse, streamChatRegenerateSse, type ChatSsePayload } from "@/features/chat/model/sse";
 import { useSseStream } from "@/features/chat/hooks/useSseStream";
 import { createWsBackoff, type WsBackoff } from "@/features/chat/model/wsBackoff";
@@ -89,11 +88,8 @@ function useSocketLeaves({ wsTransportRef, backoffRef }: SocketRefs) {
   // an idle one is closed, and the next send opens one on the new path. Failures on
   // the old path do not hold the new one back.
   useEffect(() => {
-    let previous: NetInfoState | null = null;
-    return NetInfo.addEventListener((state) => {
-      const changed = isNetworkPathChange(previous, state);
-      previous = state;
-      if (!changed || backgroundedRef.current) return;
+    return onLinkChange(() => {
+      if (backgroundedRef.current) return;
       backoffRef.current = createWsBackoff();
       const transport = wsTransportRef.current;
       if (transport?.isTurnActive()) {

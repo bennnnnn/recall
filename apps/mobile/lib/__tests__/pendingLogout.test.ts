@@ -72,6 +72,13 @@ beforeEach(() => {
 });
 
 describe("endServerSession", () => {
+  it("forgets the push registration when the store still holds the ending session", async () => {
+    mockGetToken.mockResolvedValue("access-a");
+    mockLogoutSession.mockResolvedValue(true);
+    await endServerSession(Promise.resolve(LOGOUT_A));
+    expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", "Expo[phone]");
+  });
+
   it("crosses the logout off once the server has it", async () => {
     mockLogoutSession.mockResolvedValue(true);
     await endServerSession(Promise.resolve(LOGOUT_A));
@@ -218,6 +225,25 @@ describe("retryPendingLogouts", () => {
 });
 
 describe("watchPendingLogouts", () => {
+  it("retries on reconnect without another request or foreground transition", async () => {
+    const { reportReconnected } = await import("@/lib/network/reconnectRefresh");
+    jest.useFakeTimers({ doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+    try {
+      mockLogoutSession.mockResolvedValue(false);
+      await endServerSession(Promise.resolve(LOGOUT_A));
+      const stop = watchPendingLogouts(async () => null);
+      await flush();
+      mockLogoutSession.mockResolvedValue(true);
+      reportReconnected();
+      await jest.advanceTimersByTimeAsync(11_000);
+      await flush();
+      expect(owed()).toEqual([]);
+      stop();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("retries at start, on a return to the app and when our API answers again", async () => {
     mockLogoutSession.mockResolvedValue(false);
     await endServerSession(Promise.resolve(LOGOUT_A));

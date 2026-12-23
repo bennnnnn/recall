@@ -4,6 +4,7 @@ import { useFocusEffect } from "expo-router";
 
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
+import { ApiRequestError } from "@/lib/api/errorBody";
 import { isServerUnreachable } from "@/lib/api/deadline";
 import { connectionDown } from "@/lib/network/reconnectRefresh";
 import { retryDelayMs } from "@/lib/network/retryDelay";
@@ -27,10 +28,10 @@ function useReadAgain(readAgain: { current: () => void }) {
     if (retry.current.timer) clearTimeout(retry.current.timer);
     retry.current.timer = null;
   }, []);
-  const failed = useCallback(() => {
+  const failed = useCallback((minimum = 0) => {
     if (!focused.current) return;
     if (away.current.now) away.current.owed = true;
-    else retry.current.timer = setTimeout(() => readAgain.current(), retryDelayMs(2 + retry.current.tries++));
+    else retry.current.timer = setTimeout(() => readAgain.current(), Math.max(minimum, retryDelayMs(2 + retry.current.tries++)));
   }, [readAgain]);
   const outage = useCallback(() => {
     if (focused.current) away.current.owed = true;
@@ -162,7 +163,7 @@ export function useFocusedList<T>(
         // before then only fails again. A timeout with the API up is no outage: no such read
         // comes, so it is read again here (review of #3197).
         if (isServerUnreachable(error) && connectionDown()) again.outage();
-        else again.failed();
+        else again.failed(error instanceof ApiRequestError ? error.retryAfterMs ?? 0 : 0);
       }
     } finally {
       reading.current -= 1;

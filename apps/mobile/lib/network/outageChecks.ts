@@ -76,7 +76,9 @@ export function outageChecks(
     resume() {
       paused = false;
       attempt = 0;
-      if (!over && !looking) look();
+      if (over) return;
+      if (looking) again = true;
+      else look();
     },
     stop() {
       over = true;

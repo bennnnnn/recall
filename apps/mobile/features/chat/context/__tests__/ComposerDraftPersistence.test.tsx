@@ -139,6 +139,26 @@ it("writes what was typed since the last save before letting the file go", async
 // the session before the read came back. The save was skipped (the file not yet read) and the
 // words were gone on the same account's return (review of #3197). The file is read, joined to the
 // typing as a load would, and written.
+it("waits for a detached pre-load save across a same-account remount and keeps math", async () => {
+  const { readComposerDrafts } = jest.requireMock<{ readComposerDrafts: jest.Mock }>("@/features/chat/model/composerDraftFile");
+  let finish!: () => void;
+  const pending = new Promise<Map<string, string>>((resolve) => { finish = () => resolve(new Map()); });
+  readComposerDrafts.mockReturnValueOnce(pending).mockReturnValueOnce(pending);
+  const view = await render(<App />);
+  await settle();
+  await fireEvent.press(view.getByTestId("type"));
+  notePadMathDraft("Plan a weekend in Rome");
+  await act(async () => { resetComposerDraftsForAccount({ keep: true }); });
+  await view.unmount();
+  const next = await render(<App account="user-1:2" />);
+  await settle();
+  await act(async () => { finish(); });
+  await settle();
+  expect(mockMath.at(-1)).toEqual(["new"]);
+  expect(next.getByTestId("draft").props.children).toBe("Plan a weekend in Rome");
+  await next.unmount();
+});
+
 it("keeps what was typed before the file was read when the session ends then", async () => {
   mockStored.set("user-1", new Map([["chat-1", "and the hotel?"]]));
   const { readComposerDrafts } = jest.requireMock<{ readComposerDrafts: jest.Mock }>("@/features/chat/model/composerDraftFile");
