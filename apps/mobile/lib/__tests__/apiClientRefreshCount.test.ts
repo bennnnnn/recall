@@ -52,6 +52,8 @@ type Server = {
   unchanged?: string;
   /** A refresh issues a token the phone's clock already reads as expired (the clock is ahead). */
   issuesExpired?: boolean;
+  /** The account a refresh answers with, as the real one sends the /auth/me body. */
+  user?: { id: string; name: string };
   /** The reasons the session ended with, one per end. */
   reasons: (string | undefined)[];
 };
@@ -71,7 +73,9 @@ function serve(latency: (n: number) => number): Server {
       if (server.revoked) return new Response("", { status: 401 });
       const token = jwt(Date.now() / 1000 + (server.issuesExpired ? -60 : 3600), server.refreshes);
       server.valid.add(token);
-      return new Response(JSON.stringify({ access_token: token, refresh_token: `r${server.refreshes}` }));
+      return new Response(JSON.stringify({
+        access_token: token, refresh_token: `r${server.refreshes}`, ...(server.user ? { user: server.user } : {}),
+      }));
     }
     const token = (init?.headers as Record<string, string>).Authorization?.slice("Bearer ".length) ?? "";
     // As fetch does, a request whose signal aborts rejects at once.
@@ -578,14 +582,14 @@ it("still sends a token in its last seconds when the refresh was refused: the se
 });
 
 it("answers a launch with the account the refresh returned, for the token it issued only", async () => {
-  serve(() => 20);
+  const server = serve(() => 20);
+  server.user = { id: "account-a", name: "Alice" };
   const expired = jwt(Date.now() / 1000 - 10, 0);
   const pending = freshAccessToken(expired);
   await jest.advanceTimersByTimeAsync(200);
   const fresh = await pending;
-  // This fake server's refresh sends no account; a real one sends the /auth/me body.
   expect(fresh).not.toBe(expired);
-  expect(refreshedAccount(fresh)).toBeNull();
+  expect(refreshedAccount(fresh)).toEqual({ id: "account-a", name: "Alice" });
   expect(refreshedAccount(expired)).toBeNull();
 });
 

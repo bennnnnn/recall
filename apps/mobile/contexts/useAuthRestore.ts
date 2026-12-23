@@ -12,8 +12,9 @@ import { reportCorruptSessionCleared } from "@/lib/sentry";
 
 /**
  * The account a launch read from its stored token: who to clear and which session to end, for a
- * failed launch's Sign out and for a session the server ends before a profile is read (whose
- * drafts file is then told whose it is, review of #3197).
+ * failed launch's Sign out and for a session the server ends before a profile is read. Its id
+ * clears that account's reminder state, and, for an account deleted elsewhere, its drafts file,
+ * which a plain server end keeps for the account's return (review of #3197).
  */
 export type LaunchSession = { userId: string | undefined; accessToken: string | null };
 export const NO_LAUNCH_SESSION: LaunchSession = { userId: undefined, accessToken: null };

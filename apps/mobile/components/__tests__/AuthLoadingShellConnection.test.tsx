@@ -18,6 +18,12 @@ jest.mock("@/lib/network/probe", () => ({
   },
 }));
 jest.mock("@/ui/overlay/dialogs", () => ({ confirmDialog: jest.fn() }));
+// The keys, as the shared mock gives them, unless a test sets a key's line here.
+const mockLines: Record<string, string> = {};
+jest.mock("react-i18next", () => {
+  const t = (key: string) => mockLines[key] ?? key;
+  return { useTranslation: () => ({ t, i18n: { language: "en" }, ready: true }) };
+});
 const mockReportFailure = jest.fn();
 jest.mock("@/lib/sentry", () => ({
   ...jest.requireActual("@/lib/sentry"),
@@ -240,11 +246,18 @@ it("announces the reason when it replaces the spinner", async () => {
 // moved Retry and Sign out as it replaced the spinner (review of #3197). The room is the longest
 // reason's, laid out unseen and unheard from the start.
 it("holds the longest reason's room, unseen, while the connection is checked", async () => {
-  mockResolve.mockReturnValue(new Promise(() => {}));
-  const ui = await render(<AuthLoadingShell failed onRetry={jest.fn()} onSignOut={async () => {}} />);
-  await act(async () => {});
-  expect(ui.queryByText("common.offline_try_again")).toBeNull();
-  expect(ui.getByText("common.offline_try_again", { includeHiddenElements: true })).toBeTruthy();
+  // The sign-in's line, the last of the three, is the longest in this language.
+  const longest = "We couldn't sign you in. Check your connection and try once more.";
+  mockLines["login.error_generic"] = longest;
+  try {
+    mockResolve.mockReturnValue(new Promise(() => {}));
+    const ui = await render(<AuthLoadingShell failed onRetry={jest.fn()} onSignOut={async () => {}} />);
+    await act(async () => {});
+    expect(ui.queryByText(longest)).toBeNull();
+    expect(ui.getByText(longest, { includeHiddenElements: true })).toBeTruthy();
+  } finally {
+    delete mockLines["login.error_generic"];
+  }
 });
 
 it("says Raylem is not responding when the internet is up but Raylem is not", async () => {

@@ -137,6 +137,32 @@ describe("retryPendingLogouts", () => {
     expect(owed()).toEqual([]);
   });
 
+  // The same account signed back in while a retry read this phone's push token, or between two
+  // owed logouts: the retry had decided at its start, and forgot the token the new session had
+  // just registered (review of #3197). Each send asks again once its token is read.
+  it("sends no push token for a sign-in that lands while the retry reads it", async () => {
+    await owe(LOGOUT_B);
+    mockLogoutSession.mockResolvedValue(true);
+    await retryPendingLogouts(async () => {
+      mockGetToken.mockResolvedValue("access-new");
+      return "Expo[now]";
+    });
+    expect(mockLogoutSession).toHaveBeenCalledWith("access-b", "refresh-b", null);
+  });
+
+  it("sends no push token for a sign-in that lands between two owed logouts", async () => {
+    await owe(LOGOUT_A, LOGOUT_B);
+    mockLogoutSession.mockImplementation(async () => {
+      mockGetToken.mockResolvedValue("access-new");
+      return true;
+    });
+    await retryPendingLogouts(async () => "Expo[now]");
+    expect(mockLogoutSession.mock.calls).toEqual([
+      ["access-a", "refresh-a", "Expo[phone]"],
+      ["access-b", "refresh-b", null],
+    ]);
+  });
+
   it("stops at the first logout that does not reach the server and keeps the rest", async () => {
     await owe(LOGOUT_A, LOGOUT_B);
     mockLogoutSession.mockResolvedValue(false);

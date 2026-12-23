@@ -4,7 +4,7 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { AccountSessionContext } from "@/contexts/accountSession";
 import { resetComposerDraftsForAccount } from "@/features/chat/model/composerDraftReset";
-import { notePadMathDraft } from "@/features/chat/model/padMathDrafts";
+import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import {
   ComposerDraftProvider,
   useComposerDraftApi,
@@ -133,6 +133,55 @@ it("writes what was typed since the last save before letting the file go", async
   await view.unmount();
   await settle();
   expect(Object.fromEntries(mockStored.get("user-1")!)).toEqual({ new: "Plan a weekend in Rome" });
+});
+
+// A cached launch: the user typed while the file was still being read, and the server refused
+// the session before the read came back. The save was skipped (the file not yet read) and the
+// words were gone on the same account's return (review of #3197). The file is read, joined to the
+// typing as a load would, and written.
+it("keeps what was typed before the file was read when the session ends then", async () => {
+  mockStored.set("user-1", new Map([["chat-1", "and the hotel?"]]));
+  const { readComposerDrafts } = jest.requireMock<{ readComposerDrafts: jest.Mock }>("@/features/chat/model/composerDraftFile");
+  let read!: () => void;
+  readComposerDrafts.mockImplementationOnce((owner: string) => new Promise((resolve) => {
+    read = () => resolve(new Map(mockStored.get(owner) ?? []));
+  }));
+  const view = await render(<App />);
+  await settle();
+  await fireEvent.press(view.getByTestId("type"));
+  await act(async () => { resetComposerDraftsForAccount({ keep: true }); });
+  await view.unmount();
+  await act(async () => { read(); });
+  await settle();
+  await settle();
+  expect(Object.fromEntries(mockStored.get("user-1")!)).toEqual({
+    "chat-1": "and the hotel?", new: "Plan a weekend in Rome",
+  });
+});
+
+// A maths message left waiting by the last run, and newer typing in the same chat: they come back
+// joined, and the joined text had no maths mark, so it showed raw LaTeX (review of #3197).
+it("keeps the maths mark of a waiting maths message joined to newer typing", async () => {
+  const waiting = "$\\frac{5}{3}$";
+  notePadMathDraft(waiting);
+  const { readComposerDrafts } = jest.requireMock<{ readComposerDrafts: jest.Mock }>("@/features/chat/model/composerDraftFile");
+  let read!: () => void;
+  readComposerDrafts.mockImplementationOnce((_owner: string, restore: (item: object) => void) => new Promise((resolve) => {
+    read = () => {
+      restore({ id: "m1", key: "new", text: waiting });
+      resolve(new Map());
+    };
+  }));
+  const view = await render(<App />);
+  await settle();
+  await fireEvent.press(view.getByTestId("type"));
+  await act(async () => { read(); });
+  await settle();
+  const joined = view.getByTestId("draft").props.children as string;
+  expect(joined).toContain(waiting);
+  expect(joined).toContain("Plan a weekend in Rome");
+  expect(isPadMathDraft(joined)).toBe(true);
+  await view.unmount();
 });
 
 // A maths draft, the session ended before typing settled: the reset forgets the maths marks, and

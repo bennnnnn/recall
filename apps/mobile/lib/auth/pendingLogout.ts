@@ -146,16 +146,26 @@ async function signedIn(): Promise<boolean> {
 }
 
 /**
+ * The push token a logout may forget: none once someone signed in, as their registration took this
+ * device's token (the server forgets it by account, so the same account signing back in would lose
+ * it to its own old logout). Asked after the token is read, as a sign-in may land while it is
+ * (review of #3197). The session is revoked either way.
+ */
+async function ownPushToken(entry: ServerLogout, readPushToken: () => Promise<string | null>): Promise<string | null> {
+  if (await signedIn()) return null;
+  const pushToken = entry.pushToken ?? (await readPushToken());
+  return pushToken !== null && !(await signedIn()) ? pushToken : null;
+}
+
+/**
  * Sign-out's server half: written down first, then sent, then crossed off when the server settled
  * it. Someone signed in while it was prepared (the push token read, the store written) sends it
- * without the push token, as a retry does: the server forgets a token by account, so the same
- * account signing back in would lose its new registration to its own old logout (review of #3197).
+ * without the push token, as a retry does (`ownPushToken`).
  */
 export async function endServerSession(logout: Promise<ServerLogout>): Promise<void> {
   const entry: PendingLogout = { ...(await logout), queuedAt: Date.now() };
   await changeOwed((owed) => [...owed, entry]);
-  const pushToken = entry.pushToken !== null && !(await signedIn()) ? entry.pushToken : null;
-  if (await sendLogout(entry.accessToken, entry.refreshToken, pushToken)) {
+  if (await sendLogout(entry.accessToken, entry.refreshToken, await ownPushToken(entry, async () => null))) {
     await crossOff(new Set([entry.accessToken]));
   }
 }
@@ -173,9 +183,6 @@ async function retryOwed(readPushToken: () => Promise<string | null>): Promise<v
   hasPending = entries === null ? null : entries.length > 0;
   if (entries === null) return;
   const done = new Set<string>();
-  // Someone signed in since: their registration took this device's token (see endServerSession).
-  // The session is still revoked.
-  const sendPushToken = entries.length > 0 && !(await signedIn());
   for (const entry of entries) {
     // Only a logout past the session's lifetime is given up. One written "later" than now is from
     // before the clock was set back: still owed, and harmless to send (review of #3197).
@@ -183,8 +190,7 @@ async function retryOwed(readPushToken: () => Promise<string | null>): Promise<v
       done.add(entry.accessToken);
       continue;
     }
-    const pushToken = sendPushToken ? (entry.pushToken ?? (await readPushToken())) : null;
-    if (!(await sendLogout(entry.accessToken, entry.refreshToken, pushToken))) break;
+    if (!(await sendLogout(entry.accessToken, entry.refreshToken, await ownPushToken(entry, readPushToken)))) break;
     done.add(entry.accessToken);
   }
   await crossOff(done);
