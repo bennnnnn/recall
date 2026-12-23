@@ -130,9 +130,9 @@ it("reads a PDF larger than one chunk a capped chunk at a time, the last one sho
   jest.mocked(getInfoAsync).mockResolvedValue({
     exists: true, isDirectory: false, size, uri: "file:///cache/att-1-2-doc.pdf", modificationTime: 0,
   });
-  // Base64 of exactly the bytes asked for.
-  jest.mocked(readAsStringAsync).mockImplementation(async (_path, options) =>
-    Buffer.alloc(options?.length ?? 0).toString("base64"));
+  // Base64 of exactly the bytes asked for (zeros: "AAAA" for each three, then the padding).
+  const zeros = (bytes: number) => "AAAA".repeat(Math.floor(bytes / 3)) + ["", "AA==", "AAA="][bytes % 3];
+  jest.mocked(readAsStringAsync).mockImplementation(async (_path, options) => zeros(options?.length ?? 0));
   const { props } = await shownPage();
   const injectJavaScript = jest.fn();
   (props.ref as (view: unknown) => void)({ injectJavaScript });

@@ -90,7 +90,8 @@ async function sweep(): Promise<void> {
 }
 
 function markEvicting(path: string, deleted: Promise<unknown>): void {
-  const settled = deleted.then(() => undefined, () => undefined);
+  // Failed or done, the delete is over (the sweep logs a failure).
+  const settled = Promise.allSettled([deleted]).then(() => undefined);
   evicting.set(path, settled);
   void settled.then(() => {
     if (evicting.get(path) === settled) evicting.delete(path);

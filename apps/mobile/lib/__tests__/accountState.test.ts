@@ -32,6 +32,7 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "features/attachments/model/downloadChatAttachment.ts#cachedFiles": "clearLocalAttachmentFileCache",
   "features/attachments/model/downloadChatAttachment.ts#downloadRevisions": "clearLocalAttachmentFileCache",
   "features/attachments/model/downloadChatAttachment.ts#downloadsInFlight": "clearLocalAttachmentFileCache",
+  "features/attachments/model/downloadChatAttachment.ts#evicting": "clearLocalAttachmentFileCache",
   "features/attachments/model/downloadChatAttachment.ts#recent": "clearLocalAttachmentFileCache",
   "features/attachments/model/downloadChatAttachment.ts#readers": "clearLocalAttachmentFileCache",
   "features/attachments/model/downloadChatAttachment.ts#localFileCache": "clearLocalAttachmentFileCache",
