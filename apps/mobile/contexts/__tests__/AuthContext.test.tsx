@@ -388,6 +388,21 @@ it("preserves matching cached first paint during a temporary startup outage", as
   expect(current.sessionChecked).toBe(true);
 });
 
+// Review of #3163: with no cached profile, a refused launch still says whose sign-in it read, so a
+// notification tap read meanwhile is kept for that account and never opens for the next one.
+it("keeps the account a refused uncached launch read", async () => {
+  (readCachedUser as jest.Mock).mockResolvedValue(null);
+  (getToken as jest.Mock).mockResolvedValue(`h.${btoa(JSON.stringify({ sub: "account-a" }))}.s`);
+  (api.me as jest.Mock).mockImplementation(async () => {
+    const { setUnauthorizedHandler } = jest.requireMock("@/lib/api");
+    setUnauthorizedHandler.mock.calls.at(-1)[0]();
+    throw new Error("unauthorized");
+  });
+  const rendered = await mount();
+  expect(rendered.getByText("signed-out")).toBeTruthy();
+  expect(current.launchAccount).toBe("account-a");
+});
+
 it("lets no refused launch session stand", async () => {
   (api.me as jest.Mock).mockImplementation(async () => {
     const { setUnauthorizedHandler } = jest.requireMock("@/lib/api");

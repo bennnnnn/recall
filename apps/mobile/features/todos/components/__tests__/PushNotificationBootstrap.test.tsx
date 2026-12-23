@@ -12,6 +12,7 @@ let mockPath = "/";
 let mockConsent: string | null = "granted";
 let mockValidated = true;
 let mockStands = false;
+let mockLaunchAccount: string | undefined;
 let mockOffline = false;
 const mockAddNotificationResponseReceivedListener = jest
   .fn()
@@ -38,6 +39,7 @@ jest.mock("@/contexts/AuthContext", () => ({
     user: mockToken ? { id: mockToken, ai_data_consent_at: mockConsent } : null,
     profileValidated: mockValidated,
     sessionChecked: mockStands,
+    launchAccount: mockLaunchAccount,
   }),
 }));
 jest.mock("@/contexts/NetworkContext", () => ({ useNetwork: () => ({ isOffline: mockOffline }) }));
@@ -60,6 +62,7 @@ describe("PushNotificationBootstrap", () => {
     mockToken = "token";
     mockValidated = true;
     mockStands = false;
+    mockLaunchAccount = undefined;
     mockOffline = false;
     mockAddNotificationResponseReceivedListener.mockClear();
     mockAddNotificationReceivedListener.mockClear();
@@ -135,6 +138,19 @@ describe("PushNotificationBootstrap", () => {
     mockValidated = true;
     await screen.rerender(<PushNotificationBootstrap />);
     expect(handlePushNotificationResponse).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of #3163: with no cached profile the tap came while signed out; the launch read account
+  // A's stored sign-in, refused, so the tap is A's and never opens for account B.
+  it("keeps an uncached launch's tap for the account whose sign-in it read", async () => {
+    mockToken = null;
+    mockLaunchAccount = "account-a";
+    mockLast.mockReturnValue(tap("a"));
+    const screen = await render(<PushNotificationBootstrap />);
+    mockToken = "account-b";
+    await screen.rerender(<PushNotificationBootstrap />);
+    expect(handlePushNotificationResponse).not.toHaveBeenCalled();
+    expect(mockClear).toHaveBeenCalledTimes(1);
   });
 
   // Review of #3163: online, a launch check that answered 500 or timed out refuses nothing.

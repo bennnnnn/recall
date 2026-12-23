@@ -103,8 +103,10 @@ export function PushNotificationBootstrap() {
     }
     if (!ready || !signInConfirmed || !auth?.token || !account || needsAiDataConsent(auth.user) ||
       SIGN_IN_ROUTES.has(pathname)) {
-      // Bind a signed-out tap to the first account, even while waiting for consent.
-      if (account && !tap.account) setTap((pending) => pending === tap ? { ...tap, account } : pending);
+      // Bind a signed-out tap to the first account, even while waiting for consent; one read while
+      // the launch's stored sign-in was refused is that account's (review of #3163).
+      const owner = account ?? auth?.launchAccount;
+      if (owner && !tap.account) setTap((pending) => pending === tap ? { ...tap, account: owner } : pending);
       return;
     }
     setTap((pending) => pending === tap ? null : pending);

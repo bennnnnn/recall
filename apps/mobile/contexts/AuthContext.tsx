@@ -61,6 +61,9 @@ type AuthContextValue = {
    * still give way to a newer edit) or failed (a server error, a timeout), when the cached sign-in
    * stands as it does offline. A later sign-in is the server's own. */
   sessionChecked: boolean;
+  /** The account whose stored sign-in this launch read, kept after it ends: a notification tap
+   * read while signed out is that account's, not the next one's. */
+  launchAccount: string | undefined;
   signInWithGoogle: () => Promise<void>;
   signInWithApple: () => Promise<void>;
   signInWithDev: () => Promise<void>;
@@ -317,10 +320,10 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   }, [mergeUser]);
 
   const value = useMemo(() => ({
-    user, token, loading, profileValidated, sessionChecked, signInWithGoogle, signInWithApple, signInWithDev,
+    user, token, loading, profileValidated, sessionChecked, launchAccount: sessionRead?.userId, signInWithGoogle, signInWithApple, signInWithDev,
     signInWithEmail, signOut, refreshUser, updateUser, mergeUser, onboarded, completeOnboarding, setIgnoreUnauthorized,
   }), [
-    user, token, loading, profileValidated, sessionChecked, signInWithGoogle, signInWithApple, signInWithDev,
+    user, token, loading, profileValidated, sessionChecked, sessionRead?.userId, signInWithGoogle, signInWithApple, signInWithDev,
     signInWithEmail, signOut, refreshUser, updateUser, mergeUser, onboarded, completeOnboarding, setIgnoreUnauthorized,
   ]);
 
@@ -341,7 +344,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
           <AuthContext.Provider value={value}>
             <ProfileRereadContext.Provider value={rereadProfile}>
               {loading || startupFailed
-                ? <AuthLoadingShell key={hydrationAttempt} failed={startupFailed} onRetry={retryStartup} onSignOut={sessionRead || startupFailed ? signOutFromLaunch : undefined} />
+                ? <AuthLoadingShell key={hydrationAttempt} failed={startupFailed} onRetry={retryStartup} onSignOut={sessionRead !== null || startupFailed ? signOutFromLaunch : undefined} />
                 : children}
             </ProfileRereadContext.Provider>
           </AuthContext.Provider>

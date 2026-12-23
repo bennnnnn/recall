@@ -121,7 +121,9 @@ it("the launch sweep leaves a copy picked during its idle wait alone", async () 
   let release!: () => void;
   mockIdle = (task) => { release = task; };
   const sweeping = sweepOldPickerCopies(NOW);
-  while (!release) await Promise.resolve();
+  // Bounded: a sweep that never waits fails here instead of hanging the worker.
+  for (let turn = 0; turn < 50 && !release; turn++) await Promise.resolve();
+  expect(release).toBeDefined();
   expect(getInfoAsync).not.toHaveBeenCalled();
   // Picked while the sweep waited: its Files copy keeps the original's old date.
   const picked = "file:///cache/DocumentPicker/picked.pdf";
