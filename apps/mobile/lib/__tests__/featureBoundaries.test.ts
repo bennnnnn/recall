@@ -47,6 +47,8 @@ const PUBLIC: Record<string, readonly string[]> = {
     "model/pendingComposerAttachment.ts",
   ],
   auth: [
+    // When the account on screen may be acted for: a notification tap or an opened file waits for it.
+    "hooks/useSignInConfirmed.ts",
     // The sign-in flow's routes and the consent rule: a notification tap or an opened file waits for them.
     "model/aiConsent.ts",
   ],

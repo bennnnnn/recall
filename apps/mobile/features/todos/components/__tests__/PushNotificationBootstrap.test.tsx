@@ -119,6 +119,22 @@ describe("PushNotificationBootstrap", () => {
     expect(handlePushNotificationResponse).toHaveBeenCalledTimes(1);
   });
 
+  // A cold start from a tap whose stored session the server rejects: the tap was bound to the
+  // cached account, the 401 signed out, and the tap went with it (review of #3163).
+  it("keeps a cached account's tap through a rejected session, for its next sign-in", async () => {
+    mockToken = "account-a";
+    mockValidated = false;
+    mockLast.mockReturnValue(tap("a"));
+    const screen = await render(<PushNotificationBootstrap />);
+    mockToken = null;
+    await screen.rerender(<PushNotificationBootstrap />);
+    expect(mockClear).not.toHaveBeenCalled();
+    mockToken = "account-a";
+    mockValidated = true;
+    await screen.rerender(<PushNotificationBootstrap />);
+    expect(handlePushNotificationResponse).toHaveBeenCalledTimes(1);
+  });
+
   it("acts on a tap with the cached account when offline", async () => {
     mockValidated = false;
     mockOffline = true;

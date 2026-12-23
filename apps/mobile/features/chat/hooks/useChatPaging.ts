@@ -112,14 +112,16 @@ function usePageRequests(
 ) {
   const requestRef = useRef<PageRequest | null>(null);
   const session = getSessionGeneration();
-  const begin = useCallback((jump = false) => {
+  /** `page` waits for a read under way; `jump` (Send, the scroll button) supersedes paging and
+   * shares one jump; `window` (a Library hit, the user's newest move) supersedes any read. */
+  const begin = useCallback((kind: "page" | "jump" | "window" = "page") => {
     if (!token || !chatId || session !== getSessionGeneration() || chatId !== activeChatRef.current) return null;
     const active = requestRef.current;
     if (active?.isCurrent()) {
-      if (!jump) return null;
-      if (active.jump) return active;
+      if (kind === "page") return null;
+      if (kind === "jump" && active.jump) return active;
     }
-    if (jump) {
+    if (kind !== "page") {
       setLoadingOlder(false);
       setLoadingNewer(false);
     }
@@ -132,7 +134,7 @@ function usePageRequests(
 
   // Send and the scroll button share a single jump, superseding only ordinary paging.
   const jumpToLatest = useCallback((): Promise<void> => {
-    const read = begin(true);
+    const read = begin("jump");
     if (!read) return Promise.resolve();
     read.jump ??= readLatestPage(read, { editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef });
     return read.jump;
@@ -210,7 +212,8 @@ export function useChatPaging({
 
   /** Show the window around `messageId`; false when it could not be read. */
   const openAround = useCallback(async (messageId: string): Promise<boolean> => {
-    const read = begin();
+    // A Library hit supersedes a page or jump under way: it is the user's newest move (review of #3163).
+    const read = begin("window");
     if (!read) return false;
     stepHold({ type: "drop" });
     try {

@@ -29,7 +29,8 @@ type OpenedRead = {
 };
 
 /** Chats whose opening page is being read, by chat id: the newest page under the cached one on
- * screen, or a Library hit's window under an empty thread (the cache shows only if it fails). */
+ * screen, or a Library hit's window under an empty thread, or under this device's cached page
+ * once it is read and holds the hit. */
 const openReads = new Map<string, OpenedRead>();
 
 /** The waiter stops waiting: `sendable` says whether its turn may go out. */

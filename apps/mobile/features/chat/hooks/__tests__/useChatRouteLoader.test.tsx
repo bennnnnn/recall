@@ -639,6 +639,53 @@ describe("chat history navigation races", () => {
     }
   });
 
+  // A Library hit chosen while an older page was still being read: the read refused the hit's
+  // window, and the request ended without it (review of #3163).
+  it("reads a Library hit's window over an older page still being read", async () => {
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    const older = deferred<{ messages: Message[]; has_more: boolean }>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(older.promise);
+    let loading!: Promise<void>;
+    await act(async () => { loading = routeState.loadOlderMessages(); });
+    const hit = message(uuid(90), "Far back");
+    const window = [message(uuid(89), "Before"), hit];
+    (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: window, has_more: true, has_more_after: true });
+    await view.rerender(<RouteProbe routeId="chat-a" highlight={hit.id} />);
+    await waitFor(() => expect(visibleMessages).toEqual(window));
+    expect(api.listMessages).toHaveBeenLastCalledWith("token", "chat-a", expect.objectContaining({ around: hit.id }));
+    expect(routeState.highlightedMessageId).toBe(hit.id);
+    // The older page lands after: it belongs to a request the window replaced.
+    await act(async () => {
+      older.resolve({ messages: [message("old-a", "A older")], has_more: true });
+      await loading;
+    });
+    expect(visibleMessages).toEqual(window);
+  });
+
+  it("reads a Library hit's window over a jump to the newest page still under way", async () => {
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    const latest = deferred<{ messages: Message[]; has_more: boolean }>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(latest.promise);
+    let jumping!: Promise<void>;
+    await act(async () => { jumping = routeState.jumpToLatest(); });
+    const hit = message(uuid(91), "Far back");
+    const window = [message(uuid(88), "Before"), hit];
+    const around = deferred<{ messages: Message[]; has_more: boolean; has_more_after: boolean }>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(around.promise);
+    await view.rerender(<RouteProbe routeId="chat-a" highlight={hit.id} />);
+    await waitFor(() => expect(api.listMessages).toHaveBeenLastCalledWith("token", "chat-a", expect.objectContaining({ around: hit.id })));
+    // The jump the window replaced lands first: nothing of it shows.
+    await act(async () => {
+      latest.resolve({ messages: [current, message(uuid(92), "Newest")], has_more: false });
+      await jumping;
+    });
+    expect(visibleMessages).toEqual([current]);
+    await act(async () => around.resolve({ messages: window, has_more: true, has_more_after: true }));
+    expect(visibleMessages).toEqual(window);
+  });
+
   it.each([false, true])("ignores older pages after navigation (return to A: %s)", async (returnToA) => {
     const page = deferred<{ messages: Message[]; has_more: boolean }>();
     const view = await render(<RouteProbe routeId="chat-a" />);

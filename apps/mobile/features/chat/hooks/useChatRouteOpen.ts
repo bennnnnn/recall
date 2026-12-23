@@ -68,9 +68,9 @@ type Open = { options: Options; chatId: string; token: string; isCurrent: () => 
 /**
  * Opens the chat the route names, once per route and account: the chat this view just made
  * as it is, a page kept moments ago at once, any other from the cached page and then the
- * server's. A Library hit no fresh kept page shows opens on an empty thread and reads the hit's
- * own window, falling back to the cached page only if that read fails. A rotated token or a
- * recreated callback does not open it again.
+ * server's. A Library hit no fresh kept page shows reads the hit's own window over an empty
+ * thread, or over this device's cached page once that is read and holds the hit; a failed read
+ * falls back to the cached page. A rotated token or a recreated callback does not open it again.
  */
 export function useChatRouteOpen(options: Options) {
   const initialWindowRef = useRef<string | undefined>(undefined);
@@ -195,8 +195,9 @@ async function openingPage({ token, chatId, signal }: Open, around?: string) {
   return api.listMessages(token, chatId, opts);
 }
 
-/** Start all reads together. Only the first paint may replace the old thread;
- * a late disk result can never replace server messages or an optimistic send. */
+/** Start all reads together. The old thread goes at the first paint; a late disk result never
+ * replaces server messages or an optimistic send (a Library hit's cached copy paints only
+ * before its window lands). */
 async function readOpenedChat(
   open: Open, read: OpenedPageRead, kept: CachedChatPage | null, composer: Composer, around?: string,
 ): Promise<void> {

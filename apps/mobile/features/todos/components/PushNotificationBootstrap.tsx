@@ -4,8 +4,8 @@ import { usePathname, useRootNavigationState, useRouter } from "expo-router";
 
 import { useNavigationActions } from "@/contexts/NavigationActions";
 import { needsAiDataConsent, SIGN_IN_ROUTES } from "@/features/auth/model/aiConsent";
+import { useSignInConfirmed } from "@/features/auth/hooks/useSignInConfirmed";
 import { useAuthOptional } from "@/contexts/AuthContext";
-import { useNetwork } from "@/contexts/NetworkContext";
 import {
   configurePushNotificationHandler,
   handlePushNotificationResponse,
@@ -95,14 +95,13 @@ export function PushNotificationBootstrap() {
   const navigation = useNavigationActions();
   const account = auth?.user?.id;
   const { tap, setTap } = useNotificationTap(account, navigation.external);
-  // A cached account shows before /auth/me confirms it: a tap waits for that answer, or acts on
-  // the cached session when offline, as an opened file does (review of #3163).
-  const { isOffline } = useNetwork();
-  const signInConfirmed = Boolean(auth?.profileValidated) || isOffline;
+  const signInConfirmed = useSignInConfirmed();
 
   useEffect(() => {
     if (!tap) return;
-    if (tap.account && tap.account !== account) {
+    // Another account took over: the tap was not theirs. Signed out meanwhile (a revoked session
+    // at launch), it waits for the next sign-in, as a signed-out tap does (review of #3163).
+    if (tap.account && account && tap.account !== account) {
       consume(tap.response);
       setTap((pending) => pending === tap ? null : pending);
       return;
