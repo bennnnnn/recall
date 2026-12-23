@@ -25,6 +25,7 @@ type Options = {
   mountedRef: MutableRefObject<boolean>;
   launchSessionRef: MutableRefObject<LaunchSession>;
   revisionRef: MutableRefObject<number>;
+  profileWrites: MutableRefObject<number>;
   setOnboarded: (onboarded: boolean) => void;
   setCurrentToken: (token: string | null) => void;
   setCurrentUser: (user: User) => void;
@@ -46,7 +47,7 @@ async function readStoredSession(): Promise<{ token: string | null; corrupt: boo
 
 /** Restores this launch's account; a retry, sign-out or unmount fences every late read. */
 export function useAuthRestore({
-  hydrationAttempt, isCurrent, mountedRef, launchSessionRef, revisionRef, setOnboarded,
+  hydrationAttempt, isCurrent, mountedRef, launchSessionRef, revisionRef, profileWrites, setOnboarded,
   setCurrentToken, setCurrentUser, setLoading, setStartupFailed, endSession, markRead,
 }: Options) {
   useEffect(() => {
@@ -93,6 +94,7 @@ export function useAuthRestore({
           setLoading(false);
         }
         const revision = revisionRef.current;
+        const writes = profileWrites.current;
         // An expired token is refreshed first, and the refresh answers with the account.
         const refreshed = accessTokenNeedsRefresh(stored) ? await freshAccessToken(stored) : null;
         if (!current()) return;
@@ -101,7 +103,8 @@ export function useAuthRestore({
         const currentToken = await getToken();
         if (!current() || !currentToken) return;
         setCurrentToken(currentToken);
-        if (revision === revisionRef.current) {
+        // A refresh callback or the store may already have supplied a newer profile.
+        if (revision === revisionRef.current && writes === profileWrites.current) {
           ++revisionRef.current;
           setCurrentUser(me);
           markRead();
@@ -117,7 +120,7 @@ export function useAuthRestore({
     })();
     return () => { cancelled = true; mountedRef.current = false; };
   }, [
-    hydrationAttempt, isCurrent, mountedRef, launchSessionRef, revisionRef, setOnboarded,
+    hydrationAttempt, isCurrent, mountedRef, launchSessionRef, revisionRef, profileWrites, setOnboarded,
     setCurrentToken, setCurrentUser, setLoading, setStartupFailed, endSession, markRead,
   ]);
 }

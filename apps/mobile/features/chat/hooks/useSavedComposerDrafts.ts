@@ -6,7 +6,7 @@ import { useLatestRef } from "@/lib/latestRef";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
 import type { Outgoing } from "@/features/chat/model/composerDraftFile";
 import { lastDraftSave, subscribeComposerDraftReset, trackFinalDraftSave } from "@/features/chat/model/composerDraftReset";
-import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
+import { isPadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { joinWaitingWords, trimDrafts } from "@/features/chat/model/composerThreadDraft";
 
 /** The file layer loads expo-file-system: only a read or a write needs it. */
@@ -24,24 +24,14 @@ type Options = {
   restoreOpenDraft: (text: string) => void;
 };
 
-/** Waiting words joined to a draft; maths the math keyboard wrote in either keeps the joined text
- * drawn as maths, which is marked by its exact text (review of #3197). */
-function joinMarked(draft: string, words: string, math?: Set<string>): string {
-  const joined = joinWaitingWords(draft, words);
-  if (math) {
-    if (math.has(draft) || math.has(words)) math.add(joined);
-  } else if (isPadMathDraft(draft) || isPadMathDraft(words)) notePadMathDraft(joined);
-  return joined;
-}
-
 function restoreWaiting(drafts: Map<string, string>, queued: Outgoing[], openKey: string, open: string, math?: Set<string>) {
   // A restart never dispatches unseen work. Apply queued words *after* the
   // newer typing wins over stale drafts, including when the user changed chats.
   for (const item of queued) {
     if (item.dispatched) continue;
-    if (item.key === openKey) open = joinMarked(open, item.text, math);
+    if (item.key === openKey) open = joinWaitingWords(open, item.text, math);
     else {
-      const combined = joinMarked(drafts.get(item.key) ?? "", item.text, math);
+      const combined = joinWaitingWords(drafts.get(item.key) ?? "", item.text, math);
       drafts.delete(item.key);
       drafts.set(item.key, combined);
     }

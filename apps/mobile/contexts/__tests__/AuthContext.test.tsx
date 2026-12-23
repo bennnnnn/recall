@@ -929,3 +929,18 @@ it("keeps a store subscription update over a delayed refresh", async () => {
   expect(current.token).toBe("rotated");
   expect(current.user).toMatchObject({ plan: "pro", features: { images: true } });
 });
+
+
+it("keeps the store entitlement received during startup's last token read", async () => {
+  const token = deferred<string>();
+  (getToken as jest.Mock).mockResolvedValueOnce("access-a").mockReturnValueOnce(token.promise);
+  (api.me as jest.Mock).mockResolvedValueOnce({ ...userA, plan: "free" });
+  await mount();
+  await waitFor(() => expect(getToken).toHaveBeenCalledTimes(2));
+  const { useBootstrapSync } = jest.requireMock("@/contexts/useBootstrapSync");
+  const { setUser } = useBootstrapSync.mock.calls.at(-1)[0];
+  await act(async () => { setUser((user: User) => ({ ...user, plan: "pro" })); });
+  await act(async () => { token.resolve("rotated"); });
+  expect(current.token).toBe("rotated");
+  expect(current.user?.plan).toBe("pro");
+});

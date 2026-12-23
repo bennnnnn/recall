@@ -196,7 +196,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   }, [endSession]);
 
   useAuthRestore({
-    hydrationAttempt, isCurrent, mountedRef, launchSessionRef, revisionRef: updateUserGenRef,
+    hydrationAttempt, isCurrent, mountedRef, launchSessionRef, revisionRef: updateUserGenRef, profileWrites,
     setOnboarded: setOnboardedState, setCurrentToken, setCurrentUser, setLoading, setStartupFailed,
     endSession, markRead,
   });
