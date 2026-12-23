@@ -8,7 +8,6 @@ import { isStaleAnchor } from "@/features/chat/hooks/useChatPaging";
 import { isGone } from "@/lib/api/gone";
 import { forgetGoneChat } from "@/features/chat/model/chatGone";
 import { getSessionGeneration } from "@/lib/auth/session";
-import { reportFailure } from "@/lib/sentry";
 import { sayUnlessOffline } from "@/lib/network/connectionLine";
 import { getCachedChat, getFetchedChat } from "@/features/chat/model/chatListCache";
 import {
@@ -20,6 +19,7 @@ import {
 } from "@/features/chat/model/messageCache";
 import { addedSincePaint, mergeOpenedPage, paintCachedThread } from "@/features/chat/model/messageMerge";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
+import { reportOnce } from "@/features/chat/model/reportOnce";
 import { beginOpenedPageRead, unlessSentFirst, type OpenedPageRead } from "@/features/chat/model/openedPage";
 import { chatHasThreadContent, shouldProbePreviousChat } from "@/features/chat/model/draftLogic";
 import { getChatMutationRevision } from "@/features/chat/drawer/drawer";
@@ -90,19 +90,12 @@ export function useChatRouteOpen(options: Options) {
     }
     const openChatId = routeChatId ?? null;
     const prevOpenChatId = priorRouteChatIdRef.current;
-    if (prevOpenChatId && prevOpenChatId !== openChatId) {
-      if (
-        shouldProbePreviousChat({
-          chatId: prevOpenChatId,
-          messagesHadAssistant: chatHasThreadContent(messagesRef.current),
-        })
-      ) {
-        draft.discardEmptyChat(prevOpenChatId);
-      }
+    const hadAssistant = chatHasThreadContent(messagesRef.current);
+    if (prevOpenChatId && prevOpenChatId !== openChatId
+      && shouldProbePreviousChat({ chatId: prevOpenChatId, messagesHadAssistant: hadAssistant })) {
+      draft.discardEmptyChat(prevOpenChatId);
     }
-    if (openChatId && draft.draftChatIdRef.current) {
-      draft.clearDraftChat();
-    }
+    if (openChatId && draft.draftChatIdRef.current) draft.clearDraftChat();
     priorRouteChatIdRef.current = openChatId;
 
     let cancelled = false;
@@ -212,6 +205,7 @@ async function readOpenedChat(
   const latestMetadata = options.beginMetadataRead();
   const painted = new Set<string>();
   let shown = false;
+  let landed = false;
   let chat = getFetchedChat(chatId);
   let hasMessages = false;
   const applyRow = () => {
@@ -220,12 +214,16 @@ async function readOpenedChat(
     options.applyMetadata(row);
     if (row && !row.title && hasMessages) options.awaitTitle(token, chatId);
   };
+  // This device's rows on screen: the page replaces them when it lands.
+  const addRows = (cached: CachedChatPage | null) => {
+    cached?.messages.forEach((m) => painted.add(m.id));
+    if (painted.size) read.painted();
+  };
   const paint = (cached: CachedChatPage | null) => {
     if (!isCurrent() || shown) return;
     shown = true;
-    cached?.messages.forEach((m) => painted.add(m.id));
     showCachedPage(open, cached);
-    if (painted.size) read.painted();
+    addRows(cached);
     applyRow();
   };
   const gone = () => {
@@ -233,13 +231,7 @@ async function readOpenedChat(
     forgetGoneChat(chatId);
     options.startNewChat({ force: true });
   };
-  // The details and the page are read apart: one open whose API is down is still one report.
-  let loadReported = false;
-  const reportLoad = (error: unknown) => {
-    if (loadReported) return;
-    loadReported = true;
-    reportFailure("chat_load", error);
-  };
+  const reportLoad = reportOnce("chat_load");
   if (!chat) {
     void api.getChat(token, chatId, { signal }).then((row) => {
       chat = row;
@@ -250,13 +242,23 @@ async function readOpenedChat(
       else reportLoad(error);
     });
   }
-  // Do not briefly show the tail, or enable Send on it, on the way to an older window.
+  // Do not briefly show the tail, or enable Send on it, on the way to an older window. This device's
+  // copy holding the hit paints under the read, which can wait out a streaming reply (review of #3163).
   const cache = () => kept ? Promise.resolve(kept) : readCachedChatMessages(chatId);
-  if (around) paint(null);
+  if (around) {
+    paint(null);
+    void cache().then((cached) => {
+      if (!isCurrent() || landed || !cached?.messages.some((row) => row.id === around)) return;
+      options.editThread((prev) => paintCachedThread(prev, cached.messages), "cached_paint");
+      options.setHasMoreOlder(cached.has_more);
+      addRows(cached);
+    });
+  }
   const disk = around ? null : cache();
   if (disk) void disk.then(paint);
   try {
     const page = await unlessSentFirst(read, signal, (stop) => openingPage({ ...open, signal: stop }, around));
+    landed = true;
     if (!isCurrent()) return;
     if (!page) return options.notePageUnmerged(chatId);
     paint(null);
@@ -271,12 +273,14 @@ async function readOpenedChat(
     hasMessages = page.messages.length > 0;
     applyRow();
   } catch (error) {
+    landed = true;
     if (!isCurrent()) return;
     if (isGone(error)) return gone();
     reportLoad(error);
     if (around) {
       const fallback = await cache();
-      if (isCurrent() && fallback) showCachedPage(open, fallback, chat ?? getCachedChat(chatId));
+      // Under this device's latest row: the one read before a rename made while it was out is stale.
+      if (isCurrent() && fallback) { showCachedPage(open, fallback); applyRow(); }
     } else if (!shown && disk) paint(await disk);
     if (isCurrent()) sayUnlessOffline(error, () => {
       if (isCurrent()) options.showActionBanner(options.t("chat.load_failed"), "alert-circle", "error");

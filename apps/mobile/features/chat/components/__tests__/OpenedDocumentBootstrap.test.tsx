@@ -155,6 +155,27 @@ it("tells the app a file is moving it", async () => {
   expect(actions.pending()).toBe(true);
 });
 
+// A large file's copy took long enough for the day's plans offer to open over New chat: the move is
+// marked as the file arrives, before it is taken (review of #3163).
+it("marks the move as a file arrives, before it is taken", async () => {
+  mockAuth = { token: null, profileValidated: false };
+  let actions!: ReturnType<typeof useNavigationActions>;
+  function Probe() {
+    actions = useNavigationActions();
+    return null;
+  }
+  await render(
+    <NavigationActionsProvider path="/">
+      <Probe />
+      <OpenedDocumentBootstrap />
+    </NavigationActionsProvider>,
+  );
+  expect(actions.externalSince(0)).toBe(false);
+  await open();
+  expect(takeQueuedComposerAttachment("new")).toBeNull();
+  expect(actions.externalSince(0)).toBe(true);
+});
+
 it("on New chat, only fills the composer", async () => {
   await render(<OpenedDocumentBootstrap />);
   await open();

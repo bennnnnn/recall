@@ -549,6 +549,27 @@ describe("launch restore", () => {
     }
   });
 
+  // Retry restarts the slow line's wait through the shell's key; nothing held it (review of #3163).
+  it("clears the slow line on Retry and shows it again after another wait", async () => {
+    jest.useFakeTimers();
+    try {
+      (readCachedUser as jest.Mock).mockResolvedValue(null);
+      (api.me as jest.Mock).mockReturnValue(new Promise<User>(() => {}));
+      const screen = await mount();
+      await act(async () => jest.advanceTimersByTime(4000));
+      expect(screen.getByText("login.slow_restore")).toBeTruthy();
+      await act(async () => {
+        await fireEvent.press(screen.getByRole("button", { name: "common.retry" }));
+        await settle();
+      });
+      expect(screen.queryByText("login.slow_restore")).toBeNull();
+      await act(async () => jest.advanceTimersByTime(4000));
+      expect(screen.getByText("login.slow_restore")).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("reports the restore from the cache before /auth/me answers", async () => {
     const me = deferred<User>();
     (api.me as jest.Mock).mockReturnValue(me.promise);
@@ -814,6 +835,8 @@ describe("the stored sign-in at launch", () => {
     await act(settle);
     expect(clearToken).toHaveBeenCalled();
     expect(clearOnboarded).not.toHaveBeenCalled();
+    // On this run too, not only on disk: sign-in itself, not the introduction (review of #3163).
+    expect(current.onboarded).toBe(true);
   });
 
   it("can be signed out of after a network error, the way Settings signs out", async () => {

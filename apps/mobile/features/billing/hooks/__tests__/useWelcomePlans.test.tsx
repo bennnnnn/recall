@@ -181,6 +181,42 @@ it("only checks again after background, never after a temporary inactive state",
   }
 });
 
+// A notification tap can reach the app before its return event: counted from that event, the
+// visit began after the tap and the offer covered the screen it opened (review of #3163).
+it("counts a tap that arrives before the return event as the visit's", async () => {
+  mockStore.ready = true;
+  mockProfileValidated = true;
+  let change!: (state: "active" | "inactive" | "background") => void;
+  const spy = jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
+    change = listener;
+    return { remove: jest.fn() };
+  });
+  const now = jest.spyOn(Date, "now").mockReturnValue(10_000);
+  try {
+    const open = jest.fn();
+    let actions!: ReturnType<typeof useNavigationActions>;
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      <NavigationActionsProvider path="/">{children}</NavigationActionsProvider>;
+    await renderHook(() => {
+      actions = useNavigationActions();
+      useWelcomePlans({ user: freeUser, busy: false, usageReady: true, outOfCredit: false, open });
+    }, { wrapper });
+    open.mockClear();
+    (takePlansOffer as jest.Mock).mockClear();
+    now.mockReturnValue(20_000);
+    await act(async () => { change("background"); });
+    now.mockReturnValue(30_000);
+    actions.external();
+    now.mockReturnValue(31_000);
+    await act(async () => { change("active"); });
+    expect(takePlansOffer).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+  } finally {
+    now.mockRestore();
+    spy.mockRestore();
+  }
+});
+
 // Review of #3163: an offer must not cover a screen a tap is opening, nor show while the app is away.
 it.each([true, false])("offers nothing while a notification or file is moving the app (moving %s)", async (moving) => {
   mockProfileValidated = true;
@@ -217,6 +253,39 @@ it("offers nothing as the launch a notification opened becomes able to", async (
     now.mockReturnValue(12_000);
     await act(async () => { setStoreReady(true); });
     expect(takePlansOffer).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+  } finally {
+    now.mockRestore();
+  }
+});
+
+// The offer's prefs were read while a file or tap arrived: the sheet opened over the screen it
+// moved to (review of #3163). The move is checked again as the offer is shown.
+it("shows no offer read while a notification moved the app", async () => {
+  mockStore.ready = true;
+  mockProfileValidated = true;
+  const open = jest.fn();
+  let actions!: ReturnType<typeof useNavigationActions>;
+  let present!: (offer: string) => boolean;
+  const reading = new Promise<void>((resolve) => {
+    (takePlansOffer as jest.Mock).mockImplementationOnce((_moment, _now, show) => {
+      present = show;
+      resolve();
+      return new Promise(() => {});
+    });
+  });
+  const wrapper = ({ children }: { children: React.ReactNode }) =>
+    <NavigationActionsProvider path="/">{children}</NavigationActionsProvider>;
+  await renderHook(() => {
+    actions = useNavigationActions();
+    useWelcomePlans({ user: freeUser, busy: false, usageReady: true, outOfCredit: false, open });
+  }, { wrapper });
+  await reading;
+  const now = jest.spyOn(Date, "now").mockReturnValue(Date.now() + 1_000);
+  try {
+    actions.external();
+    now.mockReturnValue(Date.now() + 1_000);
+    expect(present("nudge")).toBe(false);
     expect(open).not.toHaveBeenCalled();
   } finally {
     now.mockRestore();

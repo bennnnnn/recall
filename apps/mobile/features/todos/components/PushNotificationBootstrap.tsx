@@ -41,8 +41,9 @@ function consume(response: Response) {
 
 /** Register before reading the SDK's synchronous launch response. Both sources
  * enter one queue, where a more recent tap supersedes a pending destination. */
-function useNotificationTap(account?: string) {
+function useNotificationTap(account: string | undefined, arrived: () => void) {
   const owner = useLatestRef(account);
+  const arrivedRef = useLatestRef(arrived);
   const [tap, setTap] = useState<Tap | null>(null);
   const seen = useRef(new Set<string>());
   useEffect(() => {
@@ -55,6 +56,8 @@ function useNotificationTap(account?: string) {
       seen.current.add(id);
       if (seen.current.size > 32) seen.current.delete(Array.from(seen.current)[0]);
       setTap({ response, account: owner.current });
+      // The tap moved the app as it came, not once it is acted on (review of #3163).
+      arrivedRef.current();
     };
     const responseSub = Notifications.addNotificationResponseReceivedListener(accept);
     try {
@@ -79,7 +82,7 @@ function useNotificationTap(account?: string) {
       responseSub.remove();
       receivedSub.remove();
     };
-  }, [owner]);
+  }, [owner, arrivedRef]);
   return { tap, setTap };
 }
 
@@ -91,7 +94,7 @@ export function PushNotificationBootstrap() {
   const auth = useAuthOptional();
   const navigation = useNavigationActions();
   const account = auth?.user?.id;
-  const { tap, setTap } = useNotificationTap(account);
+  const { tap, setTap } = useNotificationTap(account, navigation.external);
   // A cached account shows before /auth/me confirms it: a tap waits for that answer, or acts on
   // the cached session when offline, as an opened file does (review of #3163).
   const { isOffline } = useNetwork();

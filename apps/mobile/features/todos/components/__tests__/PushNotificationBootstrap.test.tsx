@@ -145,6 +145,26 @@ describe("PushNotificationBootstrap", () => {
     expect(actions.pending()).toBe(true);
   });
 
+  // The move is marked as the tap arrives: one held for sign-in still keeps the plans offer off
+  // the visit it opened (review of #3163).
+  it("marks the move as a tap arrives, before it is acted on", async () => {
+    let actions!: ReturnType<typeof useNavigationActions>;
+    function Probe() {
+      actions = useNavigationActions();
+      return null;
+    }
+    mockValidated = false;
+    mockLast.mockReturnValue(tap("a"));
+    await render(
+      <NavigationActionsProvider path="/">
+        <Probe />
+        <PushNotificationBootstrap />
+      </NavigationActionsProvider>,
+    );
+    expect(handlePushNotificationResponse).not.toHaveBeenCalled();
+    expect(actions.externalSince(0)).toBe(true);
+  });
+
   it("keeps the newest tap through sign-in and navigator readiness", async () => {
     mockReady = false;
     mockToken = null;

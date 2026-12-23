@@ -3,7 +3,7 @@ import type { AppStateStatus } from "react-native";
 
 import { api, type Chat, type Message } from "@/lib/api";
 import { getSessionGeneration } from "@/lib/auth/session";
-import { reportFailure } from "@/lib/sentry";
+import { reportOnce } from "@/features/chat/model/reportOnce";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { getCachedChat, getFetchedChat } from "@/features/chat/model/chatListCache";
 import { forgetChatIfGone } from "@/features/chat/model/chatGone";
@@ -89,13 +89,7 @@ export function useSilentRefetchChat({
       if (running?.id === openChatId && running.version === version && running.rows === previousMessages && !running.stale()) return;
       const read = { id: openChatId, version, rows: previousMessages, stale };
       inFlight.current = read;
-      // The details and the page are read apart: one refresh is still one report.
-      let reported = false;
-      const report = (error: unknown) => {
-        if (reported) return;
-        reported = true;
-        reportFailure("chat_refresh", error);
-      };
+      const report = reportOnce("chat_refresh");
       try {
         const revision = getChatMutationRevision(openChatId);
         const latestMetadata = beginMetadataRead();

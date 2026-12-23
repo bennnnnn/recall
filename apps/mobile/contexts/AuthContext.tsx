@@ -29,6 +29,7 @@ import { clearImageCaches } from "@/lib/images/imageCaches";
 import {
   clearOnboarded,
   clearToken,
+  getOnboarded,
   getRefreshToken,
   getSessionGeneration,
   invalidateSession,
@@ -97,6 +98,16 @@ const readDevicePushToken = (): Promise<string | null> =>
 
 /** The server's half of a sign-out, with this device's push token (or its reminders keep coming);
  * one the server does not hear (offline) is sent again (lib/auth/pendingLogout.ts). */
+/** Signed out of a launch that never read onboarding (its session read failed): the
+ * introduction stays done when it was, not only on disk (review of #3163). Read once the
+ * sign-out has ended the session; a later sign-in's own reading wins. */
+function restoreOnboarded(set: (done: boolean) => void): void {
+  const generation = getSessionGeneration();
+  void getOnboarded().then((done) => {
+    if (generation === getSessionGeneration()) set(done);
+  });
+}
+
 function logOutOfServer(accessToken: string, refreshToken: Promise<string | null>): void {
   void endServerSession(
     Promise.all([refreshToken, readDevicePushToken()]).then(([refresh, push]) => ({
@@ -158,7 +169,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     setCurrentToken(null);
     setCurrentUser(null);
     setProfileValidated(false);
-    if (!keepOnboarded) setOnboardedState(false);
+    if (keepOnboarded) restoreOnboarded(setOnboardedState); else setOnboardedState(false);
     setLoading(false);
     setStartupFailed(false);
     ignoreUnauthorizedRef.current = false;

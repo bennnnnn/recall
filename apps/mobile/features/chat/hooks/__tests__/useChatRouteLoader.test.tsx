@@ -515,6 +515,66 @@ describe("chat history navigation races", () => {
     }
   });
 
+  // A Library hit on a chat whose reply still streams: the window's read waits out the stream, and
+  // the thread stood empty meanwhile though this device held the hit (review of #3163).
+  it("paints this device's copy of a Library hit while its window is read", async () => {
+    const hit = message(uuid(60), "Library");
+    (readCachedChatMessages as jest.Mock).mockResolvedValue({
+      messages: [message(uuid(59), "Before"), hit], has_more: true, cached_at: new Date().toISOString(),
+    });
+    const page = deferred<Page>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(page.promise);
+    await render(<RouteProbe routeId="chat-a" highlight={hit.id} />);
+    await act(async () => {});
+    expect(visibleMessages.map((row) => row.content)).toEqual(["Before", "Library"]);
+    await act(async () => page.resolve({ messages: [hit, message(uuid(61), "After")], has_more: true }));
+    expect(visibleMessages.map((row) => row.content)).toEqual(["Library", "After"]);
+  });
+
+  it("never paints this device's copy over a window that landed first", async () => {
+    const hit = message(uuid(60), "Library");
+    const disk = deferred<unknown>();
+    (readCachedChatMessages as jest.Mock).mockReturnValueOnce(disk.promise);
+    (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: [hit, message(uuid(61), "After")], has_more: true });
+    await render(<RouteProbe routeId="chat-a" highlight={hit.id} />);
+    await act(async () => disk.resolve({ messages: [message(uuid(59), "Before"), hit], has_more: true }));
+    expect(visibleMessages.map((row) => row.content)).toEqual(["Library", "After"]);
+  });
+
+  it("paints no copy of the chat that lacks the Library hit", async () => {
+    (readCachedChatMessages as jest.Mock).mockResolvedValue({
+      messages: [message(uuid(59), "Tail")], has_more: true, cached_at: new Date().toISOString(),
+    });
+    (api.listMessages as jest.Mock).mockReturnValueOnce(deferred<Page>().promise);
+    await render(<RouteProbe routeId="chat-a" highlight={uuid(60)} />);
+    await act(async () => {});
+    expect(visibleMessages).toEqual([]);
+  });
+
+  // The fallback after a failed window read painted the row read before a rename made while it was
+  // out, so the old title came back (review of #3163).
+  it("keeps a rename made while a failed Library read was out", async () => {
+    const hit = message(uuid(60), "Library");
+    (readCachedChatMessages as jest.Mock).mockResolvedValue({
+      messages: [hit], has_more: false, cached_at: new Date().toISOString(),
+    });
+    // Not fetched this session: the details are read, before the rename.
+    mockFetchedAlone = true;
+    try {
+      (getCachedChat as jest.Mock).mockReturnValue(listedChat("chat-a"));
+      const page = deferred<Page>();
+      (api.listMessages as jest.Mock).mockReturnValueOnce(page.promise);
+      await render(<RouteProbe routeId="chat-a" highlight={hit.id} />);
+      await act(async () => {});
+      mockRevision += 1;
+      (getCachedChat as jest.Mock).mockReturnValue({ ...listedChat("chat-a"), title: "Renamed" });
+      await act(async () => page.reject(new Error("server down")));
+      expect(routeState.chatTitle).toBe("Renamed");
+    } finally {
+      mockFetchedAlone = false;
+    }
+  });
+
   it("clears the previous thread while a Library destination is still loading", async () => {
     const view = await render(<RouteProbe routeId="chat-a" />);
     expect(visibleMessages).toEqual([current]);
