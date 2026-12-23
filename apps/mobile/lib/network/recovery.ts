@@ -1,9 +1,5 @@
 import { createListenerSet, createValueStore } from "@/lib/listenerSet";
 
-// A foreground read and a link event can share the same clock tick.
-let outage = 0;
-export function beginOutage(): void { outage++; }
-export function outageNumber(): number { return outage; }
 
 const demand = new Map<object, number>();
 export const recoveryInterval = createValueStore(60_000);

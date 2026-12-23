@@ -18,6 +18,8 @@ import { getSessionGeneration, SessionChangedError } from "@/lib/auth/session";
 const UPLOAD_STALL_MS = 30_000;
 
 type StorageUpload = AttachmentTransfer & {
+  /** The wait ended (Cancel, a stall) while the system's own transfer had not: when it settles. */
+  onAbandoned?: (settled: Promise<void>) => void;
   url: string;
   localUri: string;
   headers: Record<string, string>;
@@ -57,6 +59,7 @@ export async function uploadAttachmentFile(
   contentType: string,
   localUri: string,
   transfer: AttachmentTransfer = {},
+  onAbandoned?: (settled: Promise<void>) => void,
 ): Promise<void> {
   const url = new URL(target.upload_url);
   if (url.protocol !== "https:" || url.username || url.password) {
@@ -68,6 +71,7 @@ export async function uploadAttachmentFile(
     localUri,
     headers: { "Content-Type": contentType, ...target.headers },
     ...transfer,
+    onAbandoned,
   });
   if (generation !== getSessionGeneration()) throw new SessionChangedError();
   if (status < 200 || status >= 300) throw new AttachmentError("upload_failed");

@@ -8,6 +8,7 @@ import {
   markCachedChatPageStale,
 } from "@/features/chat/model/messageCache";
 import { noteChatPageRead } from "@/features/chat/model/pageReads";
+import type { ReadStamp } from "@/lib/network/outage";
 
 /** The server read the shown thread rests on; none until this open's read lands. */
 type ChatPageSync = {
@@ -22,16 +23,16 @@ type ChatPageSync = {
 
 /**
  * The read the shown thread rests on, kept in one place: a page that landed (`notePageRead`)
- * is also this sign-in's newest read of the chat (`noteChatPageRead`), so a return or the API
- * coming back within the stale window reads it no more; a page left unmerged
- * (`notePageUnmerged`) backs nothing yet.
+ * is also this sign-in's newest read of the chat (`noteChatPageRead`), stamped as it was sent.
+ * A return within the stale window then reads it no more, unless the connection was lost after
+ * that read went out; the API coming back reads it again unless it was sent since the loss
+ * (`pageReadAfterLoss`). A page left unmerged (`notePageUnmerged`) backs nothing yet.
  */
 export function useChatPageSync() {
   const [sync, setSync] = useState<ChatPageSync | null>(null);
-  const notePageRead = useCallback((chatId: string, read: number | (() => number) = Date.now()) => {
-    const fetchedAt = typeof read === "function" ? read() : read;
-    if (typeof read === "number") noteChatPageRead(chatId, fetchedAt);
-    setSync({ chatId, fetchedAt });
+  const notePageRead = useCallback((chatId: string, stamp: ReadStamp) => {
+    noteChatPageRead(chatId, stamp);
+    setSync({ chatId, fetchedAt: stamp.at });
   }, []);
   const notePageUnmerged = useCallback((chatId: string) => setSync({ chatId, fetchedAt: null }), []);
   const clearPageSync = useCallback(() => setSync(null), []);

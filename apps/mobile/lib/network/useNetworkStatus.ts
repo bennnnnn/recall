@@ -7,6 +7,7 @@ import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
 import { recoveryInterval, recoveryPaused, recoveryResumed } from "@/lib/network/recovery";
 import { isNetworkOffline } from "@/lib/network/status";
+import { noteBack } from "@/lib/network/outage";
 import { connectionLostAt, reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 import {
   configureNetInfo,
@@ -275,6 +276,9 @@ export function useNetworkStatus(): NetworkStatus {
     } else if (wasDegraded.current) {
       wasDegraded.current = false;
       if (!inBackground) { recoveryResumed.emit(); reportReconnected(); }
+      // Back while away: nothing is read now, but a chat a screen covers reads on its return
+      // (review of #3190).
+      else noteBack();
     }
   }, [degraded, inBackground]);
 

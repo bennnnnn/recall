@@ -107,7 +107,7 @@ describe("ensureLocalAttachmentFile", () => {
     const uri = "https://api.test/attachments/abc/file";
     const local = await ensureLocalAttachmentFile({ uri, token: "tok", fileName: "cat.jpg" });
 
-    expect(downloadAttachmentFile).toHaveBeenCalledWith(uri, expect.stringMatching(/\.part$/), "tok", expect.any(AbortSignal), expect.any(Function));
+    expect(downloadAttachmentFile).toHaveBeenCalledWith(uri, expect.stringMatching(/\.part$/), "tok", expect.any(AbortSignal), expect.any(Function), expect.any(Function));
     expect(local).toMatch(/^file:\/\/\/cache\/att-[0-9a-f]{16}-[0-9a-f]{8}-cat\.jpg$/);
     expect(mockDisk.has(local)).toBe(true);
     expect(getCachedAttachmentFile(uri)).toBe(local);
@@ -199,6 +199,31 @@ describe("ensureLocalAttachmentFile", () => {
     });
     await expect(ensureLocalAttachmentFile({ uri: "https://api.test/attachments/missing/file", token: "tok" }))
       .rejects.toThrow("Could not load attachment.");
+    expect(mockDisk.size).toBe(0);
+  });
+
+  // Review of #3190: a native download that ignored Cancel could write its partial file after the
+  // cleanup removed it, leaving an orphan in the cache.
+  it("removes a cancelled download's partial file only once the download has settled", async () => {
+    let land = () => {};
+    jest.mocked(downloadAttachmentFile).mockImplementationOnce((_uri, dest, _token, signal, _progress, onAbandoned) => {
+      const settled = new Promise<void>((resolve) => { land = () => { downloadWrites(dest); resolve(); }; });
+      return new Promise<void>((_resolve, reject) => {
+        signal?.addEventListener("abort", () => {
+          onAbandoned?.(settled);
+          reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+        });
+      });
+    });
+    const controller = new AbortController();
+    const job = ensureLocalAttachmentFile({ uri: "https://api.test/attachments/slow/file", token: "tok", signal: controller.signal });
+    while (!jest.mocked(downloadAttachmentFile).mock.calls.length) await new Promise((resolve) => setTimeout(resolve, 0));
+    controller.abort();
+    await expect(job).rejects.toMatchObject({ name: "AbortError" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(deleteAsync).not.toHaveBeenCalledWith(expect.stringMatching(/\.part$/), expect.anything());
+    land();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(mockDisk.size).toBe(0);
   });
 

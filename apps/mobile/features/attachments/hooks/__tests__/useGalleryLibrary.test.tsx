@@ -42,8 +42,7 @@ jest.mock("@/features/attachments/model/galleryLayout", () => ({ getGalleryLayou
 jest.mock("@/features/chat/model/messageCache", () => ({ clearCachedChatMessages: jest.fn() }));
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({ shareChatAttachment: jest.fn() }));
 let mockUri: string | null = "file://attachment";
-jest.mock("@/features/attachments/model/attachmentUri", () => ({
-  isServerAttachmentUri: (uri: string) => /^https?:\/\//i.test(uri), resolveAttachmentUri: () => mockUri }));
+jest.mock("@/features/attachments/model/attachmentUri", () => ({ resolveAttachmentUri: () => mockUri }));
 jest.mock("@/lib/haptics", () => ({ selection: jest.fn(), tap: jest.fn(), notifyDestructive: jest.fn() }));
 const item = { id: "one", content_type: "image/png" } as AttachmentListItem;
 const pending = { localUri: "file://image.png", fileName: "image.png", kind: "image", contentType: "image/png" };

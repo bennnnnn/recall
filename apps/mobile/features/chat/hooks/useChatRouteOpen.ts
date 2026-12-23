@@ -1,4 +1,3 @@
-import { pageReadStarted } from "@/features/chat/model/pageReads";
 import { useEffect, useRef, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from "react";
 
 import type { IconName } from "@/ui/icons/names";
@@ -26,6 +25,7 @@ import { getChatMutationRevision } from "@/features/chat/drawer/drawer";
 import type { useDraftChat } from "@/features/chat/hooks/useDraftChat";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
+import { readStamp, stampAt, type ReadStamp } from "@/lib/network/outage";
 
 type Composer = ReturnType<typeof useComposerDraftApiOptional>;
 
@@ -47,7 +47,8 @@ type Options = {
   resetMetadata: () => void;
   /** No chat on screen: the thread, its title and flags, as New chat leaves them. */
   clearView: () => void;
-  notePageRead: (chatId: string, fetchedAt?: number | (() => number)) => void;
+  /** The newest page is shown, by a read `stamp`ed as it was sent (`stampAt` for a kept page). */
+  notePageRead: (chatId: string, stamp: ReadStamp) => void;
   notePageUnmerged: (chatId: string) => void;
   clearPageSync: () => void;
   resetPaging: () => void;
@@ -153,7 +154,7 @@ function openCreatedChat({ options, chatId }: Open): boolean {
   options.setChatId(chatId);
   options.setChatLoading(false);
   // The chat this view just created holds nothing but what it shows.
-  options.notePageRead(chatId);
+  options.notePageRead(chatId, readStamp());
   return true;
 }
 
@@ -164,7 +165,7 @@ function openKeptPage(open: Open, kept: CachedChatPage | null): boolean {
   if (!kept || !listed || !isCachedChatPageFresh(chatId, listed.updated_at)) return false;
   // This device wrote the page moments ago and nothing suggests the chat moved on.
   showCachedPage(open, kept, listed);
-  options.notePageRead(chatId, cachedChatPageFetchedAt(kept) ?? Date.now());
+  options.notePageRead(chatId, stampAt(cachedChatPageFetchedAt(kept) ?? Date.now()));
   options.setChatLoading(false);
   if (!listed.title && kept.messages.length > 0) options.awaitTitle(token, chatId);
   return true;
@@ -188,7 +189,7 @@ async function readOpenedChat(
     showCachedPage(open, cached);
     const painted = new Set(cached?.messages.map((m) => m.id));
     const revision = getChatMutationRevision(chatId);
-    const sent = pageReadStarted(chatId);
+    const sent = readStamp();
     const [chat, page] = await Promise.all([
       getFetchedChat(chatId) ?? api.getChat(token, chatId, { signal }),
       api.listMessages(token, chatId, { limit: MESSAGE_PAGE_SIZE, signal }),

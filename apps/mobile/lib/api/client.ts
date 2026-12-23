@@ -421,6 +421,7 @@ export async function requestRevalidated<T>(
         ...(init?.headers ?? {}),
         ...(kept ? { "If-None-Match": kept.etag } : {}),
       },
+      // A body that stalls past the deadline, or whose caller moved on, stops its fetch too.
     }, true, timeoutMs, true);
     requireSession(generation);
     if (response.status === 304 && kept) {

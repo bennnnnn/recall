@@ -13,7 +13,6 @@ jest.mock("@/features/attachments/hooks/useAttachmentIndexed", () => ({
   useAttachmentIndexed: () => ({ indexed: true, failed: false }),
 }));
 jest.mock("@/features/attachments/model/attachmentUri", () => ({
-  isServerAttachmentUri: (uri: string) => /^https?:\/\//i.test(uri),
   resolveAttachmentUri: ({ attachmentId }: { attachmentId?: string }) => `https://api.test/attachments/${attachmentId}/file`,
 }));
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({

@@ -197,7 +197,7 @@ const publishing = new Map<string, Promise<void>>();
 async function publishFile(dest: string, publish: () => Promise<string>): Promise<string> {
   const previous = publishing.get(dest) ?? Promise.resolve();
   const result = previous.then(publish);
-  const done = result.then(() => {}, () => {});
+  const done = Promise.allSettled([result]).then(() => undefined);
   publishing.set(dest, done);
   try {
     return await result;
@@ -241,8 +241,13 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
     if (!held) cachedFiles.delete(dest);
     const partial = partialFilePath(dest, randomUUID());
     cachedFiles.set(partial, uri);
+    // A native download the wait gave up on (Cancel, a stall) may still write `partial`: it is
+    // removed once that download settles, never before (review of #3190).
+    let unsettled: Promise<void> | null = null;
     try {
-      await downloadAttachmentFile(uri, partial, token, controller.signal, progress.set);
+      await downloadAttachmentFile(uri, partial, token, controller.signal, progress.set, (settled) => {
+        unsettled = settled;
+      });
       return await publishFile(dest, async () => {
         requireCurrentDownload();
         await deleteAsync(dest, { idempotent: true });
@@ -251,17 +256,19 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
         try {
           requireCurrentDownload();
         } catch (error) {
-          await deleteAsync(dest, { idempotent: true }).catch(() => undefined);
+          await removeCacheFile(dest);
           throw error;
         }
         refetch.delete(uri);
+        cachedFiles.delete(partial);
         return remember(uri, dest);
       });
     } catch (error) {
-      await deleteAsync(partial, { idempotent: true }).catch(() => undefined);
+      const clear = () => removeCacheFile(partial).finally(() => cachedFiles.delete(partial));
+      const download = unsettled as Promise<void> | null; // Set inside the download's callback.
+      if (download) void download.then(clear);
+      else await clear();
       throw error;
-    } finally {
-      cachedFiles.delete(partial);
     }
   })();
   return { uri, promise, waiters: 0, controller, progress };
@@ -458,6 +465,13 @@ async function sharedCopy(localUri: string, name: string): Promise<SharedCopy> {
     if (folder) await discardShareFolder(folder);
     return { uri: localUri, folder: null };
   }
+}
+
+/** A cache file a failed or obsolete download leaves: removed, and a failure only noted (the
+ * launch sweep removes what is left). */
+async function removeCacheFile(path: string): Promise<void> {
+  await deleteAsync(path, { idempotent: true }).catch((error: unknown) =>
+    console.warn("[attachments] could not delete a cache file", error instanceof Error ? error.name : typeof error));
 }
 
 async function discardShareFolder(folder: string): Promise<void> {

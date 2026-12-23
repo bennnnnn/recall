@@ -8,6 +8,7 @@ import { reportConnectionAnswered, reportConnectionFailure } from "@/lib/api/con
 import { resolveConnectivity } from "@/lib/network/probe";
 import { prioritizeRecovery, recoveryPaused, waitForRecovery } from "@/lib/network/recovery";
 import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
+import { backSinceLost } from "@/lib/network/outage";
 
 jest.mock("@react-native-community/netinfo", () => ({
   __esModule: true,
@@ -530,6 +531,8 @@ describe("useNetworkStatus reconnect signal", () => {
       await flush();
     });
     expect(status).toBe("online");
+    // Review of #3190: still noted, so a chat a screen covers reads on its return.
+    expect(backSinceLost()).toBe(true);
     await setAppState("active");
     await elapse(60_000);
     expect(reportReconnected).not.toHaveBeenCalled();

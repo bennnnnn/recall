@@ -16,7 +16,8 @@ import {
 } from "@/features/attachments/components/AttachmentViewerChrome";
 import { usePdfPreview } from "@/features/attachments/hooks/usePdfPreview";
 import { invalidateCachedAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
-import { isServerAttachmentUri, resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
+import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
+import { isServerAttachmentUri } from "@/features/attachments/model/serverAttachmentUri";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Space } from "@/lib/theme/space";
 import { Type, Weight } from "@/lib/theme/type";

@@ -247,6 +247,54 @@ describe("a file's upload to storage", () => {
     expect(api.confirmAttachment).not.toHaveBeenCalled();
   });
 
+  it("refunds a stalled upload only once a PUT that ignored the stall has settled", async () => {
+    jest.useFakeTimers();
+    try {
+      let land = () => {};
+      mockUpload.mockImplementationOnce(() => new Promise((resolve) => {
+        land = () => resolve({ status: 200, body: "", headers: {} });
+      }));
+      const outcome = uploadChatAttachment("token", pending).catch((error: unknown) => error);
+      await jest.advanceTimersByTimeAsync(31_000);
+      expect(await outcome).toMatchObject({ reason: "upload_failed" });
+      expect(api.cancelAttachment).not.toHaveBeenCalled();
+      land();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  // Review of #3190: a stuck refund held every later send for 10 s. It holds sends for 10 s from
+  // when it began, then none.
+  it("holds sends for a stuck refund only within its first 10 s", async () => {
+    jest.useFakeTimers();
+    try {
+      jest.mocked(api.cancelAttachment).mockReturnValueOnce(new Promise<void>(() => {}));
+      const controller = new AbortController();
+      mockUpload.mockImplementationOnce((_uri, _url, options: { signal: AbortSignal }) =>
+        new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(new Error("AbortError")))),
+      );
+      const first = uploadChatAttachment("token", pending, "chat", { signal: controller.signal }).catch((error: unknown) => error);
+      await jest.advanceTimersByTimeAsync(0);
+      controller.abort();
+      expect(await first).toBeInstanceOf(UploadCancelledError);
+      jest.mocked(api.presignAttachment).mockClear();
+      const second = uploadChatAttachment("token", pending);
+      await jest.advanceTimersByTimeAsync(9_000);
+      expect(api.presignAttachment).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1_000);
+      await expect(second).resolves.toBe("a1");
+      const third = uploadChatAttachment("token", pending);
+      await jest.advanceTimersByTimeAsync(0);
+      expect(api.presignAttachment).toHaveBeenCalledTimes(2); // No second wait for the same refund.
+      await expect(third).resolves.toBe("a1");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it.each([403, 413, 500])("fails an upload the storage refuses (%s) and refunds it, never sending it", async (status) => {
     // An expired presign answers 403, a file too large 413: no message may name a file never stored.
     mockUpload.mockResolvedValueOnce({ status, body: "", headers: {} });
@@ -904,11 +952,13 @@ describe("discardDraftAttachment", () => {
     return (await pickDocument())!;
   };
 
+  // Review of #3190: refunded as every unlinked upload is, tracked so the next send waits for it.
   it("removes the picker's copy and cancels the draft's own unlinked upload", async () => {
     const draft = { ...(await picked()), existingAttachmentId: "up-1", uploadedForDraft: true };
-    jest.mocked(api.cancelAttachment).mockRejectedValueOnce(new Error("offline"));
+    jest.mocked(api.cancelAttachment).mockResolvedValueOnce(undefined);
     discardDraftAttachment("token", draft);
     expect(mockDeleted).toEqual(["file:///cache/DocumentPicker/notes.pdf"]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(api.cancelAttachment).toHaveBeenCalledWith("token", "up-1");
   });
 

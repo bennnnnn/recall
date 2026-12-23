@@ -1443,7 +1443,7 @@ it("reads the list on screen again once, 0 to 10 s after an outage ends, and not
     expect(after).toBeLessThan(10_000);
   }
 
-  // The screen left as the API came back: its read is called off, and the chat under it has none.
+  // The screen left as the API came back: its read is called off.
   await RECOVERY_CASES[2].show(app);
   await returnIntoOutage();
   outage = null;
@@ -1452,9 +1452,13 @@ it("reads the list on screen again once, 0 to 10 s after an outage ends, and not
   await app.show(null);
   await settle(15_000);
   step("the to-do list left as the API came back");
-  // The chat under it reads only the chat list the return skipped under To-do (its header shows
-  // the open chat's row), once: nothing else the outage called off.
-  expect(listReads(steps[steps.length - 1].requests)).toEqual([expect.stringMatching(/^GET \/chats\?/)]);
+  // The chat under it reads, once each, the chat list the return skipped under To-do (its header
+  // shows the open chat's row) and its own page, which To-do covered when the API came back and
+  // which was read before the outage (review of #3190): nothing else the outage called off.
+  expect(listReads(steps[steps.length - 1].requests).sort()).toEqual([
+    expect.stringMatching(/^GET \/chats\/[^/]+\/messages\?/),
+    expect.stringMatching(/^GET \/chats\?/),
+  ]);
 
   // The connection lost again during the wait (a move to another network finds the API down):
   // nothing is read; once the API is back, the list on screen is read once.

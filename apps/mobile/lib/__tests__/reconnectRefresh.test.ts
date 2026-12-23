@@ -1,11 +1,11 @@
 import {
   connectionLostAt,
   onReconnect,
-  readSinceLost,
   reconnectRefreshDelayMs,
   reportDisconnected,
   reportReconnected,
 } from "@/lib/network/reconnectRefresh";
+import { readSinceLost } from "@/lib/network/outage";
 
 const appStateHandlers = new Set<(state: string) => void>();
 jest.mock("react-native", () => ({

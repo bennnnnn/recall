@@ -233,6 +233,7 @@ it("ignores another device's answer and follows the same request past fifteen se
   const result = await pollDroppedTurn({
     target: {
       clientId: "mine",
+      refusable: () => false,
       read: async () => ({ state: "completed", messages: pair(elapsed < 15000 ? "another" : "mine") }),
     },
     known, stillWaiting: () => true, random: () => 0.5,
@@ -244,12 +245,29 @@ it("ignores another device's answer and follows the same request past fifteen se
   expect(droppedTurnState(pair("another"), known)).toBe("missing");
 });
 
+/** A target kept as the turn's ledger keeps it: its claim seen once a read answers
+ * "processing", its question once a read holds it. */
+function claimTracked(read: jest.Mock) {
+  let claim = false;
+  let question = false;
+  return {
+    clientId: "mine",
+    refusable: () => claim && !question,
+    read: async () => {
+      const status = await read();
+      if (status.state === "processing") claim = true;
+      if (status.messages.some((row: { client_message_id?: string }) => row.client_message_id === "mine")) question = true;
+      return status;
+    },
+  };
+}
+
 it("calls a turn whose claim the server released with nothing saved missing at once", async () => {
   const read = jest.fn()
     .mockResolvedValueOnce({ state: "processing", messages: [] })
     .mockResolvedValue({ state: "unknown", messages: [] });
   const result = await pollDroppedTurn({
-    target: { clientId: "mine", read },
+    target: claimTracked(read),
     known, stillWaiting: () => true, random: () => 0.5, wait: async () => {}, fetchPage: jest.fn(),
   });
   expect(result).toEqual({ state: "missing", page: null });
@@ -264,7 +282,7 @@ it("keeps reading through \"unknown\" until a read has seen the turn's claim", a
     .mockResolvedValueOnce({ state: "processing", messages: [] })
     .mockResolvedValue({ state: "failed", messages: saved });
   const result = await pollDroppedTurn({
-    target: { clientId: "mine", read },
+    target: claimTracked(read),
     known, stillWaiting: () => true, random: () => 0.5, wait: async () => {}, fetchPage: jest.fn(),
   });
   expect(result).toEqual({ state: "saved", page: null });
@@ -279,7 +297,7 @@ it("never calls a turn missing once a read held its saved question", async () =>
     .mockResolvedValueOnce({ state: "unknown", messages: [] })
     .mockResolvedValue({ state: "failed", messages: saved });
   const result = await pollDroppedTurn({
-    target: { clientId: "mine", read },
+    target: claimTracked(read),
     known, stillWaiting: () => true, random: () => 0.5, wait: async () => {}, fetchPage: jest.fn(),
   });
   expect(result).toEqual({ state: "saved", page: null });

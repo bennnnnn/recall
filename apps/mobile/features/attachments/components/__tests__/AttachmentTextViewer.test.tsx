@@ -13,7 +13,6 @@ jest.mock("@/contexts/AuthContext", () => ({
   useAuthToken: () => "tok",
 }));
 jest.mock("@/features/attachments/model/attachmentUri", () => ({
-  isServerAttachmentUri: (uri: string) => /^https?:\/\//i.test(uri),
   resolveAttachmentUri: ({ attachmentId }: { attachmentId?: string }) =>
     `http://test.local/${attachmentId}`,
 }));

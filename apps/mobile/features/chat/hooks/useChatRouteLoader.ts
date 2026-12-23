@@ -28,6 +28,7 @@ import { useLatestRef } from "@/lib/latestRef";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import type { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
+import type { ReadStamp } from "@/lib/network/outage";
 
 type Router = ReturnType<typeof useRouter>;
 type DraftChat = ReturnType<typeof useDraftChat>;
@@ -110,8 +111,8 @@ export function useChatRouteLoader({
     chatId, messages, busy: chatLoading || streaming || imageGenerating || hasMoreNewer || Boolean(routeHighlightMessage),
     follow: followOpenedTurn,
   });
-  const notePageRead = useCallback((readChatId: string, fetchedAt?: number | (() => number)) => {
-    notePageSynced(readChatId, fetchedAt);
+  const notePageRead = useCallback((readChatId: string, stamp: ReadStamp) => {
+    notePageSynced(readChatId, stamp);
     noteOpenedRead(readChatId);
   }, [notePageSynced, noteOpenedRead]);
 

@@ -7,7 +7,7 @@ import { Icon } from "@/ui/icons/Icon";
 import { useFileShare } from "@/hooks/useFileShare";
 import { useAccountSession } from "@/contexts/accountSession";
 import { shareChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
-import { isServerAttachmentUri } from "@/features/attachments/model/attachmentUri";
+import { isServerAttachmentUri } from "@/features/attachments/model/serverAttachmentUri";
 import {
   LazyAttachmentPdfViewer,
   LazyAttachmentTextViewer,

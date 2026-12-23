@@ -128,8 +128,6 @@ export type UploadTarget = {
 export type AttachmentTransfer = {
   signal?: AbortSignal;
   onProgress?: (fraction: number) => void;
-  /** The wait ended (Cancel, a stall) while the system's own transfer had not: when it settles. */
-  onAbandoned?: (settled: Promise<void>) => void;
 };
 
 /**

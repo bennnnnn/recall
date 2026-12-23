@@ -18,7 +18,8 @@ import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
 import { shouldSkipSilentChatRefetch } from "@/features/chat/model/foregroundRefetch";
 import { hasPendingPhoto } from "@/features/chat/model/latePhoto";
 import { drawsSame } from "@/features/chat/model/messageMerge";
-import { chatPageReadAt, clearChatPageReads, noteChatPageRead } from "@/features/chat/model/pageReads";
+import { chatPageReadAt, clearChatPageReads, noteChatPageRead, pageOutlivedLoss } from "@/features/chat/model/pageReads";
+import { readSinceLost, stampAt } from "@/lib/network/outage";
 
 export type CachedChatPage = {
   messages: Message[];
@@ -254,6 +255,8 @@ export function isCachedChatPageFresh(
 ): boolean {
   const kept = keptPage(chatId);
   if (!kept || kept.stale || !isFresh(kept.writtenAt, FOREGROUND_STALE_MS.chatMessages, now)) return false;
+  // Kept before the connection was lost: another device may have written meanwhile (review of #3190).
+  if (!pageOutlivedLoss(chatId)) return false;
   // A reply still waiting for a photo its socket may never bring (latePhoto.ts): read the chat.
   if (hasPendingPhoto(kept.page.messages)) return false;
   return kept.chatUpdatedAt === undefined || listedUpdatedAt === undefined ||
@@ -263,13 +266,14 @@ export function isCachedChatPageFresh(
 /**
  * `silentRefetchChat` skips its read: the chat's newest page was read within the stale window,
  * by this sign-in (model/pageReads.ts) or into the page kept for it, which then counts as this
- * sign-in's read. `force` reads regardless.
+ * sign-in's read, and in either case not before the connection was last lost. `force` reads
+ * regardless.
  */
 export async function shouldSkipChatPageRead(chatId: string, force?: boolean): Promise<boolean> {
-  if (shouldSkipSilentChatRefetch({ lastFetchedAt: chatPageReadAt(chatId), force })) return true;
+  if (shouldSkipSilentChatRefetch({ lastFetchedAt: chatPageReadAt(chatId), force }) && pageOutlivedLoss(chatId)) return true;
   const kept = cachedChatPageFetchedAt(peekCachedChatPage(chatId) ?? await readCachedChatMessages(chatId));
-  if (kept === undefined || !shouldSkipSilentChatRefetch({ lastFetchedAt: kept, force })) return false;
-  noteChatPageRead(chatId, kept);
+  if (kept === undefined || !readSinceLost(kept) || !shouldSkipSilentChatRefetch({ lastFetchedAt: kept, force })) return false;
+  noteChatPageRead(chatId, stampAt(kept));
   return true;
 }
 

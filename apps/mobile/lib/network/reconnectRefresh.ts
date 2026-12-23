@@ -1,6 +1,8 @@
 import { onAppStateChange } from "@/lib/foregroundRefresh";
-import { beginOutage } from "@/lib/network/recovery";
+import { beginOutage, noteBack } from "@/lib/network/outage";
 import { createListenerSet } from "@/lib/listenerSet";
+
+export { connectionLostAt } from "@/lib/network/outage";
 
 /**
  * What the phone reads again once the API answers after an outage. A read that failed while
@@ -21,35 +23,16 @@ export function reconnectRefreshDelayMs(random: () => number = Math.random): num
 
 const reconnected = createListenerSet();
 const disconnected = createListenerSet();
-/** When the connection check last failed (0: not in this run). */
-let lostAt = 0;
-
 /** The connection check passed after failing, with the app in the foreground. */
 export function reportReconnected(): void {
+  noteBack();
   reconnected.emit();
 }
 
 /** The connection check failed: a read waiting for the API is called off. */
 export function reportDisconnected(): void {
   beginOutage();
-  lostAt = Date.now();
   disconnected.emit();
-}
-
-/**
- * When the connection was last lost: a read that landed since found the API back, and a
- * screen may count it as the read the API's return asks for.
- */
-export function connectionLostAt(): number {
-  return lostAt;
-}
-
-/**
- * A list read from the server at `readAt` (its cache's time, or the screen's own record) landed
- * after the connection was lost: it found the API back, and is the read its return asks for.
- */
-export function readSinceLost(readAt: number | undefined): boolean {
-  return readAt !== undefined && readAt > lostAt;
 }
 
 /**

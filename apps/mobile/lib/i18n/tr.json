@@ -274,7 +274,7 @@
   "chat.waiting_server": "Sunucu bekleniyor…",
   "chat.delivery_checking": "Mesaj durumu kontrol ediliyor…",
   "chat.delivery_processing": "Yanıtınız hâlâ hazırlanıyor…",
-  "chat.delivery_uncertain": "Teslimat doğrulanamadı. Aynı mesajla tekrar deneyin.",
+  "chat.delivery_uncertain": "Mesajın iletildiği doğrulanamadı. Aynı mesajla tekrar deneyin.",
   "chat.send_rejected": "Mesaj gönderilmedi. Biraz bekleyip tekrar deneyin.",
   "chat.server_restarting": "Raylem yeniden başlatılıyor. Biraz sonra tekrar gönderin.",
   "chat.spend_cap": "Mesajlar bugünlük duraklatıldı. {{reset_time}} sonrasında tekrar deneyin.",

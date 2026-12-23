@@ -89,7 +89,7 @@ type LatestDeps = Pick<Options, "editThread" | "setHasMoreOlder" | "showActionBa
 };
 
 /** Whether rows follow a newer page. One that reached the end is the newest page, noted as a jump's is. */
-function moreAfter(page: { has_more_after?: boolean | null }, noteRead: () => void): boolean {
+function moreAfter(page: { has_more_after?: boolean | null }, noteRead: () => unknown): boolean {
   if (page.has_more_after === true) return true;
   noteRead();
   return false;
@@ -105,8 +105,9 @@ async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<void>
     deps.setHasMoreOlder(page.has_more);
     deps.setHasMoreNewer(false);
     // The newest page: a reconnect read held back meanwhile has nothing left to bring.
-    noteRead();
-    void writeCachedChatMessages(read.chatId, page.messages, page.has_more);
+    // Kept as of its send: a page sent before a loss is not taken for one read after it.
+    const sent = noteRead();
+    void writeCachedChatMessages(read.chatId, page.messages, page.has_more, new Date(sent.at).toISOString());
   } catch (error) {
     pageReadFailed(error, read, deps, read.chatId, "chat.load_failed");
   } finally {

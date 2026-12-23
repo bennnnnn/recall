@@ -45,6 +45,8 @@ export type ChatTurnState = {
   rejected: ReadonlyMap<string, readonly RejectedSend[]>;
   /** Still awaiting proof of delivery after the foreground wait ended. */
   checking: ReadonlyMap<string, PendingSend>;
+  /** The send a dropped connection's follow is checking (`follow_dropped_turn`), until it settles. */
+  following: PendingSend | null;
   /** The reply streamed so far, and the streaming bubble's draft. */
   buffer: string;
   draft: StreamingDraft | null;
@@ -116,6 +118,8 @@ export type ChatTurnEvent =
   | { type: "rejected_draft_restored" }
   /** The chat was deleted: its unsent sends went back to New chat's composer. */
   | { type: "rejected_dropped"; chatId: string }
+  /** The open chat was deleted: what it still checks goes under Retry, for New chat to take. */
+  | { type: "chat_gone" }
   /** Any other change to the thread on screen (threadEdit.ts names every writer). */
   | {
       type: "thread_edit";
@@ -158,7 +162,9 @@ export type ChatTurnCommand =
   | { type: "stop_sse"; streamedChars?: number }
   | { type: "cancel_socket"; streamedChars?: number }
   | { type: "retry_fallback"; fallback: AuthFallback }
-  | { type: "follow_dropped_turn"; follow: DroppedTurnFollow; polls?: number; pollMs?: (poll: number) => number }
+  /** `claimed`: the stream showed the server took the turn (`start`, `duplicate`, a token, a chat
+   * opened mid-turn), worked out as the follow begins, before the reducer lets the send go. */
+  | { type: "follow_dropped_turn"; follow: DroppedTurnFollow; claimed: boolean; polls?: number; pollMs?: (poll: number) => number }
   /**
    * Stop came before this send (null: a regeneration) went out: it stops waiting for the
    * opened chat's page (`openedPage.ts`) and is marked taken back, so its sender returns the draft.
@@ -176,7 +182,7 @@ export type Out = ChatTurnCommand[];
 export function initialChatTurnState(chatId: string | null, session: number): ChatTurnState {
   return {
     chatId, session, heldEdits: new Map(), phase: "idle", sendingMessageId: null, attempt: 0, pending: null,
-    rejected: new Map(), checking: new Map(),
+    rejected: new Map(), checking: new Map(), following: null,
     buffer: "", draft: null, retracted: "", stoppedStreamedId: null, regenerating: false, regenerateBackup: null,
     ttftTurnId: null, firstReply: false, authFallback: null, earlyDots: null, unanswered: new Set(), openedFollow: false,
   };
@@ -229,7 +235,10 @@ export function setRejected(s: ChatTurnState, chatId: string, queue: readonly Re
 export function queueUnsaved(s: ChatTurnState, out: Out, pending: PendingSend, reason: RejectedSend["reason"]): void {
   if (!s.chatId) return;
   const rejected: RejectedSend = { ...pending, reason };
-  const queue = s.rejected.get(s.chatId) ?? [];
+  // One entry per message: a send queued again (a check's verdict after a Retry's refusal)
+  // replaces its earlier entry.
+  const queue = (s.rejected.get(s.chatId) ?? []).filter((item) =>
+    !pending.clientMessageId || item.clientMessageId !== pending.clientMessageId);
   setRejected(s, s.chatId, rejected.retryingRejected ? [rejected, ...queue] : [...queue, rejected]);
   const id = rejected.messageId;
   if (id) messages(out, (previous) => previous.filter((message) => message.id !== id || message.role !== "user"));
