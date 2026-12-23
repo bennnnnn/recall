@@ -106,7 +106,8 @@ describe("pdfPreviewHtml exports", () => {
   });
 });
 
-it.each([true, false])("measures the visible pages before rendering a mixed PDF, restoring %s", async (restore) => {
+it.each([[true, 400], [false, 400], [false, 800]] as const)(
+  "measures mixed pages before drawing, restoring %s at width %s", async (restore, width) => {
   const html = buildPdfPreviewHtml(3, theme, SOURCES);
   const start = html.lastIndexOf("<script>") + "<script>".length;
   const body = html.slice(start, html.indexOf("</script>", start));
@@ -115,13 +116,16 @@ it.each([true, false])("measures the visible pages before rendering a mixed PDF,
   const target = restore ? { page: 29, fraction: 0.75 } : null;
   const render = jest.fn(() => ({ promise: Promise.resolve(), cancel: jest.fn() }));
   const viewport = {
-    RECALL_PDF: { size: 3 }, innerWidth: 416, innerHeight: 800, scrollY: 0,
+    RECALL_PDF: { size: 3 }, innerWidth: width + 16, innerHeight: 800, scrollY: 0,
     addEventListener: jest.fn(), ReactNativeWebView: { postMessage: jest.fn() },
     scrollTo: (_x: number, y: number) => { viewport.scrollY = Math.min(y, parseFloat(pages.style.height) - 800); },
     receivePdf: jest.fn(),
   };
   const getPage = jest.fn(async (n: number) => ({
-    getViewport: () => ({ width: 400, height: restore ? (n === 1 ? 120 : 900) : (n === 1 ? 10 : 4000) }),
+    getViewport: ({ scale }: { scale: number }) => ({
+      width: width * scale,
+      height: scale * (restore ? (n === 1 ? 120 : 900) : (n === 1 ? 10 : 40_000)),
+    }),
     render, cleanup: jest.fn(),
   }));
   const sandbox = {
@@ -142,6 +146,10 @@ it.each([true, false])("measures the visible pages before rendering a mixed PDF,
     frames.shift()?.();
     expect(render).toHaveBeenCalledTimes(2);
     expect(pages.appendChild).toHaveBeenCalledTimes(2);
+    const tall = pages.appendChild.mock.calls[1][0];
+    expect(tall.height).toBeGreaterThan(1000);
+    expect(tall.height).toBeLessThanOrEqual(8192);
+    expect(tall.width * tall.height).toBeLessThanOrEqual(4_000_001);
     return;
   }
   expect(getPage).toHaveBeenCalledWith(29);

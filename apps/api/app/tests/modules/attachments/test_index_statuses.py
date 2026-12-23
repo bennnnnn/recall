@@ -34,7 +34,7 @@ def _row(content_type: str, *, verified: bool = True, name: str | None = None) -
     )
 
 
-async def test_index_statuses_reads_a_page_of_files_in_two_queries() -> None:
+async def test_index_statuses_reads_a_page_of_files_in_one_snapshot() -> None:
     indexed = _row("application/pdf", name="notes.pdf")
     reading = _row("text/plain", name="draft.txt")
     unverified = _row("application/pdf", verified=False)
@@ -43,20 +43,17 @@ async def test_index_statuses_reads_a_page_of_files_in_two_queries() -> None:
     session = fake_session()
     user = api_user()
     rows = [photo, unverified, reading, indexed]
-    with (
-        patch.object(workflow.attachments_repo, "get_by_ids", AsyncMock(return_value=rows)) as read,
-        patch.object(
-            workflow.chunks_repo,
-            "attachments_with_chunks",
-            AsyncMock(return_value={indexed.id}),
-        ) as chunks,
-    ):
+    with patch.object(
+        workflow.attachments_repo,
+        "index_snapshot",
+        AsyncMock(return_value=[(row, row in (indexed, unverified)) for row in rows]),
+    ) as read:
         out = await workflow.index_statuses(
             session, user, [indexed.id, reading.id, gone, unverified.id, photo.id, indexed.id]
         )
-    read.assert_awaited_once()
-    # Only verified documents are probed; an image is ready without one.
-    chunks.assert_awaited_once_with(session, user.id, [reading.id, indexed.id])
+    read.assert_awaited_once_with(
+        session, [indexed.id, reading.id, gone, unverified.id, photo.id], user.id
+    )
     # In the order asked, once each; the gone file is left out.
     assert [(s.id, s.indexed) for s in out.statuses] == [
         (indexed.id, True),

@@ -242,7 +242,7 @@ describe("visible feedback instead of silent no-ops", () => {
 
   // Review of #3191: leaving Library stops a share still downloading, so its sheet never opens
   // over the chat the user went to, and says nothing about the stop.
-  it("stops a share still downloading when Library loses focus, quietly", async () => {
+  it.each([false, true])("stops an unfinished share quietly, viewer dismissal %s", async (dismiss) => {
     const { shareChatAttachment } = jest.requireMock("@/features/attachments/model/downloadChatAttachment") as {
       shareChatAttachment: jest.Mock;
     };
@@ -255,10 +255,13 @@ describe("visible feedback instead of silent no-ops", () => {
       });
     });
     const view = await render(<Probe />);
+    const target = dismiss ? { ...item, content_type: "application/pdf" } : item;
+    if (dismiss) await act(async () => { current.openFile(target); });
     let sharing!: Promise<void>;
-    await act(async () => { sharing = current.shareFile(item); });
+    await act(async () => { sharing = current.shareFile(target); });
     expect(signal.aborted).toBe(false);
-    await view.unmount();
+    if (dismiss) await act(async () => { current.setFileItem(null); });
+    else await view.unmount();
     expect(signal.aborted).toBe(true);
     await act(async () => { await sharing; });
     expect(mockFeedback.error).not.toHaveBeenCalled();

@@ -405,21 +405,16 @@ def _file_status(row: Attachment, indexed: bool, now: datetime) -> AttachmentSta
 async def index_statuses(
     session: AsyncSession, user: User, attachment_ids: list[UUID]
 ) -> AttachmentStatusesOut:
-    """Whether each file is indexed for chat, in two queries and with no presign: a chat's
+    """Whether each file is indexed for chat, in one query and with no presign: a chat's
     page shows a line for each document still being read, and asked one file at a time
     (``get_download``) it cost a request, a presign and a query per file (network audit
     2026-12-05). A file the user no longer has is left out. An image is always ready; a
     document whose upload is not yet verified is not yet indexed."""
     ids = list(dict.fromkeys(attachment_ids))
-    rows = await attachments_repo.get_by_ids(session, ids, user.id)
-    documents = [
-        row.id
-        for row in rows
-        if row.verified_at is not None and not is_image_content_type(row.content_type)
-    ]
-    with_chunks = await chunks_repo.attachments_with_chunks(session, user.id, documents)
+    snapshot = await attachments_repo.index_snapshot(session, ids, user.id)
     await session.commit()
-    by_id = {row.id: row for row in rows}
+    by_id = {row.id: row for row, _ in snapshot}
+    with_chunks = {row.id for row, ready in snapshot if ready and row.verified_at is not None}
     now = datetime.now(UTC)
     return AttachmentStatusesOut(
         statuses=[

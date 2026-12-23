@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.models.orm import Attachment, Chat, Message, User
+from app.models.orm import Attachment, AttachmentChunk, Chat, Message, User
 from app.repositories.keyset import after, decode_cursor, encode_cursor, page_of
 
 # Library is the user's archive. Reference-photo lookup copies (`search`)
@@ -176,6 +176,29 @@ async def get_by_id(
         statement = statement.execution_options(populate_existing=True)
     result = await session.execute(statement)
     return result.scalar_one_or_none()
+
+
+async def index_snapshot(
+    session: AsyncSession, attachment_ids: list[UUID], user_id: UUID
+) -> list[tuple[Attachment, bool]]:
+    """Read coverage and chunk readiness from the same committed snapshot."""
+    if not attachment_ids:
+        return []
+    indexed = (
+        select(AttachmentChunk.id)
+        .where(
+            AttachmentChunk.user_id == user_id,
+            AttachmentChunk.attachment_id == Attachment.id,
+            AttachmentChunk.embedding.isnot(None),
+        )
+        .exists()
+    )
+    result = await session.execute(
+        select(Attachment, indexed)
+        .where(Attachment.id.in_(attachment_ids), Attachment.user_id == user_id)
+        .execution_options(populate_existing=True)
+    )
+    return [(row, bool(ready)) for row, ready in result.all()]
 
 
 async def get_by_ids(

@@ -58,7 +58,9 @@ async def detach_attachments_for_messages(
     return storage_keys
 
 
-async def delete_storage_keys(settings: Settings, storage_keys: list[str]) -> list[str]:
+async def delete_storage_keys(
+    settings: Settings, storage_keys: list[str], *, retrying: bool = False
+) -> list[str]:
     """Best-effort byte delete. Returns keys whose delete failed (keep those rows)."""
     if not storage_keys:
         return []
@@ -75,14 +77,16 @@ async def delete_storage_keys(settings: Settings, storage_keys: list[str]) -> li
     thumbs_failed = [
         key for key, done in zip(storage_keys, thumbs, strict=True) if done is not True
     ]
-    if thumbs_failed:
+    if thumbs_failed and not retrying:
         await enqueue_failed_storage_deletes(thumbs_failed)
     failed: list[str] = []
     for key, result in zip(storage_keys, results, strict=False):
         if isinstance(result, Exception):
             logger.warning("Failed to delete attachment bytes key=%s", key, exc_info=result)
             failed.append(key)
-    return failed
+    # On a retry the original key already represents both deletes. Leave it
+    # queued for backoff until both succeeded.
+    return failed + thumbs_failed if retrying else failed
 
 
 async def retry_pending_storage_deletes(settings: Settings) -> int:
@@ -101,7 +105,7 @@ async def retry_pending_storage_deletes(settings: Settings) -> int:
         return 0
     if not keys:
         return 0
-    still_failed = set(await delete_storage_keys(settings, keys))
+    still_failed = set(await delete_storage_keys(settings, keys, retrying=True))
     succeeded = [key for key in keys if key not in still_failed]
     try:
         if succeeded:

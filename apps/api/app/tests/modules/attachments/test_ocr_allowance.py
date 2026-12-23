@@ -260,8 +260,10 @@ def _pdf_row() -> MagicMock:
 
 
 @pytest.mark.parametrize("write_fails", [False, True])
+@pytest.mark.parametrize("refund_fails", [False, True])
 async def test_index_attachment_refunds_the_slot_when_the_parse_times_out(
     write_fails: bool,
+    refund_fails: bool,
 ) -> None:
     from datetime import date
 
@@ -271,7 +273,7 @@ async def test_index_attachment_refunds_the_slot_when_the_parse_times_out(
 
     row = _pdf_row()
     day = date(2026, 10, 16)
-    refund = AsyncMock()
+    refund = AsyncMock(side_effect=OSError("Redis") if refund_fails else None)
     extract = AsyncMock(side_effect=ExtractTimeoutError(_PDF))
     first, second, third, fourth, fifth = _index_patches(row, extract, None)
     with (

@@ -258,3 +258,22 @@ async def test_invalid_confirmation_refunds_only_the_call_that_deleted_row(remov
         await attachment_workflow.confirm_upload(AsyncMock(), Settings(), user, row.id)
     assert refund.await_count == removed
     assert gateway.delete_bytes.await_count == removed
+
+
+@pytest.mark.asyncio
+async def test_retry_keeps_the_original_key_until_thumbnail_cleanup_succeeds(fake_redis):
+    key = "u/thumbnail-retry"
+    with (
+        patch.object(attachment_lifecycle, "get_redis_client", return_value=fake_redis),
+        patch.object(delete_queue, "get_redis_client", return_value=fake_redis),
+        patch.object(
+            attachment_lifecycle, "get_storage_gateway", return_value=_r2(failing=frozenset())
+        ),
+        patch.object(attachment_lifecycle, "delete_thumbnails", return_value=False),
+    ):
+        await attachment_lifecycle.enqueue_failed_storage_deletes([key])
+        assert await attachment_lifecycle.retry_pending_storage_deletes(Settings()) == 0
+        assert (
+            await fake_redis.zscore(attachment_lifecycle.PENDING_STORAGE_DELETE_KEY, key)
+            is not None
+        )

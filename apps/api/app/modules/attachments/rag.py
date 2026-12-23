@@ -211,7 +211,10 @@ async def _extract_for_index(
         await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
         raise AttachmentIndexError(f"Vision OCR unavailable for {attachment_id}") from exc
     except ExtractTimeoutError as exc:
-        await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
+        try:
+            await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
+        except Exception:
+            logger.warning("OCR refund failed after terminal parse timeout", exc_info=True)
         raise AttachmentUnreadableError(f"Could not read {attachment_id} in time") from exc
     await ocr_allowance.release_unused_ocr(owner_id, attachment_id, ocr_day, details)
     if details is not None:
