@@ -246,6 +246,7 @@ function useRestoredDelivery(
       // stands: the turn is at work until a read says otherwise.
       if (claimSeen(session, chatId, id)) working.add(id);
       let failures = 0; // Reads failed in a row.
+      let quietPolls = 0;
       for (let poll = 0; mine(); poll++) {
         if (poll || recoveryPaused.get()) {
           const delay = poll ? droppedTurnWaitMs(Math.random, duplicateTurnPollMs(poll - 1)) : 0;
@@ -262,6 +263,8 @@ function useRestoredDelivery(
           // A claim the server released with nothing saved is a refused turn: confirmed unsent.
           // The claim seen holds across reruns of these checks, until a Retry sends it again.
           if (refusedAfterClaim(refusable(session, chatId, id), delivery, id)) return restore(false);
+          // Only consecutive inconclusive reads spend the quiet budget.
+          quietPolls = delivery.state === "processing" ? 0 : quietPolls + 1;
           if (delivery.state === "processing") working.add(id);
           else working.delete(id);
           show();
@@ -277,7 +280,7 @@ function useRestoredDelivery(
           if (++failures >= REFUSED_POLLS_MAX) return restore(true);
           if (error instanceof ApiRequestError && error.retryAfterMs) continue;
         }
-        if ((poll >= 5 || settled) && !working.has(id)) return restore(true);
+        if ((quietPolls >= 6 || (settled && !claimSeen(session, chatId, id))) && !working.has(id)) return restore(true);
       }
     };
     show();
