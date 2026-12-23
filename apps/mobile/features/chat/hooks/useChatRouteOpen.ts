@@ -129,7 +129,9 @@ export function useChatRouteOpen(options: Options) {
           cancel: () => {
             cancelled = true;
             reads.abort();
-            read.cancel(composer);
+            // Still in this thread. The superseded page is finished, so let
+            // its held send proceed instead of stashing it in the open draft.
+            read.release();
             options.setChatLoading(false);
           },
         };

@@ -213,7 +213,7 @@ export function useChatPaging({
     rows: readHeldRows(messages, liveEndTrim(chatLoading, hasMoreNewer, messages) !== null) });
 
   const cancelWindow = useCallback(() => {
-    if (requestRef.current?.window) requestRef.current = null;
+    if (requestRef.current?.window || requestRef.current?.jump) requestRef.current = null;
   }, [requestRef]);
 
   // Send and the live-end button supersede a Library read just as another hit does.

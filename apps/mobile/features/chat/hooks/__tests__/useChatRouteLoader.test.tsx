@@ -709,6 +709,24 @@ describe("chat history navigation races", () => {
     expect(visibleMessages).toEqual([current, sent]);
   });
 
+  it("cancels a waiting Send jump for a Library selection already on screen", async () => {
+    const hit = message(uuid(91), "First");
+    const local = message(uuid(92), "Second");
+    (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: [hit, local], has_more: true, has_more_after: true });
+    const view = await render(<RouteProbe routeId="chat-a" highlight={hit.id} />);
+    await waitFor(() => expect(routeState.newerPage).not.toBeNull());
+    const latest = deferred<Page>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(latest.promise);
+    const scroll = jest.fn();
+    let admitted!: Promise<boolean>;
+    await act(async () => { admitted = beforeChatSend(routeState, scroll)(); });
+    await view.rerender(<RouteProbe routeId="chat-a" highlight={local.id} />);
+    await act(async () => latest.resolve({ messages: [current], has_more: true }));
+    await expect(admitted).resolves.toBe(false);
+    expect(scroll).not.toHaveBeenCalled();
+    expect(visibleMessages).toEqual([hit, local]);
+  });
+
   it("keeps a loaded Library hit when an older window lands late", async () => {
     const view = await render(<RouteProbe routeId="chat-a" />);
     await waitFor(() => expect(routeState.chatLoading).toBe(false));
@@ -1250,6 +1268,22 @@ describe("opening a chat", () => {
     });
     expect(visibleMessages.map((m) => m.id)).toEqual([uuid(1), uuid(2), "local-9", "streaming"]);
     expect(routeState.newerPage).toBeNull();
+  });
+
+  it.each([true, false])("releases a held send when another hit supersedes the opening window, local=%s", async (local) => {
+    const page = deferred<Page>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(page.promise);
+    const view = await render(<RouteProbe routeId="chat-a" highlight={answer.id} />);
+    await waitFor(() => expect(visibleMessages).toContainEqual(answer));
+    const turn = heldTurn();
+    const held = whenOpenedPageSettled("chat-a", turn);
+    await act(async () => { setThread((rows) => [...rows, sent, streamingRow]); });
+    await view.rerender(<RouteProbe routeId="chat-a" highlight={local ? hello.id : uuid(90)} streaming />);
+    await expect(held).resolves.toBe(true);
+    expect(turn.takenBack).toBeUndefined();
+    await act(async () => page.resolve({ messages: [answer], has_more: true }));
+    expect(visibleMessages.slice(-2)).toEqual([sent, streamingRow]);
+    expect(api.listMessages).toHaveBeenCalledTimes(1);
   });
 
   it("hands a held turn back to its chat's composer when the user leaves the chat first", async () => {
