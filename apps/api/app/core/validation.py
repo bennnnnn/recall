@@ -176,7 +176,22 @@ def _strip_bold(title: str) -> str:
     Summaries", "** Budget **"). ``__`` around a lowercase identifier is a dunder ("__init__")."""
     drop: list[int] = []
     opened: dict[str, int] = {}
-    last_close = max((m.start() for m in re.finditer(r"(?<=\S)\*\*(?=\s|$)", title)), default=-1)
+    # Another bold phrase later in the title is not this span's closing marker.
+    powers: set[int] = set()
+    closing = False
+    for match in reversed(list(re.finditer(r"\*\*", title))):
+        pos = match.start()
+        left, right = title[pos - 1 : pos], title[pos + 2 : pos + 3]
+        if not left.strip():
+            closing = False
+        elif not right.strip():
+            closing = True
+        elif closing:
+            # A capital split from the rest of its word ("**D**ocument**")
+            # is a stray emphasis marker, not a symbolic exponent.
+            split_word = left.isupper() and right.islower() and title[pos + 3 : pos + 4].islower()
+            if not split_word and (right.isalnum() or right in {"(", "_", "-", "+", "\u2212"}):
+                powers.add(pos)
     at = 0
     while at < len(title) - 1:
         mark = title[at : at + 2]
@@ -188,7 +203,7 @@ def _strip_bold(title: str) -> str:
         start = opened.get(mark)
         if start is not None and (word_before or not after):
             # Keep an exponent operator inside a longer bold span.
-            if mark == "**" and (after.isdigit() or after == "(") and at < last_close:
+            if mark == "**" and at in powers:
                 at += 2
                 continue
             del opened[mark]

@@ -126,6 +126,24 @@ describe("useChatTitle", () => {
     expect(setGenerating).toHaveBeenLastCalledWith(null);
   });
 
+  it.each([true, false])("replaces a greeting's stale read when a title becomes due (stream %s)", async (titleOnStream) => {
+    peekCreated.mockReturnValue(created);
+    let finish!: (chat: { title: null }) => void;
+    getChat.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce({ ...created, title: "Entropy" });
+    await render(<Probe chatId="chat-a" />);
+    await act(async () => {
+      const first = current.handleFirstReply({ chatId: "chat-a", titleOnStream: false });
+      const next = current.handleFirstReply({ chatId: "chat-a", titleOnStream, titleDue: true });
+      finish({ title: null });
+      await jest.advanceTimersByTimeAsync(13_000);
+      await Promise.all([first, next]);
+    });
+    expect(getChat).toHaveBeenCalledTimes(2);
+    expect(screenTitle).toBe("Entropy");
+    expect(noteListChanged).not.toHaveBeenCalled();
+  });
+
   it("keeps the HTTP fallback when two replies request the same replacement", async () => {
     listedChat.mockReturnValue({ ...created, title: "Greeting" });
     insertChat.mockImplementation((chat: Chat) => publishChatChange(chat.id, chat));

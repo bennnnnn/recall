@@ -181,10 +181,14 @@ def test_topic_survives_generation_and_storage(topic: str) -> None:
 @pytest.mark.parametrize(
     ("raw", "title"),
     [
+        ("**Simplify x**-2**", "Simplify x**-2"),
+        ("**Simplify x**n**", "Simplify x**n"),
+        ("**Simplify x**−n**", "Simplify x**−n"),
         ("**Document Summaries**", "Document Summaries"),
         ("**D**ocument** Summaries", "Document Summaries"),
         ("**f**(x) = x**2", "f(x) = x**2"),
         ("**H**2O vs x**2", "H2O vs x**2"),
+        ("**COVID**-19 and **Flu**", "COVID-19 and Flu"),
         ("**COVID**-19 Vaccine", "COVID-19 Vaccine"),
         ("**Python**-based scraper", "Python-based scraper"),
         ("Re:**Budget**", "Re:Budget"),
@@ -202,6 +206,9 @@ def test_topic_survives_generation_and_storage(topic: str) -> None:
 def test_bold_goes_both_markers_at_once(raw: str, title: str | None) -> None:
     """Bold beside punctuation kept one marker ("COVID**-19 Vaccine")."""
     assert normalize_chat_title(raw) == title
+    if title and title.startswith("Simplify"):
+        named = titles.finalize_generated_title(raw, title)
+        assert named is not None and normalize_stored_chat_title(named.text) == title
 
 
 def test_a_factorial_keeps_its_bang_and_a_sentence_loses_it_as_on_the_phone() -> None:
