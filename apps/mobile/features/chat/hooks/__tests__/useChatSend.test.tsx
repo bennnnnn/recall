@@ -1,4 +1,5 @@
 import { ApiRequestError } from "@/lib/api/client";
+import { emitAppEvent } from "@/lib/appEvents";
 import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import type { Message } from "@/lib/api";
 import { getSessionGeneration } from "@/lib/auth/session";
@@ -288,6 +289,21 @@ describe("useChatSend", () => {
     });
     return queued;
   }
+
+  it("returns a resumed send to New chat when its newest-page read finds deletion", async () => {
+    mockThreadKey = "chat-1";
+    const sendMessage = sent();
+    const beforeSend = jest.fn(async () => {});
+    const queued = await waitedInChat1({ sendMessage, beforeSend });
+    beforeSend.mockImplementationOnce(async () => {
+      emitAppEvent("chatsDeleted", { chatIds: ["chat-1"] });
+      mockThreadKey = "new";
+      inputRef.current = "";
+    });
+    await act(async () => { await queued.send(queued.text, jest.fn()); });
+    expect(mockSetInput).toHaveBeenCalledWith("hello");
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
 
   it("uses the named chat picture intercept for a queued drawing even after reconnect", async () => {
     mockThreadKey = "chat-1";

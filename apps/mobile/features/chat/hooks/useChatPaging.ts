@@ -201,7 +201,15 @@ export function useChatPaging({
       if (!read.isCurrent() || !sameEdges(messages, rows)) return;
       const { added, joined } = joinPage(rows, page.messages, older);
       const { window, cut } = pageWindow(picks, older, added, joined);
-      editThread((prev) => read.inView() && prev === rows ? window : prev, older ? "older_page" : "newer_page");
+      editThread((prev) => {
+        if (!read.inView()) return prev;
+        if (prev === rows) return window;
+        // A content-only change (feedback, for instance) may have been
+        // queued in this same commit. Keep it when installing the page.
+        if (prev.length !== rows.length || prev.some((row, i) => row.id !== rows[i].id)) return prev;
+        const live = new Map(prev.map((row) => [row.id, row]));
+        return window.map((row) => live.get(row.id) ?? row);
+      }, older ? "older_page" : "newer_page");
       if (older) setHasMoreOlder(page.has_more);
       else setHasMoreNewer(moreAfter(page, noteRead));
       if (cut) (cut === "newer" ? setHasMoreNewer : setHasMoreOlder)(true);
