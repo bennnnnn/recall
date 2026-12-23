@@ -261,7 +261,9 @@ export function useNetworkStatus(): NetworkStatus {
   // A public uplink with a 503 can still answer a turn lookup after Retry-After, and so can a
   // network that blocks the public check (a school proxy): only the OS's word that the phone has
   // no link pauses them, or the app away (review of #3190).
-  useEffect(() => recoveryPaused.set(linkDown || inBackground), [linkDown, inBackground]);
+  // A successful probe supersedes a stale offline report even if NetInfo never
+  // sends a matching connected event. Resume timers before recoveryResumed fires.
+  useEffect(() => recoveryPaused.set((linkDown && degraded) || inBackground), [linkDown, degraded, inBackground]);
   useEffect(() => () => recoveryPaused.set(false), []);
   useDegradedProbes(degraded && !inBackground, retryEpoch, probe, cap);
 

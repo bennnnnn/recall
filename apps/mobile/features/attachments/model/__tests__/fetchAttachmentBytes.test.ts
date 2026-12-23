@@ -91,6 +91,26 @@ it("passes a closed viewer's signal to the request", async () => {
 });
 
 describe("downloadAttachmentFile", () => {
+  it("lets cleanup follow a cancelled native download until its late write", async () => {
+    let finish!: () => void;
+    let partial = false;
+    mockDownloadFile.mockImplementationOnce(() => new Promise<void>((resolve) => {
+      finish = () => { partial = true; resolve(); };
+    }));
+    const controller = new AbortController();
+    const cleanup = jest.fn((settled: Promise<void>) => settled.then(() => { partial = false; }));
+    const pending = downloadAttachmentFile("https://api.test/v1/attachments/abc/file",
+      "file:///cache/x.part", "access", controller.signal, undefined, cleanup);
+    await Promise.resolve();
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    finish();
+    expect(partial).toBe(true);
+    await cleanup.mock.results[0].value;
+    expect(partial).toBe(false);
+  });
+
   it("downloads a Recall attachment natively with the Bearer header", async () => {
     const controller = new AbortController();
     await downloadAttachmentFile("https://api.test/v1/attachments/abc/file", "file:///cache/att-a.part", "access", controller.signal);

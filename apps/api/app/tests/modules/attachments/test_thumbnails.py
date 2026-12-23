@@ -1,12 +1,15 @@
 """Thumbnails round up to a few stored sizes, are made once, and go with their object."""
 
+import asyncio
 import io
+import threading
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from PIL import Image
 
 from app.core.config import Settings
+from app.gateways.storage_gateway import R2StorageGateway
 from app.modules.attachments import thumbnails
 
 
@@ -177,3 +180,34 @@ async def test_failed_head_can_only_remove_the_thumbnail(
         queued.assert_awaited_once_with(["u/k.thumbs/w128"])
     else:
         queued.assert_not_awaited()
+
+
+async def test_late_r2_thumbnail_put_is_taken_back_after_original_deletion(monkeypatch):
+    gateway = object.__new__(R2StorageGateway)
+    gateway._deadline = 0.03
+    gateway._bucket = "files"
+    gateway._client = MagicMock()
+    release = threading.Event()
+    deleted = asyncio.Event()
+    objects = {"u/k": _png(100)}
+    key = thumbnails.thumbnail_key("u/k", 64)
+
+    def put(*, Bucket, Key, Body):
+        assert release.wait(5)
+        objects[Key] = Body
+
+    async def delete(name):
+        objects.pop(name)
+        deleted.set()
+
+    gateway._client.put_object.side_effect = put
+    monkeypatch.setattr(gateway, "read_bytes", AsyncMock(side_effect=objects.get))
+    monkeypatch.setattr(gateway, "object_size", AsyncMock(return_value=None))
+    monkeypatch.setattr(gateway, "delete_bytes", delete)
+    try:
+        assert await thumbnails.thumbnail_bytes(gateway, Settings(), "u/k", 64)
+        objects.clear()
+    finally:
+        release.set()
+    await asyncio.wait_for(deleted.wait(), 2)
+    assert key not in objects

@@ -46,7 +46,10 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
       const id = row.client_message_id;
       if (!id || !isServerId(row.id)) continue;
       if (chatId && restoreUnderCheck(session, chatId, id) &&
-        !messages.some((other) => other.role === "assistant" && other.client_message_id === id)) continue;
+        !messages.some((other) => other.role === "assistant" && other.client_message_id === id)) {
+        if (row.role === "user") noteQuestion(session, chatId, id);
+        continue;
+      }
       ids.add(id);
     }
     if (!ids.size) return;
@@ -86,7 +89,7 @@ function usePendingReplyFollow(
     let poll = 0;
     let failures = 0; // Reads failed in a row.
     let delivered = false;
-    let processing = false;
+    let quietPolls = 0;
     const finish = (rows: Message[], failed = false) => {
       if (signal.aborted || !isCurrentView()) return;
       const pair = client ? matchedTurn({ messages: rows, state: "completed" }, client) : null;
@@ -115,7 +118,8 @@ function usePendingReplyFollow(
           if (signal.aborted || !isCurrentView()) return;
           // No rows and no claim now means the server refused it, nothing saved. Retry at once.
           if (refusedAfterClaim(refusable(session, chatId, client), status, client)) return finish(status.messages, true);
-          processing = status.state === "processing";
+          // A long processing run must not spend the budget for lagging reads.
+          quietPolls = status.state === "processing" ? 0 : quietPolls + 1;
           if (!delivered && (status.state === "cancelled" || status.messages.some((row) => row.client_message_id === client && isServerId(row.id)))) {
             delivered = true;
             acknowledge(client);
@@ -140,7 +144,7 @@ function usePendingReplyFollow(
       // the reply up, even one a read saw at work (review of #3190: it polled on for good).
       failures = failed ? failures + 1 : 0;
       if (failures >= REFUSED_POLLS_MAX) return finish([]);
-      if (poll >= 12 && !processing && !backoff) return finish([]);
+      if ((client ? quietPolls > 12 : poll >= 12) && !backoff) return finish([]);
       await waitForRecovery(droppedTurnWaitMs(Math.random, duplicateTurnPollMs(poll++)), signal, backoff);
       if (!signal.aborted) void check();
     };

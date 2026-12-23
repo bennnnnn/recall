@@ -25,6 +25,8 @@ export function useUnsentOfDeletedChats(turn: RefObject<ChatTurnState>, step: (e
     const open = turn.current;
     if (deleted(open.chatId) && (open.following || open.checking.size)) step({ type: "chat_gone" });
     for (const item of composer.current?.restored ?? []) {
+      // A sibling lookup can release a confirmed send before React renders the shorter list.
+      if (!composer.current?.isOutgoing(item.id)) continue;
       if (deleted(item.key)) step({ type: "restore_outgoing", chatId: item.key, id: item.id, text: item.text });
     }
     const unsent: RejectedSend[] = [];

@@ -116,10 +116,12 @@ _PAGE_NUMBER = re.compile(r"(?:page\s*)?\d+(?:\s*(?:of|/)\s*\d+)?", re.I)
 _DRAWN_CONTENT_BYTES = 4096
 
 
-def _draws_a_page(page: Any) -> bool:
+def _draws_a_page(page: Any, *, no_words: bool = False) -> bool:
     """Whether a page with no text layer shows anything to read: a scan-sized image, or
     drawing instructions longer than a blank page's."""
-    if _image_pixels(page.get("/Resources")) >= _SCAN_PIXELS:
+    # With no text layer even a low-resolution image can be the entire worksheet.
+    # Retain the logo threshold for covers that already have words.
+    if _image_pixels(page.get("/Resources")) >= (1 if no_words else _SCAN_PIXELS):
         return True
     contents = page.get_contents()
     return contents is not None and len(contents.get_data()) >= _DRAWN_CONTENT_BYTES
@@ -172,7 +174,9 @@ def _pdf_text(data: bytes, limit: int) -> ExtractedText:
             continue
         try:
             # Only a page with little text may be a scan: a long one is never inspected.
-            drawn = len(text) <= _SHORT_PAGE_CHARS and _draws_a_page(page)
+            drawn = len(text) <= _SHORT_PAGE_CHARS and _draws_a_page(
+                page, no_words=not text or bool(_PAGE_NUMBER.fullmatch(text))
+            )
             if (not text and "\x00" in raw) or _needs_ocr(page, text, drawn):
                 unread.add(number)
         except Exception:

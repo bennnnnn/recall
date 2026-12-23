@@ -26,11 +26,13 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import math
 import zlib
 from datetime import date
 from uuid import UUID
 
-from app.core.config import Settings
+from app.core import jobs
+from app.core.config import Settings, get_settings
 from app.core.db import SessionLocal
 from app.core.redis import get_redis_client
 from app.modules.attachments.text_extract import ExtractedText
@@ -42,8 +44,11 @@ logger = logging.getLogger(__name__)
 _OCR_CONTENT_TYPE = "application/pdf"
 # Outlives the daily counter, so a late retry never charges a second slot.
 _SLOT_TTL_SECONDS = counters.DAILY_TTL
-# Long enough for the worker's in-process retries and a dead-letter replay soon after.
-_TEXT_TTL_SECONDS = 60 * 60
+
+
+def _ocr_text_ttl() -> int:
+    # Include jitter, every attempt at its deadline and time waiting in the queue.
+    return math.ceil(jobs.attempts_span_s(get_settings().job_timeout_seconds)) + 3600
 
 
 def _slot_key(attachment_id: UUID) -> str:
@@ -133,7 +138,7 @@ async def remember_ocr_text(attachment_id: UUID, details: ExtractedText) -> None
     packed = base64.b64encode(zlib.compress(json.dumps(fields).encode())).decode("ascii")
     try:
         await get_redis_client().set(
-            _text_key(attachment_id), packed, ex=_TEXT_TTL_SECONDS if details.via_ocr else 300
+            _text_key(attachment_id), packed, ex=_ocr_text_ttl() if details.via_ocr else 300
         )
     except Exception:
         logger.warning("Could not keep OCR text attachment_id=%s", attachment_id, exc_info=True)

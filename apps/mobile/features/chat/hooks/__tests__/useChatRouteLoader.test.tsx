@@ -718,7 +718,11 @@ describe("opening a chat", () => {
         await jest.advanceTimersByTimeAsync(1_000);
       });
       expect(api.listMessages).toHaveBeenCalledTimes(1);
-      await act(async () => { await jest.advanceTimersByTimeAsync(58_000); });
+      await act(async () => {
+        for (const listener of [...appStateHandlers]) listener("background");
+        for (const listener of [...appStateHandlers]) listener("active");
+        await jest.advanceTimersByTimeAsync(58_000);
+      });
       expect(api.listMessages).toHaveBeenCalledTimes(1);
       await act(async () => { await jest.advanceTimersByTimeAsync(2_000); });
       expect(api.listMessages).toHaveBeenCalledTimes(2);

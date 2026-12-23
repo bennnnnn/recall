@@ -220,6 +220,14 @@ async def test_ocr_text_is_kept_for_a_retry(fake_redis, details: ExtractedText, 
         await ocr_allowance.remember_ocr_text(attachment_id, details)
         recalled = await ocr_allowance.recall_ocr_text(attachment_id)
 
+    if kept:
+        ttl = await fake_redis.ttl(ocr_allowance._text_key(attachment_id))
+        if details.via_ocr:
+            assert ttl > ocr_allowance.jobs.attempts_span_s(
+                ocr_allowance.get_settings().job_timeout_seconds
+            )
+        else:
+            assert 0 < ttl <= 300
     assert (recalled == details) is kept
     assert (recalled is not None) is kept
 

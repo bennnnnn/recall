@@ -15,11 +15,12 @@ import logging
 import os
 import shutil
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from app.core.background_tasks import create_background_task
 from app.core.blocking import run_blocking
 from app.core.config import Settings
 
@@ -255,6 +256,29 @@ class R2StorageGateway:
             ExpiresIn=self._expiry,
         )
         return url
+
+    async def write_derived_bytes(
+        self, storage_key: str, data: bytes, verify: Callable[[], Awaitable[None]]
+    ) -> None:
+        """Keep verification attached to the executor's PUT beyond the caller's deadline."""
+
+        async def store() -> None:
+            try:
+                await run_blocking(
+                    "storage",
+                    self._client.put_object,
+                    Bucket=self._bucket,
+                    Key=storage_key,
+                    Body=data,
+                )
+            except Exception:
+                # A lost acknowledgment does not prove the object was never stored.
+                logger.warning("Derived object write failed", exc_info=True)
+            await verify()
+
+        task = create_background_task(store(), name="verify-derived-write")
+        async with asyncio.timeout(self._deadline):
+            await asyncio.shield(task)
 
     async def write_bytes(self, storage_key: str, data: bytes) -> None:
         try:

@@ -46,6 +46,8 @@ export function drawsSame(prior: Message, next: Message): boolean {
 function withLocalFields(row: Message, prior: Message, now: number): Message {
   const carried: Partial<Message> = {};
   for (const field of LOCAL_FILE_FIELDS) {
+    // A Library URL belongs to the source document. The saved message may own a clone.
+    if (field === "local_file_uri" && /^https?:/i.test(prior.local_file_uri ?? "")) continue;
     if (row[field] == null && prior[field] != null) carried[field] = prior[field];
   }
   if (row.renderKey == null && prior.renderKey != null) carried.renderKey = prior.renderKey;
@@ -77,7 +79,7 @@ function orphanLocalFiles(previous: Message[], incomingIds: ReadonlySet<string>)
   for (const m of previous) {
     if (incomingIds.has(m.id) || m.role !== "user") continue;
     if (m.local_image_uri) images.push(m.local_image_uri);
-    if (m.local_file_uri) {
+    if (m.local_file_uri && !/^https?:/i.test(m.local_file_uri)) {
       files.push({ uri: m.local_file_uri, name: m.local_file_name, contentType: m.local_file_content_type });
     }
   }

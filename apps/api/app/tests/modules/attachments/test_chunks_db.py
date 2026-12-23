@@ -5,12 +5,13 @@ from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, event, select, update
 
 from app.core.config import Settings
 from app.models.orm import Attachment, AttachmentChunk, Chat, Message
 from app.modules.attachments import chunks_repository as attachment_chunks
 from app.modules.attachments import lifecycle as attachment_lifecycle
+from app.modules.attachments import repository as attachments_repo
 from app.modules.attachments import service as attachments_service
 from app.modules.attachments import workflow as attachment_workflow
 from app.modules.conversation import chats_repository as chats
@@ -199,3 +200,29 @@ async def test_library_delete_of_a_chats_last_document_ends_its_retrieval(db_ses
         )
     assert block == ""
     embed.assert_not_awaited()
+
+
+async def test_index_snapshot_refreshes_loaded_coverage_in_one_statement(db_session):
+    user, _, _, attachment = await _seed(db_session)
+    coverage = '{"unread_pages":[2]}'
+    await db_session.execute(
+        update(Attachment)
+        .where(Attachment.id == attachment.id)
+        .values(index_coverage_json=coverage)
+        .execution_options(synchronize_session=False)
+    )
+    assert attachment.index_coverage_json is None
+    connection = (await db_session.connection()).sync_connection
+    statements = []
+
+    def counted(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(connection, "before_cursor_execute", counted)
+    try:
+        rows = await attachments_repo.index_snapshot(db_session, [attachment.id, uuid4()], user.id)
+    finally:
+        event.remove(connection, "before_cursor_execute", counted)
+    assert len(statements) == 1
+    assert rows == [(attachment, True)]
+    assert attachment.index_coverage_json == coverage

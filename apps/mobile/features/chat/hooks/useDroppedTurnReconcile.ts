@@ -23,6 +23,7 @@ type Options = {
   /** The messages on screen now. */
   messages: () => Message[];
   /** The turn's attempt number, and whether it is still streaming. */
+  confirmed?: (id: string) => void;
   clientMessageId: () => string | undefined;
   attempt: () => number;
   streaming: () => boolean;
@@ -40,7 +41,7 @@ type Follow = { claimed: boolean; awaiting?: string; polls?: number; pollMs?: (p
  * message whose reply is followed when it is on screen already (a chat opened mid-turn).
  */
 export function useDroppedTurnReconcile({
-  token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId,
+  token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId, confirmed,
 }: Options) {
   const session = useAccountSession();
   const release = useComposerDraftApiOptional()?.release;
@@ -95,9 +96,10 @@ export function useDroppedTurnReconcile({
           refusable: () => refusable(session, chatId, clientId),
           read: async () => {
             const status = await readTurnStatus(session, token, chatId, clientId, controller.signal).catch(handleGone);
-            if (current() && status.messages.some((row) => row.client_message_id === clientId)) {
+            if (!controller.signal.aborted && current() && status.messages.some((row) => row.client_message_id === clientId)) {
               questionSaved = true;
               release?.(clientId);
+              confirmed?.(clientId);
             }
             return status;
           },
@@ -107,10 +109,6 @@ export function useDroppedTurnReconcile({
           const sent = readStamp();
           const { messages } = await api.listMessages(token, chatId, { limit, signal: controller.signal }).catch(handleGone);
           pageSent = sent;
-          if (clientId && savedQuestion(messages, clientId)) {
-            questionSaved = true;
-            noteQuestion(session, chatId, clientId);
-          }
           return messages;
         },
         known,
@@ -122,14 +120,16 @@ export function useDroppedTurnReconcile({
         endPriority();
         clearTimeout(deadline);
         if (controller.signal.aborted || !current()) return;
-        if (!clientId && result?.page && pageSent) noteChatPageRead(chatId, pageSent);
+        if (result?.page && pageSent) noteChatPageRead(chatId, pageSent);
         if (!result) return;
         // Polls run out with no answer about a turn the server took: it is at work, as at the deadline.
         if (result.state === "unknown" && clientId && (questionSaved || claimSeen(session, chatId, clientId))) {
           settle({ ...result, state: "processing", questionSaved });
+        } else if (result.state === "processing" && questionSaved) {
+          settle({ ...result, questionSaved: true });
         } else settle(result);
       });
     },
-    [session, release, token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId],
+    [session, release, token, chatId, isCurrentView, messages, attempt, streaming, clientMessageId, confirmed],
   );
 }

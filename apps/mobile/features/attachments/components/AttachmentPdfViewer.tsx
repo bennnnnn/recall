@@ -40,13 +40,10 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
   const theme = useTheme();
   const s = useMemo(() => makeViewerStyles(theme), [theme]);
 
-  const remoteUri = useMemo(
-    () => resolveAttachmentUri({ attachmentId, localUri, path }),
-    [attachmentId, localUri, path],
-  );
-
   const WebView = getPreviewWebView()?.Component;
-  const [attempt, setAttempt] = useState(0);
+  const [retry, setRetry] = useState({ id: attachmentId, local: localUri, attempt: 0 });
+  const attempt = retry.id === attachmentId && retry.local === localUri ? retry.attempt : 0;
+  const remoteUri = resolveAttachmentUri({ attachmentId, localUri: attempt && attachmentId ? null : localUri, path });
   const preview = usePdfPreview({
     attempt,
     uri: remoteUri,
@@ -82,8 +79,9 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
             <Text style={s.error}>{t(preview.status === "password" ? "chat.pdf_password_required" : "chat.pdf_preview_failed")}</Text>
             {WebView && remoteUri && preview.status !== "password" ? (
               <MediaLoadRetry onRetry={() => {
-                if (isServerAttachmentUri(remoteUri)) invalidateCachedAttachmentFile(remoteUri);
-                setAttempt((value) => value + 1);
+                const retryUri = resolveAttachmentUri({ attachmentId, path }) ?? remoteUri;
+                if (isServerAttachmentUri(retryUri)) invalidateCachedAttachmentFile(retryUri);
+                setRetry({ id: attachmentId, local: localUri, attempt: attempt + 1 });
               }} />
             ) : null}
           </>

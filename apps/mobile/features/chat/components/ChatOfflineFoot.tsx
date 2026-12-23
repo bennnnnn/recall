@@ -17,10 +17,9 @@ import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 /**
  * What the connection stopped, said in the thread where the reply would appear (the owner,
  * 2026-12-18, after ChatGPT): the message waiting to send, "Waiting to send" under it, and a
- * card saying why ("Looks like you're offline…", or Raylem not answering) with Retry. Nothing
- * shows until the user tries; it goes once the message is sent or the connection is back.
- * The waiting message is drawn as it will be sent (maths, markdown, the sent message's column).
- * VoiceOver hears it on the tap (`useOfflineRetry`), once; TalkBack reads the live region.
+ * card saying why ("Looks like you're offline…", or Raylem not answering) with Retry.
+ * While checking a previous send, the delivery status appears without a tap.
+ * VoiceOver hears status updates via useLiveAnnouncement and TalkBack via the live region.
  */
 export function ChatOfflineFoot({ foot }: { foot: OfflineFoot }) {
   const { t } = useTranslation();

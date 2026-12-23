@@ -11,9 +11,8 @@ import { setRecent } from "@/lib/cache/recentEntries";
 const pageReads = new Map<string, { session: number; stamp: ReadStamp }>();
 
 /**
- * The chats whose read is kept. Opening a chat never asks this (it goes through the kept page):
- * a chat past them costs one silent refetch on a return or reconnect, only when its kept page is
- * gone too (a 304 when unchanged).
+ * Remember when each newest-page request was sent. After an outage, a chat
+ * evicted from this list must refresh even when its cached page is still young.
  */
 export const PAGE_READS_KEPT = 200;
 

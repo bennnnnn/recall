@@ -17,7 +17,7 @@ import weakref
 
 from app.core.blocking import run_blocking
 from app.core.config import Settings
-from app.gateways.storage_gateway import StorageGateway
+from app.gateways.storage_gateway import R2StorageGateway, StorageGateway
 from app.modules.attachments.delete_queue import enqueue_failed_storage_deletes
 from app.modules.attachments.image_decode import (
     DEFAULT_IMAGE_MAX_DECODE_PIXELS,
@@ -147,8 +147,13 @@ async def _make_thumbnail(
         )
         del data
     try:
-        await gateway.write_bytes(key, body)
-        await _unless_deleted_meanwhile(gateway, storage_key, key)
+        if isinstance(gateway, R2StorageGateway):
+            await gateway.write_derived_bytes(
+                key, body, lambda: _unless_deleted_meanwhile(gateway, storage_key, key)
+            )
+        else:
+            await gateway.write_bytes(key, body)
+            await _unless_deleted_meanwhile(gateway, storage_key, key)
     except Exception:
         logger.warning("Thumbnail store failed key=%s", key, exc_info=True)
     return body, content_type

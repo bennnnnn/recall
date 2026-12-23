@@ -53,6 +53,8 @@ def _xobject(kind: str) -> DecodedStreamObject:
     the scan."""
     if kind == "/Image":
         return _image(1275, 1650)
+    if kind == "small":
+        return _image(640, 480)
     if kind == "logo":
         return _image(200, 80)
     if kind == "strip":
@@ -107,6 +109,11 @@ def test_a_short_caption_over_a_scan_is_no_text_layer(kind: str) -> None:
     result = text_extract._pdf_text(_pdf(("Figure 2: the cell", kind), (_BODY, None)), 50_000)
     assert result.unread_pages == (1,)
     assert result.pages_read == 1
+
+
+def test_low_resolution_image_only_page_needs_ocr_but_blank_page_does_not() -> None:
+    result = text_extract._pdf_text(_pdf(("", "small"), ("", None)), 50_000)
+    assert result.unread_pages == (1,)
 
 
 def test_a_short_cover_with_a_logo_is_read_as_typed() -> None:

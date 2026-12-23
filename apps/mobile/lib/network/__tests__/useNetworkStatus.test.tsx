@@ -471,6 +471,20 @@ describe("useNetworkStatus reconnect signal", () => {
   // no link, the app away), and woken the moment the API answers again, not at the end of their
   // wait. A failed public check on a live link (a proxy that blocks it) pauses nothing: the API
   // may still answer them (review of #3190).
+  it("resumes recovery on a successful probe even without another NetInfo event", async () => {
+    probe.mockResolvedValue("no_internet");
+    await render(<Probe />);
+    await act(async () => { await flush(); });
+    expect(recoveryPaused.get()).toBe(true);
+    let woke = false;
+    void waitForRecovery(600_000, new AbortController().signal).then(() => { woke = true; });
+    probe.mockResolvedValue("online");
+    await elapse(10_000);
+    await elapse(500);
+    expect(recoveryPaused.get()).toBe(false);
+    expect(woke).toBe(true);
+  });
+
   it("pauses recovery waits with no link or in the background, and wakes them as the API comes back", async () => {
     probe.mockResolvedValue("no_internet");
     await render(<Probe />);

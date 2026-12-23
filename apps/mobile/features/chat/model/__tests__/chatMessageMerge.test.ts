@@ -90,6 +90,10 @@ describe("mergeLocalAttachmentUris", () => {
     ];
     const merged = mergeLocalAttachmentUris(previous, incoming);
     expect(merged[0].local_file_uri).toBe("file:///tmp/notes.pdf");
+    const source = { ...previous[0], local_file_uri: "https://api.test/attachments/source/file" };
+    for (const id of [source.id, incoming[0].id]) {
+      expect(mergeLocalAttachmentUris([{ ...source, id }], incoming)[0].local_file_uri).toBeFalsy();
+    }
     expect(merged[0].local_file_name).toBe("notes.pdf");
     expect(merged[0].local_file_content_type).toBe("application/pdf");
   });
