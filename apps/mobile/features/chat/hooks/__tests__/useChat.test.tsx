@@ -1985,6 +1985,25 @@ describe("useChat socket recovery", () => {
     await act(async () => { await jest.advanceTimersByTimeAsync(16000); });
     expect(onFirstReply).toHaveBeenCalledTimes(1);
     expect(onFirstReply).toHaveBeenCalledWith(expect.objectContaining({ chatId: "a", titleDue: true }));
+    // Spent: the saved rows carry no wait into the cache.
+    expect(current.messages.some((row) => row.titleDue)).toBe(false);
+  });
+
+  it("leaves no title wait behind a named reply whose save failed", async () => {
+    turnStatus.mockResolvedValue({ state: "processing", messages: [] });
+    await render(<Probe chatId="a" />);
+    const socket = await openSocket();
+    await act(async () => {
+      await current.sendMessage("Explain photosynthesis");
+      socket.emit({ type: "start" });
+      socket.emit({ type: "done", final_content: "Plants make food.", title_due: "1" });
+    });
+    expect(current.messages.some((row) => row.titleDue)).toBe(true);
+    savedStatus([]);
+    await act(async () => { await jest.advanceTimersByTimeAsync(16_000); });
+    expect(current.messages.some((row) => row.pendingSaveId)).toBe(false);
+    expect(current.messages.some((row) => row.titleDue)).toBe(false);
+    expect(onFirstReply).not.toHaveBeenCalledWith(expect.objectContaining({ titleDue: true }));
   });
 
   it("keeps the same request identity after duplicate recovery times out", async () => {

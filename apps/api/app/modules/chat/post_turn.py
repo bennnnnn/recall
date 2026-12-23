@@ -210,7 +210,7 @@ async def _topic_job(turn: FinishedTurn) -> list[PostTurnJob]:
         return [
             PostTurnJob(
                 "topic",
-                {**payload, "replaces": placeholder},
+                {**payload, "replaces": placeholder, "turn": turn.turn_key},
                 title_placeholder.retitle_job_key(saved.chat_id, turn.turn_key),
             )
         ]

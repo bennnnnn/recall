@@ -72,6 +72,7 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
       else if (!delivered && client) step({ type: "delivery_timeout", id: client });
       step({ type: "thread_edit", source: "page_refresh", update: (previous) => {
         if (!previous.some((row) => row.pendingSaveId === id)) return previous;
+        // The server's rows take the saving ones' place, so the title wait goes with them.
         if (pair) return mergeSavedTurn(previous, pair, false);
         return previous.flatMap((row) => {
           if (row.pendingSaveId !== id) return [row];

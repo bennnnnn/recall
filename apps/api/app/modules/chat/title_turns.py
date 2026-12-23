@@ -91,14 +91,20 @@ async def first_title_due_in_chat(chat_id: UUID, user_id: UUID, *, turn: Collect
 
 
 async def catch_up_placeholder(
-    redis: Redis, chat_id: UUID, user_id: UUID, *, locale: str | None
+    redis: Redis,
+    chat_id: UUID,
+    user_id: UUID,
+    *,
+    locale: str | None,
+    before: str | None = None,
 ) -> None:
     """The first title job, done, left a placeholder ("Ayúdame con mi tarea" named Greeting)
     after the next turn, with a subject, had already finished: that turn read no note and asked
-    for no new name. The newest such exchanges are asked for now, as many as the placeholder
-    has tries (one that names nothing again is a try; the first that names the chat ends the
-    rest, ``generate_chat_title``), each under its own turn's job key, so an ask the turn made
-    and this one are one. Best-effort: the next turn with a subject still asks."""
+    for no new name. The newest such exchange is asked for now; one that names nothing again
+    spends a try and asks for the next older one (``before``, its answer), one at a time, so
+    the newest subject names the chat and no two asks race. Each exchange is asked once,
+    whoever asks first (``title_placeholder.claim_ask``). Best-effort: the next turn with a
+    subject still asks."""
     try:
         placeholder = await title_placeholder.placeholder_title(redis, chat_id)
         if placeholder is None:
@@ -111,19 +117,25 @@ async def catch_up_placeholder(
             rows = await conversation_history.recent_messages(
                 session, chat_id, limit=_TITLE_HISTORY_ROWS
             )
-        for question, answer in later_title_exchanges(rows)[: title_placeholder.RETITLE_TRIES]:
-            payload = title_job_payload(
-                chat_id=chat_id,
-                user_id=user_id,
-                user_message=question.content,
-                assistant_message=answer.content,
-                locale=locale,
-            )
-            await jobs.enqueue(
-                redis,
-                "topic",
-                {**payload, "replaces": placeholder},
-                dedupe_key=title_placeholder.retitle_job_key(chat_id, str(answer.id)),
-            )
+        later = later_title_exchanges(rows)
+        if before is not None:
+            seen = [str(answer.id) for _, answer in later]
+            later = later[seen.index(before) + 1 :] if before in seen else []
+        if not later:
+            return
+        question, answer = later[0]
+        payload = title_job_payload(
+            chat_id=chat_id,
+            user_id=user_id,
+            user_message=question.content,
+            assistant_message=answer.content,
+            locale=locale,
+        )
+        await jobs.enqueue(
+            redis,
+            "topic",
+            {**payload, "replaces": placeholder, "turn": str(answer.id), "catch_up": "1"},
+            dedupe_key=title_placeholder.retitle_job_key(chat_id, str(answer.id)),
+        )
     except Exception:
         _logger.warning("Title catch-up failed chat_id=%s", log_safe(chat_id), exc_info=True)

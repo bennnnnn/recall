@@ -174,6 +174,14 @@ function endingOf(input: DoneMergeInput): Pick<Message, "completion"> {
   return input.completion ? { completion: input.completion } : {};
 }
 
+/** A reply still saving at `done`: the id its save is confirmed by, and whether the chat is
+ * named from it (`title_due`), which that confirmation waits for. */
+function savingFields(input: DoneMergeInput): Pick<Message, "pendingSaveId" | "titleDue"> {
+  if (input.messageId) return {};
+  const pendingSaveId = input.clientMessageId ?? input.pendingMessageId ?? input.finalId;
+  return input.titleDue ? { pendingSaveId, titleDue: true } : { pendingSaveId };
+}
+
 /** Pure merge for the WebSocket `done` event — used by useChat and unit tests. */
 export function mergeDoneIntoMessages(
   prev: Message[],
@@ -208,12 +216,7 @@ export function mergeDoneIntoMessages(
             ...m,
             id: finalId,
             ...(input.clientMessageId ? { client_message_id: input.clientMessageId } : {}),
-            ...(!messageId
-              ? {
-                  pendingSaveId: input.clientMessageId ?? input.pendingMessageId ?? finalId,
-                  ...(input.titleDue ? { titleDue: true } : {}),
-                }
-              : {}),
+            ...savingFields(input),
             renderKey: m.renderKey,
             content: stripSearchSourcesFromContent(
               finalContent ?? (draftContent || m.content),

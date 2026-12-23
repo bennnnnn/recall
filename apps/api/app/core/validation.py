@@ -221,7 +221,8 @@ def keeps_factorial(title: str, *, own: bool = False) -> bool:
     "Simplify 10!/8!"), not a sentence's mark ("Question 5!", "Plan A!", "Tschüs!"): it
     follows a digit, a bracket or a lone lowercase letter, in a title that reads as maths
     (one token with no word in it, or a maths sign). The user's ``own`` title (a rename) keeps
-    its "!": "Evaluate 6/3!" is theirs to mean. The phone's rule is the same (``title.ts``),
+    its "!": "Evaluate 6/3!" is theirs to mean, where a "?" or "." ends a sentence as it ends
+    any title's ("Why?" is stored "Why"). The phone's rule is the same (``title.ts``),
     both held to ``docs/fixtures/title_factorial_cases.json``."""
     body = title.rstrip("!")
     if body == title or not body:
@@ -236,30 +237,41 @@ def keeps_factorial(title: str, *, own: bool = False) -> bool:
     return " - " in body or _divides(body) or any(c in _MATHS_SIGNS for c in body)
 
 
+_SUPERSCRIPT_DIGITS = frozenset("\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079")
+# Spaces a slash may stand between ("10! / 8!"); one list with the phone's (``title.ts``).
+_SPACES = frozenset(" \t\u00a0")
+
+
 def _divides(body: str) -> bool:
-    """A slash between two operands, one a factorial, a bracket or a lone lowercase letter
-    ("10!/8!", "x/(n-1)", "n/2"), not between bare numbers or words ("12/25", "and/or",
-    "A/B", "w/ friends")."""
+    """A slash with a factorial or a bracket beside it, spaced or not ("10!/8!", "10! / 8!",
+    "x / (n-1)"), or a lone lowercase letter right beside it ("n/2"), not one between bare
+    numbers or words ("12/25", "and/or", "A/B", "w/ friends", "w / friends")."""
     padded = f" {body} "
 
     def letter_or_mark(char: str) -> bool:
         return char.isalnum() or unicodedata.category(char).startswith("M")
 
-    def operand(at: int) -> bool:
-        char = padded[at]
-        if char in "!()[]":
-            return True
+    def lone(at: int) -> bool:
         return (
-            char.islower()
+            unicodedata.category(padded[at]) == "Ll"
             and not letter_or_mark(padded[at - 1])
             and not letter_or_mark(padded[at + 1])
         )
 
+    def near(at: int, step: int) -> str:
+        while 0 < at < len(padded) - 1 and padded[at] in _SPACES:
+            at += step
+        return padded[at]
+
     return any(
         char == "/"
-        and not padded[at - 1].isspace()
-        and not padded[at + 1].isspace()
-        and (operand(at - 1) or operand(at + 1))
+        and (
+            near(at - 1, -1) in "!()[]"
+            or near(at + 1, 1) in "!()[]"
+            # A lone letter divides with the slash closed on both sides ("n/2", not "w/ x").
+            or (padded[at + 1] not in _SPACES and lone(at - 1))
+            or (padded[at - 1] not in _SPACES and lone(at + 1))
+        )
         for at, char in enumerate(padded)
     )
 
@@ -307,9 +319,11 @@ def normalize_chat_title(raw: str | None) -> str | None:
     title = unwrap_chat_title(raw)
     if not any(ch.isalnum() for ch in title) or title.casefold() in BORING_CHAT_TITLES:
         return None
-    # Two capitals ("AI", "IA", "KI", "ИИ"; Greek ones are maths' symbols), or "5!".
+    # Two capitals ("AI", "IA", "KI", "ИИ"; Greek ones are maths' symbols), "5!", or a power
+    # as the drawer prints it ("x²", from "x^2").
     capitals = title.isupper() and "GREEK" not in unicodedata.name(title[0], "")
-    short_topic = len(title) == 2 and (capitals or keeps_factorial(title))
+    power = title[-1] in _SUPERSCRIPT_DIGITS and title[0].isalnum()
+    short_topic = len(title) == 2 and (capitals or power or keeps_factorial(title))
     if (len(title) < 3 and not short_topic and not _short_word_title(title)) or len(title) > 80:
         return None
     return title

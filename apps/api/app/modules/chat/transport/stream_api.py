@@ -175,6 +175,16 @@ async def _watch_disconnect(
         pass
 
 
+async def _watch_gone(request: Request, gone: asyncio.Event) -> None:
+    """The client left while the title is waited for after ``done``: the wait ends. The
+    reply's watcher stopped with the reply, so this one reads the connection meanwhile."""
+    with suppress(asyncio.CancelledError):
+        while not await request.is_disconnected():
+            with suppress(TimeoutError):
+                await asyncio.wait_for(gone.wait(), _DISCONNECT_POLL_SECONDS)
+        gone.set()
+
+
 def _queued_status(event_queue: _EventQueue) -> StreamStatusFn:
     """The turn's status emitter: each status goes on the queue the SSE lines read."""
 
@@ -346,10 +356,16 @@ async def _turn_sse_lines(
         yield _sse(settled)
         if not outcome.done_reached_client(commit):
             return
-        async for event in after_done_events(
-            outcome, title_wanted=lambda: not left.is_set() and not cancel_event.is_set()
-        ):
-            yield _sse(event)
+        gone = asyncio.Event()
+        watch = create_background_task(_watch_gone(request, gone), name="sse_title_wait")
+        try:
+            async for event in after_done_events(
+                outcome,
+                title_wanted=lambda: not (gone.is_set() or left.is_set() or cancel_event.is_set()),
+            ):
+                yield _sse(event)
+        finally:
+            watch.cancel()
     except Exception as exc:
         if not isinstance(exc, EXPECTED_TURN_ERRORS):
             logger.exception("SSE chat stream failed chat_id=%s", log_safe(chat_id))

@@ -386,6 +386,40 @@ async def test_unanswered_question_skips_the_title_wait():
     wait.assert_not_awaited()
 
 
+async def test_sse_stops_waiting_for_the_title_once_the_client_left():
+    """The reply's disconnect watcher ends with the reply: a client gone during the title
+    wait kept the wait running its full length (review of #3201)."""
+    import json
+
+    from app.modules.chat.transport.stream_api import _stream_tokens_sse
+
+    wanted: list[bool] = []
+
+    async def wait(still_wanted):
+        for _ in range(40):
+            wanted.append(still_wanted())
+            if not wanted[-1]:
+                return {"type": "title", "title": None}
+            await asyncio.sleep(0.05)
+        return {"type": "title", "title": "Too late"}
+
+    async def turn(outcome, *_callbacks):
+        outcome.message_id = "reply"
+        outcome.title_wait = wait
+        yield "Plants use sunlight"
+
+    request = AsyncMock()
+    # Here through the reply; gone once the title wait has begun.
+    request.is_disconnected.side_effect = lambda: bool(wanted)
+    frames = [
+        json.loads(line.split("data:", 1)[1])
+        async for line in _stream_tokens_sse(chat_id=uuid4(), stream_factory=turn, request=request)
+        if "data:" in line
+    ]
+    assert wanted[-1] is False and len(wanted) < 40
+    assert {"type": "title", "title": "Too late"} not in frames
+
+
 async def test_sse_delivers_a_title_after_a_later_exchange():
     import json
 

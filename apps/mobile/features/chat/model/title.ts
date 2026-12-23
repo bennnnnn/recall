@@ -76,20 +76,24 @@ function stripEdgeQuotes(value: string): string {
 const MATHS_SIGNS = new Set(Array.from("=+×÷^*<>≤≥≠−·"));
 const LOWER = /\p{Ll}/u;
 const LETTER_OR_MARK = /[\p{L}\p{N}\p{M}]/u;
-const SPACE = /\s/u;
+/** Spaces a slash may stand between ("10! / 8!"); one list with the server's. */
+const SPACES = new Set([" ", "\t", "\u00a0"]);
 
-/** A slash between two operands, one a factorial, a bracket or a lone lowercase letter
- * ("10!/8!", "x/(n-1)", "n/2"), not between bare numbers or words ("12/25", "and/or",
- * "A/B", "w/ friends"). */
+/** A slash with a factorial or a bracket beside it, spaced or not ("10!/8!", "10! / 8!",
+ * "x / (n-1)"), or a lone lowercase letter right beside it ("n/2"), not one between bare
+ * numbers or words ("12/25", "and/or", "A/B", "w/ friends", "w / friends"). */
 function divides(body: string): boolean {
   const chars = [" ", ...Array.from(body), " "];
-  const operand = (at: number): boolean => {
-    const char = chars[at]!;
-    if ("!()[]".includes(char)) return true;
-    return LOWER.test(char) && !LETTER_OR_MARK.test(chars[at - 1]!) && !LETTER_OR_MARK.test(chars[at + 1]!);
+  const lone = (at: number): boolean =>
+    LOWER.test(chars[at]!) && !LETTER_OR_MARK.test(chars[at - 1]!) && !LETTER_OR_MARK.test(chars[at + 1]!);
+  const near = (at: number, step: number): string => {
+    while (at > 0 && at < chars.length - 1 && SPACES.has(chars[at]!)) at += step;
+    return chars[at]!;
   };
-  return chars.some((char, at) => char === "/" && !SPACE.test(chars[at - 1]!) && !SPACE.test(chars[at + 1]!) &&
-    (operand(at - 1) || operand(at + 1)));
+  return chars.some((char, at) => char === "/" &&
+    ("!()[]".includes(near(at - 1, -1)) || "!()[]".includes(near(at + 1, 1)) ||
+      // A lone letter divides with the slash closed on both sides ("n/2", not "w/ x").
+      (!SPACES.has(chars[at + 1]!) && lone(at - 1)) || (!SPACES.has(chars[at - 1]!) && lone(at + 1))));
 }
 const OPERAND_ENDS = new Set(Array.from("0123456789)]"));
 const LETTER_OR_NUMBER = /[\p{L}\p{N}]/u;

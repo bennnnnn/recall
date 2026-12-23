@@ -78,13 +78,34 @@ async def count_try(redis: Redis, chat_id: UUID) -> None:
     """A later turn that still named nothing; past ``RETITLE_TRIES`` the note goes."""
     key = _key(chat_id)
     try:
-        # Never a note without its title or its expiry: one already gone stays gone.
+        # Never a note without its title or its expiry: one already gone stays gone, and one
+        # forgotten between the two calls (another job named the chat) is dropped again.
         if not await redis.exists(key):
             return
-        if await redis.hincrby(key, "tries", 1) >= RETITLE_TRIES:
+        tries = await redis.hincrby(key, "tries", 1)
+        if tries >= RETITLE_TRIES or not await redis.hexists(key, "title"):
             await redis.delete(key)
     except Exception:
         logger.warning("Title placeholder count failed chat_id=%s", chat_id, exc_info=True)
+
+
+async def claim_ask(redis: Redis, chat_id: UUID, turn_key: str) -> bool:
+    """The first ask for this turn's exchange while the note stands; a second (the catch-up
+    after the turn's own, or a redelivery) is refused, so one answer is paid for once."""
+    key = _key(chat_id)
+    try:
+        if not await redis.exists(key):
+            return False
+        claimed = bool(await redis.hsetnx(key, f"asked:{turn_key}", 1))
+        if not await redis.hexists(key, "title"):
+            await redis.delete(key)
+            return False
+        return claimed
+    except Exception:
+        logger.warning(
+            "Title placeholder claim failed chat_id=%s", log_safe(chat_id), exc_info=True
+        )
+        return False
 
 
 async def forget_placeholder(redis: Redis, chat_id: UUID) -> None:

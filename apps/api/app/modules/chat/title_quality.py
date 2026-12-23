@@ -46,13 +46,17 @@ def _beyond_users_words(title: str, said: set[str]) -> str:
 
 
 def _preposition(title: str, said: set[str]) -> bool:
-    """A particle the user did not write, before a word they did: the title puts their words
-    in another language's frame ("Receta de crème brûlée" for "how to make creme brulee").
-    A loan phrase of the title's own ("De novo synthesis", "Tour de force", "et al.") frames
+    """A particle the user did not write, before a lowercase word they did: the title puts
+    their words in another language's frame ("Receta de crème brûlée" for "how to make creme
+    brulee"). Before a capital it is a name's ("Le Chatelier", "De Broglie", "La Niña"), and a
+    loan phrase of the title's own ("De novo synthesis", "Tour de force", "et al.") frames
     nothing of theirs. Only the name particles ``other_language`` already knows are read
     ("du", "do", "del" are not): a frame it misses is accepted, never a true title refused."""
     return any(
-        is_name_particle(word) and _folded(word) not in said and _folded(after) in said
+        is_name_particle(word)
+        and _folded(word) not in said
+        and after[:1].islower()
+        and _folded(after) in said
         for word, after in pairwise(_WORD.findall(title))
     )
 

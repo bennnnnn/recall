@@ -302,6 +302,10 @@ def test_the_users_own_words_are_no_other_language(title: str, words: str) -> No
         ("Receta de tacos", "how do I make tacos", False),
         ("Wavelength of de Broglie", "what is a matter wavelength", True),
         ("Vincent de Paul", "tell me about saint vincent", True),
+        # A particle before a capital is a name's, the user's word or not.
+        ("Le Chatelier's Principle", "explain chatelier's principle", True),
+        ("De Broglie wavelength", "how do I find the broglie wavelength", True),
+        ("La Niña effects", "what are the effects of nina", True),
         ("Making crème de menthe", "how do I make creme de menthe", True),
         # A loan phrase of the title's own frames none of the user's words.
         ("De novo purine synthesis", "how does purine synthesis work from scratch in cells", True),
@@ -327,6 +331,9 @@ def test_the_rest_of_a_title_is_still_judged(title: str, words: str, kept: bool)
         ("AI", "what is ai", True),
         ("AI", "what is A.I.?", True),
         ("AI", "how does genAI work", True),
+        # Longer, the model's own call, whatever small-talk word it is ("Hello" in Spanish).
+        ("Hello", "how do you say hello in spanish", True),
+        ("Nice", "tell me about the city of nice", True),
     ],
 )
 def test_two_capitals_name_a_chat_only_as_the_users_own(title: str, words: str, kept: bool) -> None:
@@ -352,16 +359,34 @@ def test_a_bare_power_falls_back_to_its_own_name(question: str, named: str) -> N
     assert titles.fallback_title(question) == titles.ChatTitle(named, fallback=True)
 
 
-def test_a_long_files_caption_is_named_as_a_short_ones() -> None:
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\u2028"])
+def test_a_long_files_caption_is_named_as_a_short_ones(newline: str) -> None:
     """Bounded for the job, the file's text moved before its marker and read as the caption:
-    "What is this? Chemistry unit four…" named the chat."""
-    short = "What is this?\n[File: unit4.pdf]\nChemistry unit four."
+    "What is this? Chemistry unit four…" named the chat. Any line break splits them, and the
+    file's text starts after its marker, never inside the caption."""
+    short = f"Hi there{newline}What is this?{newline}[File: unit4.pdf]{newline}Chemistry unit four."
     long = short + " Atoms bond." * 1000
     queued = titles.title_job_payload(
         chat_id=uuid4(), user_id=uuid4(), user_message=long, assistant_message="It's…", locale=None
     )["user_message"]
     assert len(queued) <= titles.TITLE_SOURCE_CHARS
     assert titles.fallback_title(queued) == titles.fallback_title(short)
+    assert queued.splitlines()[3].startswith("Chemistry unit four.")
+
+
+def test_a_long_caption_beside_a_short_file_keeps_its_room() -> None:
+    """The caption was cut to half the source whatever the file left it."""
+    caption = "Q" * (titles.TITLE_SOURCE_CHARS - 100)
+    queued = titles.title_job_payload(
+        chat_id=uuid4(),
+        user_id=uuid4(),
+        user_message=f"{caption}\n[File: unit4.pdf]\n" + "Unit four. " * 50,
+        assistant_message="It's…",
+        locale=None,
+    )["user_message"]
+    assert len(queued) <= titles.TITLE_SOURCE_CHARS
+    assert queued.count("Q") > titles.TITLE_SOURCE_CHARS * 3 // 4
+    assert queued.rstrip().endswith("Unit four.")
 
 
 @pytest.mark.parametrize("question", ["Simplify x^2^3", "Solve 2^3^2 = y"])
@@ -396,6 +421,28 @@ async def test_rejected_title_uses_the_users_words_after_one_call() -> None:
     assert title == titles.ChatTitle("Solve 2x + 3 = 7", fallback=True)
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("model_title", ["x^2", "**"])
+async def test_a_bare_power_is_stored_as_the_drawer_prints_it(model_title: str) -> None:
+    """ "x^2" named the chat "x²", which the job's own check refused again: no title was
+    stored (review of #3201). The model's "x^2", or its refused name, both store "x²"."""
+    from app.tests.fakes import FakeSessionCM
+
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    set_title = AsyncMock(return_value=True)
+    with (
+        patch.object(litellm_gateway, "complete_text", AsyncMock(return_value=model_title)),
+        patch.object(titles, "SessionLocal", side_effect=lambda: FakeSessionCM(AsyncMock())),
+        patch("app.modules.conversation.chats_repository.set_title_if_empty", set_title),
+    ):
+        applied = await titles.generate_chat_title(
+            settings, uuid4(), "x^2", "x squared is x times x.", user_id=uuid4()
+        )
+    assert applied is True
+    assert set_title.await_args is not None
+    assert set_title.await_args.args[2] == "x²"
+
+
 @pytest.mark.parametrize(
     "source", ["sin(x) = 0", "log(x) = 2", "xy = 12", "sin x = 0.5", "lim x → 0"]
 )
@@ -404,9 +451,7 @@ def test_function_notation_uses_the_app_language(source):
     assert titles.finalize_generated_title("Уравнение синуса", source) is not None
 
 
-def test_fallback_preserves_chained_powers_and_captions():
-    assert titles.fallback_title("Simplify x^2^3").text == "Simplify x^2^3"
-    assert titles.fallback_title("x^2 + y^3").text == "x² + y³"
+def test_fallback_preserves_captions():
     for attachment in (_PHOTO, _PDF):
         assert titles.fallback_title(f"Solve 2x + 3 = 7\n{attachment}").text == "Solve 2x + 3 = 7"
     assert titles.fallback_title(_PDF).text == "Chemistry Unit 4"
