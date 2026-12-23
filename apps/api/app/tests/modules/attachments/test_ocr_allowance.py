@@ -624,8 +624,9 @@ async def test_first_slot_survives_an_ambiguous_charge(fake_redis, committed):
 
 @pytest.mark.parametrize("committed", [False, True])
 @pytest.mark.parametrize("joining", [False, True])
-async def test_cancelled_reservation_leaves_only_the_other_jobs_share(
-    fake_redis, committed, joining
+@pytest.mark.parametrize("refunding", [False, True])
+async def test_cancelled_slot_change_leaves_only_the_other_jobs_share(
+    fake_redis, committed, joining, refunding
 ):
     import asyncio
 
@@ -634,6 +635,8 @@ async def test_cancelled_reservation_leaves_only_the_other_jobs_share(
     with _owner(fake_redis, user):
         if joining:
             original = await ocr_allowance.reserve_ocr(settings, user.id, _PDF, file)
+        if refunding:
+            day = await ocr_allowance.reserve_ocr(settings, user.id, _PDF, file)
         pipe = fake_redis.pipeline(transaction=True)
         execute = pipe.execute
         cancelled = False
@@ -652,7 +655,11 @@ async def test_cancelled_reservation_leaves_only_the_other_jobs_share(
             patch.object(pipe, "execute", cancel_once),
             pytest.raises(asyncio.CancelledError),
         ):
-            await ocr_allowance.reserve_ocr(settings, user.id, _PDF, file)
+            if refunding:
+                await ocr_allowance.release_unused_ocr(user.id, file, day, None)
+            else:
+                await ocr_allowance.reserve_ocr(settings, user.id, _PDF, file)
+        assert cancelled
         assert await _slots_used(fake_redis, user) == int(joining)
         # The reclaimed job reads only the text layer and gives its share back.
         retry = await ocr_allowance.reserve_ocr(settings, user.id, _PDF, file)

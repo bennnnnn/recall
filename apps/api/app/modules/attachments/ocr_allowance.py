@@ -120,15 +120,19 @@ async def _change_slot(
             (user_id, release) if release is not None else None,
         )
     except asyncio.CancelledError:
-        if release is None:
-            # EXEC may still be in flight. Claiming its watched receipt first
-            # invalidates a late commit. If it won, give back exactly our share.
-            try:
+        try:
+            if release is not None:
+                # Finish the same refund. Its original EXEC may still commit,
+                # so watch and check the *same* receipt before releasing a share.
+                await _apply_slot(key, receipt, None, (user_id, release))
+            else:
+                # Claiming the watched receipt invalidates a late reservation.
+                # If the reservation won, give back exactly our share.
                 redis = get_redis_client()
                 if not await redis.set(receipt, "cancelled", nx=True, ex=3600):
                     await refund_ocr(user_id, attachment_id, _as_day(await redis.get(receipt)))
-            except Exception:
-                logger.warning("OCR reservation cleanup failed during cancellation", exc_info=True)
+        except Exception:
+            logger.warning("OCR slot cleanup failed during cancellation", exc_info=True)
         raise
 
 
@@ -143,7 +147,7 @@ async def _apply_slot(
         try:
             async with redis.pipeline(transaction=True) as pipe:
                 await pipe.watch(key, receipt)
-                if attempt:
+                if attempt or release is not None:
                     committed = _as_day(await pipe.get(receipt))
                     if committed is not None:
                         return committed if release is None else None
