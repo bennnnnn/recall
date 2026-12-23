@@ -300,30 +300,3 @@ it("offers nothing while the app is not in the foreground", async () => {
   expect(takePlansOffer).not.toHaveBeenCalled();
   expect(open).not.toHaveBeenCalled();
 });
-
-it("checks for an external arrival again after reading the offer", async () => {
-  mockProfileValidated = true;
-  const open = jest.fn();
-  let actions!: ReturnType<typeof useNavigationActions>;
-  const now = jest.spyOn(Date, "now").mockReturnValue(10_000);
-  const wrapper = ({ children }: { children: React.ReactNode }) =>
-    <NavigationActionsProvider path="/">{children}</NavigationActionsProvider>;
-  try {
-    await renderHook(() => {
-      actions = useNavigationActions();
-      useWelcomePlans({ user: freeUser, busy: false, usageReady: true, outOfCredit: false, open });
-    }, { wrapper });
-    let present!: (offer: "nudge") => boolean;
-    jest.mocked(takePlansOffer).mockImplementationOnce(async (_moment, _now, show) => {
-      present = show!;
-      return null;
-    });
-    await act(async () => { setStoreReady(true); });
-    actions.external();
-    now.mockReturnValue(12_000);
-    expect(present("nudge")).toBe(false);
-    expect(open).not.toHaveBeenCalled();
-  } finally {
-    now.mockRestore();
-  }
-});

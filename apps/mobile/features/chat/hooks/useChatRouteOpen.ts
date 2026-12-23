@@ -242,8 +242,7 @@ async function readOpenedChat(
       else reportLoad(error);
     });
   }
-  // Do not briefly show the tail, or enable Send on it, on the way to an older window. This device's
-  // copy holding the hit paints under the read, which can wait out a streaming reply (review of #3163).
+  // No tail on the way to an older window: only this device's copy holding the hit (review of #3163).
   const cache = () => kept ? Promise.resolve(kept) : readCachedChatMessages(chatId);
   if (around) {
     paint(null);
@@ -264,7 +263,10 @@ async function readOpenedChat(
     paint(null);
     // A connected send may now be in this response. Preserve the active rows
     // and let the settled refresh match the server copies by client_message_id.
-    if (read.release() || !addedSincePaint(options.messagesRef.current, page.messages, painted)) {
+    const sent = addedSincePaint(options.messagesRef.current, page.messages, painted);
+    // A turn sent over a Library hit goes after the newest row, never a window short of it (review of #3163).
+    const short = Boolean(around && page.has_more_after && sent);
+    if (!short && (read.release() || !sent)) {
       options.editThread((prev) => mergeOpenedPage(prev, page.messages, painted), "opened_page");
       options.setHasMoreOlder(page.has_more);
       options.setHasMoreNewer(page.has_more_after === true);
@@ -279,8 +281,11 @@ async function readOpenedChat(
     reportLoad(error);
     if (around) {
       const fallback = await cache();
-      // Under this device's latest row: the one read before a rename made while it was out is stale.
-      if (isCurrent() && fallback) { showCachedPage(open, fallback); applyRow(); }
+      // Under what was sent meanwhile, and this device's latest row (review of #3163).
+      if (isCurrent() && fallback) {
+        options.editThread((prev) => mergeOpenedPage(prev, fallback.messages, painted), "cached_paint");
+        options.setHasMoreOlder(fallback.has_more); applyRow();
+      }
     } else if (!shown && disk) paint(await disk);
     if (isCurrent()) sayUnlessOffline(error, () => {
       if (isCurrent()) options.showActionBanner(options.t("chat.load_failed"), "alert-circle", "error");

@@ -499,6 +499,22 @@ describe("chat history navigation races", () => {
     expect(routeState.highlightedMessageId).toBeNull();
   });
 
+  // With no saved page to fall back on, the request stayed set with nothing to scroll to, and the
+  // plans offer waited on it for good (review of #3163).
+  it("ends a Library hit's request when its read fails and nothing is saved", async () => {
+    (readCachedChatMessages as jest.Mock).mockResolvedValue(null);
+    const page = deferred<Page>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(page.promise);
+    await render(<RouteProbe routeId="chat-a" highlight={uuid(60)} />);
+    await act(async () => {});
+    // Kept while the window is read over the empty thread.
+    expect(routeState.highlightedMessageId).toBe(uuid(60));
+    await act(async () => page.reject(new Error("server down")));
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    expect(visibleMessages).toEqual([]);
+    expect(routeState.highlightedMessageId).toBeNull();
+  });
+
   // Review of #3163: a Library hit on a chat this session fetched no row for opened under a blank
   // header until its details landed, and for good when they failed.
   it("titles a Library hit from the drawer's row at once", async () => {
@@ -806,7 +822,7 @@ const userRow = (id: string, content: string): Message => ({ ...message(id, cont
 const listedChat = (id: string, updatedAt = "2026-01-01T00:00:00Z") => ({
   id, title: id, model: "auto", pinned: false, archived: false, created_at: updatedAt, updated_at: updatedAt,
 });
-type Page = { messages: Message[]; has_more: boolean };
+type Page = { messages: Message[]; has_more: boolean; has_more_after?: boolean };
 
 const renders = new Map<string, number>();
 const CountedRow = memo(function CountedRow({ item }: { item: Message }) {
@@ -1071,6 +1087,39 @@ describe("opening a chat", () => {
     await act(async () => { page.reject(new ApiRequestError(503, "Unavailable")); });
     await expect(held).resolves.toBe(true);
     expect(visibleMessages).toEqual([hello, answer]);
+  });
+
+  // A Library hit painted from this device's copy lets Send work; the window read then failed and
+  // its fallback painted the copy over the turn, so the reply streamed under no question (review of #3163).
+  it("keeps a turn sent over a Library hit when its window's read fails", async () => {
+    const page = deferred<Page>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(page.promise);
+    const view = await render(<RouteProbe routeId="chat-a" highlight={answer.id} />);
+    await act(async () => {});
+    await act(async () => {
+      setThread((prev) => [...prev, sent, streamingRow]);
+      view.rerender(<RouteProbe routeId="chat-a" highlight={answer.id} streaming />);
+    });
+    await act(async () => { page.reject(new ApiRequestError(503, "Unavailable")); });
+    expect(visibleMessages.map((m) => m.id)).toEqual([uuid(1), uuid(2), "local-9", "streaming"]);
+  });
+
+  // The window stops short of the newest row: merged, it put the turn after a gap that "load newer"
+  // anchored past (review of #3163).
+  it("keeps a turn sent over a Library hit after the newest row, not after a window short of it", async () => {
+    const page = deferred<Page>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(page.promise);
+    const view = await render(<RouteProbe routeId="chat-a" highlight={answer.id} />);
+    await act(async () => {});
+    await act(async () => {
+      setThread((prev) => [...prev, sent, streamingRow]);
+      view.rerender(<RouteProbe routeId="chat-a" highlight={answer.id} streaming />);
+    });
+    await act(async () => {
+      page.resolve({ messages: [hello, answer, message(uuid(3), "Later")], has_more: false, has_more_after: true });
+    });
+    expect(visibleMessages.map((m) => m.id)).toEqual([uuid(1), uuid(2), "local-9", "streaming"]);
+    expect(routeState.newerPage).toBeNull();
   });
 
   it("hands a held turn back to its chat's composer when the user leaves the chat first", async () => {

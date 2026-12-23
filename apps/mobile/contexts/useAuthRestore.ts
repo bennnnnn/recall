@@ -28,11 +28,17 @@ type Options = {
 };
 
 /** The stored access token; `corrupt` when a record is there but is no session. */
-async function readStoredSession(): Promise<{ token: string | null; corrupt: boolean }> {
+async function readStoredSession(
+  current: () => boolean, setOnboarded: Options["setOnboarded"],
+): Promise<{ token: string | null; corrupt: boolean }> {
   try {
     return { token: await getToken(), corrupt: false };
   } catch (error) {
     if (error instanceof CorruptSessionError) return { token: null, corrupt: true };
+    // Its Sign out opens sign-in itself: the introduction is read before that shows, so leaving
+    // never passes through it on the way (review of #3163).
+    const done = await getOnboarded();
+    if (current()) setOnboarded(done);
     throw error;
   }
 }
@@ -54,7 +60,7 @@ export function useAuthRestore({
     launchSessionRef.current = NO_LAUNCH_SESSION;
     void (async () => {
       try {
-        const read = await readStoredSession();
+        const read = await readStoredSession(current, setOnboarded);
         if (!current()) return;
         // Sign out only for a session to leave; signed out or corrupt (cleared below), Retry alone.
         if (read.token) setSessionRead(true);

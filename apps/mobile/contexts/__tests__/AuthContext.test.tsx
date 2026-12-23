@@ -63,10 +63,12 @@ jest.mock("@/ui/overlay/dialogs", () => ({ confirmDialog: jest.fn(async () => tr
 const userA = { id: "account-a", name: "Alice", locale: "en" } as User;
 const userB = { id: "account-b", name: "Bob", locale: "en" } as User;
 let current: ReturnType<typeof useAuth>;
+/** Each `onboarded` the app below the shell was drawn with, in order. */
+let drawnOnboarded: boolean[] = [];
 
 function Probe() {
   const auth = useAuth();
-  useLayoutEffect(() => { current = auth; }, [auth]);
+  useLayoutEffect(() => { current = auth; drawnOnboarded.push(auth.onboarded); }, [auth]);
   return <Text>{auth.user?.name ?? "signed-out"}</Text>;
 }
 
@@ -815,12 +817,15 @@ describe("the stored sign-in at launch", () => {
   it("keeps the introduction when signing out of a launch that read no session", async () => {
     (getToken as jest.Mock).mockRejectedValueOnce(new Error("User interaction is not allowed"));
     const rendered = await mount();
+    drawnOnboarded = [];
     await fireEvent.press(rendered.getByRole("button", { name: "settings.sign_out" }));
     await act(settle);
     expect(clearToken).toHaveBeenCalled();
     expect(clearOnboarded).not.toHaveBeenCalled();
-    // On this run too, not only on disk: sign-in itself, not the introduction (review of #3163).
-    expect(current.onboarded).toBe(true);
+    // Read before Sign out shows: leaving opens sign-in at once, never the introduction on the
+    // way to it (review of #3163).
+    expect(drawnOnboarded.length).toBeGreaterThan(0);
+    expect(drawnOnboarded).not.toContain(false);
   });
 
   it("can be signed out of after a network error, the way Settings signs out", async () => {

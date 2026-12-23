@@ -84,7 +84,7 @@ export function useChatHighlightScroll({
 
   useEffect(() => {
     const request = pending.current;
-    if (!request || request.owner !== owner || !current() || chatId !== owner.chatId || messages.length === 0) return;
+    if (!request || request.owner !== owner || !current() || chatId !== owner.chatId) return;
     const index = messages.findIndex((message) => message.id === request.id);
     if (index >= 0) {
       if (frame.current != null) return;
@@ -105,12 +105,14 @@ export function useChatHighlightScroll({
     }
     // Not in the loaded thread: read the window around it, once.
     if (request.loading || chatLoading) return;
+    // Its window was read and the row is not shown, an empty thread included (a failed read with
+    // no saved page): the request is over (review of #3163).
     if (request.windowed) {
       pending.current = null;
       setHighlight((value) => value === request ? null : value);
       return;
     }
-    if (!hasMoreOlder && !hasMoreNewer) return;
+    if (messages.length === 0 || (!hasMoreOlder && !hasMoreNewer)) return;
     request.loading = true;
     void openAround(request.id).then((shown) => {
       request.loading = false;
