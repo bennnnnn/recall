@@ -449,7 +449,7 @@
   "login.dev_expo_hint": "O login com Google precisa de uma build de desenvolvimento. O login Dev funciona no Expo Go.",
   "login.dev_expo_ios_hint": "Entrar com Google e Apple precisa de um dev build. O login de Dev funciona no Expo Go.",
   "login.error_account_exists_apple": "Você se cadastrou com a Apple. Continue com a Apple.",
-  "login.error_account_exists_apple_elsewhere": "Você se cadastrou com a Apple. Entre em um iPhone ou iPad.",
+  "login.error_account_exists_apple_elsewhere": "Você se cadastrou com a Apple. Toque em Continuar com e-mail.",
   "login.error_account_exists_google": "Você se cadastrou com o Google. Continue com o Google.",
   "login.error_android_google": "O login com Google no Android precisa de um cliente OAuth no Google Cloud com o pacote com.raylem.app e o seu SHA-1 de depuração. Execute: ./scripts/android-debug-sha1.sh",
   "login.error_bundle": "A build de dev perdeu o Metro. Mantenha `pnpm expo start`, recarregue o app (⌘R), ou use login Dev.",

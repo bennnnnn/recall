@@ -738,7 +738,9 @@ describe("the stored sign-in at launch", () => {
     expect(rendered.queryByText("login.error_generic")).toBeNull();
     expect(clearToken).toHaveBeenCalledTimes(1);
     expect(clearCachedUser).toHaveBeenCalled();
-    expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: false });
+    // Only a sign-out the user chose deletes the drafts file: an unreadable sign-in keeps it, as
+    // its owner may be another account whose session the server ended.
+    expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: true });
     expect(api.me).not.toHaveBeenCalled();
     // Sign-in itself, not the introduction before it.
     expect(current.onboarded).toBe(true);
@@ -911,6 +913,23 @@ it("keeps a store subscription update over a delayed refresh", async () => {
   expect(current.user).toMatchObject({ plan: "pro", features: { images: true } });
 });
 
+// A save already waiting when the read starts: the read's profile is from before it, and the
+// revision has not moved since the read began.
+it("keeps an edit whose save was waiting before refreshUser began", async () => {
+  await mount();
+  const answer = deferred<User>();
+  (api.updateMe as jest.Mock).mockReturnValueOnce(answer.promise);
+  let save!: Promise<void>;
+  await act(async () => { save = current.updateUser({ name: "Alice B" }); });
+  await act(async () => { await current.refreshUser(async () => ({ ...userA, name: "Alice" } as User)); });
+  expect(current.user?.name).toBe("Alice B");
+  await act(async () => {
+    answer.resolve({ ...userA, name: "Alice B" } as User);
+    await save;
+  });
+  expect(current.user?.name).toBe("Alice B");
+});
+
 // A Settings save waits; the store's plan lands; the save then answers (or fails) with the profile
 // from before it: either put the plan back to Free.
 it.each([true, false])("keeps a store subscription update over a profile save that settles after it (saved %s)", async (saved) => {
@@ -928,6 +947,8 @@ it.each([true, false])("keeps a store subscription update over a profile save th
     await save;
   });
   expect(current.user).toMatchObject({ plan: "pro", features: { images: true } });
+  // The save's own field: kept when saved, back to what the server holds when it failed.
+  expect(current.user?.name).toBe(saved ? "Alice B" : "Alice");
 });
 
 it("keeps the store entitlement received during startup's last token read", async () => {

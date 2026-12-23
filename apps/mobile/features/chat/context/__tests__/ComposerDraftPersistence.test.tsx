@@ -14,9 +14,12 @@ import {
 // The account's drafts file, in memory: thread key -> text, by account.
 const mockStored = new Map<string, Map<string, string>>();
 const mockWrites: [string, Record<string, string>][] = [];
+// What the last write was told is maths.
+let mockIsMath: (text: string) => boolean = () => false;
 jest.mock("@/features/chat/model/composerDraftFile", () => ({
   readComposerDrafts: jest.fn(async (owner: string) => new Map(mockStored.get(owner) ?? [])),
-  writeComposerDrafts: jest.fn(async (owner: string, drafts: Map<string, string>) => {
+  writeComposerDrafts: jest.fn(async (owner: string, drafts: Map<string, string>, isMath: (text: string) => boolean) => {
+    mockIsMath = isMath;
     const kept = new Map([...drafts].filter(([, text]) => text.trim()));
     mockStored.set(owner, kept);
     mockWrites.push([owner, Object.fromEntries(kept)]);
@@ -112,6 +115,23 @@ it("writes an emptied draft once this account's file held one", async () => {
   await fireEvent.press(view.getByTestId("send"));
   await settle();
   expect(mockWrites.filter(([owner]) => owner === "user-2").at(-1)).toEqual(["user-2", {}]);
+});
+
+// A save under way when the session ends: the reset forgets the maths marks before the file
+// module answers, and the write must still know which drafts were maths, read as it began.
+it("writes a maths draft as maths when the session ends while its save is under way", async () => {
+  const view = await render(<App />);
+  await settle();
+  await fireEvent.press(view.getByTestId("type"));
+  notePadMathDraft("Plan a weekend in Rome");
+  await act(async () => {
+    jest.advanceTimersByTime(1_000);
+    resetComposerDraftsForAccount();
+  });
+  await settle();
+  expect(isPadMathDraft("Plan a weekend in Rome")).toBe(false);
+  expect(mockIsMath("Plan a weekend in Rome")).toBe(true);
+  await view.unmount();
 });
 
 it("does not restore math marks from a draft read completed after sign-out", async () => {

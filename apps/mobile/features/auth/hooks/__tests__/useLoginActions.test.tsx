@@ -196,8 +196,8 @@ it.each([
 );
 
 // Android shows no Apple button: "Continue with Apple" asked for one it cannot show (auth review,
-// 2026-12-21). The account is reached where Apple's sign-in is.
-it("sends an Apple account to an iPhone or iPad on a phone with no Apple button", async () => {
+// 2026-12-21). The account is reached by Continue with email, on the same screen.
+it("sends an Apple account to Continue with email on a phone with no Apple button", async () => {
   jest.replaceProperty(Platform, "OS", "android");
   mockGoogle.mockRejectedValueOnce(new AccountExistsError("apple"));
   const { result } = await renderHook(useLoginActions);
@@ -205,9 +205,8 @@ it("sends an Apple account to an iPhone or iPad on a phone with no Apple button"
   expect(mockFeedback.error).toHaveBeenCalledWith("login.error_account_exists_apple_elsewhere");
 });
 
-// On an iPhone, a build with no Apple button included (Expo Go, `ios:sim`), the user is never sent
-// to an iPhone (review of #3197).
-it("never sends an Apple account to an iPhone while on one", async () => {
+// On an iPhone the Apple button is the way back in.
+it("sends an Apple account to Continue with Apple on an iPhone", async () => {
   mockGoogle.mockRejectedValueOnce(new AccountExistsError("apple"));
   const { result } = await renderHook(useLoginActions);
   await act(async () => result.current.handleGoogle());

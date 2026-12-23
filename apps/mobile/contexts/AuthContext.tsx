@@ -170,7 +170,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
       clearCachedUser(),
       reason === "signed_out" ? clearOnboarded() : undefined,
       localCleanupRef.current.catch(() => {}),
-      clearSignedOutAccount(userId, { keepDrafts: reason === "rejected" }),
+      clearSignedOutAccount(userId, { keepDrafts: reason !== "signed_out" }),
     ]).then((results) => {
       // Even a credential-store failure must wait for every local cleanup;
       // otherwise a new login can race a still-running old-account deletion.

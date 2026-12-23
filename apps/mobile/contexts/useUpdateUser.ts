@@ -35,11 +35,23 @@ function createSaveQueue() {
 }
 
 /**
+ * A failed save's fields put back from `confirmed` where they still show the save's values, the
+ * rest left as they are: a newer change (the store's plan, another edit) owns the user now.
+ */
+function putBack(user: User, patch: Partial<User>, confirmed: User): User {
+  const restored = { ...user };
+  for (const key of Object.keys(patch) as (keyof User)[]) {
+    if (user[key] === patch[key]) Object.assign(restored, { [key]: confirmed[key] });
+  }
+  return restored;
+}
+
+/**
  * AuthContext's `updateUser`: the patch shows at once (a switch moves when it is tapped),
  * then saves. Saves run one at a time, in the order they were made, so each answer is the
  * server after every earlier save: quick taps on two switches never land out of order, and
  * the last one shown is the one kept. A failed save puts the user back if no later change
- * has replaced it, and rejects, so no caller counts it as made (the owner's report of
+ * has replaced it (else only its own fields still showing its values), and rejects, so no caller counts it as made (the owner's report of
  * switches that did not move, 2026-11-11).
  */
 export function useUpdateUser({
@@ -83,8 +95,11 @@ export function useUpdateUser({
         const fields = (Object.keys(patch) as (keyof User)[]).filter((field) => snapshot?.[field] !== updated[field]);
         if (fields.length) emitAppEvent("userUpdated", { fields });
       } catch {
+        const back = confirmed.current ?? snapshot;
         const owns = isCurrent(sessionGeneration) && revision === revisionRef.current;
-        if (owns) { setCurrentUser(confirmed.current ?? snapshot); setProfileValidated(snapshotValidated); }
+        if (owns) { setCurrentUser(back); setProfileValidated(snapshotValidated); }
+        // A newer change owns the user: only this save's own fields go back.
+        else if (isCurrent(sessionGeneration) && back) setCurrentUser((previous) => previous ? putBack(previous, patch, back) : previous);
         // Failed, whoever owns the user now: no caller may count this save as made.
         throw new Error("update failed");
       } finally {
