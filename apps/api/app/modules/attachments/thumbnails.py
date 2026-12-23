@@ -18,6 +18,7 @@ import weakref
 from app.core.blocking import run_blocking
 from app.core.config import Settings
 from app.gateways.storage_gateway import StorageGateway
+from app.modules.attachments import lifecycle
 from app.modules.attachments.image_decode import (
     DEFAULT_IMAGE_MAX_DECODE_PIXELS,
     decode_upright,
@@ -71,13 +72,8 @@ def thumbnail_edge(width: int | None) -> int | None:
     return next(edge for edge in THUMB_EDGES if edge >= wanted)
 
 
-def thumbnail_prefix(storage_key: str) -> str:
-    """Where an object's thumbnails live; deleting the object deletes this prefix."""
-    return f"{storage_key}.thumbs/"
-
-
 def thumbnail_key(storage_key: str, edge: int) -> str:
-    return f"{thumbnail_prefix(storage_key)}w{edge}"
+    return f"{lifecycle.thumbnail_prefix(storage_key)}w{edge}"
 
 
 def _limiter(settings: Settings) -> asyncio.Semaphore:
@@ -146,7 +142,7 @@ async def _make_thumbnail(
         )
         del data
     try:
-        await gateway.write_bytes(key, body)
+        await gateway.write_bytes(key, body, on_late_write=lambda: _discard_thumbnail(gateway, key))
     except Exception:
         logger.warning("Thumbnail store failed key=%s", key, exc_info=True)
     # The original is immutable. Deletion removes it before sweeping its
@@ -169,16 +165,5 @@ async def _discard_thumbnail(gateway: StorageGateway, key: str) -> None:
     try:
         await gateway.delete_bytes(key)
     except Exception:
-        from app.modules.attachments.lifecycle import enqueue_failed_storage_deletes
-
-        await enqueue_failed_storage_deletes([key])
-
-
-async def delete_thumbnails(gateway: StorageGateway, storage_key: str) -> bool:
-    """Best-effort; False when the delete failed (the caller queues a retry)."""
-    try:
-        await gateway.delete_prefix(thumbnail_prefix(storage_key))
-    except Exception:
-        logger.warning("Thumbnail delete failed storage_key=%s", storage_key, exc_info=True)
-        return False
-    return True
+        logger.warning("Could not discard late thumbnail key=%s", key, exc_info=True)
+        await lifecycle.enqueue_failed_storage_deletes([key])

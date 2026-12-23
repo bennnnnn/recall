@@ -14,10 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.core.redis import REDIS_FAILURES, get_redis_client
-from app.gateways.storage_gateway import get_storage_gateway
+from app.gateways.storage_gateway import StorageGateway, get_storage_gateway
 from app.modules.attachments import repository as attachments_repo
 from app.modules.attachments.quota import has_current_upload_reservation, refund_upload
-from app.modules.attachments.thumbnails import delete_thumbnails
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +53,21 @@ async def detach_attachments_for_messages(
     # matching the index worker's lock order.
     await attachments_repo.delete_rows(session, attachment_ids, commit=commit)
     return storage_keys
+
+
+def thumbnail_prefix(storage_key: str) -> str:
+    """Where an object's thumbnails live; deleting the object deletes this prefix."""
+    return f"{storage_key}.thumbs/"
+
+
+async def delete_thumbnails(gateway: StorageGateway, storage_key: str) -> bool:
+    """Best-effort; False when the delete failed (the caller queues a retry)."""
+    try:
+        await gateway.delete_prefix(thumbnail_prefix(storage_key))
+    except Exception:
+        logger.warning("Thumbnail delete failed storage_key=%s", storage_key, exc_info=True)
+        return False
+    return True
 
 
 async def delete_storage_keys(settings: Settings, storage_keys: list[str]) -> list[str]:

@@ -15,11 +15,12 @@ import logging
 import os
 import shutil
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from app.core.background_tasks import create_background_task
 from app.core.blocking import run_blocking
 from app.core.config import Settings
 
@@ -49,7 +50,13 @@ class StorageGateway(Protocol):
 
     async def presign_download(self, storage_key: str) -> str: ...
 
-    async def write_bytes(self, storage_key: str, data: bytes) -> None: ...
+    async def write_bytes(
+        self,
+        storage_key: str,
+        data: bytes,
+        *,
+        on_late_write: Callable[[], Awaitable[None]] | None = None,
+    ) -> None: ...
 
     async def copy_bytes(self, source_key: str, target_key: str) -> bool:
         """Copy inside storage, bytes never through the API. False when the source is gone."""
@@ -114,7 +121,13 @@ class LocalStorageGateway:
     async def presign_download(self, storage_key: str) -> str:
         return f"file://{self._path_under_base(storage_key)}"
 
-    async def write_bytes(self, storage_key: str, data: bytes) -> None:
+    async def write_bytes(
+        self,
+        storage_key: str,
+        data: bytes,
+        *,
+        on_late_write: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
         path = self.local_path(storage_key)
         path.write_bytes(data)
 
@@ -170,6 +183,17 @@ class LocalStorageGateway:
         path = self._path_under_base(storage_key)
         path.parent.mkdir(parents=True, exist_ok=True)
         return path
+
+
+async def _finish_late_write(
+    pending: asyncio.Task[Any], cleanup: Callable[[], Awaitable[None]]
+) -> None:
+    # A failed reply does not prove the object was never published.
+    try:
+        await pending
+    except Exception:
+        logger.warning("Late storage write failed", exc_info=True)
+    await cleanup()
 
 
 class R2StorageGateway:
@@ -256,14 +280,31 @@ class R2StorageGateway:
         )
         return url
 
-    async def write_bytes(self, storage_key: str, data: bytes) -> None:
+    async def write_bytes(
+        self,
+        storage_key: str,
+        data: bytes,
+        *,
+        on_late_write: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
         try:
-            await self._call(
-                self._client.put_object,
-                Bucket=self._bucket,
-                Key=storage_key,
-                Body=data,
+            put = self._client.put_object
+            if on_late_write is None:
+                await self._call(put, Bucket=self._bucket, Key=storage_key, Body=data)
+                return
+
+            # A deadline cancels the await, not boto3's running PUT. Keep its
+            # completion observable so a disposable cache entry can be removed
+            # after publication, even if its original was deleted in the meantime.
+            pending = asyncio.create_task(
+                run_blocking("storage", put, Bucket=self._bucket, Key=storage_key, Body=data)
             )
+            try:
+                async with asyncio.timeout(self._deadline):
+                    await asyncio.shield(pending)
+            except (TimeoutError, asyncio.CancelledError):
+                create_background_task(_finish_late_write(pending, on_late_write))
+                raise
         except Exception as exc:
             raise StorageUnavailableError(_R2_UNAVAILABLE) from exc
 
@@ -389,7 +430,13 @@ class UnconfiguredStorageGateway:
     async def presign_download(self, storage_key: str) -> str:
         raise StorageUnavailableError(self._msg)
 
-    async def write_bytes(self, storage_key: str, data: bytes) -> None:
+    async def write_bytes(
+        self,
+        storage_key: str,
+        data: bytes,
+        *,
+        on_late_write: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
         raise StorageUnavailableError(self._msg)
 
     async def copy_bytes(self, source_key: str, target_key: str) -> bool:

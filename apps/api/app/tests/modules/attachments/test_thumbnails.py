@@ -8,7 +8,7 @@ import pytest
 from PIL import Image
 
 from app.core.config import Settings
-from app.modules.attachments import thumbnails
+from app.modules.attachments import lifecycle, thumbnails
 
 
 def _png(side: int) -> bytes:
@@ -32,7 +32,7 @@ class _Store:
     async def delete_bytes(self, key: str) -> None:
         self.objects.pop(key, None)
 
-    async def write_bytes(self, key: str, data: bytes) -> None:
+    async def write_bytes(self, key: str, data: bytes, *, on_late_write=None) -> None:
         self.objects[key] = data
 
 
@@ -46,7 +46,7 @@ def test_thumbnail_edge_rounds_up_to_a_stored_size(width: int | None, edge: int 
 
 def test_thumbnails_live_under_their_object() -> None:
     assert thumbnails.thumbnail_key("u/k", 128) == "u/k.thumbs/w128"
-    assert thumbnails.thumbnail_key("u/k", 128).startswith(thumbnails.thumbnail_prefix("u/k"))
+    assert thumbnails.thumbnail_key("u/k", 128).startswith(lifecycle.thumbnail_prefix("u/k"))
 
 
 async def test_a_thumbnail_is_made_once_then_read_from_storage() -> None:
@@ -80,7 +80,7 @@ async def test_delete_thumbnails_is_best_effort() -> None:
     gateway = MagicMock()
     gateway.delete_prefix = AsyncMock(side_effect=RuntimeError("storage down"))
 
-    await thumbnails.delete_thumbnails(gateway, "u/k")
+    await lifecycle.delete_thumbnails(gateway, "u/k")
 
     gateway.delete_prefix.assert_awaited_once_with("u/k.thumbs/")
 
@@ -146,7 +146,6 @@ async def test_thumbnail_miss_cannot_republish_a_deleted_photo(tmp_path, pause_a
     from unittest.mock import patch
 
     from app.gateways.storage_gateway import LocalStorageGateway
-    from app.modules.attachments import lifecycle
 
     reader = LocalStorageGateway(tmp_path)
     deleter = LocalStorageGateway(tmp_path)
@@ -182,7 +181,6 @@ async def test_uncertain_original_queues_only_the_thumbnail_if_cleanup_fails(tmp
     from unittest.mock import patch
 
     from app.gateways.storage_gateway import LocalStorageGateway, StorageUnavailableError
-    from app.modules.attachments import lifecycle
 
     store = LocalStorageGateway(tmp_path)
     await store.write_bytes("u/k", _png(100))
@@ -195,3 +193,56 @@ async def test_uncertain_original_queues_only_the_thumbnail_if_cleanup_fails(tmp
         await thumbnails.thumbnail_bytes(store, Settings(), "u/k", 128)
     retry.assert_awaited_once_with(["u/k.thumbs/w128"])
     assert await store.read_bytes("u/k")
+
+
+async def test_timed_out_r2_put_cannot_restore_a_deleted_thumbnail():
+    import threading
+    from unittest.mock import patch
+
+    from botocore.exceptions import ClientError
+
+    from app.core.background_tasks import drain_background_tasks
+    from app.gateways.storage_gateway import R2StorageGateway
+
+    key = "owner/photo"
+    settings = Settings(r2_call_deadline_seconds=0.25)
+    objects = {key: _png(100)}
+    loop = asyncio.get_running_loop()
+    started, published = asyncio.Event(), asyncio.Event()
+    resume = threading.Event()
+
+    def get(*, Bucket, Key):
+        if Key not in objects:
+            raise ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject")
+        return {"Body": io.BytesIO(objects[Key])}
+
+    def head(*, Bucket, Key):
+        if Key not in objects:
+            raise ClientError({"Error": {"Code": "404"}}, "HeadObject")
+        return {"ContentLength": len(objects[Key])}
+
+    def put(*, Bucket, Key, Body):
+        loop.call_soon_threadsafe(started.set)
+        assert resume.wait(5)
+        objects[Key] = Body
+        loop.call_soon_threadsafe(published.set)
+
+    client = MagicMock()
+    client.get_object.side_effect = get
+    client.head_object.side_effect = head
+    client.put_object.side_effect = put
+    client.delete_object.side_effect = lambda *, Bucket, Key: objects.pop(Key, None)
+    with patch("boto3.client", return_value=client):
+        store = R2StorageGateway(settings)
+
+    pending = asyncio.create_task(thumbnails.thumbnail_bytes(store, settings, key, 128))
+    try:
+        await asyncio.wait_for(started.wait(), 3)
+        del objects[key]
+        assert await asyncio.wait_for(pending, 3) is None
+        assert not published.is_set()
+    finally:
+        resume.set()
+    await asyncio.wait_for(published.wait(), 3)
+    await drain_background_tasks(timeout_seconds=3)
+    assert not objects
