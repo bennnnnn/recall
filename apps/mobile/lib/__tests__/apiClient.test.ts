@@ -172,20 +172,6 @@ describe("api client", () => {
     expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
-  // An account deleted from another phone: its drafts must go with it, so the 401's own reason
-  // reaches the session's end (review of #3197). Any other 401 names none.
-  it.each([
-    ['{"detail":{"code":"account_deleted","message":"gone"}}', "account_deleted"],
-    ['{"detail":"expired"}', undefined],
-  ])("tells the session's end why the server refused it (%s)", async (body, reason) => {
-    const response = { ok: false, status: 401, text: async () => body, clone: () => response };
-    mockFetch.mockResolvedValueOnce(response);
-    const onUnauthorized = jest.fn();
-    setUnauthorizedHandler(onUnauthorized);
-    await request("/users/me", "token", undefined, false).catch(() => undefined);
-    expect(onUnauthorized).toHaveBeenCalledWith(reason);
-  });
-
   it("request throws ApiRequestError with HTTP status on failure", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,
@@ -334,8 +320,7 @@ describe("api client", () => {
     await expect(logoutSession("access", "refresh")).resolves.toMatchObject({ done: dealt });
   });
 
-  // A 408 with no wait was sent again after every answer from our API, back to back (review of
-  // #3197): it waits too.
+  // A 408 with no wait was sent again after every answer from our API, back to back: it waits too.
   it.each([
     ["its Retry-After", 429, { "retry-after": "30" }, 30_000],
     ["the limit's window, with none", 429, {}, 60_000],
@@ -674,13 +659,9 @@ describe("authorizeNativeTransfer", () => {
     const onUnauthorized = jest.fn();
     setUnauthorizedHandler(onUnauthorized);
     const send = jest.fn(async () => 401);
-    // A transfer cannot read why it was refused: one read of the account asks, and its 401 ends it.
-    mockFetch.mockResolvedValueOnce(new Response(null, { status: 401 }));
     await expect(authorizeNativeTransfer("stale-token", send)).resolves.toBe(401);
-    for (let turn = 0; turn < 20 && onUnauthorized.mock.calls.length === 0; turn += 1) await Promise.resolve();
-    expect(onUnauthorized).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(String(mockFetch.mock.calls.at(-1)?.[0])).toMatch(/\/auth\/me$/);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
   });
 
   it("sends no credentials without a token, only the call's id", async () => {

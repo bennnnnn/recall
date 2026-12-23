@@ -21,7 +21,7 @@ describe("composerDraftReset", () => {
   });
 
   // A session the server ended keeps its drafts file, so its maths marks were left in memory
-  // for the next account: its own draft of the same text was drawn as maths (review of #3197).
+  // for the next account: its own draft of the same text was drawn as maths.
   it("forgets which drafts were maths, mounted chat or not", () => {
     notePadMathDraft("x^2 + 1");
     resetComposerDraftsForAccount();

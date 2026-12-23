@@ -51,7 +51,7 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "lib/markdown/displayDollars.ts#lastReading": "clearDisplayDollarsMemo",
   "lib/fence/scan.ts#LOOSE_SCANS": "clearFenceScanMemo",
   "lib/fence/scan.ts#STRICT_SCANS": "clearFenceScanMemo",
-  // Forgotten by every reset, the drafts file kept or not (review of #3197).
+  // Forgotten by every reset, the drafts file kept or not.
   "features/chat/model/padMathDrafts.ts#padMathTexts": "resetComposerDraftsForAccount",
   "features/chat/model/draftLogic.ts#knownAssistantChats": "invalidateChatListCache",
   "features/chat/model/messageCache.ts#backgroundAt": "clearAllCachedChatMessages",
@@ -125,8 +125,6 @@ const SCOPED_TO_SESSION = [
   "features/chat/model/pageReads.ts#pageReads",
   "features/memory/model/memoryDocumentsCache.ts#resource",
   "features/todos/model/todoMutationState.ts#current",
-  // The session whose refused refresh one read is asking the server about.
-  "lib/api/client.ts#askingWhy",
   // A refresh the clock asked for whose token still looked expired, keyed to the session.
   "lib/api/client.ts#clockDoubt",
   "lib/api/client.ts#lastRefreshed",
@@ -139,8 +137,6 @@ const SCOPED_TO_SESSION = [
 
 /** Work in progress for one chat, request or clip, keyed by ids another account never has. */
 const IN_FLIGHT = [
-  // The signals of requests whose deadline ran out, held weakly while their request lives.
-  "lib/api/deadline.ts#endedByDeadline",
   // The file statuses asked for this tick, by the token they go out with; sent at once.
   "features/attachments/model/attachmentStatusBatch.ts#queued",
   "features/attachments/model/attachmentStatusBatch.ts#session",
@@ -314,8 +310,6 @@ const NO_ACCOUNT_DATA = [
   // The phone's permission ask on screen: the same for every account.
   "features/notifications/model/pushNotifications.ts#nativeRequest",
   "features/notifications/model/pushNotifications.ts#pushTokenFailureReported",
-  // Whether the connection check is failing now: the phone's connection, the same for every account.
-  "lib/network/reconnectRefresh.ts#down",
   "lib/network/reconnectRefresh.ts#lostAt",
   // The phone's Reduce Motion setting and who reads it: the same for every account.
   "lib/theme/reduceMotion.ts#readers",

@@ -10,12 +10,8 @@ import { ensureLocale } from "@/lib/i18n";
 import { deviceLanguage } from "@/lib/i18n/deviceLanguage";
 import { reportCorruptSessionCleared } from "@/lib/sentry";
 
-/**
- * The account a launch read from its stored token: who to clear and which session to end, for a
- * failed launch's Sign out and for a session the server ends before a profile is read. Its id
- * clears that account's reminder state, and, for an account deleted elsewhere, its drafts file,
- * which a plain server end keeps for the account's return (review of #3197).
- */
+/** The account a launch read from its stored token: who to clear and which session to end, for a
+ * failed launch's Sign out and for a session the server ends before a profile is read. */
 export type LaunchSession = { userId: string | undefined; accessToken: string | null };
 export const NO_LAUNCH_SESSION: LaunchSession = { userId: undefined, accessToken: null };
 
@@ -25,7 +21,6 @@ type Options = {
   mountedRef: MutableRefObject<boolean>;
   launchSessionRef: MutableRefObject<LaunchSession>;
   revisionRef: MutableRefObject<number>;
-  profileWrites: MutableRefObject<number>;
   setOnboarded: (onboarded: boolean) => void;
   setCurrentToken: (token: string | null) => void;
   setCurrentUser: (user: User) => void;
@@ -47,7 +42,7 @@ async function readStoredSession(): Promise<{ token: string | null; corrupt: boo
 
 /** Restores this launch's account; a retry, sign-out or unmount fences every late read. */
 export function useAuthRestore({
-  hydrationAttempt, isCurrent, mountedRef, launchSessionRef, revisionRef, profileWrites, setOnboarded,
+  hydrationAttempt, isCurrent, mountedRef, launchSessionRef, revisionRef, setOnboarded,
   setCurrentToken, setCurrentUser, setLoading, setStartupFailed, endSession, markRead,
 }: Options) {
   useEffect(() => {
@@ -94,7 +89,6 @@ export function useAuthRestore({
           setLoading(false);
         }
         const revision = revisionRef.current;
-        const writes = profileWrites.current;
         // An expired token is refreshed first, and the refresh answers with the account.
         const refreshed = accessTokenNeedsRefresh(stored) ? await freshAccessToken(stored) : null;
         if (!current()) return;
@@ -104,7 +98,7 @@ export function useAuthRestore({
         if (!current() || !currentToken) return;
         setCurrentToken(currentToken);
         // A refresh callback or the store may already have supplied a newer profile.
-        if (revision === revisionRef.current && writes === profileWrites.current) {
+        if (revision === revisionRef.current) {
           ++revisionRef.current;
           setCurrentUser(me);
           markRead();
@@ -120,7 +114,7 @@ export function useAuthRestore({
     })();
     return () => { cancelled = true; mountedRef.current = false; };
   }, [
-    hydrationAttempt, isCurrent, mountedRef, launchSessionRef, revisionRef, profileWrites, setOnboarded,
+    hydrationAttempt, isCurrent, mountedRef, launchSessionRef, revisionRef, setOnboarded,
     setCurrentToken, setCurrentUser, setLoading, setStartupFailed, endSession, markRead,
   ]);
 }

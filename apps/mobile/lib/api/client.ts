@@ -1,9 +1,7 @@
-import { ApiRequestError, readRetryAfter, UNAVAILABLE_STATUSES } from "@/lib/api/errorBody";
+import { ApiRequestError, readErrorBody, readRetryAfter, UNAVAILABLE_STATUSES } from "@/lib/api/errorBody";
 import { waitEnded } from "@/lib/api/waitEnded";
 import { isAbortError } from "@/lib/api/abort";
-import {
-  abortError, cancelAsAbort, deadlineEnded, serverUnreachableError, untilAborted, withDeadline,
-} from "@/lib/api/deadline";
+import { abortError, cancelAsAbort, serverUnreachableError, untilAborted, withDeadline } from "@/lib/api/deadline";
 import { getApiUrl } from "@/lib/config";
 import {
   getRefreshToken,
@@ -20,24 +18,37 @@ import { appVersionHeaders } from "@/lib/api/appVersionHeader";
 import { shareRefresh } from "@/lib/api/refreshFlight";
 import { accessTokenIssuedAtMs, accessTokenNeedsRefresh } from "@/lib/api/tokenExpiry";
 import { noteServerDateHeader, noteServerTime } from "@/lib/api/serverClock";
-import { readConsentRefusal, unauthorizedReason, type UnauthorizedReason } from "@/lib/api/refusalReason";
+import { CONSENT_REQUIRED_CODE, notifyConsentRequired } from "@/lib/api/consentRefusal";
 import type { AuthResult, User } from "@/lib/api/types";
 import { deviceSessionFields } from "@/lib/auth/deviceSession";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
 import type { HeldValidator } from "@/lib/api/validatorFiles";
 import { noteApiFailure, reportFailure } from "@/lib/sentry";
 
-let onUnauthorized: ((reason?: UnauthorizedReason) => void) | null = null;
+let onUnauthorized: (() => void) | null = null;
 let onTokenRefresh: ((accessToken: string, user?: User, began?: number) => void) | null = null;
 /** Noted as a refresh begins, handed back with its result: a profile changed since is newer. */
 let onTokenRefreshStart: (() => number) | null = null;
 
-export function setUnauthorizedHandler(fn: ((reason?: UnauthorizedReason) => void) | null): void {
+export function setUnauthorizedHandler(fn: (() => void) | null): void {
   onUnauthorized = fn;
 }
 
-export function notifyUnauthorized(generation = getSessionGeneration(), reason?: UnauthorizedReason): void {
-  if (generation === getSessionGeneration()) onUnauthorized?.(reason);
+export function notifyUnauthorized(generation = getSessionGeneration()): void {
+  if (generation === getSessionGeneration()) onUnauthorized?.();
+}
+
+/** A 403 `consent_required` for this account opens the consent screen again.
+ * The body is cloned before the caller reads its own copy for the error it throws. */
+async function readConsentRefusal(response: Response, generation: number): Promise<void> {
+  try {
+    const body = await response.clone().text();
+    if (generation === getSessionGeneration() && readErrorBody(body).code === CONSENT_REQUIRED_CODE) {
+      notifyConsentRequired();
+    }
+  } catch {
+    /* an unreadable body is an ordinary 403 */
+  }
 }
 
 export function setTokenRefreshHandler(
@@ -63,7 +74,8 @@ function requireNotAborted(signal?: AbortSignal | null): void {
  * age and make an expired token look good.
  */
 function noteServerDate(init: RequestInit, response: Response): void {
-  if (isRead(init) && response.status !== 401) return;
+  const method = (init.method ?? "GET").toUpperCase();
+  if ((method === "GET" || method === "HEAD") && response.status !== 401) return;
   noteServerDateHeader(responseHeader(response, "date"));
 }
 
@@ -313,7 +325,7 @@ async function fetchApi(path: string, init: RequestInit, generation: number): Pr
     noteServerDate(init, response);
     status = response.status;
     unreachable = UNAVAILABLE_STATUSES.has(response.status);
-    answered = isAnswered(response.status);
+    answered = response.ok || response.status === 304;
     return response;
   } catch (error) {
     unreachable = !init.signal?.aborted && !isAbortError(error);
@@ -480,12 +492,6 @@ export async function requestRaw(
   const onExternalAbort = () => controller.abort();
   externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
   let streamingBodyReturned = false;
-  /** The expired token this read asks the server about, when it is the one asking. */
-  let asking: string | null = null;
-  /** The status the server answered with, if it answered. */
-  let status: number | null = null;
-  /** The token of a 401 whose reason this read was cut off reading. */
-  let unreadRefusal: string | null = null;
   try {
     requireNotAborted(externalSignal);
     let effectiveToken = token;
@@ -502,11 +508,7 @@ export async function requestRaw(
       requireSession(generation);
       requireNotAborted(controller.signal);
       if (refreshed) effectiveToken = refreshed;
-      else if (isRead(init)) {
-        const next = afterRefusal(effectiveToken, generation);
-        if (next === "hold") return new Response(null, { status: 401 });
-        if (next === "ask") asking = effectiveToken;
-      }
+      else if (sessionRefused(effectiveToken, generation)) return new Response(null, { status: 401 });
     }
 
     const headers = { ...(init?.headers ?? {}) } as Record<string, string>;
@@ -514,11 +516,8 @@ export async function requestRaw(
     const response = await fetchApi(path, { ...init, signal: controller.signal, headers }, generation);
     requireSession(generation);
     requireNotAborted(controller.signal);
-    status = response.status;
     if (response.status === 401 && effectiveToken) {
       const replaced = allowRefresh ? replacedToken(effectiveToken, generation) : null;
-      // Returned unawaited: an asking read's `finally` lets go of the question before the newer
-      // token's try reaches its own refusal, so that try asks in its place.
       if (replaced) return requestRaw(path, replaced, init, true, timeoutMs, retainStreamAbort);
       if (allowRefresh && !refreshAttempted) {
         const refreshed = await untilAborted(refreshAccessToken(), controller.signal);
@@ -526,16 +525,9 @@ export async function requestRaw(
         requireNotAborted(controller.signal);
         if (refreshed) return requestRaw(path, refreshed, init, false, timeoutMs, retainStreamAbort);
       }
-      const reason = await unauthorizedReason(response, controller.signal);
-      // Cut off reading why (a screen left): the account read asks in its place, so a deleted
-      // account's drafts still go (review of #3197).
-      // The account read asking why (`askWhyRefused`) is the last chance to read the reason: its
-      // own deadline ends the session with none, and starts no other ask (review of #3197).
-      const finalLookup = path === ACCOUNT_PATH && !allowRefresh && !externalSignal;
-      if (!reason && controller.signal.aborted && !finalLookup) unreadRefusal = effectiveToken;
-      else notifyUnauthorized(generation, reason);
+      notifyUnauthorized(generation);
     }
-    if (response.status === 403) void readConsentRefusal(response, generation, controller.signal);
+    if (response.status === 403) void readConsentRefusal(response, generation);
     streamingBodyReturned = retainStreamAbort && response.ok && response.body != null;
     return response;
   } finally {
@@ -543,96 +535,7 @@ export async function requestRaw(
     // after headers; the once-listener is released on abort or with that signal.
     if (!streamingBodyReturned) externalSignal?.removeEventListener("abort", onExternalAbort);
     clearTimeout(timeout);
-    if (asking && askingWhy === generation) {
-      askingWhy = null;
-      settleAsk(asking, generation, path, status, callerLeft(externalSignal));
-    }
-    if (unreadRefusal && askingWhy !== generation && generation === getSessionGeneration()) {
-      askWhyRefused(unreadRefusal, generation);
-    }
   }
-}
-
-/** The caller let go of the request (a screen left), not its deadline running out. */
-function callerLeft(signal: AbortSignal | null): boolean {
-  return signal?.aborted === true && !deadlineEnded(signal);
-}
-
-/** The session whose refused refresh one read is asking the server about. */
-let askingWhy: number | null = null;
-
-/** The server answered the request: a 2xx, or a 304 for what the phone already holds. */
-function isAnswered(status: number): boolean {
-  return (status >= 200 && status < 300) || status === 304;
-}
-
-/** The read that can always say why: it needs the session, and the server refuses it with why. */
-const ACCOUNT_PATH = "/auth/me";
-
-/**
- * The read asking why the refresh was refused has ended, while the reads it held had already
- * failed (review of #3197). Its own 401 ended the session with the server's reason, or, when a
- * newer token had replaced its own, handed the question to that token's retry, which asks in its
- * place; one whose reason was cut off asks the account read (`requestRaw`'s `finally`). A read whose
- * caller let it go (a screen left), or one that was answered and so cannot tell (a public page,
- * a 404, a flood limit's 429), hands the question to the account read; the account read answered
- * says the session holds, as `askWhyRefused`'s does. No answer at its deadline, a 5xx, or the
- * account read refused otherwise: the session ends with no reason (its drafts kept).
- */
-function settleAsk(
-  token: string, generation: number, path: string, status: number | null, callerLeft: boolean,
-): void {
-  if (status === 401 || (path === ACCOUNT_PATH && status !== null && isAnswered(status))) return;
-  const answered = status !== null && status < 500;
-  if ((callerLeft && status === null) || (answered && path !== ACCOUNT_PATH)) askWhyRefused(token, generation);
-  else notifyUnauthorized(generation);
-}
-
-/**
- * A read after the server refused the refresh. With `token` expired no read can succeed, and
- * every read waiting on that refresh used to go out, each for its own 401. One goes out
- * (`ask`): its own 401 ends the session with the server's reason (an account deleted from
- * another phone is told `account_deleted`, which the server gives an expired token, and its
- * drafts go). Every other read while it is out is answered here, nothing sent (`hold`). A
- * token in its last seconds is still sent (`send`), and so is any write the user asked for.
- */
-function afterRefusal(token: string, generation: number): "send" | "ask" | "hold" {
-  if (!accessTokenNeedsRefresh(token, undefined, 0)) return "send";
-  if (askingWhy === generation) return "hold";
-  askingWhy = generation;
-  return "ask";
-}
-
-/** A request that only reads (a GET or a HEAD). */
-function isRead(init?: RequestInit): boolean {
-  const method = (init?.method ?? "GET").toUpperCase();
-  return method === "GET" || method === "HEAD";
-}
-
-/**
- * No read can say why the session was refused, and none is asking: a refresh was refused, or a
- * 401's reason was cut off before it was read (a screen left; even after a refresh that worked).
- * The account read asks, holding the reads after it. It refreshes nothing, so a held clock cannot
- * make it a read no one settles (review of #3197). Its 401 ends the session with the server's
- * reason (e.g. `account_deleted`), or with none when that reason too is cut off; a success says
- * the session holds; and any other end (a 5xx, a 429, an error, its deadline) cannot tell: the
- * session ends with no reason.
- */
-function askWhyRefused(token: string, generation: number): void {
-  askingWhy = generation;
-  const settle = (ends: boolean) => {
-    if (askingWhy === generation) askingWhy = null;
-    if (ends) notifyUnauthorized(generation);
-  };
-  // Its 401 ended the session already, with no reason when its body stalled past this read's
-  // deadline: no one is left to ask (`requestRaw`'s final lookup; review of #3197).
-  void requestRaw(ACCOUNT_PATH, token, undefined, false).then(
-    (response) => settle(!isAnswered(response.status) && response.status !== 401),
-    (error: unknown) => {
-      reportFailure("refusal_ask_failed", error);
-      settle(true);
-    },
-  );
 }
 
 /**
@@ -655,11 +558,7 @@ export async function authorizeNativeTransfer(
     const refreshed = await renewedToken(effectiveToken, generation);
     requireSession(generation);
     if (refreshed) effectiveToken = refreshed;
-    else if (accessTokenNeedsRefresh(effectiveToken, undefined, 0)) {
-      // A transfer cannot read the server's reason: one read asks it, and ends the session.
-      if (askingWhy !== generation) askWhyRefused(effectiveToken, generation);
-      return 401;
-    }
+    else if (sessionRefused(effectiveToken, generation)) return 401;
   }
   const status = await send({
     [REQUEST_ID_HEADER]: newRequestId(),
@@ -675,11 +574,21 @@ export async function authorizeNativeTransfer(
       requireSession(generation);
       if (refreshed) return authorizeNativeTransfer(refreshed, send, false);
     }
-    // Even a just-refreshed session can have been deleted remotely. Native
-    // transfers expose only the status. Ask once, without another refresh.
-    if (askingWhy !== generation) askWhyRefused(effectiveToken, generation);
+    notifyUnauthorized(generation);
   }
   return status;
+}
+
+/**
+ * The server refused the refresh and `token` has expired: no request can succeed with it, and
+ * every request waiting on that refresh used to go out for its own 401. The session ends here, at
+ * the first (the next find a new session), and the request is answered 401 with nothing sent. A
+ * token in its last seconds is still sent: the server may take it.
+ */
+function sessionRefused(token: string, generation: number): boolean {
+  if (!accessTokenNeedsRefresh(token, undefined, 0)) return false;
+  notifyUnauthorized(generation);
+  return true;
 }
 
 /** Streaming counterpart to request; returns the raw event-stream response. */

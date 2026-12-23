@@ -1,4 +1,3 @@
-import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import {
   COMPOSER_NEW_THREAD_KEY,
   adoptNewComposerThread,
@@ -7,7 +6,6 @@ import {
   takeThreadDraft,
   shouldRestoreFailedSend,
   stashFailedSendDraft,
-  joinWaitingWords,
 } from "@/features/chat/model/composerThreadDraft";
 
 describe("composerThreadKey", () => {
@@ -130,15 +128,4 @@ describe("clearAllComposerDrafts", () => {
     clearAllComposerDrafts(drafts);
     expect(drafts.size).toBe(0);
   });
-});
-
-
-it("preserves keyboard maths when a cancelled wait joins newer text here or in another chat", () => {
-  const math = "x^{12}";
-  notePadMathDraft(math);
-  expect(isPadMathDraft(joinWaitingWords("Here", math))).toBe(true);
-  const drafts = new Map([["b", "There"]]);
-  stashFailedSendDraft(drafts, "b", math, true);
-  expect(drafts.get("b")).toBe("x^{12}\n\nThere");
-  expect(isPadMathDraft(drafts.get("b")!)).toBe(true);
 });

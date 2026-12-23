@@ -10,10 +10,10 @@ import { SettingsSkeleton } from "@/features/account/components/SettingsSkeleton
 import {
   SettingsGroup,
   SettingsLinkRow,
-  SettingsListRefreshFailed,
   useSettingsAction,
   useSettingsContentStyle,
 } from "@/features/account/components/settingsUi";
+import { SettingsListRefreshFailed } from "@/features/account/components/SettingsListRefreshFailed";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFocusedList } from "@/features/account/hooks/useFocusedList";
 import { useSharedLinkActions } from "@/features/account/hooks/useSharedLinkActions";

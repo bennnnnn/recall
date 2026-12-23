@@ -1,5 +1,3 @@
-import { endServerSession } from "@/lib/auth/pendingLogout";
-import { logoutSession } from "@/lib/api/logout";
 import type { ActionFeedbackApi } from "@/contexts/actionFeedbackCore";
 
 import { Platform } from "react-native";
@@ -28,14 +26,6 @@ jest.mock("@/lib/api", () => ({
 }));
 
 // Analytics reads the session's token when it sends; a sign-out moves the generation.
-jest.mock("@/lib/api/logout", () => ({ logoutSession: jest.fn() }));
-jest.mock("@/lib/storage/secureStore", () => ({
-  SECURE_KEYS: { pendingLogouts: "owed" },
-  secureGet: async () => null,
-  secureSet: async () => {},
-  secureDelete: async () => {},
-}));
-
 let mockGeneration = 1;
 const mockReportUnregisterFailed = jest.fn();
 jest.mock("@/lib/sentry", () => ({
@@ -132,39 +122,6 @@ describe("push gating on user.push_notifications_enabled", () => {
     (Notifications.requestPermissionsAsync as jest.Mock).mockReset();
     (Notifications.requestPermissionsAsync as jest.Mock).mockResolvedValue({ status: "granted" });
     resetNotificationAskForTest();
-  });
-
-  it.each([false, true])("waits for logout and respects a push opt-out while waiting (%s)", async (disable) => {
-    let finish!: () => void;
-    jest.mocked(logoutSession).mockImplementationOnce(() => new Promise((resolve) => {
-      finish = () => resolve({ done: true, retryAfterMs: null });
-    }));
-    const logout = endServerSession(Promise.resolve({
-      accessToken: "tok", refreshToken: "old", pushToken: "ExponentPushToken[abc]",
-    }));
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    expect(logoutSession).toHaveBeenCalledWith("tok", "old", "ExponentPushToken[abc]");
-    const registering = registerRemotePushToken("new", true);
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    expect(registerMock).not.toHaveBeenCalled();
-    if (disable) await unregisterRemotePushToken("new");
-    finish();
-    await logout;
-    await expect(registering).resolves.toBe(disable ? "skipped" : "registered");
-    expect(registerMock).toHaveBeenCalledTimes(disable ? 0 : 1);
-  });
-
-  it("ignores a slow removal after push was enabled again", async () => {
-    let finish!: (token: { data: string }) => void;
-    (Notifications.getExpoPushTokenAsync as jest.Mock).mockReturnValueOnce(
-      new Promise((resolve) => { finish = resolve; }),
-    );
-    const removal = unregisterRemotePushToken("tok");
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    await expect(registerRemotePushToken("tok", true)).resolves.toBe("registered");
-    finish({ data: "ExponentPushToken[abc]" });
-    await expect(removal).resolves.toBe(false);
-    expect(unregisterMock).not.toHaveBeenCalled();
   });
 
   it("registerRemotePushToken registers when pushNotificationsEnabled=true", async () => {

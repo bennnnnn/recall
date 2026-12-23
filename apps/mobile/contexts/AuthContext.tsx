@@ -17,7 +17,6 @@ import {
   loginWithEmail,
   loginWithGoogle,
   setConsentRequiredHandler,
-  setTokenRefreshHandler,
   setUnauthorizedHandler,
   type User,
   type AuthResult,
@@ -46,6 +45,7 @@ import { useBootstrapSync } from "@/contexts/useBootstrapSync";
 import { useUpdateUser } from "@/contexts/useUpdateUser";
 import { ProfileRereadContext } from "@/contexts/profileReread";
 import { useProfileReread } from "@/contexts/useProfileReread";
+import { useRefreshedProfile } from "@/contexts/useRefreshedProfile";
 import { useAuthRestore, NO_LAUNCH_SESSION, type LaunchSession } from "@/contexts/useAuthRestore";
 import { AuthLoadingShell } from "@/components/AuthLoadingShell";
 
@@ -121,15 +121,11 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   const localCleanupRef = useRef<Promise<void>>(Promise.resolve());
   const ignoreUnauthorizedRef = useRef(false);
   const updateUserGenRef = useRef(0);
-  // Include bootstrap patches (subscription and time zone) without taking
-  // ownership of an unrelated profile save or its rollback.
-  const profileWrites = useRef(0);
   const launchSessionRef = useRef<LaunchSession>(NO_LAUNCH_SESSION);
 
   // Keep event-time identity current even before React paints a signout.
   const setCurrentUser = useCallback((value: SetStateAction<User | null>) => {
     const next = typeof value === "function" ? value(userRef.current) : value;
-    if (next !== userRef.current) ++profileWrites.current;
     userRef.current = next;
     setUser(next);
   }, []);
@@ -198,7 +194,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   }, [endSession]);
 
   useAuthRestore({
-    hydrationAttempt, isCurrent, mountedRef, launchSessionRef, revisionRef: updateUserGenRef, profileWrites,
+    hydrationAttempt, isCurrent, mountedRef, launchSessionRef, revisionRef: updateUserGenRef,
     setOnboarded: setOnboardedState, setCurrentToken, setCurrentUser, setLoading, setStartupFailed,
     endSession, markRead,
   });
@@ -246,9 +242,9 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   const signInWithDev = useCallback(() => signIn(() => loginWithDev()), [signIn]);
   const signInWithEmail = useCallback((email: string, secret: EmailSecret) => signIn(() => loginWithEmail(email, secret)), [signIn]);
   useEffect(() => {
-    setUnauthorizedHandler((reason) => {
+    setUnauthorizedHandler(() => {
       if (ignoreUnauthorizedRef.current) return;
-      void endSession(userRef.current?.id ?? launchSessionRef.current.userId, tokenRef.current, reason ?? "rejected").catch(() => {
+      void endSession(userRef.current?.id ?? launchSessionRef.current.userId, tokenRef.current, "rejected").catch(() => {
         console.warn("[auth] could not clear saved credentials");
       });
     });
@@ -258,34 +254,29 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   // A sign-out the server did not hear (offline) is sent at start and when the network returns.
   useEffect(() => watchPendingLogouts(readDevicePushToken), []);
 
-  useEffect(() => {
-    const revision = () => updateUserGenRef.current + profileWrites.current;
-    setTokenRefreshHandler((accessToken, refreshedUser, began) => {
-      if (!mountedRef.current) return;
-      // The transport only emits after a current-generation secure write.
-      // Ignore an impossible identity mismatch rather than merge accounts.
-      if (userRef.current && refreshedUser && userRef.current.id !== refreshedUser.id) return;
-      setCurrentToken(accessToken);
-      // Begun or answered while a save waited, or before a change since (-1: begun during a save).
-      if (refreshedUser && savesWaitingRef.current === 0 && (began ?? revision()) === revision()) {
-        markRead();
-        setCurrentUser((previous) => previous ? { ...previous, ...refreshedUser } : refreshedUser);
-      }
-    }, () => (savesWaitingRef.current > 0 ? -1 : revision()));
-    return () => setTokenRefreshHandler(null);
-  }, [setCurrentToken, setCurrentUser, markRead, savesWaitingRef]);
+  useRefreshedProfile({
+    mountedRef, userRef, revisionRef: updateUserGenRef, savesWaitingRef, setCurrentToken, setCurrentUser, markRead,
+  });
 
   useEffect(() => {
     if (user?.locale) void ensureLocale(user.locale);
   }, [user?.locale]);
   useCachedUserWriter(profileValidated ? user : null, savesWaitingRef);
 
+  // Bootstrap's patches (the store's plan, the time zone, the place) move the revision, as mergeUser's
+  // do: a read or a save begun before one never puts the user back over it.
+  const patchUser = useCallback((value: SetStateAction<User | null>) => setCurrentUser((previous) => {
+    const next = typeof value === "function" ? value(previous) : value;
+    if (next !== previous) ++updateUserGenRef.current;
+    return next;
+  }), [setCurrentUser]);
+
   // The launch cache keeps no push, email or reminder switch, nor Location: running bootstrap
   // on their placeholders would unregister push and overwrite local reminders.
   useBootstrapSync({
     token: profileValidated ? token : null,
     user: profileValidated ? user : null,
-    setUser: setCurrentUser,
+    setUser: patchUser,
   });
 
   // Capturing the render's generation also fences callbacks retained by a
@@ -294,10 +285,9 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   const refreshUser = useCallback(async (read: (token: string) => Promise<User> = api.me): Promise<User | null> => {
     if (!token || !isCurrent(sessionGeneration)) return null;
     const revision = updateUserGenRef.current;
-    const writes = profileWrites.current;
     const me = await read(token);
     if (!isCurrent(sessionGeneration)) return null;
-    if (revision === updateUserGenRef.current && writes === profileWrites.current && savesWaitingRef.current === 0) {
+    if (revision === updateUserGenRef.current && savesWaitingRef.current === 0) {
       ++updateUserGenRef.current;
       setCurrentUser(me);
       markRead();

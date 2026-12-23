@@ -1,7 +1,6 @@
 import { hideSendUpload } from "@/features/chat/model/sendUpload";
 import { cancelAccountTransfers } from "@/lib/auth/accountTransfer";
 import { resetComposerDraftsForAccount } from "@/features/chat/model/composerDraftReset";
-import type { ACCOUNT_DELETED_CODE } from "@/lib/auth/accountDelete";
 import { deleteAccountFiles } from "@/lib/accountFiles";
 import { clearCachedModels } from "@/lib/models/cache";
 import { signOutGoogle } from "@/lib/auth/google";
@@ -20,14 +19,11 @@ import { clearSettledMarkdownMemo } from "@/lib/markdown/preprocessStream";
 import { publishStreamingDraft } from "@/features/chat/model/streamingDraftStore";
 import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 
-/** How a session ended on this phone: the user signed out; the phone could not read the
- * sign-in; the server refused it (expired, or signed out from another device); or the account
- * was deleted (from another phone): nobody signs in to it again, so its drafts go too.
- * Only `signed_out` shows the introduction again (AuthContext's `endSession`): it is the end that
- * may hand the phone to someone else. The introduction is the phone's, seen by whoever holds it,
- * so an account deleted elsewhere keeps it seen, as the other ends do; the next sign-in on this
- * phone is the same person's. Kept so on purpose, as the owner decides (review of #3197). */
-export type SessionEnd = "signed_out" | "unreadable" | "rejected" | typeof ACCOUNT_DELETED_CODE;
+/** How a session ended on this phone: the user signed out; the phone could not read the sign-in;
+ * or the server refused it (expired, signed out from another device, the account deleted there).
+ * Only `signed_out` shows the introduction again and deletes the saved drafts (AuthContext's
+ * `endSession`): it is the end that may hand the phone to someone else. */
+export type SessionEnd = "signed_out" | "unreadable" | "rejected";
 
 /** Device/account side effects finish before another account signs in, so it
  * starts with nothing of this one. Every store that can hold an account's data
@@ -46,7 +42,7 @@ export async function clearSignedOutAccount(
   void ensureLocale(deviceLanguage());
   cancelAccountTransfers();
   hideSendUpload();
-  resetComposerDraftsForAccount({ keep: keepDrafts });
+  resetComposerDraftsForAccount();
   clearQuizAttempts();
   // The figures of this account's replies that played through.
   clearPlayedFigures();

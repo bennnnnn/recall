@@ -1,5 +1,3 @@
-import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
-
 /** Composer slot for New Chat (no `chatId` in the route). */
 export const COMPOSER_NEW_THREAD_KEY = "new";
 
@@ -92,22 +90,12 @@ export function stashFailedSendDraft(
  * the draft. A draft that is those words, or already begins with them as a whole, is kept as it
  * is: whole drafts are compared, so "ok" waiting never counts "I'm ok with that" as holding it.
  */
-function joinWords(draft: string, words: string): string {
+export function joinWaitingWords(draft: string, words: string): string {
   const waiting = words.trim();
   const typed = draft.trim();
   if (!typed) return words;
   if (!waiting || typed === waiting || typed.startsWith(`${waiting}\n\n`)) return draft;
   return `${waiting}\n\n${typed}`;
-}
-
-/** Waiting words joined to a draft; maths the math keyboard wrote in either keeps the joined text
- * drawn as maths, which is marked by its exact text (review of #3197). */
-export function joinWaitingWords(draft: string, words: string, math?: Set<string>): string {
-  const joined = joinWords(draft, words);
-  if (math) {
-    if (math.has(draft) || math.has(words)) math.add(joined);
-  } else if (isPadMathDraft(draft) || isPadMathDraft(words)) notePadMathDraft(joined);
-  return joined;
 }
 
 /** Account change — drop every thread slot so the next sign-in cannot inherit text. */

@@ -1,4 +1,3 @@
-import { trackFinalDraftSave } from "@/features/chat/model/composerDraftReset";
 import {
   clearSavedComposerDrafts,
   readComposerDrafts,
@@ -61,28 +60,14 @@ it("marks back as maths the drafts the file says the math keyboard wrote, and on
 });
 
 // A session that ended forgets the marks before its drafts are written: the writer says which
-// were maths, read before (review of #3197).
+// were maths, read before.
 it("marks as maths the drafts the writer says, not the marks held now", async () => {
   await writeComposerDrafts("user-1", new Map([["new", "$x^2$"], ["chat-1", "The price is $5"]]), (text) => text === "$x^2$");
   expect(isPadMathDraft("$x^2$")).toBe(false);
   expect(JSON.parse(mockFiles.get(PATH) ?? "{}").math).toEqual(["new"]);
 });
 
-// A maths message queued offline empties the composer: its only copy is the file's waiting
-// message, which came back as raw LaTeX after a restart (review of #3197).
-it("keeps a waiting message's maths mark, and marks it back as maths", async () => {
-  const queued = [{ id: "m1", key: "new", text: "$\\frac{5}{3}$" }, { id: "m2", key: "new", text: "The price is $5" }];
-  await writeComposerDrafts("user-1", new Map(), (text) => text === queued[0]!.text, queued);
-  forgetPadMathDrafts();
-  const restored: string[] = [];
-  await readComposerDrafts("user-1", (item) => restored.push(item.text));
-  expect(restored).toEqual([queued[0]!.text, "The price is $5"]);
-  expect(isPadMathDraft(queued[0]!.text)).toBe(true);
-  expect(isPadMathDraft("The price is $5")).toBe(false);
-  forgetPadMathDrafts();
-});
-
-// The server ended user-1's session and kept its drafts; user-2 signs in and out (review of #3197).
+// The server ended user-1's session and kept its drafts; user-2 signs in and out.
 it("leaves another account's kept drafts when this account signs out", async () => {
   await writeComposerDrafts("user-1", new Map([["new", "kept for user-1"]]), noMath);
   await clearSavedComposerDrafts("user-2");
@@ -158,15 +143,4 @@ it("joins an earlier version's drafts into this version's file, the newer draft 
   mockFiles.set(CACHE_PATH, JSON.stringify({ user_id: "user-2", drafts: { new: "theirs" } }));
   const again = await import("@/features/chat/model/composerDraftFile");
   expect((await again.readComposerDrafts("user-1")).get("new")).toBe("typed after the upgrade");
-});
-
-it("clears a detached prior save even when the next session signs out before hydration", async () => {
-  let finish!: () => void;
-  const read = new Promise<void>((resolve) => { finish = resolve; });
-  trackFinalDraftSave(read.then(() => writeComposerDrafts("user-1", new Map([["new", "private"]]), noMath)));
-  const signingOut = clearSavedComposerDrafts("user-1");
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  finish();
-  await signingOut;
-  expect(await readComposerDrafts("user-1")).toEqual(new Map());
 });

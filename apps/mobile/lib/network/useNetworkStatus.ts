@@ -6,22 +6,31 @@ import { onConnectionAnswered, onConnectionFailure } from "@/lib/api/connectionF
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
 import { isNetworkOffline } from "@/lib/network/status";
-import {
-  connectionDown, connectionLostAt, reportConnectionBack, reportDisconnected, reportReconnected,
-} from "@/lib/network/reconnectRefresh";
-import { outageChecks } from "@/lib/network/outageChecks";
-import { MAX_RETRY_MS, retryDelayMs } from "@/lib/network/retryDelay";
+import { connectionLostAt, reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 import {
   configureNetInfo,
   resolveConnectivity,
   type ConnectivityStatus,
 } from "@/lib/network/probe";
 
+const FIRST_RETRY_MS = 1_500;
+const MAX_RETRY_MS = 60_000;
+const RETRY_JITTER = 0.2;
 /** A failure's check waits this long for a probe already due (the failure check's, the loop's)
  * before it starts one: a burst of failures still makes one probe. */
 const CHECK_WAIT_MS = 2_000;
 /** After a check failed requests asked for found the API answering, the next waits this long. */
 const FAILURE_CHECK_QUIET_MS = MAX_RETRY_MS;
+
+/**
+ * The wait before degraded probe `attempt` (from 0): 1.5 s doubling to a minute, ±20%.
+ * A fixed 1.5 s loop sent every foreground phone to /health 40 times a minute, in step,
+ * for as long as the API looked down: just when it was recovering.
+ */
+export function retryDelayMs(attempt: number, random: () => number = Math.random): number {
+  const base = Math.min(MAX_RETRY_MS, FIRST_RETRY_MS * 2 ** attempt);
+  return Math.round(base * (1 - RETRY_JITTER + 2 * RETRY_JITTER * random()));
+}
 
 /**
  * The address the link has, where the OS gives it without extra permission
@@ -123,8 +132,7 @@ type NetworkStatus = {
 };
 
 export function useNetworkStatus(): NetworkStatus {
-  const [status, setStatus] = useState<ConnectivityStatus>(() =>
-    connectionDown() ? "api_unreachable" : "online");
+  const [status, setStatus] = useState<ConnectivityStatus>("online");
   // The status a return reads (the AppState listener is set up once).
   const statusRef = useLatestRef(status);
   // The degraded-state loop finds the connection back for the screen (a Retry, a
@@ -197,18 +205,27 @@ export function useNetworkStatus(): NetworkStatus {
     };
   }, [runProbe, statusRef]);
 
-  // While degraded, keep probing so a reconnect is seen even when NetInfo never emits an "online"
-  // event: the outage loop a failed launch uses too (`outageChecks`), its waits started over by a
-  // new link or a return (`retryEpoch`, which probe at once themselves).
+  // While degraded, keep probing so a reconnect is seen even when NetInfo
+  // never emits an "online" event, backing off between probes.
   const degraded = status !== "online";
   useEffect(() => {
     if (!degraded || inBackground) return;
-    const checks = outageChecks(() => probe(), (next) => {
-      setStatus(next);
-      return next !== "online";
-    });
-    checks.later();
-    return checks.stop;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const waitThenProbe = (attempt: number) => {
+      timer = setTimeout(() => {
+        void probe().then((next) => {
+          if (cancelled) return;
+          setStatus(next);
+          if (next !== "online") waitThenProbe(attempt + 1);
+        });
+      }, retryDelayMs(attempt));
+    };
+    waitThenProbe(0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [degraded, inBackground, retryEpoch, probe]);
 
   useFailureChecks(degraded, inBackground, runProbe);
@@ -228,7 +245,7 @@ export function useNetworkStatus(): NetworkStatus {
       reportDisconnected();
     } else if (wasDegraded.current) {
       wasDegraded.current = false;
-      (inBackground ? reportConnectionBack : reportReconnected)();
+      if (!inBackground) reportReconnected();
     }
   }, [degraded, inBackground]);
 

@@ -5,7 +5,7 @@ import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
 import type { Outgoing } from "@/features/chat/model/composerDraftFile";
-import { lastDraftSave, subscribeComposerDraftReset, trackFinalDraftSave } from "@/features/chat/model/composerDraftReset";
+import { subscribeComposerDraftReset } from "@/features/chat/model/composerDraftReset";
 import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { joinWaitingWords, trimDrafts } from "@/features/chat/model/composerThreadDraft";
 
@@ -24,14 +24,14 @@ type Options = {
   restoreOpenDraft: (text: string) => void;
 };
 
-function restoreWaiting(drafts: Map<string, string>, queued: Outgoing[], openKey: string, open: string, math?: Set<string>) {
+function restoreWaiting(drafts: Map<string, string>, queued: Outgoing[], openKey: string, open: string) {
   // A restart never dispatches unseen work. Apply queued words *after* the
   // newer typing wins over stale drafts, including when the user changed chats.
   for (const item of queued) {
     if (item.dispatched) continue;
-    if (item.key === openKey) open = joinWaitingWords(open, item.text, math);
+    if (item.key === openKey) open = joinWaitingWords(open, item.text);
     else {
-      const combined = joinWaitingWords(drafts.get(item.key) ?? "", item.text, math);
+      const combined = joinWaitingWords(drafts.get(item.key) ?? "", item.text);
       drafts.delete(item.key);
       drafts.set(item.key, combined);
     }
@@ -42,7 +42,7 @@ function restoreWaiting(drafts: Map<string, string>, queued: Outgoing[], openKey
 
 function mergeDrafts(
   current: Map<string, string>, saved: Map<string, string>, edited: Set<string>,
-  openKey: string, input: string, queued: Outgoing[], math?: Set<string>,
+  openKey: string, input: string, queued: Outgoing[],
 ): string {
   // Typing, emptying or sending during startup wins over a saved draft.
   const drafts = new Map([...saved].filter(([key]) => key !== openKey && !edited.has(key)));
@@ -52,7 +52,7 @@ function mergeDrafts(
     drafts.set(key, text);
   });
   const typed = input || (edited.has(openKey) ? "" : saved.get(openKey) ?? "");
-  const open = restoreWaiting(drafts, queued, openKey, typed, math);
+  const open = restoreWaiting(drafts, queued, openKey, typed);
   current.clear();
   drafts.forEach((text, key) => current.set(key, text));
   return open;
@@ -66,7 +66,7 @@ type FileState = {
   /**
    * The file holds this account's drafts: its load found some, or this run wrote some. Until
    * then an empty save writes nothing: it would only delete what another account's ended session
-   * kept there (review of #3197).
+   * kept there.
    */
   holds?: boolean;
   dirty?: boolean;
@@ -82,7 +82,7 @@ function hasDraftText(drafts: ReadonlyMap<string, string>): boolean {
 
 async function saveSnapshot(
   state: FileState, owner: string, accountRef: RefObject<string | null>,
-  current: Map<string, string>, key: string, text: string, queued: Outgoing[], marks?: Set<string>,
+  current: Map<string, string>, key: string, text: string, queued: Outgoing[],
 ) {
   const account = state.account;
   const drafts = new Map(current);
@@ -91,9 +91,9 @@ async function saveSnapshot(
   const empty = !hasDraftText(drafts) && !queued.length;
   if (empty && !state.holds) return;
   if (!empty) state.holds = true;
-  // Which are maths, read now, the messages waiting to send included: a session's end forgets the
-  // marks while the file module loads.
-  const math = marks ?? new Set([...drafts.values(), ...queued.map((item) => item.text)].filter(isPadMathDraft));
+  // Which are maths, read now: a session's end forgets the marks, and may come while the file
+  // module loads.
+  const math = new Set([...drafts.values()].filter(isPadMathDraft));
   const stored = await draftFile();
   if (account !== accountRef.current) return;
   await stored.writeComposerDrafts(owner, drafts, (written) => math.has(written), queued, () => {
@@ -103,47 +103,14 @@ async function saveSnapshot(
 }
 
 /**
- * The session ended: the file is let go before the composer empties, so neither the emptied
- * field nor leaving the screen writes over drafts kept for the same account's return (a session
- * the server ended, review of #3197). Kept, what was typed since the last save is written first,
- * from the drafts as they are: the hook's reset listener is subscribed before the composer's own
- * (`ComposerDraftContext`), which empties them. The next sign-in reads the file afresh; one file,
- * so another account that types before the same one returns writes its own drafts over them.
+ * The session ended: the file is let go before the composer empties, so neither the emptied field
+ * nor leaving the screen writes over drafts kept for the same account's return (a session the
+ * server ended). A chosen sign-out deletes the file itself (`clearSignedOutAccount`). What was
+ * typed in the last moment before the end (`SAVE_AFTER_MS`) is not written.
  */
-function letGoOfFile(
-  state: FileState, keep: boolean, current: Map<string, string>, key: string, text: string, queued: Outgoing[],
-  edited: ReadonlySet<string>,
-) {
+function letGoOfFile(state: FileState) {
   if (state.timer) clearTimeout(state.timer);
-  // Detached: the next session's state is not this one's.
-  const ended: FileState = { ...state };
-  if (keep && state.owner && state.loaded && state.dirty) {
-    trackFinalDraftSave(saveSnapshot(ended, state.owner, { current: state.account }, new Map(current), key, text, queued));
-  } else if (keep && state.owner && !state.loaded && (edited.size > 0 || queued.length > 0)) {
-    trackFinalDraftSave(saveBeforeLoad(ended, state.owner, new Map(current), key, text, queued, new Set(edited)));
-  }
   Object.assign(state, { owner: null, timer: null, dirty: false });
-}
-
-/**
- * Ended before its file was read (a cached launch the server refused while the user typed): the
- * file is read and joined to the typing as a load would, then written, so the same account's
- * return gets both (review of #3197).
- */
-async function saveBeforeLoad(
-  ended: FileState, owner: string, current: Map<string, string>, key: string, text: string,
-  queued: Outgoing[], edited: Set<string>,
-) {
-  // Capture these before the reset clears the old session's math keyboard marks.
-  const math = new Set([text, ...current.values(), ...queued.map((item) => item.text)].filter(isPadMathDraft));
-  const stored = await lastDraftSave().then(draftFile, draftFile);
-  const fromFile: Outgoing[] = [];
-  const saved = await stored.readComposerDrafts(owner, (item) => fromFile.push(item), (value) => { math.add(value); });
-  const open = mergeDrafts(current, saved, edited, key, text, fromFile, math);
-  const ids = new Set(queued.map((item) => item.id));
-  const sending = [...fromFile.filter((item) => item.dispatched && !ids.has(item.id)), ...queued];
-  ended.holds = saved.size > 0 || fromFile.length > 0;
-  await saveSnapshot(ended, owner, { current: ended.account }, current, key, open, sending, math);
 }
 
 /**
@@ -216,10 +183,9 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     if (!owner) return;
     let cancelled = false;
     const queued: Outgoing[] = [];
+    // Marked once it is still this session's: a session ended meanwhile forgot every mark.
     const marks = new Set<string>();
-    // After the last session's last save: the same account's return reads what it wrote.
-    void lastDraftSave().then(draftFile, draftFile)
-      .then((stored) => stored.readComposerDrafts(owner, (item) => queued.push(item), (text) => { marks.add(text); })).then((saved) => {
+    void draftFile().then((stored) => stored.readComposerDrafts(owner, (item) => queued.push(item), (text) => { marks.add(text); })).then((saved) => {
       // A reset clears owner synchronously, even before effect cleanup.
       if (cancelled || state.owner !== owner || state.account !== account) return;
       marks.forEach((text) => notePadMathDraft(text));
@@ -241,9 +207,8 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     return () => { cancelled = true; };
   }, [account, getToken, draftsRef, threadKeyRef, inputRef, restoreOpenDraft, saveNow]);
 
-  useEffect(() => subscribeComposerDraftReset(({ keep }) => {
-    letGoOfFile(file.current, keep, draftsRef.current, threadKeyRef.current, inputRef.current, [...outgoing.current.values()], edited.current);
-  }), [draftsRef, threadKeyRef, inputRef]);
+  // Subscribed before `ComposerDraftContext`'s reset, which empties the composer.
+  useEffect(() => subscribeComposerDraftReset(() => letGoOfFile(file.current)), []);
 
   // The phone may close the app at any time once it leaves the screen: what was typed goes now.
   useEffect(() => onAppStateChange((state) => {

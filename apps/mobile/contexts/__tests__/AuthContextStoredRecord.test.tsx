@@ -9,13 +9,6 @@ import { api, type User } from "@/lib/api";
 const mockKeychain = new Map<string, string>();
 const mockGetItem = jest.fn(async (key: string) => mockKeychain.get(key) ?? null);
 
-// The failure shell's connection check (review of #3197: unmocked, it answered "online" through
-// its import's failure).
-const mockConnectivity = jest.fn(async () => "online");
-jest.mock("@/lib/network/probe", () => ({
-  resolveConnectivity: () => mockConnectivity(),
-  onLinkChange: () => () => {},
-}));
 jest.mock("expo-secure-store", () => ({
   getItemAsync: (key: string) => mockGetItem(key),
   setItemAsync: jest.fn(async (key: string, value: string) => {
@@ -85,7 +78,7 @@ it("opens the app from a valid record", async () => {
 });
 
 // Most launches come more than the token's hour after the last: the refresh's own account answer
-// opens the app, with no /auth/me after it (review of #3197).
+// opens the app, with no /auth/me after it.
 it("opens with the account the launch's refresh answered, reading /auth/me no more", async () => {
   mockKeychain.set(SESSION_KEY, JSON.stringify({ accessToken: "access-a", refreshToken: "refresh-a" }));
   mockExpired = true;
@@ -113,10 +106,9 @@ it("clears a record cut short and opens on sign-in, where Retry once led nowhere
 it("keeps a valid record while the server is unreachable", async () => {
   mockKeychain.set(SESSION_KEY, JSON.stringify({ accessToken: "access-a", refreshToken: "refresh-a" }));
   (api.me as jest.Mock).mockRejectedValueOnce(new TypeError("Network request failed"));
-  mockConnectivity.mockResolvedValueOnce("api_unreachable");
   const rendered = await render(<AuthProvider><Probe /></AuthProvider>);
 
-  expect(await rendered.findByText("common.api_unreachable")).toBeTruthy();
+  expect(rendered.getByText("login.error_generic")).toBeTruthy();
   expect(mockKeychain.get(SESSION_KEY)).toContain("access-a");
 
   await fireEvent.press(rendered.getByRole("button", { name: "common.retry" }));

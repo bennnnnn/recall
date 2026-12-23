@@ -45,13 +45,6 @@ jest.mock("@/lib/i18n", () => ({ ensureLocale: jest.fn() }));
 jest.mock("@/lib/i18n/deviceLanguage", () => ({ deviceLanguage: () => "pt" }));
 jest.mock("@/contexts/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
 jest.mock("@/lib/api/logout", () => ({ logoutSession: jest.fn() }));
-// The failure shell's connection check: "online" unless a test says otherwise (review of #3197:
-// unmocked, its import failed in Jest and answered "online" through the failure path).
-const mockConnectivity = jest.fn(async () => "online");
-jest.mock("@/lib/network/probe", () => ({
-  resolveConnectivity: () => mockConnectivity(),
-  onLinkChange: () => () => {},
-}));
 jest.mock("@/lib/auth/apple", () => ({ signInWithAppleCredentials: jest.fn() }));
 jest.mock("@/lib/auth/google", () => ({ signInWithGoogleIdToken: jest.fn(), signOutGoogle: jest.fn() }));
 jest.mock("@/lib/auth/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn() }));
@@ -309,8 +302,6 @@ it("does not bootstrap account preferences from cached display defaults", async 
 it("retries secure credential loading without treating a storage failure as logout", async () => {
   (getToken as jest.Mock).mockRejectedValueOnce(new Error("keychain unavailable"));
   const rendered = await mount();
-  // The connection is up: the failure is the sign-in's own.
-  await waitFor(() => expect(mockConnectivity).toHaveBeenCalled());
   expect(rendered.getByText("login.error_generic")).toBeTruthy();
   expect(rendered.queryByText("signed-out")).toBeNull();
   await fireEvent.press(rendered.getByRole("button", { name: "common.retry" }));
@@ -320,10 +311,8 @@ it("retries secure credential loading without treating a storage failure as logo
 it("retries offline startup without a cached user", async () => {
   (readCachedUser as jest.Mock).mockResolvedValue(null);
   (api.me as jest.Mock).mockRejectedValueOnce(new Error("offline"));
-  mockConnectivity.mockResolvedValueOnce("no_internet");
   const rendered = await mount();
-  // The phone is offline, and is told so, not that signing in failed.
-  expect(await rendered.findByText("common.offline_try_again")).toBeTruthy();
+  expect(rendered.getByText("login.error_generic")).toBeTruthy();
   expect(rendered.queryByText("signed-out")).toBeNull();
   await fireEvent.press(rendered.getByRole("button", { name: "common.retry" }));
   expect(current.user?.id).toBe(userA.id);
@@ -352,29 +341,6 @@ it("sends a session the server ended to sign-in, keeping the introduction done a
   expect(current.onboarded).toBe(true);
   expect(clearOnboarded).not.toHaveBeenCalled();
   expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: true });
-});
-
-it("clears the drafts of an account deleted from another phone: nobody signs in to it again", async () => {
-  await mount();
-  const { setUnauthorizedHandler } = jest.requireMock("@/lib/api");
-  await act(async () => { setUnauthorizedHandler.mock.calls.at(-1)[0]("account_deleted"); });
-  expect(current.token).toBeNull();
-  expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: false });
-});
-
-// A launch with no cached profile: the account is only the token's. The drafts clear is told
-// whose it is, so another account's kept drafts stay (review of #3197).
-it("names the token's account to the drafts clear when a launch with no profile is refused", async () => {
-  const token = `h.${btoa(JSON.stringify({ sub: userA.id, exp: Math.floor(Date.now() / 1000) + 600 }))}.s`;
-  (getToken as jest.Mock).mockResolvedValue(token);
-  (readCachedUser as jest.Mock).mockResolvedValue(null);
-  (api.me as jest.Mock).mockImplementation(async () => {
-    const { setUnauthorizedHandler } = jest.requireMock("@/lib/api");
-    setUnauthorizedHandler.mock.calls.at(-1)[0]("account_deleted");
-    throw new Error("unauthorized");
-  });
-  await mount();
-  expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: false });
 });
 
 it("clears the drafts and the introduction on a sign-out the user chose", async () => {
@@ -945,6 +911,24 @@ it("keeps a store subscription update over a delayed refresh", async () => {
   expect(current.user).toMatchObject({ plan: "pro", features: { images: true } });
 });
 
+// A Settings save waits; the store's plan lands; the save then answers (or fails) with the profile
+// from before it: either put the plan back to Free.
+it.each([true, false])("keeps a store subscription update over a profile save that settles after it (saved %s)", async (saved) => {
+  await mount();
+  const answer = deferred<User>();
+  (api.updateMe as jest.Mock).mockReturnValueOnce(answer.promise);
+  let save!: Promise<void>;
+  await act(async () => { save = current.updateUser({ name: "Alice B" }).catch(() => undefined); });
+  const { useBootstrapSync } = jest.requireMock("@/contexts/useBootstrapSync");
+  const { setUser } = useBootstrapSync.mock.calls.at(-1)[0];
+  await act(async () => { setUser((user: User) => ({ ...user, plan: "pro", features: { images: true } })); });
+  await act(async () => {
+    if (saved) answer.resolve({ ...userA, name: "Alice B", plan: "free", features: {} } as User);
+    else answer.reject(new Error("offline"));
+    await save;
+  });
+  expect(current.user).toMatchObject({ plan: "pro", features: { images: true } });
+});
 
 it("keeps the store entitlement received during startup's last token read", async () => {
   const token = deferred<string>();

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, ScrollView, StyleSheet, Text, View, type HostInstance } from "react-native";
+import { Animated, ScrollView, StyleSheet, View, type HostInstance } from "react-native";
 import { type Href, router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -12,9 +12,7 @@ import { SettingsPinnedBar } from "@/features/account/components/SettingsPinnedB
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
-import { Type } from "@/lib/theme/type";
 import type { IconName } from "@/ui/icons/names";
-import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 import { ListGroup } from "@/ui/list/ListGroup";
 import { ListRow } from "@/ui/list/ListRow";
 import { confirmDialog, type ConfirmOptions } from "@/ui/overlay/dialogs";
@@ -27,8 +25,6 @@ import { SelectMenu, type SelectOption } from "@/ui/overlay/SelectMenu";
 
 const layout = StyleSheet.create({
   section: { marginTop: Space.lg },
-  // A list's header: the gap under it keeps the line off the first row (review of #3197).
-  note: { marginTop: Space.md, marginBottom: Space.sm, paddingHorizontal: Space.xs },
   content: { paddingHorizontal: Space.md, paddingTop: Space.xs },
 });
 
@@ -92,24 +88,6 @@ export function SettingsPage({
       </Animated.ScrollView>
       <SettingsPinnedBar title={ownBarTitle} scrollY={scrollY} />
     </View>
-  );
-}
-
-/**
- * Over a list that still shows its last rows: the newest read failed. A plain line, no button:
- * the list reads again by itself while the page is open (`useFocusedList`), when it gains focus
- * and when the connection returns.
- */
-export function SettingsListRefreshFailed({ failed }: { failed: boolean }) {
-  const theme = useTheme();
-  const { t } = useTranslation();
-  // Said when it appears: iOS announces it, Android reads the live region (review of #3197).
-  useLiveAnnouncement(failed ? t("settings.list_refresh_failed") : null);
-  if (!failed) return null;
-  return (
-    <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[layout.note, Type.secondary, { color: theme.danger }]}>
-      {t("settings.list_refresh_failed")}
-    </Text>
   );
 }
 

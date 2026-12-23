@@ -469,16 +469,6 @@ export type FailureArea =
   /** The connection check a failed request asked for threw; the failure is worded as Raylem
    * not answering (`noAnswerKey`). */
   | "connection_check"
-  /** A failed launch's connection check threw, taken as online (the sign-in line shows, or the
-   * launch is tried again), or its link watcher could not load (`AuthLoadingShell`). */
-  | "startup_connection"
-  /** A refusal's body could not be read for its code (an account deleted, a consent asked); it
-   * is taken as an ordinary refusal. */
-  | "refusal_body_unreadable"
-  /** The account read asking why the session was refused (a refresh refused, or a 401 whose
-   * reason was cut off) failed unexpectedly (no answer is not reported); the session ends with no
-   * reason. */
-  | "refusal_ask_failed"
   /** The native splash refused `hide` at launch; the reveal plays anyway. */
   | "launch_splash_hide"
   /** Android's splash refused `setOptions`; the launch waits out the native fade instead. */

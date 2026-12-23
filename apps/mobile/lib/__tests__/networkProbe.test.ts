@@ -1,25 +1,16 @@
 import {
   checkPublicReachability,
   classifyConnectivity,
-  onLinkChange,
   resolveConnectivity,
 } from "@/lib/network/probe";
 
 const mockRefresh = jest.fn();
-const mockConfigure = jest.fn();
 const mockCheckHealth = jest.fn();
-type LinkListener = (state: { isConnected: boolean | null; type: string; details?: { ipAddress?: string } | null }) => void;
-let mockNetInfo: LinkListener | null = null;
 
 jest.mock("@react-native-community/netinfo", () => ({
   __esModule: true,
   default: {
     refresh: (...args: unknown[]) => mockRefresh(...args),
-    configure: (...args: unknown[]) => mockConfigure(...args),
-    addEventListener: (listener: LinkListener) => {
-      mockNetInfo = listener;
-      return () => { mockNetInfo = null; };
-    },
   },
 }));
 
@@ -34,39 +25,6 @@ beforeEach(() => {
   mockRefresh.mockReset();
   mockCheckHealth.mockReset();
   mockFetch.mockReset();
-});
-
-// A failed launch shows only its shell, before NetworkProvider configures NetInfo: unconfigured,
-// NetInfo polls Google every 5 s beside the probe (review of #3197).
-it("turns NetInfo's own reachability check off before its first check", async () => {
-  mockRefresh.mockResolvedValue(null);
-  mockCheckHealth.mockResolvedValue(true);
-  await resolveConnectivity();
-  expect(mockConfigure).toHaveBeenCalledWith({ reachabilityShouldRun: expect.any(Function) });
-  const { reachabilityShouldRun } = mockConfigure.mock.calls[0][0] as { reachabilityShouldRun: () => boolean };
-  expect(reachabilityShouldRun()).toBe(false);
-});
-
-// The startup check looks again at once on a new link (review of #3197): not for the state
-// NetInfo reports on subscribing, and not for a report that changes nothing.
-it("tells of a change of link, not of the first report or a repeat", () => {
-  const changed = jest.fn();
-  const stop = onLinkChange(changed);
-  mockNetInfo?.({ isConnected: false, type: "none" });
-  mockNetInfo?.({ isConnected: false, type: "none" });
-  expect(changed).not.toHaveBeenCalled();
-  mockNetInfo?.({ isConnected: true, type: "wifi" });
-  expect(changed).toHaveBeenCalledTimes(1);
-  mockNetInfo?.({ isConnected: true, type: "cellular" });
-  expect(changed).toHaveBeenCalledTimes(2);
-  // Another Wi-Fi network is a new link, though it is Wi-Fi again (review of #3197).
-  mockNetInfo?.({ isConnected: true, type: "wifi", details: { ipAddress: "10.0.0.5" } });
-  mockNetInfo?.({ isConnected: true, type: "wifi", details: { ipAddress: "192.168.1.20" } });
-  expect(changed).toHaveBeenCalledTimes(4);
-  mockNetInfo?.({ isConnected: true, type: "wifi", details: { ipAddress: "192.168.1.20" } });
-  expect(changed).toHaveBeenCalledTimes(4);
-  stop();
-  expect(mockNetInfo).toBeNull();
 });
 
 describe("classifyConnectivity", () => {

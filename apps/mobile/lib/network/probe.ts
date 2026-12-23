@@ -1,7 +1,6 @@
 import NetInfo, { type NetInfoState } from "@react-native-community/netinfo";
 
 import { checkHealth } from "@/lib/api/connectivity";
-import { isNetworkPathChange } from "@/lib/network/status";
 
 /** Tiny captive-portal style check — proves the device has a working uplink
  * even when our API host is unreachable (wrong LAN IP, API down, etc.). */
@@ -66,9 +65,6 @@ export function classifyConnectivity(apiOk: boolean, publicOk: boolean): Connect
  * "connected": that hid captive portals and API-down behind a missing banner.
  */
 export async function resolveConnectivity(): Promise<ConnectivityStatus> {
-  // A failed launch shows only its shell, before NetworkProvider configures NetInfo: unconfigured,
-  // NetInfo would HEAD Google every 5 s beside this check (review of #3197).
-  configureNetInfo();
   // NetInfo.refresh can remain unresolved after an iOS/simulator reconnect.
   // Give it a short chance, then probe regardless of the OS link report.
   await settleWithin<NetInfoState | null>(
@@ -90,20 +86,4 @@ export async function resolveConnectivity(): Promise<ConnectivityStatus> {
     false,
   );
   return classifyConnectivity(apiOk, publicOk);
-}
-
-/**
- * `listener` each time the phone's link changes (Wi-Fi back, a switch to mobile data, another
- * Wi-Fi network), by the rule the chat's socket reconnects by (`isNetworkPathChange`: a first link
- * after "unknown" is the OS finishing its report, not a change), not for the state NetInfo reports
- * on subscribing: a check backed off to a minute looks again at once.
- */
-export function onLinkChange(listener: () => void): () => void {
-  configureNetInfo();
-  let previous: NetInfoState | null = null;
-  return NetInfo.addEventListener((state) => {
-    const changed = isNetworkPathChange(previous, state);
-    previous = state;
-    if (changed) listener();
-  });
 }

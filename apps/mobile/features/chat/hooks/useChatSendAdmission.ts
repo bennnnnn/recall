@@ -5,7 +5,6 @@ import type { PendingAttachment } from "@/features/attachments/model/attachments
 import type { useChatSendRoute } from "@/features/chat/hooks/useChatSendRoute";
 import type { usePaintUserTurn } from "@/features/chat/hooks/usePaintUserTurn";
 import type { SendTurn, useRestoreFailedSend } from "@/features/chat/hooks/useRestoreFailedSend";
-import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { canSend, refusalPasses } from "@/features/chat/model/sendGuards";
 import { queryNeedsClientGeo } from "@/features/chat/model/resolveClientGeoForQuery";
 import { getSessionGeneration } from "@/lib/auth/session";
@@ -147,7 +146,6 @@ export function useChatSendAdmission({
     if (verdict === "offline" && text && !attachment && !leavesComposer && onOfflineQueued) {
       const threadKey = getThreadKey();
       const offlineId = randomUUID();
-      if (composerText !== text && isPadMathDraft(composerText)) notePadMathDraft(text);
       const back = { ...waitedTurn(text, threadKey, isCurrentSession), offlineId };
       const queued = onOfflineQueued({
         id: offlineId, text,

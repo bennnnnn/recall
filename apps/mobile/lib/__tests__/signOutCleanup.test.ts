@@ -111,7 +111,7 @@ it("keeps the saved drafts when the server ended the session: the file names its
   await clearSignedOutAccount("user-a", { keepDrafts: true });
   expect(clearSavedComposerDrafts).not.toHaveBeenCalled();
   // What is held in memory still goes: the next account to sign in may be another.
-  expect(resetComposerDraftsForAccount).toHaveBeenCalledWith({ keep: true });
+  expect(resetComposerDraftsForAccount).toHaveBeenCalled();
 });
 
 it("forgets the account's photos, which expo-image keeps in memory and on disk", async () => {
