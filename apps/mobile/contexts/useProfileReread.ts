@@ -86,8 +86,6 @@ export function useProfileReread({
           && userRef.current === before
           && me.id === before.id;
         if (!untouched) return;
-        // A refresh already in flight may carry a snapshot older than this read.
-        ++revisionRef.current;
         markRead();
         if (JSON.stringify(me) === JSON.stringify(before)) return;
         setCurrentUser(me);

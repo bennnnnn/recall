@@ -154,8 +154,7 @@ it("says the list may be out of date when a later read fails, keeping the device
       reportReconnected();
       await jest.advanceTimersByTimeAsync(10_000);
     });
-    // The failed read and the page's own retry of it (`useFocusedList`).
-    expect(mockListSessions.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(mockListSessions).toHaveBeenCalledTimes(2);
     expect(ui.getByText("Tablet")).toBeTruthy();
     expect(ui.getByText("settings.list_refresh_failed")).toBeTruthy();
     // Said as it appears, to VoiceOver and TalkBack alike (review of #3197).

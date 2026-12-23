@@ -184,7 +184,7 @@ it("says the list may be out of date when a later read fails, keeping the rows s
       reportReconnected();
       await jest.advanceTimersByTimeAsync(10_000);
     });
-    expect(mockListChats.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(mockListChats).toHaveBeenCalledTimes(2);
     expect(ui.getByText("Chat a1")).toBeTruthy();
     expect(ui.getByText("settings.list_refresh_failed")).toBeTruthy();
   } finally {

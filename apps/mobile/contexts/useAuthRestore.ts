@@ -97,9 +97,7 @@ export function useAuthRestore({
         const currentToken = await getToken();
         if (!current() || !currentToken) return;
         setCurrentToken(currentToken);
-        // A refresh callback or the store may already have supplied a newer profile.
         if (revision === revisionRef.current) {
-          ++revisionRef.current;
           setCurrentUser(me);
           markRead();
         }

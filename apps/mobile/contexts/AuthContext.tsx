@@ -263,20 +263,12 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   }, [user?.locale]);
   useCachedUserWriter(profileValidated ? user : null, savesWaitingRef);
 
-  // Bootstrap's patches (the store's plan, the time zone, the place) move the revision, as mergeUser's
-  // do: a read or a save begun before one never puts the user back over it.
-  const patchUser = useCallback((value: SetStateAction<User | null>) => setCurrentUser((previous) => {
-    const next = typeof value === "function" ? value(previous) : value;
-    if (next !== previous) ++updateUserGenRef.current;
-    return next;
-  }), [setCurrentUser]);
-
   // The launch cache keeps no push, email or reminder switch, nor Location: running bootstrap
   // on their placeholders would unregister push and overwrite local reminders.
   useBootstrapSync({
     token: profileValidated ? token : null,
     user: profileValidated ? user : null,
-    setUser: patchUser,
+    setUser: setCurrentUser,
   });
 
   // Capturing the render's generation also fences callbacks retained by a
@@ -287,13 +279,9 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     const revision = updateUserGenRef.current;
     const me = await read(token);
     if (!isCurrent(sessionGeneration)) return null;
-    if (revision === updateUserGenRef.current && savesWaitingRef.current === 0) {
-      ++updateUserGenRef.current;
-      setCurrentUser(me);
-      markRead();
-    }
+    if (revision === updateUserGenRef.current) { setCurrentUser(me); markRead(); }
     return me;
-  }, [token, sessionGeneration, isCurrent, setCurrentUser, markRead, savesWaitingRef]);
+  }, [token, sessionGeneration, isCurrent, setCurrentUser, markRead]);
 
   const completeOnboarding = useCallback(async () => {
     if (!isCurrent(sessionGeneration)) return;

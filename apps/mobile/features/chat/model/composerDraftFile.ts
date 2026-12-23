@@ -1,5 +1,4 @@
 import { MAX_DRAFTS } from "@/features/chat/model/composerThreadDraft";
-import { notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { durableFile } from "@/lib/storage/durableFile";
 import { parseJsonRecord } from "@/lib/fence/json";
 
@@ -35,8 +34,11 @@ function joinDrafts(current: string, former: string): string {
 }
 
 /** This account's drafts by thread key; empty when there is none, it is unreadable or another account wrote it.
- * `mark` takes each draft the math keyboard wrote. */
-export async function readComposerDrafts(owner: string, restore?: (item: Outgoing) => void, mark = notePadMathDraft): Promise<Map<string, string>> {
+ * `restore` takes each message waiting to send, `mark` each draft the math keyboard wrote: the caller
+ * marks them once it knows the read is still its session's. */
+export async function readComposerDrafts(
+  owner: string, restore: (item: Outgoing) => void, mark: (text: string) => void,
+): Promise<Map<string, string>> {
   const drafts = new Map<string, string>();
   const raw = await draftsFile.read();
   const stored = raw === null ? null : parseJsonRecord(raw);
@@ -44,7 +46,7 @@ export async function readComposerDrafts(owner: string, restore?: (item: Outgoin
   if (typeof saved !== "object" || saved === null) return drafts;
   if (Array.isArray(stored?.outgoing)) {
     for (const item of stored.outgoing) {
-      if (typeof item?.id === "string" && typeof item.key === "string" && typeof item.text === "string" && item.text.trim()) restore?.(item);
+      if (typeof item?.id === "string" && typeof item.key === "string" && typeof item.text === "string" && item.text.trim()) restore(item);
     }
   }
   const math = new Set(Array.isArray(stored?.math) ? stored.math : []);

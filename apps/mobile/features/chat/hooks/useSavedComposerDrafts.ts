@@ -106,7 +106,7 @@ async function saveSnapshot(
  * The session ended: the file is let go before the composer empties, so neither the emptied field
  * nor leaving the screen writes over drafts kept for the same account's return (a session the
  * server ended). A chosen sign-out deletes the file itself (`clearSignedOutAccount`). What was
- * typed in the last moment before the end (`SAVE_AFTER_MS`) is not written.
+ * typed since typing last paused (`SAVE_AFTER_MS`) is not written.
  */
 function letGoOfFile(state: FileState) {
   if (state.timer) clearTimeout(state.timer);

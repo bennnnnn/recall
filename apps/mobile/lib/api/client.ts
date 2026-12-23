@@ -74,8 +74,7 @@ function requireNotAborted(signal?: AbortSignal | null): void {
  * age and make an expired token look good.
  */
 function noteServerDate(init: RequestInit, response: Response): void {
-  const method = (init.method ?? "GET").toUpperCase();
-  if ((method === "GET" || method === "HEAD") && response.status !== 401) return;
+  if (isRead(init) && response.status !== 401) return;
   noteServerDateHeader(responseHeader(response, "date"));
 }
 
@@ -508,7 +507,7 @@ export async function requestRaw(
       requireSession(generation);
       requireNotAborted(controller.signal);
       if (refreshed) effectiveToken = refreshed;
-      else if (sessionRefused(effectiveToken, generation)) return new Response(null, { status: 401 });
+      else if (isRead(init) && sessionRefused(effectiveToken, generation)) return new Response(null, { status: 401 });
     }
 
     const headers = { ...(init?.headers ?? {}) } as Record<string, string>;
@@ -580,15 +579,22 @@ export async function authorizeNativeTransfer(
 }
 
 /**
- * The server refused the refresh and `token` has expired: no request can succeed with it, and
- * every request waiting on that refresh used to go out for its own 401. The session ends here, at
- * the first (the next find a new session), and the request is answered 401 with nothing sent. A
- * token in its last seconds is still sent: the server may take it.
+ * The server refused the refresh and `token` has expired: no read can succeed with it, and every
+ * read waiting on that refresh used to go out for its own 401. The session ends here, at the first
+ * (the next find a new session), and the read is answered 401 with nothing sent. A token in its
+ * last seconds is still sent: the server may take it. So is a write the user asked for: its own
+ * answer is the caller's (a retried account delete is told `account_deleted` for an expired token).
  */
 function sessionRefused(token: string, generation: number): boolean {
   if (!accessTokenNeedsRefresh(token, undefined, 0)) return false;
   notifyUnauthorized(generation);
   return true;
+}
+
+/** A request that only reads (a GET or a HEAD). */
+function isRead(init?: RequestInit): boolean {
+  const method = (init?.method ?? "GET").toUpperCase();
+  return method === "GET" || method === "HEAD";
 }
 
 /** Streaming counterpart to request; returns the raw event-stream response. */

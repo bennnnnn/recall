@@ -5,7 +5,7 @@ import { setTokenRefreshHandler, type User } from "@/lib/api";
 type Options = {
   mountedRef: MutableRefObject<boolean>;
   userRef: MutableRefObject<User | null>;
-  /** Moved by every change to the user (an edit, a re-read, the store's plan): the latest wins. */
+  /** Moved by every change made to the user here (an edit, a merge): the latest wins. */
   revisionRef: MutableRefObject<number>;
   savesWaitingRef: MutableRefObject<number>;
   setCurrentToken: (token: string) => void;
@@ -15,8 +15,9 @@ type Options = {
 
 /**
  * A refreshed token, and the account the refresh answered with. The account is taken only when no
- * save waited while the refresh was out and nothing changed the user since it began: its profile
- * was read before them, and used to put an edited setting back.
+ * save waited while the refresh was out and no edit changed the user since it began: its profile
+ * was read before them, and used to put an edited setting back. Taking it moves nothing: a read
+ * that lands after it (a subscription sync it was refreshed for) still wins.
  */
 export function useRefreshedProfile({
   mountedRef, userRef, revisionRef, savesWaitingRef, setCurrentToken, setCurrentUser, markRead,
@@ -30,7 +31,6 @@ export function useRefreshedProfile({
       setCurrentToken(accessToken);
       // Begun or answered while a save waited, or before a change since (-1: begun during a save).
       if (refreshedUser && savesWaitingRef.current === 0 && (began ?? revisionRef.current) === revisionRef.current) {
-        ++revisionRef.current;
         markRead();
         setCurrentUser((previous) => previous ? { ...previous, ...refreshedUser } : refreshedUser);
       }

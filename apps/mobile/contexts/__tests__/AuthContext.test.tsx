@@ -1,8 +1,7 @@
 import React, { useLayoutEffect } from "react";
 import { Text } from "react-native";
-import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 
-import { useRereadProfile } from "@/contexts/profileReread";
 import { AuthProvider, useAuth, useAuthUserReader } from "@/contexts/AuthContext";
 import { api, loginWithDev, loginWithEmail, setTokenRefreshHandler, type User } from "@/lib/api";
 import { logoutSession } from "@/lib/api/logout";
@@ -66,12 +65,10 @@ jest.mock("@/ui/overlay/dialogs", () => ({ confirmDialog: jest.fn(async () => tr
 const userA = { id: "account-a", name: "Alice", locale: "en" } as User;
 const userB = { id: "account-b", name: "Bob", locale: "en" } as User;
 let current: ReturnType<typeof useAuth>;
-let reread: ReturnType<typeof useRereadProfile>;
 
 function Probe() {
   const auth = useAuth();
-  const read = useRereadProfile();
-  useLayoutEffect(() => { current = auth; reread = read; }, [auth, read]);
+  useLayoutEffect(() => { current = auth; }, [auth]);
   return <Text>{auth.user?.name ?? "signed-out"}</Text>;
 }
 
@@ -343,6 +340,21 @@ it("sends a session the server ended to sign-in, keeping the introduction done a
   expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: true });
 });
 
+// A launch with no cached profile is refused before any profile is read: the account is only the
+// stored token's, and its drafts are kept under its id.
+it("names the stored token's account when a launch with no profile is refused", async () => {
+  const token = `h.${btoa(JSON.stringify({ sub: userA.id, exp: Math.floor(Date.now() / 1000) + 600 }))}.s`;
+  (getToken as jest.Mock).mockResolvedValue(token);
+  (readCachedUser as jest.Mock).mockResolvedValue(null);
+  (api.me as jest.Mock).mockImplementation(async () => {
+    const { setUnauthorizedHandler } = jest.requireMock("@/lib/api");
+    setUnauthorizedHandler.mock.calls.at(-1)[0]();
+    throw new Error("unauthorized");
+  });
+  await mount();
+  expect(clearSignedOutAccount).toHaveBeenCalledWith(userA.id, { keepDrafts: true });
+});
+
 it("clears the drafts and the introduction on a sign-out the user chose", async () => {
   await mount();
   await act(async () => { await current.signOut(); });
@@ -485,6 +497,22 @@ it("keeps an edit shown while its save waits, through a token refresh with the o
 
 // A change landed while a refresh was out (a setting accepted in chat, consent given): the
 // refresh's profile is older, and merging it reverted the change (review of #3197).
+// After a purchase the subscription sync's read refreshes the token first; the refresh's profile,
+// read before the sync, lands, then the sync's answer must still land over it.
+it("lets a read that lands after a token refresh's profile replace it", async () => {
+  await mount();
+  const sync = deferred<User>();
+  let pending!: Promise<User | null>;
+  await act(async () => { pending = current.refreshUser(() => sync.promise); });
+  const [refresh, began] = (setTokenRefreshHandler as jest.Mock).mock.calls.at(-1);
+  await act(async () => { refresh("rotated", { ...userA, plan: "free" }, began()); });
+  await act(async () => {
+    sync.resolve({ ...userA, plan: "pro" } as User);
+    await pending;
+  });
+  expect(current.user?.plan).toBe("pro");
+});
+
 it("keeps a change made while a token refresh was out over the refresh's older profile", async () => {
   await mount();
   const [refresh, began] = (setTokenRefreshHandler as jest.Mock).mock.calls.at(-1);
@@ -874,93 +902,3 @@ it("writes nothing back to the cache after a sign-out", async () => {
   expect(writeCachedUser).not.toHaveBeenCalled();
 });
 
-it("accepts a rotated token without reverting a newer profile read", async () => {
-  await mount();
-  const [refresh, began] = (setTokenRefreshHandler as jest.Mock).mock.calls.at(-1);
-  const snapshot = began();
-  (api.me as jest.Mock).mockResolvedValueOnce({ ...userA, name: "Remote edit" });
-  await act(async () => { reread(0); });
-  expect(current.user?.name).toBe("Remote edit");
-  await act(async () => { refresh("rotated", userA, snapshot); });
-  expect(current.token).toBe("rotated");
-  expect(current.user?.name).toBe("Remote edit");
-});
-
-it("keeps a subscription accepted while refreshUser was reading an older profile", async () => {
-  await mount();
-  const older = deferred<User>();
-  let pending!: Promise<User | null>;
-  await act(async () => { pending = current.refreshUser(() => older.promise); });
-  const { useBootstrapSync } = jest.requireMock("@/contexts/useBootstrapSync");
-  const { setUser } = useBootstrapSync.mock.calls.at(-1)[0];
-  await act(async () => { setUser((user: User) => ({ ...user, plan: "pro", features: { images: true } })); });
-  await act(async () => {
-    older.resolve({ ...userA, plan: "free", features: {} } as User);
-    await pending;
-  });
-  expect(current.user).toMatchObject({ plan: "pro", features: { images: true } });
-});
-
-it("keeps a store subscription update over a delayed refresh", async () => {
-  await mount();
-  const [refresh, began] = (setTokenRefreshHandler as jest.Mock).mock.calls.at(-1);
-  const snapshot = began();
-  const { useBootstrapSync } = jest.requireMock("@/contexts/useBootstrapSync");
-  const { setUser } = useBootstrapSync.mock.calls.at(-1)[0];
-  await act(async () => { setUser((user: User) => ({ ...user, plan: "pro", features: { images: true } })); });
-  await act(async () => { refresh("rotated", { ...userA, plan: "free", features: {} }, snapshot); });
-  expect(current.token).toBe("rotated");
-  expect(current.user).toMatchObject({ plan: "pro", features: { images: true } });
-});
-
-// A save already waiting when the read starts: the read's profile is from before it, and the
-// revision has not moved since the read began.
-it("keeps an edit whose save was waiting before refreshUser began", async () => {
-  await mount();
-  const answer = deferred<User>();
-  (api.updateMe as jest.Mock).mockReturnValueOnce(answer.promise);
-  let save!: Promise<void>;
-  await act(async () => { save = current.updateUser({ name: "Alice B" }); });
-  await act(async () => { await current.refreshUser(async () => ({ ...userA, name: "Alice" } as User)); });
-  expect(current.user?.name).toBe("Alice B");
-  await act(async () => {
-    answer.resolve({ ...userA, name: "Alice B" } as User);
-    await save;
-  });
-  expect(current.user?.name).toBe("Alice B");
-});
-
-// A Settings save waits; the store's plan lands; the save then answers (or fails) with the profile
-// from before it: either put the plan back to Free.
-it.each([true, false])("keeps a store subscription update over a profile save that settles after it (saved %s)", async (saved) => {
-  await mount();
-  const answer = deferred<User>();
-  (api.updateMe as jest.Mock).mockReturnValueOnce(answer.promise);
-  let save!: Promise<void>;
-  await act(async () => { save = current.updateUser({ name: "Alice B" }).catch(() => undefined); });
-  const { useBootstrapSync } = jest.requireMock("@/contexts/useBootstrapSync");
-  const { setUser } = useBootstrapSync.mock.calls.at(-1)[0];
-  await act(async () => { setUser((user: User) => ({ ...user, plan: "pro", features: { images: true } })); });
-  await act(async () => {
-    if (saved) answer.resolve({ ...userA, name: "Alice B", plan: "free", features: {} } as User);
-    else answer.reject(new Error("offline"));
-    await save;
-  });
-  expect(current.user).toMatchObject({ plan: "pro", features: { images: true } });
-  // The save's own field: kept when saved, back to what the server holds when it failed.
-  expect(current.user?.name).toBe(saved ? "Alice B" : "Alice");
-});
-
-it("keeps the store entitlement received during startup's last token read", async () => {
-  const token = deferred<string>();
-  (getToken as jest.Mock).mockResolvedValueOnce("access-a").mockReturnValueOnce(token.promise);
-  (api.me as jest.Mock).mockResolvedValueOnce({ ...userA, plan: "free" });
-  await mount();
-  await waitFor(() => expect(getToken).toHaveBeenCalledTimes(2));
-  const { useBootstrapSync } = jest.requireMock("@/contexts/useBootstrapSync");
-  const { setUser } = useBootstrapSync.mock.calls.at(-1)[0];
-  await act(async () => { setUser((user: User) => ({ ...user, plan: "pro" })); });
-  await act(async () => { token.resolve("rotated"); });
-  expect(current.token).toBe("rotated");
-  expect(current.user?.plan).toBe("pro");
-});
