@@ -92,6 +92,8 @@ export async function sweepAttachmentFiles(
   now: number = Date.now(),
   recent?: ReadonlyMap<string, number>,
   onEvicted?: (path: string) => void,
+  /** Told before a file's delete starts, with the delete: a reader arriving meanwhile awaits it. */
+  onEvicting?: (path: string, deleted: Promise<unknown>) => void,
 ): Promise<void> {
   const paths = await listAttachmentFiles();
   const stats = [];
@@ -105,7 +107,9 @@ export async function sweepAttachmentFiles(
     const over = now - file.modifiedAt > ATTACHMENT_FILE_MAX_AGE_MS || total > ATTACHMENT_FILES_MAX_BYTES;
     if ((!over && !file.path.endsWith(PARTIAL_SUFFIX)) || inUse(file.path)) continue;
     try {
-      await deleteAsync(file.path, { idempotent: true });
+      const deleted = deleteAsync(file.path, { idempotent: true });
+      onEvicting?.(file.path, deleted);
+      await deleted;
       total -= file.size;
       onEvicted?.(file.path);
     } catch (error) {

@@ -41,7 +41,7 @@ async def enqueue_index_jobs(
     # index window ran out, about two and a half hours (review of #3191).
     await asyncio.gather(
         *(
-            _record_gave_up(user_id, attachment_id)
+            _record_gave_up(user_id, attachment_id, chat_id)
             for attachment_id in attachment_ids
             if attachment_id not in queued
         ),
@@ -91,9 +91,9 @@ def _own_deadline(settings: Settings) -> float | None:
     return max(timeout - _OUTCOME_MARGIN_S, timeout / 2) if timeout > 0 else None
 
 
-async def _record_gave_up(user_id: UUID, attachment_id: UUID | str) -> None:
+async def _record_gave_up(user_id: UUID, attachment_id: UUID | str, chat_id: UUID | None) -> None:
     try:
-        await attachment_rag.record_index_failed(user_id, UUID(str(attachment_id)))
+        await attachment_rag.record_index_failed(user_id, UUID(str(attachment_id)), chat_id)
     except Exception:
         # The status's age bound still settles it.
         logger.warning("Index outcome not recorded attachment_id=%s", attachment_id, exc_info=True)
@@ -128,7 +128,7 @@ async def index_attachment_job(settings: Settings, payload: dict[str, Any]) -> N
         # the file records it, else its status waits on a job that is not coming.
         ran_out = isinstance(exc, TimeoutError) and own.expired()
         if ran_out or jobs.is_last_attempt():
-            await _record_gave_up(user_id, attachment_id)
+            await _record_gave_up(user_id, attachment_id, chat_id)
         if ran_out:
             raise jobs.JobDiscardError(f"Indexing {attachment_id} ran out its deadline") from exc
         raise

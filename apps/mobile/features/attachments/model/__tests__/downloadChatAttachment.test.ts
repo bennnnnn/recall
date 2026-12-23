@@ -158,6 +158,38 @@ describe("ensureLocalAttachmentFile", () => {
     for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
+  // Review of #3191: a reader arriving while a sweep deletes its file waits for the delete and
+  // downloads afresh, never takes the path the delete is about to remove.
+  // Cold: an earlier run's file, which this run finds only by its name on disk.
+  it.each([false, true])("downloads afresh a file a sweep is deleting when it is read (cold %s)", async (cold) => {
+    const uri = "https://api.test/attachments/aged/file";
+    const aged = await ensureLocalAttachmentFile({ uri, token: "tok", fileName: "aged.pdf" });
+    for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
+    if (cold) resetLocalAttachmentFileCache();
+    mockDisk.set(aged, { size: 4, mtime: 0 }); // Past its age: the next sweep's candidate.
+    let finishDelete: (() => void) | null = null;
+    const remove = jest.mocked(deleteAsync).getMockImplementation()!;
+    jest.mocked(deleteAsync).mockImplementation(async (path, options) => {
+      // Only the sweep's delete is slow: the fresh copy's publish deletes the same path again.
+      if (path !== aged || finishDelete) return remove(path, options);
+      await new Promise<void>((resolve) => { finishDelete = resolve; });
+      return remove(path, options);
+    });
+    // Another download's finish sweeps; its native delete of the aged file is still running.
+    await ensureLocalAttachmentFile({ uri: "https://api.test/attachments/other/file", token: "tok", fileName: "other.pdf" });
+    while (!finishDelete) await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(getCachedAttachmentFile(uri)).toBeNull();
+    const viewer = new AbortController();
+    const reading = ensureLocalAttachmentFile({ uri, token: "tok", fileName: "aged.pdf", signal: viewer.signal });
+    for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
+    (finishDelete as () => void)();
+    const local = await reading;
+    expect(mockDisk.has(local)).toBe(true);
+    expect(downloadAttachmentFile).toHaveBeenCalledTimes(3); // Aged, other, and aged again.
+    viewer.abort();
+    for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
   // Review of #3190: the native percent reaches every caller, and one joining late gets the
   // current percent at once.
   it("hands the download's percent to its callers, a late joiner at once", async () => {

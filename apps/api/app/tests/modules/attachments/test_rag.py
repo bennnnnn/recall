@@ -819,11 +819,12 @@ async def test_a_file_whose_owner_withdrew_consent_records_failed_at_once(
 ) -> None:
     """Review of #3191: a consent withdrawn after the turn queued the file left its status
     "processing" until the index window ran out; a deleted file has no status to record."""
-    user_id, attachment_id = uuid4(), uuid4()
+    user_id, attachment_id, chat_id = uuid4(), uuid4(), uuid4()
     rows = [None, MagicMock() if still_there else None]
     coverage = AsyncMock()
+    sessions = MagicMock(side_effect=_session_cm())
     with (
-        patch("app.modules.attachments.rag.SessionLocal", _session_cm()),
+        patch("app.modules.attachments.rag.SessionLocal", sessions),
         patch(
             "app.modules.attachments.rag.attachments_repo.get_by_id",
             AsyncMock(side_effect=rows),
@@ -831,7 +832,10 @@ async def test_a_file_whose_owner_withdrew_consent_records_failed_at_once(
         patch("app.modules.attachments.rag.attachments_repo.set_index_coverage", coverage),
     ):
         count = await index_attachment(
-            Settings(attachment_rag_enabled=True), user_id=user_id, attachment_id=attachment_id
+            Settings(attachment_rag_enabled=True),
+            user_id=user_id,
+            attachment_id=attachment_id,
+            chat_id=chat_id,
         )
 
     assert count == 0
@@ -840,8 +844,12 @@ async def test_a_file_whose_owner_withdrew_consent_records_failed_at_once(
         coverage.assert_awaited_once()
         assert coverage.await_args_list[0].kwargs["coverage"]["state"] == "failed"
         assert coverage.await_args_list[0].kwargs["attachment_id"] == attachment_id
+        # Written for the chat its job was queued for only.
+        assert coverage.await_args_list[0].kwargs["chat_id"] == chat_id
     else:
         coverage.assert_not_awaited()
+    # Read and written in one session: one connection, not a second for the outcome.
+    assert sessions.call_count == 1
 
 
 @pytest.mark.asyncio

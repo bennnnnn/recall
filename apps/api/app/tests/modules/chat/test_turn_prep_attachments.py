@@ -14,7 +14,7 @@ from app.modules.chat.turn_prep.request import TurnRequest
 from app.modules.conversation import chats_repository, messages_repository
 from app.modules.math.ocr import MathOcrResult
 from app.modules.math.schemas import MathImageExtract
-from app.tests.fakes import FakeSessionCM, redis_mock
+from app.tests.fakes import FakeSessionCM, fake_session, make_user, redis_mock
 from app.tests.modules.chat.chat_test_support import prompt_bundle
 
 
@@ -771,3 +771,75 @@ async def test_await_user_message_persist_clears_the_task_once():
     assert ctx.user_message_persist is None
     await await_user_message_persist(ctx)
     assert saved == [True]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("scanned", [True, False])
+async def test_a_turn_with_a_scanned_pdf_waits_for_its_scan(scanned: bool) -> None:
+    """Review of #3191: the wiring from the file reader's pending scans to the wait had no test
+    (the reader appends a scan it queues; ``prepare_chat_turn`` waits for the queued ones)."""
+    from app.modules.chat.turn_prep import prepare, prepare_chat_turn
+    from app.modules.chat.turn_prep.mode import classify_turn_mode
+
+    user_id, chat_id, attachment_id = uuid4(), uuid4(), uuid4()
+    user = make_user(id=user_id)
+    chat = MagicMock()
+    chat.id = chat_id
+    row = MagicMock()
+    row.message_id = None
+    row.id = attachment_id
+    row.content_type = "application/pdf"
+    row.storage_key = "user/key"
+    row.size_bytes = 128
+    row.verified_at = None
+    row.pasted = False
+
+    async def _read(*_args: object, pending_scans: list[object], **_kwargs: object):
+        if scanned:
+            pending_scans.append(attachment_id)
+        return ["[File (application/pdf)]"], False
+
+    async def _save(turn, *_args: object, **_kwargs: object) -> None:
+        # As the real save does: the queued jobs, and what it read (the user, model and mode).
+        turn.index_queued = frozenset({str(attachment_id)})
+        turn.turn_mode = classify_turn_mode([], turn.content)
+        turn.user, turn.chat, turn.model, turn.prior_count = user, chat, "smart-chat", 0
+        turn.recent_messages = []
+
+    with (
+        patch.object(
+            turn_prep_attachments, "SessionLocal", return_value=FakeSessionCM(fake_session())
+        ),
+        patch("app.repositories.users.get_by_id", AsyncMock(return_value=user)),
+        patch.object(chats_repository, "get_by_id", AsyncMock(return_value=chat)),
+        patch("app.modules.attachments.repository.get_by_ids", AsyncMock(return_value=[row])),
+        patch("app.gateways.storage_gateway.get_storage_gateway", return_value=MagicMock()),
+        patch(
+            "app.modules.attachments.content.verify_uploaded_bytes",
+            AsyncMock(return_value=(b"%PDF-1.4", None)),
+        ),
+        patch("app.modules.attachments.content.format_attachment_lines", _read),
+        patch.object(prepare, "persist_user_turn", AsyncMock(side_effect=_save)),
+        patch("app.modules.attachments.service.wait_for_scans", AsyncMock()) as wait,
+        patch.object(model_choice, "resolve_user_model_override", return_value="smart-chat"),
+        patch.object(messages_repository, "count_for_chat", AsyncMock(return_value=0)),
+        patch.object(messages_repository, "list_recent", AsyncMock(return_value=[])),
+        patch.object(
+            prepare, "build_stream_prompt_context", AsyncMock(return_value=prompt_bundle())
+        ),
+    ):
+        await prepare_chat_turn(
+            user_id=user_id,
+            chat_id=chat_id,
+            content="What does page 2 say about photosynthesis?",
+            model_alias=None,
+            settings=Settings(attachments_enabled=True),
+            redis=redis_mock(),
+            reserved_tokens=100,
+            attachment_ids=[attachment_id],
+        )
+
+    if scanned:
+        wait.assert_awaited_once_with(user_id, [attachment_id])
+    else:
+        wait.assert_not_awaited()

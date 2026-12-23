@@ -81,10 +81,14 @@ class Attachment(Base):
     pasted: Mapped[bool] = mapped_column(
         Boolean(), nullable=False, default=False, server_default=text("false")
     )
-    # First time a message linked this row. An upload never linked is a composer
-    # draft: kept out of Library and reaped; one whose chat was deleted stays.
+    # When a message last linked this row (a Library file sent again after its chat was
+    # deleted is linked anew). An upload never linked is a composer draft: kept out of Library
+    # and reaped; one whose chat was deleted stays. Its index status waits from here.
     linked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # JSON: via_ocr, max_pages, max_chars, page_capped, char_capped — set after index.
+    # JSON, the last index run's outcome (``rag._index_coverage_payload``): its ``state``
+    # (ready, partial, failed), via_ocr, max_pages, max_chars, page_capped, char_capped,
+    # pages_read, total_pages and unread_pages. Written for a file read with no chunks too (a blank or
+    # unreadable one); cleared when a message links the row again.
     index_coverage_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

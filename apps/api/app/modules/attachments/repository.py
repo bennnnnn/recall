@@ -412,15 +412,26 @@ async def set_index_coverage(
     *,
     attachment_id: UUID,
     user_id: UUID,
+    chat_id: UUID | None,
     coverage: dict[str, Any],
     commit: bool = True,
 ) -> None:
-    """Persist extract ceilings used for this file's RAG chunks."""
+    """Persist an index run's outcome, only while the file is still linked to the chat its job
+    was queued for (as ``replace_chunks`` holds its chunks): a job for a deleted chat's copy of
+    a Library file, finishing late, never writes over the outcome of the chat it went to since
+    (review of #3191)."""
     from sqlalchemy import update as sql_update
 
+    linked = (
+        Attachment.message_id.in_(
+            select(Message.id).where(Message.chat_id == chat_id, Message.user_id == user_id)
+        )
+        if chat_id is not None
+        else Attachment.message_id.is_(None)
+    )
     await session.execute(
         sql_update(Attachment)
-        .where(Attachment.id == attachment_id, Attachment.user_id == user_id)
+        .where(Attachment.id == attachment_id, Attachment.user_id == user_id, linked)
         .values(index_coverage_json=json.dumps(coverage))
     )
     if commit:

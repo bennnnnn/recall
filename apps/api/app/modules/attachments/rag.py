@@ -21,6 +21,7 @@ from app.modules.attachments import ocr_allowance
 from app.modules.attachments import repository as attachments_repo
 from app.modules.attachments.content import ExtractedText, ExtractTimeoutError
 from app.modules.attachments.content_types import EXTRACTABLE_CONTENT_TYPES
+from app.modules.attachments.ocr import OcrUnavailableError
 from app.services.chunking import chunk_text
 from app.services.prompt_safety import wrap_untrusted
 
@@ -180,10 +181,10 @@ async def _extract_for_index(
 ) -> ExtractedText | None:
     """Read the whole file, using the owner's OCR allowance on pages that need it.
 
-    A failed read of the bytes, or no free document worker, raises
-    :class:`AttachmentIndexError` (retried); a parse or a page render past its budget raises
-    :class:`AttachmentUnreadableError` (not retried: it fails the same way again). Either gives
-    back an OCR slot no vision call used.
+    A failed read of the bytes, no free document worker, or a scan whose every page the vision
+    model failed raises :class:`AttachmentIndexError` (retried); a parse or a page render past
+    its budget raises :class:`AttachmentUnreadableError` (not retried: it fails the same way
+    again). Each gives back an OCR slot no page was transcribed with.
     """
     gateway = get_storage_gateway(settings)
     data = await attachment_content_service.read_attachment_bytes(gateway, storage_key)
@@ -205,6 +206,10 @@ async def _extract_for_index(
     except WorkerBusyError as exc:
         await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
         raise AttachmentIndexError(f"Document worker unavailable for {attachment_id}") from exc
+    except OcrUnavailableError as exc:
+        # No page came back: the slot is the owner's again, and the job's retry reads it.
+        await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
+        raise AttachmentIndexError(f"Vision OCR unavailable for {attachment_id}") from exc
     except ExtractTimeoutError as exc:
         await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
         raise AttachmentUnreadableError(f"Could not read {attachment_id} in time") from exc
@@ -215,7 +220,7 @@ async def _extract_for_index(
 
 
 async def _indexable_source(
-    user_id: UUID, attachment_id: UUID
+    user_id: UUID, attachment_id: UUID, chat_id: UUID | None
 ) -> tuple[UUID, UUID, str, str] | None:
     """The row's id, owner, storage key and type, when the file is one to index; else None."""
     async with SessionLocal() as session:
@@ -227,12 +232,15 @@ async def _indexable_source(
         if row is not None and row.verified_at is not None and is_indexable_attachment(row):
             return row.id, row.user_id, row.storage_key, row.content_type
         # A consent withdrawn leaves the row: nothing will read it, and its status says so now,
-        # not when the index window runs out (review of #3191).
-        withdrawn = row is None and (
-            await attachments_repo.get_by_id(session, attachment_id, user_id) is not None
-        )
-    if withdrawn:
-        await _record_unreadable(user_id, attachment_id, None)
+        # not when the index window runs out (review of #3191). In this session: no second one.
+        if row is None and await attachments_repo.get_by_id(session, attachment_id, user_id):
+            await attachments_repo.set_index_coverage(
+                session,
+                attachment_id=attachment_id,
+                user_id=user_id,
+                chat_id=chat_id,
+                coverage=_failed_outcome(None),
+            )
     return None
 
 
@@ -256,7 +264,7 @@ async def index_attachment(
     if not settings.attachment_rag_enabled:
         return 0
 
-    source = await _indexable_source(user_id, attachment_id)
+    source = await _indexable_source(user_id, attachment_id, chat_id)
     if source is None:
         return 0
     row_id, owner_id, storage_key, content_type = source
@@ -268,14 +276,16 @@ async def index_attachment(
                 settings, row_id, owner_id, storage_key, content_type
             )
         except AttachmentUnreadableError:
-            await _record_unreadable(owner_id, row_id, None)
+            await _record_unreadable(owner_id, row_id, chat_id, None)
             raise
     if details is not None and not details.text and _read_blank(details):
         # Every page was read and none holds text: read, with nothing to search.
-        await _record_coverage(owner_id, row_id, _index_coverage_payload(details, settings))
+        await _record_coverage(
+            owner_id, row_id, chat_id, _index_coverage_payload(details, settings)
+        )
         return 0
     if details is None or not details.text:
-        await _record_unreadable(owner_id, row_id, details)
+        await _record_unreadable(owner_id, row_id, chat_id, details)
         return 0
 
     pieces = chunk_text(
@@ -335,24 +345,31 @@ def _read_blank(details: ExtractedText) -> bool:
     )
 
 
-async def record_index_failed(owner_id: UUID, row_id: UUID) -> None:
+async def record_index_failed(owner_id: UUID, row_id: UUID, chat_id: UUID | None) -> None:
     """The index job gave up on the file (its last attempt failed, or it ran out its deadline):
     "failed" is its lasting outcome, so the status never waits on a job that will not come."""
-    await _record_unreadable(owner_id, row_id, None)
+    await _record_unreadable(owner_id, row_id, chat_id, None)
 
 
-async def _record_unreadable(owner_id: UUID, row_id: UUID, details: ExtractedText | None) -> None:
-    await _record_coverage(
-        owner_id,
-        row_id,
-        {"state": "failed", "pages_read": 0, "total_pages": details.total_pages if details else 0},
-    )
+async def _record_unreadable(
+    owner_id: UUID, row_id: UUID, chat_id: UUID | None, details: ExtractedText | None
+) -> None:
+    await _record_coverage(owner_id, row_id, chat_id, _failed_outcome(details))
 
 
-async def _record_coverage(owner_id: UUID, row_id: UUID, coverage: dict[str, Any]) -> None:
+def _failed_outcome(details: ExtractedText | None) -> dict[str, Any]:
+    """What a file no run could read records: nothing read, nothing to search."""
+    total = details.total_pages if details else 0
+    return {"state": "failed", "pages_read": 0, "total_pages": total}
+
+
+async def _record_coverage(
+    owner_id: UUID, row_id: UUID, chat_id: UUID | None, coverage: dict[str, Any]
+) -> None:
+    """An outcome with no chunks, for the chat the job was queued for only."""
     async with SessionLocal() as session:
         await attachments_repo.set_index_coverage(
-            session, attachment_id=row_id, user_id=owner_id, coverage=coverage
+            session, attachment_id=row_id, user_id=owner_id, chat_id=chat_id, coverage=coverage
         )
 
 
@@ -410,6 +427,7 @@ async def _store_index(
                     session,
                     attachment_id=attachment_id,
                     user_id=owner_id,
+                    chat_id=chat_id,
                     coverage=coverage,
                     commit=False,
                 )

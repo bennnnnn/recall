@@ -43,6 +43,11 @@ let cacheGeneration: number | null = null;
 let cacheRevision = 0;
 const recent = new Map<string, number>();
 const readers = new Map<string, number>();
+/**
+ * Files a sweep is deleting → that delete, settled. A reader arriving after the sweep chose a file
+ * waits for it to go and downloads afresh, never takes a path about to vanish (review of #3191).
+ */
+const evicting = new Map<string, Promise<void>>();
 let sweeping = false;
 let sweepPending = false;
 
@@ -77,11 +82,19 @@ async function sweep(): Promise<void> {
         if (uri && localFileCache.get(uri) === path) localFileCache.delete(uri);
         cachedFiles.delete(path);
         recent.delete(path);
-      });
+      }, markEvicting);
     }
   } finally {
     sweeping = false;
   }
+}
+
+function markEvicting(path: string, deleted: Promise<unknown>): void {
+  const settled = deleted.then(() => undefined, () => undefined);
+  evicting.set(path, settled);
+  void settled.then(() => {
+    if (evicting.get(path) === settled) evicting.delete(path);
+  });
 }
 
 function hold(uri: string, signal: AbortSignal): void {
@@ -107,8 +120,9 @@ function abortError(): Error {
 export function getCachedAttachmentFile(uri: string): string | null {
   scopeCacheToSession();
   const path = localFileCache.get(uri);
-  if (path) recent.set(path, Date.now());
-  return path ?? null;
+  if (!path || evicting.has(path)) return null;
+  recent.set(path, Date.now());
+  return path;
 }
 
 /** Force Retry to fetch fresh bytes instead of reusing an unreadable cache file. */
@@ -159,6 +173,7 @@ export function resetLocalAttachmentFileCache(): void {
   downloadRevisions.clear();
   cachedFiles.clear();
   refetch.clear();
+  evicting.clear();
   cacheGeneration = getSessionGeneration();
   cacheRevision++;
 }
@@ -222,6 +237,8 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
   const promise = (async () => {
     const cached = localFileCache.get(uri);
     if (cached) {
+      const deleting = evicting.get(cached);
+      if (deleting) await deleting; // No wait otherwise, not even a tick.
       const exists = await hasContent(cached);
       requireCurrentDownload();
       if (exists) return remember(uri, cached);
@@ -234,6 +251,9 @@ function startDownload(uri: string, token: string | null, fileName: string): Dow
     // not delete an earlier run's file this read is about to reuse.
     const held = cachedFiles.has(dest);
     cachedFiles.set(dest, uri);
+    // Waited for before anything is written here: the sweep's delete never lands on new bytes.
+    const deleting = evicting.get(dest);
+    if (deleting) await deleting;
     if (!refetch.has(uri) && await hasContent(dest)) {
       requireCurrentDownload();
       return remember(uri, dest);

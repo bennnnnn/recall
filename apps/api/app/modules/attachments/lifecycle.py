@@ -16,16 +16,18 @@ from app.core.db import SessionLocal
 from app.core.redis import REDIS_FAILURES, get_redis_client
 from app.gateways.storage_gateway import get_storage_gateway
 from app.modules.attachments import repository as attachments_repo
+from app.modules.attachments.delete_queue import (
+    PENDING_STORAGE_DELETE_KEY as PENDING_STORAGE_DELETE_KEY,
+)
+from app.modules.attachments.delete_queue import (
+    enqueue_failed_storage_deletes as enqueue_failed_storage_deletes,
+)
 from app.modules.attachments.quota import has_current_upload_reservation, refund_upload
 from app.modules.attachments.thumbnails import delete_thumbnails
 
 logger = logging.getLogger(__name__)
 
-# Failed R2 deletes, retried by the orphan reaper: member = storage key, score = when the
-# next attempt is due. A plain set had no bound and was read whole every cycle.
-PENDING_STORAGE_DELETE_KEY = "recall:storage:pending_delete:due"
 _PENDING_ATTEMPTS_KEY = "recall:storage:pending_delete:attempts"
-_PENDING_MAX = 50_000
 _PENDING_PAGE = 500
 _PENDING_MAX_ATTEMPTS = 10
 _PENDING_FIRST_RETRY_S = 3_600
@@ -81,22 +83,6 @@ async def delete_storage_keys(settings: Settings, storage_keys: list[str]) -> li
             logger.warning("Failed to delete attachment bytes key=%s", key, exc_info=result)
             failed.append(key)
     return failed
-
-
-async def enqueue_failed_storage_deletes(keys: list[str]) -> None:
-    """Keep failed R2 deletes so the orphan reaper can retry after rows are gone."""
-    if not keys:
-        return
-    try:
-        redis = get_redis_client()
-        await redis.zadd(PENDING_STORAGE_DELETE_KEY, dict.fromkeys(keys, time.time()), nx=True)
-        size = int(await redis.zcard(PENDING_STORAGE_DELETE_KEY))
-        if size > _PENDING_MAX:
-            # Past the cap the latest-due keys go: those objects stay in R2 until a sweep.
-            await redis.zremrangebyrank(PENDING_STORAGE_DELETE_KEY, _PENDING_MAX, -1)
-            logger.error("Pending storage deletes over %s; dropped the latest-due", _PENDING_MAX)
-    except Exception:
-        logger.warning("Could not enqueue failed storage deletes", exc_info=True)
 
 
 async def retry_pending_storage_deletes(settings: Settings) -> int:

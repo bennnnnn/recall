@@ -139,6 +139,8 @@ async def extract_text_details_async(
                 else settings.attachment_ocr_max_pages
             )
         )
+        from app.modules.attachments.ocr import OcrUnavailableError
+
         try:
             ocr_result = await ocr_scanned_pdf(
                 settings,
@@ -147,8 +149,8 @@ async def extract_text_details_async(
                 max_pages=pages_for_ocr,
                 **({"layer": details} if details else {}),
             )
-        except WorkerBusyError:
-            # The pool was full: no page was tried, and a retry may find a worker.
+        except (WorkerBusyError, OcrUnavailableError):
+            # The pool was full, or the vision model read no page: a retry may read it.
             if raise_on_timeout:
                 raise
             return details
@@ -290,12 +292,20 @@ def _unread_in_time_note(content_type: str, settings: Settings) -> str:
     return f"{lead}Suggest pasting the relevant part.]"
 
 
-def _scanned_pdf_note(settings: Settings) -> str:
-    """What the model may promise about a PDF with no text layer: only what will run."""
+def _scanned_pdf_note(settings: Settings, reading_on: bool = False) -> str:
+    """What the model may promise about a PDF with no text layer: only what will run. One whose
+    pages are being read while the turn waits may have them in this file's excerpts already
+    (review of #3191: the note said "later turns" beside them)."""
     lead = (
         "[File attached: application/pdf. No extractable text layer — this is likely a "
         "scanned or image-only PDF. "
     )
+    if reading_on:
+        return (
+            f"{lead}Its pages are being read; their text may appear in this file's indexed "
+            "excerpts. If those excerpts do not answer, say the scan could not be read yet. "
+            "Do not guess.]"
+        )
     if settings.attachment_ocr_enabled and settings.attachment_rag_enabled:
         return (
             f"{lead}Raylem will try to read its pages in the background, within the user's "
@@ -398,8 +408,8 @@ async def format_attachment_lines(
                 ],
                 False,
             )
-        if content_type == "application/pdf":
-            return [file_ref, _scanned_pdf_note(settings)], False
+        if content_type == "application/pdf" and (excerpt is None or excerpt.unread_pages):
+            return [file_ref, _scanned_pdf_note(settings, reading_on)], False
         return (
             [
                 file_ref,

@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 
 from app.modules.attachments import repository as attachments_repo
+from app.tests.fakes import fake_session
 
 
 @pytest.mark.asyncio
@@ -31,6 +32,25 @@ async def test_link_to_message_updates_owned_rows():
     params = update_statement.compile().params
     assert params["index_coverage_json"] is None
     assert "linked_at=now()" in str(update_statement).replace(" ", "")
+    session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("chat", [True, False])
+async def test_an_index_outcome_is_written_only_while_the_file_is_in_the_queued_chat(chat):
+    """Review of #3191: a late job for a deleted chat's copy of a Library file wrote "failed"
+    over the outcome of the chat the file went to since. The write names the queued chat."""
+    session = fake_session()
+    chat_id = uuid4() if chat else None
+    await attachments_repo.set_index_coverage(
+        session, attachment_id=uuid4(), user_id=uuid4(), chat_id=chat_id, coverage={"state": "x"}
+    )
+    statement = str(session.execute.await_args.args[0])
+    if chat:
+        assert "attachments.message_id IN (SELECT messages.id" in statement
+        assert "messages.chat_id = " in statement
+    else:
+        assert "attachments.message_id IS NULL" in statement
     session.commit.assert_awaited_once()
 
 

@@ -88,6 +88,11 @@ async def _ocr_one_page(
     return _page_text_from_response(response), _cut_short(response)
 
 
+class OcrUnavailableError(Exception):
+    """A scan's pages were rendered and sent, and none came back (the vision model down or
+    slow): nothing was read, and a later try may read it. Not a scan with no text."""
+
+
 async def ocr_scanned_pdf(
     settings: Settings,
     data: bytes,
@@ -98,7 +103,9 @@ async def ocr_scanned_pdf(
 ) -> ExtractedText | None:
     """Keep completed pages. A busy worker pool is propagated, so the job retries. So is a
     render that failed before vision started, unless a text layer was read: that layer is kept,
-    its other pages left unread, and no retry renders the same hostile page again."""
+    its other pages left unread, and no retry renders the same hostile page again. A scan with
+    no text layer whose every page failed raises :class:`OcrUnavailableError` (review of #3191:
+    an outage recorded it unreadable for good)."""
     if not data or not settings.attachment_ocr_enabled:
         return None
     if mock_llm.should_mock_llm(settings):
@@ -157,6 +164,9 @@ async def ocr_scanned_pdf(
         if not rendered:
             return layer
 
+    if rendered and not results and not (layer and layer.text):
+        # Every page sent came back failed (an [empty] page is a result): nothing was read.
+        raise OcrUnavailableError("No page of the scan was transcribed")
     if layer:
         return pdf_excerpt(
             dict(layer.pdf_pages) | results,

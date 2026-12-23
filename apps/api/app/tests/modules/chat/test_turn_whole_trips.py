@@ -188,8 +188,12 @@ CEILINGS: dict[str, Ceiling] = {
     "attachment question": Ceiling(
         # Share a complete inline parse with the indexing worker. One Redis SET
         # saves a full object-store read and a second parse on a cache hit.
+        # This account never agreed to AI data use (``_seed_user``), so its index job
+        # reads the file without consent and records it failed in the same session: a
+        # second read of the row and that write (review of #3191: a consent withdrawn
+        # left the file "processing" for hours).
         Counts(sql=13, checkouts=8, transactions=4, redis=28, models=2, embeds=1),
-        Counts(sql=14, checkouts=6, transactions=6, redis=29, models=2, embeds=1),
+        Counts(sql=16, checkouts=6, transactions=6, redis=29, models=2, embeds=1),
         ("attachment_index", *_FIRST),
     ),
     "regenerate": Ceiling(

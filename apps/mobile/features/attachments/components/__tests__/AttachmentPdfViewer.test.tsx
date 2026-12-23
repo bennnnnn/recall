@@ -94,7 +94,7 @@ beforeEach(() => {
   mockWebViewProps.length = 0;
   mockWebViewMounts = 0;
   mockMountedPages.length = 0;
-  jest.mocked(readAsStringAsync).mockClear();
+  jest.mocked(readAsStringAsync).mockClear().mockImplementation(async () => "QUJD");
   jest.mocked(getInfoAsync).mockReset().mockResolvedValue({
     exists: true, isDirectory: false, size: 3, uri: "file:///cache/att-1-2-doc.pdf", modificationTime: 0,
   });
@@ -120,6 +120,31 @@ it("reads the cached PDF in bounded chunks only when the viewer requests them", 
   // pdf.js rides in the page too, read from its vendored asset.
   expect(readVendorLibraries).toHaveBeenCalledWith(["pdf", "pdfWorker"]);
   expect(html).toContain("/*pdf.js*/");
+});
+
+// Review of #3191: a file larger than one chunk crosses the bridge a chunk at a time, each read
+// capped, never the whole remaining file at once.
+it("reads a PDF larger than one chunk a capped chunk at a time, the last one short", async () => {
+  const chunk = 192 * 1024;
+  const size = 2 * chunk + 1000;
+  jest.mocked(getInfoAsync).mockResolvedValue({
+    exists: true, isDirectory: false, size, uri: "file:///cache/att-1-2-doc.pdf", modificationTime: 0,
+  });
+  // Base64 of exactly the bytes asked for.
+  jest.mocked(readAsStringAsync).mockImplementation(async (_path, options) =>
+    Buffer.alloc(options?.length ?? 0).toString("base64"));
+  const { props } = await shownPage();
+  const injectJavaScript = jest.fn();
+  (props.ref as (view: unknown) => void)({ injectJavaScript });
+  const ask = props.onMessage as (event: unknown) => Promise<void>;
+  await ask({ nativeEvent: { data: "read:0" } });
+  await ask({ nativeEvent: { data: "read:" + chunk } });
+  await ask({ nativeEvent: { data: "read:" + 2 * chunk } });
+  await ask({ nativeEvent: { data: "read:" + size } }); // Past the end: nothing left to read.
+  const reads = jest.mocked(readAsStringAsync).mock.calls.map(([, options]) => [options?.position, options?.length]);
+  expect(reads).toEqual([[0, chunk], [chunk, chunk], [2 * chunk, 1000]]);
+  expect(injectJavaScript.mock.calls.map(([source]) => /receivePdf\((\d+),/.exec(source)?.[1]))
+    .toEqual(["0", String(chunk), String(2 * chunk)]);
 });
 
 it("gives the PDF's page no file access on either platform", async () => {

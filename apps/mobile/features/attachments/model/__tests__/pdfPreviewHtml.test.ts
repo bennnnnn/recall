@@ -244,3 +244,71 @@ it("restores a position next to a page that cannot open, giving that page a blan
   expect(viewport.scrollY).toBeGreaterThan(0);
   expect(appended.filter((node) => node.className === "broken")).toHaveLength(1);
 });
+
+// Review of #3191: a long PDF keeps canvases only around the reader, each one dropped once
+// scrolled away, and a scroll reports the page it settled on.
+it("keeps a 500-page PDF's canvases around the reader and reports the page scrolled to", async () => {
+  const html = buildPdfPreviewHtml(3, theme, SOURCES);
+  const start = html.lastIndexOf("<script>") + "<script>".length;
+  const body = html.slice(start, html.indexOf("</script>", start));
+  type Canvas = { tag: string; style: Record<string, string>; removed: boolean; remove: () => void; getContext: () => null };
+  const canvases: Canvas[] = [];
+  const pages = { style: { height: "" }, appendChild: jest.fn() };
+  const frames: (() => void)[] = [];
+  const timers: (() => void)[] = [];
+  const posted = jest.fn();
+  let onScroll: () => void = () => {};
+  const viewport = {
+    RECALL_PDF: { size: 3 }, innerWidth: 416, innerHeight: 800, scrollY: 0,
+    addEventListener: (type: string, listener: () => void) => { if (type === "scroll") onScroll = listener; },
+    ReactNativeWebView: { postMessage: posted },
+    scrollTo: (_x: number, y: number) => { viewport.scrollY = y; },
+    receivePdf: jest.fn(),
+  };
+  const getPage = jest.fn(async (n: number) => ({
+    number: n,
+    getViewport: () => ({ width: 400, height: 300 }),
+    render: () => ({ promise: Promise.resolve(), cancel: jest.fn() }),
+    cleanup: jest.fn(),
+  }));
+  const sandbox = {
+    window: viewport,
+    document: {
+      documentElement: { style: {} }, getElementById: () => pages,
+      createElement: (tag: string) => {
+        const element: Canvas = { tag, style: {}, removed: false, remove: () => { element.removed = true; }, getContext: () => null };
+        if (tag === "canvas") canvases.push(element);
+        return element;
+      },
+    },
+    pdfjsLib: { getDocument: () => ({ promise: Promise.resolve({ numPages: 500, getPage }) }) },
+    requestAnimationFrame: (f: () => void) => frames.push(f),
+    setTimeout: (f: () => void) => { timers.push(f); return timers.length; },
+  };
+  new Function(...Object.keys(sandbox), body)(...Object.values(sandbox));
+  const settle = async () => {
+    for (let round = 0; round < 6; round += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      frames.splice(0).forEach((frame) => frame());
+    }
+  };
+  const live = () => canvases.filter((canvas) => !canvas.removed);
+  viewport.receivePdf(0, "QUJD", null);
+  await settle();
+  const atStart = live().length;
+  expect(atStart).toBeGreaterThan(0);
+  expect(atStart).toBeLessThanOrEqual(12); // The screen, one above and two below: not 500.
+  const opened = new Set(live());
+  // Pages are 308 px apart (300 and the gap): page 451 starts at the top of the screen.
+  viewport.scrollTo(0, 450 * 308);
+  onScroll();
+  await settle();
+  expect(live().length).toBeGreaterThan(0);
+  expect(live().length).toBeLessThanOrEqual(12);
+  expect(live().some((canvas) => opened.has(canvas))).toBe(false); // The first pages' are gone.
+  const tops = live().map((canvas) => parseFloat(canvas.style.top) / 308);
+  expect(Math.min(...tops)).toBeGreaterThanOrEqual(447);
+  expect(Math.max(...tops)).toBeLessThanOrEqual(458);
+  timers.splice(0).forEach((timer) => timer());
+  expect(posted).toHaveBeenLastCalledWith("page:451:0");
+});

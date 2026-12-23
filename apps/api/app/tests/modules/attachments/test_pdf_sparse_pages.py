@@ -12,6 +12,7 @@ from pypdf.generic import (
     DecodedStreamObject,
     DictionaryObject,
     NameObject,
+    NullObject,
     NumberObject,
 )
 
@@ -76,21 +77,25 @@ def _xobject(kind: str) -> DecodedStreamObject:
 
 
 def _pdf(*pages: tuple[str, str | None]) -> bytes:
-    """One page per (text, XObject subtype or None)."""
+    """One page per (text, XObject kind or None). "outlines" draws no XObject but a long path:
+    text exported as outlines, which only OCR reads. "broken" names an XObject that is null."""
     writer = PdfWriter()
     for text, kind in pages:
         page = writer.add_blank_page(width=600, height=800)
         resources = DictionaryObject(
             {NameObject("/Font"): DictionaryObject({NameObject("/F1"): _font()})}
         )
-        if kind:
+        if kind == "broken":
+            resources[NameObject("/XObject")] = NullObject()
+        elif kind and kind != "outlines":
             count = 5 if kind == "strip" else 1
             resources[NameObject("/XObject")] = DictionaryObject(
                 {NameObject(f"/Im{n}"): writer._add_object(_xobject(kind)) for n in range(count)}
             )
         page[NameObject("/Resources")] = resources
         stream = DecodedStreamObject()
-        stream.set_data(f"BT /F1 6 Tf 10 400 Td ({text}) Tj ET".encode())
+        drawing = "0 0 m 100 100 l 50 20 l h f\n" * 300 if kind == "outlines" else ""
+        stream.set_data(f"{drawing}BT /F1 6 Tf 10 400 Td ({text}) Tj ET".encode())
         page[NameObject("/Contents")] = stream
     buf = io.BytesIO()
     writer.write(buf)
@@ -126,12 +131,47 @@ def test_a_long_page_over_a_picture_is_read_as_typed() -> None:
     assert result.unread_pages == ()
 
 
-def test_a_page_number_margin_on_three_pages_marks_them_unread() -> None:
+def test_a_page_number_margin_on_three_scans_marks_them_unread() -> None:
     result = text_extract._pdf_text(
-        _pdf(("- Page 1 -", None), ("- Page 2 -", None), ("- Page 3 -", None), (_BODY, None)),
+        _pdf(
+            ("- Page 1 -", "/Image"),
+            ("- Page 2 -", "/Image"),
+            ("- Page 3 -", "/Image"),
+            (_BODY, None),
+        ),
         50_000,
     )
     assert result.unread_pages == (1, 2, 3)
+
+
+def test_blank_pages_of_a_typed_pdf_need_no_ocr() -> None:
+    """Review of #3191: a typed PDF's page break (no text, or only its footer, or a margin on
+    every blank page) took a scanned-document slot and held the turn for the scan wait."""
+    result = text_extract._pdf_text(
+        _pdf(
+            ("", None),
+            ("4", None),
+            ("- Page 3 -", None),
+            ("- Page 4 -", None),
+            ("- Page 5 -", None),
+            (_BODY, None),
+        ),
+        50_000,
+    )
+    assert result.unread_pages == ()
+
+
+@pytest.mark.parametrize("kind", ["/Image", "outlines", "strip"])
+def test_a_page_with_no_text_that_draws_one_is_read_by_ocr(kind: str) -> None:
+    result = text_extract._pdf_text(_pdf(("", kind), ("7", kind), (_BODY, None)), 50_000)
+    assert result.unread_pages == (1, 2)
+
+
+def test_a_page_whose_pictures_cannot_be_inspected_keeps_its_text() -> None:
+    """Review of #3191: a malformed XObject entry dropped the page's text with it."""
+    result = text_extract._pdf_text(_pdf(("Figure 2: the cell", "broken"), (_BODY, None)), 50_000)
+    assert result.unread_pages == (1,)
+    assert "Figure 2: the cell" in result.text
 
 
 def test_a_margin_on_two_pages_or_without_page_is_kept() -> None:

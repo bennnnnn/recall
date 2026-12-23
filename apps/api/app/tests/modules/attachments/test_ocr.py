@@ -267,6 +267,35 @@ async def test_extract_async_ocr_index_uses_index_caps(monkeypatch):
     assert captured["max_chars"] != MAX_EXTRACT_CHARS
 
 
+def _with_scan(writer: PdfWriter, page: object) -> None:
+    """Draw a page-sized image on a page, as a scanner does (800 x 700 grey pixels, real data:
+    a page with no text and nothing drawn is blank and goes to no OCR)."""
+    from pypdf.generic import (
+        DecodedStreamObject,
+        DictionaryObject,
+        NameObject,
+        NumberObject,
+    )
+
+    image = DecodedStreamObject()
+    image.update(
+        {
+            NameObject("/Type"): NameObject("/XObject"),
+            NameObject("/Subtype"): NameObject("/Image"),
+            NameObject("/Width"): NumberObject(800),
+            NameObject("/Height"): NumberObject(700),
+            NameObject("/ColorSpace"): NameObject("/DeviceGray"),
+            NameObject("/BitsPerComponent"): NumberObject(8),
+        }
+    )
+    image.set_data(b"\xff" * 800 * 700)
+    ref = writer._add_object(image.flate_encode())
+    resources = page.get("/Resources")  # type: ignore[attr-defined]
+    resources = resources.get_object() if resources else DictionaryObject()
+    resources[NameObject("/XObject")] = DictionaryObject({NameObject("/Scan"): ref})
+    page[NameObject("/Resources")] = resources  # type: ignore[index]
+
+
 def _mixed_pdf() -> bytes:
     from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
@@ -286,6 +315,8 @@ def _mixed_pdf() -> bytes:
         stream = DecodedStreamObject()
         stream.set_data(f"BT /F1 12 Tf 10 50 Td ({label}) Tj ET".encode())
         page[NameObject("/Contents")] = stream
+        if label in ("", "3"):
+            _with_scan(writer, page)
     buf = io.BytesIO()
     writer.write(buf)
     return buf.getvalue()
@@ -424,7 +455,7 @@ def _scanned_pdf() -> bytes:
     """Two pages with no text layer: a scan."""
     writer = PdfWriter()
     for _ in range(2):
-        writer.add_blank_page(width=200, height=200)
+        _with_scan(writer, writer.add_blank_page(width=200, height=200))
     buf = io.BytesIO()
     writer.write(buf)
     return buf.getvalue()
@@ -470,6 +501,59 @@ async def test_a_render_that_never_started_ocr_refunds_its_slot(data, failure, r
     refund.assert_awaited_once_with(owner, attachment, day)
     vision.assert_not_called()
     remember.assert_not_called()
+
+
+async def test_a_scan_the_vision_model_reads_no_page_of_is_retried_with_its_slot_back():
+    """Review of #3191: with the vision model down, every page failed, the scan was recorded
+    unreadable for good and its slot stayed spent. The job retries it instead."""
+    from datetime import date
+    from uuid import uuid4
+
+    from app.modules.attachments import ocr_allowance, rag
+
+    settings = Settings(
+        attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
+    )
+    day = date(2026, 10, 16)
+    owner, attachment = uuid4(), uuid4()
+    rendered = {1: ("image/png", b"page-1"), 2: ("image/png", b"page-2")}
+    with (
+        patch.object(rag, "get_storage_gateway"),
+        patch.object(
+            rag.attachment_content_service,
+            "read_attachment_bytes",
+            AsyncMock(return_value=_scanned_pdf()),
+        ),
+        patch.object(ocr_allowance, "reserve_ocr", AsyncMock(return_value=day)),
+        patch.object(ocr_allowance, "refund_ocr", AsyncMock()) as refund,
+        patch.object(ocr, "run_document", AsyncMock(return_value=rendered)),
+        patch.object(ocr.litellm_gateway, "vision_completion", AsyncMock(return_value=None)),
+        pytest.raises(rag.AttachmentIndexError),
+    ):
+        await rag._extract_for_index(settings, attachment, owner, "key", "application/pdf")
+    refund.assert_awaited_once_with(owner, attachment, day)
+
+
+async def test_a_scan_of_blank_pages_is_read_and_not_retried():
+    """Pages the model answers [empty] were read: blank, not an outage."""
+    from app.modules.attachments.content import extract_text_details_async
+
+    settings = Settings(
+        attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
+    )
+    rendered = {1: ("image/png", b"page-1"), 2: ("image/png", b"page-2")}
+    with (
+        patch.object(ocr, "run_document", AsyncMock(return_value=rendered)),
+        patch.object(
+            ocr.litellm_gateway,
+            "vision_completion",
+            AsyncMock(return_value=_vision_response("[empty]")),
+        ),
+    ):
+        result = await extract_text_details_async(
+            "application/pdf", _scanned_pdf(), settings, raise_on_timeout=True
+        )
+    assert result is not None and result.text == "" and result.pages_read == 2
 
 
 @pytest.mark.parametrize("failure", [TimeoutError, BrokenProcessPool])

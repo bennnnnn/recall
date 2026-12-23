@@ -16,6 +16,7 @@ from app.gateways.storage_gateway import (
     StorageUnavailableError,
 )
 from app.modules.attachments import content as attachment_content
+from app.modules.attachments import delete_queue
 from app.modules.attachments import lifecycle as attachment_lifecycle
 from app.modules.attachments import upload as attachment_upload
 from app.modules.attachments import workflow as attachment_workflow
@@ -63,7 +64,10 @@ def _r2(*, failing: frozenset[str] = frozenset()) -> R2StorageGateway:
 @pytest.mark.asyncio
 async def test_a_failed_r2_delete_stays_queued_and_backs_off(fake_redis):
     await attachment_lifecycle.enqueue_failed_storage_deletes([])
-    with patch.object(attachment_lifecycle, "get_redis_client", return_value=fake_redis):
+    with (
+        patch.object(attachment_lifecycle, "get_redis_client", return_value=fake_redis),
+        patch.object(delete_queue, "get_redis_client", return_value=fake_redis),
+    ):
         await attachment_lifecycle.enqueue_failed_storage_deletes(["u/ok", "u/retry"])
         with patch.object(
             attachment_lifecycle,
@@ -85,7 +89,8 @@ async def test_the_pending_delete_queue_is_bounded_and_paged(fake_redis):
     keys = [f"u/{i}" for i in range(15)]
     with (
         patch.object(attachment_lifecycle, "get_redis_client", return_value=fake_redis),
-        patch.object(attachment_lifecycle, "_PENDING_MAX", 10),
+        patch.object(delete_queue, "get_redis_client", return_value=fake_redis),
+        patch.object(delete_queue, "_PENDING_MAX", 10),
         patch.object(attachment_lifecycle, "_PENDING_PAGE", 4),
         patch.object(attachment_lifecycle, "delete_storage_keys", AsyncMock(return_value=[])),
     ):

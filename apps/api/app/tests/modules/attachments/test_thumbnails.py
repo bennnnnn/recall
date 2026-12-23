@@ -100,6 +100,27 @@ async def test_a_thumbnail_made_while_its_image_was_deleted_is_not_kept() -> Non
     assert store.objects == {}
 
 
+@pytest.mark.parametrize("original_gone", [True, False])
+async def test_a_failed_take_back_is_queued_only_for_an_original_confirmed_gone(
+    monkeypatch: pytest.MonkeyPatch, original_gone: bool
+) -> None:
+    """Review of #3191: with the row and the original gone, a take-back that failed left the
+    copy for good (nothing else finds it). It is queued with the deletes to retry; an original
+    still there is never queued, as the retry deletes it."""
+    queued = AsyncMock()
+    monkeypatch.setattr(thumbnails, "enqueue_failed_storage_deletes", queued)
+    store = _Store({} if original_gone else {"u/k": _png(300)})
+    store.delete_bytes = AsyncMock(side_effect=OSError("R2 down"))  # type: ignore[method-assign]
+
+    await thumbnails._unless_deleted_meanwhile(store, "u/k", "u/k.thumbs/w128")  # type: ignore[arg-type]
+
+    if original_gone:
+        queued.assert_awaited_once_with(["u/k"])
+    else:
+        queued.assert_not_awaited()
+        store.delete_bytes.assert_not_awaited()
+
+
 async def test_a_thumbnail_of_an_image_still_there_is_kept() -> None:
     store = _Store({"u/k": _png(300)})
     await thumbnails.thumbnail_bytes(store, Settings(), "u/k", 128)  # type: ignore[arg-type]

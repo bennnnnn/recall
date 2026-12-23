@@ -93,13 +93,31 @@ def pdf_excerpt(
 
 
 def _needs_ocr(page: Any, text: str) -> bool:
-    if not text or re.fullmatch(r"(?:page\s*)?\d+(?:\s*(?:of|/)\s*\d+)?", text, re.I):
-        return True
+    if not text or _PAGE_NUMBER.fullmatch(text):
+        # No words, or only its number: a scan, or a blank page (a typed PDF's page break)
+        # that needs no OCR slot nor a turn's scan wait (review of #3191).
+        return _draws_a_page(page)
     # A short caption over a scan is not a text layer. Inspect references
     # without decoding images. Repeated margins are handled after the pass.
     if len(text) > 160:
         return False
     return _image_pixels(page.get("/Resources")) >= _SCAN_PIXELS
+
+
+_PAGE_NUMBER = re.compile(r"(?:page\s*)?\d+(?:\s*(?:of|/)\s*\d+)?", re.I)
+
+# A page's drawing instructions past this hold more than a rule line or a footer: text drawn as
+# outlines, or an image written inline, which only OCR reads.
+_DRAWN_CONTENT_BYTES = 4096
+
+
+def _draws_a_page(page: Any) -> bool:
+    """Whether a page with no text layer shows anything to read: a scan-sized image, or
+    drawing instructions longer than a blank page's."""
+    if _image_pixels(page.get("/Resources")) >= _SCAN_PIXELS:
+        return True
+    contents = page.get_contents()
+    return contents is not None and len(contents.get_data()) >= _DRAWN_CONTENT_BYTES
 
 
 # A page scan at 100 dpi is about 850 x 1100 pixels; a logo or an icon beside a typed cover or
@@ -141,14 +159,22 @@ def _pdf_text(data: bytes, limit: int) -> ExtractedText:
     for number, page in enumerate(reader.pages[:cap], 1):
         try:
             text = page.extract_text().replace("\x00", "").strip()
-            if _needs_ocr(page, text):
-                unread.add(number)
         except Exception:
             logger.warning("Could not read PDF page %s", number, exc_info=True)
             unread.add(number)
             continue
+        try:
+            if _needs_ocr(page, text):
+                unread.add(number)
+            drawn = len(text) <= 100 and _draws_a_page(page)
+        except Exception:
+            # Its resources are malformed: OCR may read it, and the text read stays (review
+            # of #3191: it was dropped with them).
+            logger.warning("Could not inspect PDF page %s", number, exc_info=True)
+            unread.add(number)
+            drawn = True
         if text:
-            if len(text) <= 100:
+            if len(text) <= 100 and drawn:
                 margins.setdefault(re.sub(r"\d+", "#", text), []).append(number)
             pages[number] = text[:limit]
             size += len(text) + len(f"[page {number}] ") + (2 if len(pages) > 1 else 0)

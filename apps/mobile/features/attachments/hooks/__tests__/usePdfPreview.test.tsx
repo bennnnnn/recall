@@ -108,3 +108,36 @@ it("reopens a failed file without its last error", async () => {
   expect(seen.length).toBeGreaterThan(0);
   expect(seen).not.toContain("failed");
 });
+
+// Review of #3191: Library's viewer closes by clearing its uri; the same PDF reopened goes back to
+// the page it was left on, and another file opens at its own start.
+it("reopens a PDF at the page it was left on, once its uri was cleared", async () => {
+  jest.mocked(ensureLocalAttachmentFile).mockImplementation(async ({ uri }) => `file:///cache/${uri.slice(-1)}.pdf`);
+  jest.mocked(readVendorLibraries).mockResolvedValue({ pdf: "/*pdf.js*/", pdfWorker: "/*worker*/" } as Awaited<ReturnType<typeof readVendorLibraries>>);
+  const hook = await renderHook(({ uri }: { uri: string | null }) =>
+    usePdfPreview({ uri, fileName: "a.pdf", enabled: true }), { initialProps: { uri: "https://api.test/a" as string | null } });
+  type Bridge = { ref: (view: object | null) => void; onMessage: (event: { nativeEvent: { data: string } }) => Promise<void> };
+  const bridge = async (): Promise<Bridge> => {
+    await act(async () => {});
+    const ready = hook.result.current;
+    if (ready.status !== "ready") throw new Error(`not ready: ${ready.status}`);
+    return ready.webViewProps as unknown as Bridge;
+  };
+  const injected: string[] = [];
+  const first = await bridge();
+  first.ref({ injectJavaScript: (source: string) => injected.push(source) });
+  await act(async () => first.onMessage({ nativeEvent: { data: "read:0" } })); // The whole 3 bytes.
+  await act(async () => first.onMessage({ nativeEvent: { data: "page:20:500000" } }));
+  await hook.rerender({ uri: null }); // Closed.
+  await hook.rerender({ uri: "https://api.test/b" }); // Another file opens at its start.
+  const other = await bridge();
+  other.ref({ injectJavaScript: (source: string) => injected.push(source) });
+  await act(async () => other.onMessage({ nativeEvent: { data: "read:0" } }));
+  expect(injected.at(-1)).toContain('{"page":1,"fraction":0}');
+  await hook.rerender({ uri: null });
+  await hook.rerender({ uri: "https://api.test/a" }); // The first, reopened.
+  const reopened = await bridge();
+  reopened.ref({ injectJavaScript: (source: string) => injected.push(source) });
+  await act(async () => reopened.onMessage({ nativeEvent: { data: "read:0" } }));
+  expect(injected.at(-1)).toContain('{"page":20,"fraction":0.5}');
+});

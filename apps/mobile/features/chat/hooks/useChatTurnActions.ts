@@ -4,6 +4,7 @@ import { forgetTurn } from "@/features/chat/model/turnStatusRead";
 import { randomUUID } from "expo-crypto";
 
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
+import { isServerAttachmentUri } from "@/features/attachments/model/serverAttachmentUri";
 import type { Message } from "@/lib/api";
 import { clientGeoWsFields, type ClientGeo } from "@/features/chat/model/clientGeo";
 import { canRegenerate, headRejectedSend, type ChatTurnEvent, type ChatTurnState } from "@/features/chat/model/chatTurnCore";
@@ -107,8 +108,11 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
     const rejected = headRejectedSend(turn.current);
     if (!rejected || rejected.reason !== "attachment_rejected") return false;
     const original = rejected.options.composerDraft ?? { text: rejected.content, attachment: null };
-    const attachment = original.attachment ? { ...original.attachment } : null;
-    // The server rejected this reference: a local file uploads again on send, or is replaced.
+    // The server rejected this reference: a local file uploads again on send, or is replaced. A
+    // Library document has no bytes on the phone, only the server's copy that was refused (a
+    // deleted item): its text comes back without it, never a draft no send can carry.
+    const kept = original.attachment && !isServerAttachmentUri(original.attachment.localUri);
+    const attachment = kept && original.attachment ? { ...original.attachment } : null;
     if (attachment) delete attachment.existingAttachmentId;
     if (!restore({ text: original.text, attachment })) return false;
     step({ type: "rejected_draft_restored" });

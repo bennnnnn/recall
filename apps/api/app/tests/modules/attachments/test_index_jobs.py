@@ -55,29 +55,33 @@ async def test_enqueue_index_jobs_answers_only_the_files_queued(recorded: AsyncM
     """One rejected XADD loses only its file: the turn waits on the others alone, and the lost
     one records "failed" at once rather than reading "processing" for hours."""
     enqueue = AsyncMock(return_value=[True, False])
-    user_id, a, b = uuid4(), str(uuid4()), str(uuid4())
+    user_id, chat_id, a, b = uuid4(), uuid4(), str(uuid4()), str(uuid4())
     first, second, third = _patches(enqueue)
     with first, second, third:
         queued = await jobs.enqueue_index_jobs(
-            Settings(), user_id=user_id, chat_id=uuid4(), attachment_ids=[a, b]
+            Settings(), user_id=user_id, chat_id=chat_id, attachment_ids=[a, b]
         )
 
     assert queued == {a}
-    recorded.assert_awaited_once_with(user_id, UUID(b))
+    # Recorded for the chat it was sent in, and only while it is linked there.
+    recorded.assert_awaited_once_with(user_id, UUID(b), chat_id)
 
 
 async def test_a_spend_capped_turn_records_every_file_it_queued_none_for(
     recorded: AsyncMock,
 ) -> None:
-    user_id, a, b = uuid4(), uuid4(), uuid4()
+    user_id, chat_id, a, b = uuid4(), uuid4(), uuid4(), uuid4()
     first, second, third = _patches(AsyncMock(), capped=True)
     with first, second, third:
         queued = await jobs.enqueue_index_jobs(
-            Settings(), user_id=user_id, chat_id=uuid4(), attachment_ids=[str(a), str(b)]
+            Settings(), user_id=user_id, chat_id=chat_id, attachment_ids=[str(a), str(b)]
         )
 
     assert queued == set()
-    assert {call.args for call in recorded.await_args_list} == {(user_id, a), (user_id, b)}
+    assert {call.args for call in recorded.await_args_list} == {
+        (user_id, a, chat_id),
+        (user_id, b, chat_id),
+    }
 
 
 @pytest.mark.parametrize(
@@ -114,12 +118,12 @@ async def test_enqueue_index_jobs_never_raises_into_the_turn() -> None:
     assert queued == set()
 
 
-_PAYLOAD_IDS = (uuid4(), uuid4())
+_PAYLOAD_IDS = (uuid4(), uuid4(), uuid4())
 
 
 def _payload() -> dict[str, str]:
-    user_id, attachment_id = _PAYLOAD_IDS
-    return {"user_id": str(user_id), "attachment_id": str(attachment_id)}
+    user_id, attachment_id, chat_id = _PAYLOAD_IDS
+    return {"user_id": str(user_id), "attachment_id": str(attachment_id), "chat_id": str(chat_id)}
 
 
 @pytest.mark.asyncio

@@ -1199,6 +1199,25 @@ describe("useChat transport lifecycle", () => {
     else expect(streamChatMessageSse).toHaveBeenCalledTimes(1);
   });
 
+  // Review of #3191: a Library document is the server's copy, not a file on the phone. Refused
+  // (deleted meanwhile), its draft comes back as text alone: no send could carry it again.
+  it("restores a refused Library document's text without the file it no longer has", async () => {
+    const composerDraft = { text: "What does it say?", attachment: {
+      kind: "file" as const, localUri: "https://api.test/attachments/gone/file", fileName: "notes.pdf",
+      contentType: "application/pdf", existingAttachmentId: "gone",
+    } };
+    await render(<Probe chatId="a" />);
+    const socket = await openSocket();
+    await act(async () => {
+      await current.sendMessage("What does it say?", { attachmentIds: ["gone"], composerDraft });
+      socket.emit({ type: "start" });
+      socket.emit({ type: "error", code: "attachment_rejected", message: "File unavailable" });
+    });
+    const restore = jest.fn(() => true);
+    await act(async () => { expect(current.restoreRejectedAttachmentDraft(restore)).toBe(true); });
+    expect(restore).toHaveBeenCalledWith({ text: "What does it say?", attachment: null });
+  });
+
   it("retains rejected attachment recovery for its chat and refuses stale or cross-account callbacks", async () => {
     const view = await render(<Probe chatId="a" />);
     const socket = await openSocket();

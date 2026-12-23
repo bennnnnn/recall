@@ -17,6 +17,21 @@ import { allowPdfPageNavigation, PDF_PAGE_ORIGIN_WHITELIST } from "@/lib/webView
 
 type Loaded = { uri: string; account: string | null; pdf: string; size: number; signal: AbortSignal; sources: PdfSources };
 
+type PdfPosition = { page: number; fraction: number };
+
+/** Files remembered per viewer: enough for a session's reading, never every PDF opened. */
+const MAX_POSITIONS = 20;
+
+function positionOf(positions: Map<string, PdfPosition>, account: string | null, uri: string | null): PdfPosition {
+  if (!uri) return { page: 1, fraction: 0 };
+  const key = JSON.stringify([account, uri]);
+  const kept = positions.get(key) ?? { page: 1, fraction: 0 };
+  positions.delete(key); // Most recent last: the oldest goes first.
+  positions.set(key, kept);
+  if (positions.size > MAX_POSITIONS) positions.delete(positions.keys().next().value!);
+  return kept;
+}
+
 type PdfPreview =
   | { status: "idle" | "failed" | "password" }
   | { status: "loading"; progress: number | null }
@@ -43,7 +58,10 @@ export function usePdfPreview(options: {
   const [progress, setProgress] = useState<{ uri: string; percent: number } | null>(null);
   // Which file failed: a password-protected PDF's message never opens over the next file.
   const [failure, setFailure] = useState<{ uri: string; reason: "failed" | "password" } | null>(null);
-  const position = useMemo(() => ({ account, uri, page: 1, fraction: 0 }), [account, uri]);
+  // Where each file was left, by account and file: Library's viewer closes by clearing its uri,
+  // and the same PDF reopened returns to that page (review of #3191).
+  const [positions] = useState(() => new Map<string, PdfPosition>());
+  const position = useMemo(() => positionOf(positions, account, uri), [positions, account, uri]);
 
   useEffect(() => {
     if (!enabled || !uri) return;
