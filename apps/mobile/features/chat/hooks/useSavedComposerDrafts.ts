@@ -5,6 +5,8 @@ import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
 import type { Outgoing } from "@/features/chat/model/composerDraftFile";
+import { subscribeComposerDraftReset } from "@/features/chat/model/composerDraftReset";
+import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { joinWaitingWords, trimDrafts } from "@/features/chat/model/composerThreadDraft";
 
 /** The file layer loads expo-file-system: only a read or a write needs it. */
@@ -61,10 +63,22 @@ type FileState = {
   owner: string | null;
   account: string | null;
   loaded: boolean;
+  /**
+   * The file holds this account's drafts: its load found some, or this run wrote some. Until
+   * then an empty save writes nothing: it would only delete what another account's ended session
+   * kept there.
+   */
+  holds?: boolean;
   dirty?: boolean;
   pending?: Promise<void>;
   timer: ReturnType<typeof setTimeout> | null;
 };
+
+/** Any draft holds text. */
+function hasDraftText(drafts: ReadonlyMap<string, string>): boolean {
+  for (const text of drafts.values()) if (text.trim()) return true;
+  return false;
+}
 
 async function saveSnapshot(
   state: FileState, owner: string, accountRef: RefObject<string | null>,
@@ -74,12 +88,29 @@ async function saveSnapshot(
   const drafts = new Map(current);
   drafts.delete(key);
   if (text.trim()) drafts.set(key, text);
+  const empty = !hasDraftText(drafts) && !queued.length;
+  if (empty && !state.holds) return;
+  if (!empty) state.holds = true;
+  // Which are maths, read now: a session's end forgets the marks, and may come while the file
+  // module loads.
+  const math = new Set([...drafts.values()].filter(isPadMathDraft));
   const stored = await draftFile();
   if (account !== accountRef.current) return;
-  await stored.writeComposerDrafts(owner, drafts, queued, () => {
+  await stored.writeComposerDrafts(owner, drafts, (written) => math.has(written), queued, () => {
     // A failed write or deletion must be retried even without another edit.
     if (account === state.account) state.dirty = true;
   });
+}
+
+/**
+ * The session ended: the file is let go before the composer empties, so neither the emptied field
+ * nor leaving the screen writes over drafts kept for the same account's return (a session the
+ * server ended). A chosen sign-out deletes the file itself (`clearSignedOutAccount`). What was
+ * typed since typing last paused (`SAVE_AFTER_MS`) is not written.
+ */
+function letGoOfFile(state: FileState) {
+  if (state.timer) clearTimeout(state.timer);
+  Object.assign(state, { owner: null, timer: null, dirty: false });
 }
 
 /**
@@ -104,7 +135,8 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     const state = file.current;
     if (state.timer) clearTimeout(state.timer);
     state.timer = null;
-    // A sign-out since: the drafts were that account's, and its file is gone.
+    // The session ended since: its file was let go (deleted on a chosen sign-out, kept for the
+    // account's return when the server ended it), and is not written from here.
     if (!state.owner || !state.loaded || state.account !== accountRef.current) return;
     if (!state.dirty) return state.pending;
     state.dirty = false;
@@ -143,7 +175,7 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     const token = account ? getToken() : null;
     const owner = token ? tokenSubject(token) : null;
     const state = file.current;
-    Object.assign(state, { owner, account, loaded: false, dirty: true, pending: undefined });
+    Object.assign(state, { owner, account, loaded: false, holds: false, dirty: true, pending: undefined });
     edited.current.clear();
     outgoing.current.clear();
     setRestored([]);
@@ -151,8 +183,12 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     if (!owner) return;
     let cancelled = false;
     const queued: Outgoing[] = [];
-    void draftFile().then((stored) => stored.readComposerDrafts(owner, (item) => queued.push(item))).then((saved) => {
-      if (cancelled) return;
+    // Marked once it is still this session's: a session ended meanwhile forgot every mark.
+    const marks = new Set<string>();
+    void draftFile().then((stored) => stored.readComposerDrafts(owner, (item) => queued.push(item), (text) => { marks.add(text); })).then((saved) => {
+      // A reset clears owner synchronously, even before effect cleanup.
+      if (cancelled || state.owner !== owner || state.account !== account) return;
+      marks.forEach((text) => notePadMathDraft(text));
       const dispatched = queued.filter((item) => item.dispatched);
       for (const item of dispatched) outgoing.current.set(item.id, item);
       setRestored(dispatched);
@@ -164,11 +200,15 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
       }
       edited.current.clear();
       state.loaded = true;
+      state.holds = saved.size > 0 || queued.length > 0;
       setLoaded(true);
       if (outgoing.current.size > dispatched.length) saveNow();
     });
     return () => { cancelled = true; };
   }, [account, getToken, draftsRef, threadKeyRef, inputRef, restoreOpenDraft, saveNow]);
+
+  // Subscribed before `ComposerDraftContext`'s reset, which empties the composer.
+  useEffect(() => subscribeComposerDraftReset(() => letGoOfFile(file.current)), []);
 
   // The phone may close the app at any time once it leaves the screen: what was typed goes now.
   useEffect(() => onAppStateChange((state) => {

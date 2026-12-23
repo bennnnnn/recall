@@ -588,3 +588,35 @@ async def test_shared_slot_recovers_ambiguous_transaction(fake_redis, committed,
         assert await _slots_used(fake_redis, user) == 1
         await ocr_allowance.refund_ocr(user.id, file, day)
         assert await _slots_used(fake_redis, user) == 0
+
+
+@pytest.mark.parametrize("committed", [False, True])
+async def test_first_slot_survives_an_ambiguous_charge(fake_redis, committed):
+    """Before or after the first EXEC, an unused reservation must refund exactly one slot."""
+    from redis.exceptions import ConnectionError as RedisConnectionError
+
+    user, file = _user(), uuid4()
+    with _owner(fake_redis, user):
+        await ocr_allowance.reserve_ocr(Settings(), user.id, _PDF, uuid4())
+        pipe = fake_redis.pipeline(transaction=True)
+        execute = pipe.execute
+        lost = False
+
+        async def disconnect_once():
+            nonlocal lost
+            if lost:
+                return await execute()
+            lost = True
+            if committed:
+                await execute()
+            raise RedisConnectionError("first reservation lost its reply")
+
+        with (
+            patch.object(fake_redis, "pipeline", return_value=pipe),
+            patch.object(pipe, "execute", disconnect_once),
+        ):
+            day = await ocr_allowance.reserve_ocr(Settings(), user.id, _PDF, file)
+        assert lost and day is not None
+        assert await _slots_used(fake_redis, user) == 2
+        await ocr_allowance.refund_ocr(user.id, file, day)
+        assert await _slots_used(fake_redis, user) == 1

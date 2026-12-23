@@ -15,7 +15,7 @@ there is no slot: the PDF came with a sent message, which covers its OCR, so the
 reserve takes nothing and a refund has nothing to give back.
 
 One file takes one slot however often its index job runs: the slot is recorded
-per attachment (``SET NX``), so a retry after an embedding or storage failure
+per attachment with the charge, so a retry after an embedding or storage failure
 reuses it instead of charging again, and a run that fails before OCR could run
 gives it back. Text OCR produced is kept briefly, so that retry does not pay
 for the same vision calls twice.
@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from datetime import date
 from uuid import UUID, uuid4
 
+from redis.asyncio.client import Pipeline
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import RedisError, WatchError
 from redis.exceptions import TimeoutError as RedisTimeoutError
@@ -77,15 +78,32 @@ def may_need_ocr(content_type: str, settings: Settings) -> bool:
     return content_type == _OCR_CONTENT_TYPE and settings.attachment_ocr_enabled
 
 
+async def _start_slot(pipe: Pipeline, key: str, owner: UUID, cap: int | None) -> date | None:
+    """Queue a first reservation under the caller's WATCH on the still-absent slot."""
+    day = counters.utc_today()
+    counter = counters.daily_key(counters.COUNTERS["document_ocr"].prefix, owner, day)
+    await pipe.watch(counter)
+    if cap is not None and int(await pipe.get(counter) or 0) >= cap:
+        return None
+    pipe.multi()
+    pipe.incr(counter)
+    pipe.expire(counter, counters.DAILY_TTL, nx=True)
+    pipe.set(key, day.isoformat(), ex=_SLOT_TTL_SECONDS)
+    return day
+
+
 async def _change_slot(
-    attachment_id: UUID, *, release: tuple[UUID, date] | None = None
+    attachment_id: UUID,
+    *,
+    create: tuple[UUID, int | None] | None = None,
+    release: tuple[UUID, date] | None = None,
 ) -> date | None:
-    """Join a held slot, or leave it. Return its day when joining.
+    """Start, join or leave a slot. Return its day when reserving.
 
     One job owns the day key. Other chats indexing the same Library file add a share
     before they can start OCR. A job that spent its share leaves it until expiry.
-    WATCH the slot, share count and (on last release) daily counter. The refund
-    and slot removal commit together, including when Redis loses the EXEC reply.
+    The first charge and last refund each commit with the slot change and its
+    receipt. A lost EXEC reply cannot turn a first reservation into a join.
     """
     key = _slot_key(attachment_id)
     # One receipt per operation, shared by its transaction retries. Redis can
@@ -101,28 +119,35 @@ async def _change_slot(
                     if committed is not None:
                         return committed if release is None else None
                 held = _as_day(await pipe.get(key))
-                if held is None or (release is not None and held != release[1]):
+                if held is None:
+                    if create is None:
+                        return None
+                    held = await _start_slot(pipe, key, *create)
+                    if held is None:
+                        return None
+                elif release is not None and held != release[1]:
                     return None
-                shares = f"{key}:extra:{held}"
-                await pipe.watch(shares)
-                extra = int(await pipe.get(shares) or 0)
-                counter = None
-                if release is not None and not extra:
-                    counter = counters.daily_key(
-                        counters.COUNTERS["document_ocr"].prefix, release[0], held
-                    )
-                    await pipe.watch(counter)
-                    usage = int(await pipe.get(counter) or 0)
-                pipe.multi()
-                if release is None:
-                    pipe.incr(shares)
-                    pipe.expire(shares, _SLOT_TTL_SECONDS)
-                elif extra:
-                    pipe.decr(shares)
                 else:
-                    if counter is not None and usage > 0:
-                        pipe.set(counter, usage - 1, keepttl=True)
-                    pipe.delete(key, shares)
+                    shares = f"{key}:extra:{held}"
+                    await pipe.watch(shares)
+                    extra = int(await pipe.get(shares) or 0)
+                    counter = None
+                    if release is not None and not extra:
+                        counter = counters.daily_key(
+                            counters.COUNTERS["document_ocr"].prefix, release[0], held
+                        )
+                        await pipe.watch(counter)
+                        usage = int(await pipe.get(counter) or 0)
+                    pipe.multi()
+                    if release is None:
+                        pipe.incr(shares)
+                        pipe.expire(shares, _SLOT_TTL_SECONDS)
+                    elif extra:
+                        pipe.decr(shares)
+                    else:
+                        if counter is not None and usage > 0:
+                            pipe.set(counter, usage - 1, keepttl=True)
+                        pipe.delete(key, shares)
                 pipe.set(receipt, held.isoformat(), ex=3600)
                 try:
                     await pipe.execute()
@@ -155,7 +180,6 @@ async def reserve_ocr(
     """The UTC day this file's slot came from, or None: OCR is off, not a PDF, or at the cap."""
     if not may_need_ocr(content_type, settings):
         return None
-    redis = get_redis_client()
     held = await _change_slot(attachment_id)
     if held is not None:
         return held
@@ -166,15 +190,15 @@ async def reserve_ocr(
     if counters.follows_messages("document_ocr", user, settings):
         # The sent message covers it: no slot, no record, so a refund gives back nothing.
         return counters.utc_today()
-    day = await counters.reserve("document_ocr", redis, user, settings)
+    cap = (
+        None
+        if counters.unlimited("document_ocr", user, settings)
+        else counters.limit("document_ocr", user, settings)
+    )
+    day = await _change_slot(attachment_id, create=(user_id, cap))
     if day is None:
         logger.info("Scanned-PDF OCR skipped at the day's scanned-document cap user_id=%s", user_id)
-        return None
-    if await redis.set(_slot_key(attachment_id), day.isoformat(), nx=True, ex=_SLOT_TTL_SECONDS):
-        return day
-    # A concurrent run of the same file recorded its slot first: use that one.
-    await counters.refund("document_ocr", redis, user_id, day=day)
-    return await _change_slot(attachment_id)
+    return day
 
 
 async def refund_ocr(user_id: UUID, attachment_id: UUID, day: date | None) -> None:

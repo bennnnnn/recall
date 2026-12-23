@@ -3,7 +3,13 @@ import {
   readComposerDrafts,
   writeComposerDrafts,
 } from "@/features/chat/model/composerDraftFile";
-import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
+import { forgetPadMathDrafts, isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
+
+/** A reader that takes no waiting message. */
+const ignore = () => {};
+
+/** A writer that read no draft as maths. */
+const noMath = () => false;
 
 const mockFiles = new Map<string, string>();
 jest.mock("react-native", () => ({ Platform: { OS: "android" } }));
@@ -30,57 +36,68 @@ it("reports failed writes and deletions to the draft owner while preserving the 
   const fs = jest.requireMock("expo-file-system/legacy");
   const drafts = new Map([["new", "unsent"]]);
   fs.writeAsStringAsync.mockRejectedValueOnce(new Error("storage unavailable"));
-  await writeComposerDrafts("user-1", drafts, [], failed);
+  await writeComposerDrafts("user-1", drafts, noMath, [], failed);
   expect(failed).toHaveBeenCalledTimes(1);
-  await writeComposerDrafts("user-1", drafts, [], failed);
-  expect((await readComposerDrafts("user-1")).get("new")).toBe("unsent");
+  await writeComposerDrafts("user-1", drafts, noMath, [], failed);
+  expect((await readComposerDrafts("user-1", ignore, notePadMathDraft)).get("new")).toBe("unsent");
   fs.deleteAsync.mockRejectedValueOnce(new Error("cannot delete"));
-  await writeComposerDrafts("user-1", new Map(), [], failed);
+  await writeComposerDrafts("user-1", new Map(), noMath, [], failed);
   expect(failed).toHaveBeenCalledTimes(2);
-  await writeComposerDrafts("user-1", new Map(), [], failed);
+  await writeComposerDrafts("user-1", new Map(), noMath, [], failed);
   expect(mockFiles.has(PATH)).toBe(false);
 });
 
 it("reads back each chat's draft this account wrote, and leaves out empty ones", async () => {
-  await writeComposerDrafts("user-1", new Map([["new", "Plan a trip"], ["chat-1", "  "], ["chat-2", "and the second"]]));
-  const drafts = await readComposerDrafts("user-1");
+  await writeComposerDrafts("user-1", new Map([["new", "Plan a trip"], ["chat-1", "  "], ["chat-2", "and the second"]]), noMath);
+  const drafts = await readComposerDrafts("user-1", ignore, notePadMathDraft);
   expect([...drafts]).toEqual([["new", "Plan a trip"], ["chat-2", "and the second"]]);
 });
 
 // A math draft saved as the app closed came back as `$\frac{5}{3}$` in the field.
-it("remembers which drafts the math keyboard wrote, and only those", async () => {
-  notePadMathDraft("$\\frac{5}{3}$");
-  await writeComposerDrafts("user-1", new Map([["new", "$\\frac{5}{3}$"], ["chat-1", "The price is $5"]]));
-  expect(JSON.parse(mockFiles.get(PATH) ?? "{}").math).toEqual(["new"]);
-  await clearSavedComposerDrafts();
-  expect(isPadMathDraft("$\\frac{5}{3}$")).toBe(false);
-
+it("marks back as maths the drafts the file says the math keyboard wrote, and only those", async () => {
   mockFiles.set(PATH, JSON.stringify({ user_id: "user-1", drafts: { new: "$x^2$", "chat-1": "The price is $5" }, math: ["new"] }));
-  await readComposerDrafts("user-1");
+  await readComposerDrafts("user-1", ignore, notePadMathDraft);
   expect(isPadMathDraft("$x^2$")).toBe(true);
   expect(isPadMathDraft("The price is $5")).toBe(false);
-  await clearSavedComposerDrafts();
+  forgetPadMathDrafts();
+});
+
+// A session that ended forgets the marks before its drafts are written: the writer says which
+// were maths, read before.
+it("marks as maths the drafts the writer says, not the marks held now", async () => {
+  await writeComposerDrafts("user-1", new Map([["new", "$x^2$"], ["chat-1", "The price is $5"]]), (text) => text === "$x^2$");
+  expect(isPadMathDraft("$x^2$")).toBe(false);
+  expect(JSON.parse(mockFiles.get(PATH) ?? "{}").math).toEqual(["new"]);
+});
+
+// The server ended user-1's session and kept its drafts; user-2 signs in and out.
+it("leaves another account's kept drafts when this account signs out", async () => {
+  await writeComposerDrafts("user-1", new Map([["new", "kept for user-1"]]), noMath);
+  await clearSavedComposerDrafts("user-2");
+  expect((await readComposerDrafts("user-1", ignore, notePadMathDraft)).get("new")).toBe("kept for user-1");
+  await clearSavedComposerDrafts("user-1");
+  expect(mockFiles.has(PATH)).toBe(false);
 });
 
 it("never gives one account another's drafts", async () => {
-  await writeComposerDrafts("user-1", new Map([["new", "private"]]));
-  expect((await readComposerDrafts("user-2")).size).toBe(0);
+  await writeComposerDrafts("user-1", new Map([["new", "private"]]), noMath);
+  expect((await readComposerDrafts("user-2", ignore, notePadMathDraft)).size).toBe(0);
 });
 
 it("deletes the file when no draft is left, and on sign-out", async () => {
-  await writeComposerDrafts("user-1", new Map([["new", "sent soon"]]));
-  await writeComposerDrafts("user-1", new Map([["new", ""]]));
+  await writeComposerDrafts("user-1", new Map([["new", "sent soon"]]), noMath);
+  await writeComposerDrafts("user-1", new Map([["new", ""]]), noMath);
   expect(mockFiles.has(PATH)).toBe(false);
 
-  await writeComposerDrafts("user-1", new Map([["new", "kept"]]));
+  await writeComposerDrafts("user-1", new Map([["new", "kept"]]), noMath);
   await clearSavedComposerDrafts();
   expect(mockFiles.has(PATH)).toBe(false);
 });
 
 it("keeps the newest fifty", async () => {
   const many = new Map(Array.from({ length: 60 }, (_, index) => [`chat-${index}`, `draft ${index}`] as const));
-  await writeComposerDrafts("user-1", many);
-  const drafts = await readComposerDrafts("user-1");
+  await writeComposerDrafts("user-1", many, noMath);
+  const drafts = await readComposerDrafts("user-1", ignore, notePadMathDraft);
   expect(drafts.size).toBe(50);
   expect(drafts.has("chat-9")).toBe(false);
   expect(drafts.get("chat-59")).toBe("draft 59");
@@ -89,17 +106,17 @@ it("keeps the newest fifty", async () => {
 it("preserves all 32,000 characters and keeps outgoing text separate", async () => {
   const pasted = `${"a".repeat(19_999)}😀${"b".repeat(12_000)}`;
   const item = { id: "unique", key: "new", text: "q".repeat(32000), dispatched: true };
-  await writeComposerDrafts("user-1", new Map([["new", pasted]]), [item]);
+  await writeComposerDrafts("user-1", new Map([["new", pasted]]), noMath, [item]);
   const restore = jest.fn();
-  await readComposerDrafts("another-account", restore);
+  await readComposerDrafts("another-account", restore, notePadMathDraft);
   expect(restore).not.toHaveBeenCalled();
-  expect((await readComposerDrafts("user-1", restore)).get("new")).toBe(pasted);
+  expect((await readComposerDrafts("user-1", restore, notePadMathDraft)).get("new")).toBe(pasted);
   expect(restore).toHaveBeenCalledWith(item);
 });
 
 it("reads an unreadable file as no drafts", async () => {
   mockFiles.set(PATH, "{not json");
-  expect((await readComposerDrafts("user-1")).size).toBe(0);
+  expect((await readComposerDrafts("user-1", ignore, notePadMathDraft)).size).toBe(0);
 });
 
 // The cache directory is purged when storage runs low; the drafts moved to the documents directory.
@@ -107,7 +124,7 @@ it("keeps the drafts an earlier version wrote in the cache directory, and moves 
   jest.resetModules();
   mockFiles.set(CACHE_PATH, JSON.stringify({ user_id: "user-1", drafts: { new: "before the upgrade" } }));
   const upgraded = await import("@/features/chat/model/composerDraftFile");
-  expect([...(await upgraded.readComposerDrafts("user-1"))]).toEqual([["new", "before the upgrade"]]);
+  expect([...(await upgraded.readComposerDrafts("user-1", ignore, notePadMathDraft))]).toEqual([["new", "before the upgrade"]]);
   expect(mockFiles.has(CACHE_PATH)).toBe(false);
   expect(mockFiles.has(PATH)).toBe(true);
 });
@@ -120,7 +137,7 @@ it("joins an earlier version's drafts into this version's file, the newer draft 
     user_id: "user-1", drafts: { new: "older", "chat-1": "kept from before" }, math: ["chat-1"],
   }));
   const upgraded = await import("@/features/chat/model/composerDraftFile");
-  const drafts = await upgraded.readComposerDrafts("user-1");
+  const drafts = await upgraded.readComposerDrafts("user-1", ignore, notePadMathDraft);
   expect(Object.fromEntries(drafts)).toEqual({ new: "typed after the upgrade", "chat-1": "kept from before" });
   expect(mockFiles.has(CACHE_PATH)).toBe(false);
 
@@ -128,5 +145,5 @@ it("joins an earlier version's drafts into this version's file, the newer draft 
   jest.resetModules();
   mockFiles.set(CACHE_PATH, JSON.stringify({ user_id: "user-2", drafts: { new: "theirs" } }));
   const again = await import("@/features/chat/model/composerDraftFile");
-  expect((await again.readComposerDrafts("user-1")).get("new")).toBe("typed after the upgrade");
+  expect((await again.readComposerDrafts("user-1", ignore, notePadMathDraft)).get("new")).toBe("typed after the upgrade");
 });

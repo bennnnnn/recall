@@ -44,6 +44,9 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   // while no one was signed in is no account's and waits for the next sign-in (openedDocument.ts).
   "features/attachments/model/openedDocument.ts#held": "clearOpenedDocument",
   "features/chat/model/chatListCache.ts#resource": "invalidateChatListCache",
+  // Deleted on a sign-out the user chose and when the account was deleted; kept for any other
+  // session the server ended, as it names the account that wrote it and only that account reads
+  // it back.
   "features/chat/model/composerDraftFile.ts#draftsFile": "clearSavedComposerDrafts",
   // The streaming draft's lines already placed, and settled replies preprocessed whole.
   "features/chat/model/emojiPlacement.ts#placedDraft": "clearPlacedDraft",
@@ -51,7 +54,8 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "lib/markdown/displayDollars.ts#lastReading": "clearDisplayDollarsMemo",
   "lib/fence/scan.ts#LOOSE_SCANS": "clearFenceScanMemo",
   "lib/fence/scan.ts#STRICT_SCANS": "clearFenceScanMemo",
-  "features/chat/model/padMathDrafts.ts#padMathTexts": "clearSavedComposerDrafts",
+  // Forgotten by every reset, the drafts file kept or not.
+  "features/chat/model/padMathDrafts.ts#padMathTexts": "resetComposerDraftsForAccount",
   "features/chat/model/draftLogic.ts#knownAssistantChats": "invalidateChatListCache",
   "features/chat/model/messageCache.ts#backgroundAt": "clearAllCachedChatMessages",
   "features/chat/model/messageCache.ts#cancelSave": "clearAllCachedChatMessages",
@@ -180,8 +184,10 @@ const IN_FLIGHT = [
   // An ended session's logout still owed to the server, keyed by its own tokens; the next
   // account never reads it, and it must outlive the sign-out that wrote it.
   "lib/auth/pendingLogout.ts#hasPending",
+  "lib/auth/pendingLogout.ts#limited",
   "lib/auth/pendingLogout.ts#retrying",
   "lib/auth/pendingLogout.ts#storage",
+  "lib/auth/pendingLogout.ts#unsaved",
 ];
 
 /** No account data: phone settings, native modules, players, listeners, counters, lookup tables. */
@@ -257,6 +263,7 @@ const NO_ACCOUNT_DATA = [
   // This build's version and native build: the same for every account.
   "lib/api/appVersionHeader.ts#tag",
   "lib/api/client.ts#onTokenRefresh",
+  "lib/api/client.ts#onTokenRefreshStart",
   "lib/api/client.ts#onUnauthorized",
   "lib/api/consentRefusal.ts#onConsentRequired",
   "lib/theme/appearancePrefs.ts#appearancePref",

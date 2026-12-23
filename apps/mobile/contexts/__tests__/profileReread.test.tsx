@@ -12,7 +12,7 @@ import { trackZoneReport } from "@/lib/datetime/zoneReport";
 jest.mock("@/lib/api", () => ({
   api: { me: jest.fn(), updateMe: jest.fn() },
   loginWithGoogle: jest.fn(), loginWithApple: jest.fn(), loginWithDev: jest.fn(),
-  logoutSession: jest.fn(), setTokenRefreshHandler: jest.fn(), setUnauthorizedHandler: jest.fn(),
+  setTokenRefreshHandler: jest.fn(), setUnauthorizedHandler: jest.fn(),
   setConsentRequiredHandler: jest.fn(),
 }));
 jest.mock("@/lib/auth/session", () => ({
@@ -35,7 +35,7 @@ jest.mock("@/contexts/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() })
 jest.mock("@/lib/auth/apple", () => ({ signInWithAppleCredentials: jest.fn() }));
 jest.mock("@/lib/auth/google", () => ({ signInWithGoogleIdToken: jest.fn(), signOutGoogle: jest.fn() }));
 jest.mock("@/lib/auth/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn() }));
-jest.mock("@/lib/sentry", () => ({ reportCorruptSessionCleared: jest.fn() }));
+jest.mock("@/lib/sentry", () => ({ reportCorruptSessionCleared: jest.fn(), reportFailure: jest.fn() }));
 jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
 jest.mock("@/lib/images/imageCaches", () => ({ clearImageCaches: jest.fn(async () => undefined) }));
 jest.mock("@/lib/auth/pendingLogout", () => ({ endServerSession: jest.fn(async () => undefined), watchPendingLogouts: jest.fn(() => () => {}) }));

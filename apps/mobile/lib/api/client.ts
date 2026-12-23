@@ -1,4 +1,5 @@
 import { ApiRequestError, readErrorBody, UNAVAILABLE_STATUSES } from "@/lib/api/errorBody";
+import { waitEnded } from "@/lib/api/waitEnded";
 import { isAbortError } from "@/lib/api/abort";
 import { abortError, cancelAsAbort, serverUnreachableError, untilAborted, withDeadline } from "@/lib/api/deadline";
 import { getApiUrl } from "@/lib/config";
@@ -26,7 +27,9 @@ import type { HeldValidator } from "@/lib/api/validatorFiles";
 import { noteApiFailure, reportFailure } from "@/lib/sentry";
 
 let onUnauthorized: (() => void) | null = null;
-let onTokenRefresh: ((accessToken: string, user?: User) => void) | null = null;
+let onTokenRefresh: ((accessToken: string, user?: User, began?: number) => void) | null = null;
+/** Noted as a refresh begins, handed back with its result: a profile changed since is newer. */
+let onTokenRefreshStart: (() => number) | null = null;
 
 export function setUnauthorizedHandler(fn: (() => void) | null): void {
   onUnauthorized = fn;
@@ -50,9 +53,11 @@ async function readConsentRefusal(response: Response, generation: number): Promi
 }
 
 export function setTokenRefreshHandler(
-  fn: ((accessToken: string, user?: User) => void) | null,
+  fn: ((accessToken: string, user?: User, began?: number) => void) | null,
+  onStart: (() => number) | null = null,
 ): void {
   onTokenRefresh = fn;
+  onTokenRefreshStart = fn ? onStart : null;
 }
 
 function requireSession(generation: number): void {
@@ -70,8 +75,7 @@ function requireNotAborted(signal?: AbortSignal | null): void {
  * age and make an expired token look good.
  */
 function noteServerDate(init: RequestInit, response: Response): void {
-  const method = (init.method ?? "GET").toUpperCase();
-  if ((method === "GET" || method === "HEAD") && response.status !== 401) return;
+  if (isRead(init) && response.status !== 401) return;
   noteServerDateHeader(responseHeader(response, "date"));
 }
 
@@ -176,11 +180,6 @@ const CLOCK_DOUBT_FIRST_WAIT_MS = 60_000;
 const CLOCK_DOUBT_MAX_WAIT_MS = 30 * 60_000;
 let clockDoubt: { generation: number; at: number; waitMs: number } | null = null;
 
-function waitEnded(doubt: { at: number; waitMs: number }, now: number = Date.now()): boolean {
-  const elapsed = now - doubt.at;
-  // A clock moved back since makes the time negative: the wait is over.
-  return elapsed < 0 || elapsed >= doubt.waitMs;
-}
 
 /** `renewedToken(token)` would send `token` (or the last one issued) as it is, refreshing
  * nothing: a request that gets a 401 for it may still refresh once. */
@@ -234,6 +233,7 @@ async function refreshAccessToken(): Promise<string | null> {
   if (refreshRejected === generation) return null;
   const refused = refreshRefused;
   if (refused?.generation === generation && Date.now() < refused.until) throw refused.error;
+  const began = onTokenRefreshStart?.();
   const promise = withDeadline(AUTH_FETCH_TIMEOUT_MS, null, async (signal) => {
     const refreshToken = await getRefreshToken();
     requireSession(generation);
@@ -262,7 +262,7 @@ async function refreshAccessToken(): Promise<string | null> {
     if (!saved) throw new SessionChangedError();
     lastRefreshed = { generation, token: data.access_token, user: data.user ?? null };
     refreshRefused = null;
-    onTokenRefresh?.(data.access_token, data.user);
+    onTokenRefresh?.(data.access_token, data.user, began);
     return data.access_token;
   }, serverUnreachableError);
   refreshInFlight = { generation, promise };
@@ -285,33 +285,6 @@ export async function freshAccessToken(token: string | null): Promise<string | n
   const generation = getSessionGeneration();
   const refreshed = await renewedToken(token, generation);
   return generation === getSessionGeneration() ? (refreshed ?? token) : null;
-}
-
-/** `pushToken` is this device's Expo push token: the server forgets it with the session, so
- * the signed-out account's reminders stop reaching this lock screen. False when it should be
- * sent again (no answer, a 5xx: lib/auth/pendingLogout.ts keeps it); a 4xx no retry changes is done. */
-export async function logoutSession(
-  token: string,
-  refreshToken: string | null,
-  pushToken: string | null = null,
-): Promise<boolean> {
-  try {
-    const response = await fetchWithTimeout(apiUrl("/auth/logout"), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        refresh_token: refreshToken,
-        ...(pushToken ? { expo_push_token: pushToken } : {}),
-      }),
-    });
-    return response.status < 500;
-  } catch (error) {
-    reportFailure("sign_out", error); // No answer (offline, a timeout) is routine: not reported.
-    return false;
-  }
 }
 
 export { accessTokenNeedsRefresh, ApiRequestError };
@@ -522,6 +495,7 @@ export async function requestRaw(
       requireSession(generation);
       requireNotAborted(controller.signal);
       if (refreshed) effectiveToken = refreshed;
+      else if (isRead(init) && sessionRefused(effectiveToken, generation)) return new Response(null, { status: 401 });
     }
 
     const headers = { ...(init?.headers ?? {}) } as Record<string, string>;
@@ -573,6 +547,7 @@ export async function authorizeNativeTransfer(
     const refreshed = await renewedToken(effectiveToken, generation);
     requireSession(generation);
     if (refreshed) effectiveToken = refreshed;
+    else if (sessionRefused(effectiveToken, generation)) return 401;
   }
   const status = await send({
     [REQUEST_ID_HEADER]: newRequestId(),
@@ -591,6 +566,25 @@ export async function authorizeNativeTransfer(
     notifyUnauthorized(generation);
   }
   return status;
+}
+
+/**
+ * The server refused the refresh and `token` has expired: no read can succeed with it, and every
+ * read waiting on that refresh used to go out for its own 401. The session ends here, at the first
+ * (the next find a new session), and the read is answered 401 with nothing sent. A token in its
+ * last seconds is still sent: the server may take it. So is a write the user asked for: its own
+ * answer is the caller's (a retried account delete is told `account_deleted` for an expired token).
+ */
+function sessionRefused(token: string, generation: number): boolean {
+  if (!accessTokenNeedsRefresh(token, undefined, 0)) return false;
+  notifyUnauthorized(generation);
+  return true;
+}
+
+/** A request that only reads (a GET or a HEAD). */
+function isRead(init?: RequestInit): boolean {
+  const method = (init?.method ?? "GET").toUpperCase();
+  return method === "GET" || method === "HEAD";
 }
 
 /** Streaming counterpart to request; returns the raw event-stream response. */

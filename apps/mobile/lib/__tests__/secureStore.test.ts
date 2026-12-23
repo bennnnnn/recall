@@ -30,7 +30,7 @@ const mockKeychainFull = new Set<string>();
 /** The race: the second look at the legacy id file waits until the first call deleted it. */
 const mockRace = { on: false, looks: 0, deleted: Promise.resolve(), markDeleted: () => {} };
 const mockReport = jest.fn();
-const mockLogoutSession = jest.fn(async (..._args: unknown[]) => true);
+const mockLogoutSession = jest.fn(async (..._args: unknown[]) => ({ done: true, retryAfterMs: null }));
 
 const mockGetItem = jest.fn(async (key: string, _options?: object) => {
   if (mockKeychainLocked.now) throw new Error("errSecInteractionNotAllowed");
@@ -82,7 +82,7 @@ jest.mock("expo-file-system/legacy", () => ({
 jest.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 jest.mock("expo-crypto", () => ({ randomUUID: () => "new-install-id" }));
 jest.mock("@/lib/sentry", () => ({ reportFailure: (...args: unknown[]) => mockReport(...args) }));
-jest.mock("@/lib/api/client", () => ({ logoutSession: (...args: unknown[]) => mockLogoutSession(...args) }));
+jest.mock("@/lib/api/logout", () => ({ logoutSession: (...args: unknown[]) => mockLogoutSession(...args) }));
 jest.mock("@/lib/api/connectionFailures", () => ({ onConnectionAnswered: () => () => {} }));
 jest.mock("@/lib/foregroundRefresh", () => ({ onAppStateChange: () => () => {} }));
 jest.mock("@/lib/onboarding", () => ({}));
