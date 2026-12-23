@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.modules.math.function_names import HYPERBOLIC, TRIG
+from app.services.stem.function_names import HYPERBOLIC, TRIG
 
 
 @dataclass(frozen=True)

@@ -27,13 +27,13 @@ from typing import Any
 
 import sympy
 
-from app.modules.math.function_names import (
+from app.modules.math.match.letter_runs import MATH_MULTI_LETTER
+from app.services.solving import SolveServiceError
+from app.services.stem.function_names import (
     GREEK_NAMES,
     MATH_FUNCTION_NAMES,
     names_longest_first,
 )
-from app.modules.math.match.letter_runs import MATH_MULTI_LETTER
-from app.services.solving import SolveServiceError
 from app.services.text.glyphs import SUBSCRIPT_GLYPHS, SUPERSCRIPT_GLYPHS
 from app.services.text.script_runs import fold_subscript_runs, fold_superscript_runs
 

@@ -12,7 +12,6 @@ import re
 from dataclasses import replace
 from typing import Any
 
-from app.modules.math.function_names import variable_letters
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tangent_line import slope_intercept, touching_line
 from app.modules.math.tools.canonical import finish_with_answer
@@ -24,6 +23,7 @@ from app.modules.math.tools.school.curve_point_patterns import (
     TANGENT,
 )
 from app.services.solving import VerifiedMathBlock
+from app.services.stem.function_names import variable_letters
 from app.services.stem.workout import Workout, math_line, render_workout
 
 CURVE_POINT_OPS = frozenset(

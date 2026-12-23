@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 import re
 
-from app.modules.math.function_names import FUNCTION_DEFINITION
 from app.modules.math.match.letter_runs import (
     VIZ_COMMANDS,
     _alpha_run_end,
@@ -14,6 +13,7 @@ from app.modules.math.match.letter_runs import (
     split_glued_viz_runs,
 )
 from app.modules.math.match.scan import _BARE_COORD
+from app.services.stem.function_names import FUNCTION_DEFINITION
 from app.services.stem.symbolic_text import strip_inline_math_delimiters
 from app.services.text.number_text import DECIMAL, DECIMAL_LITERAL
 

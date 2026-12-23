@@ -185,6 +185,23 @@ async def _watch_gone(request: Request, gone: asyncio.Event) -> None:
         gone.set()
 
 
+async def _after_done_lines(
+    outcome: TurnOutcome, request: Request, left: asyncio.Event, cancel_event: asyncio.Event
+) -> AsyncGenerator[str]:
+    """The frames after ``done`` (the title, the follow-ups), waited for only while the
+    client is still here (``_watch_gone``) and no Stop was said."""
+    gone = asyncio.Event()
+    watch = create_background_task(_watch_gone(request, gone), name="sse_title_wait")
+    try:
+        async for event in after_done_events(
+            outcome,
+            title_wanted=lambda: not (gone.is_set() or left.is_set() or cancel_event.is_set()),
+        ):
+            yield _sse(event)
+    finally:
+        watch.cancel()
+
+
 def _queued_status(event_queue: _EventQueue) -> StreamStatusFn:
     """The turn's status emitter: each status goes on the queue the SSE lines read."""
 
@@ -356,16 +373,8 @@ async def _turn_sse_lines(
         yield _sse(settled)
         if not outcome.done_reached_client(commit):
             return
-        gone = asyncio.Event()
-        watch = create_background_task(_watch_gone(request, gone), name="sse_title_wait")
-        try:
-            async for event in after_done_events(
-                outcome,
-                title_wanted=lambda: not (gone.is_set() or left.is_set() or cancel_event.is_set()),
-            ):
-                yield _sse(event)
-        finally:
-            watch.cancel()
+        async for line in _after_done_lines(outcome, request, left, cancel_event):
+            yield line
     except Exception as exc:
         if not isinstance(exc, EXPECTED_TURN_ERRORS):
             logger.exception("SSE chat stream failed chat_id=%s", log_safe(chat_id))

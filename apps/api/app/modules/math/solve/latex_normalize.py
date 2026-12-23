@@ -9,11 +9,6 @@ from __future__ import annotations
 
 import re
 
-from app.modules.math.function_names import (
-    HYPERBOLIC,
-    TRIG,
-    function_name_alternation,
-)
 from app.modules.math.solve.typed_fractions import group_divided_fractions
 from app.modules.math.solve.unicode_normalize import (
     _UNICODE_OP_SUBS,
@@ -23,6 +18,11 @@ from app.modules.math.solve.unicode_normalize import (
     rewrite_unicode_sqrts,
 )
 from app.services.latex_groups import closed_group_end
+from app.services.stem.function_names import (
+    HYPERBOLIC,
+    TRIG,
+    function_name_alternation,
+)
 from app.services.stem.symbolic_text import strip_inline_math_delimiters
 
 # Shallow LaTeX → SymPy-ish text. Nested \frac needs repeated passes (capped).

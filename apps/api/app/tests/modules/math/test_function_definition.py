@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.math.function_names import FUNCTION_DEFINITION
 from app.modules.math.tool_check import _UserMath, tool_call_matches_user_text
 from app.modules.math.tools.school.function_value import extract_function_value_intent
+from app.services.stem.function_names import FUNCTION_DEFINITION
 
 _MATH = Path(__file__).resolve().parents[3] / "modules" / "math"
 
@@ -67,6 +67,6 @@ def test_every_function_reader_takes_the_shared_pattern(path: str, shared: str) 
     """Each of the four readers imports its pattern from ``function_names`` and writes no
     "f(x) =" pattern of its own (review, #2591: a literal search passed a restored copy)."""
     source = (_MATH / path).read_text(encoding="utf-8")
-    assert "from app.modules.math.function_names import" in source and shared in source
+    assert "from app.services.stem.function_names import" in source and shared in source
     # Every copy that drifted closed its "f(x)" on this: ``\)\s*=``.
     assert r"\)\s*=" not in source, path

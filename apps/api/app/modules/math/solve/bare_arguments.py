@@ -17,7 +17,7 @@ from __future__ import annotations
 from tokenize import ENDMARKER, NAME, NEWLINE, NUMBER, OP
 from typing import Any
 
-from app.modules.math.function_names import MATH_FUNCTION_NAMES
+from app.services.stem.function_names import MATH_FUNCTION_NAMES
 
 _Token = tuple[int, str]
 

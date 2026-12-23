@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import re
 
-from app.modules.math.function_names import variable_letters
 from app.modules.math.match.letter_runs import looks_like_math_expr
 from app.modules.math.tools.request_text import _MAX_MATH_INPUT, _strip_expr_leadins
+from app.services.stem.function_names import variable_letters
 from app.services.text.text_normalize import collapse_ws
 
 

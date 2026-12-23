@@ -26,9 +26,9 @@ from collections.abc import Iterable
 from typing import Any
 
 from app.modules.math.figure.shape_names import names_shape
-from app.modules.math.function_names import FUNCTION_APPLIED
 from app.modules.math.match.derivative_order import derivative_orders
 from app.modules.math.match.shape_words import shape_call_answers
+from app.services.stem.function_names import FUNCTION_APPLIED
 from app.services.text.glyphs import OPERATOR_GLYPHS
 from app.services.text.script_runs import fold_superscript_runs
 

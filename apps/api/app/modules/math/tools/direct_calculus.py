@@ -6,7 +6,6 @@ import re
 from collections.abc import Callable
 from functools import partial
 
-from app.modules.math.function_names import MATH_FUNCTION_NAMES
 from app.modules.math.match import calc_op
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve.declines import sympy_decline
@@ -14,6 +13,7 @@ from app.modules.math.tools.expr_rewrite import math_expr_or_none
 from app.modules.math.tools.extract import extract_math_intent
 from app.modules.math.tools.extractors.calculus_variable import implied_variable
 from app.modules.math.tools.request_text import _split_response_instruction_sentence
+from app.services.stem.function_names import MATH_FUNCTION_NAMES
 from app.services.text.number_text import bounded_decimal
 from app.services.text.text_match import parens_balanced
 

@@ -6,7 +6,6 @@ import re
 import unicodedata
 from itertools import pairwise
 
-from app.modules.math.function_names import GREEK_LETTERS
 from app.modules.math.match.letter_runs import peel_edge_english
 from app.modules.math.schemas import EquationInput
 from app.modules.math.solve.declines import sympy_decline
@@ -19,6 +18,7 @@ from app.modules.math.solve.equation_sides import (
     side_start,
 )
 from app.modules.math.solve.latex_normalize import normalize_latex_to_sympy
+from app.services.stem.function_names import GREEK_LETTERS
 from app.services.stem.question_parts import labelled_equations
 from app.services.text.glyphs import SUBSCRIPT_GLYPHS, fold_operator_glyphs
 

@@ -10,7 +10,6 @@ import unicodedata
 from itertools import pairwise
 
 from app.core.validation import normalize_locale_code
-from app.modules.math.function_names import MATH_FUNCTION_NAMES
 from app.modules.turn_reading.readable import (
     has_english_word,
     has_other_language_word,
@@ -19,6 +18,7 @@ from app.modules.turn_reading.readable import (
     other_language,
     other_scripts,
 )
+from app.services.stem.function_names import MATH_FUNCTION_NAMES
 from app.services.text.text_language import script_of_language
 
 # A bare result ("x = 2", "42", "-3.5%"): the reply's verdict, unless the user wrote just that.
