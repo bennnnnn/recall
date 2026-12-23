@@ -5,7 +5,7 @@ import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
 import type { Outgoing } from "@/features/chat/model/composerDraftFile";
-import { subscribeComposerDraftReset } from "@/features/chat/model/composerDraftReset";
+import { lastDraftSave, subscribeComposerDraftReset, trackFinalDraftSave } from "@/features/chat/model/composerDraftReset";
 import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { joinWaitingWords, trimDrafts } from "@/features/chat/model/composerThreadDraft";
 
@@ -14,9 +14,6 @@ const draftFile = () => import("@/features/chat/model/composerDraftFile");
 
 /** Typing writes the file this long after the last key. */
 const SAVE_AFTER_MS = 800;
-
-// The composer can unmount between sign-ins. The single drafts file outlives it.
-let lastSave: Promise<void> = Promise.resolve();
 
 type Options = {
   /** Every other thread's draft; the open thread's is the field's text. */
@@ -131,9 +128,9 @@ function letGoOfFile(
   // Detached: the next session's state is not this one's.
   const ended: FileState = { ...state };
   if (keep && state.owner && state.loaded && state.dirty) {
-    lastSave = saveSnapshot(ended, state.owner, { current: state.account }, new Map(current), key, text, queued);
+    trackFinalDraftSave(saveSnapshot(ended, state.owner, { current: state.account }, new Map(current), key, text, queued));
   } else if (keep && state.owner && !state.loaded && (edited.size > 0 || queued.length > 0)) {
-    lastSave = saveBeforeLoad(ended, state.owner, new Map(current), key, text, queued, new Set(edited));
+    trackFinalDraftSave(saveBeforeLoad(ended, state.owner, new Map(current), key, text, queued, new Set(edited)));
   }
   Object.assign(state, { owner: null, timer: null, dirty: false });
 }
@@ -149,7 +146,7 @@ async function saveBeforeLoad(
 ) {
   // Capture these before the reset clears the old session's math keyboard marks.
   const math = new Set([text, ...current.values(), ...queued.map((item) => item.text)].filter(isPadMathDraft));
-  const stored = await lastSave.then(draftFile, draftFile);
+  const stored = await lastDraftSave().then(draftFile, draftFile);
   const fromFile: Outgoing[] = [];
   const saved = await stored.readComposerDrafts(owner, (item) => fromFile.push(item), (value) => { math.add(value); });
   const open = mergeDrafts(current, saved, edited, key, text, fromFile, math);
@@ -230,7 +227,7 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     let cancelled = false;
     const queued: Outgoing[] = [];
     // After the last session's last save: the same account's return reads what it wrote.
-    void lastSave.then(draftFile, draftFile)
+    void lastDraftSave().then(draftFile, draftFile)
       .then((stored) => stored.readComposerDrafts(owner, (item) => queued.push(item))).then((saved) => {
       if (cancelled) return;
       const dispatched = queued.filter((item) => item.dispatched);

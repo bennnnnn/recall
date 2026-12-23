@@ -14,6 +14,7 @@ import { logoutSession } from "@/lib/api/logout";
 import { waitEnded } from "@/lib/api/waitEnded";
 import { onConnectionAnswered } from "@/lib/api/connectionFailures";
 import { onReconnect } from "@/lib/network/reconnectRefresh";
+import { tokenSubject } from "@/lib/auth/tokenSubject";
 import { getToken } from "@/lib/auth/session";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { SECURE_KEYS, secureDelete, secureGet, secureSet } from "@/lib/storage/secureStore";
@@ -141,7 +142,12 @@ async function anotherSession(ending: string): Promise<boolean> {
   try {
     // A failed secure-store deletion can leave the session being revoked on disk.
     const current = await getToken();
-    return current !== null && current !== ending;
+    if (!current || current === ending) return false;
+    // Only a newer session of the same account can lose its registration.
+    // Keep the conservative behavior for opaque tokens or an unreadable store.
+    const previous = tokenSubject(ending);
+    const active = tokenSubject(current);
+    return !previous || !active || previous === active;
   } catch (error) {
     reportFailure("sign_out", error);
     return true;
@@ -149,7 +155,7 @@ async function anotherSession(ending: string): Promise<boolean> {
 }
 
 /**
- * The push token a logout may forget: none once someone signed in, as their registration took this
+ * The push token a logout may forget: none once the same account signed in again, as their registration took this
  * device's token (the server forgets it by account, so the same account signing back in would lose
  * it to its own old logout). Asked after the token is read, as a sign-in may land while it is
  * (review of #3197). The session is revoked either way.

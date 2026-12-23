@@ -244,9 +244,11 @@ it("lets a read on its way land when a next page joins the rows", async () => {
       mockEndReached?.();
     });
     await act(async () => {
-      reread.resolve({ archived: [row("a3"), row("a1")] });
+      // fetchChatList preserves the page appended while the refresh was in flight.
+      reread.resolve({ archived: [row("a3"), row("a1"), row("a2")] });
     });
     expect(ui.getByText("Chat a3")).toBeTruthy();
+    expect(ui.getByText("Chat a2")).toBeTruthy();
     expect(mockListChats).toHaveBeenCalledTimes(2);
   } finally {
     jest.useRealTimers();

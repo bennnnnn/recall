@@ -5,6 +5,18 @@ import { createListenerSet } from "@/lib/listenerSet";
  * what was typed since the last save is written to it first. */
 type DraftReset = { keep: boolean };
 
+// The last save can outlive the composer that started it. Reads and
+// explicit sign-out deletion both wait for that write to finish.
+let finalSave: Promise<void> = Promise.resolve();
+
+export function trackFinalDraftSave(write: Promise<void>): void {
+  finalSave = write;
+}
+
+export function lastDraftSave(): Promise<void> {
+  return finalSave;
+}
+
 const listeners = createListenerSet<[DraftReset]>();
 
 /** Chat registers so sign-out can wipe drafts even if index stays mounted. */

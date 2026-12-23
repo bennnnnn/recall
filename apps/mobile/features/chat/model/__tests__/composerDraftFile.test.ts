@@ -1,3 +1,4 @@
+import { trackFinalDraftSave } from "@/features/chat/model/composerDraftReset";
 import {
   clearSavedComposerDrafts,
   readComposerDrafts,
@@ -157,4 +158,15 @@ it("joins an earlier version's drafts into this version's file, the newer draft 
   mockFiles.set(CACHE_PATH, JSON.stringify({ user_id: "user-2", drafts: { new: "theirs" } }));
   const again = await import("@/features/chat/model/composerDraftFile");
   expect((await again.readComposerDrafts("user-1")).get("new")).toBe("typed after the upgrade");
+});
+
+it("clears a detached prior save even when the next session signs out before hydration", async () => {
+  let finish!: () => void;
+  const read = new Promise<void>((resolve) => { finish = resolve; });
+  trackFinalDraftSave(read.then(() => writeComposerDrafts("user-1", new Map([["new", "private"]]), noMath)));
+  const signingOut = clearSavedComposerDrafts("user-1");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  finish();
+  await signingOut;
+  expect(await readComposerDrafts("user-1")).toEqual(new Map());
 });

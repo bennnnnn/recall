@@ -1,3 +1,4 @@
+import { lastDraftSave } from "@/features/chat/model/composerDraftReset";
 import { MAX_DRAFTS } from "@/features/chat/model/composerThreadDraft";
 import { notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { durableFile } from "@/lib/storage/durableFile";
@@ -79,6 +80,7 @@ export function writeComposerDrafts(
  * account wrote nothing over it (review of #3197). The maths marks went with the session's reset.
  */
 export async function clearSavedComposerDrafts(owner?: string): Promise<void> {
+  await lastDraftSave().catch(() => undefined);
   if (owner !== undefined) {
     const raw = await draftsFile.read();
     const stored = raw === null ? null : parseJsonRecord(raw);

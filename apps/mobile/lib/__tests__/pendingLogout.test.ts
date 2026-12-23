@@ -72,6 +72,15 @@ beforeEach(() => {
 });
 
 describe("endServerSession", () => {
+  it.each(["a", "b"])("guards only a replacement session of the same account (%s)", async (account) => {
+    const access = (sub: string, id: string) => "h." + btoa(JSON.stringify({ sub, id })) + ".s";
+    const ending = access("a", "old");
+    mockGetToken.mockResolvedValue(access(account, "new"));
+    mockLogoutSession.mockResolvedValue(true);
+    await endServerSession(Promise.resolve({ ...LOGOUT_A, accessToken: ending }));
+    expect(mockLogoutSession).toHaveBeenCalledWith(ending, "refresh-a", account === "a" ? null : "Expo[phone]");
+  });
+
   it("forgets the push registration when the store still holds the ending session", async () => {
     mockGetToken.mockResolvedValue("access-a");
     mockLogoutSession.mockResolvedValue(true);
