@@ -167,6 +167,8 @@ _ROUTES = [
     ("/auth/google", {"id_token": "tok"}, "login_with_google"),
     ("/auth/apple", {"id_token": "tok", "nonce": "n"}, "login_with_apple"),
     ("/auth/dev", {"email": "dev@recall.local", "name": "Dev"}, "login_dev"),
+    # Review of #3199: nothing held the code route to passing these on.
+    ("/auth/email/code", {"email": "a@b.co", "code": "123456"}, "login_with_email_code"),
 ]
 
 

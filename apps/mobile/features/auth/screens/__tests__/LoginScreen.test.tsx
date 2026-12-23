@@ -24,8 +24,7 @@ jest.mock("react-i18next", () => {
 });
 // Who answers the chats, named (App Store 5.1.2(i)), before the links.
 const AGREE_START = "By continuing, you agree that AI services like OpenAI and Anthropic answer your chats, and to the";
-// The server has the store-review sign-in on, so the screen shows its email link.
-jest.mock("@/features/auth/api", () => ({ emailSignInOffered: async () => true }));
+jest.mock("@/features/auth/api", () => ({ startEmailSignIn: jest.fn() }));
 jest.mock("@/lib/haptics", () => ({
   tap: jest.fn(),
   selection: jest.fn(),
@@ -178,21 +177,20 @@ describe("LoginScreen", () => {
     });
   });
 
-  it("offers the store reviewers' email sign-in as a quiet link under the buttons", async () => {
+  it("offers email sign-in as a quiet link under the buttons", async () => {
     const { getByText, getByLabelText, queryByLabelText, toJSON } = await render(<LoginScreen />);
-    // The link appears once the server has said the review sign-in is on.
-    await act(async () => {});
     const order = JSON.stringify(toJSON());
     const at = (text: string) => order.indexOf(`"${text}"`);
     expect(at("login.google")).toBeLessThan(at("login.email_link"));
     expect(at("login.email_link")).toBeLessThan(at("Terms"));
-    expect(queryByLabelText("login.password_label")).toBeNull();
+    expect(queryByLabelText("login.email_label")).toBeNull();
 
     await act(async () => {
       fireEvent.press(getByText("login.email_link"));
     });
+    // The email first: a code or, for the store-review address, a password follows.
     expect(getByLabelText("login.email_label")).toBeOnTheScreen();
-    expect(getByLabelText("login.password_label")).toBeOnTheScreen();
+    expect(queryByLabelText("login.password_label")).toBeNull();
   });
 
   it("restores the tapped button's label after sign-in resolves", async () => {

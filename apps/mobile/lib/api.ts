@@ -20,6 +20,7 @@ export {
   loginWithDev,
   loginWithEmail,
   loginWithGoogle,
+  type EmailSecret,
 } from "@/features/auth/api";
 export { transcribeSpeech } from "@/features/speech/api";
 export { chatWebSocketUrl, liveTalkWebSocketUrl } from "@/lib/api/connectivity";

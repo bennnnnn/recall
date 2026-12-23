@@ -19,6 +19,11 @@ from app.core.consent import ConsentRefusedError
 from app.core.domain_errors import register_domain_error_handler
 from app.exceptions import DomainError, RateLimitedError
 from app.modules.account.email_authority import AccountExistsError
+from app.modules.account.email_code import (
+    AddressRefusedError,
+    CodeMaybeSentError,
+    CodeNotSentError,
+)
 from app.modules.account.settings_proposal import SettingsProposalError
 from app.modules.account.signin_refusals import SignInRefusedError
 from app.modules.attachments.upload import AttachmentUploadError
@@ -54,6 +59,9 @@ CASES: list[tuple[DomainError, int, str]] = [
     (SpeechRefusedError("Too many requests", status_code=429), 429, "rate_limited"),
     (ConsentRefusedError(), 403, "consent_required"),
     (AccountExistsError("apple"), 409, "account_exists"),
+    (CodeNotSentError("The sign-in email could not be sent"), 503, "email_code_unsent"),
+    (CodeMaybeSentError("The sign-in email may not have been sent"), 503, "email_code_unsent"),
+    (AddressRefusedError("This email address can't receive mail"), 422, "email_code_undeliverable"),
     (SignInRefusedError("Invalid Google ID token", code="google_token_invalid"), 401, "google_token_invalid"),
     (SignInRefusedError("Sign-in failed"), 401, "sign_in_failed"),
     (InvalidCursorError(), 422, "invalid_cursor"),

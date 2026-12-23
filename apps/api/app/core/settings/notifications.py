@@ -1,4 +1,4 @@
-"""Push notifications and transactional email (welcome and receipts)."""
+"""Push notifications and transactional email (welcome, receipts and sign-in codes)."""
 
 from pydantic import BaseModel
 
@@ -30,11 +30,11 @@ class NotificationSettings(BaseModel):
     # How long one receipts pass (every five minutes) keeps polling ready tickets.
     push_receipt_poll_budget_seconds: int = 120
 
-    # Transactional email (welcome / receipts). Provider is Resend when
-    # `resend_api_key` is set; otherwise a mock that logs the message so dev
-    # works with zero external setup. Sending is always best-effort via the
-    # background jobs stream — it never blocks auth or the chat path.
+    # Transactional email (welcome, receipts, sign-in codes). Provider is Resend when
+    # `resend_api_key` is set; otherwise a mock that logs the message so dev works with
+    # zero external setup. Welcome and receipts go through the background jobs stream and
+    # never block a request; a sign-in code is sent in its own request
+    # (`modules/account/email_code.py`), which answers 503 when it could not be sent.
     email_enabled: bool = True
     resend_api_key: str = ""
-    resend_api_url: str = "https://api.resend.com/emails"
     email_from: str = "Raylem <noreply@recall.app>"

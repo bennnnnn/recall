@@ -1,7 +1,7 @@
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import object_session
 
@@ -34,6 +34,23 @@ async def get_by_apple_sub(session: AsyncSession, apple_sub: str) -> User | None
 async def get_by_email(session: AsyncSession, email: str) -> User | None:
     result = await session.execute(select(User).where(User.email == email))
     return result.scalar_one_or_none()
+
+
+async def get_by_address(session: AsyncSession, address: str) -> User | None:
+    """The account whose email is ``address`` (lowercase) whatever its case, by the
+    ``ix_users_email_lower`` index. Two accounts whose emails differ only in case: the one
+    stored in lower case, read first so a third variant cannot crowd it out of the two read
+    (review of #3199), else neither (a code sent to one of them could be the other's)."""
+    result = await session.execute(
+        select(User)
+        .where(func.lower(User.email) == address)
+        .order_by((User.email == address).desc())
+        .limit(2)
+    )
+    found = list(result.scalars())
+    if len(found) == 1:
+        return found[0]
+    return next((user for user in found if user.email == address), None)
 
 
 async def list_ids_by_plan(
