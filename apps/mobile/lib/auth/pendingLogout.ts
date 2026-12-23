@@ -14,6 +14,7 @@ import { logoutSession } from "@/lib/api/logout";
 import { waitEnded } from "@/lib/api/waitEnded";
 import { onConnectionAnswered } from "@/lib/api/connectionFailures";
 import { onReconnect } from "@/lib/network/reconnectRefresh";
+import { trackPushRemoval } from "@/lib/auth/pushRemoval";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
 import { getToken } from "@/lib/auth/session";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
@@ -49,7 +50,8 @@ let limited: { at: number; waitMs: number } | null = null;
 
 /** Sends one logout; whether it was done, holding off the next retry when the server asks. */
 async function sendLogout(accessToken: string, refreshToken: string | null, pushToken: string | null): Promise<boolean> {
-  const answer = await logoutSession(accessToken, refreshToken, pushToken);
+  const request = logoutSession(accessToken, refreshToken, pushToken);
+  const answer = pushToken ? await trackPushRemoval(accessToken, pushToken, request) : await request;
   if (answer.retryAfterMs !== null) limited = { at: Date.now(), waitMs: answer.retryAfterMs };
   return answer.done;
 }

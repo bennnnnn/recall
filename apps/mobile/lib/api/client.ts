@@ -670,11 +670,9 @@ export async function authorizeNativeTransfer(
       requireSession(generation);
       if (refreshed) return authorizeNativeTransfer(refreshed, send, false);
     }
-    // After a refused refresh its 401 may say why (an account deleted on another phone), and a
-    // transfer cannot read it: a read asks in its place (review of #3197). After a refresh that
-    // succeeded, the server refused the new token too: the session ends, nothing more to ask.
-    if (refreshRejected !== generation) notifyUnauthorized(generation);
-    else if (askingWhy !== generation) askWhyRefused(effectiveToken, generation);
+    // Even a just-refreshed session can have been deleted remotely. Native
+    // transfers expose only the status. Ask once, without another refresh.
+    if (askingWhy !== generation) askWhyRefused(effectiveToken, generation);
   }
   return status;
 }

@@ -1,3 +1,4 @@
+import { waitForPushRemoval } from "@/lib/auth/pushRemoval";
 import {
   endServerSession,
   PENDING_LOGOUT_MAX_AGE_MS,
@@ -72,6 +73,22 @@ beforeEach(() => {
 });
 
 describe("endServerSession", () => {
+  it("orders the same device's next registration after an in-flight logout", async () => {
+    const access = (sub: string, id: string) => "h." + btoa(JSON.stringify({ sub, id })) + ".s";
+    let finish!: (done: boolean) => void;
+    mockLogoutSession.mockImplementationOnce(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+    const logout = endServerSession(Promise.resolve({ ...LOGOUT_A, accessToken: access("a", "old") }));
+    await flush();
+    const registered = jest.fn();
+    const registration = waitForPushRemoval(access("a", "new"), "Expo[phone]").then(registered);
+    await waitForPushRemoval(access("b", "new"), "Expo[phone]");
+    await waitForPushRemoval(access("a", "new"), "Expo[other]");
+    expect(registered).not.toHaveBeenCalled();
+    finish(true);
+    await Promise.all([logout, registration]);
+    expect(registered).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["a", "b"])("guards only a replacement session of the same account (%s)", async (account) => {
     const access = (sub: string, id: string) => "h." + btoa(JSON.stringify({ sub, id })) + ".s";
     const ending = access("a", "old");

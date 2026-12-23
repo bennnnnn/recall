@@ -4,6 +4,7 @@ import { type AppStateStatus, Platform } from "react-native";
 
 import type { ActionFeedbackApi } from "@/contexts/actionFeedbackCore";
 import { api } from "@/lib/api";
+import { waitForPushRemoval } from "@/lib/auth/pushRemoval";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { FOREGROUND_STALE_MS, isFresh } from "@/lib/cache/freshness";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
@@ -221,6 +222,7 @@ export async function registerRemotePushToken(
   }
 
   const deviceId = await getInstallationId();
+  await waitForPushRemoval(apiToken, expoPushToken);
   await api.registerPushToken(apiToken, {
     expo_push_token: expoPushToken,
     platform: Platform.OS,

@@ -437,17 +437,19 @@ it("asks why through a read when a transfer is refused and its refresh too", asy
   expect(server.signedOut).toBe(1);
 });
 
-// The refresh succeeded and the server refused the new token too: nothing is left to ask, and
-// a read asking would only refresh once more (review of #3197).
-it("ends the session at once when a transfer is refused after a refresh that succeeded", async () => {
+it("checks deletion after a refreshed native retry without refreshing twice", async () => {
   const server = serve(() => 20);
+  server.refusal = '{"detail":{"code":"account_deleted","message":"gone"}}';
   const good = jwt(Date.now() / 1000 + 600, 0);
-  const status = authorizeNativeTransfer(good, jest.fn(async () => 401));
+  const status = authorizeNativeTransfer(good, async () => {
+    server.valid.clear();
+    return 401;
+  });
   await jest.advanceTimersByTimeAsync(1_000);
   await expect(status).resolves.toBe(401);
   const sent = (globalThis.fetch as jest.Mock).mock.calls.map(([url]) => String(url).replace("http://test.local", ""));
-  expect(sent).toEqual(["/auth/refresh"]);
-  expect(server.signedOut).toBe(1);
+  expect(sent).toEqual(["/auth/refresh", "/auth/me"]);
+  expect(server.reasons).toEqual(["account_deleted"]);
 });
 
 // A token still good by the clock: the read asking for the transfer is an ordinary one, and its
