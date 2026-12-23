@@ -1270,6 +1270,19 @@ describe("opening a chat", () => {
     expect(routeState.newerPage).toBeNull();
   });
 
+  it("keeps the chat metadata request when a cached hit supersedes the opening window", async () => {
+    (getCachedChat as jest.Mock).mockReturnValue(undefined);
+    const metadata = deferred<unknown>();
+    (api.getChat as jest.Mock).mockReturnValueOnce(metadata.promise);
+    (api.listMessages as jest.Mock).mockReturnValueOnce(deferred<Page>().promise);
+    const view = await render(<RouteProbe routeId="chat-a" highlight={answer.id} />);
+    await waitFor(() => expect(visibleMessages).toContainEqual(answer));
+    await view.rerender(<RouteProbe routeId="chat-a" highlight={hello.id} />);
+    expect((api.getChat as jest.Mock).mock.calls[0][2].signal.aborted).toBe(false);
+    await act(async () => metadata.resolve({ id: "chat-a", title: "Library", pinned: true, archived: true }));
+    expect(routeState).toMatchObject({ chatTitle: "Library", pinned: true, archived: true });
+  });
+
   it.each([true, false])("releases a held send when another hit supersedes the opening window, local=%s", async (local) => {
     const page = deferred<Page>();
     (api.listMessages as jest.Mock).mockReturnValueOnce(page.promise);
@@ -1284,6 +1297,19 @@ describe("opening a chat", () => {
     await act(async () => page.resolve({ messages: [answer], has_more: true }));
     expect(visibleMessages.slice(-2)).toEqual([sent, streamingRow]);
     expect(api.listMessages).toHaveBeenCalledTimes(1);
+    if (local) {
+      const missed = message(uuid(40), "From another device");
+      const reply = message(uuid(42), "Reply");
+      (api.listMessages as jest.Mock).mockResolvedValueOnce({
+        messages: [hello, answer, missed, userRow(uuid(41), "Next question"), reply], has_more: false,
+      });
+      await act(async () => {
+        setThread((prev) => [...prev.filter((m) => m.id !== "streaming"), reply]);
+        view.rerender(<RouteProbe routeId="chat-a" highlight={hello.id} />);
+      });
+      await waitFor(() => expect(visibleMessages).toContainEqual(missed));
+      expect(api.listMessages).toHaveBeenCalledTimes(2);
+    }
   });
 
   it("hands a held turn back to its chat's composer when the user leaves the chat first", async () => {

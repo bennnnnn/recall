@@ -54,6 +54,7 @@ export type OpenedPageRead = {
   painted: () => void;
   /** The page landed or the read failed: held turns go out. False when one went first, so the page may hold it. */
   release: () => boolean;
+  hasSend: () => boolean;
   /** The view moved on: held turns stay unsent and go back to this chat's composer. */
   cancel: (home: DraftHome | null) => void;
   /** The chat is gone: held turns stay unsent and go back to New Chat's composer. */
@@ -137,6 +138,7 @@ export function beginOpenedPageRead(chatId: string): OpenedPageRead {
   };
   return {
     painted: () => { read.cached = true; },
+    hasSend: () => read.overtaken || read.waiting.some((waiter) => waiter.turn != null),
     release: () => {
       end(true);
       return !read.overtaken;

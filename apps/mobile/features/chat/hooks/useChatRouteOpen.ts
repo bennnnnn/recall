@@ -99,11 +99,12 @@ export function useChatRouteOpen(options: Options) {
     if (openChatId && draft.draftChatIdRef.current) draft.clearDraftChat();
     priorRouteChatIdRef.current = openChatId;
 
-    let cancelled = false;
+    const metadata = new AbortController();
     const reads = new AbortController();
     let opened: OpenedPageRead | null = null;
     const version = viewRef.current.version;
-    const isCurrent = () => !cancelled && session === getSessionGeneration() && version === viewRef.current.version;
+    const sameChat = () => !metadata.signal.aborted && session === getSessionGeneration() && version === viewRef.current.version;
+    const isCurrent = () => !reads.signal.aborted && sameChat();
     void (async () => {
       if (!openChatId) {
         options.setChatLoading(false);
@@ -127,7 +128,7 @@ export function useChatRouteOpen(options: Options) {
         openingWindow.current = {
           id: around,
           cancel: () => {
-            cancelled = true;
+            if (read.hasSend()) options.notePageUnmerged(openChatId);
             reads.abort();
             // Still in this thread. The superseded page is finished, so let
             // its held send proceed instead of stashing it in the open draft.
@@ -136,12 +137,12 @@ export function useChatRouteOpen(options: Options) {
           },
         };
       }
-      await readOpenedChat(open, read, kept, composer, around);
+      await readOpenedChat(open, read, kept, composer, { signal: metadata.signal, sameChat }, around);
       if (isCurrent()) openingWindow.current = null;
     })();
     return () => {
       openingWindow.current = null;
-      cancelled = true;
+      metadata.abort();
       reads.abort();
       // Left before the page landed: a turn waiting for it goes back to this chat's composer (not past sign-out).
       opened?.cancel(session === getSessionGeneration() ? composer : null);
@@ -225,7 +226,8 @@ async function openingPage({ token, chatId, signal }: Open, around?: string) {
  * replaces server messages or an optimistic send (a Library hit's cached copy paints only
  * before its window lands). */
 async function readOpenedChat(
-  open: Open, read: OpenedPageRead, kept: CachedChatPage | null, composer: Composer, around?: string,
+  open: Open, read: OpenedPageRead, kept: CachedChatPage | null, composer: Composer,
+  metadata: { signal: AbortSignal; sameChat: () => boolean }, around?: string,
 ): Promise<void> {
   const { options, chatId, token, isCurrent, signal } = open;
   const revision = getChatMutationRevision(chatId);
@@ -236,7 +238,7 @@ async function readOpenedChat(
   let chat = getFetchedChat(chatId);
   let hasMessages = false;
   const applyRow = () => {
-    if (!isCurrent() || !latestMetadata() || !shown || chat?.id !== chatId) return;
+    if (!metadata.sameChat() || !latestMetadata() || !shown || chat?.id !== chatId) return;
     const row = revision === getChatMutationRevision(chatId) ? chat : getCachedChat(chatId);
     options.applyMetadata(row);
     if (row && !row.title && hasMessages) options.awaitTitle(token, chatId);
@@ -260,11 +262,11 @@ async function readOpenedChat(
   };
   const reportLoad = reportOnce("chat_load");
   if (!chat) {
-    void api.getChat(token, chatId, { signal }).then((row) => {
+    void api.getChat(token, chatId, { signal: metadata.signal }).then((row) => {
       chat = row;
       applyRow();
     }).catch((error) => {
-      if (!isCurrent() || !latestMetadata()) return;
+      if (!metadata.sameChat() || !latestMetadata()) return;
       if (isGone(error)) gone();
       else reportLoad(error);
     });
