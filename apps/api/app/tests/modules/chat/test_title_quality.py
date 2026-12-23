@@ -10,6 +10,7 @@ from app.core.config import Settings
 from app.gateways import litellm_gateway
 from app.modules.attachments.markers import image_marker
 from app.modules.chat import title_quality, titles
+from app.services.prompt_safety import PASTED_TEXT_HEADER
 
 # Fixed ids: a test id built from a random one differs between pytest-xdist workers.
 _PHOTO = image_marker(UUID(int=1))
@@ -277,6 +278,73 @@ def test_a_long_captions_question_reaches_the_model_beside_its_file() -> None:
     assert "Compare the costs of these?" in prompt
     assert "Here are three proposals" in prompt and "Line item 12 USD." in prompt
     assert "/attachments/" not in prompt
+
+
+def test_a_long_pastes_trailing_question_names_the_fallback() -> None:
+    """The question after a pasted chapter names the chat, not the chapter's opening."""
+    queued = titles.title_job_payload(
+        chat_id=uuid4(),
+        user_id=uuid4(),
+        user_message="Chapter 5. " * 1000 + "Explain entropy?",
+        assistant_message="Entropy is…",
+    )["user_message"]
+    assert titles.fallback_title(queued).text == "Explain entropy"
+
+
+_RUSSIAN_PDF = f"[File: /attachments/{UUID(int=4)}/file]\n[File (application/pdf)]\n" + (
+    "Квантовая механика изучает поведение частиц. " * 20
+)
+_HINDI_PDF = f"[File: /attachments/{UUID(int=5)}/file]\n[File (application/pdf)]\n" + (
+    "यह एक कविता है। " * 20
+)
+
+
+@pytest.mark.parametrize(
+    ("message", "title"),
+    [
+        (f"Summarize this\n{_RUSSIAN_PDF}", "Quantum mechanics summary"),
+        (f"Translate this Hindi poem into English\n{_HINDI_PDF}", "Translate Hindi poem"),
+    ],
+)
+def test_a_title_is_held_to_the_users_words_not_the_files(message: str, title: str) -> None:
+    """The file's Cyrillic or Devanagari refused an English title for an English caption, and
+    the chat was named "Summarize this"."""
+    assert titles.finalize_generated_title(title, message, locale="en") == titles.ChatTitle(title)
+    assert "in English." in titles.title_messages(message, "Sure.", locale="en")[-1]["content"]
+
+
+@pytest.mark.parametrize("label", ["Photo", "Image", "File", "Document"])
+def test_the_models_label_for_an_attachment_is_its_placeholder(label: str) -> None:
+    """ "Photo" for "What is this?" with a photo was refused, and the fallback "What is this"
+    was a name no later turn replaced."""
+    named = titles.finalize_generated_title(label, f"What is this?\n{_PHOTO}")
+    assert named == titles.ChatTitle("Photo", nothing_to_name=True)
+    assert titles.finalize_generated_title(label, "What is this?") is None
+
+
+def test_pasted_text_is_the_users_own_words() -> None:
+    """The composer stores a long paste as a file (its link, then ``PASTED_TEXT_HEADER``):
+    read as an attachment's text, the request in it was dropped for the File placeholder."""
+    paste = (
+        f"[File: /attachments/{UUID(int=6)}/file]\n{PASTED_TEXT_HEADER}\n"
+        "Rewrite this cover letter for a nursing job. Dear hiring manager, I am writing to apply."
+    )
+    assert titles.fallback_title(paste).text.startswith("Rewrite this cover letter")
+    assert titles.finalize_generated_title("Greeting", paste) == titles.ChatTitle(
+        "Greeting", nothing_to_name=True
+    )
+
+
+def test_a_long_paste_beside_a_file_never_exposes_a_path() -> None:
+    paste = f"[File: /attachments/{UUID(int=7)}/file]\n{PASTED_TEXT_HEADER}\n" + "Notes. " * 900
+    message = f"{paste}\n{_PDF}\n" + "Unit text. " * 400
+    job = titles.title_job_payload(
+        chat_id=uuid4(), user_id=uuid4(), user_message=message, assistant_message="Sure."
+    )
+    assert len(job["user_message"]) <= titles.TITLE_SOURCE_CHARS
+    prompt = titles.title_messages(job["user_message"], "Sure.")[-1]["content"]
+    assert "/attachments/" not in prompt and "[File" not in prompt
+    assert titles.fallback_title(job["user_message"]).text.startswith("Notes.")
 
 
 @pytest.mark.asyncio

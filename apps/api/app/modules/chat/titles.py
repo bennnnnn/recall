@@ -34,6 +34,7 @@ from app.modules.turn_reading.readable import (
     has_other_language_word,
 )
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
+from app.services.prompt_safety import PASTED_TEXT_HEADER
 from app.services.stem.symbolic_text import fold_braced_powers, fold_latex_marks
 from app.services.subject_scan import words_after_scanner_caption
 from app.services.text.glyphs import TO_SUPERSCRIPT
@@ -132,11 +133,22 @@ _NO_WORDS = "(a photo or file, sent with no words)"
 
 
 def _at_attachment(text: str) -> tuple[str, str] | None:
-    """The caption before a message's first attachment line, and that line on; None for a
-    message with no attachment."""
+    """The user's words before a message's first attachment, and that attachment on; None for
+    a message with none. Text the composer turned into a file (its link, then
+    ``PASTED_TEXT_HEADER``) is the user's own words, never an attachment's."""
     lines = text.splitlines(keepends=True)
-    first = next((at for at, line in enumerate(lines) if has_attachment_refs(line)), None)
-    return None if first is None else ("".join(lines[:first]), "".join(lines[first:]))
+    for at, line in enumerate(lines):
+        pasted = at + 1 < len(lines) and lines[at + 1].strip() == PASTED_TEXT_HEADER
+        if has_attachment_refs(line) and not pasted:
+            return "".join(lines[:at]), "".join(lines[at:])
+    return None
+
+
+def _subject_words(user_message: str) -> str:
+    """The words a title is held to: the user's own before an attachment when they wrote any
+    (a file's text may be in any language), else the message's."""
+    split = _at_attachment(user_message)
+    return (_own_words(split[0]) if split else "") or _own_words(user_message)
 
 
 def _share(caption: str, body: str, room: int) -> tuple[str, str]:
@@ -158,7 +170,10 @@ def _bounded_source(text: str) -> str:
     ids = image_attachment_ids_from_text(text)
     marker = image_marker(ids[0]) if ids else "[File: attached]"
     room = TITLE_SOURCE_CHARS - len(marker) - 2
-    caption, body = _share(split[0].strip(), without_attachment_refs(split[1]), room)
+    # A pasted block's link goes too: a cut through it would read as prose.
+    caption, body = _share(
+        without_attachment_refs(split[0]), without_attachment_refs(split[1]), room
+    )
     return "\n".join(part for part in (caption, marker, body) if part)
 
 
@@ -289,7 +304,6 @@ def title_messages(
     for source, photo, reply, title in _TITLE_EXAMPLES:
         messages.append({"role": "user", "content": _title_turn(source, photo=photo, reply=reply)})
         messages.append({"role": "assistant", "content": title})
-    source = _title_source(user_message)
     chat = _title_turn(
         _prompt_words(user_message).replace("\n", " "),
         photo=bool(image_attachment_ids_from_text(user_message)),
@@ -300,7 +314,7 @@ def title_messages(
     # English only on evidence: an English-language user's words with an English word and none
     # of another language ("Draw a cat"). "Quiero aprender guitarra", "2x + 3 = 7", another app
     # language and a photo with no words need a language hint from the app.
-    words = source if source != _NO_WORDS else ""
+    words = _subject_words(user_message)
     english_user = normalize_locale_code(locale or "en") == "en"
     english = english_user and has_english_word(words) and not has_other_language_word(words)
     # An English user's words that show neither ("Recommend me a laptop", "Quiero aprender
@@ -398,6 +412,8 @@ def _speaks_of_the_user(title: str, words: str) -> bool:
 
 
 _SMALL_TALK = ChatTitle(GREETING_CHAT_TITLE, nothing_to_name=True)
+# What a photo or file is, never what it shows: no chat's name.
+_LABELS = frozenset({"photo", "file", "image", "document"})
 
 
 def _attachment_title(user_message: str) -> ChatTitle:
@@ -429,15 +445,17 @@ def finalize_generated_title(
     title = normalize_chat_title(_without_open_mark(title)) if title else None
     if title is None:
         return None
-    words = _own_words(user_message)
     # In English whatever the message's language, as the rules say: the model's verdict that
     # the words name nothing yet ("Hola\n¿cómo estás?", "Ayúdame con mi tarea"). A photo or
-    # file sent with them is its placeholder instead, which a later turn names too.
-    if title.casefold() == GREETING_CHAT_TITLE.casefold():
-        return _attachment_title(user_message) if has_attachment_refs(user_message) else _SMALL_TALK
+    # file sent with them is its placeholder instead, which a later turn names too, and so
+    # is the model's bare label for it ("Photo" for "What is this?" with a photo).
+    greeting = title.casefold() == GREETING_CHAT_TITLE.casefold()
+    if greeting or title.casefold() in _LABELS:
+        if _at_attachment(user_message) is not None:
+            return _attachment_title(user_message)
+        return _SMALL_TALK if greeting else None
+    words = _subject_words(user_message)
     if _speaks_of_the_user(title, words) or title_quality.poor_title(title, words, locale):
-        return None
-    if title.casefold() in {"photo", "file", "image", "document"}:
         return None
     return ChatTitle(_superscript_powers(title))
 
