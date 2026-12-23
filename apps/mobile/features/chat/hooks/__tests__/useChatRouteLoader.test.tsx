@@ -1239,6 +1239,25 @@ describe("opening a chat", () => {
 
   // A Library hit painted from this device's copy lets Send work; the window read then failed and
   // its fallback painted the copy over the turn, so the reply streamed under no question (review of #3163).
+  it.each([answer.id, uuid(4)])("reconciles an answer regenerated over stale history under %s", async (id) => {
+    (api.listMessages as jest.Mock).mockRejectedValueOnce(new ApiRequestError(500, "Unavailable"));
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(visibleMessages).toEqual([hello, answer]));
+    const unseen = userRow(uuid(3), "The actual question");
+    const reply = message(id, "New answer");
+    const saved = [hello, message(uuid(5), "First answer"), unseen, reply];
+    (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: saved, has_more: false });
+    await act(async () => {
+      setThread([hello, streamingRow]);
+      view.rerender(<RouteProbe routeId="chat-a" streaming />);
+    });
+    await act(async () => {
+      setThread([hello, reply]);
+      view.rerender(<RouteProbe routeId="chat-a" />);
+    });
+    await waitFor(() => expect(visibleMessages.map((row) => row.id)).toEqual(saved.map((row) => row.id)));
+  });
+
   it.each([true, false])("reconciles a send after a failed open with a late disk result, cached %s", async (cached) => {
     const disk = deferred<Page | null>();
     (readCachedChatMessages as jest.Mock).mockReturnValueOnce(disk.promise);

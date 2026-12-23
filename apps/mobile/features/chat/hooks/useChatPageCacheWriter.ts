@@ -78,12 +78,14 @@ export function useChatPageCacheWriter({
     keepCachedChatPage(chatId, messages, hasMoreOlder, sync.fetchedAt, getCachedChat(chatId)?.updated_at);
   }, [chatId, routeChatId, messages, busy, hasMoreOlder, hasMoreNewer, sync]);
 
-  // A late cache paint or a jump to an older hit is not a send. Only a
-  // question added over the fallback needs the missing tail reconciled.
+  // A regeneration can replace only the answer (even under the same ID).
+  // An empty open followed by a jump directly to a Library hit has no
+  // previous answer to replace.
   const baseline = sync?.unchanged;
-  const prior = baseline && baseline !== messages ? new Set(baseline.map((row) => row.id)) : null;
-  const sentSince = prior && messages.some((row) => row.role === "user" && !prior.has(row.id));
-  const unmergedChatId = sync?.fetchedAt === null && (!baseline || sentSince) ? sync.chatId : null;
+  const prior = baseline && baseline !== messages ? new Map(baseline.map((row) => [row.id, row.content])) : null;
+  const edited = prior && messages.some((row) =>
+    (row.role === "user" || prior.size > 0) && prior.get(row.id) !== row.content);
+  const unmergedChatId = sync?.fetchedAt === null && (!baseline || edited) ? sync.chatId : null;
   useEffect(() => {
     if (!unmergedChatId || unmergedChatId !== chatId || chatId !== routeChatId || busy) return;
     let cancelled = false;
