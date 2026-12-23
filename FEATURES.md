@@ -1413,12 +1413,12 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   in the chat titles' weight; chat history; at the bottom the account with a Free badge (none on Pro)
   (Free opens the plans page, Pro opens Settings) and a Settings button.
   A cold start shows the chats the account had last time while the list is read again.
-- ✅ **Opening a chat** — Cached history, server messages and the title load independently.
-  A Library link can open the page containing its message directly. Once cached history
-  is visible, a new question with a stable message ID can go out as soon as the connection
-  is ready. A page that may contain the new turn is reconciled when the turn settles.
-  Regenerations, retries and offline replays wait up to 4 s for the page. A pending send
-  cancelled before dispatch returns to the composer. A chat reopened within
+- ✅ **Opening a chat** — the last page shows at once (kept after every finished turn) and Send
+  works on it: a message sent before the server's page lands shows at once and goes out once
+  that page is in (at most 4 s later), so it shows once, below the page. Stopped or left before
+  then, it goes back to the composer unsent (New Chat's if the chat was deleted elsewhere). A page
+  that lands after the 4 s is merged once nothing of the message that went first is left on screen
+  (it was refused), else the chat is read again when that turn is over. A chat reopened within
   20 s of this phone keeping its page is not read again, unless the app went to the background
   since or the drawer's last read of the chat list (its first open, an open past its 20 s stale
   window or after this phone changed a chat, a return from the background while the chat screen

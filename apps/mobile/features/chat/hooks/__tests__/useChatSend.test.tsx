@@ -1,5 +1,4 @@
 import { ApiRequestError } from "@/lib/api/client";
-import { emitAppEvent } from "@/lib/appEvents";
 import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import type { Message } from "@/lib/api";
 import { getSessionGeneration } from "@/lib/auth/session";
@@ -177,7 +176,7 @@ function Probe({
   draft?: Record<string, unknown>;
   updateUser?: jest.Mock;
   locationSwitch?: LocationSwitch;
-  beforeSend?: () => Promise<boolean | void>;
+  beforeSend?: () => Promise<void>;
   reportUploadFailure?: (error: unknown) => void;
 }) {
   const chatView = useChatViewVersion(routeChatId);
@@ -927,20 +926,6 @@ describe("useChatSend", () => {
     expect(current.pendingAttachment).toBe(file);
   });
 
-  it("returns the cleared question when the newest-page read discovers deletion", async () => {
-    mockThreadKey = "chat-1";
-    const sendMessage = sent();
-    const beforeSend = jest.fn(async () => {
-      emitAppEvent("chatsDeleted", { chatIds: ["chat-1"] });
-      mockThreadKey = "new";
-      inputRef.current = "";
-    });
-    await render(<Probe chatId="chat-1" routeChatId="chat-1" sendMessage={sendMessage} beforeSend={beforeSend} />);
-    await act(async () => { await current.handleSend(); });
-    expect(mockSetInput).toHaveBeenCalledWith("hello");
-    expect(sendMessage).not.toHaveBeenCalled();
-  });
-
   // A send in chat 1 waiting for its newest page cleared the in-flight flag of chat 2's send.
   it("leaves another chat's send in flight when its own wait for the newest page ends", async () => {
     mockThreadKey = "chat-1";
@@ -970,16 +955,6 @@ describe("useChatSend", () => {
     let tapped: boolean | undefined;
     await act(async () => { tapped = await current.handleSend("A follow-up", { leaveComposer: true }); });
     expect(tapped).toBe(false);
-  });
-
-  it("returns the draft when a Library selection supersedes the send's jump", async () => {
-    inputRef.current = "and then?";
-    const sendMessage = sent();
-    await render(<Probe chatId="chat-1" sendMessage={sendMessage} beforeSend={async () => false} />);
-    await act(async () => { expect(await current.handleSend()).toBe(false); });
-    expect(sendMessage).not.toHaveBeenCalled();
-    expect(current.sendPhase).toBe("idle");
-    expect(inputRef.current).toBe("and then?");
   });
 
   it("still sends the text from the tap when going back to the newest page fails", async () => {
@@ -2047,41 +2022,6 @@ describe("useChatSend send steps", () => {
     expect(current.pendingAttachment).toEqual(file);
     expect(sendMessage).not.toHaveBeenCalled();
     expect(current.sendPhase).toBe("idle");
-  });
-
-  it("returns a question and file to New chat when its chat is deleted during upload", async () => {
-    let progress: (fraction: number) => void = () => undefined;
-    uploadAttachment.mockImplementationOnce(
-      (_token, _file, _purpose, transfer: { signal: AbortSignal; onProgress: (fraction: number) => void }) =>
-        new Promise((_, reject) => {
-          progress = transfer.onProgress;
-          transfer.signal.addEventListener("abort", () => reject(new UploadCancelledError()));
-        }),
-    );
-    const sendMessage = sent();
-    const view = await render(<Probe chatId="chat-1" routeChatId="chat-1" sendMessage={sendMessage} />);
-    await act(async () => { current.setPendingAttachment(file); });
-    let sending: Promise<unknown> = Promise.resolve();
-    await act(async () => {
-      sending = current.handleSend();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-    const upload = sendUploadStore.get();
-    expect(upload).not.toBeNull();
-    await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["chat-1"] }); });
-    mockThreadKey = "new";
-    inputRef.current = "";
-    await view.rerender(<Probe sendMessage={sendMessage} />);
-    expect(sendUploadStore.get()).toBeNull();
-    await act(async () => progress(0.5));
-    expect(sendUploadStore.get()).toBeNull();
-    await act(async () => {
-      upload?.cancel();
-      await sending;
-    });
-    expect(mockSetInput).toHaveBeenCalledWith("hello");
-    expect(current.pendingAttachment).toEqual(file);
-    expect(sendMessage).not.toHaveBeenCalled();
   });
 
   it("keeps one chat's upload out of another chat", async () => {

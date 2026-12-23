@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from "react";
 import type { AppStateStatus } from "react-native";
 
 import { api, type Chat, type Message } from "@/lib/api";
 import { getSessionGeneration } from "@/lib/auth/session";
-import { reportOnce } from "@/features/chat/model/reportOnce";
+import { reportFailure } from "@/lib/sentry";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { getCachedChat, getFetchedChat } from "@/features/chat/model/chatListCache";
 import { forgetChatIfGone } from "@/features/chat/model/chatGone";
@@ -23,7 +23,6 @@ type Refetch = (
 ) => Promise<void>;
 
 type RefetchOptions = {
-  routeHighlightMessage?: string;
   token: string | null;
   /** The route loader's view: a read that finishes after it moved on is dropped. */
   viewRef: MutableRefObject<{ version: number }>;
@@ -32,7 +31,6 @@ type RefetchOptions = {
   setChatId: Dispatch<SetStateAction<string | null>>;
   editThread: EditThread;
   setHasMoreOlder: Dispatch<SetStateAction<boolean>>;
-  beginMetadataRead: () => () => boolean;
   applyMetadata: (chat: Chat | undefined) => void;
   notePageRead: (chatId: string) => void;
   /** A reply streams or a picture is being made: its own end brings the page. */
@@ -68,18 +66,9 @@ async function bridgeHistory(previous: Message[], newest: Page, stale: () => boo
  */
 export function useSilentRefetchChat({
   token, viewRef, activeChatRef, messagesRef, setChatId, editThread, setHasMoreOlder, applyMetadata, notePageRead,
-  turnBusy, hasMoreNewer, beginMetadataRead, routeHighlightMessage,
+  turnBusy, hasMoreNewer,
 }: RefetchOptions): Refetch {
   const session = getSessionGeneration();
-  // A local Library hit may scroll without a network request or a view change.
-  // Keep its selection revision after the transient route parameter clears.
-  const selection = useRef(0);
-  useLayoutEffect(() => {
-    if (routeHighlightMessage) ++selection.current;
-  }, [routeHighlightMessage]);
-  // Page reconciliation ends as soon as its rows land. The independent metadata
-  // request stays valid until a newer read, a view change or unmount.
-  useEffect(() => () => { beginMetadataRead(); }, [beginMetadataRead]);
   const inFlight = useRef<{ id: string; version: number; rows: Message[]; stale: () => boolean } | null>(null);
   return useCallback(
     async (openChatId, cancelled, opts) => {
@@ -87,52 +76,41 @@ export function useSilentRefetchChat({
       const version = viewRef.current.version;
       const ownerSession = getSessionGeneration();
       const previousMessages = messagesRef.current;
-      const startedAtSelection = selection.current;
       const stale = () =>
         cancelled() || opts?.signal?.aborted === true || ownerSession !== getSessionGeneration() || version !== viewRef.current.version ||
-        selection.current !== startedAtSelection || turnBusy() || messagesRef.current !== previousMessages;
+        turnBusy() || messagesRef.current !== previousMessages;
       if (await shouldSkipChatPageRead(openChatId, opts?.force)) return;
       if (stale()) return;
       const running = inFlight.current;
       if (running?.id === openChatId && running.version === version && running.rows === previousMessages && !running.stale()) return;
       const read = { id: openChatId, version, rows: previousMessages, stale };
       inFlight.current = read;
-      const report = reportOnce("chat_refresh");
       try {
         const revision = getChatMutationRevision(openChatId);
-        const latestMetadata = beginMetadataRead();
-        const currentRow = () => latestMetadata() && !opts?.signal?.aborted &&
-          ownerSession === getSessionGeneration() && viewRef.current.version === version && activeChatRef.current === openChatId;
-        // Recovery of an early send must not wait for an unrelated title read.
-        const row = getFetchedChat(openChatId);
-        if (row) applyMetadata(row);
-        else void api.getChat(token, openChatId, { signal: opts?.signal }).then((chat) => {
-          if (currentRow() && chat.id === openChatId) {
-            applyMetadata(revision === getChatMutationRevision(openChatId) ? chat : getCachedChat(openChatId));
-          }
-        }).catch((error) => {
-          if (currentRow() && !forgetChatIfGone(openChatId, error)) report(error);
-        });
-        const newest = await api.listMessages(token, openChatId, { limit: MESSAGE_PAGE_SIZE, signal: opts?.signal });
+        const [chat, newest] = await Promise.all([
+          getFetchedChat(openChatId) ?? api.getChat(token, openChatId, { signal: opts?.signal }),
+          api.listMessages(token, openChatId, { limit: MESSAGE_PAGE_SIZE, signal: opts?.signal }),
+        ]);
         if (stale()) return;
         const page = await bridgeHistory(previousMessages, newest, stale, (before) =>
           api.listMessages(token, openChatId, { limit: MESSAGE_PAGE_SIZE, before, signal: opts?.signal }));
         if (stale()) return;
-        setChatId(openChatId);
+        setChatId(chat.id);
+        applyMetadata(revision === getChatMutationRevision(openChatId) ? chat : getCachedChat(openChatId));
         editThread((prev) => refreshThread(prev, page.messages, page.retainedPrefix), "page_refresh");
         if (!page.retainedPrefix) setHasMoreOlder(page.has_more);
         notePageRead(openChatId);
       } catch (error) {
         // Deleted on another device: it goes, and the screen gives way to New chat.
         if (cancelled() || ownerSession !== getSessionGeneration()) return;
-        if (!forgetChatIfGone(openChatId, error)) report(error); // The messages on screen stay.
+        if (!forgetChatIfGone(openChatId, error)) reportFailure("chat_refresh", error); // The messages on screen stay.
       } finally {
         if (inFlight.current === read) inFlight.current = null;
       }
     },
     [
       token, session, viewRef, activeChatRef, messagesRef, setChatId, editThread, setHasMoreOlder, applyMetadata,
-      notePageRead, turnBusy, hasMoreNewer, beginMetadataRead,
+      notePageRead, turnBusy, hasMoreNewer,
     ],
   );
 }

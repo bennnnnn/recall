@@ -65,7 +65,7 @@ function pageReadFailed(
  * replaced that reply): the thread on screen is stale, so the newest page is read again. */
 const INVALID_CURSOR_CODE = "invalid_cursor";
 
-export function isStaleAnchor(error: unknown): boolean {
+function isStaleAnchor(error: unknown): boolean {
   return error instanceof ApiRequestError && error.code === INVALID_CURSOR_CODE;
 }
 
@@ -81,25 +81,23 @@ function anchorGone(
 }
 
 type LatestRead = { token: string; chatId: string; isCurrent: () => boolean; inView: () => boolean };
-type PageRequest = LatestRead & { window?: boolean; jump?: Promise<boolean> };
+type PageRequest = LatestRead & { jump?: Promise<void> };
 type LatestDeps = Pick<Options, "editThread" | "setHasMoreOlder" | "showActionBanner" | "t"> & {
   setHasMoreNewer: (value: boolean) => void;
   requestRef: MutableRefObject<PageRequest | null>;
 };
 
 /** Read the newest page into the thread (a window going back to the end of it). */
-async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<boolean> {
+async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<void> {
   try {
     const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE });
-    if (!read.isCurrent()) return false;
+    if (!read.isCurrent()) return;
     deps.editThread((prev) => mergeLocalAttachmentUris(prev, page.messages), "latest_page");
     deps.setHasMoreOlder(page.has_more);
     deps.setHasMoreNewer(false);
     void writeCachedChatMessages(read.chatId, page.messages, page.has_more);
-    return true;
   } catch (error) {
     pageReadFailed(error, read, deps, read.chatId, "chat.load_failed");
-    return read.isCurrent();
   } finally {
     if (read.isCurrent()) deps.requestRef.current = null;
   }
@@ -114,30 +112,28 @@ function usePageRequests(
 ) {
   const requestRef = useRef<PageRequest | null>(null);
   const session = getSessionGeneration();
-  /** `page` waits for a read under way; `jump` (Send, the scroll button) supersedes paging and
-   * shares one jump; `window` (a Library hit, the user's newest move) supersedes any read. */
-  const begin = useCallback((kind: "page" | "jump" | "window" = "page") => {
+  const begin = useCallback((jump = false) => {
     if (!token || !chatId || session !== getSessionGeneration() || chatId !== activeChatRef.current) return null;
     const active = requestRef.current;
     if (active?.isCurrent()) {
-      if (kind === "page") return null;
-      if (kind === "jump" && active.jump) return active;
+      if (!jump) return null;
+      if (active.jump) return active;
     }
-    if (kind !== "page") {
+    if (jump) {
       setLoadingOlder(false);
       setLoadingNewer(false);
     }
     const version = viewRef.current.version;
     const inView = () => session === getSessionGeneration() && version === viewRef.current.version && chatId === activeChatRef.current;
-    const request: PageRequest = { window: kind === "window", token, chatId, inView, isCurrent: () => inView() && requestRef.current === request };
+    const request: PageRequest = { token, chatId, inView, isCurrent: () => inView() && requestRef.current === request };
     requestRef.current = request;
     return request;
   }, [token, chatId, session, activeChatRef, viewRef, setLoadingOlder, setLoadingNewer]);
 
   // Send and the scroll button share a single jump, superseding only ordinary paging.
-  const jumpToLatest = useCallback((): Promise<boolean> => {
-    const read = begin("jump");
-    if (!read) return Promise.resolve(false);
+  const jumpToLatest = useCallback((): Promise<void> => {
+    const read = begin(true);
+    if (!read) return Promise.resolve();
     read.jump ??= readLatestPage(read, { editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef });
     return read.jump;
   }, [begin, editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t]);
@@ -167,7 +163,7 @@ export function useChatPaging({
   const { held: heldOlder, step: stepHold, topSeen, setOlderSeen } = useOlderHold(setLoadingOlder);
   const latest = useLatestRef(messages);
 
-  const { olderHeadRef, latestPicks, preferLatest: selectLatest, setSeenRows, pageWindow } = useBoundLiveEnd({
+  const { olderHeadRef, latestPicks, preferLatest, setSeenRows, pageWindow } = useBoundLiveEnd({
     chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder, setHasMoreNewer, heldOlder });
 
   const { requestRef, begin, jumpToLatest } = usePageRequests(
@@ -212,20 +208,9 @@ export function useChatPaging({
   useOlderHoldEvents({ held: heldOlder, step: stepHold, loadOlder: loadOlderMessages, topSeen,
     rows: readHeldRows(messages, liveEndTrim(chatLoading, hasMoreNewer, messages) !== null) });
 
-  const cancelWindow = useCallback(() => {
-    if (requestRef.current?.window || requestRef.current?.jump) requestRef.current = null;
-  }, [requestRef]);
-
-  // Send and the live-end button supersede a Library read just as another hit does.
-  const preferLatest = useCallback(() => {
-    cancelWindow();
-    selectLatest();
-  }, [cancelWindow, selectLatest]);
-
   /** Show the window around `messageId`; false when it could not be read. */
   const openAround = useCallback(async (messageId: string): Promise<boolean> => {
-    // A Library hit supersedes a page or jump under way: it is the user's newest move (review of #3163).
-    const read = begin("window");
+    const read = begin();
     if (!read) return false;
     stepHold({ type: "drop" });
     try {
@@ -263,7 +248,7 @@ export function useChatPaging({
 
   return {
     loadingOlder, loadOlderMessages, setOlderSeen, setSeenRows,
-    hasMoreNewer, setHasMoreNewer, newerPage,
-    openAround, cancelWindow, jumpToLatest, preferLatest, resetPaging,
+    hasMoreNewer, newerPage,
+    openAround, jumpToLatest, preferLatest, resetPaging,
   };
 }

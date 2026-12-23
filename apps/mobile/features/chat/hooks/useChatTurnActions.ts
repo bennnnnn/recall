@@ -5,7 +5,7 @@ import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDra
 import type { Message } from "@/lib/api";
 import { clientGeoWsFields, type ClientGeo } from "@/features/chat/model/clientGeo";
 import { canRegenerate, headRejectedSend, type ChatTurnEvent, type ChatTurnState } from "@/features/chat/model/chatTurnCore";
-import { releaseConnectedSend, whenOpenedPageSettled } from "@/features/chat/model/openedPage";
+import { whenOpenedPageSettled } from "@/features/chat/model/openedPage";
 import type { ComposerSendDraft, PendingSend, RejectedSend, SendMessageOptions } from "@/features/chat/model/sendLogic";
 import type { useChatTransport } from "@/features/chat/hooks/useChatTransport";
 
@@ -28,9 +28,9 @@ type Options = {
  */
 export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, messagesRef, transport, onUnreachable }: Options) {
   const remember = useComposerDraftApiOptional()?.remember;
-  const { sendViaSse, regenerateViaSse, currentSocket } = transport;
+  const { connect, sendViaSse, regenerateViaSse, currentSocket } = transport;
 
-  const ensureConnected = useTurnConnection(chatId, transport, onUnreachable);
+  const ensureConnected = useTurnConnection(chatId, connect, onUnreachable);
 
   /**
    * False when refused before anything showed, or stopped before it went out: the caller
@@ -51,14 +51,14 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
     step({ type: "send", content, options, retrying, clientMessageId });
     const { attempt, ttftTurnId, pending } = turn.current;
     // It must not go: the opened-page read took it back (its chat is gone, or the view
-    // left). Otherwise Stop or navigation leaves restoration to the sender.
+    // left), or Stop did, and then the caller returns the draft (false).
     if (!(await ensureConnected(pending)) || !isCurrentView() || turn.current.attempt !== attempt) {
-      return pending?.takenBack === "page";
+      return pending?.takenBack !== "stop";
     }
     if (options?.offlineId) {
       // Save the adopted chat and this exact ID before the first network write.
       await remember?.({ id: clientMessageId, key: chatId, text: content, dispatched: true });
-      if (!isCurrentView() || turn.current.attempt !== attempt) return pending?.takenBack === "page";
+      if (!isCurrentView() || turn.current.attempt !== attempt) return pending?.takenBack !== "stop";
     }
     step({ type: "send_dispatched", retrying });
     const sseOptions = {
@@ -157,13 +157,9 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
   };
 }
 
-function useTurnConnection(
-  chatId: string | null,
-  { connect, currentSocket }: Pick<Options["transport"], "connect" | "currentSocket">,
-  onUnreachable: () => void,
-) {
+function useTurnConnection(chatId: string | null, connect: Options["transport"]["connect"], onUnreachable: () => void) {
   /**
-   * Connect while the page loads. A new, identified send can pass the refresh
+   * Connect for a turn. A turn on a chat whose page is still being read waits for it
    * (`openedPage.ts`; `turn` is the send, null for a regeneration): false when it must
    * not go out.
    */
@@ -171,13 +167,9 @@ function useTurnConnection(
     const opened = whenOpenedPageSettled(chatId, pending);
     try {
       await connect();
-      // Only a send on an open socket passes the page read. `connect` also settles when the
-      // socket errored, closed before opening or timed out, and in the SSE cool-down: such a
-      // send waits for the page as before (review of #3163).
-      if (currentSocket()?.isOpen()) releaseConnectedSend(chatId, pending);
     } catch {
       onUnreachable();
     }
     return opened;
-  }, [chatId, connect, currentSocket, onUnreachable]);
+  }, [chatId, connect, onUnreachable]);
 }

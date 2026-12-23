@@ -13,14 +13,11 @@ import { noteChatPageRead } from "@/features/chat/model/pageReads";
 type ChatPageSync = {
   chatId: string;
   /**
-   * Null when this open's page backs nothing: it landed after a turn that went
-   * out first and was left unmerged (it may hold that turn), a turn that went
-   * first stopped its read, or a Library window stopped short of a turn sent
-   * over it. The chat is read again once no turn is under way.
+   * Null when this open's page landed after a turn that went out first and was
+   * left unmerged (it may hold that turn): the chat is read again once no turn
+   * is under way.
    */
   fetchedAt: number | null;
-  /** A cached Library hit stays put until an edit makes reconciliation necessary. */
-  unchanged?: Message[];
 };
 
 /**
@@ -35,8 +32,7 @@ export function useChatPageSync() {
     noteChatPageRead(chatId, fetchedAt);
     setSync({ chatId, fetchedAt });
   }, []);
-  const notePageUnmerged = useCallback((chatId: string, unchanged?: Message[]) =>
-    setSync({ chatId, fetchedAt: null, unchanged }), []);
+  const notePageUnmerged = useCallback((chatId: string) => setSync({ chatId, fetchedAt: null }), []);
   const clearPageSync = useCallback(() => setSync(null), []);
   return { sync, notePageRead, notePageUnmerged, clearPageSync };
 }
@@ -78,14 +74,7 @@ export function useChatPageCacheWriter({
     keepCachedChatPage(chatId, messages, hasMoreOlder, sync.fetchedAt, getCachedChat(chatId)?.updated_at);
   }, [chatId, routeChatId, messages, busy, hasMoreOlder, hasMoreNewer, sync]);
 
-  // A regeneration can replace only the answer (even under the same ID).
-  // An empty open followed by a jump directly to a Library hit has no
-  // previous answer to replace.
-  const baseline = sync?.unchanged;
-  const prior = baseline && baseline !== messages ? new Map(baseline.map((row) => [row.id, row.content])) : null;
-  const edited = prior && messages.some((row) =>
-    (row.role === "user" || prior.size > 0) && prior.get(row.id) !== row.content);
-  const unmergedChatId = sync?.fetchedAt === null && (!baseline || edited) ? sync.chatId : null;
+  const unmergedChatId = sync?.fetchedAt === null ? sync.chatId : null;
   useEffect(() => {
     if (!unmergedChatId || unmergedChatId !== chatId || chatId !== routeChatId || busy) return;
     let cancelled = false;

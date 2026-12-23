@@ -181,8 +181,7 @@ def test_get_chat_not_found():
     assert r.status_code == 404
 
 
-@pytest.mark.parametrize("around", [False, True])
-def test_list_messages_enqueues_topic_backfill(around: bool):
+def test_list_messages_enqueues_topic_backfill():
     import fakeredis.aioredis
 
     from app.core.deps import get_redis
@@ -224,24 +223,18 @@ def test_list_messages_enqueues_topic_backfill(around: bool):
     asst_msg.search_sources = None
     asst_msg.created_at = datetime(2024, 1, 1)
 
-    # A Library hit opens the window around it, with no newest-page read first.
-    url = f"/chats/{chat_id}/messages" + (f"?around={user_msg.id}" if around else "")
     with (
         patch("app.modules.conversation.chats_repository.get_by_id", AsyncMock(return_value=chat)),
         patch(
             "app.modules.conversation.messages_repository.list_page",
             AsyncMock(return_value=([user_msg, asst_msg], False)),
         ),
-        patch(
-            "app.modules.conversation.messages_repository.list_around",
-            AsyncMock(return_value=([user_msg, asst_msg], False, False)),
-        ),
         patch("app.modules.chat.service.jobs.enqueue", AsyncMock()) as enqueue_job,
     ):
         client = TestClient(app)
-        r = client.get(url, headers={"Authorization": "Bearer tok"})
+        r = client.get(f"/chats/{chat_id}/messages", headers={"Authorization": "Bearer tok"})
         r2 = client.get(
-            url,
+            f"/chats/{chat_id}/messages",
             headers={"Authorization": "Bearer tok", "If-None-Match": r.headers["etag"]},
         )
 

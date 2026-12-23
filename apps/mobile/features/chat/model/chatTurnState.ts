@@ -211,7 +211,7 @@ function onThreadEdit(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, 
 }
 
 /** The server took this send (`start`, or a token shown): a dropped connection is not a rejection. */
-export function serverTookSend(s: ChatTurnState, pending: PendingSend | null): boolean {
+function serverTookSend(s: ChatTurnState, pending: PendingSend | null): boolean {
   return !s.regenerateBackup && (s.phase === "finalizing" || Boolean(pending?.accepted) || s.buffer.trim().length > 0);
 }
 

@@ -60,25 +60,6 @@ beforeEach(() => {
   mockComposer.inputRef.current = "";
 });
 
-it.each(["connecting", "dispatched", "accepted"])("returns an early send exactly once on deletion (%s)", async (phase) => {
-  const accepted = phase === "accepted";
-  const { turn, step } = harness({});
-  await renderHook(() => useUnsentOfDeletedChats(turn, step));
-  step({ type: "send", content: "question", clientMessageId: "request",
-    options: { composerDraft: { text: "draft", attachment: picked } } });
-  if (phase !== "connecting") step({ type: "send_dispatched" });
-  if (accepted) step({ type: "frame", payload: { type: "start" } });
-  await act(async () => {
-    emitAppEvent("chatsDeleted", { chatIds: ["other"] });
-    expect(mockComposer.stashFailedDraftForThread).not.toHaveBeenCalled();
-    emitAppEvent("chatsDeleted", { chatIds: ["gone"] });
-    emitAppEvent("chatsDeleted", { chatIds: ["gone"] });
-  });
-  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledTimes(accepted ? 0 : 1);
-  if (!accepted) expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "draft");
-  expect(takeQueuedComposerAttachment("new")).toEqual(accepted ? null : picked);
-});
-
 it("gives a deleted chat's unsent messages to New chat's composer, text and file, and drops them from the chat", async () => {
   const { turn, step } = harness({ gone: [rejected("A long message", picked)], other: [rejected("Keep me")] });
   await renderHook(() => useUnsentOfDeletedChats(turn, step));

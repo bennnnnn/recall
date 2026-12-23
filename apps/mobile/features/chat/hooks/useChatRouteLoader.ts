@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { useLatestAttempt } from "@/hooks/useLatestAttempt";
 import type { FlashListRef } from "@shopify/flash-list";
 import type { useRouter } from "expo-router";
 
@@ -150,13 +149,11 @@ export function useChatRouteLoader({
     [advance, leaveOpenChat, resetPaging, clearView, routeChatId, router],
   );
 
-  const beginMetadataRead = useLatestAttempt();
-  const silentRefetchChat = useSilentRefetchChat({ beginMetadataRead, routeHighlightMessage, token, viewRef, activeChatRef, messagesRef, setChatId, editThread,
+  const silentRefetchChat = useSilentRefetchChat({ token, viewRef, activeChatRef, messagesRef, setChatId, editThread,
     setHasMoreOlder, applyMetadata, notePageRead, turnBusy, hasMoreNewer });
   useForegroundRefetch({ token, chatId, routeChatId, streamingRef, chatLoadingRef, imageGeneratingRef,
     refetch: silentRefetchChat });
-  const initialWindowRef = useChatRouteOpen({ beginMetadataRead, token, routeChatId, routeHighlightMessage, setHasMoreNewer: paging.setHasMoreNewer,
-    viewRef, draft, messagesRef, setChatId, setChatLoading, setHasMoreOlder,
+  useChatRouteOpen({ token, routeChatId, viewRef, draft, messagesRef, setChatId, setChatLoading, setHasMoreOlder,
     editThread, applyMetadata, resetMetadata, clearView, notePageRead, notePageUnmerged, clearPageSync, resetPaging,
     awaitTitle, startNewChat, showActionBanner, t });
   useChatPageCacheWriter({
@@ -167,10 +164,8 @@ export function useChatRouteLoader({
   useChatPendingPhotoRead({ chatId, messages, busy: chatLoading || streaming || imageGenerating, refetch: silentRefetchChat });
 
   const { highlightedMessageId } = useChatHighlightScroll({
-    // Scroll to loaded hits at once. A replacement page waits until it can
-    // no longer discard a send or picture still being produced in this thread.
-    initialWindowRef, chatLoading: chatLoading || streaming || imageGenerating, routeChatId, routeHighlightMessage, router, messages,
-    token, chatId, openAround: paging.openAround, cancelWindow: paging.cancelWindow, listRef,
+    chatLoading, routeChatId, routeHighlightMessage, router, messages, hasMoreOlder, hasMoreNewer,
+    token, chatId, openAround: paging.openAround, listRef,
   });
 
   return {

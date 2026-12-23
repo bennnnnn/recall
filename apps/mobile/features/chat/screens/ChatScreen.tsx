@@ -36,7 +36,6 @@ import { useChatMessageList } from "@/features/chat/hooks/useChatMessageList";
 import { useChatMetadata } from "@/features/chat/hooks/useChatMetadata";
 import { useChatTitle } from "@/features/chat/hooks/useChatTitle";
 import { useChatRegenerate } from "@/features/chat/hooks/useChatRegenerate";
-import { beforeChatSend } from "@/features/chat/model/beforeChatSend";
 import { useChatRouteLoader } from "@/features/chat/hooks/useChatRouteLoader";
 import { useChatScroll, useScrollHoldForHighlight } from "@/features/chat/hooks/useChatScroll";
 import { useChatSend } from "@/features/chat/hooks/useChatSend";
@@ -108,10 +107,10 @@ function useStopTurn(cancelImage: () => void, stopGeneration: () => void, dismis
  * not per render, so the chrome's memo holds through a stream (review of #3166).
  */
 function useScrollToLatest(
-  newerPage: unknown, jumpToLatest: () => Promise<boolean>, preferLatest: () => void, toEnd: () => void,
+  newerPage: unknown, jumpToLatest: () => Promise<void>, preferLatest: () => void, toEnd: () => void,
 ): () => void {
   return useCallback(() => {
-    if (newerPage) return void jumpToLatest().then((current) => { if (current !== false) toEnd(); });
+    if (newerPage) return void jumpToLatest().then(toEnd);
     preferLatest();
     toEnd();
   }, [newerPage, jumpToLatest, preferLatest, toEnd]);
@@ -190,7 +189,7 @@ function ChatScreen() {
     sendMessage: chat.sendMessage, sendStart: chat.sendStart, editThread, messages, selectedModel, updateUser,
     locationSwitch, t, onStreamBusy: errors.handleStreamBusy, onOfflineBlocked: offline.notifyOfflineBlocked, onOfflineQueued: offline.queueOfflineSend, isOffline, quotaBlocked: quotaNudge.outOfMessages,
     // A send shows the newest message, scrolled up or not; from an old highlighted message's window, the newest page first.
-    beforeSend: beforeChatSend(routeLoader, scroll.scrollToLatest),
+    beforeSend: newerPage ? () => jumpToLatest().then(scroll.scrollToLatest) : async () => { preferLatest(); scroll.scrollToLatest(); },
     imageGenerating: imageGen.generating,
     onGenerateImage: (request) => void imageGen.submitPrompt(request), reportUploadFailure,
   });

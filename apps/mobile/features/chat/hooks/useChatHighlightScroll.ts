@@ -11,16 +11,16 @@ type Router = ReturnType<typeof useRouter>;
 type ViewOwner = { session: number; chatId: string | null };
 type HighlightRequest = { owner: ViewOwner; id: string; loading?: boolean; windowed?: boolean };
 type Options = {
-  initialWindowRef?: React.MutableRefObject<string | undefined>;
   routeChatId?: string;
   routeHighlightMessage: string | undefined;
   router: Router;
   messages: Message[];
+  hasMoreOlder: boolean;
+  hasMoreNewer: boolean;
   chatLoading?: boolean;
   token: string | null;
   chatId: string | null;
   /** Show the window of messages around one; false when it could not be read. */
-  cancelWindow?: () => void;
   openAround: (messageId: string) => Promise<boolean>;
   listRef: React.RefObject<FlashListRef<Message> | null>;
 };
@@ -32,8 +32,8 @@ const HIGHLIGHT_MS = 3500;
  * at a time (code-health audit NET-18).
  */
 export function useChatHighlightScroll({
-  initialWindowRef, routeChatId, routeHighlightMessage, router, messages, chatLoading = false,
-  token, chatId, openAround, cancelWindow, listRef,
+  routeChatId, routeHighlightMessage, router, messages, hasMoreOlder, hasMoreNewer, chatLoading = false,
+  token, chatId, openAround, listRef,
 }: Options) {
   const session = getSessionGeneration();
   const destination = routeChatId ?? chatId;
@@ -72,19 +72,15 @@ export function useChatHighlightScroll({
   useEffect(() => {
     if (!routeHighlightMessage || !owner.chatId || !current()) return;
     cancelScheduled();
-    cancelWindow?.();
-    // A window already requested on route open (including a missing anchor)
-    // must not be requested again when the fallback page arrives.
-    const request = { owner, id: routeHighlightMessage, windowed: initialWindowRef?.current === routeHighlightMessage };
-    if (initialWindowRef) initialWindowRef.current = undefined;
+    const request = { owner, id: routeHighlightMessage };
     pending.current = request;
     setHighlight(request);
     router.setParams({ highlightMessage: undefined });
-  }, [initialWindowRef, routeHighlightMessage, owner, current, router, cancelScheduled, cancelWindow]);
+  }, [routeHighlightMessage, owner, current, router, cancelScheduled]);
 
   useEffect(() => {
     const request = pending.current;
-    if (!request || request.owner !== owner || !current() || chatId !== owner.chatId) return;
+    if (!request || request.owner !== owner || !current() || chatId !== owner.chatId || messages.length === 0) return;
     const index = messages.findIndex((message) => message.id === request.id);
     if (index >= 0) {
       if (frame.current != null) return;
@@ -105,15 +101,11 @@ export function useChatHighlightScroll({
     }
     // Not in the loaded thread: read the window around it, once.
     if (request.loading || chatLoading) return;
-    // Its window was read and the row is not shown, an empty thread included (a failed read with
-    // no saved page): the request is over (review of #3163).
     if (request.windowed) {
       pending.current = null;
-      setHighlight((value) => value === request ? null : value);
       return;
     }
-    // Read even when nothing more is to be paged: the hit may be newer than the thread shown,
-    // sent from another device to a chat this view loaded whole (review of #3163).
+    if (!hasMoreOlder && !hasMoreNewer) return;
     request.loading = true;
     void openAround(request.id).then((shown) => {
       request.loading = false;
@@ -122,8 +114,7 @@ export function useChatHighlightScroll({
       pending.current = null;
       if (current()) setHighlight((value) => (value === request ? null : value));
     });
-    // `highlight`: a request on a view where nothing else changes (the same chat, loaded) still runs.
-  }, [highlight, owner, current, chatId, messages, chatLoading, openAround, listRef, latest]);
+  }, [owner, current, chatId, messages, hasMoreOlder, hasMoreNewer, chatLoading, openAround, listRef, latest]);
 
   return { highlightedMessageId: highlight?.owner === owner && token ? highlight.id : null };
 }

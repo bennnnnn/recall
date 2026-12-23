@@ -1,6 +1,4 @@
 import { randomUUID } from "expo-crypto";
-import { onAppEvent } from "@/lib/appEvents";
-import { COMPOSER_NEW_THREAD_KEY } from "@/features/chat/model/composerThreadDraft";
 import { useCallback, useLayoutEffect, useRef, type MutableRefObject } from "react";
 
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
@@ -47,7 +45,7 @@ type Options = {
   onOfflineBlocked?: (retry?: () => void) => void;
   /** A message sent offline waits in the thread (`useOfflineRetry`) instead of the composer. */
   onOfflineQueued?: (queued: OfflineQueued) => boolean;
-  beforeSend?: () => Promise<boolean | void>;
+  beforeSend?: () => Promise<void>;
   clearComposer: ReturnType<typeof usePaintUserTurn>["clearComposer"];
   paintUserTurn: ReturnType<typeof usePaintUserTurn>["paintUserTurn"];
   routeSend: ReturnType<typeof useChatSendRoute>;
@@ -68,27 +66,16 @@ async function prepareAdmittedSend(turn: SendTurn, tappedAt: number, version: nu
     if (clearedAtTap) p.clearComposer();
     p.sendInFlightRef.current = true;
     p.setSendPhase("preparing");
-    let superseded = false;
-    // The newest-page read can discover a deletion before the upload
-    // or the turn reducer takes ownership of this submission.
-    let deleted = false;
-    const stop = onAppEvent("chatsDeleted", ({ chatIds }) => {
-      if (turn.threadKey !== COMPOSER_NEW_THREAD_KEY && (chatIds === "all" || chatIds.includes(turn.threadKey))) {
-        deleted = true;
-      }
-    });
     try {
-      superseded = await p.beforeSend() === false;
+      await p.beforeSend();
     } catch (error) {
       // A failed newest-page read says so itself; the send still goes on.
       reportFailure("chat_page", error);
     } finally {
-      stop();
       if (turn.isCurrentView() && turn.isCurrentSend()) p.sendInFlightRef.current = false;
     }
-    if (deleted || superseded || !turn.isCurrentView() || !turn.isCurrentSend()) {
-      const draft = deleted ? { ...turn, threadKey: COMPOSER_NEW_THREAD_KEY } : turn;
-      p.restoreFailedSend(draft, `local-${tappedAt}`, turn.attachment);
+    if (!turn.isCurrentView() || !turn.isCurrentSend()) {
+      p.restoreFailedSend(turn, `local-${tappedAt}`, turn.attachment);
       return false;
     }
   }

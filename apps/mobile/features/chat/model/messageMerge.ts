@@ -195,8 +195,8 @@ export function paintCachedThread(previous: Message[], cached: Message[]): Messa
  * The chat's newest page over the thread painted from cache while it loaded.
  * `painted` is what that paint showed. Rows the view added after the last row
  * it shares with the page (a sent message, its typing dots) stay after the
- * page; the loader defers a merge that could duplicate an early send
- * until reconciliation (openedPage.ts). Rows the view took away (a reply
+ * page; a turn sent on the painted page waits for the page before it goes out
+ * (openedPage.ts), so the page never holds it. Rows the view took away (a reply
  * being regenerated) stay out, and a row the page left as it was keeps its object.
  */
 export function mergeOpenedPage(previous: Message[], page: Message[], painted: ReadonlySet<string>): Message[] {

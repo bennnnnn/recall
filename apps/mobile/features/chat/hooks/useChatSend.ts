@@ -76,7 +76,7 @@ type Options = {
   /** The day's limit is reached (any plan by a refusal, Free by its count): no send leaves (the banner says why). */
   quotaBlocked?: boolean;
   /** Runs before a send is painted (a window around a highlighted message goes to the newest page). */
-  beforeSend?: () => Promise<boolean | void>;
+  beforeSend?: () => Promise<void>;
   /** Run image generation for detected image-intent text (no confirmation sheet). */
   onGenerateImage?: (request: ImageGenSubmit) => void;
   imageGenerating?: boolean;
