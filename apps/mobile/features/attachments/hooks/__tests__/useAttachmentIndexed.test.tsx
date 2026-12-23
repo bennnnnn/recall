@@ -770,6 +770,52 @@ it("asks again about a failed file shown again an hour on, and shows a replay's 
   }
 });
 
+it("keeps a confirmed failure visible when the hourly recheck loses its connection", async () => {
+  jest.useFakeTimers();
+  mockFileStatus.mockResolvedValueOnce({ indexed: false, state: "failed" });
+  try {
+    const first = await render(<Probe attachmentId="failed-recheck" />);
+    await act(async () => jest.advanceTimersByTimeAsync(GATHERED));
+    expect(failed).toBe(true);
+    await first.unmount();
+    await jest.advanceTimersByTimeAsync(FAILED_RECHECK_MS);
+    mockFileStatus.mockRejectedValueOnce(new Error("503")).mockResolvedValue({ indexed: true });
+    await render(<Probe attachmentId="failed-recheck" />);
+    await act(async () => jest.advanceTimersByTimeAsync(GATHERED));
+    expect(mockFileStatus).toHaveBeenCalledTimes(2);
+    expect(failed).toBe(true);
+    await act(async () => jest.advanceTimersByTimeAsync(3_000));
+    expect(indexed).toBe(true);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it.each(["failed", "partial"])("a reconnect for another row leaves a %s file settled", async (state) => {
+  jest.useFakeTimers();
+  mockFileStatus.mockImplementation(async (_token, id) =>
+    id === "finished" ? { indexed: false, state } : { indexed: false });
+  try {
+    const show = () => subscribeAttachmentIndexStatus("finished", mockToken, jest.fn());
+    const stop = show();
+    const pending = subscribeAttachmentIndexStatus("pending", mockToken, jest.fn());
+    await jest.advanceTimersByTimeAsync(GATHERED);
+    const settled = readAttachmentIndexStatus("finished");
+    expect(settled.failed || settled.partial).toBe(true);
+    setConnected(false);
+    setConnected(true);
+    stop();
+    const again = show();
+    expect(readAttachmentIndexStatus("finished")).toEqual(settled);
+    await jest.advanceTimersByTimeAsync(GATHERED);
+    expect(mockFileStatus.mock.calls.filter(([, id]) => id === "finished")).toHaveLength(1);
+    again();
+    pending();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 describe("settled statuses across app runs", () => {
   async function showInNewRun(attachmentId: string) {
     // A new run: nothing in memory, the cache directory as the last run left it.

@@ -77,8 +77,12 @@ def extract_office_text(content_type: str, data: bytes, *, max_chars: int) -> st
     size = 0
     try:
         for line in lines:
+            # Count only separators actually present in the joined text. An extra
+            # line after an exact fit must reach the caller's truncation sentinel.
+            if parts:
+                size += 1
             parts.append(line[: max_chars - size])
-            size += len(parts[-1]) + 1
+            size += len(parts[-1])
             if size >= max_chars:
                 break
         return "\n".join(parts)[:max_chars] or None

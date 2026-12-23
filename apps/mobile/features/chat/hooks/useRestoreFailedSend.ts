@@ -86,8 +86,6 @@ export function useRestoreFailedSend({
       } else if (turn.waited) {
         // Typed since, and the waited words exist nowhere else: they go first, the new words stay.
         setInput(joinWaitingWords(inputRef.current, turn.composerText));
-        if (!pendingAttachmentRef.current) setPendingAttachment(attached);
-        else discardDraftAttachment(token, attached);
       } else {
         discardDraftAttachment(token, attached);
         feedback?.error(t("chat.restore_draft_blocked"));

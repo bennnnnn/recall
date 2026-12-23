@@ -25,7 +25,6 @@ import { writeCachedChatMessages } from "@/features/chat/model/messageCache";
 import { mergeLocalAttachmentUris } from "@/features/chat/model/messageMerge";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import { forgetChatIfGone } from "@/features/chat/model/chatGone";
-import { pageReadStarted } from "@/features/chat/model/pageReads";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 
 type Options = {
@@ -88,26 +87,15 @@ type LatestDeps = Pick<Options, "editThread" | "setHasMoreOlder" | "showActionBa
   requestRef: MutableRefObject<PageRequest | null>;
 };
 
-/** Whether rows follow a newer page. One that reached the end is the newest page, noted as a jump's is. */
-function moreAfter(page: { has_more_after?: boolean | null }, noteRead: () => unknown): boolean {
-  if (page.has_more_after === true) return true;
-  noteRead();
-  return false;
-}
-
 /** Read the newest page into the thread (a window going back to the end of it). */
 async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<void> {
   try {
-    const noteRead = pageReadStarted(read.chatId);
     const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE });
     if (!read.isCurrent()) return;
     deps.editThread((prev) => mergeLocalAttachmentUris(prev, page.messages), "latest_page");
     deps.setHasMoreOlder(page.has_more);
     deps.setHasMoreNewer(false);
-    // The newest page: a reconnect read held back meanwhile has nothing left to bring.
-    // Kept as of its send: a page sent before a loss is not taken for one read after it.
-    const sent = noteRead();
-    void writeCachedChatMessages(read.chatId, page.messages, page.has_more, new Date(sent.at).toISOString());
+    void writeCachedChatMessages(read.chatId, page.messages, page.has_more);
   } catch (error) {
     pageReadFailed(error, read, deps, read.chatId, "chat.load_failed");
   } finally {
@@ -152,18 +140,6 @@ function usePageRequests(
   return { requestRef, begin, jumpToLatest };
 }
 
-/** Lay a page's window over the rows it was read against. A content-only change (feedback, for
- * instance) queued in the same commit is kept; any other change wins and the page is dropped. */
-function pageOver(rows: Message[], window: Message[], inView: () => boolean) {
-  return (prev: Message[]): Message[] => {
-    if (!inView()) return prev;
-    if (prev === rows) return window;
-    if (prev.length !== rows.length || prev.some((row, i) => row.id !== rows[i].id)) return prev;
-    const live = new Map(prev.map((row) => [row.id, row]));
-    return window.map((row) => live.get(row.id) ?? row);
-  };
-}
-
 /** Both edges matter. An earlier page must never evict a new turn that
  * arrived after the read began, even when its head cursor still matches. */
 function sameEdges(before: Message[], after: Message[]) {
@@ -206,16 +182,15 @@ export function useChatPaging({
     let stale = false;
     const picks = latestPicks.current;
     try {
-      const noteRead = pageReadStarted(read.chatId);
-      const page = await api.listMessages(read.token, read.chatId, {
-        limit: MESSAGE_PAGE_SIZE, ...(older ? { before: anchor.id } : { after: anchor.id }) });
+      const cursor = older ? { before: anchor.id } : { after: anchor.id };
+      const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE, ...cursor });
       const rows = latest.current;
       if (!read.isCurrent() || !sameEdges(messages, rows)) return;
       const { added, joined } = joinPage(rows, page.messages, older);
       const { window, cut } = pageWindow(picks, older, added, joined);
-      editThread(pageOver(rows, window, read.inView), older ? "older_page" : "newer_page");
+      editThread((prev) => read.inView() && prev === rows ? window : prev, older ? "older_page" : "newer_page");
       if (older) setHasMoreOlder(page.has_more);
-      else setHasMoreNewer(moreAfter(page, noteRead));
+      else setHasMoreNewer(page.has_more_after === true);
       if (cut) (cut === "newer" ? setHasMoreNewer : setHasMoreOlder)(true);
     } catch (error) {
       stale = sameEdges(messages, latest.current) && anchorGone(error, read, { showActionBanner, t }, read.chatId,

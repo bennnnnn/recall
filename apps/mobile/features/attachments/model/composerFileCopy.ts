@@ -10,7 +10,7 @@ function warn(stage: string, error: unknown): void {
 
 /**
  * A private copy for the composer of a file it does not own: one another app opened in Recall,
- * or a Library image or paste used in chat (the cache's copy may be swept while the draft waits).
+ * or a Library item (image, document or paste) used in chat (the cache's copy may be swept while the draft waits).
  */
 export async function copyIntoCache(source: File, fileName: string): Promise<File> {
   const directory = new Directory(Paths.cache, OPENED_FILE_DIRECTORY);

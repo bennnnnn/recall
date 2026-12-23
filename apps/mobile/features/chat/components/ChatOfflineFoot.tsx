@@ -12,32 +12,25 @@ import { Space } from "@/lib/theme/space";
 import { Type } from "@/lib/theme/type";
 import { IconButton } from "@/ui/controls/IconButton";
 import { Icon } from "@/ui/icons/Icon";
-import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 
 /**
  * What the connection stopped, said in the thread where the reply would appear (the owner,
  * 2026-12-18, after ChatGPT): the message waiting to send, "Waiting to send" under it, and a
- * card saying why ("Looks like you're offline…", or Raylem not answering) with Retry.
- * While checking a previous send, the delivery status appears without a tap.
- * VoiceOver hears status updates via useLiveAnnouncement and TalkBack via the live region.
+ * card saying why ("Looks like you're offline…", or Raylem not answering) with Retry. Nothing
+ * shows until the user tries; it goes once the message is sent or the connection is back.
+ * The waiting message is drawn as it will be sent (maths, markdown, the sent message's column).
+ * VoiceOver hears it on the tap (`useOfflineRetry`), once; TalkBack reads the live region.
  */
 export function ChatOfflineFoot({ foot }: { foot: OfflineFoot }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const { text } = foot;
-  // The live region reaches TalkBack; VoiceOver hears the status line from here.
-  useLiveAnnouncement(foot.statusKey ? t(foot.statusKey) : null);
   const message = useMemo(
     (): Message | null => (text ? { id: WAITING_ID, role: "user", content: text, model: null, created_at: "" } : null),
     [text],
   );
   return (
     <View style={styles.foot} testID="chat-offline-foot">
-      {foot.statusKey ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.status, { color: theme.textSecondary }]}>
-          {t(foot.statusKey)}
-        </Text>
-      ) : null}
       {message ? (
         <View style={styles.waiting} testID="chat-offline-waiting-text">
           <UserMessageContent message={message} />

@@ -1,6 +1,4 @@
 import { randomUUID } from "expo-crypto";
-import { onAppEvent } from "@/lib/appEvents";
-import { COMPOSER_NEW_THREAD_KEY } from "@/features/chat/model/composerThreadDraft";
 import { useCallback, useLayoutEffect, useRef, type MutableRefObject } from "react";
 
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
@@ -70,28 +68,16 @@ async function prepareAdmittedSend(turn: SendTurn, tappedAt: number, version: nu
     if (clearedAtTap) p.clearComposer();
     p.sendInFlightRef.current = true;
     p.setSendPhase("preparing");
-    // A resumed offline send has already left the waiting slot. Its page
-    // read may discover deletion before the turn reducer owns the draft.
-    let deleted = false;
-    const stop = onAppEvent("chatsDeleted", ({ chatIds }) => {
-      if (turn.threadKey !== COMPOSER_NEW_THREAD_KEY && (chatIds === "all" || chatIds.includes(turn.threadKey))) {
-        deleted = true;
-      }
-    });
     try {
       await p.beforeSend();
     } catch (error) {
       // A failed newest-page read says so itself; the send still goes on.
       reportFailure("chat_page", error);
     } finally {
-      stop();
       if (turn.isCurrentView() && turn.isCurrentSend()) p.sendInFlightRef.current = false;
     }
-    if (deleted || !turn.isCurrentView() || !turn.isCurrentSend()) {
-      // Cleared at the tap, its words exist nowhere else: like a waited message, they join
-      // whatever New chat holds (review of #3190).
-      const draft = deleted ? { ...turn, threadKey: COMPOSER_NEW_THREAD_KEY, waited: true } : turn;
-      p.restoreFailedSend(draft, `local-${tappedAt}`, turn.attachment);
+    if (!turn.isCurrentView() || !turn.isCurrentSend()) {
+      p.restoreFailedSend(turn, `local-${tappedAt}`, turn.attachment);
       return false;
     }
   }

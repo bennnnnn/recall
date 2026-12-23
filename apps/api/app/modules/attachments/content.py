@@ -286,13 +286,13 @@ def _unread_in_time_note(content_type: str, settings: Settings) -> str:
     )
     if settings.attachment_rag_enabled:
         return (
-            f"{lead}It is being read in the background; on a later turn its text may be "
+            f"{lead}If background indexing succeeds, on a later turn its text may be "
             "searchable. Suggest pasting the relevant part if the user needs it now.]"
         )
     return f"{lead}Suggest pasting the relevant part.]"
 
 
-def _scanned_pdf_note(settings: Settings, reading_on: bool = False) -> str:
+def _scanned_pdf_note(settings: Settings, may_index: bool = False) -> str:
     """What the model may promise about a PDF with no text layer: only what will run. One whose
     pages are being read while the turn waits may have them in this file's excerpts already
     (review of #3191: the note said "later turns" beside them)."""
@@ -300,28 +300,30 @@ def _scanned_pdf_note(settings: Settings, reading_on: bool = False) -> str:
         "[File attached: application/pdf. No extractable text layer — this is likely a "
         "scanned or image-only PDF. "
     )
-    if reading_on:
+    if may_index:
         return (
-            f"{lead}Its pages are being read; their text may appear in this file's indexed "
+            f"{lead}Subject to availability and the daily photo allowance, "
+            "its text may appear in this file's indexed "
             "excerpts. If those excerpts do not answer, say the scan could not be read yet. "
             "Do not guess.]"
         )
     if settings.attachment_ocr_enabled and settings.attachment_rag_enabled:
         return (
-            f"{lead}Raylem will try to read its pages in the background, within the user's "
+            f"{lead}Raylem may try to read its pages in the background, within the user's "
             "daily photo allowance; if that works, the text can be searched on later turns. "
             "Do not promise it; suggest a text-based PDF or pasting the text if needed.]"
         )
     return f"{lead}Raylem cannot read scanned pages; suggest a text-based PDF or pasting the text.]"
 
 
-def _unread_pages_note(pages: tuple[int, ...], reading_on: bool) -> str:
+def _unread_pages_note(pages: tuple[int, ...], may_index: bool) -> str:
     """What the model is told of pages this excerpt lacks. The note stays in the saved message,
     so it never says what a later turn will find untrue: pages being read may be searched then."""
     missing = ", ".join(map(str, pages))
-    if reading_on:
+    if may_index:
         return (
-            f"[File note: Pages {missing} are being read; their text may appear in this file's "
+            f"[File note: Pages {missing} are missing from this excerpt. "
+            "If indexing succeeds, their text may appear in this file's "
             "indexed excerpts. If neither this excerpt nor those excerpts answer, say which pages "
             "are missing. Do not guess.]"
         )
@@ -375,13 +377,13 @@ async def format_attachment_lines(
             # Told "likely a scanned PDF" before: a slow parse is not a missing text layer.
             return [file_ref, _unread_in_time_note(content_type, settings)], False
         # Its unread pages go to the index job, which reads them while the turn waits a little.
-        reading_on = False
+        may_index = False
         if pending_scans is not None and settings.attachment_rag_enabled and not pasted:
             # Only the turn reader passes this, after checking ownership and bytes.
             if content_type == "application/pdf" and (not excerpt or excerpt.unread_pages):
                 if settings.attachment_ocr_enabled:
                     pending_scans.append(UUID(attachment_id))
-                    reading_on = True
+                    may_index = True
             elif excerpt and excerpt.text:
                 from app.modules.attachments.ocr_allowance import remember_ocr_text
 
@@ -393,7 +395,7 @@ async def format_attachment_lines(
                 max_chars=max_chars,
             )
             if excerpt.unread_pages:
-                note = _unread_pages_note(excerpt.unread_pages, reading_on) + " " + (note or "")
+                note = _unread_pages_note(excerpt.unread_pages, may_index) + " " + (note or "")
             # Only a paste is the user's own words; a file's text never claims to be one.
             text = excerpt.text if pasted else without_pasted_header(excerpt.text)
             body = f"{note}\n{text}" if note else text
@@ -409,7 +411,7 @@ async def format_attachment_lines(
                 False,
             )
         if content_type == "application/pdf" and (excerpt is None or excerpt.unread_pages):
-            return [file_ref, _scanned_pdf_note(settings, reading_on)], False
+            return [file_ref, _scanned_pdf_note(settings, may_index)], False
         return (
             [
                 file_ref,

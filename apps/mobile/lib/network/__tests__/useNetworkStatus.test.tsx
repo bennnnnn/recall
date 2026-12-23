@@ -6,9 +6,7 @@ import { act, render } from "@testing-library/react-native";
 import { retryDelayMs, useNetworkStatus } from "@/lib/network/useNetworkStatus";
 import { reportConnectionAnswered, reportConnectionFailure } from "@/lib/api/connectionFailures";
 import { resolveConnectivity } from "@/lib/network/probe";
-import { prioritizeRecovery, recoveryPaused, waitForRecovery } from "@/lib/network/recovery";
 import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
-import { backSinceLost } from "@/lib/network/outage";
 
 jest.mock("@react-native-community/netinfo", () => ({
   __esModule: true,
@@ -172,61 +170,18 @@ describe("useNetworkStatus degraded backoff", () => {
       answerOlder("online");
       await older;
     });
-    // The caller and screen must agree even when the older result arrives last.
-    await expect(older).resolves.toBe("api_unreachable");
+    // The older check still answers its caller, but the screen keeps the newer finding.
+    await expect(older).resolves.toBe("online");
     expect(status).toBe("api_unreachable");
   });
 
-  it("does not settle a shared waiter from a superseded Wi-Fi probe", async () => {
-    let old!: (result: "no_internet") => void;
-    let latest!: (result: "online") => void;
-    probe.mockImplementationOnce(() => new Promise((resolve) => { old = resolve; }))
-      .mockImplementationOnce(() => new Promise((resolve) => { latest = resolve; }));
-    await render(<Probe />);
-    const seen = jest.fn();
-    const waiting = values[values.length - 1].check().then(seen);
-    await act(async () => { onNetInfo?.({ ...connected, type: "cellular" }); });
-    await act(async () => { old("no_internet"); await flush(); });
-    expect(seen).not.toHaveBeenCalled();
-    await act(async () => { latest("online"); await waiting; });
-    expect(seen).toHaveBeenCalledWith("online");
-    expect(status).toBe("online");
-  });
-
-  // At the cap the waits spread over 48–60 s (54 s on average), so one more than a fixed minute.
-  it("backs off to a minute: ten minutes of an unreachable API cost at most 16 probes", async () => {
+  it("backs off to a minute: ten minutes of an unreachable API cost at most 15 probes", async () => {
     await render(<Probe />);
     await act(async () => { await flush(); });
     await elapse(10 * 60_000);
     expect(status).toBe("api_unreachable");
     // A fixed 1.5 s loop made about 400 here, each to /health and to Google.
-    expect(probe.mock.calls.length).toBeLessThanOrEqual(16);
-  });
-
-  // A send waiting offline asks for 10 s waits, and lets go when it is sent or dropped: neither
-  // starts the backoff over at 1.5 s, 3 s, 6 s.
-  it("keeps the backoff where it was when a waiting send shortens the wait or lets go", async () => {
-    await render(<Probe />);
-    await act(async () => { await flush(); });
-    await elapse(5 * 60_000); // deep in the one-minute waits
-    const before = probe.mock.calls.length;
-    let release: () => void = () => {};
-    try {
-      await act(async () => { release = prioritizeRecovery(10_000); await flush(); });
-      await elapse(9_500); // one wait at the 10 s cap (9 s), not 1.5 s and 3 s
-      expect(probe.mock.calls.length).toBe(before + 1);
-      await elapse(9_000);
-      expect(probe.mock.calls.length).toBe(before + 2);
-      await act(async () => { release(); await flush(); });
-      await elapse(9_000); // keep the earlier probe already due, even as the cap rises
-      expect(probe.mock.calls.length).toBe(before + 3);
-      await elapse(50_000);
-      expect(probe.mock.calls.length).toBe(before + 3);
-      await elapse(5_000);
-      expect(probe.mock.calls.length).toBe(before + 4);
-    } finally {
-      release();
-    }
+    expect(probe.mock.calls.length).toBeLessThanOrEqual(15);
   });
 
   it("starts the backoff over when the link changes", async () => {
@@ -452,70 +407,6 @@ describe("useNetworkStatus reconnect signal", () => {
     netInfoAdd.mockImplementation(() => () => {});
   });
 
-  // Airplane mode is news the OS gives at once: the screen says offline before any probe answers.
-  it("says no internet as soon as the link drops, before the probe settles", async () => {
-    (NetInfo.fetch as jest.Mock).mockResolvedValue({ type: "wifi", isConnected: true, isInternetReachable: true });
-    probe.mockResolvedValue("online");
-    await render(<Probe />);
-    await act(async () => { await flush(); });
-    expect(status).toBe("online");
-    probe.mockReturnValue(new Promise(() => {}));
-    await act(async () => {
-      netInfoListener?.(airplane);
-      await flush();
-    });
-    expect(status).toBe("no_internet");
-  });
-
-  // Turn lookups wait with waitForRecovery: paused while nothing could answer them (the phone with
-  // no link, the app away), and woken the moment the API answers again, not at the end of their
-  // wait. A failed public check on a live link (a proxy that blocks it) pauses nothing: the API
-  // may still answer them (review of #3190).
-  it("resumes recovery on a successful probe even without another NetInfo event", async () => {
-    probe.mockResolvedValue("no_internet");
-    await render(<Probe />);
-    await act(async () => { await flush(); });
-    expect(recoveryPaused.get()).toBe(true);
-    let woke = false;
-    void waitForRecovery(600_000, new AbortController().signal).then(() => { woke = true; });
-    probe.mockResolvedValue("online");
-    await elapse(10_000);
-    await elapse(500);
-    expect(recoveryPaused.get()).toBe(false);
-    expect(woke).toBe(true);
-  });
-
-  it("pauses recovery waits with no link or in the background, and wakes them as the API comes back", async () => {
-    probe.mockResolvedValue("no_internet");
-    await render(<Probe />);
-    await act(async () => { await flush(); });
-    expect(status).toBe("no_internet");
-    expect(recoveryPaused.get()).toBe(true);
-    await act(async () => {
-      netInfoListener?.({ type: "wifi", isConnected: true, isInternetReachable: null });
-      await flush();
-    });
-    expect(status).toBe("no_internet"); // The public check still fails on this network.
-    expect(recoveryPaused.get()).toBe(false);
-    probe.mockResolvedValue("api_unreachable");
-    await elapse(5_000);
-    expect(status).toBe("api_unreachable");
-    expect(recoveryPaused.get()).toBe(false);
-    await setAppState("background");
-    expect(recoveryPaused.get()).toBe(true);
-    await setAppState("active");
-    expect(recoveryPaused.get()).toBe(false);
-    const controller = new AbortController();
-    let woke = false;
-    void waitForRecovery(600_000, controller.signal).then(() => { woke = true; });
-    probe.mockResolvedValue("online");
-    await elapse(10_000);
-    expect(status).toBe("online");
-    await elapse(500); // The wake is a 0 ms timer, ages before the waiter's own 600 s.
-    expect(woke).toBe(true);
-    controller.abort();
-  });
-
   it("reports the API back once, when the check passes after failing", async () => {
     await render(<Probe />);
     await act(async () => { await flush(); });
@@ -553,8 +444,6 @@ describe("useNetworkStatus reconnect signal", () => {
       await flush();
     });
     expect(status).toBe("online");
-    // Review of #3190: still noted, so a chat a screen covers reads on its return.
-    expect(backSinceLost()).toBe(true);
     await setAppState("active");
     await elapse(60_000);
     expect(reportReconnected).not.toHaveBeenCalled();
@@ -839,19 +728,12 @@ describe("retryDelayMs", () => {
   it("doubles from 1.5 s to a one-minute cap", () => {
     const exact = () => 0.5;
     expect([0, 1, 2, 3, 4, 5, 6, 10].map((n) => retryDelayMs(n, exact))).toEqual([
-      1_500, 3_000, 6_000, 12_000, 24_000, 48_000, 54_000, 54_000,
+      1_500, 3_000, 6_000, 12_000, 24_000, 48_000, 60_000, 60_000,
     ]);
   });
 
-  it("spreads waits at the cap instead of putting half of them on it", () => {
-    const waits = [0.5, 0.6, 0.8, 0.99].map((r) => retryDelayMs(8, () => r));
-    expect(new Set(waits).size).toBe(4);
-    expect(Math.max(...waits)).toBeLessThanOrEqual(60_000);
-  });
-
-  it("spreads waits without exceeding the activity cap", () => {
+  it("spreads each wait by a fifth either way", () => {
     expect(retryDelayMs(6, () => 0)).toBe(48_000);
-    expect(retryDelayMs(6, () => 1)).toBe(60_000);
-    expect(retryDelayMs(6, () => 1, 10_000)).toBe(10_000);
+    expect(retryDelayMs(6, () => 1)).toBe(72_000);
   });
 });

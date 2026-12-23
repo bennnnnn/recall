@@ -122,8 +122,6 @@ const SCOPED_TO_SESSION = [
   "features/chat/drawer/drawer.ts#chatMutationRevisions",
   "features/chat/drawer/drawer.ts#mutationSession",
   "features/chat/model/pageReads.ts#pageReads",
-  // What a sign-in knows of each turn it checks (cooldown, claim, verdict), per account session (a WeakMap on it).
-  "features/chat/model/turnStatusRead.ts#ledgers",
   "features/memory/model/memoryDocumentsCache.ts#resource",
   "features/todos/model/todoMutationState.ts#current",
   // A refresh the clock asked for whose token still looked expired, keyed to the session.
@@ -188,13 +186,6 @@ const IN_FLIGHT = [
 
 /** No account data: phone settings, native modules, players, listeners, counters, lookup tables. */
 const NO_ACCOUNT_DATA = [
-  // The device's connectivity and anonymous requests for a shorter probe interval.
-  "lib/network/outage.ts#outage",
-  "lib/network/outage.ts#lostAt",
-  "lib/network/outage.ts#backFrom",
-  "lib/network/recovery.ts#demand",
-  "lib/network/recovery.ts#recoveryInterval",
-  "lib/network/recovery.ts#recoveryPaused",
   // Whether this phone is done with the home's first-run starters: a phone's state, no account's.
   "features/chat/model/firstRunStarters.ts#startersDone",
   // When this phone last changed Library: a time, read against the storage line's own read.
@@ -322,6 +313,7 @@ const NO_ACCOUNT_DATA = [
   // The phone's permission ask on screen: the same for every account.
   "features/notifications/model/pushNotifications.ts#nativeRequest",
   "features/notifications/model/pushNotifications.ts#pushTokenFailureReported",
+  "lib/network/reconnectRefresh.ts#lostAt",
   // The phone's Reduce Motion setting and who reads it: the same for every account.
   "lib/theme/reduceMotion.ts#readers",
   "lib/theme/reduceMotion.ts#setting",

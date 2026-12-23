@@ -294,13 +294,20 @@ def _with_scan(writer: PdfWriter, page: object) -> None:
     resources = resources.get_object() if resources else DictionaryObject()
     resources[NameObject("/XObject")] = DictionaryObject({NameObject("/Scan"): ref})
     page[NameObject("/Resources")] = resources  # type: ignore[index]
+    contents = page.get_contents()  # type: ignore[attr-defined]
+    stream = DecodedStreamObject()
+    stream.set_data(
+        (contents.get_data() if contents is not None else b"")
+        + b"\nq 200 0 0 200 0 0 cm /Scan Do Q"
+    )
+    page[NameObject("/Contents")] = stream  # type: ignore[index]
 
 
-def _mixed_pdf() -> bytes:
+def _mixed_pdf(caption: str = "3") -> bytes:
     from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
     writer = PdfWriter()
-    for label in ("Workbook cover", "", "3", "Last typed page"):
+    for label in ("Workbook cover", "", caption, "Last typed page"):
         page = writer.add_blank_page(width=200, height=200)
         font = DictionaryObject(
             {
@@ -315,7 +322,7 @@ def _mixed_pdf() -> bytes:
         stream = DecodedStreamObject()
         stream.set_data(f"BT /F1 12 Tf 10 50 Td ({label}) Tj ET".encode())
         page[NameObject("/Contents")] = stream
-        if label in ("", "3"):
+        if label in ("", caption):
             _with_scan(writer, page)
     buf = io.BytesIO()
     writer.write(buf)
@@ -371,7 +378,9 @@ async def test_global_ocr_deadline_preserves_finished_pages():
     with (
         patch.object(ocr.litellm_gateway, "vision_completion", delayed),
         patch.object(
-            ocr, "render_selected", return_value={2: ("image/jpeg", b"x"), 3: ("image/jpeg", b"y")}
+            ocr,
+            "render_selected",
+            return_value=({2: ("image/jpeg", b"x"), 3: ("image/jpeg", b"y")}, False),
         ),
     ):
         result = await extract_text_details_async("application/pdf", _mixed_pdf(), settings)
@@ -475,9 +484,36 @@ def test_a_pdf_pdfium_cannot_open_sends_its_pages_embedded_scans():
     buffer = io.BytesIO()
     writer.write(buffer)
     with patch("pypdfium2.PdfDocument", side_effect=RuntimeError("cannot open")):
-        rendered = pdf_render.render_selected(buffer.getvalue(), (2, 3), 1.5, 1_000_000)
+        rendered, _ = pdf_render.render_selected(buffer.getvalue(), (2, 3), 1.5, 10000)
     assert list(rendered) == [2]
-    assert rendered[2][1]
+    from PIL import Image
+
+    with Image.open(io.BytesIO(rendered[2][1])) as image:
+        assert image.format == "JPEG"
+        assert image.width * image.height <= 10000
+
+
+async def test_embedded_scan_preserves_separately_drawn_caption():
+    from app.modules.attachments.content import extract_text_details_async
+
+    settings = Settings(
+        attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
+    )
+    data = _mixed_pdf("Lab record")
+    # Render here so the forced pdfium failure also applies inside the worker boundary.
+    with patch("pypdfium2.PdfDocument", side_effect=RuntimeError("cannot open")):
+        rendered = pdf_render.render_selected(data, (2, 3), 1.5, 10000)
+    with (
+        patch.object(ocr, "run_document", AsyncMock(return_value=rendered)),
+        patch.object(
+            ocr.litellm_gateway,
+            "vision_completion",
+            AsyncMock(return_value=_vision_response("scan text")),
+        ),
+    ):
+        result = await extract_text_details_async("application/pdf", data, settings)
+    assert result is not None
+    assert "[page 3] Lab record\nscan text" in result.text
 
 
 async def test_a_mixed_pdf_none_of_whose_scanned_pages_render_is_kept_for_a_retry():
@@ -491,7 +527,7 @@ async def test_a_mixed_pdf_none_of_whose_scanned_pages_render_is_kept_for_a_retr
     data = _mixed_pdf()
     layer = extract_text_details("application/pdf", data)
     assert layer is not None
-    with patch.object(ocr, "render_selected", return_value={}):
+    with patch.object(ocr, "render_selected", return_value=({}, False)):
         result = await ocr.ocr_scanned_pdf(settings, data, layer=layer)
     assert result is not None and result.render_failed and not result.via_ocr
     assert result.unread_pages == layer.unread_pages
@@ -532,7 +568,8 @@ async def test_inline_scan_discloses_the_holes_and_requests_index_wait():
     )
     assert pending == [attachment]
     # Saved with the message, so later turns read it beside excerpts that may hold those pages.
-    assert "Pages 2, 3 are being read" in lines[1]
+    assert "Pages 2, 3 are missing from this excerpt" in lines[1]
+    assert "are being read" not in lines[1]
     assert "could not be read" not in lines[1]
     assert "Workbook cover" in lines[1]
 
@@ -647,7 +684,7 @@ async def test_a_scan_the_vision_model_reads_no_page_of_is_retried_with_its_slot
         ),
         patch.object(ocr_allowance, "reserve_ocr", AsyncMock(return_value=day)),
         patch.object(ocr_allowance, "refund_ocr", AsyncMock()) as refund,
-        patch.object(ocr, "run_document", AsyncMock(return_value=rendered)),
+        patch.object(ocr, "run_document", AsyncMock(return_value=(rendered, False))),
         patch.object(ocr.litellm_gateway, "vision_completion", AsyncMock(return_value=None)),
         pytest.raises(rag.AttachmentIndexError),
     ):
@@ -664,7 +701,7 @@ async def test_a_scan_of_blank_pages_is_read_and_not_retried():
     )
     rendered = {1: ("image/png", b"page-1"), 2: ("image/png", b"page-2")}
     with (
-        patch.object(ocr, "run_document", AsyncMock(return_value=rendered)),
+        patch.object(ocr, "run_document", AsyncMock(return_value=(rendered, False))),
         patch.object(
             ocr.litellm_gateway,
             "vision_completion",
@@ -733,7 +770,7 @@ def test_render_selected_keeps_page_numbers_and_closes_failed_page():
     pages[1].render.side_effect = ValueError("broken")
     with patch("pypdfium2.PdfDocument") as document:
         document.return_value.__getitem__.side_effect = pages.__getitem__
-        rendered = pdf_render.render_selected(b"pdf", (1, 2, 3), 1.5, 1000000)
+        rendered, _ = pdf_render.render_selected(b"pdf", (1, 2, 3), 1.5, 1000000)
     assert set(rendered) == {1, 3}
     assert rendered[1][0] == rendered[3][0] == "image/jpeg"
     assert rendered[1][1] != rendered[3][1]

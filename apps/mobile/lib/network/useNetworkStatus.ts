@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 import NetInfo, { type NetInfoState } from "@react-native-community/netinfo";
 
 import { onConnectionAnswered, onConnectionFailure } from "@/lib/api/connectionFailures";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
-import { recoveryInterval, recoveryPaused, recoveryResumed } from "@/lib/network/recovery";
 import { isNetworkOffline } from "@/lib/network/status";
-import { noteBack } from "@/lib/network/outage";
 import { connectionLostAt, reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 import {
   configureNetInfo,
@@ -25,50 +23,13 @@ const CHECK_WAIT_MS = 2_000;
 const FAILURE_CHECK_QUIET_MS = MAX_RETRY_MS;
 
 /**
- * The wait before degraded probe `attempt` (from 0): 1.5 s doubling to a minute, ±20%, and
- * at the cap spread over its lower 20% (clipping ±20% at the cap put half the phones on it,
- * in step). A fixed 1.5 s loop sent every foreground phone to /health 40 times a minute, in
- * step, for as long as the API looked down: just when it was recovering.
+ * The wait before degraded probe `attempt` (from 0): 1.5 s doubling to a minute, ±20%.
+ * A fixed 1.5 s loop sent every foreground phone to /health 40 times a minute, in step,
+ * for as long as the API looked down: just when it was recovering.
  */
-export function retryDelayMs(attempt: number, random: () => number = Math.random, cap = MAX_RETRY_MS): number {
-  const base = Math.min(cap, FIRST_RETRY_MS * 2 ** attempt);
-  const low = base * (1 - RETRY_JITTER);
-  const high = Math.min(cap, base * (1 + RETRY_JITTER));
-  return Math.round(low + (high - low) * random());
-}
-
-/**
- * While `probing`, probe again after each backoff wait, capped at `cap`. How far the backoff has
- * gone starts over only when probing starts (a new outage, the app back on screen) or with a new
- * `epoch` (a new link, a return): a change of `cap` (a send waiting, a turn lookup, leaving the
- * chat) re-times the current wait.
- */
-function useDegradedProbes(probing: boolean, epoch: number, probe: () => Promise<ConnectivityStatus>, cap: number) {
-  const attempt = useRef(0);
-  const dueAt = useRef(Infinity);
-  useEffect(() => { attempt.current = 0; dueAt.current = Infinity; }, [probing, epoch]);
-  useEffect(() => {
-    if (!probing) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const waitThenProbe = () => {
-      const now = Date.now();
-      dueAt.current = Math.min(dueAt.current, now + retryDelayMs(attempt.current, Math.random, cap));
-      timer = setTimeout(() => {
-        dueAt.current = Infinity;
-        void probe().then((next) => {
-          if (cancelled || next === "online") return;
-          attempt.current += 1;
-          waitThenProbe();
-        });
-      }, Math.max(0, dueAt.current - now));
-    };
-    waitThenProbe();
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [probing, epoch, probe, cap]);
+export function retryDelayMs(attempt: number, random: () => number = Math.random): number {
+  const base = Math.min(MAX_RETRY_MS, FIRST_RETRY_MS * 2 ** attempt);
+  return Math.round(base * (1 - RETRY_JITTER + 2 * RETRY_JITTER * random()));
 }
 
 /**
@@ -170,30 +131,6 @@ type NetworkStatus = {
   check: () => Promise<ConnectivityStatus>;
 };
 
-/** A superseded request follows its replacement, including manual callers and waiters. */
-function useProbes(
-  statusRef: { current: ConnectivityStatus },
-  setStatus: (value: ConnectivityStatus) => void,
-  settle: (value: ConnectivityStatus) => ConnectivityStatus,
-) {
-  const current = useRef<Promise<ConnectivityStatus> | null>(null);
-  const publish = useCallback((next: ConnectivityStatus) => {
-    current.current = null;
-    statusRef.current = next;
-    setStatus(next);
-    return settle(next);
-  }, [statusRef, setStatus, settle]);
-  const probe = useCallback((fresh = false): Promise<ConnectivityStatus> => {
-    if (!fresh && current.current) return current.current;
-    const run: Promise<ConnectivityStatus> = resolveConnectivity().then((next) =>
-      current.current === run ? publish(next) : current.current ?? statusRef.current);
-    current.current = run;
-    return run;
-  }, [publish, statusRef]);
-  useEffect(() => () => { current.current = null; }, []);
-  return { probe, publish };
-}
-
 export function useNetworkStatus(): NetworkStatus {
   const [status, setStatus] = useState<ConnectivityStatus>("online");
   // The status a return reads (the AppState listener is set up once).
@@ -204,11 +141,29 @@ export function useNetworkStatus(): NetworkStatus {
   const [inBackground, setInBackground] = useState(() => AppState.currentState === "background");
   // A link change or a return to the app starts the backoff over.
   const [retryEpoch, setRetryEpoch] = useState(0);
-  // The OS says the phone has no link at all (no Wi-Fi, no mobile data).
-  const [linkDown, setLinkDown] = useState(false);
+  // Bump to ignore in-flight probes after unmount or a newer event.
+  const probeGen = useRef(0);
+  // One probe at a time (each is two requests): start-up's fetch and the listener's
+  // first call, or a return during the degraded loop, share the probe on its way.
+  // A new link starts its own (`fresh`): one started on the old link says nothing.
+  const inFlight = useRef<Promise<ConnectivityStatus> | null>(null);
   const { settle, wait } = useProbeWaiters();
-  const { probe, publish } = useProbes(statusRef, setStatus, settle);
-  const runProbe = useCallback((fresh: boolean) => { void probe(fresh); }, [probe]);
+  const probe = useCallback((fresh = false): Promise<ConnectivityStatus> => {
+    if (fresh || !inFlight.current) {
+      const run = resolveConnectivity().then(settle).finally(() => {
+        if (inFlight.current === run) inFlight.current = null;
+      });
+      inFlight.current = run;
+    }
+    return inFlight.current;
+  }, [settle]);
+  const runProbe = useCallback((fresh: boolean) => {
+    const gen = ++probeGen.current;
+    void probe(fresh).then((next) => {
+      if (gen !== probeGen.current) return;
+      setStatus(next);
+    });
+  }, [probe]);
 
   useEffect(() => {
     configureNetInfo();
@@ -216,24 +171,20 @@ export function useNetworkStatus(): NetworkStatus {
     // after each probe's own refresh. Only a change of link, or the OS saying
     // the internet is unreachable, is news; its reachability check settling
     // to "reachable" just after launch is not.
-    let active = true;
     let lastLink: string | null = null;
+
+
     const onNetInfo = (state: NetInfoState) => {
-      setLinkDown(state.isConnected === false);
       const offline = isNetworkOffline(state);
       const link = `${state.type}:${offline}:${state.isInternetReachable === false}:${linkAddress(state)}`;
       if (link === lastLink) return;
       // A new link alone does not prove the API is reachable.
       lastLink = link;
-      if (state.isConnected === false) {
-        statusRef.current = "no_internet";
-        setStatus("no_internet");
-      }
       setRetryEpoch((epoch) => epoch + 1);
       runProbe(true);
     };
 
-    void NetInfo.fetch().then((state) => { if (active && !lastLink) onNetInfo(state); });
+    void NetInfo.fetch().then(onNetInfo);
     const unsubscribe = NetInfo.addEventListener(onNetInfo);
 
     // A return probes only while degraded (a stale "No internet" clears); online, its own reads
@@ -248,7 +199,7 @@ export function useNetworkStatus(): NetworkStatus {
     const stopAppState = onAppStateChange(onAppState);
 
     return () => {
-      active = false;
+      probeGen.current += 1;
       unsubscribe();
       stopAppState();
     };
@@ -257,36 +208,56 @@ export function useNetworkStatus(): NetworkStatus {
   // While degraded, keep probing so a reconnect is seen even when NetInfo
   // never emits an "online" event, backing off between probes.
   const degraded = status !== "online";
-  const cap = useSyncExternalStore(recoveryInterval.subscribe, recoveryInterval.get);
-  // Only the OS's word that the phone has no link pauses recovery, or the app away: a 503 or a
-  // blocked public check (a school proxy) does not, and a probe's "online" outranks a stale
-  // offline report (review of #3190). Declared first: timers resume before recoveryResumed.
-  useEffect(() => recoveryPaused.set((linkDown && degraded) || inBackground), [linkDown, degraded, inBackground]);
-  useEffect(() => () => recoveryPaused.set(false), []);
-  useDegradedProbes(degraded && !inBackground, retryEpoch, probe, cap);
+  useEffect(() => {
+    if (!degraded || inBackground) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const waitThenProbe = (attempt: number) => {
+      timer = setTimeout(() => {
+        void probe().then((next) => {
+          if (cancelled) return;
+          setStatus(next);
+          if (next !== "online") waitThenProbe(attempt + 1);
+        });
+      }, retryDelayMs(attempt));
+    };
+    waitThenProbe(0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [degraded, inBackground, retryEpoch, probe]);
 
   useFailureChecks(degraded, inBackground, runProbe);
 
-  useAnswerClears(degraded, inBackground, () => { publish("online"); });
+  useAnswerClears(degraded, inBackground, () => {
+    probeGen.current += 1;
+    inFlight.current = null;
+    setStatus("online");
+  });
 
   // The API answering again: the list on screen is read again (lib/network/reconnectRefresh.ts). Back
   // while the app is in the background, the return reads what every return does.
   const wasDegraded = useRef(false);
   useEffect(() => {
     if (degraded) {
-      if (!wasDegraded.current) reportDisconnected();
       wasDegraded.current = true;
+      reportDisconnected();
     } else if (wasDegraded.current) {
       wasDegraded.current = false;
-      if (!inBackground) { recoveryResumed.emit(); reportReconnected(); }
-      // Back while away: nothing is read now, but a chat a screen covers reads on its return
-      // (review of #3190).
-      else noteBack();
+      if (!inBackground) reportReconnected();
     }
   }, [degraded, inBackground]);
 
   // A Retry the user tapped checks at once, past the loop's wait.
-  const recheck = useCallback(() => probe(true), [probe]);
+  const recheck = useCallback((): Promise<ConnectivityStatus> => {
+    const gen = ++probeGen.current;
+    return probe(true).then((next) => {
+      if (gen === probeGen.current) setStatus(next);
+      return next;
+    });
+  }, [probe]);
+
   const check = useCallback(() => wait(() => runProbe(false)), [wait, runProbe]);
   // Going to the background and back changes nothing a reader sees.
   return useMemo(() => ({ isOffline: status !== "online", status, recheck, check }), [status, recheck, check]);

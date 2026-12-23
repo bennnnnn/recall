@@ -105,7 +105,7 @@ def _needs_ocr(page: Any, text: str, drawn: bool) -> bool:
     # without decoding images. Repeated margins are handled after the pass.
     if len(text) > 160:
         return False
-    return _image_pixels(page.get("/Resources")) >= _SCAN_PIXELS
+    return _drawn_image_pixels(page) >= _SCAN_PIXELS
 
 
 # A page with no more text than this may be a scan with a caption or a running header.
@@ -123,7 +123,7 @@ def _draws_a_page(page: Any, *, no_words: bool = False) -> bool:
     drawing instructions longer than a blank page's."""
     # With no text layer even a low-resolution image can be the entire worksheet.
     # Retain the logo threshold for covers that already have words.
-    if _image_pixels(page.get("/Resources")) >= (1 if no_words else _SCAN_PIXELS):
+    if _drawn_image_pixels(page) >= (1 if no_words else _SCAN_PIXELS):
         return True
     contents = page.get_contents()
     if contents is None:
@@ -142,14 +142,25 @@ def _draws_a_page(page: Any, *, no_words: bool = False) -> bool:
 _SCAN_PIXELS = 500_000
 
 
-def _image_pixels(resources: Any, depth: int = 0) -> int:
-    """The pixels of the images these resources draw, directly or inside a form XObject (a few
-    levels deep). References only: no image is decoded."""
+def _drawn_image_pixels(page: Any) -> int:
+    """The pixels of the images the page draws. A page's resources may list images it never
+    draws (LibreOffice lists every image of the file on every page): only a ``Do`` counts."""
+    return _image_pixels(page.get("/Resources"), page.get_contents(), page.pdf)
+
+
+def _image_pixels(resources: Any, contents: Any, pdf: Any, depth: int = 0) -> int:
+    """The pixels of the images ``contents`` draws from these resources, directly or inside a
+    form XObject it draws (a few levels deep). References only: no image is decoded."""
     objects = resources.get_object().get("/XObject") if resources else None
-    if not objects or depth > 2:
+    if contents is None or not objects or depth > 2:
         return 0
+    objects = objects.get_object()
+    drawn = {operands[0] for operands, op in contents.operations if op == b"Do" and operands}
     total = 0
-    for ref in objects.get_object().values():
+    for name in drawn:
+        ref = objects.get(name)
+        if ref is None:
+            continue
         obj = ref.get_object()
         kind = obj.get("/Subtype")
         if kind == "/Image":
@@ -158,7 +169,10 @@ def _image_pixels(resources: Any, depth: int = 0) -> int:
             except (KeyError, TypeError, ValueError):
                 continue
         elif kind == "/Form":
-            total += _image_pixels(obj.get("/Resources"), depth + 1)
+            from pypdf.generic import ContentStream
+
+            form = ContentStream(obj, pdf)
+            total += _image_pixels(obj.get("/Resources"), form, pdf, depth + 1)
     return total
 
 

@@ -8,7 +8,6 @@ import { abandonActiveChatIfDeleted } from "@/features/chat/drawer/drawer";
 import { subscribeChatGone } from "@/features/chat/model/chatGone";
 import { api } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
-import type { RejectedSend } from "@/features/chat/model/sendLogic";
 
 jest.mock("@/lib/api", () => ({ api: { getChat: jest.fn() } }));
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
@@ -254,21 +253,4 @@ it("an error goes when another chat opens", async () => {
   expect(result.current.chatError).not.toBeNull();
   await rerender({ chatId: "b" });
   expect(result.current.chatError).toBeNull();
-});
-
-// A send the server may have taken: the banner says delivery is unconfirmed, never "wasn't sent".
-it("shows an uncertain send's banner as unconfirmed delivery once the turn ends", async () => {
-  const rejected: RejectedSend = {
-    reason: "send_rejected", uncertain: true, content: "Q", options: {}, messageId: null,
-    retryingRejected: false, dispatched: true,
-  };
-  const { result } = await renderHook(({ streamActive }: { streamActive: boolean }) => {
-    const handlers = useChatErrorHandlers(false);
-    useChatStreamLifecycle({
-      streamActive, replySaving: false, rejected, dismissChatError: handlers.dismissChatError,
-      dismissBusyNotice: jest.fn(), onRejectedSendChange: handlers.handleRejectedSendChange,
-    });
-    return handlers;
-  }, { initialProps: { streamActive: false } });
-  expect(result.current.chatError).toEqual({ kind: "send_rejected", message: "chat.delivery_uncertain" });
 });

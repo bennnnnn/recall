@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Message } from "@/lib/api";
-import { useAccountSession } from "@/contexts/accountSession";
-import { restoreUnderCheck } from "@/features/chat/model/turnStatusRead";
 import { awaitedReplyOf } from "@/features/chat/model/turnReconcile";
 
 type Options = {
@@ -31,7 +29,6 @@ export function useOpenedTurnFollow({ chatId, messages, busy, follow }: Options)
   const checked = useRef<{ chatId: string } | null>(null);
   const followed = useRef<string | null>(null);
   const noteRead = useCallback((readChatId: string) => setRead({ chatId: readChatId }), []);
-  const session = useAccountSession();
   // The screen keeps this hook across chats: back in a chat after another, its question may be
   // followed again (review of #2838: the second return showed nothing).
   useEffect(() => { followed.current = null; }, [chatId]);
@@ -42,13 +39,9 @@ export function useOpenedTurnFollow({ chatId, messages, busy, follow }: Options)
     if (read.chatId !== chatId || !follow) return;
     const messageId = awaitedReplyOf(messages, Date.now());
     if (!messageId || followed.current === messageId) return;
-    // A send restored after the app closed has its own check while it runs, which hands a reply
-    // still being written to the pending-reply follower: one follower per turn (review of #3190).
-    const clientId = messages.find((row) => row.id === messageId)?.client_message_id;
-    if (clientId && restoreUnderCheck(session, chatId, clientId)) return;
     followed.current = messageId;
     follow(messageId);
-  }, [read, busy, chatId, messages, follow, session]);
+  }, [read, busy, chatId, messages, follow]);
 
   return noteRead;
 }

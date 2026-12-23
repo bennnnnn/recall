@@ -45,8 +45,6 @@ export type ChatTurnState = {
   rejected: ReadonlyMap<string, readonly RejectedSend[]>;
   /** Still awaiting proof of delivery after the foreground wait ended. */
   checking: ReadonlyMap<string, PendingSend>;
-  /** The send a dropped connection's follow is checking (`follow_dropped_turn`), until it settles. */
-  following: PendingSend | null;
   /** The reply streamed so far, and the streaming bubble's draft. */
   buffer: string;
   draft: StreamingDraft | null;
@@ -111,15 +109,13 @@ export type ChatTurnEvent =
   | { type: "send_failed"; error: unknown; ttftTurnId: string | null }
   | { type: "regenerate_failed"; error?: unknown }
   | { type: "dropped_turn"; follow: DroppedTurnFollow; result: DroppedTurnResult }
-  | { type: "restore_outgoing"; chatId: string; id: string; text: string; uncertain?: boolean }
-  | { type: "delivery_timeout"; id: string; uncertain?: boolean }
+  | { type: "restore_outgoing"; id: string; text: string }
+  | { type: "delivery_timeout"; id: string }
   | { type: "commit_confirmed" }
   | { type: "confirmed"; ids: ReadonlySet<string> }
   | { type: "rejected_draft_restored" }
   /** The chat was deleted: its unsent sends went back to New chat's composer. */
   | { type: "rejected_dropped"; chatId: string }
-  /** The open chat was deleted: what it still checks goes under Retry, for New chat to take. */
-  | { type: "chat_gone" }
   /** Any other change to the thread on screen (threadEdit.ts names every writer). */
   | {
       type: "thread_edit";
@@ -162,9 +158,7 @@ export type ChatTurnCommand =
   | { type: "stop_sse"; streamedChars?: number }
   | { type: "cancel_socket"; streamedChars?: number }
   | { type: "retry_fallback"; fallback: AuthFallback }
-  /** `claimed`: the stream showed the server took the turn (`start`, `duplicate`, a token, a chat
-   * opened mid-turn), worked out as the follow begins, before the reducer lets the send go. */
-  | { type: "follow_dropped_turn"; follow: DroppedTurnFollow; claimed: boolean; polls?: number; pollMs?: (poll: number) => number }
+  | { type: "follow_dropped_turn"; follow: DroppedTurnFollow; polls?: number; pollMs?: (poll: number) => number }
   /**
    * Stop came before this send (null: a regeneration) went out: it stops waiting for the
    * opened chat's page (`openedPage.ts`) and is marked taken back, so its sender returns the draft.
@@ -182,7 +176,7 @@ export type Out = ChatTurnCommand[];
 export function initialChatTurnState(chatId: string | null, session: number): ChatTurnState {
   return {
     chatId, session, heldEdits: new Map(), phase: "idle", sendingMessageId: null, attempt: 0, pending: null,
-    rejected: new Map(), checking: new Map(), following: null,
+    rejected: new Map(), checking: new Map(),
     buffer: "", draft: null, retracted: "", stoppedStreamedId: null, regenerating: false, regenerateBackup: null,
     ttftTurnId: null, firstReply: false, authFallback: null, earlyDots: null, unanswered: new Set(), openedFollow: false,
   };
@@ -233,40 +227,12 @@ export function setRejected(s: ChatTurnState, chatId: string, queue: readonly Re
 
 /** The server never saved this send: drop its bubble and keep it as Retry. */
 export function queueUnsaved(s: ChatTurnState, out: Out, pending: PendingSend, reason: RejectedSend["reason"]): void {
-  // A live send given back with its deleted chat is never queued again (its failure, its follow).
-  if (!s.chatId || (pending.dispatched && pending.takenBack)) return;
+  if (!s.chatId) return;
   const rejected: RejectedSend = { ...pending, reason };
-  // One entry per message: a send queued again (a check's verdict after a Retry's refusal)
-  // replaces its earlier entry.
-  const queue = (s.rejected.get(s.chatId) ?? []).filter((item) =>
-    !pending.clientMessageId || item.clientMessageId !== pending.clientMessageId);
+  const queue = s.rejected.get(s.chatId) ?? [];
   setRejected(s, s.chatId, rejected.retryingRejected ? [rejected, ...queue] : [...queue, rejected]);
   const id = rejected.messageId;
   if (id) messages(out, (previous) => previous.filter((message) => message.id !== id || message.role !== "user"));
-}
-
-/** How long a chat returned to has for its page to show a left send saved before Retry shows. */
-const LEFT_SEND_CONFIRM_MS = 15_000;
-
-/**
- * Leaving cancels the readers and detaches a live send. What none of them saw saved (`start`
- * precedes any save) stays on the old chat as uncertain Retry until a matching row retires it.
- */
-export function keepLeftSends(s: ChatTurnState, out: Out): void {
-  const left = [...s.checking.values(), ...(s.following ? [s.following] : []), ...(s.pending?.dispatched ? [s.pending] : [])];
-  for (const pending of left) {
-    if (!pending.clientMessageId || pending.takenBack) continue;
-    queueUnsaved(s, out, { ...pending, uncertain: true, retryNotice: "chat.delivery_checking" }, "send_rejected");
-  }
-}
-
-/** Back in a chat: its page has a moment to show a left send saved, "Checking message status…"
- * meanwhile, before Retry is offered (a reply that went on while away is no failure). */
-export function recheckLeftSends(s: ChatTurnState, chatId: string, now: number): void {
-  const queue = s.rejected.get(chatId);
-  if (!queue?.some((item) => item.retryNotice === "chat.delivery_checking")) return;
-  setRejected(s, chatId, queue.map((item) =>
-    item.retryNotice === "chat.delivery_checking" ? { ...item, retryAt: now + LEFT_SEND_CONFIRM_MS } : item));
 }
 
 /** A retry of a rejected send that never left the phone takes its bubble with it. */

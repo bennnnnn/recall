@@ -5,12 +5,10 @@ import { useTranslation } from "react-i18next";
 
 import { useNetwork } from "@/contexts/NetworkContext";
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
-import { COMPOSER_NEW_THREAD_KEY, joinWaitingWords } from "@/features/chat/model/composerThreadDraft";
-import { onAppEvent } from "@/lib/appEvents";
+import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { notifyWarning } from "@/lib/haptics";
 import { useLatestRef } from "@/lib/latestRef";
 import { connectionLineKey, registerConnectionDownNotice } from "@/lib/network/connectionLine";
-import { prioritizeRecovery } from "@/lib/network/recovery";
 import type { ConnectivityStatus } from "@/lib/network/probe";
 
 /** A check that found the connection back hands its retry to the screen within this; past
@@ -37,7 +35,6 @@ export type OfflineQueued = {
 
 /** What the thread shows while a send or tap is stopped: the waiting message, why, and Retry. */
 export type OfflineFoot = {
-  statusKey?: string;
   /** The message waiting to send; none for a stopped tap (the mic, a picture). */
   text?: string;
   /** Which card: offline, or Raylem not answering; none while the connection is up (the message
@@ -74,7 +71,7 @@ export function useOfflineRetry(chatId: string | null, { onShow }: { onShow?: ()
   const { t } = useTranslation();
   const focused = useIsFocused();
   const checking = useRef<Promise<ConnectivityStatus> | null>(null);
-  const holdRetry = useStoppedTapRetry(chatId, focused, isOffline);
+  const { holdRetry, cancelRetry } = useStoppedTapRetry(chatId, focused, isOffline);
   const [stopped, setStopped] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -104,10 +101,7 @@ export function useOfflineRetry(chatId: string | null, { onShow }: { onShow?: ()
     if (key) AccessibilityInfo.announceForAccessibility(t(key));
   }, [statusRef, t]);
 
-  const { waiting, waits, queueOfflineSend, takeWaiting, putBack } = useWaitingMessage(chatId, announce, check);
-
-  const interval = !focused ? null : waiting ? 10_000 : chatId ? 30_000 : null;
-  useEffect(() => interval ? prioritizeRecovery(interval) : undefined, [interval]);
+  const { waiting, waits, queueOfflineSend, takeWaiting, putBack } = useWaitingMessage(chatId, announce, check, cancelRetry);
 
   const notifyOfflineBlocked = useCallback((retry?: () => void) => {
     announce(false);
@@ -152,7 +146,7 @@ export function useOfflineRetry(chatId: string | null, { onShow }: { onShow?: ()
 
 /**
  * A stopped tap's action, run when the screen sees the connection back, if `found` (the tap's
- * check) found it back within the retry window of that moment. A newer tap, another chat or the
+ * check) found it back within the retry window of that moment. A queued message, a newer tap, another chat or the
  * screen covered drops it.
  */
 function useStoppedTapRetry(chatId: string | null, focused: boolean, isOffline: boolean) {
@@ -168,12 +162,16 @@ function useStoppedTapRetry(chatId: string | null, focused: boolean, isOffline: 
     if (Date.now() - ready.foundAt <= RETRY_WINDOW_MS) ready.retry?.();
   }, [ready, isOffline, focused]);
 
-  useLayoutEffect(() => () => {
+  const cancelRetry = useCallback(() => {
     pending.current = null;
     setReady(null);
-  }, [chatId, focused]);
+  }, []);
+  useLayoutEffect(() => cancelRetry, [cancelRetry, chatId, focused]);
+  useLayoutEffect(() => onAppStateChange((state) => {
+    if (state === "background") cancelRetry();
+  }), [cancelRetry]);
 
-  return useCallback((retry: (() => void) | undefined, found: Promise<ConnectivityStatus>) => {
+  const holdRetry = useCallback((retry: (() => void) | undefined, found: Promise<ConnectivityStatus>) => {
     const mine = { foundAt: Number.NaN, retry };
     pending.current = mine;
     void found.then((next) => {
@@ -185,6 +183,7 @@ function useStoppedTapRetry(chatId: string | null, focused: boolean, isOffline: 
       } else pending.current = null;
     });
   }, [offlineNow]);
+  return { holdRetry, cancelRetry };
 }
 
 /**
@@ -192,7 +191,12 @@ function useStoppedTapRetry(chatId: string | null, focused: boolean, isOffline: 
  * before React renders again. Another chat opened (or the screen gone), its words go back to
  * their own draft.
  */
-function useWaitingMessage(chatId: string | null, announce: (waits: boolean) => void, check: () => Promise<unknown>) {
+function useWaitingMessage(
+  chatId: string | null,
+  announce: (waits: boolean) => void,
+  check: () => Promise<unknown>,
+  cancelRetry: () => void,
+) {
   const [waiting, setWaitingState] = useState<OfflineQueued | null>(null);
   const waitingRef = useRef<OfflineQueued | null>(null);
   // Read through a ref: a new draft api (its file read) is no new message, nor a chat left.
@@ -201,23 +205,12 @@ function useWaitingMessage(chatId: string | null, announce: (waits: boolean) => 
   const setWaiting = useCallback((next: OfflineQueued | null) => {
     waitingRef.current = next;
     setWaitingState(next);
-    if (next) void holdRef.current?.remember({ id: next.id, key: next.threadKey, text: next.text });
-  }, [holdRef]);
+    if (!next) return;
+    // The waiting message owns the shared check, even if the user later cancels it.
+    cancelRetry();
+    void holdRef.current?.remember({ id: next.id, key: next.threadKey, text: next.text });
+  }, [cancelRetry, holdRef]);
   const waits = useCallback(() => waitingRef.current !== null, []);
-
-  // A live offline message has no Retry row and is not in the restored list.
-  // Move it before navigation can restore it under the deleted thread's key.
-  useEffect(() => onAppEvent("chatsDeleted", ({ chatIds }) => {
-    const message = waitingRef.current;
-    const home = holdRef.current;
-    if (!home || !message || message.threadKey === COMPOSER_NEW_THREAD_KEY) return;
-    if (chatIds !== "all" && !chatIds.includes(message.threadKey)) return;
-    setWaiting(null);
-    if (home.getThreadKey() === COMPOSER_NEW_THREAD_KEY) {
-      home.setInput(joinWaitingWords(home.inputRef.current, message.text));
-    } else home.stashFailedDraftForThread(COMPOSER_NEW_THREAD_KEY, message.text, true);
-    home.release(message.id, true);
-  }), [holdRef, setWaiting]);
 
   useEffect(() => () => {
     const left = waitingRef.current;

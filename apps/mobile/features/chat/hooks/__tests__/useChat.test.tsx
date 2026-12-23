@@ -1,10 +1,7 @@
-import { ApiRequestError } from "@/lib/api/errorBody";
 import React from "react";
 import { AccessibilityInfo, AppState } from "react-native";
 import { act, cleanup, render } from "@testing-library/react-native";
 import { useChat } from "@/features/chat/hooks/useChat";
-import { noteVerdict, settledVerdict, turnEpoch } from "@/features/chat/model/turnStatusRead";
-import { recoveryPaused } from "@/lib/network/recovery";
 import { streamChatMessageSse, streamChatRegenerateSse } from "@/features/chat/model/sse";
 import { SSE_STOP_SAY_MS } from "@/features/chat/hooks/useSseStream";
 import {
@@ -66,8 +63,7 @@ jest.mock("@/lib/api", () => ({
 const turnStatus = jest.requireMock("@/lib/api").api.turnStatus as jest.Mock;
 function savedStatus(rows: object[]) {
   turnStatus.mockImplementation(async (_token, _chat, id) => ({
-    // As the server answers: "failed" only with the question's row, "unknown" with none.
-    state: rows.length === 2 ? "completed" : rows.length ? "failed" : "unknown",
+    state: rows.length === 2 ? "completed" : "failed",
     messages: rows.map((row) => ({ ...row, client_message_id: id })),
   }));
 }
@@ -242,7 +238,7 @@ describe("useChat transport lifecycle", () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
-  it("checks the original ID on an SSE timeout and restores a saved answer without replay", async () => {
+  it("surfaces an SSE transport AbortError without replaying uncertain delivery", async () => {
     const timeout = Object.assign(new Error("request timeout"), { name: "AbortError" });
     (streamChatMessageSse as jest.Mock).mockRejectedValueOnce(timeout);
     await render(<Probe chatId="a" />);
@@ -253,51 +249,20 @@ describe("useChat transport lifecycle", () => {
     });
     const options = (streamChatMessageSse as jest.Mock).mock.calls[0][0];
     expect(options.signal.aborted).toBe(false);
-    expect(current.streaming).toBe(true);
-    expect(current.rejectedSend).toBeNull();
-    expect(await current.retryRejectedSend()).toBe(false);
-    savedStatus([
-      { id: SERVER_USER_ID, role: "user", content: "possibly received", model: null, created_at: "t" },
-      { id: SERVER_REPLY_ID, role: "assistant", content: "saved", model: null, created_at: "t" },
-    ]);
-    await act(async () => {
-      options.onEvent({ type: "done", message_id: "late", final_content: "late answer" });
-      await jest.advanceTimersByTimeAsync(2500);
-    });
-    expect(turnStatus).toHaveBeenCalledWith("token", "a", options.clientMessageId, expect.any(AbortSignal));
-    expect(current.messages.map((message) => message.content)).toEqual(["possibly received", "saved"]);
     expect(current.streaming).toBe(false);
-    expect(onError).not.toHaveBeenCalled();
-    expect(streamChatMessageSse).toHaveBeenCalledTimes(1);
-  });
-
-  it("shows a slow send only until the server accepts the message", async () => {
-    await render(<Probe chatId="a" />);
-    const socket = await openSocket();
-    await act(async () => { await current.sendMessage("solve this"); });
-    expect(current.deliveryFoot).toBeNull();
-    await act(async () => { await jest.advanceTimersByTimeAsync(3000); });
-    expect(current.deliveryFoot?.statusKey).toBe("chat.waiting_server");
-    await act(async () => { socket.emit({ type: "start" }); });
-    expect(current.deliveryFoot).toBeNull();
-    expect(current.streaming).toBe(true);
-  });
-
-  it("withholds and guards Retry until Retry-After elapses", async () => {
-    (streamChatMessageSse as jest.Mock).mockRejectedValueOnce(new ApiRequestError(429, "", 60_000));
-    await render(<Probe chatId="a" />);
-    await act(async () => {
-      const sending = current.sendMessage("rate limited");
-      FakeSocket.instances[0].onerror();
-      await sending;
-    });
-    expect(current.deliveryFoot?.statusKey).toBe("common.rate_limited");
-    await act(async () => { await jest.advanceTimersByTimeAsync(59_999); });
-    expect(await current.retryRejectedSend()).toBe(false);
+    expect(current.finalizing).toBe(false);
+    expect(current.messages.map((message) => message.content)).toEqual(["possibly received"]);
     expect(current.rejectedSend).toBeNull();
-    await act(async () => { await jest.advanceTimersByTimeAsync(1); });
-    expect(current.rejectedSend?.content).toBe("rate limited");
-    expect(current.deliveryFoot).toBeNull();
+    expect(await current.retryRejectedSend()).toBe(false);
+    expect(onError).toHaveBeenCalledWith("common.unreachable", undefined);
+    // Even a misbehaving transport cannot revive the failed stream.
+    await act(async () => {
+      options.onEvent({ type: "start" });
+      options.onEvent({ type: "done", message_id: "late", final_content: "late answer" });
+      jest.advanceTimersByTime(5 * 60_000);
+    });
+    expect(current.messages.map((message) => message.content)).toEqual(["possibly received"]);
+    expect(streamChatMessageSse).toHaveBeenCalledTimes(1);
   });
 
   it("restores the previous answer after an SSE regeneration transport AbortError", async () => {
@@ -580,10 +545,10 @@ describe("useChat transport lifecycle", () => {
     expect(turnStatus).toHaveBeenCalledTimes(DROPPED_TURN_POLLS);
     expect(current.streaming).toBe(false);
     expect(current.messages).toEqual(expect.arrayContaining([
-      expect.objectContaining({ content: "partial reply", pendingSaveId: expect.any(String) }),
+      expect.objectContaining({ content: "partial reply", generationStopped: true }),
     ]));
     expect(current.messages.some((message) => message.id === "streaming")).toBe(false);
-    expect(onError).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledWith("chat.error_connection_lost", undefined);
   });
 
   it("swaps a dropped socket's bubbles for the reply the server saved", async () => {
@@ -641,7 +606,7 @@ describe("useChat transport lifecycle", () => {
     expect(onError).toHaveBeenCalledWith("chat.error_connection_lost", undefined);
   });
 
-  it("offers Retry for a taken send once a status read shows the server let it go unsaved", async () => {
+  it("offers Retry for a taken send only when a reload shows it is not in the chat", async () => {
     turnStatus.mockResolvedValue({ state: "unknown", messages: [] });
     await render(<Probe chatId="a" />);
     const socket = await openSocket();
@@ -652,33 +617,7 @@ describe("useChat transport lifecycle", () => {
     await act(async () => { socket.onclose(); });
     await waitOutReconcile();
     expect(current.rejectedSend?.content).toBe("question");
-    // Its `start` showed the server's claim: released with nothing saved, the turn was refused
-    // (review of #3190: the pending-reply follower already said so of the same answer).
     expect(onError).toHaveBeenCalledWith("common.unreachable", "send_rejected");
-    expect(turnStatus).toHaveBeenCalledTimes(1);
-  });
-
-  // Review of #3190: the reducer let the send go before the follow asked whether the server took
-  // it, so a `start` with no token yet never counted, and an offline phone got "Couldn't confirm".
-  it.each([
-    ["start", { type: "start" }],
-    ["duplicate", { type: "duplicate" }],
-  ])("keeps a send the server took (%s) as a pending reply when the phone stays offline", async (_name, frame) => {
-    turnStatus.mockImplementation(async () => {
-      recoveryPaused.set(true);
-      throw new Error("offline");
-    });
-    await render(<Probe chatId="a" />);
-    const socket = await openSocket();
-    await act(async () => {
-      await current.sendMessage("question");
-      socket.emit(frame);
-    });
-    if (frame.type === "start") await act(async () => { socket.onclose(); });
-    await act(async () => { await jest.advanceTimersByTimeAsync(56_000); });
-    expect(current.rejectedSend).toBeNull();
-    expect(current.messages.some((row) => row.pendingSaveId)).toBe(true);
-    recoveryPaused.set(false);
   });
 
   it("replays a send the server closed unread (over the socket cap) over SSE, silently", async () => {
@@ -927,12 +866,6 @@ describe("useChat transport lifecycle", () => {
       FakeSocket.instances[0].onerror();
       await pending;
     });
-    expect(current.rejectedSend).toBeNull();
-    // The server held the turn's claim, then released it with nothing saved: refused.
-    turnStatus.mockResolvedValueOnce({ state: "processing", messages: [] })
-      .mockResolvedValue({ state: "unknown", messages: [] });
-    await act(async () => { await jest.advanceTimersByTimeAsync(2200); });
-    await act(async () => { await jest.advanceTimersByTimeAsync(3000); });
     expect(current.messages.filter((message) => message.role === "user")).toHaveLength(0);
     expect(current.rejectedSend?.content).toBe("never arrived");
     expect(onError).toHaveBeenCalledWith("common.unreachable", "send_rejected");
@@ -962,9 +895,9 @@ describe("useChat transport lifecycle", () => {
     expect(current.rejectedSend).toBeNull();
     expect(current.messages).toEqual(expect.arrayContaining([
       expect.objectContaining({ content: "question", role: "user" }),
-      expect.objectContaining({ content: "partial reply", pendingSaveId: expect.any(String) }),
+      expect.objectContaining({ content: "partial reply", generationStopped: true }),
     ]));
-    expect(onError).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledWith("common.unreachable", undefined);
   });
 
   it("does not offer new-send retry for an error that may follow persistence", async () => {
@@ -1110,12 +1043,12 @@ describe("useChat transport lifecycle", () => {
       FakeSocket.instances[0].onerror();
       await pending;
     });
-    expect(current.rejectedSend).toBeNull();
-    await waitOutReconcile();
-    expect(current.rejectedSend?.uncertain).toBe(true);
+    // Client never saw tokens, so treat as unsaved: drop the optimistic bubble
+    // and keep Retry. A later user tap may duplicate if the server did persist;
+    // leaving it looking sent is worse.
     expect(current.messages.filter((message) => message.role === "user")).toHaveLength(0);
     expect(current.rejectedSend?.content).toBe("possibly persisted");
-    expect(onError).toHaveBeenCalledWith("common.unreachable", "send_uncertain");
+    expect(onError).toHaveBeenCalledWith("common.unreachable", "send_rejected");
     expect(streamChatMessageSse).toHaveBeenCalledTimes(1);
   });
 
@@ -2077,22 +2010,11 @@ describe("useChat socket recovery", () => {
     }
     expect(current.streaming).toBe(false);
     expect(current.rejectedSend?.content).toBe("question");
-    // Told `duplicate`, the server held the claim; released with nothing saved, it was refused.
     expect(onError).toHaveBeenLastCalledWith("common.unreachable", "send_rejected");
 
     await act(async () => { await current.retryRejectedSend(); });
     expect(sent()).toHaveLength(3);
     expect(sent()[2].client_message_id).toBe(sent()[0].client_message_id);
-  });
-
-  // Reopening the chat while that retry runs must check it again, never say "wasn't sent" blind.
-  it("forgets a restored send's \"wasn't sent\" verdict once Retry sends it again", async () => {
-    noteVerdict(mockAccountSession, "a", "restored-1", false, turnEpoch(mockAccountSession, "a", "restored-1"));
-    await render(<Probe chatId="a" />);
-    const socket = await openSocket();
-    await act(async () => { await current.sendMessage("again", { offlineId: "restored-1" }); });
-    expect(frames(socket).at(-1)).toMatchObject({ type: "message", content: "again" });
-    expect(settledVerdict(mockAccountSession, "a", "restored-1")).toBeUndefined();
   });
 
   it("sends over SSE while the dead socket's wait runs, then over a new socket", async () => {
@@ -2367,7 +2289,7 @@ describe("useChat while the opened chat's page is read", () => {
     await act(async () => { read.chatGone({ stashFailedDraftForThread: stash }); await sending; });
     expect(sentTypes(socket)).not.toContain("message");
     expect(streamChatMessageSse).not.toHaveBeenCalled();
-    expect(stash).toHaveBeenCalledWith("new", "question", true); // Joined to any draft New chat holds.
+    expect(stash).toHaveBeenCalledWith("new", "question");
   });
 
   it("holds a regeneration until the page is in", async () => {
@@ -2431,7 +2353,7 @@ describe("useChat while the opened chat's page is read", () => {
     });
     expect(sent).toBe(true);
     expect(stash).toHaveBeenCalledTimes(1);
-    expect(stash).toHaveBeenCalledWith("new", "question", true); // Joined to any draft New chat holds.
+    expect(stash).toHaveBeenCalledWith("new", "question");
   });
 
   it("never sends a regeneration stopped while it waits for the page, and that page still merges", async () => {

@@ -18,12 +18,12 @@ export function boundedPickerCopy() {
   return async (asset: { uri: string; size?: number; name?: string | null }, image: boolean) => {
     // Large originals can shrink to an uploadable photo. Bound those inputs separately.
     const limit = image ? MAX_PICKED_IMAGE_BYTES : MAX_ATTACHMENT_BYTES;
-    if (asset.size && asset.size > limit) throw new AttachmentError("too_large");
+    if (asset.size && asset.size > limit) throw new AttachmentError("too_large", limit);
     // A share of the draft keeps the type: Android named every copy "picked-NNN.tmp".
     const path = await picker.copyPickedFileAsync!(asset.uri, limit, nameExtension(asset.name)).catch(() => {
       throw new AttachmentError("unreadable");
     });
-    if (!path) throw new AttachmentError("too_large");
+    if (!path) throw new AttachmentError("too_large", limit);
     return path;
   };
 }

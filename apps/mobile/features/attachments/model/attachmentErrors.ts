@@ -23,7 +23,7 @@ export type AttachmentFailure =
 
 export class AttachmentError extends Error {
   readonly reason: AttachmentFailure;
-  constructor(reason: AttachmentFailure) {
+  constructor(reason: AttachmentFailure, readonly limitBytes?: number) {
     super(`ATTACHMENT_${reason.toUpperCase()}`);
     this.name = "AttachmentError";
     this.reason = reason;
@@ -71,7 +71,8 @@ export function attachmentErrorMessage(error: unknown, t: Translate, plan?: { is
   if (!(error instanceof AttachmentError)) return t("chat.attach_failed");
   // A full Library on Free: the server's own words, which offer more room with an upgrade.
   if (error.reason === "storage_full" && plan?.isPaid === false) return t("chat.attach_storage_full_free");
-  return t(MESSAGE_KEYS[error.reason], { limit: MAX_ATTACHMENT_MEGABYTES, pages: PASTE_MAX_PAGES });
+  const limit = error.limitBytes === undefined ? MAX_ATTACHMENT_MEGABYTES : error.limitBytes / (1024 * 1024);
+  return t(MESSAGE_KEYS[error.reason], { limit, pages: PASTE_MAX_PAGES });
 }
 
 /** An upload refused for this reason (`presignFailure`). */

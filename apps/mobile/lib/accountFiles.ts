@@ -122,8 +122,8 @@ const RECORDING_PREFIX = "recording-";
 
 /**
  * Where a file another app opened in Recall (Open in, Open with, Share) is copied for
- * the composer (features/attachments/model/openedDocumentCopy.ts), and a Library image or
- * paste used in chat gets its private copy (pendingFromLibraryItem.ts), both through
+ * the composer (features/attachments/model/openedDocumentCopy.ts), and a Library item
+ * (image, document or paste) used in chat gets its private copy (pendingFromLibraryItem.ts), both through
  * composerFileCopy.ts.
  */
 export const OPENED_FILE_DIRECTORY = "OpenedFiles";

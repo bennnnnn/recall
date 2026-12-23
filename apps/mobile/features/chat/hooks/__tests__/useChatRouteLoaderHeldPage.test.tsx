@@ -17,7 +17,6 @@ jest.mock("@/features/chat/drawer/drawer", () => ({
   subscribeChatChanges: () => () => {},
   removeChatGlobal: jest.fn(),
   abandonActiveChatIfDeleted: jest.fn(),
-  drawerClosed: { subscribe: () => () => {} },
 }));
 jest.mock("@/lib/api/client", () => ({
   ApiRequestError: jest.requireActual("@/lib/api/errorBody").ApiRequestError,

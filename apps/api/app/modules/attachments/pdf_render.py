@@ -76,37 +76,37 @@ def _render_with_pdfium(
     return out, total
 
 
-def _embedded_images(data: bytes, numbers: tuple[int, ...]) -> dict[int, tuple[str, bytes]]:
-    """Each page that is one embedded image, as pypdf reads it: a scanned page usually is. A page
-    of several (a scan stored as strips) stays a hole: one of them is not the whole page."""
+def _embedded_images(
+    data: bytes, numbers: tuple[int, ...], max_pixels: int
+) -> dict[int, tuple[str, bytes]]:
+    """Read a single embedded scan per page, keeping its one-based position.
+
+    pypdf can return TIFF and JP2. Re-encode every scan under the same pixel
+    ceiling as a rendered page. Never offer a single strip as the entire page.
+    """
+    from PIL import Image
     from pypdf import PdfReader
 
     reader = PdfReader(io.BytesIO(data))
     out: dict[int, tuple[str, bytes]] = {}
     for number in numbers:
         try:
-            images = [img for img in reader.pages[number - 1].images if img.data]
+            page = reader.pages[number - 1]
+            if len(page.images) != 1:
+                continue
+            with Image.open(io.BytesIO(page.images[0].data)) as image:
+                ratio = min(1.0, math.sqrt(max_pixels / (image.width * image.height)))
+                image.thumbnail(
+                    (max(1, int(image.width * ratio)), max(1, int(image.height * ratio)))
+                )
+                if image.width * image.height > max_pixels:
+                    continue
+                buf = io.BytesIO()
+                image.convert("RGB").save(buf, format="JPEG", quality=_JPEG_QUALITY)
+                out[number] = ("image/jpeg", buf.getvalue())
         except Exception:
             logger.warning("No embedded image read on PDF page %s", number, exc_info=True)
-            continue
-        if len(images) == 1:
-            out[number] = (_image_mime(images[0].data, str(images[0].name or "")), images[0].data)
     return out
-
-
-def _image_mime(raw: bytes, name: str) -> str:
-    if raw[:8] == b"\x89PNG\r\n\x1a\n":
-        return "image/png"
-    if raw[:3] == b"\xff\xd8\xff":
-        return "image/jpeg"
-    if len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
-        return "image/webp"
-    lowered = name.lower()
-    if lowered.endswith(".png"):
-        return "image/png"
-    if lowered.endswith(".webp"):
-        return "image/webp"
-    return "image/jpeg"
 
 
 def render_in_worker(
@@ -121,17 +121,17 @@ def render_selected(
     numbers: tuple[int, ...],
     scale: float,
     max_pixels: int,
-) -> dict[int, tuple[str, bytes]]:
+) -> tuple[dict[int, tuple[str, bytes]], bool]:
     """Render just the requested one-based pages, keeping holes on failures. A PDF pdfium
     cannot open (pypdf read it: these pages come from its text layer) sends each page's
-    embedded image instead."""
+    embedded image instead. The flag marks images that omit the page's text layer."""
     import pypdfium2 as pdfium
 
     try:
         pdf = pdfium.PdfDocument(data)
     except Exception:
         logger.warning("PDF render failed; sending embedded page images", exc_info=True)
-        return _embedded_images(data, numbers)
+        return _embedded_images(data, numbers, max_pixels), True
     out = {}
     try:
         for number in numbers:
@@ -145,7 +145,7 @@ def render_selected(
                 logger.warning("PDF render failed for page %s", number, exc_info=True)
     finally:
         pdf.close()
-    return out
+    return out, False
 
 
 def _jpeg(page: Any, scale: float, max_pixels: int) -> tuple[str, bytes]:

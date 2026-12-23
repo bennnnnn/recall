@@ -2,8 +2,7 @@ import { useCallback } from "react";
 import { useFocusEffect } from "expo-router";
 
 import { useLatestRef } from "@/lib/latestRef";
-import { readSinceLost } from "@/lib/network/outage";
-import { onReconnect } from "@/lib/network/reconnectRefresh";
+import { onReconnect, readSinceLost } from "@/lib/network/reconnectRefresh";
 
 type Options = {
   /** Its list is the one showing (the drawer open, the screen's own view current). */

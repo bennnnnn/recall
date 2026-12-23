@@ -67,3 +67,22 @@ def test_pdf_index_reaches_page_40_without_bloating_inline_excerpt():
     assert "[page 40]" not in inline.text
     assert "[page 40] Content 40" in indexed.text
     assert not indexed.page_capped
+
+
+def test_exact_fit_at_a_row_boundary_marks_only_an_incomplete_excerpt() -> None:
+    from openpyxl import Workbook
+
+    book = Workbook()
+    book.active.append(["first row"])
+    buf = io.BytesIO()
+    book.save(buf)
+    first = extract_text_details(XLSX, buf.getvalue())
+    assert first is not None
+    limit = len(first.text)
+    exact = extract_text_details(XLSX, buf.getvalue(), max_chars=limit)
+    assert exact is not None and not exact.char_capped
+    book.active.append(["This row must still be indexed"])
+    buf = io.BytesIO()
+    book.save(buf)
+    excerpt = extract_text_details(XLSX, buf.getvalue(), max_chars=limit)
+    assert excerpt is not None and excerpt.text == first.text and excerpt.char_capped

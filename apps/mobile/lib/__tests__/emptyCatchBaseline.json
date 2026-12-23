@@ -4,6 +4,7 @@
   "contexts/AuthContext.tsx": 3,
   "contexts/ModelsContext.tsx": 1,
   "contexts/useBootstrapSync.ts": 3,
+  "features/account/hooks/useProfileEditor.ts": 1,
   "features/account/model/exportData.ts": 1,
   "features/account/model/profilePhoto.ts": 1,
   "features/account/screens/ArchivedChatsScreen.tsx": 1,

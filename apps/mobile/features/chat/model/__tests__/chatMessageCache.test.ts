@@ -15,8 +15,6 @@ import {
   writeCachedChatMessages,
 } from "@/features/chat/model/messageCache";
 import { isSettledThread } from "@/features/chat/model/historyWindow";
-import { noteChatPageRead } from "@/features/chat/model/pageReads";
-import { beginOutage, readStamp } from "@/lib/network/outage";
 import type { Message } from "@/lib/api";
 import {
   deleteAsync,
@@ -470,25 +468,5 @@ describe("chat page sweep (LEAK-07)", () => {
       "/mock-cache/chat-pages/chat-101.json",
       "/mock-cache/chat-pages/chat-5.json",
     ]);
-  });
-});
-
-// Review of #3190: a page kept before the connection was lost showed on reopen with no read,
-// within the stale window, though another device may have written meanwhile. Last in the file:
-// the outage it begins stays begun.
-describe("kept chat pages after an outage", () => {
-  it("is no longer fresh for a reopen once the connection was lost after its read", async () => {
-    let now = FETCHED;
-    jest.spyOn(Date, "now").mockImplementation(() => now);
-    mockSession = 0;
-    await clearAllCachedChatMessages();
-    keepCachedChatPage(CHAT_1, turn(1), false, FETCHED, "2026-01-01T00:00:00Z");
-    noteChatPageRead(CHAT_1, readStamp());
-    now = FETCHED + 1_000;
-    expect(isCachedChatPageFresh(CHAT_1, "2026-01-01T00:00:00Z")).toBe(true);
-    beginOutage();
-    expect(isCachedChatPageFresh(CHAT_1, "2026-01-01T00:00:00Z")).toBe(false);
-    noteChatPageRead(CHAT_1, readStamp());
-    expect(isCachedChatPageFresh(CHAT_1, "2026-01-01T00:00:00Z")).toBe(true);
   });
 });

@@ -962,9 +962,9 @@ it("checks Android picker metadata before copying and bounds unknown sizes", asy
     // A photo may be far larger than an upload: it is shrunk after the copy (64 MiB, as the
     // Kotlin side refuses past it).
     const photoLimit = 64 * 1024 * 1024;
-    await expect(copy({ uri, size: photoLimit + 1, name: "big.heic" }, true)).rejects.toMatchObject({ reason: "too_large" });
+    await expect(copy({ uri, size: photoLimit + 1, name: "big.heic" }, true)).rejects.toMatchObject({ reason: "too_large", limitBytes: photoLimit });
     expect(native).toHaveBeenCalledTimes(3);
-    await expect(copy({ uri, size: 20 * 1024 * 1024, name: "big.heic" }, true)).rejects.toMatchObject({ reason: "too_large" });
+    await expect(copy({ uri, size: 20 * 1024 * 1024, name: "big.heic" }, true)).rejects.toMatchObject({ reason: "too_large", limitBytes: photoLimit });
     expect(native).toHaveBeenLastCalledWith(uri, photoLimit, ".heic");
     const localUri = "file:///cache/DocumentPicker/bounded.pdf";
     native.mockResolvedValueOnce(localUri);

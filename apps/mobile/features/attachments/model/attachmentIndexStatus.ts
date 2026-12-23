@@ -195,7 +195,7 @@ async function poll(poller: Poller): Promise<void> {
     // A failed status request says nothing about whether the server read the file. Nothing
     // cancels a status read: an AbortError is its own 30 s deadline, a failed read like any other.
     console.warn("[attachmentIndex] status read failed", error instanceof Error ? error.name : typeof error);
-    if (session === generation && pollers.get(poller.id) === poller) {
+    if (session === generation && pollers.get(poller.id) === poller && !poller.status.failed) {
       publish(poller, { ...INDEX_PENDING, checking: true });
     }
   } finally {
@@ -203,7 +203,7 @@ async function poll(poller: Poller): Promise<void> {
   }
   if (session !== generation || poller.settled) return void watchNetwork();
   const late = Date.now() - (poller.startedAt ?? Date.now()) >= INDEX_POLL_MAX_MS;
-  if (late && poller.status.checking) {
+  if (late && (poller.status.checking || poller.status.failed)) {
     // A read that threw there (a timeout, a 5xx, an API restarting for a deploy, the one ask of a
     // row back after a long time away) is asked again at the late pace (review of #3166).
     poller.lateFailures += 1;
@@ -234,6 +234,7 @@ function watchNetwork(): void {
     const wasOffline = offline;
     offline = isNetworkOffline(state);
     if (wasOffline && !offline) pollers.forEach((poller) => {
+      if (poller.settled) return;
       pause(poller);
       poller.startedAt = null;
       resume(poller);

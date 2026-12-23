@@ -74,13 +74,14 @@ def _xobject(kind: str) -> DecodedStreamObject:
             ),
         }
     )
-    form.set_data(b"")
+    form.set_data(b"q 600 0 0 800 0 0 cm /Scan Do Q")
     return form
 
 
 def _pdf(*pages: tuple[str, str | None]) -> bytes:
     """One page per (text, XObject kind or None). "outlines" draws no XObject but a long path:
-    text exported as outlines, which only OCR reads. "broken" names an XObject that is null."""
+    text exported as outlines, which only OCR reads. "broken" names an XObject that is null.
+    "unused" lists a scan-sized image in the page's resources and never draws it."""
     writer = PdfWriter()
     for text, kind in pages:
         page = writer.add_blank_page(width=600, height=800)
@@ -91,8 +92,9 @@ def _pdf(*pages: tuple[str, str | None]) -> bytes:
             resources[NameObject("/XObject")] = NullObject()
         elif kind and kind not in {"outlines", "short", "clip"}:
             count = 5 if kind == "strip" else 1
+            image = "/Image" if kind == "unused" else kind
             resources[NameObject("/XObject")] = DictionaryObject(
-                {NameObject(f"/Im{n}"): writer._add_object(_xobject(kind)) for n in range(count)}
+                {NameObject(f"/Im{n}"): writer._add_object(_xobject(image)) for n in range(count)}
             )
         page[NameObject("/Resources")] = resources
         stream = DecodedStreamObject()
@@ -101,6 +103,11 @@ def _pdf(*pages: tuple[str, str | None]) -> bytes:
             drawing = "10 10 m 10 30 l 10 20 m 20 20 l 20 10 m 20 30 l 30 10 m 30 30 l S\n"
         elif kind == "clip":
             drawing = "0 0 600 800 re W n\n"
+        elif kind and kind not in {"outlines", "unused"}:
+            drawing = "".join(
+                f"q 600 0 0 160 0 {160 * n} cm /Im{n} Do Q\n"
+                for n in range(5 if kind == "strip" else 1)
+            )
         stream.set_data(f"{drawing}BT /F1 6 Tf 10 400 Td ({text}) Tj ET".encode())
         page[NameObject("/Contents")] = stream
     buf = io.BytesIO()
@@ -130,6 +137,14 @@ def test_a_short_cover_with_a_logo_is_read_as_typed() -> None:
 def test_a_short_caption_over_a_scan_stored_as_strips_is_no_text_layer() -> None:
     result = text_extract._pdf_text(_pdf(("Figure 2: the cell", "strip"), (_BODY, None)), 50_000)
     assert result.unread_pages == (1,)
+
+
+@pytest.mark.parametrize("text", ["", "Slide 2"])
+def test_an_image_the_page_lists_but_never_draws_needs_no_ocr(text: str) -> None:
+    """Review of #3191: LibreOffice lists every image of the file in each page's resources, so a
+    blank page or a short slide took an OCR page for a picture it never shows."""
+    result = text_extract._pdf_text(_pdf((text, "unused"), (_BODY, None)), 50_000)
+    assert result.unread_pages == ()
 
 
 def test_a_short_page_with_no_picture_is_read_as_typed() -> None:

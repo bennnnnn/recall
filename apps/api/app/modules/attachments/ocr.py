@@ -128,11 +128,12 @@ async def ocr_scanned_pdf(
     # not counted as read, so coverage stays partial.
     cut_short: set[int] = set()
     rendered = False
+    embedded = False
     total = layer.total_pages if layer else 0
     try:
         async with asyncio.timeout(timeout):
             if layer:
-                images = await run_document(
+                images, embedded = await run_document(
                     render_selected,
                     data,
                     layer.unread_pages[:pages_limit],
@@ -176,6 +177,11 @@ async def ocr_scanned_pdf(
         # Every page sent came back failed (an [empty] page is a result): nothing was read.
         raise OcrUnavailableError("No page of the scan was transcribed", layer)
     if layer:
+        if embedded:
+            # OCR saw the scan alone. Keep separately drawn captions even for a blank scan.
+            for number, caption in layer.pdf_pages:
+                if number in results and caption:
+                    results[number] = (caption + "\n" + results[number]).strip()
         return pdf_excerpt(
             dict(layer.pdf_pages) | results,
             (set(layer.unread_pages) - results.keys()) | cut_short,

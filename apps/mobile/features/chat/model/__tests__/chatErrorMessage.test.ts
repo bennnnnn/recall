@@ -34,14 +34,6 @@ describe("chatErrorMessage", () => {
     });
   });
 
-  // No answer in time is not a refusal: the message may have been saved, and must not say it wasn't.
-  it("says an unconfirmed send may have arrived, not that it was not sent", () => {
-    expect(resolveChatError({ message: "No answer", code: "send_uncertain", isPaid: false, t })).toEqual({
-      kind: "send_rejected",
-      message: "chat.delivery_uncertain",
-    });
-  });
-
   it("names the plan's limit by code, never by the English", () => {
     expect(
       resolveChatError({ message: "Reworded limit.", code: "quota_exceeded", isPaid: false, t }),

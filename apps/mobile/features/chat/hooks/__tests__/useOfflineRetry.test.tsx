@@ -1,8 +1,7 @@
 import React, { type ReactNode } from "react";
-import { AccessibilityInfo, Platform } from "react-native";
+import { AccessibilityInfo, AppState, Platform } from "react-native";
 import { act, renderHook } from "@testing-library/react-native";
 
-import { emitAppEvent } from "@/lib/appEvents";
 import { AccountSessionContext } from "@/contexts/accountSession";
 import type { Outgoing } from "@/features/chat/model/composerDraftFile";
 import { ComposerDraftProvider, useComposerDraftApi } from "@/features/chat/context/ComposerDraftContext";
@@ -117,6 +116,26 @@ it("a check that finds the connection still down runs nothing later", async () =
   expect(retry).not.toHaveBeenCalled();
 });
 
+it("drops a stopped tap on background even if the route stays focused", async () => {
+  const listen = jest.spyOn(AppState, "addEventListener");
+  try {
+    const { retry, hook } = await setup();
+    let finish!: (status: ConnectivityStatus) => void;
+    mockNetwork.recheck.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    await act(async () => { hook.result.current.notifyOfflineBlocked(retry); });
+    const change = listen.mock.calls.find(([event]) => event === "change")![1];
+    await act(async () => { change("background"); });
+    await act(async () => { finish("online"); });
+    mockNetwork.isOffline = false;
+    mockNetwork.status = "online";
+    await hook.rerender({ chatId: "chat-1" });
+    await act(async () => { change("active"); });
+    expect(retry).not.toHaveBeenCalled();
+  } finally {
+    listen.mockRestore();
+  }
+});
+
 it("opening another chat drops the retry", async () => {
   const { retry, hook } = await setup();
   let answer: (status: ConnectivityStatus) => void = () => {};
@@ -129,7 +148,6 @@ it("opening another chat drops the retry", async () => {
   await hook.rerender({ chatId: "chat-2" });
   expect(retry).not.toHaveBeenCalled();
 });
-
 
 // A newer probe found it down again: the retry does not wait for minutes and run unseen.
 it("drops a retry the screen did not see the connection back for in time", async () => {
@@ -253,6 +271,22 @@ describe("a message sent offline", () => {
     await act(async () => hook.rerender({ chatId: "chat-1", ready: false }));
     expect(message.send).not.toHaveBeenCalled();
     await act(async () => hook.rerender({ chatId: "chat-1", ready: true }));
+    expect(message.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a stopped suggestion when a composer message joins its pending check", async () => {
+    let answer!: (status: ConnectivityStatus) => void;
+    mockNetwork.recheck.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const hook = await withSender();
+    const suggestion = jest.fn();
+    const message = queued(async () => true);
+    await act(async () => { hook.result.current.notifyOfflineBlocked(suggestion); });
+    await act(async () => { hook.result.current.queueOfflineSend(message); });
+    expect(mockNetwork.recheck).toHaveBeenCalledTimes(1);
+    await act(async () => { answer("online"); });
+    goOnline();
+    await hook.rerender({ chatId: "chat-1", ready: true });
+    expect(suggestion).not.toHaveBeenCalled();
     expect(message.send).toHaveBeenCalledTimes(1);
   });
 
@@ -484,26 +518,6 @@ describe("words waiting to send, on disk", () => {
   const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
   beforeEach(() => { mockStoredDrafts.clear(); mockOutgoing = []; });
-
-  it("moves a live waiting message to New chat when its chat disappears", async () => {
-    mockNetwork.recheck.mockResolvedValue("no_internet");
-    const hook = await renderHook(() => ({
-      ...useOfflineRetry("chat-1"), drafts: useComposerDraftApi(),
-    }), { wrapper: Account });
-    await settle();
-    const restore = jest.fn();
-    await act(async () => { hook.result.current.drafts.switchThread("chat-1"); });
-    await act(async () => {
-      hook.result.current.queueOfflineSend({ id: "waiting", text: "My question", threadKey: "chat-1", send: jest.fn(), restore });
-    });
-    await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["chat-1"] }); });
-    await act(async () => { hook.result.current.drafts.switchThread("new"); });
-    expect(hook.result.current.waiting).toBeNull();
-    expect(hook.result.current.drafts.inputRef.current).toBe("My question");
-    expect(hook.result.current.drafts.isOutgoing("waiting")).toBe(false);
-    await hook.unmount();
-    expect(restore).not.toHaveBeenCalled();
-  });
 
   it("keeps the offline copy through dispatch and restart until the server confirms delivery", async () => {
     mockNetwork.recheck.mockResolvedValue("no_internet");
