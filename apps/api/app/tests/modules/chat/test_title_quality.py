@@ -346,7 +346,8 @@ def test_small_talk_in_capitals_falls_back_to_a_placeholder(words: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("title", "kept"), [("IA", True), ("KI", True), ("ИИ", True), ("Ab", False)]
+    ("title", "kept"),
+    [("IA", True), ("KI", True), ("ИИ", True), ("Ab", False), ("x²", True), ("²²", False)],
 )
 def test_two_capitals_name_a_chat_in_any_language(title: str, kept: bool) -> None:
     """Only English acronyms ("AI", "ML") were kept: "IA", "KI" and "ИИ" fell back."""

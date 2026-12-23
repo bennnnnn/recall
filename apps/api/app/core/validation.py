@@ -322,7 +322,7 @@ def normalize_chat_title(raw: str | None) -> str | None:
     # Two capitals ("AI", "IA", "KI", "ИИ"; Greek ones are maths' symbols), "5!", or a power
     # as the drawer prints it ("x²", from "x^2").
     capitals = title.isupper() and "GREEK" not in unicodedata.name(title[0], "")
-    power = title[-1] in _SUPERSCRIPT_DIGITS and title[0].isalnum()
+    power = title[-1] in _SUPERSCRIPT_DIGITS and (title[0].isalpha() or title[0].isdecimal())
     short_topic = len(title) == 2 and (capitals or power or keeps_factorial(title))
     if (len(title) < 3 and not short_topic and not _short_word_title(title)) or len(title) > 80:
         return None

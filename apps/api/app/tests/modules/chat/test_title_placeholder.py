@@ -584,6 +584,29 @@ async def test_a_late_placeholder_asks_for_one_exchange_newest_first(
 
 
 @pytest.mark.asyncio
+async def test_a_catch_up_stops_at_an_exchange_its_own_turn_asked() -> None:
+    """The newest exchange asked by its own turn owns the name: an older one asked beside
+    it could win the race (review of #3201)."""
+    redis = _redis()
+    await title_placeholder.remember_placeholder(redis, _CHAT, "Greeting")
+    assert await title_placeholder.claim_ask(redis, _CHAT, str(UUID(int=33)))
+    with (
+        patch_job_enqueue() as enqueue,
+        patch.object(title_turns, "SessionLocal", FakeSessionCM()),
+        patch.object(
+            conversation_history,
+            "get_chat",
+            AsyncMock(return_value=SimpleNamespace(title="Greeting")),
+        ),
+        patch.object(
+            conversation_history, "recent_messages", AsyncMock(return_value=_four_later())
+        ),
+    ):
+        await title_turns.catch_up_placeholder(redis, _CHAT, _USER, locale=None)
+    enqueue.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("catch_up", "applied", "asks_next"),
     [("1", False, True), ("1", True, False), (None, False, False)],

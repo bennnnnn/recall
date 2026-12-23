@@ -103,8 +103,9 @@ async def catch_up_placeholder(
     for no new name. The newest such exchange is asked for now; one that names nothing again
     spends a try and asks for the next older one (``before``, its answer), one at a time, so
     the newest subject names the chat and no two asks race. Each exchange is asked once,
-    whoever asks first (``title_placeholder.claim_ask``). Best-effort: the next turn with a
-    subject still asks."""
+    whoever asks first (``title_placeholder.claim_ask``); one its own turn asked already ends
+    the catch-up, that newer ask owning the name. Best-effort: the next turn with a subject
+    still asks."""
     try:
         placeholder = await title_placeholder.placeholder_title(redis, chat_id)
         if placeholder is None:
@@ -124,6 +125,8 @@ async def catch_up_placeholder(
         if not later:
             return
         question, answer = later[0]
+        if await title_placeholder.was_asked(redis, chat_id, str(answer.id)):
+            return
         payload = title_job_payload(
             chat_id=chat_id,
             user_id=user_id,

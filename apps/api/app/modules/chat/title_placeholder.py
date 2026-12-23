@@ -89,6 +89,15 @@ async def count_try(redis: Redis, chat_id: UUID) -> None:
         logger.warning("Title placeholder count failed chat_id=%s", chat_id, exc_info=True)
 
 
+async def was_asked(redis: Redis, chat_id: UUID, turn_key: str) -> bool:
+    """Whether this turn's exchange was asked for a title already (``claim_ask``)."""
+    try:
+        return bool(await redis.hexists(_key(chat_id), f"asked:{turn_key}"))
+    except Exception:
+        logger.warning("Title placeholder read failed chat_id=%s", log_safe(chat_id), exc_info=True)
+        return True
+
+
 async def claim_ask(redis: Redis, chat_id: UUID, turn_key: str) -> bool:
     """The first ask for this turn's exchange while the note stands; a second (the catch-up
     after the turn's own, or a redelivery) is refused, so one answer is paid for once."""
