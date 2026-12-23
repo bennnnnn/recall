@@ -62,7 +62,6 @@ jest.mock("@/lib/api", () => {
     loginWithApple: auth.loginWithApple,
     loginWithDev: auth.loginWithDev,
     agreeToAiDataSharing: auth.agreeToAiDataSharing,
-    logoutSession: jest.fn(async () => undefined),
     setTokenRefreshHandler: jest.fn(),
     setUnauthorizedHandler: jest.fn(),
     setConsentRequiredHandler: jest.fn(),

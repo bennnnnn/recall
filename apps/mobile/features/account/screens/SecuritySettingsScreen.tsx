@@ -11,6 +11,7 @@ import {
   useSettingsAction,
   useSettingsContentStyle,
 } from "@/features/account/components/settingsUi";
+import { SettingsListRefreshFailed } from "@/features/account/components/SettingsListRefreshFailed";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFocusedList } from "@/features/account/hooks/useFocusedList";
 import { api, type AuthSession } from "@/lib/api";
@@ -38,13 +39,7 @@ export default function SecuritySettingsScreen() {
   const contentStyle = useSettingsContentStyle();
   const router = useRouter();
   const action = useSettingsAction();
-  const {
-    items: sessions,
-    setItems: setSessions,
-    loading,
-    loadError,
-    load,
-  } = useFocusedList(token, readSessions);
+  const { items: sessions, setItems: setSessions, loading, loadError, load } = useFocusedList(token, readSessions);
 
   const revoke = (session: AuthSession) => {
     if (!token || session.current) return;
@@ -97,6 +92,7 @@ export default function SecuritySettingsScreen() {
       keyExtractor={(session) => session.id}
       style={{ flex: 1, backgroundColor: theme.bg }}
       contentContainerStyle={contentStyle}
+      ListHeaderComponent={<SettingsListRefreshFailed failed={loadError && sessions.length > 0} />}
       ListEmptyComponent={
         loading && !loadError ? (
           <SettingsSkeleton rows={3} contained accessibilityLabel={t("settings.security")} />

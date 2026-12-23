@@ -13,6 +13,7 @@ import {
   useSettingsAction,
   useSettingsContentStyle,
 } from "@/features/account/components/settingsUi";
+import { SettingsListRefreshFailed } from "@/features/account/components/SettingsListRefreshFailed";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFocusedList } from "@/features/account/hooks/useFocusedList";
 import { useSharedLinkActions } from "@/features/account/hooks/useSharedLinkActions";
@@ -38,7 +39,7 @@ export default function SharedLinksScreen() {
   const theme = useTheme();
   const contentStyle = useSettingsContentStyle();
   const action = useSettingsAction();
-  const { items: links, setItems: setLinks, loading, loadError, loadFailure, load } = useFocusedList(token, readShareLinks);
+  const { items: links, setItems: setLinks, loading, loadError, loadFailure, load } = useFocusedList(token, readShareLinks, undefined, isGone);
 
   const { remove, removeAll, shareAgain } = useSharedLinkActions(token, action, setLinks);
 
@@ -49,8 +50,9 @@ export default function SharedLinksScreen() {
   }
 
   // Sharing switched off on the server answers the list 404 (`require_share_links`): said as the
-  // chat menu's Share says it, with no Retry, which could never work.
-  if (loadError && links.length === 0 && isGone(loadFailure)) {
+  // chat menu's Share says it, with no Retry, which could never work. The rows shown before go
+  // with it (`useFocusedList`'s `ends`): their links no longer open (review of #3197).
+  if (loadError && isGone(loadFailure)) {
     return <StateView variant="error" title={t("share.link_unavailable")} />;
   }
   if (loadError && links.length === 0) {
@@ -75,6 +77,7 @@ export default function SharedLinksScreen() {
       keyExtractor={(link) => link.id}
       style={{ flex: 1, backgroundColor: theme.bg }}
       contentContainerStyle={[contentStyle, s.list]}
+      ListHeaderComponent={<SettingsListRefreshFailed failed={loadError} />}
       ItemSeparatorComponent={ListSeparator}
       renderItem={({ item: link, index }) => (
         <SharedLinkRow

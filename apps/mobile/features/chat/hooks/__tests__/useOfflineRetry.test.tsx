@@ -16,7 +16,7 @@ jest.mock("@/features/chat/model/composerDraftFile", () => ({
     mockOutgoing.forEach(restore);
     return new Map(mockStoredDrafts);
   }),
-  writeComposerDrafts: jest.fn(async (_owner: string, drafts: Map<string, string>, outgoing: Outgoing[]) => {
+  writeComposerDrafts: jest.fn(async (_owner: string, drafts: Map<string, string>, _isMath: unknown, outgoing: Outgoing[]) => {
     mockOutgoing = outgoing;
     mockStoredDrafts.clear();
     drafts.forEach((text, key) => { if (text.trim()) mockStoredDrafts.set(key, text); });

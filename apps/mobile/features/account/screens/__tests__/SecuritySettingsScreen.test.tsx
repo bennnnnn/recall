@@ -1,7 +1,8 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { Alert } from "react-native";
+import { AccessibilityInfo, Alert } from "react-native";
 
 import SecuritySettingsScreen from "@/features/account/screens/SecuritySettingsScreen";
+import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 
 const mockListSessions = jest.fn();
 const mockRevokeSession = jest.fn();
@@ -15,14 +16,17 @@ jest.mock("@shopify/flash-list", () => {
       data,
       renderItem,
       ListEmptyComponent,
+      ListHeaderComponent,
       ListFooterComponent,
     }: {
       data: unknown[];
       renderItem: (info: { item: unknown; index: number }) => React.ReactNode;
       ListEmptyComponent?: React.ReactNode;
+      ListHeaderComponent?: React.ReactNode;
       ListFooterComponent?: React.ReactNode;
     }) => (
       <View>
+        {ListHeaderComponent}
         {data.length === 0 ? ListEmptyComponent : null}
         {data.map((item, index) => (
           <View key={index}>{renderItem({ item, index })}</View>
@@ -125,9 +129,41 @@ it("keeps security load errors distinct and retryable", async () => {
   const ui = await render(<SecuritySettingsScreen />);
 
   expect(ui.getByText("common.load_failed")).toBeTruthy();
+  // With no devices shown, the failure is the page's, not the line over rows (review of #3197).
+  expect(ui.queryByText("settings.list_refresh_failed")).toBeNull();
   expect(ui.queryByTestId("settings-loading-skeleton")).toBeNull();
   await fireEvent.press(ui.getByText("common.retry"));
   expect(mockListSessions).toHaveBeenCalledTimes(2);
+});
+
+// A failed read under rows already shown used to say nothing: the error lived in the empty
+// list's slot (auth review, 2026-12-21). The rows stay, under a line saying they may be old.
+it("says the list may be out of date when a later read fails, keeping the devices shown", async () => {
+  const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+  jest.useFakeTimers();
+  try {
+    mockListSessions
+      .mockResolvedValueOnce({ sessions: [{ id: "tablet", device_label: "Tablet", platform: "android", created_at: null, last_seen_at: null, current: false }] })
+      .mockRejectedValue(new Error("offline"));
+    const ui = await render(<SecuritySettingsScreen />);
+    await act(async () => {});
+    expect(ui.queryByText("settings.list_refresh_failed")).toBeNull();
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+      reportDisconnected();
+      reportReconnected();
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(mockListSessions).toHaveBeenCalledTimes(2);
+    expect(ui.getByText("Tablet")).toBeTruthy();
+    expect(ui.getByText("settings.list_refresh_failed")).toBeTruthy();
+    // Said as it appears, to VoiceOver and TalkBack alike (review of #3197).
+    expect(ui.getByText("settings.list_refresh_failed").props.accessibilityLiveRegion).toBe("polite");
+    expect(announce).toHaveBeenCalledWith("settings.list_refresh_failed");
+  } finally {
+    announce.mockRestore();
+    jest.useRealTimers();
+  }
 });
 
 it("haptics only after confirmed session revocation succeeds", async () => {

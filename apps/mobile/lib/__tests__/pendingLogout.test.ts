@@ -8,7 +8,8 @@ import {
 } from "@/lib/auth/pendingLogout";
 
 const mockStore = new Map<string, string>();
-const mockLogoutSession = jest.fn<Promise<boolean>, [string, string | null, string | null]>();
+/** Whether the server dealt with it; a number: not, and wait that many ms (a 429's Retry-After). */
+const mockLogoutSession = jest.fn<Promise<boolean | number>, [string, string | null, string | null]>();
 const mockGetToken = jest.fn<Promise<string | null>, []>();
 let mockForeground: ((state: string) => void) | null = null;
 let mockAnswered: (() => void) | null = null;
@@ -39,8 +40,11 @@ jest.mock("@/lib/api/connectionFailures", () => ({
   },
 }));
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
-jest.mock("@/lib/api/client", () => ({
-  logoutSession: (...args: [string, string | null, string | null]) => mockLogoutSession(...args),
+jest.mock("@/lib/api/logout", () => ({
+  logoutSession: async (...args: [string, string | null, string | null]) => {
+    const answer = await mockLogoutSession(...args);
+    return typeof answer === "number" ? { done: false, retryAfterMs: answer } : { done: answer, retryAfterMs: null };
+  },
 }));
 jest.mock("@/lib/auth/session", () => ({ getToken: () => mockGetToken() }));
 
@@ -90,6 +94,7 @@ describe("endServerSession", () => {
     await endServerSession(Promise.resolve(LOGOUT_A));
     expect(seenWhileSending).toEqual(["access-a"]);
   });
+
 });
 
 describe("retryPendingLogouts", () => {
@@ -119,6 +124,16 @@ describe("retryPendingLogouts", () => {
     expect(owed()).toEqual([]);
   });
 
+  // The session's token could not be deleted from the store: it is the one being signed out, not
+  // someone signed in, and the device's push token still goes with it.
+  it("sends the push token when the only token on the phone is the one being signed out", async () => {
+    await owe(LOGOUT_A);
+    mockGetToken.mockResolvedValue("access-a");
+    mockLogoutSession.mockResolvedValue(true);
+    await retryPendingLogouts(async () => "Expo[now]");
+    expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", "Expo[phone]");
+  });
+
   it("stops at the first logout that does not reach the server and keeps the rest", async () => {
     await owe(LOGOUT_A, LOGOUT_B);
     mockLogoutSession.mockResolvedValue(false);
@@ -138,6 +153,34 @@ describe("retryPendingLogouts", () => {
     expect(owed()).toEqual([]);
   });
 
+  // A store that reads but cannot be written (a full Keychain) kept nothing of a new logout, so
+  // one the server did not take was never sent again (review of #3197).
+  it("sends again a logout the store could not write down", async () => {
+    const { setItemAsync } = jest.requireMock("expo-secure-store") as { setItemAsync: jest.Mock };
+    setItemAsync.mockRejectedValue(new Error("keychain full"));
+    try {
+      mockLogoutSession.mockResolvedValue(false);
+      await endServerSession(Promise.resolve(LOGOUT_A));
+      mockLogoutSession.mockReset().mockResolvedValue(true);
+      await retryPendingLogouts(async () => null);
+      expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", "Expo[phone]");
+    } finally {
+      setItemAsync.mockImplementation(async (key: string, value: string) => {
+        mockStore.set(key, value);
+      });
+    }
+  });
+
+  // Written before the phone's clock was set back, a logout looks queued in the future: it is
+  // still owed, and was dropped unsent (review of #3197).
+  it("sends a logout queued later than the clock now reads", async () => {
+    mockStore.set(KEY, JSON.stringify([{ ...LOGOUT_A, queuedAt: Date.now() + 86_400_000 }]));
+    mockLogoutSession.mockResolvedValue(true);
+    await retryPendingLogouts(async () => null);
+    expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", "Expo[phone]");
+    expect(owed()).toEqual([]);
+  });
+
   it("ignores a record it cannot read", async () => {
     mockStore.set(KEY, "{not json");
     await retryPendingLogouts(async () => null);
@@ -146,6 +189,25 @@ describe("retryPendingLogouts", () => {
 });
 
 describe("watchPendingLogouts", () => {
+  it("retries on reconnect without another request or foreground transition", async () => {
+    const { reportReconnected } = await import("@/lib/network/reconnectRefresh");
+    jest.useFakeTimers({ doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+    try {
+      mockLogoutSession.mockResolvedValue(false);
+      await endServerSession(Promise.resolve(LOGOUT_A));
+      const stop = watchPendingLogouts(async () => null);
+      await flush();
+      mockLogoutSession.mockResolvedValue(true);
+      reportReconnected();
+      await jest.advanceTimersByTimeAsync(11_000);
+      await flush();
+      expect(owed()).toEqual([]);
+      stop();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("retries at start, on a return to the app and when our API answers again", async () => {
     mockLogoutSession.mockResolvedValue(false);
     await endServerSession(Promise.resolve(LOGOUT_A));
@@ -178,6 +240,53 @@ describe("watchPendingLogouts", () => {
     expect(mockForeground).toBeNull();
     expect(mockAnswered).toBeNull();
   });
+
+  // A logout the server limited (429) was sent again with every answer from our API, keeping
+  // the limit full (review of #3197): it waits out the server's Retry-After.
+  it("sends a limited logout again only once its Retry-After has passed", async () => {
+    jest.useFakeTimers({ now: 1_000_000, doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+    try {
+      mockLogoutSession.mockResolvedValue(60_000);
+      await endServerSession(Promise.resolve(LOGOUT_A));
+      mockLogoutSession.mockClear();
+      const stop = watchPendingLogouts(async () => null);
+      mockAnswered?.();
+      mockForeground?.("active");
+      await flush();
+      expect(mockLogoutSession).not.toHaveBeenCalled();
+      jest.setSystemTime(1_000_000 + 60_000);
+      mockLogoutSession.mockResolvedValue(true);
+      mockAnswered?.();
+      await flush();
+      expect(mockLogoutSession).toHaveBeenCalledTimes(1);
+      expect(owed()).toEqual([]);
+      stop();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  // A clock set back a day would have held the logout, and its push token, for that day
+  // (review of #3197): a clock moved back ends the wait.
+  it("sends a limited logout again once the phone's clock is set back", async () => {
+    jest.useFakeTimers({ now: 1_000_000, doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+    try {
+      mockLogoutSession.mockResolvedValue(60_000);
+      await endServerSession(Promise.resolve(LOGOUT_A));
+      mockLogoutSession.mockClear();
+      mockLogoutSession.mockResolvedValue(true);
+      const stop = watchPendingLogouts(async () => null);
+      await flush();
+      expect(mockLogoutSession).not.toHaveBeenCalled();
+      jest.setSystemTime(1_000_000 - 24 * 3_600_000);
+      mockAnswered?.();
+      await flush();
+      expect(mockLogoutSession).toHaveBeenCalledTimes(1);
+      stop();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
 
 // A launch in the background before the first unlock: the Keychain cannot be read yet. That
@@ -198,4 +307,33 @@ it("reads again on a return to the app when the store could not be read at start
   expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", "Expo[phone]");
   expect(owed()).toEqual([]);
   stop();
+});
+
+// The store could not be read when a second sign-out came (the Keychain locked): writing the new
+// logout alone would replace the one already owed. Both are kept and both are sent.
+it("keeps a logout already owed when the store cannot be read as another is written", async () => {
+  mockStore.set(KEY, JSON.stringify([{ ...LOGOUT_A, queuedAt: Date.now() }]));
+  const store = jest.requireMock<{ getItemAsync: jest.Mock }>("expo-secure-store");
+  store.getItemAsync.mockRejectedValueOnce(new Error("errSecInteractionNotAllowed"));
+  mockLogoutSession.mockResolvedValue(false);
+
+  await endServerSession(Promise.resolve(LOGOUT_B));
+  expect(owed()).toEqual(["access-a"]);
+
+  mockLogoutSession.mockResolvedValue(true);
+  await retryPendingLogouts(async () => null);
+  expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", "Expo[phone]");
+  expect(mockLogoutSession).toHaveBeenCalledWith("access-b", "refresh-b", null);
+  expect(owed()).toEqual([]);
+});
+
+it("writes a logout kept while the store was unreadable once the store reads again", async () => {
+  mockStore.set(KEY, JSON.stringify([{ ...LOGOUT_A, queuedAt: Date.now() }]));
+  const store = jest.requireMock<{ getItemAsync: jest.Mock }>("expo-secure-store");
+  store.getItemAsync.mockRejectedValueOnce(new Error("errSecInteractionNotAllowed"));
+  mockLogoutSession.mockResolvedValue(false);
+
+  await endServerSession(Promise.resolve(LOGOUT_B));
+  await retryPendingLogouts(async () => null);
+  expect(owed()).toEqual(["access-a", "access-b"]);
 });
