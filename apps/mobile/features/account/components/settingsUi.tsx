@@ -119,7 +119,8 @@ function rowLabel(title: string, value?: string): string {
 /**
  * A row you tap. With `href` it opens that page and shows a chevron;
  * `onPress` still runs first (to prefetch, say). A row that navigates in
- * its own `onPress` passes `chevron`.
+ * its own `onPress` passes `chevron`: its tap is held like a link's, so a
+ * second tap pushes nothing more (review of #3163).
  */
 export function SettingsLinkRow({
   href,
@@ -144,10 +145,10 @@ export function SettingsLinkRow({
       accessory={href || chevron ? "chevron" : undefined}
       accessibilityLabel={rowLabel(row.title, row.value)}
       onPress={() => {
-        if (!href) return onPress?.();
+        if (!href && !chevron) return onPress?.();
         navigation.run(() => {
           onPress?.();
-          router.push(href);
+          if (href) router.push(href);
         });
       }}
     />

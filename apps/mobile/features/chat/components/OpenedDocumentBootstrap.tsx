@@ -12,6 +12,7 @@ import { discardLocalCopy } from "@/features/attachments/model/localAttachmentFi
 import { SIGN_IN_ROUTES } from "@/features/auth/model/aiConsent";
 import {
   claimOpenedDocument,
+  holdsOpenedDocument,
   setOpenedDocumentSignIn,
   subscribeOpenedDocument,
   sweepOpenedInboxCopies,
@@ -77,11 +78,14 @@ export function OpenedDocumentBootstrap() {
   // After a cold start's file is held: the Inbox copies a run that was killed left behind go.
   useEffect(() => sweepOpenedInboxCopies(), []);
   // The file moved the app as it arrived, not once its copy is made: the plans offer of the visit
-  // it opened checks for it meanwhile (review of #3163).
-  useEffect(() => subscribeOpenedDocument(() => {
-    navigation.external();
-    setArrivals((count) => count + 1);
-  }), [navigation]);
+  // it opened checks for it meanwhile. A cold start's file arrives before this mounts (review of #3163).
+  useEffect(() => {
+    if (holdsOpenedDocument()) navigation.external();
+    return subscribeOpenedDocument(() => {
+      navigation.external();
+      setArrivals((count) => count + 1);
+    });
+  }, [navigation]);
 
   useEffect(() => {
     setOpenedDocumentSignIn(signedIn && signInConfirmed);

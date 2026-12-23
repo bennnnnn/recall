@@ -161,6 +161,11 @@ export function receiveOpenedDocument(uri: string, info: OpenedFileInfo = {}, ha
   listeners.emit();
 }
 
+/** A file arrived and nothing has taken it yet: one held at launch, before anyone subscribed. */
+export function holdsOpenedDocument(): boolean {
+  return held !== null;
+}
+
 export function subscribeOpenedDocument(listener: () => void): () => void {
   return listeners.subscribe(listener);
 }

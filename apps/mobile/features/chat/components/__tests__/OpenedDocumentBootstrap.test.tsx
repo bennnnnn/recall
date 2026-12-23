@@ -176,6 +176,25 @@ it("marks the move as a file arrives, before it is taken", async () => {
   expect(actions.externalSince(0)).toBe(true);
 });
 
+// An iOS cold start hands the file over while the app routes, before this mounts: its claim's copy
+// was the only mark, and the plans offer opened meanwhile (review of #3163).
+it("marks the move for a file that arrived before it mounted", async () => {
+  copy.mockReturnValue(new Promise(() => {}));
+  receiveOpenedDocument(OPENED);
+  let actions!: ReturnType<typeof useNavigationActions>;
+  function Probe() {
+    actions = useNavigationActions();
+    return null;
+  }
+  await render(
+    <NavigationActionsProvider path="/">
+      <Probe />
+      <OpenedDocumentBootstrap />
+    </NavigationActionsProvider>,
+  );
+  expect(actions.externalSince(0)).toBe(true);
+});
+
 it("on New chat, only fills the composer", async () => {
   await render(<OpenedDocumentBootstrap />);
   await open();
