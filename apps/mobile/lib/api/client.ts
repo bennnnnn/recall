@@ -1,4 +1,4 @@
-import { ApiRequestError, readErrorBody, readRetryAfter, UNAVAILABLE_STATUSES } from "@/lib/api/errorBody";
+import { ApiRequestError, readErrorBody, UNAVAILABLE_STATUSES } from "@/lib/api/errorBody";
 import { waitEnded } from "@/lib/api/waitEnded";
 import { isAbortError } from "@/lib/api/abort";
 import { abortError, cancelAsAbort, serverUnreachableError, untilAborted, withDeadline } from "@/lib/api/deadline";
@@ -12,7 +12,8 @@ import {
 } from "@/lib/auth/session";
 
 import { reportConnectionAnswered, reportConnectionFailure } from "@/lib/api/connectionFailures";
-import { newRequestId, REQUEST_ID_HEADER, responseRequestId } from "@/lib/api/requestId";
+import { newRequestId, REQUEST_ID_HEADER } from "@/lib/api/requestId";
+import { refusal, responseHeader } from "@/lib/api/refusal";
 import { isRefusedApiPath } from "@/lib/api/path";
 import { appVersionHeaders } from "@/lib/api/appVersionHeader";
 import { shareRefresh } from "@/lib/api/refreshFlight";
@@ -141,16 +142,6 @@ export function refreshedAccount(token: string | null): User | null {
  * Each request used to ask: ten refreshes in 20 s against a limit that said "60 s".
  */
 let refreshRefused: { generation: number; until: number; error: ApiRequestError } | null = null;
-
-/** A refused response as the error a caller throws, with its `Retry-After`. */
-async function refusal(response: Response): Promise<ApiRequestError> {
-  return new ApiRequestError(
-    response.status,
-    await response.text(),
-    readRetryAfter(responseHeader(response, "retry-after")),
-    responseRequestId(response),
-  );
-}
 
 /** The token this sign-in's last refresh put in place of `token`, if it did. */
 function replacedToken(token: string, generation: number): string | null {
@@ -355,7 +346,7 @@ export async function request<T>(
       ...init,
       signal,
       headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
-    }, allowRefresh, timeoutMs);
+    }, allowRefresh, timeoutMs, true);
     if (!response.ok) throw await refusal(response);
     const data = response.status === 204 ? undefined : await response.json();
     requireSession(generation);
@@ -374,10 +365,6 @@ export async function request<T>(
 const MAX_REVALIDATED = 40;
 const revalidated = new Map<string, { generation: number; etag: string; data: unknown }>();
 
-export function responseHeader(response: Response, name: string): string | null {
-  // Test doubles and some transports have no headers object.
-  return typeof response.headers?.get === "function" ? response.headers.get(name) : null;
-}
 
 export async function requestRevalidated<T>(
   path: string,
@@ -399,7 +386,8 @@ export async function requestRevalidated<T>(
         ...(init?.headers ?? {}),
         ...(kept ? { "If-None-Match": kept.etag } : {}),
       },
-    }, true, timeoutMs);
+      // A body that stalls past the deadline, or whose caller moved on, stops its fetch too.
+    }, true, timeoutMs, true);
     requireSession(generation);
     if (response.status === 304 && kept) {
       keepRevalidated(path, kept);
@@ -461,7 +449,7 @@ export async function fetchExportText(
     const response = await requestRaw("/auth/me/export", token, {
       headers: { Accept: "application/json" },
       signal: deadline,
-    }, allowRefresh, EXPORT_TIMEOUT_MS);
+    }, allowRefresh, EXPORT_TIMEOUT_MS, true);
     if (!response.ok) throw await refusal(response);
     const text = await response.text();
     requireSession(generation);
@@ -479,7 +467,7 @@ export async function requestRaw(
   init?: RequestInit,
   allowRefresh = true,
   timeoutMs = 30_000,
-  retainStreamAbort = false,
+  retainBodyAbort = false,
 ): Promise<Response> {
   // An id that cannot be a path segment names no such item: refused here, never sent (path.ts).
   if (isRefusedApiPath(path)) throw new ApiRequestError(404, NO_SUCH_ITEM);
@@ -490,7 +478,7 @@ export async function requestRaw(
   const externalSignal = init?.signal ?? null;
   const onExternalAbort = () => controller.abort();
   externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
-  let streamingBodyReturned = false;
+  let forwardBodyAbort = false;
   try {
     requireNotAborted(externalSignal);
     let effectiveToken = token;
@@ -512,27 +500,29 @@ export async function requestRaw(
 
     const headers = { ...(init?.headers ?? {}) } as Record<string, string>;
     if (effectiveToken) headers.Authorization = `Bearer ${effectiveToken}`;
-    const response = await fetchApi(path, { ...init, signal: controller.signal, headers }, generation);
+    const response = await untilAborted(
+      fetchApi(path, { ...init, signal: controller.signal, headers }, generation), controller.signal,
+    );
     requireSession(generation);
     requireNotAborted(controller.signal);
     if (response.status === 401 && effectiveToken) {
       const replaced = allowRefresh ? replacedToken(effectiveToken, generation) : null;
-      if (replaced) return requestRaw(path, replaced, init, true, timeoutMs, retainStreamAbort);
+      if (replaced) return requestRaw(path, replaced, init, true, timeoutMs, retainBodyAbort);
       if (allowRefresh && !refreshAttempted) {
         const refreshed = await untilAborted(refreshAccessToken(), controller.signal);
         requireSession(generation);
         requireNotAborted(controller.signal);
-        if (refreshed) return requestRaw(path, refreshed, init, false, timeoutMs, retainStreamAbort);
+        if (refreshed) return requestRaw(path, refreshed, init, false, timeoutMs, retainBodyAbort);
       }
       notifyUnauthorized(generation);
     }
     if (response.status === 403) void readConsentRefusal(response, generation);
-    streamingBodyReturned = retainStreamAbort && response.ok && response.body != null;
+    forwardBodyAbort = retainBodyAbort;
     return response;
   } finally {
-    // SSE callers own one AbortController per stream. Keep forwarding Stop
-    // after headers; the once-listener is released on abort or with that signal.
-    if (!streamingBodyReturned) externalSignal?.removeEventListener("abort", onExternalAbort);
+    // A caller that owns the body signal (SSE, attachment or JSON reads)
+    // can still cancel a stalled body, including an HTTP refusal.
+    if (!forwardBodyAbort) externalSignal?.removeEventListener("abort", onExternalAbort);
     clearTimeout(timeout);
   }
 }

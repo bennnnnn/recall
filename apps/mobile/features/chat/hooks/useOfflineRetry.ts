@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Platform } from "react-native";
 import { useIsFocused } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { useNetwork } from "@/contexts/NetworkContext";
 import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
+import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { notifyWarning } from "@/lib/haptics";
 import { useLatestRef } from "@/lib/latestRef";
 import { connectionLineKey, registerConnectionDownNotice } from "@/lib/network/connectionLine";
@@ -69,27 +70,13 @@ export function useOfflineRetry(chatId: string | null, { onShow }: { onShow?: ()
   const { isOffline, status, recheck } = useNetwork();
   const { t } = useTranslation();
   const focused = useIsFocused();
-  const pending = useRef<{ retry?: () => void } | null>(null);
   const checking = useRef<Promise<ConnectivityStatus> | null>(null);
-  const offlineNow = useLatestRef(isOffline);
-  const [retryAt, setRetryAt] = useState(0);
-  const ranFor = useRef(0);
+  const { holdRetry, cancelRetry } = useStoppedTapRetry(chatId, focused, isOffline);
   const [stopped, setStopped] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (retryAt === 0 || isOffline || ranFor.current === retryAt) return;
-    ranFor.current = retryAt;
-    const retry = pending.current?.retry;
-    pending.current = null;
-    if (Date.now() - retryAt <= RETRY_WINDOW_MS) retry?.();
-  }, [retryAt, isOffline]);
-
-  // Another chat opened (or the screen gone): a stopped tap's card and retry go.
-  useEffect(() => () => {
-    pending.current = null;
-    setStopped(false);
-  }, [chatId]);
+  // Another chat opened (or the screen gone): a stopped tap's card goes.
+  useLayoutEffect(() => () => setStopped(false), [chatId, focused]);
 
   // Back online, nothing waiting: a stopped tap's card goes.
   useEffect(() => {
@@ -114,21 +101,15 @@ export function useOfflineRetry(chatId: string | null, { onShow }: { onShow?: ()
     if (key) AccessibilityInfo.announceForAccessibility(t(key));
   }, [statusRef, t]);
 
-  const { waiting, waits, queueOfflineSend, takeWaiting, putBack } = useWaitingMessage(chatId, announce, check);
+  const { waiting, waits, queueOfflineSend, takeWaiting, putBack } = useWaitingMessage(chatId, announce, check, cancelRetry);
 
   const notifyOfflineBlocked = useCallback((retry?: () => void) => {
     announce(false);
     setStopped(true);
     onShow?.();
     // Run later, it would go before the message already waiting.
-    const mine = { retry: waits() ? undefined : retry };
-    pending.current = mine;
-    void check().then((next) => {
-      if (pending.current !== mine) return; // Another chat opened, or a newer tap, meanwhile.
-      if (next === "online" && offlineNow.current) setRetryAt(Date.now());
-      else pending.current = null;
-    });
-  }, [announce, check, offlineNow, onShow, waits]);
+    holdRetry(waits() ? undefined : retry, check());
+  }, [announce, check, holdRetry, onShow, waits]);
 
   // While the chat is the screen on top: a load, upload, dictation or Live talk that got no
   // answer offline is said here, in view unless it was an older page read where the reader is.
@@ -164,11 +145,58 @@ export function useOfflineRetry(chatId: string | null, { onShow }: { onShow?: ()
 }
 
 /**
+ * A stopped tap's action, run when the screen sees the connection back, if `found` (the tap's
+ * check) found it back within the retry window of that moment. A queued message, a newer tap, another chat or the
+ * screen covered drops it.
+ */
+function useStoppedTapRetry(chatId: string | null, focused: boolean, isOffline: boolean) {
+  // `foundAt`: when the check found the connection back; the retry window runs from it.
+  const pending = useRef<{ foundAt: number; retry?: () => void } | null>(null);
+  const offlineNow = useLatestRef(isOffline);
+  const [ready, setReady] = useState<typeof pending.current>(null);
+
+  useEffect(() => {
+    if (!focused || !ready || isOffline || pending.current !== ready) return;
+    setReady(null);
+    pending.current = null;
+    if (Date.now() - ready.foundAt <= RETRY_WINDOW_MS) ready.retry?.();
+  }, [ready, isOffline, focused]);
+
+  const cancelRetry = useCallback(() => {
+    pending.current = null;
+    setReady(null);
+  }, []);
+  useLayoutEffect(() => cancelRetry, [cancelRetry, chatId, focused]);
+  useLayoutEffect(() => onAppStateChange((state) => {
+    if (state === "background") cancelRetry();
+  }), [cancelRetry]);
+
+  const holdRetry = useCallback((retry: (() => void) | undefined, found: Promise<ConnectivityStatus>) => {
+    const mine = { foundAt: Number.NaN, retry };
+    pending.current = mine;
+    void found.then((next) => {
+      if (pending.current !== mine) return; // Another chat opened, or a newer tap, meanwhile.
+      if (next === "online" && offlineNow.current) {
+        const back = { ...mine, foundAt: Date.now() };
+        pending.current = back;
+        setReady(back);
+      } else pending.current = null;
+    });
+  }, [offlineNow]);
+  return { holdRetry, cancelRetry };
+}
+
+/**
  * The one message waiting in the open chat. The state draws the thread; the ref answers at once,
  * before React renders again. Another chat opened (or the screen gone), its words go back to
  * their own draft.
  */
-function useWaitingMessage(chatId: string | null, announce: (waits: boolean) => void, check: () => Promise<unknown>) {
+function useWaitingMessage(
+  chatId: string | null,
+  announce: (waits: boolean) => void,
+  check: () => Promise<unknown>,
+  cancelRetry: () => void,
+) {
   const [waiting, setWaitingState] = useState<OfflineQueued | null>(null);
   const waitingRef = useRef<OfflineQueued | null>(null);
   // Read through a ref: a new draft api (its file read) is no new message, nor a chat left.
@@ -177,8 +205,11 @@ function useWaitingMessage(chatId: string | null, announce: (waits: boolean) => 
   const setWaiting = useCallback((next: OfflineQueued | null) => {
     waitingRef.current = next;
     setWaitingState(next);
-    if (next) void holdRef.current?.remember({ id: next.id, key: next.threadKey, text: next.text });
-  }, [holdRef]);
+    if (!next) return;
+    // The waiting message owns the shared check, even if the user later cancels it.
+    cancelRetry();
+    void holdRef.current?.remember({ id: next.id, key: next.threadKey, text: next.text });
+  }, [cancelRetry, holdRef]);
   const waits = useCallback(() => waitingRef.current !== null, []);
 
   useEffect(() => () => {

@@ -181,6 +181,38 @@ describe("streamChatMessageSse routes through lib/api requestSse", () => {
     ).rejects.toMatchObject({ status: 503, code: "unavailable", detail: "Service temporarily unavailable." });
   });
 
+  it("bounds a stalled refusal body and retains the Retry-After header", async () => {
+    jest.useFakeTimers();
+    try {
+      requestSseMock.mockResolvedValueOnce({
+        ok: false, status: 429, headers: { get: (key: string) => key === "retry-after" ? "60" : null },
+        text: () => new Promise(() => {}),
+      } as unknown as Response);
+      const pending = streamChatMessageSse({ token: "tok", chatId: "chat-1", content: "hi", onEvent: jest.fn() });
+      const failed = expect(pending).rejects.toMatchObject({ status: 429, retryAfterMs: 60_000 });
+      await jest.advanceTimersByTimeAsync(10_000);
+      await failed;
+      expect(requestSseMock.mock.calls.at(-1)?.[3]?.aborted).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("does not rely on native reads observing abort to enforce stream inactivity", async () => {
+    jest.useFakeTimers();
+    try {
+      const reader = { read: () => new Promise(() => {}), releaseLock: jest.fn() };
+      requestSseMock.mockResolvedValueOnce({ ok: true, body: { getReader: () => reader } } as unknown as Response);
+      const pending = streamChatMessageSse({ token: "tok", chatId: "chat-1", content: "hi", onEvent: jest.fn() });
+      const failed = expect(pending).rejects.toThrow("went quiet");
+      await jest.advanceTimersByTimeAsync(45_000);
+      await failed;
+      expect(reader.releaseLock).toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("throws when the response has no body", async () => {
     requestSseMock.mockResolvedValueOnce({
       ok: true,

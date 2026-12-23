@@ -44,7 +44,7 @@ it("uses the shared authenticated request boundary for Recall attachments", asyn
   rawMock.mockResolvedValueOnce({ ok: true, arrayBuffer: async () => bytes } as Response);
   await expect(fetchAttachmentBytes("https://api.test/v1/attachments/abc/file?download=1", "access"))
     .resolves.toBe(bytes);
-  expect(rawMock).toHaveBeenCalledWith("/attachments/abc/file?download=1", "access", { signal: undefined });
+  expect(rawMock).toHaveBeenCalledWith("/attachments/abc/file?download=1", "access", { signal: undefined }, true, undefined, true);
   expect(mockFetch).not.toHaveBeenCalled();
 });
 
@@ -85,7 +85,7 @@ it("passes a closed viewer's signal to the request", async () => {
   const controller = new AbortController();
   rawMock.mockResolvedValueOnce({ ok: true, arrayBuffer: async () => bytes } as Response);
   await fetchAttachmentBytes("https://api.test/v1/attachments/abc/file", "access", controller.signal);
-  expect(rawMock).toHaveBeenCalledWith("/attachments/abc/file", "access", { signal: controller.signal });
+  expect(rawMock).toHaveBeenCalledWith("/attachments/abc/file", "access", { signal: controller.signal }, true, undefined, true);
 });
 
 describe("downloadAttachmentFile", () => {

@@ -1,5 +1,6 @@
 import { readRetryAfter } from "@/lib/api/errorBody";
-import { apiUrl, fetchWithTimeout, responseHeader } from "@/lib/api/client";
+import { apiUrl, fetchWithTimeout } from "@/lib/api/client";
+import { responseHeader } from "@/lib/api/refusal";
 import { reportFailure } from "@/lib/sentry";
 
 /**

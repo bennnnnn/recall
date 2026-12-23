@@ -1,5 +1,5 @@
 import React, { type ReactNode } from "react";
-import { AccessibilityInfo, Platform } from "react-native";
+import { AccessibilityInfo, AppState, Platform } from "react-native";
 import { act, renderHook } from "@testing-library/react-native";
 
 import { AccountSessionContext } from "@/contexts/accountSession";
@@ -116,6 +116,26 @@ it("a check that finds the connection still down runs nothing later", async () =
   expect(retry).not.toHaveBeenCalled();
 });
 
+it("drops a stopped tap on background even if the route stays focused", async () => {
+  const listen = jest.spyOn(AppState, "addEventListener");
+  try {
+    const { retry, hook } = await setup();
+    let finish!: (status: ConnectivityStatus) => void;
+    mockNetwork.recheck.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    await act(async () => { hook.result.current.notifyOfflineBlocked(retry); });
+    const change = listen.mock.calls.find(([event]) => event === "change")![1];
+    await act(async () => { change("background"); });
+    await act(async () => { finish("online"); });
+    mockNetwork.isOffline = false;
+    mockNetwork.status = "online";
+    await hook.rerender({ chatId: "chat-1" });
+    await act(async () => { change("active"); });
+    expect(retry).not.toHaveBeenCalled();
+  } finally {
+    listen.mockRestore();
+  }
+});
+
 it("opening another chat drops the retry", async () => {
   const { retry, hook } = await setup();
   let answer: (status: ConnectivityStatus) => void = () => {};
@@ -158,6 +178,19 @@ it("shares one check between taps while it is on its way", async () => {
   });
   expect(mockNetwork.recheck).toHaveBeenCalledTimes(1);
   await act(async () => answer("no_internet"));
+});
+
+it("invalidates a blocked send when focus leaves even if the chat stays mounted", async () => {
+  const { retry, hook } = await setup();
+  mockNetwork.recheck.mockResolvedValue("online");
+  await act(async () => hook.result.current.notifyOfflineBlocked(retry));
+  mockFocused = false;
+  await act(async () => hook.rerender({ chatId: "chat-1" }));
+  mockNetwork.status = "online";
+  mockNetwork.isOffline = false;
+  mockFocused = true;
+  await act(async () => hook.rerender({ chatId: "chat-1" }));
+  expect(retry).not.toHaveBeenCalled();
 });
 
 // The loop found the connection back first and the line was tapped again (it went out): the
@@ -238,6 +271,22 @@ describe("a message sent offline", () => {
     await act(async () => hook.rerender({ chatId: "chat-1", ready: false }));
     expect(message.send).not.toHaveBeenCalled();
     await act(async () => hook.rerender({ chatId: "chat-1", ready: true }));
+    expect(message.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a stopped suggestion when a composer message joins its pending check", async () => {
+    let answer!: (status: ConnectivityStatus) => void;
+    mockNetwork.recheck.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const hook = await withSender();
+    const suggestion = jest.fn();
+    const message = queued(async () => true);
+    await act(async () => { hook.result.current.notifyOfflineBlocked(suggestion); });
+    await act(async () => { hook.result.current.queueOfflineSend(message); });
+    expect(mockNetwork.recheck).toHaveBeenCalledTimes(1);
+    await act(async () => { answer("online"); });
+    goOnline();
+    await hook.rerender({ chatId: "chat-1", ready: true });
+    expect(suggestion).not.toHaveBeenCalled();
     expect(message.send).toHaveBeenCalledTimes(1);
   });
 

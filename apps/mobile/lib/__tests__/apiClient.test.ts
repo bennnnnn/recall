@@ -13,7 +13,11 @@ import {
 } from "@/lib/api/client";
 import { logoutSession } from "@/lib/api/logout";
 import { apiPath } from "@/lib/api/path";
+import { clearReadingCache, ensureChunk, ensurePrefetchState } from "@/features/speech/model/ttsClipFetch";
+import { fetchAttachmentBytes } from "@/features/attachments/model/fetchAttachmentBytes";
 import { chatsApi } from "@/features/chat/api";
+
+jest.mock("expo-file-system", () => ({ File: jest.fn() }));
 
 jest.mock("@/lib/config", () => ({
   getApiUrl: () => "http://test.local",
@@ -61,6 +65,59 @@ beforeEach(() => {
 });
 
 describe("api client", () => {
+  it.each(["stop", "timeout", "refusal"] as const)("releases a stalled speech body on %s and lets the same reply play", async (action) => {
+    jest.useFakeTimers();
+    try {
+      const stop = new AbortController();
+      const state = ensurePrefetchState("A short reply.", { voice: null, language: "en" });
+      const stalled = jest.fn(() => new Promise<never>(() => undefined));
+      mockFetch.mockResolvedValueOnce({
+        ok: action !== "refusal", status: action === "refusal" ? 429 : 200,
+        headers: { get: () => null }, json: stalled, text: stalled,
+      });
+      const pending = ensureChunk(state, 0, "access", stop.signal);
+      const result = action === "stop"
+        ? expect(pending).resolves.toBeNull()
+        : expect(pending).rejects.toMatchObject({ name: "AbortError" });
+      await jest.advanceTimersByTimeAsync(0);
+      expect(stalled).toHaveBeenCalledTimes(1);
+      const signal = mockFetch.mock.calls[0][1].signal;
+      expect(signal.aborted).toBe(false);
+      if (action === "stop") stop.abort();
+      else await jest.advanceTimersByTimeAsync(60_000);
+      expect(signal.aborted).toBe(true);
+      await result;
+      expect(state.inflight[0]).toBeNull();
+      mockFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ audio_base64: "YWJj" }) });
+      await expect(ensureChunk(state, 0, "access", new AbortController().signal)).resolves.toMatchObject({
+        audio_base64: "YWJj",
+      });
+    } finally {
+      clearReadingCache();
+      jest.useRealTimers();
+    }
+  });
+
+  it("closing a text attachment stops the API fetch even after headers arrive", async () => {
+    const viewer = new AbortController();
+    let reading!: () => void;
+    const started = new Promise<void>((resolve) => { reading = resolve; });
+    mockFetch.mockResolvedValueOnce({
+      ok: true, status: 200, headers: { get: () => null },
+      arrayBuffer: () => {
+        reading();
+        return new Promise<ArrayBuffer>(() => undefined);
+      },
+    });
+    const pending = fetchAttachmentBytes("http://test.local/attachments/abc/file", "access", viewer.signal);
+    await started;
+    const fetchSignal = mockFetch.mock.calls[0][1].signal;
+    expect(fetchSignal.aborted).toBe(false);
+    viewer.abort();
+    expect(fetchSignal.aborted).toBe(true);
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  });
+
   it("apiUrl prefixes paths with configured base", () => {
     expect(apiUrl("/chats")).toBe("http://test.local/chats");
   });
@@ -254,6 +311,51 @@ describe("api client", () => {
     await Promise.resolve();
     caller.abort();
     await expect(outcome).resolves.toMatchObject({ name: "AbortError" });
+  });
+
+  // Review of #3190: a native fetch can hang before its headers and ignore abort. Stop and the
+  // 30 s deadline still end the wait (untilAborted), and a JSON body that stalls aborts its fetch.
+  it("ends an SSE request whose fetch never settles on Stop", async () => {
+    const caller = new AbortController();
+    mockFetch.mockImplementationOnce(() => new Promise(() => {}));
+    const outcome = requestSse("/chats/1/messages/stream", "access-token", {}, caller.signal).catch((error: unknown) => error);
+    await Promise.resolve();
+    caller.abort();
+    await expect(outcome).resolves.toMatchObject({ name: "AbortError" });
+  });
+
+  it("ends an SSE request whose fetch never settles at its deadline", async () => {
+    jest.useFakeTimers();
+    try {
+      mockFetch.mockImplementationOnce(() => new Promise(() => {}));
+      let settled = false;
+      const outcome = requestSse("/chats/1/messages/stream", "access-token", {})
+        .catch((error: unknown) => error).finally(() => { settled = true; });
+      await jest.advanceTimersByTimeAsync(29_000);
+      expect(settled).toBe(false);
+      await jest.advanceTimersByTimeAsync(2_000);
+      expect(settled).toBe(true);
+      await expect(outcome).resolves.toBeInstanceOf(Error);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("aborts a JSON request's fetch when its body stalls past the deadline", async () => {
+    jest.useFakeTimers();
+    try {
+      let signal: AbortSignal | undefined;
+      mockFetch.mockImplementationOnce(async (_url: string, init: RequestInit) => {
+        signal = init.signal ?? undefined;
+        return { ok: true, status: 200, headers: new Headers(), json: () => new Promise(() => {}), text: () => new Promise(() => {}) };
+      });
+      const outcome = request("/chats", "access-token").catch((error: unknown) => error);
+      await jest.advanceTimersByTimeAsync(31_000);
+      await expect(outcome).resolves.toBeInstanceOf(Error);
+      expect(signal?.aborted).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("requestRaw keeps a failure its signal did not cause", async () => {
@@ -594,9 +696,9 @@ it("does not send or replay a retained previous-account token after switching ac
   expect(mockGetRefreshToken).not.toHaveBeenCalled();
 });
 
-it("keeps Stop connected to the SSE fetch after response headers arrive", async () => {
+it.each([200, 503])("keeps Stop connected to SSE after %d headers arrive", async (status) => {
   const controller = new AbortController();
-  mockFetch.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+  mockFetch.mockResolvedValueOnce({ ok: status === 200, status, body: {} });
   await requestSse("/chats/c1/messages/stream", "access", {}, controller.signal);
   const fetchSignal = mockFetch.mock.calls[0][1].signal as AbortSignal;
   expect(fetchSignal.aborted).toBe(false);
@@ -689,11 +791,25 @@ describe("deadlines past the headers (NET-17)", () => {
     await expect(outcome).resolves.toMatchObject({ name: "AbortError" });
   });
 
-  it("rejects an export whose body never finishes", async () => {
-    mockFetch.mockResolvedValueOnce({ ok: true, status: 200, text: () => new Promise(() => undefined) });
+  it("rejects an export whose body never finishes, and stops its fetch", async () => {
+    let signal: AbortSignal | undefined;
+    mockFetch.mockImplementationOnce(async (_url: string, init: RequestInit) => {
+      signal = init.signal ?? undefined;
+      return { ok: true, status: 200, text: () => new Promise(() => undefined) };
+    });
     const outcome = fetchExportText("access").catch((error: unknown) => error);
     await jest.advanceTimersByTimeAsync(120_000);
     await expect(outcome).resolves.toMatchObject({ name: "AbortError" });
+    expect(signal?.aborted).toBe(true); // Review of #3190: the stalled body's download goes too.
+  });
+
+  // Review of #3190: a revalidated read whose body stalls past its deadline stops its fetch.
+  it("cancels a revalidated transfer whose response body stalls", async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 200, json: () => new Promise(() => undefined) });
+    const outcome = requestRevalidated("/chats", "access", undefined, 5000).catch((error: unknown) => error);
+    await jest.advanceTimersByTimeAsync(5001);
+    await expect(outcome).resolves.toMatchObject({ name: "AbortError" });
+    expect(mockFetch.mock.calls.at(-1)?.[1]?.signal?.aborted).toBe(true);
   });
 
   it("fails a stalled refresh for every request behind it, and the next request starts a new one", async () => {
@@ -750,6 +866,23 @@ describe("revalidated reads (NET-16)", () => {
     await expect(requestRevalidated("/todos/page?x=1", "access")).resolves.toEqual({ items: [1] });
     expect(mockFetch.mock.calls[0][1].headers["If-None-Match"]).toBeUndefined();
     expect(mockFetch.mock.calls[1][1].headers["If-None-Match"]).toBe('W/"one"');
+  });
+
+  // Review of #3190: past the headers, neither the deadline nor the caller reached the fetch, so a
+  // stalled body kept its connection and download.
+  it("stops the fetch of a revalidated read whose body stalls when its caller moves on", async () => {
+    let signal: AbortSignal | undefined;
+    mockFetch.mockImplementationOnce(async (_url: string, init: RequestInit) => {
+      signal = init.signal ?? undefined;
+      return { ok: true, status: 200, headers: { get: () => null }, json: () => new Promise(() => undefined) };
+    });
+    const caller = new AbortController();
+    const outcome = requestRevalidated("/todos/page?x=2", "access", { signal: caller.signal }).catch((error: unknown) => error);
+    while (!signal) await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0)); // The headers are in; the body is read.
+    caller.abort();
+    await expect(outcome).resolves.toMatchObject({ name: "AbortError" });
+    expect(signal.aborted).toBe(true);
   });
 
   it("keeps the new body when the list changed", async () => {

@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, Text } from "react-native";
-import { act, fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render, renderHook } from "@testing-library/react-native";
 
 import {
   ComposerDraftProvider,
@@ -46,6 +46,19 @@ function TypingProbe() {
 }
 
 describe("ComposerDraftContext", () => {
+  it("invalidates a stopped send even when a caption is edited and restored in one render", async () => {
+    const { result } = await renderHook(useComposerDraftApi, { wrapper: ComposerDraftProvider });
+    await act(async () => { result.current.typeInput("caption"); });
+    const { editRevision, typeInput } = result.current;
+    const atSend = editRevision.current;
+    await act(async () => {
+      typeInput("different caption");
+      typeInput("caption");
+    });
+    expect(result.current.inputRef.current).toBe("caption");
+    expect(editRevision.current).toBeGreaterThan(atSend);
+  });
+
   it("drops autocorrect giving a sent message back, then takes typing again", async () => {
     const now = jest.spyOn(Date, "now").mockReturnValue(10_000);
     const view = await act(async () =>

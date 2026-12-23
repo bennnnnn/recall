@@ -2,7 +2,7 @@ import { File } from "expo-file-system";
 import { recallAttachmentPath } from "@/features/attachments/model/attachmentUri";
 import { attachmentSessionGuard } from "@/features/attachments/model/attachmentSession";
 import { authorizeNativeTransfer, requestRaw } from "@/lib/api/client";
-import { serverUnreachableError } from "@/lib/api/deadline";
+import { serverUnreachableError, untilAborted } from "@/lib/api/deadline";
 
 /** Read an attachment into memory; for small files the screen shows as text. */
 export async function fetchAttachmentBytes(
@@ -19,9 +19,13 @@ export async function fetchAttachmentBytes(
   const path = recallAttachmentPath(uri);
   // External and local file URLs never receive Recall credentials. API
   // downloads share the same session fences and refresh policy as JSON/SSE.
-  const response = path ? await requestRaw(path, token, { signal }) : await fetch(uri, { signal });
+  // A viewer can close between the headers and the last byte.
+  const response = path
+    ? await requestRaw(path, token, { signal }, true, undefined, true)
+    : await fetch(uri, { signal });
   if (!response.ok) throw new Error("Could not load attachment.");
-  const bytes = await response.arrayBuffer();
+  const body = response.arrayBuffer();
+  const bytes = await (signal ? untilAborted(body, signal) : body);
   requireCurrent();
   return bytes;
 }
