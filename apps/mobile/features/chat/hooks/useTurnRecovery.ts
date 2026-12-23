@@ -46,7 +46,10 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
       const id = row.client_message_id;
       if (!id || !isServerId(row.id)) continue;
       if (chatId && restoreUnderCheck(session, chatId, id) &&
-        !messages.some((other) => other.role === "assistant" && other.client_message_id === id)) continue;
+        !messages.some((other) => other.role === "assistant" && other.client_message_id === id)) {
+        if (row.role === "user") noteQuestion(session, chatId, id);
+        continue;
+      }
       ids.add(id);
     }
     if (!ids.size) return;

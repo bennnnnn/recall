@@ -6,6 +6,7 @@ import {
   noteVerdict,
   readTurnStatus,
   refusable,
+  restoreUnderCheck,
   settledVerdict,
   turnEpoch,
 } from "../turnStatusRead";
@@ -19,6 +20,14 @@ const newSession = () => ({ getToken: () => "token" }) as unknown as Session;
 
 describe("turn ledger", () => {
   beforeEach(() => turnStatus.mockReset());
+
+  it("does not evict a dropped claim while displaying unrelated saved turns", async () => {
+    const session = newSession();
+    turnStatus.mockResolvedValue({ state: "processing", messages: [] });
+    await readTurnStatus(session, "token", "a", "claim", new AbortController().signal);
+    for (let i = 0; i < 250; i++) restoreUnderCheck(session, "other", String(i));
+    expect(claimSeen(session, "a", "claim")).toBe(true);
+  });
 
   it("notes what a read showed for the sending it was made for", async () => {
     const session = newSession();

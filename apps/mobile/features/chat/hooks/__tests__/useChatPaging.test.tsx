@@ -109,15 +109,24 @@ it("goes back to the newest page, for a send from a window", async () => {
   const { hook } = await setup();
   list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
   await act(async () => { await hook.result.current.paging.openAround(id(100)); });
-  list.mockResolvedValueOnce({ messages: range(960, 999), has_more: true });
+  const sent = Date.now();
+  const clock = jest.spyOn(Date, "now").mockReturnValue(sent);
+  list.mockImplementationOnce(async () => {
+    clock.mockReturnValue(sent + 1250);
+    return { messages: range(960, 999), has_more: true };
+  });
   expect(chatPageReadAt("chat-1")).toBeUndefined();
-  await act(async () => { await hook.result.current.paging.jumpToLatest(); });
+  try {
+    await act(async () => { await hook.result.current.paging.jumpToLatest(); });
+  } finally {
+    clock.mockRestore();
+  }
   expect(chatPageReadAt("chat-1")).toEqual(expect.any(Number));
   expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40 });
   expect(contents(hook.result.current.messages)).toEqual(contents(range(960, 999)));
   expect(hook.result.current.paging.newerPage).toBeNull();
   // Kept as of the read's send (review of #3190).
-  expect(writeCachedChatMessages).toHaveBeenCalledWith("chat-1", range(960, 999), true, expect.any(String));
+  expect(writeCachedChatMessages).toHaveBeenCalledWith("chat-1", range(960, 999), true, new Date(sent).toISOString());
 });
 
 it("prepends older pages above the thread", async () => {

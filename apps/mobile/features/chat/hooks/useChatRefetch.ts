@@ -98,6 +98,7 @@ export function useSilentRefetchChat({
         !running.stale() && sentSinceLost(running.sent)) return running.done ?? undefined;
       const read: InFlightRead = { id: openChatId, version, rows: previousMessages, stale, sent: readStamp(), done: null };
       inFlight.current = read;
+      const superseded = () => inFlight.current !== read || stale();
       read.done = (async () => {
         try {
           const revision = getChatMutationRevision(openChatId);
@@ -105,10 +106,10 @@ export function useSilentRefetchChat({
             getFetchedChat(openChatId) ?? api.getChat(token, openChatId, { signal: opts?.signal }),
             api.listMessages(token, openChatId, { limit: MESSAGE_PAGE_SIZE, signal: opts?.signal }),
           ]);
-          if (stale()) return;
-          const page = await bridgeHistory(previousMessages, newest, stale, (before) =>
+          if (superseded()) return;
+          const page = await bridgeHistory(previousMessages, newest, superseded, (before) =>
             api.listMessages(token, openChatId, { limit: MESSAGE_PAGE_SIZE, before, signal: opts?.signal }));
-          if (stale()) return;
+          if (superseded()) return;
           setChatId(chat.id);
           applyMetadata(revision === getChatMutationRevision(openChatId) ? chat : getCachedChat(openChatId));
           editThread((prev) => refreshThread(prev, page.messages, page.retainedPrefix), "page_refresh");
@@ -116,7 +117,7 @@ export function useSilentRefetchChat({
           notePageRead(openChatId, read.sent);
         } catch (error) {
           // Deleted on another device: it goes, and the screen gives way to New chat.
-          if (cancelled() || ownerSession !== getSessionGeneration()) return;
+          if (superseded()) return;
           if (forgetChatIfGone(openChatId, error)) return;
           reportFailure("chat_refresh", error); // The messages on screen stay.
           if (error instanceof ApiRequestError && error.retryAfterMs) return error.retryAfterMs;

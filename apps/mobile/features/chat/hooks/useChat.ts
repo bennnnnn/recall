@@ -102,6 +102,7 @@ export function useChat(token: string | null, chatId: string | null, { onError, 
   });
   const { connect, sendViaSse, regenerateViaSse, currentSocket, detach } = transport;
   const followDroppedTurn = useDroppedTurnReconcile({
+    confirmed: (id) => step({ type: "confirmed", ids: new Set([id]) }),
     token, chatId, isCurrentView,
     messages: () => messagesRef.current,
     attempt: () => turn.current.attempt, clientMessageId: () => turn.current.clientMessageId,

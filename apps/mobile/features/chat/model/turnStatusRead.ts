@@ -34,6 +34,11 @@ type TurnEntry = {
 const TURNS_KEPT = 200;
 const ledgers = new WeakMap<Session, Map<string, TurnEntry>>();
 
+// Rendering a history page must not evict delivery evidence for unrelated sends.
+function peek(session: Session, chat: string, client: string): TurnEntry | undefined {
+  return ledgers.get(session)?.get(JSON.stringify([chat, client]));
+}
+
 function entryOf(session: Session, chat: string, client: string): TurnEntry {
   const ledger = ledgers.get(session) ?? new Map<string, TurnEntry>();
   ledgers.set(session, ledger);
@@ -75,14 +80,14 @@ export async function readTurnStatus(
 
 /** The server took this turn, by its stream's word or a read's. */
 export function claimSeen(session: Session, chat: string, client: string): boolean {
-  return entryOf(session, chat, client).claimSeen;
+  return peek(session, chat, client)?.claimSeen ?? false;
 }
 
 /** A later "unknown" with nothing saved would be a refusal: the claim was seen, and no read ever
  * held the question (`refusedAfterClaim`). One rule for every follower of the turn. */
 export function refusable(session: Session, chat: string, client: string): boolean {
-  const entry = entryOf(session, chat, client);
-  return entry.claimSeen && !entry.questionSeen;
+  const entry = peek(session, chat, client);
+  return Boolean(entry?.claimSeen && !entry.questionSeen);
 }
 
 /** The stream showed the server took the turn (`start`, `duplicate`, a token, a chat opened mid-turn). */
@@ -114,17 +119,17 @@ export function beginRestoreCheck(session: Session, chat: string, client: string
 
 /** A restored send's check of the turn is running (`beginRestoreCheck`). */
 export function restoreUnderCheck(session: Session, chat: string, client: string): boolean {
-  return entryOf(session, chat, client).checks > 0;
+  return (peek(session, chat, client)?.checks ?? 0) > 0;
 }
 
 /** Which sending of the message a check is about: a verdict is kept only for the same one. */
 export function turnEpoch(session: Session, chat: string, client: string): number {
-  return entryOf(session, chat, client).epoch;
+  return peek(session, chat, client)?.epoch ?? 0;
 }
 
 /** A restored send this sign-in already found unsent, if it did (see `TurnEntry.verdict`). */
 export function settledVerdict(session: Session, chat: string, client: string): boolean | undefined {
-  return entryOf(session, chat, client).verdict;
+  return peek(session, chat, client)?.verdict;
 }
 
 /**

@@ -3,6 +3,7 @@ import { Alert, Linking } from "react-native";
 import { act, render } from "@testing-library/react-native";
 
 import { useProfileEditor } from "@/features/account/hooks/useProfileEditor";
+import { refundsLanded } from "@/features/attachments/model/uploadRefunds";
 import { api } from "@/lib/api";
 import {
   NativePickerBusyError,
@@ -164,11 +165,18 @@ it("uploads only on Save and blocks duplicate saves, cancellation, and photo sel
 });
 
 it("keeps the draft and cancels an uploaded attachment after profile persistence fails", async () => {
+  const refund = deferred<void>();
+  jest.mocked(api.cancelAttachment).mockReturnValueOnce(refund.promise);
   mockUpdateUser.mockRejectedValueOnce(new Error("network"));
   await setup();
   await selectPhoto();
   await act(async () => { await editor.save(); });
   expect(api.cancelAttachment).toHaveBeenCalledWith("test-token-a", "uploaded-photo");
+  const waiting = refundsLanded(mockSession);
+  expect(waiting).not.toBeNull();
+  refund.resolve(undefined);
+  await waiting;
+  expect(refundsLanded(mockSession)).toBeNull();
   expect(editor).toMatchObject({ visible: true, photo: PHOTO, saving: false, error: "settings.photo_update_failed" });
   expect(discardProfilePhoto).not.toHaveBeenCalled();
   await act(async () => { await editor.save(); });
