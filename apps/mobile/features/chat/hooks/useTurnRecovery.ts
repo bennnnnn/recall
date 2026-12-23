@@ -8,7 +8,7 @@ import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDra
 import { useAccountSession } from "@/contexts/accountSession";
 import type { ChatTurnEvent } from "@/features/chat/model/chatTurnCore";
 import {
-  REFUSED_POLLS_MAX, matchedTurn, mergeSavedTurn, droppedTurnWaitMs, duplicateTurnPollMs, refusedAfterClaim,
+  PROCESSING_FOLLOW_MAX_MS, REFUSED_POLLS_MAX, matchedTurn, mergeSavedTurn, droppedTurnWaitMs, duplicateTurnPollMs, refusedAfterClaim,
   savedQuestion,
 } from "@/features/chat/model/turnReconcile";
 import { api, type Message } from "@/lib/api";
@@ -25,15 +25,17 @@ type Options = {
   isCurrentView: () => boolean;
   messages: Message[];
   step: (event: ChatTurnEvent) => void;
+  /** Which ends of the thread have more pages beyond them (`useChatRouteLoader`'s paging). */
+  edges?: { readonly current: PageEdges };
 };
 
 /** A saved question alone settles delivery. Its answer can still be in progress. */
-export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Options) {
+export function useTurnRecovery({ chatId, isCurrentView, messages, step, edges = NO_EDGES }: Options) {
   const session = useAccountSession();
   const drafts = useComposerDraftApiOptional();
   const release = drafts?.release;
   const acknowledge = useCallback((id: string) => release?.(id), [release]);
-  const { status: restoredStatus, checksEnded } = useRestoredDelivery(chatId, drafts?.restored, step, isCurrentView, acknowledge);
+  const { status: restoredStatus, checksEnded } = useRestoredDelivery(chatId, drafts?.restored, step, isCurrentView, acknowledge, edges);
 
   useEffect(() => {
     // A restored send the page shows saved with no answer yet stays with its own check while it
@@ -90,6 +92,7 @@ function usePendingReplyFollow(
     let failures = 0; // Reads failed in a row.
     let delivered = false;
     let quietPolls = 0;
+    const startedAt = Date.now();
     const finish = (rows: Message[], failed = false) => {
       if (signal.aborted || !isCurrentView()) return;
       const pair = client ? matchedTurn({ messages: rows, state: "completed" }, client) : null;
@@ -143,7 +146,7 @@ function usePendingReplyFollow(
       // Refusals (Retry-After) wait their turn, up to a point: a run of failed reads past it gives
       // the reply up, even one a read saw at work (review of #3190: it polled on for good).
       failures = failed ? failures + 1 : 0;
-      if (failures >= REFUSED_POLLS_MAX) return finish([]);
+      if (failures >= REFUSED_POLLS_MAX || Date.now() - startedAt > PROCESSING_FOLLOW_MAX_MS) return finish([]);
       if ((client ? quietPolls > 12 : poll >= 12) && !backoff) return finish([]);
       await waitForRecovery(droppedTurnWaitMs(Math.random, duplicateTurnPollMs(poll++)), signal, backoff);
       if (!signal.aborted) void check();
@@ -153,23 +156,34 @@ function usePendingReplyFollow(
   }, [session, account, getToken, chatId, id, client, step, isCurrentView, acknowledge]);
 }
 
+export type PageEdges = { older: boolean; newer: boolean };
+const NO_EDGES = { current: { older: false, newer: false } };
+
+/** Where rows dated `at` go in the thread: their place in time order, or null past an end with
+ * more pages beyond it (Load earlier or newer would page from them and skip the rows between). */
+function placeAt(previous: Message[], at: string, edges: PageEdges): number | null {
+  const index = previous.findIndex((row) => row.created_at > at || row.id === "streaming");
+  if (index < 0) return edges.newer ? null : previous.length;
+  return index === 0 && edges.older ? null : index;
+}
+
 /** Put a restored send's saved pair in the thread. A cold open may have no local bubble: the
- * pair goes in time order, never under a newer turn. */
-function installPair(previous: Message[], pair: Message[]): Message[] {
+ * pair goes in time order, never under a newer turn, and never past a pageable end. */
+function installPair(previous: Message[], pair: Message[], edges: PageEdges): Message[] {
   const merged = mergeSavedTurn(previous, pair, false);
   if (merged !== previous) return merged;
-  const index = previous.findIndex((row) => row.created_at > pair[0].created_at || row.id === "streaming");
-  return index < 0 ? [...previous, ...pair] : [...previous.slice(0, index), ...pair, ...previous.slice(index)];
+  const index = placeAt(previous, pair[0].created_at, edges);
+  return index === null ? previous : [...previous.slice(0, index), ...pair, ...previous.slice(index)];
 }
 
 /** Hand a saved question to the pending-reply follower before releasing its draft.
  * A later page may already have installed the answer while the lookup was in flight. */
-function restoreQuestion(previous: Message[], question: Message | undefined, processing: boolean): Message[] {
+function restoreQuestion(previous: Message[], question: Message | undefined, processing: boolean, edges: PageEdges): Message[] {
   const id = question?.client_message_id;
   if (!question || !id || previous.some((row) => row.role === "assistant" && row.client_message_id === id)) return previous;
   const existing = previous.findIndex((row) => row.id === question.id || row.client_message_id === id);
-  const next = previous.findIndex((row) => row.created_at > question.created_at || row.id === "streaming");
-  const index = existing >= 0 ? existing : next >= 0 ? next : previous.length;
+  const index = existing >= 0 ? existing : placeAt(previous, question.created_at, edges);
+  if (index === null) return previous; // Past a pageable end, as above.
   const rows = [question];
   if (processing) rows.push({
     id: "streamed-" + id, role: "assistant", content: "", created_at: question.created_at,
@@ -185,7 +199,7 @@ function restoreQuestion(previous: Message[], question: Message | undefined, pro
  */
 function settleFound(
   delivery: Awaited<ReturnType<typeof readTurnStatus>>, id: string, step: Options["step"],
-  acknowledge: (id: string) => void,
+  acknowledge: (id: string) => void, edges: { readonly current: PageEdges },
 ): boolean {
   const pair = matchedTurn(delivery, id);
   const question = delivery.messages.find((row) =>
@@ -193,7 +207,7 @@ function settleFound(
   if (pair || question) {
     const processing = delivery.state === "processing";
     step({ type: "thread_edit", source: "page_refresh", update: (previous) =>
-      pair ? installPair(previous, pair) : restoreQuestion(previous, question, processing) });
+      pair ? installPair(previous, pair, edges.current) : restoreQuestion(previous, question, processing, edges.current) });
   }
   if (!pair && !question && delivery.state !== "cancelled") return false;
   step({ type: "confirmed", ids: new Set([id]) });
@@ -204,7 +218,7 @@ function settleFound(
 /** Restore only the identified submission. A running claim can precede both database rows. */
 function useRestoredDelivery(
   chatId: string | null, restored: Outgoing[] | undefined, step: Options["step"],
-  isCurrentView: Options["isCurrentView"], acknowledge: (id: string) => void,
+  isCurrentView: Options["isCurrentView"], acknowledge: (id: string) => void, edges: { readonly current: PageEdges },
 ) {
   const session = useAccountSession();
   const { account, getToken } = session;
@@ -213,7 +227,8 @@ function useRestoredDelivery(
   // when the check ends (review of #3190: a check that gave up left it under Retry beside it).
   const [checksEnded, setChecksEnded] = useState(0);
   useEffect(() => {
-    const items = restored?.filter((item) => item.key === chatId);
+    // One sent again this sign-in (a Retry moved its epoch) is the live turn's: never checked here.
+    const items = restored?.filter((item) => item.key === chatId && turnEpoch(session, chatId, item.id) === 0);
     if (!account || !chatId || !items?.length) {
       setStatus(null);
       return;
@@ -259,7 +274,7 @@ function useRestoredDelivery(
           const delivery = await readTurnStatus(session, token, chatId, id, signal);
           if (!mine()) return;
           failures = 0;
-          if (settleFound(delivery, id, step, acknowledge)) return;
+          if (settleFound(delivery, id, step, acknowledge, edges)) return;
           // A claim the server released with nothing saved is a refused turn: confirmed unsent.
           // The claim seen holds across reruns of these checks, until a Retry sends it again.
           if (refusedAfterClaim(refusable(session, chatId, id), delivery, id)) return restore(false);
@@ -295,7 +310,7 @@ function useRestoredDelivery(
       if (current()) setStatus(null);
     });
     return () => { controller.abort(); end(); };
-  }, [session, account, chatId, getToken, isCurrentView, restored, acknowledge, step]);
+  }, [session, account, chatId, getToken, isCurrentView, restored, acknowledge, step, edges]);
   return { status: status?.owner === account && status.chat === chatId ? status.key : null, checksEnded };
 }
 

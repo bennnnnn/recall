@@ -16,7 +16,7 @@ type Options = {
   busy: () => boolean;
   /** `silentRefetchChat`: the newest page, even inside the stale window; the server's
    * Retry-After when it refused the read. */
-  refetch: (chatId: string, cancelled: () => boolean, opts: { force: true }) => Promise<number | undefined>;
+  refetch: (chatId: string, cancelled: () => boolean, opts: { force: true; signal: AbortSignal }) => Promise<number | undefined>;
 };
 
 /**
@@ -28,10 +28,9 @@ type Options = {
  */
 export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
   const latest = useLatestRef({ busy, refetch, chatId });
-  const pending = useRef<{ id: string; running: boolean; attempts: number; outage: number } | null>(null);
+  type Work = { id: string; running: boolean; attempts: number; outage: number; reads: AbortController };
+  const pending = useRef<Work | null>(null);
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  /** The server's Retry-After for a chat's read, kept past a covering screen (review of #3190). */
-  const notBefore = useRef<{ id: string; at: number } | null>(null);
   const background = useRef(false);
   const focused = useRef(false);
   /** The chat last focused: a return to it (from a screen that covered it) is no first open. */
@@ -44,19 +43,11 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
       pending.current = null;
       return;
     }
-    const wait = notBefore.current?.id === work.id ? notBefore.current.at - Date.now() : 0;
-    if (wait > 0) {
-      retry.current = setTimeout(() => {
-        retry.current = undefined;
-        flush();
-      }, wait);
-      return;
-    }
     work.running = true;
     const cancelled = () => pending.current !== work || work.outage !== connectionLostAt();
-    // A refused read waits out the server's Retry-After before the next attempt.
+    // A refused read waits out the server's Retry-After before the next attempt; `refetch` keeps
+    // it (past a covering screen too) and answers the time left without sending.
     const finish = (retryAfterMs?: number) => {
-      if (retryAfterMs) notBefore.current = { id: work.id, at: Date.now() + retryAfterMs };
       if (pending.current !== work) return; // Queued again since: the newer work goes on.
       work.running = false;
       // Done: the page is in hand, a screen covers the chat (its return asks again), another chat
@@ -71,7 +62,7 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
         }, Math.max(work.attempts * 5000, retryAfterMs ?? 0));
       }
     };
-    void latest.current.refetch(work.id, cancelled, { force: true }).then(finish, (error: unknown) => {
+    void latest.current.refetch(work.id, cancelled, { force: true, signal: work.reads.signal }).then(finish, (error: unknown) => {
       reportFailure("chat_refresh", error);
       finish();
     });
@@ -79,7 +70,8 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
   const queue = useCallback((id: string) => {
     clearTimeout(retry.current);
     retry.current = undefined;
-    pending.current = { id, running: false, attempts: 0, outage: connectionLostAt() };
+    pending.current?.reads.abort();
+    pending.current = { id, running: false, attempts: 0, outage: connectionLostAt(), reads: new AbortController() };
     flush();
   }, [flush]);
   /** The chat missed the API's return (covered, or the app away before its read went out). */
@@ -122,6 +114,9 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
     };
   }, [chatId, flush, catchUp]));
   useEffect(() => { flush(); });
+  // Another chat opened, or the screen gone: a read still out for this one stops, its requests too
+  // (a screen pushed over the chat lets it land).
+  useEffect(() => () => pending.current?.reads.abort(), [chatId]);
   useReconnectRefresh(() => {
     if (chatId) queue(chatId);
   });

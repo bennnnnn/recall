@@ -53,6 +53,39 @@ it("keeps processing with no rows, then installs only the named pair", async () 
   expect(edit.update([])).toEqual(messages);
 });
 
+// Review of #3190: a pair placed past a pageable end of the thread (after an older window's last
+// row, or before the head with more pages above) left a gap, and Load newer or earlier paged from
+// it, skipping the rows between. It is confirmed and left for those pages to bring.
+it("places a restored turn only where no page is missing", async () => {
+  const row = (role: string, n: number, client?: string): Message => ({
+    role: role as Message["role"], id: `0190a000-0000-7000-8000-${String(n).padStart(12, "0")}`, client_message_id: client,
+    content: role, created_at: `2026-01-01T00:00:${String(n).padStart(2, "0")}Z`, model: null,
+  });
+  const window = [row("user", 10), row("assistant", 11)];
+  const pair = [row("user", 50, "original"), row("assistant", 51, "original")];
+  const early = [row("user", 1, "original"), row("assistant", 2, "original")];
+  const questionOnly = { state: "processing", messages: [pair[0]] };
+  for (const [reply, edges, expected] of [
+    [{ state: "completed", messages: pair }, { older: false, newer: true }, window],
+    [{ state: "completed", messages: pair }, { older: false, newer: false }, [...window, ...pair]],
+    [questionOnly, { older: false, newer: true }, window],
+    [{ state: "completed", messages: early }, { older: true, newer: false }, window],
+    [{ state: "completed", messages: early }, { older: false, newer: false }, [...early, ...window]],
+  ] as const) {
+    step.mockClear();
+    mockAccount = { account: "one", getToken: () => "token" }; // A fresh sign-in: nothing kept.
+    mockRead.mockReset().mockResolvedValueOnce(reply);
+    const shown = { ...options, edges: { current: edges } };
+    const hook = await renderHook(() => useTurnRecovery(shown));
+    await act(async () => { await jest.advanceTimersByTimeAsync(0); });
+    const edit = step.mock.calls.find(([event]) => event.type === "thread_edit")?.[0];
+    if (edit?.type !== "thread_edit" || typeof edit.update !== "function") throw Error("No page update");
+    expect(edit.update(window)).toEqual(expected);
+    expect(step).toHaveBeenCalledWith({ type: "confirmed", ids: new Set(["original"]) });
+    await hook.unmount();
+  }
+});
+
 it("pauses after a failed status read, wakes on reconnect, and offers Retry only on confirmed failure", async () => {
   // Confirmed: the server held the turn's claim, then released it with nothing saved.
   mockRead.mockRejectedValueOnce(new Error("offline"))
@@ -213,19 +246,22 @@ it("stops checking a restored send once its chat is gone", async () => {
 
 // Retry sends the same ID again; the old claim must not call the retry's first "unknown"
 // (before the server claims it) a refusal.
-it("forgets a seen claim once Retry sends the restored message again", async () => {
+// Review of #3190: a restored send the user sent again was checked again when the chat reopened
+// (or another restored send settled), and its saved question drew a second reply bubble beside
+// the live one. Once Retry sends it, the live send owns it.
+it("leaves a restored message to its live send once Retry sends it again", async () => {
   mockRead.mockResolvedValueOnce({ state: "processing", messages: [] }).mockResolvedValue({ state: "unknown", messages: [] });
   const first = await renderHook(() => useTurnRecovery(options));
   await act(async () => { await jest.advanceTimersByTimeAsync(30_000); });
   expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q" });
   await first.unmount();
-  forgetTurn(mockAccount, "chat", "original");
+  forgetTurn(mockAccount, "chat", "original"); // The Retry.
   step.mockClear();
+  mockRead.mockClear();
   await renderHook(() => useTurnRecovery(options));
-  await act(async () => { await jest.advanceTimersByTimeAsync(2_000); });
-  expect(step).not.toHaveBeenCalledWith(expect.objectContaining({ type: "restore_outgoing" }));
   await act(async () => { await jest.advanceTimersByTimeAsync(120_000); });
-  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q", uncertain: true });
+  expect(mockRead).not.toHaveBeenCalled();
+  expect(step).not.toHaveBeenCalled();
 });
 
 // Review of #3190: on a cold reopen the page shows a restored send's question before its lookup
@@ -554,6 +590,24 @@ it("keeps following a saved question across an inconclusive read after long proc
   await renderHook(() => useTurnRecovery({ ...options, chatId: "delayed", messages: [savedQuestion, pending] }));
   await act(async () => { await jest.advanceTimersByTimeAsync(600_000); });
   expect(step).toHaveBeenCalledWith({ type: "commit_confirmed" });
+});
+
+// Review of #3190: a machine that died while the reply saved leaves the server answering
+// "processing" for a day; the phone followed it all that time with no Retry.
+it("gives up a reply still processing after the server's running claim would have ended", async () => {
+  mockRead.mockResolvedValue({ state: "processing", messages: [] });
+  const pending = { ...savedAnswer, content: "", pendingSaveId: "original" };
+  await renderHook(() => useTurnRecovery({ ...options, chatId: "delayed", messages: [savedQuestion, pending] }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(14 * 60_000); });
+  expect(step).not.toHaveBeenCalledWith(expect.objectContaining({ type: "delivery_timeout" }));
+  const reads = mockRead.mock.calls.length;
+  await act(async () => { await jest.advanceTimersByTimeAsync(2 * 60_000); });
+  expect(step).toHaveBeenCalledWith(expect.objectContaining({ type: "delivery_timeout", id: "original" }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(5 * 60_000); });
+  expect(mockRead.mock.calls.length).toBeLessThanOrEqual(reads + 8);
+  const settled = mockRead.mock.calls.length;
+  await act(async () => { await jest.advanceTimersByTimeAsync(5 * 60_000); });
+  expect(mockRead).toHaveBeenCalledTimes(settled);
 });
 
 it("keeps the saved-question evidence when the last processing read omits it", async () => {

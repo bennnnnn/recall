@@ -130,14 +130,15 @@ export function invalidateCachedAttachmentFile(uri: string): void {
 }
 
 /**
- * Forget `uri`'s copy and stop its download. `replaced`: a Retry fetches it afresh, and the
- * download's waiters (a Share) wait for that one; a deleted file's waiters fail instead.
+ * Forget `uri`'s copy. `replaced`: a Retry fetches it afresh, so its download stops and the
+ * waiters (a Share) wait for the new one. A deleted file's download runs on and its waiters fail
+ * as the file changed (`requireCurrentDownload`), never as if the connection had.
  */
 function dropCachedFile(uri: string, replaced: boolean): void {
   localFileCache.delete(uri);
   const running = downloadsInFlight.get(uri);
-  if (running) {
-    running.superseded = replaced;
+  if (running && replaced) {
+    running.superseded = true;
     running.controller.abort();
   }
   downloadsInFlight.delete(uri);

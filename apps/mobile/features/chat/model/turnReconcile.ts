@@ -33,6 +33,12 @@ export const DROPPED_TURN_POLLS = 6;
  * the network audit: the six polls ran out at about 40 s; fifteen once lasted about 80 s).
  */
 export const REFUSED_POLLS_MAX = 15;
+/**
+ * The longest a reply the server says is still being written is followed: the server's running
+ * claim lasts 15 minutes (`CLAIM_RUNNING_TTL_SECONDS`), but a machine that died while the reply
+ * saved can leave it answering "processing" for a day (review of #3190).
+ */
+export const PROCESSING_FOLLOW_MAX_MS = 15 * 60_000;
 /** One foreground budget for every transport. A slow turn can settle in the background. */
 export const SSE_DROPPED_TURN_POLLS = DROPPED_TURN_POLLS;
 export const DUPLICATE_TURN_POLLS = DROPPED_TURN_POLLS;
