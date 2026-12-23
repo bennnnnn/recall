@@ -139,16 +139,13 @@ export function relatedPromptsFromEvent(payload: ChatWsPayload): string[] | unde
   return relatedPromptsFrom(payload.prompts);
 }
 
-/** The id a reply still saving at `done` is tracked by until its save is confirmed. */
-export function pendingSaveIdOf(input: DoneMergeInput): string {
-  return input.clientMessageId ?? input.pendingMessageId ?? input.finalId;
-}
-
 type DoneMergeInput = {
   finalId: string;
   clientMessageId?: string;
   messageId?: string;
   pendingMessageId?: string;
+  /** The chat is named from this reply (`title_due`). */
+  titleDue?: boolean;
   draftContent: string;
   finalContent?: string;
   search_sources?: SearchSource[];
@@ -211,7 +208,12 @@ export function mergeDoneIntoMessages(
             ...m,
             id: finalId,
             ...(input.clientMessageId ? { client_message_id: input.clientMessageId } : {}),
-            ...(!messageId ? { pendingSaveId: pendingSaveIdOf(input) } : {}),
+            ...(!messageId
+              ? {
+                  pendingSaveId: input.clientMessageId ?? input.pendingMessageId ?? finalId,
+                  ...(input.titleDue ? { titleDue: true } : {}),
+                }
+              : {}),
             renderKey: m.renderKey,
             content: stripSearchSourcesFromContent(
               finalContent ?? (draftContent || m.content),
@@ -348,6 +350,7 @@ export function buildDoneMergeInput(
     finalId: payload.message_id ?? `streamed-${now}`,
     messageId: payload.message_id,
     pendingMessageId: payload.pending_message_id,
+    titleDue: payload.title_due === true,
     draftContent: draft?.content ?? "",
     finalContent,
     search_sources: payload.search_sources,

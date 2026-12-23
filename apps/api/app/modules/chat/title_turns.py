@@ -57,14 +57,13 @@ def first_title_exchange(messages: Sequence[Message]) -> tuple[Message, Message]
     )
 
 
-def later_title_exchange(messages: Sequence[Message]) -> tuple[Message, Message] | None:
-    """The last complete exchange with a subject after the first one, or None."""
+def later_title_exchanges(messages: Sequence[Message]) -> list[tuple[Message, Message]]:
+    """The complete exchanges with a subject after the first one, newest first."""
     first = first_title_exchange(messages)
     if first is None:
-        return None
+        return []
     rest = messages[list(messages).index(first[1]) + 1 :]
-    named = [(q, a) for q, a in pairwise(rest) if _names_from(q, a)]
-    return named[-1] if named else None
+    return [(q, a) for q, a in pairwise(rest) if _names_from(q, a)][::-1]
 
 
 # The rows a turn saved without a stream reads for ``first_title_due``: a streamed turn's
@@ -96,32 +95,35 @@ async def catch_up_placeholder(
 ) -> None:
     """The first title job, done, left a placeholder ("Ayúdame con mi tarea" named Greeting)
     after the next turn, with a subject, had already finished: that turn read no note and asked
-    for no new name. Its exchange is asked for now, under its own turn's job key, so the two
-    asks are one whichever comes first. Best-effort: the next turn with a subject still asks."""
+    for no new name. The newest such exchanges are asked for now, as many as the placeholder
+    has tries (one that names nothing again is a try; the first that names the chat ends the
+    rest, ``generate_chat_title``), each under its own turn's job key, so an ask the turn made
+    and this one are one. Best-effort: the next turn with a subject still asks."""
     try:
         placeholder = await title_placeholder.placeholder_title(redis, chat_id)
         if placeholder is None:
             return
         async with SessionLocal() as session:
+            chat = await conversation_history.get_chat(session, chat_id, user_id)
+            # Renamed, or named since: the placeholder is no longer the chat's.
+            if chat is None or chat.title != placeholder:
+                return
             rows = await conversation_history.recent_messages(
                 session, chat_id, limit=_TITLE_HISTORY_ROWS
             )
-        later = later_title_exchange(rows)
-        if later is None:
-            return
-        question, answer = later
-        payload = title_job_payload(
-            chat_id=chat_id,
-            user_id=user_id,
-            user_message=question.content,
-            assistant_message=answer.content,
-            locale=locale,
-        )
-        await jobs.enqueue(
-            redis,
-            "topic",
-            {**payload, "replaces": placeholder},
-            dedupe_key=title_placeholder.retitle_job_key(chat_id, str(answer.id)),
-        )
+        for question, answer in later_title_exchanges(rows)[: title_placeholder.RETITLE_TRIES]:
+            payload = title_job_payload(
+                chat_id=chat_id,
+                user_id=user_id,
+                user_message=question.content,
+                assistant_message=answer.content,
+                locale=locale,
+            )
+            await jobs.enqueue(
+                redis,
+                "topic",
+                {**payload, "replaces": placeholder},
+                dedupe_key=title_placeholder.retitle_job_key(chat_id, str(answer.id)),
+            )
     except Exception:
         _logger.warning("Title catch-up failed chat_id=%s", log_safe(chat_id), exc_info=True)

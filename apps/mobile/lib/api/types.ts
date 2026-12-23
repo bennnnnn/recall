@@ -24,6 +24,8 @@ export type MessagePage = ApiMessagePage<Message>;
 export type Message = ApiMessage & {
   /** The commit is still pending. Only an exact server match may replace this row. */
   pendingSaveId?: string;
+  /** The server names the chat from this reply (`title_due`): its save's confirmation waits for the title. */
+  titleDue?: boolean;
   saveUnconfirmed?: boolean;
   local_image_uri?: string | null;
   local_file_uri?: string | null;

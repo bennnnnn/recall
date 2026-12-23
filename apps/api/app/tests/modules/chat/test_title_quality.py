@@ -91,6 +91,16 @@ def test_a_caption_names_its_attachment_when_the_models_name_is_refused(message:
 
 
 @pytest.mark.parametrize(
+    ("message", "title"), [(f"Thanks!\n{_PHOTO}", "Photo"), (f"ok\n{_PDF}", "File")]
+)
+def test_a_small_talk_caption_leaves_its_attachments_placeholder(message: str, title: str) -> None:
+    """The caption, not the file's text, says whether the turn names anything: "Thanks!" with
+    a photo names nothing yet, and the next turn with a subject renames the placeholder."""
+    fallback = titles.fallback_title(message)
+    assert fallback.text == title and titles.may_be_placeholder(fallback.text)
+
+
+@pytest.mark.parametrize(
     "message",
     [
         "In my log it says [File: config.yaml] not found, what does that mean?",
@@ -193,10 +203,11 @@ def test_bold_goes_both_markers_at_once(raw: str, title: str | None) -> None:
 
 
 def test_a_factorial_keeps_its_bang_and_a_sentence_loses_it_as_on_the_phone() -> None:
-    """One rule with ``title.ts``: the phone's test reads the same fixture."""
+    """One rule with ``title.ts``: the phone's test reads the same fixture. A title the user
+    wrote (a rename) keeps its "!" ("Evaluate 6/3!" is theirs to mean)."""
     for case in json.loads(_FACTORIALS.read_text())["cases"]:
         assert validation.unwrap_chat_title(case["title"]) == case["kept"], case
-        assert normalize_stored_chat_title(case["title"]) == case["kept"], case
+        assert normalize_stored_chat_title(case["title"]) == case.get("stored", case["kept"]), case
 
 
 # Asserts on the wall clock: CI runs it alone (``test_wall_clock_marks``).
@@ -257,9 +268,11 @@ def test_a_title_in_the_apps_script_answers_what_the_prompt_asked(
     the words hold letters ("sin"): the model's Russian name was refused for holding no
     Latin, a wasted call and the fallback "Sin x = 0.5"."""
     assert titles.finalize_generated_title(title, words, locale=locale) is not None
-    # Another script than the app's is still refused, and so is any in an English app.
-    assert titles.finalize_generated_title("التمثيل الضوئي", words, locale=locale) is None
-    assert titles.finalize_generated_title(title, words, locale="en") is None
+    if title_quality.has_language(words):
+        # Prose: another script than the app's is still refused, and so is any in an
+        # English app. Maths' own words ("sin", "xy") are no language, as "2x + 3 = 7" is.
+        assert titles.finalize_generated_title("التمثيل الضوئي", words, locale=locale) is None
+        assert titles.finalize_generated_title(title, words, locale="en") is None
 
 
 def test_a_title_in_a_latin_apps_language_answers_what_the_prompt_asked() -> None:
@@ -286,14 +299,21 @@ def test_the_users_own_words_are_no_other_language(title: str, words: str) -> No
     ("title", "words", "kept"),
     [
         ("Receta de crème brûlée", "Explain how to make creme brulee", False),
+        ("Receta de tacos", "how do I make tacos", False),
         ("Wavelength of de Broglie", "what is a matter wavelength", True),
         ("Vincent de Paul", "tell me about saint vincent", True),
         ("Making crème de menthe", "how do I make creme de menthe", True),
+        # A loan phrase of the title's own frames none of the user's words.
+        ("De novo purine synthesis", "how does purine synthesis work from scratch in cells", True),
+        ("Tour de force novels", "recommend some brilliant novels", True),
+        ("Smith et al. paper summary", "summarize this paper by Smith and colleagues", True),
+        ("Da capo in music", "what does the repeat sign mean in sheet music", True),
     ],
 )
 def test_the_rest_of_a_title_is_still_judged(title: str, words: str, kept: bool) -> None:
     """With the user's own words left out, "Receta de" was too little to call Spanish: a
-    particle before a lowercase word is a preposition, a name's sits before a capital."""
+    particle the user did not write before a word they did frames theirs in another
+    language, and a loan phrase ("de novo") frames nothing of theirs."""
     assert (titles.finalize_generated_title(title, words) is not None) is kept
 
 
@@ -302,7 +322,11 @@ def test_the_rest_of_a_title_is_still_judged(title: str, words: str, kept: bool)
     [
         ("OK", "Explain photosynthesis", False),
         ("HI", "Solve 2x + 3 = 7", False),
+        # Written, but small talk beside the question: still no subject.
+        ("OK", "ok so explain photosynthesis", False),
         ("AI", "what is ai", True),
+        ("AI", "what is A.I.?", True),
+        ("AI", "how does genAI work", True),
     ],
 )
 def test_two_capitals_name_a_chat_only_as_the_users_own(title: str, words: str, kept: bool) -> None:
@@ -320,6 +344,24 @@ def test_small_talk_in_capitals_falls_back_to_a_placeholder(words: str) -> None:
 def test_two_capitals_name_a_chat_in_any_language(title: str, kept: bool) -> None:
     """Only English acronyms ("AI", "ML") were kept: "IA", "KI" and "ИИ" fell back."""
     assert (normalize_chat_title(title) == title) is kept
+
+
+@pytest.mark.parametrize(("question", "named"), [("x^2", "x²"), ("2^3", "2³"), ("x^{10}", "x¹⁰")])
+def test_a_bare_power_falls_back_to_its_own_name(question: str, named: str) -> None:
+    """Printed "x²" before it was checked, two characters read as too short: Greeting."""
+    assert titles.fallback_title(question) == titles.ChatTitle(named, fallback=True)
+
+
+def test_a_long_files_caption_is_named_as_a_short_ones() -> None:
+    """Bounded for the job, the file's text moved before its marker and read as the caption:
+    "What is this? Chemistry unit four…" named the chat."""
+    short = "What is this?\n[File: unit4.pdf]\nChemistry unit four."
+    long = short + " Atoms bond." * 1000
+    queued = titles.title_job_payload(
+        chat_id=uuid4(), user_id=uuid4(), user_message=long, assistant_message="It's…", locale=None
+    )["user_message"]
+    assert len(queued) <= titles.TITLE_SOURCE_CHARS
+    assert titles.fallback_title(queued) == titles.fallback_title(short)
 
 
 @pytest.mark.parametrize("question", ["Simplify x^2^3", "Solve 2^3^2 = y"])
@@ -352,3 +394,38 @@ async def test_rejected_title_uses_the_users_words_after_one_call() -> None:
         title = await titles.generate_title(settings, question, "So x = 2.")
     model.assert_awaited_once()
     assert title == titles.ChatTitle("Solve 2x + 3 = 7", fallback=True)
+
+
+@pytest.mark.parametrize(
+    "source", ["sin(x) = 0", "log(x) = 2", "xy = 12", "sin x = 0.5", "lim x → 0"]
+)
+def test_function_notation_uses_the_app_language(source):
+    assert "in Russian." in titles.title_messages(source, "answer", locale="ru")[-1]["content"]
+    assert titles.finalize_generated_title("Уравнение синуса", source) is not None
+
+
+def test_fallback_preserves_chained_powers_and_captions():
+    assert titles.fallback_title("Simplify x^2^3").text == "Simplify x^2^3"
+    assert titles.fallback_title("x^2 + y^3").text == "x² + y³"
+    for attachment in (_PHOTO, _PDF):
+        assert titles.fallback_title(f"Solve 2x + 3 = 7\n{attachment}").text == "Solve 2x + 3 = 7"
+    assert titles.fallback_title(_PDF).text == "Chemistry Unit 4"
+    for literal in ("How do I parse [Image: ...] markers?", "Error [File: config.yaml] not found"):
+        assert titles.fallback_title(literal).text.startswith(literal.split()[0])
+        assert titles.finalize_generated_title("Greeting", literal).text == "Greeting"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("__init__()", "__init__()"),
+        ("**H**2O", "H2O"),
+        ("**f**(x) = 2x", "f(x) = 2x"),
+        ("** Document Summaries **", "Document Summaries"),
+        ("**Budget **", "Budget"),
+        ("** **", None),
+    ],
+)
+def test_emphasis_boundaries(raw, expected):
+    assert normalize_chat_title(raw) == expected
+    assert normalize_stored_chat_title(raw) == expected

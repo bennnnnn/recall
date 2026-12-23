@@ -19,6 +19,7 @@ from app.core.validation import (
 from app.gateways import litellm_gateway, mock_llm
 from app.models.routing_lanes import ROUTING
 from app.modules.attachments.markers import (
+    before_attachment_refs,
     has_attachment_refs,
     image_attachment_ids_from_text,
     image_marker,
@@ -137,14 +138,16 @@ _NO_WORDS = "(a photo or file, sent with no words)"
 def _bounded_source(text: str) -> str:
     if len(text) <= TITLE_SOURCE_CHARS:
         return text
-    # Preserve whole marker lines. A cut through a path would make it look like prose.
+    # Preserve whole marker lines, a cut through a path would read as prose, and the caption
+    # before them, which ``fallback_title`` tells from the file's text by that boundary.
     if has_attachment_refs(text):
         ids = image_attachment_ids_from_text(text)
-        marker = f"\n{image_marker(ids[0])}" if ids else "\n[File: attached]"
-        return (
-            cap_text_head_tail(without_attachment_refs(text), TITLE_SOURCE_CHARS - len(marker))
-            + marker
-        )
+        marker = image_marker(ids[0]) if ids else "[File: attached]"
+        caption = before_attachment_refs(text)
+        caption = cap_text_head_tail(caption, TITLE_SOURCE_CHARS // 2) if caption.strip() else ""
+        body = without_attachment_refs(text[len(before_attachment_refs(text)) :])
+        room = TITLE_SOURCE_CHARS - len(caption) - len(marker) - 2
+        return "\n".join(part for part in (caption, marker, cap_text_head_tail(body, room)) if part)
     return cap_text_head_tail(text, TITLE_SOURCE_CHARS)
 
 
@@ -414,6 +417,10 @@ def finalize_generated_title(
         return _attachment_title(user_message) if has_attachment_refs(user_message) else _SMALL_TALK
     if _speaks_of_the_user(title, words) or title_quality.poor_title(title, words, locale):
         return None
+    # Small talk the user wrote beside their question ("ok so explain photosynthesis" named
+    # "OK") names nothing, however short a title it makes.
+    if len(title.split()) == 1 and names_nothing(title):
+        return None
     if title.casefold() in {"photo", "file", "image", "document"}:
         return None
     return ChatTitle(_superscript_powers(title))
@@ -433,9 +440,19 @@ def fallback_title(user_message: str) -> ChatTitle:
     with no words is Photo or File, a placeholder a later turn's subject renames; with a
     caption, its words name it ("Solve 2x + 3 = 7" with a photo).
     """
+    # ``generate_title`` answers small talk before any call; the fallback holds the same rule
+    # on its own, so no caller can name a chat "OK" from it.
     if names_nothing(user_message):
         return _SMALL_TALK
     text = _own_words(user_message)
+    if has_attachment_refs(user_message):
+        # The caption names it, not the file's text after it; with none, the text may. A
+        # caption with nothing to name ("thanks") is the placeholder's, and whether one names
+        # its subject ("help me with this") was the title model's call (Greeting).
+        caption = _own_words(before_attachment_refs(user_message))
+        if not text or (caption and names_nothing(caption)):
+            return _attachment_title(user_message)
+        text = caption or text
     if len(text) > _MESSAGE_CHARS:
         # A trailing question after a pasted article is a better label than its opening.
         last = re.split(r"(?<=[.!?…]) +", text)[-1]
@@ -454,8 +471,9 @@ def fallback_title(user_message: str) -> ChatTitle:
     head = head[:_FALLBACK_CHARS]
     if words[0].isalpha() and words[0].islower():
         head = head[0].upper() + head[1:]
-    named = normalize_chat_title(_superscript_powers(head))
-    return ChatTitle(named, fallback=True) if named else _SMALL_TALK
+    # Checked as written, then printed as a book prints it: "x^2" is a name, "x²" too short.
+    named = normalize_chat_title(head)
+    return ChatTitle(_superscript_powers(named), fallback=True) if named else _SMALL_TALK
 
 
 async def generate_title(
@@ -503,7 +521,7 @@ async def generate_chat_title(
 ) -> bool:
     """Title the chat from an exchange (the ``topic`` job); True when one applied.
 
-    The chat's first exchange titles an untitled chat. With ``replaces``, a later one
+    The first exchange with a subject names an untitled chat. With ``replaces``, a later one
     replaces that placeholder, made from a turn with nothing to name
     (``title_placeholder``), and only a title that names something does. False (nothing
     usable, or the chat already has a title) leaves the job not done, so a later request

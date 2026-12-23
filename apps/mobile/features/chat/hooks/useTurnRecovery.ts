@@ -56,6 +56,7 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
   const pending = messages.find((row) => row.pendingSaveId);
   const id = pending?.pendingSaveId;
   const client = pending?.client_message_id;
+  const titleDue = pending?.titleDue === true;
   useEffect(() => {
     if (!account || !chatId || !id) return;
     const controller = new AbortController();
@@ -67,7 +68,7 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
       if (signal.aborted || !isCurrentView()) return;
       const pair = client ? matchedTurn({ messages: rows, state: "completed" }, client) : null;
       const reply = client ? pair?.[1] : rows.find((row) => row.role === "assistant" && row.id === id);
-      if (reply) step({ type: "commit_confirmed", saveId: id });
+      if (reply) step({ type: "commit_confirmed", titleDue });
       else if (!delivered && client) step({ type: "delivery_timeout", id: client });
       step({ type: "thread_edit", source: "page_refresh", update: (previous) => {
         if (!previous.some((row) => row.pendingSaveId === id)) return previous;
@@ -75,7 +76,9 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
         return previous.flatMap((row) => {
           if (row.pendingSaveId !== id) return [row];
           if (reply) return [{ ...reply, renderKey: row.renderKey ?? row.id }];
-          return row.content ? [{ ...row, pendingSaveId: undefined, replyNotSaved: failed, saveUnconfirmed: !failed }] : [];
+          return row.content
+            ? [{ ...row, pendingSaveId: undefined, titleDue: undefined, replyNotSaved: failed, saveUnconfirmed: !failed }]
+            : [];
         });
       } });
     };
@@ -107,6 +110,6 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
     };
     timer = setTimeout(check, 2000);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [account, getToken, chatId, id, client, step, isCurrentView, acknowledge]);
+  }, [account, getToken, chatId, id, client, titleDue, step, isCurrentView, acknowledge]);
   return acknowledge;
 }

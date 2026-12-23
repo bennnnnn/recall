@@ -604,6 +604,7 @@ async def _regenerate_context(
     )
     # The models whose breaker is open, as a new turn's (``turn_prep.prepare``).
     ctx.cooling_models = turn.unhealthy
+    ctx.chat_title = turn.chat.title
     return ctx
 
 

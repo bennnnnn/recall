@@ -149,6 +149,7 @@ def _unless_spend_capped(handler: _Handler) -> _Handler:
 
 @_unless_spend_capped
 async def _handle_topic(settings: Settings, payload: dict[str, Any]) -> None:
+    redis = get_redis_client()
     applied = await chat_titles.generate_chat_title(
         settings,
         UUID(payload["chat_id"]),
@@ -156,7 +157,7 @@ async def _handle_topic(settings: Settings, payload: dict[str, Any]) -> None:
         payload.get("assistant_message", ""),
         user_id=UUID(payload["user_id"]),
         locale=payload.get("locale"),
-        redis=get_redis_client(),
+        redis=redis,
         replaces=payload.get("replaces"),
     )
     if not applied:

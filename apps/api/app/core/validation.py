@@ -185,14 +185,18 @@ def _strip_bold(title: str) -> str:
         before, after = title[at - 1 : at], title[at + 2 : at + 3]
         word_before, word_after = bool(before.strip()), bool(after.strip())
         start = opened.get(mark)
-        if start is not None and word_before:
+        if start is not None and (word_before or not after):
+            # Keep an exponent operator inside a longer bold span.
+            if mark == "**" and (after.isdigit() or after == "(") and title.find(mark, at + 2) >= 0:
+                at += 2
+                continue
             del opened[mark]
             inner = title[start + 2 : at]
             if not (mark == "__" and inner.isidentifier() and inner.islower()):
                 drop += (start, at)
         elif word_after and not (before.isalnum() or before in (")", "]")):
             opened[mark] = at
-        elif word_before != word_after or at == 0 or at + 2 == len(title):
+        elif word_before != word_after or not before or not after:
             drop.append(at)
         at += 2
     pieces, kept_from = [], 0
@@ -212,15 +216,18 @@ def _strip_title_emphasis(title: str) -> str:
     return title
 
 
-def keeps_factorial(title: str) -> bool:
+def keeps_factorial(title: str, *, own: bool = False) -> bool:
     """Whether the "!" run ending ``title`` is a factorial ("5!", "n!", "(n + 1)!",
     "Simplify 10!/8!"), not a sentence's mark ("Question 5!", "Plan A!", "Tschüs!"): it
     follows a digit, a bracket or a lone lowercase letter, in a title that reads as maths
-    (one token with no word in it, or a maths sign). The phone's rule is the same
-    (``title.ts``), both held to ``docs/fixtures/title_factorial_cases.json``."""
+    (one token with no word in it, or a maths sign). The user's ``own`` title (a rename) keeps
+    its "!": "Evaluate 6/3!" is theirs to mean. The phone's rule is the same (``title.ts``),
+    both held to ``docs/fixtures/title_factorial_cases.json``."""
     body = title.rstrip("!")
     if body == title or not body:
         return False
+    if own:
+        return True
     last, prev = body[-1], body[-2:-1]
     if not (last in "0123456789)]" or ("a" <= last <= "z" and not prev.isalnum())):
         return False
@@ -230,36 +237,49 @@ def keeps_factorial(title: str) -> bool:
 
 
 def _divides(body: str) -> bool:
-    """A slash beside a factorial, a bracket or a lone letter ("10!/8!", "x/(n-1)", "n/2"),
-    not between bare numbers or words ("12/25", "2024/25", "and/or")."""
+    """A slash between two operands, one a factorial, a bracket or a lone lowercase letter
+    ("10!/8!", "x/(n-1)", "n/2"), not between bare numbers or words ("12/25", "and/or",
+    "A/B", "w/ friends")."""
     padded = f" {body} "
+
+    def letter_or_mark(char: str) -> bool:
+        return char.isalnum() or unicodedata.category(char).startswith("M")
 
     def operand(at: int) -> bool:
         char = padded[at]
         if char in "!()[]":
             return True
-        return char.isalpha() and not padded[at - 1].isalpha() and not padded[at + 1].isalpha()
+        return (
+            char.islower()
+            and not letter_or_mark(padded[at - 1])
+            and not letter_or_mark(padded[at + 1])
+        )
 
     return any(
-        char == "/" and (operand(at - 1) or operand(at + 1)) for at, char in enumerate(padded)
+        char == "/"
+        and not padded[at - 1].isspace()
+        and not padded[at + 1].isspace()
+        and (operand(at - 1) or operand(at + 1))
+        for at, char in enumerate(padded)
     )
 
 
-def _strip_trailing_punct(title: str) -> str:
+def _strip_trailing_punct(title: str, *, own: bool = False) -> str:
     """End punctuation off, a factorial's "!" kept; each "!" run is judged once."""
     end = len(title)
     while end and title[end - 1] in _TITLE_TRAIL_PUNCT:
         if title[end - 1] != "!":
             end -= 1
-        elif keeps_factorial(title[:end]):
+        elif keeps_factorial(title[:end], own=own):
             break
         else:
             end = len(title[:end].rstrip("!"))
     return title[:end]
 
 
-def unwrap_chat_title(raw: str) -> str:
-    """Strip wrapping quotes/punct/emphasis until stable (fixes '"My Trip Plan".')."""
+def unwrap_chat_title(raw: str, *, own: bool = False) -> str:
+    """Strip wrapping quotes/punct/emphasis until stable (fixes '"My Trip Plan".'); ``own``:
+    the user's title, whose "!" stays (``keeps_factorial``)."""
     title = raw.strip()
     if len(title) > _TITLE_UNWRAP_MAX_CHARS:
         return title
@@ -267,7 +287,7 @@ def unwrap_chat_title(raw: str) -> str:
         prev = title
         title = _strip_title_emphasis(title)
         title = _TITLE_WRAP_RE.sub("", title).strip()
-        title = _strip_trailing_punct(title).strip()
+        title = _strip_trailing_punct(title, own=own).strip()
         title = title.strip(_TITLE_QUOTES).strip()
         if title == prev:
             return title
@@ -285,9 +305,7 @@ def normalize_chat_title(raw: str | None) -> str | None:
     if not raw:
         return None
     title = unwrap_chat_title(raw)
-    if not title:
-        return None
-    if title.casefold() in BORING_CHAT_TITLES or not any(ch.isalnum() for ch in title):
+    if not any(ch.isalnum() for ch in title) or title.casefold() in BORING_CHAT_TITLES:
         return None
     # Two capitals ("AI", "IA", "KI", "ИИ"; Greek ones are maths' symbols), or "5!".
     capitals = title.isupper() and "GREEK" not in unicodedata.name(title[0], "")
@@ -299,7 +317,7 @@ def normalize_chat_title(raw: str | None) -> str | None:
 
 def normalize_stored_chat_title(raw: str | None) -> str | None:
     """Display a saved title, including short or generic user-chosen labels."""
-    title = unwrap_chat_title(raw or "")
+    title = unwrap_chat_title(raw or "", own=True)
     return title if title and len(title) <= 80 else None
 
 

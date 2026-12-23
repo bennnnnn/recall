@@ -63,9 +63,6 @@ export type ChatTurnState = {
   ttftTurnId: string | null;
   /** This view announced its first reply (a later one the chat is named from announces again). */
   firstReply: boolean;
-  /** The save, still running at its `done`, of a reply the server names the chat from
-   * (`title_due`): only that save's confirmation waits for the title. */
-  titleDue: string | null;
   authFallback: AuthFallback | null;
   /** The attempt whose typing dots went up at the tap, before its send was dispatched. */
   earlyDots: number | null;
@@ -114,8 +111,8 @@ export type ChatTurnEvent =
   | { type: "dropped_turn"; follow: DroppedTurnFollow; result: DroppedTurnResult }
   | { type: "restore_outgoing"; id: string; text: string }
   | { type: "delivery_timeout"; id: string }
-  /** `saveId`: the confirmed reply's `pendingSaveId` (none: a dropped turn's page). */
-  | { type: "commit_confirmed"; saveId?: string }
+  /** `titleDue`: the saving row said the chat is named from it (none: a dropped turn's page). */
+  | { type: "commit_confirmed"; titleDue?: boolean }
   | { type: "confirmed"; ids: ReadonlySet<string> }
   | { type: "rejected_draft_restored" }
   /** The chat was deleted: its unsent sends went back to New chat's composer. */
@@ -185,7 +182,7 @@ export function initialChatTurnState(chatId: string | null, session: number): Ch
     chatId, session, heldEdits: new Map(), phase: "idle", sendingMessageId: null, attempt: 0, pending: null,
     rejected: new Map(), checking: new Map(),
     buffer: "", draft: null, retracted: "", stoppedStreamedId: null, regenerating: false, regenerateBackup: null,
-    ttftTurnId: null, firstReply: false, titleDue: null, authFallback: null, earlyDots: null, unanswered: new Set(), openedFollow: false,
+    ttftTurnId: null, firstReply: false, authFallback: null, earlyDots: null, unanswered: new Set(), openedFollow: false,
   };
 }
 

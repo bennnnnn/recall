@@ -25,10 +25,16 @@ describe("chatTitle", () => {
 
   // The server's unwrap reads the same fixture (test_title_quality.py): a title it kept
   // reads the same here and survives an unchanged rename.
+  it.each(factorials.cases.map((c) => [c.title, "stored" in c ? c.stored : c.kept] as const))(
+    "keeps a factorial's ! and a rename's own, as the server does: %s", (title, stored) => {
+      expect(displayChatTitle(title, {}, t)).toBe(stored);
+      expect(sanitizeManualChatTitle(title)).toBe(stored);
+    },
+  );
+
   it.each(factorials.cases.map((c) => [c.title, c.kept] as const))(
-    "keeps a factorial's ! and drops a sentence's, as the server does: %s", (title, kept) => {
-      expect(displayChatTitle(title, {}, t)).toBe(kept);
-      expect(sanitizeManualChatTitle(title)).toBe(kept);
+    "reads a line's ! as the server reads a generated title's: %s", (title, kept) => {
+      expect(provisionalChatTitleForTest(title, t)).toBe(kept);
     },
   );
 

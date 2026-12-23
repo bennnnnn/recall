@@ -379,7 +379,6 @@ async def test_a_retitle_sends_the_new_title_not_the_first_turns(
 
 
 def test_a_turn_carries_its_chats_title_as_loaded() -> None:
-    from unittest.mock import MagicMock
 
     from app.modules.chat.turn_prep import prepare
     from app.modules.chat.turn_prep.persist import UserTurn
@@ -465,20 +464,57 @@ _CAUGHT_UP = [
 ]
 
 
-def test_the_exchange_after_the_first_is_the_last_with_a_subject() -> None:
-    later = title_turns.later_title_exchange(_CAUGHT_UP)
-    assert later is not None and later[1].id == UUID(int=11)
+def _answer_ids(rows: list[Message]) -> list[int]:
+    return [answer.id.int for _, answer in title_turns.later_title_exchanges(rows)]
+
+
+def test_the_exchanges_after_the_first_with_a_subject_newest_first() -> None:
+    assert _answer_ids(_CAUGHT_UP) == [11]
     more = [*_CAUGHT_UP, *_exchange("And respiration?", "Cells burn sugar.", 14)]
-    last = title_turns.later_title_exchange(more)
-    assert last is not None and last[1].id == UUID(int=14)
-    assert title_turns.later_title_exchange(_CAUGHT_UP[:2]) is None
-    assert title_turns.later_title_exchange(_exchange("Hi!", "Hello!", 13)) is None
+    assert _answer_ids(more) == [14, 11]
+    assert _answer_ids(_CAUGHT_UP[:2]) == []
+    assert _answer_ids(_exchange("Hi!", "Hello!", 13)) == []
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("noted", ["Greeting", None])
+async def test_a_late_placeholder_asks_for_as_many_exchanges_as_it_has_tries() -> None:
+    """Two or more subjects saved before the note: one that names nothing again was the only
+    ask, and the chat kept Greeting (review of #3201). The newest are asked, one per try."""
+    redis = _redis()
+    await title_placeholder.remember_placeholder(redis, _CHAT, "Greeting")
+    rows = [*_CAUGHT_UP]
+    for n in range(4):
+        rows += _exchange(f"Explain topic {n}", f"Topic {n} is…", 30 + n)
+    with (
+        patch_job_enqueue() as enqueue,
+        patch.object(title_turns, "SessionLocal", FakeSessionCM()),
+        patch.object(
+            conversation_history,
+            "get_chat",
+            AsyncMock(return_value=SimpleNamespace(title="Greeting")),
+        ),
+        patch.object(conversation_history, "recent_messages", AsyncMock(return_value=rows)),
+    ):
+        await title_turns.catch_up_placeholder(redis, _CHAT, _USER, locale=None)
+    keys = [call.kwargs["dedupe_key"] for call in enqueue.await_args_list]
+    assert keys == [
+        title_placeholder.retitle_job_key(_CHAT, str(UUID(int=n))) for n in (33, 32, 31)
+    ]
+    assert len(keys) == title_placeholder.RETITLE_TRIES
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("noted", "chat_title", "asks"),
+    [
+        ("Greeting", "Greeting", True),
+        (None, "Greeting", False),
+        # Renamed since (the rename drops the note too), or already named by a later turn.
+        ("Greeting", "Mi tarea", False),
+    ],
+)
 async def test_a_late_placeholder_asks_for_the_turn_that_finished_before_it(
-    noted: str | None,
+    noted: str | None, chat_title: str, asks: bool
 ) -> None:
     """ "Ayúdame con mi tarea", then "Explain photosynthesis" answered before the first job
     wrote Greeting: that turn read no note and asked for nothing, and the chat kept Greeting
@@ -490,10 +526,15 @@ async def test_a_late_placeholder_asks_for_the_turn_that_finished_before_it(
     with (
         patch_job_enqueue() as enqueue,
         patch.object(title_turns, "SessionLocal", FakeSessionCM()),
+        patch.object(
+            conversation_history,
+            "get_chat",
+            AsyncMock(return_value=SimpleNamespace(title=chat_title)),
+        ),
         patch.object(conversation_history, "recent_messages", reads),
     ):
         await title_turns.catch_up_placeholder(redis, _CHAT, _USER, locale="es")
-    if noted is None:
+    if not asks:
         enqueue.assert_not_awaited()
         reads.assert_not_awaited()
         return
@@ -504,6 +545,40 @@ async def test_a_late_placeholder_asks_for_the_turn_that_finished_before_it(
     assert args[2]["user_message"] == "Explain photosynthesis"
     assert args[2]["locale"] == "es"
     assert kwargs["dedupe_key"] == title_placeholder.retitle_job_key(_CHAT, str(UUID(int=11)))
+
+
+@pytest.mark.asyncio
+async def test_a_late_placeholder_is_caught_up_by_the_first_title_job() -> None:
+    from app.background import handlers
+
+    redis = _redis()
+    await title_placeholder.remember_placeholder(redis, _CHAT, "Greeting")
+    rows = [
+        Message(role="user", content="Ayúdame con mi tarea"),
+        Message(role="assistant", content="Claro"),
+        Message(role="user", content="Explain entropy"),
+        Message(id=_ASSISTANT, role="assistant", content="Entropy measures..."),
+    ]
+    with (
+        patch.object(handlers.chat_titles, "generate_chat_title", AsyncMock(return_value=True)),
+        patch.object(handlers.quota_service, "spend_pause_reason", AsyncMock(return_value=None)),
+        patch.object(handlers, "get_redis_client", return_value=redis),
+        patch.object(title_turns, "SessionLocal", FakeSessionCM()),
+        patch.object(
+            conversation_history,
+            "get_chat",
+            AsyncMock(return_value=SimpleNamespace(title="Greeting")),
+        ),
+        patch.object(conversation_history, "recent_messages", AsyncMock(return_value=rows)),
+        patch_job_enqueue() as enqueue,
+    ):
+        await handlers._handle_topic(Settings(), {"chat_id": str(_CHAT), "user_id": str(_USER)})
+    enqueue.assert_awaited_once()
+    assert enqueue.await_args is not None
+    args, kwargs = enqueue.await_args
+    assert args[2]["user_message"] == "Explain entropy"
+    assert args[2]["replaces"] == "Greeting"
+    assert kwargs["dedupe_key"] == title_placeholder.retitle_job_key(_CHAT, str(_ASSISTANT))
 
 
 @pytest.mark.asyncio

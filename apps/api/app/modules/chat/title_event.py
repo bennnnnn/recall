@@ -1,11 +1,12 @@
 """A new chat's title, handed to the phone that asked for it instead of polled for.
 
 The ``topic`` job writes the title in the worker, a second or two after the ``done`` of the
-reply to the chat's first exchange with a subject. The phone used to read the chat every two seconds until it came (one or two
-``GET /chats/{id}`` per new chat, 2026-11-08 feature test). Now the job also leaves the
-title in Redis for a few minutes, and whoever waits on it reads it there: the turn's
-socket sends it after ``done`` as a ``title`` event (``ws_turn``), and a phone with no
-socket for the turn (SSE, a picture, live talk, a chat it left first) asks once with
+reply to the chat's first exchange with a subject. The phone used to read the chat every two
+seconds until it came (one or two ``GET /chats/{id}`` per new chat, 2026-11-08 feature test).
+Now the job also leaves the title in Redis for a few minutes, and whoever waits on it reads it
+there: the turn's
+stream sends it after ``done`` as a ``title`` event (WebSocket or SSE). A phone with no
+stream for the turn (a picture, live talk, a chat it left first) asks once with
 ``GET /chats/{id}?wait_for_title=true``, which waits here.
 
 Best-effort throughout: a Redis error is logged and reads as no title yet, never an

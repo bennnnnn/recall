@@ -342,11 +342,13 @@ async def _turn_sse_lines(
             raise exc
 
         yield _sse(StreamEndEvent.from_outcome(outcome).model_dump())
-        commit, settled = await await_settled_turn_event(outcome)
+        commit, settled = await await_settled_turn_event(outcome, title_follows=True)
         yield _sse(settled)
         if not outcome.done_reached_client(commit):
             return
-        async for event in after_done_events(outcome):
+        async for event in after_done_events(
+            outcome, title_wanted=lambda: not left.is_set() and not cancel_event.is_set()
+        ):
             yield _sse(event)
     except Exception as exc:
         if not isinstance(exc, EXPECTED_TURN_ERRORS):

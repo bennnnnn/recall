@@ -101,12 +101,12 @@ async def test_the_topic_job_announces_only_a_title_it_applied(applied: bool) ->
 # ── after done, on the turn's socket (one over a socket: test_client_message.py) ──
 
 
-def test_done_says_a_title_follows_only_on_a_socket_after_a_saved_first_reply() -> None:
+def test_done_announces_titles_only_for_a_saved_exchange_with_a_wait() -> None:
     first = TurnOutcome(message_id="reply", title_wait=lambda _wanted: _landed("Bike chain"))
     assert DoneEvent.from_outcome(first, title_follows=True).model_dump()["title_pending"] == "1"
     later = DoneEvent.from_outcome(TurnOutcome(message_id="reply"), title_follows=True)
     assert "title_pending" not in later.model_dump()
-    # SSE ends with its done: the phone reads the title once.
+    # No transport support for a title event.
     assert "title_pending" not in DoneEvent.from_outcome(first).model_dump()
     # A reply still saving: the phone reloads the chat, which brings the title.
     saving = DoneEvent.from_outcome(first, persisting=True, title_follows=True)
@@ -129,7 +129,7 @@ async def _landed(title: str | None) -> dict[str, Any]:
 
 
 @pytest.mark.asyncio
-async def test_after_done_waits_for_the_title_only_on_a_socket() -> None:
+async def test_after_done_waits_for_the_title_when_the_transport_requests_it() -> None:
     redis, chat_id = _redis(), uuid4()
     started: list[UUID] = []
 
@@ -139,7 +139,7 @@ async def test_after_done_waits_for_the_title_only_on_a_socket() -> None:
 
     await title_event.announce_title(redis, chat_id, "Lighthouse at sunset")
     first = TurnOutcome(message_id="reply", title_wait=wait)
-    # SSE: no wait, and nothing was polled for it (the reply's follow-ups, none, still come).
+    # No transport request: no wait, and nothing was polled for it (the reply's follow-ups, none, still come).
     assert [event async for event in after_done_events(first)] == [_NO_FOLLOW_UPS]
     assert started == []
     events = [event async for event in after_done_events(first, title_wanted=lambda: True)]
@@ -364,3 +364,45 @@ async def test_a_placeholder_being_replaced_is_waited_past(
 
     assert named.title == ("Photosynthesis" if waits else title)
     assert waited.await_count == (1 if waits else 0)
+
+
+async def test_unanswered_question_skips_the_title_wait():
+    from app.models.orm import Message
+    from app.modules.chat import service
+
+    user = MagicMock(id=uuid4())
+    chat_id = uuid4()
+    with (
+        patch(
+            "app.modules.conversation.history.get_chat",
+            AsyncMock(return_value=_untitled_chat(chat_id)),
+        ),
+        patch(
+            _A_SUBJECT, AsyncMock(return_value=[Message(role="user", content="Explain entropy")])
+        ),
+        patch.object(service, "await_title", AsyncMock(return_value=None)) as wait,
+    ):
+        await service.get_chat_awaiting_title(AsyncMock(), _redis(), user, chat_id)
+    wait.assert_not_awaited()
+
+
+async def test_sse_delivers_a_title_after_a_later_exchange():
+    import json
+
+    from app.modules.chat.transport.stream_api import _stream_tokens_sse
+
+    async def turn(outcome, *_callbacks):
+        outcome.message_id = "reply"
+        outcome.title_wait = lambda _wanted: _landed("Photosynthesis")
+        yield "Plants use sunlight"
+
+    request = AsyncMock()
+    request.is_disconnected.return_value = False
+    frames = [
+        json.loads(line.split("data:", 1)[1])
+        async for line in _stream_tokens_sse(chat_id=uuid4(), stream_factory=turn, request=request)
+        if "data:" in line
+    ]
+    done = next(frame for frame in frames if frame["type"] == "done")
+    assert done["title_pending"] == "1"
+    assert {"type": "title", "title": "Photosynthesis"} in frames[frames.index(done) + 1 :]

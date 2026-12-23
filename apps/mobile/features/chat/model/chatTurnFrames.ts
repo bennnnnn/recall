@@ -11,7 +11,6 @@ import {
   buildDoneMergeInput,
   markPhotoPending,
   mergeDoneIntoMessages,
-  pendingSaveIdOf,
   relatedPromptsFromEvent,
   shouldIgnoreStoppedStreamEvent,
 } from "@/features/chat/model/socketReduce";
@@ -99,11 +98,9 @@ function onDone(s: ChatTurnState, out: Out, payload: ChatSsePayload, now: number
   messages(out, (previous) => markPhotoPending(mergeDoneIntoMessages(previous, done), done.messageId, photoUntil));
   // The server can charge an undrawn Stop even when no reply is saved.
   if (payload.usage) out.push({ type: "usage", usage: payload.usage });
-  // Still saving: the reload that confirms it (`onCommitConfirmed`) waits for the title.
-  if (!done.messageId) {
-    if (payload.title_due === true) s.titleDue = pendingSaveIdOf(done);
-    return;
-  }
+  // Still saving: the reload that confirms it (`onCommitConfirmed`) waits for the title, which
+  // the saving row carries (`titleDue`).
+  if (!done.messageId) return;
   // The view's first reply, or a later one the server is naming the chat from ("hi", then a
   // question): the title is waited for either way, over SSE too, which sends no title frame.
   if (!s.firstReply || payload.title_due === true) {

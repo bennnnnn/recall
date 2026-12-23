@@ -181,7 +181,6 @@ function onViewChanged(s: ChatTurnState, out: Out, chatId: string | null, sessio
   }
   s.buffer = "";
   s.firstReply = false;
-  s.titleDue = null;
   s.regenerateBackup = null;
   s.stoppedStreamedId = null;
   s.regenerating = false;
@@ -228,10 +227,7 @@ function settleWithServerPage(s: ChatTurnState, out: Out, page: Message[]): void
   onCommitConfirmed(s, out);
 }
 
-function onCommitConfirmed(s: ChatTurnState, out: Out, saveId?: string) {
-  // Only the save that `title_due` named: one that failed leaves nothing for a later turn.
-  const titleDue = saveId !== undefined && s.titleDue === saveId;
-  if (titleDue) s.titleDue = null;
+function onCommitConfirmed(s: ChatTurnState, out: Out, titleDue = false) {
   if (!s.firstReply || titleDue) {
     s.firstReply = true;
     // The reply came with a reload, not its stream: no title follows it.
@@ -585,7 +581,7 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
       onDroppedTurn(s, out, event, now);
       break;
     case "commit_confirmed":
-      onCommitConfirmed(s, out, event.saveId);
+      onCommitConfirmed(s, out, event.titleDue === true);
       break;
     case "delivery_timeout":
     case "restore_outgoing":
