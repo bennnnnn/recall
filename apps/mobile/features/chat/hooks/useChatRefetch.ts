@@ -195,7 +195,11 @@ export function useForegroundRefetch({
       if (state === "background" || state === "inactive") {
         // Another device may write to any chat while this one is away.
         deferred.current = null;
-        if (state === "background") markCachedChatPagesStale();
+        if (state === "background") {
+          // The next foreground read observes the same per-chat cooldown.
+          retry.current?.();
+          markCachedChatPagesStale();
+        }
         if (streamingRef.current || imageGeneratingRef.current) {
           wasStreamingWhenBackgroundedRef.current = true;
         }

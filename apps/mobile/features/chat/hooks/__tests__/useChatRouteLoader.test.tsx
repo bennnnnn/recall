@@ -700,7 +700,7 @@ describe("opening a chat", () => {
 
   // A server refusing reads after an outage names when to come back: the page is read again then,
   // not at the 5 s backoff.
-  it("retries a foreground read after Retry-After even without a reconnect", async () => {
+  it.each([true, false])("retries a foreground read only while active, backgrounded %s", async (backgrounded) => {
     const view = await render(<RouteProbe routeId="chat-a" />);
     await waitFor(() => expect(routeState.chatLoading).toBe(false));
     (api.listMessages as jest.Mock).mockClear()
@@ -717,6 +717,14 @@ describe("opening a chat", () => {
       await act(foreground);
       await act(foreground);
       expect(api.listMessages).toHaveBeenCalledTimes(1);
+      if (backgrounded) {
+        await act(async () => {
+          for (const listener of [...appStateHandlers]) listener("background");
+          await jest.advanceTimersByTimeAsync(65_000);
+        });
+        expect(api.listMessages).toHaveBeenCalledTimes(1);
+        await act(foreground);
+      }
       await act(async () => { await jest.advanceTimersByTimeAsync(60_000); });
       expect(api.listMessages).toHaveBeenCalledTimes(2);
     } finally {
@@ -1125,7 +1133,7 @@ describe("opening a chat", () => {
     await act(async () => { page.reject(new ApiRequestError(404, "Gone")); });
     expect(verdict).toBe(false);
     expect(visibleMessages).toEqual([]);
-    expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "Next question");
+    expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "Next question", true);
     expect(takeQueuedComposerAttachment("new")).toBe(picked);
   });
 
