@@ -292,9 +292,10 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   const refreshUser = useCallback(async (read: (token: string) => Promise<User> = api.me): Promise<User | null> => {
     if (!token || !isCurrent(sessionGeneration)) return null;
     const revision = updateUserGenRef.current;
+    const writes = profileWrites.current;
     const me = await read(token);
     if (!isCurrent(sessionGeneration)) return null;
-    if (revision === updateUserGenRef.current && savesWaitingRef.current === 0) {
+    if (revision === updateUserGenRef.current && writes === profileWrites.current && savesWaitingRef.current === 0) {
       ++updateUserGenRef.current;
       setCurrentUser(me);
       markRead();

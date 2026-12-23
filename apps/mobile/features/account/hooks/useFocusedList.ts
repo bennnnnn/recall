@@ -46,6 +46,17 @@ function useReadAgain(readAgain: { current: () => void }) {
     away.current.owed = false;
     stop();
   }, [stop]);
+  const resume = useCallback((read: () => void) => {
+    if (!focused.current) return;
+    if (away.current.now) {
+      away.current.owed = true;
+      return;
+    }
+    stop();
+    const remaining = notBefore.current - Date.now();
+    if (remaining > 0) retry.current.timer = setTimeout(() => readAgain.current(), remaining);
+    else read();
+  }, [readAgain, stop]);
   const watch = useCallback(() => {
     focused.current = true;
     // Left in the background and blurred before the return (a push opened a chat): the page comes
@@ -63,11 +74,7 @@ function useReadAgain(readAgain: { current: () => void }) {
         // Only a return from the background pays what is owed: a glance at Control Centre or Face
         // ID ("inactive", then back) read nothing (review of #3197).
         if (!returned) return;
-        if (away.current.owed) {
-          const remaining = notBefore.current - Date.now();
-          if (remaining > 0) retry.current.timer = setTimeout(() => readAgain.current(), remaining);
-          else readAgain.current();
-        }
+        if (away.current.owed) resume(readAgain.current);
         away.current.owed = false;
       }
     });
@@ -76,14 +83,14 @@ function useReadAgain(readAgain: { current: () => void }) {
       stopAppState();
       stop();
     };
-  }, [readAgain, stop]);
+  }, [readAgain, resume, stop]);
   /** An outage's read is still owed: a read that landed before it failed does not pay it. */
   const owes = useCallback(() => away.current.owed, []);
   /** A read again already failed since the last one landed. */
   const failing = useCallback(() => retry.current.tries > 0, []);
   return useMemo(
-    () => ({ stop, failed, outage, landed, watch, owes, failing }),
-    [stop, failed, outage, landed, watch, owes, failing],
+    () => ({ stop, failed, outage, landed, watch, owes, failing, resume }),
+    [stop, failed, outage, landed, watch, owes, failing, resume],
   );
 }
 
@@ -207,7 +214,7 @@ export function useFocusedList<T>(
     () => (again.owes() ? undefined : (readAt ?? (() => landedAt.current))()),
     [again, readAt],
   );
-  useReconnectRefresh(() => void load(), { readAt: readSince });
+  useReconnectRefresh(() => again.resume(load), { readAt: readSince });
 
   return { items, setItems: change, addItems: setItems, loading, loadError: loadFailure !== null, loadFailure, load };
 }

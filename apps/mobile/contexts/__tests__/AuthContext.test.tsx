@@ -918,6 +918,21 @@ it("accepts a rotated token without reverting a newer profile read", async () =>
   expect(current.user?.name).toBe("Remote edit");
 });
 
+it("keeps a subscription accepted while refreshUser was reading an older profile", async () => {
+  await mount();
+  const older = deferred<User>();
+  let pending!: Promise<User | null>;
+  await act(async () => { pending = current.refreshUser(() => older.promise); });
+  const { useBootstrapSync } = jest.requireMock("@/contexts/useBootstrapSync");
+  const { setUser } = useBootstrapSync.mock.calls.at(-1)[0];
+  await act(async () => { setUser((user: User) => ({ ...user, plan: "pro", features: { images: true } })); });
+  await act(async () => {
+    older.resolve({ ...userA, plan: "free", features: {} } as User);
+    await pending;
+  });
+  expect(current.user).toMatchObject({ plan: "pro", features: { images: true } });
+});
+
 it("keeps a store subscription update over a delayed refresh", async () => {
   await mount();
   const [refresh, began] = (setTokenRefreshHandler as jest.Mock).mock.calls.at(-1);
