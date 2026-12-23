@@ -19,7 +19,7 @@ from app.gateways.google_auth import (
 from app.gateways.google_auth import verify_google_id_token
 from app.models.orm import User
 from app.models.schemas import AuthResponse, UserOut
-from app.modules.account import profile, quota_carryover, review_login, signin_limit
+from app.modules.account import email_code, profile, quota_carryover, review_login, signin_limit
 from app.modules.account import tokens as tokens_service
 
 # Re-exported for the account API (maps it to 409 naming the earlier sign-in).
@@ -421,6 +421,36 @@ async def login_review(
         settings,
         user,
         is_new_user=is_new_user,
+        device_label=device_label,
+        platform=platform,
+        ai_data_consent=ai_data_consent,
+        locale=locale,
+    )
+
+
+async def login_with_email_code(
+    session: AsyncSession,
+    settings: Settings,
+    redis: Redis,
+    *,
+    email: str,
+    code: str,
+    device_label: str | None = None,
+    platform: str | None = None,
+    ai_data_consent: bool = False,
+    locale: str | None = None,
+) -> AuthResponse:
+    """Sign in to the account an emailed code was sent for (``email_code.py``). It never
+    makes an account: the code was sent only to an address an account holds."""
+    # Per address, before the code is checked: a wrong try counts too.
+    await signin_limit.require_identity(redis, settings, "email", email_code.normal_address(email))
+    user = await email_code.redeem(session, redis, settings, email, code)
+    return await _signed_in(
+        session,
+        redis,
+        settings,
+        user,
+        is_new_user=False,
         device_label=device_label,
         platform=platform,
         ai_data_consent=ai_data_consent,

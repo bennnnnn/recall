@@ -3,6 +3,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
+import httpx
 import pytest
 
 from app.core.config import Settings
@@ -277,7 +278,7 @@ async def test_gateway_real_path_posts_to_resend(monkeypatch):
         async def __aexit__(self, *a):
             return False
 
-        async def post(self, url, json, headers):
+        async def post(self, url, json, headers, **kwargs):
             captured["url"] = url
             captured["json"] = json
             captured["headers"] = headers
@@ -288,7 +289,8 @@ async def test_gateway_real_path_posts_to_resend(monkeypatch):
     )
     ok = await _sent(settings, to="a@b.com", subject="Hi", html="<p>Hi</p>", text="Hi")
     assert ok is True
-    assert captured["url"] == settings.resend_api_url
+    # The literal: a typo in the gateway's constant would send nothing (review of #3199).
+    assert captured["url"] == "https://api.resend.com/emails"
     assert captured["headers"]["Authorization"] == "Bearer rk_test"
     assert captured["json"]["to"] == "a@b.com"
     assert captured["json"]["from"] == "Recall <noreply@recall.app>"
@@ -321,6 +323,57 @@ async def test_gateway_real_path_swallows_errors(monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    "error, maybe_delivered",
+    [
+        (httpx.ConnectError("refused"), False),
+        (httpx.ConnectTimeout("slow"), False),
+        (httpx.ReadTimeout("no answer"), True),
+        (httpx.RemoteProtocolError("closed"), True),
+    ],
+)
+async def test_gateway_says_when_a_lost_answer_may_hide_a_send(monkeypatch, error, maybe_delivered):
+    """Resend may have taken a message whose answer was lost; never one it was not sent."""
+
+    class FakeClient:
+        async def post(self, *a, **kw):
+            raise error
+
+    monkeypatch.setattr(
+        "app.gateways.email_gateway.get_pooled_client", lambda *_a, **_kw: FakeClient()
+    )
+    result = await email_gateway.deliver_email(
+        Settings(resend_api_key="rk_test"), to="a@b.com", subject="Hi", html="<p/>", text="t"
+    )
+    assert result.outcome is email_gateway.EmailOutcome.RETRY
+    assert result.maybe_delivered is maybe_delivered
+
+
+# The client's timeout is per phase: a slow connect and a slow read took twice the deadline
+# (review of #3199). The whole call is bounded, and its end may hide a send.
+@pytest.mark.asyncio
+async def test_gateway_bounds_the_whole_call(monkeypatch):
+    import asyncio
+
+    class FakeClient:
+        async def post(self, *a, **kw):
+            await asyncio.sleep(3600)
+
+    monkeypatch.setattr(
+        "app.gateways.email_gateway.get_pooled_client", lambda *_a, **_kw: FakeClient()
+    )
+    monkeypatch.setattr(email_gateway, "RESEND_TIMEOUT_SECONDS", 0.05)
+    result = await asyncio.wait_for(
+        email_gateway.deliver_email(
+            Settings(resend_api_key="rk_test"), to="a@b.com", subject="Hi", html="<p/>", text="t"
+        ),
+        timeout=5,
+    )
+    assert result.outcome is email_gateway.EmailOutcome.RETRY
+    assert result.maybe_delivered is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
     "status, headers, outcome",
     [
         (200, {}, email_gateway.EmailOutcome.SENT),
@@ -338,7 +391,7 @@ async def test_deliver_email_says_what_became_of_the_send(monkeypatch, status, h
     sent_headers: dict = {}
 
     class FakeClient:
-        async def post(self, url, json, headers):
+        async def post(self, url, json, headers, **kwargs):
             sent_headers.update(headers)
             return httpx.Response(status, headers=response_headers)
 
@@ -365,7 +418,7 @@ async def test_deliver_email_without_a_key_sends_no_idempotency_header(monkeypat
     sent_headers: dict = {}
 
     class FakeClient:
-        async def post(self, url, json, headers):
+        async def post(self, url, json, headers, **kwargs):
             sent_headers.update(headers)
             return httpx.Response(200)
 
@@ -833,7 +886,7 @@ async def test_an_account_or_sender_refusal_is_retried_not_given_up(
     import httpx
 
     class FakeClient:
-        async def post(self, url, json, headers):
+        async def post(self, url, json, headers, **kwargs):
             if body is None:
                 return httpx.Response(status, text="<html>")
             return httpx.Response(status, json={"statusCode": status, **body})

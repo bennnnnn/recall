@@ -21,6 +21,7 @@ import {
   setUnauthorizedHandler,
   type User,
   type AuthResult,
+  type EmailSecret,
 } from "@/lib/api";
 import { signInWithAppleCredentials } from "@/lib/auth/apple";
 import { signInWithGoogleIdToken } from "@/lib/auth/google";
@@ -38,7 +39,7 @@ import {
 import { clearCachedUser } from "@/lib/auth/cachedUser";
 import { useCachedUserWriter } from "@/contexts/useCachedUserWriter";
 import { AccountSessionContext } from "@/contexts/accountSession";
-import { endServerSession, pushTokenWithin } from "@/lib/auth/pendingLogout";
+import { endServerSession } from "@/lib/auth/pendingLogout";
 import { clearSignedOutAccount } from "@/lib/auth/signOutCleanup";
 import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 import { useBootstrapSync } from "@/contexts/useBootstrapSync";
@@ -59,8 +60,9 @@ type AuthContextValue = {
   signInWithGoogle: () => Promise<void>;
   signInWithApple: () => Promise<void>;
   signInWithDev: () => Promise<void>;
-  /** The store-review account (features/auth/components/EmailSignInSheet.tsx). */
-  signInWithEmail: (email: string, password: string) => Promise<void>;
+  /** An existing account by the code emailed to it, or the store-review account by its
+   * password (features/auth/components/EmailSignInSheet.tsx). */
+  signInWithEmail: (email: string, secret: EmailSecret) => Promise<void>;
   signOut: () => Promise<void>;
   /** Show the account `read` returns (`/auth/me` by default): a call that returns it,
    * such as a subscription sync, passes itself and saves a second request. Resolves to the
@@ -96,13 +98,11 @@ export const readDevicePushToken = (): Promise<string | null> =>
 
 /** The server's half of a sign-out, with this device's push token (or its reminders keep coming);
  * one the server does not hear (offline) is sent again (lib/auth/pendingLogout.ts). */
-function logOutOfServer(accessToken: string, refreshToken: Promise<string | null>): void {
-  void endServerSession(
-    // A token read that stalls (it may wait on Expo's servers) must not keep the logout from being written down.
-    Promise.all([refreshToken, pushTokenWithin(readDevicePushToken)]).then(([refresh, push]) => ({
-      accessToken, refreshToken: refresh, pushToken: push,
-    })),
-  ).catch(() => {});
+function logOutOfServer(accessToken: string, refreshToken: Promise<string | null>): Promise<void> {
+  return new Promise<void>((queued) => {
+    const logout = refreshToken.then((refresh) => ({ accessToken, refreshToken: refresh, pushToken: null }));
+    void endServerSession(logout, { read: readDevicePushToken, queued }).then(queued, queued);
+  });
 }
 
 export function AuthProvider({ children, onRestored }: AuthProviderProps) {
@@ -155,7 +155,8 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     const refreshToken = getRefreshToken().catch(() => null);
     // clearToken invalidates the shared session synchronously before its disk
     // write, fencing refreshes, startup requests and pending login attempts.
-    const clearCredentials = clearToken();
+    const queued = accessToken ? logOutOfServer(accessToken, refreshToken) : undefined;
+    const clearCredentials = clearToken(queued);
     setCurrentToken(null);
     setCurrentUser(null);
     setProfileValidated(false);
@@ -177,7 +178,6 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
       if (credentials.status === "rejected") throw credentials.reason;
     });
     localCleanupRef.current = cleanup;
-    if (accessToken) logOutOfServer(accessToken, refreshToken);
     return cleanup;
   }, [setCurrentToken, setCurrentUser]);
 
@@ -239,7 +239,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     return current() ? loginWithApple(idToken, name, nonce) : null;
   }), [signIn]);
   const signInWithDev = useCallback(() => signIn(() => loginWithDev()), [signIn]);
-  const signInWithEmail = useCallback((email: string, password: string) => signIn(() => loginWithEmail(email, password)), [signIn]);
+  const signInWithEmail = useCallback((email: string, secret: EmailSecret) => signIn(() => loginWithEmail(email, secret)), [signIn]);
   useEffect(() => {
     setUnauthorizedHandler(() => {
       if (ignoreUnauthorizedRef.current) return;

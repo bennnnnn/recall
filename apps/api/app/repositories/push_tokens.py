@@ -1,3 +1,4 @@
+import hashlib
 import logging
 from datetime import UTC, datetime
 from typing import Any, cast
@@ -35,6 +36,18 @@ def _report_rebind(*, prior_user_id: UUID, new_user_id: UUID) -> None:
         level="warning",
         data={"prior_user_id": str(prior_user_id), "new_user_id": str(new_user_id)},
     )
+
+
+async def lock_registration(session: AsyncSession, token: str, device: str | None) -> None:
+    """Serialize the same install across accounts through the upsert commit.
+    Use stable transaction keys so the database never logs the Expo token here."""
+    keys = ["push-token:" + token]
+    if device:
+        keys.append("push-device:" + device.strip())
+    for key in keys:
+        digest = hashlib.sha256(key.encode()).digest()
+        lock_id = int.from_bytes(digest[:8], "big", signed=True)
+        await session.execute(select(func.pg_advisory_xact_lock(lock_id)))
 
 
 async def upsert(

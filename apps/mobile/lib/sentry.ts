@@ -432,8 +432,6 @@ export function reportUnknownLatexCommandName(name: string): void {
  * page on screen kept, the launch going on).
  */
 export type FailureArea =
-  /** The login screen's ask whether the store-review sign-in is on (its email link). */
-  | "email_sign_in_offered"
   | "chat_create"
   | "chat_load"
   | "chat_refresh"

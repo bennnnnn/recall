@@ -27,6 +27,7 @@ async def register_push_token(
     credentials: HTTPAuthorizationCredentials = Depends(security),
     redis: Redis = Depends(get_redis),
 ) -> None:
+    await push_repo.lock_registration(session, body.expo_push_token, body.device_id)
     await _lock_registration(session, user, redis, credentials, settings)
     try:
         await push_repo.upsert(

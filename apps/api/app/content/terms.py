@@ -25,7 +25,7 @@ _TERMS_OF_SERVICE_MD = """# Terms of Service
 ## Your Account
 
 - You must be at least 13 years old to use Raylem. If you are under the age of majority where you live, use Raylem only with a parent's or guardian's permission; they agree to these terms for you.
-- You sign in with Google or Apple. Keep that account secure — you are responsible for activity under it.
+- You sign in with Google or Apple, or with a code we email to your account's address. Keep that account and that email account secure — whoever can read your email can sign in, and you are responsible for activity under your account.
 - You can export or delete your account and data at any time from Settings, or [request deletion without the app](/legal/delete-account).
 
 ## Free and Paid Plans

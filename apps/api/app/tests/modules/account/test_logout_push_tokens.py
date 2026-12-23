@@ -431,15 +431,32 @@ async def test_failed_global_cleanup_keeps_auth_for_retry(db_session, fake_redis
     await db_session.refresh(user)
     delete = push_tokens.delete_for_user
     writes = 0
+    locked = False
+    lock = users.lock_for_delete
+    listing = push_tokens.list_for_user
+
+    async def acquire(*args):
+        nonlocal locked
+        await lock(*args)
+        locked = True
+
+    async def inspect(*args):
+        assert locked, "every check must hold the registration lock"
+        return await listing(*args)
 
     async def concurrent_registration(*args):
-        nonlocal writes
+        nonlocal writes, locked
         await delete(*args)
+        locked = False
         writes += 1
         if writes == 1:
             await _register(db_session, user, "tablet")
 
-    with patch.object(push_tokens, "delete_for_user", concurrent_registration):
+    with (
+        patch.object(push_tokens, "delete_for_user", concurrent_registration),
+        patch.object(users, "lock_for_delete", acquire),
+        patch.object(push_tokens, "list_for_user", inspect),
+    ):
         await logout()
     assert writes == 2
     assert await _tokens(db_session, user) == set()

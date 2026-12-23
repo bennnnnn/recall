@@ -134,9 +134,10 @@ export function setTokenPair(
   });
 }
 
-export function clearToken(): Promise<void> {
+export function clearToken(beforeErase?: Promise<void>): Promise<void> {
   invalidateSession();
   return withStorage(async () => {
+    if (beforeErase) await beforeErase;
     try {
       await secureSet(SESSION_KEY, "null");
     } catch {

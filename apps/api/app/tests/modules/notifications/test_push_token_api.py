@@ -117,3 +117,52 @@ async def test_unregister_rechecks_and_matches_the_calling_session() -> None:
     status, _, delete = await _call("DELETE", {"expo_push_token": _TOKEN}, revoked=True)
     assert status == 401
     delete.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_a_new_account_registers_after_a_stalled_writer_for_this_install(db_session):
+    import asyncio
+
+    from app.core.db import SessionLocal
+
+    first, second = api_user(), api_user()
+    first_writing, release, second_started = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    written = []
+    body = push_api.PushTokenIn(expo_push_token=_TOKEN, platform="ios", device_id="shared-phone")
+
+    async def write(session, *, user_id, **kwargs):
+        if session is old:
+            first_writing.set()
+            await release.wait()
+        written.append(user_id)
+        await session.commit()
+
+    async def register(session, user):
+        credentials = push_api.HTTPAuthorizationCredentials(
+            scheme="Bearer",
+            credentials=create_access_token(user.id, Settings(), session_id="session"),
+        )
+        if session is new:
+            second_started.set()
+        await push_api.register_push_token(
+            body, user, session, Settings(), credentials, MagicMock()
+        )
+
+    async with SessionLocal() as old, SessionLocal() as new, asyncio.timeout(5):
+        with (
+            patch.object(push_api, "verify_access_token", AsyncMock()),
+            patch.object(push_api.users_repo, "lock_for_delete", AsyncMock()),
+            patch.object(push_api.push_repo, "upsert", side_effect=write),
+        ):
+            previous = asyncio.create_task(register(old, first))
+            await first_writing.wait()
+            following = asyncio.create_task(register(new, second))
+            await second_started.wait()
+            try:
+                done, _ = await asyncio.wait([following], timeout=0.1)
+                assert not done
+                assert not written
+            finally:
+                release.set()
+                await asyncio.gather(previous, following)
+            assert written == [first.id, second.id]

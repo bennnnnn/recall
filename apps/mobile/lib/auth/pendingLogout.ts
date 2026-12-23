@@ -139,12 +139,30 @@ export function pushTokenWithin(read: () => Promise<string | null>): Promise<str
 }
 
 /** Sign-out's server half: written down first, then sent, then crossed off when the server answered. */
-export async function endServerSession(logout: Promise<ServerLogout>): Promise<void> {
+export async function endServerSession(
+  logout: Promise<ServerLogout>,
+  push?: { read: () => Promise<string | null>; queued: () => void },
+): Promise<void> {
   const entry: PendingLogout = { ...(await logout), queuedAt: Date.now() };
   await serial(async () => {
     deferred = [...deferred, entry].slice(-MAX_PENDING);
     await mergedPending();
   });
+  // Credential deletion waits only for the first secure write. A killed app
+  // can retry the logout even if Expo has not returned its token yet.
+  push?.queued();
+  if (push) {
+    const token = await pushTokenWithin(push.read);
+    if (token) {
+      entry.pushToken = token;
+      await serial(async () => {
+        const pending = await mergedPending();
+        if (pending?.some((item) => item.accessToken === entry.accessToken)) {
+          await writePending(pending.map((item) => item.accessToken === entry.accessToken ? entry : item));
+        }
+      });
+    }
+  }
   if (await logoutSession(entry.accessToken, entry.refreshToken, entry.pushToken)) {
     await crossOff(new Set([entry.accessToken]));
   }

@@ -51,10 +51,13 @@ jest.mock("@/lib/images/imageCaches", () => ({ clearImageCaches: jest.fn(async (
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ devicePushToken: jest.fn(async () => null) }));
 // The owed-logout queue is lib/auth/pendingLogout.test.ts's: here it hands the logout straight on.
 jest.mock("@/lib/auth/pendingLogout", () => ({
-  endServerSession: async (logout: Promise<{ accessToken: string; refreshToken: string | null; pushToken: string | null }>) => {
+  endServerSession: async (logout: Promise<{ accessToken: string; refreshToken: string | null; pushToken: string | null }>,
+    push: { read: () => Promise<string | null>; queued: () => void }) => {
     const { logoutSession: send } = jest.requireMock("@/lib/api");
     const entry = await logout;
-    await send(entry.accessToken, entry.refreshToken, entry.pushToken);
+    push.queued();
+    const { pushTokenWithin } = jest.requireMock("@/lib/auth/pendingLogout");
+    await send(entry.accessToken, entry.refreshToken, await pushTokenWithin(push.read));
   },
   // As the real one answers a read that fails: unread.
   pushTokenWithin: jest.fn((read: () => Promise<string | null>) => read().catch(() => null)),
@@ -94,8 +97,8 @@ beforeEach(() => {
 it("signs in to the store-review account with the email and password given, and saves its pair", async () => {
   (loginWithEmail as jest.Mock).mockResolvedValue({ access_token: "access-r", refresh_token: "refresh-r", user: userB });
   await mount();
-  await act(async () => { await current.signOut(); await current.signInWithEmail("review@getraylem.com", "pass word"); });
-  expect(loginWithEmail).toHaveBeenCalledWith("review@getraylem.com", "pass word");
+  await act(async () => { await current.signOut(); await current.signInWithEmail("review@getraylem.com", { password: "pass word" }); });
+  expect(loginWithEmail).toHaveBeenCalledWith("review@getraylem.com", { password: "pass word" });
   expect(setTokenPair).toHaveBeenCalledWith("access-r", "refresh-r", expect.any(Number));
   expect(current.token).toBe("access-r");
   expect(current.user?.id).toBe(userB.id);

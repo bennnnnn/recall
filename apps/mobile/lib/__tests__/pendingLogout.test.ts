@@ -82,6 +82,22 @@ beforeEach(() => {
 });
 
 describe("endServerSession", () => {
+  it("stores the logout before a stalled push read and retains the token if sending fails", async () => {
+    let finish!: (value: string) => void;
+    const queued = jest.fn();
+    const waiting = new Promise<string>((resolve) => { finish = resolve; });
+    mockLogoutSession.mockResolvedValueOnce(false);
+    const sending = endServerSession(Promise.resolve(LOGOUT_B), { read: () => waiting, queued });
+    await flush();
+    expect(queued).toHaveBeenCalledTimes(1);
+    expect(owed()).toEqual(["access-b"]);
+    expect(JSON.parse(mockStore.get(KEY)!)[0].pushToken).toBeNull();
+    expect(mockLogoutSession).not.toHaveBeenCalled();
+    finish("Expo[ready]");
+    await sending;
+    expect(JSON.parse(mockStore.get(KEY)!)[0].pushToken).toBe("Expo[ready]");
+  });
+
   it("crosses the logout off once the server has it", async () => {
     mockLogoutSession.mockResolvedValue(true);
     await endServerSession(Promise.resolve(LOGOUT_A));
