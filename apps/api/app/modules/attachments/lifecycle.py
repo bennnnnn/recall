@@ -97,13 +97,21 @@ async def delete_storage_keys(settings: Settings, storage_keys: list[str]) -> li
     return failed
 
 
-async def enqueue_failed_storage_deletes(keys: list[str]) -> None:
+async def enqueue_failed_storage_deletes(keys: list[str], *, delay_seconds: float = 0) -> None:
     """Keep failed R2 deletes so the orphan reaper can retry after rows are gone."""
     if not keys:
         return
     try:
         redis = get_redis_client()
-        await redis.zadd(PENDING_STORAGE_DELETE_KEY, dict.fromkeys(keys, time.time()), nx=True)
+        if delay_seconds:
+            # A newer ambiguous PUT can outlive a previously queued deletion.
+            await redis.zadd(
+                PENDING_STORAGE_DELETE_KEY,
+                dict.fromkeys(keys, time.time() + delay_seconds),
+                gt=True,
+            )
+        else:
+            await redis.zadd(PENDING_STORAGE_DELETE_KEY, dict.fromkeys(keys, time.time()), nx=True)
         size = int(await redis.zcard(PENDING_STORAGE_DELETE_KEY))
         if size > _PENDING_MAX:
             # Past the cap the latest-due keys go: those objects stay in R2 until a sweep.

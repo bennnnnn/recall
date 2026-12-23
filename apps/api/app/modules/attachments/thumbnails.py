@@ -143,7 +143,17 @@ async def _make_thumbnail(
         del data
     try:
         await gateway.write_bytes(key, body, on_late_write=lambda: _discard_thumbnail(gateway, key))
-    except Exception:
+    except (Exception, asyncio.CancelledError) as exc:
+        # A timed-out PUT can outlive even the process's background task drain.
+        # Keep a second delete in Redis past the SDK retry budget. The derivative
+        # is disposable whether or not the original survives.
+        attempt_s = settings.r2_connect_timeout_seconds + settings.r2_read_timeout_seconds + 20
+        delay = max(
+            300, settings.r2_call_deadline_seconds + attempt_s * max(1, settings.r2_max_attempts)
+        )
+        await lifecycle.enqueue_failed_storage_deletes([key], delay_seconds=delay)
+        if isinstance(exc, asyncio.CancelledError):
+            raise
         logger.warning("Thumbnail store failed key=%s", key, exc_info=True)
     # The original is immutable. Deletion removes it before sweeping its
     # thumbnails, possibly on another worker. Check *after* publication (even

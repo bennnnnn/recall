@@ -195,7 +195,8 @@ async def test_uncertain_original_queues_only_the_thumbnail_if_cleanup_fails(tmp
     assert await store.read_bytes("u/k")
 
 
-async def test_timed_out_r2_put_cannot_restore_a_deleted_thumbnail():
+@pytest.mark.parametrize("shutdown", [False, True])
+async def test_timed_out_r2_put_cannot_restore_a_deleted_thumbnail(fake_redis, shutdown):
     import threading
     from unittest.mock import patch
 
@@ -241,8 +242,22 @@ async def test_timed_out_r2_put_cannot_restore_a_deleted_thumbnail():
         del objects[key]
         assert await asyncio.wait_for(pending, 3) is None
         assert not published.is_set()
+        if shutdown:
+            # The process drains background tasks before closing its storage pool.
+            await drain_background_tasks(timeout_seconds=0)
+            assert not published.is_set()
     finally:
         resume.set()
     await asyncio.wait_for(published.wait(), 3)
     await drain_background_tasks(timeout_seconds=3)
+    if shutdown:
+        queue = lifecycle.PENDING_STORAGE_DELETE_KEY
+        thumb = thumbnails.thumbnail_key(key, 128)
+        due = await fake_redis.zscore(queue, thumb)
+        assert due is not None
+        with patch.object(lifecycle, "get_storage_gateway", return_value=store):
+            client.list_objects_v2.return_value = {}
+            assert await lifecycle.retry_pending_storage_deletes(settings) == 0
+            await fake_redis.zadd(queue, {thumb: 0})
+            assert await lifecycle.retry_pending_storage_deletes(settings) == 1
     assert not objects

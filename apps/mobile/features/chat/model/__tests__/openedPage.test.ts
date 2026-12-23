@@ -1,6 +1,10 @@
+import { api } from "@/lib/api";
+import { getSessionGeneration, getToken } from "@/lib/auth/session";
+import { refundsLanded } from "@/features/attachments/model/uploadRefunds";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
 import { discardLocalCopy } from "@/features/attachments/model/localAttachmentFile";
 import {
+  queueComposerAttachment,
   resetComposerAttachmentQueueForTest,
   subscribeComposerAttachmentQueue,
   takeQueuedComposerAttachment,
@@ -13,7 +17,11 @@ import {
 } from "@/features/chat/model/openedPage";
 import type { PendingSend } from "@/features/chat/model/sendLogic";
 
-jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/api", () => ({ api: { cancelAttachment: jest.fn() } }));
+jest.mock("@/lib/auth/session", () => ({
+  getSessionGeneration: jest.fn(() => 0),
+  getToken: jest.fn(async () => "owner-token"),
+}));
 jest.mock("@/features/attachments/model/localAttachmentFile", () => ({ discardLocalCopy: jest.fn() }));
 
 const photo: PendingAttachment = {
@@ -44,7 +52,50 @@ describe("a turn sent while the opened chat's page is read", () => {
     jest.clearAllMocks();
     resetComposerAttachmentQueueForTest();
   });
-  afterEach(() => jest.useRealTimers());
+  afterEach(() => {
+    jest.mocked(getSessionGeneration).mockReturnValue(0);
+    jest.useRealTimers();
+  });
+
+  it("refunds the uploaded draft when another chat replaces it with a Library file", async () => {
+    const read = beginOpenedPageRead("chat-a");
+    const waiting = whenOpenedPageSettled("chat-a", turn());
+    read.cancel(home);
+    expect(await waiting).toBe(false);
+    const pick = { ...photo, localUri: "file:///library.jpg", existingAttachmentId: "library", uploadedForDraft: false };
+    queueComposerAttachment(pick, "chat-b");
+    const refund = refundsLanded(0);
+    expect(refund).not.toBeNull();
+    await refund;
+    expect(api.cancelAttachment).toHaveBeenCalledWith("owner-token", "att-1");
+    queueComposerAttachment(photo, "chat-c");
+    expect(refundsLanded(0)).toBeNull();
+    expect(api.cancelAttachment).toHaveBeenCalledTimes(1);
+    expect(takeQueuedComposerAttachment("chat-c")).toBe(photo);
+  });
+
+  it("never refunds a retained upload or carries a refund into a new sign-in", async () => {
+    queueComposerAttachment(photo, "chat-a");
+    queueComposerAttachment({ ...photo, localUri: "file:///renamed.jpg" }, "chat-b");
+    expect(getToken).not.toHaveBeenCalled();
+    queueComposerAttachment({ ...photo, existingAttachmentId: "att-2" }, "chat-c");
+    jest.mocked(getSessionGeneration).mockReturnValue(1);
+    queueComposerAttachment({ ...photo, existingAttachmentId: "att-3" }, "chat-d");
+    await refundsLanded(0);
+    expect(getToken).toHaveBeenCalledTimes(1);
+    expect(api.cancelAttachment).not.toHaveBeenCalled();
+  });
+
+  it("does not transfer the old draft to a session that starts before handoff", async () => {
+    const read = beginOpenedPageRead("chat-a");
+    const waiting = whenOpenedPageSettled("chat-a", turn());
+    read.cancel(home);
+    jest.mocked(getSessionGeneration).mockReturnValue(1);
+    await settled(waiting);
+    expect(takeQueuedComposerAttachment("chat-a")).toBeNull();
+    expect(discardLocalCopy).toHaveBeenCalledWith(photo.localUri);
+    expect(api.cancelAttachment).not.toHaveBeenCalled();
+  });
 
   it("goes at once when no page is being read for its chat", async () => {
     await expect(whenOpenedPageSettled("chat-1", turn())).resolves.toBe(true);

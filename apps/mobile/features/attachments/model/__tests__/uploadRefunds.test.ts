@@ -1,6 +1,7 @@
 import { api } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
-import { refundsLanded, startRefund } from "@/features/attachments/model/uploadRefunds";
+import { startRefund } from "@/features/attachments/model/refundUpload";
+import { refundsLanded } from "@/features/attachments/model/uploadRefunds";
 
 jest.mock("@/lib/api", () => ({ api: { cancelAttachment: jest.fn() } }));
 let mockGeneration = 1;

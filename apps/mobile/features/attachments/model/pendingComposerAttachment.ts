@@ -1,4 +1,5 @@
-import { getSessionGeneration } from "@/lib/auth/session";
+import { trackRefund } from "@/features/attachments/model/uploadRefunds";
+import { getSessionGeneration, getToken } from "@/lib/auth/session";
 import { createListenerSet } from "@/lib/listenerSet";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
 
@@ -9,13 +10,30 @@ function discardLocalCopy(uri: string): void {
     .catch(() => console.warn("[attachments] queue cleanup unavailable"));
 }
 
+/** Keep credentials out of the queue and the network client off the startup path. */
+async function refundQueuedUpload(session: number, id: string): Promise<void> {
+  const token = await getToken();
+  if (!token || session !== getSessionGeneration()) return;
+  const { refundUpload } = await import("@/features/attachments/model/refundUpload");
+  await refundUpload(token, id, session);
+}
+
 type Queued = { pending: PendingAttachment; session: number; thread?: string };
 let queued: Queued | null = null;
 const listeners = createListenerSet();
 
 /** Hand a Library pick to the intended composer in the same account session. */
 export function queueComposerAttachment(pending: PendingAttachment, thread?: string): void {
-  if (queued && queued.pending.localUri !== pending.localUri) discardLocalCopy(queued.pending.localUri);
+  if (queued) {
+    const previous = queued.pending;
+    if (previous.localUri !== pending.localUri) discardLocalCopy(previous.localUri);
+    const id = previous.existingAttachmentId;
+    if (queued.session === getSessionGeneration() && previous.uploadedForDraft && id && id !== pending.existingAttachmentId) {
+      // Register before notifying the composer: its next upload waits for the refund.
+      const session = queued.session;
+      trackRefund(session, refundQueuedUpload(session, id));
+    }
+  }
   queued = { pending, thread, session: getSessionGeneration() };
   listeners.emit();
 }

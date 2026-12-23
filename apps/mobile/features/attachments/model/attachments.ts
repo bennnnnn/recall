@@ -9,7 +9,8 @@ import { type AttachmentTransfer, uploadAttachmentBytes, type UploadPurpose } fr
 import { uploadAttachmentFile } from "@/features/attachments/model/uploadTransfer";
 import { AttachmentError, presignFailure, UploadCancelledError } from "@/features/attachments/model/attachmentErrors";
 import { confirmUpload } from "@/features/attachments/model/confirmUpload";
-import { refundsLanded, startRefund } from "@/features/attachments/model/uploadRefunds";
+import { startRefund } from "@/features/attachments/model/refundUpload";
+import { refundsLanded } from "@/features/attachments/model/uploadRefunds";
 import { DOCUMENT_MIME_TYPES, MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLimits";
 import { localFileSize, preparePickedAsset, type PickedAsset } from "@/features/attachments/model/attachmentPrep";
 import { adoptLocalCopy, discardLocalCopy } from "@/features/attachments/model/localAttachmentFile";
