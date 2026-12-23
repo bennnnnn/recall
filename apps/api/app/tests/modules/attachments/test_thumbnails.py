@@ -160,3 +160,20 @@ async def test_concurrent_misses_share_the_result_even_when_storage_writes_fail(
     )
     assert results[0] and results[0] == results[1]
     assert store.reads.count("u/k") == 1
+
+
+@pytest.mark.parametrize("delete_fails", [True, False])
+async def test_failed_head_can_only_remove_the_thumbnail(
+    monkeypatch: pytest.MonkeyPatch, delete_fails: bool
+) -> None:
+    queued = AsyncMock()
+    monkeypatch.setattr(thumbnails, "enqueue_failed_storage_deletes", queued)
+    store = _Store({"u/k": _png(300)})
+    store.object_size = AsyncMock(side_effect=OSError("HEAD failed"))  # type: ignore[method-assign]
+    store.delete_bytes = AsyncMock(side_effect=OSError("delete failed") if delete_fails else None)  # type: ignore[method-assign]
+    await thumbnails._unless_deleted_meanwhile(store, "u/k", "u/k.thumbs/w128")  # type: ignore[arg-type]
+    store.delete_bytes.assert_awaited_once_with("u/k.thumbs/w128")
+    if delete_fails:
+        queued.assert_awaited_once_with(["u/k.thumbs/w128"])
+    else:
+        queued.assert_not_awaited()

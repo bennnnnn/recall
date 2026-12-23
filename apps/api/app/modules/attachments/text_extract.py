@@ -160,10 +160,12 @@ def _pdf_text(data: bytes, limit: int) -> ExtractedText:
     pages: dict[int, str] = {}
     unread: set[int] = set()
     margins: dict[str, list[int]] = {}
+    has_text = False
     size = 0
     for number, page in enumerate(reader.pages[:cap], 1):
         try:
-            text = page.extract_text().replace("\x00", "").strip()
+            raw = page.extract_text()
+            text = raw.replace("\x00", "").strip()
         except Exception:
             logger.warning("Could not read PDF page %s", number, exc_info=True)
             unread.add(number)
@@ -171,7 +173,7 @@ def _pdf_text(data: bytes, limit: int) -> ExtractedText:
         try:
             # Only a page with little text may be a scan: a long one is never inspected.
             drawn = len(text) <= _SHORT_PAGE_CHARS and _draws_a_page(page)
-            if _needs_ocr(page, text, drawn):
+            if (not text and "\x00" in raw) or _needs_ocr(page, text, drawn):
                 unread.add(number)
         except Exception:
             # Its resources are malformed: OCR may read it, and the text read stays (review
@@ -179,11 +181,14 @@ def _pdf_text(data: bytes, limit: int) -> ExtractedText:
             logger.warning("Could not inspect PDF page %s", number, exc_info=True)
             unread.add(number)
             drawn = True
+        if not text and number not in unread:
+            pages[number] = ""
         if text:
             if len(text) <= _SHORT_PAGE_CHARS and drawn:
                 margins.setdefault(re.sub(r"\d+", "#", text), []).append(number)
             pages[number] = text[:limit]
-            size += len(text) + len(f"[page {number}] ") + (2 if len(pages) > 1 else 0)
+            size += len(text) + len(f"[page {number}] ") + (2 if has_text else 0)
+            has_text = True
             if size > limit:
                 break
     for header, numbers in margins.items():

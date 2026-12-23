@@ -13,7 +13,6 @@ import { refundsLanded, startRefund } from "@/features/attachments/model/uploadR
 import { DOCUMENT_MIME_TYPES, MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLimits";
 import { localFileSize, preparePickedAsset, type PickedAsset } from "@/features/attachments/model/attachmentPrep";
 import { adoptLocalCopy, discardLocalCopy } from "@/features/attachments/model/localAttachmentFile";
-import { isServerAttachmentUri } from "@/features/attachments/model/serverAttachmentUri";
 import {
   isPastedText,
   PASTED_TEXT_CONTENT_TYPE,
@@ -301,46 +300,8 @@ export async function uploadChatAttachment(
   }
 }
 
-/**
- * The cache file a restored Library document is read from stays out of the cache's eviction
- * for the upload's life and no longer: its lease ends with the upload, sent, failed or cancelled
- * (a transfer that finished was never aborted, so a lease on its signal outlived it).
- */
-async function upload(token: string, pending: PendingAttachment, purpose: UploadPurpose, transfer: AttachmentTransfer) {
-  const lease = new AbortController();
-  const end = () => lease.abort();
-  transfer.signal?.addEventListener("abort", end, { once: true });
-  try {
-    return await uploadLeased(token, pending, purpose, transfer, lease.signal);
-  } finally {
-    transfer.signal?.removeEventListener("abort", end);
-    lease.abort();
-  }
-}
-
-/**
- * A rejected Library id was removed on restore. Only an explicit re-send needs local bytes,
- * and the cached original may still be available: a draft naming the API's copy is
- * downloaded first, under the upload's lease.
- */
-async function withLocalBytes(
-  token: string, pending: PendingAttachment, lease: AbortSignal, requireCurrent: () => void,
-): Promise<PendingAttachment> {
-  if (pending.kind !== "file" || !isServerAttachmentUri(pending.localUri)) return pending;
-  const { ensureLocalAttachmentFile } = await import("@/features/attachments/model/downloadChatAttachment");
-  requireCurrent();
-  const localUri = await ensureLocalAttachmentFile({
-    uri: pending.localUri, token, fileName: pending.fileName, signal: lease,
-  }).catch((error: unknown) => {
-    requireCurrent();
-    throw error;
-  });
-  requireCurrent();
-  return { ...pending, localUri };
-}
-
-async function uploadLeased(
-  token: string, pending: PendingAttachment, purpose: UploadPurpose, transfer: AttachmentTransfer, lease: AbortSignal,
+async function upload(
+  token: string, pending: PendingAttachment, purpose: UploadPurpose, transfer: AttachmentTransfer,
 ) {
   requireTokenSession(token);
   const generation = getSessionGeneration();
@@ -352,7 +313,6 @@ async function uploadLeased(
   };
   requireCurrent();
   if (pending.existingAttachmentId) return pending.existingAttachmentId;
-  pending = await withLocalBytes(token, pending, lease, requireCurrent);
   const sizeBytes = localFileSize(pending.localUri);
   // Picks are checked when chosen; a restored or Library draft is checked here, before presign.
   if (sizeBytes > MAX_ATTACHMENT_BYTES) throw new AttachmentError("too_large");

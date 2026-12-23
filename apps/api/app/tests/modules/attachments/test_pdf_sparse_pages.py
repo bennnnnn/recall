@@ -159,6 +159,7 @@ def test_blank_pages_of_a_typed_pdf_need_no_ocr() -> None:
         50_000,
     )
     assert result.unread_pages == ()
+    assert result.pages_read == 6
 
 
 @pytest.mark.parametrize("kind", ["/Image", "outlines", "strip"])

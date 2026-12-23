@@ -24,6 +24,7 @@ export const LATE_FAILURES_BEFORE_PAUSE = 3;
 /** One status per attachment, however many rows show it or remount. */
 type Poller = {
   id: string;
+  attachmentId: string;
   token: string;
   status: AttachmentIndexStatus;
   settled: boolean;
@@ -166,7 +167,7 @@ async function poll(poller: Poller): Promise<void> {
   poller.startedAt ??= Date.now();
   try {
     // Read with every other status asked for this tick, in one request.
-    const row = await readAttachmentStatus(poller.token, poller.id);
+    const row = await readAttachmentStatus(poller.token, poller.attachmentId);
     if (session !== generation || pollers.get(poller.id) !== poller) return;
     if (!row) {
       publish(poller, { ...INDEX_PENDING, missing: true }, true);
@@ -236,23 +237,31 @@ function watchNetwork(): void {
   });
 }
 
-export function readAttachmentIndexStatus(attachmentId: string): AttachmentIndexStatus {
-  return current().get(attachmentId)?.status ?? INDEX_PENDING;
+// Deleting a chat retains Library files. A new message linking the same ID gets a
+// fresh index, so neither an in-memory answer nor a persisted one can follow it.
+function statusKey(attachmentId: string, messageId?: string): string {
+  return messageId ? messageId + ":" + attachmentId : attachmentId;
+}
+
+export function readAttachmentIndexStatus(attachmentId: string, messageId?: string): AttachmentIndexStatus {
+  return current().get(statusKey(attachmentId, messageId))?.status ?? INDEX_PENDING;
 }
 
 export function subscribeAttachmentIndexStatus(
   attachmentId: string,
   token: string,
   listener: () => void,
+  messageId?: string,
 ): () => void {
+  const id = statusKey(attachmentId, messageId);
   const map = current();
-  let poller = map.get(attachmentId);
+  let poller = map.get(id);
   if (!poller) {
     poller = {
-      id: attachmentId, token, status: INDEX_PENDING, settled: false, kept: false, startedAt: null,
+      id, attachmentId, token, status: INDEX_PENDING, settled: false, kept: false, startedAt: null,
       lateFailures: 0, delay: FIRST_POLL_DELAY_MS, timer: undefined, inFlight: false, listeners: new Set(),
     };
-    map.set(attachmentId, poller);
+    map.set(id, poller);
   }
   const subscribed = poller;
   subscribed.token = token;

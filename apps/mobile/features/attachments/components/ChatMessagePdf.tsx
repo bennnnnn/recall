@@ -20,6 +20,7 @@ import { Type } from "@/lib/theme/type";
 import { alertDialog } from "@/ui/overlay/dialogs";
 
 type Props = {
+  messageId?: string;
   attachmentId?: string | null;
   localUri?: string | null;
   path?: string | null;
@@ -31,6 +32,7 @@ type Props = {
  * second bubble showing page 1 repeated the card and read as another message (2026-11-07).
  */
 export function ChatMessagePdf({
+  messageId,
   attachmentId,
   localUri,
   path,
@@ -40,7 +42,7 @@ export function ChatMessagePdf({
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const token = useAuthToken();
-  const status = useAttachmentIndexed(attachmentId);
+  const status = useAttachmentIndexed(attachmentId, messageId);
   const [viewerOpen, setViewerOpen] = useState(false);
 
   const remoteUri = useMemo(

@@ -162,13 +162,20 @@ async def _unless_deleted_meanwhile(gateway: StorageGateway, storage_key: str, k
     A failed take-back is queued with the deletes to retry (by the original's key, which the
     retry deletes again, then its thumbnails): with the row and the original gone, nothing else
     would ever find the copy (review of #3191). Only an original confirmed gone is queued."""
-    if await gateway.object_size(storage_key) is not None:
-        return
+    retry_key = storage_key
+    try:
+        if await gateway.object_size(storage_key) is not None:
+            return
+    except Exception:
+        # When verification fails, only the derived copy is safe to remove or retry.
+        # A retained original can always supply another thumbnail.
+        logger.warning("Could not verify original after thumbnail write", exc_info=True)
+        retry_key = key
     try:
         await gateway.delete_bytes(key)
     except Exception:
         logger.warning("Thumbnail take-back failed key=%s; queued", key, exc_info=True)
-        await enqueue_failed_storage_deletes([storage_key])
+        await enqueue_failed_storage_deletes([retry_key])
 
 
 async def delete_thumbnails(gateway: StorageGateway, storage_key: str) -> bool:

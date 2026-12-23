@@ -276,7 +276,11 @@ async def index_attachment(
                 settings, row_id, owner_id, storage_key, content_type
             )
         except AttachmentUnreadableError:
-            await _record_unreadable(owner_id, row_id, chat_id, None)
+            try:
+                await _record_unreadable(owner_id, row_id, chat_id, None)
+            except Exception:
+                # A status write must never turn a terminal parse failure into another parse.
+                logger.warning("Failed to store terminal attachment status", exc_info=True)
             raise
     if details is not None and not details.text and _read_blank(details):
         # Every page was read and none holds text: read, with nothing to search.

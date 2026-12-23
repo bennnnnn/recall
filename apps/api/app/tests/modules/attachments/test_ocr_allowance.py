@@ -259,9 +259,13 @@ def _pdf_row() -> MagicMock:
     return row
 
 
-async def test_index_attachment_refunds_the_slot_when_the_parse_times_out() -> None:
+@pytest.mark.parametrize("write_fails", [False, True])
+async def test_index_attachment_refunds_the_slot_when_the_parse_times_out(
+    write_fails: bool,
+) -> None:
     from datetime import date
 
+    from app.modules.attachments import rag
     from app.modules.attachments.content import ExtractTimeoutError
     from app.modules.attachments.rag import AttachmentUnreadableError
 
@@ -278,6 +282,11 @@ async def test_index_attachment_refunds_the_slot_when_the_parse_times_out() -> N
         fifth,
         patch.object(ocr_allowance, "reserve_ocr", AsyncMock(return_value=day)),
         patch.object(ocr_allowance, "refund_ocr", refund),
+        patch.object(
+            rag.attachments_repo,
+            "set_index_coverage",
+            AsyncMock(side_effect=OSError("DB") if write_fails else None),
+        ),
         # Not retried: the same file would run past its budget the same way.
         pytest.raises(AttachmentUnreadableError),
     ):

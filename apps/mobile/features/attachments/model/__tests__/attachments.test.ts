@@ -9,8 +9,6 @@ import {
 
 import { File } from "expo-file-system";
 import { api } from "@/lib/api";
-import { pendingFromLibraryItem } from "@/features/attachments/model/pendingFromLibraryItem";
-import { ensureLocalAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
 import { ApiRequestError, requestRaw } from "@/lib/api/client";
 import { Linking } from "react-native";
 import {
@@ -93,9 +91,6 @@ jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockGeneration,
   requireTokenSession: jest.fn(),
   SessionChangedError: class extends Error { constructor() { super("Session changed"); } },
-}));
-jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({
-  ensureLocalAttachmentFile: jest.fn(async () => "file:///cache/library-notes.pdf"),
 }));
 jest.mock("@/features/attachments/model/galleryListCache", () => ({ invalidateGalleryCache: jest.fn() }));
 
@@ -656,54 +651,6 @@ it("opens scanner images through Files without requesting photo permission", asy
   expect(ImagePicker.requestMediaLibraryPermissionsAsync).not.toHaveBeenCalled();
 });
 
-
-it("reuploads a restored Library document after its rejected server ID is removed", async () => {
-  jest.mocked(File).mockImplementation((...uris) => {
-    if (uris[0] !== "file:///cache/library-notes.pdf") throw new Error("Not a local file");
-    return { exists: true, size: 3, arrayBuffer: mockRead } as unknown as File;
-  });
-  const librarySelection = await pendingFromLibraryItem({
-    id: "rejected-id", content_type: "application/pdf", original_filename: "notes.pdf", download_url: "/attachments/rejected-id/file",
-  }, "token");
-  expect(librarySelection.existingAttachmentId).toBe("rejected-id");
-  const restoredDraft = { ...librarySelection, existingAttachmentId: undefined };
-
-  await expect(uploadChatAttachment("token", restoredDraft)).resolves.toBe("a1");
-
-  expect(File).toHaveBeenCalledWith("file:///cache/library-notes.pdf");
-  expect(api.presignAttachment).toHaveBeenCalledWith("token", {
-    content_type: "application/pdf", size_bytes: 3, filename: "notes.pdf", purpose: "chat",
-  });
-  expect(requestRaw).toHaveBeenCalledWith("/attachments/a1/upload", "token", expect.objectContaining({ method: "PUT", body: expect.any(ArrayBuffer) }), true, expect.any(Number));
-  // The cache file was held for the upload only: its lease ends with the finished upload,
-  // whose own transfer is never aborted, so the cache may evict the file again.
-  const reads = jest.mocked(ensureLocalAttachmentFile).mock.calls;
-  expect(reads.at(-1)?.[0].signal?.aborted).toBe(true);
-});
-
-// Review of #3191: Cancel during a restored Library document's re-download stops that download
-// at once (its lease ends with the transfer), rather than waiting for the whole file.
-it("stops a restored Library document's re-download on Cancel", async () => {
-  const librarySelection = await pendingFromLibraryItem({
-    id: "rejected-id", content_type: "application/pdf", original_filename: "notes.pdf", download_url: "/attachments/rejected-id/file",
-  }, "token");
-  const restoredDraft = { ...librarySelection, existingAttachmentId: undefined };
-  let lease!: AbortSignal;
-  jest.mocked(ensureLocalAttachmentFile).mockImplementationOnce(({ signal }) => {
-    lease = signal as AbortSignal;
-    return new Promise((_, reject) => {
-      lease.addEventListener("abort", () => reject(Object.assign(new Error("Aborted"), { name: "AbortError" })));
-    });
-  });
-  const controller = new AbortController();
-  const upload = uploadChatAttachment("token", restoredDraft, "chat", { signal: controller.signal });
-  while (!lease) await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(lease.aborted).toBe(false);
-  controller.abort();
-  expect(lease.aborted).toBe(true);
-  await expect(upload).rejects.toBeInstanceOf(UploadCancelledError);
-  expect(api.presignAttachment).not.toHaveBeenCalled();
-});
 
 it("presigns only the composer's paste as a paste, never a picked file with a paste's name", async () => {
   const named = { localUri: "file:///picked.txt", contentType: "text/plain", fileName: "pasted-text.txt", kind: "file" as const };

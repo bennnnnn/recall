@@ -99,8 +99,8 @@ let failed = false;
 let fileName: string | null | undefined;
 let latest: ReturnType<typeof useAttachmentIndexed> | null = null;
 
-function Probe({ attachmentId }: { attachmentId?: string }) {
-  const result = useAttachmentIndexed(attachmentId);
+function Probe({ attachmentId, messageId }: { attachmentId?: string; messageId?: string }) {
+  const result = useAttachmentIndexed(attachmentId, messageId);
   React.useLayoutEffect(() => {
     indexed = result.indexed;
     failed = result.failed;
@@ -160,6 +160,15 @@ describe("useAttachmentIndexed", () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it("asks again when a retained Library file is linked to a different message", async () => {
+    mockFileStatus.mockResolvedValueOnce({ indexed: true }).mockResolvedValue({ state: "failed", indexed: false });
+    const view = await render(<Probe attachmentId="retained" messageId="first" />);
+    await waitFor(() => expect(indexed).toBe(true));
+    await view.rerender(<Probe attachmentId="retained" messageId="second" />);
+    await waitFor(() => expect(failed).toBe(true));
+    expect(mockFileStatus).toHaveBeenCalledTimes(2);
   });
 
   it("shows a server-confirmed failure", async () => {

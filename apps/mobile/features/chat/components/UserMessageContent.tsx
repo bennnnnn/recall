@@ -62,13 +62,13 @@ export function UserMessageContent({ message, actionsHint }: Props) {
     isPdfContentType(message.local_file_content_type ?? "application/pdf");
   const showPdf = Boolean(pdfFile || localPdf);
   // A reopened message links only the file; its name comes from the server's attachment row.
-  const { fileName: pdfUploadName } = useAttachmentIndexed(pdfFile?.attachmentId);
+  const { fileName: pdfUploadName } = useAttachmentIndexed(pdfFile?.attachmentId, message.id);
   const pdfFileName =
     message.local_file_name ??
     pdfUploadName ??
     guessFileNameFromCaption(parsed.caption, "document.pdf");
   const nonPdfFile = parsed.files.find((file) => !isPdfContentType(file.contentType));
-  const fileStatus = useAttachmentIndexed(nonPdfFile?.attachmentId);
+  const fileStatus = useAttachmentIndexed(nonPdfFile?.attachmentId, message.id);
   const nonPdfFileName = message.local_file_name ?? fileStatus.fileName;
   const nonPdfFileLabel =
     nonPdfFileName ? attachmentDisplayName(nonPdfFileName, t) : fileLabelFromContentType(nonPdfFile?.contentType, t);
@@ -108,6 +108,7 @@ export function UserMessageContent({ message, actionsHint }: Props) {
       {showPdf ? (
         <Suspense fallback={null}>
           <ChatMessagePdfLazy
+            messageId={message.id}
             attachmentId={pdfFile?.attachmentId}
             path={pdfFile?.path}
             localUri={message.local_file_uri}
