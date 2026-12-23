@@ -534,6 +534,19 @@ describe("push re-sync on launch, token refresh and foreground", () => {
     cleanup();
   });
 
+  // Review of #3149: sign-out waits at most a few seconds for the token; a lookup on Expo's
+  // servers that stalled past them lost the registered token the phone already held.
+  it("hands sign-out the registered token without asking Expo's servers", async () => {
+    const { devicePushToken } =
+      jest.requireActual<typeof import("@/features/notifications/model/pushNotifications")>("@/features/notifications/model/pushNotifications");
+    mockRegisteredToken = "ExponentPushToken[registered]";
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "granted" });
+    tokenMock.mockClear().mockImplementationOnce(() => new Promise(() => {}));
+    await expect(devicePushToken()).resolves.toBe("ExponentPushToken[registered]");
+    expect(tokenMock).not.toHaveBeenCalled();
+    tokenMock.mockReset().mockResolvedValue({ data: "ExponentPushToken[abc]" });
+  });
+
   it("hands sign-out nothing when this install never registered, or the server removed it", async () => {
     const { devicePushToken } =
       jest.requireActual<typeof import("@/features/notifications/model/pushNotifications")>("@/features/notifications/model/pushNotifications");

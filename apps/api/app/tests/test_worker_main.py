@@ -37,6 +37,59 @@ async def test_run_worker_uses_shared_bootstrap():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("dead", [[], ["push-reminders"]], ids=["clean stop", "loop died"])
+async def test_a_stopping_worker_clears_its_scheduler_note(dead):
+    """Review of #3149: a deploy starts new Machines (bluegreen), so the old worker's note of
+    a hung scheduler outlived it and /health/worker answered 503 for a healthy release."""
+    from app.core.jobs import beacon
+    from app.core.redis import get_jobs_redis_client
+
+    redis = get_jobs_redis_client()
+    await beacon.write_stale_schedulers(redis, ["push-reminders"])
+    order: list[str] = []
+    real_note = beacon.write_stale_schedulers
+
+    async def note(r, stale):
+        order.append("note")
+        return await real_note(r, stale)
+
+    async def shutdown(**_kwargs):
+        order.append("shutdown")
+
+    with (
+        patch("app.worker_main.get_settings", return_value=Settings(worker_health_port=0)),
+        patch("app.worker_main.process_bootstrap.initialize_process", AsyncMock()),
+        patch("app.worker_main.process_bootstrap.start_worker_runtime", AsyncMock()),
+        patch("app.worker_main.process_bootstrap.shutdown_process", side_effect=shutdown),
+        patch("app.worker_main.wait_for_stop_or_death", AsyncMock(return_value=dead)),
+        patch("app.worker_main.write_stale_schedulers", side_effect=note),
+    ):
+        await _run_worker()
+
+    assert await redis.zcard(beacon.STALE_WORKERS_KEY) == 0
+    # While Redis is still open: before the process's shutdown closes it.
+    assert order == ["note", "shutdown"]
+
+
+@pytest.mark.asyncio
+async def test_a_stop_does_not_wait_long_on_redis_for_the_note():
+    async def hung(_r, _stale):
+        await asyncio.Event().wait()
+
+    with (
+        patch("app.worker_main.get_settings", return_value=Settings(worker_health_port=0)),
+        patch("app.worker_main.process_bootstrap.initialize_process", AsyncMock()),
+        patch("app.worker_main.process_bootstrap.start_worker_runtime", AsyncMock()),
+        patch("app.worker_main.process_bootstrap.shutdown_process", AsyncMock()) as shutdown,
+        patch("app.worker_main.wait_for_stop_or_death", AsyncMock(return_value=[])),
+        patch("app.worker_main.write_stale_schedulers", side_effect=hung),
+        patch("app.worker_main.NOTE_CLEAR_TIMEOUT_SECONDS", 0.01),
+    ):
+        assert await asyncio.wait_for(_run_worker(), timeout=2) == 0
+    shutdown.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 async def test_run_worker_starts_health_server_when_port_set():
     settings = Settings(
         mock_llm_enabled=True,

@@ -89,11 +89,10 @@ type AuthProviderProps = {
   onRestored?: () => void;
 };
 
-/** This device's Expo push token, loaded on demand so startup does not load expo-notifications. */
+/** This device's Expo push token, loaded on demand so startup does not load expo-notifications.
+ * It may reject: every caller reads it through `pushTokenWithin`, which reports that. */
 export const readDevicePushToken = (): Promise<string | null> =>
-  import("@/features/notifications/model/pushNotifications")
-    .then(({ devicePushToken }) => devicePushToken())
-    .catch(() => null);
+  import("@/features/notifications/model/pushNotifications").then(({ devicePushToken }) => devicePushToken());
 
 /** The server's half of a sign-out, with this device's push token (or its reminders keep coming);
  * one the server does not hear (offline) is sent again (lib/auth/pendingLogout.ts). */

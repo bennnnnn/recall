@@ -7,6 +7,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app.core.access_tokens import create_access_token
+from app.core.config import Settings
 from app.core.db import get_db
 from app.modules.notifications import api as push_api
 from app.tests.api_support import api_user, app_with_user
@@ -14,8 +16,12 @@ from app.tests.api_support import api_user, app_with_user
 _TOKEN = "ExponentPushToken[abc123_DEF-456]"
 
 
-async def _call(method: str, body: dict[str, object]) -> tuple[int, AsyncMock, AsyncMock]:
+async def _call(
+    method: str, body: dict[str, object], *, session_id: str | None = "session-1"
+) -> tuple[int, AsyncMock, AsyncMock]:
     user = api_user()
+    # Signed as the app's settings sign (app_with_user's), naming the caller's session.
+    bearer = create_access_token(user.id, Settings(), session_id=session_id)
     app = app_with_user(user)
     app.dependency_overrides[get_db] = lambda: MagicMock()
     upsert, delete = AsyncMock(), AsyncMock()
@@ -24,7 +30,12 @@ async def _call(method: str, body: dict[str, object]) -> tuple[int, AsyncMock, A
         patch.object(push_api.push_repo, "delete_token", delete),
     ):
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-            response = await c.request(method, "/users/push-token", json=body)
+            response = await c.request(
+                method,
+                "/users/push-token",
+                json=body,
+                headers={"Authorization": f"Bearer {bearer}"},
+            )
     return response.status_code, upsert, delete
 
 
@@ -55,3 +66,15 @@ async def test_something_that_is_not_a_push_token_is_refused(token: str) -> None
     status, _, delete = await _call("DELETE", {"expo_push_token": token})
     assert status == 422
     delete.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("session_id", ["session-1", None])
+async def test_a_registration_names_the_session_that_made_it(session_id: str | None) -> None:
+    """An owed logout of an earlier session must leave a later sign-in's registration be
+    (account/lifecycle.py): the row records which session registered it."""
+    status, upsert, _ = await _call(
+        "POST", {"expo_push_token": _TOKEN, "platform": "ios"}, session_id=session_id
+    )
+    assert status == 204 and upsert.await_args is not None
+    assert upsert.await_args.kwargs["session_id"] == session_id

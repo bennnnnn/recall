@@ -12,6 +12,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select
 
+from app.core.access_tokens import signed_session_id
 from app.core.config import Settings
 from app.models.orm import PushToken, User
 from app.modules.account import lifecycle
@@ -31,10 +32,18 @@ async def _user(session) -> User:
     )
 
 
-async def _register(session, user: User, device: str) -> str:
-    token = f"ExponentPushToken[{uuid4().hex}]"
+async def _register(
+    session, user: User, device: str, *, token: str | None = None, by: str | None = None
+) -> str:
+    """``by``: the session that registered it (None: a row from before sessions were kept)."""
+    token = token or f"ExponentPushToken[{uuid4().hex}]"
     await push_tokens.upsert(
-        session, user_id=user.id, expo_push_token=token, platform="ios", device_id=device
+        session,
+        user_id=user.id,
+        expo_push_token=token,
+        platform="ios",
+        device_id=device,
+        session_id=by,
     )
     return token
 
@@ -100,6 +109,53 @@ async def test_a_token_string_alone_never_silences_another_accounts_device(
     )
 
     assert await _tokens(db_session, owner) == {owners_phone}
+
+
+@pytest.mark.parametrize("access_expired", [False, True])
+async def test_logout_forgets_the_registration_its_own_session_made(
+    db_session, fake_redis, access_expired: bool
+) -> None:
+    user = await _user(db_session)
+    access, refresh = await tokens_service.issue_token_pair(fake_redis, user.id, _SETTINGS)
+    phone = await _register(db_session, user, "phone", by=signed_session_id(access, _SETTINGS))
+
+    await lifecycle.logout(
+        db_session,
+        fake_redis,
+        _SETTINGS,
+        access_token="expired-or-garbled" if access_expired else access,
+        refresh_token=refresh,
+        expo_push_token=phone,
+    )
+
+    assert await _tokens(db_session, user) == set()
+
+
+@pytest.mark.parametrize("access_expired", [False, True])
+async def test_a_late_logout_leaves_a_later_sign_ins_registration_be(
+    db_session, fake_redis, access_expired: bool
+) -> None:
+    """#3149 review: a logout owed by the phone (offline at sign-out) reached the server
+    after the same account signed in again and registered the phone anew; it deleted that
+    registration by account and token string, and the new session got no reminders."""
+    user = await _user(db_session)
+    old_access, old_refresh = await tokens_service.issue_token_pair(fake_redis, user.id, _SETTINGS)
+    phone = await _register(db_session, user, "phone", by=signed_session_id(old_access, _SETTINGS))
+    new_access, _ = await tokens_service.issue_token_pair(fake_redis, user.id, _SETTINGS)
+    await _register(
+        db_session, user, "phone", token=phone, by=signed_session_id(new_access, _SETTINGS)
+    )
+
+    await lifecycle.logout(
+        db_session,
+        fake_redis,
+        _SETTINGS,
+        access_token="expired-or-garbled" if access_expired else old_access,
+        refresh_token=old_refresh,
+        expo_push_token=phone,
+    )
+
+    assert await _tokens(db_session, user) == {phone}
 
 
 async def test_signing_out_everywhere_forgets_every_device(db_session, fake_redis) -> None:

@@ -11,7 +11,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import user_cache
-from app.core.access_tokens import REVOKED_SINCE_PREFIX
+from app.core.access_tokens import REVOKED_SINCE_PREFIX, signed_session_id
 from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.core.jobs import JobSkipped, enqueue, purge_user_jobs, schedule_job
@@ -123,10 +123,15 @@ async def logout(
     """
     if expo_push_token:
         # Before the revokes: the live session proves whose token this is, so a token
-        # string alone never silences another account's device.
-        user_id = await _session_user(redis, settings, access_token, refresh_token)
-        if user_id is not None:
-            await push_tokens_repo.delete_token(session, user_id, expo_push_token)
+        # string alone never silences another account's device. Only this session's own
+        # registration goes: an owed logout sent late must not unregister the phone a
+        # later sign-in of the same account registered again.
+        owner = await _session_owner(redis, settings, access_token, refresh_token)
+        if owner is not None:
+            user_id, session_id = owner
+            await push_tokens_repo.delete_token(
+                session, user_id, expo_push_token, registered_by=session_id
+            )
     if access_token and not refresh_token:
         # No refresh token (the phone could not read it): this device's session only, and
         # its refresh token too while the account's set still holds it.
@@ -156,16 +161,20 @@ async def logout_everywhere(
     await push_tokens_repo.delete_for_user(session, user_id)
 
 
-async def _session_user(
+async def _session_owner(
     redis: Redis, settings: Settings, access_token: str | None, refresh_token: str | None
-) -> UUID | None:
-    """The account a live access or refresh token of this device belongs to."""
+) -> tuple[UUID, str | None] | None:
+    """The account a live access or refresh token of this device belongs to, and its
+    session (None for an access token from before sessions were named)."""
     if access_token:
         try:
-            return await tokens_service.verify_access_token(redis, access_token, settings)
+            user_id = await tokens_service.verify_access_token(redis, access_token, settings)
+            return user_id, signed_session_id(access_token, settings)
         except AuthenticationError:
             pass  # expired: the refresh token still proves the session
-    return await tokens_service.refresh_token_user(redis, refresh_token) if refresh_token else None
+    return (
+        await tokens_service.refresh_token_session(redis, refresh_token) if refresh_token else None
+    )
 
 
 # The account's sweep is also scheduled before its rows commit, in case the one queued

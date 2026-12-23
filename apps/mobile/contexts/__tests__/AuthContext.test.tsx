@@ -56,7 +56,8 @@ jest.mock("@/lib/auth/pendingLogout", () => ({
     const entry = await logout;
     await send(entry.accessToken, entry.refreshToken, entry.pushToken);
   },
-  pushTokenWithin: jest.fn((read: () => Promise<string | null>) => read()),
+  // As the real one answers a read that fails: unread.
+  pushTokenWithin: jest.fn((read: () => Promise<string | null>) => read().catch(() => null)),
 }));
 jest.mock("@/ui/overlay/dialogs", () => ({ confirmDialog: jest.fn(async () => true) }));
 
@@ -547,6 +548,13 @@ it("reads this device's push token on demand for an owed logout", async () => {
   const { devicePushToken } = jest.requireMock("@/features/notifications/model/pushNotifications");
   devicePushToken.mockResolvedValueOnce("ExponentPushToken[this-phone]");
   await expect(readDevicePushToken()).resolves.toBe("ExponentPushToken[this-phone]");
+});
+
+it("lets a failed push token read reach pushTokenWithin, which reports it", async () => {
+  const { devicePushToken } = jest.requireMock("@/features/notifications/model/pushNotifications");
+  const failure = new Error("Expo push service unreachable");
+  devicePushToken.mockRejectedValueOnce(failure);
+  await expect(readDevicePushToken()).rejects.toBe(failure);
 });
 
 it("still logs out when the push token cannot be read", async () => {

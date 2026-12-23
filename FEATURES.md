@@ -1402,7 +1402,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `todo_limit`, and the phone says so in the user's language; receipts are polled
   in batches for `push_receipt_poll_budget_seconds`. An account keeps at most
   `push_tokens_max_per_user` (10) device tokens, newest first; registration is one
-  `INSERT … ON CONFLICT`, so two registrations at once no longer fail one.
+  `INSERT … ON CONFLICT`, so two registrations at once no longer fail one. Each row names
+  the session that registered it, and a logout removes the device's token only when its own
+  session did: a logout the phone owed (sent late, after an outage) leaves a later sign-in's
+  registration alone.
 
 ## 11. Navigation & UX
 - ✅ **Drawer** — custom slide-in: the word "Raylem" and New chat at the top; To-do and Library

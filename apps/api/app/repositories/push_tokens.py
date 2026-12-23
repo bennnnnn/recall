@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select, true
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,6 +46,7 @@ async def upsert(
     device_id: str | None = None,
     android_channels: str | None = None,
     max_per_user: int | None = None,
+    session_id: str | None = None,
 ) -> PushToken:
     """Register ``expo_push_token`` for ``user_id``; commits.
 
@@ -63,6 +64,7 @@ async def upsert(
         platform=platform,
         device_id=incoming_device,
         android_channels=android_channels,
+        session_id=session_id,
     )
     if row is None:
         row = await _move_from_other_account(
@@ -72,6 +74,7 @@ async def upsert(
             platform=platform,
             device_id=incoming_device,
             android_channels=android_channels,
+            session_id=session_id,
         )
     if incoming_device:
         await delete_stale_tokens_for_device(
@@ -95,9 +98,11 @@ async def _insert_or_refresh_own(
     platform: str,
     device_id: str | None,
     android_channels: str | None,
+    session_id: str | None,
 ) -> PushToken | None:
     """INSERT ... ON CONFLICT: a new token's row, or the caller's own refreshed (a missing
-    device id or channel set keeps the stored one); None when another account holds it."""
+    device id or channel set keeps the stored one; the registering session is the
+    caller's); None when another account holds it."""
     insert = pg_insert(PushToken).values(
         id=uuid4(),
         user_id=user_id,
@@ -105,6 +110,7 @@ async def _insert_or_refresh_own(
         platform=platform,
         device_id=device_id,
         android_channels=android_channels,
+        session_id=session_id,
     )
     stmt = insert.on_conflict_do_update(
         index_elements=[PushToken.expo_push_token],
@@ -114,6 +120,7 @@ async def _insert_or_refresh_own(
             "android_channels": func.coalesce(
                 insert.excluded.android_channels, PushToken.android_channels
             ),
+            "session_id": insert.excluded.session_id,
             "updated_at": func.now(),
         },
         where=PushToken.user_id == insert.excluded.user_id,
@@ -130,6 +137,7 @@ async def _move_from_other_account(
     platform: str,
     device_id: str | None,
     android_channels: str | None,
+    session_id: str | None,
 ) -> PushToken:
     """Move a token another account holds, when the caller proves the same install."""
     result = await session.execute(
@@ -157,6 +165,7 @@ async def _move_from_other_account(
     row.platform = platform
     row.device_id = device_id
     row.android_channels = android_channels
+    row.session_id = session_id
     row.updated_at = datetime.now(UTC)
     await session.flush()
     _report_rebind(prior_user_id=prior_user_id, new_user_id=user_id)
@@ -202,11 +211,27 @@ async def delete_stale_tokens_for_device(
     return int(cast(CursorResult[Any], result).rowcount or 0)
 
 
-async def delete_token(session: AsyncSession, user_id: UUID, expo_push_token: str) -> bool:
+async def delete_token(
+    session: AsyncSession,
+    user_id: UUID,
+    expo_push_token: str,
+    *,
+    registered_by: str | None = None,
+) -> bool:
+    """Forget one of the account's tokens. With ``registered_by`` (a logout's session), only
+    a registration that session made, or one that names no session: an owed logout that
+    arrives after the account signed in again and registered the phone anew leaves it be.
+    """
+    owned = (
+        or_(PushToken.session_id.is_(None), PushToken.session_id == registered_by)
+        if registered_by is not None
+        else true()
+    )
     result = await session.execute(
         delete(PushToken).where(
             PushToken.user_id == user_id,
             PushToken.expo_push_token == expo_push_token,
+            owned,
         )
     )
     await session.commit()

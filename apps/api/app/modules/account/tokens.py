@@ -477,6 +477,12 @@ async def refresh_token_user(redis: Redis, refresh_token: str) -> UUID | None:
     return UUID(str(record["user_id"])) if record is not None else None
 
 
+async def refresh_token_session(redis: Redis, refresh_token: str) -> tuple[UUID, str] | None:
+    """The account and session a live refresh token belongs to, read without using it up."""
+    record = await _live_refresh_record(redis, refresh_token)
+    return (UUID(str(record["user_id"])), str(record["session_id"])) if record else None
+
+
 async def revoke_access_token(redis: Redis, access_token: str, settings: Settings) -> None:
     try:
         payload = jwt.decode(access_token, settings.jwt_secret, algorithms=["HS256"])

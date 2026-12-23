@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 
 # How often the worker checks that its jobs loop and schedulers still run.
 WATCHDOG_INTERVAL_SECONDS = 10.0
+# A stop waits at most this for Redis to take its scheduler note away.
+NOTE_CLEAR_TIMEOUT_SECONDS = 2.0
 # Exit status when a critical loop died. Fly restarts a Machine only when its
 # process exits (fly.toml [[restart]] policy "always"); a failing health check
 # alone never restarts it, so a worker whose loop died used to idle forever.
@@ -114,6 +116,13 @@ async def _run_worker() -> int:
                 await health_task
             except asyncio.CancelledError:
                 pass
+        # Its schedulers end with it: its note of a quiet one goes too, or a deploy (a new
+        # Machine, beacon.py) answered schedulers_stale for a healthy release until it expired.
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(
+                write_stale_schedulers(get_jobs_redis_client(), []),
+                timeout=NOTE_CLEAR_TIMEOUT_SECONDS,
+            )
         await process_bootstrap.shutdown_process(
             stop_worker=True,
             drain_before_stop=False,

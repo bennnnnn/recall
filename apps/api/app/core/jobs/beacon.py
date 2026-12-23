@@ -31,8 +31,8 @@ STALE_WORKERS_KEY = "recall:jobs:worker:stale_watchdogs"
 
 def _machine_worker_id() -> str:
     """This worker's name in that set: its Fly Machine, so a worker restarted on the same
-    Machine (a deploy, a crash) owns, and on its first look clears, what its last run
-    noted; a process with no Machine (local, tests) gets its own."""
+    Machine (a crash; a deploy starts new Machines) owns, and on its first look clears,
+    what its last run noted; a process with no Machine (local, tests) gets its own."""
     return os.environ.get("FLY_MACHINE_ID", "").strip() or uuid4().hex
 
 
@@ -60,10 +60,10 @@ async def write_stale_schedulers(
     """Note the schedulers that went quiet, or that none did; whether Redis took it. Never
     raises into the watchdog, which tries again on its next look when Redis did not.
 
-    Each report keeps the note ``BEACON_STALE_S``, as long as the beacon: a worker that
-    stopped while one was quiet leaves its note at most that long after its last report.
-    The same worker back on its Machine clears it on its first look; a worker on another
-    Machine cannot, so there it may still read ``schedulers_stale`` until it expires.
+    Each report keeps the note ``BEACON_STALE_S``, as long as the beacon. A worker that
+    stops clears its own on the way out (``worker_main``), and one restarted on its Machine
+    on its first look; a worker killed outright on a Machine that does not come back
+    leaves it at most that long after its last report.
     """
     try:
         if stale:

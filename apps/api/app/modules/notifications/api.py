@@ -1,11 +1,13 @@
 """Push-token registration for reminder and nudge notifications (``/users/push-token``)."""
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.access_tokens import signed_session_id
 from app.core.config import Settings
 from app.core.db import get_db
-from app.core.deps import get_current_user, get_settings_dep
+from app.core.deps import get_current_user, get_settings_dep, security
 from app.exceptions import PushTokenBindError
 from app.models.orm import User
 from app.models.schemas import PushTokenDeleteIn, PushTokenIn
@@ -20,6 +22,7 @@ async def register_push_token(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings_dep),
+    credentials: HTTPAuthorizationCredentials = Depends(security),
 ) -> None:
     try:
         await push_repo.upsert(
@@ -30,6 +33,8 @@ async def register_push_token(
             device_id=body.device_id,
             android_channels=body.android_channels,
             max_per_user=settings.push_tokens_max_per_user,
+            # The registering session: a logout of an earlier one leaves this registration be.
+            session_id=signed_session_id(credentials.credentials, settings),
         )
     except PushTokenBindError as exc:
         raise HTTPException(

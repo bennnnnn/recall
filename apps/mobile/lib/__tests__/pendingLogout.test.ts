@@ -46,7 +46,8 @@ jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 jest.mock("@/lib/api/client", () => ({
   logoutSession: (...args: [string, string | null, string | null]) => mockLogoutSession(...args),
 }));
-/** This run holds a signed-in session (a sign-in saved one). */
+/** Whoever signs in meanwhile: the queue never asks (the server keeps a later sign-in's
+ * registration, account/lifecycle.py), and these stand ready in case it ever did. */
 let mockHasSession = false;
 /** Moves on every sign-in begun, a cancelled one included (AuthContext's invalidateSession). */
 let mockGeneration = 1;
@@ -123,12 +124,13 @@ describe("retryPendingLogouts", () => {
     expect(owed()).toEqual([]);
   });
 
-  it("sends no push token once someone has signed in again: the device's token is theirs", async () => {
+  it("sends the push token even once someone has signed in again: the server keeps their registration", async () => {
     await owe(LOGOUT_A);
     mockGetToken.mockResolvedValue("access-new");
+    mockHasSession = true;
     mockLogoutSession.mockResolvedValue(true);
     await retryPendingLogouts(async () => "Expo[now]");
-    expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", null);
+    expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", "Expo[phone]");
     expect(owed()).toEqual([]);
   });
 
@@ -311,33 +313,30 @@ it.each([true, false])("keeps earlier logouts across a locked enqueue, immediate
   expect(owed()).toEqual([]);
 });
 
-it("revokes old sessions without unregistering the device signed in during the token read", async () => {
+// #3149 review: a phone-side guess at who owns the token (signed in now? the same session?)
+// lost the removal on a store that could not answer, a cancelled sign-in or an account that
+// never registered. The server decides instead (it removes only the logout's own session's
+// registration), so the token always goes, whoever signs in while it is read or sent.
+it("hands the server this device's token whoever signs in meanwhile", async () => {
   mockLogoutSession.mockResolvedValue(false);
   for (const entry of [LOGOUT_B, LOGOUT_A]) await endServerSession(Promise.resolve(entry));
   mockLogoutSession.mockClear().mockResolvedValue(true);
-  await retryPendingLogouts(async () => { mockHasSession = true; return "Expo[phone]"; });
-  expect(mockLogoutSession.mock.calls).toEqual([["access-b", "refresh-b", null], ["access-a", "refresh-a", null]]);
-  expect(owed()).toEqual([]);
-});
-
-it("omits push removal if a new sign-in wins the initial logout read", async () => {
-  mockLogoutSession.mockResolvedValue(true);
-  let release!: (entry: ServerLogout) => void;
-  const done = endServerSession(new Promise((resolve) => { release = resolve; }));
-  mockHasSession = true;
-  release(LOGOUT_A);
-  await done;
-  expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", null);
-});
-
-it("omits push removal if a sign-in saves its session while the queue is written", async () => {
-  mockLogoutSession.mockResolvedValue(true);
-  mockGetToken.mockImplementation(async () => {
+  await retryPendingLogouts(async () => {
     mockHasSession = true;
-    return null;
+    mockGetToken.mockResolvedValue("access-new");
+    return "Expo[now]";
   });
-  await endServerSession(Promise.resolve(LOGOUT_A));
-  expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", null);
+  expect(mockLogoutSession.mock.calls).toEqual([
+    ["access-b", "refresh-b", "Expo[now]"],
+    ["access-a", "refresh-a", "Expo[phone]"],
+  ]);
+  expect(owed()).toEqual([]);
+
+  let release!: (entry: ServerLogout) => void;
+  const signOut = endServerSession(new Promise((resolve) => { release = resolve; }));
+  release(LOGOUT_A);
+  await signOut;
+  expect(mockLogoutSession).toHaveBeenLastCalledWith("access-a", "refresh-a", "Expo[phone]");
 });
 
 // A sign-in that was started and cancelled (or failed) fences the session but saves none and

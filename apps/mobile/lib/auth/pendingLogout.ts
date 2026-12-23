@@ -13,7 +13,6 @@ import { AppState } from "react-native";
 import { createListenerSet } from "@/lib/listenerSet";
 import { logoutSession } from "@/lib/api/client";
 import { onConnectionAnswered } from "@/lib/api/connectionFailures";
-import { getToken, hasSessionToken } from "@/lib/auth/session";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { SECURE_KEYS, secureDelete, secureGet, secureSet } from "@/lib/storage/secureStore";
 import { reportFailure } from "@/lib/sentry";
@@ -144,34 +143,10 @@ export async function endServerSession(logout: Promise<ServerLogout>): Promise<v
     deferred = [...deferred, entry].slice(-MAX_PENDING);
     await mergedPending();
   });
-  const pushToken = entry.pushToken && (await mayRemovePush()) ? entry.pushToken : null;
-  if (await logoutSession(entry.accessToken, entry.refreshToken, pushToken)) {
+  if (await logoutSession(entry.accessToken, entry.refreshToken, entry.pushToken)) {
     await crossOff(new Set([entry.accessToken]));
   }
   if (hasPending !== false) failedLogout.emit();
-}
-
-/** Someone is signed in on this phone; a store that cannot say counts as yes. */
-async function signedIn(): Promise<boolean> {
-  try {
-    return (await getToken()) !== null;
-  } catch (error) {
-    reportFailure("sign_out", error);
-    return true;
-  }
-}
-
-/**
- * Whether a logout sent now may take this device's push token off the server: only while no
- * one is signed in. A sign-in registers the token for its account once its session is saved,
- * and an old logout must not unregister it; one that was started and cancelled saved no
- * session and moved no token, so the old account's removal still goes. Asked right before
- * each send, after every wait (a sign-in can finish during any of them): the saved session
- * first, then this run's, which a sign-in holds from the moment it saves one.
- */
-async function mayRemovePush(): Promise<boolean> {
-  if (hasSessionToken() || (await signedIn())) return false;
-  return !hasSessionToken();
 }
 
 async function retryOwed(readPushToken: () => Promise<string | null>): Promise<void> {
@@ -186,10 +161,10 @@ async function retryOwed(readPushToken: () => Promise<string | null>): Promise<v
       done.add(entry.accessToken);
       continue;
     }
-    // Someone signed in since: their registration took this device's token, and the same
-    // account signing back in must not lose it to its own old logout. The session is still revoked.
-    const token = (await mayRemovePush()) ? (entry.pushToken ?? (await pushTokenWithin(readPushToken))) : null;
-    const pushToken = token && (await mayRemovePush()) ? token : null;
+    // Always this device's token: the server removes only a registration this logout's own
+    // session made (account/lifecycle.py), so one a later sign-in made, of this account or
+    // another, stays however late this arrives.
+    const pushToken = entry.pushToken ?? (await pushTokenWithin(readPushToken));
     if (!(await logoutSession(entry.accessToken, entry.refreshToken, pushToken))) break;
     done.add(entry.accessToken);
   }

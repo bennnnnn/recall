@@ -233,14 +233,16 @@ export async function registerRemotePushToken(
 }
 
 /**
- * This device's Expo push token, for sign-out to hand the server: the current one while
- * notifications are allowed, else the one this install last registered (`registeredPushToken.ts`),
- * which the server may still hold though the phone has since turned notifications off. Null when
- * this install never registered one (Expo Go, never allowed).
+ * This device's Expo push token, for sign-out to hand the server: the one this install last
+ * registered (`registeredPushToken.ts`), the token the server holds, read on the phone (the
+ * server may still hold it though notifications have since been turned off); else, while
+ * notifications are allowed, the current one, which asks Expo's servers. Null when this install
+ * never registered one (Expo Go, never allowed).
  */
 export async function devicePushToken(): Promise<string | null> {
-  const current = (await getNotificationPermissionGranted()) ? await resolveExpoPushToken() : null;
-  return current ?? readRegisteredPushToken();
+  const registered = await readRegisteredPushToken();
+  if (registered) return registered;
+  return (await getNotificationPermissionGranted()) ? resolveExpoPushToken() : null;
 }
 
 /** Unregister the Expo push token from the backend.
