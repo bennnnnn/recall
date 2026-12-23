@@ -12,6 +12,7 @@
 
 import { getSessionGeneration } from "@/lib/auth/session";
 import { requestRaw } from "@/lib/api/client";
+import { withDeadline } from "@/lib/api/deadline";
 import { readErrorBody } from "@/lib/api/errorBody";
 import { readAloudPart } from "@/features/speech/model/readAloudLength";
 import { splitTtsChunks } from "@/features/speech/model/ttsLead";
@@ -113,18 +114,26 @@ async function fetchCloudTtsClip(
   if (part === "rest" && reading) {
     body.reading = reading;
   }
-  const response = await requestRaw(
-    "/speech/tts",
-    token,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal,
-    },
-    true,
-    TTS_JSON_TIMEOUT_MS,
-  );
+  // The same deadline and Stop cover both the response headers and the clip or refusal body.
+  return withDeadline(TTS_JSON_TIMEOUT_MS, signal, async (deadline) => {
+    const response = await requestRaw(
+      "/speech/tts",
+      token,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: deadline,
+      },
+      true,
+      TTS_JSON_TIMEOUT_MS,
+      true,
+    );
+    return readClip(response);
+  });
+}
+
+async function readClip(response: Response): Promise<TtsClip | null> {
   if (response.status >= 400 && response.status < 500 && response.status !== 408) {
     throw new ClipRefusedError(response.status, readErrorBody(await response.text()).code);
   }
