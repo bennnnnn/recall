@@ -512,6 +512,22 @@ it("lets a read that lands after a token refresh's profile replace it", async ()
   expect(current.user?.plan).toBe("pro");
 });
 
+it("keeps a subscription sync that landed while a token refresh was outstanding", async () => {
+  await mount();
+  const sync = deferred<User>();
+  let pending!: Promise<User | null>;
+  await act(async () => { pending = current.refreshUser(() => sync.promise); });
+  const [refresh, began] = (setTokenRefreshHandler as jest.Mock).mock.calls.at(-1);
+  const snapshot = began();
+  await act(async () => {
+    sync.resolve({ ...userA, plan: "pro" } as User);
+    await pending;
+  });
+  await act(async () => { refresh("rotated", { ...userA, plan: "free" }, snapshot); });
+  expect(current.token).toBe("rotated");
+  expect(current.user?.plan).toBe("pro");
+});
+
 it("keeps a change made while a token refresh was out over the refresh's older profile", async () => {
   await mount();
   const [refresh, began] = (setTokenRefreshHandler as jest.Mock).mock.calls.at(-1);

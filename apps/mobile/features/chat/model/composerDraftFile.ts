@@ -81,7 +81,8 @@ export async function clearSavedComposerDrafts(owner?: string): Promise<void> {
   if (owner !== undefined) {
     const raw = await draftsFile.read();
     const stored = raw === null ? null : parseJsonRecord(raw);
-    if (typeof stored?.user_id === "string" && stored.user_id !== owner) return;
+    // A transient read failure cannot establish whose drafts would be deleted.
+    if (stored?.user_id !== owner) return;
   }
   return draftsFile.clear();
 }
