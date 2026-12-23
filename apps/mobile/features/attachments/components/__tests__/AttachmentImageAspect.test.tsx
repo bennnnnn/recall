@@ -16,6 +16,7 @@ jest.mock("@/features/attachments/components/AttachmentImageViewer", () => {
 });
 jest.mock("@/contexts/AuthContext", () => ({ useAuthToken: () => "test-token" }));
 jest.mock("@/features/attachments/model/attachmentUri", () => ({
+  isServerAttachmentUri: (uri: string) => /^https?:\/\//i.test(uri),
   resolveAttachmentUri: jest.fn(({ localUri, path, attachmentId }: { localUri?: string; path?: string; attachmentId?: string }) => localUri || path || (attachmentId ? `https://api.test/attachments/${attachmentId}/file` : null)),
   attachmentRequestHeaders: (uri: string) => uri.startsWith("https://api.test/") ? { Authorization: "Bearer test-token" } : {},
 }));

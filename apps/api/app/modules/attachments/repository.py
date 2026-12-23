@@ -230,9 +230,13 @@ async def link_to_message(
                 Attachment.message_id.is_(None),
                 ~_referenced_as_avatar(),
             )
+            # A Library file whose chat was deleted is linked again: its chunks went with that
+            # chat, so its last index outcome is no answer for this one, and the window its
+            # status waits on starts now, with its new job (review of #3191).
             .values(
                 message_id=message_id,
-                linked_at=func.coalesce(Attachment.linked_at, func.now()),
+                linked_at=func.now(),
+                index_coverage_json=None,
             )
         ),
     )

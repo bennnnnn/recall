@@ -1328,15 +1328,19 @@ fit: past the limit its extra tokens are forfeit (the counter is clipped), so
 one turn is the most a user can go over. While a turn runs, the usage shown in
 Settings includes its reservation.
 
-**Scanned PDFs.** A PDF with no text layer is read with up to
+**Scanned PDFs.** A PDF's pages with no usable text layer (a scan, or a short
+caption over a page-sized image) are read with up to
 `ATTACHMENT_OCR_INDEX_MAX_PAGES` vision calls by the index job, which first
 takes one of the owner's daily scanned-document slots
 (`DAILY_SCANNED_DOCUMENT_LIMIT*`, Pro 100). Every file the job reads counts, a
 Library resend's copy included (the copy is read again and never passes the
 presign's document count). Free's follow its messages: the PDF's own message
 covers it, so a turn that sends a PDF keeps its message even when stopped before the
-reply. At the cap the file stays attached but is not searchable that day; a
-PDF read from its text layer gets the slot back.
+reply. At the cap those pages stay unread: a file with text elsewhere is
+searchable in part (`partial`), a scan alone reads "Couldn't read this file",
+and no later day's allowance reads it again (sending it in a chat again does).
+The slot goes back when no vision call ran: every page read from its text
+layer, or the render failed before OCR.
 
 ---
 

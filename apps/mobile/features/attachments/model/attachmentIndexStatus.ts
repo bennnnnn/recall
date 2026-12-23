@@ -1,7 +1,6 @@
 import NetInfo from "@react-native-community/netinfo";
 
 import type { AttachmentIndexStatus } from "@/features/attachments/model/attachmentErrors";
-import { isAbortError } from "@/lib/api/abort";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { reportFailure } from "@/lib/sentry";
 import { isNetworkOffline } from "@/lib/network/status";
@@ -20,6 +19,8 @@ const POLL_BACKOFF = 1.5;
 export const INDEX_POLL_MAX_MS = 360_000;
 /** A retried job can take over an hour; until the server says ready or failed, ask each minute. */
 export const LATE_POLL_DELAY_MS = 60_000;
+/** Late reads that fail in a row before the poller pauses: a deploy's restart is outlasted. */
+export const LATE_FAILURES_BEFORE_PAUSE = 3;
 /** One status per attachment, however many rows show it or remount. */
 type Poller = {
   id: string;
@@ -29,8 +30,8 @@ type Poller = {
   /** Its settled status is in the settled file: a later mount reads it there. */
   kept: boolean;
   startedAt: number | null;
-  /** A read past the deadline threw and is asked once more: the next throw there pauses it. */
-  lateRetry: boolean;
+  /** Reads past the deadline that threw in a row: LATE_FAILURES_BEFORE_PAUSE of them pause it. */
+  lateFailures: number;
   delay: number;
   timer: ReturnType<typeof setTimeout> | undefined;
   inFlight: boolean;
@@ -186,8 +187,10 @@ async function poll(poller: Poller): Promise<void> {
       }
     }
   } catch (error) {
-    // A failed status request says nothing about whether the server read the file.
-    if (session === generation && pollers.get(poller.id) === poller && !isAbortError(error)) {
+    // A failed status request says nothing about whether the server read the file. Nothing
+    // cancels a status read: an AbortError is its own 30 s deadline, a failed read like any other.
+    console.warn("[attachmentIndex] status read failed", error instanceof Error ? error.name : typeof error);
+    if (session === generation && pollers.get(poller.id) === poller) {
       publish(poller, { ...INDEX_PENDING, checking: true });
     }
   } finally {
@@ -196,20 +199,18 @@ async function poll(poller: Poller): Promise<void> {
   if (session !== generation || poller.settled) return void watchNetwork();
   const late = Date.now() - (poller.startedAt ?? Date.now()) >= INDEX_POLL_MAX_MS;
   if (late && poller.status.checking) {
-    // One read that threw there (a timeout, a 5xx, the one ask of a row back after a long time
-    // away) is asked once more first (review of #3166).
-    if (!poller.lateRetry) {
-      poller.lateRetry = true;
-      return schedule(poller);
-    }
+    // A read that threw there (a timeout, a 5xx, an API restarting for a deploy, the one ask of a
+    // row back after a long time away) is asked again at the late pace (review of #3166).
+    poller.lateFailures += 1;
+    if (poller.lateFailures < LATE_FAILURES_BEFORE_PAUSE) return schedule(poller, true);
     // Its requests keep failing (an older API, the server down): pause until a reconnect or a
     // new subscription, without inventing a failure.
-    poller.lateRetry = false;
+    poller.lateFailures = 0;
     poller.startedAt = null;
     poller.delay = FIRST_POLL_DELAY_MS;
     return;
   }
-  poller.lateRetry = false;
+  poller.lateFailures = 0;
   // The server still reads it (a retried job): it says ready or failed in the end.
   schedule(poller, late);
 }
@@ -249,7 +250,7 @@ export function subscribeAttachmentIndexStatus(
   if (!poller) {
     poller = {
       id: attachmentId, token, status: INDEX_PENDING, settled: false, kept: false, startedAt: null,
-      lateRetry: false, delay: FIRST_POLL_DELAY_MS, timer: undefined, inFlight: false, listeners: new Set(),
+      lateFailures: 0, delay: FIRST_POLL_DELAY_MS, timer: undefined, inFlight: false, listeners: new Set(),
     };
     map.set(attachmentId, poller);
   }

@@ -96,7 +96,8 @@ def _coverage_prefix_for(rows: list[Attachment]) -> str:
     via_ocr = any(bool(item["via_ocr"]) for item in usable)
     if any(item["partial"] for item in usable):
         return (
-            "Some file content was not indexed. Tell the user coverage is partial. "
+            "Some file content was not indexed. Only when these excerpts do not answer the "
+            "question, say that part of the file could not be read. "
             "Do not infer missing content from the available excerpts.\n\n"
         )
     if via_ocr and any(item["page_aware"] for item in usable):
@@ -179,8 +180,10 @@ async def _extract_for_index(
 ) -> ExtractedText | None:
     """Read the whole file, using the owner's OCR allowance on pages that need it.
 
-    A read failure or a parse past its budget raises :class:`AttachmentIndexError`
-    (retried) and gives back an OCR slot no vision call used.
+    A failed read of the bytes, or no free document worker, raises
+    :class:`AttachmentIndexError` (retried); a parse or a page render past its budget raises
+    :class:`AttachmentUnreadableError` (not retried: it fails the same way again). Either gives
+    back an OCR slot no vision call used.
     """
     gateway = get_storage_gateway(settings)
     data = await attachment_content_service.read_attachment_bytes(gateway, storage_key)
@@ -199,7 +202,7 @@ async def _extract_for_index(
             timeout_seconds=settings.attachment_index_extract_timeout_seconds,
             raise_on_timeout=True,
         )
-    except (WorkerBusyError, attachment_content_service.OcrRenderUnavailable) as exc:
+    except WorkerBusyError as exc:
         await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
         raise AttachmentIndexError(f"Document worker unavailable for {attachment_id}") from exc
     except ExtractTimeoutError as exc:
@@ -209,6 +212,28 @@ async def _extract_for_index(
     if details is not None:
         await ocr_allowance.remember_ocr_text(attachment_id, details)
     return details
+
+
+async def _indexable_source(
+    user_id: UUID, attachment_id: UUID
+) -> tuple[UUID, UUID, str, str] | None:
+    """The row's id, owner, storage key and type, when the file is one to index; else None."""
+    async with SessionLocal() as session:
+        # Indexing OCRs and embeds with outside models: a consent withdrawn after the turn
+        # queued the file stops it here.
+        row = await attachments_repo.get_by_id(
+            session, attachment_id, user_id, owner_consented=True
+        )
+        if row is not None and row.verified_at is not None and is_indexable_attachment(row):
+            return row.id, row.user_id, row.storage_key, row.content_type
+        # A consent withdrawn leaves the row: nothing will read it, and its status says so now,
+        # not when the index window runs out (review of #3191).
+        withdrawn = row is None and (
+            await attachments_repo.get_by_id(session, attachment_id, user_id) is not None
+        )
+    if withdrawn:
+        await _record_unreadable(user_id, attachment_id, None)
+    return None
 
 
 async def index_attachment(
@@ -231,18 +256,10 @@ async def index_attachment(
     if not settings.attachment_rag_enabled:
         return 0
 
-    async with SessionLocal() as session:
-        # Indexing OCRs and embeds with outside models: a consent withdrawn after the turn
-        # queued the file stops it here.
-        row = await attachments_repo.get_by_id(
-            session, attachment_id, user_id, owner_consented=True
-        )
-        if row is None or row.verified_at is None or not is_indexable_attachment(row):
-            return 0
-        storage_key = row.storage_key
-        content_type = row.content_type
-        owner_id = row.user_id
-        row_id = row.id
+    source = await _indexable_source(user_id, attachment_id)
+    if source is None:
+        return 0
+    row_id, owner_id, storage_key, content_type = source
 
     details = await ocr_allowance.recall_ocr_text(row_id)
     if details is None:

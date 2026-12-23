@@ -99,15 +99,33 @@ def _needs_ocr(page: Any, text: str) -> bool:
     # without decoding images. Repeated margins are handled after the pass.
     if len(text) > 160:
         return False
-    resources = page.get("/Resources")
+    return _image_pixels(page.get("/Resources")) >= _SCAN_PIXELS
+
+
+# A page scan at 100 dpi is about 850 x 1100 pixels; a logo or an icon beside a typed cover or
+# divider page is far smaller, and that page needs no OCR slot (review of #3191). Summed: some
+# scanners store a page as strips of image.
+_SCAN_PIXELS = 500_000
+
+
+def _image_pixels(resources: Any, depth: int = 0) -> int:
+    """The pixels of the images these resources draw, directly or inside a form XObject (a few
+    levels deep). References only: no image is decoded."""
     objects = resources.get_object().get("/XObject") if resources else None
-    return bool(
-        objects
-        and any(
-            obj.get_object().get("/Subtype") in {"/Image", "/Form"}
-            for obj in objects.get_object().values()
-        )
-    )
+    if not objects or depth > 2:
+        return 0
+    total = 0
+    for ref in objects.get_object().values():
+        obj = ref.get_object()
+        kind = obj.get("/Subtype")
+        if kind == "/Image":
+            try:
+                total += int(obj["/Width"]) * int(obj["/Height"])
+            except (KeyError, TypeError, ValueError):
+                continue
+        elif kind == "/Form":
+            total += _image_pixels(obj.get("/Resources"), depth + 1)
+    return total
 
 
 def _pdf_text(data: bytes, limit: int) -> ExtractedText:

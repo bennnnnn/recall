@@ -2,7 +2,7 @@
 
 import asyncio
 from unittest.mock import AsyncMock, patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -14,6 +14,13 @@ from app.modules.attachments import jobs
 def _queued(redis: object, requests: list[JobRequest]) -> list[bool]:
     """Every request queued, as ``enqueue_many`` answers."""
     return [True] * len(requests)
+
+
+@pytest.fixture(autouse=True)
+def recorded():
+    """The outcome a file no job will read records: no database in these tests."""
+    with patch.object(jobs.attachment_rag, "record_index_failed", AsyncMock()) as record:
+        yield record
 
 
 def _patches(enqueue: AsyncMock, *, capped: bool = False):
@@ -44,16 +51,33 @@ async def test_library_reuse_in_another_chat_gets_an_independent_index_job() -> 
     ]
 
 
-async def test_enqueue_index_jobs_answers_only_the_files_queued() -> None:
-    """One rejected XADD loses only its file: the turn waits on the others alone."""
+async def test_enqueue_index_jobs_answers_only_the_files_queued(recorded: AsyncMock) -> None:
+    """One rejected XADD loses only its file: the turn waits on the others alone, and the lost
+    one records "failed" at once rather than reading "processing" for hours."""
     enqueue = AsyncMock(return_value=[True, False])
+    user_id, a, b = uuid4(), str(uuid4()), str(uuid4())
     first, second, third = _patches(enqueue)
     with first, second, third:
         queued = await jobs.enqueue_index_jobs(
-            Settings(), user_id=uuid4(), chat_id=uuid4(), attachment_ids=["a", "b"]
+            Settings(), user_id=user_id, chat_id=uuid4(), attachment_ids=[a, b]
         )
 
-    assert queued == {"a"}
+    assert queued == {a}
+    recorded.assert_awaited_once_with(user_id, UUID(b))
+
+
+async def test_a_spend_capped_turn_records_every_file_it_queued_none_for(
+    recorded: AsyncMock,
+) -> None:
+    user_id, a, b = uuid4(), uuid4(), uuid4()
+    first, second, third = _patches(AsyncMock(), capped=True)
+    with first, second, third:
+        queued = await jobs.enqueue_index_jobs(
+            Settings(), user_id=user_id, chat_id=uuid4(), attachment_ids=[str(a), str(b)]
+        )
+
+    assert queued == set()
+    assert {call.args for call in recorded.await_args_list} == {(user_id, a), (user_id, b)}
 
 
 @pytest.mark.parametrize(

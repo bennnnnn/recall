@@ -4,8 +4,10 @@ import { ComposerAttachmentPreview } from "@/features/attachments/components/Com
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
 import { shareLocalFile } from "@/lib/share/file";
 import { shareChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
+import { alertDialog } from "@/ui/overlay/dialogs";
 
 jest.mock("@/ui/icons/Icon", () => ({ Icon: "Icon" }));
+jest.mock("@/ui/overlay/dialogs", () => ({ alertDialog: jest.fn() }));
 jest.mock("@/lib/share/file", () => ({ ...jest.requireActual("@/lib/share/file"), shareLocalFile: jest.fn() }));
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({ shareChatAttachment: jest.fn() }));
 jest.mock("@/contexts/accountSession", () => ({ useAccountSession: () => ({ account: "u:0", getToken: () => "tok" }) }));
@@ -14,16 +16,18 @@ jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: (
 jest.mock("@/features/attachments/components/LazyDraftAttachmentViewers", () => {
   const { Pressable, View } = jest.requireActual("react-native");
   const viewer = (testID: string) =>
-    function MockViewer({ visible, localUri, fileName, onShare, sharing }: {
+    function MockViewer({ visible, localUri, fileName, onShare, onClose, sharing }: {
       visible: boolean;
       localUri: string;
       fileName: string;
       onShare: () => void;
+      onClose: () => void;
       sharing?: boolean;
     }) {
       return visible ? (
         <View testID={testID} accessibilityHint={localUri} accessibilityLabel={fileName}>
           <Pressable testID="viewer-share" onPress={onShare} accessibilityState={{ busy: Boolean(sharing) }} />
+          <Pressable testID="viewer-close" onPress={onClose} />
         </View>
       ) : null;
     };
@@ -104,8 +108,36 @@ describe("a picked attachment, seen before it is sent", () => {
     await fireEvent.press(view.getByTestId("viewer-share"));
     expect(shareChatAttachment).toHaveBeenCalledWith({
       uri: "https://api.test/attachments/a1/file", token: "tok", fileName: "notes.pdf", contentType: "application/pdf",
+      signal: expect.any(AbortSignal),
     });
     expect(shareLocalFile).not.toHaveBeenCalled();
+  });
+
+  // Review of #3191: closing the viewer left the Library copy downloading, and its share sheet
+  // opened over the chat later.
+  it("stops a Library document's share still downloading when the viewer closes, quietly", async () => {
+    let signal: AbortSignal | undefined;
+    jest.mocked(shareChatAttachment).mockImplementationOnce((options) => {
+      signal = options.signal;
+      return new Promise((_resolve, reject) => {
+        options.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+      });
+    });
+    const library: PendingAttachment = {
+      kind: "file",
+      localUri: "https://api.test/attachments/a1/file",
+      contentType: "application/pdf",
+      fileName: "notes.pdf",
+      existingAttachmentId: "a1",
+    };
+    const view = await render(<ComposerAttachmentPreview attachment={library} onRemove={jest.fn()} />);
+    await fireEvent.press(view.getByTestId("composer-file-open"));
+    await fireEvent.press(view.getByTestId("viewer-share"));
+    expect(signal?.aborted).toBe(false);
+    await fireEvent.press(view.getByTestId("viewer-close"));
+    await act(async () => {});
+    expect(signal?.aborted).toBe(true);
+    expect(alertDialog).not.toHaveBeenCalled();
   });
 
   it("leaves a file nothing can show as a plain row", async () => {

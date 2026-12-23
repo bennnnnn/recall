@@ -27,6 +27,10 @@ async def test_link_to_message_updates_owned_rows():
     lock_statement, update_statement = [call.args[0] for call in session.execute.await_args_list]
     assert "FOR UPDATE" in str(lock_statement)
     assert "users.avatar_url" in str(update_statement)
+    # A file linked again (a Library item whose chat was deleted) starts its index status over.
+    params = update_statement.compile().params
+    assert params["index_coverage_json"] is None
+    assert "linked_at=now()" in str(update_statement).replace(" ", "")
     session.commit.assert_awaited_once()
 
 

@@ -30,22 +30,49 @@ def _font() -> DictionaryObject:
     )
 
 
-def _xobject(kind: str) -> DecodedStreamObject:
-    """An image or form XObject, referenced only: nothing decodes it."""
+def _image(width: int, height: int) -> DecodedStreamObject:
+    """An image XObject, referenced only: nothing decodes it."""
     obj = DecodedStreamObject()
     obj.update(
         {
             NameObject("/Type"): NameObject("/XObject"),
-            NameObject("/Subtype"): NameObject(kind),
-            NameObject("/Width"): NumberObject(1),
-            NameObject("/Height"): NumberObject(1),
+            NameObject("/Subtype"): NameObject("/Image"),
+            NameObject("/Width"): NumberObject(width),
+            NameObject("/Height"): NumberObject(height),
             NameObject("/ColorSpace"): NameObject("/DeviceGray"),
             NameObject("/BitsPerComponent"): NumberObject(8),
-            NameObject("/BBox"): ArrayObject([NumberObject(0)] * 4),
         }
     )
     obj.set_data(b"\x00")
     return obj
+
+
+def _xobject(kind: str) -> DecodedStreamObject:
+    """A scanned page's image (1275 x 1650, 150 dpi), a small logo, or a form XObject wrapping
+    the scan."""
+    if kind == "/Image":
+        return _image(1275, 1650)
+    if kind == "logo":
+        return _image(200, 80)
+    if kind == "strip":
+        return _image(1275, 330)  # One of five bands a scanner stores the page as.
+    form = DecodedStreamObject()
+    form.update(
+        {
+            NameObject("/Type"): NameObject("/XObject"),
+            NameObject("/Subtype"): NameObject("/Form"),
+            NameObject("/BBox"): ArrayObject([NumberObject(0)] * 4),
+            NameObject("/Resources"): DictionaryObject(
+                {
+                    NameObject("/XObject"): DictionaryObject(
+                        {NameObject("/Scan"): _image(1275, 1650)}
+                    )
+                }
+            ),
+        }
+    )
+    form.set_data(b"")
+    return form
 
 
 def _pdf(*pages: tuple[str, str | None]) -> bytes:
@@ -57,8 +84,10 @@ def _pdf(*pages: tuple[str, str | None]) -> bytes:
             {NameObject("/Font"): DictionaryObject({NameObject("/F1"): _font()})}
         )
         if kind:
-            ref = writer._add_object(_xobject(kind))
-            resources[NameObject("/XObject")] = DictionaryObject({NameObject("/Im1"): ref})
+            count = 5 if kind == "strip" else 1
+            resources[NameObject("/XObject")] = DictionaryObject(
+                {NameObject(f"/Im{n}"): writer._add_object(_xobject(kind)) for n in range(count)}
+            )
         page[NameObject("/Resources")] = resources
         stream = DecodedStreamObject()
         stream.set_data(f"BT /F1 6 Tf 10 400 Td ({text}) Tj ET".encode())
@@ -73,6 +102,18 @@ def test_a_short_caption_over_a_scan_is_no_text_layer(kind: str) -> None:
     result = text_extract._pdf_text(_pdf(("Figure 2: the cell", kind), (_BODY, None)), 50_000)
     assert result.unread_pages == (1,)
     assert result.pages_read == 1
+
+
+def test_a_short_cover_with_a_logo_is_read_as_typed() -> None:
+    """Review of #3191: a typed report's cover ("Annual report 2026" and its logo) took a
+    scanned-document slot and held the turn for the scan wait."""
+    result = text_extract._pdf_text(_pdf(("Annual report 2026", "logo"), (_BODY, None)), 50_000)
+    assert result.unread_pages == ()
+
+
+def test_a_short_caption_over_a_scan_stored_as_strips_is_no_text_layer() -> None:
+    result = text_extract._pdf_text(_pdf(("Figure 2: the cell", "strip"), (_BODY, None)), 50_000)
+    assert result.unread_pages == (1,)
 
 
 def test_a_short_page_with_no_picture_is_read_as_typed() -> None:

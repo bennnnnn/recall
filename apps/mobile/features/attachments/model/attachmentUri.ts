@@ -7,6 +7,11 @@ function apiBase(): string {
   return trimTrailing(getApiUrl(), (ch) => ch === "/");
 }
 
+/** A draft or card that names the API's copy of a file (http or https), not a file on the phone. */
+export function isServerAttachmentUri(uri: string): boolean {
+  return /^https?:\/\//i.test(uri);
+}
+
 /** Only the configured API origin and base path may receive Recall credentials. */
 export function recallAttachmentPath(uri: string): string | null {
   try {

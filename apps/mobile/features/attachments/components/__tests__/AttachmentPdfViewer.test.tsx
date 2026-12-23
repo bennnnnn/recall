@@ -5,9 +5,10 @@ import { createOnShouldStartLoadWithRequest } from "react-native-webview/lib/Web
 
 import { AttachmentPdfViewer } from "@/features/attachments/components/AttachmentPdfViewer";
 import { MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLimits";
-import { ensureLocalAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
+import { ensureLocalAttachmentFile, invalidateCachedAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
 import { buildPdfPreviewHtml } from "@/features/attachments/model/pdfPreviewHtml";
 import { darkTheme, lightTheme as mockLightTheme } from "@/lib/theme/colors";
+import { reportFailure } from "@/lib/sentry";
 import { readVendorLibraries } from "@/lib/vendorAssets";
 
 // One object, as the provider keeps it: a new getter per render re-runs every effect.
@@ -19,6 +20,7 @@ jest.mock("@/contexts/AuthContext", () => ({
   useAuthToken: () => "tok",
 }));
 jest.mock("@/features/attachments/model/attachmentUri", () => ({
+  isServerAttachmentUri: (uri: string) => /^https?:\/\//i.test(uri),
   resolveAttachmentUri: ({ attachmentId }: { attachmentId?: string }) => `https://api.test/attachments/${attachmentId}/file`,
 }));
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({
@@ -302,6 +304,8 @@ it("shows download progress and retries a stalled transfer in place", async () =
   await fireEvent.press(await view.findByTestId("media-load-retry"));
   await view.findByTestId("pdf-webview");
   expect(ensureLocalAttachmentFile).toHaveBeenCalledTimes(2);
+  // The copy on disk may be the unreadable one: Retry downloads fresh bytes.
+  expect(invalidateCachedAttachmentFile).toHaveBeenCalledWith("https://api.test/attachments/doc/file");
 });
 
 it("shows the localized password requirement instead of PDF.js internals", async () => {
@@ -327,6 +331,7 @@ it("rejects a truncated cache entry and never sends the short chunk", async () =
   });
   expect(injectJavaScript).not.toHaveBeenCalled();
   await view.findByText("chat.pdf_preview_failed");
+  expect(reportFailure).toHaveBeenCalledWith("pdf_preview", expect.any(Error));
 });
 
 it("passes the last valid page anchor to a replacement WebView", async () => {

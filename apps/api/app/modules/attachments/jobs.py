@@ -36,6 +36,24 @@ async def enqueue_index_jobs(
     """
     if not attachment_ids or not settings.attachment_rag_enabled:
         return set()
+    queued = await _queue(settings, user_id, chat_id, attachment_ids)
+    # A file no job will read records it at once: its status said "processing" until the
+    # index window ran out, about two and a half hours (review of #3191).
+    await asyncio.gather(
+        *(
+            _record_gave_up(user_id, attachment_id)
+            for attachment_id in attachment_ids
+            if attachment_id not in queued
+        ),
+        # Each logs its own failure and never raises: no write is cancelled by another's.
+        return_exceptions=True,
+    )
+    return queued
+
+
+async def _queue(
+    settings: Settings, user_id: UUID, chat_id: UUID, attachment_ids: list[str]
+) -> set[str]:
     try:
         redis = get_redis_client()
         if await quota_service.global_spend_exceeded(redis, settings):
@@ -73,9 +91,9 @@ def _own_deadline(settings: Settings) -> float | None:
     return max(timeout - _OUTCOME_MARGIN_S, timeout / 2) if timeout > 0 else None
 
 
-async def _record_gave_up(user_id: UUID, attachment_id: UUID) -> None:
+async def _record_gave_up(user_id: UUID, attachment_id: UUID | str) -> None:
     try:
-        await attachment_rag.record_index_failed(user_id, attachment_id)
+        await attachment_rag.record_index_failed(user_id, UUID(str(attachment_id)))
     except Exception:
         # The status's age bound still settles it.
         logger.warning("Index outcome not recorded attachment_id=%s", attachment_id, exc_info=True)

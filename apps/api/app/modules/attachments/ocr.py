@@ -141,10 +141,9 @@ async def ocr_scanned_pdf(
             rendered = True
             await _transcribe(settings, images, results, cut_short, pages_limit)
     except WorkerBusyError:
-        # No page was tried: the pool was full. It is not a waiting worker's fault.
-        if not rendered:
-            raise
-        logger.warning("Scanned-PDF OCR timed out")
+        # No page was tried: the pool was full (only the render asks for a worker). It is not a
+        # waiting worker's fault.
+        raise
     except (TimeoutError, BrokenProcessPool):
         if not rendered:
             if not (layer and layer.text):

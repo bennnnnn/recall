@@ -31,7 +31,7 @@ from app.modules.chat.turn_prep.context import (
     build_stream_prompt_context,
     stream_context_from_bundle,
 )
-from app.modules.chat.turn_prep.mode import _TurnMode
+from app.modules.chat.turn_prep.mode import _TurnMode, with_photo
 from app.modules.chat.turn_prep.persist import (
     UserTurn,
     image_model,
@@ -244,14 +244,12 @@ def _probe_attachment_rag(turn: UserTurn, history: list[Any] | None, settings: S
 
 def _searches_files(turn: UserTurn) -> bool:
     """Whether the prompt will search the chat's file excerpts: a slim turn (a light or barely
-    personal one) never does, nor one with no words (a file sent alone, its caption blank)."""
-    mode = turn.turn_mode
-    return (
-        bool(turn.content.strip())
-        and mode is not None
-        and not mode.lightweight
-        and not mode.minimal_personal
-    )
+    personal one) never does, nor one with no words (a file sent alone, its caption blank). A
+    photo makes a light turn a full one, as the prompt's mode does (``mode.with_photo``)."""
+    if turn.turn_mode is None:
+        return False
+    mode = with_photo(turn.turn_mode, has_image_attachment=turn.has_image_attachment)
+    return bool(turn.content.strip()) and not mode.lightweight and not mode.minimal_personal
 
 
 async def _persist_and_report(

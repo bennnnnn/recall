@@ -42,7 +42,8 @@ jest.mock("@/features/attachments/model/galleryLayout", () => ({ getGalleryLayou
 jest.mock("@/features/chat/model/messageCache", () => ({ clearCachedChatMessages: jest.fn() }));
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({ shareChatAttachment: jest.fn() }));
 let mockUri: string | null = "file://attachment";
-jest.mock("@/features/attachments/model/attachmentUri", () => ({ resolveAttachmentUri: () => mockUri }));
+jest.mock("@/features/attachments/model/attachmentUri", () => ({
+  isServerAttachmentUri: (uri: string) => /^https?:\/\//i.test(uri), resolveAttachmentUri: () => mockUri }));
 jest.mock("@/lib/haptics", () => ({ selection: jest.fn(), tap: jest.fn(), notifyDestructive: jest.fn() }));
 const item = { id: "one", content_type: "image/png" } as AttachmentListItem;
 const pending = { localUri: "file://image.png", fileName: "image.png", kind: "image", contentType: "image/png" };
@@ -238,6 +239,30 @@ describe("visible feedback instead of silent no-ops", () => {
     expect(shareChatAttachment).toHaveBeenCalledWith(expect.objectContaining({ contentType: "image/png" }));
     await act(async () => { finish(); await sharing; });
     expect(current.busyItemId).toBeNull();
+  });
+
+  // Review of #3191: leaving Library stops a share still downloading, so its sheet never opens
+  // over the chat the user went to, and says nothing about the stop.
+  it("stops a share still downloading when Library loses focus, quietly", async () => {
+    const { shareChatAttachment } = jest.requireMock("@/features/attachments/model/downloadChatAttachment") as {
+      shareChatAttachment: jest.Mock;
+    };
+    mockFeedbackEnabled = true;
+    let signal!: AbortSignal;
+    shareChatAttachment.mockImplementationOnce((options: { signal: AbortSignal }) => {
+      signal = options.signal;
+      return new Promise<void>((_, reject) => {
+        signal.addEventListener("abort", () => reject(Object.assign(new Error("Aborted"), { name: "AbortError" })));
+      });
+    });
+    const view = await render(<Probe />);
+    let sharing!: Promise<void>;
+    await act(async () => { sharing = current.shareFile(item); });
+    expect(signal.aborted).toBe(false);
+    await view.unmount();
+    expect(signal.aborted).toBe(true);
+    await act(async () => { await sharing; });
+    expect(mockFeedback.error).not.toHaveBeenCalled();
   });
 
   it("marks the item busy while a pick is attached", async () => {

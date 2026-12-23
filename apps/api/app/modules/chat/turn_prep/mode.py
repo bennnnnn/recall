@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 from app.modules.chat.clarify_turn import follows_card
@@ -256,3 +256,12 @@ def _light_reason(content: str, *, prior_assistant: str | None, after_card: bool
     if not is_lightweight_chat_turn(content, prior_assistant=prior_assistant):
         return "answers_offer"
     return "social"
+
+
+def with_photo(mode: _TurnMode, *, has_image_attachment: bool) -> _TurnMode:
+    """A photo is what the turn is about, sent alone or with a "hi": never small talk. A
+    homework photo with no caption was answered on the small-talk prompt (2026-11-06). The one
+    rule the prompt's mode and the scan wait (``prepare._searches_files``) both read."""
+    if has_image_attachment and mode.lightweight:
+        return replace(mode, lightweight=False, lightweight_reason="not_light")
+    return mode

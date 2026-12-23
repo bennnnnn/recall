@@ -5,6 +5,7 @@ import { act, render, waitFor } from "@testing-library/react-native";
 import { useAttachmentIndexed } from "@/features/attachments/hooks/useAttachmentIndexed";
 import {
   INDEX_POLL_MAX_MS,
+  LATE_FAILURES_BEFORE_PAUSE,
   LATE_POLL_DELAY_MS,
   readAttachmentIndexStatus,
   subscribeAttachmentIndexStatus,
@@ -228,7 +229,8 @@ describe("useAttachmentIndexed", () => {
       });
       expect(failed).toBe(false);
       await act(async () => {
-        await jest.advanceTimersByTimeAsync(INDEX_POLL_MAX_MS);
+        // Past the deadline, the failures in a row that pause it, each a minute apart.
+        await jest.advanceTimersByTimeAsync(INDEX_POLL_MAX_MS + LATE_FAILURES_BEFORE_PAUSE * LATE_POLL_DELAY_MS);
       });
       const asked = mockFileStatus.mock.calls.length;
       await act(async () => {
@@ -586,9 +588,58 @@ it("asks again after a remount past the deadline whose one ask threw, instead of
     expect(mockFileStatus).toHaveBeenCalledTimes(2);
     expect(failed).toBe(false);
     await act(async () => {
-      await jest.advanceTimersByTimeAsync(60_000);
+      await jest.advanceTimersByTimeAsync(LATE_POLL_DELAY_MS + GATHERED);
     });
     expect(mockFileStatus).toHaveBeenCalledTimes(3);
+    expect(indexed).toBe(true);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+// Review of #3191: a status read past its own 30 s deadline rejects with an AbortError. Nothing
+// else cancels one, so it is a failed read: "Checking file…", then the pause, never a silent
+// ask each minute for good.
+it("counts a status read that timed out as a failed read, and pauses past the deadline", async () => {
+  jest.useFakeTimers();
+  mockFileStatus.mockRejectedValue(Object.assign(new Error("Aborted"), { name: "AbortError" }));
+  try {
+    await render(<Probe attachmentId="slow" />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(GATHERED);
+    });
+    expect(latest).toMatchObject({ indexed: false, failed: false, checking: true });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(INDEX_POLL_MAX_MS + LATE_FAILURES_BEFORE_PAUSE * LATE_POLL_DELAY_MS);
+    });
+    const asked = mockFileStatus.mock.calls.length;
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10 * LATE_POLL_DELAY_MS);
+    });
+    expect(mockFileStatus).toHaveBeenCalledTimes(asked);
+    expect(failed).toBe(false);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+// Review of #3191: an API restarting for a deploy fails two reads past the deadline; the poller
+// asks on at the late pace and still sees the retried job's answer, not paused for good.
+it("outlasts two failed reads past the deadline and still sees the server's answer", async () => {
+  jest.useFakeTimers();
+  mockFileStatus.mockResolvedValue({ indexed: false, state: "processing" });
+  try {
+    await render(<Probe attachmentId="deploy" />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(INDEX_POLL_MAX_MS + LATE_POLL_DELAY_MS);
+    });
+    mockFileStatus
+      .mockRejectedValueOnce(new ApiRequestError(502, ""))
+      .mockRejectedValueOnce(new ApiRequestError(502, ""))
+      .mockResolvedValue({ indexed: true, state: "ready" });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(4 * LATE_POLL_DELAY_MS);
+    });
     expect(indexed).toBe(true);
   } finally {
     jest.useRealTimers();

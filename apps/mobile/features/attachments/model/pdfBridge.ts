@@ -1,5 +1,7 @@
 import { EncodingType, readAsStringAsync } from "expo-file-system/legacy";
 
+import { reportFailure } from "@/lib/sentry";
+
 // One chunk in transit. The untrusted page supplies neither file paths nor read lengths.
 const CHUNK_BYTES = 192 * 1024;
 type Browser = { injectJavaScript: (source: string) => void };
@@ -46,7 +48,7 @@ export function pdfBridge(
         view.injectJavaScript("window.receivePdf(" + start + "," + JSON.stringify(chunk) + "," + JSON.stringify({ page: position.page, fraction: position.fraction }) + ");true;");
       } catch (error) {
         if (mount !== revision || file.signal.aborted) return;
-        console.warn("[pdf] preview read failed", error instanceof Error ? error.name : typeof error);
+        reportFailure("pdf_preview", error);
         fail("failed");
       } finally {
         if (mount === revision) reading = false;

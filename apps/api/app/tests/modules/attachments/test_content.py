@@ -203,6 +203,23 @@ async def test_extract_text_details_async_times_out_gracefully(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_an_index_extract_with_no_free_worker_stays_retryable(monkeypatch):
+    """Review of #3191: a busy pool (``WorkerBusyError``, a ``TimeoutError``) read nothing, so
+    the index job retries it; a parse past its time is no retry (``ExtractTimeoutError``)."""
+    from app.core.sympy_slots import WorkerBusyError
+    from app.modules.attachments import content
+
+    async def busy(*_args: object, **_kwargs: object) -> None:
+        raise WorkerBusyError("busy")
+
+    monkeypatch.setattr(content, "run_document", busy)
+    with pytest.raises(WorkerBusyError):
+        await content.extract_text_details_async(
+            "application/pdf", b"x", Settings(), raise_on_timeout=True
+        )
+
+
+@pytest.mark.asyncio
 async def test_format_attachment_lines_includes_file_ref():
     from unittest.mock import AsyncMock, MagicMock
 

@@ -47,13 +47,9 @@ from app.services.prompt_safety import PASTED_TEXT_HEADER, without_pasted_header
 logger = logging.getLogger(__name__)
 
 
-class OcrRenderUnavailable(Exception):
-    """No vision call started. The indexer can retry with its OCR allowance intact."""
-
-
 class ExtractTimeoutError(TimeoutError):
-    """The file could not be read in time: the parse ran past its budget (or its worker
-    died on it). The file may still have text; it is not a scan."""
+    """The file could not be read in time: the parse ran past its budget, or a scanned page's
+    render did (or its worker died on either). A slow parse is not a missing text layer."""
 
 
 def file_excerpt_limit_note(
@@ -151,9 +147,16 @@ async def extract_text_details_async(
                 max_pages=pages_for_ocr,
                 **({"layer": details} if details else {}),
             )
-        except (TimeoutError, BrokenProcessPool) as exc:
+        except WorkerBusyError:
+            # The pool was full: no page was tried, and a retry may find a worker.
             if raise_on_timeout:
-                raise OcrRenderUnavailable from exc
+                raise
+            return details
+        except (TimeoutError, BrokenProcessPool) as exc:
+            # A page whose render runs out its time or kills its worker does so on every try:
+            # the file could not be read in time, as a parse past its budget (no retry).
+            if raise_on_timeout:
+                raise ExtractTimeoutError(content_type) from exc
             return details
         if ocr_result is None:
             return details

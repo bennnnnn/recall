@@ -218,3 +218,26 @@ async def test_a_turn_that_will_not_search_files_never_waits_for_a_scan(content:
     ):
         assert await prepare._history_or_saved(turn, Settings(), None, None, [scan]) is None
     wait.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_a_light_caption_beside_a_photo_still_waits_for_its_scan():
+    """Review of #3191: a photo makes a light turn a full one (``mode.with_photo``), whose
+    prompt searches the chat's files: the scan sent with it is waited for, as for any question."""
+    from app.modules.chat.turn_prep import prepare
+
+    scan = uuid4()
+    turn = _turn(attachment_ids=[scan])
+    turn.content = "thanks"
+    turn.has_image_attachment = True
+
+    async def _save(*_args, **_kwargs):
+        turn.index_queued = frozenset({str(scan)})
+        turn.turn_mode = _mode(lightweight=True)
+
+    with (
+        patch.object(prepare, "persist_user_turn", AsyncMock(side_effect=_save)),
+        patch("app.modules.attachments.service.wait_for_scans", AsyncMock()) as wait,
+    ):
+        assert await prepare._history_or_saved(turn, Settings(), None, None, [scan]) is None
+    wait.assert_awaited_once()

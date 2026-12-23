@@ -69,6 +69,8 @@ export function usePdfPreview(options: {
       // the new transfer starts from nothing, never under the old one's "47%".
       setLoaded(null);
       setProgress(null);
+      // Nor does its failure outlive it: reopened, the file opens without the last error.
+      setFailure(null);
     };
   }, [enabled, uri, account, getToken, fileName, attempt]);
 

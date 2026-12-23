@@ -5,9 +5,13 @@ import { OPENED_FILE_DIRECTORY } from "@/lib/accountFiles";
 
 /** A failure this file works around, by kind only: a file system error can carry the file's path. */
 function warn(stage: string, error: unknown): void {
-  console.warn("[openedFile]", { stage, error: error instanceof Error ? error.name : typeof error });
+  console.warn("[composerFileCopy]", { stage, error: error instanceof Error ? error.name : typeof error });
 }
 
+/**
+ * A private copy for the composer of a file it does not own: one another app opened in Recall,
+ * or a Library image or paste used in chat (the cache's copy may be swept while the draft waits).
+ */
 export async function copyIntoCache(source: File, fileName: string): Promise<File> {
   const directory = new Directory(Paths.cache, OPENED_FILE_DIRECTORY);
   const extension = /\.([a-z0-9]+)$/i.exec(fileName)?.[1]?.toLowerCase();
@@ -18,7 +22,8 @@ export async function copyIntoCache(source: File, fileName: string): Promise<Fil
     await source.copy(copy);
     return copy;
   } catch (error) {
-    // The other app took its permission back, or the file went: the toast says Recall could not open it.
+    // The source went (another app took its permission back, the cache swept it): the caller's
+    // toast says the file could not be read.
     warn("copy", error);
     try {
       if (copy.exists) copy.delete();

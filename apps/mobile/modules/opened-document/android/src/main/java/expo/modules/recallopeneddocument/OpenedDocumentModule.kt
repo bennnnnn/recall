@@ -5,10 +5,14 @@ import java.io.File
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
+/** The most a picked copy may be: attachmentLimits.ts MAX_PICKED_IMAGE_BYTES. Raise both together. */
+private const val MAX_PICKED_COPY_BYTES = 64 * 1024 * 1024
+
 /**
  * Hands JS the PDF another app opened or shared in Recall on Android (OpenedDocuments). JS takes
  * the one that launched the app when it starts, and each later one when `onDocument` fires, and
  * says when it has handled a launch's document, so a recreated activity does not hand it again.
+ * It also makes the document picker's bounded copy (`copyPickedFileAsync`, pickerCopy.ts).
  */
 class OpenedDocumentModule : Module() {
   private val arrival: () -> Unit = { sendEvent("onDocument") }
@@ -39,7 +43,7 @@ class OpenedDocumentModule : Module() {
     AsyncFunction("copyPickedFileAsync") { source: String, limit: Int, extension: String ->
       val context = requireNotNull(appContext.reactContext)
       val uri = Uri.parse(source)
-      require(uri.scheme == "content" && limit in 1..(64 * 1024 * 1024))
+      require(uri.scheme == "content" && limit in 1..MAX_PICKED_COPY_BYTES)
       val suffix = if (Regex("^\\.[A-Za-z0-9]{1,8}$").matches(extension)) extension else ".tmp"
       val dir = File(context.cacheDir, "DocumentPicker").apply { mkdirs() }
       val copy = File.createTempFile("picked-", suffix, dir)

@@ -362,7 +362,7 @@ async def get_file_access(
 
 
 def _index_window() -> timedelta:
-    """How long after its first link a file's index job can still be at work: every retry's
+    """How long after its latest link a file's index job can still be at work: every retry's
     wait and every attempt run to its deadline. A job that gives up records "failed" itself;
     past this, a file with no outcome was lost (a spend-capped turn queued none, or it
     predates outcomes)."""

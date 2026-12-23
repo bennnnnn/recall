@@ -36,7 +36,8 @@ jest.mock("@/lib/api", () => ({ api: { deleteAttachment: jest.fn() } }));
 jest.mock("@/features/attachments/model/pendingFromLibraryItem", () => ({ pendingFromLibraryItem: jest.fn() }));
 jest.mock("@/features/attachments/model/galleryLayout", () => ({ getGalleryLayout: async () => "grid", peekGalleryLayout: () => "grid", setGalleryLayout: jest.fn() }));
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({ shareChatAttachment: jest.fn() }));
-jest.mock("@/features/attachments/model/attachmentUri", () => ({ resolveAttachmentUri: () => "https://api.test/attachments/one/file" }));
+jest.mock("@/features/attachments/model/attachmentUri", () => ({
+  isServerAttachmentUri: (uri: string) => /^https?:\/\//i.test(uri), resolveAttachmentUri: () => "https://api.test/attachments/one/file" }));
 jest.mock("@/lib/haptics", () => ({ selection: jest.fn(), tap: jest.fn(), notifyDestructive: jest.fn() }));
 
 const item = { id: "one", content_type: "image/png", download_url: "/attachments/one/file" } as AttachmentListItem;

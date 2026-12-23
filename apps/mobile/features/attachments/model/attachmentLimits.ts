@@ -1,6 +1,13 @@
 /** The API's per-file cap (apps/api/app/core/attachment_limits.py MAX_ATTACHMENT_SIZE). */
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
+/**
+ * The most a picked photo may be before it is shrunk: a large original can still become an
+ * uploadable photo. The Android picker copy refuses more (OpenedDocumentModule.kt
+ * MAX_PICKED_COPY_BYTES): raise both together.
+ */
+export const MAX_PICKED_IMAGE_BYTES = 64 * 1024 * 1024;
+
 /** Whole megabytes, for the "too large" message. */
 export const MAX_ATTACHMENT_MEGABYTES = MAX_ATTACHMENT_BYTES / (1024 * 1024);
 

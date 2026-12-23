@@ -431,14 +431,17 @@ def _scanned_pdf() -> bytes:
 
 
 @pytest.mark.parametrize(
-    "data, failure",
+    "data, failure, raised",
     [
-        (_mixed_pdf, WorkerBusyError),  # The pool was full: no page was tried.
-        (_scanned_pdf, TimeoutError),  # Nothing read: a retry may yet read the scan.
-        (_scanned_pdf, BrokenProcessPool),
+        # The pool was full: no page was tried, and a retry may find a worker.
+        (_mixed_pdf, WorkerBusyError, "AttachmentIndexError"),
+        # A scan whose render runs out its time or kills its worker does so on every try
+        # (review of #3191): not retried, as a parse past its budget is not.
+        (_scanned_pdf, TimeoutError, "AttachmentUnreadableError"),
+        (_scanned_pdf, BrokenProcessPool, "AttachmentUnreadableError"),
     ],
 )
-async def test_transient_render_failure_refunds_unused_slot_and_retries(data, failure):
+async def test_a_render_that_never_started_ocr_refunds_its_slot(data, failure, raised):
     from datetime import date
     from uuid import uuid4
 
@@ -461,7 +464,7 @@ async def test_transient_render_failure_refunds_unused_slot_and_retries(data, fa
         patch.object(ocr_allowance, "remember_ocr_text", AsyncMock()) as remember,
         patch.object(ocr, "run_document", AsyncMock(side_effect=failure())),
         patch.object(ocr.litellm_gateway, "vision_completion", AsyncMock()) as vision,
-        pytest.raises(rag.AttachmentIndexError),
+        pytest.raises(getattr(rag, raised)),
     ):
         await rag._extract_for_index(settings, attachment, owner, "key", "application/pdf")
     refund.assert_awaited_once_with(owner, attachment, day)

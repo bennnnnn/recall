@@ -2121,8 +2121,9 @@ weakness. No video generation. Native share is enough unless we later decide we 
    `search_image` (if image search on). Heuristic SymPy still runs. Web search is
    the owned tool loop (source chips + wrap); a skipped `web_search` still runs
    one cached search. Add Docs/GitHub later as owned tools — not user MCP servers.
-2. ✅ **Scanned-PDF OCR** — text-layer extract on prepare (no vision); empty PDFs
-   render pages → `vision-chat` on the **index job** (20 pages / 200k chars, not 500
+2. ✅ **Scanned-PDF OCR** — text-layer extract on prepare (no vision); pages with no
+   usable text layer (an empty PDF's, a mixed PDF's scanned pages) render → `vision-chat`
+   on the **index job** (20 pages / 200k chars, not 500
    vision calls) → same excerpt + chunk/embed RAG. Coverage is stored; the prompt
    prefix uses those ceilings. No second pipeline.
 3. ✅ **Chat-history semantic RAG** — `message_index` after finalize; top-k at turn

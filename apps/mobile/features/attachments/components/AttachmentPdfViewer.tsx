@@ -16,7 +16,7 @@ import {
 } from "@/features/attachments/components/AttachmentViewerChrome";
 import { usePdfPreview } from "@/features/attachments/hooks/usePdfPreview";
 import { invalidateCachedAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
-import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
+import { isServerAttachmentUri, resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Space } from "@/lib/theme/space";
 import { Type, Weight } from "@/lib/theme/type";
@@ -63,7 +63,8 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
       shareLabel={t("chat.pdf_share_a11y")}
     >
       <View style={[s.body, (preview.status !== "ready" || !WebView) && s.centered]}>
-        {preview.status === "loading" ? (
+        {/* Closing: nothing under the sliding sheet (idle is no failure). */}
+        {!visible && preview.status === "idle" ? null : preview.status === "loading" ? (
           <>
             <ActivityIndicator testID="pdf-loading" color={theme.primary} size="large" />
             {/* The percent's line is held from the start: the spinner stays put when it arrives. */}
@@ -80,7 +81,7 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
             <Text style={s.error}>{t(preview.status === "password" ? "chat.pdf_password_required" : "chat.pdf_preview_failed")}</Text>
             {WebView && remoteUri && preview.status !== "password" ? (
               <MediaLoadRetry onRetry={() => {
-                if (/^https?:\/\//.test(remoteUri)) invalidateCachedAttachmentFile(remoteUri);
+                if (isServerAttachmentUri(remoteUri)) invalidateCachedAttachmentFile(remoteUri);
                 setAttempt((value) => value + 1);
               }} />
             ) : null}

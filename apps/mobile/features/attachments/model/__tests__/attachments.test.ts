@@ -633,6 +633,30 @@ it("reuploads a restored Library document after its rejected server ID is remove
   expect(reads.at(-1)?.[0].signal?.aborted).toBe(true);
 });
 
+// Review of #3191: Cancel during a restored Library document's re-download stops that download
+// at once (its lease ends with the transfer), rather than waiting for the whole file.
+it("stops a restored Library document's re-download on Cancel", async () => {
+  const librarySelection = await pendingFromLibraryItem({
+    id: "rejected-id", content_type: "application/pdf", original_filename: "notes.pdf", download_url: "/attachments/rejected-id/file",
+  }, "token");
+  const restoredDraft = { ...librarySelection, existingAttachmentId: undefined };
+  let lease!: AbortSignal;
+  jest.mocked(ensureLocalAttachmentFile).mockImplementationOnce(({ signal }) => {
+    lease = signal as AbortSignal;
+    return new Promise((_, reject) => {
+      lease.addEventListener("abort", () => reject(Object.assign(new Error("Aborted"), { name: "AbortError" })));
+    });
+  });
+  const controller = new AbortController();
+  const upload = uploadChatAttachment("token", restoredDraft, "chat", { signal: controller.signal });
+  while (!lease) await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(lease.aborted).toBe(false);
+  controller.abort();
+  expect(lease.aborted).toBe(true);
+  await expect(upload).rejects.toBeInstanceOf(UploadCancelledError);
+  expect(api.presignAttachment).not.toHaveBeenCalled();
+});
+
 it("presigns only the composer's paste as a paste, never a picked file with a paste's name", async () => {
   const named = { localUri: "file:///picked.txt", contentType: "text/plain", fileName: "pasted-text.txt", kind: "file" as const };
   await uploadChatAttachment("token", named);
@@ -931,6 +955,13 @@ it("checks Android picker metadata before copying and bounds unknown sizes", asy
     expect(native).toHaveBeenLastCalledWith(uri, MAX_ATTACHMENT_BYTES, ".pdf");
     await expect(copy({ uri, name: "photo.my weird ext" }, false)).rejects.toMatchObject({ reason: "too_large" });
     expect(native).toHaveBeenLastCalledWith(uri, MAX_ATTACHMENT_BYTES, "");
+    // A photo may be far larger than an upload: it is shrunk after the copy (64 MiB, as the
+    // Kotlin side refuses past it).
+    const photoLimit = 64 * 1024 * 1024;
+    await expect(copy({ uri, size: photoLimit + 1, name: "big.heic" }, true)).rejects.toMatchObject({ reason: "too_large" });
+    expect(native).toHaveBeenCalledTimes(3);
+    await expect(copy({ uri, size: 20 * 1024 * 1024, name: "big.heic" }, true)).rejects.toMatchObject({ reason: "too_large" });
+    expect(native).toHaveBeenLastCalledWith(uri, photoLimit, ".heic");
     const localUri = "file:///cache/DocumentPicker/bounded.pdf";
     native.mockResolvedValueOnce(localUri);
     mockSizes[localUri] = 120;
@@ -939,7 +970,7 @@ it("checks Android picker metadata before copying and bounds unknown sizes", asy
     });
     await expect(pickDocument()).resolves.toMatchObject({ localUri, fileName: "notes.pdf" });
     expect(DocumentPicker.getDocumentAsync).toHaveBeenLastCalledWith(expect.objectContaining({ copyToCacheDirectory: false }));
-    expect(native).toHaveBeenCalledTimes(4);
+    expect(native).toHaveBeenCalledTimes(5);
     expect(native).toHaveBeenLastCalledWith(uri, MAX_ATTACHMENT_BYTES, ".pdf");
   } finally {
     delete reactNative.Platform;

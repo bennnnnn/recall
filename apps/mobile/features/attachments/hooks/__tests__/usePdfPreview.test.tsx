@@ -88,3 +88,23 @@ it("starts a reopened file's percent from nothing", async () => {
   expect(seen.length).toBeGreaterThan(0);
   expect(seen.every((progress) => progress === null)).toBe(true);
 });
+
+// Review of #3191: a failure stayed with its file across a close, so a reopened viewer's first
+// frame showed the last error (and its Retry) before the new download began.
+it("reopens a failed file without its last error", async () => {
+  jest.mocked(ensureLocalAttachmentFile).mockRejectedValueOnce(new Error("timeout"));
+  const seen: string[] = [];
+  const hook = await renderHook(({ enabled }: { enabled: boolean }) => {
+    const preview = usePdfPreview({ uri: "https://api.test/a", fileName: "a.pdf", enabled });
+    seen.push(preview.status);
+    return preview;
+  }, { initialProps: { enabled: true } });
+  await act(async () => {});
+  expect(hook.result.current).toEqual({ status: "failed" });
+  await hook.rerender({ enabled: false });
+  jest.mocked(ensureLocalAttachmentFile).mockReturnValueOnce(new Promise(() => {}));
+  seen.length = 0;
+  await hook.rerender({ enabled: true });
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen).not.toContain("failed");
+});
