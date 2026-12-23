@@ -1020,6 +1020,32 @@ describe("opening a chat", () => {
     }
   });
 
+  it("keeps a loaded Library hit selected during a slow foreground read", async () => {
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    const hit = message(uuid(5), "Selected");
+    await act(async () => { setThread([hit]); });
+    const refresh = deferred<Page>();
+    (api.listMessages as jest.Mock).mockClear().mockReturnValueOnce(refresh.promise);
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        for (const listener of appStateHandlers) listener("background");
+        await jest.advanceTimersByTimeAsync(60_000);
+        for (const listener of appStateHandlers) listener("active");
+        await jest.advanceTimersByTimeAsync(30_000);
+      });
+      expect(api.listMessages).toHaveBeenCalledTimes(1);
+      await view.rerender(<RouteProbe routeId="chat-a" highlight={hit.id} />);
+      await act(async () => refresh.resolve({ messages: [message(uuid(200), "Latest")], has_more: true }));
+      expect(visibleMessages).toEqual([hit]);
+      expect(api.listMessages).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+      await view.unmount();
+    }
+  });
+
   it("fills the missing middle before joining a disjoint foreground page", async () => {
     const rows = Array.from({ length: 200 }, (_, i) => message(uuid(i + 1), String(i)));
     const view = await render(<RouteProbe routeId="chat-a" />);

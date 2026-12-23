@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from "react";
 import type { AppStateStatus } from "react-native";
 
 import { api, type Chat, type Message } from "@/lib/api";
@@ -23,6 +23,7 @@ type Refetch = (
 ) => Promise<void>;
 
 type RefetchOptions = {
+  routeHighlightMessage?: string;
   token: string | null;
   /** The route loader's view: a read that finishes after it moved on is dropped. */
   viewRef: MutableRefObject<{ version: number }>;
@@ -67,9 +68,15 @@ async function bridgeHistory(previous: Message[], newest: Page, stale: () => boo
  */
 export function useSilentRefetchChat({
   token, viewRef, activeChatRef, messagesRef, setChatId, editThread, setHasMoreOlder, applyMetadata, notePageRead,
-  turnBusy, hasMoreNewer, beginMetadataRead,
+  turnBusy, hasMoreNewer, beginMetadataRead, routeHighlightMessage,
 }: RefetchOptions): Refetch {
   const session = getSessionGeneration();
+  // A local Library hit may scroll without a network request or a view change.
+  // Keep its selection revision after the transient route parameter clears.
+  const selection = useRef(0);
+  useLayoutEffect(() => {
+    if (routeHighlightMessage) ++selection.current;
+  }, [routeHighlightMessage]);
   // Page reconciliation ends as soon as its rows land. The independent metadata
   // request stays valid until a newer read, a view change or unmount.
   useEffect(() => () => { beginMetadataRead(); }, [beginMetadataRead]);
@@ -80,9 +87,10 @@ export function useSilentRefetchChat({
       const version = viewRef.current.version;
       const ownerSession = getSessionGeneration();
       const previousMessages = messagesRef.current;
+      const startedAtSelection = selection.current;
       const stale = () =>
         cancelled() || opts?.signal?.aborted === true || ownerSession !== getSessionGeneration() || version !== viewRef.current.version ||
-        turnBusy() || messagesRef.current !== previousMessages;
+        selection.current !== startedAtSelection || turnBusy() || messagesRef.current !== previousMessages;
       if (await shouldSkipChatPageRead(openChatId, opts?.force)) return;
       if (stale()) return;
       const running = inFlight.current;

@@ -927,6 +927,20 @@ describe("useChatSend", () => {
     expect(current.pendingAttachment).toBe(file);
   });
 
+  it("returns the cleared question when the newest-page read discovers deletion", async () => {
+    mockThreadKey = "chat-1";
+    const sendMessage = sent();
+    const beforeSend = jest.fn(async () => {
+      emitAppEvent("chatsDeleted", { chatIds: ["chat-1"] });
+      mockThreadKey = "new";
+      inputRef.current = "";
+    });
+    await render(<Probe chatId="chat-1" routeChatId="chat-1" sendMessage={sendMessage} beforeSend={beforeSend} />);
+    await act(async () => { await current.handleSend(); });
+    expect(mockSetInput).toHaveBeenCalledWith("hello");
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
   // A send in chat 1 waiting for its newest page cleared the in-flight flag of chat 2's send.
   it("leaves another chat's send in flight when its own wait for the newest page ends", async () => {
     mockThreadKey = "chat-1";

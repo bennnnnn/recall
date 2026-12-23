@@ -151,7 +151,7 @@ export function useChatRouteLoader({
   );
 
   const beginMetadataRead = useLatestAttempt();
-  const silentRefetchChat = useSilentRefetchChat({ beginMetadataRead, token, viewRef, activeChatRef, messagesRef, setChatId, editThread,
+  const silentRefetchChat = useSilentRefetchChat({ beginMetadataRead, routeHighlightMessage, token, viewRef, activeChatRef, messagesRef, setChatId, editThread,
     setHasMoreOlder, applyMetadata, notePageRead, turnBusy, hasMoreNewer });
   useForegroundRefetch({ token, chatId, routeChatId, streamingRef, chatLoadingRef, imageGeneratingRef,
     refetch: silentRefetchChat });
