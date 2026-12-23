@@ -51,7 +51,7 @@ type Options = {
   /** No chat on screen: the thread, its title and flags, as New chat leaves them. */
   clearView: () => void;
   notePageRead: (chatId: string, fetchedAt?: number) => void;
-  notePageUnmerged: (chatId: string) => void;
+  notePageUnmerged: (chatId: string, unchanged?: Message[]) => void;
   clearPageSync: () => void;
   resetPaging: () => void;
   /** One read that waits for a new chat's title (useChatTitle). */
@@ -128,7 +128,9 @@ export function useChatRouteOpen(options: Options) {
         openingWindow.current = {
           id: around,
           cancel: () => {
-            if (read.hasSend()) options.notePageUnmerged(openChatId);
+            // A cached hit still has an unverified tail. Do not replace the
+            // chosen hit now, but reconcile after the next turn changes it.
+            options.notePageUnmerged(openChatId, read.hasSend() ? undefined : messagesRef.current);
             reads.abort();
             // Still in this thread. The superseded page is finished, so let
             // its held send proceed instead of stashing it in the open draft.

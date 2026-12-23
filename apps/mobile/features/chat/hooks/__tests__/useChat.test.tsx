@@ -529,6 +529,18 @@ describe("useChat transport lifecycle", () => {
     expect(settled).toBe(true);
   });
 
+  it("returns an undispatched question after page release then navigation", async () => {
+    const view = await render(<Probe chatId="a" />);
+    const read = beginOpenedPageRead("a");
+    let sending!: Promise<boolean>;
+    await act(async () => { sending = current.sendMessage("keep this question"); });
+    const socket = FakeSocket.instances[0];
+    read.release();
+    await view.rerender(<Probe chatId="b" />);
+    await act(async () => { socket.open(); await expect(sending).resolves.toBe(false); });
+    expect(socket.send.mock.calls.map(([data]) => JSON.parse(data).type)).not.toContain("message");
+  });
+
   it("takes back a turn stopped during the handshake: nothing goes out, and its sender returns the draft", async () => {
     await render(<Probe chatId="a" />);
     let sending!: Promise<boolean>;

@@ -51,14 +51,14 @@ export function useChatTurnActions({ token, chatId, isCurrentView, turn, step, m
     step({ type: "send", content, options, retrying, clientMessageId });
     const { attempt, ttftTurnId, pending } = turn.current;
     // It must not go: the opened-page read took it back (its chat is gone, or the view
-    // left), or Stop did, and then the caller returns the draft (false).
+    // left). Otherwise Stop or navigation leaves restoration to the sender.
     if (!(await ensureConnected(pending)) || !isCurrentView() || turn.current.attempt !== attempt) {
-      return pending?.takenBack !== "stop";
+      return pending?.takenBack === "page";
     }
     if (options?.offlineId) {
       // Save the adopted chat and this exact ID before the first network write.
       await remember?.({ id: clientMessageId, key: chatId, text: content, dispatched: true });
-      if (!isCurrentView() || turn.current.attempt !== attempt) return pending?.takenBack !== "stop";
+      if (!isCurrentView() || turn.current.attempt !== attempt) return pending?.takenBack === "page";
     }
     step({ type: "send_dispatched", retrying });
     const sseOptions = {

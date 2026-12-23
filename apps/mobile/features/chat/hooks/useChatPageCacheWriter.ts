@@ -19,6 +19,8 @@ type ChatPageSync = {
    * over it. The chat is read again once no turn is under way.
    */
   fetchedAt: number | null;
+  /** A cached Library hit stays put until an edit makes reconciliation necessary. */
+  unchanged?: Message[];
 };
 
 /**
@@ -33,7 +35,8 @@ export function useChatPageSync() {
     noteChatPageRead(chatId, fetchedAt);
     setSync({ chatId, fetchedAt });
   }, []);
-  const notePageUnmerged = useCallback((chatId: string) => setSync({ chatId, fetchedAt: null }), []);
+  const notePageUnmerged = useCallback((chatId: string, unchanged?: Message[]) =>
+    setSync({ chatId, fetchedAt: null, unchanged }), []);
   const clearPageSync = useCallback(() => setSync(null), []);
   return { sync, notePageRead, notePageUnmerged, clearPageSync };
 }
@@ -75,7 +78,7 @@ export function useChatPageCacheWriter({
     keepCachedChatPage(chatId, messages, hasMoreOlder, sync.fetchedAt, getCachedChat(chatId)?.updated_at);
   }, [chatId, routeChatId, messages, busy, hasMoreOlder, hasMoreNewer, sync]);
 
-  const unmergedChatId = sync?.fetchedAt === null ? sync.chatId : null;
+  const unmergedChatId = sync?.fetchedAt === null && sync.unchanged !== messages ? sync.chatId : null;
   useEffect(() => {
     if (!unmergedChatId || unmergedChatId !== chatId || chatId !== routeChatId || busy) return;
     let cancelled = false;

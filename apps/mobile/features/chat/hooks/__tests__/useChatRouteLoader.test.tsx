@@ -1283,6 +1283,27 @@ describe("opening a chat", () => {
     expect(routeState).toMatchObject({ chatTitle: "Library", pinned: true, archived: true });
   });
 
+  it("reconciles a send begun after the opening hit changed to a cached row", async () => {
+    (api.listMessages as jest.Mock).mockReturnValueOnce(deferred<Page>().promise);
+    const view = await render(<RouteProbe routeId="chat-a" highlight={answer.id} />);
+    await waitFor(() => expect(visibleMessages).toContainEqual(answer));
+    await view.rerender(<RouteProbe routeId="chat-a" highlight={hello.id} />);
+    expect(api.listMessages).toHaveBeenCalledTimes(1);
+    await view.rerender(<RouteProbe routeId="chat-a" highlight={hello.id} streaming />);
+    await act(async () => { setThread((rows) => [...rows, sent, streamingRow]); });
+    const missed = message(uuid(40), "From another device");
+    const reply = message(uuid(42), "Reply");
+    (api.listMessages as jest.Mock).mockResolvedValueOnce({
+      messages: [hello, answer, missed, userRow(uuid(41), "Next question"), reply], has_more: false,
+    });
+    await act(async () => {
+      setThread((prev) => [...prev.filter((m) => m.id !== "streaming"), reply]);
+      view.rerender(<RouteProbe routeId="chat-a" highlight={hello.id} />);
+    });
+    await waitFor(() => expect(visibleMessages).toContainEqual(missed));
+    expect(api.listMessages).toHaveBeenCalledTimes(2);
+  });
+
   it.each([true, false])("releases a held send when another hit supersedes the opening window, local=%s", async (local) => {
     const page = deferred<Page>();
     (api.listMessages as jest.Mock).mockReturnValueOnce(page.promise);
