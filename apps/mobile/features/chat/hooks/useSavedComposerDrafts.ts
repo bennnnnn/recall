@@ -91,8 +91,9 @@ async function saveSnapshot(
   const empty = !hasDraftText(drafts) && !queued.length;
   if (empty && !state.holds) return;
   if (!empty) state.holds = true;
-  // Which are maths, read now: a session's end forgets the marks while the file module loads.
-  const math = new Set([...drafts.values()].filter(isPadMathDraft));
+  // Which are maths, read now, the messages waiting to send included: a session's end forgets the
+  // marks while the file module loads.
+  const math = new Set([...drafts.values(), ...queued.map((item) => item.text)].filter(isPadMathDraft));
   const stored = await draftFile();
   if (account !== accountRef.current) return;
   await stored.writeComposerDrafts(owner, drafts, (written) => math.has(written), queued, () => {

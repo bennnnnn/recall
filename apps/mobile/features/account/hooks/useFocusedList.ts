@@ -14,8 +14,9 @@ import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
  * longer, from 6 s to a minute; a landed read starts the waits over (`landed`). In the background
  * nothing is read: a read owed there is made on the return. A read left to an outage's end
  * (`outage`) is owed too: the connection's own read may never come (Home pressed during its wait,
- * or the API back while the app was away), and the return reads it then (review of #3197).
- * `watch` runs while the page has focus.
+ * or the API back while the app was away), and the return reads it then (review of #3197). While a
+ * read is owed (`owes`), no `readAt` skips the read the API's return makes. `watch` runs while the
+ * page has focus.
  */
 function useReadAgain(readAgain: { current: () => void }) {
   const focused = useRef(false);
@@ -81,7 +82,8 @@ function useReadAgain(readAgain: { current: () => void }) {
 /**
  * A list a Settings page reads again each time it gains focus (archived chats,
  * signed-in devices), and once more when the API answers after an outage, while it
- * has focus, unless a read landed since the connection was lost (lib/network/useReconnectRefresh.ts).
+ * has focus, unless a read landed since the connection was lost and none made during the outage
+ * failed since (lib/network/useReconnectRefresh.ts).
  * A failed read sets `loadError` (and `loadFailure`, the error itself, for a page that words a
  * refusal) and keeps the rows it had: it must never look like an empty list. `read` and `ends` must
  * keep their identity. `readAt` says when a list `read` takes from a cache last
@@ -91,7 +93,9 @@ function useReadAgain(readAgain: { current: () => void }) {
  * way outdates nothing: it may fail (review of #3197). A read it outdated is
  * made again, from after the change, in the background: no loading state, and its first failure
  * not shown (the change the page shows already worked), unless it finds the list gone (`ends`);
- * its retry failing too shows the failure (review of #3197). `addItems` adds rows (a next page) and
+ * its retry failing too shows the failure (review of #3197). Over a list the change emptied it is
+ * read again once by itself, as over rows; its failure then shows with the empty list's Retry.
+ * `addItems` adds rows (a next page) and
  * outdates nothing. A failure `ends` says the list is gone (the feature turned off on the server)
  * takes its rows with it: they no longer work, and a later failure of another kind must not show
  * them again (review of #3197). A failed read over rows is read again by itself while the page has
@@ -152,7 +156,7 @@ export function useFocusedList<T>(
       if (gone) {
         outdatedUpTo.current = own;
         setItems([]);
-      } else if (own === latest.current && shown.current) {
+      } else if (own === latest.current && (shown.current || (background && !shows))) {
         // No answer during an outage the connection check found waits for the read its return
         // makes (`useReconnectRefresh`), owed to the app's return if that read is lost: a retry
         // before then only fails again. A timeout with the API up is no outage: no such read

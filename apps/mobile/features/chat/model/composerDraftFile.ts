@@ -12,8 +12,9 @@ import { parseJsonRecord } from "@/lib/fence/json";
 const draftsFile = durableFile("recall-composer-drafts.json", "recall-composer-drafts.json", joinDrafts);
 
 /** Tagged with the account that typed them, so another account's file is never used. `math`
- * names the drafts whose maths the math keyboard wrote. */
-export type Outgoing = { id: string; key: string; text: string; dispatched?: boolean };
+ * names the drafts whose maths the math keyboard wrote; a message waiting to send carries its own
+ * (its only copy is here once the composer emptied; review of #3197). */
+export type Outgoing = { id: string; key: string; text: string; dispatched?: boolean; math?: true };
 type Stored = { outgoing?: Outgoing[]; user_id: string; drafts: Record<string, string>; math?: string[] };
 
 /**
@@ -43,7 +44,9 @@ export async function readComposerDrafts(owner: string, restore?: (item: Outgoin
   if (typeof saved !== "object" || saved === null) return drafts;
   if (Array.isArray(stored?.outgoing)) {
     for (const item of stored.outgoing) {
-      if (typeof item?.id === "string" && typeof item.key === "string" && typeof item.text === "string" && item.text.trim()) restore?.(item);
+      if (typeof item?.id !== "string" || typeof item.key !== "string" || typeof item.text !== "string" || !item.text.trim()) continue;
+      if (item.math === true) notePadMathDraft(item.text);
+      restore?.(item);
     }
   }
   const math = new Set(Array.isArray(stored?.math) ? stored.math : []);
@@ -65,7 +68,8 @@ export function writeComposerDrafts(
   const kept = [...drafts].filter(([, text]) => text.trim()).slice(-MAX_DRAFTS);
   if (!kept.length && !outgoing.length) return draftsFile.clear(onFailure);
   const math = kept.filter(([, text]) => isMath(text)).map(([key]) => key);
-  const stored: Stored = { user_id: owner, ...(outgoing.length ? { outgoing } : {}), drafts: Object.fromEntries(kept), ...(math.length ? { math } : {}) };
+  const sending = outgoing.map(({ math: _was, ...item }) => (isMath(item.text) ? { ...item, math: true as const } : item));
+  const stored: Stored = { user_id: owner, ...(sending.length ? { outgoing: sending } : {}), drafts: Object.fromEntries(kept), ...(math.length ? { math } : {}) };
   return draftsFile.write(JSON.stringify(stored), onFailure);
 }
 

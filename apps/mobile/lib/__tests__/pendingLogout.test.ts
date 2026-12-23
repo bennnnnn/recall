@@ -94,6 +94,20 @@ describe("endServerSession", () => {
     await endServerSession(Promise.resolve(LOGOUT_A));
     expect(seenWhileSending).toEqual(["access-a"]);
   });
+
+  // The same account signed back in while its logout was being prepared: the logout forgot this
+  // phone's push token, which the new session had just registered, and its notifications stopped
+  // (review of #3197). The session is still ended; the token is left to the new one.
+  it("leaves the push token to a sign-in that came while the logout was prepared", async () => {
+    mockLogoutSession.mockResolvedValue(true);
+    let prepared!: (logout: ServerLogout) => void;
+    const ending = endServerSession(new Promise((resolve) => { prepared = resolve; }));
+    mockGetToken.mockResolvedValue("access-a2");
+    prepared(LOGOUT_A);
+    await ending;
+    expect(mockLogoutSession).toHaveBeenCalledWith("access-a", "refresh-a", null);
+    expect(owed()).toEqual([]);
+  });
 });
 
 describe("retryPendingLogouts", () => {

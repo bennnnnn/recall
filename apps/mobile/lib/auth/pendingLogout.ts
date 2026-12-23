@@ -135,15 +135,6 @@ function crossOff(accessTokens: ReadonlySet<string>): Promise<void> {
   return changeOwed((owed) => owed.filter((entry) => !accessTokens.has(entry.accessToken)));
 }
 
-/** Sign-out's server half: written down first, then sent, then crossed off when the server settled it. */
-export async function endServerSession(logout: Promise<ServerLogout>): Promise<void> {
-  const entry: PendingLogout = { ...(await logout), queuedAt: Date.now() };
-  await changeOwed((owed) => [...owed, entry]);
-  if (await sendLogout(entry.accessToken, entry.refreshToken, entry.pushToken)) {
-    await crossOff(new Set([entry.accessToken]));
-  }
-}
-
 /** Someone is signed in on this phone; a store that cannot say counts as yes. */
 async function signedIn(): Promise<boolean> {
   try {
@@ -151,6 +142,21 @@ async function signedIn(): Promise<boolean> {
   } catch (error) {
     reportFailure("sign_out", error);
     return true;
+  }
+}
+
+/**
+ * Sign-out's server half: written down first, then sent, then crossed off when the server settled
+ * it. Someone signed in while it was prepared (the push token read, the store written) sends it
+ * without the push token, as a retry does: the server forgets a token by account, so the same
+ * account signing back in would lose its new registration to its own old logout (review of #3197).
+ */
+export async function endServerSession(logout: Promise<ServerLogout>): Promise<void> {
+  const entry: PendingLogout = { ...(await logout), queuedAt: Date.now() };
+  await changeOwed((owed) => [...owed, entry]);
+  const pushToken = entry.pushToken !== null && !(await signedIn()) ? entry.pushToken : null;
+  if (await sendLogout(entry.accessToken, entry.refreshToken, pushToken)) {
+    await crossOff(new Set([entry.accessToken]));
   }
 }
 
@@ -167,8 +173,8 @@ async function retryOwed(readPushToken: () => Promise<string | null>): Promise<v
   hasPending = entries === null ? null : entries.length > 0;
   if (entries === null) return;
   const done = new Set<string>();
-  // Someone signed in since: their registration took this device's token, and the same
-  // account signing back in must not lose it to its own old logout. The session is still revoked.
+  // Someone signed in since: their registration took this device's token (see endServerSession).
+  // The session is still revoked.
   const sendPushToken = entries.length > 0 && !(await signedIn());
   for (const entry of entries) {
     // Only a logout past the session's lifetime is given up. One written "later" than now is from

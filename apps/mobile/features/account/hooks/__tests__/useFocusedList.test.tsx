@@ -560,3 +560,46 @@ it("pays a later outage failure even if an earlier read landed during the outage
   expect(result.current.loadError).toBe(false);
   await unmount();
 });
+
+// A page reading through a cache says when the rows last came from the server (`readAt`): a read
+// owed by an outage is made when the API answers even when the cache was filled after the loss
+// (Archived chats' drawer fetch), as the read that failed came after it (review of #3197).
+it("pays an outage's owed read on the API's return when the cache says it is newer", async () => {
+  const { hold, settles } = settledRead<string>();
+  let cachedAt: number | undefined;
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold, () => cachedAt));
+  await act(async () => { settles[0]!.resolve(["old"]); });
+  reportDisconnected();
+  await act(async () => { await jest.advanceTimersByTimeAsync(1_000); });
+  cachedAt = Date.now();
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[1]!.reject(serverUnreachableError()); });
+  expect(result.current.loadError).toBe(true);
+  await apiBack();
+  expect(hold).toHaveBeenCalledTimes(3);
+  await act(async () => { settles[2]!.resolve(["new"]); });
+  expect(result.current.loadError).toBe(false);
+  await unmount();
+});
+
+// Delete all with a read on its way: the read again the change made, over the emptied list, failed
+// quietly and nothing read again, so the page stood empty however the server's list stood (review
+// of #3197). It is read again once; failing again, its failure shows with the empty list's Retry.
+it("reads again once by itself after an emptied list's read again fails, then shows the failure", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0.5);
+  const { hold, settles } = settledRead<string>();
+  const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { settles[0]!.resolve(["a"]); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { result.current.setItems([]); });
+  await act(async () => { settles[2]!.reject(new Error("500")); });
+  expect(result.current.loadError).toBe(false);
+  await act(async () => { await jest.advanceTimersByTimeAsync(6_000); });
+  expect(hold).toHaveBeenCalledTimes(4);
+  await act(async () => { settles[3]!.reject(new Error("500")); });
+  expect(result.current.loadError).toBe(true);
+  await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+  expect(hold).toHaveBeenCalledTimes(4);
+  await unmount();
+  jest.restoreAllMocks();
+});

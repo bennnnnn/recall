@@ -236,6 +236,17 @@ it("announces the reason when it replaces the spinner", async () => {
   }
 });
 
+// The reason's room was two lines fixed: a third (a large text size, Spanish on a narrow phone)
+// moved Retry and Sign out as it replaced the spinner (review of #3197). The room is the longest
+// reason's, laid out unseen and unheard from the start.
+it("holds the longest reason's room, unseen, while the connection is checked", async () => {
+  mockResolve.mockReturnValue(new Promise(() => {}));
+  const ui = await render(<AuthLoadingShell failed onRetry={jest.fn()} onSignOut={async () => {}} />);
+  await act(async () => {});
+  expect(ui.queryByText("common.offline_try_again")).toBeNull();
+  expect(ui.getByText("common.offline_try_again", { includeHiddenElements: true })).toBeTruthy();
+});
+
 it("says Raylem is not responding when the internet is up but Raylem is not", async () => {
   mockResolve.mockResolvedValue("api_unreachable");
   const ui = await render(<AuthLoadingShell failed onRetry={jest.fn()} onSignOut={async () => {}} />);

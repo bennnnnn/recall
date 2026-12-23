@@ -14,11 +14,15 @@ import {
 // The account's drafts file, in memory: thread key -> text, by account.
 const mockStored = new Map<string, Map<string, string>>();
 const mockWrites: [string, Record<string, string>][] = [];
-// The drafts each write kept as maths, by key.
+// The drafts each write kept as maths, by key, and the waiting messages it read as maths.
 const mockMath: string[][] = [];
+const mockMathSending: string[][] = [];
 jest.mock("@/features/chat/model/composerDraftFile", () => ({
   readComposerDrafts: jest.fn(async (owner: string) => new Map(mockStored.get(owner) ?? [])),
-  writeComposerDrafts: jest.fn(async (owner: string, drafts: Map<string, string>, isMath: (text: string) => boolean) => {
+  writeComposerDrafts: jest.fn(async (
+    owner: string, drafts: Map<string, string>, isMath: (text: string) => boolean, outgoing: { id: string; text: string }[] = [],
+  ) => {
+    mockMathSending.push(outgoing.filter((item) => isMath(item.text)).map((item) => item.id));
     const kept = new Map([...drafts].filter(([, text]) => text.trim()));
     mockStored.set(owner, kept);
     mockWrites.push([owner, Object.fromEntries(kept)]);
@@ -40,7 +44,7 @@ function tokenFor(sub: string): string {
 
 function Probe() {
   const draft = useComposerDraftValueOptional();
-  const { setInput, typeInput, switchThread, release } = useComposerDraftApi();
+  const { setInput, typeInput, switchThread, release, remember } = useComposerDraftApi();
   return (
     <>
       <Text testID="draft">{draft?.input ?? ""}</Text>
@@ -48,6 +52,7 @@ function Probe() {
       <Pressable testID="send" onPress={() => setInput("")} />
       <Pressable testID="to-chat-1" onPress={() => switchThread("chat-1")} />
       <Pressable testID="release-sent" onPress={() => release("sent")} />
+      <Pressable testID="queue-math" onPress={() => void remember({ id: "m1", key: "new", text: "$x^2$" })} />
     </>
   );
 }
@@ -71,6 +76,7 @@ beforeEach(() => {
   mockStored.clear();
   mockWrites.length = 0;
   mockMath.length = 0;
+  mockMathSending.length = 0;
   mockAppState.length = 0;
 });
 afterEach(() => jest.useRealTimers());
@@ -140,6 +146,18 @@ it("keeps a maths draft as maths in the last save before letting the file go", a
   await view.unmount();
   await settle();
   expect(mockMath.at(-1)).toEqual(["new"]);
+});
+
+// A maths message waiting to send is the composer's only copy of it once the field emptied: the
+// writer reads it as maths too, so it comes back drawn (review of #3197).
+it("writes a maths message waiting to send as maths", async () => {
+  const view = await render(<App />);
+  await settle();
+  notePadMathDraft("$x^2$");
+  await fireEvent.press(view.getByTestId("queue-math"));
+  await settle();
+  expect(mockMathSending.at(-1)).toEqual(["m1"]);
+  await view.unmount();
 });
 
 // A sign-out the user chose deletes the file: nothing is written back after it. The file held a

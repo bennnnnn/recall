@@ -83,6 +83,9 @@ function useStartupConnection(failed: boolean, onRetry: () => void): Connectivit
   return status;
 }
 
+/** Every line the startup failure may give as its reason. */
+const STARTUP_REASON_KEYS = ["common.offline_try_again", "common.api_unreachable", "login.error_generic"] as const;
+
 /**
  * Preserve a recoverable startup failure instead of showing a signed-out app. An offline phone
  * or a Raylem not answering is said as that (not as a sign-in problem) and retried by itself
@@ -100,6 +103,8 @@ export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
     : t(connectionLineKey(connection, "common.offline_try_again") ?? "login.error_generic");
   // Said when it appears: iOS announces it, Android reads the live region (review of #3197).
   useLiveAnnouncement(failed ? reason : null);
+  const longestReason = STARTUP_REASON_KEYS.map((key) => t(key))
+    .reduce((longest, line) => (line.length > longest.length ? line : longest));
   const styles = useMemo(() => StyleSheet.create({
     shell: {
       flex: 1,
@@ -110,9 +115,11 @@ export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
       backgroundColor: theme.bg,
     },
     message: { ...Type.body, color: theme.text, textAlign: "center" },
-    // Two lines of the reason held from the start, so Retry and Sign out stay put when it
-    // replaces the spinner (review of #3197).
-    reason: { minHeight: 2 * Type.body.lineHeight, justifyContent: "center", alignItems: "center" },
+    // As tall from the start as the longest reason, laid out at the reader's text size, so Retry
+    // and Sign out stay put when the reason replaces the spinner (review of #3197).
+    reason: { alignSelf: "stretch" },
+    placeholder: { opacity: 0 },
+    over: { ...StyleSheet.absoluteFill, justifyContent: "center", alignItems: "center" },
   }), [theme]);
   const signOut = async () => {
     const confirmed = await confirmDialog({
@@ -133,9 +140,18 @@ export function AuthLoadingShell({ failed, onRetry, onSignOut }: Props) {
         {/* No reason until the check says one (offline, it takes seconds): the sign-in's line
             first was the wrong one, read out twice (review of #3197). */}
         <View style={styles.reason}>
-          {reason === null
-            ? <ActivityIndicator color={theme.primary} />
-            : <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.message}>{reason}</Text>}
+          <Text
+            style={[styles.message, styles.placeholder]}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            {longestReason}
+          </Text>
+          <View style={styles.over}>
+            {reason === null
+              ? <ActivityIndicator color={theme.primary} />
+              : <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.message}>{reason}</Text>}
+          </View>
         </View>
         <Button title={t("common.retry")} onPress={onRetry} />
         <Button title={t("settings.sign_out")} variant="ghost" onPress={() => void signOut()} />

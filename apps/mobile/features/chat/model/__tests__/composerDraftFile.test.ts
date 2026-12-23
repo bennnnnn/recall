@@ -67,6 +67,20 @@ it("marks as maths the drafts the writer says, not the marks held now", async ()
   expect(JSON.parse(mockFiles.get(PATH) ?? "{}").math).toEqual(["new"]);
 });
 
+// A maths message queued offline empties the composer: its only copy is the file's waiting
+// message, which came back as raw LaTeX after a restart (review of #3197).
+it("keeps a waiting message's maths mark, and marks it back as maths", async () => {
+  const queued = [{ id: "m1", key: "new", text: "$\\frac{5}{3}$" }, { id: "m2", key: "new", text: "The price is $5" }];
+  await writeComposerDrafts("user-1", new Map(), (text) => text === queued[0]!.text, queued);
+  forgetPadMathDrafts();
+  const restored: string[] = [];
+  await readComposerDrafts("user-1", (item) => restored.push(item.text));
+  expect(restored).toEqual([queued[0]!.text, "The price is $5"]);
+  expect(isPadMathDraft(queued[0]!.text)).toBe(true);
+  expect(isPadMathDraft("The price is $5")).toBe(false);
+  forgetPadMathDrafts();
+});
+
 // The server ended user-1's session and kept its drafts; user-2 signs in and out (review of #3197).
 it("leaves another account's kept drafts when this account signs out", async () => {
   await writeComposerDrafts("user-1", new Map([["new", "kept for user-1"]]), noMath);
