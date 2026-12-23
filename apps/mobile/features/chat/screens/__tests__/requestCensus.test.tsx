@@ -294,6 +294,7 @@ let titleJob: "fast" | "late" | "failed" = "fast";
 let refuseSockets = false;
 /** An SSE reply's stream ends before its title frame (the next send aborted it). */
 let sseTitleCut = false;
+let sseTitleAborted = false;
 let refreshes = 0;
 let created = 0;
 
@@ -488,7 +489,21 @@ function installServer(): void {
     }
     if (method === "POST" && /^\/chats\/[^/]+\/messages\/stream$/.test(path)) {
       mockLog.push({ method, path, status: 200, at: Date.now() });
-      return new Response(sseReply(path.split("/")[2], String(init?.body).includes('"Hi!"')), { status: 200, headers: { "content-type": "text/event-stream" } });
+      const reply = sseReply(path.split("/")[2], String(init?.body).includes('"Hi!"'));
+      const headers = { "content-type": "text/event-stream" };
+      if (sseTitleCut && reply.includes('"title_pending":"1"')) {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(reply));
+            init?.signal?.addEventListener("abort", () => {
+              sseTitleAborted = true;
+              controller.close();
+            }, { once: true });
+          },
+        });
+        return new Response(stream, { status: 200, headers });
+      }
+      return new Response(reply, { status: 200, headers });
     }
     const body = JSON.stringify(serverBody(method, path, typeof init?.body === "string" ? init.body : undefined));
     const etag = revalidated(method, path) ? `W/"${body.length}:${body.slice(-24)}"` : null;
@@ -1198,7 +1213,12 @@ it("brings a new chat's title, and leaves no socket or send hanging, off the hap
   await send(app, "Hi!");
   await settle(12_000);
   step("greeting before a cut stream");
+  sseTitleAborted = false;
   await send(app, "What is a good first bike");
+  await settle(1000);
+  expect(sseTitleAborted).toBe(false);
+  await send(app, "How much should I spend?");
+  expect(sseTitleAborted).toBe(true);
   await settle(15_000);
   step("a title its stream lost");
   sseTitleCut = false;

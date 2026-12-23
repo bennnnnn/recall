@@ -68,12 +68,12 @@ def later_title_exchanges(messages: Sequence[Message]) -> list[tuple[Message, Me
 
 # The rows a turn saved without a stream reads for ``first_title_due``: a streamed turn's
 # prompt window holds no more.
-_TITLE_HISTORY_ROWS = 40
+TITLE_HISTORY_ROWS = 40
 
 
 async def first_title_due_in_chat(chat_id: UUID, user_id: UUID, *, turn: Collection[UUID]) -> bool:
     """``first_title_due`` for a turn already saved (a picture, a photo lookup after "hi"):
-    the chat's title and its rows but ``turn``'s own, in one short read. Best-effort: a
+    the chat's title and the rows before this turn, in one short read. Best-effort: a
     failed read names nothing (the history page's backfill still may)."""
     try:
         async with SessionLocal() as session:
@@ -82,12 +82,15 @@ async def first_title_due_in_chat(chat_id: UUID, user_id: UUID, *, turn: Collect
             if chat is None or chat.title is not None:
                 return False
             rows = await conversation_history.recent_messages(
-                session, chat_id, limit=_TITLE_HISTORY_ROWS
+                session, chat_id, limit=TITLE_HISTORY_ROWS
             )
     except Exception:
         _logger.warning("Title rule read failed chat_id=%s", log_safe(chat_id), exc_info=True)
         return False
-    return first_title_due(None, [row for row in rows if row.id not in turn])
+    for index, row in enumerate(rows):
+        if row.id in turn:
+            return first_title_due(None, rows[:index])
+    return False
 
 
 async def catch_up_placeholder(
@@ -116,7 +119,7 @@ async def catch_up_placeholder(
             if chat is None or chat.title != placeholder:
                 return
             rows = await conversation_history.recent_messages(
-                session, chat_id, limit=_TITLE_HISTORY_ROWS
+                session, chat_id, limit=TITLE_HISTORY_ROWS
             )
         later = later_title_exchanges(rows)
         if before is not None:

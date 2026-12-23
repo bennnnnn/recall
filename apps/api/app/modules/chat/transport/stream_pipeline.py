@@ -87,14 +87,16 @@ async def _title_wait(
     the chat's first exchange with a subject (``run_title``: greetings before it queue no
     job, ``post_turn._topic_job``), or a retitle, when the chat still has a placeholder an
     earlier turn got (``title_placeholder``; post-turn asks again). Small talk waits for none."""
-    if not ctx.run_title and not may_be_placeholder(ctx.chat_title):
+    if not ctx.run_title and ctx.chat_title is not None and not may_be_placeholder(ctx.chat_title):
         return None
     source = ctx.stored_user_message or ctx.user_message_content or assistant_text
     if not source.strip() or names_nothing(source):
         return None
     if ctx.run_title:
         return partial(title_event, redis, ctx.chat_id)
-    if await title_placeholder.placeholder_title(redis, ctx.chat_id) != ctx.chat_title:
+    # A detached copy from chat creation may still be untitled.
+    placeholder = await title_placeholder.placeholder_title(redis, ctx.chat_id)
+    if placeholder is None or (ctx.chat_title is not None and placeholder != ctx.chat_title):
         return None
     # The placeholder (Greeting, Photo, File) stays announced for minutes: the wait is for
     # the new title.

@@ -183,6 +183,8 @@ def test_topic_survives_generation_and_storage(topic: str) -> None:
     [
         ("**Document Summaries**", "Document Summaries"),
         ("**D**ocument** Summaries", "Document Summaries"),
+        ("**f**(x) = x**2", "f(x) = x**2"),
+        ("**H**2O vs x**2", "H2O vs x**2"),
         ("**COVID**-19 Vaccine", "COVID-19 Vaccine"),
         ("**Python**-based scraper", "Python-based scraper"),
         ("Re:**Budget**", "Re:Budget"),
@@ -475,3 +477,10 @@ def test_fallback_preserves_captions():
 def test_emphasis_boundaries(raw, expected):
     assert normalize_chat_title(raw) == expected
     assert normalize_stored_chat_title(raw) == expected
+
+
+@pytest.mark.parametrize("name", ['"Bob"!', 'Learn "Python"!'])
+def test_manual_title_keeps_quotes_before_an_exclamation(name: str) -> None:
+    from app.core.validation import normalize_stored_chat_title
+
+    assert normalize_stored_chat_title(name) == name

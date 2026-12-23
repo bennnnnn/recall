@@ -165,7 +165,7 @@ _TITLE_EM_UNDER_RE = re.compile(r"(?<!\w)_([^_\n]+)_(?!\w)")
 _TITLE_UNWRAP_MAX_CHARS = 200  # no title is longer (a rename holds 80): no message is read
 # Signs making a spaced title maths ("!" a factorial). A slash is one only beside an
 # expression (``_divides``): between bare numbers it is a date's or a season's ("12/25!").
-_MATHS_SIGNS = frozenset("=+^*<>\u00d7\u00f7\u2264\u2265\u2260\u2212\u00b7")
+_MATHS_SIGNS = frozenset("=+^*<>\u00d7\u00f7\u2264\u2265\u2260\u2212")
 
 
 def _strip_bold(title: str) -> str:
@@ -176,6 +176,7 @@ def _strip_bold(title: str) -> str:
     Summaries", "** Budget **"). ``__`` around a lowercase identifier is a dunder ("__init__")."""
     drop: list[int] = []
     opened: dict[str, int] = {}
+    last_close = max((m.start() for m in re.finditer(r"(?<=\S)\*\*(?=\s|$)", title)), default=-1)
     at = 0
     while at < len(title) - 1:
         mark = title[at : at + 2]
@@ -187,7 +188,7 @@ def _strip_bold(title: str) -> str:
         start = opened.get(mark)
         if start is not None and (word_before or not after):
             # Keep an exponent operator inside a longer bold span.
-            if mark == "**" and (after.isdigit() or after == "(") and title.find(mark, at + 2) >= 0:
+            if mark == "**" and (after.isdigit() or after == "(") and at < last_close:
                 at += 2
                 continue
             del opened[mark]
@@ -234,7 +235,8 @@ def keeps_factorial(title: str, *, own: bool = False) -> bool:
         return False
     if " " not in body:
         return not any(a.isalpha() and b.isalpha() for a, b in pairwise(body))
-    return " - " in body or _divides(body) or any(c in _MATHS_SIGNS for c in body)
+    subtraction = re.search(r"(?:^|\s)(?:[0-9]+|[a-z]|\)) - (?:[0-9]+|[a-z]\b|\()", body)
+    return subtraction is not None or _divides(body) or any(c in _MATHS_SIGNS for c in body)
 
 
 _SUPERSCRIPT_DIGITS = frozenset("\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079")
@@ -298,6 +300,8 @@ def unwrap_chat_title(raw: str, *, own: bool = False) -> str:
     while True:
         prev = title
         title = _strip_title_emphasis(title)
+        if own and title.endswith("!") and title.rstrip("!").endswith(tuple(_TITLE_QUOTES)):
+            return title
         title = _TITLE_WRAP_RE.sub("", title).strip()
         title = _strip_trailing_punct(title, own=own).strip()
         title = title.strip(_TITLE_QUOTES).strip()

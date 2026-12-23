@@ -125,3 +125,11 @@ async def forget_placeholder(redis: Redis, chat_id: UUID) -> None:
         logger.warning(
             "Title placeholder delete failed chat_id=%s", log_safe(chat_id), exc_info=True
         )
+
+
+async def release_ask(redis: Redis, chat_id: UUID, turn_key: str) -> None:
+    """A failed or cancelled attempt has no answer. Let a redelivery try again."""
+    try:
+        await redis.hdel(_key(chat_id), f"asked:{turn_key}")
+    except Exception:
+        logger.warning("Title claim release failed chat_id=%s", log_safe(chat_id), exc_info=True)

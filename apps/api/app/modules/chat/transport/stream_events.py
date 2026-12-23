@@ -230,7 +230,7 @@ class DoneEvent(BaseModel):
     title_pending: bool = False
     # This turn's exchange is being named (``outcome.title_wait``), on either transport: the
     # phone waits for the title after a later turn too ("hi", then "Explain photosynthesis"
-    # over SSE, which sends no ``title`` event).
+    # over SSE, even if the stream closes before the title arrives).
     title_due: bool = False
     # An ``answer_photo`` event follows: the reply's photo was still on its way.
     photo_pending: bool = False

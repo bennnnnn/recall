@@ -23,7 +23,7 @@ import json
 import re
 import sys
 from collections.abc import AsyncIterator, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import FrameType
@@ -687,16 +687,28 @@ async def test_each_kind_of_turn_stays_under_its_ceilings_to_its_last_job(
             print(f"--- {kind}: job {name}\n{job.detail()}")
     print({kind: (part.turn.counts(), part.jobs_total) for kind, part in seen.items()})
 
-    over = {
-        kind: problems
-        for kind, part in seen.items()
-        if (
-            problems := [
-                *(f"request {p}" for p in part.turn.counts().over(CEILINGS[kind].turn)),
-                *(f"jobs {p}" for p in part.jobs_total.over(CEILINGS[kind].jobs)),
-            ]
-        )
-    }
+    # The harness drains jobs only after SSE closes, so the title wait always runs
+    # to its limit. Budget only those reads and the job's placeholder catch-up here.
+    def reads(ledger: Ledger, command: str, maximum: int) -> int:
+        count = sum(line.startswith(command + " ") for line in ledger.redis)
+        assert count <= maximum, ledger.detail()
+        return count
+
+    over = {}
+    for kind, part in seen.items():
+        ceiling = CEILINGS[kind]
+        topic = part.jobs.get("topic")
+        polls = reads(part.turn, "GET chat_title_ready", 8 if topic else 0)
+        # Post-turn already checked the placeholder. A cached untitled chat also
+        # checks before announcing the wait, while the reply is still being saved.
+        extra = max(0, reads(part.turn, "HGETALL chat_title_placeholder", 2) - 1)
+        catch_up = reads(topic, "HGETALL chat_title_placeholder", 1) if topic else 0
+        turn = replace(ceiling.turn, redis=ceiling.turn.redis + polls + extra)
+        jobs = replace(ceiling.jobs, redis=ceiling.jobs.redis + catch_up)
+        problems = [f"request {p}" for p in part.turn.counts().over(turn)]
+        problems.extend(f"jobs {p}" for p in part.jobs_total.over(jobs))
+        if problems:
+            over[kind] = problems
     assert not over, over
     queued = {kind: tuple(part.jobs) for kind, part in seen.items()}
     assert queued == {kind: ceiling.queued for kind, ceiling in CEILINGS.items()}

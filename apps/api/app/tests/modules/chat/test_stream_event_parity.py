@@ -132,7 +132,10 @@ def test_related_prompts_event_shape() -> None:
 @pytest.mark.parametrize("router", [_WS, _SSE], ids=["ws", "sse"])
 def test_related_prompts_and_the_title_follow_done(router: Path) -> None:
     source = router.read_text()
-    assert source.rindex("settled_turn_event") < source.rindex("after_done_events")
+    after = "_after_done_lines" if router == _SSE else "after_done_events"
+    assert source.rindex("settled_turn_event") < source.rindex(after)
+    if router == _SSE:
+        assert "after_done_events(" in source[source.index("async def _after_done_lines") :]
 
 
 def test_done_omits_complete_completion() -> None:

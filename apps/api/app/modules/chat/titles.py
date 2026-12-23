@@ -454,7 +454,16 @@ def fallback_title(user_message: str) -> ChatTitle:
         # caption with nothing to name ("thanks") is the placeholder's, and whether one names
         # its subject ("help me with this") was the title model's call (Greeting).
         caption = _own_words(before_attachment_refs(user_message))
-        if not text or (caption and names_nothing(caption)):
+        if (
+            not text
+            or (caption and names_nothing(caption))
+            or re.fullmatch(
+                r"(?:(?:can|could|would) you )?(?:please )?"
+                r"(?:help(?: me)?(?: with)?|solve|explain|summarize|what is) (?:this|it|that)[!?.]*",
+                caption,
+                re.IGNORECASE,
+            )
+        ):
             return _attachment_title(user_message)
         text = caption or text
     if len(text) > _MESSAGE_CHARS:
@@ -464,7 +473,7 @@ def fallback_title(user_message: str) -> ChatTitle:
             text = last
     words = text.split()
     if not words:
-        return _attachment_title(user_message) if has_attachment_refs(user_message) else _SMALL_TALK
+        return _SMALL_TALK
     head = words[0]
     # Spaces in a short equation are formatting. A word cutoff can drop the RHS.
     limit = len(words) if "=" in text and len(text) <= _FALLBACK_CHARS else _FALLBACK_WORDS
@@ -543,6 +552,7 @@ async def generate_chat_title(
             return False
         if turn is not None and not await title_placeholder.claim_ask(redis, chat_id, turn):
             return False
+    consumed = False
     try:
         title = await asyncio.wait_for(
             generate_title(settings, user_message, assistant_message, locale=locale),
@@ -552,21 +562,20 @@ async def generate_chat_title(
         if title is None or not text:
             return False
         named = ChatTitle(text, title.nothing_to_name, title.fallback)
-        if replaces is None and named.fallback and has_attachment_refs(user_message):
-            # The model's name was refused for a photo or file: its caption ("Can you help me
-            # with this?") would stand for good, where the placeholder (Photo, File) is named
-            # by the next turn with a subject.
-            named = _attachment_title(user_message)
         if replaces is not None:
             applied = await _replace_placeholder(chat_id, replaces, named, user_id, redis)
         else:
             applied = await _title_untitled(chat_id, named, user_id, redis)
+        consumed = True
         if applied and redis is not None:
-            await announce_title(redis, chat_id, text)
+            await announce_title(redis, chat_id, named.text)
         return applied
     except Exception:
         _logger.exception("Topic generation failed for chat_id=%s", chat_id)
         raise
+    finally:
+        if not consumed and replaces is not None and redis is not None and turn is not None:
+            await title_placeholder.release_ask(redis, chat_id, turn)
 
 
 async def _title_untitled(

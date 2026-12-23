@@ -366,7 +366,8 @@ async def test_a_placeholder_being_replaced_is_waited_past(
     assert waited.await_count == (1 if waits else 0)
 
 
-async def test_unanswered_question_skips_the_title_wait():
+@pytest.mark.parametrize("streaming", [True, False])
+async def test_unanswered_question_waits_only_while_streaming(streaming):
     from app.models.orm import Message
     from app.modules.chat import service
 
@@ -382,8 +383,11 @@ async def test_unanswered_question_skips_the_title_wait():
         ),
         patch.object(service, "await_title", AsyncMock(return_value=None)) as wait,
     ):
-        await service.get_chat_awaiting_title(AsyncMock(), _redis(), user, chat_id)
-    wait.assert_not_awaited()
+        redis = _redis()
+        if streaming:
+            await redis.set(f"chatprep:{chat_id}", "locked")
+        await service.get_chat_awaiting_title(AsyncMock(), redis, user, chat_id)
+    assert wait.await_count == int(streaming)
 
 
 async def test_sse_stops_waiting_for_the_title_once_the_client_left():

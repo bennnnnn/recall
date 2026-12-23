@@ -102,7 +102,7 @@ function onDone(s: ChatTurnState, out: Out, payload: ChatSsePayload, now: number
   // the saving row carries (`titleDue`).
   if (!done.messageId) return;
   // The view's first reply, or a later one the server is naming the chat from ("hi", then a
-  // question): the title is waited for either way, over SSE too, which sends no title frame.
+  // question): the title is waited for either way, even if SSE closes before its title frame.
   if (!s.firstReply || payload.title_due === true) {
     s.firstReply = true;
     out.push({

@@ -128,6 +128,8 @@ async def test_a_picture_after_small_talk_names_the_chat_as_a_typed_turn_would(
     rows += [
         Message(id=_LINE, role="user", content=_SAID),
         Message(id=_ASSISTANT, role="assistant", content=_REPLY),
+        Message(id=uuid4(), role="user", content="Explain entropy"),
+        Message(id=uuid4(), role="assistant", content="Entropy measures disorder."),
     ]
     reads = AsyncMock(return_value=rows)
     with (

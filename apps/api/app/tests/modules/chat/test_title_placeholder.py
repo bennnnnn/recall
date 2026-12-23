@@ -122,6 +122,7 @@ async def test_a_first_title_from_small_talk_leaves_a_note(
     ("words", "stored"),
     [
         ("Can you help me with this?\n[File: notes.pdf]", "File"),
+        ("Solve 2x + 3 = 7\n[File: notes.pdf]", "Solve 2x + 3 = 7"),
         ("Can you help me with this?", "Can you help me with this"),
     ],
 )
@@ -145,6 +146,7 @@ async def test_a_refused_name_for_a_file_is_the_placeholder_a_later_turn_names(
         )
     assert applied is True
     assert set_title.await_args is not None and set_title.await_args.args[2] == stored
+    assert await redis.get(f"chat_title_ready:{chat_id}") == stored
     noted = stored if stored == "File" else None
     assert await title_placeholder.placeholder_title(redis, chat_id) == noted
 
@@ -406,6 +408,8 @@ async def test_the_topic_handler_passes_on_what_a_later_title_replaces() -> None
     ("chat_title", "noted", "message", "waits"),
     [
         ("Greeting", "Greeting", "I want to start a fishing company on Lake Tana", True),
+        (None, "Greeting", "Explain entropy", True),
+        (None, None, "Explain entropy", False),
         ("Photo", "Photo", "I want to start a fishing company on Lake Tana", True),
         # The user named it "Greeting": no note, no wait.
         ("Greeting", None, "I want to start a fishing company on Lake Tana", False),
@@ -422,7 +426,7 @@ async def test_the_topic_handler_passes_on_what_a_later_title_replaces() -> None
     ],
 )
 async def test_a_retitle_sends_the_new_title_not_the_first_turns(
-    chat_title: str, noted: str | None, message: str, waits: bool
+    chat_title: str | None, noted: str | None, message: str, waits: bool
 ) -> None:
     from app.modules.chat.title_event import announce_title
     from app.modules.chat.transport import stream_pipeline
@@ -649,14 +653,15 @@ async def test_only_a_catch_up_that_named_nothing_asks_the_next_older_exchange(
 
 
 @pytest.mark.asyncio
-async def test_an_exchange_is_asked_for_its_title_once() -> None:
+@pytest.mark.parametrize("retry", [False, True])
+async def test_an_exchange_is_asked_for_its_title_once(retry: bool) -> None:
     """The turn's own retitle and the catch-up for the same answer were two model calls and
     two tries (review of #3201): the second ask finds the exchange claimed."""
     redis, chat_id = _redis(), uuid4()
     await title_placeholder.remember_placeholder(redis, chat_id, "Greeting")
-    generate = AsyncMock(return_value=_SMALL_TALK)
+    generate = AsyncMock(side_effect=[None, _SMALL_TALK] if retry else [_SMALL_TALK])
     with patch.object(titles, "generate_title", generate):
-        for _ in range(2):
+        for _ in range(3 if retry else 2):
             await titles.generate_chat_title(
                 Settings(),
                 chat_id,
@@ -667,7 +672,7 @@ async def test_an_exchange_is_asked_for_its_title_once() -> None:
                 replaces="Greeting",
                 turn="answer-1",
             )
-    generate.assert_awaited_once()
+    assert generate.await_count == (2 if retry else 1)
     assert await redis.hget(f"chat_title_placeholder:{chat_id}", "tries") == "1"
 
 

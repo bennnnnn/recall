@@ -26,6 +26,7 @@ from app.modules.chat import title_placeholder
 from app.modules.chat.client_message import claim_key
 from app.modules.chat.email_fence import rewrite_first_email_fence
 from app.modules.chat.finalize import finalize_registry
+from app.modules.chat.finalize.finalize_registry import turn_in_flight
 from app.modules.chat.late_photo import drop_late_photos
 from app.modules.chat.related.related_prompts import (
     RELATED_PROMPTS_TTL_SECONDS,
@@ -33,8 +34,13 @@ from app.modules.chat.related.related_prompts import (
     load_related_prompts,
 )
 from app.modules.chat.title_event import await_title
-from app.modules.chat.title_turns import first_title_exchange
-from app.modules.chat.titles import may_be_placeholder, title_job_key, title_job_payload
+from app.modules.chat.title_turns import TITLE_HISTORY_ROWS, first_title_exchange
+from app.modules.chat.titles import (
+    may_be_placeholder,
+    names_nothing,
+    title_job_key,
+    title_job_payload,
+)
 from app.modules.conversation import history as conversation_history
 from app.modules.conversation import service as conversation_service
 from app.modules.notifications.engagement_state import note_chat_read
@@ -143,11 +149,6 @@ async def _owned_chat(session: AsyncSession, user_id: UUID, chat_id: UUID) -> Ch
     return chat
 
 
-# The rows the title wait reads for an exchange that may name the chat: a chat still
-# untitled past them is one the history page's backfill names.
-_TITLE_WAIT_ROWS = 40
-
-
 async def get_chat_awaiting_title(
     session: AsyncSession, redis: Redis, user: User, chat_id: UUID
 ) -> ChatOut:
@@ -155,7 +156,7 @@ async def get_chat_awaiting_title(
     ``title_event``): one request where the phone polled. The wait holds no database
     connection. The rollback expires every row the session holds, the user's too, and reading
     an expired row's field is a query the async session cannot run: the user's id is read
-    before it. A chat with no complete exchange with a subject has no title coming: small
+    before it. An idle chat with no complete exchange with a subject has no title coming: small
     talk queues no topic job (``post_turn._topic_job``), and a question stopped before its
     reply has nothing to name it from (``first_title_exchange``). It answers at once, never
     after the whole wait, however late it is reopened.
@@ -171,9 +172,15 @@ async def get_chat_awaiting_title(
         if await title_placeholder.placeholder_title(redis, chat_id) != chat.title:
             return chat
     else:
-        rows = await conversation_history.recent_messages(session, chat_id, limit=_TITLE_WAIT_ROWS)
+        rows = await conversation_history.recent_messages(
+            session, chat_id, limit=TITLE_HISTORY_ROWS
+        )
         if first_title_exchange(rows) is None:
-            return chat
+            # The phone may leave the chat while its first reply is still streaming.
+            if rows and (rows[-1].role != "user" or names_nothing(rows[-1].content)):
+                return chat
+            if not await turn_in_flight(redis, chat_id):
+                return chat
     await session.rollback()
     title = await await_title(redis, chat_id)
     if title is None:

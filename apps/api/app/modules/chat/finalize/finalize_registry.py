@@ -118,6 +118,20 @@ def stop_inflight_streams() -> int:
     return len(stops)
 
 
+async def turn_in_flight(redis: Redis, chat_id: UUID) -> bool:
+    """Include the turn lock and finalize marker held on other workers."""
+    if any(
+        task is not None and not task.done()
+        for task in (_inflight.get(chat_id), _pending.get(chat_id))
+    ):
+        return True
+    try:
+        return bool(await redis.exists(f"chatprep:{chat_id}", _marker_key(chat_id)))
+    except Exception:
+        logger.debug("Failed to check turn activity chat_id=%s", chat_id, exc_info=True)
+        return False
+
+
 async def mark_pending_finalize(redis: Redis, chat_id: UUID) -> None:
     """Publish a cross-process "finalize in flight" marker for ``chat_id``."""
     try:
