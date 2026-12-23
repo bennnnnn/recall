@@ -247,14 +247,15 @@ async def delete_token(
     return cast(CursorResult[Any], result).rowcount > 0
 
 
-async def stage_session_removal(session: AsyncSession, user_id: UUID, session_id: str) -> None:
-    """Drop only this session's registrations, even if the Expo token rotated."""
-    await session.execute(
+async def stage_session_removal(session: AsyncSession, user_id: UUID, session_id: str) -> bool:
+    """Whether this account still held a registration for this exact session."""
+    result = await session.execute(
         delete(PushToken).where(
             PushToken.user_id == user_id,
             PushToken.session_id == session_id,
         )
     )
+    return cast(CursorResult[Any], result).rowcount > 0
 
 
 async def delete_for_user(session: AsyncSession, user_id: UUID) -> int:

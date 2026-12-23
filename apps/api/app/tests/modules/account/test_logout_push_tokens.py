@@ -331,3 +331,53 @@ async def test_newer_owner_rotating_during_logout_is_rechecked(db_session, fake_
         )
     assert checks >= 2
     assert await _tokens(db_session, user) == {phone}
+
+
+async def test_remote_revoke_retries_a_failed_commit_without_a_live_family(db_session, fake_redis):
+    user = await _user(db_session)
+    uid = user.id
+    access, _ = await tokens_service.issue_token_pair(fake_redis, uid, _SETTINGS)
+    sid = signed_session_id(access, _SETTINGS)
+    assert sid
+    await _register(db_session, user, "phone", by=sid)
+
+    async def revoke():
+        await lifecycle.revoke_device(
+            db_session, fake_redis, uid, sid, current_session_id="other", settings=_SETTINGS
+        )
+
+    with (
+        patch.object(db_session, "commit", side_effect=OSError("database")),
+        pytest.raises(OSError),
+    ):
+        await revoke()
+    await db_session.rollback()
+    assert not await tokens_service.session_is_live(fake_redis, uid, sid)
+    await revoke()
+    await db_session.refresh(user)
+    assert not await _tokens(db_session, user)
+    with pytest.raises(tokens_service.SessionNotFoundError):
+        await revoke()
+
+
+async def test_logout_everywhere_takes_the_registration_lock_before_revocation(
+    db_session, fake_redis
+):
+    user = await _user(db_session)
+    locked = False
+
+    async def lock(session, uid):
+        nonlocal locked
+        assert session is db_session and uid == user.id
+        locked = True
+
+    async def purge(*args):
+        assert locked
+
+    with (
+        patch.object(users, "lock_for_delete", lock),
+        patch.object(tokens_service, "purge_user_sessions", purge),
+    ):
+        await lifecycle.logout_everywhere(
+            db_session, fake_redis, _SETTINGS, user.id, access_token=None
+        )

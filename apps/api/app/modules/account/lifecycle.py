@@ -200,10 +200,17 @@ async def revoke_device(
     if current_session_id and session_id == current_session_id:
         raise tokens_service.CurrentSessionError("Cannot revoke the current session")
     await users_repo.lock_for_delete(session, user_id)
-    await tokens_service.revoke_session(
-        redis, user_id, session_id, current_session_id=current_session_id, settings=settings
-    )
-    await push_tokens_repo.stage_session_removal(session, user_id, session_id)
+    # Stage the delete before revocation. If the commit fails afterward,
+    # the exact account/session registration proves cleanup is still owed
+    # on a retry, even though Redis has already forgotten the refresh family.
+    removed = await push_tokens_repo.stage_session_removal(session, user_id, session_id)
+    try:
+        await tokens_service.revoke_session(
+            redis, user_id, session_id, current_session_id=current_session_id, settings=settings
+        )
+    except tokens_service.SessionNotFoundError:
+        if not removed:
+            raise
     await session.commit()
 
 
@@ -217,6 +224,7 @@ async def logout_everywhere(
 ) -> None:
     """End every session, and forget every device's push token: no signed-out phone keeps
     getting this account's reminders."""
+    await users_repo.lock_for_delete(session, user_id)
     await tokens_service.purge_user_sessions(redis, user_id, settings)
     if access_token:
         await tokens_service.revoke_access_token(redis, access_token, settings)

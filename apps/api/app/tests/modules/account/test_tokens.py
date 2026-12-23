@@ -182,12 +182,14 @@ async def test_logout_without_refresh_ends_only_this_devices_session(fake_redis)
 
     request = MagicMock()
     request.headers = {"authorization": f"Bearer {access}"}
+    session = AsyncMock()
+    session.execute.return_value.rowcount = 0
     await auth_router.logout(
         LogoutRequest(refresh_token=None),
         request=request,
         settings=settings,
         redis=fake_redis,
-        session=AsyncMock(),
+        session=session,
     )
 
     # This session is over: its refresh token and its access token.
