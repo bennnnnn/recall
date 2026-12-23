@@ -1,6 +1,6 @@
 import {
-  beginRestoreCheck, claimSeen, noteClaim, noteVerdict, readTurnStatus, refusable, restoreUnderCheck, settledVerdict,
-  turnEpoch,
+  beginRestoreCheck, claimSeen, noteClaim, noteQuestion, noteVerdict, readTurnStatus, refusable, restoreUnderCheck,
+  settledVerdict, turnEpoch,
 } from "@/features/chat/model/turnStatusRead";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -9,6 +9,7 @@ import { useAccountSession } from "@/contexts/accountSession";
 import type { ChatTurnEvent } from "@/features/chat/model/chatTurnCore";
 import {
   REFUSED_POLLS_MAX, matchedTurn, mergeSavedTurn, droppedTurnWaitMs, duplicateTurnPollMs, refusedAfterClaim,
+  savedQuestion,
 } from "@/features/chat/model/turnReconcile";
 import { api, type Message } from "@/lib/api";
 import { forgetChatIfGone } from "@/features/chat/model/chatGone";
@@ -32,13 +33,14 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
   const drafts = useComposerDraftApiOptional();
   const release = drafts?.release;
   const acknowledge = useCallback((id: string) => release?.(id), [release]);
-  const restoredStatus = useRestoredDelivery(chatId, drafts?.restored, step, isCurrentView, acknowledge);
+  const { status: restoredStatus, checksEnded } = useRestoredDelivery(chatId, drafts?.restored, step, isCurrentView, acknowledge);
 
   useEffect(() => {
     // A restored send the page shows saved with no answer yet stays with its own check while it
     // runs, which reads its status: a reply still being written gets the pending-reply follower,
     // a turn that ended with none gets nothing (review of #3190). Released now, the check would
-    // end unread. Once the check has ended, the page's word confirms it.
+    // end unread. Once the check has ended (`checksEnded` runs this again), the page's word
+    // confirms it.
     const ids = new Set<string>();
     for (const row of messages) {
       const id = row.client_message_id;
@@ -50,7 +52,7 @@ export function useTurnRecovery({ chatId, isCurrentView, messages, step }: Optio
     if (!ids.size) return;
     ids.forEach(acknowledge);
     step({ type: "confirmed", ids });
-  }, [messages, acknowledge, step, session, chatId]);
+  }, [messages, acknowledge, step, session, chatId, checksEnded]);
 
   usePendingReplyFollow(chatId, messages, step, isCurrentView, acknowledge);
   return { acknowledge, status: restoredStatus };
@@ -68,6 +70,12 @@ function usePendingReplyFollow(
   const pending = messages.find((row) => row.pendingSaveId);
   const id = pending?.pendingSaveId;
   const client = pending?.client_message_id;
+  // The thread shows its question saved: a lagging read with nothing is no refusal (review of
+  // #3190). Before the follower's own effect, which may read at once.
+  const questionShown = Boolean(client && savedQuestion(messages, client));
+  useEffect(() => {
+    if (chatId && client && questionShown) noteQuestion(session, chatId, client);
+  }, [session, chatId, client, questionShown]);
   useEffect(() => {
     if (!account || !chatId || !id) return;
     const controller = new AbortController();
@@ -166,6 +174,29 @@ function restoreQuestion(previous: Message[], question: Message | undefined, pro
   return [...previous.slice(0, index), ...rows, ...previous.slice(index + Number(existing >= 0))];
 }
 
+/**
+ * A restored send's status read found it: its saved pair, or its question (a reply still being
+ * written gets the pending-reply follower), goes in the thread, and the send is confirmed; a
+ * cancelled turn is confirmed too. False when the read found none of these.
+ */
+function settleFound(
+  delivery: Awaited<ReturnType<typeof readTurnStatus>>, id: string, step: Options["step"],
+  acknowledge: (id: string) => void,
+): boolean {
+  const pair = matchedTurn(delivery, id);
+  const question = delivery.messages.find((row) =>
+    row.role === "user" && row.client_message_id === id && isServerId(row.id));
+  if (pair || question) {
+    const processing = delivery.state === "processing";
+    step({ type: "thread_edit", source: "page_refresh", update: (previous) =>
+      pair ? installPair(previous, pair) : restoreQuestion(previous, question, processing) });
+  }
+  if (!pair && !question && delivery.state !== "cancelled") return false;
+  step({ type: "confirmed", ids: new Set([id]) });
+  acknowledge(id);
+  return true;
+}
+
 /** Restore only the identified submission. A running claim can precede both database rows. */
 function useRestoredDelivery(
   chatId: string | null, restored: Outgoing[] | undefined, step: Options["step"],
@@ -174,6 +205,9 @@ function useRestoredDelivery(
   const session = useAccountSession();
   const { account, getToken } = session;
   const [status, setStatus] = useState<{ owner: string; chat: string; key: string } | null>(null);
+  // Checks ended so far: a saved question the page held back while its check ran is confirmed
+  // when the check ends (review of #3190: a check that gave up left it under Retry beside it).
+  const [checksEnded, setChecksEnded] = useState(0);
   useEffect(() => {
     const items = restored?.filter((item) => item.key === chatId);
     if (!account || !chatId || !items?.length) {
@@ -220,19 +254,7 @@ function useRestoredDelivery(
           const delivery = await readTurnStatus(session, token, chatId, id, signal);
           if (!mine()) return;
           failures = 0;
-          const pair = matchedTurn(delivery, id);
-          const question = delivery.messages.find((row) =>
-            row.role === "user" && row.client_message_id === id && isServerId(row.id));
-          if (pair || question) {
-            const processing = delivery.state === "processing";
-            step({ type: "thread_edit", source: "page_refresh", update: (previous) =>
-              pair ? installPair(previous, pair) : restoreQuestion(previous, question, processing) });
-          }
-          if (pair || question || delivery.state === "cancelled") {
-            step({ type: "confirmed", ids: new Set([id]) });
-            acknowledge(id);
-            return;
-          }
+          if (settleFound(delivery, id, step, acknowledge)) return;
           // A claim the server released with nothing saved is a refused turn: confirmed unsent.
           // The claim seen holds across reruns of these checks, until a Retry sends it again.
           if (refusedAfterClaim(refusable(session, chatId, id), delivery, id)) return restore(false);
@@ -257,14 +279,17 @@ function useRestoredDelivery(
     show();
     void Promise.all(items.map((item) => {
       const ended = beginRestoreCheck(session, chatId, item.id);
-      return recover(item).finally(ended);
+      return recover(item).finally(() => {
+        ended();
+        setChecksEnded((count) => count + 1);
+      });
     })).then(() => {
       end();
       if (current()) setStatus(null);
     });
     return () => { controller.abort(); end(); };
   }, [session, account, chatId, getToken, isCurrentView, restored, acknowledge, step]);
-  return status?.owner === account && status.chat === chatId ? status.key : null;
+  return { status: status?.owner === account && status.chat === chatId ? status.key : null, checksEnded };
 }
 
 /** Keep the server's cooldown off the Retry button, even when switching chats. */

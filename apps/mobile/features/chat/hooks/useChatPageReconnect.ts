@@ -30,6 +30,8 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
   const latest = useLatestRef({ busy, refetch, chatId });
   const pending = useRef<{ id: string; running: boolean; attempts: number; outage: number } | null>(null);
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** The server's Retry-After for a chat's read, kept past a covering screen (review of #3190). */
+  const notBefore = useRef<{ id: string; at: number } | null>(null);
   const background = useRef(false);
   const focused = useRef(false);
   /** The chat last focused: a return to it (from a screen that covered it) is no first open. */
@@ -42,10 +44,19 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
       pending.current = null;
       return;
     }
+    const wait = notBefore.current?.id === work.id ? notBefore.current.at - Date.now() : 0;
+    if (wait > 0) {
+      retry.current = setTimeout(() => {
+        retry.current = undefined;
+        flush();
+      }, wait);
+      return;
+    }
     work.running = true;
     const cancelled = () => pending.current !== work || work.outage !== connectionLostAt();
     // A refused read waits out the server's Retry-After before the next attempt.
     const finish = (retryAfterMs?: number) => {
+      if (retryAfterMs) notBefore.current = { id: work.id, at: Date.now() + retryAfterMs };
       if (pending.current !== work) return; // Queued again since: the newer work goes on.
       work.running = false;
       // Done: the page is in hand, a screen covers the chat (its return asks again), another chat

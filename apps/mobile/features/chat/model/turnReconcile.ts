@@ -107,6 +107,11 @@ export type DroppedTurnResult = {
   questionSaved?: boolean;
 };
 
+/** The turn's question among `rows`, saved by the server (its own id, the send's client id). */
+export function savedQuestion(rows: readonly Message[], clientId: string): boolean {
+  return rows.some((row) => row.role === "user" && row.client_message_id === clientId && SERVER_ID.test(row.id));
+}
+
 /** The server rows the phone shows already: everything from before the dropped turn. */
 export function knownServerIds(messages: Message[]): Set<string> {
   return new Set(messages.filter((message) => SERVER_ID.test(message.id)).map((m) => m.id));

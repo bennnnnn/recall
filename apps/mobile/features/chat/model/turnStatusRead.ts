@@ -90,6 +90,12 @@ export function noteClaim(session: Session, chat: string, client: string): void 
   entryOf(session, chat, client).claimSeen = true;
 }
 
+/** A page showed the turn's question saved (a chat opened mid-turn, a pending reply's thread): a
+ * later lagging "unknown" is no refusal, for any follower (review of #3190). */
+export function noteQuestion(session: Session, chat: string, client: string): void {
+  entryOf(session, chat, client).questionSeen = true;
+}
+
 /**
  * A restored send's check starts: until the returned end, it alone follows the turn (the page's
  * acknowledgement and the opened-turn follower leave it be). Once it ends, with a verdict or

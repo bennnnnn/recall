@@ -109,3 +109,16 @@ it("reads again within the stale window a page read before the connection was lo
   noteChatPageRead("window", readStamp());
   expect(await shouldSkipChatPageRead("window")).toBe(true);
 });
+
+// Review of #3190: the page kept for a chat counts as its read only when it was written after the
+// connection was last lost; one kept before it holds a page another device may have changed.
+it("reads again a chat whose kept page was written before the connection was lost", async () => {
+  keepCachedChatPage("kept-before", [row(SAVED)], false, Date.now());
+  jest.advanceTimersByTime(1_000);
+  beginOutage();
+  expect(await shouldSkipChatPageRead("kept-before")).toBe(false);
+  expect(chatPageReadAt("kept-before")).toBeUndefined();
+  jest.advanceTimersByTime(1_000);
+  keepCachedChatPage("kept-before", [row(SAVED)], false, Date.now());
+  expect(await shouldSkipChatPageRead("kept-before")).toBe(true);
+});

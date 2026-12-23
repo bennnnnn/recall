@@ -3,10 +3,9 @@ import { clientGeoWsFields } from "@/features/chat/model/clientGeo";
 import { markChatTtftTransport } from "@/features/chat/model/latency";
 import { getDeviceTimezone } from "@/lib/datetime/deviceTimezone";
 import { requestSse } from "@/lib/api/client";
+import { refusal } from "@/lib/api/refusal";
 import { apiPath } from "@/lib/api/path";
 import { untilAborted } from "@/lib/api/deadline";
-import { ApiRequestError, readRetryAfter } from "@/lib/api/errorBody";
-import { responseRequestId } from "@/lib/api/requestId";
 import { parseChatWsPayload } from "@/features/chat/model/socketReduce";
 import { STREAM_IDLE_TIMEOUT_MS } from "@/features/chat/model/wsConnect";
 
@@ -83,12 +82,10 @@ async function streamChatSseRequest(
     const response = await requestSse(path, options.token, body, stream.signal);
     if (!response.ok) {
       idleTimer = setTimeout(forwardStop, 10_000);
-      const retryAfter = readRetryAfter(response.headers?.get?.("retry-after") ?? null);
-      const detail = await untilAborted(response.text(), stream.signal).catch((error: unknown) => {
+      throw await refusal(response, (text) => untilAborted(text, stream.signal).catch((error: unknown) => {
         if (options.signal?.aborted) throw error;
         return ""; // Preserve the HTTP status even if the refusal body is unreadable.
-      });
-      throw new ApiRequestError(response.status, detail, retryAfter, responseRequestId(response));
+      }));
     }
     await readSseBody(response, options, awaitNextChunk, turn, stream.signal);
   } catch (error) {

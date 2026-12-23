@@ -341,7 +341,8 @@ it.each([
 it("offers Retry at once for a pending reply the server refused, its claim gone with nothing saved", async () => {
   mockRead.mockResolvedValue({ state: "unknown", messages: [] });
   const pending = { ...savedAnswer, content: "", pendingSaveId: "original" };
-  await renderHook(() => useTurnRecovery({ ...options, chatId: "refused", messages: [savedQuestion, pending] }));
+  const unsaved = { ...savedQuestion, id: "local-1" }; // No page ever held it saved.
+  await renderHook(() => useTurnRecovery({ ...options, chatId: "refused", messages: [unsaved, pending] }));
   await act(async () => { await jest.advanceTimersByTimeAsync(2500); });
   expect(mockRead).toHaveBeenCalledTimes(1);
   expect(step).toHaveBeenCalledWith({ type: "delivery_timeout", id: "original", uncertain: false });
@@ -503,4 +504,43 @@ it("keeps following a pending reply after a lagging read, once a read held its q
   await act(async () => { await jest.advanceTimersByTimeAsync(120_000); });
   expect(mockRead).toHaveBeenCalledTimes(3);
   expect(step).toHaveBeenCalledWith({ type: "commit_confirmed" });
+});
+
+// Review of #3190: the page showed the question saved, and a first lagging read with nothing was
+// taken for a refusal: the pending reply, and an opened turn's follow, were given up.
+it("takes no lagging read for a refusal when the page shows the question saved", async () => {
+  const answered = { ...savedAnswer, client_message_id: "original" };
+  mockRead.mockResolvedValueOnce({ state: "unknown", messages: [] })
+    .mockResolvedValue({ state: "completed", messages: [savedQuestion, answered] });
+  const pending = { ...savedAnswer, content: "", pendingSaveId: "original" };
+  await renderHook(() => useTurnRecovery({ ...options, chatId: "shown", messages: [savedQuestion, pending] }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(120_000); });
+  expect(step).not.toHaveBeenCalledWith(expect.objectContaining({ type: "delivery_timeout" }));
+  expect(step).toHaveBeenCalledWith({ type: "commit_confirmed" });
+
+  mockRead.mockReset();
+  mockRead.mockResolvedValueOnce({ state: "unknown", messages: [] })
+    .mockResolvedValue({ state: "processing", messages: [savedQuestion] });
+  const follower = await renderHook(() => useDroppedTurnReconcile({
+    token: "token", chatId: "opened", isCurrentView: options.isCurrentView,
+    messages: () => [savedQuestion], attempt: () => 1, streaming: () => true, clientMessageId: () => "original",
+  }));
+  const settle = jest.fn();
+  follower.result.current(settle, { claimed: true, polls: 2, pollMs: () => 1000 });
+  await act(async () => { await jest.advanceTimersByTimeAsync(10_000); });
+  expect(mockRead.mock.calls.length).toBeGreaterThan(1);
+  expect(settle).not.toHaveBeenCalledWith(expect.objectContaining({ state: "missing" }));
+});
+
+// Review of #3190: the page held a restored send's saved question back while its check ran, and
+// nothing looked again when the check gave up: it stayed under Retry beside its own question.
+it("confirms a restored send the page shows saved as soon as its check gives up", async () => {
+  mockRead.mockRejectedValue(new ApiRequestError(503, "", 1_000));
+  const shown = { ...options, messages: [savedQuestion] }; // The same page every render.
+  await renderHook(() => useTurnRecovery(shown));
+  expect(step).not.toHaveBeenCalledWith(expect.objectContaining({ type: "confirmed" }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(600_000); });
+  expect(step).toHaveBeenCalledWith({ type: "restore_outgoing", chatId: "chat", id: "original", text: "Q", uncertain: true });
+  expect(step).toHaveBeenLastCalledWith({ type: "confirmed", ids: new Set(["original"]) });
+  expect(mockRelease).toHaveBeenCalledWith("original");
 });

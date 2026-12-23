@@ -128,6 +128,25 @@ it("gives back what the deleted chat still checks, and its restored sends, with 
   expect(mockComposer.release.mock.calls.map(([id]) => id).sort()).toEqual(["c", "f", "r"]);
 });
 
+// The file of a followed or checked send goes to New chat with its words, its copy kept.
+it("gives a followed or checked send's file back with its words, keeping its local copy", async () => {
+  const followedFile = { ...picked, localUri: "file://followed.jpg" };
+  const checkedFile = { ...picked, localUri: "file://checked.jpg" };
+  const sending = (text: string, id: string, sentAt: number, attachment: PendingAttachment) =>
+    ({ ...rejected(text, attachment, sentAt), clientMessageId: id, options: { composerDraft: { text, attachment }, offlineId: id } });
+  const { turn, step } = harness({});
+  turn.current = {
+    ...turn.current,
+    following: sending("Followed", "f", 2, followedFile),
+    checking: new Map([["c", sending("Checked", "c", 1, checkedFile)]]),
+  };
+  await renderHook(() => useUnsentOfDeletedChats(turn, step));
+  await act(async () => { emitAppEvent("chatsDeleted", { chatIds: ["gone"] }); });
+  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "Checked\n\nFollowed");
+  expect(takeQueuedComposerAttachment("new")).toBe(followedFile);
+  expect(mockDiscard.mock.calls.map(([uri]) => uri)).toEqual(["file://checked.jpg"]);
+});
+
 it("does nothing for a deleted chat with nothing unsent", async () => {
   const { turn, step } = harness({});
   await renderHook(() => useUnsentOfDeletedChats(turn, step));

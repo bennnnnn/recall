@@ -204,6 +204,27 @@ it("holds a scheduled read while the app is in the background, within the server
   expect(refetch).toHaveBeenCalledTimes(3);
 });
 
+// Review of #3190: a screen pushed over the chat dropped the retry with its timer, and the return
+// read at once, inside the server's Retry-After.
+it("keeps the server's Retry-After across a screen pushed over the chat", async () => {
+  jest.spyOn(Math, "random").mockReturnValue(0);
+  refetch.mockResolvedValueOnce(60_000);
+  const view = await render(<Probe chatId="c1" />);
+  reportDisconnected();
+  await act(async () => { reportReconnected(); });
+  await wait(0);
+  expect(refetch).toHaveBeenCalledTimes(1);
+  mockFocused = false;
+  await view.rerender(<Probe chatId="c1" />);
+  await wait(5_000);
+  mockFocused = true;
+  await view.rerender(<Probe chatId="c1" />);
+  await wait(54_999);
+  expect(refetch).toHaveBeenCalledTimes(1);
+  await wait(1);
+  expect(refetch).toHaveBeenCalledTimes(2);
+});
+
 // Review of #3190: a read that outlived the outage it was for kept its work "running", and the
 // return from a screen that covered the chat when the API came back again read nothing.
 it("lets a later return read the chat when its read outlived the outage it was for", async () => {

@@ -204,6 +204,8 @@ export function useNetworkStatus(): NetworkStatus {
   const [inBackground, setInBackground] = useState(() => AppState.currentState === "background");
   // A link change or a return to the app starts the backoff over.
   const [retryEpoch, setRetryEpoch] = useState(0);
+  // The OS says the phone has no link at all (no Wi-Fi, no mobile data).
+  const [linkDown, setLinkDown] = useState(false);
   const { settle, wait } = useProbeWaiters();
   const { probe, publish } = useProbes(statusRef, setStatus, settle);
   const runProbe = useCallback((fresh: boolean) => { void probe(fresh); }, [probe]);
@@ -217,6 +219,7 @@ export function useNetworkStatus(): NetworkStatus {
     let active = true;
     let lastLink: string | null = null;
     const onNetInfo = (state: NetInfoState) => {
+      setLinkDown(state.isConnected === false);
       const offline = isNetworkOffline(state);
       const link = `${state.type}:${offline}:${state.isInternetReachable === false}:${linkAddress(state)}`;
       if (link === lastLink) return;
@@ -255,8 +258,10 @@ export function useNetworkStatus(): NetworkStatus {
   // never emits an "online" event, backing off between probes.
   const degraded = status !== "online";
   const cap = useSyncExternalStore(recoveryInterval.subscribe, recoveryInterval.get);
-  // A public uplink with a 503 can still answer a turn lookup after Retry-After.
-  useEffect(() => recoveryPaused.set(status === "no_internet" || inBackground), [status, inBackground]);
+  // A public uplink with a 503 can still answer a turn lookup after Retry-After, and so can a
+  // network that blocks the public check (a school proxy): only the OS's word that the phone has
+  // no link pauses them, or the app away (review of #3190).
+  useEffect(() => recoveryPaused.set(linkDown || inBackground), [linkDown, inBackground]);
   useEffect(() => () => recoveryPaused.set(false), []);
   useDegradedProbes(degraded && !inBackground, retryEpoch, probe, cap);
 
