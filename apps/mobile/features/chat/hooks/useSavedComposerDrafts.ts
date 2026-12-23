@@ -6,7 +6,7 @@ import { useLatestRef } from "@/lib/latestRef";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
 import type { Outgoing } from "@/features/chat/model/composerDraftFile";
 import { lastDraftSave, subscribeComposerDraftReset, trackFinalDraftSave } from "@/features/chat/model/composerDraftReset";
-import { isPadMathDraft } from "@/features/chat/model/padMathDrafts";
+import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
 import { joinWaitingWords, trimDrafts } from "@/features/chat/model/composerThreadDraft";
 
 /** The file layer loads expo-file-system: only a read or a write needs it. */
@@ -216,10 +216,13 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     if (!owner) return;
     let cancelled = false;
     const queued: Outgoing[] = [];
+    const marks = new Set<string>();
     // After the last session's last save: the same account's return reads what it wrote.
     void lastDraftSave().then(draftFile, draftFile)
-      .then((stored) => stored.readComposerDrafts(owner, (item) => queued.push(item))).then((saved) => {
-      if (cancelled) return;
+      .then((stored) => stored.readComposerDrafts(owner, (item) => queued.push(item), (text) => { marks.add(text); })).then((saved) => {
+      // A reset clears owner synchronously, even before effect cleanup.
+      if (cancelled || state.owner !== owner || state.account !== account) return;
+      marks.forEach((text) => notePadMathDraft(text));
       const dispatched = queued.filter((item) => item.dispatched);
       for (const item of dispatched) outgoing.current.set(item.id, item);
       setRestored(dispatched);

@@ -46,9 +46,9 @@ function useReadAgain(readAgain: { current: () => void }) {
     away.current.owed = false;
     stop();
   }, [stop]);
-  const resume = useCallback((read: () => void) => {
+  const resume = useCallback((read: () => void, onFocus = false) => {
     if (!focused.current) return;
-    if (away.current.now) {
+    if (away.current.now && (!onFocus || notBefore.current > Date.now())) {
       away.current.owed = true;
       return;
     }
@@ -204,7 +204,7 @@ export function useFocusedList<T>(
   useFocusEffect(
     useCallback(() => {
       const stopWatching = again.watch();
-      void load();
+      again.resume(load, true);
       return stopWatching;
     }, [load, again]),
   );

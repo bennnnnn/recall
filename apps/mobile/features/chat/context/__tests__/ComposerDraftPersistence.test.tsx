@@ -159,6 +159,23 @@ it("waits for a detached pre-load save across a same-account remount and keeps m
   await next.unmount();
 });
 
+it("does not restore math marks from a draft read completed after sign-out", async () => {
+  const { readComposerDrafts } = jest.requireMock<{ readComposerDrafts: jest.Mock }>("@/features/chat/model/composerDraftFile");
+  const formula = "$x^{42}$";
+  let finish!: () => void;
+  readComposerDrafts.mockImplementationOnce((_owner: string, _restore: unknown, mark = notePadMathDraft) =>
+    new Promise((resolve) => {
+      finish = () => { mark(formula); resolve(new Map([["new", formula]])); };
+    }));
+  const view = await render(<App />);
+  await settle();
+  await act(async () => { resetComposerDraftsForAccount(); });
+  await view.unmount();
+  await act(async () => { finish(); });
+  await settle();
+  expect(isPadMathDraft(formula)).toBe(false);
+});
+
 it("keeps what was typed before the file was read when the session ends then", async () => {
   mockStored.set("user-1", new Map([["chat-1", "and the hotel?"]]));
   const { readComposerDrafts } = jest.requireMock<{ readComposerDrafts: jest.Mock }>("@/features/chat/model/composerDraftFile");

@@ -281,6 +281,24 @@ it.each([true, false])("preserves Retry-After across a return, refused while awa
   await unmount();
 });
 
+it("keeps Retry-After across an access token rotation", async () => {
+  const { hold, settles } = settledRead<string>();
+  const { result, rerender, unmount } = await renderHook(
+    ({ token }: { token: string }) => useFocusedList(token, hold),
+    { initialProps: { token: "before" } },
+  );
+  await act(async () => { settles[0]!.resolve(["row"]); });
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[1]!.reject(new ApiRequestError(429, "slow down", 60_000)); });
+  await act(async () => { await jest.advanceTimersByTimeAsync(2_000); });
+  await rerender({ token: "after" });
+  await act(async () => { await jest.advanceTimersByTimeAsync(57_999); });
+  expect(hold).toHaveBeenCalledTimes(2);
+  await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+  expect(hold).toHaveBeenCalledTimes(3);
+  await unmount();
+});
+
 it("keeps the outstanding Retry-After when the API reconnects", async () => {
   const { hold, settles } = settledRead<string>();
   const { result, unmount } = await renderHook(() => useFocusedList("token", hold));
