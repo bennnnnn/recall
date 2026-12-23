@@ -28,10 +28,6 @@ class PushToken(Base):
     # Older builds only have recall-notifications; a channelId they never created
     # is dropped by Expo.
     android_channels: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    # The session that last registered it: a logout removes the token only for its own
-    # session, so an owed logout of an earlier one leaves a sign-in's new registration be.
-    # Null on rows from before 0154 and for a token sent with no session id.
-    session_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

@@ -1,10 +1,9 @@
-import hashlib
 import logging
 from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,18 +37,6 @@ def _report_rebind(*, prior_user_id: UUID, new_user_id: UUID) -> None:
     )
 
 
-async def lock_registration(session: AsyncSession, token: str, device: str | None) -> None:
-    """Serialize the same install across accounts through the upsert commit.
-    Use stable transaction keys so the database never logs the Expo token here."""
-    keys = ["push-token:" + token]
-    if device:
-        keys.append("push-device:" + device.strip())
-    for key in keys:
-        digest = hashlib.sha256(key.encode()).digest()
-        lock_id = int.from_bytes(digest[:8], "big", signed=True)
-        await session.execute(select(func.pg_advisory_xact_lock(lock_id)))
-
-
 async def upsert(
     session: AsyncSession,
     *,
@@ -59,7 +46,6 @@ async def upsert(
     device_id: str | None = None,
     android_channels: str | None = None,
     max_per_user: int | None = None,
-    session_id: str | None = None,
 ) -> PushToken:
     """Register ``expo_push_token`` for ``user_id``; commits.
 
@@ -77,7 +63,6 @@ async def upsert(
         platform=platform,
         device_id=incoming_device,
         android_channels=android_channels,
-        session_id=session_id,
     )
     if row is None:
         row = await _move_from_other_account(
@@ -87,7 +72,6 @@ async def upsert(
             platform=platform,
             device_id=incoming_device,
             android_channels=android_channels,
-            session_id=session_id,
         )
     if incoming_device:
         await delete_stale_tokens_for_device(
@@ -111,11 +95,9 @@ async def _insert_or_refresh_own(
     platform: str,
     device_id: str | None,
     android_channels: str | None,
-    session_id: str | None,
 ) -> PushToken | None:
     """INSERT ... ON CONFLICT: a new token's row, or the caller's own refreshed (a missing
-    device id or channel set keeps the stored one; the registering session is the
-    caller's); None when another account holds it."""
+    device id or channel set keeps the stored one); None when another account holds it."""
     insert = pg_insert(PushToken).values(
         id=uuid4(),
         user_id=user_id,
@@ -123,7 +105,6 @@ async def _insert_or_refresh_own(
         platform=platform,
         device_id=device_id,
         android_channels=android_channels,
-        session_id=session_id,
     )
     stmt = insert.on_conflict_do_update(
         index_elements=[PushToken.expo_push_token],
@@ -133,7 +114,6 @@ async def _insert_or_refresh_own(
             "android_channels": func.coalesce(
                 insert.excluded.android_channels, PushToken.android_channels
             ),
-            "session_id": insert.excluded.session_id,
             "updated_at": func.now(),
         },
         where=PushToken.user_id == insert.excluded.user_id,
@@ -150,7 +130,6 @@ async def _move_from_other_account(
     platform: str,
     device_id: str | None,
     android_channels: str | None,
-    session_id: str | None,
 ) -> PushToken:
     """Move a token another account holds, when the caller proves the same install."""
     result = await session.execute(
@@ -178,7 +157,6 @@ async def _move_from_other_account(
     row.platform = platform
     row.device_id = device_id
     row.android_channels = android_channels
-    row.session_id = session_id
     row.updated_at = datetime.now(UTC)
     await session.flush()
     _report_rebind(prior_user_id=prior_user_id, new_user_id=user_id)
@@ -224,50 +202,14 @@ async def delete_stale_tokens_for_device(
     return int(cast(CursorResult[Any], result).rowcount or 0)
 
 
-async def registration_session(session: AsyncSession, user_id: UUID, token: str) -> str | None:
-    """Who last registered this account's device, while the caller holds the user lock."""
-    return await session.scalar(
-        select(PushToken.session_id).where(
-            PushToken.user_id == user_id, PushToken.expo_push_token == token
-        )
-    )
-
-
-async def delete_token(
-    session: AsyncSession,
-    user_id: UUID,
-    expo_push_token: str,
-    *,
-    registered_by: str | None = None,
-) -> bool:
-    """Forget one of the account's tokens. With ``registered_by`` (a logout's session), only
-    a registration that session made, or one that names no session: an owed logout that
-    arrives after the account signed in again and registered the phone anew leaves it be.
-    """
-    owned = (
-        or_(PushToken.session_id.is_(None), PushToken.session_id == registered_by)
-        if registered_by is not None
-        else PushToken.session_id.is_(None)
-    )
+async def delete_token(session: AsyncSession, user_id: UUID, expo_push_token: str) -> bool:
     result = await session.execute(
         delete(PushToken).where(
             PushToken.user_id == user_id,
             PushToken.expo_push_token == expo_push_token,
-            owned,
         )
     )
     await session.commit()
-    return cast(CursorResult[Any], result).rowcount > 0
-
-
-async def stage_session_removal(session: AsyncSession, user_id: UUID, session_id: str) -> bool:
-    """Whether this account still held a registration for this exact session."""
-    result = await session.execute(
-        delete(PushToken).where(
-            PushToken.user_id == user_id,
-            PushToken.session_id == session_id,
-        )
-    )
     return cast(CursorResult[Any], result).rowcount > 0
 
 

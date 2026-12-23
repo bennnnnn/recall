@@ -5,7 +5,7 @@
   "components/rich/MathSvgView.tsx": 1,
   "components/rich/diagrams/spec.ts": 1,
   "components/rich/usePreviewPage.ts": 1,
-  "contexts/AuthContext.tsx": 1,
+  "contexts/AuthContext.tsx": 2,
   "features/account/components/settingsUi.tsx": 1,
   "features/account/hooks/usePushNotificationToggle.ts": 2,
   "features/account/model/exportData.ts": 1,

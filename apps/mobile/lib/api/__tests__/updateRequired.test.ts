@@ -55,6 +55,12 @@ it("takes only https store pages, and keeps the first refusal that names one", (
   });
   noteUpdateRequired(noLinks);
   expect(updateRequiredLinks()).toEqual({ appStore: null, playStore: null });
+  noteUpdateRequired(
+    JSON.stringify({
+      detail: { code: "update_required", message: "old", app_store_url: "https://", play_store_url: "https:///x" },
+    }),
+  );
+  expect(updateRequiredLinks()).toEqual({ appStore: null, playStore: null });
   noteUpdateRequired(noLinks);
   expect(listener).toHaveBeenCalledTimes(1);
   // A screen with no button takes a later refusal's links, then keeps them.

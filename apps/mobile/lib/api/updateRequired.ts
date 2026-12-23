@@ -20,8 +20,9 @@ export type StoreLinks = { appStore: string | null; playStore: string | null };
 
 const required = createValueStore<StoreLinks | null>(null);
 
+/** An https address with a host: `https://` alone opens nothing. */
 function storePage(value: unknown): string | null {
-  return typeof value === "string" && value.startsWith("https://") ? value : null;
+  return typeof value === "string" && /^https:\/\/[^/?#\s]/.test(value) ? value : null;
 }
 
 /** A refused call's body: one naming `update_required` shows the update screen. A later

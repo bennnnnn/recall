@@ -49,10 +49,8 @@ async def test_sign_out_ends_the_session_with_every_access_token_it_issued(
     access, refresh = await _refreshed(fake_redis, refresh)
     other_access, _ = await tokens_service.issue_token_pair(fake_redis, user_id, _SETTINGS)
 
-    session = AsyncMock()
-    session.execute.return_value.rowcount = 0
     await lifecycle.logout(
-        session,
+        AsyncMock(),
         fake_redis,
         _SETTINGS,
         access_token=None if presented == "refresh only" else access,

@@ -33,9 +33,6 @@ export class SessionChangedError extends Error {
 }
 
 let sessionGeneration = 0;
-// While a logout owns erasure, the preceding queued read needs the latest
-// pair, including a refresh already inside the native write at sign-out.
-const erasingAfterLogout = new Set<number>();
 const sessionAccessTokens = new Set<string>();
 let storageQueue: Promise<void> = Promise.resolve();
 
@@ -111,17 +108,9 @@ export function getToken(): Promise<string | null> {
   return withStorage(async () => (await readTokenPair(generation))?.accessToken ?? null);
 }
 
-export function getRefreshToken(forLogout = false): Promise<string | null> {
+export function getRefreshToken(): Promise<string | null> {
   const generation = sessionGeneration;
-  return withStorage(async () => {
-    try {
-      return (await readTokenPair(generation))?.refreshToken ?? null;
-    } catch (error) {
-      if (!forLogout || error instanceof CorruptSessionError) throw error;
-      // Retry inside this queue slot, before clearToken waits for the logout.
-      return (await readTokenPair(generation))?.refreshToken ?? null;
-    }
-  });
+  return withStorage(async () => (await readTokenPair(generation))?.refreshToken ?? null);
 }
 
 /** One secure write preserves the access/refresh pair across partial failures. */
@@ -135,7 +124,6 @@ export function setTokenPair(
     if (!accessToken || !refreshToken) throw new AuthStorageError();
     await secureSet(SESSION_KEY, JSON.stringify({ accessToken, refreshToken }));
     if (expectedGeneration !== sessionGeneration) {
-      if (erasingAfterLogout.has(expectedGeneration)) return false;
       // A superseded native write may already have reached disk. Remove it
       // inside this queue slot before any newer session write can begin.
       await secureSet(SESSION_KEY, "null");
@@ -146,14 +134,9 @@ export function setTokenPair(
   });
 }
 
-export function clearToken(beforeErase?: Promise<void>): Promise<void> {
-  const generation = sessionGeneration;
-  if (beforeErase) erasingAfterLogout.add(generation);
+export function clearToken(): Promise<void> {
   invalidateSession();
   return withStorage(async () => {
-    // All older native writes and the logout's credential read have settled.
-    erasingAfterLogout.delete(generation);
-    if (beforeErase) await beforeErase;
     try {
       await secureSet(SESSION_KEY, "null");
     } catch {

@@ -78,22 +78,6 @@ def decode_access_token(token: str, settings: Settings) -> UUID:
         raise AccessTokenError("Invalid access token") from exc
 
 
-def signed_session_id(token: str, settings: Settings) -> str | None:
-    """The session a token we signed names, expired or not; None for any other token.
-
-    Never accepts a request: the caller has already checked the token, or only needs to
-    name which session a credential it holds belongs to.
-    """
-    try:
-        payload = jwt.decode(
-            token, settings.jwt_secret, algorithms=["HS256"], options={"verify_exp": False}
-        )
-    except jwt.PyJWTError:
-        return None
-    sid = payload.get("sid")
-    return sid if isinstance(sid, str) and sid else None
-
-
 def signed_token_user(token: str, settings: Settings) -> UUID | None:
     """The user a token we signed names, expired or not; None for any other token.
 

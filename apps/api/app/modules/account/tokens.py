@@ -23,7 +23,7 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError, WatchError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.access_tokens import create_access_token, signed_session_id
+from app.core.access_tokens import create_access_token
 from app.core.access_tokens import redis_str as _redis_str
 from app.core.access_tokens import revoked_key as _revoked_key
 from app.core.access_tokens import revoked_session_key as _revoked_session_key
@@ -129,7 +129,12 @@ def _refresh_payload(
 
 
 def session_id_from_access_token(token: str, settings: Settings) -> str | None:
-    return signed_session_id(token, settings)
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+    except jwt.PyJWTError:
+        return None
+    sid = payload.get("sid")
+    return str(sid) if isinstance(sid, str) and sid else None
 
 
 async def issue_token_pair(
@@ -270,33 +275,6 @@ async def _end_token_family(
     except RedisError as exc:
         logger.warning("Session end failed; Redis unavailable", exc_info=True)
         raise RedisUnavailableError() from exc
-
-
-async def session_is_live(redis: Redis, user_id: UUID, session_id: str) -> bool:
-    """Check the refresh family in a consistent snapshot, retrying across rotation."""
-    key = _user_refresh_set_key(user_id)
-    try:
-        async with redis.pipeline(transaction=True) as pipe:
-            for _ in range(_MAX_SESSION_TRANSACTION_ATTEMPTS):
-                try:
-                    await pipe.watch(key)
-                    members = await pipe.smembers(key)
-                    if not members:
-                        return False
-                    pipe.multi()
-                    pipe.mget([_refresh_key(_redis_str(token)) for token in members])
-                    (records,) = await pipe.execute()
-                    return any(
-                        raw is not None
-                        and (record := parse_refresh_record(raw)) is not None
-                        and str(record["session_id"]) == session_id
-                        for raw in records
-                    )
-                except WatchError:
-                    continue
-    except RedisError as exc:
-        raise RedisUnavailableError() from exc
-    raise RedisUnavailableError()
 
 
 async def _end_token_family_once(
@@ -499,27 +477,6 @@ async def refresh_token_user(redis: Redis, refresh_token: str) -> UUID | None:
     return UUID(str(record["user_id"])) if record is not None else None
 
 
-async def refresh_token_session(redis: Redis, refresh_token: str) -> tuple[UUID, str] | None:
-    """Identify a logout credential, including a rotation whose response was lost.
-
-    A rotation record identifies only the original family and never authorizes a sign-in.
-    """
-    if not _is_refresh_token(refresh_token):
-        return None
-    record = await _live_refresh_record(redis, refresh_token)
-    if record:
-        return UUID(str(record["user_id"])), str(record["session_id"])
-    try:
-        owner, sid = await redis.mget(
-            _tombstone_key(refresh_token), _tombstone_session_key(refresh_token)
-        )
-    except RedisError as exc:
-        raise RedisUnavailableError() from exc
-    if not owner or not sid:
-        return None
-    return UUID(_redis_str(owner)), _redis_str(sid)
-
-
 async def revoke_access_token(redis: Redis, access_token: str, settings: Settings) -> None:
     try:
         payload = jwt.decode(access_token, settings.jwt_secret, algorithms=["HS256"])
@@ -670,11 +627,9 @@ async def end_own_session(
     """
     session_ids: set[str] = set()
     if refresh_token:
-        owner = await refresh_token_session(redis, refresh_token)
-        if owner is not None:
-            user_id, family = owner
-            await end_session(redis, user_id, family, settings=settings)
-            session_ids.add(family)
+        record = await _live_refresh_record(redis, refresh_token)
+        if record is not None:
+            session_ids.add(str(record["session_id"]))
     if access_token:
         sid = session_id_from_access_token(access_token, settings)
         if sid:

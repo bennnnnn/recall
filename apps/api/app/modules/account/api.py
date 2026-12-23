@@ -422,7 +422,6 @@ async def list_sessions(
 async def revoke_session(
     session_id: str,
     request: Request,
-    session: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
     settings: Settings = Depends(get_settings_dep),
     redis: Redis = Depends(get_redis),
@@ -434,8 +433,7 @@ async def revoke_session(
         else None
     )
     try:
-        await account_lifecycle.revoke_device(
-            session,
+        await tokens_service.revoke_session(
             redis,
             user.id,
             session_id,

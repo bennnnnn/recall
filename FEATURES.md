@@ -1406,10 +1406,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `todo_limit`, and the phone says so in the user's language; receipts are polled
   in batches for `push_receipt_poll_budget_seconds`. An account keeps at most
   `push_tokens_max_per_user` (10) device tokens, newest first; registration is one
-  `INSERT … ON CONFLICT`, so two registrations at once no longer fail one. Each row names
-  the session that registered it. Logout removes its own registration, a row from before
-  sessions were recorded, or a registration left by a revoked session. A delayed logout
-  preserves a newer sign-in's active registration.
+  `INSERT … ON CONFLICT`, so two registrations at once no longer fail one.
 
 ## 11. Navigation & UX
 - ✅ **Drawer** — custom slide-in: the word "Raylem" and New chat at the top; To-do and Library

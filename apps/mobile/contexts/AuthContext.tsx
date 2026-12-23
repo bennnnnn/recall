@@ -91,18 +91,20 @@ type AuthProviderProps = {
   onRestored?: () => void;
 };
 
-/** This device's Expo push token, loaded on demand so startup does not load expo-notifications.
- * It may reject: every caller reads it through `pushTokenWithin`, which reports that. */
+/** This device's Expo push token, loaded on demand so startup does not load expo-notifications. */
 export const readDevicePushToken = (): Promise<string | null> =>
-  import("@/features/notifications/model/pushNotifications").then(({ devicePushToken }) => devicePushToken());
+  import("@/features/notifications/model/pushNotifications")
+    .then(({ devicePushToken }) => devicePushToken())
+    .catch(() => null);
 
 /** The server's half of a sign-out, with this device's push token (or its reminders keep coming);
  * one the server does not hear (offline) is sent again (lib/auth/pendingLogout.ts). */
-function logOutOfServer(accessToken: string, refreshToken: Promise<string | null>): Promise<void> {
-  return new Promise<void>((queued, reject) => {
-    const logout = refreshToken.then((refresh) => ({ accessToken, refreshToken: refresh, pushToken: null }));
-    void endServerSession(logout, { read: readDevicePushToken, queued }).then(queued, reject);
-  });
+function logOutOfServer(accessToken: string, refreshToken: Promise<string | null>): void {
+  void endServerSession(
+    Promise.all([refreshToken, readDevicePushToken()]).then(([refresh, push]) => ({
+      accessToken, refreshToken: refresh, pushToken: push,
+    })),
+  ).catch(() => {});
 }
 
 export function AuthProvider({ children, onRestored }: AuthProviderProps) {
@@ -152,13 +154,10 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     accessToken: string | null,
     keepOnboarded = false,
   ) => {
-    // A locked refresh record must not discard a still-usable access token.
-    // The server queue still gates erasure on persistence or a successful response.
-    const refreshToken = accessToken ? getRefreshToken(true).catch(() => null) : Promise.resolve(null);
+    const refreshToken = getRefreshToken().catch(() => null);
     // clearToken invalidates the shared session synchronously before its disk
     // write, fencing refreshes, startup requests and pending login attempts.
-    const queued = accessToken ? logOutOfServer(accessToken, refreshToken) : undefined;
-    const clearCredentials = clearToken(queued);
+    const clearCredentials = clearToken();
     setCurrentToken(null);
     setCurrentUser(null);
     setProfileValidated(false);
@@ -180,6 +179,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
       if (credentials.status === "rejected") throw credentials.reason;
     });
     localCleanupRef.current = cleanup;
+    if (accessToken) logOutOfServer(accessToken, refreshToken);
     return cleanup;
   }, [setCurrentToken, setCurrentUser]);
 

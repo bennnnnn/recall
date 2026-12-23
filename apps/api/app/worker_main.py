@@ -22,6 +22,9 @@ logger = logging.getLogger(__name__)
 WATCHDOG_INTERVAL_SECONDS = 10.0
 # A stop waits at most this for Redis to take its scheduler note away.
 NOTE_CLEAR_TIMEOUT_SECONDS = 2.0
+# A watchdog look waits at most this on its note: a hung Redis must not delay noticing a
+# stop or a dead loop.
+NOTE_WRITE_TIMEOUT_SECONDS = 0.5
 # Exit status when a critical loop died. Fly restarts a Machine only when its
 # process exits (fly.toml [[restart]] policy "always"); a failing health check
 # alone never restarts it, so a worker whose loop died used to idle forever.
@@ -60,7 +63,7 @@ async def wait_for_stop_or_death(stop: asyncio.Event, interval: float) -> list[s
             # clear, then left: a clear lost to a Redis blip is tried again on the next look.
             if stale or noted != []:
                 try:
-                    async with asyncio.timeout(0.5):
+                    async with asyncio.timeout(NOTE_WRITE_TIMEOUT_SECONDS):
                         if await write_stale_schedulers(get_jobs_redis_client(), stale):
                             noted = stale
                 except TimeoutError:

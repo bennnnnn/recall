@@ -101,7 +101,9 @@ function ServedApp({ fontsReady }: { fontsReady: boolean }) {
 export default function RootLayout() {
   const fontsReady = useLaunchFonts();
 
-  // Server logout remains available even when a forced update unmounts AuthProvider.
+  // A sign-out the server did not hear (offline) is sent at start, on a return to the app
+  // and when the API answers again: here, so it still is under "Update Raylem", which
+  // unmounts AuthProvider (the API serves an old build's /auth/logout).
   useEffect(() => watchPendingLogouts(readDevicePushToken), []);
 
   // Dates follow the phone's zone and 12/24-hour setting as they change.
