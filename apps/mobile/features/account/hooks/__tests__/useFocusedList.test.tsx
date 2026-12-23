@@ -212,6 +212,22 @@ it("lets a next page join the rows without outdating the read on its way", async
 });
 
 /** A read the test answers or refuses when it chooses. */
+// The newer read fails first, then the older one lands: its rows show, and so does the newer
+// read's failure, as they may be out of date (a device signed out since).
+it("keeps a newer read's failure when an older read lands after it", async () => {
+  const { hold, settles } = settledRead<string>();
+  const { result } = await renderHook(() => useFocusedList("token", hold));
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[1]!.reject(new Error("offline")); });
+  await act(async () => { settles[0]!.resolve(["phone", "tablet"]); });
+  expect(result.current.items).toEqual(["phone", "tablet"]);
+  expect(result.current.loadError).toBe(true);
+  // A read newer than the failure clears it.
+  await act(async () => { void result.current.load(); });
+  await act(async () => { settles[2]!.resolve(["phone"]); });
+  expect(result.current.loadError).toBe(false);
+});
+
 function settledRead<T>() {
   const settles: { resolve: (rows: T[]) => void; reject: (error: unknown) => void }[] = [];
   const hold = jest.fn(() => new Promise<T[]>((resolve, reject) => { settles.push({ resolve, reject }); }));

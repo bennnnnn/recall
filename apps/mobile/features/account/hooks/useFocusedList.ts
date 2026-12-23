@@ -35,6 +35,8 @@ export function useFocusedList<T>(
   const outdatedUpTo = useRef(0);
   /** Reads on their way. */
   const reading = useRef(0);
+  /** The read whose failure shows: only a newer read landing clears it. */
+  const failedRead = useRef(0);
   /** The rows as last set, before React paints them: two changes in one tick each see the other. */
   const rows = useRef<T[]>([]);
   const show = useCallback((next: SetStateAction<T[]>) => {
@@ -57,7 +59,8 @@ export function useFocusedList<T>(
       const fresh = await read(token);
       if (own <= outdatedUpTo.current) return;
       outdatedUpTo.current = own;
-      setLoadFailure(null);
+      // An older read's rows show, under a newer read's failure: they may still be out of date.
+      if (own > failedRead.current) setLoadFailure(null);
       show(fresh);
       landedAt.current = Date.now();
     } catch (error) {
@@ -66,6 +69,7 @@ export function useFocusedList<T>(
       if (own !== latest.current) return;
       const gone = ends?.(error) === true;
       if (background && !gone) return;
+      failedRead.current = own;
       setLoadFailure(error ?? new Error("list read failed"));
       if (gone) {
         outdatedUpTo.current = own;

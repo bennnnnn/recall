@@ -138,7 +138,7 @@ it("does not restore math marks from a draft read completed after sign-out", asy
   const { readComposerDrafts } = jest.requireMock<{ readComposerDrafts: jest.Mock }>("@/features/chat/model/composerDraftFile");
   const formula = "$x^{42}$";
   let finish!: () => void;
-  readComposerDrafts.mockImplementationOnce((_owner: string, _restore: unknown, mark = notePadMathDraft) =>
+  readComposerDrafts.mockImplementationOnce((_owner: string, _restore: unknown, mark: (text: string) => void) =>
     new Promise((resolve) => {
       finish = () => { mark(formula); resolve(new Map([["new", formula]])); };
     }));
@@ -149,6 +149,27 @@ it("does not restore math marks from a draft read completed after sign-out", asy
   await act(async () => { finish(); });
   await settle();
   expect(isPadMathDraft(formula)).toBe(false);
+});
+
+// The session ends and the file's read lands before the composer re-renders signed out (the chat
+// still mounted): the ended account's drafts and marks must not come back into the emptied composer.
+it("puts nothing back from a draft read that lands after the session ended, the chat still open", async () => {
+  const { readComposerDrafts } = jest.requireMock<{ readComposerDrafts: jest.Mock }>("@/features/chat/model/composerDraftFile");
+  const formula = "$x^{43}$";
+  let finish!: () => void;
+  readComposerDrafts.mockImplementationOnce((_owner: string, _restore: unknown, mark: (text: string) => void) =>
+    new Promise((resolve) => {
+      finish = () => { mark(formula); resolve(new Map([["new", formula]])); };
+    }));
+  const view = await render(<App />);
+  await settle();
+  await act(async () => { resetComposerDraftsForAccount(); });
+  await act(async () => { finish(); });
+  await settle();
+  expect(view.getByTestId("draft").props.children).toBe("");
+  expect(isPadMathDraft(formula)).toBe(false);
+  expect(mockWrites).toEqual([]);
+  await view.unmount();
 });
 
 // A session's end lets go of the file: typing not yet saved is not written after it, nor is the
