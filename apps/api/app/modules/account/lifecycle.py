@@ -1,5 +1,7 @@
 """Authenticated account update, logout, and deletion workflows."""
 
+import hashlib
+import json
 import logging
 import time
 from collections.abc import Awaitable, Callable, Collection
@@ -11,7 +13,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import user_cache
-from app.core.access_tokens import REVOKED_SINCE_PREFIX, revoked_session_key, signed_session_id
+from app.core.access_tokens import REVOKED_SINCE_PREFIX, signed_session_id
 from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.core.jobs import JobSkipped, enqueue, purge_user_jobs, schedule_job
@@ -123,18 +125,36 @@ async def logout(
     """
     # Resolve the owner before revocation. Registration takes the same user lock,
     # then checks the credential again, so a stalled old request cannot reclaim it.
-    owner = (
-        await _session_owner(redis, settings, access_token, refresh_token)
-        if expo_push_token
-        else None
-    )
-    if owner is not None:
-        await users_repo.lock_for_delete(session, owner[0])
+    owner = None
+    proof = None
+    if expo_push_token:
+        owner = await _session_owner(redis, settings, access_token, refresh_token)
+        # A database failure after revocation must not strand a push registration.
+        # Bind this single-purpose retry to the exact logout and device. No raw
+        # credentials or push tokens are stored. Successful cleanup removes it.
+        fingerprint = json.dumps([access_token, refresh_token, expo_push_token]).encode()
+        proof = "logout:push:" + hashlib.sha256(fingerprint).hexdigest()
+        if owner is None:
+            retained = await redis.get(proof)
+            if retained:
+                account, sid = json.loads(retained)
+                owner = (UUID(account), sid)
+        if owner is not None:
+            await users_repo.lock_for_delete(session, owner[0])
+            await redis.set(
+                proof,
+                json.dumps([str(owner[0]), owner[1]]),
+                ex=settings.jwt_refresh_expire_days * 86400,
+                nx=True,
+            )
     if access_token and not refresh_token:
         # No refresh token (the phone could not read it): this device's session only, and
         # its refresh token too while the account's set still holds it.
-        user_id = await tokens_service.verify_access_token(redis, access_token, settings)
-        session_id = tokens_service.session_id_from_access_token(access_token, settings)
+        if owner is None:
+            user_id = await tokens_service.verify_access_token(redis, access_token, settings)
+            session_id = tokens_service.session_id_from_access_token(access_token, settings)
+        else:
+            user_id, session_id = owner
         if session_id:
             await tokens_service.end_session(redis, user_id, session_id, settings=settings)
     # The session ends, every access token it issued with it, not only the one presented.
@@ -145,13 +165,18 @@ async def logout(
         user_id, registered_by = owner
         previous = await push_tokens_repo.registration_session(session, user_id, expo_push_token)
         # An older session revoked elsewhere can no longer unregister its device.
-        if previous and previous != registered_by:
-            if not await redis.exists(revoked_session_key(previous)):
-                return
+        if (
+            previous
+            and previous != registered_by
+            and not await tokens_service.session_is_live(redis, user_id, previous)
+        ):
             registered_by = previous
-        await push_tokens_repo.delete_token(
-            session, user_id, expo_push_token, registered_by=registered_by
-        )
+        if not previous or previous == registered_by:
+            await push_tokens_repo.delete_token(
+                session, user_id, expo_push_token, registered_by=registered_by
+            )
+        if proof:
+            await redis.delete(proof)
 
 
 async def logout_everywhere(

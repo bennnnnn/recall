@@ -31,14 +31,21 @@ async def _call(
     app.dependency_overrides[get_db] = lambda: AsyncMock()
     app.dependency_overrides[push_api.get_redis] = lambda: MagicMock()
     upsert, delete = AsyncMock(), AsyncMock()
+    acquired = False
+
+    async def lock(*args):
+        nonlocal acquired
+        acquired = True
+
+    async def verify(*args):
+        assert acquired, "The earlier authentication can go stale while waiting on the lock"
+        if revoked:
+            raise AuthenticationError("Ended")
+        return user.id
+
     with (
-        patch.object(
-            push_api,
-            "verify_access_token",
-            AsyncMock(
-                return_value=user.id, side_effect=AuthenticationError("Ended") if revoked else None
-            ),
-        ),
+        patch.object(push_api.users_repo, "lock_for_delete", lock),
+        patch.object(push_api, "verify_access_token", verify),
         patch.object(push_api.push_repo, "upsert", upsert),
         patch.object(push_api.push_repo, "delete_token", delete),
     ):

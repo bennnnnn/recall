@@ -272,6 +272,33 @@ async def _end_token_family(
         raise RedisUnavailableError() from exc
 
 
+async def session_is_live(redis: Redis, user_id: UUID, session_id: str) -> bool:
+    """Check the refresh family in a consistent snapshot, retrying across rotation."""
+    key = _user_refresh_set_key(user_id)
+    try:
+        async with redis.pipeline(transaction=True) as pipe:
+            for _ in range(_MAX_SESSION_TRANSACTION_ATTEMPTS):
+                try:
+                    await pipe.watch(key)
+                    members = await pipe.smembers(key)
+                    if not members:
+                        return False
+                    pipe.multi()
+                    pipe.mget([_refresh_key(_redis_str(token)) for token in members])
+                    (records,) = await pipe.execute()
+                    return any(
+                        raw is not None
+                        and (record := parse_refresh_record(raw)) is not None
+                        and str(record["session_id"]) == session_id
+                        for raw in records
+                    )
+                except WatchError:
+                    continue
+    except RedisError as exc:
+        raise RedisUnavailableError() from exc
+    raise RedisUnavailableError()
+
+
 async def _end_token_family_once(
     redis: Redis, user_id: UUID, session_id: str, settings: Settings, held_only: bool
 ) -> bool:

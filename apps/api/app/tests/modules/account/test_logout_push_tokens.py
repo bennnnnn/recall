@@ -7,6 +7,7 @@ device's push token, and signing out everywhere forgets every device's.
 
 from __future__ import annotations
 
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
@@ -218,6 +219,7 @@ async def test_logout_cleans_a_revoked_registration_on_the_same_phone(db_session
     assert sid
     phone = await _register(db_session, user, "phone", by=sid)
     await tokens_service.end_session(fake_redis, user.id, sid, settings=_SETTINGS)
+    await fake_redis.delete(f"revoked:sid:{sid}")
     access, refresh = await tokens_service.issue_token_pair(fake_redis, user.id, _SETTINGS)
     await lifecycle.logout(
         db_session,
@@ -228,3 +230,33 @@ async def test_logout_cleans_a_revoked_registration_on_the_same_phone(db_session
         expo_push_token=phone,
     )
     assert await _tokens(db_session, user) == set()
+
+
+@pytest.mark.parametrize("access_only", [False, True])
+async def test_logout_retries_push_cleanup_after_revocation(
+    db_session, fake_redis, access_only: bool
+):
+    user = await _user(db_session)
+    access, refresh = await tokens_service.issue_token_pair(fake_redis, user.id, _SETTINGS)
+    phone = await _register(db_session, user, "phone", by=signed_session_id(access, _SETTINGS))
+
+    async def logout():
+        await lifecycle.logout(
+            db_session,
+            fake_redis,
+            _SETTINGS,
+            access_token=access,
+            refresh_token=None if access_only else refresh,
+            expo_push_token=phone,
+        )
+
+    with (
+        patch.object(push_tokens, "delete_token", side_effect=OSError("database")),
+        pytest.raises(OSError),
+    ):
+        await logout()
+    await db_session.rollback()
+    await logout()
+    await db_session.refresh(user)
+    assert await _tokens(db_session, user) == set()
+    assert not await fake_redis.keys("logout:push:*")
