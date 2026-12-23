@@ -1,4 +1,4 @@
-import { emailSignInOffered, loginWithApple, loginWithDev, loginWithEmail, loginWithGoogle } from "@/features/auth/api";
+import { loginWithApple, loginWithDev, loginWithEmail, loginWithGoogle, startEmailSignIn } from "@/features/auth/api";
 import { AccountExistsError, accountExistsProvider } from "@/features/auth/model/accountExists";
 import { SignInRefusedError, signInRefusalKey } from "@/features/auth/model/signInRefusal";
 import { ApiRequestError, fetchWithTimeout } from "@/lib/api/client";
@@ -18,11 +18,6 @@ jest.mock("@/lib/api/client", () => ({
   fetchWithTimeout: jest.fn(),
 }));
 jest.mock("@/lib/auth/deviceSession", () => ({ deviceSessionFields: () => ({}) }));
-const mockReportFailure = jest.fn();
-jest.mock("@/lib/sentry", () => ({
-  ...jest.requireActual("@/lib/sentry"),
-  reportFailure: (...args: unknown[]) => mockReportFailure(...args),
-}));
 
 const ACCOUNT_EXISTS = JSON.stringify({
   detail: {
@@ -32,8 +27,12 @@ const ACCOUNT_EXISTS = JSON.stringify({
   },
 });
 
+function refusal(status: number, code: string, message: string): Response {
+  return reply(status, JSON.stringify({ detail: { code, message } }));
+}
+
 function reply(status: number, body: string): Response {
-  return { ok: status < 400, status, text: async () => body } as unknown as Response;
+  return { ok: status < 400, status, text: async () => body, json: async () => JSON.parse(body) } as unknown as Response;
 }
 
 describe("accountExistsProvider", () => {
@@ -61,9 +60,6 @@ describe("login errors", () => {
     expect((error as AccountExistsError).signInWith).toBe("apple");
   });
 
-  const refusal = (status: number, code: string, message: string) =>
-    reply(status, JSON.stringify({ detail: { code, message } }));
-
   // A gateway in front of the API answered: no answer from Raylem, as the chat counts it.
   it.each([502, 503, 504])("turns a gateway's codeless %s into no answer", async (status) => {
     jest.mocked(fetchWithTimeout).mockResolvedValueOnce(reply(status, "<html>Bad gateway</html>"));
@@ -80,9 +76,11 @@ describe("login errors", () => {
     ["dev", () => loginWithDev(), refusal(503, "sign_in_unavailable", "Sign-in is unavailable right now. Try again in a moment."), "login.error_unavailable"],
     // Dev login passes the request limiter: with Redis down it answers the API's own outage body.
     ["dev", () => loginWithDev(), refusal(503, "unavailable", "Service temporarily unavailable. Please retry shortly."), "login.error_unavailable"],
-    ["email", () => loginWithEmail("a@b.co", "pw"), refusal(401, "email_sign_in_failed", "Wrong email or password"), "login.error_email_credentials"],
+    ["email", () => loginWithEmail("a@b.co", { password: "pw" }), refusal(401, "email_sign_in_failed", "Wrong email or password"), "login.error_email_credentials"],
     // The store-review account unset: a bare 404, worded as any failed sign-in.
-    ["email", () => loginWithEmail("a@b.co", "pw"), reply(404, JSON.stringify({ detail: { code: "not_found", message: "Not Found" } })), "login.error_generic"],
+    ["email", () => loginWithEmail("a@b.co", { password: "pw" }), reply(404, JSON.stringify({ detail: { code: "not_found", message: "Not Found" } })), "login.error_generic"],
+    ["email code", () => loginWithEmail("a@b.co", { code: "123456" }), refusal(401, "email_code_wrong", "That code isn't right"), "login.error_code_wrong"],
+    ["email code", () => loginWithEmail("a@b.co", { code: "123456" }), refusal(401, "email_code_expired", "That code has expired"), "login.error_code_expired"],
   ] as const)("%s sign-in names the refusal's line, not the server's English (%#)", async (_name, login, answer, key) => {
     // The login screen showed the server's English as it came, in every language.
     jest.mocked(fetchWithTimeout).mockResolvedValueOnce(answer);
@@ -100,7 +98,7 @@ describe("loginWithEmail", () => {
       status: 200,
       json: async () => account,
     } as unknown as Response);
-    await expect(loginWithEmail("reviewer@raylem.app", "secret pass")).resolves.toEqual(account);
+    await expect(loginWithEmail("reviewer@raylem.app", { password: "secret pass" })).resolves.toEqual(account);
     const [url, init] = jest.mocked(fetchWithTimeout).mock.calls.at(-1)!;
     expect(url).toBe("https://api.test/auth/email");
     expect(init?.method).toBe("POST");
@@ -109,6 +107,19 @@ describe("loginWithEmail", () => {
       password: "secret pass",
       ai_data_consent: true,
     });
+  });
+});
+
+describe("loginWithEmail with a code", () => {
+  it("posts the email and the code to /auth/email/code with the sign-in page's agreement", async () => {
+    const account = { access_token: "a", refresh_token: "r", user: { id: "u" } };
+    jest.mocked(fetchWithTimeout).mockResolvedValueOnce(reply(200, JSON.stringify(account)));
+    await expect(loginWithEmail("maya@example.com", { code: "042817" })).resolves.toEqual(account);
+    const [url, init] = jest.mocked(fetchWithTimeout).mock.calls.at(-1)!;
+    expect(url).toBe("https://api.test/auth/email/code");
+    const body = JSON.parse(String(init?.body));
+    expect(body).toMatchObject({ email: "maya@example.com", code: "042817", ai_data_consent: true });
+    expect(body).not.toHaveProperty("password");
   });
 });
 
@@ -138,6 +149,37 @@ describe("signInRefusalKey", () => {
 
 describe("sign-in deadline (NET-17)", () => {
   afterEach(() => jest.useRealTimers());
+
+  it.each(["late", "headers", "body"])("bounds email start at 25 seconds through the real fetch helper (%s)", async (stage) => {
+    jest.useFakeTimers();
+    const client = jest.requireActual<typeof import("@/lib/api/client")>("@/lib/api/client");
+    jest.mocked(fetchWithTimeout).mockImplementationOnce(client.fetchWithTimeout);
+    const send = jest.spyOn(globalThis, "fetch").mockImplementationOnce((_url, init) =>
+      new Promise<Response>((resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new Error("cancelled")));
+        if (stage === "late") setTimeout(() => resolve(reply(200, '{"next":"code","sent":true}')), 16_000);
+        if (stage === "body") resolve({ ok: true, json: () => new Promise(() => {}) } as unknown as Response);
+      }));
+    try {
+      const settled = jest.fn();
+      const result = startEmailSignIn("maya@example.com").catch((error: unknown) => error);
+      void result.then(settled);
+      await jest.advanceTimersByTimeAsync(15_001);
+      expect(settled).not.toHaveBeenCalled();
+      expect(send.mock.calls.at(-1)?.[1]?.signal?.aborted).toBe(false);
+      await jest.advanceTimersByTimeAsync(9998);
+      if (stage === "late") {
+        await expect(result).resolves.toEqual({ next: "code", sent: true });
+      } else {
+        expect(settled).not.toHaveBeenCalled();
+        await jest.advanceTimersByTimeAsync(1);
+        await expect(result).resolves.toEqual(new SignInRefusedError("common.unreachable"));
+        if (stage === "headers") expect(send.mock.calls.at(-1)?.[1]?.signal?.aborted).toBe(true);
+      }
+    } finally {
+      send.mockRestore();
+    }
+  });
 
   it("gives up when the reply's body never finishes", async () => {
     jest.useFakeTimers();
@@ -197,25 +239,30 @@ describe("the agreement a sign-in carries", () => {
   });
 });
 
-describe("emailSignInOffered", () => {
-  beforeEach(() => mockReportFailure.mockReset());
-
+describe("startEmailSignIn", () => {
   it.each([
-    [204, true],
-    [404, false],
-    // No answer: the login screen asks again.
-    [503, null],
-    [429, null],
-  ])("reads %s as %s", async (status, offered) => {
-    jest.mocked(fetchWithTimeout).mockResolvedValueOnce(reply(status, ""));
-    await expect(emailSignInOffered()).resolves.toBe(offered);
-    expect(fetchWithTimeout).toHaveBeenLastCalledWith("https://api.test/auth/email", { method: "GET" });
+    [{ next: "code", sent: true }, { next: "code", sent: true }],
+    // The last code still works, and none was sent now.
+    [{ next: "code", sent: false }, { next: "code", sent: false }],
+    [{ next: "password", sent: false }, { next: "password", sent: false }],
+    // An answer this phone does not know asks for the code: the server mailed one or the
+    // no-account email.
+    [{ next: "something new" }, { next: "code", sent: true }],
+  ])("posts the email and the page's language, and reads %j", async (answer, next) => {
+    jest.mocked(fetchWithTimeout).mockResolvedValueOnce(reply(200, JSON.stringify(answer)));
+    await expect(startEmailSignIn("maya@example.com")).resolves.toEqual(next);
+    const [url, init] = jest.mocked(fetchWithTimeout).mock.calls.at(-1)!;
+    expect(url).toBe("https://api.test/auth/email/start");
+    expect(JSON.parse(String(init?.body))).toEqual({ email: "maya@example.com", locale: "en" });
   });
 
-  it("asks again after a failure, and hands it to the failure report", async () => {
-    const failure = new Error("boom");
-    jest.mocked(fetchWithTimeout).mockRejectedValueOnce(failure);
-    await expect(emailSignInOffered()).resolves.toBeNull();
-    expect(mockReportFailure).toHaveBeenCalledWith("email_sign_in_offered", failure);
+  it.each([
+    [refusal(429, "sign_in_rate_limited", "Too many login attempts. Try again shortly."), "common.rate_limited"],
+    [refusal(503, "email_code_unsent", "The sign-in email could not be sent"), "login.error_code_unsent"],
+    [refusal(422, "email_code_undeliverable", "This email address can't receive mail"), "login.error_email_undeliverable"],
+  ] as const)("names the refusal's line (%#)", async (answer, key) => {
+    jest.mocked(fetchWithTimeout).mockResolvedValueOnce(answer);
+    const error = await startEmailSignIn("maya@example.com").catch((caught: unknown) => caught);
+    expect(error).toEqual(new SignInRefusedError(key));
   });
 });

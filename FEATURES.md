@@ -19,11 +19,15 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Account creation** — automatic on first Google sign-in (no separate sign-up flow).
 - ✅ **Dev login** — "Continue as Dev User" for Expo Go / local development (gated by
   `DEV_AUTH_ENABLED`, blocked in production).
-- ✅ **Store-review sign-in** — a quiet "Sign in with email" link under the sign-in buttons,
-  shown only while the sign-in is on (`GET /auth/email` answers 204; asked as the login screen
-  opens, again after a reconnect or every 30 s with no answer),
-  opens an email and password form that signs in exactly one account, the one App Review and
-  Play review use (`POST /auth/email`, `modules/account/review_login.py`; off and 404 unless
+- ✅ **Continue with email** (owner, 2026-12-22) — a quiet link under the sign-in buttons. The
+  email first (`POST /auth/email/start`), then a 6-digit code emailed to the account that holds
+  it (`POST /auth/email/code`; 10 minutes, 5 tries, used once; `modules/account/email_code.py`).
+  It is the way back in without the account's Google or Apple sign-in (an Apple account on
+  Android, a new phone). It makes no account: an address with none is emailed how to sign up
+  and where an Apple Hide My Email address is found, and the sheet answers the same either way.
+- ✅ **Store-review sign-in** — the same link: the one review address is sent no code and asked
+  its password instead, signing in exactly the account App Review and Play review use
+  (`POST /auth/email`, `modules/account/review_login.py`; off and 404 unless
   `REVIEW_LOGIN_EMAIL` and `REVIEW_LOGIN_PASSWORD_HASH` are set; docs/PRODUCTION.md). No
   other account has a password.
 - ✅ **Sessions** — JWT (HS256) access token (1h) + Redis-backed refresh token (30d), stored in
@@ -36,7 +40,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   while temporary refresh failures preserve the session for retry.
 - ✅ **Sign out** — revokes server tokens, clears local storage, and signs out of Google.
 - ✅ **Sign in with Apple** — iOS only (hidden on Android); requires Apple capability on App ID.
-- 🔜 Email/password for everyone (only the store-review account has one), magic links, multi-device session management.
+- 🔜 Passwords for everyone (only the store-review account has one), multi-device session management.
 - ⚠️ **Simulator Keychain** — unsigned simulator builds cannot use Keychain (`errSecMissingEntitlement`). Configure Apple development signing and rebuild before verifying session persistence and native Google/Apple callbacks. Credentials stay in secure storage.
 
 ## 2. Conversations (chats)
@@ -1387,8 +1391,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   plain line, and so does any outside English (the check reads English words only). Every app
   language; Settings → Notifications → When an answer is ready (`push_answers_enabled`) and
   Suggestions to resume a chat (`push_suggestions_enabled`, stored in `push_engagement_enabled`,
-  migration `0153`); its own Android channel; kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
-  are the only emails.
+  migration `0153`); its own Android channel; kill switch `engagement_push_enabled`. Welcome, Pro receipt and the
+  sign-in emails (a code, or the note that no account uses the address) are the only emails.
 - ✅ **Reminder delivery limits** — reminder pushes go `priority: high` with a `ttl`
   (`push_reminder_ttl_seconds`, 4 h: a phone off longer never shows it late). A push Expo may
   have accepted (a read timeout, an unreadable answer) is held 15 min, not resent next minute;
@@ -1813,7 +1817,7 @@ A consolidated list of what's intentionally **not** (or only partially) in this 
 
 | Area | Still not built |
 |------|-----------------|
-| Auth | Email/password, magic links, multi-device session management |
+| Auth | Passwords for everyone (only the store-review account has one), multi-device session management; email-code sign-in to an existing account ships (`modules/account/email_code.py`) |
 | Chats | Folders; public unauthenticated share URLs; edit arbitrary older messages |
 | Messaging | Reactions, read receipts; full duplex live voice; music generation (composer send + compact inline player) |
 | Models | User-tunable routing rules; response-cache; NL daily-goal setting |

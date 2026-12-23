@@ -73,6 +73,7 @@ const SAME_WORD: Record<Locale, readonly string[]> = {
     "chat.sources_title",
     "picker.minute",
     "preview.code_tab",
+    "login.code_label", // Code
     "rich.callout_important",
     "rich.callout_info",
     "rich.callout_note",

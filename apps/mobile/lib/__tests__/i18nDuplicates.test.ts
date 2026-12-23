@@ -34,6 +34,8 @@ const KEPT_APART: Record<string, string> = {
   "settings.appearance settings.field_appearance": "a Settings row, and a field a settings card names by its id",
   "settings.chat share.default_title": "a Settings section, and a shared chat's default title",
   "chat.math_converter_ask chat.math_scan_ask": "the converter's Ask key, and the scanner's button that attaches an Other photo",
+  "chat.continue_reply login.email_next": "a cut-off reply's button, and email sign-in's step from the email to its code",
+  "login.code_label preview.code_tab": "an emailed sign-in code's field, and a preview's source tab",
 };
 
 /** Groups of keys whose text is the same in every language, each as its keys in order. */
