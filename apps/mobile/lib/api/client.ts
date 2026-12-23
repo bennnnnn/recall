@@ -307,6 +307,7 @@ export async function logoutSession(
   token: string,
   refreshToken: string | null,
   pushToken: string | null = null,
+  requireConfirmation = false,
 ): Promise<boolean> {
   if (Date.now() < logoutRetryAt) return false;
   try {
@@ -326,7 +327,9 @@ export async function logoutSession(
       if (delay) logoutRetryAt = Math.max(logoutRetryAt, Date.now() + delay);
       return false;
     }
-    return response.status < 500;
+    // A terminal rejection stops retries, but cannot replace proof of revocation
+    // when the keychain could not record the logout.
+    return requireConfirmation ? response.ok : response.status < 500;
   } catch (error) {
     reportFailure("sign_out", error); // No answer (offline, a timeout) is routine: not reported.
     return false;

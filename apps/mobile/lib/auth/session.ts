@@ -108,9 +108,17 @@ export function getToken(): Promise<string | null> {
   return withStorage(async () => (await readTokenPair(generation))?.accessToken ?? null);
 }
 
-export function getRefreshToken(): Promise<string | null> {
+export function getRefreshToken(forLogout = false): Promise<string | null> {
   const generation = sessionGeneration;
-  return withStorage(async () => (await readTokenPair(generation))?.refreshToken ?? null);
+  return withStorage(async () => {
+    try {
+      return (await readTokenPair(generation))?.refreshToken ?? null;
+    } catch (error) {
+      if (!forLogout || error instanceof CorruptSessionError) throw error;
+      // Retry inside this queue slot, before clearToken waits for the logout.
+      return (await readTokenPair(generation))?.refreshToken ?? null;
+    }
+  });
 }
 
 /** One secure write preserves the access/refresh pair across partial failures. */

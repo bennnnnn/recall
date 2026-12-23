@@ -102,6 +102,7 @@ describe("endServerSession", () => {
     mockLogoutSession.mockResolvedValueOnce(false);
     const queued = jest.fn();
     await expect(endServerSession(Promise.resolve(LOGOUT_B), { queued, read: async () => null })).rejects.toThrow();
+    expect(mockLogoutSession).toHaveBeenCalledWith(LOGOUT_B.accessToken, LOGOUT_B.refreshToken, null, true);
     expect(queued).not.toHaveBeenCalled();
   });
 

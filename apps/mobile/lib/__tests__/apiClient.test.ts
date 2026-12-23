@@ -318,6 +318,11 @@ describe("api client", () => {
     await expect(logoutSession("access", "refresh")).resolves.toBe(dealt);
   });
 
+  it("does not confirm revocation on an expired access token without a refresh token", async () => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 401 } as Response);
+    await expect(logoutSession("expired", null, null, true)).resolves.toBe(false);
+  });
+
   it("keeps a rate-limited logout pending and respects Retry-After", async () => {
     const clock = jest.spyOn(Date, "now").mockReturnValue(1000);
     try {

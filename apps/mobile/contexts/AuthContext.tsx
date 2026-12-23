@@ -152,7 +152,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     accessToken: string | null,
     keepOnboarded = false,
   ) => {
-    const refreshToken = getRefreshToken().catch(() => null);
+    const refreshToken = accessToken ? getRefreshToken(true) : Promise.resolve(null);
     // clearToken invalidates the shared session synchronously before its disk
     // write, fencing refreshes, startup requests and pending login attempts.
     const queued = accessToken ? logOutOfServer(accessToken, refreshToken) : undefined;

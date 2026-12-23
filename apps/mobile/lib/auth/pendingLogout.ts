@@ -166,7 +166,9 @@ export async function endServerSession(
       });
     }
   }
-  const sent = await logoutSession(entry.accessToken, entry.refreshToken, entry.pushToken);
+  const sent = push && !durable
+    ? await logoutSession(entry.accessToken, entry.refreshToken, entry.pushToken, true)
+    : await logoutSession(entry.accessToken, entry.refreshToken, entry.pushToken);
   if (sent) await crossOff(new Set([entry.accessToken]));
   if (hasPending !== false) failedLogout.emit();
   if (push && !durable) {

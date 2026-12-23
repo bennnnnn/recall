@@ -105,7 +105,8 @@ it("does not write refresh credentials belonging to an invalidated session", asy
 
 it("captures the old refresh for remote logout before queued local removal", async () => {
   await auth.setTokenPair("access-a", "refresh-a");
-  const refresh = auth.getRefreshToken();
+  mockGetItem.mockRejectedValueOnce(new Error("Keychain unavailable"));
+  const refresh = auth.getRefreshToken(true);
   const cleared = auth.clearToken();
   await expect(refresh).resolves.toBe("refresh-a");
   await cleared;
