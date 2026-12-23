@@ -160,6 +160,13 @@ def strip_attachment_from_content(content: str, attachment_id: UUID) -> str:
     return "\n".join(kept).strip()
 
 
+def has_attachment_refs(text: str) -> bool:
+    """Whether ``text`` carries a photo or a file: a whole ``[Image: …]`` or ``[File: …]``
+    line, as a send stores it. The words written inside a sentence ("my log says [File:
+    config.yaml] not found") are the user's, never an attachment."""
+    return any(_is_image_marker_line(line) or _is_file_ref_line(line) for line in text.splitlines())
+
+
 def _strip_image_markers(text: str) -> str:
     lines = [line for line in text.splitlines() if not _is_image_marker_line(line)]
     return "\n".join(lines).strip()

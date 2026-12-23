@@ -589,3 +589,23 @@ async def test_a_file_not_read_in_time_is_not_called_a_scan(failure: str) -> Non
 
     assert "could not read it in time" in lines[1]
     assert "scanned" not in lines[1]
+
+
+@pytest.mark.parametrize(
+    ("text", "attached"),
+    [
+        ("What is this?\n[Image: /attachments/00000000-0000-0000-0000-000000000001/file]", True),
+        (
+            "  [File: /attachments/00000000-0000-0000-0000-000000000002/file]  \n[File (application/pdf)]\nNotes",
+            True,
+        ),
+        ("In my log it says [File: config.yaml] not found, what does that mean?", False),
+        ("How do I parse [Image: …] markers in Python?", False),
+        ("[Image:]", False),
+        ("", False),
+    ],
+)
+def test_only_a_whole_marker_line_is_an_attachment(text: str, attached: bool) -> None:
+    from app.modules.attachments.markers import has_attachment_refs
+
+    assert has_attachment_refs(text) is attached
