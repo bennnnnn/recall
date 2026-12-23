@@ -128,7 +128,7 @@ async def turn_in_flight(redis: Redis, chat_id: UUID) -> bool:
     try:
         return bool(await redis.exists(f"chatprep:{chat_id}", _marker_key(chat_id)))
     except Exception:
-        logger.debug("Failed to check turn activity chat_id=%s", chat_id, exc_info=True)
+        logger.debug("Failed to check turn activity", exc_info=True)
         return False
 
 

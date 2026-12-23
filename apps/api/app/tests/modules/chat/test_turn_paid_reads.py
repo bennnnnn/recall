@@ -379,3 +379,38 @@ async def test_a_new_turn_tells_its_read_whether_a_photo_came_with_it(
         ):
             pass
     assert reads.start.call_args.kwargs["attached"] is photo
+
+
+async def test_picture_after_greeting_promises_a_title_on_the_stream(fake_redis: Any) -> None:
+    from app.models.orm import Message
+    from app.modules.chat.transport.stream_events import DoneEvent
+    from app.modules.chat.turn_outcome import TurnOutcome
+
+    user = make_user(plan="free")
+    outcome = TurnOutcome()
+    rows = [Message(role="user", content="Hi!"), Message(role="assistant", content="Hello!")]
+    with (
+        _turn_load(),
+        patch.object(
+            chats_repository,
+            "get_by_id",
+            AsyncMock(return_value=MagicMock(summary=None, title=None)),
+        ),
+        patch.object(messages_repository, "list_recent", AsyncMock(return_value=rows)),
+        _watched_reads(),
+        patch.object(stream_entry, "intercept_new_turn", AsyncMock(return_value=True)),
+    ):
+        async for _ in stream_entry.stream_chat_response(
+            _deps(),
+            fake_redis,
+            Settings(),
+            user_id=user.id,
+            chat_id=uuid4(),
+            content="Draw a cat",
+            user=user,
+            outcome=outcome,
+            skip_usage_seed=True,
+        ):
+            pass
+    done = DoneEvent.from_outcome(outcome, title_follows=True).model_dump()
+    assert done["title_pending"] == done["title_due"] == "1"

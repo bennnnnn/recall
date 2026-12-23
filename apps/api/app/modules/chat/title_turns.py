@@ -100,7 +100,7 @@ async def catch_up_placeholder(
     *,
     locale: str | None,
     before: str | None = None,
-) -> None:
+) -> bool:
     """The first title job, done, left a placeholder ("Ayúdame con mi tarea" named Greeting)
     after the next turn, with a subject, had already finished: that turn read no note and asked
     for no new name. The newest such exchange is asked for now; one that names nothing again
@@ -112,12 +112,12 @@ async def catch_up_placeholder(
     try:
         placeholder = await title_placeholder.placeholder_title(redis, chat_id)
         if placeholder is None:
-            return
+            return False
         async with SessionLocal() as session:
             chat = await conversation_history.get_chat(session, chat_id, user_id)
             # Renamed, or named since: the placeholder is no longer the chat's.
             if chat is None or chat.title != placeholder:
-                return
+                return False
             rows = await conversation_history.recent_messages(
                 session, chat_id, limit=TITLE_HISTORY_ROWS
             )
@@ -126,10 +126,10 @@ async def catch_up_placeholder(
             seen = [str(answer.id) for _, answer in later]
             later = later[seen.index(before) + 1 :] if before in seen else []
         if not later:
-            return
+            return False
         question, answer = later[0]
         if await title_placeholder.was_asked(redis, chat_id, str(answer.id)):
-            return
+            return True
         payload = title_job_payload(
             chat_id=chat_id,
             user_id=user_id,
@@ -143,5 +143,7 @@ async def catch_up_placeholder(
             {**payload, "replaces": placeholder, "turn": str(answer.id), "catch_up": "1"},
             dedupe_key=title_placeholder.retitle_job_key(chat_id, str(answer.id)),
         )
+        return True
     except Exception:
         _logger.warning("Title catch-up failed chat_id=%s", log_safe(chat_id), exc_info=True)
+        return False

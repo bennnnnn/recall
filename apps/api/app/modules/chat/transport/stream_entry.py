@@ -11,6 +11,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AsyncExitStack
+from functools import partial
 from uuid import UUID
 
 from redis.asyncio import Redis
@@ -35,6 +36,7 @@ from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.figure_turn import start_figure
 from app.modules.chat.formal_turn import start_formal
 from app.modules.chat.model_routing.thinking import thinking_level
+from app.modules.chat.title_event import title_event
 from app.modules.chat.title_turns import first_title_due
 from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 from app.modules.chat.transport.stream_status import StreamReasoningFn, StreamStatusFn
@@ -336,6 +338,10 @@ async def stream_chat_response(
             if not attachment_ids and await _new_turn_intercepted(
                 deps, settings, turn, chat_id, content, outcome, misses, status, live_read, res
             ):
+                # Intercepted pictures skip stream_and_finalize, but the saved
+                # exchange still queues the same title job as a text reply.
+                if outcome is not None and first_title_due(turn.chat.title, turn.recent):
+                    outcome.title_wait = partial(title_event, redis, chat_id)
                 return
             timing.mark_phase("image_gen")
             rows = await _reserve_new_turn(
@@ -647,6 +653,10 @@ async def stream_regenerate_response(
             if await _regenerate_intercepted(
                 deps, settings, turn, chat_id, outcome, misses=misses, status=status, read=live_read
             ):
+                # Intercepted pictures skip stream_and_finalize, but the saved
+                # exchange still queues the same title job as a text reply.
+                if outcome is not None and first_title_due(turn.chat.title, turn.before_line):
+                    outcome.title_wait = partial(title_event, redis, chat_id)
                 return
             current_image_ids, model = await _reserve_regenerate(res, settings, turn, model_alias)
             budget = res.search_budget(settings, turn.user)

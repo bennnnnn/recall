@@ -762,12 +762,13 @@ async def test_a_failed_catch_up_never_fails_the_title_job() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("replaces", "catches_up"), [(None, True), ("Greeting", False)])
-async def test_the_first_title_job_catches_up_and_a_retitle_does_not(
-    replaces: str | None, catches_up: bool
+@pytest.mark.parametrize("pending", [True, False])
+async def test_only_the_final_title_wakes_a_wait_when_a_later_exchange_exists(
+    pending: bool,
 ) -> None:
     from app.background import handlers
 
+    redis = _redis()
     payload = {
         "chat_id": str(_CHAT),
         "user_id": str(_USER),
@@ -775,20 +776,25 @@ async def test_the_first_title_job_catches_up_and_a_retitle_does_not(
         "assistant_message": "¡Claro!",
         "locale": "es",
     }
-    if replaces is not None:
-        payload["replaces"] = replaces
-    catch_up = AsyncMock()
+    catch_up = AsyncMock(return_value=pending)
     with (
-        patch.object(handlers.chat_titles, "generate_chat_title", AsyncMock(return_value=True)),
+        patch.object(titles, "SessionLocal", side_effect=lambda: FakeSessionCM(AsyncMock())),
+        patch.object(titles, "generate_title", AsyncMock(return_value=_SMALL_TALK)),
+        patch(
+            "app.modules.conversation.chats_repository.set_title_if_empty",
+            AsyncMock(return_value=True),
+        ),
         patch.object(handlers.chat_title_turns, "catch_up_placeholder", catch_up),
         patch.object(handlers.quota_service, "spend_pause_reason", AsyncMock(return_value=None)),
-        patch.object(handlers, "get_redis_client", return_value=_redis()),
+        patch.object(handlers, "get_redis_client", return_value=redis),
     ):
         await handlers._handle_topic(Settings(), payload)
-    assert catch_up.await_count == (1 if catches_up else 0)
-    if catches_up:
-        assert catch_up.await_args is not None
-        assert catch_up.await_args.kwargs["locale"] == "es"
+    catch_up.assert_awaited_once_with(redis, _CHAT, _USER, locale="es")
+    key = f"chat_title_ready:{_CHAT}"
+    assert await redis.get(key) == (None if pending else "Greeting")
+    if pending:
+        await _title(ChatTitle("Entropy"), redis=redis, chat_id=_CHAT, replaces="Greeting")
+        assert await redis.get(key) == "Entropy"
 
 
 # ── a line answered again ────────────────────────────────────────────────────

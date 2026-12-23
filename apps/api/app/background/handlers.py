@@ -150,6 +150,7 @@ def _unless_spend_capped(handler: _Handler) -> _Handler:
 @_unless_spend_capped
 async def _handle_topic(settings: Settings, payload: dict[str, Any]) -> None:
     redis = get_redis_client()
+    chat_id, user_id = UUID(payload["chat_id"]), UUID(payload["user_id"])
     applied = await chat_titles.generate_chat_title(
         settings,
         UUID(payload["chat_id"]),
@@ -160,8 +161,14 @@ async def _handle_topic(settings: Settings, payload: dict[str, Any]) -> None:
         redis=redis,
         replaces=payload.get("replaces"),
         turn=payload.get("turn"),
+        catch_up=functools.partial(
+            chat_title_turns.catch_up_placeholder,
+            redis,
+            chat_id,
+            user_id,
+            locale=payload.get("locale"),
+        ),
     )
-    chat_id, user_id = UUID(payload["chat_id"]), UUID(payload["user_id"])
     if not applied:
         if payload.get("catch_up"):
             # The catch-up's ask named nothing again: the next older exchange is asked.
@@ -171,11 +178,6 @@ async def _handle_topic(settings: Settings, payload: dict[str, Any]) -> None:
         # No title this time (nothing usable, or the chat already has one): a later
         # request (the message-list backfill) may still try.
         raise JobSkipped("no title applied")
-    if not payload.get("replaces"):
-        # A placeholder set after the next turn with a subject was saved: ask for that one.
-        await chat_title_turns.catch_up_placeholder(
-            redis, chat_id, user_id, locale=payload.get("locale")
-        )
 
 
 @_unless_spend_capped

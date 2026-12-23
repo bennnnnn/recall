@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -532,6 +533,7 @@ async def generate_chat_title(
     redis: Redis | None = None,
     replaces: str | None = None,
     turn: str | None = None,
+    catch_up: Callable[[], Awaitable[bool]] | None = None,
 ) -> bool:
     """Title the chat from an exchange (the ``topic`` job); True when one applied.
 
@@ -568,7 +570,16 @@ async def generate_chat_title(
             applied = await _title_untitled(chat_id, named, user_id, redis)
         consumed = True
         if applied and redis is not None:
-            await announce_title(redis, chat_id, named.text)
+            # Never wake a waiting client with a placeholder when a later
+            # exchange is already naming it. The replacement wakes the same wait.
+            pending = (
+                replaces is None
+                and may_be_placeholder(named.text)
+                and catch_up is not None
+                and await catch_up()
+            )
+            if not pending:
+                await announce_title(redis, chat_id, named.text)
         return applied
     except Exception:
         _logger.exception("Topic generation failed for chat_id=%s", chat_id)

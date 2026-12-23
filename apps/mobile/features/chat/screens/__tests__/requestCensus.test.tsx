@@ -339,7 +339,9 @@ function serverBody(method: string, path: string, body?: string): unknown {
     const reads = (titleReads.get(id) ?? 0) + 1;
     titleReads.set(id, reads);
     const titled = titleJob !== "failed" && (reads > TITLE_AFTER_READS || path.includes("wait_for_title=true"));
-    return { ...CHATS[0], id, title: titled ? "A new question" : null };
+    if (untitledChats.has(id)) return { ...CHATS[0], id, title: null };
+    const title = sseTitleCut ? "Bicycle budget" : "A new question";
+    return { ...CHATS[0], id, title: titled ? title : null };
   }
   if (p === "/memories/documents") return { documents: [], scanning: false };
   if (p === "/memories") return [];
@@ -1213,6 +1215,7 @@ it("brings a new chat's title, and leaves no socket or send hanging, off the hap
   await send(app, "Hi!");
   await settle(12_000);
   step("greeting before a cut stream");
+  expect(getCachedChat(newest())?.title).toBeNull();
   sseTitleAborted = false;
   await send(app, "What is a good first bike");
   await settle(1000);
@@ -1224,7 +1227,7 @@ it("brings a new chat's title, and leaves no socket or send hanging, off the hap
   sseTitleCut = false;
   refuseSockets = false;
   expect(titleReads()).toEqual([`GET /chats/${newest()}?wait_for_title=true`]);
-  expect(getCachedChat(newest())?.title).toBe("A new question");
+  expect(getCachedChat(newest())?.title).toBe("Bicycle budget");
   if (process.env.CENSUS) console.log(steps.map((s) => `${s.title} (${s.requests.length})\n  ${s.requests.join("\n  ")}`).join("\n"));
 });
 
