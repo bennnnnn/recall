@@ -1,4 +1,4 @@
-import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
+import { isLiveRowId } from "@/features/chat/model/liveRow";
 import { keyboardLiftAbove } from "@/lib/keyboardInset";
 import { Space } from "@/lib/theme/space";
 import { Type } from "@/lib/theme/type";
@@ -251,7 +251,7 @@ export function composerShowsStop(options: {
 
 /** True while the last row is the in-flight placeholder (no action icons yet). */
 export function shouldReserveComposerActionGap(lastMessageId?: string): boolean {
-  return lastMessageId === "streaming" || lastMessageId === IMAGE_GEN_PENDING_ASSISTANT_ID;
+  return isLiveRowId(lastMessageId);
 }
 
 type ChatLayoutMetrics = {

@@ -445,6 +445,8 @@ export type FailureArea =
   | "attachment_upload"
   /** A long paste could not be written as its file; it stays text in the composer. */
   | "paste_attachment"
+  /** A PDF already downloaded into the cache could not be read back to build its viewer's page. */
+  | "pdf_preview"
   | "paywall_load"
   | "purchase"
   | "purchase_restore"
