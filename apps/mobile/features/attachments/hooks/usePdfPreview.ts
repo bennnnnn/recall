@@ -55,9 +55,13 @@ export function usePdfPreview(options: {
   // Which file failed: a password-protected PDF's message never opens over the next file.
   const [failure, setFailure] = useState<{ uri: string; reason: "failed" | "password" } | null>(null);
   // Where each file was left, by account and file: Library's viewer closes by clearing its uri,
-  // and the same PDF reopened returns to that page (review of #3191).
+  // and the same PDF reopened returns to that page (review of #3191). Only a file the viewer
+  // opens takes a place: Library's closed viewer is handed every file it lists.
   const [positions] = useState(() => new Map<string, PdfPosition>());
-  const position = useMemo(() => positionOf(positions, account, uri), [positions, account, uri]);
+  const position = useMemo(
+    () => positionOf(positions, account, enabled ? uri : null),
+    [positions, account, enabled, uri],
+  );
 
   useEffect(() => {
     if (!enabled || !uri) return;
@@ -91,19 +95,12 @@ export function usePdfPreview(options: {
   );
   const colors = pdfPreviewColors(theme);
   const colorKey = `${colors.bg}|${colors.text}`;
-  const html = useMemo(() => {
-    if (!current) return null;
-    try {
-      return buildPdfPreviewHtml(current.size, theme, current.sources);
-    } catch {
-      return null;
-    }
-  }, [current, theme]);
+  // The load checked the size, the only thing the page builder refuses.
+  const html = useMemo(() => current && buildPdfPreviewHtml(current.size, theme, current.sources), [current, theme]);
 
   if (!enabled || !uri) return { status: "idle" };
   if (failure?.uri === uri) return { status: failure.reason };
-  if (!current) return { status: "loading" };
-  if (html === null) return { status: "failed" };
+  if (!current || !html) return { status: "loading" };
   return {
     status: "ready",
     webViewKey: `${uri}|${colorKey}`,

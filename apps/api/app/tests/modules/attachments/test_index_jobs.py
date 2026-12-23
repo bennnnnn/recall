@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from app.core.config import Settings
-from app.core.jobs import JobDiscardError, JobRequest
+from app.core.jobs import JobGaveUpError, JobRequest
 from app.modules.attachments import jobs
 
 
@@ -65,6 +65,21 @@ async def test_enqueue_index_jobs_answers_only_the_files_queued(recorded: AsyncM
     assert queued == {a}
     # Recorded for the chat it was sent in, and only while it is linked there.
     recorded.assert_awaited_once_with(user_id, UUID(b), chat_id)
+
+
+async def test_a_file_whose_enqueue_got_no_answer_records_nothing(recorded: AsyncMock) -> None:
+    """A dropped connection after Redis took the XADD: the job may run, and "failed" recorded
+    for it settled the phone's chip as unreadable for good. The turn waits on it too."""
+    enqueue = AsyncMock(return_value=[True, None])
+    a, b = str(uuid4()), str(uuid4())
+    first, second, third = _patches(enqueue)
+    with first, second, third:
+        queued = await jobs.enqueue_index_jobs(
+            Settings(), user_id=uuid4(), chat_id=uuid4(), attachment_ids=[a, b]
+        )
+
+    assert queued == {a, b}
+    recorded.assert_not_awaited()
 
 
 async def test_a_spend_capped_turn_records_every_file_it_queued_none_for(
@@ -148,9 +163,9 @@ async def test_a_failed_index_records_failed_only_on_its_last_attempt(last: bool
 
 
 @pytest.mark.asyncio
-async def test_an_index_past_its_own_deadline_records_failed_and_is_not_retried() -> None:
+async def test_an_index_past_its_own_deadline_records_failed_and_gives_up() -> None:
     """The worker dead-letters a run past its deadline at once: the job's own, a little
-    shorter, lets the file say so first."""
+    shorter, lets the file say so first. Given up, not refused: the hourly pass replays it."""
 
     async def _hangs(*_args: object, **_kwargs: object) -> int:
         await asyncio.sleep(60)
@@ -159,7 +174,7 @@ async def test_an_index_past_its_own_deadline_records_failed_and_is_not_retried(
     with (
         patch.object(jobs.attachment_rag, "index_attachment", _hangs),
         patch.object(jobs.attachment_rag, "record_index_failed", AsyncMock()) as record,
-        pytest.raises(JobDiscardError),
+        pytest.raises(JobGaveUpError),
     ):
         # A 30 ms worker deadline: the job's own ends at half of it.
         settings = Settings(attachment_rag_enabled=True, job_timeout_seconds=0.03)
@@ -188,3 +203,11 @@ def test_the_jobs_own_deadline_ends_before_the_workers() -> None:
     assert jobs._own_deadline(Settings(job_timeout_seconds=900)) == 885
     assert jobs._own_deadline(Settings(job_timeout_seconds=10)) == 5
     assert jobs._own_deadline(Settings(job_timeout_seconds=0)) is None
+
+
+@pytest.mark.asyncio
+async def test_a_run_skipped_after_it_was_queued_records_its_file() -> None:
+    with patch.object(jobs.attachment_rag, "record_index_failed", AsyncMock()) as record:
+        await jobs.record_not_run(_payload())
+        await jobs.record_not_run({"user_id": "not-a-uuid"})
+    record.assert_awaited_once_with(*_PAYLOAD_IDS)

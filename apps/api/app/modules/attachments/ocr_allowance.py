@@ -112,8 +112,9 @@ async def refund_ocr(user_id: UUID, attachment_id: UUID, day: date | None) -> No
 async def release_unused_ocr(
     user_id: UUID, attachment_id: UUID, day: date | None, details: ExtractedText | None
 ) -> None:
-    """Give the slot back when the PDF was read from its text layer (no vision call)."""
-    if details is not None and not details.via_ocr:
+    """Give the slot back when no vision call read the PDF: it was read from its text layer,
+    or nothing of it could be rendered or read (``None``)."""
+    if details is None or not details.via_ocr:
         await refund_ocr(user_id, attachment_id, day)
 
 

@@ -32,7 +32,8 @@ async def enqueue_index_jobs(
     an intercept) still gets its files indexed. Indexing embeds and may OCR, so
     the global spend cap skips it like the other background LLM jobs. Never
     raises: the user's message is already saved. Returns the files queued, one
-    round trip for all of them: a turn waits only on a file a job will read.
+    round trip for all of them: a turn waits only on a file a job will read. A file
+    whose XADD got no answer counts as queued: Redis may have added it.
     """
     if not attachment_ids or not settings.attachment_rag_enabled:
         return set()
@@ -78,8 +79,13 @@ async def _queue(
     except Exception:
         logger.exception("Attachment index enqueue failed chat_id=%s", chat_id)
         return set()
-    # A file not queued was logged and reported by ``enqueue_many``.
-    return {attachment_id for attachment_id, ok in zip(attachment_ids, queued, strict=True) if ok}
+    # A file not queued was logged and reported by ``enqueue_many``. One with no answer may be
+    # queued: recorded failed, a job that then read it was shown unreadable for good (#3191).
+    return {
+        attachment_id
+        for attachment_id, ok in zip(attachment_ids, queued, strict=True)
+        if ok is not False
+    }
 
 
 # The job's own deadline ends this much before the worker's, so the file records its outcome.
@@ -99,18 +105,36 @@ async def _record_gave_up(user_id: UUID, attachment_id: UUID | str, chat_id: UUI
         logger.warning("Index outcome not recorded attachment_id=%s", attachment_id, exc_info=True)
 
 
+def _ids(payload: dict[str, Any]) -> tuple[UUID, UUID, UUID | None] | None:
+    try:
+        chat_raw = payload.get("chat_id")
+        return (
+            UUID(str(payload["attachment_id"])),
+            UUID(str(payload["user_id"])),
+            UUID(str(chat_raw)) if chat_raw else None,
+        )
+    except (KeyError, TypeError, ValueError):
+        logger.warning("attachment_index job missing ids payload=%s", payload)
+        return None
+
+
+async def record_not_run(payload: dict[str, Any]) -> None:
+    """A queued run skipped (a spend cap after it was queued): the file records it, else its
+    status read "processing" until the index window ran out (review of #3191). Never raises."""
+    ids = _ids(payload)
+    if ids is not None:
+        attachment_id, user_id, chat_id = ids
+        await _record_gave_up(user_id, attachment_id, chat_id)
+
+
 async def index_attachment_job(settings: Settings, payload: dict[str, Any]) -> None:
     """Best-effort — never raises into the chat path (jobs runner catches)."""
     if not settings.attachment_rag_enabled:
         return
-    try:
-        attachment_id = UUID(str(payload["attachment_id"]))
-        user_id = UUID(str(payload["user_id"]))
-        chat_raw = payload.get("chat_id")
-        chat_id = UUID(str(chat_raw)) if chat_raw else None
-    except (KeyError, TypeError, ValueError):
-        logger.warning("attachment_index job missing ids payload=%s", payload)
+    ids = _ids(payload)
+    if ids is None:
         return
+    attachment_id, user_id, chat_id = ids
 
     try:
         async with asyncio.timeout(_own_deadline(settings)) as own:
@@ -130,7 +154,8 @@ async def index_attachment_job(settings: Settings, payload: dict[str, Any]) -> N
         if ran_out or jobs.is_last_attempt():
             await _record_gave_up(user_id, attachment_id, chat_id)
         if ran_out:
-            raise jobs.JobDiscardError(f"Indexing {attachment_id} ran out its deadline") from exc
+            # Dead-lettered as the worker's own deadline does, so the hourly pass replays it.
+            raise jobs.JobGaveUpError(f"Indexing {attachment_id} ran out its deadline") from exc
         raise
     if count:
         logger.info(

@@ -117,7 +117,7 @@ async def test_reserve_ocr_skips_a_deleted_owner(fake_redis) -> None:
         (ExtractedText(text="partial", unread_pages=(2,), render_failed=True), True),
         (ExtractedText(text="partial", unread_pages=(2,)), True),  # text layer: no vision call ran
         (ExtractedText(text="scanned pages", via_ocr=True), False),
-        (None, False),  # OCR found nothing, or extraction timed out: keep it spent
+        (None, True),  # nothing rendered or read: no vision call ran
     ],
 )
 async def test_release_unused_ocr_refunds_only_a_text_layer_pdf(
@@ -435,3 +435,36 @@ async def test_indexing_reads_and_parses_nothing_again_after_the_turns_inline_pa
     parse.assert_not_awaited()
     assert replace.await_args is not None
     assert "Photosynthesis" in replace.await_args.kwargs["chunks"][0][1]
+
+
+@pytest.mark.parametrize("last", [False, True])
+async def test_an_ocr_outage_retries_and_its_last_try_keeps_the_text_layer(last: bool) -> None:
+    """A mixed PDF whose scanned pages all failed: retried with its slot given back, and on the
+    last try its typed pages are indexed rather than none (review of #3191)."""
+    from datetime import date
+
+    from app.modules.attachments import rag
+    from app.modules.attachments.ocr import OcrUnavailableError
+
+    row = _pdf_row()
+    layer = ExtractedText(text="typed pages", unread_pages=(2,), total_pages=2, pages_read=1)
+    extract = AsyncMock(side_effect=OcrUnavailableError("none back", layer))
+    refund = AsyncMock()
+    _session_patch, _get, read_bytes, extract_patch, _recall = _index_patches(row, extract, None)
+    with (
+        read_bytes,
+        extract_patch,
+        patch.object(rag, "get_storage_gateway", MagicMock()),
+        patch.object(ocr_allowance, "reserve_ocr", AsyncMock(return_value=date(2026, 10, 16))),
+        patch.object(ocr_allowance, "refund_ocr", refund),
+        patch.object(rag.jobs, "is_last_attempt", return_value=last),
+    ):
+        if last:
+            details = await rag._extract_for_index(
+                Settings(), row.id, row.user_id, row.storage_key, _PDF
+            )
+            assert details is layer
+        else:
+            with pytest.raises(rag.AttachmentIndexError):
+                await rag._extract_for_index(Settings(), row.id, row.user_id, row.storage_key, _PDF)
+    refund.assert_awaited()

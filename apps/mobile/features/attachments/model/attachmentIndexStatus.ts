@@ -143,7 +143,8 @@ async function publishKept(poller: Poller): Promise<boolean> {
   const kept = (await settledStatuses(poller.token)).get(poller.id);
   // Signed out meanwhile: this poller is gone with its session.
   if (session !== generation || pollers.get(poller.id) !== poller) return true;
-  if (!kept || kept.failed || !kept.indexed) return false;
+  // Only an indexed file is kept (``readStatus``).
+  if (!kept) return false;
   publish(poller, kept, true);
   poller.kept = true;
   forgetIfUnshown(poller);

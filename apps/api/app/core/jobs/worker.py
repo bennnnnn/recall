@@ -34,6 +34,7 @@ from app.core.jobs.queue import (
     JOBS_GROUP,
     JOBS_STREAM,
     JobDiscardError,
+    JobGaveUpError,
     JobSkipped,
     UnknownJobTypeError,
     _dispatch,
@@ -171,6 +172,9 @@ async def _dispatch_with_retries(
     except JobDiscardError as exc:
         logger.warning("Discarding job id=%s: %s", entry_id, exc)
         await _dead_letter(redis, entry_id, fields, dedupe_key, str(exc), discarded=True)
+    except JobGaveUpError as exc:
+        logger.error("Job id=%s gave up: %s", entry_id, exc)
+        await _dead_letter(redis, entry_id, fields, dedupe_key, str(exc))
     except UnknownJobTypeError as exc:
         await hold_unknown_type(redis, entry_id, fields, dedupe_key, str(exc))
     except Exception as exc:

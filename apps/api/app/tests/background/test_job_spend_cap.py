@@ -54,11 +54,14 @@ async def test_a_model_job_does_nothing_once_the_spend_cap_is_reached(
     with (
         patch(work, AsyncMock()) as body,
         patch.object(handlers.quota_service, "global_spend_exceeded", spend_read),
+        patch.object(handlers.attachment_indexing, "record_not_run", AsyncMock()) as recorded,
         # Not done: the worker releases the job's key so a later request still runs.
         pytest.raises(JobSkipped),
     ):
         await queue._HANDLERS[job_type](settings, dict(_PAYLOAD))
     body.assert_not_awaited()
+    # A skipped file says so: its status read "processing" for hours (review of #3191).
+    assert recorded.await_count == (job_type == "attachment_index")
 
 
 @pytest.mark.asyncio

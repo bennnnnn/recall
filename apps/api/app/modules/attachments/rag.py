@@ -8,7 +8,7 @@ import logging
 from typing import Any, Literal
 from uuid import UUID
 
-from app.core import pool_liveness, presence_cache
+from app.core import jobs, pool_liveness, presence_cache
 from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.core.sympy_executor import WorkerBusyError
@@ -182,7 +182,8 @@ async def _extract_for_index(
     """Read the whole file, using the owner's OCR allowance on pages that need it.
 
     A failed read of the bytes, no free document worker, or a scan whose every page the vision
-    model failed raises :class:`AttachmentIndexError` (retried); a parse or a page render past
+    model failed raises :class:`AttachmentIndexError` (retried; on the last try a mixed PDF's text
+    layer is indexed alone, its scanned pages unread); a parse or a page render past
     its budget raises :class:`AttachmentUnreadableError` (not retried: it fails the same way
     again). Each gives back an OCR slot no page was transcribed with.
     """
@@ -209,7 +210,10 @@ async def _extract_for_index(
     except OcrUnavailableError as exc:
         # No page came back: the slot is the owner's again, and the job's retry reads it.
         await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)
-        raise AttachmentIndexError(f"Vision OCR unavailable for {attachment_id}") from exc
+        if exc.layer is None or not jobs.is_last_attempt():
+            raise AttachmentIndexError(f"Vision OCR unavailable for {attachment_id}") from exc
+        # No retry is left: a mixed PDF's typed pages are indexed, its scanned ones unread.
+        details = exc.layer
     except ExtractTimeoutError as exc:
         try:
             await ocr_allowance.refund_ocr(owner_id, attachment_id, ocr_day)

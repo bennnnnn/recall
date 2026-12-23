@@ -37,6 +37,11 @@ class UnknownJobTypeError(Exception):
     """
 
 
+class JobGaveUpError(Exception):
+    """The handler ran out its own time: dead-lettered at once, as a run past the worker's
+    deadline is, and replayed by the hourly pass as that one is (not refused for good)."""
+
+
 class JobSkipped(Exception):
     """The handler did nothing this time (a spend cap, a title already set): not done.
 
@@ -122,17 +127,19 @@ class JobRequest:
     dedupe_key: str | None = None
 
 
-async def enqueue_many(redis: Redis, requests: Sequence[JobRequest]) -> list[bool]:
+async def enqueue_many(redis: Redis, requests: Sequence[JobRequest]) -> list[bool | None]:
     """Persist several jobs in one round trip (a pipeline, no transaction); never raises.
 
     A turn queued up to five jobs as five XADDs. Each entry carries its own
     ``dedupe_key`` as ``enqueue`` writes it, so the worker's dedupe is unchanged.
     One rejected XADD loses only its job; a lost connection loses all of them, as it
-    would have the separate commands. Returns, per request, whether it was queued.
+    would have the separate commands. Returns, per request, whether it was queued: ``None``
+    when the pipeline failed as a whole, so no answer came (Redis may have added it).
     """
     if not requests:
         return []
     hard_cap = hard_maxlen()
+    unanswered = False
     try:
         async with redis.pipeline(transaction=False) as pipe:
             for request in requests:
@@ -145,9 +152,10 @@ async def enqueue_many(redis: Redis, requests: Sequence[JobRequest]) -> list[boo
                     pipe.xadd(JOBS_STREAM, cast(Any, fields), maxlen=hard_cap, approximate=True)
             results: list[Any] = await pipe.execute(raise_on_error=False)
     except Exception as exc:
-        logger.warning("Jobs pipeline failed; %d jobs not queued: %r", len(requests), exc)
+        logger.warning("Jobs pipeline failed; %d jobs may not be queued: %r", len(requests), exc)
         results = [exc] * len(requests)
-    queued: list[bool] = []
+        unanswered = True
+    queued: list[bool | None] = []
     for request, result in zip(requests, results, strict=True):
         failed = isinstance(result, BaseException)
         if failed:
@@ -155,7 +163,7 @@ async def enqueue_many(redis: Redis, requests: Sequence[JobRequest]) -> list[boo
                 "Failed to enqueue job type=%s", request.job_type, exc_info=cast(Exception, result)
             )
             sentry.report_exception(f"enqueue_failed:{request.job_type}")
-        queued.append(not failed)
+        queued.append(None if unanswered else not failed)
     return queued
 
 

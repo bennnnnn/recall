@@ -24,12 +24,11 @@ function viewer(visible: boolean) {
 }
 
 // Review of #3191: closing turns the preview idle in the same render; the sliding sheet showed
-// "Couldn't preview this PDF" and a Retry button on its way out.
-it("shows no failure and no Retry while the closed viewer slides away", async () => {
+// "Couldn't preview this PDF" on its way out.
+it("shows no failure while the closed viewer slides away", async () => {
   jest.mocked(usePdfPreview).mockReturnValue({ status: "idle" });
   const view = await render(viewer(false));
   expect(view.queryByText("chat.pdf_preview_failed")).toBeNull();
-  expect(view.queryByTestId("media-load-retry")).toBeNull();
 });
 
 it("still says the preview failed when an open viewer has no file to show", async () => {

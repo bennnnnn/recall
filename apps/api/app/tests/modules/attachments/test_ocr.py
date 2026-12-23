@@ -385,14 +385,90 @@ async def test_selective_ocr_does_not_spend_beyond_the_page_budget():
     settings = Settings(
         attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
     )
-    read = AsyncMock(return_value=None)
+    read = AsyncMock(return_value=_vision_response("middle"))
     with patch.object(ocr.litellm_gateway, "vision_completion", read):
         result = await extract_text_details_async(
             "application/pdf", _mixed_pdf(), settings, ocr_max_pages=1
         )
-    assert result is not None and result.page_capped and result.unread_pages == (2, 3)
-    assert result.pages_read == 2 and "Last typed page" in result.text
+    assert result is not None and result.page_capped and result.unread_pages == (3,)
+    assert result.pages_read == 3 and "Last typed page" in result.text
     assert read.await_count == 1
+
+
+async def test_a_mixed_pdf_whose_scanned_pages_all_fail_is_an_outage_not_a_result():
+    """Its text layer read, its scanned pages sent and none back: kept as OCR, the job ended
+    "partial" with its slot spent and never read them (review of #3191). Its retry reads them."""
+    settings = Settings(
+        attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
+    )
+    from app.modules.attachments.text_extract import extract_text_details
+
+    data = _mixed_pdf()
+    layer = extract_text_details("application/pdf", data)
+    assert layer is not None and layer.text and layer.unread_pages == (2, 3)
+    read = AsyncMock(return_value=None)
+    with (
+        patch.object(ocr.litellm_gateway, "vision_completion", read),
+        pytest.raises(ocr.OcrUnavailableError) as raised,
+    ):
+        await ocr.ocr_scanned_pdf(settings, data, layer=layer)
+    assert raised.value.layer is layer
+
+
+async def test_a_retry_that_reads_a_cut_off_page_whole_counts_it_read():
+    """A page cut off at the token budget with no text is tried again; a whole transcript
+    on that try is a read page, not a partial one (review of #3191)."""
+    settings = Settings(
+        attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
+    )
+    empty_cut = _vision_response(None)
+    empty_cut.choices[0].finish_reason = "length"
+    whole = _vision_response("A whole page")
+    whole.choices[0].finish_reason = "stop"
+    other = _vision_response("Another page")
+    other.choices[0].finish_reason = "stop"
+    read = AsyncMock(side_effect=[empty_cut, other, whole])
+    with (
+        patch.object(ocr.litellm_gateway, "vision_completion", read),
+        patch.object(
+            pdf_render,
+            "render_pdf_pages_and_count",
+            return_value=([("image/jpeg", b"a"), ("image/jpeg", b"b")], 2),
+        ),
+    ):
+        result = await ocr.ocr_scanned_pdf(settings, b"%PDF scan")
+    assert result is not None and read.await_count == 3
+    assert result.pages_read == result.total_pages == 2 and not result.unread_pages
+
+
+async def test_a_scan_that_renders_no_page_gives_its_ocr_slot_back():
+    """No page rendered, so no vision call: ``None``, which the index frees the slot on."""
+    settings = Settings(
+        attachment_ocr_enabled=True, mock_llm_enabled=False, openrouter_api_key="test"
+    )
+    read = AsyncMock()
+    with (
+        patch.object(ocr.litellm_gateway, "vision_completion", read),
+        patch.object(pdf_render, "render_pdf_pages_and_count", return_value=([], 0)),
+    ):
+        assert await ocr.ocr_scanned_pdf(settings, b"%PDF damaged") is None
+    read.assert_not_awaited()
+
+
+def test_a_pdf_pdfium_cannot_open_sends_its_pages_embedded_scans():
+    """pypdf read it (a text layer named the pages), pdfium did not: before, the embedded
+    images were tried; the selected pages' render had no such fallback (review of #3191)."""
+    from app.modules.attachments import pdf_render
+
+    writer = PdfWriter()
+    for _ in range(2):
+        _with_scan(writer, writer.add_blank_page(width=200, height=200))
+    buffer = io.BytesIO()
+    writer.write(buffer)
+    with patch("pypdfium2.PdfDocument", side_effect=RuntimeError("cannot open")):
+        rendered = pdf_render.render_selected(buffer.getvalue(), (2,), 1.5, 1_000_000)
+    assert list(rendered) == [2]
+    assert rendered[2][1]
 
 
 async def test_inline_scan_discloses_the_holes_and_requests_index_wait():

@@ -136,6 +136,27 @@ async def test_a_job_its_handler_discarded_is_never_auto_replayed(
     assert await fake_redis.xlen(jobs.JOBS_DLQ_STREAM) == 0
 
 
+async def test_a_job_that_gave_up_is_dead_lettered_and_replayed_as_a_timed_out_one(
+    fake_redis: Any,
+) -> None:
+    """An index run out of its own time was refused for good, and its file read "Couldn't read
+    this file" after the outage that slowed it: the worker's own timeout is replayed."""
+
+    async def gives_up(_settings: Settings, _payload: dict[str, Any]) -> None:
+        raise jobs.JobGaveUpError("ran out its deadline")
+
+    jobs.register("attachment_index", gives_up)
+    await worker._ensure_group(fake_redis)
+    fields = {"type": "attachment_index", "payload": "{}"}
+    entry_id = await fake_redis.xadd(jobs.JOBS_STREAM, fields)
+    await fake_redis.xreadgroup(jobs.JOBS_GROUP, "w", {jobs.JOBS_STREAM: ">"}, count=1)
+    await worker._process_entries(fake_redis, Settings(), [(entry_id, fields)])
+    [(dead_id, dead)] = await fake_redis.xrange(jobs.JOBS_DLQ_STREAM)
+    assert not dead.get("discarded")
+    later = int(dead_id.split("-")[0]) / 1000 + 7_200
+    assert await admin.replay_safe_dlq_entries(fake_redis, now=later) == 1
+
+
 async def test_auto_replay_runs_from_one_worker_an_hour_and_in_batches(fake_redis: Any) -> None:
     await _dead_letter(fake_redis, "storage_sweep", age_s=7_300)
     await _dead_letter(fake_redis, "storage_sweep", age_s=7_200)

@@ -27,19 +27,13 @@ def render_pdf_pages_and_count(
     scale: float,
     max_pixels: int = DEFAULT_MAX_PAGE_PIXELS,
 ) -> tuple[list[tuple[str, bytes]], int]:
-    """Render pages and the document's page count (0 if unknown). Never raises."""
+    """Render pages and the document's page count (0 if unknown). Never raises. Only for a PDF
+    pypdf could not read (one it reads has a text layer, and ``render_selected``): its embedded
+    images, read by pypdf too, are no fallback."""
     try:
-        rendered, total = _render_with_pdfium(
-            data, max_pages=max_pages, scale=scale, max_pixels=max_pixels
-        )
-        if rendered:
-            return rendered, total
+        return _render_with_pdfium(data, max_pages=max_pages, scale=scale, max_pixels=max_pixels)
     except Exception:
-        logger.warning("PDF page render failed; trying embedded images", exc_info=True)
-    try:
-        return _embedded_page_images(data, max_pages=max_pages)
-    except Exception:
-        logger.warning("PDF embedded-image extract failed", exc_info=True)
+        logger.warning("PDF page render failed", exc_info=True)
         return [], 0
 
 
@@ -82,22 +76,21 @@ def _render_with_pdfium(
     return out, total
 
 
-def _embedded_page_images(data: bytes, *, max_pages: int) -> tuple[list[tuple[str, bytes]], int]:
+def _embedded_images(data: bytes, numbers: tuple[int, ...]) -> dict[int, tuple[str, bytes]]:
+    """Each page's first embedded image, as pypdf reads it: a scanned page is usually one."""
     from pypdf import PdfReader
 
     reader = PdfReader(io.BytesIO(data))
-    total = len(reader.pages)
-    out: list[tuple[str, bytes]] = []
-    for page in reader.pages[:max_pages]:
-        for img in getattr(page, "images", None) or []:
-            raw = getattr(img, "data", None)
-            if not raw:
-                continue
-            mime = _image_mime(raw, str(getattr(img, "name", "") or ""))
-            out.append((mime, raw))
-            if len(out) >= max_pages:
-                return out, total
-    return out, total
+    out: dict[int, tuple[str, bytes]] = {}
+    for number in numbers:
+        try:
+            image = next((img for img in reader.pages[number - 1].images if img.data), None)
+        except Exception:
+            logger.warning("No embedded image read on PDF page %s", number, exc_info=True)
+            continue
+        if image is not None:
+            out[number] = (_image_mime(image.data, str(image.name or "")), image.data)
+    return out
 
 
 def _image_mime(raw: bytes, name: str) -> str:
@@ -128,10 +121,16 @@ def render_selected(
     scale: float,
     max_pixels: int,
 ) -> dict[int, tuple[str, bytes]]:
-    """Render just the requested one-based pages, keeping holes on failures."""
+    """Render just the requested one-based pages, keeping holes on failures. A PDF pdfium
+    cannot open (pypdf read it: these pages come from its text layer) sends each page's
+    embedded image instead."""
     import pypdfium2 as pdfium
 
-    pdf = pdfium.PdfDocument(data)
+    try:
+        pdf = pdfium.PdfDocument(data)
+    except Exception:
+        logger.warning("PDF render failed; sending embedded page images", exc_info=True)
+        return _embedded_images(data, numbers)
     out = {}
     try:
         for number in numbers:

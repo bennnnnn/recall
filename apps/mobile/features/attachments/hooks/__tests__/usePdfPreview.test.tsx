@@ -102,3 +102,34 @@ it("reopens a PDF at the page it was left on, once its uri was cleared", async (
   await act(async () => reopened.onMessage({ nativeEvent: { data: "read:0" } }));
   expect(injected.at(-1)).toContain('{"page":20,"fraction":0.5}');
 });
+
+// Review of #3191: Library's closed viewer is handed every file it lists, and each took one of
+// the remembered places, so twenty other files pushed out the page a PDF was left on.
+it("keeps a PDF's page while the closed viewer is handed other files", async () => {
+  jest.mocked(ensureLocalAttachmentFile).mockImplementation(async ({ uri }) => `file:///cache/${uri.slice(-1)}.pdf`);
+  jest.mocked(readVendorLibraries).mockResolvedValue({ pdf: "/*pdf.js*/", pdfWorker: "/*worker*/" } as Awaited<ReturnType<typeof readVendorLibraries>>);
+  type Props = { uri: string | null; enabled: boolean };
+  const hook = await renderHook(({ uri, enabled }: Props) => usePdfPreview({ uri, fileName: "a.pdf", enabled }), {
+    initialProps: { uri: "https://api.test/a", enabled: true } as Props,
+  });
+  type Bridge = { ref: (view: object | null) => void; onMessage: (event: { nativeEvent: { data: string } }) => Promise<void> };
+  const bridge = async (): Promise<Bridge> => {
+    await act(async () => {});
+    const ready = hook.result.current;
+    if (ready.status !== "ready") throw new Error(`not ready: ${ready.status}`);
+    return ready.webViewProps as unknown as Bridge;
+  };
+  const injected: string[] = [];
+  const first = await bridge();
+  first.ref({ injectJavaScript: (source: string) => injected.push(source) });
+  await act(async () => first.onMessage({ nativeEvent: { data: "read:0" } })); // The whole 3 bytes.
+  await act(async () => first.onMessage({ nativeEvent: { data: "page:20:500000" } }));
+  for (let index = 0; index < 25; index += 1) {
+    await hook.rerender({ uri: `https://api.test/other-${index}`, enabled: false });
+  }
+  await hook.rerender({ uri: "https://api.test/a", enabled: true });
+  const reopened = await bridge();
+  reopened.ref({ injectJavaScript: (source: string) => injected.push(source) });
+  await act(async () => reopened.onMessage({ nativeEvent: { data: "read:0" } }));
+  expect(injected.at(-1)).toContain('{"page":20,"fraction":0.5}');
+});

@@ -155,6 +155,21 @@ def test_a_page_number_margin_on_three_scans_marks_them_unread() -> None:
     assert result.unread_pages == (1, 2, 3)
 
 
+def test_a_page_number_margin_over_drawn_pages_marks_them_unread() -> None:
+    """No scan image: each page's body is text drawn as outlines, which only OCR reads, under a
+    "- Page N -" margin the text layer holds. Repeated on three pages, it is not their text."""
+    result = text_extract._pdf_text(
+        _pdf(
+            ("- Page 1 -", "outlines"),
+            ("- Page 2 -", "outlines"),
+            ("- Page 3 -", "outlines"),
+            (_BODY, None),
+        ),
+        50_000,
+    )
+    assert result.unread_pages == (1, 2, 3)
+
+
 def test_blank_pages_of_a_typed_pdf_need_no_ocr() -> None:
     """Review of #3191: a typed PDF's page break (no text, or only its footer, or a margin on
     every blank page) took a scanned-document slot and held the turn for the scan wait."""

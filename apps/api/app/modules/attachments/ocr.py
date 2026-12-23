@@ -91,7 +91,12 @@ async def _ocr_one_page(
 
 class OcrUnavailableError(Exception):
     """A scan's pages were rendered and sent, and none came back (the vision model down or
-    slow): nothing was read, and a later try may read it. Not a scan with no text."""
+    slow): nothing was read, and a later try may read it. Not a scan with no text. ``layer``:
+    the text layer read beside them, for a last try to index on its own."""
+
+    def __init__(self, message: str, layer: ExtractedText | None = None) -> None:
+        super().__init__(message)
+        self.layer = layer
 
 
 async def ocr_scanned_pdf(
@@ -104,9 +109,10 @@ async def ocr_scanned_pdf(
 ) -> ExtractedText | None:
     """Keep completed pages. A busy worker pool is propagated, so the job retries. So is a
     render that failed before vision started, unless a text layer was read: that layer is kept,
-    its other pages left unread, and no retry renders the same hostile page again. A scan with
-    no text layer whose every page failed raises :class:`OcrUnavailableError` (review of #3191:
-    an outage recorded it unreadable for good)."""
+    its other pages left unread, and no retry renders the same hostile page again. Pages sent
+    of which none came back raise :class:`OcrUnavailableError`, a text layer beside them or
+    not (review of #3191: an outage recorded a scan unreadable, or a mixed PDF partial, for
+    good)."""
     if not data or not settings.attachment_ocr_enabled:
         return None
     if mock_llm.should_mock_llm(settings):
@@ -165,9 +171,9 @@ async def ocr_scanned_pdf(
         if not rendered:
             return layer
 
-    if rendered and not results and not (layer and layer.text):
+    if rendered and not results:
         # Every page sent came back failed (an [empty] page is a result): nothing was read.
-        raise OcrUnavailableError("No page of the scan was transcribed")
+        raise OcrUnavailableError("No page of the scan was transcribed", layer)
     if layer:
         return pdf_excerpt(
             dict(layer.pdf_pages) | results,
@@ -178,8 +184,6 @@ async def ocr_scanned_pdf(
             page_capped=layer.page_capped or len(layer.unread_pages) > pages_limit,
             via_ocr=True,
         )
-    if not results:
-        return None
     return pdf_excerpt(
         results,
         (set(range(1, min(total, pages_limit) + 1)) - results.keys()) | cut_short,
@@ -206,8 +210,11 @@ async def _transcribe(
             try:
                 async with asyncio.timeout(settings.attachment_ocr_page_timeout_seconds):
                     text, short = await _ocr_one_page(settings, *images[number])
+                # A retry's whole page clears its first try's cut-off one.
                 if short:
                     cut_short.add(number)
+                else:
+                    cut_short.discard(number)
                 if text == "":
                     results[number] = ""  # Explicit blank, distinct from a missing response.
                 elif text and (clean := text.replace("\x00", "").strip()):

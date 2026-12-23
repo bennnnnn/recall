@@ -290,8 +290,11 @@ async def _handle_transactional_email(settings: Settings, payload: dict[str, Any
     transactional_email_service.require_sent(result, kind)
 
 
-@_unless_spend_capped
 async def _handle_attachment_index(settings: Settings, payload: dict[str, Any]) -> None:
+    # As ``_unless_spend_capped``, and the skipped file records it: nothing else will.
+    if await _spend_capped(settings):
+        await attachment_indexing.record_not_run(payload)
+        raise JobSkipped("global spend cap")
     await attachment_indexing.index_attachment_job(settings, payload)
 
 
