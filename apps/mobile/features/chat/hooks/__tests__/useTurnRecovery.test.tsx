@@ -440,6 +440,16 @@ it("offers Retry on the first render back in a chat whose cooldown ended while a
   expect(seen.length).toBeGreaterThan(0);
 });
 
+// Owner's rule (no unasked UI): a send left unconfirmed shows nothing new while its chat's page has
+// its moment back, no notice and no Retry, then Retry.
+it("shows nothing for a left send while its return hold lasts, then Retry", async () => {
+  const left = { content: "Q", reason: "send_rejected", retryAt: Date.now() + 15_000, leftUnconfirmed: true } as RejectedSend;
+  const hook = await renderHook(() => useDeliveryNotice(left, null, null));
+  expect(hook.result.current).toEqual({ deliveryFoot: null, rejectedSend: null });
+  await act(async () => { await jest.advanceTimersByTimeAsync(16_000); });
+  expect(hook.result.current).toEqual({ deliveryFoot: null, rejectedSend: left });
+});
+
 // Another restored send acknowledged gives `restored` a new identity and reruns the checks: a
 // claim seen before still makes the next "unknown" a refusal, Retry at once and sure.
 it("keeps a claim seen across a rerun of the restore checks", async () => {

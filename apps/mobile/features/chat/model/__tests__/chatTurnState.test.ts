@@ -699,8 +699,9 @@ describe("dropped connections", () => {
     const away = play(run.state, [{ type: "view_changed", chatId: "chat-2", session: 0 }]);
     expect(headRejectedSend(away.state)).toBeNull();
     const back = play(away.state, [{ type: "view_changed", chatId: "chat-1", session: 0 }]);
-    // Back in the chat, its page has a moment to show it saved before Retry is offered.
-    expect(headRejectedSend(back.state)).toMatchObject({ clientMessageId: "c-1", options, uncertain: true, retryNotice: "chat.delivery_checking" });
+    // Back in the chat, its page has a moment to show it saved before Retry is offered, no notice meanwhile.
+    expect(headRejectedSend(back.state)).toMatchObject({ clientMessageId: "c-1", options, uncertain: true, leftUnconfirmed: true });
+    expect(headRejectedSend(back.state)?.retryNotice).toBeUndefined();
     expect(headRejectedSend(back.state)?.retryAt).toBeGreaterThan(0);
     const saved = play(back.state, [{ type: "confirmed", ids: new Set(["c-1"]) }]);
     expect(headRejectedSend(saved.state)).toBeNull();

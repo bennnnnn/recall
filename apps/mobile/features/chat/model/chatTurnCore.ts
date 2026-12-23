@@ -256,17 +256,17 @@ export function keepLeftSends(s: ChatTurnState, out: Out): void {
   const left = [...s.checking.values(), ...(s.following ? [s.following] : []), ...(s.pending?.dispatched ? [s.pending] : [])];
   for (const pending of left) {
     if (!pending.clientMessageId || pending.takenBack) continue;
-    queueUnsaved(s, out, { ...pending, uncertain: true, retryNotice: "chat.delivery_checking" }, "send_rejected");
+    queueUnsaved(s, out, { ...pending, uncertain: true, leftUnconfirmed: true }, "send_rejected");
   }
 }
 
-/** Back in a chat: its page has a moment to show a left send saved, "Checking message status…"
- * meanwhile, before Retry is offered (a reply that went on while away is no failure). */
+/** Back in a chat: its page has a moment to show a left send saved before Retry is offered (a
+ * reply that went on while away is no failure). Nothing new shows meanwhile: no notice, no Retry. */
 export function recheckLeftSends(s: ChatTurnState, chatId: string, now: number): void {
   const queue = s.rejected.get(chatId);
-  if (!queue?.some((item) => item.retryNotice === "chat.delivery_checking")) return;
+  if (!queue?.some((item) => item.leftUnconfirmed)) return;
   setRejected(s, chatId, queue.map((item) =>
-    item.retryNotice === "chat.delivery_checking" ? { ...item, retryAt: now + LEFT_SEND_CONFIRM_MS } : item));
+    item.leftUnconfirmed ? { ...item, retryAt: now + LEFT_SEND_CONFIRM_MS } : item));
 }
 
 /** A retry of a rejected send that never left the phone takes its bubble with it. */

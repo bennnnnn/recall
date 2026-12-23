@@ -30,7 +30,9 @@ export type SendMessageOptions = {
 export type PendingSend = {
   /** Earliest retry permitted by the server. */
   retryAt?: number;
-  retryNotice?: "common.rate_limited" | "common.service_unavailable" | "chat.delivery_checking";
+  retryNotice?: "common.rate_limited" | "common.service_unavailable";
+  /** Left unconfirmed when the user left its chat: a return holds its Retry a moment, quietly. */
+  leftUnconfirmed?: boolean;
   uncertain?: boolean;
   content: string;
   options: SendMessageOptions;
