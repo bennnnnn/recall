@@ -318,6 +318,10 @@ async function readOpenedChat(
         options.setHasMoreOlder(fallback.has_more); applyRow();
       }
     } else if (!shown && disk) paint(await disk);
+    // A failed read can release a send over stale cached history, too.
+    if (isCurrent() && (read.hasSend() || addedSincePaint(options.messagesRef.current, [], painted))) {
+      options.notePageUnmerged(chatId);
+    }
     if (isCurrent()) sayUnlessOffline(error, () => {
       if (isCurrent()) options.showActionBanner(options.t("chat.load_failed"), "alert-circle", "error");
     });

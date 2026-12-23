@@ -1250,6 +1250,22 @@ describe("opening a chat", () => {
     });
     await act(async () => { page.reject(new ApiRequestError(503, "Unavailable")); });
     expect(visibleMessages.map((m) => m.id)).toEqual([uuid(1), uuid(2), "local-9", "streaming"]);
+    const gap = message(uuid(5), "From another phone");
+    const saved = userRow(uuid(3), "Next question");
+    const reply = message(uuid(4), "Reply");
+    (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: [hello, answer, gap, saved, reply], has_more: false });
+    jest.useFakeTimers();
+    try {
+      await act(async () => {
+        setThread((prev) => [...prev.filter((m) => m.id !== "streaming"), reply]);
+        view.rerender(<RouteProbe routeId="chat-a" highlight={answer.id} />);
+      });
+      await settle();
+      expect(api.listMessages).toHaveBeenCalledTimes(2);
+      expect(visibleMessages.map((m) => m.id)).toEqual([uuid(1), uuid(2), uuid(5), uuid(3), uuid(4)]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   // The window stops short of the newest row: merged, it put the turn after a gap that "load newer"
