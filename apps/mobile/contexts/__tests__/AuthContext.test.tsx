@@ -27,7 +27,7 @@ jest.mock("@/lib/auth/session", () => {
     invalidateSession: () => ++generation,
     getToken: jest.fn(), getRefreshToken: jest.fn(async () => "refresh-a"),
     setTokenPair: jest.fn(async () => true),
-    clearToken: jest.fn(async () => { generation++; }),
+    clearToken: jest.fn(async (queued?: Promise<void>) => { generation++; await queued; }),
     getOnboarded: jest.fn(async () => true), setOnboarded: jest.fn(), clearOnboarded: jest.fn(),
     CorruptSessionError: class CorruptSessionError extends Error {},
   };
@@ -49,12 +49,14 @@ jest.mock("@/lib/sentry", () => ({ reportCorruptSessionCleared: jest.fn() }));
 jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
 jest.mock("@/lib/images/imageCaches", () => ({ clearImageCaches: jest.fn(async () => undefined) }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ devicePushToken: jest.fn(async () => null) }));
+let mockQueueWrite: Promise<void> | undefined;
 // The owed-logout queue is lib/auth/pendingLogout.test.ts's: here it hands the logout straight on.
 jest.mock("@/lib/auth/pendingLogout", () => ({
   endServerSession: async (logout: Promise<{ accessToken: string; refreshToken: string | null; pushToken: string | null }>,
     push: { read: () => Promise<string | null>; queued: () => void }) => {
     const { logoutSession: send } = jest.requireMock("@/lib/api");
     const entry = await logout;
+    await mockQueueWrite;
     push.queued();
     const { pushTokenWithin } = jest.requireMock("@/lib/auth/pendingLogout");
     await send(entry.accessToken, entry.refreshToken, await pushTokenWithin(push.read));
@@ -803,4 +805,21 @@ it("writes nothing back to the cache after a sign-out", async () => {
   (writeCachedUser as jest.Mock).mockClear();
   await act(async () => { await current.signOut(); });
   expect(writeCachedUser).not.toHaveBeenCalled();
+});
+
+it("clears the screen but waits for the pending-logout write before completing sign-out", async () => {
+  await mount();
+  const write = deferred<void>();
+  mockQueueWrite = write.promise;
+  let completed = false;
+  let signingOut!: Promise<void>;
+  try {
+    await act(async () => { signingOut = current.signOut().then(() => { completed = true; }); });
+    expect(current.user).toBeNull();
+    expect(completed).toBe(false);
+  } finally {
+    mockQueueWrite = undefined;
+    await act(async () => { write.resolve(); await signingOut; });
+  }
+  expect(completed).toBe(true);
 });

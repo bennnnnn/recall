@@ -82,6 +82,29 @@ beforeEach(() => {
 });
 
 describe("endServerSession", () => {
+  it("retries a failed secure write before releasing the credentials, then recovers on restart", async () => {
+    const store = jest.requireMock<{ setItemAsync: jest.Mock }>("expo-secure-store");
+    store.setItemAsync.mockRejectedValueOnce(new Error("locked"));
+    mockLogoutSession.mockResolvedValueOnce(false);
+    const queued = jest.fn(() => { expect(owed()).toEqual(["access-b"]); });
+    await endServerSession(Promise.resolve(LOGOUT_B), { queued, read: async () => null });
+    expect(queued).toHaveBeenCalledTimes(1);
+    resetPendingLogoutsForTest();
+    mockLogoutSession.mockResolvedValueOnce(true);
+    await retryPendingLogouts(async () => null);
+    expect(mockLogoutSession).toHaveBeenCalledTimes(2);
+    expect(owed()).toEqual([]);
+  });
+
+  it("does not release credentials on both persistent storage failure and offline delivery", async () => {
+    const store = jest.requireMock<{ setItemAsync: jest.Mock }>("expo-secure-store");
+    store.setItemAsync.mockRejectedValueOnce(new Error("locked")).mockRejectedValueOnce(new Error("locked"));
+    mockLogoutSession.mockResolvedValueOnce(false);
+    const queued = jest.fn();
+    await expect(endServerSession(Promise.resolve(LOGOUT_B), { queued, read: async () => null })).rejects.toThrow();
+    expect(queued).not.toHaveBeenCalled();
+  });
+
   it("stores the logout before a stalled push read and retains the token if sending fails", async () => {
     let finish!: (value: string) => void;
     const queued = jest.fn();

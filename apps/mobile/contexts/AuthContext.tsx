@@ -99,9 +99,9 @@ export const readDevicePushToken = (): Promise<string | null> =>
 /** The server's half of a sign-out, with this device's push token (or its reminders keep coming);
  * one the server does not hear (offline) is sent again (lib/auth/pendingLogout.ts). */
 function logOutOfServer(accessToken: string, refreshToken: Promise<string | null>): Promise<void> {
-  return new Promise<void>((queued) => {
+  return new Promise<void>((queued, reject) => {
     const logout = refreshToken.then((refresh) => ({ accessToken, refreshToken: refresh, pushToken: null }));
-    void endServerSession(logout, { read: readDevicePushToken, queued }).then(queued, queued);
+    void endServerSession(logout, { read: readDevicePushToken, queued }).then(queued, reject);
   });
 }
 

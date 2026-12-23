@@ -144,13 +144,16 @@ export async function endServerSession(
   push?: { read: () => Promise<string | null>; queued: () => void },
 ): Promise<void> {
   const entry: PendingLogout = { ...(await logout), queuedAt: Date.now() };
-  await serial(async () => {
+  const durable = await serial(async () => {
     deferred = [...deferred, entry].slice(-MAX_PENDING);
     await mergedPending();
+    // Retry a transient keychain failure before releasing the last copy.
+    if (push && deferred.includes(entry)) await mergedPending();
+    return !deferred.includes(entry);
   });
-  // Credential deletion waits only for the first secure write. A killed app
-  // can retry the logout even if Expo has not returned its token yet.
-  push?.queued();
+  // An in-memory entry cannot survive a killed app. If the store remains
+  // unavailable, release the barrier only on a confirmed server logout.
+  if (durable) push?.queued();
   if (push) {
     const token = await pushTokenWithin(push.read);
     if (token) {
@@ -163,10 +166,13 @@ export async function endServerSession(
       });
     }
   }
-  if (await logoutSession(entry.accessToken, entry.refreshToken, entry.pushToken)) {
-    await crossOff(new Set([entry.accessToken]));
-  }
+  const sent = await logoutSession(entry.accessToken, entry.refreshToken, entry.pushToken);
+  if (sent) await crossOff(new Set([entry.accessToken]));
   if (hasPending !== false) failedLogout.emit();
+  if (push && !durable) {
+    if (!sent && deferred.includes(entry)) throw new Error("Could not save the pending logout");
+    push.queued();
+  }
 }
 
 async function retryOwed(readPushToken: () => Promise<string | null>): Promise<void> {

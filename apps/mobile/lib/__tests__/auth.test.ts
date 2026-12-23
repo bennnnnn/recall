@@ -175,3 +175,16 @@ describe("a record that is there but is no session", () => {
     await expect(auth.getToken()).resolves.toBeNull();
   });
 });
+
+it("invalidates immediately but retains the session record until the logout is durable", async () => {
+  await auth.setTokenPair("access-a", "refresh-a");
+  const generation = auth.getSessionGeneration();
+  const queued = deferred<void>();
+  const clearing = auth.clearToken(queued.promise);
+  expect(auth.getSessionGeneration()).not.toBe(generation);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(JSON.parse(storage.get("recall_session_v1")!)).toMatchObject({ accessToken: "access-a" });
+  queued.resolve();
+  await clearing;
+  expect(storage.get("recall_session_v1")).toBe("null");
+});
