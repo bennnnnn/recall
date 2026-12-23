@@ -36,6 +36,7 @@ import { useChatMessageList } from "@/features/chat/hooks/useChatMessageList";
 import { useChatMetadata } from "@/features/chat/hooks/useChatMetadata";
 import { useChatTitle } from "@/features/chat/hooks/useChatTitle";
 import { useChatRegenerate } from "@/features/chat/hooks/useChatRegenerate";
+import { beforeChatSend } from "@/features/chat/model/beforeChatSend";
 import { useChatRouteLoader } from "@/features/chat/hooks/useChatRouteLoader";
 import { useChatScroll, useScrollHoldForHighlight } from "@/features/chat/hooks/useChatScroll";
 import { useChatSend } from "@/features/chat/hooks/useChatSend";
@@ -189,11 +190,7 @@ function ChatScreen() {
     sendMessage: chat.sendMessage, sendStart: chat.sendStart, editThread, messages, selectedModel, updateUser,
     locationSwitch, t, onStreamBusy: errors.handleStreamBusy, onOfflineBlocked: offline.notifyOfflineBlocked, onOfflineQueued: offline.queueOfflineSend, isOffline, quotaBlocked: quotaNudge.outOfMessages,
     // A send shows the newest message, scrolled up or not; from an old highlighted message's window, the newest page first.
-    beforeSend: newerPage ? async () => {
-      if (await jumpToLatest() === false) return false;
-      scroll.scrollToLatest();
-      return true;
-    } : async () => { preferLatest(); scroll.scrollToLatest(); },
+    beforeSend: beforeChatSend(routeLoader, scroll.scrollToLatest),
     imageGenerating: imageGen.generating,
     onGenerateImage: (request) => void imageGen.submitPrompt(request), reportUploadFailure,
   });

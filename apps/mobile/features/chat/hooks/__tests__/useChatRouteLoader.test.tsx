@@ -5,6 +5,7 @@ import { AppState, Text } from "react-native";
 import { act, render, waitFor } from "@testing-library/react-native";
 
 import { useChatMetadata, type ChatMetadata } from "@/features/chat/hooks/useChatMetadata";
+import { beforeChatSend } from "@/features/chat/model/beforeChatSend";
 import { useChatRouteLoader } from "@/features/chat/hooks/useChatRouteLoader";
 import { api, type Message } from "@/lib/api";
 import * as sentry from "@/lib/sentry";
@@ -663,6 +664,33 @@ describe("chat history navigation races", () => {
     expect(visibleMessages).toEqual(window);
   });
 
+  it("keeps a newer local selection when the original opening window lands late", async () => {
+    const first = message(uuid(60), "First");
+    const second = message(uuid(61), "Second");
+    (readCachedChatMessages as jest.Mock).mockResolvedValue({
+      messages: [first, second], has_more: true, cached_at: new Date().toISOString(),
+    });
+    const page = deferred<Page>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(page.promise);
+    const view = await render(<RouteProbe routeId="chat-a" highlight={first.id} />);
+    await waitFor(() => expect(visibleMessages).toEqual([first, second]));
+    await view.rerender(<RouteProbe routeId="chat-a" highlight={second.id} />);
+    await act(async () => page.resolve({ messages: [first], has_more: true }));
+    expect(routeState.chatLoading).toBe(false);
+    expect(visibleMessages).toEqual([first, second]);
+  });
+
+  it("reads a same-chat Library hit after an empty failed open", async () => {
+    (api.listMessages as jest.Mock).mockRejectedValueOnce(new Error("offline"));
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(routeState.chatLoading).toBe(false));
+    expect(visibleMessages).toEqual([]);
+    const hit = message(uuid(61), "Recovered");
+    (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: [hit], has_more: true });
+    await view.rerender(<RouteProbe routeId="chat-a" highlight={hit.id} />);
+    await waitFor(() => expect(visibleMessages).toEqual([hit]));
+  });
+
   it("keeps a loaded Library hit when an older window lands late", async () => {
     const view = await render(<RouteProbe routeId="chat-a" />);
     await waitFor(() => expect(routeState.chatLoading).toBe(false));
@@ -682,7 +710,15 @@ describe("chat history navigation races", () => {
     const latest = deferred<{ messages: Message[]; has_more: boolean }>();
     (api.listMessages as jest.Mock).mockReturnValueOnce(latest.promise);
     let jumping!: Promise<boolean>;
-    await act(async () => { jumping = routeState.jumpToLatest(); });
+    const scroll = jest.fn();
+    const send = jest.fn();
+    const before = beforeChatSend({ ...routeState, newerPage: { loading: false } }, scroll);
+    await act(async () => {
+      jumping = before().then((allowed) => {
+        if (allowed) send();
+        return allowed;
+      });
+    });
     const hit = message(uuid(91), "Far back");
     const window = [message(uuid(88), "Before"), hit];
     const around = deferred<{ messages: Message[]; has_more: boolean; has_more_after: boolean }>();
@@ -693,6 +729,8 @@ describe("chat history navigation races", () => {
     await act(async () => {
       latest.resolve({ messages: [current, message(uuid(92), "Newest")], has_more: false });
       expect(await jumping).toBe(false);
+      expect(send).not.toHaveBeenCalled();
+      expect(scroll).not.toHaveBeenCalled();
     });
     expect(visibleMessages).toEqual([current]);
     await act(async () => around.resolve({ messages: window, has_more: true, has_more_after: true }));

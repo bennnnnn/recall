@@ -114,7 +114,6 @@ export function useChatHighlightScroll({
     }
     // Read even when nothing more is to be paged: the hit may be newer than the thread shown,
     // sent from another device to a chat this view loaded whole (review of #3163).
-    if (messages.length === 0) return;
     request.loading = true;
     void openAround(request.id).then((shown) => {
       request.loading = false;

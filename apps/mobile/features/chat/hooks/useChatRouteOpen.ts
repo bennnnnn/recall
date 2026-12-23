@@ -73,6 +73,7 @@ type Open = { options: Options; chatId: string; token: string; isCurrent: () => 
  * falls back to the cached page. A rotated token or a recreated callback does not open it again.
  */
 export function useChatRouteOpen(options: Options) {
+  const openingWindow = useRef<{ id: string; cancel: () => void } | null>(null);
   const initialWindowRef = useRef<string | undefined>(undefined);
   const { token, routeChatId } = options;
   const composer = useComposerDraftApiOptional();
@@ -122,9 +123,22 @@ export function useChatRouteOpen(options: Options) {
       options.setHasMoreOlder(false);
       const read = beginOpenedPageRead(openChatId);
       opened = read;
+      if (around) {
+        openingWindow.current = {
+          id: around,
+          cancel: () => {
+            cancelled = true;
+            reads.abort();
+            read.cancel(composer);
+            options.setChatLoading(false);
+          },
+        };
+      }
       await readOpenedChat(open, read, kept, composer, around);
+      if (isCurrent()) openingWindow.current = null;
     })();
     return () => {
+      openingWindow.current = null;
       cancelled = true;
       reads.abort();
       // Left before the page landed: a turn waiting for it goes back to this chat's composer (not past sign-out).
@@ -132,6 +146,16 @@ export function useChatRouteOpen(options: Options) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload for a new route chat or account, not a rotated token or a recreated callback
   }, [signedIn, session, routeChatId]);
+  // A second Library selection can use a painted row without starting a
+  // paging request. The opening window still belongs to the previous hit.
+  const target = options.routeHighlightMessage;
+  useEffect(() => {
+    const window = openingWindow.current;
+    if (target && window && target !== window.id) {
+      openingWindow.current = null;
+      window.cancel();
+    }
+  }, [target]);
   return initialWindowRef;
 }
 
