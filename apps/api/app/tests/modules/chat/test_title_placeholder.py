@@ -151,6 +151,9 @@ async def test_a_later_turn_with_a_subject_replaces_the_placeholder_once() -> No
         ("Solve 2x + 3y = 7 and x - y = 1", "Solving 2x + 3y = 7 and x - y = 1", True),
         ("How fast is a car that goes 50 m in 5 s?", "v = 10 m/s", False),
         ("Solve x/100 = 10", "x = 1e3", False),
+        ("Graph x = 2", "x = 2", True),
+        ("Solve x+y=5 and x-y=-1", "x=2,y=3", False),
+        ("Solve x+y=5 and x-y=-1", "x=2, y=3", False),
     ],
 )
 async def test_only_a_substantive_generated_title_replaces_a_greeting(

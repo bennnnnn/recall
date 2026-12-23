@@ -19,10 +19,12 @@ from app.services.text.text_language import script_of_language
 # list, the last with its unit ("42", "x = 2", "x = ±2", "x = 2,5", "x = 1e3", "x = 2, 3",
 # "x = -2 or x = 2", "v = 10 m/s"). A title that says more ("Ball of mass m = 2 kg thrown
 # upward") is a name.
-_VALUE = r"(?:[^\W\d_]\s*=\s*)?[-+\u2212\u00b1]?\d+(?:[.,/]\d+)?(?:[eE][-+\u2212]?\d+)?%?"
+# Consume a decimal comma only once so a compact numeric list doesn't branch
+# into every possible combination of decimals and separators.
+_VALUE = r"(?:[^\W\d_]\s*=\s*)?[-+\u2212\u00b1]?\d+(?:[.,/]\d+)?+(?:[eE][-+\u2212]?\d+)?%?"
 _SYMBOL = r"[^\W\d_]{1,3}(?:[²³]|\^[23])?"
 _UNIT = rf"(?:\s*{_SYMBOL}(?:/{_SYMBOL})?)?"
-_RESULT = re.compile(rf"{_VALUE}(?:(?:\s*[,;]\s+|\s+[^\W\d_]{{1,3}}\s+){_VALUE})*{_UNIT}")
+_RESULT = re.compile(rf"{_VALUE}(?:(?:\s*[,;]\s*|\s+[^\W\d_]{{1,3}}\s+){_VALUE})*{_UNIT}")
 # A history row's name, not a sentence: the rules ask for two to six words. Only words count,
 # never maths' spaced signs ("Solving 2x + 3y = 7 and x - y = 1" has two).
 _MAX_WORDS = 10
@@ -87,6 +89,21 @@ def language_conflict(title: str, words: str, locale: str | None = None) -> bool
     return False
 
 
+def _supplied_value(title: str, words: str) -> bool:
+    """Allow a complete subject in 'Graph x = 2', without matching '2x = 2' or 'x = 2.5'."""
+
+    operators = r"=+\-\u2212*/^\u00d7÷"
+
+    def normalize(text: str) -> str:
+        text = " ".join(text.split())
+        return re.sub(rf" *([,;{operators}]) *", r"\1", text)
+
+    value = re.escape(normalize(title))
+    return bool(
+        re.search(rf"(?<![\w.{operators}]){value}(?![\w{operators}]|[.,]\d)", normalize(words))
+    )
+
+
 def poor_title(
     title: str, words: str, locale: str | None = None, *, language_words: str | None = None
 ) -> bool:
@@ -97,6 +114,6 @@ def poor_title(
         > _MAX_WORDS
     ):
         return True
-    if _RESULT.fullmatch(title) and title.replace(" ", "") != words.replace(" ", ""):
+    if _RESULT.fullmatch(title) and not _supplied_value(title, words):
         return True
     return language_conflict(title, words if language_words is None else language_words, locale)
