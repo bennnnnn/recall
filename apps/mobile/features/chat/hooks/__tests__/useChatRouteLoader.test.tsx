@@ -1239,6 +1239,29 @@ describe("opening a chat", () => {
 
   // A Library hit painted from this device's copy lets Send work; the window read then failed and
   // its fallback painted the copy over the turn, so the reply streamed under no question (review of #3163).
+  it.each([true, false])("reconciles a send after a failed open with a late disk result, cached %s", async (cached) => {
+    const disk = deferred<Page | null>();
+    (readCachedChatMessages as jest.Mock).mockReturnValueOnce(disk.promise);
+    (api.listMessages as jest.Mock).mockRejectedValueOnce(new ApiRequestError(500, "Unavailable"));
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await act(async () => { disk.resolve(cached ? { messages: [hello, answer], has_more: false } : null); });
+    expect(api.listMessages).toHaveBeenCalledTimes(1);
+    expect(visibleMessages).toEqual(cached ? [hello, answer] : []);
+    const saved = userRow(uuid(3), "Next question");
+    const reply = message(uuid(4), "Reply");
+    (api.listMessages as jest.Mock).mockResolvedValueOnce({ messages: [hello, answer, saved, reply], has_more: false });
+    await act(async () => {
+      setThread((prev) => [...prev, sent, streamingRow]);
+      view.rerender(<RouteProbe routeId="chat-a" streaming />);
+    });
+    await act(async () => {
+      setThread((prev) => [...prev.filter((m) => m.id !== "streaming"), reply]);
+      view.rerender(<RouteProbe routeId="chat-a" />);
+    });
+    await waitFor(() => expect(api.listMessages).toHaveBeenCalledTimes(2));
+    expect(visibleMessages.map((m) => m.id)).toEqual([uuid(1), uuid(2), uuid(3), uuid(4)]);
+  });
+
   it.each([true, false])("reconciles a turn over a failed Library read, sent before failure %s", async (early) => {
     const page = deferred<Page>();
     (api.listMessages as jest.Mock).mockReturnValueOnce(page.promise);

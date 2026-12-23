@@ -310,21 +310,17 @@ async function readOpenedChat(
     if (!isCurrent()) return;
     if (isGone(error)) return gone();
     reportLoad(error);
-    let unchanged = options.messagesRef.current;
-    const sent = read.hasSend() || addedSincePaint(unchanged, [], painted);
-    if (around) {
-      const fallback = await cache();
-      // Under what was sent meanwhile, and this device's latest row (review of #3163).
-      if (isCurrent() && fallback) {
-        if (!unchanged.length && !painted.size) unchanged = fallback.messages;
-        options.editThread((prev) => !prev.length && !painted.size
-          ? fallback.messages : mergeOpenedPage(prev, fallback.messages, painted), "cached_paint");
-        options.setHasMoreOlder(fallback.has_more); applyRow();
-      }
-    } else if (!shown && disk) paint(await disk);
-    // Keep a cached page still until a send changes it, whether that send
-    // began before the failed read or only after the fallback was painted.
-    if (isCurrent() && (sent || unchanged.length)) options.notePageUnmerged(chatId, sent ? undefined : unchanged);
+    const fallback = await (disk ?? cache());
+    if (!isCurrent()) return;
+    const sent = read.hasSend() || (shown && addedSincePaint(options.messagesRef.current, [], painted));
+    if (around && fallback) {
+      options.editThread((prev) => mergeOpenedPage(prev, fallback.messages, painted), "cached_paint");
+      options.setHasMoreOlder(fallback.has_more);
+      applyRow();
+    } else if (!shown) paint(fallback);
+    // Even an empty fallback is unverified. Reconcile after a send, not
+    // immediately after a failed read just because React painted a new array.
+    options.notePageUnmerged(chatId, sent ? undefined : fallback?.messages ?? []);
     if (isCurrent()) sayUnlessOffline(error, () => {
       if (isCurrent()) options.showActionBanner(options.t("chat.load_failed"), "alert-circle", "error");
     });
