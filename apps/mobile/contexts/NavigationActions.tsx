@@ -58,8 +58,5 @@ export function useNavigationActions() {
   const shared = useContext(Actions);
   const [actions] = useState(() => shared ?? createActions());
   const [home] = useState(() => actions.path());
-  return useMemo(() => ({
-    ...actions,
-    run: (action: () => void) => actions.run(action, home),
-  }), [actions, home]);
+  return useMemo(() => ({ run: (action: () => void) => actions.run(action, home) }), [actions, home]);
 }
