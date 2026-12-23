@@ -272,3 +272,24 @@ async def test_a_clear_redis_lost_is_tried_again_on_the_next_look():
 
     # Noted, the clear lost, the clear again, then nothing more to write.
     assert wrote == [["push-reminders"], [], []]
+
+
+@pytest.mark.asyncio
+async def test_a_hung_note_is_cancelled_before_the_next_watchdog_check():
+    cancelled = asyncio.Event()
+
+    async def stalled(*args):
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    with (
+        patch("app.worker_main.dead_loops", side_effect=[[], ["jobs"]]),
+        patch("app.worker_main.periodic.started_periodic_unhealthy", return_value=["reminders"]),
+        patch("app.worker_main.write_stale_schedulers", side_effect=stalled),
+    ):
+        dead = await asyncio.wait_for(wait_for_stop_or_death(asyncio.Event(), 0.001), timeout=3)
+    assert cancelled.is_set()
+    assert dead == ["jobs"]

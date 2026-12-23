@@ -18,7 +18,12 @@ from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.core.jobs import JobSkipped, enqueue, purge_user_jobs, schedule_job
 from app.core.validation import normalize_avatar_url
-from app.exceptions import AuthenticationError, OpenCallsUnconfirmedError, RedisUnavailableError
+from app.exceptions import (
+    AuthenticationError,
+    DomainError,
+    OpenCallsUnconfirmedError,
+    RedisUnavailableError,
+)
 from app.gateways import apple_revoke
 from app.models.orm import User
 from app.models.schemas.auth import PUSH_SUGGESTIONS_COLUMN
@@ -129,13 +134,23 @@ async def logout(
     proof = None
     if access_token or refresh_token:
         owner = await _session_owner(redis, settings, access_token, refresh_token)
+
         # A database failure after revocation must not strand a push registration.
         # Bind this single-purpose retry to the exact logout and device. No raw
         # credentials or push tokens are stored. Successful cleanup removes it.
-        fingerprint = json.dumps([access_token, refresh_token, expo_push_token]).encode()
-        proof = "logout:push:" + hashlib.sha256(fingerprint).hexdigest()
+        def proof_key(device: str | None) -> str:
+            fingerprint = json.dumps([access_token, refresh_token, device]).encode()
+            return "logout:push:" + hashlib.sha256(fingerprint).hexdigest()
+
+        proof = proof_key(expo_push_token)
         if owner is None:
             retained = await redis.get(proof)
+            if not retained and expo_push_token:
+                # A retry may now know a push token that timed out on the phone.
+                # The earlier proof authorizes only its original session's rows.
+                proof = proof_key(None)
+                retained = await redis.get(proof)
+                expo_push_token = None
             if retained:
                 account, sid = json.loads(retained)
                 owner = (UUID(account), sid)
@@ -224,11 +239,18 @@ async def logout_everywhere(
 ) -> None:
     """End every session, and forget every device's push token: no signed-out phone keeps
     getting this account's reminders."""
-    await users_repo.lock_for_delete(session, user_id)
-    await tokens_service.purge_user_sessions(redis, user_id, settings)
-    if access_token:
-        await tokens_service.revoke_access_token(redis, access_token, settings)
-    await push_tokens_repo.delete_for_user(session, user_id)
+    # Commit the removal while authentication still permits a retry. Each
+    # commit releases the registration lock, so reacquire it and confirm the
+    # account is empty before revoking, holding the lock through revocation.
+    for _ in range(3):
+        await users_repo.lock_for_delete(session, user_id)
+        if not await push_tokens_repo.list_for_user(session, user_id):
+            await tokens_service.purge_user_sessions(redis, user_id, settings)
+            if access_token:
+                await tokens_service.revoke_access_token(redis, access_token, settings)
+            return
+        await push_tokens_repo.delete_for_user(session, user_id)
+    raise DomainError("Devices are still registering. Retry sign out.", status_code=503)
 
 
 async def _session_owner(

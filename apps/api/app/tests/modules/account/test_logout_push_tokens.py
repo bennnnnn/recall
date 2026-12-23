@@ -381,3 +381,65 @@ async def test_logout_everywhere_takes_the_registration_lock_before_revocation(
         await lifecycle.logout_everywhere(
             db_session, fake_redis, _SETTINGS, user.id, access_token=None
         )
+
+
+async def test_logout_retry_learns_the_push_token_after_a_failed_commit(db_session, fake_redis):
+    user = await _user(db_session)
+    access, refresh = await tokens_service.issue_token_pair(fake_redis, user.id, _SETTINGS)
+    phone = await _register(db_session, user, "phone", by=signed_session_id(access, _SETTINGS))
+
+    async def logout(token):
+        await lifecycle.logout(
+            db_session,
+            fake_redis,
+            _SETTINGS,
+            access_token=access,
+            refresh_token=refresh,
+            expo_push_token=token,
+        )
+
+    with (
+        patch.object(db_session, "commit", side_effect=OSError("database")),
+        pytest.raises(OSError),
+    ):
+        await logout(None)
+    await db_session.rollback()
+    await logout(phone)
+    await db_session.refresh(user)
+    assert await _tokens(db_session, user) == set()
+    assert not await fake_redis.keys("logout:push:*")
+
+
+async def test_failed_global_cleanup_keeps_auth_for_retry(db_session, fake_redis):
+    user = await _user(db_session)
+    uid = user.id
+    access, _ = await tokens_service.issue_token_pair(fake_redis, uid, _SETTINGS)
+    await _register(db_session, user, "phone")
+
+    async def logout():
+        await lifecycle.logout_everywhere(
+            db_session, fake_redis, _SETTINGS, uid, access_token=access
+        )
+
+    with (
+        patch.object(db_session, "commit", side_effect=OSError("database")),
+        pytest.raises(OSError),
+    ):
+        await logout()
+    await db_session.rollback()
+    assert await tokens_service.verify_access_token(fake_redis, access, _SETTINGS) == uid
+    await db_session.refresh(user)
+    delete = push_tokens.delete_for_user
+    writes = 0
+
+    async def concurrent_registration(*args):
+        nonlocal writes
+        await delete(*args)
+        writes += 1
+        if writes == 1:
+            await _register(db_session, user, "tablet")
+
+    with patch.object(push_tokens, "delete_for_user", concurrent_registration):
+        await logout()
+    assert writes == 2
+    assert await _tokens(db_session, user) == set()
