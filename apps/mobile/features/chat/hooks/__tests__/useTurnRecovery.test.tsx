@@ -592,6 +592,24 @@ it("keeps following a saved question across an inconclusive read after long proc
   expect(step).toHaveBeenCalledWith({ type: "commit_confirmed" });
 });
 
+// Review of #3190: a machine that died while the reply saved leaves the server answering
+// "processing" for a day; the phone followed it all that time with no Retry.
+it("gives up a reply still processing after the server's running claim would have ended", async () => {
+  mockRead.mockResolvedValue({ state: "processing", messages: [] });
+  const pending = { ...savedAnswer, content: "", pendingSaveId: "original" };
+  await renderHook(() => useTurnRecovery({ ...options, chatId: "delayed", messages: [savedQuestion, pending] }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(14 * 60_000); });
+  expect(step).not.toHaveBeenCalledWith(expect.objectContaining({ type: "delivery_timeout" }));
+  const reads = mockRead.mock.calls.length;
+  await act(async () => { await jest.advanceTimersByTimeAsync(2 * 60_000); });
+  expect(step).toHaveBeenCalledWith(expect.objectContaining({ type: "delivery_timeout", id: "original" }));
+  await act(async () => { await jest.advanceTimersByTimeAsync(5 * 60_000); });
+  expect(mockRead.mock.calls.length).toBeLessThanOrEqual(reads + 8);
+  const settled = mockRead.mock.calls.length;
+  await act(async () => { await jest.advanceTimersByTimeAsync(5 * 60_000); });
+  expect(mockRead).toHaveBeenCalledTimes(settled);
+});
+
 it("keeps the saved-question evidence when the last processing read omits it", async () => {
   mockRead.mockResolvedValueOnce({ state: "processing", messages: [savedQuestion] })
     .mockResolvedValue({ state: "processing", messages: [] });

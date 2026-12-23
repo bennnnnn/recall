@@ -37,7 +37,7 @@ function appState(state: "background" | "active"): void {
 let mockFocused = true;
 let busy = false;
 let drawerOpen = false;
-const refetch = jest.fn<Promise<number | undefined>, [string, () => boolean, { force: true }]>(async () => undefined);
+const refetch = jest.fn<Promise<number | undefined>, [string, () => boolean, { force: true; signal: AbortSignal }]>(async () => undefined);
 
 function Probe({ chatId }: { chatId: string | null }) {
   useChatPageReconnect({ chatId, busy: () => busy, refetch });
@@ -71,7 +71,22 @@ it("reads the open chat's page once the API is back", async () => {
   await render(<Probe chatId="c1" />);
   await apiBack();
   expect(refetch).toHaveBeenCalledTimes(1);
-  expect(refetch).toHaveBeenCalledWith("c1", expect.any(Function), { force: true });
+  expect(refetch).toHaveBeenCalledWith("c1", expect.any(Function), { force: true, signal: expect.any(AbortSignal) });
+});
+
+// Review of #3190: a reconnect read still out for a chat the user left kept its requests running.
+it("stops a reconnect read still out when another chat opens, not when a screen covers it", async () => {
+  refetch.mockImplementation(() => new Promise(() => {}));
+  const view = await render(<Probe chatId="c1" />);
+  await apiBack();
+  const { signal } = refetch.mock.calls[0][2];
+  mockFocused = false;
+  await view.rerender(<Probe chatId="c1" />);
+  expect(signal.aborted).toBe(false);
+  mockFocused = true;
+  await view.rerender(<Probe chatId="c2" />);
+  expect(signal.aborted).toBe(true);
+  refetch.mockReset().mockImplementation(async () => undefined);
 });
 
 it("leaves a new chat, a page under the drawer, and a page a load or a turn is bringing", async () => {
@@ -127,7 +142,7 @@ it("forces a fresh page after the drawer closes even inside the stale window", a
     drawerClosed.emit();
     await jest.advanceTimersByTimeAsync(0); // The read waits a tick for a screen the drawer opened.
   });
-  expect(refetch).toHaveBeenCalledWith("recent", expect.any(Function), { force: true });
+  expect(refetch).toHaveBeenCalledWith("recent", expect.any(Function), { force: true, signal: expect.any(AbortSignal) });
 });
 
 /** Lets each settled read run its follow-up before the clock moves. */

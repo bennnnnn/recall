@@ -16,7 +16,7 @@ type Options = {
   busy: () => boolean;
   /** `silentRefetchChat`: the newest page, even inside the stale window; the server's
    * Retry-After when it refused the read. */
-  refetch: (chatId: string, cancelled: () => boolean, opts: { force: true }) => Promise<number | undefined>;
+  refetch: (chatId: string, cancelled: () => boolean, opts: { force: true; signal: AbortSignal }) => Promise<number | undefined>;
 };
 
 /**
@@ -28,7 +28,8 @@ type Options = {
  */
 export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
   const latest = useLatestRef({ busy, refetch, chatId });
-  const pending = useRef<{ id: string; running: boolean; attempts: number; outage: number } | null>(null);
+  type Work = { id: string; running: boolean; attempts: number; outage: number; reads: AbortController };
+  const pending = useRef<Work | null>(null);
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const background = useRef(false);
   const focused = useRef(false);
@@ -61,7 +62,7 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
         }, Math.max(work.attempts * 5000, retryAfterMs ?? 0));
       }
     };
-    void latest.current.refetch(work.id, cancelled, { force: true }).then(finish, (error: unknown) => {
+    void latest.current.refetch(work.id, cancelled, { force: true, signal: work.reads.signal }).then(finish, (error: unknown) => {
       reportFailure("chat_refresh", error);
       finish();
     });
@@ -69,7 +70,8 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
   const queue = useCallback((id: string) => {
     clearTimeout(retry.current);
     retry.current = undefined;
-    pending.current = { id, running: false, attempts: 0, outage: connectionLostAt() };
+    pending.current?.reads.abort();
+    pending.current = { id, running: false, attempts: 0, outage: connectionLostAt(), reads: new AbortController() };
     flush();
   }, [flush]);
   /** The chat missed the API's return (covered, or the app away before its read went out). */
@@ -112,6 +114,9 @@ export function useChatPageReconnect({ chatId, busy, refetch }: Options): void {
     };
   }, [chatId, flush, catchUp]));
   useEffect(() => { flush(); });
+  // Another chat opened, or the screen gone: a read still out for this one stops, its requests too
+  // (a screen pushed over the chat lets it land).
+  useEffect(() => () => pending.current?.reads.abort(), [chatId]);
   useReconnectRefresh(() => {
     if (chatId) queue(chatId);
   });

@@ -8,7 +8,7 @@ import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDra
 import { useAccountSession } from "@/contexts/accountSession";
 import type { ChatTurnEvent } from "@/features/chat/model/chatTurnCore";
 import {
-  REFUSED_POLLS_MAX, matchedTurn, mergeSavedTurn, droppedTurnWaitMs, duplicateTurnPollMs, refusedAfterClaim,
+  PROCESSING_FOLLOW_MAX_MS, REFUSED_POLLS_MAX, matchedTurn, mergeSavedTurn, droppedTurnWaitMs, duplicateTurnPollMs, refusedAfterClaim,
   savedQuestion,
 } from "@/features/chat/model/turnReconcile";
 import { api, type Message } from "@/lib/api";
@@ -92,6 +92,7 @@ function usePendingReplyFollow(
     let failures = 0; // Reads failed in a row.
     let delivered = false;
     let quietPolls = 0;
+    const startedAt = Date.now();
     const finish = (rows: Message[], failed = false) => {
       if (signal.aborted || !isCurrentView()) return;
       const pair = client ? matchedTurn({ messages: rows, state: "completed" }, client) : null;
@@ -145,7 +146,7 @@ function usePendingReplyFollow(
       // Refusals (Retry-After) wait their turn, up to a point: a run of failed reads past it gives
       // the reply up, even one a read saw at work (review of #3190: it polled on for good).
       failures = failed ? failures + 1 : 0;
-      if (failures >= REFUSED_POLLS_MAX) return finish([]);
+      if (failures >= REFUSED_POLLS_MAX || Date.now() - startedAt > PROCESSING_FOLLOW_MAX_MS) return finish([]);
       if ((client ? quietPolls > 12 : poll >= 12) && !backoff) return finish([]);
       await waitForRecovery(droppedTurnWaitMs(Math.random, duplicateTurnPollMs(poll++)), signal, backoff);
       if (!signal.aborted) void check();

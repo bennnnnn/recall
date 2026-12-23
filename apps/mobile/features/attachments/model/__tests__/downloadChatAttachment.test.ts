@@ -333,6 +333,31 @@ describe("ensureLocalAttachmentFile", () => {
     expect(getCachedAttachmentFile(uri)).toBe(file);
   });
 
+  // Review of #3190: a caller follows a replaced download only a few times, then reports the failure.
+  it("gives up after following three replaced downloads", async () => {
+    const uri = "https://api.test/attachments/churn/file";
+    jest.mocked(downloadAttachmentFile).mockImplementation((_uri, _dest, _token, signal) => new Promise<void>((_resolve, reject) => {
+      signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+    }));
+    const share = ensureLocalAttachmentFile({ uri, token: "tok" });
+    const failure = expect(share).rejects.toThrow();
+    for (let retry = 0; retry < 3; retry++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      invalidateCachedAttachmentFile(uri);
+    }
+    await failure;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(downloadAttachmentFile).toHaveBeenCalledTimes(3);
+  });
+
+  it("starts nothing for a caller that left before it asked", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(ensureLocalAttachmentFile({ uri: "https://api.test/attachments/left/file", token: "tok", signal: controller.signal }))
+      .rejects.toMatchObject({ name: "AbortError" });
+    expect(downloadAttachmentFile).not.toHaveBeenCalled();
+  });
+
   it("still ends a caller's own wait on its own abort", async () => {
     const uri = "https://api.test/attachments/closed/file";
     jest.mocked(downloadAttachmentFile).mockImplementationOnce(() => new Promise<void>(() => {}));
