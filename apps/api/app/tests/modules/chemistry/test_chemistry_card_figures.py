@@ -187,3 +187,28 @@ def test_a_change_in_kelvin_counts_as_written(
     question: str, value: float, unit: str, precision: Precision
 ) -> None:
     assert card_precision(question, value, 2, unit) == precision
+
+
+@pytest.mark.parametrize(
+    ("question", "value", "places", "unit", "shown"),
+    [
+        # All the limiting reagent reacts: 0.15 is a given, though 3 x 0.2 - 3 x 0.15 is too.
+        ("0.2 mol AgNO3 reacts with 0.15 mol NaCl. Moles of AgCl?", 0.15, 2, "mol", "0.15"),
+        ("0.6 mol AgNO3 reacts with 0.45 mol NaCl. Moles of AgCl?", 0.45, 2, "mol", "0.45"),
+        ("2.0 mol H2 reacts with 1.25 mol Cl2. Moles of H2 used?", 1.25, 2, "mol", "1.25"),
+        # A real difference keeps two figures: 0.05 mol left is never 0.1 mol.
+        ("0.2 mol AgNO3 reacts with 0.15 mol NaCl. AgNO3 left?", 0.05, 2, "mol", "0.050"),
+        ("Cathode 0.8 V, anode 0.34 V. E°cell?", 0.46, 2, "V", "0.46"),
+        # One the fewest places write in full keeps them.
+        ("Cathode 0.8 V, anode 0.3 V. E°cell?", 0.5, 1, "V", "0.5"),
+        # More digits than the data has still round to two.
+        ("0.20 mol A reacts with 0.45 mol B. Moles of C?", 0.1523, 4, "mol", "0.15"),
+    ],
+)
+def test_a_card_never_rounds_under_two_figures(
+    question: str, value: float, places: int, unit: str, shown: str
+) -> None:
+    """0.15 mol of AgCl was carded 0.2 mol (the owner's chat, 2026-12-24)."""
+    precision = card_precision(question, value, places, unit)
+    assert precision is not None
+    assert number_latex(value, precision) == shown

@@ -337,3 +337,20 @@ def test_the_answer_only_note_asks_for_no_card_and_goes_with_the_layout() -> Non
     assert "```answer" not in ANSWER_ONLY_NOTE
     messages = [{"role": "system", "content": ANSWER_ONLY_NOTE}, {"role": "user", "content": "x"}]
     assert without_worked_contract(messages) == messages[1:]
+
+
+def test_the_limiting_amount_is_never_rounded_to_one_figure() -> None:
+    """0.2 mol of AgNO3 with 0.15 mol of NaCl makes 0.15 mol of AgCl; its card read 0.2 mol
+    (the owner's chat, 2026-12-24)."""
+    reply = (
+        "**Substitution**  \n$n_{AgCl} = n_{NaCl}$  \n$n_{AgCl} = 0.15$\n\n**Answer**\n\n"
+        "```answer\nverified: false\nn_{AgCl} = 0.15\\,\\mathrm{mol}\n```"
+    )
+    ctx = SimpleNamespace(
+        user_message_content="0.2 mol AgNO3 reacts with 0.15 mol NaCl. How many moles of AgCl form?",
+        verified_subject=None,
+        photo_uncertain=None,
+        live_read=_read_as("chemistry"),
+    )
+    shown = format_card_numbers(cast(Any, SimpleNamespace(text=reply, ctx=ctx)))
+    assert "0.15" in _cards(shown or reply)[0]

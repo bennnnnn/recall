@@ -15,8 +15,10 @@ figures), and a unitless constant written as a decimal or in powers of ten (Ka =
 Kc = 0.105). A whole number with no unit is a count (a coefficient, a part's number, "group
 13") and a percentage a share, so neither limits the answer. A card whose value is a sum
 of two or more stated values of one kind, each taken a small whole number or half of
-times, keeps their fewest decimal places; the terms are values the question writes in the
-card's own unit (a list may write it once, at its end), never a constant in powers of ten.
+times, keeps their fewest decimal places, though never under two figures
+(``rounding_rule.sum_places``), and a card that is one of the givens is no sum; the terms
+are values the question writes in the card's own unit (a list may write it once, at its
+end), never a constant in powers of ten.
 "1 mol" or "1 atm" defines the amount it speaks of and limits nothing, and a card in °C,
 a reading moved by a change, keeps its places by the one rule. A card near a stated value
 in its own unit (within a tenth of it) is that value corrected, so it keeps that
@@ -49,6 +51,7 @@ from app.services.stem.rounding_rule import (
     Precision,
     graded_figures,
     kelvin_figures,
+    sum_places,
 )
 from app.services.units import CELSIUS_OFFSET_K
 
@@ -292,10 +295,13 @@ def card_precision(question: str, value: float, places: int, unit: str = "") -> 
         for given in stated
         if spelled is not None and _per_reaction(given.unit) == _per_reaction(spelled)
     ]
-    if 2 <= len(terms) <= _MOST_TERMS:
+    # A card that is one of the givens (all 0.15 mol of the limiting reagent reacts) is no sum
+    # of them: 3 x 0.2 - 3 x 0.15 is 0.15 too, and its one place made the card 0.2 mol.
+    given_itself = any(math.isclose(given.value, value, rel_tol=1e-9) for given in terms)
+    if not given_itself and 2 <= len(terms) <= _MOST_TERMS:
         found = _sum_places(terms, value, slack)
         if found is not None:
-            return Precision(places=max(0, found))
+            return Precision(places=sum_places(value, max(0, found)))
     fewest = min(value.figures for value in stated)
     figures = graded_figures(fewest)
     return _at_least(value, figures, _corrected_places(stated, value, unit))
