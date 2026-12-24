@@ -97,17 +97,21 @@ export default function ProfileSettingsScreen() {
             value={
               user?.age != null ? String(user.age) : t("settings.age_min_value", { min: MIN_AGE })
             }
+            // Held while a save runs: a second one started then would be dropped.
+            disabled={action.busy != null}
             onPress={() => openField("age")}
           />
           <SettingsLinkRow
             title={t("settings.country_label")}
             value={savedCountryLabel(user?.country, i18n.language) || t("settings.not_set")}
             busy={action.busy === "country"}
+            disabled={action.busy != null}
             onPress={() => setCountriesOpen(true)}
           />
           <SettingsLinkRow
             title={t("settings.job_label")}
             value={user?.job?.trim() || t("settings.not_set")}
+            disabled={action.busy != null}
             onPress={() => openField("job")}
           />
         </SettingsGroup>
