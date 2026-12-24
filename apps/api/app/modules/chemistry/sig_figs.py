@@ -88,6 +88,12 @@ def decimals_of(literal: str) -> int:
     return len(mantissa.split(".", 1)[1]) if "." in mantissa else 0
 
 
+def places_of(literal: str) -> int:
+    """The decimal places of the value a typed number writes: 3.456e-1 is 0.3456, four."""
+    exponent = re.split(r"[eE]", literal)[1:]
+    return max(decimals_of(literal) - int(exponent[0] if exponent else 0), 0)
+
+
 def as_written(literal: str) -> str:
     """A typed literal for display: ``1.80e-5`` is shown as ``1.80 × 10^-5``."""
     mantissa, _, exponent = literal.partition("e") if "e" in literal else literal.partition("E")
@@ -171,6 +177,7 @@ def written_numbers(text: str, intent: ChemistryIntent) -> ChemistryIntent:
     figures: list[int] = []
     log_places: list[int] = []
     places: list[int] = []
+    zero_places: list[int] = []
     measured = [
         *intent.params.items(),
         *(("species", value) for value in intent.species.values()),
@@ -191,10 +198,10 @@ def written_numbers(text: str, intent: ChemistryIntent) -> ChemistryIntent:
             continue
         for typed in typed_forms:
             typed_places = min(decimals_of(typed), MAX_DECIMALS)
-            if how in {"typed", "celsius"} and value != 0:
+            if how in {"typed", "celsius"}:
                 # An element's 0 kJ/mol is exact and limits no sum: -393.5 less 0 is -393.5.
                 # A unit change moves the decimal point; a Celsius offset does not.
-                places.append(typed_places)
+                (places if value else zero_places).append(min(places_of(typed), MAX_DECIMALS))
             if how == "typed" and key in LOG_KEYS:
                 log_places.append(typed_places)
             elif how == "celsius" or key in CELSIUS_KEYS:
@@ -209,7 +216,7 @@ def written_numbers(text: str, intent: ChemistryIntent) -> ChemistryIntent:
     if intent.chemistry_op in WEIGHTED_MEAN_OPS:
         answer, decimals = _weighted_mean_precision(intent, forms)
     elif intent.chemistry_op in ADDITIVE_OPS:
-        decimals = min(places, default=None)
+        decimals = min(places or zero_places, default=None)
     else:
         # Every given limits a pH: pKa 4.756 + log10(0.20 / 0.10) keeps the ratio's two places.
         limits = [*log_places, *([answer] if figures and answer is not None else [])]

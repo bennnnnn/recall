@@ -216,6 +216,21 @@ def test_a_concentration_from_a_ph_has_as_many_figures_as_the_ph_has_places() ->
         ),
         # Its own two figures show, just under a power of ten too.
         ("Find the cell potential when cathode=0.8 V and anode=-0.15 V", "E°cell = 0.95 V"),
+        # Rounding up to 1.0 is two figures already.
+        ("Find the cell potential when cathode=0.8 V and anode=-0.196 V", "E°cell = 1.0 V"),
+        # One value, however its power of ten is typed.
+        ("Find the cell potential when cathode=0.3456 V and anode=-0.7655 V", "E°cell = 1.1111 V"),
+        (
+            "Find the cell potential when cathode=3.456e-1 V and anode=-7.655e-1 V",
+            "E°cell = 1.1111 V",
+        ),
+        # The multipliers a reaction gives (1/3 and -1) cancel exactly too.
+        (
+            "Use Hess's law: 3C + 3O2 -> 3CO2, ΔH=30000.3 kJ; CO + 0.5O2 -> CO2, "
+            "ΔH=10000.1 kJ. Find ΔH for C + 0.5O2 -> CO",
+            "ΔH = 0.0 kJ",
+        ),
+        ("Find the cell potential when cathode=0.00 V and anode=0.00 V", "E°cell = 0.00 V"),
         # An element's zero is exact.
         ("Find the cell potential when cathode=0.34 V and anode=0 V", "E°cell = 0.34 V"),
         # Never under two figures by rounding, and one value however its terms were typed.

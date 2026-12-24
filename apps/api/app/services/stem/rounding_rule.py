@@ -198,13 +198,21 @@ def sum_places(value: float, places: int) -> int:
     0.80 V or 0.8 V less 0.75 V is 0.05 V."""
     if value == 0:
         return places
-    two_figures = GRADED_LEAST_FIGURES - 1 - math.floor(math.log10(abs(value)))
+    # Its size once rounded: 0.996 is 1.0, whose two figures take one place.
+    rounded = float(f"{value:.{GRADED_LEAST_FIGURES - 1}e}")
+    two_figures = GRADED_LEAST_FIGURES - 1 - math.floor(math.log10(abs(rounded)))
+    return full_places(value, places, max(places, two_figures))
+
+
+def full_places(value: float, places: int, most: int) -> int:
+    """The fewest decimal places from ``places`` up that write ``value`` in full, at most
+    ``most``."""
     in_full = (
         shown
-        for shown in range(places, two_figures)
+        for shown in range(places, most)
         if math.isclose(value, float(format_places(value, shown)), rel_tol=1e-9)
     )
-    return next(in_full, max(places, two_figures))
+    return next(in_full, most)
 
 
 def data_precision(precision: Precision, figures: int) -> Precision:

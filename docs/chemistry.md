@@ -373,7 +373,7 @@ records how each given was typed, and the solve formats every number from that r
   unit (a cell potential, Hess's law, `755 − 23.8 mmHg`; a list may write the unit once, at
   its end) keeps their fewest decimal places, though never under two figures
   (`rounding_rule.sum_places`); one that is a given itself (0.15 mol of the limiting reagent
-  makes 0.15 mol) is that given, as typed, and no sum; a given of zero (an element's `0 kJ/mol`) is
+  makes 0.15 mol) keeps that given's every digit, and no sum's places; a given of zero (an element's `0 kJ/mol`) is
   exact and limits no sum; and one near a stated value of its own unit,
   that value corrected by a small term, within a tenth of it (a Nernst potential, `1.10 V` →
   `1.16 V`), keeps that value's places.

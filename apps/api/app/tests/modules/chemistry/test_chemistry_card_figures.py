@@ -227,6 +227,32 @@ def test_a_change_in_kelvin_counts_as_written(
             "kJ",
             "-571.66",
         ),
+        # An amount multiplied the enthalpy, so its two figures limit the heat.
+        (
+            "ΔHf: H2O(l) = −285.8 kJ/mol, H2 = 0 kJ/mol, O2 = 0 kJ/mol. "
+            "Heat released forming 0.50 mol of H2O?",
+            -142.9,
+            1,
+            "kJ",
+            "-140",
+        ),
+        # Equal to a given but limited by another: no zeros the 1.5 mol does not support.
+        (
+            "CH4 + 2O2 -> CO2 + 2H2O. 1.5 mol CH4 burns with 3.000 mol O2. Moles of H2O?",
+            3.0,
+            3,
+            "mol",
+            "3.0",
+        ),
+        ("6 mol of A reacts with 3.00 mol of B. Moles of C?", 3.0, 2, "mol", "3.0"),
+        # A tiny given is written in full, as typed.
+        (
+            "0.00031486 mol AgNO3 reacts with 0.00015743 mol NaCl. Moles of AgCl?",
+            0.00015743,
+            8,
+            "mol",
+            "0.00015743",
+        ),
         # A molar mass in g/mol is no mass in g.
         ("Mass of 2.0 mol of A with molar mass 40.123 g/mol?", 80.246, 3, "g", "80"),
         # 0 °C is a reading, however it is spelled.
@@ -242,12 +268,6 @@ def test_a_card_never_rounds_under_two_figures(
     precision = card_precision(question, value, places, unit)
     assert precision is not None
     assert number_latex(value, precision) == shown
-
-
-def test_a_tiny_given_keeps_every_figure_it_was_typed_with() -> None:
-    question = "0.00031486 mol AgNO3 reacts with 0.00015743 mol NaCl. Moles of AgCl?"
-    precision = card_precision(question, 0.00015743, 8, "mol")
-    assert precision is not None and precision.figures == 5
 
 
 def test_a_molar_mass_is_never_the_mass_itself() -> None:
