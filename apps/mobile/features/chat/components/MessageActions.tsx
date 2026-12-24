@@ -269,7 +269,7 @@ export function AssistantActions({
   const { rate, reasonSheet } = useRating(messageId, feedback, onFeedback);
 
   return (
-    <View style={a.row}>
+    <View style={a.row} testID="reply-actions">
       {!thumbsOnly ? (
         <>
           <CopyButton
@@ -341,7 +341,8 @@ const a = StyleSheet.create({
     alignItems: "center",
     gap: 2,
     marginTop: Space.xxs,
-    marginLeft: 2,
+    // The first icon starts on the text's left edge: its button's own inset hangs outside it.
+    marginLeft: -(ACTION_SIZE - ACTION_ICON_SIZE) / 2,
   },
   userRow: {
     flexDirection: "row",
