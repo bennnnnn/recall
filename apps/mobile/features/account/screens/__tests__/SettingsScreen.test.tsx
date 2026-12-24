@@ -35,9 +35,11 @@ jest.mock("expo-router", () => {
   };
 });
 let mockPushKinds: Record<string, boolean> = {};
+let mockValidated = true;
 jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({
     token: "tok",
+    profileValidated: mockValidated,
     user: {
       id: "22222222-2222-4222-8222-222222222222",
       name: "bini",
@@ -159,6 +161,15 @@ describe("settings home", () => {
     const { findByLabelText } = await render(<SettingsScreen />);
     await findByLabelText(`settings.notifications, ${value}`);
     mockPushKinds = {};
+  });
+
+  it("says neither on nor off for notifications until the server's profile is in", async () => {
+    mockValidated = false;
+    const { queryByLabelText, getByText } = await render(<SettingsScreen />);
+    await act(async () => {});
+    expect(getByText("settings.notifications")).toBeTruthy();
+    expect(queryByLabelText(/^settings\.notifications, /)).toBeNull();
+    mockValidated = true;
   });
 
   // Review of #3163: a read from the last visit landing late must not overwrite this visit's answer.
