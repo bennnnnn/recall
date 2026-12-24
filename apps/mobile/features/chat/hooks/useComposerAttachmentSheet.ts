@@ -31,7 +31,7 @@ type Options = {
   t: Translate;
 };
 
-function pickFrom(source: Exclude<AttachmentSource, "solve_math_camera" | "math_keyboard">) {
+function pickFrom(source: Exclude<AttachmentSource, "math_keyboard">) {
   return source === "photo" ? pickFromPhotoLibrary() : pickDocument();
 }
 
@@ -70,10 +70,6 @@ export function useComposerAttachmentSheet({
     async (source: AttachmentSource) => {
       if (attachPickInFlightRef.current || !token || streaming || sendInFlightRef.current) return;
       setAttachSheetOpen(false);
-      if (source === "solve_math_camera") {
-        setMathScannerOpen(true);
-        return;
-      }
       if (source === "math_keyboard") {
         mathKeyboardRequests.emit();
         return;

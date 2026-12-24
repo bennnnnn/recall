@@ -110,16 +110,6 @@ it.each([
   expect(current.attachSheetOpen).toBe(false);
 });
 
-it("opens the math scanner instead of a picker", async () => {
-  await render(<Probe />);
-  await act(async () => { current.setAttachSheetOpen(true); });
-  await select("solve_math_camera");
-  expect(current.mathScannerOpen).toBe(true);
-  expect(current.attachSheetOpen).toBe(false);
-  expect(pickFromPhotoLibrary).not.toHaveBeenCalled();
-  expect(pickDocument).not.toHaveBeenCalled();
-});
-
 it("asks the composer for its math keyboard and closes the sheet", async () => {
   const { mathKeyboardRequests } = jest.requireActual("@/features/chat/model/mathKeyboardRequest");
   const opened = jest.fn();

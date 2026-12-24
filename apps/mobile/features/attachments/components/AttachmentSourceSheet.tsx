@@ -8,11 +8,7 @@ import { selection } from "@/lib/haptics";
 import { Space } from "@/lib/theme/space";
 import { type Theme, useTheme } from "@/lib/theme/colors";
 
-export type AttachmentSource =
-  | "photo"
-  | "file"
-  | "solve_math_camera"
-  | "math_keyboard";
+export type AttachmentSource = "photo" | "file" | "math_keyboard";
 
 type Props = {
   visible: boolean;
@@ -23,8 +19,9 @@ type Props = {
 };
 
 /**
- * Attach / scan / math keyboard picker — same floating Sheet chrome as chat actions. Scan is
- * the one camera entry: its Other tab attaches a photo of any page without solving it.
+ * Math keyboard / photo / file picker — same floating Sheet chrome as chat actions. The
+ * scanner is the composer's own icon, not a row here (owner, 2026-12-23): its Other tab is
+ * the one camera, attaching a photo of any page without solving it.
  */
 export function AttachmentSourceSheet({ visible, onClose, onSelect, bottomOffset }: Props) {
   const theme = useTheme();
@@ -48,13 +45,6 @@ export function AttachmentSourceSheet({ visible, onClose, onSelect, bottomOffset
       bottomOffset={bottomOffset}
       contentContainerStyle={s.panel}
     >
-      <ListRow
-        appearance="plain"
-        icon="scan"
-        title={t("chat.attach_solve_math_camera")}
-        onPress={() => pick("solve_math_camera")}
-        style={s.row}
-      />
       <ListRow
         appearance="plain"
         icon="calculator"
