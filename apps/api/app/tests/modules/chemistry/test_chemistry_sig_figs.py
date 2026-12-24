@@ -204,6 +204,18 @@ def test_a_concentration_from_a_ph_has_as_many_figures_as_the_ph_has_places() ->
             "Use Hess's law: ΔH1=30000.3 kJ, multiplier1=1, ΔH2=-10000.1 kJ, multiplier2=3",
             "ΔH = 0.0 kJ",
         ),
+        (
+            "Use Hess's law: ΔH1=30000.300000 kJ, multiplier1=1, "
+            "ΔH2=-10000.100000 kJ, multiplier2=3",
+            "ΔH = 0.000000 kJ",
+        ),
+        # A sum that is truly tiny is not zero.
+        (
+            "Find the cell potential when cathode=0.0000000008 V and anode=0.00000000034 V",
+            "E°cell = 0.00000000046 V",
+        ),
+        # Its own two figures show, just under a power of ten too.
+        ("Find the cell potential when cathode=0.8 V and anode=-0.15 V", "E°cell = 0.95 V"),
         # An element's zero is exact.
         ("Find the cell potential when cathode=0.34 V and anode=0 V", "E°cell = 0.34 V"),
         # Never under two figures by rounding, and one value however its terms were typed.

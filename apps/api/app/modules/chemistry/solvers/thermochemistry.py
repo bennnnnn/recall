@@ -13,6 +13,7 @@ from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers.constants import GAS_R_J
 from app.modules.chemistry.solvers.display import (
     const,
+    exact_sum,
     given_row,
     inp,
     num,
@@ -142,9 +143,7 @@ def _solve_hess_steps(intent: ChemistryIntent) -> ChemistryResult:
     multipliers = _multipliers(intent.steps, target)
     unit = intent.units.get("enthalpy", "kJ")
     values = [float(value) for value in enthalpies if value is not None]
-    total = sum(
-        float(multiplier) * value for multiplier, value in zip(multipliers, values, strict=True)
-    )
+    total = exact_sum(zip(multipliers, values, strict=True))
     shown = f"ΔH = {num(total)} {unit}"
     return verified(
         "Verified Hess's law",
@@ -178,7 +177,7 @@ def _solve_hess_steps(intent: ChemistryIntent) -> ChemistryResult:
 def solve_hess(intent: ChemistryIntent) -> ChemistryResult:
     if intent.steps:
         return _solve_hess_steps(intent)
-    total = 0.0
+    taken: list[tuple[float, float]] = []
     given: list[str] = []
     terms: list[str] = []
     index = 1
@@ -187,13 +186,13 @@ def solve_hess(intent: ChemistryIntent) -> ChemistryResult:
         multiplier = intent.params.get(f"m{index}")
         if multiplier is None:
             raise SolveServiceError(f"Hess step {index} needs a multiplier")
-        total += multiplier * enthalpy
+        taken.append((multiplier, enthalpy))
         given.append(f"ΔH{index} = {inp(enthalpy)} kJ, multiplied by {inp(multiplier)}")
         terms.append(f"({inp(multiplier)})({inp(enthalpy)})")
         index += 1
     if not terms:
         raise SolveServiceError("Hess's law needs at least one enthalpy step")
-    shown = f"ΔH = {num(total)} kJ"
+    shown = f"ΔH = {num(exact_sum(taken))} kJ"
     return verified(
         "Verified Hess's law",
         given,
@@ -264,9 +263,7 @@ def solve_formation(intent: ChemistryIntent) -> ChemistryResult:
         (coefficient, _formation(species, intent.species))
         for species, coefficient in balanced.reactants.items()
     ]
-    products = sum(coefficient * value for coefficient, value in product_terms)
-    reactants = sum(coefficient * value for coefficient, value in reactant_terms)
-    value = products - reactants
+    value = exact_sum([*product_terms, *((-times, item) for times, item in reactant_terms)])
 
     def side(terms: list[tuple[int, float]]) -> str:
         return " + ".join(f"({coefficient})({inp(item)})" for coefficient, item in terms)
@@ -292,7 +289,7 @@ def solve_bond_enthalpy(intent: ChemistryIntent) -> ChemistryResult:
     formed = intent.params.get("formed")
     if broken is None or formed is None:
         raise SolveServiceError("bond enthalpy needs bonds broken and bonds formed")
-    value = broken - formed
+    value = exact_sum(((1, broken), (-1, formed)))
     shown = f"ΔH = {num(value)} kJ"
     return verified(
         "Verified bond enthalpy",

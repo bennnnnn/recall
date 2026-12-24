@@ -14,6 +14,7 @@ from app.modules.chemistry.solvers.constants import FARADAY, GAS_R_J, STANDARD_R
 from app.modules.chemistry.solvers.display import (
     carried,
     const,
+    exact_sum,
     given_row,
     inp,
     molar_mass_working,
@@ -118,7 +119,7 @@ def solve_cell_potential(intent: ChemistryIntent) -> ChemistryResult:
     anode = intent.params.get("anode")
     if cathode is None or anode is None:
         raise SolveServiceError("cell potential needs cathode and anode potentials")
-    value = cathode - anode
+    value = exact_sum(((1, cathode), (-1, anode)))
     shown = f"E°cell = {num(value)} V"
     return verified(
         "Verified cell potential",

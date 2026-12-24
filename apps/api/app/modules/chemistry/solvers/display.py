@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
+from fractions import Fraction
 
 import app.modules.chemistry.sig_figs as sig_figs
 from app.modules.chemistry.solvers.types import (
@@ -41,6 +43,12 @@ def verified(
         value,
         verbatim=verbatim,
     )
+
+
+def exact_sum(terms: Iterable[tuple[float | Fraction, float]]) -> float:
+    """The sum of (times, value) terms, added as the decimals the question writes: terms that
+    cancel leave 0, where floats leave noise (30000.3 − 3 × 10000.1 = 3.6e-12)."""
+    return float(sum(Fraction(str(times)) * Fraction(str(value)) for times, value in terms))
 
 
 def fixed(value: float, places: int) -> str:

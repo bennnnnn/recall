@@ -9,7 +9,7 @@ from app.modules.chemistry.catalog import stated
 from app.modules.chemistry.quantity import convert
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers.constants import water_vapor_mmhg
-from app.modules.chemistry.solvers.display import carried, inp, num, verified
+from app.modules.chemistry.solvers.display import carried, exact_sum, inp, num, verified
 from app.modules.chemistry.solvers.params import require
 from app.modules.chemistry.solvers.types import ChemistryResult
 from app.services.solving import SolveServiceError
@@ -24,7 +24,7 @@ def _partial(name: str) -> str:
 def solve_dalton(intent: ChemistryIntent) -> ChemistryResult:
     if len(intent.species) < 2 or any(value < 0 for value in intent.species.values()):
         raise SolveServiceError("Dalton's law needs partial pressures")
-    total = sum(intent.species.values())
+    total = exact_sum((1, value) for value in intent.species.values())
     unit = intent.units.get("pressure", "atm")
     shown = f"Ptotal = {num(total)} {unit}"
     terms = " + ".join(f"{inp(value)} {unit}" for value in intent.species.values())
