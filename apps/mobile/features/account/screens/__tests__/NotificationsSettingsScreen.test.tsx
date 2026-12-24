@@ -363,6 +363,36 @@ it("shows every kind off without the phone's permission, and turns on only the o
   expect(mockUpdate).toHaveBeenCalledWith(ONLY_REMINDERS);
 });
 
+it("keeps every kind off when the phone allowed notifications but the save failed", async () => {
+  mockUser = { ...mockUser, push_notifications_enabled: true };
+  jest.mocked(getNotificationPermissionGranted).mockResolvedValue(false);
+  jest.mocked(registerRemotePushToken).mockResolvedValueOnce("registered");
+  mockUpdate.mockRejectedValueOnce(new Error("offline"));
+  await render(<NotificationsSettingsScreen />);
+  await act(async () => { await mockSwitches["settings.push_reminders"].onValueChange(true); });
+  expect(mockUpdate).toHaveBeenCalledWith(ONLY_REMINDERS);
+  expect(shown()).toEqual([false, false, false]);
+  expect(mockFeedback.error).toHaveBeenCalledWith("settings.push_register_failed");
+});
+
+it("shows the saved switches again after the page was left while one turned on", async () => {
+  jest.mocked(getNotificationPermissionGranted).mockResolvedValue(false);
+  const registration = deferred<PushRegistration>();
+  jest.mocked(registerRemotePushToken).mockReturnValueOnce(registration.promise);
+  const ui = await render(<NotificationsSettingsScreen />);
+  let pending!: Promise<void>;
+  await act(async () => { pending = mockSwitches["settings.push_reminders"].onValueChange(true); });
+  mockFocused = false; await ui.rerender(<NotificationsSettingsScreen />);
+  mockFocused = true; await ui.rerender(<NotificationsSettingsScreen />);
+  await act(async () => { registration.resolve("registered"); await pending; });
+  mockUser = {
+    ...mockUser, push_notifications_enabled: true,
+    push_reminders_enabled: false, push_answers_enabled: true, push_suggestions_enabled: false,
+  };
+  await ui.rerender(<NotificationsSettingsScreen />);
+  expect(shown()).toEqual([false, true, false]);
+});
+
 it("holds the switches until the phone says whether it allows notifications", async () => {
   mockUser = { ...mockUser, push_notifications_enabled: true };
   const allowed = deferred<boolean>();
@@ -418,5 +448,22 @@ describe("back from the phone's Settings", () => {
     await act(async () => { await Promise.resolve(); });
     expect(registerRemotePushToken).toHaveBeenCalledWith("token", true);
     expect(mockUpdate).toHaveBeenCalledWith(ONLY_REMINDERS);
+  });
+
+  it("never shows the other kinds on while the wanted one fails to save, and finishes it on the next return", async () => {
+    mockUser = { ...mockUser, push_notifications_enabled: true };
+    jest.mocked(getNotificationPermissionGranted).mockResolvedValue(false);
+    jest.mocked(requestNotificationPermission).mockResolvedValueOnce("blocked");
+    await render(<NotificationsSettingsScreen />);
+    await act(async () => { await mockSwitches["settings.push_reminders"].onValueChange(true); });
+
+    jest.mocked(getNotificationPermissionGranted).mockResolvedValue(true);
+    mockUpdate.mockRejectedValueOnce(new Error("offline"));
+    await returnToApp();
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    expect(shown()).toEqual([false, false, false]);
+
+    await returnToApp();
+    expect(mockUpdate.mock.calls).toEqual([[ONLY_REMINDERS], [ONLY_REMINDERS]]);
   });
 });

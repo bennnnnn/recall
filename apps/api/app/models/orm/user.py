@@ -108,14 +108,15 @@ class User(Base):
     ai_data_consent_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Whether the account takes pushes at all; the phone shows no switch for it.
     push_notifications_enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default="true"
     )
-    # Reminder pushes, under the master switch above.
+    # Reminder pushes.
     push_reminders_enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default="true"
     )
-    # Answer-ready pushes, under the master switch above.
+    # Answer-ready pushes.
     push_answers_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     # The suggestions switch (``push_suggestions_enabled`` to clients): the nudges back.
     push_engagement_enabled: Mapped[bool] = mapped_column(

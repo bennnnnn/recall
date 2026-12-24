@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getSessionGeneration } from "@/lib/auth/session";
 import { useOnForeground } from "@/lib/foregroundRefresh";
+import { useLatestRef } from "@/lib/latestRef";
 import {
   requestNotificationPermission,
   getNotificationPermissionGranted,
@@ -19,37 +20,6 @@ type PushSwitchesOptions<K extends string> = {
   onPermissionDenied: () => void;
   onError: () => void;
 };
-
-/**
- * The phone's permission, read when the page opens and again by `read` (each return to the
- * app): allowed or taken away in the phone's Settings meanwhile, the switches show it.
- */
-function usePushPermission(isCurrent: () => boolean, onError: () => void) {
-  const [permissionGranted, setPermissionGranted] = useState<boolean | null>(null);
-  const read = useCallback((active: () => boolean = () => true, then?: (granted: boolean) => void) => {
-    void getNotificationPermissionGranted()
-      .then((granted) => {
-        if (!active() || !isCurrent()) return;
-        setPermissionGranted(granted);
-        then?.(granted);
-      })
-      .catch(() => {
-        if (!active() || !isCurrent()) return;
-        setPermissionGranted(false);
-        onError();
-      });
-  }, [isCurrent, onError]);
-
-  useEffect(() => {
-    if (!isCurrent()) return;
-    let active = true;
-    read(() => active);
-    return () => {
-      active = false;
-    };
-  }, [isCurrent, read]);
-  return { permissionGranted, setPermissionGranted, read };
-}
 
 /**
  * What every push switch needs from the phone. While pushes are `live` (the phone allows them and
@@ -77,73 +47,70 @@ export function usePushSwitches<K extends string>({
     () => isCurrentView() && sameAccount(),
     [isCurrentView, sameAccount],
   );
-  const { permissionGranted, setPermissionGranted, read: readPermission } = usePushPermission(isCurrent, onError);
+  /** The phone's permission as the switches show it; null until first read. */
+  const [permissionGranted, setPermissionGranted] = useState<boolean | null>(null);
+  /**
+   * The kind being turned on, until it is saved or the user declines. Meanwhile a permission
+   * granted is never shown by itself: that would show every kind on by its old setting.
+   */
+  const wanted = useRef<K | null>(null);
 
   // Until the phone has answered, the saved settings show: no switch flips as the page opens.
   const live = serverEnabled && permissionGranted !== false;
 
-  /** The kind turned on that the phone refused: allowed later, it finishes turning on. */
-  const wanted = useRef<K | null>(null);
-
-  // The switches show off, and the account's settings stay as they were: allowing notifications
-  // later in the phone's Settings brings them back on the next return to the app.
-  const setDenied = useCallback((kind: K, offerSettings: boolean) => {
-    if (!isCurrent()) return;
-    wanted.current = offerSettings ? kind : null;
-    setPermissionGranted(false);
-    if (offerSettings) onPermissionDenied();
-  }, [isCurrent, onPermissionDenied, setPermissionGranted]);
-
+  // What it changes belongs to the account, so it lands though the page was left meanwhile;
+  // its dialogs and errors belong to the visit that asked.
   const turnOn = useCallback(async (kind: K) => {
     if (!token || !isCurrent()) return;
     const release = acquireMutation();
     if (!release) return;
+    wanted.current = kind;
     setTurningOn(kind);
-
-    wanted.current = null;
     try {
       const answer = await requestNotificationPermission({ userAsked: true });
       if (!sameAccount()) return;
-      if (answer !== "granted") {
-        setDenied(kind, answer === "blocked");
-        return;
-      }
-
-      const registration = await registerRemotePushToken(token, true);
+      const registration = answer === "granted" ? await registerRemotePushToken(token, true) : "no_permission";
       if (!sameAccount()) return;
       if (registration === "no_permission") {
-        setDenied(kind, true);
+        // The account's settings stay as they were.
+        setPermissionGranted(false);
+        if (answer === "declined") wanted.current = null;
+        else if (isCurrent()) onPermissionDenied();
         return;
       }
       await saveOnly(kind);
-      // Only once saved: a permission granted over a failed save would show every kind on.
-      if (isCurrent()) setPermissionGranted(true);
+      wanted.current = null;
+      setPermissionGranted(true);
     } catch {
       if (isCurrent()) onError();
     } finally {
-      if (isCurrent()) setTurningOn(null);
+      setTurningOn(null);
       release();
     }
-  }, [
-    acquireMutation,
-    isCurrent,
-    onError,
-    sameAccount,
-    saveOnly,
-    setDenied,
-    setPermissionGranted,
-    token,
-  ]);
+  }, [acquireMutation, isCurrent, onError, onPermissionDenied, sameAccount, saveOnly, token]);
 
-  // Back from the phone's Settings: the switches show the permission as it now is. One the
-  // user turned on and the phone refused finishes turning on once it is allowed (no ask: it
-  // is granted, so the token registers and the setting saves). A permission taken away shows
-  // off and leaves the account's settings alone.
+  // Read when the page opens and on each return to the app or the page: allowed or taken away
+  // in the phone's Settings meanwhile, the switches show it, and a wanted kind finishes turning
+  // on. A permission taken away shows off and leaves the account's settings alone.
+  const latestTurnOn = useLatestRef(turnOn);
+  const readPermission = useCallback(() => {
+    void getNotificationPermissionGranted()
+      .then((granted) => {
+        if (!isCurrent()) return;
+        if (granted && wanted.current !== null) return latestTurnOn.current(wanted.current);
+        setPermissionGranted(granted);
+      })
+      .catch(() => {
+        if (!isCurrent()) return;
+        setPermissionGranted(false);
+        onError();
+      });
+  }, [isCurrent, latestTurnOn, onError]);
+  useEffect(() => {
+    if (isCurrent()) readPermission();
+  }, [isCurrent, readPermission]);
   useOnForeground(() => {
-    if (!isCurrent()) return;
-    readPermission(undefined, (granted) => {
-      if (granted && wanted.current !== null) void turnOn(wanted.current);
-    });
+    if (isCurrent()) readPermission();
   }, Boolean(token));
 
   return { live, checking: permissionGranted === null, turningOn, turnOn };
