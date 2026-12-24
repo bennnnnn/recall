@@ -191,7 +191,8 @@ def written_numbers(text: str, intent: ChemistryIntent) -> ChemistryIntent:
             continue
         for typed in typed_forms:
             typed_places = min(decimals_of(typed), MAX_DECIMALS)
-            if how in {"typed", "celsius"}:
+            if how in {"typed", "celsius"} and value != 0:
+                # An element's 0 kJ/mol is exact and limits no sum: -393.5 less 0 is -393.5.
                 # A unit change moves the decimal point; a Celsius offset does not.
                 places.append(typed_places)
             if how == "typed" and key in LOG_KEYS:

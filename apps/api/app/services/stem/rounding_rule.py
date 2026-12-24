@@ -190,19 +190,23 @@ def graded_figures(fewest: int) -> int:
     return min(max(fewest, GRADED_LEAST_FIGURES), GRADED_MOST_FIGURES)
 
 
+# Under this a sum of the givens is the float's own noise: 0.1 + 0.2 - 0.3 is 5.6e-17.
+_NO_SUM = 1e-12
+
+
 def sum_places(value: float, places: int) -> int:
     """The decimal places a sum of the givens is shown to: the fewest of its terms
     (``places``), but never so few that rounding takes ``value`` under two figures (owner,
     2026-12-24): 0.15 mol is never 0.2, nor 0.05 mol left 0.1. A value that fewer places
     write in full stops there, however its terms were typed: 0.8 V less 0.3 V is 0.5 V, and
     0.80 V or 0.8 V less 0.75 V is 0.05 V."""
-    if value == 0:
+    if abs(value) < _NO_SUM:
         return places
     two_figures = GRADED_LEAST_FIGURES - 1 - math.floor(math.log10(abs(value)))
     in_full = (
         shown
         for shown in range(places, two_figures)
-        if math.isclose(value, float(format_places(value, shown)), abs_tol=1e-9)
+        if math.isclose(value, float(format_places(value, shown)), rel_tol=1e-9)
     )
     return next(in_full, max(places, two_figures))
 

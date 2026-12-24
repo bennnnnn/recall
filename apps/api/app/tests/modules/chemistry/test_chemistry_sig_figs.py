@@ -199,6 +199,13 @@ def test_a_concentration_from_a_ph_has_as_many_figures_as_the_ph_has_places() ->
             "Use Hess's law: ΔH1=-200.5 kJ, multiplier1=1, ΔH2=50.25 kJ, multiplier2=2",
             "ΔH = -100.0 kJ",
         ),
+        # A sum far below a hundredth is still no zero.
+        (
+            "Find the cell potential when cathode=0.0000000008 V and anode=0.00000000034 V",
+            "E°cell = 0.00000000046 V",
+        ),
+        # An element's zero is exact.
+        ("Find the cell potential when cathode=0.34 V and anode=0 V", "E°cell = 0.34 V"),
         # Never under two figures by rounding, and one value however its terms were typed.
         ("Find the cell potential when cathode=0.8 V and anode=0.34 V", "E°cell = 0.46 V"),
         ("Find the cell potential when cathode=0.8 V and anode=0.75 V", "E°cell = 0.05 V"),
@@ -282,3 +289,12 @@ def test_a_carried_value_keeps_figures_past_the_answer(
     result = _solve(question)
     assert all(row in result.substitution for row in rows), result.substitution
     assert result.answer == answer
+
+
+def test_an_elements_zero_enthalpy_never_cuts_the_answer() -> None:
+    """An element's formation enthalpy is zero by definition, exact: -393.5 stays -393.5."""
+    question = (
+        "Find the formation enthalpy for C + O2 -> CO2 when ΔHf(CO2)=-393.5 kJ/mol, "
+        "ΔHf(C)=0 kJ/mol, ΔHf(O2)=0 kJ/mol"
+    )
+    assert "-393.5" in _solve(question).answer
