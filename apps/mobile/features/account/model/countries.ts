@@ -33,7 +33,8 @@ function fold(text: string): string {
     .replace(/ı/g, "i")
     .replace(/&/g, " and ")
     .replace(/[.,'’()\-\s]+/g, " ")
-    .replace(/\bsaint\b/g, "st")
+    // Spelled out, so "sain" on the way to "saint" finds "St. Lucia" too.
+    .replace(/\bst\b/g, "saint")
     .trim();
 }
 

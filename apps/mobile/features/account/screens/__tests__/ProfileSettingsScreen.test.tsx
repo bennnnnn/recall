@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Alert } from "react-native";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 
 import ProfileSettingsScreen from "@/features/account/screens/ProfileSettingsScreen";
 
@@ -173,4 +173,18 @@ it("searches the countries, saves nothing for the one it already has, and can cl
   await fireEvent.press(view.getByText("settings.country_label"));
   await fireEvent.press(view.getByTestId("country-none"));
   await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ country: null }));
+});
+
+it("holds the other rows while a country saves", async () => {
+  let saved = () => {};
+  mockUpdateUser.mockReturnValue(new Promise<void>((resolve) => (saved = resolve)));
+  const view = await render(<ProfileSettingsScreen />);
+  await fireEvent.press(view.getByText("settings.country_label"));
+  await fireEvent.press(view.getByTestId("country-phone"));
+  await fireEvent.press(view.getByText("settings.job_label"));
+  expect(view.queryByPlaceholderText("settings.job_placeholder")).toBeNull();
+
+  await act(async () => saved());
+  await fireEvent.press(view.getByText("settings.job_label"));
+  expect(view.getByPlaceholderText("settings.job_placeholder")).toBeTruthy();
 });
