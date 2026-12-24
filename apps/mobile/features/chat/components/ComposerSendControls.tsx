@@ -35,7 +35,7 @@ type Props = {
   onVoicePress?: () => void;
   /** Send during a take: ends it and sends once its words land (the composer's own Send). */
   onSendVoice?: () => void;
-  /** Opens the scanner. It stays while the user types; a take hides it as it hides the mic. */
+  /** Opens the scanner. It stays while the user types; a take or a stream holds it. */
   onScanPress?: () => void;
   /** A file is being picked, a send is on its way or a reply streams: the scanner waits, as the + does. */
   scanDisabled?: boolean;
@@ -52,8 +52,8 @@ function StopButton({ s, onPress, label, testID }: Pick<Props, "s"> & { onPress:
 }
 
 /**
- * The scanner (icon only, the owner, 2026-12-23), then Stop while a reply streams, otherwise the
- * mic with nothing typed and Send once there is something to send.
+ * The scanner (icon only, the owner, 2026-12-23; held during a take or a stream), then Stop while
+ * a reply streams, otherwise the mic with nothing typed and Send once there is something to send.
  * During a take Send stands where it always does, in the stop's old place: it ends the take and
  * sends, busy while the take's words land.
  */
@@ -84,13 +84,14 @@ export function ComposerSendControls({
   const voiceActive = voiceRecording || voiceTranscribing;
   // The scanner first, in every state but a take: typing swaps the mic for Send, a stream or an
   // upload puts Stop there, and the scanner never moves under a finger (nor the row's width).
-  const scan = onScanPress && !voiceActive ? (
+  const scan = onScanPress ? (
     <IconButton
       name="scan"
       size={IconSize.md}
       color={theme.text}
       onPress={onScanPress}
-      disabled={scanDisabled}
+      // Held through a take too: the row keeps one width, so the draft never reflows.
+      disabled={scanDisabled || voiceActive}
       accessibilityLabel={t("chat.attach_solve_math_camera")}
       // The row's size, no fill: IconButton keeps the 44 pt target through its hit slop.
       well={COMPOSER_CONTROL_SIZE}
@@ -115,7 +116,8 @@ export function ComposerSendControls({
   return (
     <View style={s.sendBtnSlot}>
       {scan}
-      {showMic && onVoicePress ? (
+      {/* One of the mic and Send: a busy Send after the draft cleared takes the mic's place. */}
+      {showMic && onVoicePress && !(showSend || busy) ? (
         <VoiceMicButton
           size={COMPOSER_CONTROL_SIZE}
           disabled={attachBusy || sendBusy}

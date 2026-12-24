@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { Keyboard } from "react-native";
 
 import type { UpgradeSource } from "@/features/billing/components/UpgradeSheet";
 import type { User } from "@/lib/api";
@@ -85,6 +86,8 @@ export function useChatComposerWiring({
     setMathScannerOpen(false);
   }, [setMathScannerOpen]);
   const openMathScanner = useCallback(() => {
+    // Tapped mid-typing: the keyboard goes before the camera opens, as for the + and the ⋮.
+    Keyboard.dismiss();
     setMathScannerOpen(true);
   }, [setMathScannerOpen]);
 

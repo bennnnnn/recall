@@ -340,7 +340,7 @@ sentence. Read `live_talk_turn` and `live_talk_heard` in the API log for each tu
 
 | # | Test | iOS | Android | Notes |
 |---|------|-----|---------|-------|
-| 21.1 | Start | ☐ | ☐ | Pro account, in a chat with messages: ⋮ → **Live talk** (the menu's first row; the home screen and a drawer row's menu have none, nor the ⋮ while a reply streams). Start chime, then the orb; ask "What's the capital of Australia?" and stop talking: within a few seconds Raylem answers aloud. Close: both turns are in the chat as messages, the reply in plain sentences. |
+| 21.1 | Start | ☐ | ☐ | Pro account, in a chat with messages: ⋮ → **Live talk** (the menu's first row; the home screen and a drawer row's menu have none; while a reply streams, a send is under way or a mic take runs it is there but greyed, and its tap does nothing). Start chime, then the orb; ask "What's the capital of Australia?" and stop talking: within a few seconds Raylem answers aloud. Close: both turns are in the chat as messages, the reply in plain sentences. |
 | 21.1a | First audio | ☐ | ☐ | Ten short questions in English and three in Amharic: note `live_talk_heard` (end of speech to first audio heard) for each. The reply starts after its first sentence, never after the whole reply. |
 | 21.1b | Maths and units | ☐ | ☐ | "A car goes 180 km in 4 hours, what's its speed?": Raylem says "45 kilometres per hour", never "k m slash h", "dollar", "backslash" or a Given/Required layout read aloud. |
 | 21.2 | Mute | ☐ | ☐ | Tap the mic: it turns red and Raylem does not hear you; tap again and it does. |

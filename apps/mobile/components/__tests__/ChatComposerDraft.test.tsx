@@ -468,11 +468,12 @@ describe("ChatComposer math keyboard", () => {
     expect(getByTestId("composer-scan").props.accessibilityState).toMatchObject({ disabled: true });
   });
 
-  it("hides the scanner during a mic take, as it hides the mic", async () => {
-    const { queryByTestId } = await render(
+  // The row keeps one width through a take, so the draft never reflows when its words land.
+  it("holds the scanner in its place during a mic take", async () => {
+    const { getByTestId } = await render(
       <ChatComposer {...baseProps} voiceAvailable voiceRecording onOpenMathScanner={jest.fn()} />,
     );
-    expect(queryByTestId("composer-scan")).toBeNull();
+    expect(getByTestId("composer-scan").props.accessibilityState).toMatchObject({ disabled: true });
   });
 
   it("draws no composer during a live talk call and brings it back, draft kept", async () => {

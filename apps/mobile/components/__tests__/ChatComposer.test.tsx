@@ -44,7 +44,7 @@ jest.mock("@/features/speech/components/VoiceComposerWaveform", () => ({
 jest.mock("@/features/speech/components/VoiceMicButton", () => {
   const { View } = jest.requireActual("react-native") as typeof import("react-native");
   return {
-    VoiceMicButton: () => <View testID="voice-mic-button" />,
+    VoiceMicButton: ({ hitSlop }: { hitSlop: import("react-native").Insets }) => <View testID="voice-mic-button" hitSlop={hitSlop} />,
   };
 });
 
@@ -151,6 +151,8 @@ describe("ChatComposer math keyboard", () => {
       </DraftHarness>,
     );
     expect(order(view)).toEqual(["composer-scan", "voice-mic-button"]);
+    // The mic reaches no slop toward the scanner either.
+    expect(view.getByTestId("voice-mic-button").props.hitSlop).toMatchObject({ left: 0 });
     await fireEvent.changeText(view.getByTestId("chat-composer-input"), "h");
     expect(order(view)).toEqual(["composer-scan", "composer-send"]);
     // Send reaches no slop toward the scanner: a tap on its edge never sends.
@@ -163,6 +165,21 @@ describe("ChatComposer math keyboard", () => {
     );
     expect(view.getByTestId("composer-scan").props.accessibilityState).toMatchObject({ disabled: true });
     expect(view.getByLabelText("chat.stop_a11y").props.hitSlop).toMatchObject({ left: 0 });
+  });
+
+  // Sent, the draft clears while the send is still on its way: its busy Send keeps the mic's
+  // place, so the row does not widen and move the scanner.
+  it("shows the busy Send in the mic's place after the draft clears", async () => {
+    const order = (view: { toJSON: () => unknown }) => {
+      const tree = JSON.stringify(view.toJSON());
+      return ["composer-scan", "voice-mic-button", "composer-send"].filter((id) => tree.includes(`"${id}"`));
+    };
+    const view = await render(
+      <DraftHarness>
+        <ChatComposer {...baseProps} sendBusy voiceAvailable onVoicePress={jest.fn()} onOpenMathScanner={jest.fn()} />
+      </DraftHarness>,
+    );
+    expect(order(view)).toEqual(["composer-scan", "composer-send"]);
   });
 
   it("hides +, mic, the scanner and the placeholder beside the maths pad, and clears the draft at once", async () => {

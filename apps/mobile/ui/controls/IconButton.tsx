@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from "react";
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, type Insets, type StyleProp, type ViewStyle } from "react-native";
 
 import { Icon } from "../icons/Icon";
 import type { IconName } from "../icons/names";
@@ -13,6 +13,7 @@ type Props = {
   icon?: ReactNode;
   onPress: () => void;
   accessibilityLabel: string;
+  accessibilityHint?: string;
   size?: number;
   color?: string;
   /**
@@ -25,6 +26,10 @@ type Props = {
   wellColor?: string;
   /** Greyed and inert, as a field's remove button is while its form saves. */
   disabled?: boolean;
+  /** Greyed but still takes the tap (offline: the tap says why). */
+  dimmed?: boolean;
+  /** In place of the well's own slop: a row that gives none toward a neighbour. */
+  hitSlop?: Insets;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
@@ -36,11 +41,14 @@ export function IconButton({
   icon,
   onPress,
   accessibilityLabel,
+  accessibilityHint,
   size = IconSize.sm,
   color,
   well,
   wellColor,
   disabled = false,
+  dimmed = false,
+  hitSlop,
   style,
   testID,
 }: Props) {
@@ -66,12 +74,13 @@ export function IconButton({
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      hitSlop={slop}
+      hitSlop={hitSlop ?? slop}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
       testID={testID}
-      style={({ pressed }) => [s.hit, wellStyle, pressed && !disabled && s.pressed, disabled && s.disabled, style]}
+      style={({ pressed }) => [s.hit, wellStyle, pressed && !disabled && s.pressed, (disabled || dimmed) && s.disabled, style]}
     >
       {icon ?? (name ? <Icon name={name} size={size} color={color} /> : null)}
     </Pressable>
