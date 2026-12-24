@@ -197,10 +197,18 @@ def test_a_change_in_kelvin_counts_as_written(
         ("0.6 mol AgNO3 reacts with 0.45 mol NaCl. Moles of AgCl?", 0.45, 2, "mol", "0.45"),
         ("2.0 mol H2 reacts with 1.25 mol Cl2. Moles of H2 used?", 1.25, 2, "mol", "1.25"),
         # A real difference keeps two figures: 0.05 mol left is never 0.1 mol.
-        ("0.2 mol AgNO3 reacts with 0.15 mol NaCl. AgNO3 left?", 0.05, 2, "mol", "0.050"),
+        ("0.2 mol AgNO3 reacts with 0.15 mol NaCl. AgNO3 left?", 0.05, 2, "mol", "0.05"),
         ("Cathode 0.8 V, anode 0.34 V. E°cell?", 0.46, 2, "V", "0.46"),
         # One the fewest places write in full keeps them.
         ("Cathode 0.8 V, anode 0.3 V. E°cell?", 0.5, 1, "V", "0.5"),
+        # A given in kJ/mol carded in kJ keeps its place beside the elements' 0 kJ/mol.
+        (
+            "ΔHf: H2O(l) = −285.8 kJ/mol, H2 = 0 kJ/mol, O2 = 0 kJ/mol. ΔH?",
+            -285.8,
+            1,
+            "kJ",
+            "-285.8",
+        ),
         # More digits than the data has still round to two.
         ("0.20 mol A reacts with 0.45 mol B. Moles of C?", 0.1523, 4, "mol", "0.15"),
     ],

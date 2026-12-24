@@ -371,7 +371,9 @@ records how each given was typed, and the solve formats every number from that r
   no unit is a count, a percentage a share, and `1 mol` or `1 atm` defines rather than
   measures. A card that is a sum of two or more values the question writes in the card's own
   unit (a cell potential, Hess's law, `755 − 23.8 mmHg`; a list may write the unit once, at
-  its end) keeps their fewest decimal places, and one near a stated value of its own unit,
+  its end) keeps their fewest decimal places, though never under two figures
+  (`rounding_rule.sum_places`); one that is a given itself (0.15 mol of the limiting reagent
+  makes 0.15 mol) is no sum and keeps that given's places; and one near a stated value of its own unit,
   that value corrected by a small term, within a tenth of it (a Nernst potential, `1.10 V` →
   `1.16 V`), keeps that value's places.
   A card in °C (a boiling point moved by its elevation) keeps the one rule, and a card is
@@ -388,8 +390,7 @@ records how each given was typed, and the solve formats every number from that r
 - **A sum of givens** (cell potential, Hess's law, formation or bond enthalpy, Dalton) keeps
   the fewest decimal places instead: `0.34 − (−0.76) = 1.10 V`, `2(−92.3) = −184.6 kJ/mol`.
   Rounding by places never leaves under two figures (`rounding_rule.sum_places`; owner,
-  2026-12-24): `0.8 − 0.34 = 0.46 V`, never `0.5 V`; and a card that is one of the givens
-  (0.15 mol of the limiting reagent makes 0.15 mol) is no sum.
+  2026-12-24): `0.8 − 0.34 = 0.46 V`, never `0.5 V`.
   A galvanic-table potential is a hundredth of a volt.
 - **A whole number whose digits rounding replaced with zeros** is written in powers of
   ten: `1780` to two figures is `1.8 × 10^3`, since `1800` would read as measured. Zeros

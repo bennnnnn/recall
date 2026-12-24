@@ -199,6 +199,10 @@ def test_a_concentration_from_a_ph_has_as_many_figures_as_the_ph_has_places() ->
             "Use Hess's law: ΔH1=-200.5 kJ, multiplier1=1, ΔH2=50.25 kJ, multiplier2=2",
             "ΔH = -100.0 kJ",
         ),
+        # Never under two figures by rounding, and one value however its terms were typed.
+        ("Find the cell potential when cathode=0.8 V and anode=0.34 V", "E°cell = 0.46 V"),
+        ("Find the cell potential when cathode=0.8 V and anode=0.75 V", "E°cell = 0.05 V"),
+        ("Find the cell potential when cathode=0.80 V and anode=0.75 V", "E°cell = 0.05 V"),
         ("Find the cell potential when cathode=0.80 V and anode=0.80 V", "E°cell = 0.00 V"),
     ],
 )

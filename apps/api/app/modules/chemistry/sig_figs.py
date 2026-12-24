@@ -7,7 +7,8 @@ student typed is echoed as typed, trailing zeros included: 1.10 V is not 1.1 V. 
 a logarithm, so its precision is its decimal places: as many as the concentration it came from
 has significant figures, or as many as a typed pH, pOH or pK has decimals. A sum or difference of
 the givens (a cell potential, Hess's law) keeps the fewest decimal places instead: 0.34 V and
-−0.76 V make 1.10 V.
+−0.76 V make 1.10 V. Rounding by places never leaves under two figures
+(``rounding_rule.sum_places``): 0.8 V less 0.34 V is 0.46 V.
 """
 
 from __future__ import annotations
