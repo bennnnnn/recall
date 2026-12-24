@@ -61,7 +61,7 @@ export default function NotificationsSettingsScreen() {
 }
 
 function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => boolean }) {
-  const { token, user, updateUser } = useAuth();
+  const { token, user, updateUser, profileValidated } = useAuth();
   const { t } = useTranslation();
   const [reminderLeadMinutes, setReminderLeadMinutesState] = useState(
     DEFAULT_REMINDER_LEAD_MINUTES,
@@ -102,13 +102,11 @@ function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => 
   const reportPushDenied = useCallback(() => {
     void offerSettings("notifications");
   }, []);
-  const reportPushError = useCallback(
-    () => reportError("settings.push_register_failed"),
-    [reportError],
-  );
+  const reportPushError = useCallback(() => reportError("settings.push_register_failed"), [reportError]);
   const push = usePushSwitches<PushKind>({
     token,
-    serverEnabled: user?.push_notifications_enabled ?? true,
+    // A placeholder until the server's profile is in (`cachedUser.ts`): unknown, never off.
+    serverEnabled: profileValidated ? (user?.push_notifications_enabled ?? true) : null,
     isCurrentView: isCurrent,
     saveOnly: saveOnlyKind,
     acquireMutation: acquirePushMutation,

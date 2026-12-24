@@ -10,8 +10,9 @@ import {
 
 type PushSwitchesOptions<K extends string> = {
   token: string | null;
-  /** The account takes pushes (`push_notifications_enabled`, shown as no switch of its own). */
-  serverEnabled: boolean;
+  /** The account takes pushes (`push_notifications_enabled`, shown as no switch of its own);
+   * null until the server has said. */
+  serverEnabled: boolean | null;
   isCurrentView: () => boolean;
   /** Saves `kind` on, and every other kind as it was shown: off. */
   saveOnly: (kind: K) => Promise<void>;
@@ -48,8 +49,8 @@ export function usePushSwitches<K extends string>({
   );
   /** The phone's permission as the switches show it; null until first read. */
   const [permissionGranted, setPermissionGranted] = useState<boolean | null>(null);
-  // Until the phone has answered, the saved settings show: no switch flips as the page opens.
-  const live = serverEnabled && permissionGranted !== false;
+  // Until the server and the phone have answered, the saved settings show: no switch flips as the page opens.
+  const live = serverEnabled !== false && permissionGranted !== false;
 
   // The choice is saved before the phone is asked: whenever the permission comes (now, or later
   // in the phone's Settings), only the kind chosen is on, here and on the server. What it changes
@@ -98,5 +99,5 @@ export function usePushSwitches<K extends string>({
     if (isCurrent()) readPermission();
   }, Boolean(token));
 
-  return { live, checking: permissionGranted === null, turningOn, turnOn };
+  return { live, checking: serverEnabled === null || permissionGranted === null, turningOn, turnOn };
 }

@@ -8,6 +8,7 @@ type PushRegistration = Awaited<ReturnType<typeof registerRemotePushToken>>;
 
 let mockSession = 0;
 let mockFocused = true;
+let mockValidated = true;
 const mockUpdate = jest.fn();
 const mockFeedback = { error: jest.fn() };
 const mockSwitches: Record<string, { onValueChange: (value: boolean) => Promise<void>; disabled: boolean; value?: boolean }> = {};
@@ -26,7 +27,7 @@ let mockUser: {
   push_answers_enabled?: boolean;
   push_suggestions_enabled?: boolean;
 } = { id: "user", reminder_lead_minutes: 10, push_notifications_enabled: false };
-jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ token: "token", user: mockUser, updateUser: mockUpdate }) }));
+jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ token: "token", user: mockUser, updateUser: mockUpdate, profileValidated: mockValidated }) }));
 jest.mock("@/features/todos/context/TodosContext", () => ({ useTodos: () => ({ todos: [{ id: "stale-row" }] }) }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => mockFeedback }));
 jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({}) }));
@@ -72,7 +73,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 beforeEach(() => {
-  jest.clearAllMocks(); mockSession++; mockFocused = true; mockUpdate.mockResolvedValue(undefined);
+  jest.clearAllMocks(); mockSession++; mockFocused = true; mockValidated = true; mockUpdate.mockResolvedValue(undefined);
   mockUser = { id: "user", reminder_lead_minutes: 10, push_notifications_enabled: false };
   jest.mocked(getNotificationPermissionGranted).mockResolvedValue(true);
   jest.spyOn(Alert, "alert").mockImplementation(() => {});
@@ -387,6 +388,17 @@ it("shows the saved switches again after the page was left while one turned on",
   };
   await ui.rerender(<NotificationsSettingsScreen />);
   expect(shown()).toEqual([false, true, false]);
+});
+
+it("holds the switches as saved until the server's profile is in: its placeholder is not off", async () => {
+  mockValidated = false;
+  const ui = await render(<NotificationsSettingsScreen />);
+  expect(shown()).toEqual([true, true, true]);
+  for (const title of KINDS) expect(mockSwitches[title].disabled).toBe(true);
+  mockValidated = true;
+  mockUser = { ...mockUser, push_notifications_enabled: true };
+  await ui.rerender(<NotificationsSettingsScreen />);
+  for (const title of KINDS) expect(mockSwitches[title].disabled).toBe(false);
 });
 
 it("holds the switches until the phone says whether it allows notifications", async () => {
