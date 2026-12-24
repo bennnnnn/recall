@@ -73,7 +73,7 @@ type Params = {
   upgrade: ReturnType<typeof useUpgradeSheet>;
   isPaid: boolean;
   isOffline: boolean;
-  /** Offline, the mic and Live talk buzz and check the connection instead of starting; the
+  /** Offline, the mic buzzes and checks the connection instead of starting; the
    * thread's offline card says why (`useOfflineRetry`). */
   onOfflineBlocked?: () => void;
   /** A message waiting to send, or a stopped tap: the thread's offline card (`useOfflineRetry`). */

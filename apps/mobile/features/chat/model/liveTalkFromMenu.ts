@@ -1,6 +1,6 @@
 /** What the chat's state says of a ⋮ Live talk tap. */
 type MenuLiveTalkState = {
-  /** Something holds the chat: a reply streaming, a send or its file under way, or a call open. */
+  /** Something holds the chat: a reply streaming, a file being picked, a send under way, or a call open. */
   busy: boolean;
   /** A mic take, recording or being written out: the call would leave it running out of reach. */
   voiceActive: boolean;

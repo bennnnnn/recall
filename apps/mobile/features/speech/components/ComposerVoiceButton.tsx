@@ -11,7 +11,6 @@ type Props = {
   accessibilityLabel: string;
   accessibilityHint?: string;
   accessibilityState?: AccessibilityState;
-  testID?: string;
   /** The inner square the glyph sits on. */
   surfaceTestID: string;
   children: ReactNode;
@@ -26,7 +25,6 @@ export function ComposerVoiceButton({
   accessibilityLabel,
   accessibilityHint,
   accessibilityState,
-  testID,
   surfaceTestID,
   children,
 }: Props) {
@@ -41,7 +39,6 @@ export function ComposerVoiceButton({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={accessibilityState}
-      testID={testID}
     >
       <View testID={surfaceTestID} style={[styles.btn, box]}>
         {children}

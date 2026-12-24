@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type RefObject } from "react";
+import { useEffect, useMemo, useState, type RefObject } from "react";
 import { Keyboard, type HostInstance } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -52,7 +52,7 @@ export function ChatActionsMenu({
     if (visible) Keyboard.dismiss();
   }, [visible]);
 
-  const items = useMemo(() => {
+  const rows = useMemo(() => {
     const rows: MenuEntry[] = [];
     if (onLiveTalk) {
       rows.push({ key: "live-talk", icon: "live-talk", label: t("chat.live_talk_a11y"), onPress: onLiveTalk });
@@ -102,6 +102,10 @@ export function ChatActionsMenu({
     pinned,
     t,
   ]);
+  // The card fades out as it was: a row's action (a call opening, a pin) changes nothing on it.
+  const [closingRows, setClosingRows] = useState(rows);
+  if (visible && closingRows !== rows) setClosingRows(rows);
+  const items = visible ? rows : closingRows;
 
   return (
     <Menu

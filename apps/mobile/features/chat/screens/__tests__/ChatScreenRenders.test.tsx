@@ -238,7 +238,14 @@ jest.mock("@/features/chat/components/ChatScreenBody", () => ({
     return <>{props.list.header}{mockBody.content?.()}</>;
   },
 }));
-jest.mock("@/features/chat/components/ChatScreenMenuSheets", () => ({ ChatScreenMenuSheets: () => null }));
+/** The ⋮ menu's props, newest last. */
+const mockMenuProps: { onLiveTalk?: () => void }[] = [];
+jest.mock("@/features/chat/components/ChatScreenMenuSheets", () => ({
+  ChatScreenMenuSheets: (props: (typeof mockMenuProps)[number]) => {
+    mockMenuProps.push(props);
+    return null;
+  },
+}));
 jest.mock("@/features/chat/components/ChatHeader", () => ({
   ChatHeader: (props: { titleGenerating: boolean }) => { mockHeaderProps(props); return null; },
 }));
@@ -285,7 +292,8 @@ jest.mock("@/features/speech/hooks/useLiveTalk", () => ({
 }));
 jest.mock("@/features/chat/hooks/useDraftChat", () => ({ useDraftChat: () => mockDraft }));
 jest.mock("@/hooks/useModels", () => ({ useModels: () => mockModels }));
-jest.mock("@/contexts/NetworkContext", () => ({ useNetwork: () => ({ isOffline: false }) }));
+const mockNetwork = { isOffline: false };
+jest.mock("@/contexts/NetworkContext", () => ({ useNetwork: () => mockNetwork }));
 const mockErrorHandlersCalls = jest.fn((..._args: unknown[]) => mockErrorHandlers);
 /** The card's Try again: a no-op unless a test runs the real one. */
 const mockErrorRecovery = jest.fn((..._args: unknown[]) => mockNoop);
@@ -406,6 +414,11 @@ beforeEach(() => {
   jest.useFakeTimers();
   mockMessages = [];
   mockChat.streaming = false;
+  mockNetwork.isOffline = false;
+  mockLiveTalk.visible = false;
+  mockDictation.voiceRecording = false;
+  mockSend.attachPicking = false;
+  mockMenuProps.length = 0;
   mockAuth.user = null;
   mockQuotaNudge.outOfMessages = false;
   mockQuotaNudge.usageReady = true;
@@ -828,5 +841,33 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
     expect(wiredBody().sheets.upgradeVisible).toBe(false);
     await act(async () => mockImageGenOptions.at(-1)?.onOpenUpgrade?.());
     expect(wiredBody().sheets).toMatchObject({ upgradeVisible: true, upgradeSource: "other" });
+  });
+});
+
+describe("ChatScreen's ⋮ Live talk", () => {
+  const menuLiveTalk = () => mockMenuProps[mockMenuProps.length - 1]?.onLiveTalk;
+
+  it("opens a call from an idle chat", async () => {
+    await render(<HomeScreen />);
+    expect(menuLiveTalk()).toBe(mockLiveTalk.open);
+  });
+
+  it("routes an offline tap to the offline card, never a call", async () => {
+    mockNetwork.isOffline = true;
+    await render(<HomeScreen />);
+    expect(menuLiveTalk()).toEqual(expect.any(Function));
+    expect(menuLiveTalk()).not.toBe(mockLiveTalk.open);
+  });
+
+  it.each([
+    ["a reply streams", () => { mockChat.streaming = true; }],
+    ["a call is up", () => { mockLiveTalk.visible = true; }],
+    ["a mic take records", () => { mockDictation.voiceRecording = true; }],
+    ["a file is being picked", () => { mockSend.attachPicking = true; }],
+  ])("is not offered while %s", async (_case, arrange) => {
+    arrange();
+    await render(<HomeScreen />);
+    expect(mockMenuProps.length).toBeGreaterThan(0);
+    expect(menuLiveTalk()).toBeUndefined();
   });
 });

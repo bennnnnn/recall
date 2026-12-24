@@ -52,6 +52,17 @@ describe("ChatActionsMenu", () => {
     expect(queryByRole(menuItemRole(), { name: "chat.live_talk_a11y" })).toBeNull();
   });
 
+  // The tap opens the call, which takes the row away: the card fading out keeps it.
+  it("fades out with the rows it showed", async () => {
+    const view = await render(<ChatActionsMenu {...baseProps} onLiveTalk={jest.fn()} />);
+    await view.rerender(<ChatActionsMenu {...baseProps} visible={false} />);
+
+    // Still on screen while it fades, with the row the tap took away.
+    const row = (name: string) => view.queryByRole(menuItemRole(), { name, includeHiddenElements: true });
+    expect(row("common.share")).toBeTruthy();
+    expect(row("chat.live_talk_a11y")).toBeTruthy();
+  });
+
   it("dismisses when the page behind is tapped", async () => {
     const onClose = jest.fn();
     const { getByTestId } = await render(

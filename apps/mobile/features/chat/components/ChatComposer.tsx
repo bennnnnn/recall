@@ -65,7 +65,7 @@ import type { IconName } from "@/ui/icons/names";
 function noopComposerInput(_text: string) {}
 function noopOpen() {}
 
-// One 36 pt row (+, the field, mic and live talk) + the card's 4 pt padding above and below
+// One 36 pt row (+, the field, mic and scanner) + the card's 4 pt padding above and below
 // (no border: a white card lifted by its shadow) + 6 pt shell air above and below.
 export const COMPOSER_HEIGHT = COMPOSER_CONTROL_SIZE + 20;
 const COMPOSER_STATUS_LINE_HEIGHT = 18;
@@ -121,7 +121,7 @@ type Props = {
 /**
  * Where the full-height composer starts. The maths pad's page covers the whole screen, the
  * strip under the status bar included, so the thread's top buttons never show over it; it has
- * no +, mic, live talk or expand control either (the owner, 2026-11-23). Send stays.
+ * no +, mic, scanner or expand control either (the owner, 2026-11-23). Send stays.
  */
 function expandedTop(mathPad: boolean, insetTop: number) {
   return mathPad ? { top: 0, paddingTop: insetTop + Space.xs } : { top: insetTop + Space.xs };
@@ -367,8 +367,8 @@ export const ChatComposer = memo(function ChatComposer({
                 }}
               />
             ) : null}
-            {/* One row while the draft fits: + just before the caret, the field, then mic and
-                live talk (or send). Once it wraps, the text runs end to end over the buttons. */}
+            {/* One row while the draft fits: + just before the caret, the field, then the mic and
+                the scanner (the scanner and send once there is text). Once it wraps, the text runs end to end over the buttons. */}
             <View
               testID="composer-input-row"
               style={[s.inputRowMain, composerExpanded && s.inputRowMainExpanded]}
