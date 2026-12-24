@@ -44,6 +44,10 @@ it.each([
   expect(first(query, language)).toBe(code);
 });
 
+it.each(["sain", "saint", "st", "st."])("finds every St. country, and only those, for %s", (query) => {
+  expect(searchCountries(query, "en").map((country) => country.code)).toEqual(["BL", "SH", "KN", "LC", "MF", "PM", "VC"]);
+});
+
 it("finds nothing for nonsense, and everything for spaces", () => {
   expect(searchCountries("zzzz", "en")).toEqual([]);
   expect(searchCountries("  ", "en")).toHaveLength(countriesIn("en").length);
