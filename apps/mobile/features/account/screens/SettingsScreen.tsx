@@ -51,7 +51,7 @@ function takesAnyPush(user: User | null): boolean {
 }
 
 export default function SettingsScreen() {
-  const { token, user, signOut, updateUser } = useAuth();
+  const { token, user, signOut, updateUser, profileValidated } = useAuth();
   const { t } = useTranslation();
   const { autoEnabled, modelEnabledSet } = useModels();
   const theme = useTheme();
@@ -86,7 +86,7 @@ export default function SettingsScreen() {
     ? t("settings.model_auto")
     : t("settings.models_enabled", { count: modelEnabledSet.size });
   const notificationsValue =
-    osPushGranted == null
+    osPushGranted == null || !profileValidated
       ? undefined
       : takesAnyPush(user) && osPushGranted
         ? t("settings.on")

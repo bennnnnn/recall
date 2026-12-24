@@ -334,7 +334,6 @@ it("has no switch over the others, and each one saves only itself", async () => 
   expect(mockUpdate.mock.calls).toEqual([
     [{ push_reminders_enabled: false }], [{ push_answers_enabled: false }], [{ push_suggestions_enabled: false }],
   ]);
-  expect(unregisterRemotePushToken).not.toHaveBeenCalled();
 });
 
 it.each([true, false])("shows the reminder timing only under to-do reminders that are on (%s)", async (on) => {

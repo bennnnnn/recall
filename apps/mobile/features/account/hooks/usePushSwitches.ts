@@ -49,7 +49,8 @@ export function usePushSwitches<K extends string>({
   );
   /** The phone's permission as the switches show it; null until first read. */
   const [permissionGranted, setPermissionGranted] = useState<boolean | null>(null);
-  // Until the server and the phone have answered, the saved settings show: no switch flips as the page opens.
+  // Until the server and the phone have answered, the saved settings show: where
+  // notifications are allowed, no switch flips as the page opens.
   const live = serverEnabled !== false && permissionGranted !== false;
 
   // The choice is saved before the phone is asked: whenever the permission comes (now, or later
