@@ -49,8 +49,8 @@ export type Theme = {
   border: string;
   /**
    * A step darker than `border`, for an edge that frames something on its own: the answer box,
-   * a workout's set boxes, live talk's controls. Drawn 1pt wide. (The chat composer has no
-   * edge: a white card lifted by its shadow.)
+   * a workout's set boxes, live talk's controls. Drawn 1pt wide. (The chat composer's
+   * edge is the page's own `bg`: a flat white card.)
    */
   borderStrong: string;
   /**

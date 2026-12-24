@@ -11,7 +11,7 @@ export type PlanBenefit = {
 /** Display order on the plan page. Allowance upgrades name their backing API settings. */
 export const PLAN_BENEFITS = [
   { label: "upgrade.benefit_chat", symbol: "sf:bubble.left.and.bubble.right.fill", icon: "messages", accent: ACCENTS.indigo, settings: ["daily_message_limit", "daily_token_limit"] },
-  { label: "upgrade.tool_scanner", symbol: "sf:viewfinder", icon: "scan", accent: ACCENTS.green },
+  { label: "upgrade.tool_scanner", symbol: "sf:camera.viewfinder", icon: "scanner", accent: ACCENTS.green },
   { label: "upgrade.tool_calculator", symbol: "sf:plus.forwardslash.minus", icon: "calculator", accent: ACCENTS.sapphire },
   { label: "upgrade.benefit_speed", symbol: "sf:bolt.fill", icon: "zap", accent: ACCENTS.mocha },
   { label: "upgrade.benefit_documents", symbol: "sf:doc.text.fill", icon: "file-text", accent: ACCENTS.sapphire, settings: ["daily_document_limit"] },

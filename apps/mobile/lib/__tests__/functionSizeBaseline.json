@@ -45,7 +45,7 @@
   "features/chat/components/MathConverterPad.tsx::MathConverterPad": 154,
   "features/chat/components/MathDraftPreview.tsx::makeStyles": 128,
   "features/chat/components/MessageBubble.tsx::MessageBubble": 221,
-  "features/chat/components/chatComposerStyles.ts::makeChatComposerStyles": 145,
+  "features/chat/components/chatComposerStyles.ts::makeChatComposerStyles": 144,
   "features/chat/drawer/ConversationList.tsx::ConversationList": 248,
   "features/chat/drawer/DrawerChatFlashList.tsx::DrawerChatFlashList": 146,
   "features/chat/drawer/DrawerShell.tsx::DrawerShell": 245,
