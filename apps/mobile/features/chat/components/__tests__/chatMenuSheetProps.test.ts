@@ -19,10 +19,11 @@ describe("the chat menu sheets' props", () => {
   };
 
   it("passes the actions through and closes what it opened", () => {
-    const props = chatMenuSheetProps(actions, { chatTitle: "Chat", pinned: true, archived: false });
+    const liveTalk = { onPress: jest.fn(), disabled: false };
+    const props = chatMenuSheetProps(actions, { chatTitle: "Chat", pinned: true, archived: false }, liveTalk);
     expect(props).toMatchObject({
       chatTitle: "Chat", pinned: true, archived: false, menuVisible: true, renameVisible: false,
-      renameText: "Old title", onShare: actions.onShareFromMenu,
+      renameText: "Old title", liveTalk, onShare: actions.onShareFromMenu,
       onExportPdf: actions.onExportPdfFromMenu,
       onRename: actions.onRenameFromMenu,
       onTogglePin: actions.onTogglePinFromMenu, onToggleArchive: actions.onToggleArchiveFromMenu,

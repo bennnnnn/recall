@@ -36,15 +36,6 @@ jest.mock("@/features/speech/components/VoiceMicButton", () => ({
   VoiceMicButton: () => null,
 }));
 
-jest.mock("@/features/speech/components/LiveTalkButton", () => {
-  const { Pressable } = jest.requireActual("react-native") as typeof import("react-native");
-  return {
-    LiveTalkButton: ({ onPress }: { onPress: () => void }) => (
-      <Pressable testID="live-talk-button" onPress={onPress} />
-    ),
-  };
-});
-
 jest.mock("@/features/attachments/components/ComposerAttachmentPreview", () => ({
   ComposerAttachmentPreview: () => null,
 }));
@@ -448,28 +439,47 @@ describe("ChatComposer math keyboard", () => {
     expect(queryByText(/tokens/i)).toBeNull();
   });
 
-  it("shows live talk when a handler is provided", async () => {
-    const onLiveTalkPress = jest.fn();
+  it("opens the scanner from its icon in the composer", async () => {
+    const onOpenMathScanner = jest.fn();
     const { getByTestId } = await render(
-      <ChatComposer {...baseProps} onLiveTalkPress={onLiveTalkPress} />,
+      <ChatComposer {...baseProps} onOpenMathScanner={onOpenMathScanner} />,
     );
-    fireEvent.press(getByTestId("live-talk-button"));
-    expect(onLiveTalkPress).toHaveBeenCalled();
+    fireEvent.press(getByTestId("composer-scan"));
+    expect(onOpenMathScanner).toHaveBeenCalledTimes(1);
+    // A 36 pt control keeps the 44 pt touch target through its slop.
+    expect(getByTestId("composer-scan").props.hitSlop).toBeTruthy();
   });
 
-  it("hides live talk when the send button is showing", async () => {
-    const { queryByTestId } = await render(
+  // The owner, 2026-12-23: the scanner stays while the user types; Send comes in beside it.
+  it("keeps the scanner beside Send once there is something typed", async () => {
+    const { getByTestId } = await render(
       <DraftHarness input="hello">
-        <ChatComposer {...baseProps} onLiveTalkPress={jest.fn()} />
+        <ChatComposer {...baseProps} onOpenMathScanner={jest.fn()} />
       </DraftHarness>,
     );
-    expect(queryByTestId("live-talk-button")).toBeNull();
+    expect(getByTestId("composer-scan")).toBeTruthy();
+    expect(getByTestId("composer-send")).toBeTruthy();
+  });
+
+  it("holds the scanner while a file is being picked, as the + is held", async () => {
+    const { getByTestId } = await render(
+      <ChatComposer {...baseProps} attachPicking onOpenMathScanner={jest.fn()} />,
+    );
+    expect(getByTestId("composer-scan").props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  // The row keeps one width through a take, so the draft never reflows when its words land.
+  it("holds the scanner in its place during a mic take", async () => {
+    const { getByTestId } = await render(
+      <ChatComposer {...baseProps} voiceAvailable voiceRecording onOpenMathScanner={jest.fn()} />,
+    );
+    expect(getByTestId("composer-scan").props.accessibilityState).toMatchObject({ disabled: true });
   });
 
   it("draws no composer during a live talk call and brings it back, draft kept", async () => {
     const element = (liveTalkActive: boolean) => (
       <DraftHarness>
-        <ChatComposer {...baseProps} onLiveTalkPress={jest.fn()} liveTalkActive={liveTalkActive} />
+        <ChatComposer {...baseProps} onOpenMathScanner={jest.fn()} liveTalkActive={liveTalkActive} />
       </DraftHarness>
     );
     const view = await render(element(false));
@@ -479,7 +489,7 @@ describe("ChatComposer math keyboard", () => {
     expect(view.queryByTestId("chat-composer")).toBeNull();
     expect(view.queryByTestId("chat-composer-input")).toBeNull();
     expect(view.queryByLabelText("chat.attach_a11y")).toBeNull();
-    expect(view.queryByTestId("live-talk-button")).toBeNull();
+    expect(view.queryByTestId("composer-scan")).toBeNull();
 
     await view.rerender(element(false));
     expect(view.getByTestId("chat-composer-input").props.value).toBe("half a thought");

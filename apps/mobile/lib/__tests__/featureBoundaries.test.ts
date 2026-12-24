@@ -92,7 +92,6 @@ const PUBLIC: Record<string, readonly string[]> = {
   scanner: ["components/LazyMathEquationScanner.tsx"],
   sharing: ["hooks/useShareChatLink.ts"],
   speech: [
-    "components/LiveTalkButton.tsx",
     "components/LazyLiveTalkOverlay.tsx",
     "components/ReadAloudPlayer.tsx",
     "components/VoiceComposerWaveform.tsx",

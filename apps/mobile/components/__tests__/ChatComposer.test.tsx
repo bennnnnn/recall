@@ -44,16 +44,7 @@ jest.mock("@/features/speech/components/VoiceComposerWaveform", () => ({
 jest.mock("@/features/speech/components/VoiceMicButton", () => {
   const { View } = jest.requireActual("react-native") as typeof import("react-native");
   return {
-    VoiceMicButton: () => <View testID="voice-mic-button" />,
-  };
-});
-
-jest.mock("@/features/speech/components/LiveTalkButton", () => {
-  const { Pressable } = jest.requireActual("react-native") as typeof import("react-native");
-  return {
-    LiveTalkButton: ({ onPress }: { onPress: () => void }) => (
-      <Pressable testID="live-talk-button" onPress={onPress} />
-    ),
+    VoiceMicButton: ({ hitSlop }: { hitSlop: import("react-native").Insets }) => <View testID="voice-mic-button" hitSlop={hitSlop} />,
   };
 });
 
@@ -146,17 +137,62 @@ describe("ChatComposer math keyboard", () => {
     expect(queryByTestId("composer-expand")).toBeNull();
   });
 
-  it("hides +, mic, live talk and the placeholder beside the maths pad, and clears the draft at once", async () => {
-    const { getByTestId, queryByTestId } = await render(
+  // Typing swaps the mic for Send in the same place: the scanner never moves under a finger.
+  it("keeps the scanner first, before the mic and then before Send", async () => {
+    const order = (view: { toJSON: () => unknown }) => {
+      const tree = JSON.stringify(view.toJSON());
+      return ["composer-scan", "voice-mic-button", "composer-send"]
+        .filter((id) => tree.includes(`"${id}"`))
+        .sort((x, y) => tree.indexOf(`"${x}"`) - tree.indexOf(`"${y}"`));
+    };
+    const view = await render(
       <DraftHarness>
-        <ChatComposer {...baseProps} voiceAvailable onVoicePress={jest.fn()} onLiveTalkPress={jest.fn()} />
+        <ChatComposer {...baseProps} voiceAvailable onVoicePress={jest.fn()} onOpenMathScanner={jest.fn()} />
       </DraftHarness>,
     );
-    expect(getByTestId("live-talk-button")).toBeTruthy();
+    expect(order(view)).toEqual(["composer-scan", "voice-mic-button"]);
+    // The mic reaches no slop toward the scanner either.
+    expect(view.getByTestId("voice-mic-button").props.hitSlop).toMatchObject({ left: 0 });
+    await fireEvent.changeText(view.getByTestId("chat-composer-input"), "h");
+    expect(order(view)).toEqual(["composer-scan", "composer-send"]);
+    // Send reaches no slop toward the scanner: a tap on its edge never sends.
+    expect(view.getByTestId("composer-send").props.hitSlop).toMatchObject({ left: 0 });
+    // A stream puts Stop in Send's place: the scanner stays, and so does the row's width.
+    await view.rerender(
+      <DraftHarness>
+        <ChatComposer {...baseProps} streaming voiceAvailable onVoicePress={jest.fn()} onOpenMathScanner={jest.fn()} />
+      </DraftHarness>,
+    );
+    expect(view.getByTestId("composer-scan").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(view.getByLabelText("chat.stop_a11y").props.hitSlop).toMatchObject({ left: 0 });
+  });
+
+  // Sent, the draft clears while the send is still on its way: its busy Send keeps the mic's
+  // place, so the row does not widen and move the scanner.
+  it("shows the busy Send in the mic's place after the draft clears", async () => {
+    const order = (view: { toJSON: () => unknown }) => {
+      const tree = JSON.stringify(view.toJSON());
+      return ["composer-scan", "voice-mic-button", "composer-send"].filter((id) => tree.includes(`"${id}"`));
+    };
+    const view = await render(
+      <DraftHarness>
+        <ChatComposer {...baseProps} sendBusy voiceAvailable onVoicePress={jest.fn()} onOpenMathScanner={jest.fn()} />
+      </DraftHarness>,
+    );
+    expect(order(view)).toEqual(["composer-scan", "composer-send"]);
+  });
+
+  it("hides +, mic, the scanner and the placeholder beside the maths pad, and clears the draft at once", async () => {
+    const { getByTestId, queryByTestId } = await render(
+      <DraftHarness>
+        <ChatComposer {...baseProps} voiceAvailable onVoicePress={jest.fn()} onOpenMathScanner={jest.fn()} />
+      </DraftHarness>,
+    );
+    expect(getByTestId("composer-scan")).toBeTruthy();
     expect(getByTestId("voice-mic-button")).toBeTruthy();
     expect(getByTestId("chat-composer-placeholder", HIDDEN_TOO)).toBeTruthy();
     await openMathKeyboard();
-    for (const id of ["chat-composer-placeholder", "composer-attachment-button", "voice-mic-button", "live-talk-button"]) {
+    for (const id of ["chat-composer-placeholder", "composer-attachment-button", "voice-mic-button", "composer-scan"]) {
       expect(queryByTestId(id, HIDDEN_TOO)).toBeNull();
     }
     expect(queryByTestId("composer-math-clear")).toBeNull();

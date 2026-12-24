@@ -39,7 +39,7 @@ function knockout(shape: ReactNode, mark: ReactNode, { color, maskId }: CustomGl
  * Drawings Lucide does not have, in the same 24-unit grid and line weight.
  * `menu` is the two-line mark with the shorter bottom bar; the filled circles
  * and box are selected/done states, with the tick cut out of the fill; `stop`
- * and `pause` are solid media marks.
+ * and `pause` are solid media marks, and `live-talk` the voice bars of a call.
  */
 export const CUSTOM_GLYPHS = {
   menu: ({ color, strokeWidth }) => (
@@ -86,6 +86,14 @@ export const CUSTOM_GLYPHS = {
       />,
       props,
     ),
+  // Live talk: four rounded bars of a voice (ChatGPT's voice-mode mark), solid.
+  "live-talk": ({ color }) => (
+    <>
+      {[8, 16, 12, 6].map((h, i) => (
+        <Rect key={i} x={5.05 + i * 3.9} y={(24 - h) / 2} width="2.2" height={h} rx="1.1" fill={color} stroke="none" />
+      ))}
+    </>
+  ),
   stop: ({ color }) => <Rect x="6" y="6" width="12" height="12" rx="2.5" fill={color} stroke="none" />,
   // Two solid bars, the stop square's partner: Lucide's outlined bars read as four lines.
   pause: ({ color }) => (

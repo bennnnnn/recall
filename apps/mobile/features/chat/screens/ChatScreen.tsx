@@ -16,6 +16,7 @@ import { routeServerId } from "@/lib/serverId";
 import { ChatScreenBody } from "@/features/chat/components/ChatScreenBody";
 import { ChatScreenMenuSheets } from "@/features/chat/components/ChatScreenMenuSheets";
 import { chatMenuSheetProps } from "@/features/chat/components/chatMenuSheetProps";
+import { liveTalkFromMenu } from "@/features/chat/model/liveTalkFromMenu";
 import { LazyLiveTalkOverlay } from "@/features/speech/components/LazyLiveTalkOverlay";
 import { makeChatScreenStyles } from "@/features/chat/components/chatScreenStyles";
 import { COMPOSER_HEIGHT } from "@/features/chat/components/ChatComposer";
@@ -231,7 +232,7 @@ function ChatScreen() {
 
   if (!token) return null;
 
-  const { chatTitle, pinned, archived } = metadata;
+  const menuLiveTalk = liveTalkFromMenu(composerWiring.voice.onLiveTalkPress, offline.notifyOfflineTap, { streaming: streamActive, callUp: liveTalk.visible, historyPending, sendPhase, attachPicking: composerWiring.attachments.attachPicking, voiceRecording: composerWiring.voice.voiceRecording, voiceTranscribing: composerWiring.voice.voiceTranscribing, offline: isOffline });
   return (
     <ChatReplyProviders saveEmailDraft={chatActions.handleSaveEmailDraft} send={sendTappedLine} busy={streamActive || regenerating}>
       <View style={{ flex: 1 }}>
@@ -243,7 +244,7 @@ function ChatScreen() {
           bottomInset={idleComposerBottomPad}
         />
 
-        <ChatScreenMenuSheets menuAnchorRef={menuAnchorRef} {...chatMenuSheetProps(chatActions, { chatTitle, pinned, archived })} />
+        <ChatScreenMenuSheets menuAnchorRef={menuAnchorRef} {...chatMenuSheetProps(chatActions, metadata, menuLiveTalk)} />
       </View>
     </ChatReplyProviders>
   );

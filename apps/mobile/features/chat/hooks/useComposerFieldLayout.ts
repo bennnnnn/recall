@@ -34,7 +34,7 @@ type Options = {
 
 /**
  * How tall the composer field is and the full-height editor toggle. While the draft fits
- * on one line the field sits between + and the mic and live talk buttons (the calculator
+ * on one line the field sits between + and the scanner and mic buttons (the calculator
  * is in the + menu, so the placeholder fits on a narrow phone); once it wraps it runs the
  * card's full width over a row of the buttons (useComposerRowFit). The field reports its
  * width and content size; everything else is derived from the draft and the text size.

@@ -1,4 +1,5 @@
 import type { ChatScreenMenuSheetsProps } from "@/features/chat/components/ChatScreenMenuSheets";
+import type { MenuLiveTalk } from "@/features/chat/model/liveTalkFromMenu";
 
 /** What the chat's actions (useChatActions) hold for the header menu and its sheets. */
 type MenuActions = {
@@ -18,15 +19,21 @@ type MenuActions = {
 };
 
 /** The menu and rename sheet's props from the chat's actions and the chat on screen;
- * the header's anchor ref is passed on its own, never read while rendering. */
+ * the header's anchor ref is passed on its own, never read while rendering. `liveTalk`
+ * opens a call in this chat (the menu closes itself before a row's action); greyed while the
+ * chat is busy (`liveTalkFromMenu`). */
 export function chatMenuSheetProps(
   actions: MenuActions,
   chat: Pick<ChatScreenMenuSheetsProps, "chatTitle" | "pinned" | "archived">,
+  liveTalk: MenuLiveTalk,
 ): Omit<ChatScreenMenuSheetsProps, "menuAnchorRef"> {
   return {
-    ...chat,
+    chatTitle: chat.chatTitle,
+    pinned: chat.pinned,
+    archived: chat.archived,
     menuVisible: actions.menuVisible,
     onCloseMenu: () => actions.setMenuVisible(false),
+    liveTalk,
     onShare: actions.onShareFromMenu,
     onExportPdf: actions.onExportPdfFromMenu,
     onRename: actions.onRenameFromMenu,

@@ -110,7 +110,6 @@ export interface ChatScreenComposerProps {
   /** Send during a take: ends it and sends the draft once its words land. */
   onSendVoice?: () => void;
   onCancelVoice?: () => void;
-  onLiveTalkPress?: () => void;
   /** A live talk call is up: the composer steps aside for the call's own controls. */
   liveTalkActive?: boolean;
 }
@@ -253,7 +252,6 @@ export const ChatScreenBody = memo(function ChatScreenBody({
           onVoicePress={composer.onVoicePress}
           onSendVoice={composer.onSendVoice}
           onCancelVoice={composer.onCancelVoice}
-          onLiveTalkPress={composer.onLiveTalkPress}
           liveTalkActive={composer.liveTalkActive}
           onOpenMathScanner={composer.onOpenMathScanner}
           onMathChromeHeightChange={composer.onMathChromeHeightChange}

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, type RefObject } from "react";
+import { useEffect, useMemo, useState, type RefObject } from "react";
 import { Keyboard, type HostInstance } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import type { MenuLiveTalk } from "@/features/chat/model/liveTalkFromMenu";
 import { Menu, type MenuEntry } from "@/ui/overlay/Menu";
 
 type Props = {
@@ -14,6 +15,8 @@ type Props = {
   /** Or where a drawer row was long-pressed. */
   anchorPoint?: { x: number; y: number } | null;
   onClose: () => void;
+  /** Live talk in this chat (the chat header's ⋮ only, never the drawer); greyed while it waits. */
+  liveTalk?: MenuLiveTalk;
   /** A public link to the chat, in the OS share sheet. */
   onShare: () => void;
   /** The chat as a PDF. */
@@ -35,6 +38,7 @@ export function ChatActionsMenu({
   anchorRef,
   anchorPoint,
   onClose,
+  liveTalk,
   onShare,
   onExportPdf,
   onRename,
@@ -49,10 +53,14 @@ export function ChatActionsMenu({
     if (visible) Keyboard.dismiss();
   }, [visible]);
 
-  const items = useMemo(() => {
-    const rows: MenuEntry[] = [
-      { key: "share", icon: "share", label: t("common.share"), onPress: onShare },
-    ];
+  const rows = useMemo(() => {
+    const rows: MenuEntry[] = [];
+    if (liveTalk) {
+      rows.push({
+        key: "live-talk", icon: "live-talk", label: t("chat.live_talk_a11y"), onPress: liveTalk.onPress, disabled: liveTalk.disabled,
+      });
+    }
+    rows.push({ key: "share", icon: "share", label: t("common.share"), onPress: onShare });
     if (onExportPdf) {
       rows.push({ key: "export-pdf", icon: "file-text", label: t("chat.export_pdf"), onPress: onExportPdf });
     }
@@ -88,6 +96,7 @@ export function ChatActionsMenu({
     archived,
     onDelete,
     onExportPdf,
+    liveTalk,
     onRename,
     onSelectChats,
     onShare,
@@ -96,6 +105,10 @@ export function ChatActionsMenu({
     pinned,
     t,
   ]);
+  // The card fades out as it was: a row's action (a call opening, a pin) changes nothing on it.
+  const [closingRows, setClosingRows] = useState(rows);
+  if (visible && closingRows !== rows) setClosingRows(rows);
+  const items = visible ? rows : closingRows;
 
   return (
     <Menu

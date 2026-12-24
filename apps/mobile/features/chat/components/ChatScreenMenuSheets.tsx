@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import type { HostInstance } from "react-native";
 
+import type { MenuLiveTalk } from "@/features/chat/model/liveTalkFromMenu";
 import { ChatActionsMenu } from "@/features/chat/components/ChatActionsMenu";
 import { ChatRenameSheet } from "@/features/chat/components/ChatRenameSheet";
 
@@ -12,6 +13,8 @@ export type ChatScreenMenuSheetsProps = {
   pinned: boolean;
   archived: boolean;
   onCloseMenu: () => void;
+  /** Live talk in this chat; greyed while the chat is busy (`liveTalkFromMenu`). */
+  liveTalk: MenuLiveTalk;
   onShare: () => void;
   onExportPdf: () => void;
   onRename: () => void;
@@ -32,6 +35,7 @@ export function ChatScreenMenuSheets({
   pinned,
   archived,
   onCloseMenu,
+  liveTalk,
   onShare,
   onExportPdf,
   onRename,
@@ -53,6 +57,7 @@ export function ChatScreenMenuSheets({
         pinned={pinned}
         archived={archived}
         onClose={onCloseMenu}
+        liveTalk={liveTalk}
         onShare={onShare}
         onExportPdf={onExportPdf}
         onRename={onRename}

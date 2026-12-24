@@ -73,7 +73,7 @@ type Params = {
   upgrade: ReturnType<typeof useUpgradeSheet>;
   isPaid: boolean;
   isOffline: boolean;
-  /** Offline, the mic and Live talk buzz and check the connection instead of starting; the
+  /** Offline, the mic buzzes and checks the connection instead of starting; the
    * thread's offline card says why (`useOfflineRetry`). */
   onOfflineBlocked?: () => void;
   /** A message waiting to send, or a stopped tap: the thread's offline card (`useOfflineRetry`). */
@@ -153,7 +153,6 @@ function useComposerProps(p: Params): ChatScreenComposerProps {
   } = p.wiring.voice;
   const offlineTap = isOffline ? p.onOfflineBlocked : undefined;
   const toggleVoiceInput = offlineTap ?? p.wiring.voice.toggleVoiceInput;
-  const onLiveTalkPress = p.wiring.voice.onLiveTalkPress && (offlineTap ?? p.wiring.voice.onLiveTalkPress);
   return useMemo(
     () => ({
       keyboard, streaming, replySaving, attachPicking, sendBusy, sendStatus, pendingAttachment,
@@ -161,13 +160,13 @@ function useComposerProps(p: Params): ChatScreenComposerProps {
       onOpenMathScanner,
       onMathChromeHeightChange, onInputFrameExtraChange, onSend: handleSend, onStop: stopGeneration, isOffline, quotaBlocked,
       voiceAvailable, voiceRecording, voiceTranscribing, voiceSending, voiceMeterLevel, onVoicePress: toggleVoiceInput,
-      onSendVoice: sendVoiceTake, onCancelVoice: cancelVoiceInput, onLiveTalkPress, liveTalkActive,
+      onSendVoice: sendVoiceTake, onCancelVoice: cancelVoiceInput, liveTalkActive,
     }),
     [keyboard, streaming, replySaving, attachPicking, sendBusy, sendStatus, pendingAttachment, removePendingAttachment,
       attachPastedText, onNotice, handlePickAttachment, onOpenMathScanner, onMathChromeHeightChange, onInputFrameExtraChange, handleSend,
       stopGeneration, isOffline, quotaBlocked, voiceAvailable, voiceRecording, voiceTranscribing, voiceSending, voiceMeterLevel,
       toggleVoiceInput,
-      sendVoiceTake, cancelVoiceInput, onLiveTalkPress, liveTalkActive],
+      sendVoiceTake, cancelVoiceInput, liveTalkActive],
   );
 }
 
