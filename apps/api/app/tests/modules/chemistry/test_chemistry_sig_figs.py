@@ -218,6 +218,12 @@ def test_a_concentration_from_a_ph_has_as_many_figures_as_the_ph_has_places() ->
         ("Find the cell potential when cathode=0.8 V and anode=-0.15 V", "E°cell = 0.95 V"),
         # Rounding up to 1.0 is two figures already.
         ("Find the cell potential when cathode=0.8 V and anode=-0.196 V", "E°cell = 1.0 V"),
+        ("Find the cell potential when cathode=0.5 V and anode=-0.495 V", "E°cell = 1.0 V"),
+        (
+            "Find the formation enthalpy for C3H8 + 5O2 -> 3CO2 + 4H2O when "
+            "ΔHf(C3H8)=-30000.3 kJ/mol, ΔHf(CO2)=-10000.1 kJ/mol, ΔHf(H2O)=0.0 kJ/mol",
+            "ΔH° = 0.0 kJ/mol",
+        ),
         # One value, however its power of ten is typed.
         ("Find the cell potential when cathode=0.3456 V and anode=-0.7655 V", "E°cell = 1.1111 V"),
         (

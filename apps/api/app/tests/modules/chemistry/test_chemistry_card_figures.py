@@ -236,6 +236,30 @@ def test_a_change_in_kelvin_counts_as_written(
             "kJ",
             "-140",
         ),
+        (
+            "ΔHf: H2O(l) = −285.8 kJ/mol, H2 = 0 kJ/mol, O2 = 0 kJ/mol. "
+            "Heat released forming 0.500 mol of H2O?",
+            -142.9,
+            1,
+            "kJ",
+            "-143",
+        ),
+        # The temperature the table is at multiplies nothing.
+        (
+            "Standard enthalpies of formation at 25 °C: H2O(l) = −285.8 kJ/mol, "
+            "H2 = 0 kJ/mol, O2 = 0 kJ/mol. Find ΔH° for 2H2 + O2 → 2H2O.",
+            -571.6,
+            1,
+            "kJ",
+            "-571.6",
+        ),
+        (
+            "ΔHf: H2O(l) = −285.80 kJ/mol, H2 = 0 kJ/mol, O2 = 0 kJ/mol. ΔH?",
+            -285.8,
+            2,
+            "kJ",
+            "-285.80",
+        ),
         # Equal to a given but limited by another: no zeros the 1.5 mol does not support.
         (
             "CH4 + 2O2 -> CO2 + 2H2O. 1.5 mol CH4 burns with 3.000 mol O2. Moles of H2O?",

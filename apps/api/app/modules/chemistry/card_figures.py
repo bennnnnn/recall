@@ -105,12 +105,13 @@ def _a_change(before: str) -> bool:
 @dataclass(frozen=True)
 class Stated:
     """One measured value of the question: its value, its significant figures, its decimal
-    places and its unit ("" for a unitless constant)."""
+    places, its unit ("" for a unitless constant) and whether it is a temperature's reading."""
 
     value: float
     figures: int
     decimals: int
     unit: str = ""
+    reading: bool = False
 
 
 # A sentence's end: a unit written after it is no list's shared unit.
@@ -179,7 +180,9 @@ def stated_values(text: str) -> tuple[Stated, ...]:
             if celsius and not change
             else figures_of(literal)
         )
-        stated = Stated(given.value, figures, places_of(literal), given.unit)
+        stated = Stated(
+            given.value, figures, places_of(literal), given.unit, temperature and not change
+        )
         (changes if change else found).append((given.start, stated))
         readings = readings or (temperature and not change)
     # A change in Celsius limits by its own figures only where no reading is stated (q =
@@ -243,6 +246,10 @@ def _in_unit(unit: str) -> str | None:
     """The unit table's spelling of a card's ``unit``; None for one it does not read whole."""
     read = CHEMISTRY_UNITS.at(unit, 0) if unit else None
     return read[0] if read is not None and len(read[0]) == len(unit) else None
+
+
+def _exact_zero(given: Stated) -> bool:
+    return given.value == 0 and (_per_reaction(given.unit) in _ENERGIES or given.unit == "V")
 
 
 def _per_reaction(unit: str) -> str:
@@ -315,23 +322,25 @@ def card_precision(question: str, value: float, places: int, unit: str = "") -> 
         return None
     slack = 0.5 * 10.0 ** (-places) + 1e-9 * abs(value)
     spelled = _in_unit(unit)
+    # An element's 0 kJ/mol and the hydrogen electrode's 0 V are exact: they limit nothing.
+    measured = [given for given in stated if not _exact_zero(given)] or list(stated)
+    zeros = len(measured) < len(stated)
     # The terms of a sum are values in the card's own unit, each written in it.
     terms = [
         given
-        for given in stated
+        for given in measured
         if spelled is not None and _per_reaction(given.unit) == _per_reaction(spelled)
     ]
-    if len(terms) >= 2:
+    # One enthalpy beside the elements' zeros is a whole sum (2 x -285.8 - 0), at a stated
+    # temperature too, when nothing else was measured that could have multiplied it.
+    least = 1 if zeros and all(given in terms or given.reading for given in measured) else 2
+    if len(terms) >= least:
         itself = [t.decimals for t in terms if math.isclose(t.value, value, rel_tol=1e-9)]
         if itself:
             return Precision(places=_given_places(value, min(itself), terms))
-    if 2 <= len(terms) <= _MOST_TERMS:
-        # One enthalpy beside the elements' exact zeros is a whole sum (2 x -285.8 - 0), when
-        # nothing else was measured that could have multiplied it.
-        zeros = len(terms) == len(stated) and any(not given.value for given in terms)
-        found = _sum_places(terms, value, slack, 1 if zeros else 2)
+    if least <= len(terms) <= _MOST_TERMS:
+        found = _sum_places(terms, value, slack, least)
         if found is not None:
             return Precision(places=sum_places(value, max(0, found)))
-    fewest = min(value.figures for value in stated)
-    figures = graded_figures(fewest)
+    figures = graded_figures(min(given.figures for given in measured))
     return _at_least(value, figures, _corrected_places(stated, value, unit))

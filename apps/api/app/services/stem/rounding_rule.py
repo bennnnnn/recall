@@ -199,8 +199,7 @@ def sum_places(value: float, places: int) -> int:
     if value == 0:
         return places
     # Its size once rounded: 0.996 is 1.0, whose two figures take one place.
-    rounded = float(f"{value:.{GRADED_LEAST_FIGURES - 1}e}")
-    two_figures = GRADED_LEAST_FIGURES - 1 - math.floor(math.log10(abs(rounded)))
+    two_figures = GRADED_LEAST_FIGURES - 1 - round_figures(value, GRADED_LEAST_FIGURES)[1]
     return full_places(value, places, max(places, two_figures))
 
 
