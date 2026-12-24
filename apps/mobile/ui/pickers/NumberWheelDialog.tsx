@@ -144,6 +144,7 @@ function Wheel({ label, value, min, max, dimmed, onChange, styles: s, testID }: 
       <View style={s.band} pointerEvents="none" />
       <ScrollView
         ref={scroll}
+        keyboardShouldPersistTaps="handled"
         contentOffset={{ x: 0, y: (opening - min) * ROW }}
         contentContainerStyle={s.numbers}
         // Android can drop the opening offset, set before the rows are laid out.
