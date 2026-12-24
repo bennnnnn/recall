@@ -17,7 +17,7 @@ Kc = 0.105). A whole number with no unit is a count (a coefficient, a part's num
 of two or more stated values of one kind, each taken a small whole number or half of
 times, keeps their fewest decimal places, though never under two figures
 (``rounding_rule.sum_places``), and a card that is one of the givens is no sum: it
-keeps that given's places; the terms
+is that given, as typed; the terms
 are values the question writes in the card's own unit (a list may write it once, at its
 end), never a constant in powers of ten.
 "1 mol" or "1 atm" defines the amount it speaks of and limits nothing, and a card in °C,
@@ -283,7 +283,10 @@ def card_precision(question: str, value: float, places: int, unit: str = "") -> 
     nothing."""
     if LOG_QUANTITY.fullmatch(unit):
         return _log_places(question)
-    stated = stated_values(question)
+    # A given of zero is exact (an element's 0 kJ/mol) and limits nothing; 0 °C is a reading.
+    stated = tuple(
+        given for given in stated_values(question) if given.value or given.unit == _CELSIUS
+    )
     if not stated or unit == _CELSIUS:
         # A temperature in Celsius is a reading moved by a change (a boiling point raised
         # 0.256 °C from water's 100 °C): it keeps its places, by the one rule.
@@ -296,15 +299,16 @@ def card_precision(question: str, value: float, places: int, unit: str = "") -> 
         for given in stated
         if spelled is not None and _per_reaction(given.unit) == _per_reaction(spelled)
     ]
-    # A card that is one of the givens (all 0.15 mol of the limiting reagent reacts) is no sum
-    # of them: 3 x 0.2 - 3 x 0.15 is 0.15 too, and its one place made the card 0.2 mol.
-    itself = [t.decimals for t in terms if math.isclose(t.value, value, rel_tol=1e-9)]
-    if not itself and 2 <= len(terms) <= _MOST_TERMS:
+    # A card that is one of the givens (all 0.15 mol of the limiting reagent reacts) is that
+    # given, as typed, and no sum: 3 x 0.2 - 3 x 0.15 is 0.15 too, and its one place made the
+    # card 0.2 mol.
+    itself = [t.figures for t in terms if math.isclose(t.value, value, rel_tol=1e-9)]
+    if itself:
+        return Precision(figures=max(itself))
+    if 2 <= len(terms) <= _MOST_TERMS:
         found = _sum_places(terms, value, slack)
         if found is not None:
             return Precision(places=sum_places(value, max(0, found)))
     fewest = min(value.figures for value in stated)
     figures = graded_figures(fewest)
-    # Its own places, in kJ or kJ/mol alike: a 0 kJ/mol beside it never cuts -285.8 kJ to -290.
-    kept = max(itself) if itself else _corrected_places(stated, value, unit)
-    return _at_least(value, figures, kept)
+    return _at_least(value, figures, _corrected_places(stated, value, unit))

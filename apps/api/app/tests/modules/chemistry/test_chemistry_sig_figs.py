@@ -298,3 +298,9 @@ def test_an_elements_zero_enthalpy_never_cuts_the_answer() -> None:
         "ΔHf(C)=0 kJ/mol, ΔHf(O2)=0 kJ/mol"
     )
     assert "-393.5" in _solve(question).answer
+
+
+def test_a_sums_working_keeps_a_figure_past_its_card() -> None:
+    result = _solve("Find the cell potential when cathode=0.8 V and anode=0.3456 V")
+    assert result.answer == "E°cell = 0.45 V"
+    assert "0.454" in str(result.unrounded)

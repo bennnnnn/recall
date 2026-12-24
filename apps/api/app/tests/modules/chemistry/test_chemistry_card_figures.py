@@ -209,6 +209,17 @@ def test_a_change_in_kelvin_counts_as_written(
             "kJ",
             "-285.8",
         ),
+        # A given is shown as typed, whatever its size: no zero added, no figure lost.
+        ("Cathode 0.80 V, anode 0.4 V. E°cell?", 0.4, 1, "V", "0.4"),
+        ("6 mol of A reacts with 3 mol of B. A left?", 3.0, 0, "mol", "3"),
+        # An element's zero is exact in a sum too.
+        (
+            "ΔHf: H2O(l) = −285.8 kJ/mol, H2 = 0 kJ/mol, O2 = 0 kJ/mol. ΔH?",
+            -571.6,
+            1,
+            "kJ",
+            "-571.6",
+        ),
         # More digits than the data has still round to two.
         ("0.20 mol A reacts with 0.45 mol B. Moles of C?", 0.1523, 4, "mol", "0.15"),
     ],
@@ -220,3 +231,9 @@ def test_a_card_never_rounds_under_two_figures(
     precision = card_precision(question, value, places, unit)
     assert precision is not None
     assert number_latex(value, precision) == shown
+
+
+def test_a_tiny_given_keeps_every_figure_it_was_typed_with() -> None:
+    question = "0.00031486 mol AgNO3 reacts with 0.00015743 mol NaCl. Moles of AgCl?"
+    precision = card_precision(question, 0.00015743, 8, "mol")
+    assert precision is not None and precision.figures == 5
