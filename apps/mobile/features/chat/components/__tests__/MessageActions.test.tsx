@@ -276,3 +276,9 @@ describe("rating a reply", () => {
     expect(view.getByTestId("feedback-note").props.value).toBe("");
   });
 });
+
+it("starts the first icon on the reply text's left edge (owner, 2026-12-24)", async () => {
+  const view = await reply(null, jest.fn());
+  // The 18 pt icon sits 8 pt into its 34 pt button: the row hangs out by that much.
+  expect(view.getByTestId("reply-actions")).toHaveStyle({ marginLeft: -8 });
+});

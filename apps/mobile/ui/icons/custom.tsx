@@ -35,6 +35,17 @@ function knockout(shape: ReactNode, mark: ReactNode, { color, maskId }: CustomGl
   );
 }
 
+/** The menu's three dots, solid: Lucide's outlined ones read as tiny rings (owner, 2026-12-24). */
+function moreDots({ color }: CustomGlyphProps, vertical: boolean) {
+  return (
+    <>
+      {[5, 12, 19].map((at) => (
+        <Circle key={at} cx={vertical ? 12 : at} cy={vertical ? at : 12} r="1.75" fill={color} stroke="none" />
+      ))}
+    </>
+  );
+}
+
 /**
  * Drawings Lucide does not have, in the same 24-unit grid and line weight.
  * `menu` is the two-line mark with the shorter bottom bar; the filled circles
@@ -96,6 +107,8 @@ export const CUSTOM_GLYPHS = {
       <Circle cx="12" cy="13" r="3" fill={color} stroke="none" />
     </>
   ),
+  "more-horizontal": (props) => moreDots(props, false),
+  "more-vertical": (props) => moreDots(props, true),
   // Live talk: four rounded bars of a voice (ChatGPT's voice-mode mark), solid.
   "live-talk": ({ color }) => (
     <>
