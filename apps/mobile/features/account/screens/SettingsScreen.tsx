@@ -17,6 +17,7 @@ import { useNavigationActions } from "@/contexts/NavigationActions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useModels } from "@/hooks/useModels";
 import { heardVoiceLabel } from "@/features/speech/model/voices";
+import type { User } from "@/lib/api";
 import { ACCENT_OPTIONS, accentSwatch } from "@/lib/theme/accent";
 import { APPEARANCE_OPTIONS } from "@/lib/theme/appearance";
 import { LANGUAGES } from "@/lib/i18n/languages";
@@ -40,6 +41,13 @@ function usePushPermission(token: string | null) {
   );
 
   return osPushGranted;
+}
+
+/** The account takes pushes of at least one kind (the switches in Settings → Notifications). */
+function takesAnyPush(user: User | null): boolean {
+  return Boolean(user?.push_notifications_enabled) &&
+    [user?.push_reminders_enabled, user?.push_answers_enabled, user?.push_suggestions_enabled]
+      .some((on) => on !== false);
 }
 
 export default function SettingsScreen() {
@@ -80,7 +88,7 @@ export default function SettingsScreen() {
   const notificationsValue =
     osPushGranted == null
       ? undefined
-      : Boolean(user?.push_notifications_enabled) && osPushGranted
+      : takesAnyPush(user) && osPushGranted
         ? t("settings.on")
         : t("settings.off");
   const voiceValue = heardVoiceLabel(user) ?? undefined;

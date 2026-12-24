@@ -6,14 +6,15 @@ import {
   requestNotificationPermission,
   getNotificationPermissionGranted,
   registerRemotePushToken,
-  unregisterRemotePushToken,
 } from "@/features/notifications/model/pushNotifications";
 
-type PushNotificationToggleOptions = {
+type PushSwitchesOptions<K extends string> = {
   token: string | null;
+  /** The account takes pushes (`push_notifications_enabled`, shown as no switch of its own). */
   serverEnabled: boolean;
   isCurrentView: () => boolean;
-  updatePreference: (enabled: boolean) => Promise<void>;
+  /** Saves `kind` on, and every other kind as it was shown: off. */
+  saveOnly: (kind: K) => Promise<void>;
   acquireMutation: () => (() => void) | null;
   onPermissionDenied: () => void;
   onError: () => void;
@@ -21,7 +22,7 @@ type PushNotificationToggleOptions = {
 
 /**
  * The phone's permission, read when the page opens and again by `read` (each return to the
- * app): allowed or taken away in the phone's Settings meanwhile, the switch shows it.
+ * app): allowed or taken away in the phone's Settings meanwhile, the switches show it.
  */
 function usePushPermission(isCurrent: () => boolean, onError: () => void) {
   const [permissionGranted, setPermissionGranted] = useState<boolean | null>(null);
@@ -51,20 +52,22 @@ function usePushPermission(isCurrent: () => boolean, onError: () => void) {
 }
 
 /**
- * Owns the push switch's optimistic draft without letting a stale screen or
- * previous account update the current view.
+ * What every push switch needs from the phone. While pushes are `live` (the phone allows them and
+ * the account takes them) each switch is only its own setting, saved by the page. While they are
+ * not, every switch shows off, and `turnOn` asks for the permission, registers the phone and turns
+ * on the one kind tapped. A stale screen or a previous account never updates the current view.
  */
-export function usePushNotificationToggle({
+export function usePushSwitches<K extends string>({
   token,
   serverEnabled,
   isCurrentView,
-  updatePreference,
+  saveOnly,
   acquireMutation,
   onPermissionDenied,
   onError,
-}: PushNotificationToggleOptions) {
+}: PushSwitchesOptions<K>) {
   const session = getSessionGeneration();
-  const [optimisticValue, setOptimisticValue] = useState<boolean | null>(null);
+  const [turningOn, setTurningOn] = useState<K | null>(null);
 
   const sameAccount = useCallback(
     () => Boolean(token) && session === getSessionGeneration(),
@@ -76,54 +79,49 @@ export function usePushNotificationToggle({
   );
   const { permissionGranted, setPermissionGranted, read: readPermission } = usePushPermission(isCurrent, onError);
 
-  const value = optimisticValue ?? (serverEnabled && permissionGranted === true);
+  // Until the phone has answered, the saved settings show: no switch flips as the page opens.
+  const live = serverEnabled && permissionGranted !== false;
 
-  /** The switch was turned on and the phone refused: allowed later, it finishes turning on. */
-  const wantedOn = useRef(false);
+  /** The kind turned on that the phone refused: allowed later, it finishes turning on. */
+  const wanted = useRef<K | null>(null);
 
-  // The switch shows off, and the account's switch stays as it was: allowing notifications
-  // later in the phone's Settings brings reminders back on the next return to the app.
-  const setDenied = useCallback((offerSettings: boolean) => {
+  // The switches show off, and the account's settings stay as they were: allowing notifications
+  // later in the phone's Settings brings them back on the next return to the app.
+  const setDenied = useCallback((kind: K, offerSettings: boolean) => {
     if (!isCurrent()) return;
-    wantedOn.current = offerSettings;
+    wanted.current = offerSettings ? kind : null;
     setPermissionGranted(false);
-    setOptimisticValue(false);
     if (offerSettings) onPermissionDenied();
   }, [isCurrent, onPermissionDenied, setPermissionGranted]);
 
-  const toggle = useCallback(async (enabled: boolean) => {
+  const turnOn = useCallback(async (kind: K) => {
     if (!token || !isCurrent()) return;
     const release = acquireMutation();
     if (!release) return;
-    setOptimisticValue(enabled);
+    setTurningOn(kind);
 
-    wantedOn.current = false;
+    wanted.current = null;
     try {
-      if (!enabled) {
-        await updatePreference(false);
-        if (sameAccount()) await unregisterRemotePushToken(token);
-        return;
-      }
-
       const answer = await requestNotificationPermission({ userAsked: true });
       if (!sameAccount()) return;
       if (answer !== "granted") {
-        setDenied(answer === "blocked");
+        setDenied(kind, answer === "blocked");
         return;
       }
 
-      if (isCurrent()) setPermissionGranted(true);
       const registration = await registerRemotePushToken(token, true);
       if (!sameAccount()) return;
       if (registration === "no_permission") {
-        setDenied(true);
+        setDenied(kind, true);
         return;
       }
-      await updatePreference(true);
+      await saveOnly(kind);
+      // Only once saved: a permission granted over a failed save would show every kind on.
+      if (isCurrent()) setPermissionGranted(true);
     } catch {
       if (isCurrent()) onError();
     } finally {
-      if (isCurrent()) setOptimisticValue(null);
+      if (isCurrent()) setTurningOn(null);
       release();
     }
   }, [
@@ -131,22 +129,22 @@ export function usePushNotificationToggle({
     isCurrent,
     onError,
     sameAccount,
+    saveOnly,
     setDenied,
     setPermissionGranted,
     token,
-    updatePreference,
   ]);
 
-  // Back from the phone's Settings: the switch shows the permission as it now is. One the
+  // Back from the phone's Settings: the switches show the permission as it now is. One the
   // user turned on and the phone refused finishes turning on once it is allowed (no ask: it
-  // is granted, so the token registers and the account's switch saves). A permission taken
-  // away shows off and leaves the account's switch alone.
+  // is granted, so the token registers and the setting saves). A permission taken away shows
+  // off and leaves the account's settings alone.
   useOnForeground(() => {
     if (!isCurrent()) return;
     readPermission(undefined, (granted) => {
-      if (granted && wantedOn.current) void toggle(true);
+      if (granted && wanted.current !== null) void turnOn(wanted.current);
     });
   }, Boolean(token));
 
-  return { value, permissionGranted, toggle };
+  return { live, checking: permissionGranted === null, turningOn, turnOn };
 }

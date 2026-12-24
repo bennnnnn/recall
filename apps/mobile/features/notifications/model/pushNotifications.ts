@@ -245,7 +245,7 @@ export async function devicePushToken(): Promise<string | null> {
 
 /** Unregister the Expo push token from the backend.
  *
- * Called when the user disables ``push_notifications_enabled`` — without
+ * Called by the sync when ``push_notifications_enabled`` is off — without
  * this, the backend keeps a live push token for a user who opted out and
  * continues sending them notifications. Best-effort: a network failure here
  * doesn't block the pref change (the next foreground sync retries).

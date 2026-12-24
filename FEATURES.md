@@ -1332,12 +1332,12 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   per voice and language and kept in Redis for 30 days. A preview takes no Listen tokens, only
   the speech rate limit.
 - ✅ **Memory** — on/off, Manage saved memories, clear all (`DELETE /memories`).
-- ✅ **Notifications** — push (On only if pref and OS permission) with its own switch per
-  kind under it: to-do reminders, When an answer is ready, and Suggestions to resume a chat
-  (the engagement pushes below; separate switches, owner 2026-12-20: one switch turned all
-  of them off)
+- ✅ **Notifications** — one switch per kind and none over them (owner, 2026-12-24): to-do
+  reminders, with their lead time under it while on, When an answer is ready, and Suggestions
+  to resume a chat (the engagement pushes below). Without the phone's permission all show off,
+  and turning one on asks for it and turns on that one only
   (`users.push_*_enabled`; the scheduler skips a kind that is off, and to-do reminders
-  off also stops the on-device ones). Reminder lead, quiet hours. No email reminders: push
+  off also stops the on-device ones). Quiet hours. No email reminders: push
   took their place (2026-11-28).
 - ✅ **Models** — Auto and model toggles. Developer diagnostics are omitted from this screen.
 - ✅ **Data controls** — Web search and Image search, two switches (`users.web_search_enabled`,

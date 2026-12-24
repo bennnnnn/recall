@@ -7,7 +7,7 @@
   "components/rich/usePreviewPage.ts": 1,
   "contexts/AuthContext.tsx": 2,
   "features/account/components/settingsUi.tsx": 1,
-  "features/account/hooks/usePushNotificationToggle.ts": 2,
+  "features/account/hooks/usePushSwitches.ts": 2,
   "features/account/model/exportData.ts": 1,
   "features/account/screens/HelpScreen.tsx": 1,
   "features/account/screens/ModelsSettingsScreen.tsx": 1,

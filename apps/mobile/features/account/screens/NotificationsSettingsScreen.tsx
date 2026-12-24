@@ -12,7 +12,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { useAccountViewOwner } from "@/hooks/useAccountViewOwner";
-import { usePushNotificationToggle } from "@/features/account/hooks/usePushNotificationToggle";
+import { usePushSwitches } from "@/features/account/hooks/usePushSwitches";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { minutesFromTime, timeFromMinutes } from "@/lib/datetime/clockDial";
 import { formatMinuteOfDay } from "@/lib/datetime/format";
@@ -29,13 +29,28 @@ import { TimePickerDialog } from "@/ui/pickers/TimePickerDialog";
 const DEFAULT_QUIET_START = 1320;
 const DEFAULT_QUIET_END = 420;
 
-/** Each push kind's switch, shown under the master switch while it is on. */
-const PUSH_KINDS = [
-  { field: "push_reminders_enabled", title: "settings.push_reminders" },
+/**
+ * Each push kind and its switch. Every one stands alone: no switch turns another on or off
+ * (owner, 2026-12-24).
+ */
+const PUSH_KINDS = {
+  push_reminders_enabled: "settings.push_reminders",
   // An answer that finished after the phone left, and a nudge back after a few quiet days.
-  { field: "push_answers_enabled", title: "settings.push_answers" },
-  { field: "push_suggestions_enabled", title: "settings.push_suggestions" },
-] as const satisfies readonly { field: keyof User; title: string }[];
+  push_answers_enabled: "settings.push_answers",
+  push_suggestions_enabled: "settings.push_suggestions",
+} as const satisfies Partial<Record<keyof User, string>>;
+type PushKind = keyof typeof PUSH_KINDS;
+
+/** Pushes on for `kind` alone: the others were shown off. */
+function onlyKind(kind: PushKind): Partial<User> {
+  return {
+    push_notifications_enabled: true,
+    push_reminders_enabled: false,
+    push_answers_enabled: false,
+    push_suggestions_enabled: false,
+    [kind]: true,
+  };
+}
 
 let pending: { session: number; action: string } | null = null;
 const listeners = createListenerSet();
@@ -83,10 +98,7 @@ function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => 
     const request = begin("push");
     return request ? () => finish(request) : null;
   }, [begin, finish]);
-  const updatePushPreference = useCallback(
-    (enabled: boolean) => updateUser({ push_notifications_enabled: enabled }),
-    [updateUser],
-  );
+  const saveOnlyKind = useCallback((kind: PushKind) => updateUser(onlyKind(kind)), [updateUser]);
   const reportPushDenied = useCallback(() => {
     void offerSettings("notifications");
   }, []);
@@ -94,11 +106,11 @@ function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => 
     () => reportError("settings.push_register_failed"),
     [reportError],
   );
-  const pushToggle = usePushNotificationToggle({
+  const push = usePushSwitches<PushKind>({
     token,
     serverEnabled: user?.push_notifications_enabled ?? true,
     isCurrentView: isCurrent,
-    updatePreference: updatePushPreference,
+    saveOnly: saveOnlyKind,
     acquireMutation: acquirePushMutation,
     onPermissionDenied: reportPushDenied,
     onError: reportPushError,
@@ -130,7 +142,6 @@ function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => 
     } finally { finish(request); }
   }, [begin, reminderLeadMinutes, updateUser, sameAccount, reportError, finish]);
 
-
   // The dialog keeps its title and time through the closing fade.
   const [quietShown, setQuietShown] = useState<"start" | "end">("start");
   const openQuietPicker = useCallback(
@@ -161,42 +172,46 @@ function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => 
     [begin, updateUser, reportError, finish],
   );
 
+  const kindIsOn = (kind: PushKind) =>
+    push.turningOn ? push.turningOn === kind : push.live && (user?.[kind] ?? true);
+  const kindSwitch = (kind: PushKind) => (
+    <SettingsSwitchRow
+      title={t(PUSH_KINDS[kind])}
+      value={kindIsOn(kind)}
+      // Held until the phone's permission is known, and while its permission flow or, before one, a
+      // time row's save runs: never a tap that does nothing.
+      disabled={push.checking || busyAction === "push" || (!push.live && busyAction !== null)}
+      onValueChange={(on) => {
+        if (on && !push.live) return push.turnOn(kind);
+        saveIfCurrent({ [kind]: on });
+      }}
+    />
+  );
+
   return (
     <>
       <SettingsPage>
         <SettingsGroup label={t("settings.push_group")}>
-          <SettingsSwitchRow
-            title={t("settings.push_notifications")}
-            value={pushToggle.value}
-            // Its permission flow waits for the time rows' saves: held, never a tap that does nothing.
-            disabled={busyAction !== null}
-            onValueChange={pushToggle.toggle}
-          />
-          {pushToggle.value
-            ? PUSH_KINDS.map((kind) => (
-                <SettingsSwitchRow
-                  key={kind.field}
-                  title={t(kind.title)}
-                  value={user?.[kind.field] ?? true}
-                  onValueChange={(v) => saveIfCurrent({ [kind.field]: v })}
-                />
-              ))
-            : null}
+          {kindSwitch("push_reminders_enabled")}
+          {kindIsOn("push_reminders_enabled") ? (
+            <SettingsMenuRow
+              title={t("settings.reminder_lead")}
+              value={t("settings.reminder_lead_value", { count: reminderLeadMinutes })}
+              options={REMINDER_LEAD_OPTIONS.map((minutes) => ({
+                key: String(minutes),
+                label: t("settings.reminder_lead_value", { count: minutes }),
+              }))}
+              selectedKey={String(reminderLeadMinutes)}
+              disabled={busyAction !== null}
+              busy={busyAction === "lead"}
+              onSelect={(key) => void saveReminderLead(Number(key))}
+            />
+          ) : null}
         </SettingsGroup>
 
-        <SettingsGroup label={t("settings.reminders_group")}>
-          <SettingsMenuRow
-            title={t("settings.reminder_lead")}
-            value={t("settings.reminder_lead_value", { count: reminderLeadMinutes })}
-            options={REMINDER_LEAD_OPTIONS.map((minutes) => ({
-              key: String(minutes),
-              label: t("settings.reminder_lead_value", { count: minutes }),
-            }))}
-            selectedKey={String(reminderLeadMinutes)}
-            disabled={busyAction !== null}
-            busy={busyAction === "lead"}
-            onSelect={(key) => void saveReminderLead(Number(key))}
-          />
+        <SettingsGroup>
+          {kindSwitch("push_answers_enabled")}
+          {kindSwitch("push_suggestions_enabled")}
         </SettingsGroup>
 
         <SettingsGroup>
