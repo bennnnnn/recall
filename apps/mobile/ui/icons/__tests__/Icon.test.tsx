@@ -62,12 +62,16 @@ describe("Icon", () => {
   it.each(["more-vertical", "more-horizontal"] as const)("draws %s as three solid dots", async (name) => {
     const view = await render(<Icon name={name} color="#123456" testID="i" />);
     const svg = view.toJSON() as { children: { children: { children: unknown[] }[] }[] };
-    const dots = svg.children[0].children[0].children as { type: string; props: { fill?: unknown; stroke?: unknown } }[];
+    const dots = svg.children[0].children[0].children as { type: string; props: { cx: unknown; cy: unknown; fill?: unknown; stroke?: unknown } }[];
     expect(dots.map((dot) => dot.type)).toEqual(["RNSVGCircle", "RNSVGCircle", "RNSVGCircle"]);
     for (const dot of dots) {
       expect(dot.props.fill).toEqual({ type: 0, payload: processColor("#123456") });
       expect(dot.props.stroke).toBeNull();
     }
+    const at = [5, 12, 19];
+    expect(dots.map((dot) => [Number(dot.props.cx), Number(dot.props.cy)])).toEqual(
+      at.map((along) => (name === "more-vertical" ? [12, along] : [along, 12])),
+    );
     expect(name in GLYPHS).toBe(false);
   });
 
