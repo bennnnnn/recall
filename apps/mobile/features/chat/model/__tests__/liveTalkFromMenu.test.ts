@@ -9,11 +9,11 @@ describe("the ⋮ menu's Live talk", () => {
   };
 
   it("opens a call in an idle chat", () => {
-    expect(liveTalkFromMenu(open, offlineTap, idle)).toBe(open);
+    expect(liveTalkFromMenu(open, offlineTap, idle)).toEqual({ onPress: open, disabled: false });
   });
 
   it("goes to the offline card offline instead of opening a call", () => {
-    expect(liveTalkFromMenu(open, offlineTap, { ...idle, offline: true })).toBe(offlineTap);
+    expect(liveTalkFromMenu(open, offlineTap, { ...idle, offline: true })).toEqual({ onPress: offlineTap, disabled: false });
   });
 
   it.each([
@@ -24,8 +24,8 @@ describe("the ⋮ menu's Live talk", () => {
     ["a file is being picked", { attachPicking: true }],
     ["a take records", { voiceRecording: true }],
     ["a take is written out", { voiceTranscribing: true }],
-  ])("is not offered while %s, online or not", (_case, busy) => {
-    expect(liveTalkFromMenu(open, offlineTap, { ...idle, ...busy })).toBeUndefined();
-    expect(liveTalkFromMenu(open, offlineTap, { ...idle, ...busy, offline: true })).toBeUndefined();
+  ])("waits while %s, online or not", (_case, busy) => {
+    expect(liveTalkFromMenu(open, offlineTap, { ...idle, ...busy }).disabled).toBe(true);
+    expect(liveTalkFromMenu(open, offlineTap, { ...idle, ...busy, offline: true }).disabled).toBe(true);
   });
 });

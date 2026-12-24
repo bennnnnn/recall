@@ -239,7 +239,7 @@ jest.mock("@/features/chat/components/ChatScreenBody", () => ({
   },
 }));
 /** The ⋮ menu's props, newest last. */
-const mockMenuProps: { onLiveTalk?: () => void }[] = [];
+const mockMenuProps: { liveTalk: { onPress: () => void; disabled: boolean } }[] = [];
 jest.mock("@/features/chat/components/ChatScreenMenuSheets", () => ({
   ChatScreenMenuSheets: (props: (typeof mockMenuProps)[number]) => {
     mockMenuProps.push(props);
@@ -847,11 +847,11 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
 });
 
 describe("ChatScreen's ⋮ Live talk", () => {
-  const menuLiveTalk = () => mockMenuProps[mockMenuProps.length - 1]?.onLiveTalk;
+  const menuLiveTalk = () => mockMenuProps[mockMenuProps.length - 1]?.liveTalk;
 
   it("opens a call from an idle chat", async () => {
     await render(<HomeScreen />);
-    expect(menuLiveTalk()).toBe(mockLiveTalk.open);
+    expect(menuLiveTalk()).toEqual({ onPress: mockLiveTalk.open, disabled: false });
   });
 
   it("routes an offline tap to the offline card, never a call", async () => {
@@ -860,7 +860,8 @@ describe("ChatScreen's ⋮ Live talk", () => {
     await render(<HomeScreen />);
     const chrome = () => (lastBody() as unknown as { chrome: { offlineFoot: unknown } }).chrome;
     expect(chrome().offlineFoot).toBeNull();
-    await act(async () => { menuLiveTalk()?.(); });
+    expect(menuLiveTalk()?.disabled).toBe(false);
+    await act(async () => { menuLiveTalk()?.onPress(); });
     expect(open).not.toHaveBeenCalled();
     // The thread's offline card shows.
     expect(chrome().offlineFoot).not.toBeNull();
@@ -874,10 +875,10 @@ describe("ChatScreen's ⋮ Live talk", () => {
     ["a file is being picked", () => { mockSend.attachPicking = true; }],
     ["a send is under way", () => { mockSend.sendPhase = "uploading"; }],
     ["a take is written out", () => { mockDictation.voiceTranscribing = true; }],
-  ])("is not offered while %s", async (_case, arrange) => {
+  ])("waits, greyed, while %s", async (_case, arrange) => {
     arrange();
     await render(<HomeScreen />);
     expect(mockMenuProps.length).toBeGreaterThan(0);
-    expect(menuLiveTalk()).toBeUndefined();
+    expect(menuLiveTalk()?.disabled).toBe(true);
   });
 });

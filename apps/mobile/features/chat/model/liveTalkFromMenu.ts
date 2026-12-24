@@ -12,17 +12,15 @@ type MenuLiveTalkState = {
   offline: boolean;
 };
 
+/** The ⋮ menu's Live talk row: what its tap does, and whether it waits. */
+export type MenuLiveTalk = { onPress: () => void; disabled: boolean };
+
 /**
- * The ⋮ menu's Live talk row: none while the chat is busy or a mic take runs (a call opened over
- * them hid their controls and left them running); offline the tap goes to the chat's offline
- * card instead of a call; otherwise it opens one.
+ * The ⋮ menu's Live talk row. It waits (greyed, in its place, so no row moves under a finger)
+ * while the chat is busy or a mic take runs: a call opened over them hid their controls and left
+ * them running. Offline the tap goes to the chat's offline card instead of a call.
  */
-export function liveTalkFromMenu(
-  open: () => void,
-  offlineTap: () => void,
-  s: MenuLiveTalkState,
-): (() => void) | undefined {
+export function liveTalkFromMenu(open: () => void, offlineTap: () => void, s: MenuLiveTalkState): MenuLiveTalk {
   const busy = s.streaming || s.callUp || s.historyPending || s.sendPhase !== "idle" || s.attachPicking;
-  if (busy || s.voiceRecording || s.voiceTranscribing) return undefined;
-  return s.offline ? offlineTap : open;
+  return { onPress: s.offline ? offlineTap : open, disabled: busy || s.voiceRecording || s.voiceTranscribing };
 }

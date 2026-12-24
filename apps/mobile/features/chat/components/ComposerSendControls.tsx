@@ -37,7 +37,7 @@ type Props = {
   onSendVoice?: () => void;
   /** Opens the scanner. It stays while the user types; a take hides it as it hides the mic. */
   onScanPress?: () => void;
-  /** A file is being picked or a send is on its way: the scanner waits, as the + does. */
+  /** A file is being picked, a send is on its way or a reply streams: the scanner waits, as the + does. */
   scanDisabled?: boolean;
 };
 
@@ -45,17 +45,15 @@ type Props = {
 function StopButton({ s, onPress, label, testID }: Pick<Props, "s"> & { onPress: () => void; label: string; testID?: string }) {
   const theme = useTheme();
   return (
-    <View style={s.sendBtnSlot}>
-      <Pressable style={s.sendBtn} onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} testID={testID}>
-        <Icon name="stop" size={IconSize.xxs} color={theme.onPrimary} />
-      </Pressable>
-    </View>
+    <Pressable style={s.sendBtn} onPress={onPress} hitSlop={TRAILING_SLOP} accessibilityRole="button" accessibilityLabel={label} testID={testID}>
+      <Icon name="stop" size={IconSize.xxs} color={theme.onPrimary} />
+    </Pressable>
   );
 }
 
 /**
- * Stop while a reply streams; otherwise the mic (nothing typed), the scanner, and Send once there
- * is something to send (the owner, 2026-12-23: the scanner took live talk's place, icon only).
+ * The scanner (icon only, the owner, 2026-12-23), then Stop while a reply streams, otherwise the
+ * mic with nothing typed and Send once there is something to send.
  * During a take Send stands where it always does, in the stop's old place: it ends the take and
  * sends, busy while the take's words land.
  */
@@ -83,12 +81,28 @@ export function ComposerSendControls({
   const { t } = useTranslation();
   const theme = useTheme();
   const upload = useSendUpload();
-  // A file on its way: Cancel stops it and gives the draft back.
-  if (sendBusy && upload) {
-    return <StopButton s={s} onPress={upload.cancel} label={t("chat.cancel_upload")} testID="composer-cancel-upload" />;
-  }
-  if (streaming) return <StopButton s={s} onPress={onStop} label={t("chat.stop_a11y")} />;
   const voiceActive = voiceRecording || voiceTranscribing;
+  // The scanner first, in every state but a take: typing swaps the mic for Send, a stream or an
+  // upload puts Stop there, and the scanner never moves under a finger (nor the row's width).
+  const scan = onScanPress && !voiceActive ? (
+    <IconButton
+      name="scan"
+      size={IconSize.md}
+      color={theme.text}
+      onPress={onScanPress}
+      disabled={scanDisabled}
+      accessibilityLabel={t("chat.attach_solve_math_camera")}
+      // The row's size, no fill: IconButton keeps the 44 pt target through its hit slop.
+      well={COMPOSER_CONTROL_SIZE}
+      wellColor="transparent"
+      testID="composer-scan"
+    />
+  ) : null;
+  // A file on its way: Cancel stops it and gives the draft back.
+  const stop = sendBusy && upload
+    ? <StopButton s={s} onPress={upload.cancel} label={t("chat.cancel_upload")} testID="composer-cancel-upload" />
+    : streaming ? <StopButton s={s} onPress={onStop} label={t("chat.stop_a11y")} /> : null;
+  if (stop) return <View style={s.sendBtnSlot}>{scan}{stop}</View>;
   // Busy only for a Send: a take the time limit ended lands unsent, its Send just waits.
   const busy = sendBusy || voiceSending;
   const held = isOffline || quotaBlocked || tooLong;
@@ -100,21 +114,7 @@ export function ComposerSendControls({
   const label = t(ask ? "chat.math_converter_ask" : "chat.send_a11y");
   return (
     <View style={s.sendBtnSlot}>
-      {/* The scanner first: typing swaps the mic for Send beside it, and the scanner stays put. */}
-      {onScanPress && !voiceActive ? (
-        <IconButton
-          name="scan"
-          size={IconSize.md}
-          color={theme.text}
-          onPress={onScanPress}
-          disabled={scanDisabled}
-          accessibilityLabel={t("chat.attach_solve_math_camera")}
-          // The row's size, no fill: IconButton keeps the 44 pt target through its hit slop.
-          well={COMPOSER_CONTROL_SIZE}
-          wellColor="transparent"
-          testID="composer-scan"
-        />
-      ) : null}
+      {scan}
       {showMic && onVoicePress ? (
         <VoiceMicButton
           size={COMPOSER_CONTROL_SIZE}
@@ -154,8 +154,8 @@ export function ComposerSendControls({
   );
 }
 
-/** Send's and the mic's slop: none toward the scanner on their left, so a tap on its edge is
- * never a send; 36 pt plus 8 still makes a 44 pt target. */
+/** Send's, Stop's and the mic's slop: none toward the scanner on their left, so a tap on its
+ * edge is never theirs; 36 pt plus 8 still makes a 44 pt target. */
 const TRAILING_SLOP = { top: 8, bottom: 8, left: 0, right: 8 };
 
 const mathAsk = StyleSheet.create({

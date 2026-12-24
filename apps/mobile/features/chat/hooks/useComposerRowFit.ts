@@ -13,7 +13,7 @@ function widthSetter(set: (update: (current: number) => number) => void) {
 
 /**
  * Whether the draft still fits on one line beside the buttons. While it does, the composer
- * is one row: +, the field, then the mic and scanner (scanner and send once typed). Once it wraps, the text takes
+ * is one row: +, the field, then the scanner and the mic (Send once typed). Once it wraps, the text takes
  * the card's full width and the buttons drop to a row under it, as they do in the full-height
  * editor. The fit is judged at the one-row field width (the card's row less + and the
  * trailing buttons), so the wider stacked field never flips the layout back.

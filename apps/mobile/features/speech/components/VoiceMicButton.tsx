@@ -1,11 +1,9 @@
-import type { Insets } from "react-native";
+import { Pressable, StyleSheet, View, type Insets } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { useTheme } from "@/lib/theme/colors";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
-
-import { ComposerVoiceButton } from "./ComposerVoiceButton";
 
 type Props = {
   /** The composer's control size: the button sits in its row. */
@@ -22,19 +20,26 @@ type Props = {
 export function VoiceMicButton({ size, disabled, dimmed, onPress, hitSlop }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const box = { width: size, height: size };
   return (
-    <ComposerVoiceButton
-      size={size}
-      disabled={disabled}
-      dimmed={dimmed}
+    <Pressable
+      style={[styles.center, box, (disabled || dimmed) && styles.dim]}
       onPress={onPress}
+      disabled={disabled}
       hitSlop={hitSlop}
+      accessibilityRole="button"
       accessibilityLabel={t("chat.voice_a11y")}
       accessibilityHint={t("chat.voice_start_hint")}
       accessibilityState={{ disabled: Boolean(disabled) }}
-      surfaceTestID="voice-mic-surface"
     >
-      <Icon name="mic" size={IconSize.md} color={theme.text} testID="voice-mic-icon" />
-    </ComposerVoiceButton>
+      <View testID="voice-mic-surface" style={[styles.center, box]}>
+        <Icon name="mic" size={IconSize.md} color={theme.text} testID="voice-mic-icon" />
+      </View>
+    </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  center: { alignItems: "center", justifyContent: "center" },
+  dim: { opacity: 0.55 },
+});

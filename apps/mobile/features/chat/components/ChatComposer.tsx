@@ -65,7 +65,7 @@ import type { IconName } from "@/ui/icons/names";
 function noopComposerInput(_text: string) {}
 function noopOpen() {}
 
-// One 36 pt row (+, the field, mic and scanner) + the card's 4 pt padding above and below
+// One 36 pt row (+, the field, the scanner and the mic) + the card's 4 pt padding above and below
 // (no border: a white card lifted by its shadow) + 6 pt shell air above and below.
 export const COMPOSER_HEIGHT = COMPOSER_CONTROL_SIZE + 20;
 const COMPOSER_STATUS_LINE_HEIGHT = 18;
@@ -367,8 +367,8 @@ export const ChatComposer = memo(function ChatComposer({
                 }}
               />
             ) : null}
-            {/* One row while the draft fits: + just before the caret, the field, then the mic and
-                the scanner (the scanner and send once there is text). Once it wraps, the text runs end to end over the buttons. */}
+            {/* One row while the draft fits: + just before the caret, the field, then the scanner
+                and the mic (Send once there is text). Once it wraps, the text runs end to end over the buttons. */}
             <View
               testID="composer-input-row"
               style={[s.inputRowMain, composerExpanded && s.inputRowMainExpanded]}

@@ -39,11 +39,26 @@ describe("ChatActionsMenu", () => {
   // The owner, 2026-12-23: live talk left the composer for the chat's ⋮, its first row.
   it("starts live talk from its first row, when the chat header offers it", async () => {
     const onLiveTalk = jest.fn();
-    const { getAllByRole, getByRole } = await render(<ChatActionsMenu {...baseProps} onLiveTalk={onLiveTalk} />);
+    const { getAllByRole, getByRole } = await render(
+      <ChatActionsMenu {...baseProps} liveTalk={{ onPress: onLiveTalk, disabled: false }} />,
+    );
 
     expect(getAllByRole(menuItemRole())[0]).toBe(getByRole(menuItemRole(), { name: "chat.live_talk_a11y" }));
     await fireEvent.press(getByRole(menuItemRole(), { name: "chat.live_talk_a11y" }));
     expect(onLiveTalk).toHaveBeenCalledTimes(1);
+  });
+
+  // A row coming or going under an open menu would move Share under the finger.
+  it("keeps a waiting Live talk in its place, greyed, its tap doing nothing", async () => {
+    const onLiveTalk = jest.fn();
+    const { getAllByRole, getByRole } = await render(
+      <ChatActionsMenu {...baseProps} liveTalk={{ onPress: onLiveTalk, disabled: true }} />,
+    );
+    const row = getByRole(menuItemRole(), { name: "chat.live_talk_a11y" });
+    expect(getAllByRole(menuItemRole())[0]).toBe(row);
+    expect(row.props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(row);
+    expect(onLiveTalk).not.toHaveBeenCalled();
   });
 
   it("has no live talk row where none is offered (a drawer row's menu)", async () => {
@@ -54,7 +69,7 @@ describe("ChatActionsMenu", () => {
 
   // The tap opens the call, which takes the row away: the card fading out keeps it.
   it("fades out with the rows it showed", async () => {
-    const view = await render(<ChatActionsMenu {...baseProps} onLiveTalk={jest.fn()} />);
+    const view = await render(<ChatActionsMenu {...baseProps} liveTalk={{ onPress: jest.fn(), disabled: false }} />);
     await view.rerender(<ChatActionsMenu {...baseProps} visible={false} />);
 
     // Still on screen while it fades, with the row the tap took away.

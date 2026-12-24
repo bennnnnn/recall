@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type RefObject } from "react";
 import { Keyboard, type HostInstance } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import type { MenuLiveTalk } from "@/features/chat/model/liveTalkFromMenu";
 import { Menu, type MenuEntry } from "@/ui/overlay/Menu";
 
 type Props = {
@@ -14,8 +15,8 @@ type Props = {
   /** Or where a drawer row was long-pressed. */
   anchorPoint?: { x: number; y: number } | null;
   onClose: () => void;
-  /** Starts live talk in this chat (the chat header's ⋮ only, never the drawer). */
-  onLiveTalk?: () => void;
+  /** Live talk in this chat (the chat header's ⋮ only, never the drawer); greyed while it waits. */
+  liveTalk?: MenuLiveTalk;
   /** A public link to the chat, in the OS share sheet. */
   onShare: () => void;
   /** The chat as a PDF. */
@@ -37,7 +38,7 @@ export function ChatActionsMenu({
   anchorRef,
   anchorPoint,
   onClose,
-  onLiveTalk,
+  liveTalk,
   onShare,
   onExportPdf,
   onRename,
@@ -54,8 +55,10 @@ export function ChatActionsMenu({
 
   const rows = useMemo(() => {
     const rows: MenuEntry[] = [];
-    if (onLiveTalk) {
-      rows.push({ key: "live-talk", icon: "live-talk", label: t("chat.live_talk_a11y"), onPress: onLiveTalk });
+    if (liveTalk) {
+      rows.push({
+        key: "live-talk", icon: "live-talk", label: t("chat.live_talk_a11y"), onPress: liveTalk.onPress, disabled: liveTalk.disabled,
+      });
     }
     rows.push({ key: "share", icon: "share", label: t("common.share"), onPress: onShare });
     if (onExportPdf) {
@@ -93,7 +96,7 @@ export function ChatActionsMenu({
     archived,
     onDelete,
     onExportPdf,
-    onLiveTalk,
+    liveTalk,
     onRename,
     onSelectChats,
     onShare,

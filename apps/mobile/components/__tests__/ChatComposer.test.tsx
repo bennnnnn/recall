@@ -153,6 +153,16 @@ describe("ChatComposer math keyboard", () => {
     expect(order(view)).toEqual(["composer-scan", "voice-mic-button"]);
     await fireEvent.changeText(view.getByTestId("chat-composer-input"), "h");
     expect(order(view)).toEqual(["composer-scan", "composer-send"]);
+    // Send reaches no slop toward the scanner: a tap on its edge never sends.
+    expect(view.getByTestId("composer-send").props.hitSlop).toMatchObject({ left: 0 });
+    // A stream puts Stop in Send's place: the scanner stays, and so does the row's width.
+    await view.rerender(
+      <DraftHarness>
+        <ChatComposer {...baseProps} streaming voiceAvailable onVoicePress={jest.fn()} onOpenMathScanner={jest.fn()} />
+      </DraftHarness>,
+    );
+    expect(view.getByTestId("composer-scan").props.accessibilityState).toMatchObject({ disabled: true });
+    expect(view.getByLabelText("chat.stop_a11y").props.hitSlop).toMatchObject({ left: 0 });
   });
 
   it("hides +, mic, the scanner and the placeholder beside the maths pad, and clears the draft at once", async () => {
