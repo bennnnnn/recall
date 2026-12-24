@@ -224,6 +224,11 @@ def test_a_concentration_from_a_ph_has_as_many_figures_as_the_ph_has_places() ->
             "ΔHf(C3H8)=-30000.3 kJ/mol, ΔHf(CO2)=-10000.1 kJ/mol, ΔHf(H2O)=0.0 kJ/mol",
             "ΔH° = 0.0 kJ/mol",
         ),
+        ("Use Dalton's law: P(N2)=0.7 atm and P(O2)=0.295 atm", "Ptotal = 1.0 atm"),
+        (
+            "A mixture contains He at 0.4 atm and Ne at 76 mmHg. What is the total pressure?",
+            "Ptotal = 0.5 atm",
+        ),
         # One value, however its power of ten is typed.
         ("Find the cell potential when cathode=0.3456 V and anode=-0.7655 V", "E°cell = 1.1111 V"),
         (

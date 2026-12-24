@@ -98,7 +98,7 @@ def difference(value: float, in_given_unit: float, given: float, *, same_unit: b
     literal = None if written is None else written.written.get(repr(given))
     if literal is None:
         return num(value)
-    places = sig_figs.decimals_of(literal)
+    places = sig_figs.places_of(literal)
     bounded = fixed(in_given_unit, places)
     if float(bounded) == 0:
         return bounded if same_unit and places > 0 else None
