@@ -1,3 +1,4 @@
+import { processColor } from "react-native";
 import { render } from "@testing-library/react-native";
 
 import { Icon } from "../Icon";
@@ -64,7 +65,7 @@ describe("Icon", () => {
     const dots = svg.children[0].children[0].children as { type: string; props: { fill?: unknown; stroke?: unknown } }[];
     expect(dots.map((dot) => dot.type)).toEqual(["RNSVGCircle", "RNSVGCircle", "RNSVGCircle"]);
     for (const dot of dots) {
-      expect(dot.props.fill).not.toBeNull();
+      expect(dot.props.fill).toEqual({ type: 0, payload: processColor("#123456") });
       expect(dot.props.stroke).toBeNull();
     }
     expect(name in GLYPHS).toBe(false);
