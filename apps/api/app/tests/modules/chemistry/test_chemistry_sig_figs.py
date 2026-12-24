@@ -199,10 +199,10 @@ def test_a_concentration_from_a_ph_has_as_many_figures_as_the_ph_has_places() ->
             "Use Hess's law: ΔH1=-200.5 kJ, multiplier1=1, ΔH2=50.25 kJ, multiplier2=2",
             "ΔH = -100.0 kJ",
         ),
-        # A sum far below a hundredth is still no zero.
+        # Terms that cancel leave zero, never the float's noise.
         (
-            "Find the cell potential when cathode=0.0000000008 V and anode=0.00000000034 V",
-            "E°cell = 0.00000000046 V",
+            "Use Hess's law: ΔH1=30000.3 kJ, multiplier1=1, ΔH2=-10000.1 kJ, multiplier2=3",
+            "ΔH = 0.0 kJ",
         ),
         # An element's zero is exact.
         ("Find the cell potential when cathode=0.34 V and anode=0 V", "E°cell = 0.34 V"),

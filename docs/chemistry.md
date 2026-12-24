@@ -374,7 +374,7 @@ records how each given was typed, and the solve formats every number from that r
   its end) keeps their fewest decimal places, though never under two figures
   (`rounding_rule.sum_places`); one that is a given itself (0.15 mol of the limiting reagent
   makes 0.15 mol) is that given, as typed, and no sum; a given of zero (an element's `0 kJ/mol`) is
-  exact and limits nothing; and one near a stated value of its own unit,
+  exact and limits no sum; and one near a stated value of its own unit,
   that value corrected by a small term, within a tenth of it (a Nernst potential, `1.10 V` →
   `1.16 V`), keeps that value's places.
   A card in °C (a boiling point moved by its elevation) keeps the one rule, and a card is

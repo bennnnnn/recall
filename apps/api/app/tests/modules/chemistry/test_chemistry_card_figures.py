@@ -220,6 +220,17 @@ def test_a_change_in_kelvin_counts_as_written(
             "kJ",
             "-571.6",
         ),
+        (
+            "ΔHf: H2O = −285.83 kJ/mol, H2 = 0.00 kJ/mol, O2 = 0.00 kJ/mol. ΔH?",
+            -571.66,
+            2,
+            "kJ",
+            "-571.66",
+        ),
+        # A molar mass in g/mol is no mass in g.
+        ("Mass of 2.0 mol of A with molar mass 40.123 g/mol?", 80.246, 3, "g", "80"),
+        # 0 °C is a reading, however it is spelled.
+        ("2.4560 L of N2 at 0 degrees C and 1.0000 atm. Moles?", 0.10958, 5, "mol", "0.110"),
         # More digits than the data has still round to two.
         ("0.20 mol A reacts with 0.45 mol B. Moles of C?", 0.1523, 4, "mol", "0.15"),
     ],
@@ -237,3 +248,9 @@ def test_a_tiny_given_keeps_every_figure_it_was_typed_with() -> None:
     question = "0.00031486 mol AgNO3 reacts with 0.00015743 mol NaCl. Moles of AgCl?"
     precision = card_precision(question, 0.00015743, 8, "mol")
     assert precision is not None and precision.figures == 5
+
+
+def test_a_molar_mass_is_never_the_mass_itself() -> None:
+    """1.0 mol at 40.000 g/mol is 40 g, by the 1.0 mol's two figures, never 40.000 g."""
+    precision = card_precision("Mass of 1.0 mol of A with molar mass 40.000 g/mol?", 40.0, 3, "g")
+    assert precision is not None and precision.figures == 2

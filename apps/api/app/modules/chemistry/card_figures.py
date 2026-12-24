@@ -72,6 +72,10 @@ _KELVIN = frozenset({"K", "kelvin", "kelvins"})
 # numbers ("5.22 + 4 x 24.9 - 100" for 4.82 g), never the question's sum (review of #2706).
 _LEAST_SHARE = 0.05
 _ONE = "1"
+# The places of a sum that no value limits.
+_NO_PLACES = 99
+# An energy, whose molar value a reaction's sum takes.
+_ENERGIES = ("kJ", "J", "kcal", "cal")
 # A pH, pOH or pK just before a value: a logarithm, whose places are its precision.
 _LOGARITHM = re.compile(r"\bp(?:H|OH|K[ab]?)\s*(?:=|of|is)?\s*$")
 _MOST_EXPONENT = 300
@@ -192,7 +196,8 @@ def _sums(values: Sequence[Stated]) -> list[tuple[float, int, int, float]]:
     for times in itertools.product(_TIMES, repeat=len(values)):
         used = [(stated, k) for stated, k in zip(values, times, strict=True) if k]
         total = math.fsum(k * stated.value for stated, k in used)
-        places = min((stated.decimals for stated, _k in used), default=99)
+        # An exact zero (an element's 0 kJ/mol) limits no sum.
+        places = min((stated.decimals for stated, _k in used if stated.value), default=_NO_PLACES)
         largest = max((abs(k * stated.value) for stated, k in used), default=0.0)
         out.append((total, len(used), places, largest))
     return out
@@ -209,7 +214,11 @@ def _sum_places(values: Sequence[Stated], target: float, slack: float) -> int | 
         at = bisect.bisect_left(keys, target - total - slack)
         while at < len(second) and second[at][0] <= target - total + slack:
             _other, more, fewest, larger = second[at]
-            if terms + more >= 2 and abs(target) >= _LEAST_SHARE * max(largest, larger):
+            if (
+                terms + more >= 2
+                and min(places, fewest) < _NO_PLACES
+                and abs(target) >= _LEAST_SHARE * max(largest, larger)
+            ):
                 shown = min(places, fewest)
                 best = shown if best is None else max(best, shown)
             at += 1
@@ -224,8 +233,10 @@ def _in_unit(unit: str) -> str | None:
 
 def _per_reaction(unit: str) -> str:
     """An enthalpy's unit as a sum of them reads it: Hess's law takes kJ/mol of each
-    species, times its coefficient, to the reaction's kJ."""
-    return unit.removesuffix("/mol")
+    species, times its coefficient, to the reaction's kJ. Any other unit is itself: a molar
+    mass in g/mol is no mass in g."""
+    energy = unit.removesuffix("/mol")
+    return energy if energy in _ENERGIES else unit
 
 
 def _corrected_places(stated: Iterable[Stated], value: float, unit: str) -> int | None:
@@ -283,10 +294,7 @@ def card_precision(question: str, value: float, places: int, unit: str = "") -> 
     nothing."""
     if LOG_QUANTITY.fullmatch(unit):
         return _log_places(question)
-    # A given of zero is exact (an element's 0 kJ/mol) and limits nothing; 0 °C is a reading.
-    stated = tuple(
-        given for given in stated_values(question) if given.value or given.unit == _CELSIUS
-    )
+    stated = stated_values(question)
     if not stated or unit == _CELSIUS:
         # A temperature in Celsius is a reading moved by a change (a boiling point raised
         # 0.256 °C from water's 100 °C): it keeps its places, by the one rule.
