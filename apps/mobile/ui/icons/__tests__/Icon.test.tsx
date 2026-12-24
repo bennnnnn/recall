@@ -61,9 +61,13 @@ describe("Icon", () => {
   it.each(["more-vertical", "more-horizontal"] as const)("draws %s as three solid dots", async (name) => {
     const view = await render(<Icon name={name} color="#123456" testID="i" />);
     const svg = view.toJSON() as { children: { children: { children: unknown[] }[] }[] };
-    const dots = svg.children[0].children[0].children as { type: string; props: { stroke?: unknown } }[];
+    const dots = svg.children[0].children[0].children as { type: string; props: { fill?: unknown; stroke?: unknown } }[];
     expect(dots.map((dot) => dot.type)).toEqual(["RNSVGCircle", "RNSVGCircle", "RNSVGCircle"]);
-    for (const dot of dots) expect(dot.props.stroke).toBeNull();
+    for (const dot of dots) {
+      expect(dot.props.fill).not.toBeNull();
+      expect(dot.props.stroke).toBeNull();
+    }
+    expect(name in GLYPHS).toBe(false);
   });
 
   it("draws pause as two solid bars in the icon's ink, not four outlined lines", async () => {
