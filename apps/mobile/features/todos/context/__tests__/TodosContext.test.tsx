@@ -78,6 +78,14 @@ it.each([[true, false], [false, true]])("schedules nothing on the phone for an a
   expect(jest.mocked(syncTodoReminders).mock.lastCall?.[1]).toMatchObject({ remindersEnabled });
 });
 
+it("takes back what an earlier run scheduled when reminders are off, though the list fails to load", async () => {
+  mockTakesPushes = false;
+  jest.mocked(api.listTodos).mockRejectedValue(new Error("offline"));
+  await render(<Screen />);
+  await act(async () => {});
+  expect(jest.mocked(syncTodoReminders).mock.lastCall?.[1]).toMatchObject({ remindersEnabled: false });
+});
+
 it("keeps its value through an auth change that touches no to-do field, so readers do not render", async () => {
   const rendered = jest.fn();
   function CountingProbe() { useTodos(); rendered(); return null; }

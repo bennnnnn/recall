@@ -1335,7 +1335,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Notifications** — one switch per kind and none over them (owner, 2026-12-24): to-do
   reminders, with their lead time under it while on, When an answer is ready, and Suggestions
   to resume a chat (the engagement pushes below). Without the phone's permission all show off,
-  and turning one on asks for it and turns on that one only
+  and turning one on turns on that one only, then asks for it
   (`users.push_*_enabled`; the scheduler skips a kind that is off, and to-do reminders
   off also stops the on-device ones). Quiet hours. No email reminders: push
   took their place (2026-11-28).
