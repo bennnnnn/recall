@@ -187,3 +187,114 @@ def test_a_change_in_kelvin_counts_as_written(
     question: str, value: float, unit: str, precision: Precision
 ) -> None:
     assert card_precision(question, value, 2, unit) == precision
+
+
+@pytest.mark.parametrize(
+    ("question", "value", "places", "unit", "shown"),
+    [
+        # All the limiting reagent reacts: 0.15 is a given, though 3 x 0.2 - 3 x 0.15 is too.
+        ("0.2 mol AgNO3 reacts with 0.15 mol NaCl. Moles of AgCl?", 0.15, 2, "mol", "0.15"),
+        ("0.6 mol AgNO3 reacts with 0.45 mol NaCl. Moles of AgCl?", 0.45, 2, "mol", "0.45"),
+        ("2.0 mol H2 reacts with 1.25 mol Cl2. Moles of H2 used?", 1.25, 2, "mol", "1.25"),
+        # A real difference keeps two figures: 0.05 mol left is never 0.1 mol.
+        ("0.2 mol AgNO3 reacts with 0.15 mol NaCl. AgNO3 left?", 0.05, 2, "mol", "0.05"),
+        ("Cathode 0.8 V, anode 0.34 V. E°cell?", 0.46, 2, "V", "0.46"),
+        # One the fewest places write in full keeps them.
+        ("Cathode 0.8 V, anode 0.3 V. E°cell?", 0.5, 1, "V", "0.5"),
+        # A given in kJ/mol carded in kJ keeps its place beside the elements' 0 kJ/mol.
+        (
+            "ΔHf: H2O(l) = −285.8 kJ/mol, H2 = 0 kJ/mol, O2 = 0 kJ/mol. ΔH?",
+            -285.8,
+            1,
+            "kJ",
+            "-285.8",
+        ),
+        # A given is shown as typed, whatever its size: no zero added, no figure lost.
+        ("Cathode 0.80 V, anode 0.4 V. E°cell?", 0.4, 1, "V", "0.4"),
+        ("6 mol of A reacts with 3 mol of B. A left?", 3.0, 0, "mol", "3"),
+        # An element's zero is exact in a sum too.
+        (
+            "ΔHf: H2O(l) = −285.8 kJ/mol, H2 = 0 kJ/mol, O2 = 0 kJ/mol. ΔH?",
+            -571.6,
+            1,
+            "kJ",
+            "-571.6",
+        ),
+        (
+            "ΔHf: H2O = −285.83 kJ/mol, H2 = 0.00 kJ/mol, O2 = 0.00 kJ/mol. ΔH?",
+            -571.66,
+            2,
+            "kJ",
+            "-571.66",
+        ),
+        # An amount multiplied the enthalpy, so its two figures limit the heat.
+        (
+            "ΔHf: H2O(l) = −285.8 kJ/mol, H2 = 0 kJ/mol, O2 = 0 kJ/mol. "
+            "Heat released forming 0.50 mol of H2O?",
+            -142.9,
+            1,
+            "kJ",
+            "-140",
+        ),
+        (
+            "ΔHf: H2O(l) = −285.8 kJ/mol, H2 = 0 kJ/mol, O2 = 0 kJ/mol. "
+            "Heat released forming 0.500 mol of H2O?",
+            -142.9,
+            1,
+            "kJ",
+            "-143",
+        ),
+        # The temperature the table is at multiplies nothing.
+        (
+            "Standard enthalpies of formation at 25 °C: H2O(l) = −285.8 kJ/mol, "
+            "H2 = 0 kJ/mol, O2 = 0 kJ/mol. Find ΔH° for 2H2 + O2 → 2H2O.",
+            -571.6,
+            1,
+            "kJ",
+            "-571.6",
+        ),
+        (
+            "ΔHf: H2O(l) = −285.80 kJ/mol, H2 = 0 kJ/mol, O2 = 0 kJ/mol. ΔH?",
+            -285.8,
+            2,
+            "kJ",
+            "-285.80",
+        ),
+        # Equal to a given but limited by another: no zeros the 1.5 mol does not support.
+        (
+            "CH4 + 2O2 -> CO2 + 2H2O. 1.5 mol CH4 burns with 3.000 mol O2. Moles of H2O?",
+            3.0,
+            3,
+            "mol",
+            "3.0",
+        ),
+        ("6 mol of A reacts with 3.00 mol of B. Moles of C?", 3.0, 2, "mol", "3.0"),
+        # A tiny given is written in full, as typed.
+        (
+            "0.00031486 mol AgNO3 reacts with 0.00015743 mol NaCl. Moles of AgCl?",
+            0.00015743,
+            8,
+            "mol",
+            "0.00015743",
+        ),
+        # A molar mass in g/mol is no mass in g.
+        ("Mass of 2.0 mol of A with molar mass 40.123 g/mol?", 80.246, 3, "g", "80"),
+        # 0 °C is a reading, however it is spelled.
+        ("2.4560 L of N2 at 0 degrees C and 1.0000 atm. Moles?", 0.10958, 5, "mol", "0.110"),
+        # More digits than the data has still round to two.
+        ("0.20 mol A reacts with 0.45 mol B. Moles of C?", 0.1523, 4, "mol", "0.15"),
+    ],
+)
+def test_a_card_never_rounds_under_two_figures(
+    question: str, value: float, places: int, unit: str, shown: str
+) -> None:
+    """0.15 mol of AgCl was carded 0.2 mol (the owner's chat, 2026-12-24)."""
+    precision = card_precision(question, value, places, unit)
+    assert precision is not None
+    assert number_latex(value, precision) == shown
+
+
+def test_a_molar_mass_is_never_the_mass_itself() -> None:
+    """1.0 mol at 40.000 g/mol is 40 g, by the 1.0 mol's two figures, never 40.000 g."""
+    precision = card_precision("Mass of 1.0 mol of A with molar mass 40.000 g/mol?", 40.0, 3, "g")
+    assert precision is not None and precision.figures == 2

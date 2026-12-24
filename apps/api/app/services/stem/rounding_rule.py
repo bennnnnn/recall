@@ -190,6 +190,30 @@ def graded_figures(fewest: int) -> int:
     return min(max(fewest, GRADED_LEAST_FIGURES), GRADED_MOST_FIGURES)
 
 
+def sum_places(value: float, places: int) -> int:
+    """The decimal places a sum of the givens is shown to: the fewest of its terms
+    (``places``), but never so few that its own first two figures go (owner, 2026-12-24):
+    0.15 mol is never 0.2, nor 0.05 mol left 0.1, nor 0.95 V 1.0. A value that fewer places
+    write in full stops there, however its terms were typed: 0.8 V less 0.3 V is 0.5 V, and
+    0.80 V or 0.8 V less 0.75 V is 0.05 V."""
+    if value == 0:
+        return places
+    # Its size once rounded: 0.996 is 1.0, whose two figures take one place.
+    two_figures = GRADED_LEAST_FIGURES - 1 - round_figures(value, GRADED_LEAST_FIGURES)[1]
+    return full_places(value, places, max(places, two_figures))
+
+
+def full_places(value: float, places: int, most: int) -> int:
+    """The fewest decimal places from ``places`` up that write ``value`` in full, at most
+    ``most``."""
+    in_full = (
+        shown
+        for shown in range(places, most)
+        if math.isclose(value, float(format_places(value, shown)), rel_tol=1e-9)
+    )
+    return next(in_full, most)
+
+
 def data_precision(precision: Precision, figures: int) -> Precision:
     """``precision`` with the data's figures in place of its "the correct number of
     significant figures": ``figures`` from the values a solver read, 0 when no solver read

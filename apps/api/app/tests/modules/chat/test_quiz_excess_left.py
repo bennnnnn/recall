@@ -25,7 +25,7 @@ _LIVE_CARD: dict[str, Any] = json.loads(
 )
 
 # The excess reactant asked, keyed to what is left of it: (1.499 − 1.488) mol × 28.014 g/mol,
-# 0.3 g to the givens' one place. "0 g" beside it is no rounding of 0.3 g.
+# 0.31 g to two figures. "0 g" beside it is no rounding of it.
 _EXCESS_CARD: dict[str, Any] = {
     "label": "Lesson 5 Practice",
     "question": (

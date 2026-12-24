@@ -48,9 +48,9 @@ def _operation(question: str) -> str | None:
         # The limiting reagent asked in moles: none left either.
         (f"{_AMMONIA} How many moles of H₂ remain?", "Limiting reagent = H2; n(H2 left) = 0 mol"),
         # The excess reactant: 0.011155 mol × 28.014 g/mol = 0.3125 g, a difference of two
-        # nearly equal amounts, so to the givens' one decimal place (42.0 g, 9.0 g): 0.3 g.
-        (f"{_AMMONIA} What mass of N₂ remains?", "Limiting reagent = H2; m(N2 left) = 0.3 g"),
-        (f"{_AMMONIA} How much N₂ is left over?", "Limiting reagent = H2; m(N2 left) = 0.3 g"),
+        # nearly equal amounts, so to two figures, the fewest a card has: 0.31 g.
+        (f"{_AMMONIA} What mass of N₂ remains?", "Limiting reagent = H2; m(N2 left) = 0.31 g"),
+        (f"{_AMMONIA} How much N₂ is left over?", "Limiting reagent = H2; m(N2 left) = 0.31 g"),
         # Asked in another unit: the data's usual figures, 0.011155 mol.
         (
             f"{_AMMONIA} How many moles of N₂ are left?",
@@ -72,7 +72,7 @@ def _operation(question: str) -> str | None:
         # Review of #2953: a bare "left" is the same word list routing reads.
         (
             "N2 + 3H2 -> 2NH3. 42.0 g N2 and 9.0 g H2 react. How much N2 is left?",
-            "Limiting reagent = H2; m(N2 left) = 0.3 g",
+            "Limiting reagent = H2; m(N2 left) = 0.31 g",
         ),
         (f"{_WATER} How much of the O2 is left?", "Limiting reagent = H2; m(O2 left) = 8.3 g"),
         # A unit asked after the substance: 0.25801 mol, to the 8.3 g's two figures.
@@ -133,10 +133,10 @@ def test_the_excess_reactant_works_out_what_reacts_and_what_is_left() -> None:
     assert intent.species == {"N2": 42.0, "H2": 9.0}
     assert intent.units == {"known": "g", "find": "g"}
     result = solve_chemistry(intent)
-    assert result.answer_value == "0.3 g"
+    assert result.answer_value == "0.31 g"
     assert result.substitution[-2:] == (
         "n(N2) used = 1.488 mol × 1 = 1.488 mol",
-        "excess N2 = (1.499 mol − 1.488 mol) × 28.014 g/mol = 0.3 g",
+        "excess N2 = (1.499 mol − 1.488 mol) × 28.014 g/mol = 0.31 g",
     )
 
 
@@ -259,7 +259,7 @@ def test_the_yields_excess_line_is_the_leftovers_one_value() -> None:
     intent = extract_chemistry_intent(question)
     assert intent is not None and intent.chemistry_op == "limiting_mass"
     assert solve_chemistry(intent).substitution[-1] == (
-        "excess N2 = (1.499 mol − 1.488 mol) × 28.014 g/mol = 0.3 g"
+        "excess N2 = (1.499 mol − 1.488 mol) × 28.014 g/mol = 0.31 g"
     )
     # A leftover whole-number givens cannot tell from zero gets no line, never "= 0 g".
     whole = extract_chemistry_intent(
@@ -385,4 +385,4 @@ def test_a_product_named_without_an_amount_is_setup() -> None:
         "42.0 g of N2 reacts with 9.0 g of H2 to form NH3: N2 + 3H2 -> 2NH3. How much N2 is "
         "left over?"
     )
-    assert _answer(question) == ("excess_left", "Limiting reagent = H2; m(N2 left) = 0.3 g")
+    assert _answer(question) == ("excess_left", "Limiting reagent = H2; m(N2 left) = 0.31 g")

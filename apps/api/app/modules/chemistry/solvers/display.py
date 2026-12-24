@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
+from fractions import Fraction
 
 import app.modules.chemistry.sig_figs as sig_figs
 from app.modules.chemistry.solvers.types import (
@@ -13,6 +15,7 @@ from app.modules.chemistry.solvers.types import (
     format_molar_mass,
     format_number,
 )
+from app.services.stem.rounding_rule import GRADED_LEAST_FIGURES, sum_places
 from app.services.stem.school_rounding import round_places
 from app.services.units import CELSIUS_OFFSET_K
 
@@ -42,6 +45,12 @@ def verified(
     )
 
 
+def exact_sum(terms: Iterable[tuple[float | Fraction, float]]) -> float:
+    """The sum of (times, value) terms, added as the decimals the question writes: terms that
+    cancel leave 0, where floats leave noise (30000.3 − 3 × 10000.1 = 3.6e-12)."""
+    return float(sum(Fraction(str(times)) * Fraction(str(value)) for times, value in terms))
+
+
 def fixed(value: float, places: int) -> str:
     """A value to fixed decimal places, rounded half up, never a negative zero (−0.00).
 
@@ -60,7 +69,7 @@ def num(value: float) -> str:
     unrounded once, and only the card rounds it."""
     written = sig_figs.current()
     if written is not None and written.additive and written.decimals is not None:
-        text = fixed(value, written.decimals)
+        text = fixed(value, sum_places(value, written.decimals))
     elif written is not None and written.figures is not None:
         text = format_number(value, significant=written.figures, keep_zeros=True)
     else:
@@ -78,11 +87,12 @@ def difference(value: float, in_given_unit: float, given: float, *, same_unit: b
     """What is left of a reactant after its stated amount ``given`` loses what reacts.
 
     A leftover that nearly cancels keeps no more decimal places than ``given`` was typed with,
-    in its unit (``in_given_unit`` is the leftover there): 42.0 g of N2 leaves 0.3 g, not 0.31
-    g. One the places cannot tell from zero is zero to them in that unit ("0.00 g"), and is
-    declined (None) asked in another unit or from a whole number: never a bare "0" for what is
-    not none (review of #2953). Any other leftover, or one asked in another unit, has the
-    data's usual figures (``num``): 5.00 g of Al leaves 2.46 g, 2 mol of O2 is 64 g.
+    in its unit (``in_given_unit`` is the leftover there), but never fewer than two figures
+    (owner, 2026-12-24): 42.0 g of N2 leaves 0.31 g. One the places cannot tell from zero is
+    zero to them in that unit ("0.00 g"), and is declined (None) asked in another unit or from
+    a whole number: never a bare "0" for what is not none (review of #2953). Any other
+    leftover, or one asked in another unit, has the data's usual figures (``num``): 5.00 g of
+    Al leaves 2.46 g, 2 mol of O2 is 64 g.
     """
     written = sig_figs.current()
     literal = None if written is None else written.written.get(repr(given))
@@ -93,7 +103,7 @@ def difference(value: float, in_given_unit: float, given: float, *, same_unit: b
     if float(bounded) == 0:
         return bounded if same_unit and places > 0 else None
     near = abs(in_given_unit) < _NEAR_CANCELLING * abs(given)
-    figures = sig_figs.figures_of(bounded)
+    figures = max(sig_figs.figures_of(bounded), GRADED_LEAST_FIGURES)
     if not (near and same_unit) or written is None or written.figures is None:
         return num(value)
     if figures >= written.figures:
@@ -120,7 +130,7 @@ def carried(value: float) -> str:
     """
     written = sig_figs.current()
     if written is not None and written.additive and written.decimals is not None:
-        return fixed(value, written.decimals + 1)
+        return fixed(value, sum_places(value, written.decimals) + 1)
     if written is not None and written.figures is not None:
         figures = min(written.figures + _GUARD_FIGURES, sig_figs.MAX_FIGURES + 1)
         return format_number(value, significant=figures, keep_zeros=True)

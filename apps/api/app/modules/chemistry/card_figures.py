@@ -15,8 +15,11 @@ figures), and a unitless constant written as a decimal or in powers of ten (Ka =
 Kc = 0.105). A whole number with no unit is a count (a coefficient, a part's number, "group
 13") and a percentage a share, so neither limits the answer. A card whose value is a sum
 of two or more stated values of one kind, each taken a small whole number or half of
-times, keeps their fewest decimal places; the terms are values the question writes in the
-card's own unit (a list may write it once, at its end), never a constant in powers of ten.
+times, keeps their fewest decimal places, though never under two figures
+(``rounding_rule.sum_places``), and a card that is one of the givens is no sum: it
+keeps that given's every digit (``_given_places``); the terms
+are values the question writes in the card's own unit (a list may write it once, at its
+end), never a constant in powers of ten.
 "1 mol" or "1 atm" defines the amount it speaks of and limits nothing, and a card in °C,
 a reading moved by a change, keeps its places by the one rule. A card near a stated value
 in its own unit (within a tenth of it) is that value corrected, so it keeps that
@@ -39,16 +42,19 @@ from app.modules.chemistry.formula_patterns import EQUATION_RE
 from app.modules.chemistry.given_units import CHEMISTRY_UNITS
 from app.modules.chemistry.input_text import read_chemistry_text
 from app.modules.chemistry.sig_figs import (
-    decimals_of,
     figures_of,
+    places_of,
 )
 from app.services.law_binding.givens import scan_givens
 from app.services.law_binding.labels import said_as_a_change
 from app.services.stem.rounding_rule import (
+    GRADED_LEAST_FIGURES,
     LOG_QUANTITY,
     Precision,
+    full_places,
     graded_figures,
     kelvin_figures,
+    sum_places,
 )
 from app.services.units import CELSIUS_OFFSET_K
 
@@ -68,6 +74,10 @@ _KELVIN = frozenset({"K", "kelvin", "kelvins"})
 # numbers ("5.22 + 4 x 24.9 - 100" for 4.82 g), never the question's sum (review of #2706).
 _LEAST_SHARE = 0.05
 _ONE = "1"
+# The places of a sum that no value limits.
+_NO_PLACES = 99
+# An energy, whose molar value a reaction's sum takes.
+_ENERGIES = ("kJ", "J", "kcal", "cal")
 # A pH, pOH or pK just before a value: a logarithm, whose places are its precision.
 _LOGARITHM = re.compile(r"\bp(?:H|OH|K[ab]?)\s*(?:=|of|is)?\s*$")
 _MOST_EXPONENT = 300
@@ -95,12 +105,13 @@ def _a_change(before: str) -> bool:
 @dataclass(frozen=True)
 class Stated:
     """One measured value of the question: its value, its significant figures, its decimal
-    places and its unit ("" for a unitless constant)."""
+    places, its unit ("" for a unitless constant) and whether it is a temperature's reading."""
 
     value: float
     figures: int
     decimals: int
     unit: str = ""
+    reading: bool = False
 
 
 # A sentence's end: a unit written after it is no list's shared unit.
@@ -156,7 +167,7 @@ def stated_values(text: str) -> tuple[Stated, ...]:
             if given.unit or "." not in literal or _LOGARITHM.search(read, 0, given.start):
                 continue  # a count, a unit the table does not know, or a pH's decimals
             found.append(
-                (given.start, Stated(given.value, figures_of(literal), decimals_of(literal)))
+                (given.start, Stated(given.value, figures_of(literal), places_of(literal)))
             )
             continue
         if given.dimension == _SHARE or literal == _ONE:
@@ -169,7 +180,9 @@ def stated_values(text: str) -> tuple[Stated, ...]:
             if celsius and not change
             else figures_of(literal)
         )
-        stated = Stated(given.value, figures, decimals_of(literal), given.unit)
+        stated = Stated(
+            given.value, figures, places_of(literal), given.unit, temperature and not change
+        )
         (changes if change else found).append((given.start, stated))
         readings = readings or (temperature and not change)
     # A change in Celsius limits by its own figures only where no reading is stated (q =
@@ -183,20 +196,24 @@ def stated_values(text: str) -> tuple[Stated, ...]:
 
 def _sums(values: Sequence[Stated]) -> list[tuple[float, int, int, float]]:
     """Every sum of ``values`` each taken some of ``_TIMES``: the sum, how many terms it
-    has, the fewest decimal places among them and its largest term."""
+    has that are not zero, the fewest decimal places among them and its largest term."""
     out: list[tuple[float, int, int, float]] = []
     for times in itertools.product(_TIMES, repeat=len(values)):
         used = [(stated, k) for stated, k in zip(values, times, strict=True) if k]
         total = math.fsum(k * stated.value for stated, k in used)
-        places = min((stated.decimals for stated, _k in used), default=99)
+        # An exact zero (an element's 0 kJ/mol) limits no sum.
+        places = min((stated.decimals for stated, _k in used if stated.value), default=_NO_PLACES)
         largest = max((abs(k * stated.value) for stated, k in used), default=0.0)
-        out.append((total, len(used), places, largest))
+        out.append((total, sum(1 for stated, _k in used if stated.value), places, largest))
     return out
 
 
-def _sum_places(values: Sequence[Stated], target: float, slack: float) -> int | None:
-    """The fewest decimal places of two or more values whose sum is ``target``, met in the
-    middle: each half's sums, the second sorted and searched for what the first lacks."""
+def _sum_places(
+    values: Sequence[Stated], target: float, slack: float, least_terms: int
+) -> int | None:
+    """The fewest decimal places of ``least_terms`` or more values, none of them zero, whose
+    sum is ``target``, met in the middle: each half's sums, the second sorted and searched
+    for what the first lacks."""
     half = len(values) // 2
     first, second = _sums(values[:half]), sorted(_sums(values[half:]))
     keys = [total for total, _terms, _places, _largest in second]
@@ -205,11 +222,24 @@ def _sum_places(values: Sequence[Stated], target: float, slack: float) -> int | 
         at = bisect.bisect_left(keys, target - total - slack)
         while at < len(second) and second[at][0] <= target - total + slack:
             _other, more, fewest, larger = second[at]
-            if terms + more >= 2 and abs(target) >= _LEAST_SHARE * max(largest, larger):
+            if terms + more >= least_terms and abs(target) >= _LEAST_SHARE * max(largest, larger):
                 shown = min(places, fewest)
                 best = shown if best is None else max(best, shown)
             at += 1
     return best
+
+
+def _given_places(value: float, typed: int, terms: Sequence[Stated]) -> int:
+    """The places of a card that is one of several givens in its unit (all 0.15 mol of the
+    limiting reagent reacts), typed to ``typed`` places: its every digit, and two figures if
+    it was typed with them, but no more zeros than the least precise of ``terms`` has. 3.000
+    mol beside 1.5 mol is 3.0 mol. No sum is asked: 3 x 0.2 - 3 x 0.15 is 0.15 too, and its
+    one place made the card 0.2 mol."""
+    if value == 0:
+        return typed
+    fewest = min(given.decimals for given in terms)
+    two_figures = GRADED_LEAST_FIGURES - 1 - math.floor(math.log10(abs(value)))
+    return full_places(value, min(max(fewest, two_figures), typed), typed)
 
 
 def _in_unit(unit: str) -> str | None:
@@ -218,10 +248,16 @@ def _in_unit(unit: str) -> str | None:
     return read[0] if read is not None and len(read[0]) == len(unit) else None
 
 
+def _exact_zero(given: Stated) -> bool:
+    return given.value == 0 and (_per_reaction(given.unit) in _ENERGIES or given.unit == "V")
+
+
 def _per_reaction(unit: str) -> str:
     """An enthalpy's unit as a sum of them reads it: Hess's law takes kJ/mol of each
-    species, times its coefficient, to the reaction's kJ."""
-    return unit.removesuffix("/mol")
+    species, times its coefficient, to the reaction's kJ. Any other unit is itself: a molar
+    mass in g/mol is no mass in g."""
+    energy = unit.removesuffix("/mol")
+    return energy if energy in _ENERGIES else unit
 
 
 def _corrected_places(stated: Iterable[Stated], value: float, unit: str) -> int | None:
@@ -286,16 +322,25 @@ def card_precision(question: str, value: float, places: int, unit: str = "") -> 
         return None
     slack = 0.5 * 10.0 ** (-places) + 1e-9 * abs(value)
     spelled = _in_unit(unit)
+    # An element's 0 kJ/mol and the hydrogen electrode's 0 V are exact: they limit nothing.
+    measured = [given for given in stated if not _exact_zero(given)] or list(stated)
+    zeros = len(measured) < len(stated)
     # The terms of a sum are values in the card's own unit, each written in it.
     terms = [
         given
-        for given in stated
+        for given in measured
         if spelled is not None and _per_reaction(given.unit) == _per_reaction(spelled)
     ]
-    if 2 <= len(terms) <= _MOST_TERMS:
-        found = _sum_places(terms, value, slack)
+    # One enthalpy beside the elements' zeros is a whole sum (2 x -285.8 - 0), at a stated
+    # temperature too, when nothing else was measured that could have multiplied it.
+    least = 1 if zeros and all(given in terms or given.reading for given in measured) else 2
+    if len(terms) >= least:
+        itself = [t.decimals for t in terms if math.isclose(t.value, value, rel_tol=1e-9)]
+        if itself:
+            return Precision(places=_given_places(value, min(itself), terms))
+    if least <= len(terms) <= _MOST_TERMS:
+        found = _sum_places(terms, value, slack, least)
         if found is not None:
-            return Precision(places=max(0, found))
-    fewest = min(value.figures for value in stated)
-    figures = graded_figures(fewest)
+            return Precision(places=sum_places(value, max(0, found)))
+    figures = graded_figures(min(given.figures for given in measured))
     return _at_least(value, figures, _corrected_places(stated, value, unit))

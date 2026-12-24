@@ -199,6 +199,50 @@ def test_a_concentration_from_a_ph_has_as_many_figures_as_the_ph_has_places() ->
             "Use Hess's law: ΔH1=-200.5 kJ, multiplier1=1, ΔH2=50.25 kJ, multiplier2=2",
             "ΔH = -100.0 kJ",
         ),
+        # Terms that cancel leave zero, never the float's noise.
+        (
+            "Use Hess's law: ΔH1=30000.3 kJ, multiplier1=1, ΔH2=-10000.1 kJ, multiplier2=3",
+            "ΔH = 0.0 kJ",
+        ),
+        (
+            "Use Hess's law: ΔH1=30000.300000 kJ, multiplier1=1, "
+            "ΔH2=-10000.100000 kJ, multiplier2=3",
+            "ΔH = 0.000000 kJ",
+        ),
+        # A sum that is truly tiny is not zero.
+        (
+            "Find the cell potential when cathode=0.0000000008 V and anode=0.00000000034 V",
+            "E°cell = 0.00000000046 V",
+        ),
+        # Its own two figures show, just under a power of ten too.
+        ("Find the cell potential when cathode=0.8 V and anode=-0.15 V", "E°cell = 0.95 V"),
+        # Rounding up to 1.0 is two figures already.
+        ("Find the cell potential when cathode=0.8 V and anode=-0.196 V", "E°cell = 1.0 V"),
+        ("Find the cell potential when cathode=0.5 V and anode=-0.495 V", "E°cell = 1.0 V"),
+        (
+            "Find the formation enthalpy for C3H8 + 5O2 -> 3CO2 + 4H2O when "
+            "ΔHf(C3H8)=-30000.3 kJ/mol, ΔHf(CO2)=-10000.1 kJ/mol, ΔHf(H2O)=0.0 kJ/mol",
+            "ΔH° = 0.0 kJ/mol",
+        ),
+        # One value, however its power of ten is typed.
+        ("Find the cell potential when cathode=0.3456 V and anode=-0.7655 V", "E°cell = 1.1111 V"),
+        (
+            "Find the cell potential when cathode=3.456e-1 V and anode=-7.655e-1 V",
+            "E°cell = 1.1111 V",
+        ),
+        # The multipliers a reaction gives (1/3 and -1) cancel exactly too.
+        (
+            "Use Hess's law: 3C + 3O2 -> 3CO2, ΔH=30000.3 kJ; CO + 0.5O2 -> CO2, "
+            "ΔH=10000.1 kJ. Find ΔH for C + 0.5O2 -> CO",
+            "ΔH = 0.0 kJ",
+        ),
+        ("Find the cell potential when cathode=0.00 V and anode=0.00 V", "E°cell = 0.00 V"),
+        # An element's zero is exact.
+        ("Find the cell potential when cathode=0.34 V and anode=0 V", "E°cell = 0.34 V"),
+        # Never under two figures by rounding, and one value however its terms were typed.
+        ("Find the cell potential when cathode=0.8 V and anode=0.34 V", "E°cell = 0.46 V"),
+        ("Find the cell potential when cathode=0.8 V and anode=0.75 V", "E°cell = 0.05 V"),
+        ("Find the cell potential when cathode=0.80 V and anode=0.75 V", "E°cell = 0.05 V"),
         ("Find the cell potential when cathode=0.80 V and anode=0.80 V", "E°cell = 0.00 V"),
     ],
 )
@@ -278,3 +322,18 @@ def test_a_carried_value_keeps_figures_past_the_answer(
     result = _solve(question)
     assert all(row in result.substitution for row in rows), result.substitution
     assert result.answer == answer
+
+
+def test_an_elements_zero_enthalpy_never_cuts_the_answer() -> None:
+    """An element's formation enthalpy is zero by definition, exact: -393.5 stays -393.5."""
+    question = (
+        "Find the formation enthalpy for C + O2 -> CO2 when ΔHf(CO2)=-393.5 kJ/mol, "
+        "ΔHf(C)=0 kJ/mol, ΔHf(O2)=0 kJ/mol"
+    )
+    assert "-393.5" in _solve(question).answer
+
+
+def test_a_sums_working_keeps_a_figure_past_its_card() -> None:
+    result = _solve("Find the cell potential when cathode=0.8 V and anode=0.3456 V")
+    assert result.answer == "E°cell = 0.45 V"
+    assert "0.454" in str(result.unrounded)
