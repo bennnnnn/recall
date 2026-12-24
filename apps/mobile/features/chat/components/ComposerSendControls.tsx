@@ -100,14 +100,7 @@ export function ComposerSendControls({
   const label = t(ask ? "chat.math_converter_ask" : "chat.send_a11y");
   return (
     <View style={s.sendBtnSlot}>
-      {showMic && onVoicePress ? (
-        <VoiceMicButton
-          size={COMPOSER_CONTROL_SIZE}
-          disabled={attachBusy || sendBusy}
-          dimmed={isOffline}
-          onPress={onVoicePress}
-        />
-      ) : null}
+      {/* The scanner first: typing swaps the mic for Send beside it, and the scanner stays put. */}
       {onScanPress && !voiceActive ? (
         <IconButton
           name="scan"
@@ -122,12 +115,21 @@ export function ComposerSendControls({
           testID="composer-scan"
         />
       ) : null}
+      {showMic && onVoicePress ? (
+        <VoiceMicButton
+          size={COMPOSER_CONTROL_SIZE}
+          disabled={attachBusy || sendBusy}
+          dimmed={isOffline}
+          onPress={onVoicePress}
+          hitSlop={TRAILING_SLOP}
+        />
+      ) : null}
       {showSend || busy ? (
         <Pressable
           style={[s.sendBtn, ask && [mathAsk.button, { backgroundColor: theme.surfaceAlt }], (sendDisabled || held) && s.sendBtnDisabled]}
           onPress={voiceActive ? onSendVoice : onSend}
           disabled={sendDisabled}
-          hitSlop={6}
+          hitSlop={TRAILING_SLOP}
           accessibilityRole="button"
           accessibilityLabel={sendBusy ? t("chat.sending") : label}
           // The day's limit on any plan: Free's words offered an upgrade to a Pro at its own stop.
@@ -151,6 +153,10 @@ export function ComposerSendControls({
     </View>
   );
 }
+
+/** Send's and the mic's slop: none toward the scanner on their left, so a tap on its edge is
+ * never a send; 36 pt plus 8 still makes a 44 pt target. */
+const TRAILING_SLOP = { top: 8, bottom: 8, left: 0, right: 8 };
 
 const mathAsk = StyleSheet.create({
   button: { width: undefined, minWidth: COMPOSER_CONTROL_SIZE, paddingHorizontal: Space.md },

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View, type AccessibilityState } from "react-native";
+import { Pressable, StyleSheet, View, type AccessibilityState, type Insets } from "react-native";
 
 type Props = {
   /** The composer's control size: the button sits in its row. */
@@ -8,6 +8,8 @@ type Props = {
   /** Looks off but still takes the tap (offline: the tap says why). */
   dimmed?: boolean;
   onPress: () => void;
+  /** The row decides it: none toward a neighbour, so a tap on its edge stays its own. */
+  hitSlop: Insets;
   accessibilityLabel: string;
   accessibilityHint?: string;
   accessibilityState?: AccessibilityState;
@@ -22,6 +24,7 @@ export function ComposerVoiceButton({
   disabled,
   dimmed,
   onPress,
+  hitSlop,
   accessibilityLabel,
   accessibilityHint,
   accessibilityState,
@@ -34,7 +37,7 @@ export function ComposerVoiceButton({
       style={[styles.hit, box, (disabled || dimmed) && styles.dim]}
       onPress={onPress}
       disabled={disabled}
-      hitSlop={8}
+      hitSlop={hitSlop}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}

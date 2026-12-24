@@ -292,7 +292,7 @@ jest.mock("@/features/speech/hooks/useLiveTalk", () => ({
 }));
 jest.mock("@/features/chat/hooks/useDraftChat", () => ({ useDraftChat: () => mockDraft }));
 jest.mock("@/hooks/useModels", () => ({ useModels: () => mockModels }));
-const mockNetwork = { isOffline: false };
+const mockNetwork = { isOffline: false, status: "offline", recheck: async () => false };
 jest.mock("@/contexts/NetworkContext", () => ({ useNetwork: () => mockNetwork }));
 const mockErrorHandlersCalls = jest.fn((..._args: unknown[]) => mockErrorHandlers);
 /** The card's Try again: a no-op unless a test runs the real one. */
@@ -418,6 +418,8 @@ beforeEach(() => {
   mockLiveTalk.visible = false;
   mockDictation.voiceRecording = false;
   mockSend.attachPicking = false;
+  mockSend.sendPhase = "idle";
+  mockDictation.voiceTranscribing = false;
   mockMenuProps.length = 0;
   mockAuth.user = null;
   mockQuotaNudge.outOfMessages = false;
@@ -854,9 +856,15 @@ describe("ChatScreen's ⋮ Live talk", () => {
 
   it("routes an offline tap to the offline card, never a call", async () => {
     mockNetwork.isOffline = true;
+    const open = jest.spyOn(mockLiveTalk, "open");
     await render(<HomeScreen />);
-    expect(menuLiveTalk()).toEqual(expect.any(Function));
-    expect(menuLiveTalk()).not.toBe(mockLiveTalk.open);
+    const chrome = () => (lastBody() as unknown as { chrome: { offlineFoot: unknown } }).chrome;
+    expect(chrome().offlineFoot).toBeNull();
+    await act(async () => { menuLiveTalk()?.(); });
+    expect(open).not.toHaveBeenCalled();
+    // The thread's offline card shows.
+    expect(chrome().offlineFoot).not.toBeNull();
+    open.mockRestore();
   });
 
   it.each([
@@ -864,6 +872,8 @@ describe("ChatScreen's ⋮ Live talk", () => {
     ["a call is up", () => { mockLiveTalk.visible = true; }],
     ["a mic take records", () => { mockDictation.voiceRecording = true; }],
     ["a file is being picked", () => { mockSend.attachPicking = true; }],
+    ["a send is under way", () => { mockSend.sendPhase = "uploading"; }],
+    ["a take is written out", () => { mockDictation.voiceTranscribing = true; }],
   ])("is not offered while %s", async (_case, arrange) => {
     arrange();
     await render(<HomeScreen />);

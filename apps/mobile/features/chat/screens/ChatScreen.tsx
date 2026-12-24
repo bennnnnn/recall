@@ -232,7 +232,7 @@ function ChatScreen() {
 
   if (!token) return null;
 
-  const menuLiveTalk = liveTalkFromMenu(composerWiring.voice.onLiveTalkPress, offline.notifyOfflineTap, { busy: streamActive || liveTalk.visible || historyPending || sendPhase !== "idle" || composerWiring.attachments.attachPicking, voiceActive: composerWiring.voice.voiceRecording || composerWiring.voice.voiceTranscribing, offline: isOffline });
+  const menuLiveTalk = liveTalkFromMenu(composerWiring.voice.onLiveTalkPress, offline.notifyOfflineTap, { streaming: streamActive, callUp: liveTalk.visible, historyPending, sendPhase, attachPicking: composerWiring.attachments.attachPicking, voiceRecording: composerWiring.voice.voiceRecording, voiceTranscribing: composerWiring.voice.voiceTranscribing, offline: isOffline });
   return (
     <ChatReplyProviders saveEmailDraft={chatActions.handleSaveEmailDraft} send={sendTappedLine} busy={streamActive || regenerating}>
       <View style={{ flex: 1 }}>

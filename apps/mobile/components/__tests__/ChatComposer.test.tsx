@@ -137,6 +137,24 @@ describe("ChatComposer math keyboard", () => {
     expect(queryByTestId("composer-expand")).toBeNull();
   });
 
+  // Typing swaps the mic for Send in the same place: the scanner never moves under a finger.
+  it("keeps the scanner first, before the mic and then before Send", async () => {
+    const order = (view: { toJSON: () => unknown }) => {
+      const tree = JSON.stringify(view.toJSON());
+      return ["composer-scan", "voice-mic-button", "composer-send"]
+        .filter((id) => tree.includes(`"${id}"`))
+        .sort((x, y) => tree.indexOf(`"${x}"`) - tree.indexOf(`"${y}"`));
+    };
+    const view = await render(
+      <DraftHarness>
+        <ChatComposer {...baseProps} voiceAvailable onVoicePress={jest.fn()} onOpenMathScanner={jest.fn()} />
+      </DraftHarness>,
+    );
+    expect(order(view)).toEqual(["composer-scan", "voice-mic-button"]);
+    await fireEvent.changeText(view.getByTestId("chat-composer-input"), "h");
+    expect(order(view)).toEqual(["composer-scan", "composer-send"]);
+  });
+
   it("hides +, mic, the scanner and the placeholder beside the maths pad, and clears the draft at once", async () => {
     const { getByTestId, queryByTestId } = await render(
       <DraftHarness>

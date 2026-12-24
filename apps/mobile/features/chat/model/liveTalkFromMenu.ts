@@ -1,22 +1,28 @@
-/** What the chat's state says of a ⋮ Live talk tap. */
+/** The chat's state, as the ⋮ menu's Live talk reads it. */
 type MenuLiveTalkState = {
-  /** Something holds the chat: a reply streaming, a file being picked, a send under way, or a call open. */
-  busy: boolean;
-  /** A mic take, recording or being written out: the call would leave it running out of reach. */
-  voiceActive: boolean;
+  streaming: boolean;
+  /** A live talk call is up: one at a time. */
+  callUp: boolean;
+  historyPending: boolean;
+  /** The send's phase: anything but "idle" is a send under way. */
+  sendPhase: string;
+  attachPicking: boolean;
+  voiceRecording: boolean;
+  voiceTranscribing: boolean;
   offline: boolean;
 };
 
 /**
- * The ⋮ menu's Live talk row: none while the chat is busy or a take runs (the composer's old
- * button was never there then, and a call opened over them hid their controls); offline the
- * tap says why instead of opening a call; otherwise it opens one.
+ * The ⋮ menu's Live talk row: none while the chat is busy or a mic take runs (a call opened over
+ * them hid their controls and left them running); offline the tap goes to the chat's offline
+ * card instead of a call; otherwise it opens one.
  */
 export function liveTalkFromMenu(
   open: () => void,
   offlineTap: () => void,
-  state: MenuLiveTalkState,
+  s: MenuLiveTalkState,
 ): (() => void) | undefined {
-  if (state.busy || state.voiceActive) return undefined;
-  return state.offline ? offlineTap : open;
+  const busy = s.streaming || s.callUp || s.historyPending || s.sendPhase !== "idle" || s.attachPicking;
+  if (busy || s.voiceRecording || s.voiceTranscribing) return undefined;
+  return s.offline ? offlineTap : open;
 }

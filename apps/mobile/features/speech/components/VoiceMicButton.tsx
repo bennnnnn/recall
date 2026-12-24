@@ -1,3 +1,4 @@
+import type { Insets } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { useTheme } from "@/lib/theme/colors";
@@ -13,10 +14,12 @@ type Props = {
   /** Looks off but still takes the tap (offline: the tap says why). */
   dimmed?: boolean;
   onPress: () => void;
+  /** The composer row's slop for it (none toward the scanner on its left). */
+  hitSlop: Insets;
 };
 
 /** The composer's mic: starts a take. During one, Send stands in its row (owner, 2026-12-05). */
-export function VoiceMicButton({ size, disabled, dimmed, onPress }: Props) {
+export function VoiceMicButton({ size, disabled, dimmed, onPress, hitSlop }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   return (
@@ -25,6 +28,7 @@ export function VoiceMicButton({ size, disabled, dimmed, onPress }: Props) {
       disabled={disabled}
       dimmed={dimmed}
       onPress={onPress}
+      hitSlop={hitSlop}
       accessibilityLabel={t("chat.voice_a11y")}
       accessibilityHint={t("chat.voice_start_hint")}
       accessibilityState={{ disabled: Boolean(disabled) }}

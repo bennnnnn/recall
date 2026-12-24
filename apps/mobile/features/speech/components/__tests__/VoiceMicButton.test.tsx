@@ -6,7 +6,7 @@ describe("VoiceMicButton", () => {
   // During a take Send stands in the mic's row (owner, 2026-12-05): the mic only starts one.
   it("is the mic, which starts a take", async () => {
     const onPress = jest.fn();
-    const { getByLabelText, getByTestId } = await render(<VoiceMicButton size={36} onPress={onPress} />);
+    const { getByLabelText, getByTestId } = await render(<VoiceMicButton size={36} onPress={onPress} hitSlop={{ top: 8, bottom: 8, left: 0, right: 8 }} />);
     const button = getByLabelText("chat.voice_a11y");
     expect(button.props.accessibilityHint).toBe("chat.voice_start_hint");
     expect(getByTestId("voice-mic-icon").props.name).toBe("mic");
