@@ -7,7 +7,7 @@
  * prompt shows (`requestNotificationPermission`), with nothing of Recall's before it. A no on
  * that prompt is an answer and is left alone: no ask the user did not make (a reminder's save,
  * a trial reminder) shows the prompt again until the next launch (`requestNotificationPermission`
- * keeps it); the Notifications switch, which the user turns on, still may. A phone that refused
+ * keeps it); a switch the user turns on in Settings → Notifications still may. A phone that refused
  * before shows no prompt: only then is the user told, once per app launch, with Settings.
  */
 

@@ -69,7 +69,9 @@ export function usePushSwitches<K extends string>({
       setPermissionGranted(answer === "granted");
       if (answer === "blocked" && isCurrent()) onPermissionDenied();
       // One that fails is tried again on each return to the app (attachPushForegroundSync).
-      if (answer === "granted") await registerRemotePushToken(token, true);
+      if (answer !== "granted") return;
+      const registration = await registerRemotePushToken(token, true);
+      if (registration === "no_permission" && sameAccount()) setPermissionGranted(false);
     } catch {
       if (isCurrent()) onError();
     } finally {

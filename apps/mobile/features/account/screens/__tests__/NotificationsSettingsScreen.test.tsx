@@ -359,6 +359,14 @@ it("shows every kind off without the phone's permission, and turns on only the o
   expect(mockUpdate).toHaveBeenCalledWith(ONLY_REMINDERS);
 });
 
+it("shows the switch off when registration finds the permission gone", async () => {
+  mockUpdate.mockImplementation(async (patch) => { mockUser = { ...mockUser, ...patch }; });
+  jest.mocked(registerRemotePushToken).mockResolvedValueOnce("no_permission");
+  await render(<NotificationsSettingsScreen />);
+  await act(async () => { await mockSwitches["settings.push_reminders"].onValueChange(true); });
+  expect(shown()).toEqual([false, false, false]);
+});
+
 it("asks the phone for nothing when the choice did not save", async () => {
   mockUser = { ...mockUser, push_notifications_enabled: true };
   jest.mocked(getNotificationPermissionGranted).mockResolvedValue(false);
