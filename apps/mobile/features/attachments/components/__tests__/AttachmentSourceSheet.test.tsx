@@ -15,7 +15,7 @@ jest.mock("@/lib/haptics", () => ({
 }));
 
 describe("AttachmentSourceSheet", () => {
-  it("offers scan, the math keyboard, photo, and file: Scan is the one camera", async () => {
+  it("offers the math keyboard, photo, and file: the scanner is the composer's icon", async () => {
     const onSelect = jest.fn();
     const { queryByText, getByText } = await render(
       <AttachmentSourceSheet visible onClose={jest.fn()} onSelect={onSelect} />,
@@ -25,9 +25,10 @@ describe("AttachmentSourceSheet", () => {
     expect(queryByText("chat.attach_library")).toBeNull();
     // The scanner's Other tab took the Camera row's place (owner, 2026-12-06).
     expect(queryByText("chat.attach_camera")).toBeNull();
+    // The scanner moved to the composer's own icon (owner, 2026-12-23): no second entry here.
+    expect(queryByText("chat.attach_solve_math_camera")).toBeNull();
 
     const picks = [
-      ["chat.attach_solve_math_camera", "solve_math_camera"],
       ["chat.math_keyboard_show", "math_keyboard"],
       ["chat.attach_photo", "photo"],
       ["chat.attach_file", "file"],
