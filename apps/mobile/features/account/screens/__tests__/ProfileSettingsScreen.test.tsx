@@ -4,6 +4,7 @@ import { fireEvent, render, waitFor } from "@testing-library/react-native";
 
 import ProfileSettingsScreen from "@/features/account/screens/ProfileSettingsScreen";
 
+const hidden = { includeHiddenElements: true };
 const mockUpdateUser = jest.fn();
 const mockPickProfilePhoto = jest.fn();
 const mockUploadPhoto = jest.fn();
@@ -109,6 +110,11 @@ it("cancels a profile draft without updating the account", async () => {
   expect(mockUpdateUser).not.toHaveBeenCalled();
 });
 
+const spin = (view: Awaited<ReturnType<typeof render>>, age: number) =>
+  fireEvent.scroll(view.getByTestId("age-wheel-wheel-scroll", hidden), {
+    nativeEvent: { contentOffset: { x: 0, y: (age - 13) * 44 } },
+  });
+
 it("saves a job and clears an age", async () => {
   const view = await render(<ProfileSettingsScreen />);
   await fireEvent.press(view.getByText("settings.job_label"));
@@ -117,38 +123,33 @@ it("saves a job and clears an age", async () => {
   await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ job: "Designer" }));
 
   await fireEvent.press(view.getByText("settings.age_label"));
-  await fireEvent.changeText(view.getByPlaceholderText("settings.age_placeholder"), "");
-  await fireEvent.press(view.getByLabelText("common.save"));
+  expect(view.getByTestId("age-wheel-wheel").props.accessibilityValue.now).toBe(54);
+  await fireEvent.press(view.getByTestId("age-wheel-none"));
+  await fireEvent.press(view.getByTestId("age-wheel-save"));
   await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ age: null }));
 });
 
 // The owner, 2026-12-06: an age never entered shows the app's minimum age, 13+ (its store
 // rating), as the value; nothing is saved for it, so the server still reads no age.
-it("shows 13+ for an age never entered, saves nothing for it, and still takes a real age", async () => {
+it("shows 13+ for an age never entered, saves nothing until Save, and never leaves 13 to 120", async () => {
   mockUser = { ...mockUser, age: null };
   const view = await render(<ProfileSettingsScreen />);
   expect(view.getByLabelText("settings.age_label, settings.age_min_value")).toBeTruthy();
+
+  await fireEvent.press(view.getByText("settings.age_label"));
+  expect(view.queryByTestId("age-wheel-none")).toBeNull();
+  await spin(view, 30);
+  await fireEvent.press(view.getByTestId("age-wheel-cancel"));
   expect(mockUpdateUser).not.toHaveBeenCalled();
 
   await fireEvent.press(view.getByText("settings.age_label"));
-  // The field opens empty: "13+" is not an age to save.
-  expect(view.getByPlaceholderText("settings.age_placeholder").props.value).toBe("");
-  await fireEvent.press(view.getByLabelText("common.save"));
-  expect(mockUpdateUser).not.toHaveBeenCalled();
-
-  await fireEvent.press(view.getByText("settings.age_label"));
-  await fireEvent.changeText(view.getByPlaceholderText("settings.age_placeholder"), "16");
-  await fireEvent.press(view.getByLabelText("common.save"));
-  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ age: 16 }));
-});
-
-it("refuses an age outside 13 to 120 without saving", async () => {
-  const view = await render(<ProfileSettingsScreen />);
-  await fireEvent.press(view.getByText("settings.age_label"));
-  await fireEvent.changeText(view.getByPlaceholderText("settings.age_placeholder"), "9");
-  await fireEvent.press(view.getByLabelText("common.save"));
-  expect(Alert.alert).toHaveBeenCalledWith("settings.age_invalid");
-  expect(mockUpdateUser).not.toHaveBeenCalled();
+  // A fresh opening: 18, not the cancelled 30. A bounce past the ends stays on them.
+  expect(view.getByTestId("age-wheel-wheel").props.accessibilityValue.now).toBe(18);
+  await spin(view, 130);
+  expect(view.getByTestId("age-wheel-wheel").props.accessibilityValue.now).toBe(120);
+  await spin(view, 9);
+  await fireEvent.press(view.getByTestId("age-wheel-save"));
+  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ age: 13 }));
 });
 
 it("offers the phone's own country first, and saves the English name of the one picked", async () => {

@@ -1,0 +1,196 @@
+import { useMemo, useRef, useState } from "react";
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type AccessibilityActionEvent,
+  type ScrollViewInstance,
+} from "react-native";
+import { useTranslation } from "react-i18next";
+
+import { selection } from "@/lib/haptics";
+import { type Theme, useTheme } from "@/lib/theme/colors";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { DYNAMIC_TYPE_PICKER_MAX, Type, Weight } from "@/lib/theme/type";
+
+import { Dialog } from "../overlay/Dialog";
+import { NoValueChoice } from "./NoValueChoice";
+
+const ROW = Space.minTouch;
+/** Rows in view: the picked one and two on each side. */
+const ROWS = 5;
+
+type Props = {
+  visible: boolean;
+  title: string;
+  /** The number the wheel opens on. */
+  value: number;
+  min: number;
+  max: number;
+  /** A "none" switch under the wheel ("Not set"): on, Save answers `onConfirm`. */
+  none?: { label: string; onConfirm: () => void };
+  onConfirm: (value: number) => void;
+  /** Cancel, scrim tap, or Android back. */
+  onCancel: () => void;
+  testID?: string;
+};
+
+/** Pick a whole number by flicking a wheel, or tapping a row. Nothing changes until Save. */
+export function NumberWheelDialog({
+  visible, title, value, min, max, none, onConfirm, onCancel, testID = "number-wheel",
+}: Props) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const s = useMemo(() => makeStyles(theme), [theme]);
+  const [draft, setDraft] = useState(value);
+  const [noneOn, setNoneOn] = useState(false);
+  // Each opening starts from the caller's value, not the last draft.
+  const [shown, setShown] = useState(visible);
+  if (shown !== visible) {
+    setShown(visible);
+    if (visible) {
+      setDraft(value);
+      setNoneOn(false);
+    }
+  }
+
+  return (
+    <Dialog
+      visible={visible}
+      title={title}
+      onClose={onCancel}
+      testID={testID}
+      actions={[
+        { label: t("common.cancel"), style: "cancel", testID: `${testID}-cancel` },
+        {
+          label: t("common.save"),
+          style: "primary",
+          testID: `${testID}-save`,
+          onPress: () => (none && noneOn ? none.onConfirm() : onConfirm(draft)),
+        },
+      ]}
+    >
+      <Wheel
+        label={title}
+        value={draft}
+        min={min}
+        max={max}
+        dimmed={noneOn}
+        onChange={(next) => {
+          setDraft(next);
+          setNoneOn(false);
+        }}
+        styles={s}
+        testID={`${testID}-wheel`}
+      />
+      {none ? (
+        <View style={s.none}>
+          <NoValueChoice
+            label={none.label}
+            selected={noneOn}
+            onPress={() => setNoneOn((on) => !on)}
+            testID={`${testID}-none`}
+          />
+        </View>
+      ) : null}
+    </Dialog>
+  );
+}
+
+/** The numbers, the one in the middle picked. A screen reader hears one adjustable value. */
+function Wheel({ label, value, min, max, dimmed, onChange, styles: s, testID }: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  dimmed: boolean;
+  onChange: (value: number) => void;
+  styles: ReturnType<typeof makeStyles>;
+  testID: string;
+}) {
+  const scroll = useRef<ScrollViewInstance>(null);
+  const [opening] = useState(value);
+  const numbers = useMemo(() => Array.from({ length: max - min + 1 }, (_, i) => min + i), [min, max]);
+  const placed = useRef(false);
+
+  const pick = (next: number) => {
+    const held = Math.min(max, Math.max(min, next));
+    if (held === value) return;
+    selection();
+    onChange(held);
+  };
+  const goTo = (next: number, animated = true) =>
+    scroll.current?.scrollTo({ y: (next - min) * ROW, animated });
+  const onAction = (event: AccessibilityActionEvent) => {
+    const next = value + (event.nativeEvent.actionName === "increment" ? 1 : -1);
+    if (next < min || next > max) return;
+    pick(next);
+    goTo(next, false);
+  };
+
+  return (
+    <View
+      style={[s.wheel, dimmed && s.dimmed]}
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel={label}
+      accessibilityValue={{ min, max, now: value, text: String(value) }}
+      accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+      onAccessibilityAction={onAction}
+      testID={testID}
+    >
+      <View style={s.band} pointerEvents="none" />
+      <ScrollView
+        ref={scroll}
+        contentOffset={{ x: 0, y: (opening - min) * ROW }}
+        contentContainerStyle={s.numbers}
+        // Android can drop the opening offset, set before the rows are laid out.
+        onContentSizeChange={() => {
+          if (placed.current) return;
+          placed.current = true;
+          goTo(opening, false);
+        }}
+        onScroll={(event) => pick(min + Math.round(event.nativeEvent.contentOffset.y / ROW))}
+        scrollEventThrottle={16}
+        snapToInterval={ROW}
+        decelerationRate="fast"
+        showsVerticalScrollIndicator={false}
+        testID={`${testID}-scroll`}
+      >
+        {numbers.map((number) => (
+          <Text
+            key={number}
+            style={[s.number, number === value && s.picked]}
+            maxFontSizeMultiplier={DYNAMIC_TYPE_PICKER_MAX}
+            onPress={() => goTo(number)}
+            suppressHighlighting
+          >
+            {number}
+          </Text>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+function makeStyles(theme: Theme) {
+  return StyleSheet.create({
+    wheel: { height: ROW * ROWS, marginTop: Space.sm },
+    dimmed: { opacity: 0.4 },
+    band: {
+      position: "absolute",
+      top: (ROW * (ROWS - 1)) / 2,
+      left: 0,
+      right: 0,
+      height: ROW,
+      borderRadius: Radius.md,
+      backgroundColor: theme.control,
+    },
+    numbers: { paddingVertical: (ROW * (ROWS - 1)) / 2 },
+    number: { ...Type.body, height: ROW, lineHeight: ROW, textAlign: "center", color: theme.textTertiary },
+    picked: { ...Type.title, ...Weight.bold, lineHeight: ROW, color: theme.text },
+    none: { alignItems: "center", marginTop: Space.sm },
+  });
+}
