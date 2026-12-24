@@ -75,7 +75,7 @@ class UserOut(BaseModel):
     push_notifications_enabled: bool = True
     push_reminders_enabled: bool = True
     # An answer ready after the phone left, and a nudge back after a few quiet days: one
-    # switch each, under the master switch above.
+    # switch each. No switch shows ``push_notifications_enabled``, the account's overall state.
     push_answers_enabled: bool = True
     push_suggestions_enabled: bool = Field(
         default=True,

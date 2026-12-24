@@ -130,8 +130,8 @@ export function useBootstrapSync({ token, user, setUser }: Options): void {
       // this, the backend holds a live push token for a user who opted out
       // and keeps sending them notifications. When disabled, the sync
       // unregisters the token instead of registering it. It never asks for the OS
-      // permission (a reminder's save or the Notifications switch does, after saying why),
-      // and without it leaves the account's switch on: allowing later registers.
+      // permission (a reminder's save or a switch in Settings → Notifications does, after saying why),
+      // and without it leaves the account's settings alone: allowing later registers.
       cleanup = attachPushForegroundSync(
         token,
         pushEnabled,

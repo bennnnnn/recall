@@ -27,7 +27,9 @@ export function TodosProvider({ children }: { children: ReactNode }) {
   const list = useTodosList(auth?.token, auth?.user?.id);
   // Reminders come from the server only to a device whose push token it holds.
   const remotePush = useSyncExternalStore(subscribeRemotePushRegistered, remotePushRegistered);
-  const remindersEnabled = auth?.user?.push_reminders_enabled ?? true;
+  // `push_notifications_enabled` is a placeholder until the server's profile is in.
+  const takesPushes = !auth?.profileValidated || auth.user?.push_notifications_enabled !== false;
+  const remindersEnabled = takesPushes && (auth?.user?.push_reminders_enabled ?? true);
   const now = useReminderClock(list.todos);
   const reminders = useTodoReminderState({ userId: auth?.user?.id, now,
     todos: list.todos, retainedOpenIds: list.retainedOpenIds, getTodos: list.getTodos, isCurrentSession: list.isCurrentSession });
@@ -42,7 +44,8 @@ export function TodosProvider({ children }: { children: ReactNode }) {
     isCurrentSession, readTodosAt,
   } = list;
   useEffect(() => {
-    if (!loaded || !isCurrentSession()) return;
+    // Turned off, what an earlier run scheduled goes at once, whether or not the list loads.
+    if ((!loaded && remindersEnabled) || !isCurrentSession()) return;
     // Each alert goes at the to-do's notify_at, which the server works out: nothing here
     // reads the lead time or quiet hours.
     void syncTodoReminders(todos, { remotePush, remindersEnabled, session })

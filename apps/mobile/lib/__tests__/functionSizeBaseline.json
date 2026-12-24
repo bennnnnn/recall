@@ -28,7 +28,7 @@
   "features/account/hooks/useProfileEditor.ts::useProfileEditor": 144,
   "features/account/screens/ArchivedChatsScreen.tsx::ArchivedChatsScreen": 102,
   "features/account/screens/DataControlsScreen.tsx::DataControlsScreen": 154,
-  "features/account/screens/NotificationsSettingsScreen.tsx::NotificationsSettingsContent": 199,
+  "features/account/screens/NotificationsSettingsScreen.tsx::NotificationsSettingsContent": 197,
   "features/account/screens/SettingsScreen.tsx::SettingsScreen": 184,
   "features/attachments/components/AttachmentImageStage.tsx::AttachmentImageStage": 329,
   "features/attachments/components/AttachmentImageViewer.tsx::ViewerContent": 216,

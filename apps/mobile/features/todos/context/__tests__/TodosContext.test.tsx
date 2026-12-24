@@ -17,6 +17,8 @@ let mockToken = "token-a";
 let mockUserId = "account-a";
 let mockLead = 60;
 let mockHourCycle: HourCycle = "h12";
+let mockTakesPushes = true;
+let mockValidated = true;
 let mockSeen = new Set<string>();
 let mockDismissed = new Set<string>();
 let mockValue: ReturnType<typeof useTodos>;
@@ -25,7 +27,8 @@ const todo: Todo = { id: "t1", content: "Flight", topic: "Reminders", checked: f
   due_at: new Date(now + 30 * 60_000).toISOString(), created_at: "2026-09-01T00:00:00Z",
   updated_at: "2026-09-01T00:00:00Z", sort_order: null, chat_id: null, notify_at: null };
 jest.mock("@/contexts/AuthContext", () => ({ useAuthOptional: () => ({ token: mockToken,
-  user: { id: mockUserId, reminder_lead_minutes: mockLead, push_notifications_enabled: true } }) }));
+  user: { id: mockUserId, reminder_lead_minutes: mockLead, push_notifications_enabled: mockTakesPushes },
+  profileValidated: mockValidated }) }));
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession, requireTokenSession: jest.fn() }));
 jest.mock("@/lib/storage/filePrefs", () => ({}));
 // The phone's 12/24-hour switch.
@@ -59,12 +62,29 @@ function deferred() {
 }
 beforeEach(() => {
   jest.clearAllMocks(); mockSession = 1; mockToken = "token-a"; mockUserId = "account-a";
+  mockTakesPushes = true; mockValidated = true;
   mockLead = 60; mockSeen = new Set(); mockDismissed = new Set();
   jest.useFakeTimers({ now });
   jest.mocked(api.listTodos).mockResolvedValue(list([todo]));
   jest.mocked(api.updateTodo).mockResolvedValue(todo);
 });
 afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
+
+// The cached profile's "off" is a placeholder until the server's is in: it cancels no reminder.
+it.each([[true, false], [false, true]])("schedules nothing on the phone for an account that takes no pushes (profile in: %s)", async (validated, remindersEnabled) => {
+  mockTakesPushes = false; mockValidated = validated;
+  await render(<Screen />);
+  await act(async () => {});
+  expect(jest.mocked(syncTodoReminders).mock.lastCall?.[1]).toMatchObject({ remindersEnabled });
+});
+
+it("takes back what an earlier run scheduled when reminders are off, though the list fails to load", async () => {
+  mockTakesPushes = false;
+  jest.mocked(api.listTodos).mockRejectedValue(new Error("offline"));
+  await render(<Screen />);
+  await act(async () => {});
+  expect(jest.mocked(syncTodoReminders).mock.lastCall?.[1]).toMatchObject({ remindersEnabled: false });
+});
 
 it("keeps its value through an auth change that touches no to-do field, so readers do not render", async () => {
   const rendered = jest.fn();

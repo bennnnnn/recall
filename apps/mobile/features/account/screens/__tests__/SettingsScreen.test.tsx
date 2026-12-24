@@ -34,6 +34,7 @@ jest.mock("expo-router", () => {
     }, [cb]),
   };
 });
+let mockPushKinds: Record<string, boolean> = {};
 jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({
     token: "tok",
@@ -47,6 +48,7 @@ jest.mock("@/contexts/AuthContext", () => ({
       locale: "en",
       memory_enabled: true,
       push_notifications_enabled: true,
+      ...mockPushKinds,
       sign_in_provider: "google",
       reply_voice: null,
       reply_voice_heard: "am_michael",
@@ -148,6 +150,15 @@ describe("settings home", () => {
     const { findByLabelText } = await render(<SettingsScreen />);
     await findByLabelText("settings.notifications, settings.on");
     expect(getNotificationPermissionGranted).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([[true, "settings.on"], [false, "settings.off"]])("says notifications are on while any kind is (%s)", async (suggestions, value) => {
+    mockPushKinds = {
+      push_reminders_enabled: false, push_answers_enabled: false, push_suggestions_enabled: suggestions,
+    };
+    const { findByLabelText } = await render(<SettingsScreen />);
+    await findByLabelText(`settings.notifications, ${value}`);
+    mockPushKinds = {};
   });
 
   // Review of #3163: a read from the last visit landing late must not overwrite this visit's answer.

@@ -56,13 +56,13 @@ type NotificationAsk = "granted" | "declined" | "blocked";
 let nativeRequest: Promise<NotificationAsk> | null = null;
 // A no on the phone's prompt is an answer: nothing the user did not ask for (a reminder's
 // save, a trial reminder) shows the prompt again until the next launch. Android 13+ would
-// show it again, and a second no there is for good; iOS would follow it with Settings. The
-// Notifications switch, turned on, is the user asking: it may prompt, or offer Settings.
+// show it again, and a second no there is for good; iOS would follow it with Settings. A
+// switch in Settings → Notifications, turned on, is the user asking: it may prompt, or offer Settings.
 let declinedThisLaunch = false;
 
 /**
  * Asks with the phone's own Allow prompt, at the moment the user does something that needs it
- * (saving a reminder with a time, a trial reminder, the Notifications switch): no dialog of
+ * (saving a reminder with a time, a trial reminder, a switch in Settings → Notifications): no dialog of
  * Recall's comes first (owner, 2026-12-19). Concurrent callers share one prompt.
  */
 export async function requestNotificationPermission(
@@ -245,7 +245,7 @@ export async function devicePushToken(): Promise<string | null> {
 
 /** Unregister the Expo push token from the backend.
  *
- * Called when the user disables ``push_notifications_enabled`` — without
+ * Called by the sync when ``push_notifications_enabled`` is off — without
  * this, the backend keeps a live push token for a user who opted out and
  * continues sending them notifications. Best-effort: a network failure here
  * doesn't block the pref change (the next foreground sync retries).
