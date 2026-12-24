@@ -120,6 +120,17 @@ describe("useLiveTalk", () => {
     expect(live.voicePlaying).toBe(true);
   });
 
+  // A second open (the chat's ⋮ stays reachable above the call) would orphan the first call.
+  it("opens no second call while one is up", async () => {
+    mockStart.mockResolvedValue(fakeCall());
+    await openCall();
+    await act(async () => {
+      await live.open();
+    });
+    expect(mockStart).toHaveBeenCalledTimes(1);
+    expect(mockStatus).toHaveBeenCalledTimes(1);
+  });
+
   it("taps and mutes through the call, and hangs it up on close", async () => {
     const call = fakeCall();
     mockStart.mockResolvedValue(call);

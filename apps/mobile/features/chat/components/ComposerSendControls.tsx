@@ -25,7 +25,7 @@ type Props = {
   quotaBlocked?: boolean;
   /** The draft is longer than a message may be: Send waits (the composer's note says why). */
   tooLong?: boolean;
-  /** A picked file is still being prepared: send, the mic and live talk wait for it. */
+  /** A picked file is still being prepared: Send and the mic wait for it. */
   attachBusy: boolean;
   showMic: boolean;
   voiceRecording: boolean;
@@ -116,7 +116,9 @@ export function ComposerSendControls({
           onPress={onScanPress}
           disabled={scanDisabled}
           accessibilityLabel={t("chat.attach_solve_math_camera")}
-          style={scanStyle.button}
+          // The row's size, no fill: IconButton keeps the 44 pt target through its hit slop.
+          well={COMPOSER_CONTROL_SIZE}
+          wellColor="transparent"
           testID="composer-scan"
         />
       ) : null}
@@ -149,11 +151,6 @@ export function ComposerSendControls({
     </View>
   );
 }
-
-// The mic's square: the row's controls line up whatever the slot holds.
-const scanStyle = StyleSheet.create({
-  button: { width: COMPOSER_CONTROL_SIZE, height: COMPOSER_CONTROL_SIZE, minWidth: COMPOSER_CONTROL_SIZE, minHeight: COMPOSER_CONTROL_SIZE },
-});
 
 const mathAsk = StyleSheet.create({
   button: { width: undefined, minWidth: COMPOSER_CONTROL_SIZE, paddingHorizontal: Space.md },

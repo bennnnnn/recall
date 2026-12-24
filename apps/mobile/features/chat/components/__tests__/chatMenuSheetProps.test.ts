@@ -36,9 +36,4 @@ describe("the chat menu sheets' props", () => {
     expect(actions.setRenameVisible).toHaveBeenCalledWith(false);
     expect(actions.confirmRename).toHaveBeenCalledTimes(1);
   });
-
-  it("offers no live talk while a reply streams", () => {
-    const props = chatMenuSheetProps(actions, { chatTitle: "Chat", pinned: false, archived: false }, undefined);
-    expect(props.onLiveTalk).toBeUndefined();
-  });
 });

@@ -12,7 +12,7 @@ export type ChatScreenMenuSheetsProps = {
   pinned: boolean;
   archived: boolean;
   onCloseMenu: () => void;
-  /** Live talk in this chat; none while a reply streams. */
+  /** Live talk in this chat; none while the chat is busy (`liveTalkFromMenu`). */
   onLiveTalk?: () => void;
   onShare: () => void;
   onExportPdf: () => void;

@@ -204,7 +204,7 @@ export function useLiveTalk({
 
   const open = useCallback(async () => {
     if (!token) return;
-    if (isOffline) return; // The composer routes an offline tap to its own check; its line says why.
+    if (isOffline || visibleRef.current) return; // Offline: the ⋮ menu's card says why. A call up: one at a time.
     const gen = sessionGenRef.current + 1;
     sessionGenRef.current = gen;
     const current = () => liveTalkShouldAttachSession(gen, sessionGenRef.current);

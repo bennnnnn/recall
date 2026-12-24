@@ -446,6 +446,8 @@ describe("ChatComposer math keyboard", () => {
     );
     fireEvent.press(getByTestId("composer-scan"));
     expect(onOpenMathScanner).toHaveBeenCalledTimes(1);
+    // A 36 pt control keeps the 44 pt touch target through its slop.
+    expect(getByTestId("composer-scan").props.hitSlop).toBeTruthy();
   });
 
   // The owner, 2026-12-23: the scanner stays while the user types; Send comes in beside it.

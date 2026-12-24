@@ -16,6 +16,7 @@ import { routeServerId } from "@/lib/serverId";
 import { ChatScreenBody } from "@/features/chat/components/ChatScreenBody";
 import { ChatScreenMenuSheets } from "@/features/chat/components/ChatScreenMenuSheets";
 import { chatMenuSheetProps } from "@/features/chat/components/chatMenuSheetProps";
+import { liveTalkFromMenu } from "@/features/chat/model/liveTalkFromMenu";
 import { LazyLiveTalkOverlay } from "@/features/speech/components/LazyLiveTalkOverlay";
 import { makeChatScreenStyles } from "@/features/chat/components/chatScreenStyles";
 import { COMPOSER_HEIGHT } from "@/features/chat/components/ChatComposer";
@@ -231,7 +232,7 @@ function ChatScreen() {
 
   if (!token) return null;
 
-  const menuLiveTalk = streamActive ? undefined : isOffline ? offline.notifyOfflineTap : composerWiring.voice.onLiveTalkPress;
+  const menuLiveTalk = liveTalkFromMenu(composerWiring.voice.onLiveTalkPress, offline.notifyOfflineTap, { busy: streamActive || liveTalk.visible || historyPending || sendPhase !== "idle", voiceActive: composerWiring.voice.voiceRecording || composerWiring.voice.voiceTranscribing, offline: isOffline });
   return (
     <ChatReplyProviders saveEmailDraft={chatActions.handleSaveEmailDraft} send={sendTappedLine} busy={streamActive || regenerating}>
       <View style={{ flex: 1 }}>

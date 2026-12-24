@@ -10,7 +10,7 @@ const CHAT_HEADER_TITLE_VERTICAL_AIR = 8;
 export const CHAT_ACTION_ROW_HEIGHT = 44;
 export const CHAT_COMPOSER_MIN_BOTTOM_PAD = 10;
 /**
- * The composer's button row (+, calculator, mic, live talk, send), under the
+ * The composer's button row (+, calculator, mic, scanner, send), under the
  * field. Shorter than the 44 pt touch minimum; the buttons add hitSlop. Also the
  * field's one-line height.
  */

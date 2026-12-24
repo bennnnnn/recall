@@ -422,7 +422,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (`gpt-live-transcribe` wrote other languages as spoken). Pro, **100/day**; on Free the mic opens
   the plans (the server refuses Free with 403).
 - ✅ **Live talk (Pro)** — a **voice chain** on Raylem's own server (owner, 2026-12-15:
-  much cheaper than OpenAI's realtime model, which it replaced). The waveform on the composer
+  much cheaper than OpenAI's realtime model, which it replaced). The ⋮ menu's Live talk row
   opens a socket (`/ws/live-talk/{chat_id}`, `modules/speech/live_socket.py`; protocol in
   `docs/LIVE_TALK.md`). **Listen:** the phone ends a turn after about 700 ms of quiet (its
   VAD), or at a tap. Each utterance is recorded with `expo-audio` and goes up the socket as a

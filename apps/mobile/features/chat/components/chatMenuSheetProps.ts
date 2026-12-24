@@ -19,8 +19,8 @@ type MenuActions = {
 
 /** The menu and rename sheet's props from the chat's actions and the chat on screen;
  * the header's anchor ref is passed on its own, never read while rendering. `liveTalk`
- * opens a call in this chat (the menu closes itself before a row's action); none while a
- * reply streams, as the composer's live talk button was never there during one. */
+ * opens a call in this chat (the menu closes itself before a row's action); none while the
+ * chat is busy (`liveTalkFromMenu`). */
 export function chatMenuSheetProps(
   actions: MenuActions,
   chat: Pick<ChatScreenMenuSheetsProps, "chatTitle" | "pinned" | "archived">,
