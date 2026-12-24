@@ -16,7 +16,7 @@ type Starter = {
 
 /** Homework from a photo, a subject taught step by step, and everyday help. */
 export const STARTERS: readonly Starter[] = [
-  { key: "scan", icon: "scan", labelKey: "chat.home.starter_scan", action: "scan" },
+  { key: "scan", icon: "scanner", labelKey: "chat.home.starter_scan", action: "scan" },
   { key: "learn", icon: "graduation-cap", labelKey: "chat.home.starter_learn", action: "ask" },
   { key: "write", icon: "pencil", labelKey: "chat.home.starter_write", action: "ask" },
 ];

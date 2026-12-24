@@ -65,8 +65,8 @@ import type { IconName } from "@/ui/icons/names";
 function noopComposerInput(_text: string) {}
 function noopOpen() {}
 
-// One 36 pt row (+, the field, the scanner and the mic) + the card's 4 pt padding above and below
-// (no border: a white card lifted by its shadow) + 6 pt shell air above and below.
+// One 36 pt row (+, the field, the scanner and the mic) + the card's 4 pt above and below (its edge
+// and padding: a flat white card) + 6 pt shell air above and below.
 export const COMPOSER_HEIGHT = COMPOSER_CONTROL_SIZE + 20;
 const COMPOSER_STATUS_LINE_HEIGHT = 18;
 

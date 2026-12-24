@@ -7,13 +7,18 @@ import {
   COMPOSER_INPUT_MAX_HEIGHT,
 } from "@/features/chat/model/composerLogic";
 import { Layer } from "@/lib/theme/layer";
-import { shadowRaised } from "@/lib/theme/shadow";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { Theme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 
 const COMPOSER_VERTICAL_PADDING = 6;
+/**
+ * Attachments and the row (+, field, buttons) share one white card, flat: no shadow, and an edge
+ * in the page's color that parts it from the thread behind (owner, 2026-12-24). Its padding gives
+ * the edge's width back, so nothing moves.
+ */
+const CARD_EDGE = 1;
 
 export function makeChatComposerStyles(theme: Theme) {
   return StyleSheet.create({
@@ -42,15 +47,14 @@ export function makeChatComposerStyles(theme: Theme) {
     composer: { paddingVertical: COMPOSER_VERTICAL_PADDING, overflow: "visible" },
     inputStack: { position: "relative", overflow: "visible" },
     inputWrap: {
-      // Attachments and the row (+, field, buttons) share one white card, lifted by its shadow.
       backgroundColor: theme.composerBg,
       borderRadius: Radius.composer,
-      paddingHorizontal: Space.xs,
-      paddingTop: Space.xxs,
-      paddingBottom: Space.xxs,
-      ...shadowRaised(theme), // No border: white on the tinted page, lifted (owner, 2026-12-14).
+      borderWidth: CARD_EDGE,
+      borderColor: theme.bg,
+      paddingHorizontal: Space.xs - CARD_EDGE,
+      paddingVertical: Space.xxs - CARD_EDGE,
     },
-    inputWrapMath: { borderWidth: 0, borderRadius: 0, backgroundColor: theme.bg, shadowOpacity: 0, elevation: 0 },
+    inputWrapMath: { borderRadius: 0, backgroundColor: theme.bg },
     sendStatus: {
       marginTop: Space.xxs, marginLeft: Space.xl + Space.xs,
       ...Type.meta,

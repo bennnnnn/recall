@@ -48,6 +48,16 @@ describe("Icon", () => {
     expect(stroke(large.toJSON())).toBeCloseTo(1.5);
   });
 
+  it("draws the scanner as a camera frame round a solid lens", async () => {
+    const view = await render(<Icon name="scanner" color="#123456" testID="i" />);
+    const svg = view.toJSON() as { children: { children: { children: { type: string }[] }[] }[] };
+    expect(svg.children[0].children[0].children.map((shape) => shape.type)).toEqual([
+      "RNSVGPath",
+      "RNSVGPath",
+      "RNSVGCircle",
+    ]);
+  });
+
   it("draws pause as two solid bars in the icon's ink, not four outlined lines", async () => {
     const view = await render(<Icon name="pause" color="#123456" testID="i" />);
     const svg = view.toJSON() as { children: { children: { children: unknown[] }[] }[] };

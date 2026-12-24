@@ -86,7 +86,7 @@ export function ComposerSendControls({
   // upload puts Stop there, and the scanner never moves under a finger (nor the row's width).
   const scan = onScanPress ? (
     <IconButton
-      name="scan"
+      name="scanner"
       size={IconSize.md}
       color={theme.text}
       onPress={onScanPress}

@@ -39,7 +39,8 @@ function knockout(shape: ReactNode, mark: ReactNode, { color, maskId }: CustomGl
  * Drawings Lucide does not have, in the same 24-unit grid and line weight.
  * `menu` is the two-line mark with the shorter bottom bar; the filled circles
  * and box are selected/done states, with the tick cut out of the fill; `stop`
- * and `pause` are solid media marks, and `live-talk` the voice bars of a call.
+ * and `pause` are solid media marks, `live-talk` the voice bars of a call, and
+ * `scanner` the homework scanner's camera.
  */
 export const CUSTOM_GLYPHS = {
   menu: ({ color, strokeWidth }) => (
@@ -86,6 +87,15 @@ export const CUSTOM_GLYPHS = {
       />,
       props,
     ),
+  // The scanner: a camera whose body is a scan frame, round a solid lens (owner, 2026-12-24).
+  // Lucide's scan-line read as a barcode reader.
+  scanner: ({ color }) => (
+    <>
+      <Path d="M3 10V8.5A2.5 2.5 0 0 1 5.5 6h1.7a1 1 0 0 0 .8-.45L9 4h6l1 1.55a1 1 0 0 0 .8.45h1.7A2.5 2.5 0 0 1 21 8.5V10" />
+      <Path d="M3 15v2.5A2.5 2.5 0 0 0 5.5 20H8M21 15v2.5a2.5 2.5 0 0 1-2.5 2.5H16" />
+      <Circle cx="12" cy="13" r="3" fill={color} stroke="none" />
+    </>
+  ),
   // Live talk: four rounded bars of a voice (ChatGPT's voice-mode mark), solid.
   "live-talk": ({ color }) => (
     <>
