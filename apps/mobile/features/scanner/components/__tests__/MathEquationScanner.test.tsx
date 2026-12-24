@@ -865,9 +865,12 @@ describe("MathEquationScanner", () => {
     await fireEvent.press(view.getByTestId("math-scanner-torch"));
     expect(camera().props.torchOn).toBe(true);
     // Lit, it takes the selected tab's look: a white disc under dark ink.
-    expect(StyleSheet.flatten(view.getByTestId("math-scanner-torch").props.style)).toMatchObject({
-      backgroundColor: jest.requireActual("@/lib/theme/colors").lightTheme.onMedia,
-    });
+    const { onMedia, mediaScrim } = jest.requireActual("@/lib/theme/colors").lightTheme;
+    const torch = view.getByTestId("math-scanner-torch");
+    expect(StyleSheet.flatten(torch.props.style)).toMatchObject({ backgroundColor: onMedia });
+    const drawn = JSON.stringify(torch.toJSON());
+    expect(drawn).toContain(`"stroke":"${mediaScrim}"`);
+    expect(drawn).not.toContain(`"stroke":"${onMedia}"`);
     try {
       mockActive = false;
       await view.rerender(screen());

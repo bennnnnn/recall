@@ -23,7 +23,7 @@ type Props = LiveScannerCameraProps & {
  * VisionCamera and Nitro, which crashes chat in Expo Go and in a dev client
  * built before that camera library existed. The build is asked first
  * (`nativeScannerLinked`): where the native camera or ML Kit is missing, the
- * scanner says the live camera is not in this build instead of loading it.
+ * scanner says the camera is not available instead of loading it.
  * A load that fails anyway, or resolves without the camera (Metro resolves a
  * module that threw while loading to an empty one), says the same.
  */
