@@ -11,7 +11,11 @@ import { LANGUAGES } from "./languages";
 const SUPPORTED: ReadonlySet<string> = new Set(LANGUAGES.map((language) => language.code));
 
 /** What this file reads of a locale expo-localization returns. */
-type PhoneLocale = { languageCode?: string | null; languageTag?: string | null };
+type PhoneLocale = {
+  languageCode?: string | null;
+  languageTag?: string | null;
+  regionCode?: string | null;
+};
 
 /** The first supported language among the phone's, in its order; "en" for none. */
 export function firstSupportedLanguage(locales: readonly PhoneLocale[]): string {
@@ -42,4 +46,9 @@ export function deviceLanguage(): string {
 export function deviceLocaleTag(): string | null {
   const tag = phoneLocales()[0]?.languageTag?.trim();
   return tag || null;
+}
+
+/** The phone's own country as its two-letter code ("ET"); null when this build cannot read it. */
+export function deviceRegion(): string | null {
+  return phoneLocales()[0]?.regionCode?.trim().toUpperCase() || null;
 }

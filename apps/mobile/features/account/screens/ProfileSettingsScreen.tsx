@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { FieldSheet } from "@/ui/overlay/FieldSheet";
+import { CountryList } from "@/features/account/components/CountryList";
 import { SettingsProfile } from "@/features/account/components/SettingsProfile";
 import {
   SettingsGroup,
@@ -10,29 +11,25 @@ import {
   SettingsPage,
   useSettingsAction,
 } from "@/features/account/components/settingsUi";
+import { savedCountryLabel } from "@/features/account/model/countries";
 import { useAuth } from "@/contexts/AuthContext";
 import { type User } from "@/lib/api";
 import { Space } from "@/lib/theme/space";
 import { alertDialog } from "@/ui/overlay/dialogs";
 
-type AboutField = "age" | "country" | "job";
+type AboutField = "age" | "job";
 
 /** The app's minimum age (its store rating, 13+; the server takes 13 to 120). */
 const MIN_AGE = 13;
 
 const FIELD_COPY: Record<AboutField, { title: string; placeholder: string; maxLength: number }> = {
   age: { title: "settings.your_age", placeholder: "settings.age_placeholder", maxLength: 3 },
-  country: {
-    title: "settings.your_country",
-    placeholder: "settings.country_placeholder",
-    maxLength: 64,
-  },
   job: { title: "settings.your_job", placeholder: "settings.job_placeholder", maxLength: 128 },
 };
 
 function fieldSeed(user: User, field: AboutField): string {
   if (field === "age") return user.age != null ? String(user.age) : "";
-  return (field === "country" ? user.country : user.job) ?? "";
+  return user.job ?? "";
 }
 
 /** The change to save, `{}` when nothing changed, or null when the age is invalid. */
@@ -45,18 +42,17 @@ function fieldPatch(user: User, field: AboutField, text: string): Partial<User> 
     return age === user.age ? {} : { age };
   }
   const next = trimmed || null;
-  const current = (field === "country" ? user.country : user.job) ?? null;
-  if (next === current) return {};
-  return field === "country" ? { country: next } : { job: next };
+  return next === (user.job ?? null) ? {} : { job: next };
 }
 
 /** Settings → Profile: name and photo, and the facts the assistant uses about you. */
 export default function ProfileSettingsScreen() {
   const { user, updateUser } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const action = useSettingsAction();
   const [editField, setEditField] = useState<AboutField | null>(null);
   const [fieldText, setFieldText] = useState("");
+  const [countriesOpen, setCountriesOpen] = useState(false);
 
   const openField = (field: AboutField) => {
     if (!user) return;
@@ -76,6 +72,12 @@ export default function ProfileSettingsScreen() {
       return;
     }
     if (await action.run("field", () => updateUser(patch))) setEditField(null);
+  };
+
+  // The list closes at the tap; the row shows the save, and a failure is said over the page.
+  const saveCountry = (country: string | null) => {
+    setCountriesOpen(false);
+    if (country !== (user?.country ?? null)) void action.run("country", () => updateUser({ country }));
   };
 
   const copy = FIELD_COPY[editField ?? "age"];
@@ -99,8 +101,9 @@ export default function ProfileSettingsScreen() {
           />
           <SettingsLinkRow
             title={t("settings.country_label")}
-            value={user?.country?.trim() || t("settings.not_set")}
-            onPress={() => openField("country")}
+            value={savedCountryLabel(user?.country, i18n.language) || t("settings.not_set")}
+            busy={action.busy === "country"}
+            onPress={() => setCountriesOpen(true)}
           />
           <SettingsLinkRow
             title={t("settings.job_label")}
@@ -121,6 +124,12 @@ export default function ProfileSettingsScreen() {
         maxLength={copy.maxLength}
         placeholder={t(copy.placeholder)}
         keyboardType={editField === "age" ? "number-pad" : "default"}
+      />
+      <CountryList
+        visible={countriesOpen}
+        saved={user?.country ?? null}
+        onPick={saveCountry}
+        onClose={() => setCountriesOpen(false)}
       />
     </>
   );

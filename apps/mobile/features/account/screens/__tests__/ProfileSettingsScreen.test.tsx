@@ -14,6 +14,10 @@ jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ token: "tok", user: mockUser, updateUser: mockUpdateUser }),
 }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
+jest.mock("@/lib/i18n/deviceLanguage", () => ({
+  ...jest.requireActual("@/lib/i18n/deviceLanguage"),
+  deviceRegion: () => "KE",
+}));
 jest.mock("@/lib/config", () => ({ getApiUrl: () => "https://api.recall.test" }));
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/lib/api", () => ({ api: { cancelAttachment: jest.fn() } }));
@@ -145,4 +149,27 @@ it("refuses an age outside 13 to 120 without saving", async () => {
   await fireEvent.press(view.getByLabelText("common.save"));
   expect(Alert.alert).toHaveBeenCalledWith("settings.age_invalid");
   expect(mockUpdateUser).not.toHaveBeenCalled();
+});
+
+it("offers the phone's own country first, and saves the English name of the one picked", async () => {
+  mockUser = { ...mockUser, country: null };
+  const view = await render(<ProfileSettingsScreen />);
+  await fireEvent.press(view.getByText("settings.country_label"));
+  expect(view.getAllByTestId(/^country-(none|phone|[A-Z]{2})$/)[0].props.testID).toBe("country-phone");
+  await fireEvent.press(view.getByTestId("country-phone"));
+  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ country: "Kenya" }));
+  expect(view.queryByTestId("country-list-close")).toBeNull();
+});
+
+it("searches the countries, saves nothing for the one it already has, and can clear it", async () => {
+  const view = await render(<ProfileSettingsScreen />);
+  await fireEvent.press(view.getByText("settings.country_label"));
+  await fireEvent.changeText(view.getByPlaceholderText("settings.country_search"), "ethi");
+  expect(view.queryByTestId("country-none")).toBeNull();
+  await fireEvent.press(view.getByTestId("country-ET"));
+  expect(mockUpdateUser).not.toHaveBeenCalled();
+
+  await fireEvent.press(view.getByText("settings.country_label"));
+  await fireEvent.press(view.getByTestId("country-none"));
+  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ country: null }));
 });
