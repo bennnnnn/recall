@@ -370,7 +370,7 @@ records how each given was typed, and the solve formats every number from that r
   constant written as a decimal or in powers of ten (`Ka = 1.8 × 10^-5`); a whole number with
   no unit is a count, a percentage a share, and `1 mol` or `1 atm` defines rather than
   measures. A card that is a sum of two or more values the question writes in the card's own
-  unit (a cell potential, Hess's law, `755 − 23.8 mmHg`; a list may write the unit once, at
+  unit, or one beside an element's exact zeros (a cell potential, Hess's law, `755 − 23.8 mmHg`; a list may write the unit once, at
   its end) keeps their fewest decimal places, though never under two figures
   (`rounding_rule.sum_places`); one that is a given itself (0.15 mol of the limiting reagent
   makes 0.15 mol) keeps that given's every digit, and no sum's places; a given of zero (an element's `0 kJ/mol`) is

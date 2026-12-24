@@ -51,6 +51,15 @@ def _operation(question: str) -> str | None:
         # nearly equal amounts, so to two figures, the fewest a card has: 0.31 g.
         (f"{_AMMONIA} What mass of N₂ remains?", "Limiting reagent = H2; m(N2 left) = 0.31 g"),
         (f"{_AMMONIA} How much N₂ is left over?", "Limiting reagent = H2; m(N2 left) = 0.31 g"),
+        # A power of ten is part of the amount: 0.0083 g, never "0.0 g" (2026-12-24).
+        (
+            "2H2 + O2 -> 2H2O. 4.0e-3 g of H2 and 4.0e-2 g of O2 react. How much O2 is left over?",
+            "Limiting reagent = H2; m(O2 left) = 0.0083 g",
+        ),
+        (
+            "2H2 + O2 -> 2H2O. 0.0040 g of H2 and 0.040 g of O2 react. How much O2 is left over?",
+            "Limiting reagent = H2; m(O2 left) = 0.0083 g",
+        ),
         # Asked in another unit: the data's usual figures, 0.011155 mol.
         (
             f"{_AMMONIA} How many moles of N₂ are left?",

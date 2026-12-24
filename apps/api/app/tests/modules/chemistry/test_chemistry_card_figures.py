@@ -260,6 +260,7 @@ def test_a_change_in_kelvin_counts_as_written(
             "kJ",
             "-285.80",
         ),
+        ("E°(Zn2+/Zn) = −0.763 V and E°(H+/H2) = 0 volts. E°cell?", 0.763, 3, "V", "0.763"),
         # Equal to a given but limited by another: no zeros the 1.5 mol does not support.
         (
             "CH4 + 2O2 -> CO2 + 2H2O. 1.5 mol CH4 burns with 3.000 mol O2. Moles of H2O?",

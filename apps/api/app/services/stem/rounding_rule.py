@@ -205,11 +205,11 @@ def sum_places(value: float, places: int) -> int:
 
 def full_places(value: float, places: int, most: int) -> int:
     """The fewest decimal places from ``places`` up that write ``value`` in full, at most
-    ``most``."""
+    ``most``. A converted unit's own noise (76 mmHg is 0.10000001 atm) is no digit."""
     in_full = (
         shown
         for shown in range(places, most)
-        if math.isclose(value, float(format_places(value, shown)), rel_tol=1e-9)
+        if math.isclose(value, float(format_places(value, shown)), abs_tol=10.0 ** -(most + 3))
     )
     return next(in_full, most)
 

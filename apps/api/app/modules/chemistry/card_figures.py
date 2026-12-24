@@ -78,6 +78,7 @@ _ONE = "1"
 _NO_PLACES = 99
 # An energy, whose molar value a reaction's sum takes.
 _ENERGIES = ("kJ", "J", "kcal", "cal")
+_VOLTS = ("V", "volt", "volts")
 # A pH, pOH or pK just before a value: a logarithm, whose places are its precision.
 _LOGARITHM = re.compile(r"\bp(?:H|OH|K[ab]?)\s*(?:=|of|is)?\s*$")
 _MOST_EXPONENT = 300
@@ -249,7 +250,7 @@ def _in_unit(unit: str) -> str | None:
 
 
 def _exact_zero(given: Stated) -> bool:
-    return given.value == 0 and (_per_reaction(given.unit) in _ENERGIES or given.unit == "V")
+    return given.value == 0 and (_per_reaction(given.unit) in _ENERGIES or given.unit in _VOLTS)
 
 
 def _per_reaction(unit: str) -> str:
