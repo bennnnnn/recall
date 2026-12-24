@@ -114,6 +114,7 @@ export function MathScannerChrome({
       accessibilityRole="button"
       accessibilityLabel={t("common.close")}
     >
+      <View style={s.topGlass} pointerEvents="none" />
       <Icon name="close" size={IconSize.md} color={theme.onMedia} />
     </Pressable>
   );
@@ -198,10 +199,9 @@ export function MathScannerChrome({
                 }
               >
                 <Icon
-                  name={torchOn ? "flashlight" : "flashlight-off"}
+                  name="flashlight"
                   size={IconSize.md}
-                  color={torchOn ? theme.primary : theme.onMedia}
-                  style={s.torchIcon}
+                  color={torchOn ? theme.mediaScrim : theme.onMedia}
                 />
               </GHPressable>
             </View>
@@ -274,6 +274,15 @@ function useErrorBannerBottom(bottomPad: number) {
   return { bottom: Math.max(atDefaultSize, controlsHeight + Space.sm), onControlsLayout };
 }
 
+/** The see-through disc of the X, the photo button and the torch. */
+function glass(theme: Theme) {
+  return {
+    backgroundColor: withAlpha(theme.onMedia, 0.14),
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: withAlpha(theme.onMedia, 0.24),
+  };
+}
+
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
     root: {
@@ -298,12 +307,14 @@ function makeStyles(theme: Theme) {
       justifyContent: "center",
       backgroundColor: withAlpha(theme.mediaScrim, 0.55),
     },
-    torchOn: {
-      backgroundColor: withAlpha(theme.primary, 0.22),
+    // The photo button's glass, over the scrim: the disc shows on black, the X on white paper.
+    topGlass: {
+      ...StyleSheet.absoluteFill,
+      borderRadius: Radius.full,
+      ...glass(theme),
     },
-    torchIcon: {
-      transform: [{ rotate: "-45deg" }],
-    },
+    // Lit: the selected subject tab's look, white with dark ink.
+    torchOn: { backgroundColor: theme.onMedia },
     // White ink and an icon: red on this scrim over a white page read 1.45:1.
     error: {
       position: "absolute",
@@ -349,9 +360,7 @@ function makeStyles(theme: Theme) {
       borderRadius: Radius.full,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: withAlpha(theme.onMedia, 0.14),
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: withAlpha(theme.onMedia, 0.24),
+      ...glass(theme),
     },
     // The torch's glassy disc, centred in the torch's 72 pt slot on the other side.
     photosControl: {

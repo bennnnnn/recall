@@ -45,10 +45,9 @@ export function statusOnOpen(current: ScannerCameraStatus): ScannerCameraStatus 
 /** The i18n key the viewfinder shows for an unavailable camera. */
 export function cameraUnavailableKey(reason: CameraUnavailableReason): string {
   switch (reason) {
-    case "missing":
-      return "chat.math_scan_camera_needs_build";
     case "failed":
       return "chat.math_scan_camera_unavailable";
+    case "missing":
     case "timeout":
       return "chat.math_scan_camera_off";
   }
