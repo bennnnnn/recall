@@ -2,7 +2,7 @@
  * @jest-environment ./jest.timeZoneEnvironment.js
  */
 import { act, render } from "@testing-library/react-native";
-import { View } from "react-native";
+import { Dimensions, View } from "react-native";
 
 import { CircularClockBlock } from "@/components/rich/CircularClockBlock";
 import { createListenerSet } from "@/lib/listenerSet";
@@ -91,7 +91,8 @@ it("is measured in its chat: it stops scrolled far away, and goes on nearing the
   await goTo(9000);
   await act(async () => { jest.advanceTimersByTime(60_000); });
   expect(view.getByText(moving)).toBeTruthy();
-  await goTo(100);
+  // Just under the window's end: not seen yet, and already on the time it will show.
+  await goTo(Dimensions.get("window").height + 50);
   expect(view.getByText(/^7:31:1\d\sPM$/)).toBeTruthy();
   measure.mockRestore();
 });
