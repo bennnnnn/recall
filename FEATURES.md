@@ -172,7 +172,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   reply's text is all in: at `stream_end` Send works again, and a turn sent then goes out
   once that reply's `done` lands, or once a reload finds the saved reply when no `done`
   comes in 12 s; a reply whose save fails then says “This reply wasn’t saved.”); the partial reply
-  is kept and marked incomplete (“Generation stopped.”). A reply the server cut off (a
+  is kept and marked incomplete (“Reply stopped.”). A reply the server cut off (a
   provider drop or the token limit) says “This reply was cut off before it finished.”, and
   the newest one offers **Continue**: a user message through the chat's send path, and the
   next turn's prompt is told the last reply stopped short, so it picks up where it stopped
