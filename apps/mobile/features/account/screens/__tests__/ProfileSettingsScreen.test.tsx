@@ -21,6 +21,10 @@ jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ token: "tok", user: mockUser, updateUser: mockUpdateUser }),
 }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
+const mockReport = jest.fn();
+jest.mock("@/lib/reportRecoverableError", () => ({
+  reportRecoverableError: (_feedback: unknown, message: string) => mockReport(message),
+}));
 jest.mock("@/lib/i18n/deviceLanguage", () => ({
   ...jest.requireActual("@/lib/i18n/deviceLanguage"),
   deviceRegion: () => "KE",
@@ -204,4 +208,17 @@ it("shows countries in the app's language and saves their English names", async 
   await fireEvent.changeText(view.getByPlaceholderText("settings.country_search"), "allem");
   await fireEvent.press(view.getByText("Allemagne"));
   await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ country: "Germany" }));
+});
+
+it("says so when a country does not save, and lets it be picked again", async () => {
+  let fail: (error: Error) => void = () => {};
+  mockUpdateUser.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+  const view = await render(<ProfileSettingsScreen />);
+  await fireEvent.press(view.getByText("settings.country_label"));
+  await fireEvent.press(view.getByTestId("country-phone"));
+  expect(view.queryByTestId("country-list-close")).toBeNull();
+  await act(async () => fail(new Error("offline")));
+  expect(mockReport).toHaveBeenCalledTimes(1);
+  await fireEvent.press(view.getByText("settings.country_label"));
+  expect(view.getByTestId("country-phone")).toBeTruthy();
 });
