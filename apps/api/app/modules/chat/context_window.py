@@ -13,7 +13,7 @@ from typing import Any
 from app.services.text.md_fence_scan import iter_fences
 
 SUMMARY_MAX_CHARS = 6000
-_SUMMARY_MESSAGE_MAX_CHARS = 1200
+SUMMARY_MESSAGE_MAX_CHARS = 1200
 _TRIM_MARK = " … [truncated] … "
 
 # An invented "Open: user considering sleeping 6-7 hours" later came back as something the
@@ -261,7 +261,7 @@ def messages_within_token_budget(
     return chosen
 
 
-def trim_message_for_summary(content: str, max_chars: int = _SUMMARY_MESSAGE_MAX_CHARS) -> str:
+def trim_message_for_summary(content: str, max_chars: int = SUMMARY_MESSAGE_MAX_CHARS) -> str:
     """A long message keeps its start and its end: a pasted CV, then the ask after it."""
     text = content.strip()
     if len(text) <= max_chars:
