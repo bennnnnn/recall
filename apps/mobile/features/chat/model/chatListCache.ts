@@ -387,6 +387,10 @@ export async function fetchOlderChats(token: string): Promise<ChatList | null> {
   });
 }
 
+/** A "next page" read's state, in the drawer and in Archived chats: reading, or failed and
+ * waiting for Retry. */
+export type ChatListPaging = "idle" | "loading" | "failed";
+
 /**
  * Read the next page of archived chats into the cached list; null when there is none.
  * Past the drawer's first page they were out of reach (only the newest 50 were listed).

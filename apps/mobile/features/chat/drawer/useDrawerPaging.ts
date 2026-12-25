@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useReadFailureReport } from "@/hooks/useReadFailureReport";
+import type { ChatListPaging } from "@/features/chat/model/chatListCache";
 import { isExpectedReadFailure } from "@/lib/cache/sessionResource";
-
-/** A "next page" read's state: reading, or failed and waiting for Retry. */
-export type DrawerPaging = "idle" | "loading" | "failed";
 
 type Deps = {
   session: number;
@@ -20,7 +18,7 @@ type Deps = {
 export function useDrawerPaging({ session, current }: Deps) {
   // A next page that failed is no refresh: the toast says what its row says.
   const reportFailure = useReadFailureReport("common.load_more_failed");
-  const [paging, setPaging] = useState<DrawerPaging>("idle");
+  const [paging, setPaging] = useState<ChatListPaging>("idle");
   const nextId = useRef(0);
   const activeId = useRef(0);
 

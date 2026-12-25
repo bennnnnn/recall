@@ -1,4 +1,3 @@
-import { useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, StyleSheet } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { useTranslation } from "react-i18next";
@@ -14,24 +13,19 @@ import {
 } from "@/features/account/components/settingsUi";
 import { SettingsListRefreshFailed } from "@/features/account/components/SettingsListRefreshFailed";
 import { useAuth } from "@/contexts/AuthContext";
+import { useArchivedPages } from "@/features/account/hooks/useArchivedPages";
 import { useFocusedList } from "@/features/account/hooks/useFocusedList";
 import { api, type Chat } from "@/lib/api";
 import { isGone } from "@/lib/api/gone";
 import {
-  allArchivedListed,
   fetchChatList,
-  fetchMoreArchivedChats,
   forgetDeletedChat,
-  getCachedChatList,
   getChatListFetchedAt,
   invalidateChatListCache,
-  joinedNewestFirst,
-  subscribeChatList,
+  type ChatListPaging,
 } from "@/features/chat/model/chatListCache";
-import { getSessionGeneration } from "@/lib/auth/session";
 import { formatDate } from "@/lib/datetime/format";
 import { notifyDestructive } from "@/lib/haptics";
-import { reportFailure } from "@/lib/sentry";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
@@ -42,19 +36,6 @@ async function readArchivedChats(token: string): Promise<Chat[]> {
   const { data, error } = await fetchChatList(token);
   if (error || !data) throw error ?? new Error("chat list unavailable");
   return data.archived ?? [];
-}
-
-/** `readArchivedChats`, again when an unarchive drops the list under the read (sign-out ends it):
- * ended there, the list stopped short of the chats left with nothing to say so. */
-async function readFromTop(token: string): Promise<Chat[]> {
-  const session = getSessionGeneration();
-  for (;;) {
-    try {
-      return await readArchivedChats(token);
-    } catch (error) {
-      if (!(error instanceof Error && error.name === "SessionChangedError") || session !== getSessionGeneration()) throw error;
-    }
-  }
 }
 
 /**
@@ -71,61 +52,8 @@ async function stillThere(request: Promise<unknown>): Promise<boolean> {
   }
 }
 
-type Paging = "idle" | "loading" | "failed";
-
-/** The archived chats past the first page, read as the list's end is reached. */
-function useArchivedPages(token: string | null, addItems: (next: (rows: Chat[]) => Chat[]) => void) {
-  const [paging, setPaging] = useState<Paging>("idle");
-  // The list read again (back online) can hold every chat left: a page that failed is not missing.
-  const complete = useSyncExternalStore(subscribeChatList, allArchivedListed);
-  if (complete && paging === "failed") setPaging("idle");
-  const reading = useRef(false);
-  const loadMore = async () => {
-    if (!token || reading.current) return;
-    reading.current = true;
-    setPaging("loading");
-    let added = false;
-    // As the drawer's list takes a page: an old chat archived since is further down (`joinedNewestFirst`).
-    const add = (archived: Chat[]) =>
-      addItems((rows) => {
-        const shown = new Set(rows.map((row) => row.id));
-        const more = archived.filter((chat) => !shown.has(chat.id));
-        added ||= more.length > 0;
-        return joinedNewestFirst(rows, more);
-      });
-    try {
-      // An unarchive drops the cached list, and with it where the next page starts. The first page
-      // read again, here or by the drawer meanwhile, reaches further: with 51 chats, one
-      // unarchived, it is the whole list.
-      const cached = getCachedChatList();
-      add(cached ? (cached.archived ?? []) : await readFromTop(token));
-      while (!added) {
-        // Added from the list as it is now: an unarchive or a delete can end as the page lands.
-        const now = await fetchMoreArchivedChats(token) && getCachedChatList();
-        if (now) {
-          add(now.archived);
-          continue;
-        }
-        // No page left, or the list dropped while one was read: from the top again, as the
-        // drawer read it meanwhile or read here.
-        const again = getCachedChatList();
-        add(again ? (again.archived ?? []) : await readFromTop(token));
-        if (again && !again.archived_next_cursor) break;
-      }
-      setPaging("idle");
-    } catch (error) {
-      reportFailure("chat_page", error);
-      // Signed out: nothing failed.
-      setPaging(error instanceof Error && error.name === "SessionChangedError" ? "idle" : "failed");
-    } finally {
-      reading.current = false;
-    }
-  };
-  return { paging, loadMore };
-}
-
 /** Under the last row: that more are on their way, or Retry. Nothing said the list went on. */
-function ArchivedPageEnd({ paging, onRetry }: { paging: Paging; onRetry: () => void }) {
+function ArchivedPageEnd({ paging, onRetry }: { paging: ChatListPaging; onRetry: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
   if (paging === "failed") {

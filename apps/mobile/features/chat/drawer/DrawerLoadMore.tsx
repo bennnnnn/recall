@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { type Theme, useTheme } from "@/lib/theme/colors";
 import { Space } from "@/lib/theme/space";
 import { Type } from "@/lib/theme/type";
-import type { DrawerPaging } from "@/features/chat/drawer/useDrawerPaging";
+import type { ChatListPaging } from "@/features/chat/model/chatListCache";
 import { useLatestRef } from "@/lib/latestRef";
 import { StateView } from "@/ui/feedback/StateView";
 
@@ -44,7 +44,7 @@ export function DrawerLoadMore({ label, loadingMore, loadingMoreError, onLoadMor
 }
 
 type PageEndProps = {
-  paging: DrawerPaging;
+  paging: ChatListPaging;
   /** The page it reads: each cursor is read once on its own, so a read that lands nothing never loops. */
   cursor: string;
   onLoadMore?: () => void;

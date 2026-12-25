@@ -134,7 +134,6 @@ export function joinedNewestFirst(shown: Chat[], page: Chat[]): Chat[] {
 }
 
 const PAGE_HOMES = { dated: CHAT_DATE_SECTIONS, archived: [ARCHIVED_CHAT_SECTION] } as const;
-const ALL_SECTIONS = [PINNED_CHAT_SECTION, ...CHAT_DATE_SECTIONS, ARCHIVED_CHAT_SECTION] as const;
 
 /**
  * Which of a page's chats join `groups`, and `groups` without the stale row each leaves. One that
@@ -142,8 +141,8 @@ const ALL_SECTIONS = [PINNED_CHAT_SECTION, ...CHAT_DATE_SECTIONS, ARCHIVED_CHAT_
  * `asked`, was moved on another device: the page is newer. One that came there since stays.
  */
 function pageJoins(groups: ChatList, asked: ChatList, page: keyof typeof PAGE_HOMES) {
-  const home: readonly (typeof ALL_SECTIONS)[number][] = PAGE_HOMES[page];
-  const away = ALL_SECTIONS.filter((key) => !home.includes(key));
+  const home: readonly (typeof LIST_SECTIONS)[number][] = PAGE_HOMES[page];
+  const away = LIST_SECTIONS.filter((key) => !home.includes(key));
   const ids = (list: ChatList, keys: typeof home) => new Set(keys.flatMap((key) => list[key].map((chat) => chat.id)));
   const [here, elsewhere, before] = [ids(groups, home), ids(groups, away), ids(asked, away)];
   const joins = (chat: Chat) => !here.has(chat.id) && (!elsewhere.has(chat.id) || before.has(chat.id));
@@ -249,7 +248,7 @@ function floorBelow(rows: readonly Chat[], shown: ChatList, keepThrough: string)
 export function rowsIn(list: ChatList, page: ChatList): ChatList {
   const held = new Set(allChatsFromGroups(page).map((chat) => chat.id));
   const next = { ...list };
-  for (const key of [PINNED_CHAT_SECTION, ...CHAT_DATE_SECTIONS, ARCHIVED_CHAT_SECTION] as const) {
+  for (const key of LIST_SECTIONS) {
     next[key] = list[key].filter((chat) => held.has(chat.id));
   }
   return next;
@@ -257,7 +256,7 @@ export function rowsIn(list: ChatList, page: ChatList): ChatList {
 
 /** Whether two lists hold the same rows, each the same object, in the same order. */
 export function sameChatRows(a: ChatList, b: ChatList): boolean {
-  return ([PINNED_CHAT_SECTION, ...CHAT_DATE_SECTIONS, ARCHIVED_CHAT_SECTION] as const).every(
+  return LIST_SECTIONS.every(
     (key) => a[key].length === b[key].length && a[key].every((chat, index) => chat === b[key][index]),
   );
 }

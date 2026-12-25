@@ -28,6 +28,7 @@ const mockMoreArchived = jest.fn();
 /** The cached list: undefined once an unarchive dropped it. */
 let mockComplete = false;
 let mockDropsAsItLands = false;
+let mockListDroppedAfterRead = false;
 let mockListChanged = () => {};
 let mockCached: { archived?: object[]; archived_next_cursor?: string } | undefined;
 // The shared FlashList double drops onEndReached; this one keeps it to call.
@@ -75,14 +76,24 @@ jest.mock("@/features/chat/model/chatListCache", () => ({
   },
   fetchChatList: async (...args: unknown[]) => {
     try {
-      return { data: await mockListChats(...args), error: null };
+      const data = await mockListChats(...args);
+      mockCached = data; // as the real one: the list read is the cached one
+      if (mockListDroppedAfterRead) mockCached = undefined;
+      mockListDroppedAfterRead = false;
+      return { data, error: null };
     } catch (error) {
       return { data: null, error };
     }
   },
 }));
 let mockSession = 0;
-jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({
+  getSessionGeneration: () => mockSession,
+  // The screen's token is the first session's.
+  requireTokenSession: () => {
+    if (mockSession) throw Object.assign(new Error("changed"), { name: "SessionChangedError" });
+  },
+}));
 jest.mock("@/lib/api", () => ({
   api: {
     listChats: (...args: unknown[]) => mockListChats(...args),
@@ -121,6 +132,7 @@ function deferred<T>() {
 }
 
 beforeEach(() => {
+  mockSession = 0;
   mockCached = {};
   jest.clearAllMocks();
   mockListChats.mockReset();
@@ -357,7 +369,7 @@ describe("past the first page", () => {
 
   it("shows a page being read, and joins it above an older chat already there", async () => {
     // Archived from the drawer while only the newest page was loaded.
-    mockListChats.mockResolvedValue({ archived: [row("oct", "2026-10-02"), row("mar", "2026-03-02")] });
+    mockListChats.mockResolvedValue({ archived: [row("oct", "2026-10-02"), row("mar", "2026-03-02")], archived_next_cursor: "next" });
     const page = deferred<{ archived: ReturnType<typeof row>[] }>();
     mockMoreArchived.mockReturnValueOnce(page.promise);
     const ui = await render(<ArchivedChatsScreen />);
@@ -393,7 +405,7 @@ describe("past the first page", () => {
   it("adds nothing back from a page when an unarchive ends as it lands", async () => {
     mockListChats.mockResolvedValueOnce({ archived: [row("a1")] });
     const ui = await render(<ArchivedChatsScreen />);
-    mockCached = { archived: [row("a1")] };
+    mockCached = { archived: [row("a1")], archived_next_cursor: "next" };
     // The page is in the list; the unarchive then drops it before the screen takes the page.
     mockDropsAsItLands = true;
     mockMoreArchived.mockResolvedValueOnce({ archived: [row("a1"), row("gone"), row("a2")] });
@@ -405,7 +417,7 @@ describe("past the first page", () => {
   });
 
   it("says when a page could not be read, and Retry reads it", async () => {
-    mockListChats.mockResolvedValue({ archived: [row("a1")] });
+    mockListChats.mockResolvedValue({ archived: [row("a1")], archived_next_cursor: "next" });
     mockMoreArchived.mockRejectedValueOnce(new Error("offline"));
     const ui = await render(<ArchivedChatsScreen />);
     await atTheEnd();
@@ -418,7 +430,7 @@ describe("past the first page", () => {
   });
 
   it("drops the failure when the list read again holds every chat", async () => {
-    mockListChats.mockResolvedValue({ archived: [row("a1")] });
+    mockListChats.mockResolvedValue({ archived: [row("a1")], archived_next_cursor: "next" });
     mockMoreArchived.mockRejectedValueOnce(new Error("offline"));
     const ui = await render(<ArchivedChatsScreen />);
     await atTheEnd();
@@ -454,10 +466,34 @@ describe("past the first page", () => {
     expect(ui.queryByTestId("archived-loading-more")).toBeNull();
   });
 
+  it("stops, without reading for ever, when the user signs out under a page read", async () => {
+    mockListChats.mockResolvedValueOnce({ archived: [row("a1")], archived_next_cursor: "next" });
+    const ui = await render(<ArchivedChatsScreen />);
+    const reads = mockListChats.mock.calls.length;
+    mockMoreArchived.mockImplementationOnce(async () => { mockSession += 1; mockCached = undefined; return null; });
+    await atTheEnd();
+    expect(mockListChats.mock.calls.length).toBe(reads);
+    expect(ui.queryByText("common.load_more_failed")).toBeNull();
+    expect(ui.queryByTestId("archived-loading-more")).toBeNull();
+  });
+
+  it("adds nothing back from the first page read again when an unarchive ends as it lands", async () => {
+    mockListChats.mockResolvedValueOnce({ archived: [row("a1")] });
+    const ui = await render(<ArchivedChatsScreen />);
+    mockCached = undefined;
+    mockListChats
+      .mockResolvedValueOnce({ archived: [row("a1"), row("gone"), row("a2")] })
+      .mockResolvedValueOnce({ archived: [row("a1"), row("a2")] });
+    mockListDroppedAfterRead = true;
+    await atTheEnd();
+    expect(ui.getByText("Chat a2")).toBeTruthy();
+    expect(ui.queryByText("Chat gone")).toBeNull();
+  });
+
   it("starts from the top when the list is dropped under a page read", async () => {
     mockListChats.mockResolvedValueOnce({ archived: [row("a1")] });
     const ui = await render(<ArchivedChatsScreen />);
-    mockCached = { archived: [row("a1")] };
+    mockCached = { archived: [row("a1")], archived_next_cursor: "next" };
     mockMoreArchived.mockImplementationOnce(async () => { mockCached = undefined; return null; });
     mockListChats.mockImplementationOnce(async () => (mockCached = { archived: [row("a1"), row("a2")] }));
     await atTheEnd();
@@ -492,12 +528,9 @@ describe("past the first page", () => {
     mockListChats.mockResolvedValue({ archived: [row("a1"), row("a2")] });
     const ui = await render(<ArchivedChatsScreen />);
     mockCached = undefined;
-    mockListChats.mockImplementationOnce(async () => {
-      mockCached = {};
-      return { archived: [row("a1")] };
-    });
+    mockListChats.mockResolvedValueOnce({ archived: [row("a1")], archived_next_cursor: "next" });
     mockMoreArchived
-      .mockResolvedValueOnce({ archived: [row("a1"), row("a2")] })
+      .mockResolvedValueOnce({ archived: [row("a1"), row("a2")], archived_next_cursor: "next" })
       .mockResolvedValueOnce({ archived: [row("a1"), row("a2"), row("a3")] });
     await atTheEnd();
     expect(ui.getByText("Chat a3")).toBeTruthy();

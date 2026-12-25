@@ -23,6 +23,7 @@ import {
 } from "@/features/chat/model/chatListCache";
 import { clearStoredChatList, writeStoredChatList } from "@/features/chat/model/chatListFile";
 import { registerNewChat, setActiveChatIdGlobal } from "@/features/chat/drawer/drawer";
+import { insertChatIntoGroups } from "@/features/chat/drawer/drawerChatList";
 import { onAppEvent } from "@/lib/appEvents";
 import {
   markChatHasAssistant,
@@ -537,6 +538,30 @@ describe("older chats (CLAR-12)", () => {
     finish({ ...sample, today: [], older: [old, row("z")], next_cursor: null });
     await reading;
     expect(getCachedChatList()?.older.map((chat) => chat.id)).toEqual(["z"]);
+  });
+
+  it("keeps a chat pinned by a refresh while its page was read in Pinned", async () => {
+    seedChatListCacheForTest({ ...sample, next_cursor: "after-b" });
+    let finish!: (value: ChatList) => void;
+    listOlderChats.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const reading = fetchOlderChats("token");
+    seedChatListCacheForTest({ ...sample, pinned: [row("p")], next_cursor: "after-b" });
+    finish({ ...sample, today: [], older: [row("p"), row("z")], next_cursor: null });
+    await reading;
+    expect(getCachedChatList()?.pinned.map((chat) => chat.id)).toEqual(["p"]);
+    expect(getCachedChatList()?.older.map((chat) => chat.id)).toEqual(["z"]);
+  });
+
+  it("brings back no new chat the page never held", async () => {
+    seedChatListCacheForTest({ ...sample, next_cursor: "after-b" });
+    let finish!: (value: ChatList) => void;
+    listOlderChats.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const reading = fetchOlderChats("token");
+    updateChatListCache((list) => insertChatIntoGroups(list, row("new")));
+    seedChatListCacheForTest({ ...sample, next_cursor: "after-b" }); // deleted elsewhere: the list read again lacks it
+    finish({ ...sample, today: [], older: [row("z")], next_cursor: null });
+    await reading;
+    expect(allChatsFromGroups(getCachedChatList()!).map((chat) => chat.id)).not.toContain("new");
   });
 });
 

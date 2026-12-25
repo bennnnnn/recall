@@ -19,7 +19,7 @@ import {
 import { dateGroups } from "@/features/chat/drawer/dateHeadings";
 import { isChatTitleGenerating } from "@/features/chat/drawer/drawer";
 import { drawerListView, type DrawerChatListItem, type DrawerListView } from "@/features/chat/drawer/drawerListItems";
-import type { DrawerPaging } from "@/features/chat/drawer/useDrawerPaging";
+import type { ChatListPaging } from "@/features/chat/model/chatListCache";
 import { Chat, ChatList } from "@/lib/api";
 import { startOfDay } from "@/lib/datetime/calendarGrid";
 import { useLatestRef } from "@/lib/latestRef";
@@ -44,10 +44,10 @@ type Props = {
   onRefresh: () => void;
   /** Read the next page of older chats; omitted when the list holds them all. */
   onLoadOlderChats?: () => void;
-  olderPaging?: DrawerPaging;
+  olderPaging?: ChatListPaging;
   /** Read more archived chats; omitted when the archived section holds them all. */
   onLoadMoreArchived?: () => void;
-  archivedPaging?: DrawerPaging;
+  archivedPaging?: ChatListPaging;
   /** Where the list is scrolled to, as it moves: a re-read never cuts the rows on screen. */
   onListView?: (view: DrawerListView) => void;
 };
