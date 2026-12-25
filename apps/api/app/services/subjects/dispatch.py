@@ -307,7 +307,7 @@ async def _solve_questions(
     verified = replace(blocks[0], question_parts=blocks, solved_questions=tuple(solved))
     if len(replies) == len(questions):
         text = answers_in_sections(worksheet.labels, questions, replies)
-        return SubjectAugmentation(first.subject, first.prompt_block, verified, direct_text=text)
+        return SubjectAugmentation(first.subject, prompt, verified, direct_text=text)
     return SubjectAugmentation(first.subject, prompt, verified, unanswerable=unanswerable)
 
 

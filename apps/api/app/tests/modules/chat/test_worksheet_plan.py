@@ -771,3 +771,11 @@ def test_a_restriction_in_brackets_is_not_dropped() -> None:
     plan = plan_turn(message)
 
     assert "real roots" in f"{plan.context} {plan.texts()}"
+
+
+def test_no_question_after_a_change_carries_the_facts_it_changed() -> None:
+    plan = plan_turn(
+        "1. A 3 kg cart moves at 4 m/s. What is its momentum?\n"
+        "2. Its speed doubles. What is its momentum?\n3. What is its kinetic energy now?"
+    )
+    assert "4 m/s" in plan.texts()[0] and "4 m/s" not in "".join(plan.texts()[1:])

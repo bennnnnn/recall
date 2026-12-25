@@ -7,6 +7,7 @@ One solve stood for the whole reply, so question 1's answers were carded again u
 from __future__ import annotations
 
 import asyncio
+from concurrent.futures.process import BrokenProcessPool
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -14,6 +15,7 @@ import pytest
 
 from app.core import readings
 from app.core.config import Settings
+from app.modules.chat.finalize import request_sections
 from app.modules.chat.finalize.finalize_subjects import card_left_answers
 from app.modules.chat.finalize.request_sections import check_question_sections, label_sections
 from app.modules.chat.prompt.prompt_repeats import REPLY_POLICIES
@@ -358,7 +360,8 @@ async def test_an_impossible_compound_is_told_of_its_question() -> None:
     route = await route_case(Case("impossible", "chemistry", message, Expect(), ""))
     prompt = "\n".join(m["content"] for m in route.context.prompt_messages)
 
-    assert "For question 1. only" in prompt and "For question 2. only" in prompt
+    first, second = prompt.split("For question 1. only")[1].split("For question 2. only")
+    assert "NaCl3" in first and "MgCl3" in second.split("\n\n")[0]
 
 
 async def test_a_precision_asked_of_the_whole_worksheet_holds_for_each_card() -> None:
@@ -459,3 +462,15 @@ async def test_a_question_answered_in_words_keeps_its_answer_beside_a_worked_one
     _route, text = await finalize_reply(message, reply)
 
     assert said in text
+
+
+async def test_a_check_whose_worker_died_leaves_no_picture_unchecked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def died(*_args: object, **_kwargs: object) -> str:
+        raise BrokenProcessPool
+
+    monkeypatch.setattr(request_sections, "_checked", died)
+    reply = "### 1. Car\n\n30\n\n```graph\n{}\n```\n\n### 2. Wave\n\n10\n\n### 3. Osmosis\n\nWater."
+
+    assert "```graph" not in await check_question_sections(await _state(_THREE, reply))

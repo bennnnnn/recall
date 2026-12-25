@@ -267,7 +267,9 @@ def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet
             # next; one that only uses an answer leaves them as they were.
             if not _USES_AN_ANSWER.search(item.text):
                 facts = _facts(item) or collapse_ws(words)
-        elif facts and not _USES_AN_ANSWER.search(words) and not _CHANGES.search(words):
+        elif _CHANGES.search(words):
+            facts = ""  # "Its speed doubles.": nor are they the next question's
+        elif facts and not _USES_AN_ANSWER.search(words):
             words = f"{facts} {words}"
             facts = f"{facts} {_facts(item)}".strip()
         questions.append(f"{conditions} {words}".strip())

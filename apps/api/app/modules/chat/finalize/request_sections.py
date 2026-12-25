@@ -13,6 +13,7 @@ import logging
 import re
 import time
 from collections.abc import Callable, Sequence
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -224,8 +225,8 @@ async def check_question_sections(state: FinalizeState) -> str:
             left = max(0.0, ends - time.monotonic())
             try:
                 body = await _checked(state, body, blocks[section.part], question, left)
-            except TimeoutError:
-                logger.warning("worksheet check timed out; keeping the section as written")
+            except (TimeoutError, BrokenProcessPool, OSError):
+                logger.warning("worksheet check did not run; keeping the section as written")
                 body = _without_pictures(body)
         else:
             body = _without_pictures(body)

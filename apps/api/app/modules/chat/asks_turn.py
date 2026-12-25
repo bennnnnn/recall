@@ -65,6 +65,8 @@ async def write_the_rest(ctx: StreamContext, settings: Settings) -> None:
     # is its own (the ladder's angle, dropped beside its checked height: QA chat, 2026-12-09).
     if verified is None or verified.subject is None:
         return
+    if verified.solved_questions:
+        return  # a worksheet's plan already says which questions are the model's
     text = ctx.user_message_content or ""
     task = ctx.live_read
     # A read already in is always used; only waiting for one is gated on the words.
