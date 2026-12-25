@@ -8,6 +8,7 @@ import { api, type Chat } from "@/lib/api";
 import type { YearMonth } from "@/lib/datetime/calendarGrid";
 import { localDayKey } from "@/lib/datetime/dayKey";
 import { formatDate } from "@/lib/datetime/format";
+import { reportFailure } from "@/lib/sentry";
 import { type Theme, useTheme } from "@/lib/theme/colors";
 import { Space } from "@/lib/theme/space";
 import { Type, Weight } from "@/lib/theme/type";
@@ -46,7 +47,10 @@ function useMonthChats(open: boolean, key: string) {
     const keep = (result: MonthRead) => {
       if (!left) setReads((before) => ({ ...before, [key]: result }));
     };
-    api.chatCalendar(token, key).then((found) => keep(found.days), () => keep("failed"));
+    api.chatCalendar(token, key).then((found) => keep(found.days), (error) => {
+      keep("failed");
+      reportFailure("chat_calendar", error);
+    });
     return () => {
       left = true;
     };
