@@ -95,13 +95,45 @@ it("goes back to the newest page, for a send from a window", async () => {
   list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
   await act(async () => { await hook.result.current.paging.openAround(id(100)); });
   list.mockResolvedValueOnce({ messages: range(960, 999), has_more: true });
-  let shown: boolean | undefined;
-  await act(async () => { shown = await hook.result.current.paging.jumpToLatest(); });
-  expect(shown).toBe(true);
+  let outcome: string | undefined;
+  await act(async () => { outcome = await hook.result.current.paging.jumpToLatest(); });
+  expect(outcome).toBe("shown");
   expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40 });
   expect(contents(hook.result.current.messages)).toEqual(contents(range(960, 999)));
   expect(hook.result.current.paging.newerPage).toBeNull();
   expect(writeCachedChatMessages).toHaveBeenCalledWith("chat-1", range(960, 999), true);
+});
+
+it("reads the newest page, not the one after a send made when it could not be read", async () => {
+  // A page read after the new message skipped every one between it and the old window (#3204).
+  const { hook } = await setup();
+  list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
+  await act(async () => { await hook.result.current.paging.openAround(id(100)); });
+  list.mockRejectedValueOnce(new Error("down"));
+  let outcome: string | undefined;
+  await act(async () => { outcome = await hook.result.current.paging.jumpToLatest(); });
+  expect(outcome).toBe("failed");
+  await act(async () => { hook.result.current.setMessages((rows) => [...rows, msg(1000)]); }); // sent anyway
+
+  list.mockResolvedValueOnce({ messages: range(961, 1000), has_more: true });
+  await act(async () => { await hook.result.current.paging.newerPage?.load(); });
+  expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40 });
+  expect(contents(hook.result.current.messages)).toEqual(contents(range(961, 1000)));
+  expect(hook.result.current.paging.newerPage).toBeNull();
+});
+
+it("says the newest page was left when the view moved on under its read", async () => {
+  const { hook, viewRef } = await setup();
+  let land!: (page: { messages: Message[]; has_more: boolean }) => void;
+  list.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+  let outcome: string | undefined;
+  await act(async () => {
+    const jump = hook.result.current.paging.jumpToLatest();
+    viewRef.current = { version: 1 };
+    land({ messages: range(1, 5), has_more: false });
+    outcome = await jump;
+  });
+  expect(outcome).toBe("left");
 });
 
 it("prepends older pages above the thread", async () => {
@@ -129,7 +161,7 @@ it.each(["older", "newer", "around", "latest"] as const)("takes the chat away wh
       if (page === "older") await hook.result.current.paging.loadOlderMessages();
       if (page === "newer") await hook.result.current.paging.newerPage?.load();
       if (page === "around") await hook.result.current.paging.openAround(id(100));
-      if (page === "latest") expect(await hook.result.current.paging.jumpToLatest()).toBe(false);
+      if (page === "latest") expect(await hook.result.current.paging.jumpToLatest()).not.toBe("shown");
     });
     expect(deleted).toEqual(["chat-1"]);
     expect(banner).not.toHaveBeenCalled();

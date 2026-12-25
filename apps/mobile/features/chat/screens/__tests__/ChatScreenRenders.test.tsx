@@ -111,7 +111,7 @@ const mockChat = {
 };
 const mockRouteLoader = {
   newerPage: null as { loading: boolean; load: () => Promise<void> } | null,
-  jumpToLatest: async () => true,
+  jumpToLatest: async (): Promise<"shown" | "failed" | "left"> => "shown",
   preferLatest: jest.fn(),
   setSeenRows: jest.fn(),
   chatLoading: false,
@@ -283,13 +283,15 @@ jest.mock("@/features/chat/hooks/useChatSend", () => ({
     return mockSend;
   },
 }));
-const mockLiveTalkOptions: { onFirstReply: (id?: string | null, userText?: string) => void }[] = [];
+const mockLiveTalkOptions: { onFirstReply: (id?: string | null, userText?: string) => void; ensureChatId: () => Promise<string | null> }[] = [];
 jest.mock("@/features/speech/hooks/useLiveTalk", () => ({
   useLiveTalk: (options: (typeof mockLiveTalkOptions)[number]) => {
     mockLiveTalkOptions.push(options);
     return mockLiveTalk;
   },
 }));
+jest.mock("@/features/chat/hooks/useEnsureChatId", () => ({ useEnsureChatId: () => mockEnsureChatId }));
+const mockEnsureChatId = async () => "chat-1";
 jest.mock("@/features/chat/hooks/useDraftChat", () => ({ useDraftChat: () => mockDraft }));
 jest.mock("@/hooks/useModels", () => ({ useModels: () => mockModels }));
 const mockNetwork = { isOffline: false, status: "offline", recheck: async () => false };
@@ -826,6 +828,29 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
       await render(<HomeScreen />);
       await act(async () => recovery().toLatest?.());
       expect(jump).toHaveBeenCalledTimes(1);
+    } finally {
+      mockRouteLoader.newerPage = null;
+      jest.restoreAllMocks();
+    }
+  });
+
+  // #3204: a call's turns went under the old message it was opened from.
+  it("starts live talk on the newest page, asked for after the call's checks, or not at all", async () => {
+    const jump = jest.spyOn(mockRouteLoader, "jumpToLatest");
+    try {
+      const view = await render(<HomeScreen />);
+      // The call holds the function it was opened with while the thread moves to an older window.
+      const start = mockLiveTalkOptions.at(-1)!.ensureChatId;
+      await expect(start()).resolves.toBe("chat-1");
+      expect(jump).not.toHaveBeenCalled();
+      mockRouteLoader.newerPage = { loading: false, load: mockAsyncNoop };
+      await view.rerender(<HomeScreen />);
+      await expect(start()).resolves.toBe("chat-1");
+      expect(jump).toHaveBeenCalledTimes(1);
+      jump.mockResolvedValueOnce("failed");
+      await expect(start()).resolves.toBeNull();
+      jump.mockResolvedValueOnce("left");
+      await expect(start()).resolves.toBeNull();
     } finally {
       mockRouteLoader.newerPage = null;
       jest.restoreAllMocks();
