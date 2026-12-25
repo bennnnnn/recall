@@ -71,6 +71,8 @@ def test_lesson_progress_names_the_subject_lessons_and_chat():
         "Covered: Variables; Lists and loops"
     )
     assert progress.started_at == NOW - 2 * day
+    # When each was last taught: the lessons of a time memory was off are left out by it.
+    assert progress.topics == {"Variables": NOW - 2 * day, "Lists and loops": NOW}
 
 
 @pytest.mark.parametrize(

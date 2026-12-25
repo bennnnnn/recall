@@ -18,6 +18,11 @@ jest.mock("@/lib/auth/session", () => ({
 }));
 beforeEach(() => { (getSessionGeneration as jest.Mock).mockReturnValue(0); });
 
+// Two rows are a full page here.
+jest.mock("@/features/attachments/model/gallery", () => ({
+  ...jest.requireActual("@/features/attachments/model/gallery"), GALLERY_PAGE_SIZE: 2,
+}));
+
 jest.mock("@/lib/api", () => ({
   api: {
     listAttachments: jest.fn(),
@@ -63,6 +68,97 @@ describe("galleryListCache", () => {
     const result = await fetchGalleryPage("token", "all", "");
     expect(result).toEqual({ data: sample, error: null });
     expect(listAttachments).not.toHaveBeenCalled();
+  });
+
+  describe("a first page read again over pages read below it", () => {
+    const row = (id: string) => ({ ...sample.items[0]!, id });
+    const ids = () => getCachedGalleryPage("all", "")?.items.map((item) => item.id);
+    /** Read long ago: past its freshness, as when the connection comes back. */
+    const seed = (rows: string[]) => {
+      const now = jest.spyOn(Date, "now").mockReturnValue(0);
+      seedGalleryPageForTest("all", "", { items: rows.map(row), hasMore: true }, `after-${rows.at(-1)}`);
+      now.mockRestore();
+    };
+    const reread = (rows: string[], next_cursor: string | null) => {
+      listAttachments.mockResolvedValueOnce({ items: rows.map(row), next_cursor });
+      return fetchGalleryPage("token", "all", "");
+    };
+
+    it("keeps them, and reads on from their end", async () => {
+      seed(["a", "b", "c", "d"]);
+      await reread(["new", "a", "b"], "after-b");
+      expect(ids()).toEqual(["new", "a", "b", "c", "d"]);
+
+      listAttachments.mockResolvedValueOnce({ items: [row("e")], next_cursor: null });
+      await fetchGalleryNextPage("token", "all", "");
+      expect(listAttachments).toHaveBeenLastCalledWith("token", expect.objectContaining({ cursor: "after-d" }));
+      expect(ids()).toEqual(["new", "a", "b", "c", "d", "e"]);
+      expect(getCachedGalleryPage("all", "")?.hasMore).toBe(false);
+    });
+
+    it("shows a renamed chat's new title on the rows it covers, the ones below kept", async () => {
+      seed(["a", "b", "c"]);
+      listAttachments.mockResolvedValueOnce({ items: [{ ...row("a"), chat_title: "New name" }, row("b")], next_cursor: "after-b" });
+      await fetchGalleryPage("token", "all", "");
+      expect(ids()).toEqual(["a", "b", "c"]);
+      expect(getCachedGalleryPage("all", "")?.items[0]?.chat_title).toBe("New name");
+    });
+
+    it.each([[false, "down"], [true, undefined]])("tells of a next page that failed only while its rows stay (pulled: %s)", async (whole, said) => {
+      seed(["a", "b", "c"]);
+      let fail!: (error: Error) => void;
+      listAttachments.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject; }));
+      const next = fetchGalleryNextPage("token", "all", "");
+      listAttachments.mockResolvedValueOnce({ items: ["a", "b"].map(row), next_cursor: "after-b" });
+      const first = fetchGalleryPage("token", "all", "", { force: true, whole });
+      fail(new Error("down"));
+      await first;
+      expect((await next).error?.message).toBe(said);
+    });
+
+    it("keeps them on Retry after a failed read, which only skips the freshness", async () => {
+      seedGalleryPageForTest("all", "", { items: ["a", "b", "c"].map(row), hasMore: true }, "after-c");
+      listAttachments.mockResolvedValueOnce({ items: ["a", "b"].map(row), next_cursor: "after-b" });
+      await fetchGalleryPage("token", "all", "", { force: true });
+      expect(ids()).toEqual(["a", "b", "c"]);
+    });
+
+    it("reads anew for a pull made while an automatic read runs", async () => {
+      seed(["a", "b", "c"]);
+      let land!: (page: object) => void;
+      listAttachments.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+      const automatic = fetchGalleryPage("token", "all", "");
+      listAttachments.mockResolvedValueOnce({ items: ["a", "b"].map(row), next_cursor: "after-b" });
+      const pulled = fetchGalleryPage("token", "all", "", { force: true, whole: true });
+      land({ items: ["a", "b"].map(row), next_cursor: "after-b" });
+      await automatic;
+      expect((await pulled).data?.items.map((item) => item.id)).toEqual(["a", "b"]);
+    });
+
+    it("drops them when the user pulled to refresh, and shows a renamed chat's new title", async () => {
+      seed(["a", "b", "c"]);
+      const renamed = { ...row("b"), chat_title: "New name" };
+      listAttachments.mockResolvedValueOnce({ items: [row("a"), renamed], next_cursor: "after-b" });
+      await fetchGalleryPage("token", "all", "", { force: true, whole: true });
+      expect(ids()).toEqual(["a", "b"]);
+      expect(getCachedGalleryPage("all", "")?.items[1]?.chat_title).toBe("New name");
+    });
+
+    it("drops them under a short page: its cursor may stand on a file the server lost", async () => {
+      seed(["a", "b", "c"]);
+      await reread(["a"], "after-b");
+      expect(ids()).toEqual(["a"]);
+    });
+
+    it("drops them when the page is the whole list, or leads into none of them", async () => {
+      seed(["a", "b", "c"]);
+      await reread(["a", "b"], null);
+      expect(ids()).toEqual(["a", "b"]);
+      expect(getCachedGalleryPage("all", "")?.hasMore).toBe(false);
+      seed(["a", "b", "c"]);
+      await reread(["x", "y"], "after-y");
+      expect(ids()).toEqual(["x", "y"]);
+    });
   });
 
   it("strips an id from every cached tab", () => {

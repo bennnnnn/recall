@@ -12,6 +12,7 @@ from sqlalchemy.orm import aliased
 
 import app.modules.memory.erase as erase
 from app.models.orm import Memory, Message, User
+from app.modules.conversation import history_rag
 from app.modules.memory.fact_quality import is_learning_line
 from app.modules.memory.fading import faded_row, link_faded
 from app.modules.memory.ops import (
@@ -91,7 +92,7 @@ async def apply_fact_ops(
     *,
     active_cap: int,
     applied: list[str] | None = None,
-    purge_history: bool = False,
+    forgotten_at: datetime | None = None,
 ) -> list[UUID]:
     """Apply add/update/supersede/delete. Returns ids whose text changed.
 
@@ -99,8 +100,9 @@ async def apply_fact_ops(
     late background write is skipped if the matched row's text changed.
     ``applied`` collects the op of every write that took effect, and ``MEMORY_FULL`` for
     an add the active-fact cap refused (``ops.grows_past_cap``).
-    ``purge_history``: the user removed these facts ("forget ...", a hand edit): the
-    past-chat snippets that repeat each go too. The memory model's own housekeeping keeps
+    ``forgotten_at``: the user removed these facts ("forget ...", a hand edit), and when: the
+    past-chat snippets that repeat each go too, and what was said before it is not indexed
+    later. None: the memory model's own housekeeping keeps
     chat history; the snippets near a routine fact are often a whole unrelated chat.
     """
     if not writes:
@@ -151,8 +153,8 @@ async def apply_fact_ops(
         if matched is None or not _snapshot_ok(matched, expected_facts):
             continue
         if op == "delete":
-            purge = purge_history and not write.stale
-            removed = await _delete_with_copies(session, user_id, matched, faded, purge=purge)
+            asked_at = None if write.stale else forgotten_at
+            removed = await _delete_with_copies(session, user_id, matched, faded, asked_at)
             facts = [fact for fact in facts if fact.id not in removed]
             faded = [fact for fact in faded if fact.id not in removed]
             _note(applied, op)
@@ -203,22 +205,29 @@ async def _load_facts(
 
 
 async def _delete_with_copies(
-    session: AsyncSession, user_id: UUID, fact: Memory, faded: list[Memory], *, purge: bool
+    session: AsyncSession,
+    user_id: UUID,
+    fact: Memory,
+    faded: list[Memory],
+    forgotten_at: datetime | None,
 ) -> set[UUID]:
     """Delete ``fact``, and its faded copies with it: one an update or an edit left unlinked
-    kept the fact in the export and the forget's "nothing removed" (review of #3012)."""
-    removed = await erase.delete_fact_rows(session, user_id, fact.id, purge=purge)
-    for copy in _faded_copies(faded, fact.text, removed):
-        removed |= await erase.delete_fact_rows(session, user_id, copy.id, purge=purge)
+    kept the fact in the export and the forget's "nothing removed" (review of #3012).
+    ``forgotten_at``: when the user asked for it, None when they did not."""
+    purge = forgotten_at is not None
+    copies = _faded_copies(faded, fact)
+    removed = await erase.delete_fact_rows(session, user_id, fact.id, *copies, purge=purge)
+    if forgotten_at is not None:
+        # Before the commit, under the user's row: an index store waiting on it reads this next.
+        # Rolled back, it only leaves turns said before it out of recall.
+        await history_rag.note_forget(user_id, forgotten_at)
     return removed
 
 
-def _faded_copies(faded: list[Memory], text: str, removed: set[UUID]) -> list[Memory]:
-    """The faded facts saying ``text`` that a delete has not removed yet."""
-    wanted = normalize_memory_text(text).lower()
-    return [
-        f for f in faded if f.id not in removed and normalize_memory_text(f.text).lower() == wanted
-    ]
+def _faded_copies(faded: list[Memory], fact: Memory) -> list[UUID]:
+    """The faded facts saying what ``fact`` says."""
+    wanted = normalize_memory_text(fact.text).lower()
+    return [f.id for f in faded if normalize_memory_text(f.text).lower() == wanted]
 
 
 def _faded_named(faded: list[Memory], needle: str) -> Memory | None:

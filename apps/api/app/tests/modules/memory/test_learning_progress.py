@@ -106,6 +106,40 @@ async def test_a_lesson_taught_while_memory_was_off_is_not_in_the_line(env):
 
 
 @pytest.mark.asyncio
+async def test_a_course_begun_with_memory_off_is_kept_from_the_lesson_after(env):
+    now = datetime.now(UTC)
+    user, chat = await _user_and_chat(env, memory_on_since=now - timedelta(hours=1))
+    began = now - timedelta(days=1)
+    off = {"Linked Lists": began}
+    first = 'Learning Python: reached Lesson 1, Linked Lists (chat "Python"). Covered: '
+    await _record(user, chat, f"{first}Linked Lists", began, topics=off)
+    assert await _lines(env, user.id) == []
+    second = 'Learning Python: reached Lesson 2, Loops (chat "Python"). Covered: '
+    await _record(user, chat, f"{second}Linked Lists; Loops", began, topics={**off, "Loops": now})
+    assert await _lines(env, user.id) == [(f"{second}Loops", "goals", "active")]
+
+
+@pytest.mark.asyncio
+async def test_a_lesson_reached_with_memory_off_leaves_the_saved_line(env):
+    """And a topic is one the line covers, not letters in it: "Lists" in "Linked Lists"."""
+    now = datetime.now(UTC)
+    user, chat = await _user_and_chat(env)
+    saved = 'Learning Python: reached Lesson 1, Linked Lists (chat "Python"). Covered: Linked Lists'
+    await _record(user, chat, saved)
+    user.memory_on_since = now - timedelta(hours=1)
+    await env.flush()
+    topics = {"Linked Lists": now - timedelta(days=2), "Lists": now - timedelta(days=1)}
+    second = (
+        'Learning Python: reached Lesson 2, Lists (chat "Python"). Covered: Linked Lists; Lists'
+    )
+    await _record(user, chat, second, topics=topics)
+    assert await _lines(env, user.id) == [(saved, "goals", "active")]
+    third = 'Learning Python: reached Lesson 3, Loops (chat "Python"). Covered: '
+    await _record(user, chat, f"{third}Linked Lists; Lists; Loops", topics={**topics, "Loops": now})
+    assert await _lines(env, user.id) == [(f"{third}Linked Lists; Loops", "goals", "active")]
+
+
+@pytest.mark.asyncio
 async def test_memory_off_writes_nothing(env):
     user, chat = await _user_and_chat(env, memory_enabled=False)
     await _record(user, chat, LINE)

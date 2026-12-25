@@ -163,10 +163,14 @@ export function useChatRouteLoader({
   useChatPageReconnect({ chatId, busy: () => chatLoadingRef.current || turnBusy(), refetch: silentRefetchChat });
   useChatPendingPhotoRead({ chatId, messages, busy: chatLoading || streaming || imageGenerating, refetch: silentRefetchChat });
 
-  const { highlightedMessageId } = useChatHighlightScroll({
+  const { highlightedMessageId, clearHighlight } = useChatHighlightScroll({
     chatLoading, routeChatId, routeHighlightMessage, router, messages, hasMoreOlder, hasMoreNewer,
     token, chatId, openAround: paging.openAround, listRef,
   });
+
+  // The end asked for (a send, a call): a message still to be shown opens no old window over it.
+  const { preferLatest: keepLatest } = paging;
+  const preferLatest = useCallback(() => { keepLatest(); clearHighlight(); }, [keepLatest, clearHighlight]);
 
   return {
     chatLoading,
@@ -177,7 +181,7 @@ export function useChatRouteLoader({
     loadOlderMessages: paging.loadOlderMessages,
     setOlderSeen: paging.setOlderSeen, setSeenRows: paging.setSeenRows,
     newerPage: paging.newerPage,
-    jumpToLatest: paging.jumpToLatest, preferLatest: paging.preferLatest,
+    jumpToLatest: paging.jumpToLatest, preferLatest,
     highlightedMessageId,
     startNewChat,
   };

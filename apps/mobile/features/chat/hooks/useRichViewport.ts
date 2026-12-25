@@ -39,10 +39,11 @@ export function useRichViewport(handlers: ListHandlers, covered: boolean, inset:
   }, [feed]);
   const focused = useContext(PictureScreenActive);
   const appActive = useAppActive();
-  const active = focused && appActive && !covered;
+  const shown = focused && !covered;
+  const active = shown && appActive;
   const viewport = useMemo<RichViewport>(
-    () => ({ subscribe: feed.subscribe, seen: () => seenRef.current, active }),
-    [feed, active],
+    () => ({ subscribe: feed.subscribe, seen: () => seenRef.current, active, shown }),
+    [feed, active, shown],
   );
   const { onScroll, onContentSizeChange, onLayoutCommit } = handlers;
   const list = useMemo(

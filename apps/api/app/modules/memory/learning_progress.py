@@ -18,7 +18,6 @@ from uuid import UUID
 
 from app.core.config import Settings
 from app.core.db import SessionLocal
-from app.modules.conversation.history_rag import learned_after
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
 from app.modules.memory.courses import LEARNING_TOPIC
@@ -37,24 +36,28 @@ from app.repositories import users as users_repo
 logger = logging.getLogger(__name__)
 
 
+_COVERED = " Covered: "
+
+
 def _heading(text: str) -> str:
     return normalize_memory_text(text).split(":", 1)[0].casefold()
 
 
-def _without_unlearned(
-    text: str, topics: Mapping[str, datetime | None], since: datetime | None, saved: str
-) -> str:
+def _learned_line(
+    text: str, topics: Mapping[str, datetime | None], since: datetime | None, saved: str = ""
+) -> str | None:
     """The line without the topics taught while memory was off (before it came back on at
-    ``since``), but for those the saved line already holds."""
+    ``since``), but for those the saved line covers. None when no lesson was taught since: the
+    one it says was reached is one of them."""
     if since is None or not topics:
-        return text
-    head, label, _covered = text.partition(" Covered: ")
-    kept = [
-        topic
-        for topic, taught_at in topics.items()
-        if taught_at is None or taught_at > since or topic in saved
-    ]
-    return f"{head}{label}{'; '.join(kept)}" if label and kept else text
+        return normalize_memory_text(text)
+    since_then = {topic for topic, at in topics.items() if at is None or at > since}
+    if not since_then:
+        return None
+    covered = set(saved.partition(_COVERED)[2].split("; "))
+    kept = [topic for topic in topics if topic in since_then or topic in covered]
+    head, label, _all = text.partition(_COVERED)
+    return normalize_memory_text(f"{head}{label}{'; '.join(kept)}")
 
 
 async def record_learning_progress(
@@ -71,7 +74,8 @@ async def record_learning_progress(
     ``topics``: what the line covers, with when each was last taught.
 
     A hand edit to memory after the lessons began (the user may have deleted
-    this line) stops a new line being added, as the history scan does.
+    this line) stops a new line being added, as the history scan does. Lessons
+    taught while memory was off are not in the line.
     """
     clean = normalize_memory_text(text)
     if not clean:
@@ -98,16 +102,16 @@ async def record_learning_progress(
                 None,
             )
             if current is not None:
-                clean = normalize_memory_text(
-                    _without_unlearned(text, topics, user.memory_on_since, current.text)
-                )
-                # Muted by the user, or already says this.
-                if not is_active_memory(current) or normalize_memory_text(current.text) == clean:
+                line = _learned_line(text, topics, user.memory_on_since, current.text)
+                # Muted by the user, nothing new, or already says this.
+                if not is_active_memory(current) or line is None:
+                    return None
+                if normalize_memory_text(current.text) == line:
                     return None
                 write = MemoryFactWrite(
                     op="update",
                     type=current.type,
-                    text=clean,
+                    text=line,
                     confidence=1.0,
                     match_text=current.text,
                     topic=fact_topic(current),
@@ -115,13 +119,14 @@ async def record_learning_progress(
                 )
                 expected = {current.id: current.text}
             else:
-                edited_at = learned_after(user)
-                if edited_at and started_at and edited_at > started_at:
+                edited_at = user.memory_edited_at
+                line = _learned_line(text, topics, user.memory_on_since)
+                if line is None or (edited_at and started_at and edited_at > started_at):
                     return None
                 write = MemoryFactWrite(
                     op="add",
                     type=topic_memory_type(LEARNING_TOPIC),
-                    text=clean,
+                    text=line,
                     confidence=1.0,
                     topic=LEARNING_TOPIC,
                     source_chat_id=chat_id,

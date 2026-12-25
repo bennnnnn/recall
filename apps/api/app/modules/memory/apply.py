@@ -6,7 +6,7 @@ import asyncio
 import logging
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -47,7 +47,7 @@ async def apply_memory_facts(
     ``manual_edit`` marks writes the user asked for (a plain-words edit, a "forget ...").
     When they change or remove saved facts, the edit is stamped (at ``edited_at``, else
     now) in the same transaction so no pass can bring the old facts back, and a removed
-    fact's past-chat snippets go with it. A background delete (extraction
+    fact's past-chat snippets go with it (``erase``). A background delete (extraction
     housekeeping, consolidation) keeps chat history.
 
     ``embed_timeout_seconds`` bounds the embedding step for a caller someone waits on: past
@@ -70,7 +70,7 @@ async def apply_memory_facts(
                 expected_facts=expected_facts,
                 active_cap=settings.memory_active_fact_cap,
                 commit=False,
-                purge_history=manual_edit,
+                forgotten_at=(edited_at or datetime.now(UTC)) if manual_edit else None,
                 **({"applied": applied} if applied is not None else {}),
             )
             if manual_edit and any(write.op != "add" for write in writes):

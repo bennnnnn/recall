@@ -27,6 +27,7 @@ from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.gateways.http_client import get_pooled_client
 from app.gateways.openrouter_privacy import provider_preferences
+from app.gateways.provider_errors import error_codes
 
 logger = logging.getLogger(__name__)
 
@@ -89,12 +90,12 @@ async def _stream_pcm(settings: Settings, text: str, *, model: str, voice: str) 
         json=_payload(text, model=model, voice=voice),
     ) as response:
         if response.status_code >= 400:
-            body = (await response.aread())[:500]
+            await response.aread()
             logger.warning(
-                "Gemini TTS failed model=%s status=%s body=%s",
+                "Gemini TTS failed model=%s status=%s error=%s",
                 log_safe(model),
                 response.status_code,
-                log_safe(body.decode("utf-8", "replace")),
+                error_codes(response),
             )
             return None
         content_type = (response.headers.get("content-type") or "").split(";")[0].strip().lower()

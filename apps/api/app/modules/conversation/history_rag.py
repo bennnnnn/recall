@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
-from datetime import UTC, date, datetime
+import re
+from collections.abc import Callable, Mapping
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import Any
 from uuid import UUID
@@ -25,7 +26,11 @@ from app.modules.conversation import chunks_repository as chunks_repo
 from app.modules.conversation import messages_repository as messages_repo
 from app.repositories import users as users_repo
 from app.services.chunking import chunk_text
-from app.services.prompt_safety import text_before_attachment_markers, wrap_earlier_chats
+from app.services.prompt_safety import (
+    said_by_user,
+    text_before_attachment_markers,
+    wrap_earlier_chats,
+)
 from app.services.subject_scan import photo_reading, without_photo_reading
 
 logger = logging.getLogger(__name__)
@@ -63,6 +68,10 @@ class HistoryEmbeddingUnavailable(Exception):
     """
 
 
+_Rows = list[tuple[UUID, UUID, str, list[tuple[int, str, list[float] | None]]]]
+_SaidAt = Mapping[UUID, datetime | None]
+
+
 def _pieces(settings: Settings, message: Message) -> list[str]:
     text = prepare_message_text(message.role, message.content)
     if not text:
@@ -75,9 +84,15 @@ def _pieces(settings: Settings, message: Message) -> list[str]:
 
 
 async def _embed_and_store(
-    settings: Settings, user_id: UUID, messages: list[Message], *, whole: bool = True
+    settings: Settings,
+    user_id: UUID,
+    messages: list[Message],
+    said_at: _SaidAt,
+    *,
+    whole: bool = True,
 ) -> int:
     """Embed every piece of ``messages`` in one request and store them in one transaction.
+    ``said_at``: the time a forget is held against, for a reply its user line's.
 
     Never holds a session during the embed. A message is indexed whole or not at all.
     ``whole``: raise ``HistoryEmbeddingUnavailable`` unless every piece got a full vector
@@ -99,7 +114,7 @@ async def _embed_and_store(
     if len(vectors) != len(texts):
         raise HistoryEmbeddingUnavailable(f"{len(texts)} pieces, not every one embedded")
     rows = []
-    offset = stored = 0
+    offset = 0
     for message, pieces in planned:
         chunk_vectors = vectors[offset : offset + len(pieces)]
         offset += len(pieces)
@@ -109,38 +124,45 @@ async def _embed_and_store(
             continue
         chunks = list(zip(range(len(pieces)), pieces, chunk_vectors, strict=True))
         rows.append((message.id, message.chat_id, message.role, chunks))
-        stored += len(pieces)
     if not rows:
         return 0
-    if whole:
-        await _store(settings, user_id, rows)
-    else:
-        stored = await _store_each_that_can(settings, user_id, rows)
+    store = _store if whole else _store_each_that_can
+    stored = await store(settings, user_id, rows, said_at)
     if stored:
         await presence_cache.mark_present(presence_cache.history_key(user_id))
     return stored
 
 
-_Rows = list[tuple[UUID, UUID, str, list[tuple[int, str, list[float] | None]]]]
+async def _store(settings: Settings, user_id: UUID, rows: _Rows, said_at: _SaidAt) -> int:
+    """The messages' chunks in one transaction: one delete and one insert for them all. Returns
+    the chunks stored.
 
-
-async def _store(settings: Settings, user_id: UUID, rows: _Rows) -> None:
-    """The messages' chunks in one transaction: one delete and one insert for them all."""
+    Under the user's row, which ``hold_index_writes`` takes too: a delete either comes after
+    these and drops them, or was committed before the time read here, which leaves its lines
+    out (they were embedded while it ran).
+    """
     async with SessionLocal() as session:
+        await users_repo.lock_for_child_rows(session, user_id)
+        forgot_at = await last_forget(user_id)
+        rows = [row for row in rows if _said_after(said_at.get(row[0]), forgot_at)]
+        if not rows:
+            return 0
         await chunks_repo.replace_chunks_of_messages(session, user_id=user_id, messages=rows)
         await chunks_repo.prune_beyond_window(
             session, user_id, window=settings.chat_history_rag_search_window
         )
         await session.commit()
+    return sum(len(chunks) for *_ids, chunks in rows)
 
 
-async def _store_each_that_can(settings: Settings, user_id: UUID, rows: _Rows) -> int:
+async def _store_each_that_can(
+    settings: Settings, user_id: UUID, rows: _Rows, said_at: _SaidAt
+) -> int:
     """The backfill's chunks in one transaction; when it fails (a message deleted during the
     embed, a short database failure), each message alone, its vectors kept, so one line
     lost never loses the others (review of #2592). Returns the chunks stored."""
     try:
-        await _store(settings, user_id, rows)
-        return sum(len(chunks) for *_ids, chunks in rows)
+        return await _store(settings, user_id, rows, said_at)
     except SQLAlchemyError as exc:
         # The kind, never the statement or its values (32 in two days, 2026-12-12: unknown).
         orig = getattr(exc, "orig", None)
@@ -156,8 +178,7 @@ async def _store_each_that_can(settings: Settings, user_id: UUID, rows: _Rows) -
     stored = 0
     for row in rows:
         try:
-            await _store(settings, user_id, [row])
-            stored += len(row[3])
+            stored += await _store(settings, user_id, [row], said_at)
         except SQLAlchemyError:
             logger.warning(
                 "Chat-history RAG backfill: message not stored message_id=%s", row[0], exc_info=True
@@ -174,8 +195,13 @@ async def _backfill_recent(
 ) -> int:
     async with SessionLocal() as session:
         rows = await messages_repo.list_recent_for_user(session, user_id, limit=_BACKFILL_LIMIT)
+        said_at = await messages_repo.said_times(session, rows)
     # An empty index after "clear all" stays clear of what was said before it.
-    pending = [row for row in _asked_after(rows, edited_at) if row.id not in skip_ids]
+    pending = [
+        row
+        for row in rows
+        if row.id not in skip_ids and _said_after(said_at.get(row.id), edited_at)
+    ]
     if not pending:
         return 0
     async with SessionLocal() as session:
@@ -188,7 +214,7 @@ async def _backfill_recent(
     # One embedding request and one transaction for them all; one at a time, an outage
     # failed each of the 40 in turn (audit, 2026-11-25).
     try:
-        return await _embed_and_store(settings, user_id, todo, whole=False)
+        return await _embed_and_store(settings, user_id, todo, said_at, whole=False)
     except HistoryEmbeddingUnavailable:
         logger.warning(
             "Chat-history RAG backfill: embedder unavailable user_id=%s", user_id, exc_info=True
@@ -230,48 +256,40 @@ async def index_turn_messages(
             if user_message_id is not None
             else await messages_repo.get_last_user(session, chat_id)
         )
+        turn = [row for row in (user_msg, assistant) if row is not None]
+        # The reply answers the turn's own line; an old job names none, and its reply is timed
+        # by the line it answers, never by the chat's latest.
+        said_at = (
+            {row.id: user_msg.created_at for row in turn}
+            if user_msg is not None and user_message_id is not None
+            else await messages_repo.said_times(session, turn)
+        )
 
-    # A line said before the user's last forget is not indexed now: the forget dropped the
-    # snippets of what it removed (``memory.erase``), and an index job retried after it must
-    # not put one back.
-    forgot_at = await last_forget(user_id)
-    turn = [
-        row
-        for row in (user_msg, assistant)
-        if row is not None and _said_after(getattr(row, "created_at", None), forgot_at)
-    ]
+    # A turn said before the user's last forget is not stored (``_store``): the forget dropped
+    # the snippets of what it removed, and a job run after it must not put one back. A reply
+    # goes by the time of its line: finished after a delete, it would still repeat what was
+    # deleted (review of #3229). Nor is one embedded; every forget moves the edit time too, so
+    # a turn said after that one needs no read of the other.
+    embed = turn
+    if not all(_said_after(said_at[row.id], user.memory_edited_at) for row in turn):
+        forgot_at = await last_forget(user_id) or _expired_forget(user.memory_edited_at)
+        embed = [row for row in turn if _said_after(said_at[row.id], forgot_at)]
     # A reply regenerated after memory was turned on, to a message said while it was off: the
     # reply says the message again, so neither is indexed. A message already indexed was said
     # while memory was on, before that: its new reply is.
-    if user_msg and not _said_after(getattr(user_msg, "created_at", None), user.memory_on_since):
+    if user_msg and not _said_after(said_at[user_msg.id], user.memory_on_since):
         async with SessionLocal() as session:
             if not await chunks_repo.indexed_message_ids(session, user_id, [user_msg.id]):
-                turn = []
-    total = await _embed_and_store(settings, user_id, turn)
+                embed = []
+    total = await _embed_and_store(settings, user_id, embed, said_at)
     if not has_chunks:
         total += await _backfill_recent(
             settings,
             user_id,
-            skip_ids={row.id for row in (user_msg, assistant) if row is not None},
+            skip_ids={row.id for row in turn},
             edited_at=learned_after(user),
         )
     return total
-
-
-def _asked_after(newest_first: list[Message], edited_at: datetime | None) -> list[Message]:
-    """The lines said after ``edited_at``, without a reply to a line said before it (one
-    regenerated since, which says that line again) or to a line older than these."""
-    if edited_at is None:
-        return newest_first
-    kept: list[Message] = []
-    asked: dict[UUID, bool] = {}
-    for row in reversed(newest_first):
-        after = _said_after(row.created_at, edited_at)
-        if row.role == "user":
-            asked[row.chat_id] = after
-        if after and asked.get(row.chat_id, False):
-            kept.append(row)
-    return kept[::-1]
 
 
 def learned_after(user: User) -> datetime | None:
@@ -279,6 +297,13 @@ def learned_after(user: User) -> datetime | None:
     edit, or when they last turned memory back on, the later."""
     stamps = (user.memory_edited_at, user.memory_on_since)
     return max((stamp for stamp in stamps if stamp is not None), default=None)
+
+
+def _expired_forget(edited_at: datetime | None) -> datetime | None:
+    """The last memory edit, once older than a forget's time is kept: whether it was a forget is
+    no longer known, and an old answer regenerated is new to index (review of #3229)."""
+    kept_since = datetime.now(UTC) - timedelta(seconds=_FORGET_TTL_SECONDS)
+    return None if _said_after(edited_at, kept_since) else edited_at
 
 
 def _said_after(created_at: object, edited_at: object) -> bool:
@@ -292,24 +317,37 @@ def _said_after(created_at: object, edited_at: object) -> bool:
     return created_at > edited_at
 
 
-# When the user last asked to forget something in chat, kept as long as an index job may
-# still be retried (``background_job`` retries within hours).
-_FORGET_KEY = "recall:forgot_at:{}"
+# When the user last asked to forget or deleted something, kept as long as an index job may
+# still be retried (``background_job`` retries within hours). A sorted set of one member, whose
+# score Redis only raises: a forget in chat, timed by its line, may be recorded after a later
+# delete on the Memory page.
+_FORGET_KEY = "recall:last_forget:{}"
+_FORGET_MEMBER = "at"
 _FORGET_TTL_SECONDS = 7 * 24 * 3600
 
 
 async def note_forget(user_id: UUID, at: datetime) -> None:
-    """Record a chat forget's time: a turn said before it is not indexed afterwards. Keyed
-    on the forget alone, not the memory edit stamp, which a Memory-page edit also moves and
-    would leave a pending turn unindexed (review of #2777). Best effort."""
+    """Record the time of a chat forget or a Memory-page delete: a turn said before it is not
+    indexed afterwards. Not the memory edit stamp, which an edit's new words also move and
+    would leave a pending turn unindexed (review of #2777). Never earlier than a time already
+    recorded. Best effort."""
     from app.core.redis import get_redis_client
 
     try:
-        await get_redis_client().set(
-            _FORGET_KEY.format(user_id), at.isoformat(), ex=_FORGET_TTL_SECONDS
-        )
+        key = _FORGET_KEY.format(user_id)
+        async with get_redis_client().pipeline(transaction=True) as pipe:
+            pipe.zadd(key, {_FORGET_MEMBER: at.timestamp()}, gt=True)
+            pipe.expire(key, _FORGET_TTL_SECONDS)
+            await pipe.execute()
     except Exception:
         logger.info("forget time not recorded user_id=%s", user_id, exc_info=True)
+
+
+async def hold_index_writes(session: AsyncSession, user_id: UUID) -> None:
+    """Called by a delete of the user's own before it drops snippets, in its transaction: takes
+    the user's row, which an index job's store waits on. The caller records the time that store
+    reads next (``note_forget``) before it commits: now, or when the user's line was said."""
+    await users_repo.lock_for_delete(session, user_id)
 
 
 async def last_forget(user_id: UUID) -> datetime | None:
@@ -317,10 +355,8 @@ async def last_forget(user_id: UUID) -> datetime | None:
     from app.core.redis import get_redis_client
 
     try:
-        raw = await get_redis_client().get(_FORGET_KEY.format(user_id))
-        if raw is None:
-            return None
-        return datetime.fromisoformat(raw.decode() if isinstance(raw, bytes) else str(raw))
+        at = await get_redis_client().zscore(_FORGET_KEY.format(user_id), _FORGET_MEMBER)
+        return None if at is None else datetime.fromtimestamp(float(at), tz=UTC)
     except Exception:
         logger.info("forget time not read user_id=%s", user_id, exc_info=True)
         return None
@@ -578,6 +614,56 @@ async def forget_message_snippets(
     """Drop the past-chat snippets of these messages (the lines a removed fact was read
     from); the messages stay in their chats. No commit."""
     await chunks_repo.delete_of_messages(session, user_id, message_ids)
+
+
+# What stands between two words of a quote: spaces (a no-break one too, which Postgres' ``\s``
+# is not) and marks, as a phone types them ("I\u2019m" and "I'm").
+_BETWEEN_WORDS = "[\\s\u00a0\u202f'\u2018\u2019\u02bc\"\u201c\u201d.,!?;:()\u2026-]"
+
+
+# A quote this short ("34", "nurse") says too little to find in other lines: only its own
+# message's go.
+_QUOTE_MIN_WORDS = 2
+_QUOTE_MIN_CHARS = 8
+
+
+def _quote_patterns(parts: list[str]) -> list[str]:
+    """A pattern for each part of a quote; none when it is too short to name the fact wherever
+    it is said, its marks aside ("nurse :)")."""
+    said = [[word for word in re.split(f"{_BETWEEN_WORDS}+", part) if word] for part in parts]
+    words = [word for part in said for word in part]
+    if len(words) < _QUOTE_MIN_WORDS or len(" ".join(words)) < _QUOTE_MIN_CHARS:
+        return []
+    # Both engines read this alike: a word edge as neither side being a word character.
+    return [
+        rf"(?<!\w){f'{_BETWEEN_WORDS}+'.join(map(re.escape, part))}(?!\w)" for part in said if part
+    ]
+
+
+async def lines_naming(
+    session: AsyncSession, user_id: UUID, quotes: list[list[str]], *, since: datetime | None = None
+) -> list[UUID]:
+    """The user's lines that say one of ``quotes``, each given as its parts, the left-out words
+    between them: whole and in any case, a line too short to index ("I have asthma") too, as it
+    still has a reply that is. One query for them all."""
+    any_of = [patterns for parts in quotes if (patterns := _quote_patterns(parts))]
+    if not any_of:
+        return []
+    lines = await messages_repo.user_lines_matching(session, user_id, any_of, since=since)
+    # The words of a file or a photo the line carries are not the user's.
+    own = ((row_id, said_by_user(content)) for row_id, content in lines)
+    return [
+        row_id
+        for row_id, text in own
+        if any(all(re.search(p, text, re.IGNORECASE) for p in patterns) for patterns in any_of)
+    ]
+
+
+async def forget_reply_snippets(
+    session: AsyncSession, user_id: UUID, message_ids: list[UUID]
+) -> None:
+    """Drop the past-chat snippets of the replies to these messages; no commit."""
+    await chunks_repo.delete_of_replies_to(session, user_id, message_ids)
 
 
 async def forget_all_snippets(session: AsyncSession, user_id: UUID) -> None:

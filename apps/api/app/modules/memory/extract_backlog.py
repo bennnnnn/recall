@@ -8,9 +8,9 @@ is the fallback when Redis or Neon is unavailable.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -77,6 +77,19 @@ def parse_extract_cursor(raw: str | None) -> tuple[datetime | None, UUID | None]
         return datetime.fromisoformat(stamp), UUID(id_part)
     except ValueError:
         return None, None
+
+
+# A cut-off for a line sits just before it: the line itself is still read, and indexed.
+BEFORE_LINE = timedelta(microseconds=1)
+
+
+def before_ask(read: PassLines, asks: Callable[[str], bool]) -> datetime | None:
+    """Just before the last line of ``read`` that asks for an edit of memory, by ``asks``: lines
+    a late pass read after it were said after the edit. The last line of all when none asks
+    alone; None without a time."""
+    asked = [line.said_at for line in read.sources if line.said_at and asks(line.text)]
+    said_at = asked[-1] if asked else parse_extract_cursor(read.cursor)[0]
+    return said_at - BEFORE_LINE if said_at is not None else None
 
 
 def format_extract_cursor(created_at: datetime, message_id: UUID) -> str:
@@ -204,8 +217,9 @@ async def history_chat_transcript(
 ) -> PassLines:
     """A past chat's most recent user lines, capped like a live pass.
 
-    Lines written at or before ``newer_than`` (the user's last hand edit to
-    memory) are left out, so reading them cannot undo that edit.
+    Lines written at or before ``newer_than`` (``history_rag.learned_after``:
+    the user's last hand edit to memory, or its last turning on) are left out: reading them
+    would undo that edit, or learn what was said while memory was off.
     """
     rows = await chat_history.user_lines_since(
         session, chat_id, newer_than=newer_than, limit=_MEMORY_EXTRACT_BACKLOG
@@ -233,8 +247,9 @@ async def expand_memory_extract_transcript(
 
     The fallback transcript (Redis or Neon down) has no messages to point at.
 
-    ``newer_than`` is the user's last hand edit to memory: no line written before it is
-    read, as in the history scan. A cursor gone (Redis lost it, or its 60 days ran out)
+    ``newer_than`` is the user's last hand edit to memory or its last turning on
+    (``history_rag.learned_after``): no line written before it is read, as in the
+    history scan. A cursor gone (Redis lost it, or its 60 days ran out)
     read the chat's last lines again, and a fact the user had deleted came back (pre-launch
     review H4). A "forget …" done before its reply (``chat_command``) stamps the edit just
     before its own line, so that line is read and every line before it is not: the turn's
@@ -264,6 +279,7 @@ async def expand_memory_extract_transcript(
             return PassLines(transcript="")
         return _fallback_lines(fallback_transcript)
     last = rows[-1]
+    times = {row.id: row.created_at for row in rows}
     # One read: the chat before the unread lines and the replies between them.
     window = await _messages_before(session, chat_id, rows, context=_CONTEXT_MESSAGES)
     context = tuple(
@@ -276,7 +292,10 @@ async def expand_memory_extract_transcript(
             format_user_memory_transcript([row.content for row in rows]),
             _MEMORY_TRANSCRIPT_MAX_CHARS,
         ),
-        sources=_sources(rows, window, context),
+        sources=tuple(
+            replace(line, said_at=times[line.message_id]) if line.message_id in times else line
+            for line in _sources(rows, window, context)
+        ),
         cursor=format_extract_cursor(last.created_at, last.id),
     )
 

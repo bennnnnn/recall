@@ -42,6 +42,7 @@ import re
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from app.modules.memory.name_claim import assigned_user_names
@@ -56,7 +57,8 @@ OWN_LIFE = "own_life"
 ABOUT_USER = "user"
 
 _WORD = re.compile(r"\w+", re.UNICODE)
-_ELLIPSIS = re.compile(r"\s*(?:\.\.\.|…)\s*")
+# The model leaves words out of a quote: "my wife ... is Hana".
+QUOTE_GAP = re.compile(r"\s*(?:\.\.\.|…)\s*")
 # A parenthetical is the model's note on the claim ("User is male (7M)"), not the claim.
 _PARENTHETICAL = re.compile(r"\([^)]*\)")
 # Words that carry no claim: a fact sharing only these with its quote is not held by it.
@@ -84,6 +86,8 @@ class SourceLine:
     # The assistant's message just before it, when the pass read one: what a short answer
     # answers ("34" to "How old are you?").
     asked: str = ""
+    # When it was said, for a live pass.
+    said_at: datetime | None = None
 
 
 def _fold(text: str) -> str:
@@ -96,7 +100,7 @@ def _words(text: str) -> list[str]:
 
 
 def _quote_parts(quote: str | None) -> list[str]:
-    parts = [_fold(part).strip(" \"'.,!?;:") for part in _ELLIPSIS.split(quote or "")]
+    parts = [_fold(part).strip(" \"'.,!?;:") for part in QUOTE_GAP.split(quote or "")]
     return [part for part in parts if part]
 
 

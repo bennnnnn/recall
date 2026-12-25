@@ -1,5 +1,6 @@
 """PostgreSQL: deleting and capping facts end to end (M1, M8, M11, M13)."""
 
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
@@ -190,7 +191,7 @@ async def test_a_forget_deletes_a_fact_recheck_muted(db_session):
         None,
         active_cap=150,
         applied=applied,
-        purge_history=True,
+        forgotten_at=datetime.now(UTC),
     )
 
     assert applied == ["delete"]
@@ -220,7 +221,7 @@ async def test_a_removal_purges_chat_snippets_only_when_the_user_asked(
         [_write("delete", match=text)],
         None,
         active_cap=150,
-        purge_history=purge_history,
+        forgotten_at=datetime.now(UTC) if purge_history else None,
     )
 
     assert len(await _chunk_texts(db_session, user.id)) == left
@@ -240,7 +241,9 @@ async def test_a_stale_fact_dropped_in_a_users_pass_keeps_chat_snippets(db_sessi
     stale = MemoryFactWrite(
         op="delete", type="fact", text="", confidence=1.0, match_text=text, stale=True
     )
-    await apply_fact_ops(db_session, user.id, [stale], None, active_cap=150, purge_history=True)
+    await apply_fact_ops(
+        db_session, user.id, [stale], None, active_cap=150, forgotten_at=datetime.now(UTC)
+    )
 
     assert await _facts(db_session, user.id) == []
     assert await _chunk_texts(db_session, user.id) == ["User: factor x^2 - 7x + 12 for me"]
@@ -389,3 +392,48 @@ async def test_a_short_quote_drops_only_its_own_line(db_session):
     assert await memories_repo.delete_by_id(db_session, user.id, fact.id, commit=False)
 
     assert await _chunk_texts(db_session, user.id) == ["User: page 34 of the reader is hard"]
+
+
+@pytest.mark.asyncio
+async def test_the_reply_to_the_deleted_line_goes_with_it(db_session):
+    """It names nothing, so neither the fact's words nor its vector find it."""
+    said, fact = "I have asthma, can I run?", "User has asthma"
+    user = await _user(db_session)
+    chat = Chat(user_id=user.id, title="t")
+    db_session.add(chat)
+    await db_session.flush()
+    lines = []
+    turns = [
+        ("user", "hello"),
+        ("assistant", "Hi, what's up?"),
+        ("user", said),
+        ("assistant", "Start slowly, and keep it handy."),
+        ("user", "thanks, and pasta?"),
+        ("assistant", "Try carbonara."),
+    ]
+    for minute, (role, text) in enumerate(turns):
+        at = datetime(2026, 11, 1, 9, minute, tzinfo=UTC)
+        row = Message(chat_id=chat.id, user_id=user.id, role=role, content=text, created_at=at)
+        db_session.add(row)
+        await db_session.flush()
+        lines.append(row)
+        db_session.add(
+            MessageChunk(
+                user_id=user.id, message_id=row.id, chat_id=chat.id, role=role,
+                chunk_index=0, text=text, embedding=_OTHER,
+            )
+        )  # fmt: skip
+    write = MemoryFactWrite(
+        op="add", type="fact", text=fact, confidence=0.9,
+        source_message_id=lines[2].id, source_quote=said.split(",")[0],
+    )  # fmt: skip
+    await apply_fact_ops(db_session, user.id, [write], None, active_cap=150)
+    saved = (await db_session.execute(select(Memory).where(Memory.user_id == user.id))).scalar_one()
+    saved.embedding = _FAR
+    await db_session.flush()
+
+    assert await memories_repo.delete_by_id(db_session, user.id, saved.id, commit=False)
+
+    gone = {lines[2].content, lines[3].content}
+    kept = [text for _role, text in turns if text not in gone]
+    assert await _chunk_texts(db_session, user.id) == sorted(kept)

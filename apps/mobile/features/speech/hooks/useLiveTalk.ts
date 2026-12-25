@@ -5,10 +5,12 @@ import {
   useRef,
   useState,
   type MutableRefObject,
+  type RefObject,
   type SetStateAction,
 } from "react";
 import { AppState } from "react-native";
 
+import { useFocusEffect } from "expo-router";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { useKeepAwakeWhile } from "@/hooks/useKeepAwakeWhile";
 import { api } from "@/lib/api";
@@ -49,8 +51,12 @@ type Options = {
   chatId: string | null;
   /** The model a typed message here would be sent with: a spoken turn is the same chat turn. */
   model: string | null;
-  /** The open chat's id, or a new chat made the open one; null when none could be made (no call then). */
-  ensureChatId: () => Promise<string | null>;
+  /** The open chat's id, or a new chat made the open one while the call is still open. No call
+   * starts on null (none could be made) or undefined (the chat has said why). */
+  ensureChatId: (isCurrent: () => boolean) => Promise<string | null | undefined>;
+  /** Whether the chat on screen when it was called is still the one there: a call takes no chat of
+   * its own over one opened while it was starting. */
+  viewNow: () => () => boolean;
   /** Changes the thread on screen, which the chat owns: live talk's turns, named "live_talk". */
   /** Names the call's chat: a turn that ends after the user left it waits for that chat. */
   editThread: (update: SetStateAction<Message[]>, source: "live_talk", chatId?: string) => boolean | void;
@@ -138,11 +144,19 @@ function useApplyLiveEvent(editThread: Options["editThread"], chatId: string | n
   );
 }
 
+/**
+ * Leaving the chat hangs up, for a page opened over it (Settings, To-do, Library: the chat stays
+ * mounted under them) as for a chat closed: no mic is left open with no ✕ in sight.
+ */
+function useHangUpOnLeave(closeRef: RefObject<() => void>) {
+  useFocusEffect(useCallback(() => () => closeRef.current(), [closeRef]));
+}
+
 export function useLiveTalk({
   token,
   chatId,
   model,
-  ensureChatId,
+  ensureChatId, viewNow,
   editThread,
   isOffline,
   onUpgrade,
@@ -207,7 +221,7 @@ export function useLiveTalk({
     if (isOffline || visibleRef.current) return; // Offline: the chat's offline card says why. A call up: one at a time.
     const gen = sessionGenRef.current + 1;
     sessionGenRef.current = gen;
-    const current = () => liveTalkShouldAttachSession(gen, sessionGenRef.current);
+    const current = () => liveTalkShouldAttachSession(gen, sessionGenRef.current), inView = viewNow();
     const mic = await micGate();
     if (!current()) return;
     if (mic !== "ok") return alertForGate(mic);
@@ -219,25 +233,25 @@ export function useLiveTalk({
     setMuted(false);
     setPhase("thinking");
     setVisible(true);
-    /** Leaves the screen, saying why, unless the call was closed meanwhile. */
-    const leave = (gate: LiveTalkGate, error?: unknown) => {
+    /** Leaves the screen, saying why when a gate stopped the call, unless it was closed meanwhile. */
+    const leave = (gate: LiveTalkGate | null, error?: unknown) => {
       if (!current()) return;
       startCuedRef.current = false;
       visibleRef.current = false;
       setVisible(false);
       setPhase("idle");
       // Down: the chat's offline card says it. Up: said, unless another call has started since.
-      sayUnlessOffline(error, () => { if (sessionGenRef.current === gen) alertForGate(gate); });
+      if (gate) sayUnlessOffline(error, () => { if (sessionGenRef.current === gen) alertForGate(gate); });
     };
     try {
-      const status = await api.liveTalkStatus(token);
+      const gate = liveTalkGate(await api.liveTalkStatus(token));
       if (!current()) return;
-      const gate = liveTalkGate(status);
       if (gate !== "ok") return leave(gate);
-      const activeChatId = await ensureChatId();
+      if (!inView()) return leave(null); // no chat is made for a view already left
+      const activeChatId = await ensureChatId(() => current() && inView());
       if (!current()) return;
       // Its turns are saved to this chat: without one, a call would keep nothing.
-      if (!activeChatId) return leave("no_chat");
+      if (!activeChatId) return leave(activeChatId === null && inView() ? "no_chat" : null);
       turnChatIdRef.current = activeChatId;
       startCuedRef.current = true;
       await playCue("start");
@@ -268,7 +282,7 @@ export function useLiveTalk({
     } catch (error) {
       leave(liveTalkErrorGate(error), error);
     }
-  }, [token, isOffline, chatId, model, alertForGate, ensureChatId, onView, onThread, feedback, t, mutedNow]);
+  }, [token, isOffline, chatId, model, alertForGate, ensureChatId, viewNow, onView, onThread, feedback, t, mutedNow]);
 
   const toggleMute = useCallback(() => {
     const next = !muted;
@@ -301,9 +315,9 @@ export function useLiveTalk({
   useEffect(() => {
     // Fast Refresh keeps `visible` and drops the call: a face with no call hears nothing.
     if (committedVisible.current && !callRef.current && !connectingRef.current) close();
-    // Leaving the screen hangs up: no mic is left open.
-    return () => closeRef.current();
   }, [committedVisible, close]);
+
+  useHangUpOnLeave(closeRef);
 
   return {
     visible,

@@ -16,6 +16,7 @@ from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
 from app.modules.memory.extract_backlog import (
     PassLines,
+    before_ask,
     clear_failed_extract_passes,
     expand_memory_extract_transcript,
     format_context,
@@ -319,7 +320,9 @@ async def _locked_pass(
             memories=memories_repo,
             # A history add that matches a saved fact leaves it as it is.
             expected_facts={} if from_history else read.snapshot.existing_facts,
-            manual_edit=(asks.forget or asks.correction) and not from_history,
+            manual_edit=asks.edits and not from_history,
+            # When the line asking was said: a turn since is still read and indexed.
+            edited_at=before_ask(read.read, lambda line: Asks.of(line).edits),
             new_wins=not from_history,
         )
         logger.info(
