@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from "react";
 import { act, renderHook } from "@testing-library/react-native";
-import type { HostInstance } from "react-native";
+import { AppState, type AppStateStatus, type HostInstance } from "react-native";
 
 import { useRichViewport } from "@/features/chat/hooks/useRichViewport";
 import { PictureScreenActive } from "@/features/images/model/pictureVisibility";
@@ -26,9 +26,9 @@ function inList(viewport: RichViewport) {
   };
 }
 
-function list(active: boolean, seen: WindowBand | null = null) {
+function list(active: boolean, seen: WindowBand | null = null, shown = active) {
   const moves = createListenerSet();
-  return { moves, viewport: { subscribe: moves.subscribe, seen: () => seen, active } };
+  return { moves, viewport: { subscribe: moves.subscribe, seen: () => seen, active, shown } };
 }
 
 describe("useRichBlockPlace", () => {
@@ -71,9 +71,33 @@ describe("useRichBlockPlace", () => {
     await act(() => moves.emit());
     expect(hook.result.current).toMatchObject({ near: true, onScreen: false, covered: true });
   });
+
+  it("is close under a system prompt, which leaves the app on screen, not under another screen", async () => {
+    const close = async (shown: boolean) => {
+      const { moves, viewport } = list(false, null, shown);
+      const hook = await renderHook(() => useRichBlockPlace(), { wrapper: inList(viewport) });
+      hook.result.current.ref.current = fakeNode({ top: 100 });
+      await act(() => moves.emit());
+      return hook.result.current;
+    };
+    expect(await close(true)).toMatchObject({ close: true, onScreen: false });
+    expect(await close(false)).toMatchObject({ close: false, onScreen: false });
+  });
 });
 
 describe("useRichViewport", () => {
+  it("stays shown while the app is inactive (Control Centre, a system prompt)", async () => {
+    const states: ((state: AppStateStatus) => void)[] = [];
+    const listen = jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
+      states.push(listener as (state: AppStateStatus) => void);
+      return { remove: () => {} } as ReturnType<typeof AppState.addEventListener>;
+    });
+    const hook = await renderHook(() => useRichViewport({ onScroll }, false, INSET));
+    await act(async () => states.forEach((change) => change("inactive")));
+    expect(hook.result.current.viewport).toMatchObject({ active: false, shown: true });
+    listen.mockRestore();
+  });
+
   const onScroll = jest.fn();
   const INSET = { top: 0, bottom: 0 };
 

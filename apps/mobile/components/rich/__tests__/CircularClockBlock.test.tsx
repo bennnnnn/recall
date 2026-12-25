@@ -18,16 +18,16 @@ jest.mock("@/lib/datetime/phoneClock", () => {
 });
 
 // Where the clock is: the chat list measures it; here the test says.
-const mockPlace = { onScreen: true };
+const mockPlace = { close: true };
 jest.mock("@/components/rich/useRichBlockPlace", () => ({
-  useRichBlockPlace: () => ({ ref: { current: null }, onScreen: mockPlace.onScreen }),
+  useRichBlockPlace: () => ({ ref: { current: null }, close: mockPlace.close }),
 }));
 
 const NOW = new Date("2026-10-25T23:30:09Z");
 const spaced = (text: string) => new RegExp(`^${text.replace(/ /g, "\\s")}$`);
 
 beforeEach(() => {
-  mockPlace.onScreen = true;
+  mockPlace.close = true;
   jest.useFakeTimers({ now: NOW });
   setTestTimeZone("America/New_York");
   refreshPhoneClock();
@@ -53,17 +53,17 @@ it("draws the user's time for a zone no engine knows instead of throwing", async
   expect(view.getByText(spaced("7:30:09 PM"))).toBeTruthy();
 });
 
-it("stands still while off screen, and shows the right time as it comes back", async () => {
+it("stands still while away, and shows the right time as it comes back", async () => {
   const view = await render(<CircularClockBlock content="" />);
   await act(async () => { jest.advanceTimersByTime(1000); });
   expect(view.getByText(spaced("7:30:10 PM"))).toBeTruthy();
 
-  mockPlace.onScreen = false;
+  mockPlace.close = false;
   await view.rerender(<CircularClockBlock content="" />);
   await act(async () => { jest.advanceTimersByTime(60_000); });
   expect(view.getByText(spaced("7:30:10 PM"))).toBeTruthy();
 
-  mockPlace.onScreen = true;
+  mockPlace.close = true;
   await view.rerender(<CircularClockBlock content="" />);
   expect(view.getByText(spaced("7:31:10 PM"))).toBeTruthy();
 });

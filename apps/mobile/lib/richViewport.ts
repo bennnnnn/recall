@@ -17,6 +17,8 @@ export type RichViewport = {
   subscribe: (listener: () => void) => () => void;
   seen: () => WindowBand | null;
   active: boolean;
+  /** Its screen is the one showing: `active`, but for a system prompt over the app too. */
+  shown: boolean;
 };
 
 export const RichViewportContext = createContext<RichViewport | null>(null);

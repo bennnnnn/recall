@@ -131,12 +131,13 @@ export function CircularClockBlock({ content }: Props) {
   const pulse = useSharedValue(1);
   const ringOpacity = useSharedValue(0.35);
 
-  const { ref, onScreen } = useRichBlockPlace();
+  const { ref, close } = useRichBlockPlace();
 
-  // Stands still while nobody sees it (scrolled away, its chat under another screen), and shows
-  // the right time as it comes back.
+  // Stands still while nobody sees it: scrolled well away, or its chat under another screen. It
+  // starts half a window early, so it comes back showing the right time. The app in the
+  // background is `subscribeClockTick`'s to stop: under Control Centre a clock ticks on.
   useEffect(() => {
-    if (!onScreen) return;
+    if (!close) return;
     const tick = () => {
       setNow(new Date());
       if (reduceMotion) return;
@@ -155,7 +156,7 @@ export function CircularClockBlock({ content }: Props) {
     // (FlashList keeps rows mounted slightly past the viewport, so N clocks
     // used to mean N live timers).
     return subscribeClockTick(tick);
-  }, [onScreen, pulse, reduceMotion, ringOpacity]);
+  }, [close, pulse, reduceMotion, ringOpacity]);
 
   // Read every tick (a cached formatter each): a change of language or clock shows at once.
   const parts = getClockParts(now, timeZone);
