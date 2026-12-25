@@ -37,7 +37,6 @@ from app.modules.chat.prompt_constants.worked import (
     WORKED_PARTS_NOTE,
     worked_parts_note,
 )
-from app.modules.chat.turn_prep.worksheet import one_problem_questions
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.chat.worked.worked_render import WorkedLayout
 from app.modules.turn_reading.question_kinds import is_science_question
@@ -91,7 +90,7 @@ def worked_layout(
     return WorkedLayout(
         law_heading=subject == "physics",
         asked=rounding_asked(content),
-        question_parts=parts or _one_problem_questions(content) or one_problem_questions(content),
+        question_parts=parts or _one_problem_questions(content),
         column_vectors=writes_column_vectors(content),
         subject_notes=_subject_notes(subject),
     )

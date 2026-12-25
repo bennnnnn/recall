@@ -11,9 +11,11 @@ from collections.abc import Callable
 
 import pytest
 
+from app.core import readings
 from app.core.config import Settings
 from app.modules.chat.turn_prep.intents import plan_turn
-from app.modules.chat.turn_prep.worksheet import one_problem_questions, read_worksheet
+from app.modules.chat.turn_prep.reading import read_turn_message
+from app.modules.chat.turn_prep.worksheet import read_worksheet
 from app.modules.chat.worked.worked_turn import worked_layout
 from app.modules.turn_reading.question_outline import MAX_QUESTIONS, question_outline
 
@@ -49,7 +51,7 @@ def _labelled(questions: tuple[str, ...], style: str, joined: str = "\n") -> str
     return joined.join(f"{_STYLES[style](at)} {words}" for at, words in enumerate(questions))
 
 
-@pytest.mark.parametrize("count", [3, 6, 10])
+@pytest.mark.parametrize("count", [3, 6, 8])
 @pytest.mark.parametrize("style", _STYLES)
 def test_separate_problems_are_each_a_request(style: str, count: int) -> None:
     plan = plan_turn(_labelled(_PROBLEMS[:count], style))
@@ -114,7 +116,7 @@ def test_numbered_parts_of_one_problem_are_its_parts(style: str) -> None:
     message = f"{_BALL}\n{_labelled(asks, style)}"
 
     assert not plan_turn(message).several_requests
-    assert one_problem_questions(message) == asks
+    assert plan_turn(message).questions() == asks
 
 
 def test_numbered_parts_each_solved_carry_the_setup() -> None:
@@ -176,6 +178,8 @@ def test_more_questions_than_the_limit_stay_whole() -> None:
         ("Solve the following equations over the reals:", "Solve x^2+1=0 over the reals"),
         ("Solve for x:", "Solve x^2+1=0 for x"),
         ("Solve these:", "Solve x^2+1=0"),
+        ("Find x in each of the following:", "Find x in x^2+1=0"),
+        ("Solve these, show all steps:", "Solve x^2+1=0, show all steps"),
     ],
 )
 def test_an_order_keeps_how_to_answer(order: str, first: str) -> None:
@@ -213,12 +217,6 @@ def test_many_labels_are_read_quickly() -> None:
     assert time.process_time() - started < 0.5
 
 
-def test_more_parts_than_a_working_letters_are_not_laid_out_in_it() -> None:
-    asks = "\n".join(f"{second}. Find its speed after {second} s." for second in range(1, 11))
-
-    assert one_problem_questions(f"{_BALL}\n{asks}") == ()
-
-
 @pytest.mark.parametrize(
     "order, first",
     [
@@ -237,6 +235,9 @@ def test_an_orders_unit_reaches_every_question(order: str, first: str) -> None:
         "Find (a) the area and (b) the perimeter of a 3 by 4 rectangle.",
         "Which should I pick: (a) the red one or (b) the blue one?",
         "Solve these simultaneous equations:\n1. x=2\n2. x=3",
+        "Solve:\n1. x+y=3\n2. x-y=1",
+        "Find x and y:\n1. 2x+y=3\n2. x-y=1",
+        "Q1 2025 revenue for Apple?\nQ2 2025 revenue for Apple?",
         "1. What is the capital of France?\n2. What is the capital of Spain?\n"
         "Which of these is harder for a quiz?",
         "1. Solve 2x=8.\n2. Solve 3y=9.\n3. Using your answer from 1, find x squared.",
@@ -250,7 +251,9 @@ def test_a_list_no_question_of_which_stands_alone_is_whole(message: str) -> None
     assert not plan_turn(message).several_requests
 
 
-@pytest.mark.parametrize("opening", ["I have 2 questions.", "Unit 4 review:"])
+@pytest.mark.parametrize(
+    "opening", ["I have 2 questions.", "Unit 4 review:", "I'm in grade 9, 15 years old."]
+)
 def test_a_count_of_questions_is_no_fact(opening: str) -> None:
     assert len(plan_turn(f"{opening}\n1. What is osmosis?\n2. Who wrote Hamlet?").parts) == 2
 
@@ -276,8 +279,11 @@ def test_everyday_questions_without_labels_keep_their_own_limit() -> None:
     assert not plan_turn(asks).several_requests
 
 
-def test_numbered_parts_are_the_worked_layouts_parts() -> None:
+@pytest.mark.asyncio
+async def test_numbered_parts_are_the_worked_layouts_parts() -> None:
     message = f"{_BALL}\n1. Find the time to land.\n2. Find its speed on landing."
+    readings.begin_turn()
+    await read_turn_message(message, [], Settings.model_validate({}))
     layout = worked_layout(
         message,
         "physics",
@@ -312,7 +318,9 @@ def test_a_question_about_an_equations_unknown_stays_with_it() -> None:
     assert plan.texts() == ("Solve 2x=8.\nWhat is x squared?", "Solve 3y=9.")
 
 
-@pytest.mark.parametrize("aside", ["Show your working please", "Thanks so much!"])
+@pytest.mark.parametrize(
+    "aside", ["Show your working please", "Thanks in advance!", "I need to submit this tonight."]
+)
 def test_an_aside_below_the_list_keeps_its_questions_apart(aside: str) -> None:
     assert len(plan_turn(f"1. Solve 2x=8.\n2. Solve 3y=9.\n\n{aside}").parts) == 2
 
@@ -327,3 +335,44 @@ def test_a_unit_is_no_unknown_of_the_equation_before() -> None:
     plan = plan_turn("1. A ball has s = 5 m. Find its time.\n2. What is the area after 2 s?")
 
     assert len(plan.parts) == 2
+
+
+def test_how_long_it_takes_is_asked_of_the_thing_before() -> None:
+    plan = plan_turn(
+        "1. A ball is dropped from 20 m. What is its speed on landing?\n"
+        "2. How long does it take to land?\n3. How long does it take to learn piano?"
+    )
+
+    assert "20 m" in next(part.text for part in plan.parts if "to land" in part.text)
+    assert plan.parts[-1].text == "How long does it take to learn piano?"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "1. What is 2 + 2?\n2. What is 3 + 3?\n3. Find the total cost of 5 pens.\nEach pen costs $2.",
+        "1. What is osmosis?\n2. Who wrote Hamlet?\nAlso, what is the capital of Peru?",
+    ],
+)
+def test_what_stands_below_the_last_question_is_never_lost(message: str) -> None:
+    plan = plan_turn(message)
+
+    assert message.splitlines()[-1] in " ".join(plan.texts())
+
+
+def test_a_repeated_number_is_no_part_of_the_words() -> None:
+    plan = plan_turn(
+        "1a) What is the capital of France?\n1b) What is the capital of Spain?\n"
+        "2a) Who wrote Hamlet?\n2b) Who wrote Emma?"
+    )
+
+    assert plan.texts() == (
+        "a) What is the capital of France?\nb) What is the capital of Spain?",
+        "a) Who wrote Hamlet?\nb) Who wrote Emma?",
+    )
+
+
+def test_an_expression_that_opens_on_a_number_names_no_question() -> None:
+    plan = plan_turn("1. Solve 3x = 6.\n2. Find the value of x in 1 + x = 5.\n3. Solve 2y = 8.")
+
+    assert len(plan.parts) == 3

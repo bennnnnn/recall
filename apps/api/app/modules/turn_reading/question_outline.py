@@ -19,8 +19,8 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Literal
 
-# The most questions one message is planned as.
-MAX_QUESTIONS = 20
+# The most questions one message is planned as: a reply letters its parts (a) to (h).
+MAX_QUESTIONS = 8
 
 _Style = Literal["number", "letter", "roman"]
 _NAME = r"[0-9]{1,2}|[ivxIVX]{1,5}|[A-Za-z]"
@@ -28,7 +28,8 @@ _NAME = r"[0-9]{1,2}|[ivxIVX]{1,5}|[A-Za-z]"
 # a question's label and its first part's in one.
 _AT_LINE = re.compile(
     r"^[ \t>*#]*(?:"
-    rf"(?:question|problem|exercise|q)[ \t]?(?P<asked>[0-9]{{1,2}})(?![0-9])[.):]?"
+    rf"(?:question|problem|exercise|q)[ \t]?(?P<asked>[0-9]{{1,2}})"
+    r"(?:[.):]|(?=\**(?:[ \t]+(?-i:[A-Z])|[ \t]*$)))"
     r"|(?P<outer>[0-9]{1,2})[ \t]?\(?(?P<inner>[a-h])[.)]"
     rf"|\(?(?P<name>{_NAME})[.)](?![0-9])"
     r")\**(?=[\s($\\]|$)",
@@ -42,6 +43,8 @@ _IN_LINE = re.compile(
 _NAMED_BEFORE = re.compile(
     r"\b(?:parts?|from|in|question|answers?|using|see|of|equations?)[ \t]+$", re.IGNORECASE
 )
+# "1b)" under "1a)": the question's number again before its next part.
+_REPEATED_NUMBER = re.compile(r"(?m)^[ \t]*[0-9]{1,2}[ \t]?(?=\(?[a-h][.)])")
 _BLANK_LINE = re.compile(r"\n[ \t]*\n")
 _ROMAN = {
     numeral: value
@@ -195,6 +198,7 @@ def _placed(labels: list[_Label]) -> list[_Label]:
             and int(label.name) == runs.open[0].last
             and runs.open[0].style == "number"
         ):
+            labels[index + 1].start = label.start
             continue
         after = labels[index + 1] if index + 1 < len(labels) else None
         depth = runs.place(label, after)
@@ -214,10 +218,13 @@ def _items(text: str, labels: list[_Label], depth: int, end: int) -> tuple[Outli
         stop = labels[following].start if following < len(labels) else end
         label = labels[head]
         parts = _items(text, labels[head + 1 : following], depth + 1, stop)
+        words = (
+            _REPEATED_NUMBER.sub("", text[label.end : stop]) if parts else text[label.end : stop]
+        )
         items.append(
             OutlineItem(
                 label.name.lower(),
-                text[label.end : stop].strip(" \t\n*,;"),
+                words.strip(" \t\n*,;"),
                 parts if len(parts) >= 2 else (),
             )
         )
@@ -236,16 +243,21 @@ def question_outline(text: str) -> QuestionOutline | None:
     return QuestionOutline(text[: labels[0].start].strip(" \t\n*"), items, text[end:].strip())
 
 
-# A line about the whole list: "Are these right?", "Which one is hardest?", "Show each step.", "Thanks!".
+# A line about the whole list: "Are these right?", "Which one is hardest?", "Show each step.",
+# "Thanks!".
 _ABOUT_THE_LIST = re.compile(
     r"\b(?:these|them|those|each|which one|all (?:of|the|your|my)|above|every|thanks|thank you)\b",
     re.IGNORECASE,
 )
 
 
+# A line that opens a request of its own: "Also, what is the capital of Peru?".
+_ONE_MORE = re.compile(r"\n[ \t]*(?:also|and|plus|another|one more|then)\b", re.IGNORECASE)
+
+
 def _end_of_last(text: str, labels: list[_Label]) -> int:
     """Where the last question ends: at a blank line, when none stands inside the others, or
-    at a line about the whole list; else with the message."""
+    at a line about the whole list or one more request; else with the message."""
     last = labels[-1].end
     others = (text[a.end : b.start].strip() for a, b in pairwise(labels))
     blank = _BLANK_LINE.search(text, last)
@@ -254,7 +266,8 @@ def _end_of_last(text: str, labels: list[_Label]) -> int:
     line = text.find("\n", last)
     while line >= 0:
         following = text.find("\n", line + 1)
-        if _ABOUT_THE_LIST.search(text[line : following if following >= 0 else len(text)]):
+        words = text[line : following if following >= 0 else len(text)]
+        if _ABOUT_THE_LIST.search(words) or _ONE_MORE.match(words):
             return line
         line = following
     return len(text)
