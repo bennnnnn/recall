@@ -8,15 +8,14 @@ import { StyleSheet, Text, View, type HostInstance } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Canvas, type SkFont } from "@shopify/react-native-skia";
 
+import { DrawingFailed } from "@/components/rich/DrawingFailed";
 import { figureTitleStyle, figureWidth } from "@/components/rich/figure";
 import { useSkiaFont } from "@/components/rich/skia/skiaFont";
 import { DIAGRAM_FONT_SIZE } from "@/components/rich/diagrams/textWidth";
 import type { PhysicsDiagramSpec } from "@/components/rich/diagrams/spec";
 import { worldViewportHeight, type WorldBounds } from "@/lib/physics/optics";
-import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
-import { Type } from "@/lib/theme/type";
 import { useReadingWidth } from "@/hooks/useReadingWidth";
 import { RENDER_TEST_MARKERS } from "@/components/rich/simulation/markers";
 
@@ -126,14 +125,8 @@ export function DiagramFrame({
 }
 
 export function DiagramFallback() {
-  const theme = useTheme();
   const { t } = useTranslation();
-  const styles = useMemo(() => makeFigureFrameStyles(theme), [theme]);
-  return (
-    <View testID="physics-diagram-fallback" style={styles.fallback}>
-      <Text style={styles.fallbackText}>{t("rich.simulation_error")}</Text>
-    </View>
-  );
+  return <DrawingFailed message={t("rich.diagram_error")} testID="physics-diagram-fallback" />;
 }
 
 const markerStyle = {
@@ -143,24 +136,12 @@ const markerStyle = {
   opacity: 0,
 };
 
-/** The frame's styles; a simulation scene draws in the same frame. */
-export function makeFigureFrameStyles(theme: Theme) {
+function makeFigureFrameStyles(theme: Theme) {
   return StyleSheet.create({
     wrap: {
       marginVertical: Space.xs,
       alignItems: "center",
     },
     title: figureTitleStyle(theme),
-    fallback: {
-      marginVertical: Space.xs,
-      padding: Space.sm,
-      borderRadius: Radius.md,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.border,
-    },
-    fallbackText: {
-      ...Type.compact,
-      color: theme.textSecondary,
-    },
   });
 }

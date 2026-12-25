@@ -86,7 +86,7 @@ const CASES: [string, Case][] = [
       data: ["graph TD; A-->B", "graph LR; X-->Y"],
       inScript: (data) => `"source":${JSON.stringify(data)}`,
       failure: "rich.diagram_error",
-      drawError: [{ kind: "mermaid-error", message: "Parse error on line 1" }, "Parse error on line 1"],
+      drawError: [{ kind: "mermaid-error", message: "Parse error on line 1" }, "rich.diagram_error"],
     },
   ],
   [
@@ -96,7 +96,7 @@ const CASES: [string, Case][] = [
       element: (data) => <ChartBlock content={data} />,
       data: ['{"mark":"bar","data":{"values":[{"a":1}]}}', '{"mark":"line","data":{"values":[{"a":2}]}}'],
       inScript: (data) => JSON.stringify(data),
-      failure: "rich.chart_error",
+      failure: "rich.chart_data_instead",
       // Not Vega's message: the card says it could not draw the chart and shows its data.
       drawError: [{ kind: "chart-error", message: "Unrecognized mark" }, "rich.chart_data_instead"],
     },
@@ -291,6 +291,15 @@ describe.each(CASES)("%s", (_name, { page, element, data, inScript, failure, dra
     await post(drawError[0]);
     expect(await findByText(drawError[1])).toBeTruthy();
     expect(Linking.openURL).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no larger view of a drawing that failed", async () => {
+    const { findByTestId, findByText, queryByLabelText } = await render(element(data[0]));
+    await findByTestId("preview-webview");
+    await post(drawError[0]);
+    await findByText(drawError[1]);
+    expect(queryByLabelText("rich.diagram_full_screen")).toBeNull();
+    expect(queryByLabelText("rich.expand")).toBeNull();
   });
 
   it("waits for the page file before mounting a WebView", async () => {

@@ -67,7 +67,7 @@ const makeStyles = (theme: Theme) =>
     card: {
       marginTop: Space.sm,
       padding: Space.sm,
-      borderRadius: Radius.lg,
+      borderRadius: Radius.card,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.border,
       backgroundColor: theme.surface,

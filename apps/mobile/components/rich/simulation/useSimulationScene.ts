@@ -27,7 +27,6 @@ import { SCENE_KINDS } from "@/lib/physics/simulation/parse";
 import { supportGeometry } from "@/lib/physics/simulation/parts";
 import { Motion } from "@/lib/theme/motion";
 import { useTheme } from "@/lib/theme/colors";
-import { makeFigureFrameStyles } from "@/components/rich/diagrams/DiagramFrame";
 import { figureWidth } from "@/components/rich/figure";
 import { useFigureFont } from "@/components/rich/skia/figureFont";
 import { useSkiaFont } from "@/components/rich/skia/skiaFont";
@@ -60,7 +59,6 @@ export function useSimulationScene(content: string) {
   const spec = useMemo(() => parseSimulationSpec(content), [content]);
   useFenceRefused("simulation", content, spec === null, SCENE_BODY);
   const width = figureWidth(screenWidth);
-  const styles = useMemo(() => makeFigureFrameStyles(theme), [theme]);
   const height = useMemo(
     () =>
       spec
@@ -120,7 +118,6 @@ export function useSimulationScene(content: string) {
     fallbacks,
     spec,
     width,
-    styles,
     height,
     transform,
     animated,

@@ -60,8 +60,7 @@ export function ChartBlock({ content }: Props) {
   const { canMount, onLoaded, placeRef } = useInlineWebView(
     Boolean(WebView) && canRenderInlineChart && drawable && preview.status === "ready" && renderError === null,
   );
-  const previewError = preview.status === "failed" ? t("rich.chart_error") : null;
-  const undrawn = !drawable || renderError !== null;
+  const undrawn = !drawable || renderError !== null || preview.status === "failed";
   useFenceRefused("chart", content, !drawable, CHART_BODY);
 
   return (
@@ -73,7 +72,7 @@ export function ChartBlock({ content }: Props) {
         if (w > 0 && Math.abs(w - viewWidth) > CHART_HEIGHT_EPSILON_PX) setViewWidth(w);
       }}
       actions={
-        clipped || expanded ? (
+        !undrawn && (clipped || expanded) ? (
           <Pressable
             style={s.iconBtn}
             onPress={toggleExpanded}
@@ -93,13 +92,6 @@ export function ChartBlock({ content }: Props) {
       <View ref={placeRef} collapsable={false} style={[s.previewBox, undrawn ? null : { height }]}>
         {undrawn ? (
           <ChartFallback table={read.table} />
-        ) : previewError ? (
-          <View style={[s.previewPlaceholder, { height }]}>
-            <Icon name="alert-circle" size={IconSize.sm} color={theme.danger} />
-            <Text style={[s.previewPlaceholderText, { color: theme.danger }]}>
-              {previewError}
-            </Text>
-          </View>
         ) : preview.status === "lost" ? (
           <PreviewLostNote onRetry={preview.retry} style={{ height }} />
         ) : WebView && canRenderInlineChart ? (

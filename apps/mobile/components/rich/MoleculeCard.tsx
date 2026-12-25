@@ -7,9 +7,10 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 
+import { DrawingFailed } from "@/components/rich/DrawingFailed";
 import { CopyButton } from "@/components/CopyButton";
 import { Chemistry2DView } from "@/components/rich/ChemistryBlock";
-import { MoleculeCaption, MoleculeNote } from "@/components/rich/MoleculeChrome";
+import { MoleculeCaption } from "@/components/rich/MoleculeChrome";
 import { Molecule3DView } from "@/components/rich/Molecule3DBlock";
 import { useFenceRefused } from "@/components/rich/useFenceRefused";
 import { VisualCard } from "@/components/rich/VisualCard";
@@ -43,7 +44,7 @@ export function MoleculeCard({ content }: { content: string }) {
   if (!parsed) {
     return (
       <VisualCard label={t("rich.chemistry_structure")} icon="flask">
-        <MoleculeNote text={t("rich.chemistry_invalid")} />
+        <DrawingFailed inset message={t("rich.chemistry_invalid")} />
       </VisualCard>
     );
   }

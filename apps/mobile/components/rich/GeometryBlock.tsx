@@ -1,6 +1,7 @@
 import { useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
+import { DrawingFailed } from "@/components/rich/DrawingFailed";
 import { CircleDiagram } from "@/components/rich/geometry/CircleDiagram";
 import { FigureDiagram } from "@/components/rich/geometry/FigureDiagram";
 import { ParallelogramDiagram } from "@/components/rich/geometry/ParallelogramDiagram";
@@ -15,9 +16,7 @@ import i18n from "@/lib/i18n";
 import { geometryFigureLabel, parseGeometrySpec } from "@/lib/math/geometryBlock";
 import { GEOMETRY_KINDS } from "@/lib/math/geometryTypes";
 import { Theme, useTheme } from "@/lib/theme/colors";
-import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
-import { Type } from "@/lib/theme/type";
 import { useReadingWidth } from "@/hooks/useReadingWidth";
 
 type Props = { content: string };
@@ -33,9 +32,7 @@ export function GeometryBlock({ content }: Props) {
 
   if (!spec) {
     return (
-      <View style={styles.fallback}>
-        <Text style={styles.fallbackText}>{i18n.t("rich.diagram_error")}</Text>
-      </View>
+      <DrawingFailed message={i18n.t("rich.diagram_error")} />
     );
   }
 
@@ -75,15 +72,5 @@ const makeStyles = (theme: Theme) =>
     wrap: {
       marginVertical: Space.xs,
       alignItems: "center",
-    },
-    fallback: {
-      marginVertical: Space.xs,
-      padding: Space.sm,
-      borderRadius: Radius.sm,
-      backgroundColor: theme.contentSurface,
-    },
-    fallbackText: {
-      color: theme.textSecondary,
-      ...Type.secondary,
     },
   });

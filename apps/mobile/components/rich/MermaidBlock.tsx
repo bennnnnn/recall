@@ -8,7 +8,8 @@ import { Icon } from "@/ui/icons/Icon";
 
 import { CopyButton } from "@/components/CopyButton";
 import { MermaidFullScreen } from "@/components/rich/MermaidFullScreen";
-import { DrawingFailed, DrawingSource } from "@/components/rich/DrawingSource";
+import { DrawingFailed } from "@/components/rich/DrawingFailed";
+import { DrawingSource } from "@/components/rich/DrawingSource";
 import { PreviewLostNote } from "@/components/rich/PreviewLostNote";
 import { usePreviewPage } from "@/components/rich/usePreviewPage";
 import { useWebPreviewHeight } from "@/components/rich/useWebPreviewHeight";
@@ -52,8 +53,8 @@ export function MermaidBlock({ content }: Props) {
   const { canMount, onLoaded, placeRef } = useInlineWebView( // the error and source views hold no slot
     Boolean(WebView) && canRenderInline && preview.status === "ready" && !renderError && !showSource,
   );
-  const previewError = preview.status === "failed" ? t("rich.diagram_error") : null;
-  const failure = renderError || previewError;
+  // Never the page's own message: the parser's error, with its lines and arrows, is for no reader.
+  const undrawn = Boolean(renderError) || preview.status === "failed";
   const { title, spoken } = useMermaidTitles(drawn);
 
   return (
@@ -77,8 +78,8 @@ export function MermaidBlock({ content }: Props) {
       actions={
         <MermaidActions
           source={sanitized}
-          sizeToggle={clipped || expanded ? { expanded, toggle: toggleExpanded } : null}
-          onFullScreen={canRenderInline && WebView ? () => setFullScreen(true) : null}
+          sizeToggle={!undrawn && (clipped || expanded) ? { expanded, toggle: toggleExpanded } : null}
+          onFullScreen={canRenderInline && WebView && !undrawn ? () => setFullScreen(true) : null}
           theme={theme}
           styles={s}
         />
@@ -90,8 +91,8 @@ export function MermaidBlock({ content }: Props) {
         title={title}
         onClose={() => setFullScreen(false)}
       />
-      {failure ? (
-        <DrawingFailed message={failure} style={s.sourcePad} />
+      {undrawn ? (
+        <DrawingFailed inset message={t("rich.diagram_error")} />
       ) : showSource ? (
         <DrawingSource source={sanitized} style={s.sourcePad} />
       ) : preview.status === "lost" ? <PreviewLostNote onRetry={preview.retry} /> : canRenderInline && WebView ? (

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { DrawingFailed } from "@/components/rich/DrawingFailed";
 import { CoordinatePlaneChart } from "@/components/rich/CoordinatePlaneChart";
 import { NumberLineChart } from "@/components/rich/NumberLineChart";
 import { InequalityGraphChart } from "@/components/rich/InequalityGraphChart";
@@ -16,9 +17,7 @@ import { GRAPH_KINDS, parseGraphSpec } from "@/lib/math/graphSpec";
 import { parsePlotGraph } from "@/lib/math/plotGraph";
 import { parsePointsGraph } from "@/lib/math/pointsGraph";
 import { Theme, useTheme } from "@/lib/theme/colors";
-import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
-import { Type } from "@/lib/theme/type";
 import { useReadingWidth } from "@/hooks/useReadingWidth";
 
 type Props = { content: string };
@@ -46,11 +45,7 @@ export function FunctionGraphBlock({ content }: Props) {
 
   if (!spec) {
     return (
-      <View style={styles.fallback}>
-        <Text style={styles.fallbackText}>
-          {t("rich.graph_error")}
-        </Text>
-      </View>
+      <DrawingFailed message={t("rich.graph_error")} />
     );
   }
 
@@ -106,14 +101,4 @@ const makeStyles = (theme: Theme) =>
       alignItems: "center",
     },
     title: figureTitleStyle(theme),
-    fallback: {
-      marginVertical: Space.xs,
-      padding: Space.sm,
-      borderRadius: Radius.sm,
-      backgroundColor: theme.contentSurface,
-    },
-    fallbackText: {
-      color: theme.textSecondary,
-      ...Type.secondary,
-    },
   });

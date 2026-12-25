@@ -222,8 +222,26 @@ View accessible=true role=image label=rich.simulation_title. 3 N, 4 N, 5 N, 53.1
 markers: static angle-result angle-label vector-force vector-label vector-force vector-label vector-result vector-label"
 `;
 
-exports[`SimulationBlock render leaves a circuit to PhysicsDiagram 1`] = `"Text "rich.simulation_error""`;
+exports[`SimulationBlock render leaves a circuit to PhysicsDiagram 1`] = `
+"View name=alert-circle
+ Circle cx=12 cy=12 r=10 fill=none
+ Path d=M12 8L12 12 fill=none
+ Path d=M12 16L12.01 16 fill=none
+Text "rich.simulation_error""
+`;
 
-exports[`SimulationBlock render leaves a rays to PhysicsDiagram 1`] = `"Text "rich.simulation_error""`;
+exports[`SimulationBlock render leaves a rays to PhysicsDiagram 1`] = `
+"View name=alert-circle
+ Circle cx=12 cy=12 r=10 fill=none
+ Path d=M12 8L12 12 fill=none
+ Path d=M12 16L12.01 16 fill=none
+Text "rich.simulation_error""
+`;
 
-exports[`SimulationBlock render leaves a wave to PhysicsDiagram 1`] = `"Text "rich.simulation_error""`;
+exports[`SimulationBlock render leaves a wave to PhysicsDiagram 1`] = `
+"View name=alert-circle
+ Circle cx=12 cy=12 r=10 fill=none
+ Path d=M12 8L12 12 fill=none
+ Path d=M12 16L12.01 16 fill=none
+Text "rich.simulation_error""
+`;

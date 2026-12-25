@@ -255,7 +255,7 @@ function makeStyles(t: Theme) {
       paddingTop: Space.md,
       paddingBottom: Space.lg,
       gap: Space.sm,
-      borderRadius: Radius.menu,
+      borderRadius: Radius.card,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: t.border,
       backgroundColor: t.bg,
