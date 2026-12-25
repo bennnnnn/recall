@@ -63,6 +63,14 @@ def test_a_message_with_no_file_reads_as_it_was_written() -> None:
     assert trimmed_user_text("I moved to Oslo") == "I moved to Oslo"
 
 
+def test_a_marker_the_user_types_is_their_own_words() -> None:
+    """What followed it reached the summary as a file's (review of #3228)."""
+    typed = "[File: name] is the token to explain, not and [Image: x]. My project is called Atlas."
+    assert trimmed_user_text(typed) == typed == wrap_persisted_attachment_excerpts(typed)
+    own = _outside_frames(trimmed_user_text(f"{typed}\n{_file(_LEASE)}"))
+    assert "Atlas" in own and "French" not in own
+
+
 def test_a_reading_keeps_its_place_between_the_caption_and_the_note() -> None:
     caption = next(iter(SCANNER_CAMERA_PROMPTS.values()))
     message = f"{with_confirmed_reading(caption, 'x + 2 = 5')}\n\nOnly part b.\n{_file('Page')}"

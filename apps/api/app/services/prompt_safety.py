@@ -102,8 +102,12 @@ _PHOTO_READING_PREAMBLE = (
 )
 
 _ATTACHMENTS = "user attachments"
-# Markers persisted into user bubbles by attachment_content.format_attachment_lines.
-_ATTACHMENT_MARKERS = ("[File:", "[Image:", "[File attached:", "[File (")
+# The lines ``attachments.content.format_attachment_lines`` writes after the user's words: the
+# attachment's link, then its excerpt's header or a note. Each has a line of its own: a
+# typed "the token [File: name]" is the user's.
+_ATTACHMENT_START = re.compile(
+    r"^[ \t]*\[(?:(?:File|Image):[^\]\n]*\][ \t]*$|File \(|File attached:)", re.MULTILINE
+)
 
 # The excerpt header of text the user pasted into the composer, which the phone sent as a
 # file (modules/attachments/pasted_text.py). It starts as every excerpt does, so everything
@@ -318,10 +322,8 @@ def strip_untrusted_blocks(content: str) -> str:
 
 
 def content_has_attachment_marker(content: str) -> bool:
-    """True when persisted attachment markers appear in a message body."""
-    if not content:
-        return False
-    return any(marker in content for marker in _ATTACHMENT_MARKERS)
+    """True when a message body holds a persisted attachment line."""
+    return bool(content) and _ATTACHMENT_START.search(content) is not None
 
 
 def messages_have_attachment_marker(messages: list[Any]) -> bool:
@@ -334,13 +336,9 @@ def messages_have_attachment_marker(messages: list[Any]) -> bool:
 
 
 def text_before_attachment_markers(content: str) -> str:
-    """Return the caption/prose before a persisted ``[File:`` / ``[Image:`` marker."""
-    if not content:
-        return content
-    indexes = [content.find(marker) for marker in _ATTACHMENT_MARKERS if marker in content]
-    if not indexes:
-        return content
-    return content[: min(indexes)]
+    """The user's words: a message up to its first persisted attachment line."""
+    start = _ATTACHMENT_START.search(content) if content else None
+    return content[: start.start()] if start else content
 
 
 def frame_photo_reading(content: str) -> str:
