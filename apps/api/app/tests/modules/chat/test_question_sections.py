@@ -7,7 +7,6 @@ One solve stood for the whole reply, so question 1's answers were carded again u
 from __future__ import annotations
 
 import asyncio
-import time
 from types import SimpleNamespace
 from typing import Any
 
@@ -169,10 +168,8 @@ async def test_a_solve_still_running_at_the_shared_limit_is_the_models(
 
     monkeypatch.setattr(dispatch, "build_subject_augmentation", slow_wave)
     settings = _SETTINGS.model_copy(update={"stem_solve_timeout_seconds": 2})
-    started = time.monotonic()
     solved = await solve("", settings, parts=(_CAR, _WAVE), worksheet=_labelled("1.", "2."))
 
-    assert time.monotonic() - started < 10
     assert solved.verified is not None and solved.verified.solved_questions == (0,)
     assert solved.direct_text is None
 

@@ -116,6 +116,11 @@ def multi_part_contract(
     lines.append(_SECTIONS if len(answered_parts(plan)) > 1 else _ONE_ANSWER)
     if plan.worksheet:
         lines.append(_LABELS)
+    if plan.left_over:
+        lines.append(
+            f"This reply answers only the {len(plan.parts)} listed. Do not answer or mention the "
+            "message's later questions: the app offers them under your reply."
+        )
     lines.append(_RULES)
     if plan.of_kind(*_PICTURE_KINDS):
         lines.append(PICTURE_PLACEMENT_RULE)
@@ -123,6 +128,20 @@ def multi_part_contract(
         label = plan.parts[number - 1].label or str(number)
         lines.extend(f"For request {label} only: {hint}" for hint in hints)
     return "\n".join(lines)
+
+
+def missing_answers_note(parts: Sequence[TurnPart]) -> str:
+    """What the reply's model is asked when its reply left a worksheet's questions out."""
+    listed = "\n".join(f'{part.shown_label} "{part.text}"' for part in parts)
+    return (
+        "Your reply above does not answer these questions yet:\n"
+        f"{listed}\n"
+        "Write the answers to these questions only, each complete, in the reply's language and "
+        "laid out as the answers above are: the same kind of heading or numbered line, opening "
+        "with the question's own number or letter. No word before the first or after the last. "
+        "Leave out a question the reply above already answers. One that cannot be answered "
+        "as written gets its heading and what is missing."
+    )
 
 
 def answered_parts(plan: TurnPlan) -> tuple[int, ...]:

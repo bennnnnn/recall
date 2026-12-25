@@ -105,6 +105,7 @@ from app.modules.chat.finalize.finalize_text import (
     strip_recipient_placeholders,
 )
 from app.modules.chat.finalize.finalize_todos import apply_todo_pass
+from app.modules.chat.finalize.missing_answers import answer_missing_questions, name_open_questions
 from app.modules.chat.finalize.request_sections import check_question_sections
 from app.modules.chat.formal_turn import attach_formal
 from app.modules.chat.generic_closer import strip_generic_closer
@@ -173,6 +174,8 @@ class FinalizeState:
     # Indexes into ``ctx.search_sources`` of the pages the reply relied on, as the claim
     # check read them: only those are chips. None: not read, and every page is one.
     sources_used: list[int] | None = None
+    # A worksheet's questions the reply leaves open, as shown ("7."): its last line names them.
+    open_questions: tuple[str, ...] = ()
     # When the first wait on a task started beside the reply began (``wait_beside``).
     beside_waits_from: float | None = None
     # What the passes may hold the event loop for, each step and together (``_run_pass``).
@@ -518,6 +521,7 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     FinalizePass("clock", fix_clock, kind=TEXT),
     # After every picture: a worked school answer ends on its offer, in the reply's language.
     FinalizePass("practice_offer", offer_practice, kind=TEXT),
+    FinalizePass("open_questions", name_open_questions, kind=TEXT),
     # After the offer, which reads the card: a sentence about money in a card is its bold
     # line, drawn as maths its "$" read as delimiters (``worked.money_sentence_card``).
     FinalizePass("money_sentence_card", lambda s: money_sentence_cards(s.text), kind=TEXT),
@@ -642,6 +646,15 @@ async def _todo_pass(state: FinalizeState) -> str:
         return state.text
 
 
+async def _completed(state: FinalizeState) -> str:
+    """The reply with the worksheet questions it left out answered; as it is when that fails."""
+    try:
+        return await bounded(answer_missing_questions(state), budget=state.loop_budget)
+    except (Exception, LoopBudgetExceeded):
+        logger.exception("worksheet answers failed; keeping the reply as written")
+        return state.text
+
+
 async def enrich_final_content(
     deps: ChatTurnDeps,
     settings: Settings,
@@ -675,6 +688,8 @@ async def enrich_final_content(
         on_status=on_status,
         loop_budget=_budget(settings),
     )
+    # First: a reply short of an answer is not finished, and the passes read it whole.
+    state.raw = state.text = await _completed(state)
     await run_finalize_passes(state)
     # Last, on the finished text: a read-back stands in for the whole reply.
     text = state.text if user_stopped else await _todo_pass(state)

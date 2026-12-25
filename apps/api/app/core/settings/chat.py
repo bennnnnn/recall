@@ -23,6 +23,9 @@ class ChatContextSettings(BaseModel):
     # (``chat.ordinary_prompt``): no format contract, draft or clarification packs. Off: every
     # turn sends the full prompt.
     ordinary_prompt_enabled: bool = True
+    # How long a reply waits for the worksheet answers it left out, asked for once more
+    # (``chat.finalize.missing_answers``).
+    missing_answers_timeout_seconds: float = 40.0
     # A live talk turn, said aloud and answered aloud: ``VOICE_TURN_NOTE`` rides in the user's
     # line of each model call (``prompt_inject.with_note_in_user_line``), and a turn the read
     # calls no maths, physics or chemistry answers on Auto's everyday lane with thinking off

@@ -1,0 +1,217 @@
+"""No question of a worksheet left out in silence.
+
+The reply is held to the questions the message lists: a section missing, empty, cut off by the
+length limit or short of one of its question's own parts is asked for once more, those
+questions alone, of the reply's model, and its answers take their place among the others.
+What is still open, and the questions past the most one reply answers, the reply names, and
+offers to go on with. It runs before the finalize passes, so what it adds is cleaned and
+checked as the rest of the reply is.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from app.modules.chat.control_tokens import strip_control_tokens
+from app.modules.chat.finalize.request_sections import (
+    title_label,
+    with_every_heading,
+    without_rule,
+    worksheet_plan,
+)
+from app.modules.chat.open_questions import open_questions_line
+from app.modules.chat.prompt_constants.multi_part import answered_parts, missing_answers_note
+from app.modules.chat.reply_language import plain_language
+from app.modules.chat.transport.stream_status import announced_if_slow
+from app.modules.chat.worked.worked_language import layout_language
+from app.modules.turn_reading.plan import TurnPlan, shown_label
+from app.services.stem.question_parts import part_labels
+from app.services.text.md_fence_scan import iter_fences, line_fences, without_fences
+
+if TYPE_CHECKING:
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+
+logger = logging.getLogger(__name__)
+
+_HEADING = re.compile(r"^#{2,3}\s+(?P<title>\S.*)$")
+# What stops a model reply short of its end (``transport.stream_paths``).
+_ENDED = frozenset({None, "", "stop", "end_turn"})
+# Blocks the stream lays out as they are written: written here, they would show as source.
+_STREAM_BLOCKS = frozenset({"worked", "draw"})
+
+
+@dataclass(frozen=True, slots=True)
+class _Answer:
+    # The plan's part it answers.
+    part: int
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class _Laid:
+    """A reply by question: what stands before the first answer, then each answer."""
+
+    lead: str
+    answers: tuple[_Answer, ...]
+    ruled: bool
+
+
+def _laid_out(text: str, plan: TurnPlan) -> _Laid | None:
+    """``text`` cut at each label that opens an answer: its headings, or, in a reply with no
+    headings, its numbered lines. None when it names no question or one twice, which says
+    nothing about what is missing."""
+    asked = answered_parts(plan)
+    by_label = {plan.parts[index].label: index for index in asked}
+    if len(by_label) < len(asked):
+        return None
+    lines = text.split("\n")
+    outside = [fence is None for fence in line_fences(text)]
+    headings = [
+        _HEADING.match(line) if clear else None for line, clear in zip(lines, outside, strict=True)
+    ]
+    if any(headings):
+        titles = [heading["title"] if heading else "" for heading in headings]
+    else:
+        titles = [line if clear else "" for line, clear in zip(lines, outside, strict=True)]
+    starts = [
+        (at, by_label[label])
+        for at, title in enumerate(titles)
+        if title and (label := title_label(title)) in by_label
+    ]
+    parts = [part for _, part in starts]
+    if not parts or len(set(parts)) < len(parts):
+        return None
+    ends = [at for at, _ in starts[1:]] + [len(lines)]
+    answers = []
+    ruled = False
+    for (at, part), end in zip(starts, ends, strict=True):
+        body, rule = without_rule("\n".join(lines[at:end]))
+        ruled = ruled or bool(rule)
+        answers.append(_Answer(part, body.strip()))
+    return _Laid("\n".join(lines[: starts[0][0]]).strip(), tuple(answers), ruled)
+
+
+def _is_short(answer: _Answer, question: str) -> bool:
+    """The answer is only its heading, or answers some of its question's own parts and not
+    others; one that names none of them may answer them in prose."""
+    heading, _, body = answer.text.partition("\n")
+    if _HEADING.match(heading) and not body.strip():
+        return True
+    parts = [label.name for label in part_labels(question)]
+    named = [bool(re.search(rf"(?<!\w){re.escape(part)}[.)]", body)) for part in parts]
+    return len(parts) > 1 and any(named) and not all(named)
+
+
+def _missing(laid: _Laid, plan: TurnPlan) -> tuple[int, ...]:
+    whole = {
+        answer.part
+        for answer in laid.answers
+        if not _is_short(answer, plan.parts[answer.part].text)
+    }
+    return tuple(index for index in answered_parts(plan) if index not in whole)
+
+
+def _joined(laid: _Laid, added: Sequence[_Answer]) -> str:
+    """The reply with each added answer in its question's place."""
+    new = {answer.part: answer.text for answer in added}
+    answers = [_Answer(a.part, new.pop(a.part, a.text)) for a in laid.answers]
+    for part in sorted(new):
+        at = next((i for i, answer in enumerate(answers) if answer.part > part), len(answers))
+        answers.insert(at, _Answer(part, new[part]))
+    between = "\n\n---\n\n" if laid.ruled else "\n\n"
+    body = between.join(answer.text for answer in answers)
+    return f"{laid.lead}\n\n{body}" if laid.lead else body
+
+
+async def _written(
+    state: FinalizeState, laid: _Laid, plan: TurnPlan, missing: Sequence[int]
+) -> tuple[str, bool]:
+    """What the reply's model writes for the ``missing`` questions, asked in the turn's own
+    prompt so it has every verified result; and whether it wrote to its end."""
+    ctx = state.ctx
+    messages = [
+        *ctx.prompt_messages,
+        {"role": "assistant", "content": _joined(laid, ()) or "(no answer yet)"},
+        {"role": "user", "content": missing_answers_note([plan.parts[i] for i in missing])},
+    ]
+    meta: dict[str, str] = {}
+    tokens: list[str] = []
+    ended = True
+    try:
+        async with asyncio.timeout(state.settings.missing_answers_timeout_seconds):
+            async for token in state.deps.llm.stream_chat_completion(
+                settings=state.settings,
+                model_alias=ctx.model,
+                messages=messages,
+                max_tokens=ctx.max_output_tokens,
+                usage=state.usage,
+                fallback_aliases=ctx.fallback_models,
+                stream_meta=meta,
+                thinking=ctx.thinking,
+            ):
+                if state.should_cancel is not None and state.should_cancel():
+                    return "", True
+                tokens.append(token)
+    except TimeoutError:
+        ended = False
+    ended = ended and meta.get("finish_reason") in _ENDED
+    return strip_control_tokens("".join(tokens), ctx.user_message_content or ""), ended
+
+
+async def answer_missing_questions(state: FinalizeState) -> str:
+    """The reply with every question it left out answered in its place."""
+    plan = worksheet_plan(state)
+    if plan is None or state.server_text or state.was_cancelled:
+        return state.text
+    laid = _laid_out(with_every_heading(state.text, plan), plan)
+    if laid is None:
+        return state.text
+    if state.cut_off:
+        # The answer it was writing when it ran out of room.
+        laid = _Laid(laid.lead, laid.answers[:-1], laid.ruled)
+    missing = _missing(laid, plan)
+    if not missing:
+        return state.text
+    # Said at the end unless answered below: a call that fails leaves them open.
+    state.open_questions = tuple(plan.parts[index].shown_label for index in missing)
+    written, ended = await announced_if_slow(
+        _written(state, laid, plan, missing), state.on_status, "composing", then="finishing"
+    )
+    found = _laid_out(with_every_heading(written, plan), plan)
+    answers = list(found.answers) if found is not None else []
+    if not ended:
+        answers = answers[:-1]
+    added = [
+        answer
+        for answer in answers
+        if answer.part in missing
+        and not any(fence.lang in _STREAM_BLOCKS for fence in iter_fences(answer.text))
+        and not _is_short(answer, plan.parts[answer.part].text)
+    ]
+    answered = {answer.part for answer in added}
+    # Written to its end with a question left out: the model found it answered above.
+    left = () if ended and not state.cut_off else tuple(i for i in missing if i not in answered)
+    logger.info(
+        "worksheet: %d of %d answers missing, %d added", len(missing), len(plan.parts), len(added)
+    )
+    state.open_questions = tuple(plan.parts[index].shown_label for index in left)
+    if state.cut_off and not left and state.outcome is not None:
+        state.outcome.completion = None
+    return _joined(laid, added) if added else state.text
+
+
+def name_open_questions(state: FinalizeState) -> str:
+    """Pass entry: the reply names the questions it did not answer, and offers to."""
+    plan = worksheet_plan(state)
+    if plan is None or state.was_cancelled:
+        return state.text
+    language = plain_language(without_fences(state.text)) or layout_language(state.ctx)
+    line = open_questions_line(
+        state.open_questions, [shown_label(label) for label in plan.left_over], language
+    )
+    return f"{state.text.rstrip()}\n\n{line}" if line else state.text

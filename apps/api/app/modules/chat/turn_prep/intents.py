@@ -274,6 +274,7 @@ def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> 
                 for question, label in zip(questions, sheet.labels, strict=True)
             ),
             context=sheet.context,
+            left_over=sheet.left_over,
         )
     clauses = [
         Clause(question, Cut.SENTENCE if index else Cut.START, topic_words(question))

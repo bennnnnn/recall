@@ -385,6 +385,8 @@ def _after_cut_off(turn: PromptTurn) -> bool:
 
 
 def _many_parts(turn: PromptTurn) -> list[str]:
+    if turn.plan is not None and turn.plan.worksheet:
+        return []  # finalize asks for the answers a worksheet's reply had no room for
     parts = 0 if turn.lightweight else asked_parts(turn.query_text)
     if parts < MANY_PARTS:
         return []

@@ -14,7 +14,7 @@ translate. Every doubt keeps the message whole, as ``clauses`` does.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.modules.chat.turn_prep.clauses import (
     Cut,
@@ -132,6 +132,8 @@ class Worksheet:
     labels: tuple[str, ...]
     # What was said before separate questions, when it is no order to answer them.
     context: str = ""
+    # The labels of the questions past the most one reply answers.
+    left_over: tuple[str, ...] = ()
 
 
 _WHOLE = Worksheet("", (), ())
@@ -142,8 +144,14 @@ def read_worksheet(text: str) -> Worksheet | None:
     if "```" in text or has_code_syntax(text):
         return None
     outline = question_outline(text)
-    if outline is None or len(outline.items) > MAX_QUESTIONS:
+    if outline is None:
         return None
+    sheet = _read(text, replace(outline, items=outline.items[:MAX_QUESTIONS]))
+    rest = tuple(item.label for item in outline.items[MAX_QUESTIONS:])
+    return replace(sheet, left_over=rest) if sheet is not None and rest else sheet
+
+
+def _read(text: str, outline: QuestionOutline) -> Worksheet | None:
     if _uses_the_list(outline.context) or _answer_choices(text, outline):
         return None
     if (

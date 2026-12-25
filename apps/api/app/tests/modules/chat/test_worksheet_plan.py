@@ -201,12 +201,14 @@ def test_other_labelled_text_stays_whole(message: str) -> None:
     assert not plan_turn(message).multi
 
 
-def test_more_questions_than_the_limit_stay_whole() -> None:
+def test_questions_past_the_limit_are_left_over() -> None:
     asks = tuple(f"What is {number} + 1?" for number in range(MAX_QUESTIONS + 1))
     message = "\n".join(f"{at}. {ask}" for at, ask in enumerate(asks, start=1))
 
-    assert not plan_turn(message).multi
-    assert len(plan_turn(message.rsplit("\n", 1)[0]).parts) == MAX_QUESTIONS
+    plan = plan_turn(message)
+
+    assert plan.texts() == asks[:MAX_QUESTIONS]
+    assert plan.left_over == (str(MAX_QUESTIONS + 1),)
 
 
 @pytest.mark.parametrize(
