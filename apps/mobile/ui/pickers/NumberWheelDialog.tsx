@@ -48,11 +48,14 @@ export function NumberWheelDialog({
   const [noneOn, setNoneOn] = useState(false);
   // Each opening starts from the caller's value, not the last draft.
   const [shown, setShown] = useState(visible);
+  /** Counts openings: opened again while still sliding away, the wheel starts over too. */
+  const [opening, setOpening] = useState(0);
   if (shown !== visible) {
     setShown(visible);
     if (visible) {
       setDraft(value);
       setNoneOn(false);
+      setOpening(opening + 1);
     }
   }
 
@@ -73,6 +76,7 @@ export function NumberWheelDialog({
       ]}
     >
       <Wheel
+        key={opening}
         label={title}
         value={draft}
         min={min}
@@ -165,7 +169,8 @@ function Wheel({ label, value, min, max, dimmed, onChange, styles: s, testID }: 
             key={number}
             style={[s.number, number === value && s.picked]}
             maxFontSizeMultiplier={DYNAMIC_TYPE_PICKER_MAX}
-            onPress={() => goTo(number)}
+            // The one in the middle has nowhere to spin to: tapped, it is picked over "Not set".
+            onPress={() => (number === value ? onChange(number) : goTo(number))}
             suppressHighlighting
           >
             {number}

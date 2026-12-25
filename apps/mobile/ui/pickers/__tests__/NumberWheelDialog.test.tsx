@@ -1,0 +1,93 @@
+import { act, fireEvent, render } from "@testing-library/react-native";
+
+import { Space } from "@/lib/theme/space";
+
+import { NumberWheelDialog } from "../NumberWheelDialog";
+
+const ROW = Space.minTouch;
+const hidden = { includeHiddenElements: true };
+
+async function open(props: Partial<React.ComponentProps<typeof NumberWheelDialog>> = {}) {
+  const onConfirm = jest.fn();
+  const onNone = jest.fn();
+  const dialog = (visible = true) => (
+    <NumberWheelDialog
+      visible={visible}
+      title="Age"
+      value={54}
+      min={13}
+      max={120}
+      none={{ label: "Not set", onConfirm: onNone }}
+      onConfirm={onConfirm}
+      onCancel={jest.fn()}
+      {...props}
+    />
+  );
+  const view = await render(dialog());
+  const wheel = () => view.getByTestId("number-wheel-wheel", hidden);
+  return {
+    view, wheel, onConfirm, onNone,
+    show: (visible: boolean) => view.rerender(dialog(visible)),
+    now: () => wheel().props.accessibilityValue.now as number,
+    spinTo: (n: number) =>
+      fireEvent.scroll(view.getByTestId("number-wheel-wheel-scroll", hidden), {
+        nativeEvent: { contentOffset: { x: 0, y: (n - 13) * ROW } },
+      }),
+    step: (actionName: "increment" | "decrement") =>
+      fireEvent(wheel(), "accessibilityAction", { nativeEvent: { actionName } }),
+    press: (id: string) => fireEvent.press(view.getByTestId(`number-wheel-${id}`, hidden)),
+  };
+}
+
+it("saves the number the wheel stops on", async () => {
+  const { spinTo, now, press, onConfirm } = await open();
+  await spinTo(30);
+  expect(now()).toBe(30);
+  await press("save");
+  expect(onConfirm).toHaveBeenCalledWith(30);
+});
+
+it("steps for a screen reader, and stops at each end", async () => {
+  const { step, now } = await open({ value: 119 });
+  await step("increment");
+  await step("increment");
+  expect(now()).toBe(120);
+  await step("decrement");
+  expect(now()).toBe(119);
+});
+
+it("stops at the lowest number", async () => {
+  const { step, now } = await open({ value: 13 });
+  await step("decrement");
+  expect(now()).toBe(13);
+});
+
+it("saves none, until the wheel is spun or its number tapped", async () => {
+  const { view, spinTo, press, onConfirm, onNone } = await open();
+  await press("none");
+  await press("save");
+  expect(onNone).toHaveBeenCalledTimes(1);
+
+  // The number in the middle does not move when tapped: the tap alone picks it.
+  await fireEvent.press(view.getByText("54", hidden));
+  await press("save");
+  expect(onConfirm).toHaveBeenLastCalledWith(54);
+
+  await press("none");
+  await spinTo(55);
+  await press("save");
+  expect(onConfirm).toHaveBeenLastCalledWith(55);
+  expect(onNone).toHaveBeenCalledTimes(1);
+});
+
+it("starts the wheel over when opened again before it has slid away", async () => {
+  const { view, spinTo, show, now } = await open();
+  await spinTo(30);
+  const before = view.getByTestId("number-wheel-wheel-scroll", hidden);
+  await act(async () => { show(false); });
+  await act(async () => { show(true); });
+  expect(now()).toBe(54);
+  const after = view.getByTestId("number-wheel-wheel-scroll", hidden);
+  expect(after).not.toBe(before);
+  expect(after.props.contentOffset).toEqual({ x: 0, y: (54 - 13) * ROW });
+});

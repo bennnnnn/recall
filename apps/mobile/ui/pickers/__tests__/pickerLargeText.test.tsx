@@ -5,6 +5,7 @@ import { DYNAMIC_TYPE_PICKER_MAX } from "@/lib/theme/type";
 import { UI_LINE_EM } from "@/lib/theme/uiFont";
 
 import { DatePickerDialog } from "../DatePickerDialog";
+import { NumberWheelDialog } from "../NumberWheelDialog";
 import { TimePickerDialog } from "../TimePickerDialog";
 
 // A 12-hour phone: the readout's AM/PM boxes are part of what must fit.
@@ -140,4 +141,26 @@ describe("date picker at large text sizes", () => {
       expect(4 * DIGIT_EM.semibold * size).toBeLessThanOrEqual(box.width ?? 0);
     },
   );
+});
+
+describe("number wheel at large text sizes", () => {
+  it.each(SCALES)("fits each number, the picked one too, in its row at %s×", async (fontScale) => {
+    atFontScale(fontScale);
+    const view = await render(
+      <NumberWheelDialog
+        visible
+        title="Age"
+        value={54}
+        min={13}
+        max={120}
+        onConfirm={jest.fn()}
+        onCancel={jest.fn()}
+      />,
+    );
+    for (const number of ["53", "54"]) {
+      const text = view.getByText(number, hidden);
+      expect(text.props.maxFontSizeMultiplier).toBe(DYNAMIC_TYPE_PICKER_MAX);
+      expect(drawnSize(text, fontScale) * UI_LINE_EM).toBeLessThanOrEqual(boxAround(text).height);
+    }
+  });
 });
