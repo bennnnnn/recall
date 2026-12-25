@@ -416,11 +416,38 @@ def framed_within(content: str, limit: int, trim: Callable[[str, int], str]) -> 
     """
     said, sent = _message_parts(content)
     held = [(text.strip(), frame) for text, frame in (*said, *sent) if text.strip()]
-    shares: dict[int, int] = {}
-    for index in sorted(range(len(held)), key=lambda index: len(held[index][0])):
-        left = limit - sum(shares.values())
-        shares[index] = min(len(held[index][0]), left // (len(held) - len(shares)))
-    return "\n\n".join(frame(trim(text, shares[i])) for i, (text, frame) in enumerate(held))
+    rooms = _rooms([text for text, _frame in held], limit)
+    return "\n\n".join(
+        frame(_trimmed_part(text, room, trim))
+        for (text, frame), room in zip(held, rooms, strict=True)
+    )
+
+
+def _rooms(texts: list[str], limit: int) -> list[int]:
+    """Each text's room in ``limit``: an even share, what a short one leaves going to the rest."""
+    rooms: dict[int, int] = {}
+    left = max(0, limit)
+    for index in sorted(range(len(texts)), key=lambda index: len(texts[index])):
+        rooms[index] = min(len(texts[index]), left // (len(texts) - len(rooms)))
+        left -= rooms[index]
+    return [rooms[index] for index in range(len(texts))]
+
+
+def _trimmed_part(text: str, room: int, trim: Callable[[str, int], str]) -> str:
+    """``text`` cut to ``room``, each attachment's own line whole (the turn finds the photo by
+    it): only the words between those lines are cut."""
+    if len(text) <= room:
+        return text
+    pieces: list[tuple[bool, str]] = []
+    for line in text.split("\n"):
+        is_line = bool(_ATTACHMENT_LINE.match(line.strip()))
+        if is_line or not pieces or pieces[-1][0]:
+            pieces.append((is_line, line))
+        else:
+            pieces[-1] = (False, f"{pieces[-1][1]}\n{line}")
+    words = [piece for is_line, piece in pieces if not is_line]
+    rooms = iter(_rooms(words, room - sum(len(piece) for is_line, piece in pieces if is_line)))
+    return "\n".join(piece if is_line else trim(piece, next(rooms)) for is_line, piece in pieces)
 
 
 def _lift_pasted_text(excerpt: str) -> tuple[list[str], str]:

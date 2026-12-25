@@ -6,13 +6,15 @@ from uuid import uuid4
 
 import pytest
 
+from app.modules.attachments.markers import image_attachment_ids_from_text
 from app.modules.chat.context_window import (
     SUMMARY_MESSAGE_MAX_CHARS,
     estimate_tokens,
     messages_within_token_budget,
     trimmed_user_text,
 )
-from app.modules.chat.prompt.prompt_window import PromptWindow, history_messages
+from app.modules.chat.prompt.prompt_window import PromptWindow, _row_text, history_messages
+from app.modules.chat.shown_pictures import ShownPicture
 from app.services.prompt_safety import PASTED_TEXT_HEADER, wrap_persisted_attachment_excerpts
 from app.services.subject_scan import SCANNER_CAMERA_PROMPTS, with_confirmed_reading
 
@@ -97,3 +99,26 @@ def test_a_gap_row_of_the_prompt_is_cut_the_same_way() -> None:
     window = PromptWindow(recent=[], gap=[row], exchange=[])
     content = history_messages(window, math_followup=False)[0]["content"]
     assert content == trimmed_user_text(row.content) and "French" not in _outside_frames(content)
+
+
+def test_a_picture_row_is_budgeted_as_the_words_it_is_sent_as() -> None:
+    """The budget counted its bare line; the prompt says who drew it and from what prompt."""
+    ids = [uuid4() for _ in range(3)]
+    lines = "\n".join(f"[Image: /attachments/{uid}/file]" for uid in ids)
+    pictures = {uid: ShownPicture(source="generated", label="a fox " * 30) for uid in ids}
+    rows = [SimpleNamespace(id=uuid4(), role="assistant", model=None, content=lines)] * 10
+    fitted = messages_within_token_budget(
+        rows, 600, max_messages=10, as_sent=lambda row: _row_text(row, pictures, in_gap=True)
+    )
+    window = PromptWindow(recent=[], gap=fitted, exchange=[], pictures=pictures)
+    sent = [message["content"] for message in history_messages(window, math_followup=False)]
+    assert 1 <= len(fitted) < 10 and sum(map(estimate_tokens, sent)) <= 600
+
+
+def test_a_photo_after_many_pastes_is_still_found_by_its_line() -> None:
+    paste = f"[File: /attachments/{uuid4()}/file]\n{PASTED_TEXT_HEADER}\n{'my notes ' * 55}"
+    photo = uuid4()
+    message = "\n".join(["word " * 90, *[paste] * 7, f"[Image: /attachments/{photo}/file]"])
+    assert image_attachment_ids_from_text(trimmed_user_text(message)) == [photo]
+    text = trimmed_user_text(f"Look\n[Image: /attachments/{photo}/file]\n{_file(_LEASE)}")
+    assert image_attachment_ids_from_text(text) == [photo] and len(text) < 1600

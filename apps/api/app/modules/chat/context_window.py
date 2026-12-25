@@ -7,7 +7,7 @@ import cycles.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -239,11 +239,14 @@ def messages_within_token_budget(
     budget: int,
     *,
     max_messages: int,
+    as_sent: Callable[[Any], str] | None = None,
 ) -> list[Any]:
     """Newest messages that still fit ``budget``, oldest first.
 
-    Each body is measured as the prompt will send it (``gap_row_text``). A full recent window leaves no room, so the gap stays empty.
+    Each is measured as the prompt will send it: ``as_sent``, or its own text trimmed. A full
+    recent window leaves no room, so the gap stays empty.
     """
+    as_sent = as_sent or (lambda row: gap_row_text(getattr(row, "role", None), row.content))
     if budget <= 0 or max_messages <= 0:
         return []
     chosen: list[Any] = []
@@ -251,9 +254,7 @@ def messages_within_token_budget(
     for message in reversed(messages):
         if len(chosen) >= max_messages:
             break
-        content = getattr(message, "content", "")
-        text = content if isinstance(content, str) else ""
-        cost = estimate_tokens(gap_row_text(getattr(message, "role", None), text))
+        cost = estimate_tokens(as_sent(message))
         if used + cost > budget:
             break
         used += cost
