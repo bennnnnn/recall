@@ -84,9 +84,9 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
   // A purchase the store holds for approval: said so, and not offered a second time.
   const pending = useSyncExternalStore(subscribeHeldPurchase, heldPurchase);
   const canRemind = useCanRemindTrialEnd(visible);
-  const { busy, error, setError, subscribe, restore } = usePlanPurchase({ token, user, pending, canRemind, syncSubscription, onClose, t });
+  const { busy, error, syncPending, clearSaid, subscribe, restore } = usePlanPurchase({ token, user, pending, canRemind, syncSubscription, onClose, t });
   const { periods, period, setPicked } = usePeriodChoice(packages);
-  usePaywallViewed(visible, source, setError);
+  usePaywallViewed(visible, source, clearSaid);
 
   const pkg = packages[period];
   const trial = pkg?.trial;
@@ -141,6 +141,7 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
             disabled={pending != null || (purchasesReady && !pkg) || busy === "restore"}
             pending={pending != null}
             error={error}
+            syncPending={syncPending}
             reminder={trial && canRemind && trialAllowsReminder(trial) ? t("upgrade.trial_reminder") : null}
             legal={<PlansSmallPrint links={{ terms: t("terms.title"), privacy: t("privacy.title") }} />}
             onBuy={() => {
@@ -251,20 +252,20 @@ function usePeriodChoice(packages: Partial<Record<BillingPeriod, PlanPackage>>) 
   return { periods, period: periods.includes(picked) ? picked : periods[0], setPicked };
 }
 
-/** Counts each opening of the page once, clears the last opening's error, and reads the
+/** Counts each opening of the page once, clears what the last opening said, and reads the
  * account again: a refusal from a plan the phone's copy no longer matches (a Pro that lapsed)
  * opened a page with nothing to buy. */
-function usePaywallViewed(visible: boolean, source: UpgradeSource, setError: (error: string | null) => void) {
+function usePaywallViewed(visible: boolean, source: UpgradeSource, clearSaid: () => void) {
   const rereadProfile = useRereadProfile();
   const wasVisible = useRef(false);
   useEffect(() => {
     if (visible && !wasVisible.current) {
       trackProductEvent("paywall_viewed", { source });
-      setError(null);
+      clearSaid();
       rereadProfile(PLANS_PROFILE_STALE_MS);
     }
     wasVisible.current = visible;
-  }, [source, visible, setError, rereadProfile]);
+  }, [source, visible, clearSaid, rereadProfile]);
 }
 
 /** Monthly | Yearly · Save 37%, on the page's tint. Still while a purchase runs. */
@@ -318,7 +319,7 @@ function StoreNotes({
     <>
       {unavailable ? (
         <>
-          <PlansError text={t("upgrade.store_unavailable")} style={s.error} />
+          <PlansSaid text={t("upgrade.store_unavailable")} style={s.error} />
           <Button title={t("common.retry")} onPress={onRetry} variant="secondary" />
         </>
       ) : null}
@@ -333,6 +334,7 @@ function PlansFooter({
   plan,
   pending,
   error,
+  syncPending,
   legal,
   reminder,
   styles: s,
@@ -345,6 +347,7 @@ function PlansFooter({
   disabled: boolean;
   pending: boolean;
   error: string | null;
+  syncPending: boolean;
   reminder: string | null;
   legal: ReactNode;
   onBuy: () => void;
@@ -375,13 +378,14 @@ function PlansFooter({
         // A subscriber still has Privacy and Terms here; Restore is the top left link (`PlansTopBar`).
         legal
       )}
-      {error ? <PlansError text={error} style={s.error} testID="upgrade-error" /> : null}
+      {error ? <PlansSaid text={error} style={s.error} testID="upgrade-error" /> : null}
+      {syncPending ? <PlansSaid text={t("upgrade.sync_pending")} style={s.note} testID="upgrade-sync-pending" /> : null}
     </View>
   );
 }
 
-/** What went wrong, said to a screen reader as it appears (a purchase, the store). */
-function PlansError({ text, style, testID }: { text: string; style: object; testID?: string }) {
+/** What went wrong, or a paid plan still on its way, said to a screen reader as it appears. */
+function PlansSaid({ text, style, testID }: { text: string; style: object; testID?: string }) {
   useLiveAnnouncement(text);
   return (
     <Text style={style} accessibilityRole="alert" accessibilityLiveRegion="assertive" testID={testID}>

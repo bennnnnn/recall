@@ -135,7 +135,7 @@ export default function ModelsSettingsScreen() {
           />
         </SettingsGroup>
 
-        <SettingsGroup label={t("settings.models_list")}>
+        <SettingsGroup label={t("settings.model")}>
           {models.map((option) => {
             const proLocked = !isPaid && option.plan_access === "pro";
             const enabled = effectiveModels.has(option.id) && !proLocked;

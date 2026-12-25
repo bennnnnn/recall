@@ -58,6 +58,9 @@ const SAME_WORD: Record<Locale, readonly string[]> = {
     "todos.category_personal",
   ],
   fr: [
+    "settings.chat",
+    "settings.chats_group",
+    "share.default_title",
     "chat.attach_photo",
     "chat.attach_solve_math_camera", // Scanner
     "onboarding.demo_news_sources", // 3 sources
@@ -104,9 +107,6 @@ const SAME_WORD: Record<Locale, readonly string[]> = {
     "rich.chemistry_ideal_angle",
     "rich.diagram_part_capacitor",
     "rich.diagram_part_resistor",
-    "settings.chat",
-    "settings.chats_group",
-    "share.default_title",
   ],
   ru: [],
   tr: [
