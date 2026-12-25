@@ -1,0 +1,73 @@
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+
+import { ChatCalendar } from "@/features/chat/drawer/ChatCalendar";
+
+const mockCalendar = jest.fn();
+jest.mock("@/lib/api", () => ({ api: { chatCalendar: (...args: unknown[]) => mockCalendar(...args) } }));
+jest.mock("@/contexts/accountSession", () => {
+  const session = { account: "a", getToken: () => "tok" };
+  return { useAccountSession: () => session };
+});
+
+const chat = (id: string) => ({ id, title: `Title ${id}` });
+const MONTHS: Record<string, unknown> = {
+  "2026-10": { days: { "2026-10-12": [chat("a"), chat("b")], "2026-10-20": [chat("a")] } },
+  "2026-09": { days: { "2026-09-03": [chat("c")] } },
+};
+const onOpenChat = jest.fn();
+const onClose = jest.fn();
+const calendar = (day: Date | null) => <ChatCalendar day={day} onOpenChat={onOpenChat} onClose={onClose} />;
+const day = (view: Awaited<ReturnType<typeof render>>, n: number) => view.getByTestId(`chat-calendar-day-${n}`);
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockCalendar.mockImplementation(async (_token: string, month: string) => MONTHS[month] ?? { days: {} });
+});
+
+it("opens on the day it is given, dots the days written on, and lists a tapped day's chats", async () => {
+  const view = await render(calendar(new Date(2026, 9, 20, 15)));
+  await waitFor(() => expect(view.getByText("Title a")).toBeTruthy());
+  expect(mockCalendar).toHaveBeenCalledTimes(1);
+  expect(mockCalendar).toHaveBeenCalledWith("tok", "2026-10");
+  expect(view.queryByText("Title b")).toBeNull();
+  expect(day(view, 12).props.accessibilityLabel).toContain("drawer.calendar_marked");
+  expect(day(view, 13).props.accessibilityLabel).not.toContain("drawer.calendar_marked");
+
+  await fireEvent.press(day(view, 12));
+  await fireEvent.press(view.getByText("Title b"));
+  expect(onOpenChat).toHaveBeenCalledWith("b");
+  expect(onClose).toHaveBeenCalled();
+});
+
+it("says when a day or a month has no chats, and reads each month once", async () => {
+  const view = await render(calendar(new Date(2026, 9, 20)));
+  await waitFor(() => expect(view.getByText("Title a")).toBeTruthy());
+  await fireEvent.press(day(view, 13));
+  expect(view.getByText("drawer.calendar_empty_day")).toBeTruthy();
+
+  await fireEvent.press(view.getByTestId("chat-calendar-previous"));
+  await waitFor(() => expect(view.getByText("drawer.calendar_pick")).toBeTruthy());
+  await fireEvent.press(view.getByTestId("chat-calendar-previous"));
+  await waitFor(() => expect(view.getByText("drawer.calendar_empty_month")).toBeTruthy());
+  await fireEvent.press(view.getByTestId("chat-calendar-next"));
+  expect(view.getByText("drawer.calendar_pick")).toBeTruthy();
+  expect(mockCalendar.mock.calls.map(([, month]) => month)).toEqual(["2026-10", "2026-09", "2026-08"]);
+});
+
+it("offers Retry when a month cannot be read", async () => {
+  mockCalendar.mockRejectedValueOnce(new Error("offline"));
+  const view = await render(calendar(new Date(2026, 9, 20)));
+  await waitFor(() => expect(view.getByText("drawer.cant_reach")).toBeTruthy());
+  await fireEvent.press(view.getByText("common.retry"));
+  await waitFor(() => expect(view.getByText("Title a")).toBeTruthy());
+});
+
+it("reads afresh at each opening, on the month it is opened on", async () => {
+  const view = await render(calendar(new Date(2026, 9, 20)));
+  await waitFor(() => expect(view.getByText("Title a")).toBeTruthy());
+  await act(async () => { await view.rerender(calendar(null)); });
+  expect(mockCalendar).toHaveBeenCalledTimes(1);
+  await act(async () => { await view.rerender(calendar(new Date(2026, 8, 3))); });
+  await waitFor(() => expect(view.getByText("Title c")).toBeTruthy());
+  expect(mockCalendar.mock.calls.map(([, month]) => month)).toEqual(["2026-10", "2026-09"]);
+});

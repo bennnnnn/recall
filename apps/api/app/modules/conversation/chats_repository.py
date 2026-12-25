@@ -1,8 +1,8 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import delete, exists, func, or_, select, update
+from sqlalchemy import Date, delete, exists, func, or_, select, type_coerce, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -212,6 +212,42 @@ async def list_archived_page(
     stmt = stmt.order_by(Chat.updated_at.desc(), Chat.id.desc()).limit(limit + 1)
     rows = list((await session.execute(stmt)).scalars().all())
     return page_of(rows, limit, lambda chat: encode_cursor(chat.updated_at, chat.id))
+
+
+# Far above a month of real use (33 chats on every day); the oldest days go past it.
+_MONTH_CHAT_DAYS_MAX = 1000
+
+
+async def list_by_day(
+    session: AsyncSession, user_id: UUID, *, start: datetime, end: datetime, zone: str
+) -> list[tuple[date, Chat]]:
+    """The unarchived chats the user wrote in from ``start`` to ``end``, once for each day of
+    ``zone`` they did, newest first. A chat's ``updated_at`` knows only its last day."""
+    written = (
+        select(
+            Message.chat_id,
+            type_coerce(func.date(func.timezone(zone, Message.created_at)), Date).label("day"),
+            Message.created_at,
+        )
+        .join(Chat, Chat.id == Message.chat_id)
+        .where(Chat.user_id == user_id, Chat.archived.is_(False), Chat.updated_at >= start)
+        .where(Message.user_id == user_id, Message.role == "user")
+        .where(Message.created_at >= start, Message.created_at < end)
+        .subquery()
+    )
+    days = (
+        select(written.c.chat_id, written.c.day, func.max(written.c.created_at).label("last"))
+        .group_by(written.c.chat_id, written.c.day)
+        .subquery()
+    )
+    stmt = (
+        select(days.c.day, Chat)
+        .join(Chat, Chat.id == days.c.chat_id)
+        .options(_LIST_COLUMNS)
+        .order_by(days.c.last.desc(), Chat.id.desc())
+        .limit(_MONTH_CHAT_DAYS_MAX)
+    )
+    return [(day, chat) for day, chat in (await session.execute(stmt)).all()]
 
 
 async def touch_by_id(session: AsyncSession, chat_id: UUID, *, commit: bool = True) -> None:

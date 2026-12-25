@@ -10,7 +10,7 @@ operations and write through ``service``; a turn chat did not stream saves throu
 from __future__ import annotations
 
 from collections.abc import Collection
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -180,6 +180,13 @@ async def archived_chats_page(
 ) -> tuple[list[Chat], str | None]:
     """A page of the user's archived chats, and the next cursor."""
     return await _chats.list_archived_page(session, user_id, limit=limit, cursor=cursor)
+
+
+async def chats_by_day(
+    session: AsyncSession, user_id: UUID, *, start: datetime, end: datetime, zone: str
+) -> list[tuple[date, Chat]]:
+    """The chats the user wrote in on each day from ``start`` to ``end``, newest first."""
+    return await _chats.list_by_day(session, user_id, start=start, end=end, zone=zone)
 
 
 def chats_by_recency(

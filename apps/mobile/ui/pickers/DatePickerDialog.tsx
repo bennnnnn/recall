@@ -61,7 +61,18 @@ type Props = {
    * selected, and OK answers `onConfirmNone`; tapped again, or a day tapped, grey again.
    */
   none?: { label: string; onConfirm: () => void };
-  onConfirm: (date: Date) => void;
+  /**
+   * A calendar to look through, not to answer (the drawer's chats by day): a dot under each
+   * `marked` day, spoken as `markedLabel`; Close in place of Cancel and OK. `onMonth` says the
+   * month moved to.
+   */
+  browse?: {
+    title: string;
+    marked: (date: Date) => boolean;
+    markedLabel: string;
+    onMonth: (month: YearMonth) => void;
+  };
+  onConfirm?: (date: Date) => void;
   /** Cancel, scrim tap, or Android back. */
   onCancel: () => void;
   /**
@@ -80,6 +91,7 @@ export function DatePickerDialog({
   visible,
   value,
   none,
+  browse,
   onConfirm,
   onCancel,
   footer,
@@ -135,7 +147,9 @@ export function DatePickerDialog({
 
   const go = (delta: number) => {
     selection();
-    setShown((current) => addMonths(current, delta));
+    const next = addMonths(shown, delta);
+    setShown(next);
+    browse?.onMonth(next);
     if (!reduceMotion) {
       slide.value = delta * 24;
       fade.value = 0.3;
@@ -167,7 +181,9 @@ export function DatePickerDialog({
 
   const pickYear = (year: number) => {
     selection();
-    setShown({ year, month: shown.month });
+    const next = { year, month: shown.month };
+    setShown(next);
+    browse?.onMonth(next);
     setYears(false);
   };
 
@@ -178,28 +194,21 @@ export function DatePickerDialog({
   return (
     <Dialog
       visible={visible}
-      title={t("picker.select_date")}
+      title={browse?.title ?? t("picker.select_date")}
       titleVariant="label"
       width={DATE_PICKER_WIDTH}
       onClose={handleClose}
       testID={testID}
-      actions={[
+      actions={browse ? [{ label: t("common.close"), style: "cancel", testID: `${testID}-close` }] : [
         { label: t("common.cancel"), style: "cancel", testID: `${testID}-cancel` },
-        {
-          label: t("common.ok"),
-          style: "primary",
-          testID: `${testID}-ok`,
-          onPress: () => {
-            confirmed.current = true;
-            if (none && noneOn) none.onConfirm();
-            else onConfirm(draft);
-          },
-        },
+        { label: t("common.ok"), style: "primary", testID: `${testID}-ok`, onPress: () => {
+          confirmed.current = true;
+          if (none && noneOn) none.onConfirm();
+          else onConfirm?.(draft);
+        } },
       ]}
     >
-      <Text style={s.headline} accessibilityLiveRegion="polite" testID={`${testID}-headline`}>
-        {none && noneOn ? none.label : formatDate(draft, "weekdayDate")}
-      </Text>
+      {browse ? null : <Headline text={none && noneOn ? none.label : formatDate(draft, "weekdayDate")} styles={s} testID={`${testID}-headline`} />}
       <View style={s.divider} />
 
       <MonthHeader
@@ -232,6 +241,7 @@ export function DatePickerDialog({
               draft={draft}
               shown={shown}
               today={today}
+              browse={browse}
               noneOn={noneOn}
               noneSpot={noneSpot}
               noneChoice={noneChoice}
@@ -247,6 +257,19 @@ export function DatePickerDialog({
       </View>
       {footer && !years ? <View style={s.footer}>{footer(draft, noneOn)}</View> : null}
     </Dialog>
+  );
+}
+
+/** The day picked so far, large over the month. */
+function Headline({ text, styles: s, testID }: {
+  text: string;
+  styles: ReturnType<typeof makeStyles>;
+  testID: string;
+}) {
+  return (
+    <Text style={s.headline} accessibilityLiveRegion="polite" testID={testID}>
+      {text}
+    </Text>
   );
 }
 
@@ -309,7 +332,7 @@ function MonthHeader({ label, years, onToggleYears, onMonth, styles: s, testID }
 
 /** The weekday letters and the month's weeks, with "No date" after its last day. */
 function MonthDays({
-  weeks, weekStart, cell, draft, shown, today, noneOn, noneSpot, noneChoice, onPick, styles: s, testID,
+  weeks, weekStart, cell, draft, shown, today, browse, noneOn, noneSpot, noneChoice, onPick, styles: s, testID,
 }: {
   weeks: (number | null)[][];
   weekStart: Weekday;
@@ -317,6 +340,7 @@ function MonthDays({
   draft: Date;
   shown: YearMonth;
   today: Date;
+  browse: Props["browse"];
   noneOn: boolean;
   noneSpot: NoneSpot;
   noneChoice: ReactNode;
@@ -360,6 +384,7 @@ function MonthDays({
                 cell={cell}
                 selected={!noneOn && isSameDay(date, draft)}
                 isToday={isSameDay(date, today)}
+                mark={browse?.marked(date) ? browse.markedLabel : undefined}
                 onPick={onPick}
                 styles={s}
                 testID={`${testID}-day-${day}`}
@@ -379,6 +404,7 @@ function DayCell({
   cell,
   selected,
   isToday,
+  mark,
   onPick,
   styles: s,
   testID,
@@ -387,6 +413,8 @@ function DayCell({
   cell: number;
   selected: boolean;
   isToday: boolean;
+  /** Spoken for a day with a dot under it. */
+  mark?: string;
   onPick: (date: Date) => void;
   styles: ReturnType<typeof makeStyles>;
   testID: string;
@@ -401,7 +429,7 @@ function DayCell({
       }}
       style={[s.day, { width: cell, height: DAY_ROW }]}
       accessibilityRole="button"
-      accessibilityLabel={isToday ? `${t("picker.today")}, ${spoken}` : spoken}
+      accessibilityLabel={[isToday && t("picker.today"), spoken, mark].filter(Boolean).join(", ")}
       accessibilityState={{ selected }}
       testID={testID}
     >
@@ -423,6 +451,7 @@ function DayCell({
         >
           {date.getDate()}
         </Text>
+        {mark ? <View style={[s.mark, selected && s.markSelected]} testID={`${testID}-mark`} /> : null}
       </View>
     </Pressable>
   );
@@ -531,6 +560,15 @@ function makeStyles(t: Theme) {
     dayText: { ...Type.secondary, color: t.text, fontVariant: ["tabular-nums"] },
     dayTextToday: { color: t.primary },
     dayTextSelected: { color: t.onPrimary, ...Weight.semibold },
+    mark: {
+      position: "absolute",
+      bottom: Space.xxs,
+      width: 4,
+      height: 4,
+      borderRadius: Radius.full,
+      backgroundColor: t.primary,
+    },
+    markSelected: { backgroundColor: t.onPrimary },
     yearRow: { height: YEAR_ROW, flexDirection: "row", justifyContent: "space-around", alignItems: "center" },
     year: {
       width: 72,

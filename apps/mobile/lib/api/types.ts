@@ -3,6 +3,7 @@ import type { Message as ApiMessage, MessagePage as ApiMessagePage } from "@/lib
 export type {
   AuthResult,
   Chat,
+  ChatCalendar,
   ChatList,
   Feedback,
   SearchSource,

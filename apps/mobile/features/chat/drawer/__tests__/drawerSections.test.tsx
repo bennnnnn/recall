@@ -1,8 +1,9 @@
 /**
  * The drawer's date headings are plain headings (the owner, 2026-12-05): no count, no
- * chevron, nothing to tap, and every section's chats are listed under it.
+ * chevron, and every section's chats are listed under it. Only a month's is tapped: it opens
+ * the calendar (the owner, 2026-12-24).
  */
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 
 import { DrawerChatFlashList } from "@/features/chat/drawer/DrawerChatFlashList";
 import type { DrawerChatListItem } from "@/features/chat/drawer/drawerListItems";
@@ -115,7 +116,7 @@ it("holds archived chats back until every dated page is read, so the next page l
   expect(view.queryByText("drawer.archived")).toBeNull();
   expect(view.queryByText("Title a")).toBeNull();
   expect(view.queryByRole("button", { name: "drawer.archived_show_more" })).toBeNull();
-  const headings = view.getAllByRole("header").map((heading) => heading.props.children);
+  const headings = mockList.data.filter((item) => item.type === "sectionHeader").map((item) => item.title);
   expect(headings[headings.length - 1]).toBe("November 2025");
 
   // The last dated page read: Archived follows the dated chats, with its own Show more.
@@ -150,6 +151,17 @@ it("tells where it is scrolled to: the last dated chat on screen, and whether th
   expect(onListView).toHaveBeenLastCalledWith({ lastDated: "y", atEnd: false });
   mockList.onViewable?.({ viewableItems: shown(["o3", "older-more"]) });
   expect(onListView).toHaveBeenLastCalledWith({ lastDated: "o3", atEnd: true });
+});
+
+it("opens the calendar from a month's heading, on its newest chat's day, but not while selecting", async () => {
+  const onOpenCalendar = jest.fn();
+  const view = await drawer({ onOpenCalendar });
+  await fireEvent.press(view.getByRole("button", { name: "November" }));
+  expect(onOpenCalendar).toHaveBeenCalledWith(new Date("2026-11-30T12:00:00"));
+  expect(view.queryByRole("button", { name: "drawer.this_week" })).toBeNull();
+
+  const selecting = await drawer({ onOpenCalendar, selectionMode: true });
+  expect(selecting.queryByRole("button", { name: "November" })).toBeNull();
 });
 
 it("files a chat from before this week under its month, one heading a month", async () => {

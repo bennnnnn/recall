@@ -1,9 +1,13 @@
 import { useMemo } from "react";
-import { StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet, Text } from "react-native";
+import { useTranslation } from "react-i18next";
 
+import { tap } from "@/lib/haptics";
 import { type Theme, useTheme } from "@/lib/theme/colors";
 import { Space } from "@/lib/theme/space";
 import { Type, Weight } from "@/lib/theme/type";
+import { Icon } from "@/ui/icons/Icon";
+import { IconSize } from "@/ui/icons/sizes";
 
 /**
  * A date group's heading in the drawer ("Today", "Yesterday"): sentence case, smaller and
@@ -11,13 +15,34 @@ import { Type, Weight } from "@/lib/theme/type";
  * on a hairline (the nav's own line sets off the first), so a heading reads as a heading,
  * not one more chat (owner, 2026-12-07).
  */
-export function DrawerSectionHeading({ title, first }: { title: string; first: boolean }) {
+export function DrawerSectionHeading({ title, first, opensOn, onOpenCalendar }: {
+  title: string;
+  first: boolean;
+  /** A month's heading opens the calendar on this day, and carries its icon to say so. */
+  opensOn?: Date;
+  onOpenCalendar?: (day: Date) => void;
+}) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
+  const box = first ? s.first : s.later;
+  if (!opensOn || !onOpenCalendar) {
+    return <Text style={[s.title, box]} accessibilityRole="header">{title}</Text>;
+  }
   return (
-    <Text style={[s.title, first ? s.first : s.later]} accessibilityRole="header">
-      {title}
-    </Text>
+    <Pressable
+      style={({ pressed }) => [s.month, box, pressed && s.pressed]}
+      onPress={() => {
+        tap();
+        onOpenCalendar(opensOn);
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityHint={t("drawer.calendar_hint")}
+    >
+      <Text style={s.title}>{title}</Text>
+      <Icon name="calendar" size={IconSize.xs} color={theme.textSecondary} />
+    </Pressable>
   );
 }
 
@@ -30,6 +55,8 @@ const makeStyles = (theme: Theme) =>
       paddingHorizontal: Space.md,
       marginBottom: Space.xxs,
     },
+    month: { flexDirection: "row", alignItems: "center", paddingRight: Space.md, minHeight: Space.minTouch },
+    pressed: { opacity: 0.72 },
     first: { marginTop: Space.md },
     later: {
       marginTop: Space.md,
