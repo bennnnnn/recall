@@ -91,6 +91,8 @@ class _Label:
     end: int
     at_line: bool
     depth: int = 0
+    # The line before does not end there ("… its length is"): a label only if next in its run.
+    runs_on: bool = False
 
 
 @dataclass(slots=True)
@@ -112,6 +114,8 @@ class _Runs:
         for depth in reversed(range(len(self.open))):
             if values.get(self.open[depth].style) == self.open[depth].last + 1:
                 return self._continue(depth, self.open[depth].last + 1)
+        if label.runs_on:
+            return None
         if label.at_line and self._stands_for_the_missing(after):
             label.name = _written(self.open[-1].style, self.open[-1].last + 1)
             return self._continue(len(self.open) - 1, self.open[-1].last + 1)
@@ -176,9 +180,10 @@ def _labels(text: str) -> list[_Label]:
             found[split] = _Label(match["inner"], split, match.end(), True)
         else:
             name = match["asked"] or match["short"] or match["name"]
-            if name.isdigit() and _RUNS_ON.search(text[max(0, match.start() - 12) : match.start()]):
-                continue
-            found[match.start()] = _Label(name, match.start(), match.end(), True)
+            runs_on = _RUNS_ON.search(text[max(0, match.start() - 12) : match.start()])
+            found[match.start()] = _Label(
+                name, match.start(), match.end(), True, runs_on=runs_on is not None
+            )
     taken = sorted(label.end for label in found.values())
     for match in _IN_LINE.finditer(text):
         # "1. (a) …": the part's label right after its question's is at the line's start too.
@@ -199,12 +204,19 @@ def _labels(text: str) -> list[_Label]:
     return [found[start] for start in sorted(found)]
 
 
+_QUESTION_WORD = re.compile(
+    r"\s*(?:What|Who|Whose|When|Where|Which|Why|How|Find|Solve|Calculate|Show|State|Define)\b"
+)
+
+
 def _opens_a_question(text: str, start: int, end: int) -> bool:
-    """A label inside a line stands where a sentence starts: "What is 2+2? (b) …", "(b) What
-    …"; never inside one ("Find (a) the area and (b) the perimeter of a rectangle")."""
+    """A label inside a line stands where a sentence starts: "What is 2+2? (b) …"; never
+    inside one ("Find (a) the area and (b) the perimeter", "(1) Batman or (2) Superman")."""
     before = text[max(0, start - 8) : start].rstrip()
-    following = text[end : end + 8].lstrip()
-    return before[-1:] in tuple(".?!:;") or following[:1].isupper()
+    if before[-1:] in tuple(".?!:;"):
+        return True
+    # "Solve these (a) What …": a word that opens a question.
+    return _QUESTION_WORD.match(text, end) is not None
 
 
 def _placed(labels: list[_Label]) -> list[_Label]:
