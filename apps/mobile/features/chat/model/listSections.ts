@@ -106,12 +106,32 @@ export function regroupChatsByRecency(groups: ChatList, now = new Date()): ChatL
   return { ...groups, ...sections };
 }
 
-/** A page of older dated chats joins the list below what it already shows (CLAR-12). */
+/**
+ * `page` under the rows `shown`, but above any of them older than it: a chat already there from
+ * further down (unpinned, taken out of the archive). Under that chat, its months came out of
+ * order. Neither list's own order changes.
+ */
+function joinedNewestFirst(shown: Chat[], page: Chat[]): Chat[] {
+  if (!page.length) return shown;
+  const time = (chat: Chat) => Date.parse(chat.updated_at);
+  const newestOfPage = time(page[0]);
+  let above = shown.length;
+  while (above > 0 && time(shown[above - 1]) < newestOfPage) above -= 1;
+  const joined = shown.slice(0, above);
+  const older = shown.slice(above);
+  for (const chat of page) {
+    while (older.length && time(older[0]) > time(chat)) joined.push(older.shift()!);
+    joined.push(chat);
+  }
+  return [...joined, ...older];
+}
+
+/** A page of older dated chats joins the list, newest first (CLAR-12). */
 export function appendOlderChats(groups: ChatList, older: ChatList): ChatList {
   const shown = new Set(allChatsFromGroups(groups).map((chat) => chat.id));
   const next: ChatList = { ...groups, next_cursor: older.next_cursor ?? null };
   for (const key of CHAT_DATE_SECTIONS) {
-    next[key] = [...groups[key], ...older[key].filter((chat) => !shown.has(chat.id))];
+    next[key] = joinedNewestFirst(groups[key], older[key].filter((chat) => !shown.has(chat.id)));
   }
   return next;
 }
@@ -204,12 +224,12 @@ export function sameChatRows(a: ChatList, b: ChatList): boolean {
   );
 }
 
-/** A page of archived chats joins the archived section below what it already shows. */
+/** A page of archived chats joins the archived section, newest first (as `appendOlderChats`). */
 export function appendArchivedChats(groups: ChatList, page: Page<Chat>): ChatList {
   const shown = new Set(groups.archived.map((chat) => chat.id));
   return {
     ...groups,
-    archived: [...groups.archived, ...page.items.filter((chat) => !shown.has(chat.id))],
+    archived: joinedNewestFirst(groups.archived, page.items.filter((chat) => !shown.has(chat.id))),
     archived_next_cursor: page.next_cursor ?? null,
   };
 }
