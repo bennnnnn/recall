@@ -392,7 +392,7 @@ async def test_one_question_of_a_page_is_not_the_photos_problem() -> None:
     read = MathOcrResult(
         extract_from_confirmed_reading("2x + 6 = 20"), page, "mathpix", 1.0, uncertain=False
     )
-    with patch.object(camera, "_read_equation", AsyncMock(return_value=read)):
+    with patch.object(math_ocr, "extract_math_from_image", AsyncMock(return_value=read)):
         reading = await camera.read_camera_maths(
             "Solve this",
             image_attachments=[("image/png", "k")],
