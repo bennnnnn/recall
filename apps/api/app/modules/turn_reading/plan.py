@@ -44,9 +44,6 @@ class TurnPlan:
     # and 4. What is the area? And what is the perimeter?" is one question in parts, solved
     # part by part and answered as one, as its lettered form is. "" for separate requests.
     setup: str = ""
-    # One problem's parts as the message lists them ("1. Find the time. 2. Find the speed."),
-    # when no subject solves each: one request, answered in these parts.
-    listed: tuple[str, ...] = ()
     # The labels of a worksheet's questions past the most one reply answers.
     left_over: tuple[str, ...] = ()
 
@@ -71,10 +68,10 @@ class TurnPlan:
         return self.several_requests and all(part.label for part in self.parts)
 
     def questions(self) -> tuple[str, ...]:
-        """Each part's own words, without the setup it carries: the parts of one problem, or
-        those listed under facts no subject solves; none for separate requests."""
+        """Each part's own words, without the setup it carries: the parts of one problem;
+        none for separate requests."""
         if not self.one_problem:
-            return self.listed
+            return ()
         return tuple(part.text.removeprefix(self.setup).strip() for part in self.parts)
 
     def texts(self) -> tuple[str, ...]:

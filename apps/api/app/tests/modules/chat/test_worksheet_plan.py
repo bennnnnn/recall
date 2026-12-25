@@ -13,6 +13,7 @@ import pytest
 
 from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.chat.turn_prep.worksheet import read_worksheet
+from app.modules.turn_reading.question_kinds import asks_in_words
 from app.modules.turn_reading.question_outline import MAX_QUESTIONS, question_outline
 from app.tests.behavior.cases import Case, Expect
 from app.tests.behavior.harness import route_case
@@ -575,7 +576,7 @@ def test_a_question_that_only_adds_to_the_one_before_carries_it(message: str, la
     "setup", ["A shop sells pens at $2 each.", "There are 30 students in a class."]
 )
 def test_an_unrelated_question_is_no_part_of_a_problem(setup: str) -> None:
-    assert not plan_turn(f"{setup}\n1. What is osmosis?\n2. Who wrote Hamlet?").listed
+    assert not plan_turn(f"{setup}\n1. What is osmosis?\n2. Who wrote Hamlet?").one_problem
 
 
 def test_a_condition_on_the_list_holds_for_items_that_are_orders() -> None:
@@ -792,3 +793,24 @@ async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
     assert not route.instant
     assert route.context.verified_subject is not None
     assert route.context.verified_subject.solved_questions == (0,)
+
+
+@pytest.mark.parametrize(
+    "question, in_words",
+    [
+        ("A 2 kg ball moves at 3 m/s. Explain what momentum means.", True),
+        ("Why is the sky blue?", True),
+        ("A 2 kg ball moves at 3 m/s. Find its momentum. Explain your working.", False),
+        ("Solve 2x + 1 = 7. Explain each step.", False),
+        ("Is 7 prime? Why?", False),
+    ],
+)
+def test_only_a_question_for_words_alone_is_left_to_the_model(
+    question: str, in_words: bool
+) -> None:
+    assert asks_in_words(question) is in_words
+
+
+def test_something_asked_above_one_problems_list_is_no_fact_of_it() -> None:
+    message = f"Turn on dark mode. {_BALL}\n1. Find the time to land.\n2. Find its speed."
+    assert not plan_turn(message).worksheet

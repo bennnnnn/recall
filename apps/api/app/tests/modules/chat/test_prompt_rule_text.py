@@ -309,8 +309,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then which substance "it" is in a chemistry sum (POINTS_BACK_NOTE; live chat, 2026-12-25).
 # then a photographed page of questions, each under its number (PHOTO_QUESTIONS_NOTE; 2026-12-25).
 _RULES = 306
-_RULE_GRAMS = 23_788
-_RULE_GRAMS_SHA = "4cc830bda305fd4b"
+_RULE_GRAMS = 23_797
+_RULE_GRAMS_SHA = "f7e3120fab25ba5c"
 
 
 def _rules() -> list[str]:

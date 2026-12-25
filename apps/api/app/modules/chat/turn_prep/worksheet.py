@@ -148,7 +148,7 @@ _MAKES = re.compile(
 
 @dataclass(frozen=True, slots=True)
 class Worksheet:
-    # The facts every question works on, when they are one problem's parts; else "".
+    # The facts one problem's parts share, which each question then holds; else "".
     setup: str
     # Each question's own words, its parts' included; none when the list cannot be answered
     # question by question ("Solve these simultaneous equations:"): the message stays whole.
@@ -240,7 +240,7 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
         return None
     setup = collapse_ws(outline.context)
     labels = tuple(item.label for item in outline.items)
-    return Worksheet("", tuple(f"{setup} {question}" for question in questions), labels)
+    return Worksheet(setup, tuple(f"{setup} {question}" for question in questions), labels)
 
 
 def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet | None:

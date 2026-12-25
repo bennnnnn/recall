@@ -325,12 +325,18 @@ _SENTENCE_BREAK = re.compile(r"(?<=[.?!])\s+(?=[A-Z\u0400-\u042f(])")
 _MARKS = re.compile(r"\s*[(\[]\d+ (?:marks?|points?|pts)[)\]]\s*$", re.IGNORECASE)
 
 
+# The fewest words facts are said in: "A box is 3 m by 4 m."
+_FACTS_WORDS = 4
+
+
 def answers_in_sections(
     labels: Sequence[str], questions: Sequence[str], replies: Sequence[str]
 ) -> str:
     """A worksheet's answers, each question under its own label with its own givens. One
     problem's questions are headed by what each asks, never by the facts they share."""
     shared = len(_shared_setup(questions)) if len(set(questions)) > 1 else 0
+    if len(questions[0][:shared].split()) < _FACTS_WORDS:
+        shared = 0  # "Mr. " opens two questions and states nothing
     return "\n\n---\n\n".join(
         f"### {label} {_asked(question[shared:] or question)}\n\n{reply.strip()}"
         for label, question, reply in zip(labels, questions, replies, strict=True)

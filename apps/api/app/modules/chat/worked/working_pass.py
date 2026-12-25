@@ -31,7 +31,7 @@ from app.modules.chat.worked.working_check import WrongStep, working_note, wrong
 from app.modules.chat.worked.working_fix import put_right
 from app.modules.chat.worked.working_numbers import right_values
 from app.services.part.answer_cards import land_part_answer_cards
-from app.services.stem.answer_fence import land_answer_card
+from app.services.stem.answer_fence import answer_heading, land_answer_card
 from app.services.stem.rounding_rule import asked_precision
 from app.services.text.md_fence_scan import close_unclosed_fences
 
@@ -108,13 +108,21 @@ def _carded(text: str, school: bool) -> str:
     """``text`` with its Answer in a card; a photographed page's questions, two or more
     numbered headings over an Answer each, get one apiece, not the last alone (2026-12-25)."""
     sections = _NUMBERED_HEADING.split(text)
-    if sum("**Answer" in section for section in sections) < 2:
+    answered = [
+        any(
+            line.startswith("**") and answer_heading(line) is not None
+            for line in section.split("\n")
+        )
+        or "**Answer (" in section
+        for section in sections
+    ]
+    if sum(answered) < 2:
         return land_answer_card(text, None, school=school)
     return "".join(
         land_part_answer_cards(section) or land_answer_card(section, None, school=school)
-        if "**Answer" in section
+        if holds
         else section
-        for section in sections
+        for section, holds in zip(sections, answered, strict=True)
     )
 
 

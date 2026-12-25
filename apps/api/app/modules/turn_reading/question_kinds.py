@@ -227,9 +227,18 @@ _IN_WORDS = re.compile(
 )
 
 
+_ASKS_A_VALUE = re.compile(
+    r"\?|(?:^|[.;:]\s+)(?:find|solve|calculate|work out|compute|determine|evaluate|simplify|factor\w*|"
+    r"expand|differentiate|integrate|balance|convert|state|give|draw|sketch|plot|show)\b",
+    re.IGNORECASE,
+)
+
+
 def asks_in_words(text: str) -> bool:
-    """The question is answered in words, whatever values its facts hold."""
-    return _IN_WORDS.search(text) is not None
+    """The question is answered in words alone, whatever values its facts hold: "Find its
+    momentum. Explain your working." and "Is 7 prime? Why?" ask for a value first."""
+    last = _IN_WORDS.search(text)
+    return last is not None and _ASKS_A_VALUE.search(text, 0, last.start() + 1) is None
 
 
 def asks_reasoning(text: str) -> bool:
