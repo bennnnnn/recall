@@ -11,6 +11,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any, NamedTuple
+from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
@@ -18,6 +19,7 @@ from sqlalchemy import select
 
 from app.core.config import Settings
 from app.core.db import SessionLocal, engine
+from app.gateways import embedding_gateway
 from app.models.orm import Memory, Message, MessageChunk, User
 from app.modules.account import lifecycle as account_lifecycle
 from app.modules.conversation import chats_repository, history_rag
@@ -25,6 +27,7 @@ from app.modules.memory import crud
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
 from app.modules.memory.writes_repository import MemoryFactWrite
+from app.services.subject_scan import MATH_CAMERA_PROMPT, with_confirmed_reading
 
 SAID = "I have asthma, can I still run a marathon?"
 
@@ -204,6 +207,59 @@ async def test_a_delete_reaches_a_reply_to_words_too_short_to_index(line: _Line)
     async with SessionLocal() as session:
         assert await crud.delete_memory(session, line.user_id, line.fact_id)
     assert await _snippets(line.user_id) == ["A vet can help them."]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("said", "found"),
+    [
+        ("I\u2019m\u00a0allergic to peanuts!", True),
+        ("so, i'm  allergic\nto peanuts", True),
+        ("I'm allergic to peanutsauce", False),
+        # The words of a file or a scanned photo are not theirs.
+        ("Is this right?\n[File: menu.pdf]\nI'm allergic to peanuts", False),
+        (with_confirmed_reading(MATH_CAMERA_PROMPT, "I'm allergic to peanuts"), False),
+    ],
+)
+async def test_a_quote_said_again_is_found_as_a_phone_types_it(
+    line: _Line, said: str, found: bool
+) -> None:
+    row = await _say(line, "user", said, datetime.now(UTC))
+    async with SessionLocal() as session:
+        ids = await history_rag.lines_naming(session, line.user_id, '"I\'m allergic to peanuts."')
+    assert (row.id in ids) is found
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("said_after", [False, True])
+async def test_an_embedder_down_is_retried_only_for_a_turn_still_to_store(
+    line: _Line, said_after: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = datetime.now(UTC)
+    asked = await _say(line, "user", "I'm allergic to peanuts, any swaps?", now)
+    reply = await _say(line, "assistant", "Try sunflower seeds.", now + timedelta(seconds=9))
+    # The delete lands while the reply is written: the reply goes by its line's time.
+    await history_rag.note_forget(line.user_id, now + timedelta(seconds=-1 if said_after else 5))
+    monkeypatch.setattr(
+        "app.modules.conversation.history_rag.embedding_gateway.embed_many",
+        AsyncMock(side_effect=embedding_gateway.EmbeddingUnavailableError("down")),
+    )
+
+    async def index() -> int:
+        return await history_rag.index_turn_messages(
+            Settings(chat_history_rag_enabled=True),
+            user_id=line.user_id,
+            chat_id=reply.chat_id,
+            assistant_message_id=reply.id,
+            memory_on=lambda _user: True,
+            user_message_id=asked.id,
+        )
+
+    if said_after:
+        with pytest.raises(history_rag.HistoryEmbeddingUnavailable):
+            await index()
+    else:
+        assert await index() == 0
 
 
 @pytest.mark.asyncio

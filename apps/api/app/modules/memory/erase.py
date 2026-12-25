@@ -77,12 +77,13 @@ async def purge_fact_chunks(session: AsyncSession, user_id: UUID, facts: Iterabl
     facts = list(facts)
     if not facts:
         return
-    await chat_history_rag.hold_index_writes(session, user_id)
     sources = [fact.source_message_id for fact in facts if fact.source_message_id is not None]
     # The user's words said again in another chat are a source as much as the first.
     for quote in filter(None, (said_words(getattr(fact, "source_quote", None)) for fact in facts)):
         sources.extend(await chat_history_rag.lines_naming(session, user_id, quote))
     sources = list(dict.fromkeys(sources))
+    # Held for the deletes alone: a turn being sent waits on it, and the reads above are slow.
+    await chat_history_rag.hold_index_writes(session, user_id)
     await chat_history_rag.forget_message_snippets(session, user_id, sources)
     # The reply to that line speaks to it ("With asthma, start slowly"), too long to sit near
     # the fact and with no name to find it by.

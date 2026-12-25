@@ -83,6 +83,11 @@ class Asks:
     correction: bool
     remember: bool
 
+    @property
+    def edits(self) -> bool:
+        """They change or remove saved facts."""
+        return self.forget or self.correction
+
     @classmethod
     def of(cls, lines: str) -> "Asks":
         forget = is_explicit_forget_command(lines)

@@ -42,6 +42,7 @@ import re
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from app.modules.memory.name_claim import assigned_user_names
@@ -84,6 +85,8 @@ class SourceLine:
     # The assistant's message just before it, when the pass read one: what a short answer
     # answers ("34" to "How old are you?").
     asked: str = ""
+    # When it was said, for a live pass.
+    said_at: datetime | None = None
 
 
 def _fold(text: str) -> str:

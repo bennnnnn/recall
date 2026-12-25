@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy import select
 
 from app.core.config import Settings
-from app.models.orm import Chat, Memory, Message
+from app.models.orm import Chat, Memory, Message, User
 from app.models.schemas.common import MemorySensitivity
 from app.modules.conversation import history_rag
 from app.modules.memory.extraction_workflow import extract_and_store_memories
@@ -48,7 +48,9 @@ class _MemoryModel:
         # As the model does: each fact quotes the line it read, as the user's own life.
         said = transcript.splitlines()[-1].removeprefix("User:").strip()
         quoted = [
-            op.model_copy(update={"quote": said, "stated_as": "own_life", "about": "user"})
+            op.model_copy(
+                update={"quote": op.quote or said, "stated_as": "own_life", "about": "user"}
+            )
             for op in ops
         ]
         return MemoryFactUpdateResult(ops=quoted)
@@ -152,6 +154,42 @@ async def test_a_forget_is_timed_by_its_line_not_by_the_pass(db_session, model, 
     said_at = _T0 + timedelta(minutes=2)
     cutoff = await history_rag.last_forget(chat.user_id)
     assert cutoff is not None and timedelta(0) < said_at - cutoff < timedelta(milliseconds=1)
+
+
+@pytest.mark.asyncio
+async def test_a_late_pass_times_a_forget_by_the_line_that_asked(db_session, model, fake_redis):
+    """The pass reads the forget with two turns said after it: they stay readable."""
+    chat = await _chat(db_session)
+    model.ops = [_add("User is vegetarian")]
+    await _turn(db_session, chat, 1, "Remember I'm vegetarian", "Got it, you're vegetarian.")
+    for minute, line in ((2, "Forget that I'm vegetarian."), (3, "My sister lives in Graz")):
+        db_session.add(
+            Message(
+                chat_id=chat.id,
+                user_id=chat.user_id,
+                role="user",
+                content=line,
+                created_at=_T0 + timedelta(minutes=minute),
+            )
+        )
+    model.ops = [
+        MemoryFactOp(
+            op="delete",
+            type="preference",
+            text="",
+            match_text="User is vegetarian",
+            confidence=0.95,
+            quote="Forget that I'm vegetarian.",
+        )
+    ]
+    await _turn(db_session, chat, 4, "What's a good soup?", "Try leek.")
+    assert await _active(db_session, chat) == []
+    user = await db_session.get(User, chat.user_id)
+    await db_session.refresh(user)
+    forgot_at = await history_rag.last_forget(chat.user_id)
+    for cutoff in (user.memory_edited_at, forgot_at):
+        assert cutoff is not None
+        assert _T0 + timedelta(minutes=1) < cutoff < _T0 + timedelta(minutes=2)
 
 
 @pytest.mark.asyncio

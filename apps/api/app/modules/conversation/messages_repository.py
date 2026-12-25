@@ -6,7 +6,8 @@ from uuid import UUID
 
 from sqlalchemy import ColumnElement, Select, and_, exists, func, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import InstrumentedAttribute, aliased
+from sqlalchemy.sql.selectable import ScalarSelect
 
 from app.models.orm import Message
 from app.repositories.keyset import InvalidCursorError
@@ -401,18 +402,22 @@ async def user_lines_matching(
     return list(found.tuples())
 
 
-async def said_times(session: AsyncSession, rows: Sequence[Message]) -> dict[UUID, datetime]:
-    """When each of ``rows`` was said: a reply at the time of the user line it answers, the
-    last before it in its chat."""
+def line_answered[T](column: InstrumentedAttribute[T]) -> ScalarSelect[T]:
+    """``column`` of the user line a ``Message`` row answers: the last before it in its chat."""
     asked = aliased(Message)
-    answered = (
-        select(asked.created_at)
+    return (
+        select(getattr(asked, column.key))
         .where(asked.chat_id == Message.chat_id, asked.role == "user")
         .where(tuple_(asked.created_at, asked.id) < tuple_(Message.created_at, Message.id))
         .order_by(asked.created_at.desc(), asked.id.desc())
         .limit(1)
         .scalar_subquery()
     )
+
+
+async def said_times(session: AsyncSession, rows: Sequence[Message]) -> dict[UUID, datetime]:
+    """When each of ``rows`` was said: a reply at the time of the line it answers."""
+    answered = line_answered(Message.created_at)
     replies = [row.id for row in rows if row.role == "assistant"]
     said = {row.id: row.created_at for row in rows}
     if replies:

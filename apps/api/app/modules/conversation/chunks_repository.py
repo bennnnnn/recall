@@ -7,13 +7,14 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, select, tuple_
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.vectors import stored_vector
 from app.models.orm import Message, MessageChunk
+from app.modules.conversation import messages_repository
 from app.repositories.vector_window import nearest_in_window
 
 
@@ -197,24 +198,15 @@ async def delete_of_messages(session: AsyncSession, user_id: UUID, message_ids: 
 async def delete_of_replies_to(
     session: AsyncSession, user_id: UUID, message_ids: list[UUID]
 ) -> None:
-    """Drop the chunks of the replies to these user messages, each reply being to the last
-    user message before it; no commit."""
+    """Drop the chunks of the replies to these user messages; no commit."""
     if not message_ids:
         return
-    reply, asked = aliased(Message), aliased(Message)
-    answered = (
-        select(asked.id)
-        .where(asked.chat_id == reply.chat_id, asked.role == "user")
-        .where(tuple_(asked.created_at, asked.id) < tuple_(reply.created_at, reply.id))
-        .order_by(asked.created_at.desc(), asked.id.desc())
-        .limit(1)
-        .scalar_subquery()
-    )
-    chats = select(Message.chat_id).where(Message.id.in_(message_ids))
+    asked = aliased(Message)
+    chats = select(asked.chat_id).where(asked.id.in_(message_ids))
     replies = (
-        select(reply.id)
-        .where(reply.role == "assistant", reply.chat_id.in_(chats))
-        .where(answered.in_(message_ids))
+        select(Message.id)
+        .where(Message.role == "assistant", Message.chat_id.in_(chats))
+        .where(messages_repository.line_answered(Message.id).in_(message_ids))
     )
     await session.execute(
         delete(MessageChunk).where(

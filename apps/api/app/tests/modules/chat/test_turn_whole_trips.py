@@ -122,9 +122,9 @@ _FIRST_UNTOLD = ("memory", "topic", "compress", "message_index")
 # That INCRBY runs in a background task: before the 2026-12-01 dependency upgrades one of a
 # three-call turn's landed after the request's count closed, so the follow-ups and the
 # regenerate were held to one fewer than the three their three model calls send.
-# Every turn's message_index job reads when the user last forgot something in chat (one GET,
-# ``history_rag.last_forget``): a line said before a forget is not indexed again after it
-# (the forget guard, review of #2777).
+# Every turn's message_index job reads when the user last forgot something, in chat or on the
+# Memory page (one ZSCORE, ``history_rag.last_forget``): a line said before a forget is not
+# indexed again after it (the forget guard, reviews of #2777 and #3229).
 # A memory pass over a store with facts reads the user's own forget lines (one LRANGE,
 # ``memory.forget_asks``): what they asked to forget is not learned back from a line said in
 # passing (live chat round 2, 2026-12-06). Each job ceiling that runs it rose by one.

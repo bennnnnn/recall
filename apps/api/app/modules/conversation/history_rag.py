@@ -26,7 +26,11 @@ from app.modules.conversation import chunks_repository as chunks_repo
 from app.modules.conversation import messages_repository as messages_repo
 from app.repositories import users as users_repo
 from app.services.chunking import chunk_text
-from app.services.prompt_safety import text_before_attachment_markers, wrap_earlier_chats
+from app.services.prompt_safety import (
+    said_by_user,
+    text_before_attachment_markers,
+    wrap_earlier_chats,
+)
 from app.services.subject_scan import photo_reading, without_photo_reading
 
 logger = logging.getLogger(__name__)
@@ -252,14 +256,25 @@ async def index_turn_messages(
             if user_message_id is not None
             else await messages_repo.get_last_user(session, chat_id)
         )
+        turn = [row for row in (user_msg, assistant) if row is not None]
+        # The reply answers the turn's own line; that line gone, the last before it.
+        said_at = (
+            {row.id: user_msg.created_at for row in turn}
+            if user_msg is not None
+            else await messages_repo.said_times(session, turn)
+        )
 
     # A turn said before the user's last forget is not stored (``_store``): the forget dropped
-    # the snippets of what it removed, and a job run after it must not put one back. The reply
-    # answers its user line, so it goes by that line's time: finished after a delete, it would
-    # still repeat what was deleted (review of #3229).
-    turn = [row for row in (user_msg, assistant) if row is not None]
-    said_at = {row.id: (user_msg or row).created_at for row in turn}
-    total = await _embed_and_store(settings, user_id, turn, said_at)
+    # the snippets of what it removed, and a job run after it must not put one back. A reply
+    # goes by the time of its line: finished after a delete, it would still repeat what was
+    # deleted (review of #3229).
+    try:
+        total = await _embed_and_store(settings, user_id, turn, said_at)
+    except HistoryEmbeddingUnavailable:
+        forgot_at = await last_forget(user_id)
+        if any(_said_after(said_at[row.id], forgot_at) for row in turn):
+            raise
+        return 0  # nothing of it would be stored: no retry
     if not has_chunks:
         total += await _backfill_recent(
             settings,
@@ -580,15 +595,24 @@ async def forget_message_snippets(
     await chunks_repo.delete_of_messages(session, user_id, message_ids)
 
 
-async def lines_naming(session: AsyncSession, user_id: UUID, words: str) -> list[UUID]:
-    """The user's lines that say ``words``, whole and in any case: one too short to index
-    ("I have asthma") still has a reply that is."""
-    pattern = r"\s+".join(chunks_repo.whole(word) for word in words.split())
+# What stands between two words of a quote: spaces (a no-break one too, which Postgres' ``\s``
+# is not) and marks, as a phone types them ("I\u2019m" and "I'm").
+_BETWEEN_WORDS = "[\\s\u00a0\u202f'\u2018\u2019\u02bc\"\u201c\u201d.,!?;:()\u2026-]"
+
+
+async def lines_naming(session: AsyncSession, user_id: UUID, quote: str) -> list[UUID]:
+    """The user's lines that say the words of ``quote``, whole and in any case: one too short
+    to index ("I have asthma") still has a reply that is."""
+    words = [word for word in re.split(f"{_BETWEEN_WORDS}+", quote) if word]
+    if not words:
+        return []
+    pattern = f"{_BETWEEN_WORDS}+".join(map(re.escape, words))
+    # Both engines read this alike: a word edge as neither side being a word character.
+    pattern = rf"(?<!\w){pattern}(?!\w)"
     lines = await messages_repo.user_lines_matching(session, user_id, pattern)
-    said = re.compile(rf"(?<!\w){re.escape(' '.join(words.split()))}(?!\w)", re.IGNORECASE)
-    # The words of a file the line carries are the file's.
-    own = ((row_id, text_before_attachment_markers(content)) for row_id, content in lines)
-    return [row_id for row_id, text in own if said.search(" ".join(text.split()))]
+    # The words of a file or a photo the line carries are not the user's.
+    said = re.compile(pattern, re.IGNORECASE)
+    return [row_id for row_id, content in lines if said.search(said_by_user(content))]
 
 
 async def forget_reply_snippets(
