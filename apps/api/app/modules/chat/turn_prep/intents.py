@@ -280,6 +280,10 @@ def _plan_worksheet(sheet: Worksheet, *, chemistry_enabled: bool) -> TurnPlan | 
     questions: list[str] = []
     before = ""
     for question in sheet.questions:
+        # "2. Can you switch to dark mode?" among a problem's parts: no question on its facts.
+        bare = question.removeprefix(sheet.setup).strip()
+        if part_kind(bare, chemistry_enabled=chemistry_enabled) in _APP_KINDS:
+            question = bare
         # One with an expression of its own ("the derivative of sin x") stands alone; one
         # about the unknown before it carries that equation.
         leans = "=" in before and not _OWN_EXPRESSION.search(question)

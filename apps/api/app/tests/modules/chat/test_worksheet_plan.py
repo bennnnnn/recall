@@ -804,6 +804,7 @@ async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
         ("Why is the sky blue?", True),
         ("A 2 kg ball moves at 3 m/s. Find its momentum. Explain your working.", False),
         ("Solve 2x + 1 = 7. Explain each step.", False),
+        ("Please calculate its momentum. Explain your working.", False),
         ("Is 7 prime? Why?", False),
     ],
 )
@@ -818,10 +819,13 @@ def test_something_asked_above_one_problems_list_is_no_fact_of_it() -> None:
     assert not plan_turn(message).worksheet
 
 
-def test_no_part_after_a_change_carries_the_problems_old_facts() -> None:
+@pytest.mark.parametrize("change", ["Its speed doubles.", "Its speed is now 8 m/s."])
+@pytest.mark.parametrize("above", [True, False])
+def test_no_part_after_a_change_carries_the_problems_old_facts(change: str, above: bool) -> None:
+    cart = "A 3 kg cart moves at 4 m/s."
     plan = plan_turn(
-        "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n"
-        "2. Its speed doubles. What is its momentum?\n3. What is its kinetic energy now?"
+        f"{f'{cart}{chr(10)}1.' if above else f'1. {cart}'} What is its momentum?\n"
+        f"2. {change} What is its momentum?\n3. What is its kinetic energy now?"
     )
     assert plan.worksheet and "4 m/s" in plan.texts()[0]
     assert "4 m/s" not in "".join(plan.texts()[1:])
@@ -832,3 +836,18 @@ def test_facts_with_no_full_stop_end_before_the_question() -> None:
         "A 2 kg ball moves at 3 m/s\n1. Find its momentum.\n2. Explain what momentum means."
     )
     assert asks_in_words(plan.texts()[1]) and not asks_in_words(plan.texts()[0])
+
+
+async def test_facts_ending_in_a_colon_are_no_heading(thread_sympy_executor: None) -> None:
+    message = (
+        "A car starts from rest and accelerates at 3 m/s^2 for 8 s:\n"
+        "1. What is its final speed?\n2. How far does it travel?"
+    )
+    reply = (await route_case(Case("colon", "physics", message, Expect(), ""))).instant_text or ""
+
+    assert "### 1. What is its final speed?" in reply and "### 2. How far does it travel?" in reply
+
+
+def test_a_setting_among_a_problems_parts_is_still_a_setting() -> None:
+    plan = plan_turn(f"{_BALL}\n1. Find the time to land.\n2. Can you switch to dark mode?")
+    assert plan.parts[1].kind == "settings" and _BALL not in plan.parts[1].text

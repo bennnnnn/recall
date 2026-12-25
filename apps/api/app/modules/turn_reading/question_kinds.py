@@ -228,8 +228,8 @@ _IN_WORDS = re.compile(
 
 
 _ASKS_A_VALUE = re.compile(
-    r"\?|(?:^|[.;:]\s+)(?:find|solve|calculate|work out|compute|determine|evaluate|simplify|factor\w*|"
-    r"expand|differentiate|integrate|balance|convert|state|give|draw|sketch|plot|show)\b",
+    r"\?|\b(?:find|solve|calculate|work out|compute|determine|evaluate|simplify|factor\w*|expand|"
+    r"differentiate|integrate|balance|convert)\b",
     re.IGNORECASE,
 )
 

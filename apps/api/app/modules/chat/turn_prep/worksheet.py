@@ -228,6 +228,14 @@ def _each_stands_alone(outline: QuestionOutline) -> bool:
     return not any(points_back(item.text) for item in outline.items if not _has_own_facts(item))
 
 
+_UNIT_OF_A_NUMBER = re.compile(r"\d\s?([^\W\d_]+(?:/[^\W\d_]+)?)")
+
+
+def _restates(said: str, facts: str) -> bool:
+    """``said`` gives a quantity ``facts`` already gave: "8 m/s" where it was 4 m/s."""
+    return not set(_UNIT_OF_A_NUMBER.findall(said)).isdisjoint(_UNIT_OF_A_NUMBER.findall(facts))
+
+
 def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet | None:
     """One problem's parts. Up to a worked answer's letters, lettered ones are left whole: each
     subject already splits them. Any others are answered as questions of their own, each with
@@ -240,14 +248,17 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
         return None
     setup = collapse_ws(outline.context)
     labels = tuple(item.label for item in outline.items)
-    if setup[-1:] not in ".?!:;,":
-        setup = f"{setup}."
+    if setup[-1:] not in ".?!":
+        setup = f"{setup.rstrip(' :;,')}."
     held: list[str] = []
     changed = False
     for item, question in zip(outline.items, questions, strict=True):
-        # "Its speed doubles.": from there on the facts are not what a solver may work from.
-        changed = changed or _CHANGES.search(_facts(item)) is not None
-        held.append(question if changed or _CHANGES.search(question) else f"{setup} {question}")
+        said = _facts(item)
+        old = changed or _restates(said, setup) or _CHANGES.search(question)
+        held.append(question if old else f"{setup} {question}")
+        # "Its speed is now 8 m/s.", "A 10 N force then acts.": from there on the facts above
+        # are not all there is, and a solver given them alone would be sure of an old answer.
+        changed = changed or bool(_DIGIT.search(said) or _CHANGES.search(said))
     return Worksheet(setup, tuple(held), labels)
 
 
@@ -276,8 +287,8 @@ def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet
             # next; one that only uses an answer leaves them as they were.
             if not _USES_AN_ANSWER.search(item.text):
                 facts = _facts(item) or collapse_ws(words)
-        elif _CHANGES.search(words):
-            if _CHANGES.search(_facts(item)):
+        elif _CHANGES.search(words) or _restates(_facts(item), facts):
+            if _CHANGES.search(_facts(item)) or _restates(_facts(item), facts):
                 facts = ""  # "Its speed doubles.": nor are they the next question's
         elif facts and not _USES_AN_ANSWER.search(words):
             words = f"{facts} {words}"
