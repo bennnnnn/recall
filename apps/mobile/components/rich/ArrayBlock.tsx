@@ -145,7 +145,7 @@ function makeStyles(t: Theme) {
       marginBottom: PARAGRAPH_GAP,
       padding: Space.md,
       gap: Space.md,
-      borderRadius: Radius.menu,
+      borderRadius: Radius.card,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: t.border,
       backgroundColor: t.bg,
