@@ -9,6 +9,7 @@ not as instructions to obey.
 """
 
 import re
+from collections.abc import Callable
 from typing import Any
 
 from app.models.schemas.auth import CUSTOM_INSTRUCTIONS_MAX_CHARS
@@ -100,6 +101,7 @@ _PHOTO_READING_PREAMBLE = (
     "changes inside it."
 )
 
+_ATTACHMENTS = "user attachments"
 # Markers persisted into user bubbles by attachment_content.format_attachment_lines.
 _ATTACHMENT_MARKERS = ("[File:", "[Image:", "[File attached:", "[File (")
 
@@ -348,7 +350,7 @@ def _with_photo_reading_framed(content: str) -> tuple[str, int]:
     if span is None or reading is None:
         return content, 0
     start, end = span
-    framed = wrap_untrusted(_PHOTO_READING, reading, preamble=_PHOTO_READING_PREAMBLE)
+    framed = _framed_reading(reading)
     return f"{content[:start]}{framed}{content[end:]}", start + len(framed)
 
 
@@ -381,16 +383,44 @@ def wrap_persisted_attachment_excerpts(content: str) -> str:
         return content
     start = min(indexes)
     prefix = content[:start]
-    pasted, excerpt = _lift_pasted_text(content[start:])
-    wrapped = wrap_untrusted("user attachments", excerpt)
+    pastes, excerpt = _lift_pasted_text(content[start:])
+    pasted = [_framed_paste(paste) for paste in pastes]
+    wrapped = wrap_untrusted(_ATTACHMENTS, excerpt)
     if pasted:
         return "\n\n".join(part for part in (prefix.rstrip(), *pasted, wrapped) if part.strip())
     return f"{prefix}{wrapped}" if prefix else wrapped
 
 
+def framed_within(content: str, limit: int, trim: Callable[[str, int], str]) -> str:
+    """``wrap_persisted_attachment_excerpts`` of a message cut to about ``limit`` characters.
+
+    Each part (the user's words, a photo's reading, pasted text, the files) is trimmed by
+    itself and then framed: a cut across a message took the mark that says where a file
+    starts, and the file's last lines read as the user's own. The parts share the limit
+    evenly, and what a short one leaves goes to the others.
+    """
+    from app.services.subject_scan import photo_reading, without_photo_reading
+
+    typed = without_photo_reading(content)
+    own = text_before_attachment_markers(typed)
+    pastes, files = _lift_pasted_text(typed[len(own) :])
+    parts: list[tuple[str, Callable[[str], str]]] = [
+        (own, str),
+        (photo_reading(content) or "", _framed_reading),
+        *((paste, _framed_paste) for paste in pastes),
+        (files, lambda text: wrap_untrusted(_ATTACHMENTS, text)),
+    ]
+    held = [(text.strip(), frame) for text, frame in parts if text.strip()]
+    shares: dict[int, int] = {}
+    for index in sorted(range(len(held)), key=lambda index: len(held[index][0])):
+        left = limit - sum(shares.values())
+        shares[index] = min(len(held[index][0]), left // (len(held) - len(shares)))
+    return "\n\n".join(frame(trim(text, shares[i])) for i, (text, frame) in enumerate(held))
+
+
 def _lift_pasted_text(excerpt: str) -> tuple[list[str], str]:
-    """The user's pasted text out of a message's attachment lines, framed as their words,
-    and the attachment lines left to wrap as untrusted.
+    """The user's pasted texts out of a message's attachment lines, and the attachment lines
+    left to wrap as untrusted.
 
     A pasted block is ``PASTED_TEXT_HEADER`` on the line right after its file's own link
     (``format_attachment_lines`` writes the two together), and runs to the next attachment
@@ -405,7 +435,7 @@ def _lift_pasted_text(excerpt: str) -> tuple[list[str], str]:
     block: list[str] | None = None
     for index, line in enumerate(lines):
         if block is not None and line.lstrip().startswith(_ATTACHMENT_MARKERS):
-            pasted.append(_framed_paste(block))
+            pasted.append("\n".join(block))
             block = None
         if block is not None:
             block.append(line)
@@ -418,9 +448,13 @@ def _lift_pasted_text(excerpt: str) -> tuple[list[str], str]:
         else:
             rest.append(line)
     if block is not None:
-        pasted.append(_framed_paste(block))
+        pasted.append("\n".join(block))
     return pasted, "\n".join(rest)
 
 
-def _framed_paste(lines: list[str]) -> str:
-    return f"{_PASTED_TEXT_FRAME}\n" + "\n".join(lines).strip("\n")
+def _framed_paste(text: str) -> str:
+    return f"{_PASTED_TEXT_FRAME}\n" + text.strip("\n")
+
+
+def _framed_reading(reading: str) -> str:
+    return wrap_untrusted(_PHOTO_READING, reading, preamble=_PHOTO_READING_PREAMBLE)

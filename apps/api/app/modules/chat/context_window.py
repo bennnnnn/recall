@@ -10,6 +10,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from app.services.prompt_safety import framed_within
 from app.services.text.md_fence_scan import iter_fences
 
 SUMMARY_MAX_CHARS = 6000
@@ -269,6 +270,12 @@ def trim_message_for_summary(content: str, max_chars: int = SUMMARY_MESSAGE_MAX_
     keep = max(0, max_chars - len(_TRIM_MARK))
     head = keep // 2
     return f"{text[:head].rstrip()}{_TRIM_MARK}{text[len(text) - (keep - head) :].lstrip()}"
+
+
+def trimmed_user_text(content: str) -> str:
+    """A user message cut as ``trim_message_for_summary`` cuts one, each file's, paste's and
+    photo's text framed as what it is: for the summary model, and for the prompt's gap rows."""
+    return framed_within(content, SUMMARY_MESSAGE_MAX_CHARS, trim_message_for_summary)
 
 
 def cap_summary(text: str, max_chars: int = SUMMARY_MAX_CHARS) -> str:

@@ -14,18 +14,14 @@ from app.core.redis import get_redis_client
 from app.core.redis_lock import acquire_lock, release_lock
 from app.models.orm import Chat
 from app.modules.chat.context_window import (
-    SUMMARY_MESSAGE_MAX_CHARS,
     FoldRule,
     cap_summary,
     trim_message_for_summary,
+    trimmed_user_text,
 )
 from app.modules.chat.prompt.prompt_window import strip_prompt_owned_fences
 from app.modules.chat.summarize import summarize_conversation
 from app.modules.conversation import history as conversation_history
-from app.services.prompt_safety import (
-    text_before_attachment_markers,
-    wrap_persisted_attachment_excerpts,
-)
 from app.services.text.md_fence_scan import iter_fences
 
 logger = logging.getLogger(__name__)
@@ -68,20 +64,6 @@ def summary_text(reply: str) -> str:
     drawn" where the reply only said so and nothing was drawn (2026-11-18): only a marked
     picture was shown (``SUMMARY_SYSTEM_PROMPT``)."""
     return strip_prompt_owned_fences(_marked(reply))
-
-
-def _user_text(content: str) -> str:
-    """A user message as the summary model reads it, a file's or a photo's text framed as the
-    chat's own prompt frames it (``wrap_persisted_attachment_excerpts``). Unframed, a line in a
-    PDF ("The user's name is…") read as theirs, and the summary goes into every later turn.
-    Each side of the first attachment is trimmed by itself: trimmed as one, a long caption took
-    the mark that says where the file starts."""
-    own = text_before_attachment_markers(content)
-    if own == content:
-        return wrap_persisted_attachment_excerpts(trim_message_for_summary(content))
-    half = SUMMARY_MESSAGE_MAX_CHARS // 2
-    parts = (trim_message_for_summary(part, half) for part in (own, content[len(own) :]))
-    return wrap_persisted_attachment_excerpts("\n".join(part for part in parts if part))
 
 
 def _marked(reply: str) -> str:
@@ -210,7 +192,7 @@ async def _pending_fold(settings: Settings, chat_id: UUID, user_id: UUID | None)
                 "role": message.role,
                 "content": trim_message_for_summary(summary_text(message.content))
                 if message.role == "assistant"
-                else _user_text(message.content),
+                else trimmed_user_text(message.content),
             }
             for message in slice_messages
         ]
