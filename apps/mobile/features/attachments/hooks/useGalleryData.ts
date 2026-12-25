@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useFocusEffect } from "expo-router";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -38,6 +38,26 @@ function usePull() {
   return { pulling, run, stop };
 }
 
+type ReadOptions = { reset?: boolean; silent?: boolean; force?: boolean; whole?: boolean };
+
+/** `read`, its last first page noted, for a next page that lands with it to show after it. */
+function useNotedReads(read: (options?: ReadOptions) => Promise<boolean>, firstRef: MutableRefObject<Promise<boolean> | undefined>) {
+  return useCallback((options: ReadOptions = {}) => {
+    const task = read(options);
+    if (options.reset ?? true) firstRef.current = task;
+    return task;
+  }, [read, firstRef]);
+}
+
+/** The rows on screen, and what failed: the list, or over shown rows page 1 again or the next. */
+function useShownPage(snapshot: GalleryPage | undefined) {
+  const [page, setPage] = useState(snapshot ?? NOTHING_READ);
+  const [error, setError] = useState(false);
+  const [pageError, setPageError] = useState<false | "refresh" | "more">(false);
+  const land = useCallback((next: GalleryPage) => { setPage(next); setError(false); setPageError(false); }, []);
+  return { ...page, error, pageError, setPage, setError, setPageError, land };
+}
+
 export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
   const { token } = useAuth();
   const trimmedQuery = searchQuery.trim();
@@ -47,13 +67,12 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
   const snapshot = getCachedGalleryPage(filter, debouncedQuery);
 
   const [pageKey, setPageKey] = useState(cacheKey);
-  const [{ items, hasMore }, setPage] = useState(snapshot ?? NOTHING_READ);
+  const { items, hasMore, error, pageError, setPage, setError, setPageError, land } = useShownPage(snapshot);
   const [loading, setLoading] = useState(!snapshot);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [pageError, setPageError] = useState<false | "refresh" | "more">(false); // over shown rows: page 1 again, or the next
-  const [error, setError] = useState(false);
   const inFlightRef = useRef(false);
   const genRef = useRef(0);
+  const firstRef = useRef<Promise<boolean>>(undefined); // the first page last asked for
   const failedResetRef = useRef(true);
 
   const pull = usePull();
@@ -62,10 +81,8 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
   useLayoutEffect(() => { viewRef.current = cacheKey; genRef.current += 1; inFlightRef.current = false; }, [cacheKey]);
   if (pageKey !== cacheKey) {
     setPageKey(cacheKey);
-    setPage(snapshot ?? NOTHING_READ);
+    land(snapshot ?? NOTHING_READ);
     setLoading(!snapshot);
-    setError(false);
-    setPageError(false);
     setLoadingMore(false);
     pull.stop();
   }
@@ -76,8 +93,8 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
   }, [trimmedQuery]);
 
   /** Resolves false when the page could not be fetched (stale or skipped loads resolve true). */
-  const load = useCallback(
-    async (options: { reset?: boolean; silent?: boolean; force?: boolean; whole?: boolean } = {}): Promise<boolean> => {
+  const read = useCallback(
+    async (options: ReadOptions = {}): Promise<boolean> => {
       if (!token || session !== getSessionGeneration()) return true;
       const reset = options.reset ?? true;
       if (!reset && inFlightRef.current) return true;
@@ -86,11 +103,9 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
       if (reset && !options.force && isGalleryPageFresh(filter, debouncedQuery)) {
         const cached = getCachedGalleryPage(filter, debouncedQuery);
         if (cached) {
-          setPage(cached);
+          land(cached);
           setLoading(false);
           setLoadingMore(false);
-          setError(false);
-          setPageError(false);
           inFlightRef.current = false;
           return true;
         }
@@ -108,8 +123,15 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
           ? await fetchGalleryPage(token, filter, debouncedQuery, { force: options.force, whole: options.whole })
           : await fetchGalleryNextPage(token, filter, debouncedQuery);
         if (gen !== genRef.current || session !== getSessionGeneration()) {
-          // A first page read since kept the rows this next page continues: it still shows here.
-          if (!reset && !result.error && viewRef.current === cacheKey) setPage(result.data);
+          // A first page read since kept the rows this next page continues: once that one shows,
+          // it still shows here, or says that it failed.
+          if (!reset) await firstRef.current;
+          if (reset || viewRef.current !== cacheKey) return true;
+          if (!result.error) land(result.data);
+          else if (result.error.name !== "SessionChangedError") {
+            failedResetRef.current = false;
+            setPageError("more");
+          }
           return true;
         }
         if (result.error) {
@@ -118,9 +140,7 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
           else setPageError(reset ? "refresh" : "more");
           return false;
         }
-        setPage(result.data);
-        setError(false);
-        setPageError(false);
+        land(result.data);
         return true;
       } finally {
         if (gen === genRef.current) {
@@ -130,8 +150,9 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
         }
       }
     },
-    [cacheKey, debouncedQuery, filter, token, session],
+    [cacheKey, debouncedQuery, filter, token, session, land, setError, setPageError],
   );
+  const load = useNotedReads(read, firstRef);
 
   useFocusEffect(
     useCallback(() => {
@@ -153,15 +174,12 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
     void load({ reset: false });
   }, [hasMore, load, loading, loadingMore, pageError]);
 
-  const retryPage = useCallback(() => load({
-    reset: failedResetRef.current,
-    force: failedResetRef.current,
-  }), [load]);
+  const retryPage = useCallback(() => load({ reset: failedResetRef.current, force: failedResetRef.current }), [load]);
 
   const removeItem = useCallback((id: string) => {
     removeCachedGalleryItem(id);
     setPage((page) => ({ ...page, items: page.items.filter((row) => row.id !== id) }));
-  }, []);
+  }, [setPage]);
 
   return {
     items,

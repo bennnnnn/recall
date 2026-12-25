@@ -96,6 +96,26 @@ describe("galleryListCache", () => {
       expect(getCachedGalleryPage("all", "")?.hasMore).toBe(false);
     });
 
+    it("shows a renamed chat's new title on the rows it covers, the ones below kept", async () => {
+      seed(["a", "b", "c"]);
+      listAttachments.mockResolvedValueOnce({ items: [{ ...row("a"), chat_title: "New name" }, row("b")], next_cursor: "after-b" });
+      await fetchGalleryPage("token", "all", "");
+      expect(ids()).toEqual(["a", "b", "c"]);
+      expect(getCachedGalleryPage("all", "")?.items[0]?.chat_title).toBe("New name");
+    });
+
+    it.each([[false, "down"], [true, undefined]])("tells of a next page that failed only while its rows stay (pulled: %s)", async (whole, said) => {
+      seed(["a", "b", "c"]);
+      let fail!: (error: Error) => void;
+      listAttachments.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject; }));
+      const next = fetchGalleryNextPage("token", "all", "");
+      listAttachments.mockResolvedValueOnce({ items: ["a", "b"].map(row), next_cursor: "after-b" });
+      const first = fetchGalleryPage("token", "all", "", { force: true, whole });
+      fail(new Error("down"));
+      await first;
+      expect((await next).error?.message).toBe(said);
+    });
+
     it("keeps them on Retry after a failed read, which only skips the freshness", async () => {
       seedGalleryPageForTest("all", "", { items: ["a", "b", "c"].map(row), hasMore: true }, "after-c");
       listAttachments.mockResolvedValueOnce({ items: ["a", "b"].map(row), next_cursor: "after-b" });

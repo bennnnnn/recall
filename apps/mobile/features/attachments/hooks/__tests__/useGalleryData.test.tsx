@@ -343,6 +343,27 @@ describe("pull to refresh", () => {
     expect(api.listAttachments).toHaveBeenCalledTimes(2);
   });
 
+  it.each(["after", "before"])("offers Retry for a next page that fails %s a reconnect's read", async (order) => {
+    seedGalleryPageForTest("all", "", { items: ["a", "b", "c", "d"].map(item), hasMore: true }, "after-d");
+    await render(<Probe />);
+    let failNext!: (error: Error) => void;
+    let landFirst!: (page: object) => void;
+    (api.listAttachments as jest.Mock)
+      .mockReturnValueOnce(new Promise((_resolve, reject) => { failNext = reject; }))
+      .mockReturnValueOnce(new Promise((resolve) => { landFirst = resolve; }));
+    await act(async () => { latest?.loadMore(); });
+    await act(async () => { void latest?.retry({ reset: true, force: true }); });
+    const lands = [
+      () => landFirst({ items: ["a", "b"].map(item), next_cursor: "after-b" }),
+      () => failNext(new Error("down")),
+    ];
+    if (order === "before") lands.reverse();
+    await act(async () => { lands[0](); });
+    await act(async () => { lands[1](); });
+    expect(latest?.items.map((row) => row.id)).toEqual(["a", "b", "c", "d"]);
+    expect(latest?.pageError).toBe("more");
+  });
+
   it("drops a next page when a pull waits behind the read it landed under", async () => {
     seedGalleryPageForTest("all", "", { items: ["a", "b", "c", "d"].map(item), hasMore: true }, "after-d");
     await render(<Probe />);

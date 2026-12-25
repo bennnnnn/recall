@@ -140,32 +140,29 @@ async function readNextPage(
 ): Promise<ResourceResult<GalleryPage>> {
   const key = galleryListCacheKey(filter, query);
   const isCurrent = resource.lease();
-  try {
-    const cursor = resource.get(key)?.nextCursor ?? null;
-    const response = await readRows(token, filter, query, cursor);
-    // A first page being read, or a pull waiting behind it, says first whether the rows this
-    // page continues stay.
-    for (let first; (first = resource.inflight(key) ?? resource.state().whole.get(key)); ) await first;
-    if (!isCurrent()) return sessionChanged();
-    if (resource.get(key)?.lineage !== lineage) return currentPage(key);
-    const incoming = keptRows(response);
-    // A cursor that did not move would read the same page forever.
-    const more = response.next_cursor !== null && response.next_cursor !== cursor;
-    const grown = resource.update(key, (current) => ({
-      ...current,
-      page: { items: mergeGalleryItems(current.page.items, incoming, false), hasMore: more },
-      nextCursor: more ? response.next_cursor : null,
-    }));
-    return currentPage(key, grown);
-  } catch (caught) {
-    if (!isCurrent()) return sessionChanged();
-    return { data: resource.get(key)?.page ?? null, error: asError(caught) };
-  }
+  const cursor = resource.get(key)?.nextCursor ?? null;
+  const read = await readRows(token, filter, query, cursor)
+    .then((response) => ({ response, failure: null }), (caught: unknown) => ({ response: null, failure: asError(caught) }));
+  // A first page being read, or a pull waiting behind it, says first whether the rows this
+  // page continues stay. None starts from here on: nothing below waits.
+  for (let first; (first = resource.inflight(key) ?? resource.state().whole.get(key)); ) await first;
+  if (!isCurrent()) return sessionChanged();
+  // Those rows are gone, and with them this page, read or failed.
+  if (resource.get(key)?.lineage !== lineage) return currentPage(key);
+  if (!read.response) return { ...currentPage(key), error: read.failure };
+  const { response } = read;
+  // A cursor that did not move would read the same page forever.
+  const more = response.next_cursor !== null && response.next_cursor !== cursor;
+  resource.update(key, (current) => ({
+    ...current,
+    page: { items: mergeGalleryItems(current.page.items, keptRows(response), false), hasMore: more },
+    nextCursor: more ? response.next_cursor : null,
+  }));
+  return currentPage(key);
 }
 
-async function currentPage(key: string, entry = resource.get(key)): Promise<ResourceResult<GalleryPage>> {
-  const first = resource.inflight(key);
-  if (first) return pageResult(await first);
+function currentPage(key: string): ResourceResult<GalleryPage> {
+  const entry = resource.get(key);
   return entry
     ? { data: entry.page, error: null }
     : { data: null, error: new Error("The Library page was replaced.") };
