@@ -576,7 +576,7 @@ def test_a_question_that_only_adds_to_the_one_before_carries_it(message: str, la
     "setup", ["A shop sells pens at $2 each.", "There are 30 students in a class."]
 )
 def test_an_unrelated_question_is_no_part_of_a_problem(setup: str) -> None:
-    assert not plan_turn(f"{setup}\n1. What is osmosis?\n2. Who wrote Hamlet?").one_problem
+    assert not plan_turn(f"{setup}\n1. What is osmosis?\n2. Who wrote Hamlet?").of_kind("solve")
 
 
 def test_a_condition_on_the_list_holds_for_items_that_are_orders() -> None:
@@ -805,6 +805,7 @@ async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
         ("A 2 kg ball moves at 3 m/s. Find its momentum. Explain your working.", False),
         ("Solve 2x + 1 = 7. Explain each step.", False),
         ("Please calculate its momentum. Explain your working.", False),
+        ("Estimate its momentum. Explain your working.", False),
         ("Is 7 prime? Why?", False),
     ],
 )
@@ -819,7 +820,9 @@ def test_something_asked_above_one_problems_list_is_no_fact_of_it() -> None:
     assert not plan_turn(message).worksheet
 
 
-@pytest.mark.parametrize("change", ["Its speed doubles.", "Its speed is now 8 m/s."])
+@pytest.mark.parametrize(
+    "change", ["Its speed doubles.", "Its speed is now 8 m/s.", "It comes to rest."]
+)
 @pytest.mark.parametrize("above", [True, False])
 def test_no_part_after_a_change_carries_the_problems_old_facts(change: str, above: bool) -> None:
     cart = "A 3 kg cart moves at 4 m/s."
@@ -851,3 +854,9 @@ async def test_facts_ending_in_a_colon_are_no_heading(thread_sympy_executor: Non
 def test_a_setting_among_a_problems_parts_is_still_a_setting() -> None:
     plan = plan_turn(f"{_BALL}\n1. Find the time to land.\n2. Can you switch to dark mode?")
     assert plan.parts[1].kind == "settings" and _BALL not in plan.parts[1].text
+
+
+def test_the_weather_among_a_problems_parts_is_searched_for() -> None:
+    plan = plan_turn(f"{_BALL}\n1. Find the time to land.\n2. What is the weather in Paris today?")
+    assert [part.kind for part in plan.parts] == ["solve", "ask"]
+    assert plan.parts[1].text == "What is the weather in Paris today?"

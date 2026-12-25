@@ -236,6 +236,15 @@ def _restates(said: str, facts: str) -> bool:
     return not set(_UNIT_OF_A_NUMBER.findall(said)).isdisjoint(_UNIT_OF_A_NUMBER.findall(facts))
 
 
+def _alters(said: str, facts: str) -> bool:
+    """A question's own statement leaves ``facts`` out of date: it changes one, gives one
+    again, or says in words what happens then ("It comes to rest."), which no solver can
+    weigh. A new quantity ("Its mass is 3 kg") only adds to them."""
+    return bool(said) and (
+        not _DIGIT.search(said) or _CHANGES.search(said) is not None or _restates(said, facts)
+    )
+
+
 def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet | None:
     """One problem's parts. Up to a worked answer's letters, lettered ones are left whole: each
     subject already splits them. Any others are answered as questions of their own, each with
@@ -254,11 +263,11 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
     changed = False
     for item, question in zip(outline.items, questions, strict=True):
         said = _facts(item)
-        old = changed or _restates(said, setup) or _CHANGES.search(question)
+        old = changed or _alters(said, setup) or _CHANGES.search(question)
         held.append(question if old else f"{setup} {question}")
         # "Its speed is now 8 m/s.", "A 10 N force then acts.": from there on the facts above
         # are not all there is, and a solver given them alone would be sure of an old answer.
-        changed = changed or bool(_DIGIT.search(said) or _CHANGES.search(said))
+        changed = changed or bool(said)
     return Worksheet(setup, tuple(held), labels)
 
 
@@ -287,8 +296,8 @@ def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet
             # next; one that only uses an answer leaves them as they were.
             if not _USES_AN_ANSWER.search(item.text):
                 facts = _facts(item) or collapse_ws(words)
-        elif _CHANGES.search(words) or _restates(_facts(item), facts):
-            if _CHANGES.search(_facts(item)) or _restates(_facts(item), facts):
+        elif _CHANGES.search(words) or _alters(_facts(item), facts):
+            if _alters(_facts(item), facts):
                 facts = ""  # "Its speed doubles.": nor are they the next question's
         elif facts and not _USES_AN_ANSWER.search(words):
             words = f"{facts} {words}"
