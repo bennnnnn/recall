@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
+import { ScrollView } from "react-native";
 
 import { Space } from "@/lib/theme/space";
 
@@ -78,6 +79,18 @@ it("saves none, until the wheel is spun or its number tapped", async () => {
   await press("save");
   expect(onConfirm).toHaveBeenLastCalledWith(55);
   expect(onNone).toHaveBeenCalledTimes(1);
+});
+
+it("spins to a number tapped away from the middle, and saves it", async () => {
+  const { view, press, onConfirm } = await open();
+  const scrollTo = jest.spyOn(ScrollView.prototype as { scrollTo: (to: object) => void }, "scrollTo");
+  await fireEvent.press(view.getByText("56", hidden));
+  const to = scrollTo.mock.lastCall?.[0] as { y: number };
+  expect(to).toEqual({ y: (56 - 13) * ROW, animated: true });
+  await fireEvent.scroll(view.getByTestId("number-wheel-wheel-scroll", hidden), { nativeEvent: { contentOffset: { x: 0, y: to.y } } });
+  await press("save");
+  expect(onConfirm).toHaveBeenCalledWith(56);
+  scrollTo.mockRestore();
 });
 
 it("starts the wheel over when opened again before it has slid away", async () => {
