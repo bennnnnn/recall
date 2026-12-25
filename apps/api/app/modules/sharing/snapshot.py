@@ -3,7 +3,8 @@
 A user message is the words they typed. The server stores each attachment after them
 (``[Image: /attachments/…]``, ``[File: /attachments/…]`` and a file's extracted text,
 ``models/orm/chat.py``'s ``MESSAGE_SEARCH_TEXT_SQL`` reads them the same way); a link
-keeps none of that, only a ``[photo]`` or ``[file]`` line where each one was. A reply's
+keeps none of that, nor the words the scanner read off a photo, only a ``[photo]`` or
+``[file]`` line where each one was. A reply's
 pictures are ``[photo]`` lines too, and its control cards (a reminder, a settings change,
 the To-do button, its web sources) go. System rows never leave.
 """
@@ -12,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from app.services.subject_scan import without_photo_reading
 from app.services.text.md_fence_scan import iter_fences
 
 # The lines a link holds where a photo or a file was; the page and the phone word them.
@@ -65,7 +67,8 @@ def user_text(content: str) -> str:
     files = sum(
         1 for line in attached if _is_attachment_line(line) and _is_marker(line, _FILE_MARKER)
     )
-    kept = "\n".join(lines[:first]).strip()
+    # The scanner writes what it read off the photo under its caption: the photo's text, not theirs.
+    kept = without_photo_reading("\n".join(lines[:first])).strip()
     return "\n".join(part for part in (kept, *[PHOTO_LINE] * photos, *[FILE_LINE] * files) if part)
 
 
