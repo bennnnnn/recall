@@ -8,7 +8,6 @@ Locks and the cache are called through their modules, so a test that patches
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -58,9 +57,6 @@ async def _commit_hand_delete[T: int](
     Stamping ``memory_edited_at`` in the same commit keeps the history scan from
     restoring what the user removed. A failure rolls the whole unit back.
     """
-    # Before the delete drops the snippets that say it: an index job under way reads this last,
-    # and either stored its lines before the drop or leaves them out.
-    await history_rag.note_forget(user_id, datetime.now(UTC))
     try:
         removed = await delete()
         if removed:
@@ -152,12 +148,12 @@ async def delete_memory_document(session: AsyncSession, user_id: UUID, topic: st
 
 
 async def delete_all_memories(session: AsyncSession, user_id: UUID) -> int:
+    async def delete() -> int:
+        await history_rag.forget_under_way(session, user_id)
+        return await memories_repo.delete_all_for_user(session, user_id, commit=False)
+
     async with _write_locked(user_id):
-        removed = await _commit_hand_delete(
-            session,
-            user_id,
-            lambda: memories_repo.delete_all_for_user(session, user_id, commit=False),
-        )
+        removed = await _commit_hand_delete(session, user_id, delete)
     # Nothing is left to hold back, and no line of theirs is kept past it.
     await clear_forget_asks(user_id)
     return removed

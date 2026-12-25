@@ -10,10 +10,10 @@ Callers own the transaction.
 
 The snippets go by what the fact was read from: the message it came from
 (``source_message_id``), the reply to it, and the user's words that said it
-(``source_quote``), wherever the user said them again. Similarity alone missed them: recall reads a snippet from 0.30
-against the question, and the purge took only those 0.5 from the fact, so "I'm allergic
-to peanuts, any snack ideas?" stayed and brought a deleted allergy back (pre-launch review
-H5). The fact's names, in any line, and its vector still catch a restatement in other words,
+(``source_quote``), wherever the user said them again. Similarity alone missed them: recall
+reads a snippet from 0.30 against the question, and the purge took only those 0.5 from the
+fact, so "I'm allergic to peanuts, any snack ideas?" stayed and
+brought a deleted allergy back (pre-launch review H5). The fact's names, in any line, and its vector still catch a restatement in other words,
 a reply's "Noted, no peanuts" among them.
 """
 
@@ -74,6 +74,9 @@ _REPLY_NAMES_MIN = 2
 async def purge_fact_chunks(session: AsyncSession, user_id: UUID, facts: Iterable[Memory]) -> None:
     """Drop past-chat snippets that state these facts, so recall cannot bring them back."""
     facts = list(facts)
+    if not facts:
+        return
+    await chat_history_rag.forget_under_way(session, user_id)
     sources = [fact.source_message_id for fact in facts if fact.source_message_id is not None]
     sources = list(dict.fromkeys(sources))
     await chat_history_rag.forget_message_snippets(session, user_id, sources)

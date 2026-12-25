@@ -149,6 +149,19 @@ async def lock_for_delete(session: AsyncSession, user_id: UUID) -> None:
     await session.execute(select(User.id).where(User.id == user_id).with_for_update())
 
 
+async def lock_for_memory_delete(session: AsyncSession, user_id: UUID) -> None:
+    """The user's row, held until the commit: ``lock_for_child_rows`` waits for it."""
+    await session.execute(select(User.id).where(User.id == user_id).with_for_update())
+
+
+async def lock_for_child_rows(session: AsyncSession, user_id: UUID) -> None:
+    """The lock an insert of a row that names the user takes on its own, taken first: what is
+    read after it is as the last delete left it. Two inserts do not wait on each other."""
+    await session.execute(
+        select(User.id).where(User.id == user_id).with_for_update(read=True, key_share=True)
+    )
+
+
 async def delete_user(session: AsyncSession, user_id: UUID, *, commit: bool = True) -> None:
     """Hard-delete a user, their chats, messages, usage and push tokens, and commit
     (with ``commit=False`` the caller commits, then forgets the cached row).

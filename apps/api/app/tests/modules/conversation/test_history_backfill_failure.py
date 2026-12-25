@@ -38,8 +38,9 @@ async def test_a_failed_write_logs_its_kind_and_code_never_the_values(
         patch.object(history_rag, "SessionLocal", _session),
         patch.object(repo, "replace_chunks_of_messages", AsyncMock(side_effect=[failure, None])),
         patch.object(repo, "prune_beyond_window", AsyncMock()),
+        patch.object(history_rag.users_repo, "lock_for_child_rows", AsyncMock()),
     ):
-        stored = await history_rag._store_each_that_can(Settings(), uuid4(), rows)
+        stored = await history_rag._store_each_that_can(Settings(), uuid4(), rows, {})
     assert stored == 1
     line = next(r.getMessage() for r in caplog.records if "one write failed" in r.getMessage())
     assert "error=_ForeignKeyViolation sqlstate=23503" in line

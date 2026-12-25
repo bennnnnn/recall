@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime
 from functools import partial
 from typing import Any
@@ -98,29 +98,22 @@ async def _embed_and_store(
         raise HistoryEmbeddingUnavailable(f"{len(texts)} pieces, provider unavailable") from exc
     if len(vectors) != len(texts):
         raise HistoryEmbeddingUnavailable(f"{len(texts)} pieces, not every one embedded")
-    # Read again after the embed: a fact deleted meanwhile dropped the snippets that say it, and
-    # these lines must not put one back.
-    forgot_at = await last_forget(user_id)
     rows = []
-    offset = stored = 0
+    offset = 0
     for message, pieces in planned:
         chunk_vectors = vectors[offset : offset + len(pieces)]
         offset += len(pieces)
-        if not _said_after(getattr(message, "created_at", None), forgot_at):
-            continue
         if any(vec is None or len(vec) != EMBEDDING_DIM for vec in chunk_vectors):
             if whole:
                 raise HistoryEmbeddingUnavailable(f"{len(texts)} pieces, not every one embedded")
             continue
         chunks = list(zip(range(len(pieces)), pieces, chunk_vectors, strict=True))
         rows.append((message.id, message.chat_id, message.role, chunks))
-        stored += len(pieces)
     if not rows:
         return 0
-    if whole:
-        await _store(settings, user_id, rows)
-    else:
-        stored = await _store_each_that_can(settings, user_id, rows)
+    said_at = {message.id: getattr(message, "created_at", None) for message, _pieces in planned}
+    store = _store if whole else _store_each_that_can
+    stored = await store(settings, user_id, rows, said_at)
     if stored:
         await presence_cache.mark_present(presence_cache.history_key(user_id))
     return stored
@@ -129,23 +122,39 @@ async def _embed_and_store(
 _Rows = list[tuple[UUID, UUID, str, list[tuple[int, str, list[float] | None]]]]
 
 
-async def _store(settings: Settings, user_id: UUID, rows: _Rows) -> None:
-    """The messages' chunks in one transaction: one delete and one insert for them all."""
+_SaidAt = Mapping[UUID, datetime | None]
+
+
+async def _store(settings: Settings, user_id: UUID, rows: _Rows, said_at: _SaidAt) -> int:
+    """The messages' chunks in one transaction: one delete and one insert for them all. Returns
+    the chunks stored.
+
+    Under the user's row, which ``forget_under_way`` takes too: a delete either comes after
+    these and drops them, or was committed before the time read here, which leaves its lines
+    out (they were embedded while it ran).
+    """
     async with SessionLocal() as session:
+        await users_repo.lock_for_child_rows(session, user_id)
+        forgot_at = await last_forget(user_id)
+        rows = [row for row in rows if _said_after(said_at.get(row[0]), forgot_at)]
+        if not rows:
+            return 0
         await chunks_repo.replace_chunks_of_messages(session, user_id=user_id, messages=rows)
         await chunks_repo.prune_beyond_window(
             session, user_id, window=settings.chat_history_rag_search_window
         )
         await session.commit()
+    return sum(len(chunks) for *_ids, chunks in rows)
 
 
-async def _store_each_that_can(settings: Settings, user_id: UUID, rows: _Rows) -> int:
+async def _store_each_that_can(
+    settings: Settings, user_id: UUID, rows: _Rows, said_at: _SaidAt
+) -> int:
     """The backfill's chunks in one transaction; when it fails (a message deleted during the
     embed, a short database failure), each message alone, its vectors kept, so one line
     lost never loses the others (review of #2592). Returns the chunks stored."""
     try:
-        await _store(settings, user_id, rows)
-        return sum(len(chunks) for *_ids, chunks in rows)
+        return await _store(settings, user_id, rows, said_at)
     except SQLAlchemyError as exc:
         # The kind, never the statement or its values (32 in two days, 2026-12-12: unknown).
         orig = getattr(exc, "orig", None)
@@ -161,8 +170,7 @@ async def _store_each_that_can(settings: Settings, user_id: UUID, rows: _Rows) -
     stored = 0
     for row in rows:
         try:
-            await _store(settings, user_id, [row])
-            stored += len(row[3])
+            stored += await _store(settings, user_id, [row], said_at)
         except SQLAlchemyError:
             logger.warning(
                 "Chat-history RAG backfill: message not stored message_id=%s", row[0], exc_info=True
@@ -289,6 +297,14 @@ async def note_forget(user_id: UUID, at: datetime) -> None:
         )
     except Exception:
         logger.info("forget time not recorded user_id=%s", user_id, exc_info=True)
+
+
+async def forget_under_way(session: AsyncSession, user_id: UUID) -> None:
+    """Called by a delete of the user's own before it drops snippets, in its transaction: takes
+    the user's row, which an index job's store waits on, and records the time that store reads
+    next. No commit."""
+    await users_repo.lock_for_memory_delete(session, user_id)
+    await note_forget(user_id, datetime.now(UTC))
 
 
 async def last_forget(user_id: UUID) -> datetime | None:
