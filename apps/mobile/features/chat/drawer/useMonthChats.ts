@@ -83,7 +83,8 @@ export function useMonthChats(open: boolean, month: string) {
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
     setWasOpen(open);
-    if (open) setReads({});
+    // Closed, only the month still fading out is kept: the drawer never unmounts.
+    setReads(({ [key]: shown }) => (open || !shown ? {} : { [key]: shown }));
   }
   const read = reads[key];
   // The opening's reads under way: a month left while it is read is kept when it lands.
