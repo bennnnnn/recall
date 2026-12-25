@@ -12,7 +12,9 @@ talks about the ask ("Once you tell me the topic, I'll draft…"). A plain parag
 carded: where a piece starts and ends in loose text is no edge the server can trust (review of
 #3019: questions back, refusals and remarks were carded by every rule tried); the prompt asks
 for the card there. A one-sentence line in bold (a thesis, a key phrase), a list item, a
-heading, a quote, a table and a fence are left as written.
+heading, a quote, a table and a fence are left as written, but for a ```copy card on a prose
+request: it shows its text as typed, so heading marks, bold and italics come off it
+(``plain_copy_cards``).
 """
 
 from __future__ import annotations
@@ -20,9 +22,10 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.markdown_regions import map_prose_outside_fences
+from app.modules.chat.writing_turn import asks_for_markdown
 from app.modules.turn_reading.writing_kind import writing_request_kind
 from app.services.text.draft_fences import has_draft
-from app.services.text.md_fence_scan import line_fences
+from app.services.text.md_fence_scan import iter_fences
 
 # One bold span holding the whole paragraph, with no bold inside it.
 _WHOLE_BOLD = re.compile(r"\*\*(?P<body>[^*\n](?:[^*]|\*(?!\*))*?[^*\s])\*\*")
@@ -123,25 +126,39 @@ def without_bold_paragraphs(text: str, *, writing: bool = False) -> str:
 
 # A heading's marks and bold around words, which a card would show as they are.
 _HEADING_MARKS = re.compile(r"^#{1,6} +(?=\S)")
-_BOLD = re.compile(r"\*\*(?P<inner>[^*\n]+)\*\*")
+# Emphasis's own marks only: "f**k this, f**k that" and "2*3*4" hold none.
+_EMPHASIS = re.compile(
+    r"(?<![\w*])(?P<marks>\*{1,3})(?=[^\s*])(?P<inner>[^*\n]+)(?<=\S)(?P=marks)(?![\w*])"
+)
+
+
+def _unmarked(line: str) -> str:
+    """``line`` without its emphasis marks, italics inside bold included."""
+    for _ in range(2):
+        line = _EMPHASIS.sub(lambda match: match["inner"], line)
+    return line
 
 
 def plain_copy_cards(text: str) -> str:
-    """``text`` with no heading marks or bold inside a ```copy card, which shows and copies
-    them as typed: an essay's "## Introduction" is the line "Introduction"."""
-    lines = text.split("\n")
-    for index, fence in enumerate(line_fences(text)):
-        if fence is None or fence.lang != "copy":
+    """``text`` with no heading marks, bold or italics inside a ```copy card, which shows and copies
+    them as typed: an essay's "## Introduction" is the line "Introduction". A card never
+    closed may run into the reply's own prose, and stays as written."""
+    out: list[str] = []
+    done = 0
+    for fence in iter_fences(text):
+        if fence.lang != "copy" or not fence.closed:
             continue
-        line = _HEADING_MARKS.sub("", lines[index])
-        lines[index] = _BOLD.sub(lambda match: match["inner"], line)
-    return "\n".join(lines)
+        lines = text[fence.body_start : fence.body_end].split("\n")
+        plain = [_unmarked(_HEADING_MARKS.sub("", line)) for line in lines]
+        out += (text[done : fence.body_start], "\n".join(plain))
+        done = fence.body_end
+    return "".join(out) + text[done:]
 
 
 def settle_loose_draft(text: str, asked: str, *, writes: bool = False) -> str:
     """``text`` with no paragraph bold from end to end: on a prose request (``asked``, or the
-    read's ``writes``) that paragraph is the piece's card, on any other turn plain. A copy
-    card's text is plain unless they asked for Markdown."""
+    read's ``writes``) that paragraph is the piece's card, on any other turn plain. The
+    request's copy card is plain text unless they asked for Markdown."""
     prose = writes or writing_request_kind(asked) == "prose"
     settled = without_bold_paragraphs(text, writing=prose and not has_draft(text))
-    return settled if "markdown" in asked.casefold() else plain_copy_cards(settled)
+    return plain_copy_cards(settled) if prose and not asks_for_markdown(asked) else settled

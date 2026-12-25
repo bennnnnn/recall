@@ -70,19 +70,32 @@ def test_everything_else_stays_exactly(reply: str) -> None:
     assert drop_generic_closer(reply) == reply
 
 
-def _state(text: str, query: str, *, cancelled: bool = False, instant: bool = False, prior=()):
+def _state(
+    text: str,
+    query: str,
+    *,
+    cancelled: bool = False,
+    instant: bool = False,
+    prior=(),
+    writes: bool = False,
+):
     messages = [*({"role": r, "content": c} for r, c in prior), {"role": "user", "content": query}]
     return SimpleNamespace(
         text=text,
         was_cancelled=cancelled,
         server_text=instant,
         ctx=SimpleNamespace(
-            user_message_content=query, prompt_messages=messages, writes_piece=False
+            user_message_content=query, prompt_messages=messages, writes_piece=writes
         ),
     )
 
 
 CLOSED = f"{ANSWER}\n\nLet me know if you have any other questions."
+
+
+def test_a_piece_the_read_calls_writing_keeps_its_ending() -> None:
+    assert strip_generic_closer(_state(CLOSED, "a thesis on dogs", writes=True)) == CLOSED
+    assert strip_generic_closer(_state(CLOSED, "a thesis on dogs")) == ANSWER
 
 
 def test_the_pass_strips_a_model_reply() -> None:

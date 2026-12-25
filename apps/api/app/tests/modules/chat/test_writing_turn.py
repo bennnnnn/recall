@@ -4,11 +4,14 @@ for one (``chat.writing_turn``), whatever its words or language."""
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
 
+from app.modules.chat import writing_turn
 from app.modules.chat.decision import decided_turn
 from app.modules.chat.decision.decided_turn import decide_from_the_read
 from app.modules.chat.decision.decider_read import WRITES_AT, decision_fields
@@ -16,7 +19,7 @@ from app.modules.chat.decision.layout_questions import LAYOUT_QUESTIONS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.loose_drafts import plain_copy_cards, settle_loose_draft
 from app.modules.chat.prompt_constants.format import NAME_LINK_NOTE, STEPS_FORMAT_HINT
-from app.modules.chat.prompt_constants.writing import WRITING_CARD_NOTE
+from app.modules.chat.prompt_constants.writing import WRITING_CARD_NOTE, writing_card_note
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
 from app.modules.chat.writing_turn import put_the_piece_in_a_card
@@ -88,7 +91,7 @@ async def test_an_email_keeps_its_own_rules() -> None:
     """They say its card, and what to ask when the request is empty."""
     begin_turn_trace("new")
     ctx = _turn("write an email to my boss", _read(writes=True))
-    put_the_piece_in_a_card(ctx, _read(writes=True))
+    put_the_piece_in_a_card(ctx, _read(writes=True), _SETTINGS)
     assert ctx.writes_piece and WRITING_CARD_NOTE not in _notes(ctx)
 
 
@@ -101,7 +104,7 @@ async def test_an_email_keeps_its_own_rules() -> None:
 async def test_a_turn_the_server_answered_gets_no_card(fields: dict[str, Any]) -> None:
     begin_turn_trace("new")
     ctx = _turn("write it", _read(writes=True), **fields)
-    put_the_piece_in_a_card(ctx, _read(writes=True))
+    put_the_piece_in_a_card(ctx, _read(writes=True), _SETTINGS)
     assert not ctx.writes_piece and WRITING_CARD_NOTE not in _notes(ctx)
 
 
@@ -119,6 +122,50 @@ async def test_writing_never_takes_ordinary_chats_rules() -> None:
     decided_turn._take_the_ordinary_prompt(ctx, read)
 
 
+@pytest.mark.asyncio
+async def test_a_cut_off_text_goes_on_where_it_stopped() -> None:
+    """The note asks for the text whole: an essay cut at its length started again, and was cut
+    at the same place (review of #3219)."""
+    begin_turn_trace("new")
+    read = _read(writes=True, resumes=True)
+    cut = SimpleNamespace(role="assistant", content="```copy\nDogs", metadata_={"truncated": True})
+    ctx = _turn("Continue", read, recent_messages=[cut])
+    with patch.object(writing_turn, "resumes_a_cut_off_reply", return_value=True) as resumes:
+        put_the_piece_in_a_card(ctx, read, _SETTINGS)
+    assert resumes.call_args.kwargs == {"asked": True}
+    assert not ctx.writes_piece and WRITING_CARD_NOTE not in _notes(ctx)
+
+
+@pytest.mark.asyncio
+async def test_a_spoken_poem_is_said_not_carded() -> None:
+    """A voice never says a card: the caller heard one line and no poem."""
+    begin_turn_trace("new")
+    spoken = _SETTINGS.model_copy(update={"spoken_turn": True})
+    ctx = _turn("write me a short poem", _read(writes=True))
+    put_the_piece_in_a_card(ctx, _read(writes=True), spoken)
+    assert not ctx.writes_piece and WRITING_CARD_NOTE not in _notes(ctx)
+
+
+@pytest.mark.asyncio
+async def test_another_request_beside_the_piece_keeps_its_own_layout() -> None:
+    begin_turn_trace("new")
+    asked = "Write an essay about climate change. Also recommend five books about climate science."
+    ctx = _turn(asked, _read(writes=True, names=True))
+    await decide_from_the_read(ctx, _SETTINGS)
+    note = writing_card_note(several=True)
+    assert ctx.writes_piece and note in _notes(ctx) and NAME_LINK_NOTE in _notes(ctx)
+    assert note != WRITING_CARD_NOTE
+
+
+@pytest.mark.asyncio
+async def test_a_text_asked_for_in_markdown_is_asked_for_in_markdown() -> None:
+    begin_turn_trace("new")
+    ctx = _turn("write an essay about dogs in Markdown, with headings", _read(writes=True))
+    put_the_piece_in_a_card(ctx, _read(writes=True), _SETTINGS)
+    note = writing_card_note(markdown=True)
+    assert ctx.prompt_messages[-2]["content"] == note != WRITING_CARD_NOTE
+
+
 def test_the_question_goes_with_the_layout_ones_and_reads_at_its_line() -> None:
     assert "writes" in LAYOUT_QUESTIONS
     answers: dict[str, Any] = {
@@ -132,12 +179,21 @@ def test_the_question_goes_with_the_layout_ones_and_reads_at_its_line() -> None:
 
 
 def test_a_copy_card_shows_no_markdown() -> None:
-    reply = "Here it is **now**.\n\n```copy\n# Dogs\n\n## Introduction\n\nDogs are **loyal**. #1 pet.\n```"
+    reply = "Here it is **now**.\n\n```copy\n# Dogs\n\n## Introduction\n\nDogs are **loyal**, as *we're* ***not***. #1 pet.\n```"
     assert plain_copy_cards(reply) == (
-        "Here it is **now**.\n\n```copy\nDogs\n\nIntroduction\n\nDogs are loyal. #1 pet.\n```"
+        "Here it is **now**.\n\n```copy\nDogs\n\nIntroduction\n\nDogs are loyal, as we're not. #1 pet.\n```"
     )
-    code = "```python\n# a comment\n```"
-    assert plain_copy_cards(code) == code
+    # Code, a card never closed (the reply's own prose may follow in it), and stars that are no
+    # bold stay.
+    for kept in (
+        "```python\n# a comment\n```",
+        "Here:\n```copy\nHi there\n\n## Why\nSome **bold** prose.",
+        "```copy\nf**k this, f**k that. * one\n2*3*4, 2 ** 3 ** 4\n```",
+    ):
+        assert plain_copy_cards(kept) == kept
+    # Nor on a turn that asked for no writing: a mis-tagged explanation is no card.
+    assert settle_loose_draft(reply, "what is a dog?") == reply
+    assert "## Introduction" not in settle_loose_draft(reply, "dogs", writes=True)
     assert settle_loose_draft(reply, "write a readme in markdown") == reply
 
 

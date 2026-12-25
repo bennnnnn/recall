@@ -42,13 +42,16 @@ def test_on_a_prose_request_it_is_the_pieces_card_as_text() -> None:
         "> **A quote. In bold.**",
         "**Given**  \n$m = 25$ g. **Required** n.",
         "Most adults need **7 to 9 hours of sleep**. Teens need more.",
-        f"```copy\n{_BOLD}\n```",
         # A plain paragraph is never carded: its edges are no edge to trust.
         _PIECE,
     ],
 )
-def test_a_line_a_list_item_a_quote_a_card_and_plain_text_stay(kept: str) -> None:
+def test_a_line_a_list_item_a_quote_and_plain_text_stay(kept: str) -> None:
     assert settle_loose_draft(kept, _ASK) == kept
+
+
+def test_a_piece_the_model_carded_in_bold_is_plain_text_in_its_card() -> None:
+    assert settle_loose_draft(f"```copy\n{_BOLD}\n```", _ASK) == f"```copy\n{_PLAIN}\n```"
 
 
 @pytest.mark.parametrize(
@@ -113,6 +116,14 @@ def test_the_finalize_pass_puts_the_piece_in_its_card() -> None:
         text=_BOLD, ctx=SimpleNamespace(user_message_content=_ASK, writes_piece=False)
     )
     assert loose.run(state) == f"```copy\n{_PLAIN}\n```"  # type: ignore[arg-type]  # a state's two fields
+
+
+def test_the_finalize_pass_reads_the_turns_writing_mark() -> None:
+    """The read's word, for an ask the word list misses ("a thesis on dogs")."""
+    loose = next(each for each in FINALIZE_PASSES if each.name == "loose_draft")
+    for writes, expected in ((True, f"```copy\n{_PLAIN}\n```"), (False, _PIECE)):
+        ctx = SimpleNamespace(user_message_content="a thesis on dogs", writes_piece=writes)
+        assert loose.run(SimpleNamespace(text=_BOLD, ctx=ctx)) == expected  # type: ignore[arg-type]
 
 
 def test_the_longest_paragraph_is_the_whole_replys_and_one_card_at_most() -> None:

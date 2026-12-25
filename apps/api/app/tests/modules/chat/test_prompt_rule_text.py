@@ -304,11 +304,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the givens-only rule with its idealisations (WORKED_GIVENS_ONLY), signs along a stated axis (PHYSICS_SIGNS;
 # physics round, 2026-12-18).
 # then any piece of writing the turn's read finds asked for whole in one copy card, a
-# translation of the user's text included (WRITING_CARD_NOTE, TRANSLATION_FORMAT_HINT; owner,
-# 2026-12-24).
-_RULES = 297
-_RULE_GRAMS = 23_527
-_RULE_GRAMS_SHA = "61896819e1d4922b"
+# translation of the user's text included, in Markdown when they ask for it and beside whatever
+# else the message asks for (writing_card_note, TRANSLATION_FORMAT_HINT; owner, 2026-12-24).
+_RULES = 304
+_RULE_GRAMS = 23_561
+_RULE_GRAMS_SHA = "3161d875681ec3fa"
 
 
 def _rules() -> list[str]:

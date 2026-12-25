@@ -70,13 +70,16 @@ def rates(outcomes: list[Outcome], at: float) -> tuple[float, float]:
     return sum(card) / max(1, len(card)), sum(plain) / max(1, len(plain))
 
 
-async def measure_read(turns: list[WritingTurn], runs: int) -> tuple[list[Outcome], list[float]]:
-    """The Decider's ``writes`` odds on each turn, ``runs`` times, and each call's cost."""
+async def measure_read(
+    turns: list[WritingTurn], runs: int, *, alone: bool = False
+) -> tuple[list[Outcome], list[float]]:
+    """The Decider's ``writes`` odds on each turn, ``runs`` times, and each call's cost.
+    ``alone``: the question by itself, as a lesson's turn asks it."""
     from app.core.config import Settings
     from app.gateways.decider_gateway import decide
     from app.models import model_catalog
     from app.models.routing_lanes import ROUTING
-    from app.modules.chat.decision.layout_questions import LAYOUT_QUESTIONS
+    from app.modules.chat.decision.layout_questions import LAYOUT_QUESTIONS, WRITING_QUESTION
     from app.modules.chat.decision.turn_decision import decision_messages
 
     settings = Settings()
@@ -94,7 +97,7 @@ async def measure_read(turns: list[WritingTurn], runs: int) -> tuple[list[Outcom
                     settings,
                     model=model,
                     state=state,
-                    questions=dict(LAYOUT_QUESTIONS),
+                    questions=dict(WRITING_QUESTION if alone else LAYOUT_QUESTIONS),
                     seconds=5.0,
                 )
             except Exception as exc:  # A failed call is counted, never retried.
@@ -146,12 +149,13 @@ def main() -> None:
     parser.add_argument("mode", choices=("read",))
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--at", type=float, help="the threshold to judge held-out turns at")
+    parser.add_argument("--alone", action="store_true", help="as a lesson's turn asks it")
     args = parser.parse_args()
     turns = load()
     if args.at is None:
         # Tuning: the held-out turns are not read at all until a threshold is chosen.
         turns = [turn for turn in turns if not turn.holdout]
-    outcomes, costs = asyncio.run(measure_read(turns, args.runs))
+    outcomes, costs = asyncio.run(measure_read(turns, args.runs, alone=args.alone))
     print(report_read(outcomes, costs, args.at))
 
 

@@ -23,7 +23,7 @@ from app.core.aio import gather_or_cancel
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
 from app.modules.chat.decision.beside_questions import PLAY_QUESTION
-from app.modules.chat.decision.layout_questions import LAYOUT_QUESTIONS
+from app.modules.chat.decision.layout_questions import LAYOUT_QUESTIONS, WRITING_QUESTION
 from app.modules.chat.practice_open import PLAIN_WORKING, SHOWS_WORKING
 from app.modules.chat.quiz_cards import PracticeCard, option_letter
 from app.services.solving import SubjectName
@@ -523,8 +523,8 @@ async def decide_turn(
 ) -> dict[str, Any] | None:
     """The Decider's read of ``state`` (the message, its earlier turns quoted), or None. With
     ``ask_work`` the work and the asks questions, with ``ask_photo`` the photo question, with
-    ``ask_steps`` the layout questions (steps, names, to-dos, place, writing) and the play question, and
-    with ``lesson`` the questions about the last reply's cards (``lesson_questions``), go in
+    ``ask_steps`` the layout questions (steps, names, to-dos, place, writing) and the play
+    question, and with ``lesson`` the questions about the last reply's cards (``lesson_questions``), go in
     calls of their own begun beside it: the Decider weighs one call's questions together. Each
     ends when the read does, whatever ends it (an answer, a failure, the reply's wait, a
     Stop)."""
@@ -532,6 +532,9 @@ async def decide_turn(
     from app.gateways.llm_spend import meter_reported_cost
 
     alias = ROUTING.decider
+    # In a lesson only the writing question: its layout is the lesson's, but "write me an essay
+    # on it" asks for a card all the same (review of #3219).
+    layout = LAYOUT_QUESTIONS if ask_steps else (WRITING_QUESTION if lesson else None)
     beside: list[tuple[asyncio.Task[Any], float | None]] = []
     started = time.monotonic()
     try:
@@ -543,7 +546,7 @@ async def decide_turn(
             # Only a message with a number in it gets a verified result to fall short of.
             (ASKS_QUESTION if ask_work else None, _WORK_GRACE_SECONDS),
             (PHOTO_QUESTION if ask_photo else None, _WORK_GRACE_SECONDS),
-            (LAYOUT_QUESTIONS if ask_steps else None, _WORK_GRACE_SECONDS),
+            (layout, _WORK_GRACE_SECONDS),
             (PLAY_QUESTION if ask_steps else None, _WORK_GRACE_SECONDS),
             (lesson or None, None),
         )

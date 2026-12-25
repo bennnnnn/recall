@@ -172,6 +172,16 @@ async def test_the_steps_question_is_its_own_call(monkeypatch: pytest.MonkeyPatc
     )
     assert fields is not None and fields["steps"] is None and fields["play"] is None
     assert all("play" not in questions for questions in asked)
+    # In a lesson the layout is the lesson's: of these only the writing question goes, by itself.
+    asked.clear()
+    await decider_read.decide_turn(
+        _SETTINGS,
+        "write me an essay on it",
+        has_earlier=True,
+        seconds=1.0,
+        lesson={"goes_on": {"type": "noul", "instructions": "next?"}},
+    )
+    assert {"writes"} in asked and not any("steps" in questions for questions in asked)
 
 
 @pytest.mark.parametrize(("odds", "card"), [(0.99, True), (0.46, False), (0.03, False)])
