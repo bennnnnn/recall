@@ -3,7 +3,7 @@ to look up.
 
 "We need a link to any name that needs a user to check" (the owner, 2026-11-27). The rules
 ask for it on every turn (``prompt_constants.format.NAME_LINK_RULE``), and the reply's model
-followed them on 12 of 18 recommending replies. The read decides (``decider_read.
+followed them on 12 of 18 recommending replies. The read decides (``layout_questions.
 NAMES_QUESTION``, asked in the steps question's call), and its note goes beside the message,
 after the prompt was built, as the steps card's does (``steps_turn``). No read in time, or a
 read that says anything else, and the rules alone ask. Where each link opens is the server's

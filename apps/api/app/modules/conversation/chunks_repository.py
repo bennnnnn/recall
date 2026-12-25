@@ -8,6 +8,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
@@ -63,20 +64,26 @@ async def replace_chunks_of_messages(
     await session.execute(
         delete(MessageChunk).where(MessageChunk.message_id.in_([m[0] for m in messages]))
     )
-    session.add_all(
-        MessageChunk(
-            user_id=user_id,
-            message_id=message_id,
-            chat_id=chat_id,
-            role=role,
-            chunk_index=index,
-            text=text,
-            embedding=stored_vector(vec),
-        )
+    rows = [
+        {
+            "user_id": user_id,
+            "message_id": message_id,
+            "chat_id": chat_id,
+            "role": role,
+            "chunk_index": index,
+            "text": text,
+            "embedding": stored_vector(vec),
+        }
         for message_id, chat_id, role, chunks in messages
         for index, text, vec in chunks
-    )
-    await session.flush()
+    ]
+    if rows:
+        # Two jobs of one user may index the same message at once, each finding none to delete:
+        # the second keeps the first's chunks (94 failed writes in one replay, 2026-12-25).
+        # Returning the ids, and a missing vector written as null, send the rows in one
+        # statement, not one each.
+        insert = pg_insert(MessageChunk).on_conflict_do_nothing().returning(MessageChunk.id)
+        await session.execute(insert, rows, execution_options={"render_nulls": True})
 
 
 async def prune_beyond_window(session: AsyncSession, user_id: UUID, *, window: int) -> None:

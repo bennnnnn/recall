@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+import httpx
 import pytest
 
 from app.gateways import decider_gateway
@@ -66,3 +69,50 @@ async def test_an_answer_out_of_shape_raises(monkeypatch: pytest.MonkeyPatch) ->
         await decider_gateway.decide(
             isolated_settings(openrouter_api_key="k"), model="m", state="s", questions={}, seconds=1
         )
+
+
+@pytest.mark.parametrize(("refusals", "calls"), [(0, 1), (1, 2), (2, 2)])
+@pytest.mark.asyncio
+async def test_a_refusal_for_the_rate_limit_is_asked_once_more(
+    refusals: int, calls: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = httpx.Request("POST", decider_gateway.DECISIONS_URL)
+    answered = {"answers": {"writes": {"type": "noul", "noul": 1.0}}}
+    replies = [httpx.Response(429, request=asked) for _ in range(refusals)]
+    replies.append(httpx.Response(200, json=answered, request=asked))
+    client = MagicMock()
+    client.post = AsyncMock(side_effect=replies)
+    monkeypatch.setattr(decider_gateway, "get_pooled_client", lambda _timeout: client)
+
+    async def ask() -> decider_gateway.DeciderReply:
+        return await decider_gateway.decide(
+            isolated_settings(openrouter_api_key="k"), model="m", state="s", questions={}, seconds=1
+        )
+
+    if refusals > 1:
+        with pytest.raises(httpx.HTTPStatusError):
+            await ask()
+    else:
+        assert (await ask()).answers["writes"].noul == 1.0
+    assert client.post.await_count == calls
+
+
+@pytest.mark.asyncio
+async def test_asking_again_shares_the_first_asks_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = httpx.Request("POST", decider_gateway.DECISIONS_URL)
+    calls = 0
+
+    async def post(*_args: object, **_kwargs: object) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            await asyncio.Event().wait()
+        return httpx.Response(429, request=asked)
+
+    monkeypatch.setattr(
+        decider_gateway, "get_pooled_client", lambda _timeout: SimpleNamespace(post=post)
+    )
+    settings = isolated_settings(openrouter_api_key="k")
+    with pytest.raises(TimeoutError):
+        await decider_gateway.decide(settings, model="m", state="s", questions={}, seconds=0.1)
+    assert calls == 2

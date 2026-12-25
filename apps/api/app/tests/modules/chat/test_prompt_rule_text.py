@@ -155,7 +155,7 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # school textbook" for "the textbook", and every note that goes on told to open on the content,
 # never on what an earlier reply said; then its review: the missing-detail rule leaving what
 # they want to the tap card, the ranking hint said as an instruction (RANKING_FORMAT_HINT), and
-# the steps question's examples taken from its tuning turns (decider_read.STEPS_QUESTION);
+# the steps question's examples taken from its tuning turns (layout_questions.STEPS_QUESTION);
 # then its second round: the reader note deferring to the tap card too, the self-talk rule
 # banning sentences about an earlier reply, never its point said again
 # (NO_TALK_ABOUT_EARLIER_REPLY), and the maths pack naming no ```worked fence; then a
@@ -303,9 +303,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then live talk's voice note in a spoken turn's line (VOICE_TURN_NOTE; owner, 2026-12-15).
 # then the givens-only rule with its idealisations (WORKED_GIVENS_ONLY), signs along a stated axis (PHYSICS_SIGNS;
 # physics round, 2026-12-18).
-_RULES = 296
-_RULE_GRAMS = 23_327
-_RULE_GRAMS_SHA = "ca48368c7be5237e"
+# then any piece of writing the turn's read finds asked for whole in one copy card, a
+# translation of the user's text included, in Markdown when they ask for it and beside whatever
+# else the message asks for (writing_card_note, TRANSLATION_FORMAT_HINT; owner, 2026-12-24).
+_RULES = 303
+_RULE_GRAMS = 23_555
+_RULE_GRAMS_SHA = "2d5be23180a3cb2c"
 
 
 def _rules() -> list[str]:

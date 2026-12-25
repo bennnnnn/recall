@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { priceWithPeriod } from "@/features/billing/model/planCopy";
 import {
@@ -30,6 +30,19 @@ type Options = {
   t: Translate;
 };
 
+/** What the page says after a purchase: what went wrong, or that a paid plan is on its way. */
+function usePurchaseNotes() {
+  const [error, setError] = useState<string | null>(null);
+  // The store took the payment and the server has not seen it yet: news, not a failure.
+  const [syncPending, setSyncPending] = useState(false);
+
+  const clearSaid = useCallback(() => {
+    setError(null);
+    setSyncPending(false);
+  }, []);
+  return { error, syncPending, setError, setSyncPending, clearSaid };
+}
+
 /**
  * Buying and restoring on the plans page: one at a time, what went wrong said in words, and
  * the server told to read the store once it took the payment. A trial bought here gets the
@@ -39,7 +52,7 @@ export function usePlanPurchase({ token, user, pending, canRemind, syncSubscript
   const account = user?.id ?? null;
   const current = planOf(user);
   const [busy, setBusy] = useState<"buy" | "restore" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { error, syncPending, setError, setSyncPending, clearSaid } = usePurchaseNotes();
 
   /** The server reads the store again. The store took the payment, so a failure here says
    * "pending", never that it failed: the plan listener and the webhook still land it. The
@@ -56,10 +69,10 @@ export function usePlanPurchase({ token, user, pending, canRemind, syncSubscript
         if (before === "free" && bought !== "free" && account) await welcomeToPro(account);
         return;
       }
-      setError(t("upgrade.sync_pending"));
+      setSyncPending(true);
     } catch (error) {
       reportFailure("purchase_sync", error);
-      setError(t("upgrade.sync_pending"));
+      setSyncPending(true);
     }
   };
 
@@ -67,7 +80,7 @@ export function usePlanPurchase({ token, user, pending, canRemind, syncSubscript
     if (!token || busy || pending) return;
     const plan = pkg.plan;
     setBusy("buy");
-    setError(null);
+    clearSaid();
     const before = current;
     trackProductEvent("purchase_started", { plan });
     let purchased: PlanId | "pending" = "free";
@@ -111,7 +124,7 @@ export function usePlanPurchase({ token, user, pending, canRemind, syncSubscript
     if (!token || busy) return;
     const before = current;
     setBusy("restore");
-    setError(null);
+    clearSaid();
     try {
       const restored = await restorePurchases();
       if (restored === "free") {
@@ -127,7 +140,7 @@ export function usePlanPurchase({ token, user, pending, canRemind, syncSubscript
     }
   };
 
-  return { busy, error, setError, subscribe, restore };
+  return { busy, error, syncPending, clearSaid, subscribe, restore };
 }
 
 /** Whether the page may promise the trial reminder: read again each time it opens. */
