@@ -9,6 +9,7 @@ import {
 } from "react";
 import { AppState } from "react-native";
 
+import { useFocusEffect } from "expo-router";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { useKeepAwakeWhile } from "@/hooks/useKeepAwakeWhile";
 import { api } from "@/lib/api";
@@ -301,9 +302,11 @@ export function useLiveTalk({
   useEffect(() => {
     // Fast Refresh keeps `visible` and drops the call: a face with no call hears nothing.
     if (committedVisible.current && !callRef.current && !connectingRef.current) close();
-    // Leaving the screen hangs up: no mic is left open.
-    return () => closeRef.current();
   }, [committedVisible, close]);
+
+  // Leaving the chat hangs up, for a page opened over it (Settings, To-do, Library: the chat
+  // stays mounted under them) as for a chat closed: no mic is left open with no ✕ in sight.
+  useFocusEffect(useCallback(() => () => closeRef.current(), []));
 
   return {
     visible,
