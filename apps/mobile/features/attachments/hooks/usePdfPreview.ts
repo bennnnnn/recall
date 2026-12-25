@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { getInfoAsync } from "expo-file-system/legacy";
 
 import { pdfBridge } from "@/features/attachments/model/pdfBridge";
@@ -33,7 +33,8 @@ function positionOf(positions: Map<string, PdfPosition>, account: string | null,
 }
 
 type PdfPreview =
-  | { status: "idle" | "loading" | "failed" | "password" }
+  | { status: "idle" | "loading" | "password" }
+  | { status: "failed"; retry: () => void }
   | { status: "ready"; webViewKey: string; webViewProps: Record<string, unknown> };
 
 /**
@@ -54,6 +55,9 @@ export function usePdfPreview(options: {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   // Which file failed: a password-protected PDF's message never opens over the next file.
   const [failure, setFailure] = useState<{ uri: string; reason: "failed" | "password" } | null>(null);
+  // Retry loads the file again from the start.
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((count) => count + 1), []);
   // Where each file was left, by account and file: Library's viewer closes by clearing its uri,
   // and the same PDF reopened returns to that page (review of #3191). Only a file the viewer
   // opens takes a place: Library's closed viewer is handed every file it lists.
@@ -86,7 +90,7 @@ export function usePdfPreview(options: {
       // Nor does its failure outlive it: reopened, the file opens without the last error.
       setFailure(null);
     };
-  }, [enabled, uri, account, getToken, fileName]);
+  }, [enabled, uri, account, getToken, fileName, attempt]);
 
   const current = loaded?.uri === uri && loaded.account === account ? loaded : null;
   const bridge = useMemo(
@@ -106,7 +110,7 @@ export function usePdfPreview(options: {
   const html = useMemo(() => current && buildPdfPreviewHtml(current.size, theme, current.sources), [current, theme]);
 
   if (!enabled || !uri) return { status: "idle" };
-  if (failure?.uri === uri) return { status: failure.reason };
+  if (failure?.uri === uri) return failure.reason === "failed" ? { status: "failed", retry } : { status: "password" };
   if (!current || !html) return { status: "loading" };
   return {
     status: "ready",

@@ -18,6 +18,7 @@ import { fetchAttachmentBytes } from "@/features/attachments/model/fetchAttachme
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
+import { StateView } from "@/ui/feedback/StateView";
 
 const MAX_PREVIEW_CHARS = 200_000;
 
@@ -36,6 +37,7 @@ export function AttachmentTextViewer({ visible, attachmentId, localUri, path, ..
   const [text, setText] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   const remoteUri = useMemo(
     () => resolveAttachmentUri({ attachmentId, localUri, path }),
@@ -65,7 +67,7 @@ export function AttachmentTextViewer({ visible, attachmentId, localUri, path, ..
       }
     })();
     return () => controller.abort();
-  }, [visible, remoteUri, account, getToken]);
+  }, [visible, remoteUri, account, getToken, attempt]);
 
   return (
     <AttachmentViewerChrome
@@ -78,7 +80,11 @@ export function AttachmentTextViewer({ visible, attachmentId, localUri, path, ..
         {loading ? (
           <ActivityIndicator color={theme.primary} size="large" />
         ) : failed || text == null ? (
-          <Text style={s.error}>{t("gallery.file_preview_failed")}</Text>
+          <StateView
+            variant="error"
+            message={t("gallery.file_preview_failed")}
+            onRetry={remoteUri ? () => setAttempt((count) => count + 1) : undefined}
+          />
         ) : (
           <ScrollView
             keyboardShouldPersistTaps="handled"
@@ -100,12 +106,5 @@ function makeStyles(t: Theme) {
     body: { flex: 1 },
     scroll: { padding: Space.md },
     fileText: { ...Type.body, color: t.text },
-    error: {
-      ...Type.body,
-      color: t.textSecondary,
-      paddingHorizontal: Space.lg,
-      textAlign: "center",
-      marginTop: Space.xl,
-    },
   });
 }

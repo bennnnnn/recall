@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 
 import { AttachmentTextViewer } from "@/features/attachments/components/AttachmentTextViewer";
 import { fetchAttachmentBytes } from "@/features/attachments/model/fetchAttachmentBytes";
@@ -59,6 +59,20 @@ describe("AttachmentTextViewer", () => {
     expect(title.props.ellipsizeMode).toBe("middle");
     expect(getByLabelText("common.share").props.accessibilityState).toMatchObject({ busy: true });
     expect(title.parent).toHaveStyle({ borderBottomWidth: 1, borderBottomColor: mockLightTheme.border });
+  });
+
+  it("reads the file again on Retry", async () => {
+    const encoded = new TextEncoder().encode("hello notes");
+    jest.mocked(fetchAttachmentBytes)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(encoded.buffer.slice(encoded.byteOffset, encoded.byteOffset + encoded.byteLength));
+    const view = await render(
+      <AttachmentTextViewer visible onClose={jest.fn()} onShare={jest.fn()} attachmentId="notes" fileName="notes.txt" />,
+    );
+    await view.findByText("gallery.file_preview_failed");
+    await fireEvent.press(view.getByText("common.retry"));
+    expect(await view.findByText("hello notes")).toBeOnTheScreen();
+    expect(view.queryByText("gallery.file_preview_failed")).toBeNull();
   });
 
   it("stops the download when the viewer closes", async () => {
