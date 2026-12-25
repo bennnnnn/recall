@@ -86,9 +86,10 @@ function useArchivedPages(token: string | null, addItems: (next: (rows: Chat[]) 
       const cached = getCachedChatList();
       add(cached ? (cached.archived ?? []) : await readArchivedChats(token));
       while (!added) {
-        const grown = await fetchMoreArchivedChats(token);
-        if (grown) {
-          add(grown.archived);
+        // Added from the list as it is now: an unarchive or a delete can end as the page lands.
+        const now = await fetchMoreArchivedChats(token) && getCachedChatList();
+        if (now) {
+          add(now.archived);
           continue;
         }
         // No page left, or the list dropped while one was read: from the top again, as the

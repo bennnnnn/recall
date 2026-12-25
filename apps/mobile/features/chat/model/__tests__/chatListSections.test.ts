@@ -93,6 +93,21 @@ describe("older chat pages (CLAR-12)", () => {
     expect(merged.archived.map((row) => row.id)).toEqual(["a", "b"]);
   });
 
+  it("takes a chat restored on another device out of the archive when its dated page comes", () => {
+    const shown = { ...emptyChatList(), older: [chat("a", 9)], archived: [chat("back", 5), chat("kept", 4)] };
+    const merged = appendOlderChats(shown, { ...emptyChatList(), older: [chat("back", 5)] });
+    expect(merged.older.map((row) => row.id)).toEqual(["a", "back"]);
+    expect(merged.archived.map((row) => row.id)).toEqual(["kept"]);
+  });
+
+  it.each(["pinned", "archived"] as const)("keeps a chat %s while its dated page was on its way", (key) => {
+    const asked = { ...emptyChatList(), older: [chat("a", 9)] };
+    const shown = { ...asked, [key]: [chat("moved", 5)] };
+    const merged = appendOlderChats(shown, { ...emptyChatList(), older: [chat("moved", 5), chat("b", 4)] }, asked);
+    expect(merged[key].map((row) => row.id)).toEqual(["moved"]);
+    expect(merged.older.map((row) => row.id)).toEqual(["a", "b"]);
+  });
+
   it("puts a page above an older chat moved into the list before it was read", () => {
     // Unpinned (or archived) while only the newest page was loaded.
     const early = { ...emptyChatList(), older: [chat("newest", 20), chat("moved", 2)], next_cursor: "after-newest" };

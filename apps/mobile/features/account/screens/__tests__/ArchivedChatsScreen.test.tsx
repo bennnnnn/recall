@@ -27,6 +27,7 @@ jest.mock("@/contexts/actionFeedbackCore", () => ({
 const mockMoreArchived = jest.fn();
 /** The cached list: undefined once an unarchive dropped it. */
 let mockComplete = false;
+let mockDropsAsItLands = false;
 let mockListChanged = () => {};
 let mockCached: { archived?: object[]; archived_next_cursor?: string } | undefined;
 // The shared FlashList double drops onEndReached; this one keeps it to call.
@@ -66,7 +67,12 @@ jest.mock("@/features/chat/model/chatListCache", () => ({
   allArchivedListed: () => mockComplete,
   subscribeChatList: (listener: () => void) => { mockListChanged = listener; return () => {}; },
   forgetDeletedChat: jest.fn(),
-  fetchMoreArchivedChats: (...args: unknown[]) => mockMoreArchived(...args),
+  // As the real one: the page is in the cached list when it answers.
+  fetchMoreArchivedChats: async (...args: unknown[]) => {
+    const grown = await mockMoreArchived(...args);
+    if (grown) mockCached = mockDropsAsItLands ? undefined : grown;
+    return grown;
+  },
   fetchChatList: async (...args: unknown[]) => {
     try {
       return { data: await mockListChats(...args), error: null };
@@ -380,6 +386,20 @@ describe("past the first page", () => {
     mockMoreArchived.mockResolvedValue(null);
     await atTheEnd();
     expect(ui.getByText("Chat a51")).toBeTruthy();
+  });
+
+  it("adds nothing back from a page when an unarchive ends as it lands", async () => {
+    mockListChats.mockResolvedValueOnce({ archived: [row("a1")] });
+    const ui = await render(<ArchivedChatsScreen />);
+    mockCached = { archived: [row("a1")] };
+    // The page is in the list; the unarchive then drops it before the screen takes the page.
+    mockDropsAsItLands = true;
+    mockMoreArchived.mockResolvedValueOnce({ archived: [row("a1"), row("gone"), row("a2")] });
+    mockListChats.mockResolvedValueOnce({ archived: [row("a1"), row("a2")] });
+    await atTheEnd();
+    mockDropsAsItLands = false;
+    expect(ui.getByText("Chat a2")).toBeTruthy();
+    expect(ui.queryByText("Chat gone")).toBeNull();
   });
 
   it("says when a page could not be read, and Retry reads it", async () => {

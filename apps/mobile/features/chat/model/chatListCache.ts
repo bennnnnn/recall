@@ -377,12 +377,13 @@ function notePageStart(older: ChatList, cursor: string): void {
  * A refresh that landed meanwhile changed the cursor, and the page is dropped.
  */
 export async function fetchOlderChats(token: string): Promise<ChatList | null> {
-  const cursor = getCachedChatList()?.next_cursor;
+  const asked = getCachedChatList();
+  const cursor = asked?.next_cursor;
   if (!cursor) return null;
   return readPage(() => api.listOlderChats(token, cursor), (list, older) => {
     if (list.next_cursor !== cursor) return list;
     notePageStart(older, cursor);
-    return appendOlderChats(list, older);
+    return appendOlderChats(list, older, asked);
   });
 }
 

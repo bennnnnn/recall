@@ -133,14 +133,35 @@ export function joinedNewestFirst(shown: Chat[], page: Chat[]): Chat[] {
   return [...joined, ...older];
 }
 
+const PAGE_HOMES = { dated: CHAT_DATE_SECTIONS, archived: [ARCHIVED_CHAT_SECTION] } as const;
+const ALL_SECTIONS = [PINNED_CHAT_SECTION, ...CHAT_DATE_SECTIONS, ARCHIVED_CHAT_SECTION] as const;
+
+/**
+ * Which of a page's chats join `groups`, and `groups` without the stale row each leaves. One that
+ * stood in another section (pinned, archived, a date) already when the page was asked for,
+ * `asked`, was moved on another device: the page is newer. One that came there since stays.
+ */
+function pageJoins(groups: ChatList, asked: ChatList, page: keyof typeof PAGE_HOMES) {
+  const home: readonly (typeof ALL_SECTIONS)[number][] = PAGE_HOMES[page];
+  const away = ALL_SECTIONS.filter((key) => !home.includes(key));
+  const ids = (list: ChatList, keys: typeof home) => new Set(keys.flatMap((key) => list[key].map((chat) => chat.id)));
+  const [here, elsewhere, before] = [ids(groups, home), ids(groups, away), ids(asked, away)];
+  const joins = (chat: Chat) => !here.has(chat.id) && (!elsewhere.has(chat.id) || before.has(chat.id));
+  const without = (rows: Chat[]) => {
+    const moved = new Set(rows.filter((chat) => elsewhere.has(chat.id) && joins(chat)).map((chat) => chat.id));
+    const next = { ...groups };
+    if (moved.size) for (const key of away) next[key] = groups[key].filter((chat) => !moved.has(chat.id));
+    return next;
+  };
+  return { joins, without };
+}
+
 /** A page of older dated chats joins the list, newest first (CLAR-12). */
-export function appendOlderChats(groups: ChatList, older: ChatList): ChatList {
-  const shown = new Set(allChatsFromGroups(groups).map((chat) => chat.id));
-  const next: ChatList = { ...groups, next_cursor: older.next_cursor ?? null };
-  for (const key of CHAT_DATE_SECTIONS) {
-    next[key] = joinedNewestFirst(groups[key], older[key].filter((chat) => !shown.has(chat.id)));
-  }
-  return next;
+export function appendOlderChats(groups: ChatList, older: ChatList, asked: ChatList = groups): ChatList {
+  const { joins, without } = pageJoins(groups, asked, "dated");
+  const next = without(CHAT_DATE_SECTIONS.flatMap((key) => older[key]));
+  for (const key of CHAT_DATE_SECTIONS) next[key] = joinedNewestFirst(groups[key], older[key].filter(joins));
+  return { ...next, next_cursor: older.next_cursor ?? null };
 }
 
 /** The dated chats the server's first page holds (`DEFAULT_CHAT_LIST_LIMIT`), and its archived ones. */
@@ -241,26 +262,12 @@ export function sameChatRows(a: ChatList, b: ChatList): boolean {
   );
 }
 
-/** The chats that are not archived. */
-function activeIds(groups: ChatList): Set<string> {
-  return new Set([...groups.pinned, ...CHAT_DATE_SECTIONS.flatMap((key) => groups[key])].map((chat) => chat.id));
-}
-
-/** A page of archived chats joins the archived section, newest first (as `appendOlderChats`).
- * One under its date (or pinned) already when the page was asked for, `asked`, was archived on
- * another device: it leaves that row. One that came there since was restored: it stays. */
+/** A page of archived chats joins the archived section, newest first (as `appendOlderChats`). */
 export function appendArchivedChats(groups: ChatList, page: ChatList, asked: ChatList = groups): ChatList {
-  const shown = new Set(groups.archived.map((chat) => chat.id));
-  const [active, before] = [activeIds(groups), activeIds(asked)];
-  const incoming = page.archived.filter((chat) => !shown.has(chat.id) && (!active.has(chat.id) || before.has(chat.id)));
-  const archived = new Set(incoming.map((chat) => chat.id));
-  const next = { ...groups };
-  for (const key of [PINNED_CHAT_SECTION, ...CHAT_DATE_SECTIONS] as const) {
-    if (groups[key].some((chat) => archived.has(chat.id))) next[key] = groups[key].filter((chat) => !archived.has(chat.id));
-  }
+  const { joins, without } = pageJoins(groups, asked, "archived");
   return {
-    ...next,
-    archived: joinedNewestFirst(groups.archived, incoming),
+    ...without(page.archived),
+    archived: joinedNewestFirst(groups.archived, page.archived.filter(joins)),
     archived_next_cursor: page.archived_next_cursor ?? null,
   };
 }
