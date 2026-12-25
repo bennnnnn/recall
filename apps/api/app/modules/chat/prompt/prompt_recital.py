@@ -43,11 +43,9 @@ def _words(text: str) -> list[str]:
 
 @cache
 def _rule_runs() -> frozenset[tuple[str, ...]]:
-    # Line by line, and never a line of the code the rules show: a chart's or a card's JSON is
-    # what a good reply writes.
-    said = (
-        line for line in prompt_rule_text().split("\n") if "{" not in line and "://" not in line
-    )
+    # Line by line, and never the JSON the rules show: a chart's or a card's is what a good
+    # reply writes.
+    said = (line for line in prompt_rule_text().split("\n") if '":' not in line)
     lines = (_words(line) for line in said)
     return frozenset(
         tuple(words[at : at + _RUN]) for words in lines for at in range(len(words) - _RUN + 1)

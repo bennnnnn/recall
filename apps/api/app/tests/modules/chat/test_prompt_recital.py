@@ -9,6 +9,7 @@ import pytest
 from app.modules.chat.prompt.prompt_recital import RECITAL_LINES, PromptRecital
 from app.modules.chat.prompt.prompt_rule_text import prompt_rule_text
 from app.modules.chat.prompt_constants.conversation import NO_SELF_TALK_RULE
+from app.modules.chat.prompt_constants.worked import WORKED_COLUMN_VECTORS_NOTE
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.tests.modules.chat.test_reply_search_tool import _context, _model, _reply
 
@@ -28,6 +29,8 @@ def _recited(text: str, size: int = 7) -> bool:
 def test_the_rules_are_known_however_they_are_cut(size: int) -> None:
     assert _recited(_RULES, size)
     assert _recited(_RULES.replace("'", "\u2019"), size)
+    # Prose with LaTeX in it is a rule like any other (review, #3233).
+    assert _recited(f"{WORKED_COLUMN_VECTORS_NOTE} ", size)
 
 
 @pytest.mark.parametrize(
@@ -48,7 +51,7 @@ def test_other_replies_go_through(reply: str) -> None:
 
 
 def test_the_rules_shown_code_is_no_recital() -> None:
-    code = "\n".join(line for line in prompt_rule_text().split("\n") if "{" in line)
+    code = "\n".join(line for line in prompt_rule_text().split("\n") if '":' in line)
     assert code and not _recited(code[:1500])
 
 
