@@ -96,6 +96,12 @@ def _sent_tokens(window: PromptWindow) -> int:
     return sum(estimate_tokens(message["content"]) for message in sent)
 
 
+def test_a_photographed_chats_photo_lines_are_cut_like_any_text() -> None:
+    caption = next(iter(SCANNER_CAMERA_PROMPTS.values()))
+    shown = "\n".join(f"[Image: /attachments/{uuid4()}/file]" for _ in range(170))
+    assert len(trimmed_user_text(with_confirmed_reading(caption, shown))) < 2500
+
+
 def test_the_rows_that_fit_the_budget_fit_it_as_the_prompt_sends_them() -> None:
     """Their frames were not counted: ten rows with a file each sent about 1,000 tokens more
     than the room left (review of #3228)."""

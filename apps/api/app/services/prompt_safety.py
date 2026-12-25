@@ -416,11 +416,16 @@ def framed_within(content: str, limit: int, trim: Callable[[str, int], str]) -> 
     share the limit evenly, and what a short one leaves goes to the others.
     """
     said, sent = _message_parts(content)
-    held = [(text.strip(), frame) for text, frame in (*said, *sent) if text.strip()]
-    rooms = _rooms([text for text, _frame in held], limit)
+
+    def with_links(text: str, room: int) -> str:
+        return _trimmed_part(text, room, trim)
+
+    # Only what was sent holds an attachment's line: one a photo shows is its text.
+    cuts = [(part, trim) for part in said] + [(part, with_links) for part in sent]
+    held = [(text.strip(), frame, cut) for (text, frame), cut in cuts if text.strip()]
+    rooms = _rooms([text for text, _frame, _cut in held], limit)
     return "\n\n".join(
-        frame(_trimmed_part(text, room, trim))
-        for (text, frame), room in zip(held, rooms, strict=True)
+        frame(cut(text, room)) for (text, frame, cut), room in zip(held, rooms, strict=True)
     )
 
 
