@@ -122,6 +122,9 @@ export type ChatList = {
   archived_next_cursor?: string | null;
 };
 
+/** Each day written on ("2026-11-12") and its chats, newest first. */
+export type ChatCalendar = { days: Record<string, Chat[]> };
+
 export type AuthResult = {
   access_token: string;
   refresh_token: string;

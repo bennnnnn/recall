@@ -4,7 +4,8 @@ import { firstDayOfWeek, startOfDay } from "@/lib/datetime/calendarGrid";
 import { formatDate } from "@/lib/datetime/format";
 
 type DatedChat = { chat: Chat; section: ChatListSectionKey };
-type DateGroup = { key: string; title: string; chats: DatedChat[] };
+/** `opensOn`: a month's heading opens the calendar on this day, its newest chat's. */
+export type DateGroup = { key: string; title: string; chats: DatedChat[]; opensOn?: Date };
 
 /** "November", or "November 2025" for another year; a heading opens on a capital in every language. */
 function monthTitle(date: Date, now: Date): string {
@@ -30,8 +31,10 @@ export function dateGroups(groups: ChatList, t: (key: string) => string, now = n
       }
       let group = found.get(key);
       if (!group) {
-        const title = /^\d/.test(key) ? monthTitle(date, now) : t(`drawer.${key}`);
-        found.set(key, (group = { key, title, chats: [] }));
+        group = /^\d/.test(key)
+          ? { key, title: monthTitle(date, now), chats: [], opensOn: date }
+          : { key, title: t(`drawer.${key}`), chats: [] };
+        found.set(key, group);
       }
       group.chats.push({ chat, section });
     }

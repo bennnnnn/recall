@@ -6,6 +6,7 @@ import { shareEmptyChatCheck } from "@/features/chat/model/draftLogic";
 import { getDeviceTimezone } from "@/lib/datetime/deviceTimezone";
 import type {
   Chat,
+  ChatCalendar,
   ChatList,
   Feedback,
   FeedbackDetail,
@@ -149,6 +150,9 @@ export const chatsApi = {
   /** Archived chats past the drawer's first page; `cursor` is `archived_next_cursor`. */
   listArchivedChats: (token: string, cursor: string) =>
     request<Page<Chat>>(withQuery("/chats/archived", { cursor }), token),
+  /** The chats written in on each day of a month ("2026-11"), in the phone's zone. */
+  chatCalendar: (token: string, month: string) =>
+    request<ChatCalendar>(withQuery("/chats/calendar", { month, client_timezone: getDeviceTimezone() }), token),
   turnStatus: (token: string, chatId: string, clientId: string, signal?: AbortSignal) =>
     request<{ state: "processing" | "completed" | "failed" | "cancelled" | "unknown"; messages: Message[] }>(
       apiPath`/chats/${chatId}/turns/${clientId}`, token, { signal },

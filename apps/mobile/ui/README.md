@@ -28,7 +28,7 @@ product code (`@/features`, `@/components`, `@/contexts`, `@/hooks`,
 | A full-screen viewer (photo, PDF, scanner) | `overlay/FullScreenModal` | a raw `Modal` |
 | A full-screen viewer only some visits open (the chat's photo viewer, the scanner) | `overlay/lazyOverlay(() => import(...))`: its code loads on first open, then it stays mounted | a static import the chat screen evaluates at launch |
 | A time | `pickers/TimePickerDialog` (Android clock: dial, AM/PM, keyboard entry) | `@react-native-community/datetimepicker` |
-| A date (month grid, year list) | `pickers/DatePickerDialog` | the native picker |
+| A date (month grid, year list), or a calendar to look through (`browse`: dots on the days that hold something, Close) | `pickers/DatePickerDialog` | the native picker |
 | A whole number to the unit (an age) | `pickers/NumberWheelDialog` | a Slider, whose steps would be thinner than a finger |
 | A picker's "none" (No time, No date): a switch, a grey chip while off and a lit one while on | `pickers/NoValueChoice` | a third dialog button |
 | Share a link through the OS share menu | `presentLinkShareSheet` (`lib/share/text.ts`): a cancel is not an error | a sheet of our own in front of the OS menu |
