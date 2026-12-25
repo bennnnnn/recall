@@ -42,7 +42,7 @@ _MARKDOWN = re.compile(r"\bmarkdown\b")
 _NO_MARKDOWN = re.compile(
     r"(?:\b(?:no|not|dont|without|avoid|never|sans|pas|sin|sem|без)|n['\u2019]t)\W+(?:\w+\W+){0,4}markdown"
     r"|\bmarkdown[- ](?:free|less|olma|kullanma|के बिना|नहीं|ሳይ)"
-    r"|(?:\babout|\bon|%|\ba|\bour)\s+markdown\b(?!\s+(?:file|format|document|table|readme|guide))"
+    r"|(?:\babout|\bon|%)\s+markdown\b(?!\s+(?:file|format|document|table|readme|guide))"
     r"|\bmarkdown\s+(?:vs|versus|on|sale)\b"
 )
 # The user's own text, written in Markdown: a heading line; bold or italics.
@@ -100,7 +100,8 @@ def writes_a_piece(ctx: StreamContext, read: TurnDecision | None, *, spoken: boo
     on with the cut-off text where it stopped."""
     writes = read.writes if read is not None else None
     if writes is None:
-        writes = writing_request_kind(ctx.user_message_content or "") == "prose"
+        asked = ctx.user_message_content or ""
+        writes = writing_request_kind(asked) == "prose" and not is_programming_turn(asked)
     if spoken or not writes:
         return False
     resumes = read.resumes if read is not None else None

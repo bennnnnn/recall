@@ -99,6 +99,14 @@ async def test_with_no_answer_the_words_ask_for_the_card(read: TurnDecision | No
 
 
 @pytest.mark.asyncio
+async def test_with_no_answer_a_script_is_code() -> None:
+    begin_turn_trace("new")
+    ctx = _turn("Write a script in Python to sort a list", None)
+    put_the_piece_in_a_card(ctx, None, _SETTINGS)
+    assert not ctx.writes_piece and WRITING_CARD_NOTE not in _notes(ctx)
+
+
+@pytest.mark.asyncio
 async def test_an_email_keeps_its_own_rules() -> None:
     """They say its card, and what to ask when the request is empty."""
     begin_turn_trace("new")
@@ -220,6 +228,8 @@ async def test_a_text_asked_for_as_json_keeps_its_own_fence(read: TurnDecision |
         ("write an essay about Markdown vs HTML", False),
         ("a flyer for our 30% markdown on shoes", False),
         ("write a markdown guide to Paris", True),
+        ("Write a Markdown essay about dogs", True),
+        ("a flyer for a markdown on shoes", False),
         ("schreib es als Markdown", True),
         ("un essai en markdown", True),
         ("an essay on dogs", False),
