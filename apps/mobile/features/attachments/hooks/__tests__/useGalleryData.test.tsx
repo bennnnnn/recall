@@ -394,6 +394,58 @@ describe("pull to refresh", () => {
     await act(async () => { await latest?.retry({ reset: true, force: true }); });
     await act(async () => { failNext(new Error("down")); });
     expect(latest?.pageError).toBe("refresh");
+    (api.listAttachments as jest.Mock).mockResolvedValueOnce({ items: ["new", "a", "b"].map(item), next_cursor: null });
+    await act(async () => { await latest?.retryPage(); });
+    expect((api.listAttachments as jest.Mock).mock.lastCall?.[1].cursor).toBeUndefined();
+    expect(latest?.items.map((row) => row.id)).toEqual(["new", "a", "b"]);
+    expect(latest?.pageError).toBe(false);
+  });
+
+  it("shows the next page is on its way until it lands, a first page read meanwhile or not", async () => {
+    seedGalleryPageForTest("all", "", { items: ["a", "b"].map(item), hasMore: true }, "after-b");
+    await render(<Probe />);
+    let landNext!: (page: object) => void;
+    (api.listAttachments as jest.Mock)
+      .mockReturnValueOnce(new Promise((resolve) => { landNext = resolve; }))
+      .mockResolvedValueOnce({ items: ["a", "b"].map(item), next_cursor: "after-b" });
+    await act(async () => { latest?.loadMore(); });
+    await act(async () => { await latest?.retry({ reset: true, force: true }); });
+    expect(latest?.loadingMore).toBe(true);
+    await act(async () => { landNext({ items: [item("c")], next_cursor: null }); });
+    expect(latest?.loadingMore).toBe(false);
+  });
+
+  it("reads a next page asked for under the first page's read once that lands", async () => {
+    const now = jest.spyOn(Date, "now").mockReturnValue(0);
+    seedGalleryPageForTest("all", "", { items: ["a", "b"].map(item), hasMore: true }, "after-b");
+    now.mockRestore();
+    let landFirst!: (page: object) => void;
+    (api.listAttachments as jest.Mock)
+      .mockReturnValueOnce(new Promise((resolve) => { landFirst = resolve; }))
+      .mockResolvedValueOnce({ items: [item("c")], next_cursor: null });
+    await render(<Probe />); // the focus read is out
+    await act(async () => { latest?.loadMore(); latest?.loadMore(); });
+    expect(api.listAttachments).toHaveBeenCalledTimes(1);
+    await act(async () => { landFirst({ items: ["a", "b"].map(item), next_cursor: "after-b" }); });
+    expect(latest?.items.map((row) => row.id)).toEqual(["a", "b", "c"]);
+    expect(api.listAttachments).toHaveBeenCalledTimes(2);
+  });
+
+  it("lands a filter's next page though another filter asked for its own since", async () => {
+    seedGalleryPageForTest("all", "", { items: ["a", "b"].map(item), hasMore: true }, "after-b");
+    seedGalleryPageForTest("files", "", { items: [item("f")], hasMore: true }, "after-f");
+    let landAll!: (page: object) => void;
+    (api.listAttachments as jest.Mock)
+      .mockReturnValueOnce(new Promise((resolve) => { landAll = resolve; }))
+      .mockReturnValueOnce(new Promise(() => {}));
+    await render(<FilterSwitchProbe />);
+    await act(async () => { setProbeFilter?.("all"); });
+    await act(async () => { latest?.loadMore(); });
+    await act(async () => { setProbeFilter?.("files"); });
+    await act(async () => { latest?.loadMore(); });
+    await act(async () => { setProbeFilter?.("all"); });
+    await act(async () => { landAll({ items: [item("c")], next_cursor: null }); });
+    expect(latest?.items.map((row) => row.id)).toEqual(["a", "b", "c"]);
   });
 
   it("says nothing of an old next page once a newer one landed", async () => {
