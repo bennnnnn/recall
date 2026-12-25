@@ -48,7 +48,7 @@ function CountryPage({ saved, onPick, onClose }: Props) {
   const keyboard = useKeyboardHeight();
   const [query, setQuery] = useState("");
   const language = i18n.language;
-  const current = savedCountryCode(saved);
+  const current = savedCountryCode(saved, language);
 
   const items = useMemo<Item[]>(() => {
     const found = searchCountries(query, language).map((country) => ({ ...country, key: country.code }));

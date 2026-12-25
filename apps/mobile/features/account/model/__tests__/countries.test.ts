@@ -24,7 +24,7 @@ it("saves names the server takes, and reads each back as its own country", () =>
   for (const { code } of countriesIn("en")) {
     const saved = savedCountryName(code);
     expect(saved!.length).toBeLessThanOrEqual(64);
-    expect(savedCountryCode(saved)).toBe(code);
+    expect(savedCountryCode(saved, "es")).toBe(code);
   }
 });
 
@@ -58,4 +58,9 @@ it("shows a saved country in the app's language, and typed text it does not know
   expect(savedCountryLabel("usa", "en")).toBe("United States");
   expect(savedCountryLabel(" Narnia ", "en")).toBe("Narnia");
   expect(savedCountryLabel(null, "en")).toBe("");
+  // Typed in the app's language it is read; in another it is not guessed at.
+  expect(savedCountryLabel("Alemania", "es")).toBe("Alemania");
+  expect(savedCountryCode("Alemania", "es")).toBe("DE");
+  expect(savedCountryLabel("Congo", "en")).toBe("Congo");
+  expect(savedCountryCode("Congo", "en")).toBeNull();
 });
