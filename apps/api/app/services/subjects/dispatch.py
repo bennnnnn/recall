@@ -8,9 +8,9 @@ reaches into a subject.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
-import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
@@ -266,21 +266,29 @@ async def _solve_questions(
     reply, each question a section under its label. Otherwise the model writes every section
     from what was solved, and each is held to its own question's result. The solves share one
     time limit, past which the rest are the model's: ten slow ones never hold the first word."""
-    deadline = time.monotonic() + _QUESTIONS_TIMEOUTS * settings.stem_solve_timeout_seconds
     solved: dict[int, SubjectAugmentation] = {}
     replies: list[str] = []
-    with reads_aside():
-        for index, question in enumerate(questions):
-            if not question or time.monotonic() > deadline:
-                continue
-            piece = await build_subject_augmentation(question, settings, pair=False, redis=redis)
-            if piece.verified is None or not worksheet.accepts(question, piece.verified):
-                continue
-            solved[index] = piece
-            if len(replies) == index:
-                reply = await read_direct_reply(piece.verified, question, settings)
-                if reply is not None:
-                    replies.append(reply)
+    limit = asyncio.timeout(_QUESTIONS_TIMEOUTS * settings.stem_solve_timeout_seconds)
+    try:
+        with reads_aside():
+            async with limit:
+                for index, question in enumerate(questions):
+                    if not question:
+                        continue
+                    piece = await build_subject_augmentation(
+                        question, settings, pair=False, redis=redis
+                    )
+                    if piece.verified is None or not worksheet.accepts(question, piece.verified):
+                        continue
+                    solved[index] = piece
+                    if len(replies) == index:
+                        reply = await read_direct_reply(piece.verified, question, settings)
+                        if reply is not None:
+                            replies.append(reply)
+    except TimeoutError:
+        if not limit.expired():
+            raise
+        logger.info("worksheet solves out of time solved=%d of=%d", len(solved), len(questions))
     if not solved:
         return SubjectAugmentation(None, None, None)
     first = next(iter(solved.values()))

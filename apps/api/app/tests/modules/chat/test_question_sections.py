@@ -6,6 +6,8 @@ One solve stood for the whole reply, so question 1's answers were carded again u
 
 from __future__ import annotations
 
+import asyncio
+import time
 from types import SimpleNamespace
 from typing import Any
 
@@ -21,6 +23,7 @@ from app.modules.chat.turn_prep.reading import read_turn_message
 from app.modules.chat.whole_question import answers_with
 from app.modules.chat.worked.card_numbers import format_card_numbers
 from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
+from app.services.subjects import dispatch
 from app.services.subjects.dispatch import LabelledQuestions, build_subject_augmentation
 from app.tests.behavior.cases import Case, Expect
 from app.tests.behavior.harness import route_case
@@ -153,15 +156,25 @@ async def test_all_solved_is_the_servers_reply_under_the_labels(
 
 
 @pytest.mark.asyncio
-async def test_solves_past_the_shared_time_limit_are_the_models(
-    thread_sympy_executor: None,
+async def test_a_solve_still_running_at_the_shared_limit_is_the_models(
+    thread_sympy_executor: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    settings = _SETTINGS.model_copy(update={"stem_solve_timeout_seconds": -1})
-    solved = await build_subject_augmentation(
-        "", settings, parts=(_CAR, _WAVE), worksheet=_labelled("1.", "2.")
-    )
+    solve = dispatch.build_subject_augmentation
+    monkeypatch.setattr(dispatch, "_QUESTIONS_TIMEOUTS", 1)
 
-    assert solved.verified is None and solved.direct_text is None
+    async def slow_wave(text: str, *args: Any, **kwargs: Any) -> Any:
+        if text == _WAVE:
+            await asyncio.sleep(60)
+        return await solve(text, *args, **kwargs)
+
+    monkeypatch.setattr(dispatch, "build_subject_augmentation", slow_wave)
+    settings = _SETTINGS.model_copy(update={"stem_solve_timeout_seconds": 2})
+    started = time.monotonic()
+    solved = await solve("", settings, parts=(_CAR, _WAVE), worksheet=_labelled("1.", "2."))
+
+    assert time.monotonic() - started < 10
+    assert solved.verified is not None and solved.verified.solved_questions == (0,)
+    assert solved.direct_text is None
 
 
 def test_the_contract_lists_the_questions_under_their_labels() -> None:
