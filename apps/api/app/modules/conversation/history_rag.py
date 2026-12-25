@@ -244,15 +244,26 @@ async def index_turn_messages(
         for row in (user_msg, assistant)
         if row is not None and _said_after(getattr(row, "created_at", None), forgot_at)
     ]
+    # A reply regenerated after memory was turned on, to a message said while it was off: the
+    # reply says the message again, so neither is indexed.
+    if user_msg and not _said_after(getattr(user_msg, "created_at", None), user.memory_on_since):
+        turn = []
     total = await _embed_and_store(settings, user_id, turn)
     if not has_chunks:
         total += await _backfill_recent(
             settings,
             user_id,
-            skip_ids={row.id for row in turn},
-            edited_at=user.memory_edited_at,
+            skip_ids={row.id for row in (user_msg, assistant) if row is not None},
+            edited_at=learned_after(user),
         )
     return total
+
+
+def learned_after(user: User) -> datetime | None:
+    """Memory's passes and the backfill read only lines said after this: the user's last hand
+    edit, or when they last turned memory back on, the later."""
+    stamps = (user.memory_edited_at, user.memory_on_since)
+    return max((stamp for stamp in stamps if stamp is not None), default=None)
 
 
 def _said_after(created_at: object, edited_at: object) -> bool:
@@ -266,15 +277,15 @@ def _said_after(created_at: object, edited_at: object) -> bool:
     return created_at > edited_at
 
 
-# When the user last asked to forget something in chat, or turned memory on, kept as long as
-# an index job may still be retried (``background_job`` retries within hours).
+# When the user last asked to forget something in chat, kept as long as an index job may
+# still be retried (``background_job`` retries within hours).
 _FORGET_KEY = "recall:forgot_at:{}"
 _FORGET_TTL_SECONDS = 7 * 24 * 3600
 
 
 async def note_forget(user_id: UUID, at: datetime) -> None:
-    """Record a chat forget's time, or when memory was turned on: a turn said before it is not
-    indexed afterwards. Never the memory edit stamp, which a Memory-page edit also moves and
+    """Record a chat forget's time: a turn said before it is not indexed afterwards. Keyed
+    on the forget alone, not the memory edit stamp, which a Memory-page edit also moves and
     would leave a pending turn unindexed (review of #2777). Best effort."""
     from app.core.redis import get_redis_client
 

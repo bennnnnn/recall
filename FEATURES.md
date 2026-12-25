@@ -1087,7 +1087,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   missing, so an old line never overrules a newer fact. Lines written before the user's last
   hand edit (`users.memory_edited_at`: a delete, edit, clear, or a "forget …" or
   plain-words edit that changed saved facts) are skipped, so a deleted fact cannot come back.
-  So are lines written before memory was last turned on: what was said with it off is not learned.
+  So are lines written before memory was last turned on (`users.memory_on_since`): what was said with it off is not learned.
   A chat the model or database could not read is retried on a later pass (30 minutes apart,
   3 passes at most); the chats already read are skipped.
 - ✅ **Facts about now fade** — a recent-work, schedule, goals or side-projects fact no message

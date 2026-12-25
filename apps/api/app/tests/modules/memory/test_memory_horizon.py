@@ -158,7 +158,10 @@ async def test_extract_remember_max_persists_via_ops():
             "app.modules.memory.extraction_workflow.users_repo.get_by_id",
             AsyncMock(
                 return_value=MagicMock(
-                    memory_enabled=True, memory_include_sensitive=False, memory_edited_at=None
+                    memory_enabled=True,
+                    memory_include_sensitive=False,
+                    memory_edited_at=None,
+                    memory_on_since=None,
                 )
             ),
         ),

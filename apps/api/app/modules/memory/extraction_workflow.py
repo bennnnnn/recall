@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.models.orm import User
+from app.modules.conversation.history_rag import learned_after
 from app.modules.memory import llm as memory_llm
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
@@ -128,7 +129,7 @@ async def _snapshot(
             }
             for memory in shown
         ],
-        edited_at=user.memory_edited_at,
+        edited_at=learned_after(user),
         profile_name=user.name,
         active_facts=tuple(
             FactView(
@@ -399,7 +400,7 @@ async def _read_pass_input(
         if from_history:
             # Read under the write lock, so a hand edit cannot land
             # between this cut-off and the writes below.
-            read = await history_chat_transcript(session, chat_id, newer_than=user.memory_edited_at)
+            read = await history_chat_transcript(session, chat_id, newer_than=learned_after(user))
         else:
             read = await expand_memory_extract_transcript(
                 session,
@@ -407,7 +408,7 @@ async def _read_pass_input(
                 chat_id=chat_id,
                 fallback_transcript=transcript,
                 # Read under the write lock, like the history scan's cut-off.
-                newer_than=user.memory_edited_at,
+                newer_than=learned_after(user),
             )
         lines = without_reset_requests(read.transcript)
         read = replace(read, transcript=lines)

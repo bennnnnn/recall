@@ -495,9 +495,13 @@ async def test_a_provider_outage_stores_nothing_and_the_job_retries():
     replace_mock.assert_not_awaited()
 
 
-async def _index_a_turn(*, edited_at: datetime | None = None, memory_on: bool = True) -> int:
+async def _index_a_turn(
+    *, edited_at: datetime | None = None, on_since: datetime | None = None, memory_on: bool = True
+) -> int:
     settings = Settings(chat_history_rag_enabled=True, mock_llm_enabled=True)
-    account = SimpleNamespace(memory_enabled=memory_on, memory_edited_at=edited_at)
+    account = SimpleNamespace(
+        memory_enabled=memory_on, memory_edited_at=edited_at, memory_on_since=on_since
+    )
     user_id = uuid4()
     chat_id = uuid4()
     assistant = MagicMock()
@@ -510,6 +514,7 @@ async def _index_a_turn(*, edited_at: datetime | None = None, memory_on: bool = 
     user_msg.chat_id = chat_id
     user_msg.role = "user"
     user_msg.content = "When does my apartment lease end again?"
+    user_msg.created_at = datetime(2026, 3, 1, tzinfo=UTC)
     older = MagicMock()
     older.id = uuid4()
     older.chat_id = uuid4()
@@ -560,6 +565,8 @@ async def _index_a_turn(*, edited_at: datetime | None = None, memory_on: bool = 
         assert count == 0
         index_one.assert_not_awaited()
         return count
+    if on_since is not None:
+        return count
     # The turn's two lines go in one embedding request.
     assert {m.id for m in index_one.await_args_list[0].args[2]} == {user_msg.id, assistant.id}
     indexed = {m.id for call in index_one.await_args_list for m in call.args[2]}
@@ -567,6 +574,15 @@ async def _index_a_turn(*, edited_at: datetime | None = None, memory_on: bool = 
     # After "clear all", the backfill skips what was said before it (M13).
     assert (older.id in indexed) is (edited_at is None)
     return count
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("on_since", "indexed"), [(datetime(2026, 2, 1), 2), (datetime(2026, 4, 1), 0)]
+)
+async def test_a_regenerated_reply_to_a_line_said_with_memory_off_is_not_indexed(on_since, indexed):
+    """The switch's time is the account's own: a marker in Redis was gone after a week."""
+    assert await _index_a_turn(on_since=on_since.replace(tzinfo=UTC)) == indexed
 
 
 @pytest.mark.asyncio
@@ -748,7 +764,7 @@ async def test_index_turn_messages_indexes_the_turns_own_line(carries_line: bool
     turn's. A payload that carries the turn's line indexes it; an older one without it
     still reads the chat's latest (audit, 2026-11-25)."""
     settings = Settings(chat_history_rag_enabled=True, mock_llm_enabled=True)
-    account = SimpleNamespace(memory_enabled=True, memory_edited_at=None)
+    account = SimpleNamespace(memory_enabled=True, memory_edited_at=None, memory_on_since=None)
     chat_id = uuid4()
     rows = {
         role: SimpleNamespace(id=uuid4(), chat_id=chat_id, role=role, content=text)
@@ -1021,7 +1037,7 @@ async def test_a_turn_said_before_a_forget_is_not_indexed_after_it(minutes, stor
     after it must not put one back. Keyed on the forget's own time (review of #2777)."""
     settings = Settings(chat_history_rag_enabled=True, mock_llm_enabled=True)
     said = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
-    account = SimpleNamespace(memory_enabled=True, memory_edited_at=None)
+    account = SimpleNamespace(memory_enabled=True, memory_edited_at=None, memory_on_since=None)
     chat_id = uuid4()
     line = SimpleNamespace(
         id=uuid4(),

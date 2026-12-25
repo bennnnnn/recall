@@ -3,12 +3,12 @@
 import logging
 import time
 from collections.abc import Awaitable, Callable, Collection
-from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
+from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import user_cache
@@ -28,7 +28,6 @@ from app.modules.account.deletion_ledger import record_deleted
 from app.modules.attachments import service as attachments_service
 from app.modules.billing import plan as plan_service
 from app.modules.chat import service as chats_service
-from app.modules.conversation import history_rag
 from app.modules.memory import crud as memory_crud
 from app.modules.sharing import service as sharing_service
 from app.modules.todos import service as todos_service
@@ -63,15 +62,10 @@ async def update_account(
         field in fields and fields[field] != getattr(user, field)
         for field in ("memory_enabled", "memory_include_sensitive", "name")
     )
-    # What was said while memory was off is never learned: memory's passes read only lines after
-    # this stamp, and the past-chat index only turns after ``note_forget``'s (below).
-    turned_on_at = (
-        datetime.now(UTC)
-        if fields.get("memory_enabled") is True and user.memory_enabled is False
-        else None
-    )
-    if turned_on_at is not None:
-        fields["memory_edited_at"] = memory_crud.learns_only_after(turned_on_at)
+    # What was said while memory was off is never learned (``history_rag.learned_after``). The
+    # database's clock as the row is written: until then a message still finds memory off.
+    if fields.get("memory_enabled") is True and user.memory_enabled is False:
+        fields["memory_on_since"] = func.clock_timestamp()
     # Only a PATCH that names a zone reads the old one.
     new_zone = fields.get("timezone")
     zones = (user.timezone, new_zone) if isinstance(new_zone, str) and new_zone else None
@@ -95,8 +89,6 @@ async def update_account(
             raise
     else:
         updated = await users_repo.update(session, user, **fields)
-    if turned_on_at is not None:
-        await history_rag.note_forget(user.id, turned_on_at)
     if memory_changed:
         await memory_service.invalidate_memory_block(user.id)
     return updated

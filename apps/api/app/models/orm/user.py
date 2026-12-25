@@ -102,6 +102,8 @@ class User(Base):
     memory_edited_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # When the user last turned memory back on. What was said while it was off is never learned.
+    memory_on_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # When the user agreed to the disclosure of what goes to outside AI services
     # (model providers, voice, photo text, search). Null until they agree; the
     # phone shows that screen before the first chat.

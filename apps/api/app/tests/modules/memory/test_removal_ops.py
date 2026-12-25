@@ -145,7 +145,12 @@ async def test_the_memory_model_reads_no_private_fact_the_switch_keeps_out(
 ):
     from app.modules.memory.extraction_workflow import _snapshot
 
-    user = MagicMock(memory_enabled=True, memory_include_sensitive=sensitive, memory_edited_at=None)
+    user = MagicMock(
+        memory_enabled=True,
+        memory_include_sensitive=sensitive,
+        memory_edited_at=None,
+        memory_on_since=None,
+    )
     with patch(
         "app.modules.memory.extraction_workflow.memories_repo.list_for_user",
         AsyncMock(return_value=_ROWS),

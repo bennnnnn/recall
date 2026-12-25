@@ -16,6 +16,7 @@ from uuid import UUID
 
 from app.core.config import Settings
 from app.core.db import SessionLocal
+from app.modules.conversation.history_rag import learned_after
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
 from app.modules.memory.courses import LEARNING_TOPIC
@@ -90,7 +91,7 @@ async def record_learning_progress(
                 )
                 expected = {current.id: current.text}
             else:
-                edited_at = user.memory_edited_at
+                edited_at = learned_after(user)
                 if edited_at and started_at and edited_at > started_at:
                     return None
                 write = MemoryFactWrite(
