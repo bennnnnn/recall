@@ -80,7 +80,6 @@ export function seedGalleryPageForTest(filter: GalleryFilter, query: string, pag
   resource.set(galleryListCacheKey(filter, query), firstEntry(page, nextCursor));
 }
 export function invalidateGalleryCache(): void {
-  resource.state().whole.clear();
   resource.invalidate();
 }
 // Deleted chats take their photos with them; a picture saved into a chat joins the gallery.

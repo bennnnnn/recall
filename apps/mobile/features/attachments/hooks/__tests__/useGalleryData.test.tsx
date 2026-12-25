@@ -312,6 +312,29 @@ describe("pull to refresh", () => {
     expect(latest?.items.map((row) => row.id)).toEqual(["a", "b"]);
   });
 
+  it("is the only read that drops the pages below: a reconnect's keeps them", async () => {
+    seedGalleryPageForTest("all", "", { items: ["a", "b", "c"].map(item), hasMore: true }, "after-c");
+    await render(<Probe />);
+    (api.listAttachments as jest.Mock).mockResolvedValueOnce({ items: ["a", "b"].map(item), next_cursor: "after-b" });
+    await act(async () => { await latest?.retry({ reset: true, force: true }); });
+    expect(api.listAttachments).toHaveBeenCalledTimes(1);
+    expect(latest?.items.map((row) => row.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("shows a next page that lands after a reconnect's read", async () => {
+    seedGalleryPageForTest("all", "", { items: ["a", "b", "c", "d"].map(item), hasMore: true }, "after-d");
+    await render(<Probe />);
+    let land!: (page: object) => void;
+    (api.listAttachments as jest.Mock)
+      .mockReturnValueOnce(new Promise((resolve) => { land = resolve; }))
+      .mockResolvedValueOnce({ items: ["a", "b"].map(item), next_cursor: "after-b" });
+    await act(async () => { latest?.loadMore(); });
+    await act(async () => { await latest?.retry({ reset: true, force: true }); });
+    expect(latest?.items.map((row) => row.id)).toEqual(["a", "b", "c", "d"]);
+    await act(async () => { land({ items: [item("e")], next_cursor: null }); });
+    expect(latest?.items.map((row) => row.id)).toEqual(["a", "b", "c", "d", "e"]);
+  });
+
   it("is not undone by a reconnect while it waits on the read before it", async () => {
     const now = jest.spyOn(Date, "now").mockReturnValue(0);
     seedGalleryPageForTest("all", "", { items: ["a", "b", "c"].map(item), hasMore: true }, "after-c");

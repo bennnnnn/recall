@@ -4,7 +4,6 @@ import { useFocusEffect } from "expo-router";
 import { useAuth } from "@/contexts/AuthContext";
 import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 import { getSessionGeneration } from "@/lib/auth/session";
-import { type AttachmentListItem } from "@/lib/api";
 import {
   fetchGalleryNextPage,
   fetchGalleryPage,
@@ -20,14 +19,7 @@ import {
   type GalleryFilter,
 } from "@/features/attachments/model/gallery";
 
-function pageFromCache(snapshot: GalleryPage | undefined): {
-  items: AttachmentListItem[];
-  hasMore: boolean;
-  loading: boolean;
-} {
-  if (!snapshot) return { items: [], hasMore: false, loading: true };
-  return { items: snapshot.items, hasMore: snapshot.hasMore, loading: false };
-}
+const NOTHING_READ: GalleryPage = { items: [], hasMore: false };
 
 /** Pull to refresh; the latest pull clears its spinner. `run` is false when the read failed and
  * older items stayed. */
@@ -53,28 +45,25 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
   const session = getSessionGeneration();
   const cacheKey = `${session}:${galleryListCacheKey(filter, debouncedQuery)}`;
   const snapshot = getCachedGalleryPage(filter, debouncedQuery);
-  const initial = pageFromCache(snapshot);
 
   const [pageKey, setPageKey] = useState(cacheKey);
-  const [items, setItems] = useState<AttachmentListItem[]>(initial.items);
-  const [loading, setLoading] = useState(initial.loading);
+  const [{ items, hasMore }, setPage] = useState(snapshot ?? NOTHING_READ);
+  const [loading, setLoading] = useState(!snapshot);
   const [loadingMore, setLoadingMore] = useState(false);
   const [pageError, setPageError] = useState<false | "refresh" | "more">(false); // over shown rows: page 1 again, or the next
   const [error, setError] = useState(false);
-  const [hasMore, setHasMore] = useState(initial.hasMore);
   const inFlightRef = useRef(false);
   const genRef = useRef(0);
   const failedResetRef = useRef(true);
 
   const pull = usePull();
   // Another filter, search or account: a read still out for the last one lands nowhere.
-  useLayoutEffect(() => { genRef.current += 1; inFlightRef.current = false; }, [cacheKey]);
+  const viewRef = useRef(cacheKey);
+  useLayoutEffect(() => { viewRef.current = cacheKey; genRef.current += 1; inFlightRef.current = false; }, [cacheKey]);
   if (pageKey !== cacheKey) {
-    const next = pageFromCache(snapshot);
     setPageKey(cacheKey);
-    setItems(next.items);
-    setHasMore(next.hasMore);
-    setLoading(next.loading);
+    setPage(snapshot ?? NOTHING_READ);
+    setLoading(!snapshot);
     setError(false);
     setPageError(false);
     setLoadingMore(false);
@@ -97,8 +86,7 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
       if (reset && !options.force && isGalleryPageFresh(filter, debouncedQuery)) {
         const cached = getCachedGalleryPage(filter, debouncedQuery);
         if (cached) {
-          setItems(cached.items);
-          setHasMore(cached.hasMore);
+          setPage(cached);
           setLoading(false);
           setLoadingMore(false);
           setError(false);
@@ -119,15 +107,18 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
         const result = reset
           ? await fetchGalleryPage(token, filter, debouncedQuery, { force: options.force, whole: options.whole })
           : await fetchGalleryNextPage(token, filter, debouncedQuery);
-        if (gen !== genRef.current || session !== getSessionGeneration()) return true;
+        if (gen !== genRef.current || session !== getSessionGeneration()) {
+          // A first page read since kept the rows this next page continues: it still shows here.
+          if (!reset && !result.error && viewRef.current === cacheKey) setPage(result.data);
+          return true;
+        }
         if (result.error) {
           failedResetRef.current = reset;
           if (reset && !cached) setError(true);
           else setPageError(reset ? "refresh" : "more");
           return false;
         }
-        setItems(result.data.items);
-        setHasMore(result.data.hasMore);
+        setPage(result.data);
         setError(false);
         setPageError(false);
         return true;
@@ -139,7 +130,7 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
         }
       }
     },
-    [debouncedQuery, filter, token, session],
+    [cacheKey, debouncedQuery, filter, token, session],
   );
 
   useFocusEffect(
@@ -169,7 +160,7 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
 
   const removeItem = useCallback((id: string) => {
     removeCachedGalleryItem(id);
-    setItems((current) => current.filter((row) => row.id !== id));
+    setPage((page) => ({ ...page, items: page.items.filter((row) => row.id !== id) }));
   }, []);
 
   return {
