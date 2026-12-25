@@ -31,8 +31,10 @@ from app.modules.chat.emoji_placement import reply_takes_no_emoji
 from app.modules.chat.name_use import name_to_spare
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user, with_note_in_user_line
 from app.modules.chat.prompt.prompt_leaks import reply_quotes_the_prompt
+from app.modules.chat.prompt.prompt_recital import RECITAL_LINES, PromptRecital
 from app.modules.chat.prompt_constants.grounding import DENIAL_RETRY_NOTE
 from app.modules.chat.prompt_constants.voice import VOICE_TURN_NOTE
+from app.modules.chat.reply_language import line_language
 from app.modules.chat.tool_loop import live_denial, reply_calls
 from app.modules.chat.tool_loop.rounds import ToolRoundsOutcome
 from app.modules.chat.tool_verified import with_tool_verified
@@ -330,6 +332,23 @@ async def _asked_again(
     return retry, retry_tools
 
 
+async def _in_place_of_the_prompt(
+    ctx: StreamContext, accum: StreamAccum, written: int, shown_from: int, hooks: _RoundHooks
+) -> str:
+    """The reply was reciting the prompt's rules (``prompt_recital``): what it wrote is taken
+    down for good, and one line stands in its place."""
+    logger.warning("reply recited the prompt; stopped", extra={"model": ctx.model})
+    accum.retract(written, shown_from, restorable=False)
+    accum.rewritten = True  # ``done`` carries the reply: a client may still show what went
+    if hooks.on_status is not None:
+        await hooks.on_status("retract")
+    locale = ctx.user.locale if ctx.user is not None else None
+    line = RECITAL_LINES[line_language(ctx.user_message_content or "", locale)]
+    accum.parts.append(line)
+    accum.shown.append(line)
+    return line
+
+
 async def _after_a_filter(
     ctx: StreamContext,
     reply_round: _ReplyRound,
@@ -593,7 +612,7 @@ async def _stream_round(
         stem_hosts_rest=hooks.stem_hosts.rest,
     )
     guarded = until_control_run(llm_stream, ctx.user_message_content or "")
-    started = len(accum.parts)
+    started, shown_from, recital = len(accum.parts), len(accum.shown), PromptRecital()
     try:
         async for token in guarded:
             if should_cancel and should_cancel():
@@ -611,6 +630,9 @@ async def _stream_round(
             if reply_round.lead:
                 token, reply_round.lead = reply_round.lead + token, ""
             accum.parts.append(token)
+            if recital.feed(token):
+                yield await _in_place_of_the_prompt(ctx, accum, started, shown_from, hooks)
+                break
             if ctx.answer_photo is not None and ctx.answer_photo.watching:
                 ctx.answer_photo.feed("".join(accum.parts))
             visible = scaffold.feed(token)
