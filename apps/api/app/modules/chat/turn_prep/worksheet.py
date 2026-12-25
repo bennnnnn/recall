@@ -240,7 +240,15 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
         return None
     setup = collapse_ws(outline.context)
     labels = tuple(item.label for item in outline.items)
-    return Worksheet(setup, tuple(f"{setup} {question}" for question in questions), labels)
+    if setup[-1:] not in ".?!:;,":
+        setup = f"{setup}."
+    held: list[str] = []
+    changed = False
+    for item, question in zip(outline.items, questions, strict=True):
+        # "Its speed doubles.": from there on the facts are not what a solver may work from.
+        changed = changed or _CHANGES.search(_facts(item)) is not None
+        held.append(question if changed or _CHANGES.search(question) else f"{setup} {question}")
+    return Worksheet(setup, tuple(held), labels)
 
 
 def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet | None:

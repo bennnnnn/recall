@@ -700,7 +700,8 @@ def test_question_labels_on_one_line_are_read() -> None:
 def test_a_function_given_above_the_list_belongs_to_its_questions() -> None:
     plan = plan_turn("f(x) = x^2 + 1\n1. Find f(3)\n2. Find f(5)")
 
-    assert all("x^2 + 1" in text for text in plan.texts())
+    assert plan.worksheet
+    assert plan.texts() == ("f(x) = x^2 + 1. Find f(3)", "f(x) = x^2 + 1. Find f(5)")
 
 
 @pytest.mark.parametrize("opening", ["Answer in Spanish:", "Answers only please"])
@@ -815,3 +816,19 @@ def test_only_a_question_for_words_alone_is_left_to_the_model(
 def test_something_asked_above_one_problems_list_is_no_fact_of_it() -> None:
     message = f"Turn on dark mode. {_BALL}\n1. Find the time to land.\n2. Find its speed."
     assert not plan_turn(message).worksheet
+
+
+def test_no_part_after_a_change_carries_the_problems_old_facts() -> None:
+    plan = plan_turn(
+        "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n"
+        "2. Its speed doubles. What is its momentum?\n3. What is its kinetic energy now?"
+    )
+    assert plan.worksheet and "4 m/s" in plan.texts()[0]
+    assert "4 m/s" not in "".join(plan.texts()[1:])
+
+
+def test_facts_with_no_full_stop_end_before_the_question() -> None:
+    plan = plan_turn(
+        "A 2 kg ball moves at 3 m/s\n1. Find its momentum.\n2. Explain what momentum means."
+    )
+    assert asks_in_words(plan.texts()[1]) and not asks_in_words(plan.texts()[0])
