@@ -389,6 +389,18 @@ async def list_recent_for_user(
     return list(result.scalars().all())
 
 
+async def user_lines_matching(
+    session: AsyncSession, user_id: UUID, pattern: str
+) -> list[tuple[UUID, str]]:
+    """The user's own lines matching a Postgres ``pattern``, in any case, with their text."""
+    found = await session.execute(
+        select(Message.id, Message.content)
+        .where(Message.user_id == user_id, Message.role == "user")
+        .where(Message.content.regexp_match(pattern, flags="i"))
+    )
+    return list(found.tuples())
+
+
 async def said_times(session: AsyncSession, rows: Sequence[Message]) -> dict[UUID, datetime]:
     """When each of ``rows`` was said: a reply at the time of the user line it answers, the
     last before it in its chat."""

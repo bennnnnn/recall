@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime
 from functools import partial
@@ -580,8 +581,14 @@ async def forget_message_snippets(
 
 
 async def lines_naming(session: AsyncSession, user_id: UUID, words: str) -> list[UUID]:
-    """The user's messages whose past-chat snippets hold ``words``."""
-    return await chunks_repo.messages_holding(session, user_id, words, role="user")
+    """The user's lines that say ``words``, whole and in any case: one too short to index
+    ("I have asthma") still has a reply that is."""
+    pattern = r"\s+".join(chunks_repo.whole(word) for word in words.split())
+    lines = await messages_repo.user_lines_matching(session, user_id, pattern)
+    said = re.compile(rf"(?<!\w){re.escape(' '.join(words.split()))}(?!\w)", re.IGNORECASE)
+    # The words of a file the line carries are the file's.
+    own = ((row_id, text_before_attachment_markers(content)) for row_id, content in lines)
+    return [row_id for row_id, text in own if said.search(" ".join(text.split()))]
 
 
 async def forget_reply_snippets(

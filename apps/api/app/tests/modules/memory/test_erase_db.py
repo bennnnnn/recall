@@ -191,7 +191,7 @@ async def test_a_forget_deletes_a_fact_recheck_muted(db_session):
         None,
         active_cap=150,
         applied=applied,
-        purge_history=True,
+        forgotten_at=datetime.now(UTC),
     )
 
     assert applied == ["delete"]
@@ -221,7 +221,7 @@ async def test_a_removal_purges_chat_snippets_only_when_the_user_asked(
         [_write("delete", match=text)],
         None,
         active_cap=150,
-        purge_history=purge_history,
+        forgotten_at=datetime.now(UTC) if purge_history else None,
     )
 
     assert len(await _chunk_texts(db_session, user.id)) == left
@@ -241,7 +241,9 @@ async def test_a_stale_fact_dropped_in_a_users_pass_keeps_chat_snippets(db_sessi
     stale = MemoryFactWrite(
         op="delete", type="fact", text="", confidence=1.0, match_text=text, stale=True
     )
-    await apply_fact_ops(db_session, user.id, [stale], None, active_cap=150, purge_history=True)
+    await apply_fact_ops(
+        db_session, user.id, [stale], None, active_cap=150, forgotten_at=datetime.now(UTC)
+    )
 
     assert await _facts(db_session, user.id) == []
     assert await _chunk_texts(db_session, user.id) == ["User: factor x^2 - 7x + 12 for me"]

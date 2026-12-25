@@ -189,6 +189,45 @@ async def test_a_delete_drops_the_reply_to_the_words_said_again(line: _Line) -> 
 
 
 @pytest.mark.asyncio
+async def test_a_delete_reaches_a_reply_to_words_too_short_to_index(line: _Line) -> None:
+    """Such a line has no snippet of its own to be found by, and other lines only hold its
+    letters: "I have asthmatic cats" says no asthma of theirs."""
+    later = datetime.now(UTC) - timedelta(seconds=30)
+    await _say(line, "user", "i have  asthma", later)
+    reply = await _say(line, "assistant", "Warm, damp air helps.", later + timedelta(seconds=1))
+    await _say(line, "user", "I have asthmatic cats", later + timedelta(seconds=2))
+    other = await _say(line, "assistant", "A vet can help them.", later + timedelta(seconds=3))
+    rows: list[tuple[UUID, UUID, str, list[tuple[int, str, list[float] | None]]]] = [
+        (m.id, m.chat_id, m.role, [(0, m.content, [0.5] * 1536)]) for m in (reply, other)
+    ]
+    await history_rag._store(Settings(), line.user_id, rows, {})
+    async with SessionLocal() as session:
+        assert await crud.delete_memory(session, line.user_id, line.fact_id)
+    assert await _snippets(line.user_id) == ["A vet can help them."]
+
+
+@pytest.mark.asyncio
+async def test_clear_all_moves_it_with_no_fact_saved(line: _Line) -> None:
+    async with SessionLocal() as session:
+        assert await crud.delete_memory(session, line.user_id, line.fact_id)
+    before = await history_rag.last_forget(line.user_id)
+    async with SessionLocal() as session:
+        assert await crud.delete_all_memories(session, line.user_id) == 0
+    after = await history_rag.last_forget(line.user_id)
+    assert before is not None and after is not None and after > before
+
+
+@pytest.mark.asyncio
+async def test_a_stale_fact_dropped_in_a_users_pass_moves_no_time(line: _Line) -> None:
+    write = MemoryFactWrite(
+        op="delete", type="fact", text="", confidence=1.0, match_text="User has asthma", stale=True
+    )
+    await apply_memory_facts(Settings(), user_id=line.user_id, writes=[write], manual_edit=True)
+    assert await history_rag.last_forget(line.user_id) is None
+    assert await _index(line) == 1
+
+
+@pytest.mark.asyncio
 async def test_a_forget_in_chat_drops_what_was_said_before_it_only(line: _Line) -> None:
     """ "I don't have asthma anymore": the pass that reads it runs after later turns."""
     write = MemoryFactWrite(

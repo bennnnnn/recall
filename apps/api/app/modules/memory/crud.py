@@ -52,15 +52,20 @@ async def _commit_hand_delete[T: int](
     session: AsyncSession,
     user_id: UUID,
     delete: Callable[[], Awaitable[T]],
+    *,
+    whatever_it_finds: bool = False,
 ) -> T:
     """One hand delete as one transaction: delete, stamp the edit, commit; then drop caches.
 
     Stamping ``memory_edited_at`` in the same commit keeps the history scan from
-    restoring what the user removed. A failure rolls the whole unit back.
+    restoring what the user removed. A failure rolls the whole unit back, but for the time in
+    Redis: turns said before it that no job had indexed yet then stay out of recall, which
+    beats the other order, an index job storing what the delete dropped.
+    ``whatever_it_finds``: Clear all empties the recall index even with no fact saved.
     """
     try:
         removed = await delete()
-        if removed:
+        if removed or whatever_it_finds:
             await memories_repo.note_manual_edit(session, user_id)
             await history_rag.note_forget(user_id, datetime.now(UTC))
         await session.commit()
@@ -155,7 +160,7 @@ async def delete_all_memories(session: AsyncSession, user_id: UUID) -> int:
         return await memories_repo.delete_all_for_user(session, user_id, commit=False)
 
     async with _write_locked(user_id):
-        removed = await _commit_hand_delete(session, user_id, delete)
+        removed = await _commit_hand_delete(session, user_id, delete, whatever_it_finds=True)
     # Nothing is left to hold back, and no line of theirs is kept past it.
     await clear_forget_asks(user_id)
     return removed

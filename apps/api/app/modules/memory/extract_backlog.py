@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -77,6 +77,16 @@ def parse_extract_cursor(raw: str | None) -> tuple[datetime | None, UUID | None]
         return datetime.fromisoformat(stamp), UUID(id_part)
     except ValueError:
         return None, None
+
+
+# A cut-off for a line sits just before it: the line itself is still read, and indexed.
+BEFORE_LINE = timedelta(microseconds=1)
+
+
+def before_cursor(raw: str | None) -> datetime | None:
+    """Just before the last line a pass read: when an edit it makes was asked for."""
+    said_at = parse_extract_cursor(raw)[0]
+    return said_at - BEFORE_LINE if said_at is not None else None
 
 
 def format_extract_cursor(created_at: datetime, message_id: UUID) -> str:

@@ -14,7 +14,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.db import SessionLocal
-from app.modules.conversation import history_rag
 from app.modules.memory import cache
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.text import embedding_text_hash
@@ -23,21 +22,6 @@ from app.modules.memory.writes_repository import MemoryFactWrite
 logger = logging.getLogger(__name__)
 
 MemorySessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
-
-
-async def _stamp_hand_edit(
-    session: AsyncSession,
-    memories: Any,
-    user_id: UUID,
-    writes: list[MemoryFactWrite],
-    at: datetime | None,
-) -> None:
-    """Record when the user changed or removed facts, before the commit frees the index jobs
-    that wait on it (``erase``)."""
-    if any(write.op != "add" for write in writes):
-        await memories.note_manual_edit(session, user_id, at=at)
-    if any(write.op == "delete" for write in writes):
-        await history_rag.note_forget(user_id, at or datetime.now(UTC))
 
 
 async def apply_memory_facts(
@@ -63,7 +47,7 @@ async def apply_memory_facts(
     ``manual_edit`` marks writes the user asked for (a plain-words edit, a "forget ...").
     When they change or remove saved facts, the edit is stamped (at ``edited_at``, else
     now) in the same transaction so no pass can bring the old facts back, and a removed
-    fact's past-chat snippets go with it. A background delete (extraction
+    fact's past-chat snippets go with it (``erase``). A background delete (extraction
     housekeeping, consolidation) keeps chat history.
 
     ``embed_timeout_seconds`` bounds the embedding step for a caller someone waits on: past
@@ -86,11 +70,11 @@ async def apply_memory_facts(
                 expected_facts=expected_facts,
                 active_cap=settings.memory_active_fact_cap,
                 commit=False,
-                purge_history=manual_edit,
+                forgotten_at=(edited_at or datetime.now(UTC)) if manual_edit else None,
                 **({"applied": applied} if applied is not None else {}),
             )
-            if manual_edit:
-                await _stamp_hand_edit(session, memories, user_id, writes, edited_at)
+            if manual_edit and any(write.op != "add" for write in writes):
+                await memories.note_manual_edit(session, user_id, at=edited_at)
             touched_set = set(touched)
             backfill_left = max(0, settings.memory_embed_backfill_per_pass)
             for fact_id, text, has_vector, text_hash in await memories.list_embed_state(

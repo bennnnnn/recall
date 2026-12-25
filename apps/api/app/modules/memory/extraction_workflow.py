@@ -15,12 +15,12 @@ from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
 from app.modules.memory.extract_backlog import (
     PassLines,
+    before_cursor,
     clear_failed_extract_passes,
     expand_memory_extract_transcript,
     format_context,
     history_chat_transcript,
     note_failed_extract_pass,
-    parse_extract_cursor,
     stamp_extract_cursor,
 )
 from app.modules.memory.fact_quality import FactView
@@ -321,7 +321,7 @@ async def _locked_pass(
             expected_facts={} if from_history else read.snapshot.existing_facts,
             manual_edit=(asks.forget or asks.correction) and not from_history,
             # When the lines were said: a turn since is still read and indexed.
-            edited_at=parse_extract_cursor(read.cursor)[0],
+            edited_at=before_cursor(read.cursor),
             new_wins=not from_history,
         )
         logger.info(

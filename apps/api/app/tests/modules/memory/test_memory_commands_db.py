@@ -14,6 +14,7 @@ from sqlalchemy import select
 from app.core.config import Settings
 from app.models.orm import Chat, Memory, Message
 from app.models.schemas.common import MemorySensitivity
+from app.modules.conversation import history_rag
 from app.modules.memory.extraction_workflow import extract_and_store_memories
 from app.modules.memory.schemas import MemoryFactOp, MemoryFactUpdateResult
 from app.repositories import users as users_repo
@@ -139,6 +140,18 @@ async def test_a_bare_forget_drops_what_the_line_before_remembered(db_session, m
     # The model is shown the exchange the line points back at.
     assert "User: Remember I'm vegetarian" in model.earlier[-1]
     assert "Assistant: Got it, you're vegetarian." in model.earlier[-1]
+
+
+@pytest.mark.asyncio
+async def test_a_forget_is_timed_by_its_line_not_by_the_pass(db_session, model, fake_redis):
+    """The pass runs later: a turn said meanwhile, and the forget's own line, stay indexable."""
+    chat = await _chat(db_session)
+    model.ops = [_add("User is vegetarian")]
+    await _turn(db_session, chat, 1, "Remember I'm vegetarian", "Got it, you're vegetarian.")
+    await _turn(db_session, chat, 2, "Actually, forget that.", "Done.")
+    said_at = _T0 + timedelta(minutes=2)
+    cutoff = await history_rag.last_forget(chat.user_id)
+    assert cutoff is not None and timedelta(0) < said_at - cutoff < timedelta(milliseconds=1)
 
 
 @pytest.mark.asyncio

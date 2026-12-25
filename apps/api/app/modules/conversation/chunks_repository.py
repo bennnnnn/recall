@@ -154,19 +154,6 @@ async def delete_near(
     )
 
 
-async def messages_holding(
-    session: AsyncSession, user_id: UUID, words: str, *, role: str
-) -> list[UUID]:
-    """The user's ``role`` messages with a chunk that holds ``words``."""
-    found = await session.scalars(
-        select(MessageChunk.message_id)
-        .where(MessageChunk.user_id == user_id, MessageChunk.role == role)
-        .where(MessageChunk.text.icontains(words, autoescape=True))
-        .distinct()
-    )
-    return list(found)
-
-
 async def delete_mentioning_all(
     session: AsyncSession,
     user_id: UUID,
@@ -182,13 +169,13 @@ async def delete_mentioning_all(
         return
     filters = [MessageChunk.user_id == user_id, MessageChunk.role == role]
     if whole_words:
-        filters.extend(MessageChunk.text.regexp_match(_whole(name)) for name in names)
+        filters.extend(MessageChunk.text.regexp_match(whole(name)) for name in names)
     else:
         filters.extend(MessageChunk.text.icontains(name, autoescape=True) for name in names)
     await session.execute(delete(MessageChunk).where(*filters))
 
 
-def _whole(name: str) -> str:
+def whole(name: str) -> str:
     """``name`` as a whole word, its case kept: a word edge only beside a word character
     ("C++" ends on "+", which no edge follows), and "python" in prose is not "Python"."""
     start = r"\m" if name[:1].isalnum() or name[:1] == "_" else ""
