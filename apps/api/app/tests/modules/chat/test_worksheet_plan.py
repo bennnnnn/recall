@@ -247,7 +247,6 @@ def test_an_orders_unit_reaches_every_question(order: str, first: str) -> None:
         "Which of these is harder for a quiz?",
         "1. Solve 2x=8.\n2. Solve 3y=9.\n3. Using your answer from 1, find x squared.",
         "1. Calculate arcsin(0.5)\n2. Calculate arccos(0)\n\nGive the answers in degrees.",
-        "1. Solve 2x=8.\n2. Solve 3y=9.\n\nSolve 4z=8.",
         "Explain what each of these commands does:\n(a) Switch to dark mode.\n"
         "(b) Switch to light mode.",
     ],
@@ -355,14 +354,61 @@ def test_how_long_it_takes_is_asked_of_the_thing_before() -> None:
 @pytest.mark.parametrize(
     "message",
     [
-        "1. What is 2 + 2?\n2. What is 3 + 3?\n3. Find the total cost of 5 pens.\nEach pen costs $2.",
-        "1. What is osmosis?\n2. Who wrote Hamlet?\nAlso, what is the capital of Peru?",
+        "Solve:\n1. x^2+1=0\n2. x^2-4=0\nover the reals",
+        "1. Solve sin x = 0.5\n2. Solve cos x = 0.5\nGive answers in degrees",
+        "1. Good morning.\n2. See you soon.\nTranslate to French.",
+        "1. Define a verb.\n2. Find the verbs in this passage:\n\nThe dog barked. The cat ran.",
+        "1. What is a noun?\n2. Which word is the odd one out?\n\napple banana carrot potato",
+        "1. What is 2 + 2?\n2. What is 3 + 3?\n3. Find the cost of 5 pens.\nEach pen costs $2.",
+        "1. Draw me a cat\n2. Draw me a dog",
+        "Q3 Earnings for Apple?\nQ4 Earnings for Apple?",
     ],
 )
-def test_what_stands_below_the_last_question_is_never_lost(message: str) -> None:
-    plan = plan_turn(message)
+def test_a_line_that_belongs_to_the_list_keeps_it_whole(message: str) -> None:
+    """Its words are never dropped, nor given to the last question alone."""
+    assert plan_turn(message).texts() == (message,)
 
-    assert message.splitlines()[-1] in " ".join(plan.texts())
+
+@pytest.mark.parametrize(
+    ("message", "kinds"),
+    [
+        ("1. What is osmosis?\n2. Who wrote Hamlet?\nAlso, switch to dark mode.", "ask ask settings"),
+        ("A car travels 300 m in 10 s.\n1. Find its speed.\n2. Switch to dark mode.", "solve settings"),
+        ("1. Solve 2x=8.\n2. Solve 3y=9.\n\nSolve 4z=8.", "solve solve solve"),
+        ("1. What is osmosis?\n2. Who wrote Hamlet?\nAlso, what is the capital of Peru?", "ask ask ask"),
+    ],
+)  # fmt: skip
+def test_one_more_request_beside_the_list_is_a_request(message: str, kinds: str) -> None:
+    assert [part.kind for part in plan_turn(message).parts] == kinds.split()
+
+
+def test_a_setting_asked_above_the_list_is_not_dropped() -> None:
+    plan = plan_turn("Turn on dark mode. And:\n1. What is osmosis?\n2. Who wrote Hamlet?")
+
+    assert not plan.context and "dark mode" in " ".join(plan.texts())
+
+
+def test_a_number_a_sentence_runs_on_to_is_no_label() -> None:
+    message = (
+        "1. Solve 2x+3=7.\n2. A rectangle has a perimeter of 30 cm and its length is\n"
+        "10. Find its width."
+    )
+    outline = question_outline(message)
+
+    assert outline is not None and [item.label for item in outline.items] == ["1", "2"]
+    assert outline.items[1].text.endswith("10. Find its width.")
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "1. Solve x^2-5x+6=0.\n2. Which root is larger?",
+        "1. Solve 2x+1=7.\n2. Is the answer a prime number?",
+        "Solve:\n(a) x+y+z=6\n(b) x-y=0\n(c) y-z=0\n(d) x+z=4\n(e) 2x-y=1\n(f) x+y-z=2",
+    ],
+)
+def test_one_problem_in_a_list_stays_whole(message: str) -> None:
+    assert not plan_turn(message).multi
 
 
 def test_a_repeated_number_is_no_part_of_the_words() -> None:

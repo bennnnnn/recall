@@ -222,12 +222,16 @@ def _keeps_cut(
 @lru_cache(maxsize=_PLAN_CACHE)
 def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     """The separate requests in ``text``, in order; one part when it asks one thing."""
+    sheet = read_worksheet(text)
+    if sheet is not None and not sheet.questions:
+        return single_plan(text)
     equations = labelled_equations(text, plain_only=True)
     if equations:
         return TurnPlan(tuple(TurnPart(f"Solve {part}", "solve") for part in equations))
-    sheet = read_worksheet(text)
     if sheet is not None:
-        return _plan_worksheet(sheet, text, chemistry_enabled=chemistry_enabled)
+        listed = _plan_worksheet(sheet, text, chemistry_enabled=chemistry_enabled)
+        if listed is not None:
+            return listed
     problems = problem_clauses(text)
     if problems is not None:
         planned = _plan_problems(problems, chemistry_enabled=chemistry_enabled)
@@ -248,36 +252,42 @@ def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     )
 
 
-def _names_its_unknown(question: str, before: str) -> bool:
-    """ "What is x squared?" after "Solve 2x = 8.": it has no number or equation of its own and
-    names the letter the one before solves for."""
-    if "=" not in before or re.search(r"[\d^=\n]", question):
-        return False
-    named = set(_LONE_LETTER.findall(question)) - set(_WORD_LETTERS)
-    return any(re.search(rf"(?<![^\W\d_]){letter}(?![^\W\d_])", before) for letter in named)
+# A turn paints or looks up one picture.
+_PICTURE_KINDS: frozenset[PartKind] = frozenset({"image", "photo"})
+_APP_KINDS = HANDLED_KINDS | {"reminder"}
+_OWN_EXPRESSION = re.compile(r"[\d^=\n]|\b(?:sin|cos|tan|log|ln|sqrt|exp)\b", re.IGNORECASE)
+_ABOUT_ME = re.compile(r"\b(?:I|I'm|I\u2019m|my)\b", re.IGNORECASE)
 
 
-def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> TurnPlan:
+def _asks_beside(context: str) -> bool:
+    """What stands above the questions asks for something the app does itself: "Turn on dark
+    mode. And:"."""
+    return any(
+        part_kind(clause.text, chemistry_enabled=False) in _APP_KINDS
+        for clause in request_clauses(context).clauses
+    )
+
+
+def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> TurnPlan | None:
     """Labelled questions, each a request of its own; one problem's are its parts when its
-    subject solves each with the setup, else the message stays whole."""
-    if not sheet.questions:
-        return single_plan(text)
+    subject solves each with the setup, else the message stays whole. None when it holds more
+    than questions (a setting asked beside them, two pictures, facts about the user): it is
+    then cut as any message is."""
     if not sheet.setup:
         questions: list[str] = []
         for question in sheet.questions:
-            if questions and _names_its_unknown(question, questions[-1]):
+            # One with an expression of its own ("the derivative of sin x") stands alone.
+            own = _OWN_EXPRESSION.search(question)
+            if questions and not own and _asks_of_its_unknowns(question, questions[-1], " "):
                 questions[-1] = f"{questions[-1]}\n{question}"
             else:
                 questions.append(question)
         if len(questions) < 2:
             return single_plan(text)
-        return TurnPlan(
-            tuple(
-                TurnPart(question, part_kind(question, chemistry_enabled=chemistry_enabled))
-                for question in questions
-            ),
-            context=sheet.context,
-        )
+        kinds = [part_kind(question, chemistry_enabled=chemistry_enabled) for question in questions]
+        if sum(kind in _PICTURE_KINDS for kind in kinds) > 1 or _asks_beside(sheet.context):
+            return None
+        return TurnPlan(tuple(map(TurnPart, questions, kinds)), context=sheet.context)
     clauses = [
         Clause(question, Cut.SENTENCE if index else Cut.START, topic_words(question))
         for index, question in enumerate(sheet.questions)
@@ -288,6 +298,8 @@ def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> 
     setup = _shared_setup(problem, asked, parts)
     if setup:
         return TurnPlan(parts, setup=setup)
+    if any(kind in _APP_KINDS for _, kind in asked) or _ABOUT_ME.search(sheet.setup):
+        return None
     return replace(single_plan(text), listed=sheet.questions)
 
 

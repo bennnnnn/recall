@@ -144,12 +144,12 @@ def read_worksheet(text: str) -> Worksheet | None:
         return None
     if _uses_the_list(outline.context) or _answer_choices(text, outline):
         return None
-    if (
-        not _is_aside(outline.after)
-        or _TOGETHER.search(outline.context)
-        or _is_about_the_items(outline)
-        or _are_a_system(outline)
-    ):
+    if not _is_aside(outline.after):
+        # One more request is cut from the list as from any message; a fact, a passage or how
+        # to answer belongs to questions no cut can name.
+        more = _asks(outline.after) and not _CONDITION.match(outline.after)
+        return None if more else _WHOLE
+    if _TOGETHER.search(outline.context) or _is_about_the_items(outline) or _are_a_system(outline):
         return _WHOLE
     alone = all(_has_own_facts(item) for item in outline.items)
     if not alone and _states_facts(outline.context):
