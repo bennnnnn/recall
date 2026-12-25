@@ -86,10 +86,8 @@ export function NumberWheelDialog({
         min={min}
         max={max}
         dimmed={noneOn}
-        onChange={(next) => {
-          setDraft(next);
-          setNoneOn(false);
-        }}
+        onChange={setDraft}
+        onTouch={() => setNoneOn(false)}
         styles={s}
         testID={`${testID}-wheel`}
       />
@@ -108,13 +106,15 @@ export function NumberWheelDialog({
 }
 
 /** The numbers, the one in the middle picked. A screen reader hears one adjustable value. */
-function Wheel({ label, value, min, max, dimmed, onChange, styles: s, testID }: {
+function Wheel({ label, value, min, max, dimmed, onChange, onTouch, styles: s, testID }: {
   label: string;
   value: number;
   min: number;
   max: number;
   dimmed: boolean;
   onChange: (value: number) => void;
+  /** The wheel is used, not still turning from before: that picks a number over "Not set". */
+  onTouch: () => void;
   styles: ReturnType<typeof makeStyles>;
   testID: string;
 }) {
@@ -134,6 +134,7 @@ function Wheel({ label, value, min, max, dimmed, onChange, styles: s, testID }: 
   const onAction = (event: AccessibilityActionEvent) => {
     const next = value + (event.nativeEvent.actionName === "increment" ? 1 : -1);
     if (next < min || next > max) return;
+    onTouch();
     pick(next);
     goTo(next, false);
   };
@@ -161,6 +162,7 @@ function Wheel({ label, value, min, max, dimmed, onChange, styles: s, testID }: 
           placed.current = true;
           goTo(opening, false);
         }}
+        onScrollBeginDrag={onTouch}
         onScroll={(event) => pick(min + Math.round(event.nativeEvent.contentOffset.y / ROW))}
         scrollEventThrottle={16}
         snapToInterval={ROW}
@@ -175,8 +177,10 @@ function Wheel({ label, value, min, max, dimmed, onChange, styles: s, testID }: 
             // The wheel is one adjustable value; TalkBack would also stop on each number.
             accessible={false}
             accessibilityRole="button"
-            // The one in the middle has nowhere to spin to: tapped, it is picked over "Not set".
-            onPress={() => (number === value ? onChange(number) : goTo(number))}
+            onPress={() => {
+              onTouch();
+              goTo(number);
+            }}
           >
             <Text style={[s.number, number === value && s.picked]} maxFontSizeMultiplier={DYNAMIC_TYPE_PICKER_MAX}>
               {number}

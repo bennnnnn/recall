@@ -34,6 +34,7 @@ async function open(props: Partial<React.ComponentProps<typeof NumberWheelDialog
       fireEvent.scroll(view.getByTestId("number-wheel-wheel-scroll", hidden), {
         nativeEvent: { contentOffset: { x: 0, y: (n - 13) * ROW } },
       }),
+    drag: () => fireEvent(view.getByTestId("number-wheel-wheel-scroll", hidden), "scrollBeginDrag"),
     step: (actionName: "increment" | "decrement") =>
       fireEvent(wheel(), "accessibilityAction", { nativeEvent: { actionName } }),
     press: (id: string) => fireEvent.press(view.getByTestId(`number-wheel-${id}`, hidden)),
@@ -76,7 +77,7 @@ it("stops at the lowest number", async () => {
 });
 
 it("saves none, until the wheel is spun or its number tapped", async () => {
-  const { view, spinTo, press, onConfirm, onNone } = await open();
+  const { view, drag, spinTo, step, press, onConfirm, onNone } = await open();
   await press("none");
   await press("save");
   expect(onNone).toHaveBeenCalledTimes(1);
@@ -87,10 +88,28 @@ it("saves none, until the wheel is spun or its number tapped", async () => {
   expect(onConfirm).toHaveBeenLastCalledWith(54);
 
   await press("none");
+  await drag();
   await spinTo(55);
   await press("save");
   expect(onConfirm).toHaveBeenLastCalledWith(55);
+
+  await press("none");
+  await step("increment");
+  await press("save");
+  expect(onConfirm).toHaveBeenLastCalledWith(56);
   expect(onNone).toHaveBeenCalledTimes(1);
+});
+
+it("saves none picked while the wheel is still turning", async () => {
+  const { drag, spinTo, now, press, onConfirm, onNone } = await open();
+  await drag();
+  await spinTo(60);
+  await press("none");
+  await spinTo(63); // the flick runs on
+  await press("save");
+  expect(onNone).toHaveBeenCalledTimes(1);
+  expect(onConfirm).not.toHaveBeenCalled();
+  expect(now()).toBe(63); // the wheel says where it stands
 });
 
 it("opens on its number once more when the rows are laid out, and never again", async () => {

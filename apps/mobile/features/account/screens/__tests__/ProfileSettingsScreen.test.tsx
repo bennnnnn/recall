@@ -226,3 +226,23 @@ it("says so when a country does not save, and lets it be picked again", async ()
   expect(mockUpdateUser.mock.calls[1]).toEqual(mockUpdateUser.mock.calls[0]);
   expect(mockReport).toHaveBeenCalledTimes(1);
 });
+
+it("closes the wheel at once, holds the other rows while an age saves, and lets a failed one be saved again", async () => {
+  let fail: (error: Error) => void = () => {};
+  mockUpdateUser.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+  const view = await render(<ProfileSettingsScreen />);
+  await fireEvent.press(view.getByText("settings.age_label"));
+  await spin(view, 30);
+  await fireEvent.press(view.getByTestId("age-wheel-save"));
+  expect(view.queryByTestId("age-wheel-save")).toBeNull();
+  await fireEvent.press(view.getByText("settings.job_label"));
+  expect(view.queryByPlaceholderText("settings.job_placeholder")).toBeNull();
+
+  await act(async () => fail(new Error("offline")));
+  expect(mockReport).toHaveBeenCalledTimes(1);
+  mockUpdateUser.mockResolvedValue({});
+  await fireEvent.press(view.getByText("settings.age_label"));
+  await spin(view, 30);
+  await fireEvent.press(view.getByTestId("age-wheel-save"));
+  await waitFor(() => expect(mockUpdateUser.mock.calls).toEqual([[{ age: 30 }], [{ age: 30 }]]));
+});
