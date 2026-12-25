@@ -24,6 +24,10 @@ async def _run(stream: Any, stop: asyncio.Event | None = None) -> tuple[Any, Any
     async def on_token(token: str) -> None:
         said.append(token)
 
+    async def next_answer() -> None:
+        if said:
+            said.append("<next answer>")
+
     entry = patch(f"{_MODULE}.stream_chat_response", side_effect=stream)
     settled = patch(
         f"{_MODULE}.await_settled_turn_event", AsyncMock(return_value=("committed", {}))
@@ -39,6 +43,7 @@ async def _run(stream: Any, stop: asyncio.Event | None = None) -> tuple[Any, Any
             client_timezone="UTC",
             on_token=on_token,
             on_retract=lambda: said.append("<taken back>"),
+            on_next_answer=next_answer,
             stop=stop or asyncio.Event(),
         )
     return turn, called, said

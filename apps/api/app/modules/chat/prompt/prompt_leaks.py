@@ -26,7 +26,7 @@ from collections.abc import Set as AbstractSet
 from functools import cache
 from typing import TYPE_CHECKING, Any
 
-from app.modules.chat.narration import may_narrate, without_narration
+from app.modules.chat.narration import may_be_reworded, may_narrate, without_narration
 from app.modules.chat.prompt.prompt_rule_text import prompt_rule_text
 from app.services.text.md_fence_scan import line_fences, map_fence_blocks
 from app.services.text.text_normalize import REPLY_SENTENCE_BREAK, straighten_apostrophes
@@ -448,5 +448,6 @@ def clause_may_leak(clause: str) -> bool:
         any(mark.search(prose) for mark in marks)
         or _LABELS_MESSAGE.search(prose) is not None
         or may_narrate(prose)
+        or may_be_reworded(prose)
         or _INSTRUCTION.match(prose.lstrip("*_ -")) is not None
     )

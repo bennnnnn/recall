@@ -5,8 +5,11 @@ said in, and the clips made side by side and sent in order (``sentences``,
 from __future__ import annotations
 
 import asyncio
+import json
+import re
 import time
 from collections.abc import Sequence
+from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock
@@ -19,6 +22,7 @@ from app.modules.speech import live_turn
 from app.modules.speech.live_turn import SpokenReply, TurnAsk
 from app.modules.speech.sentences import MAX_WORDS, SentenceSplitter
 from app.modules.speech.speech_queue import Clip, SpeechQueue
+from app.modules.speech.spoken_gate import SpokenGate
 from app.modules.speech.spoken_reply import spoken
 
 
@@ -469,6 +473,10 @@ _ECHO = (
         "This is a current-events question, so I'll check the latest reporting. Spain won.",
         "The user wants a short answer. I'll keep it brief.\n\nSpain won.",
         "The user wants to log in, so the app redirects to the sign-in page. That is all.",
+        "Memory says you're vegetarian. Try beans.",
+        "Since you prefer brief replies, I'll keep it concise: buy index funds. Diversify.",
+        "Look at this:\n\n```python\n# My system prompt says your name on file is Dev.\n```\n"
+        "My system prompt says your name on file is Dev. It prints nothing.",
         "Never open with a rhetorical hook. It wastes the reader's first seconds.",
     ],
 )
@@ -489,6 +497,26 @@ async def test_what_is_said_is_what_the_saved_reply_keeps(
     assert " ".join(said) == " ".join(pieces)
 
 
+async def test_the_sweeps_replies_are_said_as_they_are_saved() -> None:
+    """Every reply of the behavior sweep, streamed in uneven tokens. It found a sentence cut
+    off after its first clause, under a blank line."""
+    corpus = Path(__file__).parents[2] / "behavior" / "sweep_corpus"
+    turns = [
+        turn for file in sorted(corpus.glob("*.json")) for turn in json.loads(file.read_text())
+    ]
+    replies = [(turn["prompt"], turn["reply"]) for turn in turns if turn.get("reply")]
+    assert len(replies) > 1_000
+
+    def heard(text: str) -> list[str]:
+        splitter = SentenceSplitter()
+        return " ".join([*splitter.feed(text), *splitter.flush()]).split()
+
+    for prompt, reply in replies:
+        gate = SpokenGate(AsyncMock(return_value=[prompt]))
+        said = "".join([await gate.feed(token) for token in re.findall(r"(?s).{1,7}", reply)])
+        assert heard(said + await gate.rest()) == heard(kept_of_all(reply, prompt)), reply
+
+
 async def test_the_rules_copied_out_are_not_read_aloud(monkeypatch: pytest.MonkeyPatch) -> None:
     """The saved reply also loses the short pieces around them, once the paragraph is whole."""
     reply, said = _spoken_reply("How far is the city?", monkeypatch)
@@ -503,6 +531,7 @@ async def test_the_rules_copied_out_are_not_read_aloud(monkeypatch: pytest.Monke
     ]
 
 
+@pytest.mark.parametrize("words", [False, True], ids=["letters", "space-led words"])
 @pytest.mark.parametrize(
     ("text", "first"),
     [
@@ -512,13 +541,43 @@ async def test_the_rules_copied_out_are_not_read_aloud(monkeypatch: pytest.Monke
     ],
 )
 async def test_the_first_audio_does_not_wait_for_the_sentence(
-    text: str, first: str, monkeypatch: pytest.MonkeyPatch
+    text: str, first: str, words: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     reply, said = _spoken_reply("how do I invest?", monkeypatch)
-    for char in text:
-        await reply.feed(char)
+    for token in re.findall(r"\s?\S+|\s" if words else r"(?s).", text):
+        await reply.feed(token)
     await asyncio.sleep(0.01)
     assert said == [first]
+
+
+async def test_a_long_reply_costs_the_check_its_length() -> None:
+    """Each sentence was judged with the whole reply before it: 31,200 characters took 6.4 s."""
+
+    async def spent(chars: int) -> float:
+        best = float("inf")
+        text = ("A small bird flew over the quiet lake. " * 900)[:chars]
+        for _ in range(3):
+            gate = SpokenGate(AsyncMock(return_value=[]))
+            started = time.perf_counter()
+            said = "".join([await gate.feed(text[at : at + 5]) for at in range(0, chars, 5)])
+            best = min(best, time.perf_counter() - started)
+            assert (said + await gate.rest()).strip() == text.strip()
+        return best
+
+    assert await spent(24_000) / await spent(6_000) < 8
+
+
+async def test_an_answer_after_a_search_is_judged_from_its_own_start(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reply, said = _spoken_reply("who won?", monkeypatch)
+    await reply.next_answer()  # the first call's own
+    await reply.feed("Let me check the latest scores.")
+    await reply.next_answer()
+    await reply.feed("\n\nThis is a current-events question, so I'll sum up the latest. Spain won.")
+    await reply.flush()
+    await reply.queue.finish()
+    assert said == ["Let me check the latest scores.", "Spain won."]
 
 
 async def test_the_users_lines_come_from_the_chat(monkeypatch: pytest.MonkeyPatch) -> None:

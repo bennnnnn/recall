@@ -540,6 +540,8 @@ async def _run_tool_calls(
         accum.retract(written, shown_from)
         # Said aloud (live talk), its last words ran into the answer's first.
         lead = "\n\n"
+        if on_status is not None:
+            await on_status("composing")
     # A reply asked again already is asked again no more (review, #2882).
     return _ReplyRound(tools=[], lead=lead, again=reply_round.again)
 

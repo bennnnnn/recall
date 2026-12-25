@@ -279,12 +279,24 @@ class SpokenReply:
         self._gate, self._splitter = SpokenGate(self._user_lines), SentenceSplitter()
         self._written = False
 
+    async def next_answer(self) -> None:
+        """What follows is an answer of its own, judged from its own first words: what was
+        written before a search is said out, and is no part of it."""
+        if not self._written:
+            return
+        await self._say_the_rest()
+        self._gate, self._splitter = SpokenGate(self._user_lines), SentenceSplitter()
+        self._taken_back, self._written = None, False
+
     async def flush(self) -> None:
         """The reply ended: what is left of it is said."""
         if not self._written and self._taken_back is not None:
             unsent, self._gate, self._splitter = self._taken_back
             for text in unsent:
                 self.queue.add(text)
+        await self._say_the_rest()
+
+    async def _say_the_rest(self) -> None:
         self._say(self._splitter.feed(await self._gate.rest()))
         self._say(self._splitter.flush())
 
@@ -387,6 +399,7 @@ async def answer(
         client_timezone=call.client_timezone,
         on_token=reply.feed,
         on_retract=reply.retract,
+        on_next_answer=reply.next_answer,
         stop=stop,
     )
     if stop.is_set():
