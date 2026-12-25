@@ -2677,6 +2677,7 @@
    "arl-05",
    "au-becomes-stationary",
    "au-halts",
+   "au-inline-parts",
    "au-mand-stop",
    "au-rv-inductor-ma",
    "au-rv-series-current",

@@ -24,7 +24,6 @@ from functools import lru_cache
 from app.core.readings import reading
 from app.modules.account.settings_intent import extract_settings_changes
 from app.modules.chat.turn_prep.clauses import (
-    MAX_CLAUSES,
     Clause,
     Cut,
     RequestSplit,
@@ -37,6 +36,7 @@ from app.modules.chat.turn_prep.clauses import (
     without_connector,
 )
 from app.modules.chat.turn_prep.problems import opens_problem, problem_clauses
+from app.modules.chat.turn_prep.worksheet import Worksheet, read_worksheet
 from app.modules.images.gen_intent import extract_image_gen_prompt, stem_subject_claims
 from app.modules.images.lookup_intent import extract_image_lookup_query
 from app.modules.todos import asks_in_english
@@ -48,6 +48,7 @@ from app.modules.turn_reading.plan import (
     TurnPlan,
     single_plan,
 )
+from app.modules.turn_reading.question_outline import MAX_QUESTIONS
 from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 from app.modules.web_search import asks_about_a_place
 from app.services.stem.question_parts import labelled_equations
@@ -223,8 +224,11 @@ def _keeps_cut(
 def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     """The separate requests in ``text``, in order; one part when it asks one thing."""
     equations = labelled_equations(text, plain_only=True)
-    if equations and len(equations) <= MAX_CLAUSES:
+    if equations and len(equations) <= MAX_QUESTIONS:
         return TurnPlan(tuple(TurnPart(f"Solve {part}", "solve") for part in equations))
+    sheet = read_worksheet(text)
+    if sheet is not None:
+        return _plan_worksheet(sheet, text, chemistry_enabled=chemistry_enabled)
     problems = problem_clauses(text)
     if problems is not None:
         planned = _plan_problems(problems, chemistry_enabled=chemistry_enabled)
@@ -243,6 +247,28 @@ def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
         context=_context(split.context, problem, merged),
         setup=_shared_setup(problem, merged, parts),
     )
+
+
+def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> TurnPlan:
+    """Labelled questions, each a request of its own; one problem's are its parts when its
+    subject solves each with the setup, else the message stays whole."""
+    if not sheet.setup:
+        return TurnPlan(
+            tuple(
+                TurnPart(question, part_kind(question, chemistry_enabled=chemistry_enabled))
+                for question in sheet.questions
+            ),
+            context=sheet.context,
+        )
+    clauses = [
+        Clause(question, Cut.SENTENCE if index else Cut.START, topic_words(question))
+        for index, question in enumerate(sheet.questions)
+    ]
+    problem = _Problem.of(sheet.setup, clauses, chemistry_enabled=chemistry_enabled)
+    asked = [(clause, problem.kind(clause)) for clause in clauses]
+    parts = tuple(problem.part(clause, kind) for clause, kind in asked)
+    setup = _shared_setup(problem, asked, parts)
+    return TurnPlan(parts, setup=setup) if setup else single_plan(text)
 
 
 def _merged(

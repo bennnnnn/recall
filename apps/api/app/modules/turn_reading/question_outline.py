@@ -1,0 +1,215 @@
+"""A message's labelled questions, as a tree: "1. … (a) … (b) … 2. …".
+
+A worksheet labels its questions in any style (1 2 3, a b c, i ii iii, Q1), nests one style
+under another, skips a number, repeats one, or mistypes one ("1, w, 3"). ``question_outline``
+reads the labels alone: which run each belongs to and what stands under it. Whether the
+questions are separate or one question's parts is the planner's to say
+(``chat.turn_prep.worksheet``).
+
+A label continues the innermost run it is the next of; else the first of a style not yet open
+starts a run under the question before it. At a line's start a run may also skip or repeat a
+label, and a label of no run between its neighbours ("1, w, 3") is the missing one mistyped.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Literal
+
+# The most questions one message is planned as.
+MAX_QUESTIONS = 20
+
+_Style = Literal["number", "letter", "roman"]
+_NAME = r"[0-9]{1,2}|[ivxIVX]{1,5}|[A-Za-z]"
+# "1.", "(a)", "ii)", "**3.**", "Q4", "Question 5:" where a line starts, and "1a." / "1(a)",
+# a question's label and its first part's in one.
+_AT_LINE = re.compile(
+    r"^[ \t>*#]*(?:"
+    rf"(?:question|problem|exercise|q)[ \t]?(?P<asked>[0-9]{{1,2}})(?![0-9])[.):]?"
+    r"|(?P<outer>[0-9]{1,2})[ \t]?\(?(?P<inner>[a-h])[.)]"
+    rf"|\(?(?P<name>{_NAME})[.)](?![0-9])"
+    r")\**(?=[\s($\\]|$)",
+    re.IGNORECASE | re.MULTILINE,
+)
+# Inside a line: "(a)" after a space, "a)" or "2." where a sentence starts.
+_IN_LINE = re.compile(
+    rf"(?:(?<=[ \t])\((?P<bracketed>{_NAME})\)|(?<=[.?!:;][ \t])(?P<name>{_NAME})[.)])(?=[ \t])"
+)
+# "your answer from (a)", "in part (b)": a label named, not one that opens anything.
+_NAMED_BEFORE = re.compile(
+    r"\b(?:parts?|from|in|question|answers?|using|see|of|equations?)[ \t]$", re.IGNORECASE
+)
+_ROMAN = {
+    numeral: value
+    for value, numeral in enumerate(
+        "i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx".split(), start=1
+    )
+}
+
+
+@dataclass(frozen=True, slots=True)
+class OutlineItem:
+    """One labelled question: its label as written ("2", "b", "iv"), its words without the
+    label, its parts' included, and the parts under it."""
+
+    label: str
+    text: str
+    parts: tuple[OutlineItem, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class QuestionOutline:
+    # What stands before the first label.
+    context: str
+    items: tuple[OutlineItem, ...]
+
+
+@dataclass(slots=True)
+class _Label:
+    name: str
+    start: int
+    end: int
+    at_line: bool
+    depth: int = 0
+
+
+@dataclass(slots=True)
+class _Run:
+    style: _Style
+    last: int
+
+
+@dataclass(slots=True)
+class _Runs:
+    """The runs open at a label, outermost first."""
+
+    open: list[_Run] = field(default_factory=list)
+
+    def place(self, label: _Label, after: _Label | None) -> int | None:
+        """The depth ``label`` stands at, or None when it opens or continues no run. ``after``
+        is the label that follows it."""
+        values = _values(label.name)
+        for depth in reversed(range(len(self.open))):
+            if values.get(self.open[depth].style) == self.open[depth].last + 1:
+                return self._continue(depth, self.open[depth].last + 1)
+        if label.at_line and self._stands_for_the_missing(after):
+            return self._continue(len(self.open) - 1, self.open[-1].last + 1)
+        styles = {run.style for run in self.open}
+        for style in ("roman", "letter", "number"):
+            if values.get(style) == 1 and style not in styles:
+                self.open.append(_Run(style, 1))
+                return len(self.open) - 1
+        if not label.at_line:
+            return None
+        for depth in reversed(range(len(self.open))):
+            value = values.get(self.open[depth].style)
+            if value is not None and (depth == 0 or value > self.open[depth].last):
+                return self._continue(depth, value)
+        if not self.open and "number" in values:
+            # A worksheet's middle page: "4. … 5. …".
+            self.open.append(_Run("number", values["number"]))
+            return 0
+        return None
+
+    def _continue(self, depth: int, value: int) -> int:
+        del self.open[depth + 1 :]
+        self.open[depth].last = value
+        return depth
+
+    def _stands_for_the_missing(self, after: _Label | None) -> bool:
+        """The label after this one is two past the run's last: "1, w, 3"."""
+        if not self.open or after is None or not after.at_line:
+            return False
+        run = self.open[-1]
+        return _values(after.name).get(run.style) == run.last + 2
+
+
+def _values(name: str) -> dict[_Style, int]:
+    """What ``name`` counts as in each style: "i" is the first numeral and the ninth letter."""
+    if name.isdigit():
+        return {"number": int(name)}
+    lowered = name.lower()
+    values: dict[_Style, int] = {}
+    if len(lowered) == 1:
+        values["letter"] = ord(lowered) - ord("a") + 1
+    if lowered in _ROMAN:
+        values["roman"] = _ROMAN[lowered]
+    return values
+
+
+def _labels(text: str) -> list[_Label]:
+    """Every place a label may stand, in order."""
+    found: dict[int, _Label] = {}
+    for match in _AT_LINE.finditer(text):
+        if match["outer"]:
+            split = match.end("outer")
+            found[match.start()] = _Label(match["outer"], match.start(), split, True)
+            found[split] = _Label(match["inner"], split, match.end(), True)
+        else:
+            name = match["asked"] or match["name"]
+            found[match.start()] = _Label(name, match.start(), match.end(), True)
+    taken = {label.end for label in found.values()}
+    for match in _IN_LINE.finditer(text):
+        # "1. (a) …": the part's label right after its question's is at the line's start too.
+        first = any(end <= match.start() and not text[end : match.start()].strip() for end in taken)
+        if match.end() in taken or (
+            not first and _NAMED_BEFORE.search(text[max(0, match.start() - 12) : match.start()])
+        ):
+            continue
+        name = match["bracketed"] or match["name"]
+        found.setdefault(match.start(), _Label(name, match.start(), match.end(), first))
+    return [found[start] for start in sorted(found)]
+
+
+def _placed(labels: list[_Label]) -> list[_Label]:
+    """The labels that belong to a run, each with its depth."""
+    runs = _Runs()
+    placed: list[_Label] = []
+    for index, label in enumerate(labels):
+        # "1a." repeats its question's number: "1a. … 1b. …" is one question.
+        if (
+            runs.open
+            and label.end == (labels[index + 1].start if index + 1 < len(labels) else -1)
+            and label.name.isdigit()
+            and int(label.name) == runs.open[0].last
+            and runs.open[0].style == "number"
+        ):
+            continue
+        after = labels[index + 1] if index + 1 < len(labels) else None
+        depth = runs.place(label, after)
+        if depth is not None:
+            label.depth = depth
+            placed.append(label)
+    return placed
+
+
+def _items(text: str, labels: list[_Label], depth: int, end: int) -> tuple[OutlineItem, ...]:
+    """The items at ``depth`` among ``labels``, each with the deeper labels after it."""
+    heads = [index for index, label in enumerate(labels) if label.depth == depth]
+    if not heads:
+        return ()
+    items: list[OutlineItem] = []
+    for head, following in zip(heads, [*heads[1:], len(labels)], strict=True):
+        stop = labels[following].start if following < len(labels) else end
+        label = labels[head]
+        parts = _items(text, labels[head + 1 : following], depth + 1, stop)
+        items.append(
+            OutlineItem(
+                label.name.lower(),
+                text[label.end : stop].strip(" \t\n*,;"),
+                parts if len(parts) >= 2 else (),
+            )
+        )
+    return tuple(items)
+
+
+def question_outline(text: str) -> QuestionOutline | None:
+    """``text``'s labelled questions, or None when fewer than two labels make a run."""
+    labels = _placed(_labels(text))
+    if not labels:
+        return None
+    items = _items(text, labels, 0, len(text))
+    if len(items) < 2 or any(not item.text for item in items):
+        return None
+    return QuestionOutline(text[: labels[0].start].strip(" \t\n*"), items)

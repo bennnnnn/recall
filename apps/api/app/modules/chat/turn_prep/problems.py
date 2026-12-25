@@ -26,7 +26,6 @@ import re
 from dataclasses import replace
 
 from app.modules.chat.turn_prep.clauses import (
-    MAX_CLAUSES,
     STOP_WORDS,
     TASK_PATTERN,
     Clause,
@@ -39,6 +38,7 @@ from app.modules.chat.turn_prep.clauses import (
     request_body,
     topic_words,
 )
+from app.modules.turn_reading.question_outline import MAX_QUESTIONS
 
 # A body introduced afresh: "a", "an" or "another" before a word or a number ("A 2 kg
 # block"; never "A = 5 m²" or "A and B are events"), or a lettered label ("Car B").
@@ -188,7 +188,7 @@ def problem_clauses(text: str) -> RequestSplit | None:
     if (
         stated
         or not any(clause.setup for clause in clauses)
-        or counted_clauses(clauses) > MAX_CLAUSES
+        or counted_clauses(clauses) > MAX_QUESTIONS
     ):
         return None
     return _first_problem(context, clauses)
