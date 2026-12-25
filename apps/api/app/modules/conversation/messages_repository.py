@@ -4,8 +4,9 @@ from datetime import datetime
 from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, and_, exists, func, or_, select
+from sqlalchemy import ColumnElement, Select, and_, exists, func, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute, aliased
 
 from app.models.orm import Message
 from app.repositories.keyset import InvalidCursorError
@@ -386,6 +387,56 @@ async def list_recent_for_user(
         .limit(limit)
     )
     return list(result.scalars().all())
+
+
+async def user_lines_matching(
+    session: AsyncSession, user_id: UUID, any_of: list[list[str]], *, since: datetime | None = None
+) -> list[tuple[UUID, str]]:
+    """The user's own lines matching, in any case, every Postgres pattern of one of ``any_of``,
+    with their text; those said ``since`` then only."""
+    lines = (
+        select(Message.id, Message.content)
+        .where(Message.user_id == user_id, Message.role == "user")
+        .where(
+            or_(
+                *(
+                    and_(*(Message.content.regexp_match(pattern, flags="i") for pattern in every))
+                    for every in any_of
+                )
+            )
+        )
+    )
+    if since is not None:
+        lines = lines.where(Message.created_at >= since)
+    return list((await session.execute(lines)).tuples())
+
+
+def line_answered[T](column: InstrumentedAttribute[T]) -> ColumnElement[T]:
+    """``column`` of the user line a ``Message`` row answers: the one of its own turn (a picture
+    made on another device can land between the two), else the last before it in its chat."""
+    asked = aliased(Message)
+    lines = select(getattr(asked, column.key)).where(
+        asked.chat_id == Message.chat_id, asked.role == "user"
+    )
+    own_turn = lines.where(asked.client_message_id == Message.client_message_id).limit(1)
+    before = (
+        lines.where(tuple_(asked.created_at, asked.id) < tuple_(Message.created_at, Message.id))
+        .order_by(asked.created_at.desc(), asked.id.desc())
+        .limit(1)
+    )
+    # Two reads, each off an index: one sort by both read every earlier line of the chat.
+    return func.coalesce(own_turn.scalar_subquery(), before.scalar_subquery())
+
+
+async def said_times(session: AsyncSession, rows: Sequence[Message]) -> dict[UUID, datetime]:
+    """When each of ``rows`` was said: a reply at the time of the line it answers."""
+    answered = line_answered(Message.created_at)
+    replies = [row.id for row in rows if row.role == "assistant"]
+    said = {row.id: row.created_at for row in rows}
+    if replies:
+        found = await session.execute(select(Message.id, answered).where(Message.id.in_(replies)))
+        said.update({reply: at for reply, at in found.tuples() if at is not None})
+    return said
 
 
 async def list_assistant_ids_since(
