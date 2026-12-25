@@ -111,7 +111,9 @@ def _answered(plan: TurnPlan, labels: Sequence[str]) -> list[int | None]:
         if known and (len(known) == len(asked) or None not in named):
             return list(named)
     if len(labels) == len(asked) and all(
-        label in ("", plan.parts[part].label) for label, part in zip(labels, asked, strict=True)
+        # "w", copied from a mistyped "1, w, 3", is no question's: its place says which it is.
+        label == plan.parts[part].label or label not in by_label
+        for label, part in zip(labels, asked, strict=True)
     ):
         return list(asked)
     return []

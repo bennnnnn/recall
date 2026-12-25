@@ -18,6 +18,8 @@ from app.modules.chat.turn_prep.reading import read_turn_message
 from app.modules.chat.turn_prep.worksheet import read_worksheet
 from app.modules.chat.worked.worked_turn import worked_layout
 from app.modules.turn_reading.question_outline import MAX_QUESTIONS, question_outline
+from app.tests.behavior.cases import Case, Expect
+from app.tests.behavior.harness import route_case
 
 _PROBLEMS = (
     "A car goes 300 m in 10 s. What is its speed?",
@@ -452,6 +454,7 @@ def test_a_line_that_belongs_to_the_list_keeps_it_whole(message: str) -> None:
         ("1. What is osmosis?\n2. Who wrote Hamlet?\nUse dark mode please.", "ask settings"),
         ("Turn on dark mode. Also calculate the mean of the following:\n1. 2\n2. 4\n3. 6", "settings solve"),
         ("1. What is osmosis?\n2. What does DNA stand for\n3. Who wrote Hamlet?", "ask ask ask"),
+        ("Calculate the mean of the following:\n1. 2\n2. 4\n3. 6\n4. Switch to dark mode.", "solve settings"),
         ("1. Solve 2x=8 and also switch to dark mode.\n2. Solve 3y=9.", "solve settings solve"),
         ("1. What is osmosis?\n2. Who wrote Hamlet?\nAlso, what is the capital of Peru?", "ask ask ask"),
     ],
@@ -559,3 +562,20 @@ def test_a_question_that_only_adds_to_the_one_before_carries_it(message: str, la
 )
 def test_an_unrelated_question_is_no_part_of_a_problem(setup: str) -> None:
     assert not plan_turn(f"{setup}\n1. What is osmosis?\n2. Who wrote Hamlet?").listed
+
+
+def test_a_condition_on_the_list_holds_for_items_that_are_orders() -> None:
+    plan = plan_turn(
+        "Solve the following equations over the reals:\n1. Solve x^2+1=0\n2. Solve x^2-4=0"
+    )
+    assert plan.texts() == ("Solve x^2+1=0 over the reals", "Solve x^2-4=0 over the reals")
+
+
+@pytest.mark.parametrize(("below", "instant"), [("Explain every step.", False), ("Thanks!", True)])
+async def test_working_asked_for_below_a_worksheet_is_not_skipped(
+    thread_sympy_executor: None, below: str, instant: bool
+) -> None:
+    message = f"1. What is 2+2?\n2. What is 3+3?\n\n{below}"
+    route = await route_case(Case("working", "math", message, Expect(), ""))
+
+    assert bool(route.instant) is instant

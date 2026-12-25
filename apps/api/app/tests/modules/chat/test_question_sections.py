@@ -325,3 +325,14 @@ async def test_a_saved_worksheet_is_checked_and_labelled_by_question(
 
     assert "30" in _section(text, "1") and "35 m/s\n" not in _section(text, "1")
     assert "10" in _section(text, "2") and "answer" not in _section(text, "3")
+
+
+async def test_a_mistyped_label_the_model_copied_is_its_places_question(
+    thread_sympy_executor: None,
+) -> None:
+    message = f"1. {_CAR}\nw. {_WAVE}\n3. What is osmosis?"
+    reply = "### 1. Car\n\n30 m/s\n\n### w. Wave\n\n10 m/s\n\n### 3. Osmosis\n\nWater."
+
+    text = label_sections(await _state(message, reply), reply)
+
+    assert "### 2. Wave" in text and "w." not in text
