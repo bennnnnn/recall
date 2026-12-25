@@ -361,8 +361,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Per-message model** — the model used is recorded on each message.
 - ✅ **Read a public source** — with web search on, chat checks up to three requested
   HTTP(S) links before answering. It handles plain and Markdown links, common bare
-  domains and explicit website names. Named sites use the search budget to find
-  matching hosts. Site discovery can ask for the exact link if the name is ambiguous.
+  domains the message says to read. A site only named ("what does Wikipedia say") is searched
+  like any question, when the turn's read says so.
   The reader extracts static HTML, text PDFs, DOCX, XLSX, PPTX and text data such as
   CSV, Markdown and JSON. A source can be up to 10 MiB. The prompt carries selected
   excerpts, up to about 12,000 characters per turn. PDF page references count from
@@ -928,7 +928,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   access, and keeps canvases near the viewport. Android builds with the bounded
   picker check file size before copying and enforce the limit during the copy.
 - ✅ **Deeper file retrieval** — the inline excerpt covers up to 25 pages and
-  12,000 characters. Indexing can read 500 text-layer pages and 200,000 characters
+  12,000 characters; asked about a page, chapter or section, it is chosen from up to 500 pages. Indexing can read 500 text-layer pages and 200,000 characters
   (256 chunks by default). Only pages without usable selectable text are candidates
   for OCR. The 20-page vision budget includes a retry for transient failures when
   room remains. Excerpts retain original page numbers. Missing or capped content

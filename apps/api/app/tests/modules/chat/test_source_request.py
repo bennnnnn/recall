@@ -12,13 +12,15 @@ import pytest
 
 from app.core.config import Settings
 from app.gateways import safe_fetch
+from app.gateways.mcp import registry
 from app.gateways.web_search_gateway import WebSearchHit
+from app.modules.attachments import source_text
 from app.modules.attachments.content import format_attachment_lines
-from app.modules.chat.decision.turn_decision import TurnDecision
+from app.modules.chat.claim_evidence import costs_its_sentence
 from app.modules.chat.tool_loop import source_request
 from app.modules.chat.transport.stream_paths import run_tool_loop_path
 from app.modules.chat.turn_prep.context import StreamContext
-from app.modules.web_search import public_sources
+from app.modules.web_search import WebSearchAdapter, public_sources
 from app.tests.modules.chat.chat_test_support import offline_deps
 
 _BOOK = "https://chilot.wordpress.com/wp-content/uploads/2023/02/83fa6-grade-7-physics-textbook.pdf"
@@ -89,7 +91,7 @@ async def test_direct_html_beats_a_general_search_and_is_fenced(reply, fake_redi
     assert "Lesson" in block and "Inertia!" in block
     assert "secret" not in block and "Menu" not in block
     assert block.count("END UNTRUSTED CONTENT") == 1
-    assert not ctx.reply_tools
+    assert "web_search" not in str(ctx.reply_tools)
     assert ctx.prompt_messages[-1]["content"] == ctx.user_message_content
 
 
@@ -107,33 +109,6 @@ async def test_redirect_private_is_blocked_before_second_request(reply, fake_red
     assert "blocked" in ctx.prompt_messages[-2]["content"]
 
 
-async def test_site_name_checks_host_and_tries_next_result(monkeypatch, reply, fake_redis):
-    hits = [
-        WebSearchHit("irrelevant", "https://video.example.org/a", ""),
-        WebSearchHit("old", "https://en.wikipedia.org/bad", ""),
-        WebSearchHit("book", "https://en.wikipedia.org/wiki/Inertia", ""),
-    ]
-    search = AsyncMock(return_value=(hits, []))
-    monkeypatch.setattr(source_request, "run_cached_search", search)
-    calls = []
-
-    def serve(req):
-        calls.append(req.url.path)
-        return httpx.Response(
-            404 if req.url.path == "/bad" else 200, text="Inertia is a property of matter"
-        )
-
-    reply(serve)
-    ctx = _turn("What does Wikipedia say about inertia?")
-    ctx.live_read = asyncio.create_task(
-        asyncio.sleep(0, result=TurnDecision(asked=True, live=False))
-    )
-    await _run(ctx, fake_redis)
-    assert calls == ["/bad", "/wiki/Inertia"]
-    assert search.await_count == 1 and len(search.await_args.args[1]) == 2
-    assert ctx.search_sources[0].snippet.startswith("Inertia")
-
-
 @pytest.mark.parametrize(
     "text",
     [
@@ -144,6 +119,15 @@ async def test_site_name_checks_host_and_tries_next_result(monkeypatch, reply, f
         "What is Newton's third law?",
         "open my settings",
         "What did Sam say about our family?",
+        # A site only named is no address to open: the turn's read decides its search.
+        "Is Temu.com legit?",
+        "Who founded Amazon.com?",
+        "How do I deploy an ASP.NET app?",
+        "Fix the grammar: we was open, visit www.mybakery.com",
+        "reply to sara.co@gmail.com",
+        "go to sleep",
+        "Visit Ethiopia",
+        "What does Wikipedia say about inertia?",
         "Write a message including https://example.org",
         "Draft an email to my friend with example.org",
         "What does this code do? " + chr(96) + "https://example.org" + chr(96),
@@ -152,10 +136,12 @@ async def test_site_name_checks_host_and_tries_next_result(monkeypatch, reply, f
 async def test_only_sender_requested_sources(text, fake_redis, monkeypatch):
     fetch = AsyncMock()
     monkeypatch.setattr(public_sources, "read_source", fetch)
-    assert not await source_request.read_requested_sources(
-        Settings(), fake_redis, _turn(text), on_status=None, should_cancel=None
+    ctx = _turn(text)
+    await source_request.read_requested_sources(
+        Settings(), fake_redis, ctx, on_status=None, should_cancel=None
     )
     fetch.assert_not_awaited()
+    assert ctx.prompt_messages == [{"role": "user", "content": text}]
 
 
 async def test_disabled_search_cancellation_and_private_link(fake_redis, monkeypatch):
@@ -324,16 +310,76 @@ async def test_page_fragment_and_duplicates(reply, fake_redis):
     assert "[PDF page 54]" in body and "Unrelated" not in body
 
 
-async def test_later_query_can_recover_after_irrelevant_results(monkeypatch, reply, fake_redis):
-    from app.modules.web_search import search_cache
+@pytest.mark.parametrize(
+    "text, url",
+    [
+        (
+            "Summarize https://en.wikipedia.org/wiki/Newton's_laws_of_motion",
+            "https://en.wikipedia.org/wiki/Newton's_laws_of_motion",
+        ),
+        ("Read 'https://example.org/a'", "https://example.org/a"),
+        ("Can you summarize example.org?", "https://example.org"),
+        ("What is on example.org/reading about force", "https://example.org/reading"),
+    ],
+)
+def test_the_address_the_user_gave_is_the_one_read(text, url):
+    assert source_request.explicit_links(text) == [url]
+    assert source_request._wants_link(text)
 
-    async def search(settings, query, **kwargs):
-        if "official website" in query:
-            return [WebSearchHit("Library", "https://openlibrary.org", "books")]
-        return [WebSearchHit("Other", "https://unrelated.example", "videos")]
 
-    monkeypatch.setattr(search_cache, "_search_with_cache", search)
-    reply(lambda req: httpx.Response(200, text="Borrow books online."))
-    ctx = _turn("Open Open Library website")
-    await _run(ctx, fake_redis, web_search_max_results=1)
-    assert [h.url for h in ctx.search_sources] == ["https://openlibrary.org"]
+async def test_a_link_that_fails_leaves_the_turn_its_own_search(monkeypatch, reply, fake_redis):
+    adapter = WebSearchAdapter(Settings())
+    monkeypatch.setitem(registry._REGISTRY, adapter.name, adapter)
+    reply(lambda req: httpx.Response(500))
+    ctx = _turn("Who holds the record on https://example.org/a now?")
+    await _run(ctx, fake_redis)
+    assert "HTTP 500" in ctx.prompt_messages[-2]["content"]
+    assert "web_search" in str(ctx.reply_tools)
+
+
+async def test_a_page_read_before_the_deadline_is_kept(monkeypatch, fake_redis):
+    async def read(url, question, limit):
+        if url.endswith("slow"):
+            await asyncio.sleep(5)
+        return public_sources.Reading(WebSearchHit("A", url, "Force", provider="direct"))
+
+    monkeypatch.setattr(public_sources, "read_source", read)
+    monkeypatch.setattr(source_request, "_DEADLINE", 0.05)
+    ctx = _turn("Compare https://example.org/a https://example.org/slow")
+    await _run(ctx, fake_redis)
+    assert [hit.url for hit in ctx.search_sources] == ["https://example.org/a"]
+    assert "timed out" in ctx.prompt_messages[-2]["content"]
+
+
+def test_a_figure_late_in_a_page_the_user_gave_is_evidence():
+    late = WebSearchHit("Book", _URL, "word " * 600 + "The force is 847 N.", provider="direct")
+    assert not costs_its_sentence("The force is 847 N.", "figure", [late])
+
+
+@pytest.mark.parametrize(
+    "mime, page",
+    [
+        ("text/html; charset=windows-1251", "<p>Инерция</p>".encode("cp1251")),
+        ("text/html", '<meta charset="windows-1251"><p>Инерция</p>'.encode("cp1251")),
+        ("text/html; charset=nonsense", "<p>Инерция</p>".encode()),
+        ("text/html", "<header><nav><a>Menu</a></header><main><p>Инерция</p></main>".encode()),
+    ],
+)
+def test_a_page_is_read_in_its_own_encoding_past_an_unclosed_menu(mime, page):
+    assert public_sources.parse_source(_URL, mime, page, "", 800).hit.snippet == "Инерция"
+
+
+def test_a_short_document_is_sent_whole_and_a_gas_law_names_no_page():
+    pdf = _sample_pdf()
+    assert not source_text.asks_for_location("find P2 if P1=100 kPa")
+    assert source_text.asks_for_location("explain p. 54") and source_text.asks_for_location(
+        "page 3"
+    )
+    whole = source_text.read_document("application/pdf", pdf, "solve part 2", 20_000)
+    assert "[PDF page 1]" in whole.text and "[PDF page 60]" in whole.text
+    one = source_text.read_document("application/pdf", pdf, "explain page 54", 4000)
+    assert "Newton" in one.text and "Unrelated" not in one.text
+    past = source_text.read_document("application/pdf", pdf, "explain page 99", 4000)
+    assert "no page 99" in past.text and "[PDF page" in past.text
+    # A short divider page is no scan: the turn waits for no OCR.
+    assert not one.unread_pages

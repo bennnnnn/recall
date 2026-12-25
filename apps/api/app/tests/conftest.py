@@ -1,10 +1,12 @@
 import os
 import re
+import socket
 import sqlite3
 import uuid
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import fakeredis.aioredis
@@ -264,6 +266,17 @@ def _no_network(monkeypatch):
         raise httpx.ConnectError(f"no network in tests ({request.url.host})", request=request)
 
     monkeypatch.setattr(httpx.AsyncClient, "send", guarded_send)
+
+    real_lookup = socket.getaddrinfo
+
+    def guarded_lookup(host: Any, *args: Any, **kwargs: Any) -> Any:
+        # A link in a prompt is looked up before any request is sent.
+        name = host.decode() if isinstance(host, bytes) else host
+        if name and "." in name and name.strip(".")[-1:].isalpha():
+            raise OSError(f"no network in tests ({name})")
+        return real_lookup(host, *args, **kwargs)
+
+    monkeypatch.setattr(socket, "getaddrinfo", guarded_lookup)
 
     class _NoDuckDuckGo:
         def __init__(self, *_args, **_kwargs):

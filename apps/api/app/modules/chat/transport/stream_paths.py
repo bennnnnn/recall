@@ -202,15 +202,15 @@ async def run_tool_loop_path(
     on_status: StreamStatusFn | None,
     should_cancel: Callable[[], bool] | None,
 ) -> None:
-    gate = _LoopGate.of(ctx)
     if await _tool_spend_blocked(deps, redis, settings, ctx):
         stop_query_read(ctx.live_read)
         return
-    if reply_calls.search_switches_on(settings) and await read_requested_sources(
-        settings, redis, ctx, on_status=on_status, should_cancel=should_cancel
-    ):
-        stop_query_read(ctx.live_read)
-        return
+    if reply_calls.search_switches_on(settings):
+        await read_requested_sources(
+            settings, redis, ctx, on_status=on_status, should_cancel=should_cancel
+        )
+    # After the links: a page read for the turn is its source, and nothing searches again.
+    gate = _LoopGate.of(ctx)
     # Whether to search is the turn's read's call, or the reply's own call's, which carries
     # ``web_search``; the selection round of a turn that loops never offers it.
     if not gate.needs_loop(settings, ctx.user):

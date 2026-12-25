@@ -9,8 +9,10 @@ from contextlib import closing
 from app.modules.attachments.text_extract import (
     MAX_INDEX_EXTRACT_CHARS,
     PDF_INDEX_MAX_PAGES,
+    SHORT_PAGE_CHARS,
     ExtractedText,
     extract_text_details,
+    scanned_pages,
 )
 
 logger = logging.getLogger(__name__)
@@ -18,7 +20,8 @@ logger = logging.getLogger(__name__)
 _SECTION = re.compile(
     r"\b(?:chapter|unit|section|lesson|part)\s*#?\s*(\d{1,4}(?:\.\d{1,3})?)\b", re.I
 )
-_PAGE = re.compile(r"\b(?:pages?|pp?\.?)\s*#?\s*(\d{1,5})(?:\s*[-\u2013]\s*(\d{1,5}))?\b", re.I)
+# "page 12", "pp. 3-5"; never the P1 and P2 of a gas law.
+_PAGE = re.compile(r"\b(?:pages?\s*#?|pp?\.)\s*(\d{1,5})(?:\s*[-\u2013]\s*(\d{1,5}))?\b", re.I)
 _WORD = re.compile(r"\w{3,}", re.UNICODE)
 _STOP = frozenset(
     (
@@ -72,6 +75,8 @@ def _rank(parts: dict[int, str], question: str) -> list[int]:
 
 
 def select_text(parts: dict[int, str], question: str, limit: int, *, pdf: bool) -> str:
+    if pdf and sum(len(text) + 25 for text in parts.values()) <= limit:
+        return "\n...\n".join(f"[PDF page {n}] {parts[n]}" for n in sorted(parts))
     chosen: dict[int, str] = {}
     remaining = limit
     for index in _rank(parts, question):
@@ -97,6 +102,7 @@ def _pdf(data: bytes, question: str, limit: int) -> ExtractedText:
 
     pages: dict[int, str] = {}
     unread: list[int] = []
+    short: dict[int, str] = {}
     used = 0
     with pdfium.PdfDocument(data) as doc:
         total = len(doc)
@@ -119,22 +125,17 @@ def _pdf(data: bytes, question: str, limit: int) -> ExtractedText:
             body = re.sub(r"[ \t]+", " ", raw.replace("\r", "")).strip()
             if body:
                 pages[number] = body
-            if len(body) < 32:
-                unread.append(number)
-    if requested and start > total:
-        return ExtractedText(
-            text=f"PDF has {total} pages. Requested PDF page is out of range.",
-            total_pages=total,
-            format_capped=True,
-        )
+            if len(body) <= SHORT_PAGE_CHARS:
+                short[number] = body
+    missing = f"It has no page {start}. " if requested and start > total else ""
     selected = select_text(pages, question, limit - 80, pdf=True)
     return ExtractedText(
-        text=f"Selected excerpts from a {total}-page PDF (physical pages).\n{selected}"
+        text=f"{missing}Selected excerpts from a {total}-page PDF (physical pages).\n{selected}"
         if selected
         else "",
         total_pages=total,
         pages_read=len(pages),
-        unread_pages=tuple(unread),
+        unread_pages=tuple(sorted({*unread, *scanned_pages(data, short)})),
         format_capped=True,
     )
 

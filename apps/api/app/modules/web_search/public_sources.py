@@ -24,6 +24,22 @@ _MAX_URL = 2048
 _WEB = {"text/html", "application/xhtml+xml"}
 _GENERIC = {"", "application/octet-stream", "binary/octet-stream"}
 _SKIP = {"script", "style", "noscript", "svg", "template", "iframe", "nav", "footer"}
+_VOID = {
+    "area",
+    "base",
+    "br",
+    "col",
+    "embed",
+    "hr",
+    "img",
+    "input",
+    "link",
+    "meta",
+    "source",
+    "wbr",
+}
+_MAX_DEPTH = 400
+_CHARSET = re.compile(rb"""<meta[^>]{0,200}?charset\s*=\s*["']?([\w-]{2,40})""", re.I)
 _HOST = re.compile(r"(?=.{1,253}$)(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}", re.I)
 
 
@@ -59,30 +75,48 @@ class _Page(HTMLParser):
         self.title: list[str] = []
         self.words: list[str] = []
         self.in_title = False
-        self.skip: list[str] = []
+        # Every open tag, so a skipped one never closed ends with the element around it.
+        self.open: list[str] = []
+        self.skipping = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in _SKIP:
-            self.skip.append(tag)
-        elif tag == "title":
+        if tag not in _VOID and (tag in _SKIP or len(self.open) < _MAX_DEPTH):
+            self.open.append(tag)
+            self.skipping += tag in _SKIP
+        if tag == "title":
             self.in_title = True
         elif tag in {"p", "br", "li", "tr", "h1", "h2", "h3", "div", "section"}:
             self.words.append("\n")
 
     def handle_endtag(self, tag: str) -> None:
-        if self.skip and tag == self.skip[-1]:
-            self.skip.pop()
+        if tag in self.open:
+            while (closed := self.open.pop()) != tag:
+                self.skipping -= closed in _SKIP
+            self.skipping -= closed in _SKIP
         if tag == "title":
             self.in_title = False
 
     def handle_data(self, data: str) -> None:
-        if not self.skip and data.strip():
+        if not self.skipping and data.strip():
             (self.title if self.in_title else self.words).append(" ".join(data.split()))
 
 
-def _html(data: bytes, question: str, limit: int) -> tuple[str, str]:
+def _decoded(data: bytes, mime: str) -> str:
+    """The page in the encoding its header or its own ``<meta>`` declares, else UTF-8."""
+    said = re.search(r"charset\s*=\s*[\"']?([\w-]{2,40})", mime, re.I)
+    found = _CHARSET.search(data[:4096])
+    for name in (said[1] if said else "", found[1].decode("ascii", "ignore") if found else ""):
+        try:
+            if name:
+                return data.decode(name, errors="replace")
+        except (LookupError, UnicodeError):
+            continue
+    return data.decode("utf-8", errors="replace")
+
+
+def _html(text: str, question: str, limit: int) -> tuple[str, str]:
     parser = _Page()
-    parser.feed(data[:_MAX_HTML].decode("utf-8", errors="replace"))
+    parser.feed(text)
     parser.close()
     body = "\n".join(line.strip() for line in " ".join(parser.words).splitlines() if line.strip())
     return " ".join(parser.title)[:160], source_text.focus_text(body, question, limit)
@@ -90,6 +124,7 @@ def _html(data: bytes, question: str, limit: int) -> tuple[str, str]:
 
 def parse_source(url: str, mime: str, data: bytes, question: str, limit: int) -> Reading:
     """In a document worker. No embedded URLs, scripts or external resources are loaded."""
+    declared = mime
     mime = content_types.normalize_content_type(mime)
     path = unquote(urlsplit(url).path)
     title = path.rstrip("/").rsplit("/", 1)[-1][:160] or public_host(url)
@@ -102,7 +137,7 @@ def parse_source(url: str, mime: str, data: bytes, question: str, limit: int) ->
     if mime in _WEB:
         if b"\x00" in data or data.startswith((b"%PDF", b"PK\x03\x04")):
             return Reading(reason="The response is not a readable web page.")
-        name, body = _html(data, question, limit)
+        name, body = _html(_decoded(data[:_MAX_HTML], declared), question, limit)
         title = name or title
     elif mime in content_types.EXTRACTABLE_CONTENT_TYPES and content_types.bytes_match_claimed(
         mime, data
