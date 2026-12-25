@@ -427,3 +427,9 @@ def test_an_expression_that_opens_on_a_number_names_no_question() -> None:
     plan = plan_turn("1. Solve 3x = 6.\n2. Find the value of x in 1 + x = 5.\n3. Solve 2y = 8.")
 
     assert len(plan.parts) == 3
+
+
+def test_a_formula_before_a_question_is_no_equation_it_asks_of() -> None:
+    message = "1. What is the molar mass of H2O?\n2. What is osmosis?\n3. Solve 2x + 1 = 9"
+
+    assert len(plan_turn(message).parts) == 3
