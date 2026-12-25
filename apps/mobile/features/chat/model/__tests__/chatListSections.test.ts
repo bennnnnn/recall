@@ -51,11 +51,14 @@ describe("chatListSections", () => {
 
 
 describe("older chat pages (CLAR-12)", () => {
-  const chat = (id: string) => ({ id, title: id, model: "free-chat", pinned: false, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" });
+  const chat = (id: string, day = 1) => {
+    const at = `2026-01-${String(day).padStart(2, "0")}T00:00:00Z`;
+    return { id, title: id, model: "free-chat", pinned: false, created_at: at, updated_at: at };
+  };
 
   it("appends each dated group below what is shown, once, and takes the page's cursor", () => {
-    const shown = { ...emptyChatList(), pinned: [chat("p")], older: [chat("a")], next_cursor: "after-a" };
-    const page = { ...emptyChatList(), older: [chat("a"), chat("b")], next_cursor: "after-b" };
+    const shown = { ...emptyChatList(), pinned: [chat("p")], older: [chat("a", 9)], next_cursor: "after-a" };
+    const page = { ...emptyChatList(), older: [chat("a", 9), chat("b", 8)], next_cursor: "after-b" };
     const merged = appendOlderChats(shown, page);
     expect(merged.older.map((row) => row.id)).toEqual(["a", "b"]);
     expect(merged.pinned.map((row) => row.id)).toEqual(["p"]);
@@ -68,10 +71,73 @@ describe("older chat pages (CLAR-12)", () => {
   });
 
   it("appends a page of archived chats below the ones shown, with the next cursor", () => {
-    const shown = { ...emptyChatList(), archived: [chat("a")], archived_next_cursor: "after-a" };
-    const merged = appendArchivedChats(shown, { items: [chat("a"), chat("b")], next_cursor: null });
+    const shown = { ...emptyChatList(), archived: [chat("a", 9)], archived_next_cursor: "after-a" };
+    const merged = appendArchivedChats(shown, { ...emptyChatList(), archived: [chat("a", 9), chat("b", 8)] });
     expect(merged.archived.map((row) => row.id)).toEqual(["a", "b"]);
     expect(merged.archived_next_cursor).toBeNull();
+  });
+
+  it("moves a chat archived on another device out of its date when its archived page comes", () => {
+    const shown = { ...emptyChatList(), older: [chat("elsewhere", 5), chat("kept", 4)], archived: [chat("a", 9)] };
+    const merged = appendArchivedChats(shown, { ...emptyChatList(), archived: [chat("elsewhere", 5)] });
+    expect(merged.archived.map((row) => row.id)).toEqual(["a", "elsewhere"]);
+    expect(merged.older.map((row) => row.id)).toEqual(["kept"]);
+  });
+
+  it("moves one filed under another date meanwhile: a new day is no change to the chat", () => {
+    const elsewhere = chat("elsewhere", 5);
+    const asked = { ...emptyChatList(), this_month: [elsewhere] };
+    const shown = { ...emptyChatList(), older: [elsewhere] };
+    const merged = appendArchivedChats(shown, { ...emptyChatList(), archived: [chat("elsewhere", 5)] }, asked);
+    expect(merged.archived.map((row) => row.id)).toEqual(["elsewhere"]);
+    expect(merged.older).toEqual([]);
+  });
+
+  // Restoring or pinning a chat moves no time: only when it came there says which is newer.
+  it.each(["pinned", "older"] as const)("keeps a chat restored to %s while its archived page was on its way", (key) => {
+    const asked = { ...emptyChatList(), archived: [chat("a", 9)] };
+    const shown = { ...asked, [key]: [chat("back", 5)] };
+    const merged = appendArchivedChats(shown, { ...emptyChatList(), archived: [chat("back", 5), chat("b", 4)] }, asked);
+    expect(merged[key].map((row) => row.id)).toEqual(["back"]);
+    expect(merged.archived.map((row) => row.id)).toEqual(["a", "b"]);
+  });
+
+  it("takes a chat restored on another device out of the archive when its dated page comes", () => {
+    const shown = { ...emptyChatList(), older: [chat("a", 9)], archived: [chat("back", 5), chat("kept", 4)] };
+    const merged = appendOlderChats(shown, { ...emptyChatList(), older: [chat("back", 5)] });
+    expect(merged.older.map((row) => row.id)).toEqual(["a", "back"]);
+    expect(merged.archived.map((row) => row.id)).toEqual(["kept"]);
+  });
+
+  it.each(["pinned", "archived"] as const)("keeps a chat %s while its dated page was on its way", (key) => {
+    const asked = { ...emptyChatList(), older: [chat("a", 9)] };
+    const shown = { ...asked, [key]: [chat("moved", 5)] };
+    const merged = appendOlderChats(shown, { ...emptyChatList(), older: [chat("moved", 5), chat("b", 4)] }, asked);
+    expect(merged[key].map((row) => row.id)).toEqual(["moved"]);
+    expect(merged.older.map((row) => row.id)).toEqual(["a", "b"]);
+  });
+
+  it("puts a page above an older chat moved into the list before it was read", () => {
+    // Unpinned (or archived) while only the newest page was loaded.
+    const early = { ...emptyChatList(), older: [chat("newest", 20), chat("moved", 2)], next_cursor: "after-newest" };
+    const page = { ...emptyChatList(), older: [chat("middle", 10), chat("moved", 2), chat("last", 1)] };
+    expect(appendOlderChats(early, page).older.map((row) => row.id)).toEqual(["newest", "middle", "moved", "last"]);
+    const archive = { ...emptyChatList(), archived: [chat("newest", 20), chat("moved", 2)] };
+    const more = appendArchivedChats(archive, { ...emptyChatList(), archived: [chat("middle", 10), chat("last", 1)] });
+    expect(more.archived.map((row) => row.id)).toEqual(["newest", "middle", "moved", "last"]);
+  });
+
+  it("orders chats of one moment as the server does, by id", () => {
+    const early = { ...emptyChatList(), older: [chat("a", 5)] };
+    const page = { ...emptyChatList(), older: [chat("z", 5), chat("y", 5)] };
+    expect(appendOlderChats(early, page).older.map((row) => row.id)).toEqual(["z", "y", "a"]);
+  });
+
+  it("orders chats a few microseconds apart as the server does", () => {
+    const at = (id: string, micros: string) => ({ ...chat(id), updated_at: `2026-12-25T00:00:00.123${micros}Z` });
+    const early = { ...emptyChatList(), older: [at("a", "999")] };
+    const page = { ...emptyChatList(), older: [at("z", "001")] };
+    expect(appendOlderChats(early, page).older.map((row) => row.id)).toEqual(["a", "z"]);
   });
 });
 

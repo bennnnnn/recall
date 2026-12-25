@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import {
+  allArchivedListed,
   chatListPageStartsForTest,
   chatListRowsRemoved,
   fetchChatList,
@@ -23,13 +24,14 @@ import {
 } from "@/features/chat/model/chatListCache";
 import { clearStoredChatList, writeStoredChatList } from "@/features/chat/model/chatListFile";
 import { registerNewChat, setActiveChatIdGlobal } from "@/features/chat/drawer/drawer";
+import { insertChatIntoGroups } from "@/features/chat/drawer/drawerChatList";
 import { onAppEvent } from "@/lib/appEvents";
 import {
   markChatHasAssistant,
   shouldProbePreviousChat,
 } from "@/features/chat/model/draftLogic";
 import type { ChatList } from "@/lib/api";
-import { allChatsFromGroups } from "@/features/chat/model/listSections";
+import { allChatsFromGroups, patchChatListGroupsMany, removeChatFromGroups } from "@/features/chat/model/listSections";
 
 jest.mock("@/lib/api", () => ({
   api: {
@@ -57,6 +59,9 @@ jest.mock("@/lib/auth/session", () => ({
   SessionChangedError: class SessionChangedError extends Error {},
 }));
 const listChats = api.listChats as jest.Mock;
+
+/** The server lists chats newest first: "c2" is older than "c1". */
+const dated = (id: string) => new Date(Date.UTC(2026, 0, 1) - Number(id.replace(/\D/g, "")) * 1000).toISOString();
 
 const sample: ChatList = {
   pinned: [],
@@ -296,12 +301,13 @@ it("does not return current cached history to a token from an old account", asyn
   expect(getCachedChatList()).toEqual(sample);
 });
 
+const tokenFor = (sub: string) => {
+  const encode = (value: unknown) => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  return `${encode({ alg: "HS256" })}.${encode({ sub })}.signature`;
+};
+const token = tokenFor("user-1");
+
 describe("the list kept on disk", () => {
-  const tokenFor = (sub: string) => {
-    const encode = (value: unknown) => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-    return `${encode({ alg: "HS256" })}.${encode({ sub })}.signature`;
-  };
-  const token = tokenFor("user-1");
   const idle = async () => {
     mockIdle.splice(0).forEach((task) => task());
     for (let i = 0; i < 10; i++) await Promise.resolve();
@@ -405,9 +411,22 @@ describe("the list kept on disk", () => {
 });
 
 describe("older chats (CLAR-12)", () => {
-  const row = (id: string) => ({ ...sample.today[0]!, id, title: id });
+  const row = (id: string) => ({ ...sample.today[0]!, id, title: id, updated_at: dated(id) });
   const listOlderChats = api.listOlderChats as jest.Mock;
   beforeEach(() => { jest.clearAllMocks(); mockSession = 0; invalidateChatListCache(); });
+
+  it("knows whether every archived chat is listed only of a list it read", async () => {
+    expect(allArchivedListed()).toBeUndefined();
+    mockStored.set("user-1", sample); // the disk's copy: a first page, with no cursor
+    await restoreChatList(token);
+    expect(getCachedChatList()).toBeDefined();
+    expect(allArchivedListed()).toBeUndefined();
+    for (const [archived_next_cursor, all] of [["after-50", false], [null, true]] as const) {
+      (api.listChats as jest.Mock).mockResolvedValueOnce({ ...sample, archived_next_cursor });
+      await fetchChatList("token", { force: true });
+      expect(allArchivedListed()).toBe(all);
+    }
+  });
 
   it("reads the page after the list's cursor and appends it", async () => {
     seedChatListCacheForTest({ ...sample, older: [row("o1")], next_cursor: "after-o1" });
@@ -511,10 +530,80 @@ describe("older chats (CLAR-12)", () => {
     expect(getCachedChatList()?.older ?? []).toEqual([]);
 
   });
+
+  it.each([true, false])("reads a page again when the list was dropped under it (read again already: %s)", async (read) => {
+    seedChatListCacheForTest({ ...sample, next_cursor: "after-b" });
+    let finish!: (value: ChatList) => void;
+    listOlderChats.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const reading = fetchOlderChats("token");
+    void invalidateChatListCache(); // an archived chat restored, further down
+    const again = { ...sample, next_cursor: "after-b" };
+    if (read) seedChatListCacheForTest(again);
+    else (api.listChats as jest.Mock).mockResolvedValueOnce(again);
+    listOlderChats.mockResolvedValueOnce({ ...sample, today: [], older: [row("restored"), row("z")], next_cursor: null });
+    finish({ ...sample, today: [], older: [row("z")], next_cursor: null });
+    await reading;
+    expect(getCachedChatList()?.older.map((chat) => chat.id).sort()).toEqual(["restored", "z"]);
+    expect(getCachedChatList()?.next_cursor).toBeNull();
+  });
+
+  it("keeps a chat deleted while its page was read out of it", async () => {
+    const old = row("old"); // restored from the archive, over the newest page
+    seedChatListCacheForTest({ ...sample, older: [old], next_cursor: "after-b" });
+    let finish!: (value: ChatList) => void;
+    listOlderChats.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const reading = fetchOlderChats("token");
+    updateChatListCache((list) => removeChatFromGroups(list, "old"));
+    finish({ ...sample, today: [], older: [old, row("z")], next_cursor: null });
+    await reading;
+    expect(getCachedChatList()?.older.map((chat) => chat.id)).toEqual(["z"]);
+  });
+
+  it.each([
+    ["not listed", {}],
+    ["archived", { archived: [row("p")] }],
+    ["pinned, and unpinned as the page was read", { pinned: [row("p")] }],
+  ])("keeps a chat pinned by a refresh while its page was read in Pinned (%s before)", async (_was, before) => {
+    seedChatListCacheForTest({ ...sample, ...before, next_cursor: "after-b" });
+    let finish!: (value: ChatList) => void;
+    listOlderChats.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const reading = fetchOlderChats("token");
+    const now = jest.spyOn(Date, "now").mockReturnValue(Date.now() + 1000); // a later read
+    seedChatListCacheForTest({ ...sample, pinned: [row("p")], next_cursor: "after-b" });
+    now.mockRestore();
+    finish({ ...sample, today: [], older: [row("p"), row("z")], next_cursor: null });
+    await reading;
+    expect(getCachedChatList()?.pinned.map((chat) => chat.id)).toEqual(["p"]);
+    expect(getCachedChatList()?.older.map((chat) => chat.id)).toEqual(["z"]);
+  });
+
+  it("takes a chat unpinned elsewhere out of Pinned though it was renamed here meanwhile", async () => {
+    seedChatListCacheForTest({ ...sample, pinned: [row("p")], next_cursor: "after-b" });
+    let finish!: (value: ChatList) => void;
+    listOlderChats.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const reading = fetchOlderChats("token");
+    updateChatListCache((list) => ({ ...list, pinned: list.pinned.map((chat) => ({ ...chat, title: "Renamed" })) }));
+    finish({ ...sample, today: [], older: [row("p")], next_cursor: null });
+    await reading;
+    expect(getCachedChatList()?.pinned).toEqual([]);
+    expect(getCachedChatList()?.older.map((chat) => chat.id)).toEqual(["p"]);
+  });
+
+  it("brings back no new chat the page never held", async () => {
+    seedChatListCacheForTest({ ...sample, next_cursor: "after-b" });
+    let finish!: (value: ChatList) => void;
+    listOlderChats.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const reading = fetchOlderChats("token");
+    updateChatListCache((list) => insertChatIntoGroups(list, row("new")));
+    seedChatListCacheForTest({ ...sample, next_cursor: "after-b" }); // deleted elsewhere: the list read again lacks it
+    finish({ ...sample, today: [], older: [row("z")], next_cursor: null });
+    await reading;
+    expect(allChatsFromGroups(getCachedChatList()!).map((chat) => chat.id)).not.toContain("new");
+  });
 });
 
 describe("archived chats past the first page", () => {
-  const row = (id: string) => ({ ...sample.today[0]!, id, title: id, archived: true });
+  const row = (id: string) => ({ ...sample.today[0]!, id, title: id, updated_at: dated(id), archived: true });
   const listArchivedChats = api.listArchivedChats as jest.Mock;
   beforeEach(() => { jest.clearAllMocks(); mockSession = 0; invalidateChatListCache(); });
 
@@ -525,6 +614,80 @@ describe("archived chats past the first page", () => {
     expect(listArchivedChats).toHaveBeenCalledWith("token", "after-a1");
     expect(getCachedChatList()?.archived.map((chat) => chat.id)).toEqual(["a1", "a2"]);
     expect(getCachedChatList()?.archived_next_cursor).toBeNull();
+  });
+
+  it("drops a page when an unarchive or delete dropped the list under it", async () => {
+    const first = { ...sample, archived: [{ ...sample.today[0], id: "a1", archived: true }], archived_next_cursor: "after-a1" };
+    seedChatListCacheForTest(first);
+    let land!: (page: object) => void;
+    listArchivedChats.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+    const reading = fetchMoreArchivedChats("token");
+    await invalidateChatListCache();
+    seedChatListCacheForTest(first); // read again, ending on the same cursor
+    land({ items: [{ ...first.archived[0], id: "gone" }], next_cursor: null });
+    expect(await reading).toBeNull();
+    expect(getCachedChatList()?.archived.map((chat) => chat.id)).toEqual(["a1"]);
+  });
+
+  // An old chat archived over the newest page is on screen before its own page is read.
+  it.each(["deleted", "restored"])("keeps a chat %s while its page was read out of it", async (change) => {
+    const old = row("old");
+    seedChatListCacheForTest({ ...sample, archived: [row("a1"), old], archived_next_cursor: "after-a1" });
+    let land!: (page: object) => void;
+    listArchivedChats.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+    const reading = fetchMoreArchivedChats("token");
+    updateChatListCache((list) => change === "deleted"
+      ? removeChatFromGroups(list, "old")
+      : patchChatListGroupsMany(list, [["old", { archived: false }]]));
+    land({ items: [old, row("a2")], next_cursor: null });
+    await reading;
+    const list = getCachedChatList()!;
+    expect(list.archived.map((chat) => chat.id).sort()).toEqual(["a1", "a2"]);
+    expect(allChatsFromGroups(list).filter((chat) => chat.id === "old")).toHaveLength(change === "deleted" ? 0 : 1);
+  });
+
+  it("keeps a chat restored elsewhere that a refresh brought while its page was read", async () => {
+    seedChatListCacheForTest({ ...sample, archived: [row("a1")], archived_next_cursor: "after-a1" });
+    let land!: (page: object) => void;
+    listArchivedChats.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+    const reading = fetchMoreArchivedChats("token");
+    const back = { ...row("back"), archived: false, pinned: true };
+    seedChatListCacheForTest({ ...sample, pinned: [back], archived: [row("a1")], archived_next_cursor: "after-a1" });
+    land({ items: [row("back"), row("a2")], next_cursor: null });
+    await reading;
+    expect(getCachedChatList()?.pinned.map((chat) => chat.id)).toEqual(["back"]);
+    expect(getCachedChatList()?.archived.map((chat) => chat.id)).toEqual(["a1", "a2"]);
+  });
+
+  // The delete's last step falls in any of the steps the landing page takes to reach the list.
+  it.each([0, 1, 2, 3, 4, 5])("takes out a chat whose delete ends as its page lands (step %i)", async (at) => {
+    const old = row("old");
+    seedChatListCacheForTest({ ...sample, archived: [row("a1")], archived_next_cursor: "after-a1" });
+    let land!: (page: object) => void;
+    const answer = new Promise<object>((resolve) => { land = resolve; });
+    listArchivedChats.mockReturnValueOnce(answer);
+    const reading = fetchMoreArchivedChats("token");
+    const deleting = (async () => {
+      await answer;
+      for (let step = 0; step < at; step += 1) await Promise.resolve();
+      updateChatListCache((list) => removeChatFromGroups(list, "old"));
+    })();
+    land({ items: [old, row("a2")], next_cursor: null });
+    await Promise.all([reading, deleting]);
+    expect(getCachedChatList()?.archived.map((chat) => chat.id)).toEqual(["a1", "a2"]);
+  });
+
+  it("keeps a row's newer title over an edit older than it", async () => {
+    seedChatListCacheForTest({ ...sample, archived: [row("a1")], archived_next_cursor: "after-a1" });
+    let land!: (page: object) => void;
+    listArchivedChats.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+    const reading = fetchMoreArchivedChats("token");
+    updateChatListCache((list) => patchChatListGroupsMany(list, [["a1", { title: "Mine" }]]));
+    // Renamed on another device since, and read again with the same cursor.
+    seedChatListCacheForTest({ ...sample, archived: [{ ...row("a1"), title: "Newer" }], archived_next_cursor: "after-a1" });
+    land({ items: [row("a2")], next_cursor: null });
+    await reading;
+    expect(getCachedChatList()?.archived.map((chat) => chat.title)).toEqual(["Newer", "a2"]);
   });
 
   it("reads nothing once every archived chat is listed", async () => {

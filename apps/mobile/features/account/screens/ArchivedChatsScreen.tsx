@@ -1,5 +1,4 @@
-import { useRef } from "react";
-import { StyleSheet } from "react-native";
+import { ActivityIndicator, StyleSheet } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { useTranslation } from "react-i18next";
 
@@ -14,15 +13,16 @@ import {
 } from "@/features/account/components/settingsUi";
 import { SettingsListRefreshFailed } from "@/features/account/components/SettingsListRefreshFailed";
 import { useAuth } from "@/contexts/AuthContext";
+import { useArchivedPages } from "@/features/account/hooks/useArchivedPages";
 import { useFocusedList } from "@/features/account/hooks/useFocusedList";
 import { api, type Chat } from "@/lib/api";
 import { isGone } from "@/lib/api/gone";
 import {
   fetchChatList,
-  fetchMoreArchivedChats,
   forgetDeletedChat,
   getChatListFetchedAt,
   invalidateChatListCache,
+  type ChatListPaging,
 } from "@/features/chat/model/chatListCache";
 import { formatDate } from "@/lib/datetime/format";
 import { notifyDestructive } from "@/lib/haptics";
@@ -52,6 +52,16 @@ async function stillThere(request: Promise<unknown>): Promise<boolean> {
   }
 }
 
+/** Under the last row: that more are on their way, or Retry. Nothing said the list went on. */
+function ArchivedPageEnd({ paging, onRetry }: { paging: ChatListPaging; onRetry: () => void }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  if (paging === "failed") {
+    return <StateView variant="error" compact message={t("common.load_more_failed")} onRetry={onRetry} />;
+  }
+  return paging === "loading" ? <ActivityIndicator testID="archived-loading-more" style={s.more} color={theme.primary} /> : null;
+}
+
 export default function ArchivedChatsScreen() {
   const { token } = useAuth();
   const { t } = useTranslation();
@@ -63,24 +73,7 @@ export default function ArchivedChatsScreen() {
 
   const drop = (chat: Chat) => setChats((rows) => rows.filter((row) => row.id !== chat.id));
 
-  // Past the first page: the list used to stop at the newest 50 archived chats.
-  const paging = useRef(false);
-  const loadMore = async () => {
-    if (!token || paging.current) return;
-    paging.current = true;
-    try {
-      const grown = await fetchMoreArchivedChats(token);
-      if (!grown) return;
-      addItems((rows) => {
-        const shown = new Set(rows.map((row) => row.id));
-        return [...rows, ...grown.archived.filter((chat) => !shown.has(chat.id))];
-      });
-    } catch {
-      // The rows shown stay; reaching the end again tries again.
-    } finally {
-      paging.current = false;
-    }
-  };
+  const { paging, loadMore } = useArchivedPages(token, addItems);
 
   const unarchive = (chat: Chat) => {
     if (!token) return;
@@ -141,6 +134,7 @@ export default function ArchivedChatsScreen() {
       onEndReached={() => void loadMore()}
       onEndReachedThreshold={0.5}
       ListHeaderComponent={<SettingsListRefreshFailed failed={loadError} />}
+      ListFooterComponent={<ArchivedPageEnd paging={paging} onRetry={() => void loadMore()} />}
       ItemSeparatorComponent={ListSeparator}
       renderItem={({ item: chat, index }) => (
         <ArchivedChatRow
@@ -211,6 +205,7 @@ function ArchivedChatRow({
 const s = StyleSheet.create({
   // The gap a Settings group keeps under the header.
   list: { paddingTop: Space.lg },
+  more: { paddingVertical: Space.lg },
   firstRow: { borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl },
   lastRow: { borderBottomLeftRadius: Radius.xl, borderBottomRightRadius: Radius.xl },
 });

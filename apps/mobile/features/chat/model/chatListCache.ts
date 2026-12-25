@@ -12,6 +12,7 @@ import {
   firstPageOf,
   keepLoadedPages,
   regroupChatsByRecency,
+  rowsIn,
   sameChatRows,
   type PageTrim,
 } from "@/features/chat/model/listSections";
@@ -25,6 +26,8 @@ import { CHAT_LIST_STALE_MS } from "@/features/chat/drawer/drawerChatList";
 import { emitAppEvent, onAppEvent } from "@/lib/appEvents";
 import { scheduleIdleTask } from "@/lib/scheduleIdle";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
+
+export { joinedNewestFirst } from "@/features/chat/model/listSections";
 
 type ListSession = {
   createdChat?: Chat;
@@ -46,6 +49,8 @@ type ListSession = {
   untitled?: Map<string, number>;
   /** Each page of older chats read this session: its first chat, and the cursor that read it. */
   pageStarts?: Map<string, string>;
+  /** The edits made since each running page read began: its page may predate them. */
+  pageReads?: Set<ResourceUpdate<ChatList>[]>;
 };
 
 const LIST = "chats";
@@ -138,6 +143,13 @@ export function subscribeChatList(listener: () => void): () => void {
   return resource.subscribe(listener);
 }
 
+/** Whether the list read holds every archived chat; undefined with none read (dropped, or the
+ * disk's copy, which keeps the first page's and no cursor). */
+export function allArchivedListed(): boolean | undefined {
+  const list = getCachedChatList();
+  return list && getChatListFetchedAt() !== undefined ? !list.archived_next_cursor : undefined;
+}
+
 /**
  * The cached list with each dated chat under the heading it has now, in the phone's
  * zone (`regroupChatsByRecency`): a list restored from disk or held across midnight.
@@ -198,7 +210,35 @@ export function chatListPageStartsForTest(): string[] {
  * built on the rows shown, Delete all brought its chats back (iOS Simulator, 2026-11-07).
  */
 export function updateChatListCache(update: ResourceUpdate<ChatList>): ChatList | undefined {
+  for (const edits of resource.state().pageReads ?? []) edits.push(update);
   return resource.update(LIST, update);
+}
+
+/**
+ * Read a page below the list and `join` it to the list, with the edits made while it was read
+ * made again on its rows (never on the list's own, which a refresh may have made newer since).
+ * Without them a chat deleted meanwhile came back with its page. The edits are taken until the
+ * page is in the list: one made between the two was on neither. Null when the list was dropped
+ * (another account, an unarchive, a delete): the page may hold that chat, and the first page read
+ * again can end on the same cursor.
+ */
+async function readPage(
+  read: () => Promise<ChatList>, join: (list: ChatList, page: ChatList) => ChatList,
+): Promise<ChatList | null> {
+  const session = getSessionGeneration();
+  const current = resource.lease();
+  const state = resource.state();
+  const edits: ResourceUpdate<ChatList>[] = [];
+  state.pageReads ??= new Set();
+  state.pageReads.add(edits);
+  try {
+    const page = await read();
+    if (!current()) return null;
+    const edited = rowsIn(edits.reduce((held, edit) => edit(held), page), page);
+    return resource.update(LIST, (list) => join(list, edited), session) ?? null;
+  } finally {
+    state.pageReads.delete(edits);
+  }
 }
 
 /**
@@ -333,32 +373,52 @@ function notePageStart(older: ChatList, cursor: string): void {
   state.pageStarts.set(first.id, cursor);
 }
 
+/** Whether the first page is read again after this call. */
+function rereadSince(): () => boolean {
+  const at = getChatListFetchedAt();
+  return () => getChatListFetchedAt() !== at;
+}
+
 /**
  * Read the next page of older dated chats into the cached list; null when there is none.
  * A refresh that landed meanwhile changed the cursor, and the page is dropped.
  */
 export async function fetchOlderChats(token: string): Promise<ChatList | null> {
-  const cursor = getCachedChatList()?.next_cursor;
+  const asked = getCachedChatList();
+  const reread = rereadSince();
+  const cursor = asked?.next_cursor;
   if (!cursor) return null;
   const session = getSessionGeneration();
-  const older = await api.listOlderChats(token, cursor);
-  // Another account signed in meanwhile: the page is not theirs.
-  return resource.update(LIST, (current) => {
-    if (current.next_cursor !== cursor) return current;
+  const joined = await readPage(() => api.listOlderChats(token, cursor), (list, older) => {
+    if (list.next_cursor !== cursor) return list;
     notePageStart(older, cursor);
-    return appendOlderChats(current, older);
-  }, session) ?? null;
+    return appendOlderChats(list, older, asked, reread());
+  });
+  if (joined || session !== getSessionGeneration()) return joined;
+  // Dropped under the read (an unarchive): the list's end asks once a cursor, so it is read again
+  // here, or its spinner never went.
+  if (!getCachedChatList()) {
+    const { error } = await fetchChatList(token);
+    if (error) throw error;
+  }
+  return fetchOlderChats(token);
 }
+
+/** A "next page" read's state, in the drawer and in Archived chats: reading, or failed and
+ * waiting for Retry. */
+export type ChatListPaging = "idle" | "loading" | "failed";
 
 /**
  * Read the next page of archived chats into the cached list; null when there is none.
  * Past the drawer's first page they were out of reach (only the newest 50 were listed).
  */
 export async function fetchMoreArchivedChats(token: string): Promise<ChatList | null> {
-  const cursor = getCachedChatList()?.archived_next_cursor;
+  const asked = getCachedChatList();
+  const reread = rereadSince();
+  const cursor = asked?.archived_next_cursor;
   if (!cursor) return null;
-  const session = getSessionGeneration();
-  const page = await api.listArchivedChats(token, cursor);
-  return resource.update(LIST, (current) =>
-    current.archived_next_cursor === cursor ? appendArchivedChats(current, page) : current, session) ?? null;
+  return readPage(async () => {
+    const { items, next_cursor } = await api.listArchivedChats(token, cursor);
+    return { ...emptyChatList(), archived: items, archived_next_cursor: next_cursor };
+  }, (list, page) => (list.archived_next_cursor === cursor ? appendArchivedChats(list, page, asked, reread()) : list));
 }
