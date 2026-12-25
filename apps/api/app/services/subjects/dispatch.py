@@ -8,10 +8,11 @@ reaches into a subject.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
-from collections.abc import Sequence
-from dataclasses import replace
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from redis.asyncio import Redis
@@ -26,7 +27,7 @@ from app.services.subjects.order import read_subject_reason
 from app.services.subjects.registry import SUBJECTS, SubjectRequest, subject_adapter
 from app.services.subjects.registry import SubjectName as SubjectName
 from app.services.text.md_fence_scan import iter_fences
-from app.services.worked_parts import answers_in_parts
+from app.services.worked_parts import answers_in_parts, answers_in_sections
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +86,18 @@ def _subject_of_text(
     return None if found is None else found.subject
 
 
+@dataclass(frozen=True, slots=True)
+class LabelledQuestions:
+    """A worksheet's questions: the label each is answered under, and whether a result answers
+    its question whole, as the turn judges a single question's (``chat.whole_question``)."""
+
+    labels: tuple[str, ...]
+    accepts: Callable[[str, VerifiedSolveBlock], bool]
+
+
+# How many solves' time limits a worksheet's questions share.
+_QUESTIONS_TIMEOUTS = 2
+
 # "Dilute …, and also solve …" is two problems. One failed reading of the
 # whole line used to stamp "couldn't verify" under two correct answers.
 _AND_ALSO = re.compile(r"(?:,\s*|\s+)\band\s+also\b\s+", re.IGNORECASE)
@@ -105,8 +118,12 @@ async def build_subject_augmentation(
     parts: Sequence[str] = (),
     parts_answer_all: bool = False,
     parts_one_problem: bool = False,
+    worksheet: LabelledQuestions | None = None,
 ) -> SubjectAugmentation:
     """The turn's subject solve.
+
+    ``worksheet``: the parts are its questions, and "" stands for one no subject solves
+    (``_solve_questions``).
 
     ``parts``: the separate questions the turn's plan read in the message, each with the
     setup it carries ("A ball is dropped from 20 m. What is its speed after 1 s?" and "…
@@ -117,6 +134,8 @@ async def build_subject_augmentation(
     questions about one problem (``TurnPlan.one_problem``), answered as one question in parts
     however the reply is written (``_in_parts``).
     """
+    if worksheet is not None and not has_image_attachment:
+        return await _solve_questions(parts, worksheet, settings, redis=redis)
     if len(parts) >= 2 and not has_image_attachment:
         return await _solve_parts(
             user_content,
@@ -234,6 +253,62 @@ async def _solve_parts(
     if found.verified is not None or verified is None:
         return found
     return verified
+
+
+async def _solve_questions(
+    questions: Sequence[str],
+    worksheet: LabelledQuestions,
+    settings: Settings,
+    *,
+    redis: Redis | None,
+) -> SubjectAugmentation:
+    """A worksheet's questions, each solved on its own. All solved and answered: the server's
+    reply, each question a section under its label. Otherwise the model writes every section
+    from what was solved, and each is held to its own question's result. The solves share one
+    time limit, past which the rest are the model's: ten slow ones never hold the first word."""
+    solved: dict[int, SubjectAugmentation] = {}
+    # What the model is told of each question: its result, or why it has none ("NaCl3" is no
+    # compound).
+    told: dict[int, str] = {}
+    unanswerable = False
+    replies: list[str] = []
+    limit = asyncio.timeout(_QUESTIONS_TIMEOUTS * settings.stem_solve_timeout_seconds)
+    try:
+        with reads_aside():
+            async with limit:
+                for index, question in enumerate(questions):
+                    if not question:
+                        continue
+                    piece = await build_subject_augmentation(
+                        question, settings, pair=False, redis=redis
+                    )
+                    if piece.unanswerable:
+                        unanswerable = True
+                        told[index] = piece.prompt_block or ""
+                    if piece.verified is None or not worksheet.accepts(question, piece.verified):
+                        continue
+                    solved[index] = piece
+                    told[index] = piece.prompt_block or ""
+                    if len(replies) == index:
+                        reply = await read_direct_reply(piece.verified, question, settings)
+                        if reply is not None:
+                            replies.append(reply)
+    except TimeoutError:
+        if not limit.expired():
+            raise
+        logger.info("worksheet solves out of time solved=%d of=%d", len(solved), len(questions))
+    prompt = "\n\n".join(
+        f"For question {worksheet.labels[index]} only:\n{block}" for index, block in told.items()
+    )
+    if not solved:
+        return SubjectAugmentation(None, prompt or None, None, unanswerable=unanswerable)
+    first = next(iter(solved.values()))
+    blocks = tuple(piece.verified for piece in solved.values() if piece.verified is not None)
+    verified = replace(blocks[0], question_parts=blocks, solved_questions=tuple(solved))
+    if len(replies) == len(questions):
+        text = answers_in_sections(worksheet.labels, questions, replies)
+        return SubjectAugmentation(first.subject, prompt, verified, direct_text=text)
+    return SubjectAugmentation(first.subject, prompt, verified, unanswerable=unanswerable)
 
 
 def _partially_solved(

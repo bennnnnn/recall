@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from redis.asyncio import Redis
@@ -42,7 +43,7 @@ from app.modules.chat.turn_prep.reading import (
 )
 from app.modules.chat.turn_prep.request import TurnIdentity, TurnRequest
 from app.modules.chat.turn_trace import note_prompt_rule
-from app.modules.chat.whole_question import whole_question_fetch
+from app.modules.chat.whole_question import answers_with, whole_question_fetch
 from app.modules.chat.worked.worked_render import WorkedLayout
 from app.modules.chat.worked.worked_turn import (
     asks_its_answer_alone,
@@ -57,7 +58,12 @@ from app.modules.web_search.subject import (
     collect_prior_user_messages as _prompt_prior_user_messages,
 )
 from app.services.solving import VerifiedPhysicsBlock, VerifiedSolveBlock
-from app.services.subjects.dispatch import SubjectName, read_direct_reply, read_subject
+from app.services.subjects.dispatch import (
+    LabelledQuestions,
+    SubjectName,
+    read_direct_reply,
+    read_subject,
+)
 from app.services.subjects.registry import SUBJECTS
 
 if TYPE_CHECKING:
@@ -98,6 +104,8 @@ class Augmentation:
             return self.direct_text
         if self.verified_subject is None or self.asks_more:
             return None
+        if self.verified_subject.solved_questions:
+            return None  # a worksheet some questions of which nothing solved: the model's
         return await read_direct_reply(
             self.verified_subject,
             request.content,
@@ -235,7 +243,8 @@ def _mixed_solve(plan: TurnPlan) -> str | None:
     words: the whole line read as one problem lost the verification.
     """
     solves = plan.of_kind("solve")
-    return solves[0].text if plan.multi and len(solves) == 1 else None
+    one = plan.multi and len(solves) == 1 and not plan.worksheet
+    return solves[0].text if one else None
 
 
 async def _parts_subject(
@@ -258,6 +267,8 @@ def _solve_parts(plan: TurnPlan) -> tuple[str, ...]:
     """The separate questions of a message that holds several, each solved on its own:
     "A ball is dropped from 20 m. What is its speed after 1 s? How long does it take to
     reach the ground?" is two (``turn_prep.intents``)."""
+    if plan.worksheet:
+        return tuple(part.text if part.kind == "solve" else "" for part in plan.parts)
     solves = plan.of_kind("solve")
     return tuple(part.text for part in solves) if len(solves) >= 2 else ()
 
@@ -308,6 +319,12 @@ async def _fetch_subject_with_priors(
         parts=_solve_parts(plan),
         parts_answer_all=all(part.kind == "solve" for part in plan.parts),
         parts_one_problem=plan.one_problem,
+        worksheet=LabelledQuestions(
+            tuple(part.shown_label for part in plan.parts),
+            partial(answers_with, locale=identity.user.locale),
+        )
+        if plan.worksheet
+        else None,
     )
 
 

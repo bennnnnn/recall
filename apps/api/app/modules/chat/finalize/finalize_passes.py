@@ -77,6 +77,7 @@ from app.modules.chat.finalize.finalize_subjects import (
     check_working,
     draw_formula_charts,
     drop_check_lines,
+    drop_worked_leads,
     enrich_chemistry_fences,
     fallback_text,
     fallen_back,
@@ -84,7 +85,6 @@ from app.modules.chat.finalize.finalize_subjects import (
     prepare_model_reply,
     recover_math_fences,
     recover_subject_fences,
-    reply_writes_decimal_comma,
     strip_solve_markers,
     strip_text_plots,
     subject_fences,
@@ -105,6 +105,8 @@ from app.modules.chat.finalize.finalize_text import (
     strip_recipient_placeholders,
 )
 from app.modules.chat.finalize.finalize_todos import apply_todo_pass
+from app.modules.chat.finalize.missing_answers import completed_reply, name_open_questions
+from app.modules.chat.finalize.request_sections import check_question_sections
 from app.modules.chat.formal_turn import attach_formal
 from app.modules.chat.generic_closer import strip_generic_closer
 from app.modules.chat.json_output import check_requested_json
@@ -140,7 +142,6 @@ from app.modules.chat.worked.money_sentence_card import money_sentence_cards
 from app.modules.chat.worked.run_left_side import give_runs_their_left_side
 from app.modules.chat.worked.worked_again import drop_working_again_pass
 from app.modules.chat.worked.worked_language import localize_working_pass
-from app.modules.chat.worked.worked_lead import drop_guessed_lead, sent_a_picture
 from app.modules.chat.worked.working_comparisons import check_result_comparison
 from app.services.subjects.registry import FENCE_FALLBACK, SUBJECTS
 
@@ -172,6 +173,8 @@ class FinalizeState:
     # Indexes into ``ctx.search_sources`` of the pages the reply relied on, as the claim
     # check read them: only those are chips. None: not read, and every page is one.
     sources_used: list[int] | None = None
+    # A worksheet's questions the reply leaves open, as shown ("7."): its last line names them.
+    open_questions: tuple[str, ...] = ()
     # When the first wait on a task started beside the reply began (``wait_beside``).
     beside_waits_from: float | None = None
     # What the passes may hold the event loop for, each step and together (``_run_pass``).
@@ -338,6 +341,15 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
         kind=EFFECT,
         after=frozenset({"answer_photo"}),
     ),
+    # A worksheet's sections, each held to its own question's result before the subjects'
+    # passes, which leave them so.
+    FinalizePass(
+        "question_sections",
+        check_question_sections,
+        OnError(log_as="question_sections"),
+        kind=TEXT,
+        after=frozenset({"prepare_model_reply", "answer_labels", "untrusted_media"}),
+    ),
     # One per subject whose fence check runs in the turn, by name; at most one owns a reply,
     # so their order changes no reply.
     *(
@@ -388,17 +400,7 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     # working's last line, worked to its value, stays above the card, as a textbook's does.
     FinalizePass(
         "worked_lead",
-        lambda s: (
-            s.text
-            if getattr(getattr(s, "ctx", None), "grading", False)
-            else drop_guessed_lead(
-                s.text,
-                laid_out=getattr(getattr(s, "ctx", None), "worked", None) is not None,
-                decimal_comma=reply_writes_decimal_comma(getattr(s, "ctx", None), s.text),
-                question=getattr(getattr(s, "ctx", None), "user_message_content", None) or "",
-                photo=sent_a_picture(getattr(s, "ctx", None)),
-            )
-        ),
+        drop_worked_leads,
         kind=TEXT,
         after=frozenset({"working_check"}),
     ),
@@ -508,7 +510,9 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     FinalizePass("presentation", present_markdown, kind=TEXT),
     FinalizePass("clock", fix_clock, kind=TEXT),
     # After every picture: a worked school answer ends on its offer, in the reply's language.
-    FinalizePass("practice_offer", offer_practice, kind=TEXT),
+    # A worksheet left open offers to go on with it, and nothing else: "yes" means one thing.
+    FinalizePass("open_questions", name_open_questions, kind=TEXT),
+    FinalizePass("practice_offer", offer_practice, kind=TEXT, after=frozenset({"open_questions"})),
     # After the offer, which reads the card: a sentence about money in a card is its bold
     # line, drawn as maths its "$" read as delimiters (``worked.money_sentence_card``).
     FinalizePass("money_sentence_card", lambda s: money_sentence_cards(s.text), kind=TEXT),
@@ -666,6 +670,8 @@ async def enrich_final_content(
         on_status=on_status,
         loop_budget=_budget(settings),
     )
+    # First: a reply short of an answer is not finished, and the passes read it whole.
+    state.raw = state.text = await completed_reply(state)
     await run_finalize_passes(state)
     # Last, on the finished text: a read-back stands in for the whole reply.
     text = state.text if user_stopped else await _todo_pass(state)

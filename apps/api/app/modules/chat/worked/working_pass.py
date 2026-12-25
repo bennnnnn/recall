@@ -37,20 +37,38 @@ from app.services.text.md_fence_scan import close_unclosed_fences
 
 
 def checked_working(
-    text: str, question: str, *, school: bool, laid_out: bool, decimal_comma: bool
+    text: str,
+    question: str,
+    *,
+    school: bool,
+    laid_out: bool,
+    decimal_comma: bool,
+    by_question: bool = False,
 ) -> str:
     """``text`` with its working put right, its cards landed and held to the working, and
     one closing note naming what was corrected or what to check (the module docstring).
     Every check inside takes π as the question's own value of it where it states one, and
-    holds a line or a card to it and to π itself (``either_pi``)."""
+    holds a line or a card to it and to π itself (``either_pi``). ``by_question``: a worksheet's
+    reply, where what follows the last card is another question's answer and stays."""
     with taking_pi_as(stated_pi(question)):
         return _checked_working(
-            text, question, school=school, laid_out=laid_out, decimal_comma=decimal_comma
+            text,
+            question,
+            school=school,
+            laid_out=laid_out,
+            decimal_comma=decimal_comma,
+            by_question=by_question,
         )
 
 
 def _checked_working(
-    text: str, question: str, *, school: bool, laid_out: bool, decimal_comma: bool
+    text: str,
+    question: str,
+    *,
+    school: bool,
+    laid_out: bool,
+    decimal_comma: bool,
+    by_question: bool = False,
 ) -> str:
     # A decimal given for an exact value is the server's to get right.
     text = corrected_approximations(text)
@@ -59,7 +77,7 @@ def _checked_working(
     text, carried_note = put_right(text, question)
     note = carried_note or working_note(text, question)
     # A reply in parts gets a card under each part's Answer heading.
-    text = land_part_answer_cards(text) or land_answer_card(text, None, school=school)
+    text = land_part_answer_cards(text) or _carded(text, school)
     # The card is the working's last step: an expression left unworked and a card that is
     # not its value (``working_cards``).
     text, card_note = held_cards(text, question)
@@ -71,14 +89,33 @@ def _checked_working(
     # A card the chain set right takes no step's note about it, named or not: the step's
     # "Check the answer: …, not 92.40 min" named the card's old value too (review of #2705).
     note = chain_notes.corrected if chain_notes.changed else note or card_note or chain_notes.slip
-    text = drop_restated_tail(text, question, decimal_comma=decimal_comma)
-    if laid_out:
+    if not by_question:
+        text = drop_restated_tail(text, question, decimal_comma=decimal_comma)
+    if laid_out and not by_question:
         # The working said again after the cards goes (``worked_lead.drop_recap_tail``).
         text = drop_recap_tail(text, question, decimal_comma=decimal_comma)
     for line in (note, chain_notes.claim):
         if line:
             text = with_closing_note(text, line)
     return text
+
+
+# A page's question: "### 2. Box pushed with a force", "## (b) Speed".
+_NUMBERED_HEADING = re.compile(r"^(?=#{2,4} (?:\d{1,2}[.)]|\([a-z]+\)) )", re.MULTILINE)
+
+
+def _carded(text: str, school: bool) -> str:
+    """``text`` with its Answer in a card; a photographed page's questions, two or more
+    numbered headings over an Answer each, get one apiece, not the last alone (2026-12-25)."""
+    sections = _NUMBERED_HEADING.split(text)
+    if sum("**Answer" in section for section in sections) < 2:
+        return land_answer_card(text, None, school=school)
+    return "".join(
+        land_part_answer_cards(section) or land_answer_card(section, None, school=school)
+        if "**Answer" in section
+        else section
+        for section in sections
+    )
 
 
 def checked_sums(text: str, question: str) -> str:

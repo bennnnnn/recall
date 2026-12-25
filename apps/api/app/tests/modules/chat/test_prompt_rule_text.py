@@ -307,9 +307,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # translation of the user's text included, in Markdown when they ask for it and beside whatever
 # else the message asks for (writing_card_note, TRANSLATION_FORMAT_HINT; owner, 2026-12-24).
 # then which substance "it" is in a chemistry sum (POINTS_BACK_NOTE; live chat, 2026-12-25).
-_RULES = 304
-_RULE_GRAMS = 23_653
-_RULE_GRAMS_SHA = "8eb384f1b6360501"
+# then a photographed page of questions, each under its number (PHOTO_QUESTIONS_NOTE; 2026-12-25).
+_RULES = 306
+_RULE_GRAMS = 23_788
+_RULE_GRAMS_SHA = "4cc830bda305fd4b"
 
 
 def _rules() -> list[str]:

@@ -348,8 +348,8 @@ def whole_question_fetch(
         return _DECLINED
     if verified is None or fetched.direct_text is not None:
         return fetched
-    if verified.partial_replies:
-        # Each completed reply was checked against its own question at dispatch.
+    if verified.partial_replies or verified.solved_questions:
+        # Each was checked against its own question at dispatch.
         return fetched
     if answers_with(question, verified, locale=locale):
         return fetched

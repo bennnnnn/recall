@@ -194,6 +194,7 @@ def _state(text: str, ctx: Any) -> Any:
         text=text,
         cut_off=False,
         user_stopped=False,
+        open_questions=(),
         was_cancelled=False,
         settings=SimpleNamespace(quiz_check_enabled=False),
     )

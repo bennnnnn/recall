@@ -37,7 +37,7 @@ def _state(text: str, *, instant: str | None, verified: object | None, line: str
         recent_messages=[],
         live_read=None,
     )
-    return SimpleNamespace(ctx=ctx, text=text, cut_off=False, user_stopped=False)
+    return SimpleNamespace(ctx=ctx, text=text, cut_off=False, user_stopped=False, open_questions=())
 
 
 def test_offer_ends_a_server_answer_once() -> None:

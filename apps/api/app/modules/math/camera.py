@@ -80,6 +80,8 @@ async def read_camera_maths(
                 uncertain = read.uncertain
                 transcription = read.display_text or None
                 extracted = read.extract
+                if extracted is not None and _one_of_several(extracted, read.display_text):
+                    extracted = None
                 if extracted is not None:
                     image_math_extract = extracted
                     suffix = math_image_extract_service.camera_math_user_suffix(extracted)
@@ -89,6 +91,20 @@ async def read_camera_maths(
                         content = f"{content}\n\n{suffix}"
     return PhotoReading(
         image_math_extract, content, uncertain=uncertain, transcription=transcription
+    )
+
+
+def _one_of_several(extracted: MathImageExtract, page: str) -> bool:
+    """``extracted`` is one question of a page's several: not what the photo asks, and its
+    answer closed the reply as the whole page's (2026-12-25). A system's equations, numbered,
+    and one problem's parts under its facts are one problem."""
+    from app.modules.turn_reading.question_outline import question_outline
+
+    outline = question_outline(page)
+    return (
+        outline is not None
+        and extracted.kind != "system"
+        and not any(char.isdigit() for char in outline.context)
     )
 
 

@@ -818,14 +818,14 @@ def test_the_lead_pass_is_handed_the_working_s_decimal_commas() -> None:
     from types import SimpleNamespace
     from unittest.mock import patch
 
-    from app.modules.chat.finalize import finalize_passes
+    from app.modules.chat.finalize import finalize_passes, finalize_subjects
 
     lead = next(p for p in finalize_passes.FINALIZE_PASSES if p.name == "worked_lead")
     ctx = SimpleNamespace(user=None, user_message_content="what mass?", worked=None)
     state = SimpleNamespace(text="$c = 0,9\\,\\%$\n\n" + _card("m = 2,25\\,\\mathrm{g}"), ctx=ctx)
     with (
-        patch.object(finalize_passes, "drop_guessed_lead", return_value="x") as drop,
-        patch.object(finalize_passes, "sent_a_picture", return_value=False),
+        patch.object(finalize_subjects, "drop_guessed_lead", return_value="x") as drop,
+        patch.object(finalize_subjects, "sent_a_picture", return_value=False),
     ):
         lead.run(state)  # type: ignore[arg-type]
     assert drop.call_args.kwargs["decimal_comma"] is True

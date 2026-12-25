@@ -19,8 +19,8 @@ from dataclasses import dataclass, field
 from itertools import pairwise
 from typing import Literal
 
-# The most questions one message is planned as: a reply letters its parts (a) to (h).
-MAX_QUESTIONS = 8
+# The most questions one message is planned as.
+MAX_QUESTIONS = 20
 
 _Style = Literal["number", "letter", "roman"]
 _NAME = r"[0-9]{1,2}|[ivxIVX]{1,5}|[A-Za-z]"
@@ -64,7 +64,8 @@ _ROMAN = {
 
 @dataclass(frozen=True, slots=True)
 class OutlineItem:
-    """One labelled question: its label as written ("2", "b", "iv"), its words without the
+    """One labelled question: its label as written ("2", "b", "iv"; a mistyped one as the
+    label it stands for), its words without the
     label, its parts' included, and the parts under it."""
 
     label: str
@@ -116,6 +117,7 @@ class _Runs:
         if label.runs_on and self.open:
             return None
         if label.at_line and self._stands_for_the_missing(after):
+            label.name = _written(self.open[-1].style, self.open[-1].last + 1)
             return self._continue(len(self.open) - 1, self.open[-1].last + 1)
         styles = {run.style for run in self.open}
         for style in ("roman", "letter", "number"):
@@ -163,6 +165,14 @@ def _values(name: str) -> dict[_Style, int]:
     if lowered in _ROMAN:
         values["roman"] = _ROMAN[lowered]
     return values
+
+
+def _written(style: _Style, value: int) -> str:
+    if style == "number":
+        return str(value)
+    if style == "letter":
+        return chr(ord("a") + value - 1)
+    return next((numeral for numeral, at in _ROMAN.items() if at == value), str(value))
 
 
 def _labels(text: str) -> list[_Label]:

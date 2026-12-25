@@ -51,6 +51,21 @@ _SECTIONS = (
     "layout note's `##` title and `###` subtitles: inside a section, its short answer and "
     "lists only. A calculation keeps its own working and its own Answer inside its section."
 )
+# Said of a worksheet's labelled questions.
+_LABELS = (
+    "These are a worksheet's questions. Open each heading with its question's own number or "
+    'letter, as listed: `### 1. Speed of the car`, `### (a) Speed`. A question with parts of its own ("(a)", '
+    '"(b)") answers each inside its section, under that part\'s letter. When every question is '
+    "a fact answered in a line, write no headings: one numbered line per question instead."
+)
+PHOTO_QUESTIONS_NOTE = (
+    "If the photo holds several separate questions and the user asks for no one of them, answer "
+    "them all in the page's order, each under a heading with its own number or letter and a "
+    "short title: `### 1. Speed of the car`. Each section stands on its own: its own **Given**, "
+    "working and answer, never one shared **Given** for the page. A question's own parts "
+    '("(a)", "(b)") are answered inside its section, under their letters. A photo of one '
+    "question, or of anything else, takes no such headings."
+)
 _ONE_ANSWER = (
     "Only one of them needs a written answer: answer it directly, with no heading or title, "
     "the layout note's short answer and lists only."
@@ -102,17 +117,48 @@ def multi_part_contract(
     lines = [f"{MULTI_PART_MARKER} The {len(plan.parts)} requests:"]
     for number, part in enumerate(plan.parts, start=1):
         note = _note(part, problem_pictures=problem_pictures)
-        lines.append(f'{number}. "{part.text}"' + (f": {note}" if note else ""))
+        name = part.shown_label if part.label else f"{number}."
+        lines.append(f'{name} "{part.text}"' + (f": {note}" if note else ""))
     if plan.context:
         lines.append(f'Before asking they said: "{plan.context}".')
-    answered = [part for part in plan.parts if part.kind not in _NO_SECTION_KINDS]
-    lines.append(_SECTIONS if len(answered) > 1 else _ONE_ANSWER)
+    several = len(answered_parts(plan)) > 1
+    lines.append(_SECTIONS if several else _ONE_ANSWER)
+    if plan.worksheet and several:
+        lines.append(_LABELS)
+    if plan.left_over:
+        lines.append(
+            f"This reply answers only the {len(plan.parts)} listed. Do not answer or mention the "
+            "message's later questions: the app offers them under your reply."
+        )
     lines.append(_RULES)
     if plan.of_kind(*_PICTURE_KINDS):
         lines.append(PICTURE_PLACEMENT_RULE)
     for number, hints in enumerate(shapes, start=1):
-        lines.extend(f"For request {number} only: {hint}" for hint in hints)
+        part = plan.parts[number - 1]
+        label = part.shown_label if part.label else str(number)
+        lines.extend(f"For request {label} only: {hint}" for hint in hints)
     return "\n".join(lines)
+
+
+def missing_answers_note(parts: Sequence[TurnPart]) -> str:
+    """What the reply's model is asked when its reply left a worksheet's questions out."""
+    listed = "\n".join(f'{part.shown_label} "{part.text}"' for part in parts)
+    return (
+        "Your reply above does not answer these questions yet:\n"
+        f"{listed}\n"
+        "Write the answers to these questions only, each complete, in the reply's language and "
+        "laid out as the answers above are: the same kind of heading or numbered line, opening "
+        "with the question's own number or letter. No word before the first or after the last. "
+        "Leave out a question the reply above already answers. One that cannot be answered "
+        "as written gets its heading and what is missing."
+    )
+
+
+def answered_parts(plan: TurnPlan) -> tuple[int, ...]:
+    """Which of the plan's parts the reply answers in a section of its own."""
+    return tuple(
+        index for index, part in enumerate(plan.parts) if part.kind not in _NO_SECTION_KINDS
+    )
 
 
 def _note(part: TurnPart, *, problem_pictures: bool) -> str | None:

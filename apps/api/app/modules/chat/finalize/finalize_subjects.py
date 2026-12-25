@@ -20,12 +20,15 @@ from typing import TYPE_CHECKING
 
 from app.core import sympy_executor
 from app.modules.chat.finalize.partial_answers import finish_partial_answers
+from app.modules.chat.finalize.request_sections import map_question_sections, worksheet_parts
 from app.modules.chat.maths_marks import dollar_closed_maths_fences, unglued_fence_closers
 from app.modules.chat.simulation_fences import drop_open_fences, strip_model_drawn_fences
 from app.modules.chat.verification_claims import strip_verification_claims
+from app.modules.chat.worked.worked_lead import drop_guessed_lead, sent_a_picture
 from app.modules.chat.worked.working_check import is_worked_solution
 from app.modules.chat.worked.working_pass import checked_sums, checked_working
 from app.modules.chat.written_numbers import reply_writes_decimal_comma as writes_comma
+from app.modules.turn_reading.plan import TurnPart
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.part.answer_cards import (
     land_part_answer_cards,
@@ -34,7 +37,11 @@ from app.services.part.answer_cards import (
 )
 from app.services.part.fences import add_part_pictures, keep_part_fences
 from app.services.part.part_cards import land_part_cards, parts_conflict
-from app.services.solving import VerifiedPhysicsBlock, strip_verified_solve_markers
+from app.services.solving import (
+    VerifiedPhysicsBlock,
+    VerifiedSolveBlock,
+    strip_verified_solve_markers,
+)
 from app.services.stem.answer_check import (
     Number,
     VerifiedValue,
@@ -179,6 +186,8 @@ def _check_part_fences(state: FinalizeState) -> str | None:
     verified = state.ctx.verified_subject
     if verified is not None and verified.partial_replies and not state.was_cancelled:
         return finish_partial_answers(state.text, verified.partial_replies)
+    if verified is not None and verified.solved_questions and not state.server_text:
+        return state.text  # each section is held to its own (``check_question_sections``)
     parts = verified.question_parts if verified is not None else ()
     if len(parts) < 2:
         return None
@@ -373,9 +382,33 @@ def card_left_answers(state: FinalizeState) -> str:
     what it wrote with no card claiming either, as a part in conflict does
     (``_check_part_fences``): 35 m/s carded beside the checked 350 m/s was two answers."""
     ctx = state.ctx
-    if state.server_text or state.was_cancelled or ctx.verified_subject is None:
+    if state.server_text or state.was_cancelled:
         return state.text
-    text = state.text
+    if worksheet_parts(state):
+        mapped = map_question_sections(
+            state, lambda body, _part, block: _carded_beside(body, block)
+        )
+        if mapped is not None:
+            return mapped
+    if ctx.verified_subject is None:
+        return state.text
+    return _carded_beside(state.text, ctx.verified_subject)
+
+
+def _carded_beside(text: str, verified: VerifiedSolveBlock | None) -> str:
+    """``text`` with its Answer carded, unless that would contradict what ``verified`` checked."""
+    landed = _carded_answer(text)
+    if verified is None:
+        return landed
+    new = _card_bodies(landed) - _card_bodies(text)
+    checked = _checked_values(verified)
+    if any(_contradicts(body, checked) for body in new):
+        return text
+    return landed
+
+
+def _carded_answer(text: str) -> str:
+    """``text`` with its Answer, or each part's, in a card of the reply's own value."""
     if any(VERIFIED_ANSWER_MARKER in body for body in _card_bodies(text)):
         return text
     landed = land_part_answer_cards(text) or land_answer_card(text, None, school=True)
@@ -385,9 +418,6 @@ def card_left_answers(state: FinalizeState) -> str:
     # ("Vertex: $(2, -9)$" over the intercepts' line): the section stays as written.
     new = _card_bodies(landed) - _card_bodies(text)
     if any(_a_sentence(body) for body in new) or _leaves_a_value(landed, new):
-        return text
-    checked = _checked_values(ctx.verified_subject)
-    if any(_contradicts(body, checked) for body in new):
         return text
     return landed
 
@@ -502,6 +532,36 @@ def tidy_and_drop_unverified_notes(state: FinalizeState) -> str:
     return text
 
 
+def drop_worked_leads(state: FinalizeState) -> str:
+    """The reply without a result stated above its working (``worked_lead``): a worksheet's
+    question by question, for what stands above one's working is another's answer ("NaCl3
+    does not exist" over "2. Solve 3x - 1 = 11", 2026-12-25)."""
+    ctx = getattr(state, "ctx", None)
+    if getattr(ctx, "grading", False):
+        return state.text
+    comma = reply_writes_decimal_comma(ctx, state.text)
+
+    def dropped(text: str, question: str) -> str:
+        return drop_guessed_lead(
+            text,
+            laid_out=getattr(ctx, "worked", None) is not None,
+            decimal_comma=comma,
+            question=question,
+            photo=sent_a_picture(ctx),
+        )
+
+    if ctx is not None and worksheet_parts(state):
+
+        def below_heading(body: str, part: TurnPart, _block: VerifiedSolveBlock | None) -> str:
+            # "### 1. Momentum at 4 m/s" ends on a value and is still the question's heading.
+            heading, line_end, rest = body.partition("\n")
+            return f"{heading}{line_end}{dropped(rest, part.text)}"
+
+        mapped = map_question_sections(state, below_heading)
+        return state.text if mapped is None else mapped
+    return dropped(state.text, getattr(ctx, "user_message_content", None) or "")
+
+
 async def check_working(state: FinalizeState) -> str:
     """Working the model wrote with no verified result behind it, checked line by line and
     card by card (``working_pass``). The check reads every line's arithmetic and units, so it
@@ -521,6 +581,7 @@ async def check_working(state: FinalizeState) -> str:
             school=school,
             laid_out=getattr(ctx, "worked", None) is not None,
             decimal_comma=reply_writes_decimal_comma(ctx, text),
+            by_question=bool(worksheet_parts(state)),
         )
     elif school:
         # A school reply with no working of its own (an explanation, "I don't get why it

@@ -74,9 +74,7 @@ async def test_partial_reply_keeps_the_solved_part_and_asks_only_for_missing_dat
 async def test_partial_reply_keeps_the_model_working_and_unchecked_card(
     form: str, opening: str
 ) -> None:
-    prompt = (
-        "1) Calculate 15% of 200.\n2) Solve x+7=10.\n3) Find the area of a circle of radius 2 cm."
-    )
+    prompt = "Calculate 15% of 200. Solve x+7=10. Find the area of a circle of radius 2 cm."
     route = await route_case(
         Case("audit-model-part", "multi-intent", prompt, Expect(), "Both parts.")
     )
@@ -121,8 +119,8 @@ def test_shared_algebra_instructions_stay_together(question: str) -> None:
 )
 async def test_multiple_pending_parts_keep_their_own_content(speed: str, area: str) -> None:
     question = (
-        "1) Solve x + 7 = 10.\n2) A car travels 100 m. Find its average speed.\n"
-        "3) Find the area of a circle of radius 2 cm."
+        "Solve x + 7 = 10. A car travels 100 m. Find its average speed. "
+        "Find the area of a circle of radius 2 cm."
     )
     route = await route_case(Case("pending-sections", "multi-intent", question, Expect(), ""))
     parts = route.context.verified_subject.partial_replies

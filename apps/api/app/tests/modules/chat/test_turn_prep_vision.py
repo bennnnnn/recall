@@ -394,3 +394,26 @@ async def test_a_recent_photo_waits_on_a_read_still_running(
             user=user,
         )
     assert needs_vision is read_again
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("light", [False, True])
+async def test_a_photo_sent_now_says_how_a_page_of_questions_is_answered(light: bool) -> None:
+    messages: list[dict[str, Any]] = [{"role": "user", "content": "Solve this worksheet"}]
+    attachments = SimpleNamespace(
+        has_image_attachment=True,
+        image_attachments=[("image/png", "k")],
+        gateway=SimpleNamespace(),
+        bytes_by_key={},
+    )
+    with patch(f"{_MODULE}.vision_input.inject_vision_content", AsyncMock()):
+        await inject_turn_images(
+            messages,
+            attachments,  # type: ignore[arg-type]
+            caption="Solve this worksheet",
+            settings=_ON,
+            user=SimpleNamespace(id=uuid4()),  # type: ignore[arg-type]
+            light=light,
+        )
+    assert messages[-1]["role"] == "user"
+    assert any("several separate questions" in str(m["content"]) for m in messages) is not light
