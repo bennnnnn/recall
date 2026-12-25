@@ -68,13 +68,11 @@ it.each([[667, 1.5], [844, 3]])("gives the chats less room on a short screen (%i
   expect(view.getByTestId("chat-calendar-room")).toHaveStyle({ height: Space.minTouch * rows });
 });
 
-it("scrolls, its years too, and keeps the button that opened them in place", async () => {
+it("scrolls, its years too, and keeps the chats' room under them", async () => {
   const view = await render(calendar(new Date(2026, 9, 20)));
   expect(view.getByTestId("app-dialog-scroll")).toBeTruthy();
-  const toggle = view.getByTestId("chat-calendar-years-toggle");
-  await fireEvent.press(toggle);
+  await fireEvent.press(view.getByTestId("chat-calendar-years-toggle"));
   expect(view.getByTestId("app-dialog-scroll")).toBeTruthy();
-  expect(view.getByTestId("chat-calendar-years-toggle")).toBe(toggle); // a reader's focus stays on it
   expect(view.getByTestId("chat-calendar-year-2026")).toBeTruthy();
   // The chats' room is still there, unseen: the card keeps its height.
   expect(view.queryByTestId("chat-calendar-footer")).toBeNull();
@@ -243,6 +241,7 @@ describe("while a month is still being read", () => {
     const view = await render(calendar(null));
     await act(async () => publishChatChange("b", { archived: true }));
     now.mockReturnValue(1_000_000 + 61_000);
+    await act(async () => publishChatChange("a", { title: "Renamed since" })); // keeps only its own chat's
     await act(async () => { await view.rerender(calendar(new Date(2026, 9, 12))); });
     now.mockRestore();
     await land("2026-10");

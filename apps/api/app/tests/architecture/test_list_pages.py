@@ -22,6 +22,7 @@ _NOT_PAGED = {
     "/attachments/status": "the statuses of the files a chat page names, at most 50 ids",
     "/auth/sessions": "the user's signed-in devices",
     "/chats": "the drawer's groups by recency; `next_cursor` pages the dated chats",
+    "/chats/calendar": "one month's chats by day; `_MONTH_CHAT_DAYS_MAX` drops the oldest days",
     "/chats/{chat_id}/turns/{client_message_id}": "one question and its reply, at most two rows",
     "/chats/{chat_id}/messages": "a window around one message, read older and newer by id",
     "/chats/shares": "the user's shared links on one screen; an account holds at most 200",
@@ -51,12 +52,15 @@ def _resolve(schema: dict[str, Any], components: dict[str, Any]) -> dict[str, An
 
 
 def _holds_rows(schema: dict[str, Any], components: dict[str, Any]) -> bool:
-    """A list of objects, or an object with one among its fields."""
+    """A list of objects, or an object with one among its fields or under its keys."""
 
-    def is_rows(part: dict[str, Any]) -> bool:
+    def is_rows(part: Any) -> bool:
+        if not isinstance(part, dict):  # ``additionalProperties: true``
+            return False
         part = _resolve(part, components)
         return any(
-            branch.get("type") == "array" and "$ref" in branch.get("items", {})
+            (branch.get("type") == "array" and "$ref" in branch.get("items", {}))
+            or is_rows(branch.get("additionalProperties"))
             for branch in part.get("anyOf", [part])
         )
 

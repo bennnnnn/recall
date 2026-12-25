@@ -25,13 +25,14 @@ export function DrawerSectionHeading({ title, first, opensOn, onOpenCalendar }: 
   const { t } = useTranslation();
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
-  const box = first ? s.first : s.later;
+  // The same room with and without its tap (Select chats): no row jumps.
+  const box = !first ? s.later : opensOn ? s.firstMonth : s.first;
   if (!opensOn || !onOpenCalendar) {
     return <Text style={[s.title, box]} accessibilityRole="header">{title}</Text>;
   }
   return (
     <Pressable
-      style={({ pressed }) => [s.month, first ? s.firstMonth : s.later, pressed && s.pressed]}
+      style={({ pressed }) => [s.month, box, pressed && s.pressed]}
       onPress={() => {
         tap();
         onOpenCalendar(opensOn);

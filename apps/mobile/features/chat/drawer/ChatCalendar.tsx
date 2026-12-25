@@ -57,13 +57,15 @@ function withEdits(read: MonthRead | undefined, edits: ChatEdits): MonthRead | u
 function useChatEdits(open: boolean): { edits: ChatEdits; pins: number } {
   const [edits, setEdits] = useState<ChatEdits>(new Map());
   const [pins, setPins] = useState(0);
-  const notedAt = useRef(0);
+  const notedAt = useRef(new Map<string, number>());
   useEffect(() => {
-    if (open && Date.now() - notedAt.current > EDIT_LANDS_MS) setEdits(new Map());
+    if (!open) return;
+    const landing = (id: string) => Date.now() - (notedAt.current.get(id) ?? 0) <= EDIT_LANDS_MS;
+    setEdits((before) => new Map([...before].filter(([id]) => landing(id))));
   }, [open]);
   useEffect(() => {
     const note = (id: string, edit: Partial<Chat> | null) => {
-      notedAt.current = Date.now();
+      notedAt.current.set(id, Date.now());
       setEdits((before) => {
         const last = before.get(id);
         return last === null ? before : new Map(before).set(id, edit && { ...last, ...edit });
