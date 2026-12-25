@@ -34,6 +34,7 @@ from typing import Any
 from uuid import UUID
 
 from redis.asyncio import Redis
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import Settings
 from app.core.db import SessionLocal
@@ -46,6 +47,7 @@ from app.modules.speech import service as speech_service
 from app.modules.speech.schemas import ListenReading
 from app.modules.speech.sentences import SentenceSplitter
 from app.modules.speech.speech_queue import Clip, SpeechQueue
+from app.modules.speech.spoken_gate import SpokenGate
 from app.modules.speech.spoken_reply import spoken
 from app.services import quota as quota_service
 from app.services.text.text_language import lead_language, text_language
@@ -158,7 +160,13 @@ class SpokenReply:
         # A lead too short to tell ("Sure!") is read in the language the user spoke, when
         # their words tell it, else the app's.
         self._expected = text_language(heard) or call.language
+        self._words = heard
+        self._gate = SpokenGate(self._user_lines)
         self._splitter = SentenceSplitter()
+        # A text the turn took back: its clips not yet sent, and where its voice stood. It is
+        # the reply again when no other came (``StreamAccum.restore_retracted``).
+        self._taken_back: tuple[list[str], SpokenGate, SentenceSplitter] | None = None
+        self._written = False
         self._language: str | None = None
         self._reading: ListenReading | None = None
         self.queue = SpeechQueue(
@@ -249,13 +257,53 @@ class SpokenReply:
         if any(char.isalnum() for char in said):
             self.queue.add(said)
 
+    async def _user_lines(self) -> list[str]:
+        """What the user said, this turn first, then their lines just before it."""
+        try:
+            async with SessionLocal() as session:
+                rows = await chat_history.recent_messages(session, self._call.chat_id, limit=8)
+        except SQLAlchemyError:
+            logger.warning("live talk: the chat's lines unread", exc_info=True)
+            return [self._words]
+        return [self._words, *(row.content for row in rows if row.role == "user")]
+
     async def feed(self, token: str) -> None:
-        for piece in self._splitter.feed(token):
+        self._written = self._written or bool(token.strip())
+        self._say(self._splitter.feed(await self._gate.feed(token)))
+
+    def _say(self, pieces: list[str]) -> None:
+        for piece in pieces:
             self._add(piece)
 
-    def flush(self) -> None:
-        for piece in self._splitter.flush():
-            self._add(piece)
+    def retract(self) -> None:
+        """The model's text so far is taken back and another answer follows: what was not said
+        yet stays unsaid."""
+        unsent = self.queue.drop_unsent()
+        if self._written:
+            self._taken_back = (unsent, self._gate, self._splitter)
+        self._gate, self._splitter = SpokenGate(self._user_lines), SentenceSplitter()
+        self._written = False
+
+    async def next_answer(self) -> None:
+        """What follows is an answer of its own, judged from its own first words: what was
+        written before a search is said out, and is no part of it."""
+        if not self._written:
+            return
+        await self._say_the_rest(replaced=True)
+        self._gate, self._splitter = SpokenGate(self._user_lines), SentenceSplitter()
+        self._taken_back, self._written = None, False
+
+    async def flush(self) -> None:
+        """The reply ended: what is left of it is said."""
+        if not self._written and self._taken_back is not None:
+            unsent, self._gate, self._splitter = self._taken_back
+            for text in unsent:
+                self.queue.add(text)
+        await self._say_the_rest()
+
+    async def _say_the_rest(self, *, replaced: bool = False) -> None:
+        self._say(self._splitter.feed(await self._gate.rest(replaced=replaced)))
+        self._say(self._splitter.flush())
 
     async def _synthesize(self, text: str) -> tuple[bytes, str] | None:
         played: list[speech_service.ListenClip] = []
@@ -355,12 +403,14 @@ async def answer(
         model_alias=call.model,
         client_timezone=call.client_timezone,
         on_token=reply.feed,
+        on_retract=reply.retract,
+        on_next_answer=reply.next_answer,
         stop=stop,
     )
     if stop.is_set():
         await reply.queue.cancel()
     else:
-        reply.flush()
+        await reply.flush()
         await reply.queue.finish()
     return turn
 

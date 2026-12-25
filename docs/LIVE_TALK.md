@@ -26,6 +26,10 @@ the live OpenAI model", and fast). It is Raylem's own chat turn, said aloud:
    place of the reply: `spoken_turn.spoken_settings`), nor the finalize passes that would
    rewrite words already said (a formal reading's value, a cut claim, a practice key): the
    saved reply is what was heard. What is checked before it speaks stays.
+   Each sentence is put to the saved reply's own prompt-leak pass before it is said
+   (`speech/spoken_gate.py`), and when a denial or a quoted prompt is taken back and asked
+   again, the clips not yet sent go too (`SpokenReply.retract`). What the model says before it
+   searches ("Let me check the latest scores.") is still said, so the search is not a silence.
 4. **Speak** (server). The streamed reply is cut into sentences (`speech/sentences.py`), each
    said as words (`speech/spoken_reply.py`) and sent to text-to-speech at once, up to
    `LIVE_TALK_TTS_PARALLEL` (3) side by side, the clips sent back in order

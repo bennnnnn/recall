@@ -31,11 +31,14 @@ from app.modules.chat.transport.stream_events import (
     error_payload_for_exception,
     finish_open_stream,
 )
+from app.modules.chat.transport.stream_status import StreamStatusFn
 from app.modules.chat.turn_outcome import TurnOutcome
 
 logger = logging.getLogger(__name__)
 
 OnToken = Callable[[str], Awaitable[None]]
+OnRetract = Callable[[], None]
+OnNextAnswer = Callable[[], Awaitable[None]]
 
 # What a reply drawn for the screen adds that a voice cannot say: the worked layout's
 # Given/Required/Solution form, pictures and charts drawn beside the reply, a painted
@@ -86,6 +89,25 @@ def spoken_turn_error(exc: BaseException) -> dict[str, Any]:
     return error_payload_for_exception(exc)
 
 
+def _voice_statuses(on_retract: OnRetract, on_next_answer: OnNextAnswer) -> StreamStatusFn:
+    """The turn's statuses, of which a voice needs two: the text streamed so far is taken back,
+    and the model writes again (its first call too, with nothing said yet)."""
+
+    async def status(
+        phase: str,
+        detail: str | None = None,
+        *,
+        elapsed_ms: int | None = None,
+        no_emoji: bool = False,
+    ) -> None:
+        if phase == "retract":
+            on_retract()
+        elif phase == "composing":
+            await on_next_answer()
+
+    return status
+
+
 async def _consume(stream: Any, on_token: OnToken, stop: asyncio.Event, first: list[float]) -> None:
     try:
         async for token in stream:
@@ -109,9 +131,13 @@ async def run_spoken_turn(
     model_alias: str | None,
     client_timezone: str | None,
     on_token: OnToken,
+    on_retract: OnRetract,
+    on_next_answer: OnNextAnswer,
     stop: asyncio.Event,
 ) -> SpokenTurn:
-    """Run one spoken turn to its save. Raises what the turn raised before its reply streamed
+    """Run one spoken turn to its save. ``on_retract`` hears that the text streamed so far is
+    taken back and another answer follows, ``on_next_answer`` that what follows is an answer of
+    its own: the text before a search is no part of the saved reply. Raises what the turn raised before its reply streamed
     (a quota or spend refusal, a model failure); ``spoken_turn_error`` words it."""
     outcome = TurnOutcome()
     # A Stop waits for the message's row, as a typed turn's does (``hold_stops``).
@@ -124,6 +150,7 @@ async def run_spoken_turn(
         chat_id=chat_id,
         content=content,
         model_alias=model_alias,
+        on_status=_voice_statuses(on_retract, on_next_answer),
         should_cancel=stop.is_set,
         outcome=outcome,
         client_timezone=client_timezone,

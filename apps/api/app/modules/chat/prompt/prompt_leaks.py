@@ -26,7 +26,7 @@ from collections.abc import Set as AbstractSet
 from functools import cache
 from typing import TYPE_CHECKING, Any
 
-from app.modules.chat.narration import without_narration
+from app.modules.chat.narration import may_narrate, without_narration
 from app.modules.chat.prompt.prompt_rule_text import prompt_rule_text
 from app.services.text.md_fence_scan import line_fences, map_fence_blocks
 from app.services.text.text_normalize import REPLY_SENTENCE_BREAK, straighten_apostrophes
@@ -217,6 +217,8 @@ def _asked_lines(ctx: Any) -> list[str]:
 _QUOTED = re.compile(
     r"\"([^\"\n]*)\"|\u201c([^\u201d\n]*)\u201d|[\"\u201c]([^\"\u201d\n]*)$", re.MULTILINE
 )
+# One opened on the text's last line and not closed: never an inch mark (5'10").
+_OPEN_QUOTATION = re.compile(r"(?:^|(?<=[\s(]))[\"\u201c][^\"\u201d\n]*\Z", re.MULTILINE)
 _QUOTE_WORDS = re.compile(r"[a-z']+")
 # A model may open a quotation curly and close it straight: every mark is read as one.
 _STRAIGHT_QUOTES = str.maketrans({"\u201c": '"', "\u201d": '"'})
@@ -298,7 +300,7 @@ def drop_prompt_leaks(
     out: list[str] = []
     dropped_line = False
     for index, line in enumerate(lines):
-        kept = line if owners[index] is not None else _without_leaks(line, prompt)
+        kept = line if owners[index] is not None else _without_leaks(line, prompt, style=style)
         if kept is None:
             dropped_line = True
             continue
@@ -359,8 +361,11 @@ def _copied_count(text: str, prompt: AbstractSet[str]) -> int:
     return sum(_copies(sentence, prompt) for sentence in sentences)
 
 
-def _without_leaks(line: str, prompt: AbstractSet[str] | None = None) -> str | None:
-    """The line without its leaking sentences; None when none of it is left."""
+def _without_leaks(
+    line: str, prompt: AbstractSet[str] | None = None, *, style: bool = True
+) -> str | None:
+    """The line without its leaking sentences; None when none of it is left. ``style`` is
+    False when the user spoke of emoji: a reply about its own use of them answers that."""
     if line.startswith(_SKIPPED_STARTS) or line.lstrip().startswith(("|", "#", ">")):
         return line
     if quotes_the_prompt(line):
@@ -378,7 +383,7 @@ def _without_leaks(line: str, prompt: AbstractSet[str] | None = None) -> str | N
         prose = straighten_apostrophes(_INLINE_CODE.sub(" ", sentence))
         copy = bool(prompt) and _copies(prose, prompt or frozenset())
         copied += copy
-        if _leaks(prose) or copy or (after_leak and _points_back(prose)):
+        if _leaks(prose, style=style) or copy or (after_leak and _points_back(prose)):
             after_leak = True
             continue
         after_leak = False
@@ -392,13 +397,51 @@ def _without_leaks(line: str, prompt: AbstractSet[str] | None = None) -> str | N
     return lead + " ".join(kept)
 
 
-def _leaks(prose: str) -> bool:
+def _leaks(prose: str, *, style: bool = True) -> bool:
     if _PROMPT_LABEL.search(prose) or quotes_the_prompt(prose):
         return True
-    if _STYLE_RULE.search(prose) and (_FIRST_PERSON.search(prose) or _LABELS_MESSAGE.search(prose)):
+    if (
+        style
+        and _STYLE_RULE.search(prose)
+        and (_FIRST_PERSON.search(prose) or _LABELS_MESSAGE.search(prose))
+    ):
         return True
     return bool(_PROMPT_PART.search(prose) and _ABOUT_THIS_USER.search(prose))
 
 
 def _points_back(prose: str) -> bool:
     return bool(_POINTS_BACK.match(prose.lstrip("*_ ")) and _ABOUT_THIS_USER.search(prose))
+
+
+_PARAGRAPH_BREAK = re.compile(r"\n[ \t]*\n")
+# Stands for the rest of a reply still being written: with nothing after them, sentences that
+# would go are kept (``drop_prompt_leaks`` never empties a reply).
+_STILL_TO_COME = "\n\nOk"
+
+
+def kept_so_far(text: str, *asked: str | None) -> str:
+    """What the saved reply will keep of ``text``, the start of one still being written: live
+    talk says only that (``speech.spoken_gate``)."""
+    kept = drop_prompt_leaks(text + _STILL_TO_COME, *asked, rules=_rule_grams())
+    return kept.removesuffix(_STILL_TO_COME.strip()).rstrip()
+
+
+def kept_of_all(text: str, *asked: str | None) -> str:
+    """What the saved reply keeps of the whole ``text``: all of it when nothing else is left."""
+    return drop_prompt_leaks(text, *asked, rules=_rule_grams())
+
+
+def decided_by_what_follows(text: str) -> bool:
+    """Whether what comes next decides if the last paragraph of ``text`` is kept: one rule
+    copied is advice until a second follows it, and an opening paragraph about the person who
+    asked is narration once it says the plan, and an open quotation may come to hold the rules
+    (``quotes_the_prompt``) until it closes or its line ends. Past its paragraph a lone copy is not waited on:
+    a call would go silent for the whole reply."""
+    paragraphs = _PARAGRAPH_BREAK.split(text.lstrip())
+    last = paragraphs[-1]
+    if not last.strip():
+        return False
+    if _OPEN_QUOTATION.search(text) or (len(paragraphs) <= 2 and may_narrate(last)):
+        return True
+    rules = _rule_grams()
+    return _copied_count(last, rules) == 1 and _copied_count(text, rules) == 1

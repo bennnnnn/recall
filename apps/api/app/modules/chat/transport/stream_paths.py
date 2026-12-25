@@ -467,7 +467,7 @@ async def run_llm_token_stream(
             # The answer after a tool round has what it asked for (results, or earlier chats a
             # search query could draw from): it is never retracted and searched again.
             retry_tools = []
-            if not await _run_tool_calls(
+            answering = await _run_tool_calls(
                 settings,
                 redis,
                 ctx,
@@ -476,12 +476,12 @@ async def run_llm_token_stream(
                 (written, shown_from),
                 on_status=on_status,
                 should_cancel=should_cancel,
-            ):
+            )
+            if answering is None:
                 break
             # A clean filter for the answer: the old one held nothing, or text taken back.
             scaffold = ReplyFilter(accum, ctx.worked, spare_name=spare)
-            # A reply asked again already is asked again no more (review, #2882).
-            reply_round = _ReplyRound(tools=[], lead=reply_round.lead, again=reply_round.again)
+            reply_round = answering
         if tail := _flush_reply(scaffold, accum, repairing_worked=reply_round.repairing_worked):
             yield tail
         finish = reply_round.meta.get("finish_reason")
@@ -533,9 +533,9 @@ async def _run_tool_calls(
     *,
     on_status: StreamStatusFn | None,
     should_cancel: Callable[[], bool] | None,
-) -> bool:
-    """Run the call's tool calls; the next call answers from their results. False when a
-    Stop came while they ran. What the call wrote before its search had no results to go on
+) -> _ReplyRound | None:
+    """Run the call's tool calls and return the next call, which answers from their results;
+    None when a Stop came while they ran. What the call wrote before its search had no results to go on
     ("this is a current-events question, so I'll check the latest reporting"): it held the
     place while the search ran, and the answer after it is the reply. Done carries the
     answer, so the phone draws it in its place."""
@@ -553,10 +553,16 @@ async def _run_tool_calls(
     )
     if should_cancel and should_cancel():
         accum.mark_user_stop()
-        return False
+        return None
+    lead = reply_round.lead
     if text_before:
         accum.retract(written, shown_from)
-    return True
+        # Said aloud (live talk), its last words ran into the answer's first.
+        lead = "\n\n"
+        if on_status is not None:
+            await on_status("composing")
+    # A reply asked again already is asked again no more (review, #2882).
+    return _ReplyRound(tools=[], lead=lead, again=reply_round.again)
 
 
 @dataclass(frozen=True)

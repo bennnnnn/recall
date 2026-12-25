@@ -760,3 +760,10 @@ def test_a_reply_explained_by_a_preference_loses_the_clause(reply: str, kept: st
 )
 def test_advice_about_what_they_prefer_stays(reply: str) -> None:
     assert drop_prompt_leaks(reply, "interview tips") == reply
+
+
+def test_asked_about_emoji_the_answer_stays_beside_a_memory_block() -> None:
+    reply = (
+        "Sure, I'll use emoji from now on! By the way, a memory block in C is freed with free()."
+    )
+    assert drop_prompt_leaks(reply, "can you use emoji?") == reply

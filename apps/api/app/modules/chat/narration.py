@@ -110,6 +110,7 @@ _EARLIER_REPLY = re.compile(
     r"[^.!?\n]*?,\s*(?:so|but)\b",
     re.IGNORECASE,
 )
+_EARLIER_REPLY_START = re.compile(r"(?:in )?your (?:last|previous|earlier) repl", re.IGNORECASE)
 # "Since you prefer brief replies, I'll keep it concise:", the reply's shape explained by a
 # preference, said to the person: only with a first-person "keep it short" after it, so advice
 # ("Since you prefer brief answers in interviews, keep each to two minutes") stays.
@@ -152,6 +153,22 @@ def narrates_the_turn(paragraph: str, *, product: bool = False) -> bool:
         and _PRESENT_PLAN.search(prose) is not None
         and _ABOUT_THE_REPLY.search(prose) is not None
     )
+
+
+def may_narrate(paragraph: str) -> bool:
+    """``paragraph``, still being written, has started on the person or on memory: a plan
+    said next would make it narration. Not once it speaks to them; and "They want proof of
+    income" is any answer's, so it waits for its next sentence only."""
+    prose = straighten_apostrophes(paragraph).strip()
+    if len(prose) > _PLAN_PARAGRAPH:
+        return False
+    if _EARLIER_REPLY_START.match(prose) is not None:
+        return True
+    if _TO_THEM.search(prose) is not None:
+        return False
+    if _NAMES_THE_ASKER.search(prose) is not None:
+        return True
+    return _THEY_THE_ASKER.search(prose) is not None and len(_SENTENCE.findall(prose)) < 2
 
 
 @dataclass(frozen=True)
