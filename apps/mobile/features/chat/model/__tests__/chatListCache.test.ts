@@ -559,11 +559,25 @@ describe("older chats (CLAR-12)", () => {
     let finish!: (value: ChatList) => void;
     listOlderChats.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
     const reading = fetchOlderChats("token");
+    const now = jest.spyOn(Date, "now").mockReturnValue(Date.now() + 1000); // a later read
     seedChatListCacheForTest({ ...sample, pinned: [row("p")], next_cursor: "after-b" });
+    now.mockRestore();
     finish({ ...sample, today: [], older: [row("p"), row("z")], next_cursor: null });
     await reading;
     expect(getCachedChatList()?.pinned.map((chat) => chat.id)).toEqual(["p"]);
     expect(getCachedChatList()?.older.map((chat) => chat.id)).toEqual(["z"]);
+  });
+
+  it("takes a chat unpinned elsewhere out of Pinned though it was renamed here meanwhile", async () => {
+    seedChatListCacheForTest({ ...sample, pinned: [row("p")], next_cursor: "after-b" });
+    let finish!: (value: ChatList) => void;
+    listOlderChats.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const reading = fetchOlderChats("token");
+    updateChatListCache((list) => ({ ...list, pinned: list.pinned.map((chat) => ({ ...chat, title: "Renamed" })) }));
+    finish({ ...sample, today: [], older: [row("p")], next_cursor: null });
+    await reading;
+    expect(getCachedChatList()?.pinned).toEqual([]);
+    expect(getCachedChatList()?.older.map((chat) => chat.id)).toEqual(["p"]);
   });
 
   it("brings back no new chat the page never held", async () => {

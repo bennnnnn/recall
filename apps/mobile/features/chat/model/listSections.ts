@@ -137,18 +137,21 @@ const PAGE_HOMES = { dated: CHAT_DATE_SECTIONS, archived: [ARCHIVED_CHAT_SECTION
 
 /**
  * Which of a page's chats join `groups`, and `groups` without the stale row each leaves. One that
- * stands in another section (pinned, archived, a date) as the same row it was when the page was
- * asked for, `asked`, was moved on another device: the page is newer. One put or read there since
- * stays, back in the section it had left too; a new day filing it elsewhere keeps its row.
+ * stood in another section (pinned, archived, a date) when the page was asked for, `asked`, and does
+ * still, was moved on another device: the page is newer. One put there since stays; so does one of
+ * a list read since (`reread`), unless its row is the same one, which that read did not reach.
  */
-function pageJoins(groups: ChatList, asked: ChatList, page: keyof typeof PAGE_HOMES) {
+function pageJoins(groups: ChatList, asked: ChatList, reread: boolean, page: keyof typeof PAGE_HOMES) {
   const home: readonly (typeof LIST_SECTIONS)[number][] = PAGE_HOMES[page];
   const away = LIST_SECTIONS.filter((key) => !home.includes(key));
   const sections = (list: ChatList, keys: typeof home) =>
-    new Map(keys.flatMap((key) => list[key].map((chat) => [chat.id, chat] as const)));
+    new Map(keys.flatMap((key) => list[key].map((chat) => [chat.id, { chat, key }] as const)));
   const [here, elsewhere, before] = [sections(groups, home), sections(groups, away), sections(asked, away)];
-  const joins = (chat: Chat) =>
-    !here.has(chat.id) && (!elsewhere.has(chat.id) || elsewhere.get(chat.id) === before.get(chat.id));
+  const stayed = (id: string) => {
+    const [now, then] = [elsewhere.get(id), before.get(id)];
+    return !now || now.chat === then?.chat || (!reread && now.key === then?.key);
+  };
+  const joins = (chat: Chat) => !here.has(chat.id) && stayed(chat.id);
   const without = (rows: Chat[]) => {
     const moved = new Set(rows.filter((chat) => elsewhere.has(chat.id) && joins(chat)).map((chat) => chat.id));
     const next = { ...groups };
@@ -159,8 +162,8 @@ function pageJoins(groups: ChatList, asked: ChatList, page: keyof typeof PAGE_HO
 }
 
 /** A page of older dated chats joins the list, newest first (CLAR-12). */
-export function appendOlderChats(groups: ChatList, older: ChatList, asked: ChatList = groups): ChatList {
-  const { joins, without } = pageJoins(groups, asked, "dated");
+export function appendOlderChats(groups: ChatList, older: ChatList, asked: ChatList = groups, reread = false): ChatList {
+  const { joins, without } = pageJoins(groups, asked, reread, "dated");
   const next = without(CHAT_DATE_SECTIONS.flatMap((key) => older[key]));
   for (const key of CHAT_DATE_SECTIONS) next[key] = joinedNewestFirst(groups[key], older[key].filter(joins));
   return { ...next, next_cursor: older.next_cursor ?? null };
@@ -265,8 +268,8 @@ export function sameChatRows(a: ChatList, b: ChatList): boolean {
 }
 
 /** A page of archived chats joins the archived section, newest first (as `appendOlderChats`). */
-export function appendArchivedChats(groups: ChatList, page: ChatList, asked: ChatList = groups): ChatList {
-  const { joins, without } = pageJoins(groups, asked, "archived");
+export function appendArchivedChats(groups: ChatList, page: ChatList, asked: ChatList = groups, reread = false): ChatList {
+  const { joins, without } = pageJoins(groups, asked, reread, "archived");
   return {
     ...without(page.archived),
     archived: joinedNewestFirst(groups.archived, page.archived.filter(joins)),

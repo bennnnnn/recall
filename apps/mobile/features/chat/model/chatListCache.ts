@@ -373,18 +373,25 @@ function notePageStart(older: ChatList, cursor: string): void {
   state.pageStarts.set(first.id, cursor);
 }
 
+/** Whether the first page is read again after this call. */
+function rereadSince(): () => boolean {
+  const at = getChatListFetchedAt();
+  return () => getChatListFetchedAt() !== at;
+}
+
 /**
  * Read the next page of older dated chats into the cached list; null when there is none.
  * A refresh that landed meanwhile changed the cursor, and the page is dropped.
  */
 export async function fetchOlderChats(token: string): Promise<ChatList | null> {
   const asked = getCachedChatList();
+  const reread = rereadSince();
   const cursor = asked?.next_cursor;
   if (!cursor) return null;
   return readPage(() => api.listOlderChats(token, cursor), (list, older) => {
     if (list.next_cursor !== cursor) return list;
     notePageStart(older, cursor);
-    return appendOlderChats(list, older, asked);
+    return appendOlderChats(list, older, asked, reread());
   });
 }
 
@@ -398,10 +405,11 @@ export type ChatListPaging = "idle" | "loading" | "failed";
  */
 export async function fetchMoreArchivedChats(token: string): Promise<ChatList | null> {
   const asked = getCachedChatList();
+  const reread = rereadSince();
   const cursor = asked?.archived_next_cursor;
   if (!cursor) return null;
   return readPage(async () => {
     const { items, next_cursor } = await api.listArchivedChats(token, cursor);
     return { ...emptyChatList(), archived: items, archived_next_cursor: next_cursor };
-  }, (list, page) => (list.archived_next_cursor === cursor ? appendArchivedChats(list, page, asked) : list));
+  }, (list, page) => (list.archived_next_cursor === cursor ? appendArchivedChats(list, page, asked, reread()) : list));
 }
