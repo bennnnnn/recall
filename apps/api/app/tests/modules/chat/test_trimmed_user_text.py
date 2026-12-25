@@ -165,6 +165,34 @@ async def test_the_loaded_history_is_budgeted_as_it_is_sent(
     assert _sent_tokens(window) <= budget
 
 
+@pytest.mark.asyncio
+async def test_a_reply_being_regenerated_takes_no_gap_rows_place() -> None:
+    rows = [
+        SimpleNamespace(
+            id=uuid4(),
+            role="assistant" if index % 2 else "user",
+            model=None,
+            content=f"line {index}",
+            created_at=index,
+        )
+        for index in range(30)
+    ]
+    chat = Chat(id=uuid4(), user_id=uuid4(), summary=None, summary_message_count=0)
+    window = await load_prompt_window(
+        chat.id,
+        chat,
+        rows,
+        Settings(recent_message_window=10, history_max_messages=10),
+        query_text=rows[-2].content,
+        omit_message_ids={rows[-1].id},
+        current_user_message_id=rows[-2].id,
+        prior_count=len(rows) - 1,
+    )
+    first = rows.index(window.recent[0])
+    assert first == 19
+    assert [rows.index(row) for row in window.gap] == list(range(first - 10, first))
+
+
 def test_a_long_replys_sources_never_reach_the_prompt_in_half() -> None:
     sources = '```sources\n[{"snippet": "' + "the tide tables say " * 60 + '"}]\n```'
     row = SimpleNamespace(

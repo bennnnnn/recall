@@ -126,6 +126,9 @@ async def load_prompt_window(
         current_user_message_id=current_user_message_id,
         prior_count=prior_count,
     )
+    # Before the budget: a reply being regenerated is not sent, and took a row's room.
+    unsent = {m.id for m in recent} | (omit_message_ids or set())
+    gap = [m for m in gap if m.id not in unsent]
     pictures = await shown_pictures.labels_for_turn()
     tail_tokens = sum(estimate_tokens(_row_text(row, pictures, in_gap=False)) for row in recent)
     gap = messages_within_token_budget(
@@ -134,10 +137,6 @@ async def load_prompt_window(
         max_messages=UNSUMMARIZED_GAP_MAX_MESSAGES,
         as_sent=lambda row: _row_text(row, pictures, in_gap=True),
     )
-    if omit_message_ids:
-        gap = [m for m in gap if m.id not in omit_message_ids]
-    recent_ids = {m.id for m in recent}
-    gap = [m for m in gap if m.id not in recent_ids]
     exchange = _completed_exchange(
         recent,
         recent_all,
