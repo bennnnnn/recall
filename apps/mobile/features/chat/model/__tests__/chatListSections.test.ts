@@ -72,7 +72,7 @@ describe("older chat pages (CLAR-12)", () => {
 
   it("appends a page of archived chats below the ones shown, with the next cursor", () => {
     const shown = { ...emptyChatList(), archived: [chat("a", 9)], archived_next_cursor: "after-a" };
-    const merged = appendArchivedChats(shown, { items: [chat("a", 9), chat("b", 8)], next_cursor: null });
+    const merged = appendArchivedChats(shown, { ...emptyChatList(), archived: [chat("a", 9), chat("b", 8)] });
     expect(merged.archived.map((row) => row.id)).toEqual(["a", "b"]);
     expect(merged.archived_next_cursor).toBeNull();
   });
@@ -83,7 +83,7 @@ describe("older chat pages (CLAR-12)", () => {
     const page = { ...emptyChatList(), older: [chat("middle", 10), chat("moved", 2), chat("last", 1)] };
     expect(appendOlderChats(early, page).older.map((row) => row.id)).toEqual(["newest", "middle", "moved", "last"]);
     const archive = { ...emptyChatList(), archived: [chat("newest", 20), chat("moved", 2)] };
-    const more = appendArchivedChats(archive, { items: [chat("middle", 10), chat("last", 1)], next_cursor: null });
+    const more = appendArchivedChats(archive, { ...emptyChatList(), archived: [chat("middle", 10), chat("last", 1)] });
     expect(more.archived.map((row) => row.id)).toEqual(["newest", "middle", "moved", "last"]);
   });
 

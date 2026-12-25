@@ -1,4 +1,4 @@
-import type { Chat, ChatList, Page } from "@/lib/api";
+import type { Chat, ChatList } from "@/lib/api";
 import { startOfDay } from "@/lib/datetime/calendarGrid";
 
 /** Date buckets returned by GET /chats (matches backend RECENCY_BUCKETS). */
@@ -224,6 +224,16 @@ function floorBelow(rows: readonly Chat[], shown: ChatList, keepThrough: string)
   return at + 1;
 }
 
+/** `list` with only the chats `page` holds: an edit may have added one (a new chat). */
+export function rowsIn(list: ChatList, page: ChatList): ChatList {
+  const held = new Set(allChatsFromGroups(page).map((chat) => chat.id));
+  const next = { ...list };
+  for (const key of [PINNED_CHAT_SECTION, ...CHAT_DATE_SECTIONS, ARCHIVED_CHAT_SECTION] as const) {
+    next[key] = list[key].filter((chat) => held.has(chat.id));
+  }
+  return next;
+}
+
 /** Whether two lists hold the same rows, each the same object, in the same order. */
 export function sameChatRows(a: ChatList, b: ChatList): boolean {
   return ([PINNED_CHAT_SECTION, ...CHAT_DATE_SECTIONS, ARCHIVED_CHAT_SECTION] as const).every(
@@ -233,12 +243,12 @@ export function sameChatRows(a: ChatList, b: ChatList): boolean {
 
 /** A page of archived chats joins the archived section, newest first (as `appendOlderChats`):
  * one restored while the page was read is under its date already. */
-export function appendArchivedChats(groups: ChatList, page: Page<Chat>): ChatList {
+export function appendArchivedChats(groups: ChatList, page: ChatList): ChatList {
   const shown = new Set(allChatsFromGroups(groups).map((chat) => chat.id));
   return {
     ...groups,
-    archived: joinedNewestFirst(groups.archived, page.items.filter((chat) => !shown.has(chat.id))),
-    archived_next_cursor: page.next_cursor ?? null,
+    archived: joinedNewestFirst(groups.archived, page.archived.filter((chat) => !shown.has(chat.id))),
+    archived_next_cursor: page.archived_next_cursor ?? null,
   };
 }
 

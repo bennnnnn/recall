@@ -514,6 +514,18 @@ describe("older chats (CLAR-12)", () => {
     expect(getCachedChatList()?.older ?? []).toEqual([]);
 
   });
+
+  it("keeps a chat deleted while its page was read out of it", async () => {
+    const old = row("old"); // restored from the archive, over the newest page
+    seedChatListCacheForTest({ ...sample, older: [old], next_cursor: "after-b" });
+    let finish!: (value: ChatList) => void;
+    listOlderChats.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const reading = fetchOlderChats("token");
+    updateChatListCache((list) => removeChatFromGroups(list, "old"));
+    finish({ ...sample, today: [], older: [old, row("z")], next_cursor: null });
+    await reading;
+    expect(getCachedChatList()?.older.map((chat) => chat.id)).toEqual(["z"]);
+  });
 });
 
 describe("archived chats past the first page", () => {
@@ -558,6 +570,19 @@ describe("archived chats past the first page", () => {
     const list = getCachedChatList()!;
     expect(list.archived.map((chat) => chat.id).sort()).toEqual(["a1", "a2"]);
     expect(allChatsFromGroups(list).filter((chat) => chat.id === "old")).toHaveLength(change === "deleted" ? 0 : 1);
+  });
+
+  it("keeps a row's newer title over an edit older than it", async () => {
+    seedChatListCacheForTest({ ...sample, archived: [row("a1")], archived_next_cursor: "after-a1" });
+    let land!: (page: object) => void;
+    listArchivedChats.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+    const reading = fetchMoreArchivedChats("token");
+    updateChatListCache((list) => patchChatListGroupsMany(list, [["a1", { title: "Mine" }]]));
+    // Renamed on another device since, and read again with the same cursor.
+    seedChatListCacheForTest({ ...sample, archived: [{ ...row("a1"), title: "Newer" }], archived_next_cursor: "after-a1" });
+    land({ items: [row("a2")], next_cursor: null });
+    await reading;
+    expect(getCachedChatList()?.archived.map((chat) => chat.title)).toEqual(["Newer", "a2"]);
   });
 
   it("reads nothing once every archived chat is listed", async () => {
