@@ -2,18 +2,28 @@
 by itself, so no cut moves a file's words into the user's (review of #3228)."""
 
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
 
+from app.core.config import Settings
+from app.models.orm import Chat
 from app.modules.attachments.markers import image_attachment_ids_from_text
+from app.modules.chat import shown_pictures
 from app.modules.chat.context_window import (
     SUMMARY_MESSAGE_MAX_CHARS,
     estimate_tokens,
     messages_within_token_budget,
+    select_recent_window,
     trimmed_user_text,
 )
-from app.modules.chat.prompt.prompt_window import PromptWindow, _row_text, history_messages
+from app.modules.chat.prompt.prompt_window import (
+    PromptWindow,
+    _row_text,
+    history_messages,
+    load_prompt_window,
+)
 from app.modules.chat.shown_pictures import ShownPicture
 from app.services.prompt_safety import PASTED_TEXT_HEADER, wrap_persisted_attachment_excerpts
 from app.services.subject_scan import SCANNER_CAMERA_PROMPTS, with_confirmed_reading
@@ -81,6 +91,11 @@ def test_a_reading_keeps_its_place_between_the_caption_and_the_note() -> None:
         assert places == sorted(places)
 
 
+def _sent_tokens(window: PromptWindow) -> int:
+    sent = history_messages(window, math_followup=False)
+    return sum(estimate_tokens(message["content"]) for message in sent)
+
+
 def test_the_rows_that_fit_the_budget_fit_it_as_the_prompt_sends_them() -> None:
     """Their frames were not counted: ten rows with a file each sent about 1,000 tokens more
     than the room left (review of #3228)."""
@@ -113,6 +128,49 @@ def test_a_picture_row_is_budgeted_as_the_words_it_is_sent_as() -> None:
     window = PromptWindow(recent=[], gap=fitted, exchange=[], pictures=pictures)
     sent = [message["content"] for message in history_messages(window, math_followup=False)]
     assert 1 <= len(fitted) < 10 and sum(map(estimate_tokens, sent)) <= 600
+
+
+@pytest.mark.asyncio
+async def test_the_loaded_history_is_budgeted_as_it_is_sent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Pictures' words in the gap, and files' frames in the recent rows."""
+    ids = [uuid4() for _ in range(3)]
+    pictures = {uid: ShownPicture(source="generated", label="a fox " * 30) for uid in ids}
+    drawn = "\n".join(f"[Image: /attachments/{uid}/file]" for uid in ids)
+    files = f"Read this\n{_file(_LEASE)}"
+
+    def row(index: int, role: str, content: str) -> SimpleNamespace:
+        return SimpleNamespace(id=uuid4(), role=role, model=None, content=content, created_at=index)
+
+    pair = (("user", files), ("assistant", drawn))
+    rows = [row(index, *pair[index % 2]) for index in range(30)]
+    monkeypatch.setattr(shown_pictures, "labels_for_turn", AsyncMock(return_value=pictures))
+    recent = select_recent_window(rows, 100_000, 20)
+    tail = PromptWindow(recent=rows[-recent:], gap=[], exchange=[], pictures=pictures)
+    tail_tokens = _sent_tokens(tail)
+    budget = tail_tokens + 400
+    chat = Chat(id=uuid4(), user_id=uuid4(), summary=None, summary_message_count=0)
+    window = await load_prompt_window(
+        chat.id,
+        chat,
+        rows,
+        Settings(context_token_budget=budget, recent_message_window=20, history_max_messages=20),
+        query_text=None,
+        omit_message_ids=None,
+        current_user_message_id=None,
+        prior_count=len(rows),
+    )
+    assert len(window.recent) == 20 and 1 <= len(window.gap) < 10
+    assert _sent_tokens(window) <= budget
+
+
+def test_a_long_replys_sources_never_reach_the_prompt_in_half() -> None:
+    sources = '```sources\n[{"snippet": "' + "the tide tables say " * 60 + '"}]\n```'
+    row = SimpleNamespace(
+        id=uuid4(), role="assistant", model=None, content=f"{'word ' * 240}\n\n{sources}"
+    )
+    assert "tide tables" not in _row_text(row, {}, in_gap=True)
 
 
 def test_a_photo_after_many_pastes_is_still_found_by_its_line() -> None:

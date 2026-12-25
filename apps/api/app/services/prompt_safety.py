@@ -124,9 +124,10 @@ _ATTACHMENT_LINK = re.compile(r"\[(File|Image): (?=/attachments/)")
 
 
 def without_attachment_links(text: str) -> str:
-    """A pasted ``text`` whose own words hold no attachment's line: one it spelled ("[Image:
-    /attachments/…/file]", copied out of a chat export) ended the paste there, and what the
-    user wrote below it reached the model as a file's."""
+    """An uploaded ``text`` whose own words hold no attachment's line ("[Image:
+    /attachments/…/file]", copied out of a chat export). In a paste one ended it there, and
+    what the user wrote below reached the model as a file's; in a file each was kept whole
+    when the message was cut, so a long export was never cut at all."""
     return _ATTACHMENT_LINK.sub(r"[\1 : ", text)
 
 

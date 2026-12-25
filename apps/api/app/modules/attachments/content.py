@@ -406,9 +406,11 @@ async def format_attachment_lines(
             )
             if excerpt.unread_pages:
                 note = _unread_pages_note(excerpt.unread_pages, may_index) + " " + (note or "")
-            # Only a paste is the user's own words; a file's text never claims to be one.
-            clean = without_attachment_links if pasted else without_pasted_header
-            text = clean(excerpt.text)
+            # Neither holds another attachment's line, and only a paste is the user's own
+            # words: a file's text never claims to be one.
+            text = without_attachment_links(
+                excerpt.text if pasted else without_pasted_header(excerpt.text)
+            )
             body = f"{note}\n{text}" if note else text
             header = PASTED_TEXT_HEADER if pasted else f"[File ({content_type})]"
             return [file_ref, f"{header}\n{body}"], False

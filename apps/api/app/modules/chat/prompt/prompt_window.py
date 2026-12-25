@@ -117,11 +117,6 @@ async def load_prompt_window(
         source = [m for m in source if m.id not in omit_message_ids]
     keep = select_recent_window(source, settings.context_token_budget, recent_limit)
     recent = source[-keep:] if keep else []
-    tail_tokens = sum(
-        estimate_tokens(message.content)
-        for message in recent
-        if isinstance(getattr(message, "content", None), str)
-    )
     gap = await _load_unsummarized_gap(
         chat_id,
         chat,
@@ -132,6 +127,7 @@ async def load_prompt_window(
         prior_count=prior_count,
     )
     pictures = await shown_pictures.labels_for_turn()
+    tail_tokens = sum(estimate_tokens(_row_text(row, pictures, in_gap=False)) for row in recent)
     gap = messages_within_token_budget(
         gap,
         max(0, settings.context_token_budget - tail_tokens),
@@ -226,6 +222,9 @@ def strip_prompt_owned_fences(content: str) -> str:
 def _row_text(row: Any, pictures: ShownPictures, *, in_gap: bool) -> str:
     """A stored row as the prompt sends it; ``in_gap`` rows are trimmed."""
     content: str = row.content
+    if row.role == "assistant":
+        # Before the trim: a card cut in half is no card, and its JSON would stay.
+        content = strip_prompt_owned_fences(content)
     if in_gap:
         content = gap_row_text(row.role, content)
     elif row.role == "user":
@@ -234,7 +233,7 @@ def _row_text(row: Any, pictures: ShownPictures, *, in_gap: bool) -> str:
         return content
     model = getattr(row, "model", None)
     return shown_pictures.as_text(
-        strip_prompt_owned_fences(content),
+        content,
         model=model if isinstance(model, str) else None,
         pictures=pictures,
     )
