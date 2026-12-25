@@ -799,6 +799,7 @@ async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
     "question, in_words",
     [
         ("A 2 kg ball moves at 3 m/s. Explain what momentum means.", True),
+        ("A 2 kg ball moves at 3 m/s: Explain what momentum means.", True),
         ("Why is the sky blue?", True),
         ("A 2 kg ball moves at 3 m/s. Find its momentum. Explain your working.", False),
         ("Solve 2x + 1 = 7. Explain each step.", False),

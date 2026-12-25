@@ -110,7 +110,7 @@ def _carded(text: str, school: bool) -> str:
     sections = _NUMBERED_HEADING.split(text)
     answered = [
         any(
-            line.startswith("**") and answer_heading(line) is not None
+            line.lstrip(" #").startswith("**") and answer_heading(line) is not None
             for line in section.split("\n")
         )
         or "**Answer (" in section
