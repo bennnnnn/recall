@@ -911,7 +911,7 @@
   "settings.contact_support": "Contacter l'assistance",
   "settings.contact_support_subject": "Assistance Raylem",
   "settings.country_label": "Pays",
-  "settings.country_placeholder": "ex. : Éthiopie",
+  "settings.country_search": "Rechercher un pays",
   "settings.follow_up_suggestions": "Afficher des questions suggérées",
   "settings.custom_instructions": "Instructions personnalisées",
   "settings.custom_instructions_hint": "Ajoutez des consignes que l'assistant suit dans chaque réponse (ton, format, choses à faire ou à éviter).",

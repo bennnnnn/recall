@@ -73,3 +73,23 @@ describe("the launch language", () => {
     expect(i18n.language).toBe("es");
   });
 });
+
+describe("deviceRegion", () => {
+  it.each([
+    [[{ regionCode: "et" }, { regionCode: "US" }], "ET"],
+    [[{ regionCode: " " }], null],
+    [[{ languageCode: "am" }], null],
+    [[], null],
+    [null, null],
+  ])("reads %j as %s", (locales, region) => {
+    jest.isolateModules(() => {
+      jest.doMock("expo-modules-core", () => ({
+        requireOptionalNativeModule: () => (locales ? { getLocales: () => locales } : null),
+      }));
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- a fresh copy per phone
+      const { deviceRegion } = require("@/lib/i18n/deviceLanguage") as typeof import("@/lib/i18n/deviceLanguage");
+      expect(deviceRegion()).toBe(region);
+    });
+    jest.dontMock("expo-modules-core");
+  });
+});

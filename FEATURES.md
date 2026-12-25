@@ -1269,7 +1269,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Account settings** — the avatar at the top of Settings opens **Profile**: a centered
   avatar with a pencil badge opens the name and photo editor (a camera badge picks and
   previews a photo; Save profile persists both). Profile also holds age / country / job and
-  use current location. There is no username. Settings → Account shows the email (with how
+  use current location. Country is picked from a searchable list in the app's language, the
+  phone's own country first (`features/account/model/countries.ts`; the account keeps the English name). There is no username. Settings → Account shows the email (with how
   you sign in under it), the plan (free opens the upgrade sheet, which also restores a
   purchase; Pro manages the subscription in the store) and, on Free, today's usage. Age shows
   13+, the app's minimum age, until the user enters their own (nothing is saved for it: the

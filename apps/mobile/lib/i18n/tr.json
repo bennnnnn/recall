@@ -899,7 +899,7 @@
   "settings.contact_support": "Destekle iletişime geç",
   "settings.contact_support_subject": "Raylem desteği",
   "settings.country_label": "Ülke",
-  "settings.country_placeholder": "ör. Etiyopya",
+  "settings.country_search": "Ülke ara",
   "settings.follow_up_suggestions": "Önerilen soruları göster",
   "settings.custom_instructions": "Özel talimatlar",
   "settings.custom_instructions_hint": "Asistanın her yanıtta uyduğu yönergeler ekleyin (ton, biçim, her zaman veya asla yapılacaklar).",

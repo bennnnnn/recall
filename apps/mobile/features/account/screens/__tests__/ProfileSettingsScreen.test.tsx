@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Alert } from "react-native";
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 
 import ProfileSettingsScreen from "@/features/account/screens/ProfileSettingsScreen";
 
@@ -8,12 +8,22 @@ const mockUpdateUser = jest.fn();
 const mockPickProfilePhoto = jest.fn();
 const mockUploadPhoto = jest.fn();
 let mockUser: Record<string, unknown>;
+let mockLanguage = "en";
+
+jest.mock("react-i18next", () => ({
+  ...jest.requireActual("react-i18next"),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: mockLanguage } }),
+}));
 
 jest.mock("expo-router", () => ({ Redirect: () => null, useFocusEffect: () => {}, router: { push: jest.fn() } }));
 jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ token: "tok", user: mockUser, updateUser: mockUpdateUser }),
 }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
+jest.mock("@/lib/i18n/deviceLanguage", () => ({
+  ...jest.requireActual("@/lib/i18n/deviceLanguage"),
+  deviceRegion: () => "KE",
+}));
 jest.mock("@/lib/config", () => ({ getApiUrl: () => "https://api.recall.test" }));
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/lib/api", () => ({ api: { cancelAttachment: jest.fn() } }));
@@ -37,6 +47,7 @@ jest.mock("@/ui/overlay/Sheet", () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockLanguage = "en";
   mockUser = {
     id: "22222222-2222-4222-8222-222222222222",
     name: "bini",
@@ -145,4 +156,51 @@ it("refuses an age outside 13 to 120 without saving", async () => {
   await fireEvent.press(view.getByLabelText("common.save"));
   expect(Alert.alert).toHaveBeenCalledWith("settings.age_invalid");
   expect(mockUpdateUser).not.toHaveBeenCalled();
+});
+
+it("offers the phone's own country first, and saves the English name of the one picked", async () => {
+  mockUser = { ...mockUser, country: null };
+  const view = await render(<ProfileSettingsScreen />);
+  await fireEvent.press(view.getByText("settings.country_label"));
+  expect(view.getAllByTestId(/^country-(none|phone|[A-Z]{2})$/)[0].props.testID).toBe("country-phone");
+  await fireEvent.press(view.getByTestId("country-phone"));
+  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ country: "Kenya" }));
+  expect(view.queryByTestId("country-list-close")).toBeNull();
+});
+
+it("searches the countries, saves nothing for the one it already has, and can clear it", async () => {
+  const view = await render(<ProfileSettingsScreen />);
+  await fireEvent.press(view.getByText("settings.country_label"));
+  await fireEvent.changeText(view.getByPlaceholderText("settings.country_search"), "ethi");
+  expect(view.queryByTestId("country-none")).toBeNull();
+  await fireEvent.press(view.getByTestId("country-ET"));
+  expect(mockUpdateUser).not.toHaveBeenCalled();
+
+  await fireEvent.press(view.getByText("settings.country_label"));
+  await fireEvent.press(view.getByTestId("country-none"));
+  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ country: null }));
+});
+
+it("holds the other rows while a country saves", async () => {
+  let saved = () => {};
+  mockUpdateUser.mockReturnValue(new Promise<void>((resolve) => (saved = resolve)));
+  const view = await render(<ProfileSettingsScreen />);
+  await fireEvent.press(view.getByText("settings.country_label"));
+  await fireEvent.press(view.getByTestId("country-phone"));
+  await fireEvent.press(view.getByText("settings.job_label"));
+  expect(view.queryByPlaceholderText("settings.job_placeholder")).toBeNull();
+
+  await act(async () => saved());
+  await fireEvent.press(view.getByText("settings.job_label"));
+  expect(view.getByPlaceholderText("settings.job_placeholder")).toBeTruthy();
+});
+
+it("shows countries in the app's language and saves their English names", async () => {
+  mockLanguage = "fr";
+  const view = await render(<ProfileSettingsScreen />);
+  expect(view.getByText("Éthiopie")).toBeTruthy();
+  await fireEvent.press(view.getByText("settings.country_label"));
+  await fireEvent.changeText(view.getByPlaceholderText("settings.country_search"), "allem");
+  await fireEvent.press(view.getByText("Allemagne"));
+  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ country: "Germany" }));
 });
