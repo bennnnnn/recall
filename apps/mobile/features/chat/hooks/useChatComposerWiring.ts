@@ -19,13 +19,11 @@ type Options = {
   selectedModel: string;
   send: ReturnType<typeof useChatSend>;
   scroll: Pick<ReturnType<typeof useChatScroll>, "scrollToLatest" | "newMessageCountRef">;
-  /** Shows the newest message, reading the newest page first when an older one is open; false when
-   * that page could not be read. */
-  scrollToLatest: () => Promise<boolean>;
+  /** Shows the newest message, reading the newest page first when an older one is open; false, the
+   * list left where it is, when that page could not be read. */
+  showNewest: () => Promise<boolean>;
   /** The open chat's id, or a new chat made the open one. */
   ensureChatId: ReturnType<typeof useEnsureChatId>;
-  /** Throws away a new chat made for a call that was hung up first. */
-  discardEmptyChat: (id: string) => void;
   editThread: EditThread;
   isOffline: boolean;
   /** Opens the plans: a plan without dictation or live talk. */
@@ -41,7 +39,7 @@ type Options = {
  * take. ChatScreen lays them out; this hook wires them (structure ticket ST-08).
  */
 export function useChatComposerWiring({
-  token, user, routeChatId, chatId, selectedModel, send, scroll, scrollToLatest, ensureChatId, discardEmptyChat, editThread, isOffline, openUpgrade,
+  token, user, routeChatId, chatId, selectedModel, send, scroll, showNewest, ensureChatId, editThread, isOffline, openUpgrade,
   onFirstReply, t,
 }: Options) {
   const [mathChromeExtra, setMathChromeExtra] = useState(0);
@@ -72,10 +70,11 @@ export function useChatComposerWiring({
   // the old one hid every message between them (#3204). That page unread, no call starts:
   // undefined, as the page's own failure is on screen.
   const ensureLiveTalkChatId = useCallback(async (isCurrent: () => boolean) => {
-    const id = await ensureChatId({ isCurrent, discard: discardEmptyChat, adopt: () => undefined }).catch(() => null);
+    // Hung up first, the new chat stays the composer's draft: a send may be waiting for it.
+    const id = await ensureChatId({ isCurrent }).catch(() => null);
     if (!id) return null;
-    return (await scrollToLatest()) ? id : undefined;
-  }, [ensureChatId, discardEmptyChat, scrollToLatest]);
+    return (await showNewest()) ? id : undefined;
+  }, [ensureChatId, showNewest]);
   const liveTalk = useLiveTalk({
     token,
     chatId,

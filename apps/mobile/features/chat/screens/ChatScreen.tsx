@@ -139,7 +139,7 @@ function ChatScreen() {
     metadata, title, showActionBanner, t, followOpenedTurn: chat.followOpenedTurn,
   });
   const { historyPending, newerPage, jumpToLatest, preferLatest, highlightedMessageId, startNewChat } = routeLoader;
-  const scrollToLatest = useScrollToLatest(newerPage, jumpToLatest, preferLatest, scroll.scrollToLatest);
+  const { scrollToLatest, showNewest } = useScrollToLatest(newerPage, jumpToLatest, preferLatest, scroll.scrollToLatest);
   useScrollHoldForHighlight(scroll.holdForHighlight, highlightedMessageId !== null && !llmBusy);
 
   useChatStreamLifecycle({ streamActive, replySaving: finalizing, dismissChatError, dismissBusyNotice: errors.dismissBusyNotice,
@@ -160,8 +160,8 @@ function ChatScreen() {
   useReturnedDraft({ slot: draftReturn, chatId, settled: !streamActive && sendPhase === "idle", typing: composerActive, composer: send });
   const upload = useSendUpload();
   const composerWiring = useChatComposerWiring({
-    token, user, routeChatId, chatId, selectedModel, send, scroll, scrollToLatest, ensureChatId, editThread, isOffline,
-    discardEmptyChat: draft.discardEmptyChat, openUpgrade: upgrade.open, t,
+    token, user, routeChatId, chatId, selectedModel, send, scroll, showNewest, ensureChatId, editThread, isOffline,
+    openUpgrade: upgrade.open, t,
     onFirstReply: (id, userText) => void title.handleFirstReply({ // a call's chat, maybe off screen: its own line
       chatId: id ?? chatId, firstUserText: id && id !== chatId ? userText : firstUserText(messages), titleOnStream: false,
     }),

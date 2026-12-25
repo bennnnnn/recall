@@ -88,8 +88,8 @@ type LatestDeps = Pick<Options, "editThread" | "setHasMoreOlder" | "showActionBa
   setHasMoreNewer: (value: boolean) => void;
   requestRef: MutableRefObject<PageRequest | null>;
   gapRef: MutableRefObject<string | null>;
-  /** The newest row on screen. */
-  lastId: () => string | null;
+  /** A window's last row; null at the live end, where no message is missing. */
+  windowEnd: () => string | null;
 };
 
 /** Read the newest page into the thread (a window going back to the end of it). */
@@ -107,7 +107,7 @@ async function readLatestPage(read: LatestRead, failureKey: PageFailureKey, deps
   } catch (error) {
     pageReadFailed(error, read, deps, read.chatId, failureKey);
     if (!read.isCurrent()) return "left";
-    deps.gapRef.current ??= deps.lastId();
+    deps.gapRef.current ??= deps.windowEnd();
     return "failed";
   } finally {
     if (read.isCurrent()) deps.requestRef.current = null;
@@ -135,6 +135,15 @@ async function readWindowAround(read: LatestRead, messageId: string, wanted: () 
   }
 }
 
+/** The thread as it is when asked: its last row, and that row only while it is a window's. */
+function useThreadEnd(messages: Message[], hasMoreNewer: boolean) {
+  const latest = useLatestRef(messages);
+  const windowed = useLatestRef(hasMoreNewer);
+  const lastId = useCallback(() => latest.current.at(-1)?.id ?? null, [latest]);
+  const windowEnd = useCallback(() => (windowed.current ? lastId() : null), [windowed, lastId]);
+  return { latest, lastId, windowEnd };
+}
+
 function usePageRequests(
   { token, chatId, activeChatRef, viewRef, editThread, setHasMoreOlder, showActionBanner, t }:
     Pick<Options, "token" | "chatId" | "activeChatRef" | "viewRef" | "editThread" | "setHasMoreOlder" | "showActionBanner" | "t">,
@@ -142,6 +151,7 @@ function usePageRequests(
   setLoadingNewer: (value: boolean) => void,
   setHasMoreNewer: (value: boolean) => void,
   lastId: () => string | null,
+  windowEnd: () => string | null,
 ) {
   const requestRef = useRef<PageRequest | null>(null);
   // The old window's last row when the newest page could not be read: a turn taken since stands
@@ -171,10 +181,10 @@ function usePageRequests(
     const read = begin(true);
     if (!read) return Promise.resolve("left");
     read.jump ??= readLatestPage(read, failureKey, {
-      editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef, gapRef, lastId,
+      editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef, gapRef, windowEnd,
     });
     return read.jump;
-  }, [begin, editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, lastId]);
+  }, [begin, editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, windowEnd]);
   const dropRequests = useCallback(() => {
     requestRef.current = null;
     gapRef.current = null;
@@ -204,15 +214,14 @@ export function useChatPaging({
   const [loadingNewer, setLoadingNewer] = useState(false);
   const [hasMoreNewer, setHasMoreNewer] = useState(false);
   const { held: heldOlder, step: stepHold, topSeen, setOlderSeen } = useOlderHold(setLoadingOlder);
-  const latest = useLatestRef(messages);
-  const lastId = useCallback(() => latest.current.at(-1)?.id ?? null, [latest]);
+  const { latest, lastId, windowEnd } = useThreadEnd(messages, hasMoreNewer);
 
   const { olderHeadRef, latestPicks, preferLatest, setSeenRows, pageWindow } = useBoundLiveEnd({
     chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder, setHasMoreNewer, heldOlder });
 
   const { requestRef, gapRef, hasGap, dropRequests, begin, jumpToLatest } = usePageRequests(
     { token, chatId, activeChatRef, viewRef, editThread, setHasMoreOlder, showActionBanner, t },
-    setLoadingOlder, setLoadingNewer, setHasMoreNewer, lastId,
+    setLoadingOlder, setLoadingNewer, setHasMoreNewer, lastId, windowEnd,
   );
 
   const loadPage = useCallback(async (older: boolean) => {
@@ -269,8 +278,8 @@ export function useChatPaging({
     stepHold({ type: "drop" });
     const picks = latestPicks.current;
     return readWindowAround(read, messageId, () => picks === latestPicks.current,
-      { editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef, gapRef, lastId });
-  }, [begin, requestRef, gapRef, lastId, latestPicks, stepHold, editThread, setHasMoreOlder, showActionBanner, t]);
+      { editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef, gapRef, windowEnd });
+  }, [begin, requestRef, gapRef, windowEnd, latestPicks, stepHold, editThread, setHasMoreOlder, showActionBanner, t]);
 
   /** A new view (another chat, New chat): nothing in flight belongs to it. */
   const resetPaging = useCallback(() => {

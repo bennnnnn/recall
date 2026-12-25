@@ -605,6 +605,20 @@ describe("an older page at a full window with a row the server doesn't hold yet"
     expect(hook.result.current.paging.loadingOlder).toBe(false);
   });
 
+  it("loads newer rows page by page after a failed read of the live end, where no row was missing", async () => {
+    const { hook } = await setup([...range(680, 999), sent, streaming]);
+    list.mockRejectedValueOnce(new Error("down"));
+    await act(async () => { await hook.result.current.paging.jumpToLatest(); });
+    await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+    await act(async () => { hook.result.current.paging.setSeenRows({ oldest: id(680), newest: id(690) }); });
+    list.mockRejectedValueOnce(new Error("down")); // the older page: only the save cuts the newest rows
+    await act(async () => { hook.result.current.setMessages((prev) => [...prev.slice(0, -1), msg(1001)]); });
+    expect(hook.result.current.messages).toEqual(range(680, 999));
+    list.mockResolvedValueOnce({ messages: range(1000, 1001), has_more: true, has_more_after: false });
+    await act(async () => { await hook.result.current.paging.newerPage?.load(); });
+    expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40, after: id(999) });
+  });
+
   // Review of #3166: with no older page in play, the live end keeps its newest rows wherever the
   // reader is: one at the top (live talk over the list, say) keeps the turn just saved.
   it("keeps the newest rows for a reader at the top when no older page is in play", async () => {

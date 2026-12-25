@@ -346,6 +346,17 @@ describe("showNewestPage", () => {
   });
 });
 
+describe("showNewestPage over an answer the server has no copy of", () => {
+  it("keeps it under its question, before a later turn that was saved", () => {
+    const window = [row(uuid(1), "user", "Old"), row(uuid(2), "assistant", "Reply")];
+    const first = [row(uuid(8), "user", "One", { client_message_id: "c1" }), row("streamed-1", "assistant", "Kept here only", { client_message_id: "c1", replyNotSaved: true })];
+    const second = [row(uuid(9), "user", "Two", { client_message_id: "c2" }), row(uuid(10), "assistant", "Saved", { client_message_id: "c2" })];
+    const page = [row(uuid(7), "assistant", "Before"), first[0], ...second];
+    const shown = showNewestPage([...window, ...first, ...second], page, uuid(2));
+    expect(shown.map((message) => message.id)).toEqual([uuid(7), uuid(8), "streamed-1", uuid(9), uuid(10)]);
+  });
+});
+
 describe("paintCachedThread", () => {
   it("replaces another chat's thread outright", () => {
     const other = [row("local-1", "user", "x", { local_image_uri: "file:///other.jpg" })];

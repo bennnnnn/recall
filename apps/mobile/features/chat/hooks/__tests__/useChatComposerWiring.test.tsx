@@ -20,9 +20,9 @@ async function chatForCall(options: Partial<Options>, isCurrent = () => true) {
 
 it("shows the newest page before a live talk call, so its turns never follow an old message (#3204)", async () => {
   let shown!: (value: boolean) => void;
-  const scrollToLatest = () => new Promise<boolean>((resolve) => { shown = resolve; });
+  const showNewest = () => new Promise<boolean>((resolve) => { shown = resolve; });
   let started: string | null | undefined;
-  const call = chatForCall({ ensureChatId: async () => "c", scrollToLatest }).then((id) => { started = id; });
+  const call = chatForCall({ ensureChatId: async () => "c", showNewest }).then((id) => { started = id; });
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(started).toBeUndefined();
   shown(true);
@@ -31,25 +31,20 @@ it("shows the newest page before a live talk call, so its turns never follow an 
 });
 
 it("starts no call over an old page when the newest could not be read", async () => {
-  expect(await chatForCall({ ensureChatId: async () => "c", scrollToLatest: async () => false })).toBeUndefined();
+  expect(await chatForCall({ ensureChatId: async () => "c", showNewest: async () => false })).toBeUndefined();
 });
 
-it("makes a new chat for the call only while the call is open", async () => {
-  const discardEmptyChat = jest.fn();
-  let open = true;
-  // As `useEnsureChatId`: hung up while the chat was being made, it is not opened.
-  const ensureChatId: Options["ensureChatId"] = async (view) => {
-    open = false;
-    if (view?.isCurrent()) return "new";
-    view?.discard("new");
-    return null;
-  };
-  expect(await chatForCall({ ensureChatId, discardEmptyChat }, () => open)).toBeNull();
-  expect(discardEmptyChat).toHaveBeenCalledWith("new");
+it("leaves a new chat to the composer when the call was hung up while it was made", async () => {
+  const showNewest = jest.fn(async () => true);
+  const isCurrent = () => false;
+  const ensureChatId = jest.fn<ReturnType<Options["ensureChatId"]>, Parameters<Options["ensureChatId"]>>(async () => null);
+  expect(await chatForCall({ ensureChatId, showNewest }, isCurrent)).toBeNull();
+  expect(ensureChatId).toHaveBeenCalledWith({ isCurrent }); // nothing to discard it with
+  expect(showNewest).not.toHaveBeenCalled();
 });
 
 it("moves nothing when no chat could be made", async () => {
-  const scrollToLatest = jest.fn(async () => true);
-  expect(await chatForCall({ ensureChatId: async () => { throw new Error("offline"); }, scrollToLatest })).toBeNull();
-  expect(scrollToLatest).not.toHaveBeenCalled();
+  const showNewest = jest.fn(async () => true);
+  expect(await chatForCall({ ensureChatId: async () => { throw new Error("offline"); }, showNewest })).toBeNull();
+  expect(showNewest).not.toHaveBeenCalled();
 });

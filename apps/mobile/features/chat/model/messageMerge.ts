@@ -160,28 +160,37 @@ export function mergeLocalAttachmentUris(
   return unlessUnchanged(previous, merged);
 }
 
-/** A refreshed tail replaces only its own window. Preserve older loaded pages, and
- * keep unconfirmed replies until their own saved copy arrives, even across a later send. */
-export function refreshThread(previous: Message[], page: Message[], hasOlder: boolean): Message[] {
+/** Whether a page holds a row of the thread: by its id, its client id, or the id its save used. */
+function heldBy(page: Message[]): (row: Message) => boolean {
   const byId = new Set(page.map((row) => row.id));
   const byClient = new Set(page.filter((row) => row.client_message_id)
     .map((row) => `${row.role}:${row.client_message_id}`));
-  const included = (row: Message) => byId.has(row.id) ||
+  return (row) => byId.has(row.id) ||
     Boolean(row.client_message_id && byClient.has(`${row.role}:${row.client_message_id}`)) ||
     Boolean(row.pendingSaveId && byId.has(row.pendingSaveId));
+}
+
+/** `rows`' replies the server may hold no copy of, put back into `result` under their questions. */
+function keepUnsavedReplies(result: Message[], rows: Message[], held: (row: Message) => boolean): Message[] {
+  for (const row of rows) {
+    if (!(row.pendingSaveId || row.saveUnconfirmed || row.replyNotSaved) || held(row) || result.some((item) => item.id === row.id)) continue;
+    const parent = result.findIndex((item) => item.role === "user" && item.client_message_id === row.client_message_id);
+    if (row.client_message_id && parent >= 0) result.splice(parent + 1, 0, row);
+    else result.push(row);
+  }
+  return result;
+}
+
+/** A refreshed tail replaces only its own window. Preserve older loaded pages, and
+ * keep unconfirmed replies until their own saved copy arrives, even across a later send. */
+export function refreshThread(previous: Message[], page: Message[], hasOlder: boolean): Message[] {
+  const included = heldBy(page);
   const first = previous.findIndex(included);
   const start = hasOlder && first > 0 ? first : 0;
   const older = previous.slice(0, start);
   const tail = previous.slice(start);
   const merged = mergeLocalAttachmentUris(tail, page);
-  const result = [...older, ...merged];
-  for (const row of tail) {
-    if (!(row.pendingSaveId || row.saveUnconfirmed || row.replyNotSaved) || included(row) || result.some((item) => item.id === row.id)) continue;
-    const parent = result.findIndex((item) => item.role === "user" && item.client_message_id === row.client_message_id);
-    if (row.client_message_id && parent >= 0) result.splice(parent + 1, 0, row);
-    else result.push(row);
-  }
-  return unlessUnchanged(previous, result);
+  return unlessUnchanged(previous, keepUnsavedReplies([...older, ...merged], tail, included));
 }
 
 /** The newest page in place of an older window. The turns taken under that window's last row
@@ -189,14 +198,14 @@ export function refreshThread(previous: Message[], page: Message[], hasOlder: bo
  * them: a line just sent, a reply being written, or one that ended while the page was read. */
 export function showNewestPage(previous: Message[], page: Message[], windowEnd: string | null = null): Message[] {
   const merged = mergeLocalAttachmentUris(previous, page);
-  const has = (row: Message) => merged.some((item) => item.id === row.id ||
-    Boolean(row.client_message_id && item.role === row.role && item.client_message_id === row.client_message_id));
+  const has = heldBy(page);
   const end = previous.findIndex((row) => row.id === windowEnd);
   const since = previous.slice((end >= 0 ? end : previous.findLastIndex((row) => isServerId(row.id))) + 1);
   const lastHeld = since.findLastIndex(has);
   // The page ends on a reply to the line held last: the one written here is that reply.
   const answered = since[lastHeld]?.role === "user" && merged.at(-1)?.role === "assistant";
-  return [...merged, ...since.slice(lastHeld + 1).filter((row) => !(answered && row.role === "assistant"))];
+  const known = keepUnsavedReplies([...merged], since.slice(0, lastHeld + 1), has);
+  return [...known, ...since.slice(lastHeld + 1).filter((row) => !(answered && row.role === "assistant"))];
 }
 
 /** A cached page in place of the shown thread; a repaint of the same thread keeps its local previews. */

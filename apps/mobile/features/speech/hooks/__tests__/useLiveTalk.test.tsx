@@ -73,13 +73,14 @@ const newMessageCountRef = { current: 0 };
 
 /** The chat made for the call: "" is the one on screen. */
 let ensured: string | null | undefined;
+const mockEnsureChatId = jest.fn<Promise<string | null | undefined>, [isCurrent: () => boolean]>();
 
 function Harness({ chatId = "chat-1" }: { chatId?: string }) {
   const value = useLiveTalk({
     token: "tok",
     chatId,
     model: "hy4-flash",
-    ensureChatId: async () => (ensured === "" ? chatId : ensured),
+    ensureChatId: mockEnsureChatId,
     editThread: (update, _source, belongsTo) => {
       if (belongsTo !== undefined && belongsTo !== screenChat) {
         heldEdits.push({ chatId: belongsTo, update });
@@ -110,6 +111,7 @@ beforeEach(() => {
   thread = [];
   screenChat = "chat-1";
   ensured = "";
+  mockEnsureChatId.mockImplementation(async () => (ensured === "" ? "chat-1" : ensured));
   heldEdits.length = 0;
   newMessageCountRef.current = 0;
   mockStatus.mockResolvedValue(READY);
@@ -174,6 +176,19 @@ describe("useLiveTalk", () => {
     expect(live.visible).toBe(false);
     expect(mockStart).not.toHaveBeenCalled();
     expect(mockReport).toHaveBeenCalledTimes(said);
+  });
+
+  it("tells the chat it was hung up while its chat was being made", async () => {
+    let made!: (id: string | null) => void;
+    mockEnsureChatId.mockReturnValueOnce(new Promise((resolve) => { made = resolve; }));
+    await render(<Harness />);
+    await act(async () => { void live.open(); });
+    const isCurrent = mockEnsureChatId.mock.lastCall![0];
+    expect(isCurrent()).toBe(true);
+    await act(async () => { live.close(); });
+    expect(isCurrent()).toBe(false);
+    await act(async () => { made("chat-1"); });
+    expect(mockStart).not.toHaveBeenCalled();
   });
 
   // A second open (the chat's ⋮ stays reachable above the call) would orphan the first call.

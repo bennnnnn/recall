@@ -63,31 +63,27 @@ it("throws when no chat can be made, and leaves nothing half made", async () => 
   expect(chatDraft.value.creatingRef.current).toBe(false);
 });
 
-describe("a call hung up while the new chat is being made", () => {
-  const gone = () => ({ isCurrent: () => false, discard: jest.fn(), adopt: jest.fn() });
+describe("when the one that asked is gone before the new chat is made", () => {
+  const isCurrent = () => false;
 
-  it("throws the chat away", async () => {
-    const { ensureChatId } = await setup(null, draft("new-1").value);
-    const call = gone();
-    await act(async () => { await expect(ensureChatId(call)).resolves.toBeNull(); });
-    expect(call.discard).toHaveBeenCalledWith("new-1");
+  it("throws the chat away for a send that says how", async () => {
+    const chatDraft = draft("new-1");
+    const { ensureChatId, options } = await setup(null, chatDraft.value);
+    const discard = jest.fn();
+    await act(async () => { await expect(ensureChatId({ isCurrent, discard })).resolves.toBeNull(); });
+    expect(discard).toHaveBeenCalledWith("new-1");
+    expect(chatDraft.value.draftChatIdRef.current).toBeNull();
+    expect(options.setChatId).not.toHaveBeenCalled();
   });
 
-  it.each([["before", true], ["after", false]])("keeps it for a send made %s it", async (_name, sendFirst) => {
-    const { ensureChatId, options } = await setup(null, draft("new-1").value);
-    const call = gone();
-    await act(async () => {
-      const asks = sendFirst ? [ensureChatId(), ensureChatId(call)] : [ensureChatId(call), ensureChatId()];
-      expect((await Promise.all(asks)).filter(Boolean)).toEqual(["new-1"]);
-    });
-    expect(call.discard).not.toHaveBeenCalled();
+  // The composer may hold text, or a send may be waiting on the same new chat.
+  it("leaves it as the draft for a call, and a send then opens it", async () => {
+    const chatDraft = draft("new-1");
+    const { ensureChatId, options } = await setup(null, chatDraft.value);
+    await act(async () => { await expect(ensureChatId({ isCurrent })).resolves.toBeNull(); });
+    expect(chatDraft.value.draftChatIdRef.current).toBe("new-1");
+    expect(options.setChatId).not.toHaveBeenCalled();
+    await act(async () => { await expect(ensureChatId()).resolves.toBe("new-1"); });
     expect(options.setChatId).toHaveBeenCalledWith("new-1");
-  });
-
-  it("throws it away once when every one that asked has gone", async () => {
-    const { ensureChatId } = await setup(null, draft("new-1").value);
-    const [first, second] = [gone(), gone()];
-    await act(async () => { await Promise.all([ensureChatId(first), ensureChatId(second)]); });
-    expect([first, second].flatMap((call) => call.discard.mock.calls)).toEqual([["new-1"]]);
   });
 });

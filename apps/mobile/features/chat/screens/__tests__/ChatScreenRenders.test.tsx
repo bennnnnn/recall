@@ -198,7 +198,7 @@ const mockDictation = {
   sendVoiceTake: mockAsyncNoop,
   cancelVoiceInput: mockNoop,
 };
-const mockDraft = { activeChatId: null, draftChatId: null, discardEmptyChat: jest.fn() };
+const mockDraft = { activeChatId: null, draftChatId: null };
 const mockModels = { isPaid: false, autoEnabled: true, modelEnabledSet: new Set<string>(), AUTO_MODEL_ID: "auto" };
 const mockComposerState = { selectedModel: "auto" };
 const mockMessageList = { headerTitleLabel: null, renderItem: () => null };
@@ -291,11 +291,7 @@ jest.mock("@/features/speech/hooks/useLiveTalk", () => ({
   },
 }));
 jest.mock("@/features/chat/hooks/useEnsureChatId", () => ({ useEnsureChatId: () => mockEnsureChatId }));
-const mockEnsureChatId = async (view?: { isCurrent: () => boolean; discard: (id: string) => unknown }) => {
-  if (!view || view.isCurrent()) return "chat-1";
-  view.discard("chat-new");
-  return null;
-};
+const mockEnsureChatId = async () => "chat-1";
 jest.mock("@/features/chat/hooks/useDraftChat", () => ({ useDraftChat: () => mockDraft }));
 jest.mock("@/hooks/useModels", () => ({ useModels: () => mockModels }));
 const mockNetwork = { isOffline: false, status: "offline", recheck: async () => false };
@@ -880,13 +876,6 @@ describe("ChatScreen's ⋮ Live talk", () => {
   it("opens a call from an idle chat", async () => {
     await render(<HomeScreen />);
     expect(menuLiveTalk()).toEqual({ onPress: mockLiveTalk.open, disabled: false });
-  });
-
-  it("discards the chat made for a call hung up meanwhile", async () => {
-    await render(<HomeScreen />);
-    const { ensureChatId } = mockLiveTalkOptions[mockLiveTalkOptions.length - 1];
-    expect(await ensureChatId(() => false)).toBeNull();
-    expect(mockDraft.discardEmptyChat).toHaveBeenCalledWith("chat-new");
   });
 
   it("routes an offline tap to the offline card, never a call", async () => {
