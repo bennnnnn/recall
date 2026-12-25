@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { DrawerChats } from "@/features/chat/drawer/DrawerChats";
+import { setActiveChatIdGlobal } from "@/features/chat/drawer/drawer";
 
 let mockOpen = true;
 let mockChatId: string | undefined;
@@ -62,15 +63,26 @@ it("closes the calendar when another screen comes over the drawer's", async () =
   expect(view.queryByTestId("chat-calendar-day-20")).toBeNull();
 });
 
-it("closes the calendar when a tapped notification opens another chat under it", async () => {
+it.each([undefined, "b"])("closes the calendar when a tapped notification opens a chat over %s", async (open) => {
+  mockOpen = true;
+  mockChatId = open;
+  const leave = setActiveChatIdGlobal(open ?? null);
+  const view = await render(drawer());
+  await fireEvent.press(view.getByText("October"));
+  mockChatId = "pushed";
+  await act(async () => { await view.rerender(drawer()); });
+  expect(view.queryByTestId("chat-calendar-day-20")).toBeNull();
+  leave();
+});
+
+it("keeps the calendar when the new chat behind it gets its id", async () => {
   mockOpen = true;
   mockChatId = undefined;
   const view = await render(drawer());
   await fireEvent.press(view.getByText("October"));
-  mockChatId = "a"; // the new chat behind it got its id
+  const leave = setActiveChatIdGlobal("a");
+  mockChatId = "a";
   await act(async () => { await view.rerender(drawer()); });
   expect(view.getByTestId("chat-calendar-day-20")).toBeTruthy();
-  mockChatId = "b";
-  await act(async () => { await view.rerender(drawer()); });
-  expect(view.queryByTestId("chat-calendar-day-20")).toBeNull();
+  leave();
 });

@@ -236,6 +236,15 @@ describe("while a month is still being read", () => {
     expect(view.getByText("Title a")).toBeTruthy();
   });
 
+  it("reads nothing again for a new chat's row or an archived chat, whose pin did not change", async () => {
+    const view = await render(calendar(new Date(2026, 9, 12)));
+    await land("2026-10");
+    await act(async () => publishChatChange("new", { ...chat("new"), pinned: false }));
+    await act(async () => publishChatChange("b", { archived: true, pinned: false }));
+    expect(mockCalendar).toHaveBeenCalledTimes(1);
+    expect(view.getByText("Title a")).toBeTruthy();
+  });
+
   it("forgets a change made well before the card opens: it may have been undone since", async () => {
     const now = jest.spyOn(Date, "now").mockReturnValue(1_000_000);
     const view = await render(calendar(null));
@@ -246,6 +255,7 @@ describe("while a month is still being read", () => {
     now.mockRestore();
     await land("2026-10");
     expect(view.getByText("Title b")).toBeTruthy();
+    expect(view.getByText("Renamed since")).toBeTruthy();
   });
 
   it("names a chat as the drawer does: renamed, or its title being written", async () => {
