@@ -93,6 +93,7 @@ _ASIDE = re.compile(
     r"help|in advance|please|thanks?|thank you))*[\s.!]*",
     re.IGNORECASE,
 )
+_WORKING = re.compile(r"\b(?:show|explain)\b[^.?!\n]*\b(?:work\w*|steps?)\b", re.IGNORECASE)
 # Below the list, words that ask for more or change the answers; a deadline or a mood does not.
 _ASKS_MORE = re.compile(
     r"[?\d=]|\b(?:also|and|plus|another|answers?|them|these|each|only|but|not)\b", re.IGNORECASE
@@ -167,11 +168,11 @@ def read_worksheet(text: str) -> Worksheet | None:
         # to answer belongs to questions no cut can name.
         more = _asks(outline.after) and not _CONDITION.match(outline.after)
         return None if more else replace(_WHOLE, context=beside)
-    if (
-        _TOGETHER.search(outline.context)
-        or _is_about_the_items(outline)
-        or share_unknowns([item.text for item in outline.items])
-    ):
+    if _TOGETHER.search(outline.context):
+        # "4. Switch to dark mode." under numbers to average is a request of its own.
+        items = "\n".join(item.text for item in outline.items)
+        return replace(_WHOLE, context=f"{beside}\n{items}")
+    if _is_about_the_items(outline) or share_unknowns([item.text for item in outline.items]):
         return replace(_WHOLE, context=beside)
     alone = all(_has_own_facts(item) for item in outline.items)
     if not alone and _states_facts(outline.context):
@@ -214,7 +215,9 @@ def _separate(outline: QuestionOutline) -> Worksheet | None:
             named_digits = label.group(1).lower().removeprefix("q") if label else ""
             if named_digits and named_digits != before.label:
                 return _WHOLE  # it needs the answer of a question further up
-        if instruction and not _asks(words):
+        if instruction and _asks(words) and "?" not in words and _EXPRESSION.search(words):
+            words = _under(instruction, words)
+        elif instruction and not _asks(words):
             if not (_DIGIT.search(words) or _EXPRESSION.search(words)):
                 # "Explain the difference between: 1. mitosis 2. meiosis": words an order is
                 # said over may be one thing together.
@@ -233,7 +236,25 @@ def _separate(outline: QuestionOutline) -> Worksheet | None:
     # Said once in the order, "in French" still holds for questions that ask by themselves.
     said = ordered == len(outline.items) or not _SAYS_HOW.search(outline.context)
     context = "" if instruction and said else collapse_ws(outline.context)
+    if asks_for_working(outline.after):
+        context = f"{context} {collapse_ws(outline.after)}".strip()
     return Worksheet("", tuple(questions), context)
+
+
+def _under(instruction: str, words: str) -> str:
+    """An order said over an item that is one itself keeps its condition: "Solve {} over the
+    reals" and "Solve x^2+1=0" is "Solve x^2+1=0 over the reals"."""
+    how = instruction.partition("{}")[2].strip()
+    if not how or how.lower() in words.lower():
+        return words
+    if how.lower().startswith("for ") and not _EXPRESSION.search(how):
+        return words  # "… for homework"
+    return f"{words.rstrip(' .')} {how}"
+
+
+def asks_for_working(text: str) -> bool:
+    """ "Explain every step.", "Show your working please"."""
+    return _WORKING.search(text) is not None
 
 
 def _uses_the_list(context: str) -> bool:
