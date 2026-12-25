@@ -40,7 +40,7 @@ from app.core.db import SessionLocal
 from app.gateways.mp3_stream import mp3_seconds
 from app.models.orm import Message, User
 from app.models.schemas import MessageOut
-from app.modules.chat import SpokenTurn, run_spoken_turn
+from app.modules.chat import SpokenTurn, names_the_prompt, run_spoken_turn
 from app.modules.conversation import history as chat_history
 from app.modules.speech import service as speech_service
 from app.modules.speech.schemas import ListenReading
@@ -158,6 +158,7 @@ class SpokenReply:
         # A lead too short to tell ("Sure!") is read in the language the user spoke, when
         # their words tell it, else the app's.
         self._expected = text_language(heard) or call.language
+        self._words = heard
         self._splitter = SentenceSplitter()
         self._language: str | None = None
         self._reading: ListenReading | None = None
@@ -232,6 +233,8 @@ class SpokenReply:
         return self.queue.cut_short
 
     def _add(self, piece: str) -> None:
+        if names_the_prompt(piece, self._words):
+            return
         if self._reading is None:
             # The first piece decides the reply's language and engine, as Listen's lead clip
             # does: every clip after it plays in that one voice.
@@ -252,6 +255,12 @@ class SpokenReply:
     async def feed(self, token: str) -> None:
         for piece in self._splitter.feed(token):
             self._add(piece)
+
+    def retract(self) -> None:
+        """The model's text so far is taken back and another answer follows: what was not said
+        yet stays unsaid."""
+        self._splitter = SentenceSplitter()
+        self.queue.drop_unsent()
 
     def flush(self) -> None:
         for piece in self._splitter.flush():
@@ -355,6 +364,7 @@ async def answer(
         model_alias=call.model,
         client_timezone=call.client_timezone,
         on_token=reply.feed,
+        on_retract=reply.retract,
         stop=stop,
     )
     if stop.is_set():

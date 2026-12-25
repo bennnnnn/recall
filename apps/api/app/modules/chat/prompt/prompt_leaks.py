@@ -400,5 +400,13 @@ def _leaks(prose: str) -> bool:
     return bool(_PROMPT_PART.search(prose) and _ABOUT_THIS_USER.search(prose))
 
 
+def names_the_prompt(piece: str, asked: str) -> bool:
+    """A sentence of a reply still streaming names the prompt's parts or quotes its rules, on a
+    turn that never ``asked`` about them. Live talk leaves it unsaid: the pass that takes it out
+    of the saved reply (``drop_prompt_leaks``) runs after its words are spoken."""
+    prose = straighten_apostrophes(_INLINE_CODE.sub(" ", piece))
+    return _leaks(prose) and not _asked_about((asked,))
+
+
 def _points_back(prose: str) -> bool:
     return bool(_POINTS_BACK.match(prose.lstrip("*_ ")) and _ABOUT_THIS_USER.search(prose))

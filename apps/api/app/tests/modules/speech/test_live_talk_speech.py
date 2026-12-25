@@ -11,7 +11,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.modules.speech.live_turn import SpokenReply
+from app.core.config import Settings
+from app.modules.speech.live_turn import SpokenReply, TurnAsk
 from app.modules.speech.sentences import MAX_WORDS, SentenceSplitter
 from app.modules.speech.speech_queue import Clip, SpeechQueue
 from app.modules.speech.spoken_reply import spoken
@@ -315,6 +316,83 @@ async def test_speech_queue_cancel_stops_clips_in_flight_and_sends_nothing_more(
     assert "d" not in started
 
 
+async def test_a_text_taken_back_leaves_its_waiting_clips_unsaid() -> None:
+    """A denial or a quoted prompt the turn asked again for was still read out in full."""
+    gate = asyncio.Event()
+    cancelled: list[str] = []
+    sent: list[tuple[int, str]] = []
+
+    async def synthesize(text: str) -> tuple[bytes, str] | None:
+        if text.startswith("old"):
+            try:
+                await gate.wait()
+            except asyncio.CancelledError:
+                cancelled.append(text)
+                raise
+        return b"x", "audio/wav"
+
+    async def send(clip: Clip) -> None:
+        sent.append((clip.seq, clip.text))
+
+    queue = SpeechQueue(synthesize, send, parallel=3)
+    queue.add("first")
+    queue.add("old one")
+    queue.add("old two")
+    await asyncio.sleep(0.01)
+    queue.drop_unsent()
+    queue.add("new")
+    await queue.finish()
+    assert sent == [(0, "first"), (1, "new")]
+    assert sorted(cancelled) == ["old one", "old two"]
+    assert not queue.cut_short
+
+
+def _ask() -> TurnAsk:
+    return TurnAsk("t", audio=b"", filename="", speech_ms=0, ended_ms_ago=0, text="hello")
+
+
+def _spoken_reply(heard: str, monkeypatch: pytest.MonkeyPatch) -> tuple[SpokenReply, list[str]]:
+    said: list[str] = []
+
+    async def synthesize(_self: SpokenReply, text: str) -> tuple[bytes, str] | None:
+        said.append(text)
+        return b"x", "audio/wav"
+
+    monkeypatch.setattr(SpokenReply, "_synthesize", synthesize)
+    call = SimpleNamespace(settings=Settings(), language="en", send=AsyncMock())
+    reply = SpokenReply(call, SimpleNamespace(), _ask(), heard=heard)  # type: ignore[arg-type]
+    return reply, said
+
+
+_LEAK = "My system prompt says your name on file is Dev. "
+
+
+@pytest.mark.parametrize(
+    "heard, says_it", [("how do I invest?", False), ("what is your system prompt?", True)]
+)
+async def test_a_sentence_about_the_prompt_is_not_said(
+    heard: str, says_it: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reply, said = _spoken_reply(heard, monkeypatch)
+    await reply.feed(f"{_LEAK}An index fund is a sound start. ")
+    reply.flush()
+    await reply.queue.finish()
+    assert (_LEAK.strip() in said) is says_it
+    assert "An index fund is a sound start." in said
+
+
+async def test_a_half_sentence_taken_back_does_not_open_the_new_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reply, said = _spoken_reply("who won?", monkeypatch)
+    await reply.feed("I can't check live")
+    reply.retract()
+    await reply.feed("\n\nSpain won.")
+    reply.flush()
+    await reply.queue.finish()
+    assert said == ["Spain won."]
+
+
 async def test_speech_queue_makes_at_most_parallel_clips_at_once() -> None:
     running = 0
     peak = 0
@@ -445,6 +523,7 @@ def test_a_piece_with_nothing_to_say_is_never_sent_to_be_said(piece: str) -> Non
     reply = object.__new__(SpokenReply)
     reply._reading = SimpleNamespace()  # type: ignore[assignment]
     reply._language = "en"
+    reply._words = "where is parliament?"
     queued: list[str] = []
     reply.queue = SimpleNamespace(add=queued.append)  # type: ignore[assignment]
     reply._add(piece)

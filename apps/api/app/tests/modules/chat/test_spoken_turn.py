@@ -38,6 +38,7 @@ async def _run(stream: Any, stop: asyncio.Event | None = None) -> tuple[Any, Any
             model_alias=None,
             client_timezone="UTC",
             on_token=on_token,
+            on_retract=lambda: said.append("<taken back>"),
             stop=stop or asyncio.Event(),
         )
     return turn, called, said
@@ -62,6 +63,17 @@ async def test_spoken_turn_runs_the_chat_turn_aloud_without_what_a_voice_cannot_
     assert settings.lesson_shape_enabled is False
     # The checked answers stay.
     assert settings.math_tools_enabled == Settings().math_tools_enabled
+
+
+async def test_spoken_turn_says_when_its_text_is_taken_back() -> None:
+    async def stream(*args: Any, **kw: Any) -> AsyncIterator[str]:
+        await kw["on_status"]("composing")
+        yield "I can't check."
+        await kw["on_status"]("retract")
+        yield "Spain won."
+
+    _turn, _called, said = await _run(stream)
+    assert said == ["I can't check.", "<taken back>", "Spain won."]
 
 
 async def test_spoken_turn_stop_ends_the_reply_and_keeps_what_was_said() -> None:

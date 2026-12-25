@@ -90,9 +90,11 @@ class SpeechQueue:
         while True:
             if self._made:
                 text, task = self._made[0]
-                audio = await task
-                if self._made and self._made[0][1] is task:
-                    self._made.popleft()
+                await asyncio.wait({task})
+                if not self._made or self._made[0][1] is not task:
+                    continue  # taken back while it was being made (``drop_unsent``)
+                self._made.popleft()
+                audio = task.result()
                 if audio is None:
                     # Said without this sentence, the rest could mislead: the voice ends here.
                     self.cut_short = True
@@ -107,6 +109,13 @@ class SpeechQueue:
                 return
             self._more.clear()
             await self._more.wait()
+
+    def drop_unsent(self) -> None:
+        """Send none of the clips still waiting; pieces added after this are said."""
+        dropped = [task for _, task in self._made]
+        self._made.clear()
+        for task in dropped:
+            task.cancel()
 
     async def finish(self) -> None:
         """No more pieces: wait until every clip added has been sent, or the voice stopped at
