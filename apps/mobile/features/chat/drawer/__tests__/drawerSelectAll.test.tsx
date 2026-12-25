@@ -29,7 +29,7 @@ let mockCalendarDay: Date | null;
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuthToken: () => "token" }));
 jest.mock("@/contexts/DrawerContext", () => ({ useDrawerOpen: () => true }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ setParams: jest.fn(), push: jest.fn() }) }));
+jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, useRouter: () => ({ setParams: jest.fn(), push: jest.fn() }) }));
 jest.mock("expo-linear-gradient", () => ({ LinearGradient: () => null }));
 jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({ bg: "#ffffff" }), withAlpha: (color: string) => color }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));

@@ -1,4 +1,5 @@
-import { useState, type ComponentProps } from "react";
+import { useCallback, useState, type ComponentProps } from "react";
+import { useFocusEffect } from "expo-router";
 
 import { useDrawerOpen } from "@/contexts/DrawerContext";
 import { ChatCalendar } from "@/features/chat/drawer/ChatCalendar";
@@ -10,6 +11,8 @@ export function DrawerChats(props: Omit<ComponentProps<typeof DrawerChatFlashLis
   const [day, setDay] = useState<Date | null>(null);
   // A drawer closed under it (a file shared into the app) takes the calendar with it.
   if (!isOpen && day) setDay(null);
+  // So does another screen over the drawer's: a tapped notification.
+  useFocusEffect(useCallback(() => () => setDay(null), []));
   return (
     <>
       <DrawerChatFlashList {...props} onOpenCalendar={setDay} />

@@ -4,6 +4,11 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { DrawerChats } from "@/features/chat/drawer/DrawerChats";
 
 let mockOpen = true;
+let mockBlur: () => void = () => {};
+jest.mock("expo-router", () => {
+  const { useEffect } = jest.requireActual<typeof import("react")>("react");
+  return { useFocusEffect: (focus: () => () => void) => useEffect(() => { mockBlur = focus(); }, [focus]) };
+});
 jest.mock("@/contexts/DrawerContext", () => ({ useDrawerOpen: () => mockOpen }));
 jest.mock("@/features/chat/drawer/DrawerChatFlashList", () => {
   const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
@@ -32,5 +37,14 @@ it("opens the calendar from a month's heading, and closes it with the drawer", a
   await act(async () => { await view.rerender(drawer()); });
   mockOpen = true;
   await act(async () => { await view.rerender(drawer()); });
+  expect(view.queryByTestId("chat-calendar-day-20")).toBeNull();
+});
+
+it("closes the calendar when another screen comes over the drawer's", async () => {
+  mockOpen = true;
+  const view = await render(drawer());
+  await fireEvent.press(view.getByText("October"));
+  expect(view.getByTestId("chat-calendar-day-20")).toBeTruthy();
+  await act(async () => mockBlur()); // a tapped notification
   expect(view.queryByTestId("chat-calendar-day-20")).toBeNull();
 });

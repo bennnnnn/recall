@@ -18,7 +18,7 @@ let mockOpen = true;
 const mockMenu = jest.fn(() => null);
 const mockRename = jest.fn(() => null);
 jest.mock("@/contexts/DrawerContext", () => ({ useDrawerOpen: () => mockOpen }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ setParams: mockSetParams, push: mockPush }) }));
+jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, useRouter: () => ({ setParams: mockSetParams, push: mockPush }) }));
 jest.mock("expo-linear-gradient", () => ({ LinearGradient: () => null }));
 jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({ bg: "#ffffff" }), withAlpha: (color: string) => color }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));

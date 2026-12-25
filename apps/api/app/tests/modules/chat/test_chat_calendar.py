@@ -86,8 +86,17 @@ async def test_a_chat_is_under_every_day_the_user_wrote_in_it(
     )
     later_that_day = await _chat(db_session, user, datetime(2026, 10, 12, 20, tzinfo=UTC))
 
+    # Begun first that day and written in last: it is the newest of the day.
+    first_and_last = await _chat(
+        db_session,
+        user,
+        datetime(2026, 10, 12, 8, tzinfo=UTC),
+        datetime(2026, 10, 12, 21, tzinfo=UTC),
+    )
+
     october = await _days(client, "2026-10")
-    assert october == {"2026-10-12": [str(later_that_day.id), str(returned_to.id)]}
+    in_order = [str(chat.id) for chat in (first_and_last, later_that_day, returned_to)]
+    assert october == {"2026-10-12": in_order}
     assert await _days(client, "2026-12") == {"2026-12-03": [str(returned_to.id)]}
     assert await _days(client, "2026-11") == {}
 

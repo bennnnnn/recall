@@ -272,8 +272,28 @@ export function DatePickerDialog({
           </Animated.View>
         )}
       </View>
-      {footer && !years ? <View style={s.footer}>{footer(draft, noneOn)}</View> : null}
+      {footer && (browse || !years) ? <Footer unseen={years} styles={s} testID={`${testID}-footer`}>{footer(draft, noneOn)}</Footer> : null}
     </Dialog>
+  );
+}
+
+/** Browsing, its room stays under the open years: the button that opened them does not move. */
+function Footer({ unseen, children, styles: s, testID }: {
+  unseen: boolean;
+  children: ReactNode;
+  styles: ReturnType<typeof makeStyles>;
+  testID: string;
+}) {
+  return (
+    <View
+      style={[s.footer, unseen && s.unseen]}
+      pointerEvents={unseen ? "none" : "auto"}
+      accessibilityElementsHidden={unseen}
+      importantForAccessibility={unseen ? "no-hide-descendants" : "auto"}
+      testID={testID}
+    >
+      {children}
+    </View>
   );
 }
 
@@ -547,6 +567,7 @@ function YearGrid({
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     headline: { ...Type.display, ...Weight.regular, color: t.text, marginTop: Space.xs },
+    unseen: { opacity: 0 },
     noneCell: { alignItems: "center", justifyContent: "center" },
     footer: {
       borderTopWidth: StyleSheet.hairlineWidth,

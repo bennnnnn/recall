@@ -58,6 +58,9 @@ it("scrolls on a short window, its years too, and keeps the button that opened t
   expect(view.getByTestId("app-dialog-scroll")).toBeTruthy();
   expect(view.getByTestId("chat-calendar-years-toggle")).toBe(toggle); // a reader's focus stays on it
   expect(view.getByTestId("chat-calendar-year-2026")).toBeTruthy();
+  // The chats' room is still there, unseen: the card keeps its height.
+  expect(view.queryByTestId("chat-calendar-footer")).toBeNull();
+  expect(view.getByTestId("chat-calendar-footer", { includeHiddenElements: true })).toBeTruthy();
 });
 
 it("keeps six weeks' room under a month of five, so the card stays still", async () => {

@@ -3,6 +3,7 @@ import { fireEvent, render, within, type RenderResult } from "@testing-library/r
 import { StyleSheet, Text } from "react-native";
 
 import { touchTargetHeight } from "@/lib/__tests__/support/touchTarget";
+import { yearRange } from "@/lib/datetime/calendarGrid";
 import { refreshPhoneClock } from "@/lib/datetime/format";
 import type { Weekday } from "@/lib/datetime/phoneClock";
 import { DatePickerDialog } from "../DatePickerDialog";
@@ -192,6 +193,14 @@ describe("DatePickerDialog", () => {
     await fireEvent.press(view.getByTestId("date-picker-day-14", hidden));
     await fireEvent.press(view.getByTestId("date-picker-ok", hidden));
     expect(parts(onConfirm.mock.calls[0][0])).toEqual([2030, 8, 14, 8, 30]);
+  });
+
+  it("opens the years two rows above the picked one", async () => {
+    const { view } = await open(); // September 2026
+    await fireEvent.press(view.getByTestId("date-picker-years-toggle", hidden));
+    const row = Math.floor(yearRange(2026).indexOf(2026) / 3);
+    expect(row).toBeGreaterThan(2);
+    expect(view.getByTestId("date-picker-year-list", hidden).props.contentOffset).toEqual({ x: 0, y: (row - 2) * 52 });
   });
 
   // The picker built a formatter for each day cell's spoken date: 99 to open, 32 per
