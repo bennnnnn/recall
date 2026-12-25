@@ -165,13 +165,16 @@ async def gather_and_inject(
         fetched.verified,
         asks_more=asks_more,
     )
+    # "Answer in Spanish:", "Explain every step.": the instant answers read none of it.
+    # A fact a question already opens with is read.
+    spoken_to = plan.multi and not any(plan.context in part.text for part in plan.parts)
     return Augmentation(
         prompt_messages=messages,
         verified_subject=fetched.verified,
         solver_unverified=fetched.solver_unverified,
         unverified_subject=fetched.unverified_subject,
-        direct_text=fetched.direct_text,
-        asks_more=asks_more,
+        direct_text=None if spoken_to else fetched.direct_text,
+        asks_more=asks_more or spoken_to,
         solve_timed_out=any(timed_out),
         subject=detected_subject,
         unanswerable=fetched.unanswerable,

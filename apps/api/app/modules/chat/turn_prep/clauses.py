@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 
 from app.modules.turn_reading.coding import has_code_syntax
+from app.services.law_binding.ask import ASK_VERBS
 from app.services.text.text_normalize import collapse_ws
 
 
@@ -202,6 +203,22 @@ def _is_math(span: str) -> bool:
 def points_back(text: str) -> bool:
     """True when the clause leans on the one before it ("graph it", "which is faster")."""
     return _POINTS_BACK.search(_EMPTY_IT.sub(" ", text)) is not None
+
+
+def leans_on_before(text: str) -> bool:
+    """The clause opens on something it does not name: "What is its momentum?", "Find its
+    speed."; never "What is photosynthesis and why is it important?", whose "it" is its own."""
+    body = _EMPTY_IT.sub(" ", request_body(text))
+    found = _POINTS_BACK.search(body)
+    if found is None:
+        return False
+    before = ASK_VERBS.sub(" ", body[: found.start()])
+    return not topic_words(before)
+
+
+def hands_over_text(text: str) -> bool:
+    """ "Translate these sentences:": what follows is text to work on, not requests."""
+    return _CONTENT_COLON.search(text) is not None
 
 
 _DEFINITE = re.compile(r"\bthe ([a-z][\w'-]*)(?! of\b)", re.IGNORECASE)

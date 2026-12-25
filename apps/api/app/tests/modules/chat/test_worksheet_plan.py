@@ -1,0 +1,646 @@
+"""A message of labelled questions is planned question by question, whatever its labels.
+
+Three physics problems numbered 1 to 3 were one request, ten were one with the last three
+answers in part (h), and one problem's parts 1 to 4 were two unrelated requests (2026-12-25).
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+
+import pytest
+
+from app.core import readings
+from app.core.config import Settings
+from app.modules.chat.turn_prep.intents import plan_turn
+from app.modules.chat.turn_prep.reading import read_turn_message
+from app.modules.chat.turn_prep.worksheet import read_worksheet
+from app.modules.chat.worked.worked_turn import worked_layout
+from app.modules.turn_reading.question_outline import MAX_QUESTIONS, question_outline
+from app.tests.behavior.cases import Case, Expect
+from app.tests.behavior.harness import route_case
+
+_PROBLEMS = (
+    "A car goes 300 m in 10 s. What is its speed?",
+    "A 2 kg box is pushed with 10 N. What is its acceleration?",
+    "A 5 kg rock falls 3 m. How much energy does it lose?",
+    "A wave has frequency 5 Hz and wavelength 2 m. What is its speed?",
+    "A 12 V battery drives a 4 ohm resistor. What is the current?",
+    "A 3 kg cart moves at 4 m/s. What is its momentum?",
+    "A force of 20 N moves a crate 5 m. What is the work done?",
+    "A 60 W bulb runs for 10 s. How much energy does it use?",
+    "A spring with k = 200 N/m is stretched 0.1 m. What is the force?",
+    "A lens has focal length 10 cm and an object at 30 cm. Where is the image?",
+)
+_EQUATIONS = ("x + 5 = 7", "2x = 10", "3x - 4 = 11", "x/2 = 6", "5x = 45", "x - 9 = 1")
+_BALL = "A 2 kg ball is dropped from a height of 20 m."
+_ROMAN = "i ii iii iv v vi vii viii ix x".split()
+_STYLES: dict[str, Callable[[int], str]] = {
+    "1.": lambda index: f"{index + 1}.",
+    "1)": lambda index: f"{index + 1})",
+    "**1.**": lambda index: f"**{index + 1}.**",
+    "a.": lambda index: f"{chr(97 + index)}.",
+    "(a)": lambda index: f"({chr(97 + index)})",
+    "i.": lambda index: f"{_ROMAN[index]}.",
+    "(i)": lambda index: f"({_ROMAN[index]})",
+    "Q1.": lambda index: f"Q{index + 1}.",
+    "Question 1:": lambda index: f"Question {index + 1}:",
+}
+
+
+def _labelled(questions: tuple[str, ...], style: str, joined: str = "\n") -> str:
+    return joined.join(f"{_STYLES[style](at)} {words}" for at, words in enumerate(questions))
+
+
+@pytest.mark.parametrize("count", [3, 6, 8])
+@pytest.mark.parametrize("style", _STYLES)
+def test_separate_problems_are_each_a_request(style: str, count: int) -> None:
+    plan = plan_turn(_labelled(_PROBLEMS[:count], style))
+
+    assert plan.several_requests
+    assert plan.texts() == _PROBLEMS[:count]
+
+
+@pytest.mark.parametrize("labels", ["1w3", "1b3", "1a3", "134", "122", "456"])
+def test_a_mislabelled_run_is_still_its_questions(labels: str) -> None:
+    message = "\n".join(
+        f"{label}. {words}" for label, words in zip(labels, _PROBLEMS, strict=False)
+    )
+
+    assert plan_turn(message).texts() == _PROBLEMS[:3]
+
+
+def test_labels_run_on_one_line() -> None:
+    assert plan_turn("1. What is 2+2? 2. What is 3+3? 3. What is 5+5?").texts() == (
+        "What is 2+2?",
+        "What is 3+3?",
+        "What is 5+5?",
+    )
+
+
+@pytest.mark.parametrize("style", ["1.", "(a)", "i."])
+def test_equations_take_the_order_before_them(style: str) -> None:
+    plan = plan_turn("Solve the following equations:\n" + _labelled(_EQUATIONS, style))
+
+    assert plan.texts() == tuple(f"Solve {equation}" for equation in _EQUATIONS)
+    assert {part.kind for part in plan.parts} == {"solve"}
+
+
+def test_a_question_keeps_its_own_parts() -> None:
+    message = (
+        "1. A car starts from rest and accelerates at 2 m/s^2 for 5 s.\n(a) Find its final "
+        "speed.\n(b) Find the distance.\n2. A 3 kg box is pushed with 12 N.\n(a) Find its "
+        "acceleration.\n(b) Find its speed after 4 s."
+    )
+    outline = question_outline(message)
+
+    assert outline is not None
+    assert [[part.label for part in item.parts] for item in outline.items] == [["a", "b"]] * 2
+    first, second = plan_turn(message).texts()
+    assert first.startswith("A car") and first.endswith("(b) Find the distance.")
+    assert second.startswith("A 3 kg box") and second.endswith("after 4 s.")
+
+
+def test_a_question_that_leans_on_the_one_before_stays_with_it() -> None:
+    plan = plan_turn(
+        "1. A 3 kg cart moves at 4 m/s. What is its momentum?\n2. What is its kinetic energy?\n"
+        "3. Solve 2x = 8."
+    )
+
+    assert len(plan.parts) == 2
+    assert "kinetic energy" in plan.parts[0].text
+
+
+@pytest.mark.parametrize("style", ["1.", "i.", "Q1."])
+def test_numbered_parts_of_one_problem_are_its_parts(style: str) -> None:
+    asks = ("Find the time to land.", "Find the final speed.", "Find its momentum then.")
+    message = f"{_BALL}\n{_labelled(asks, style)}"
+
+    assert not plan_turn(message).several_requests
+    assert plan_turn(message).questions() == asks
+
+
+def test_numbered_parts_each_solved_carry_the_setup() -> None:
+    plan = plan_turn(
+        "A rectangle has sides 3 cm and 4 cm.\n1. What is the area?\n2. What is the perimeter?"
+    )
+
+    assert plan.one_problem
+    assert plan.questions() == ("What is the area?", "What is the perimeter?")
+
+
+def test_what_was_said_before_separate_questions_is_their_context() -> None:
+    plan = plan_turn("I'm in 9th grade.\n1. What is osmosis?\n2. What is mitosis?")
+
+    assert plan.context == "I'm in 9th grade."
+    assert len(plan.parts) == 2
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        # One question's lettered parts, its facts before them, in the first, or in a figure.
+        f"{_BALL} (a) Find the time to land. (b) Find its speed.",
+        f"{_BALL}\n(a) Find its speed.\n(b) Using your answer from (a), find its energy.",
+        "(a) What is the molar mass of NH3? (b) How many moles are in 34 g of it?",
+        "A train has a constant acceleration of 0.5 m/s2\na) What is its speed after 15 s?\n"
+        "b) What time would it take to reach 25 m/s?",
+        "From the graph of Fig 2.15\na) Calculate the acceleration.\nb) What is the slope?",
+        # Answers to choose from.
+        "What is the SI unit of force?\nA) joule\nB) newton\nC) watt\nD) pascal",
+        # The list is used for something else.
+        "Translate these to French:\n1. What time is it?\n2. Where is the station?",
+        "Build me a page that does this:\n1. Find the user by id\n2. Show their orders",
+        "I got these wrong, make me a study plan:\n1. What is torque?\n2. What is inertia?",
+        "Here's my recipe, is it healthy?\n1. Preheat the oven to 180.\n2. Mix the flour.",
+        "Which should I buy?\n1. MacBook Air\n2. ThinkPad",
+        # It asks nothing.
+        "my list today:\n1. buy milk\n2. call mom\n3. gym",
+        "1. Paris\n2. b\n3. 42",
+        "In part (a) I got 5 m/s, how do I do part (b)?",
+        "```\n1. What is x?\n2. What is y?\n```",
+    ],
+)
+def test_other_labelled_text_stays_whole(message: str) -> None:
+    assert not plan_turn(message).multi
+
+
+def test_more_questions_than_the_limit_stay_whole() -> None:
+    asks = tuple(f"What is {number} + 1?" for number in range(MAX_QUESTIONS + 1))
+    message = "\n".join(f"{at}. {ask}" for at, ask in enumerate(asks, start=1))
+
+    assert not plan_turn(message).multi
+    assert len(plan_turn(message.rsplit("\n", 1)[0]).parts) == MAX_QUESTIONS
+
+
+@pytest.mark.parametrize(
+    "order, first",
+    [
+        ("Solve the following equations over the reals:", "Solve x^2+1=0 over the reals"),
+        ("Solve for x:", "Solve x^2+1=0 for x"),
+        ("Solve these:", "Solve x^2+1=0"),
+        ("Solve these graphically:", "Solve x^2+1=0 graphically"),
+        ("Answer the following equations over the reals:", "Work out x^2+1=0 over the reals"),
+        ("Can you solve these over the reals for me?", "solve x^2+1=0 over the reals"),
+        ("Find the sum of the roots of each of these:", "Find the sum of the roots of x^2+1=0"),
+        ("Find x in each of the following:", "Find x in x^2+1=0"),
+        ("Solve these, show all steps:", "Solve x^2+1=0, show all steps"),
+    ],
+)
+def test_an_order_keeps_how_to_answer(order: str, first: str) -> None:
+    """Without its "over the reals" the first was solved as ±i (review of #3244)."""
+    assert plan_turn(f"{order}\n(a) x^2+1=0\n(b) x^2-4=0").texts()[0] == first
+
+
+def test_a_condition_said_above_the_order_keeps_the_list_whole() -> None:
+    message = "Work over the reals.\nSolve:\n(a) x^2+1=0\n(b) x^2-4=0"
+
+    assert not plan_turn(message).several_requests
+
+
+def test_a_new_time_leans_on_the_question_before() -> None:
+    plan = plan_turn(
+        "1. A car starts from rest and accelerates at 2 m/s^2. Find its speed after 3 s.\n"
+        "2. What is its speed after 5 s?\n3. Solve 2x=8."
+    )
+
+    assert "2 m/s^2" in next(part.text for part in plan.parts if "5 s" in part.text)
+
+
+def test_any_spaces_stand_before_a_label_inside_a_line() -> None:
+    plan = plan_turn("1. What is 2+2? 2. What is 3+3?  3. What is 4+4? \t4. What is 5+5?")
+
+    assert len(plan.parts) == 4
+
+
+@pytest.mark.wall_clock
+def test_many_labels_are_read_quickly() -> None:
+    text = "A ball is dropped from 20 m.\n" + " (a) x? (b) y?\n" * 2000
+    started = time.process_time()
+    read_worksheet(text)
+
+    assert time.process_time() - started < 0.5
+
+
+@pytest.mark.parametrize(
+    "order, first",
+    [
+        ("Calculate these in degrees:", "Calculate arcsin(0.5) in degrees"),
+        ("Calculate these as percentages:", "Calculate arcsin(0.5) as percentages"),
+    ],
+)
+def test_an_orders_unit_reaches_every_question(order: str, first: str) -> None:
+    """ "in degrees" was lost, and the first answered as 0.52 radians (review of #3244)."""
+    assert plan_turn(f"{order}\n1. arcsin(0.5)\n2. arccos(0)").texts()[0] == first
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Find (a) the area and (b) the perimeter of a 3 by 4 rectangle.",
+        "Which should I pick: (a) the red one or (b) the blue one?",
+        "Solve these simultaneous equations:\n1. x=2\n2. x=3",
+        "Solve:\n1. x+y=3\n2. x-y=1",
+        "Calculate the mean of the following:\n1. 2\n2. 4\n3. 6",
+        "1. Solve x^2+1=0.\n2. Solve x^2-4=0.\n\nx is a real number.",
+        "Find x and y:\n1. 2x+y=3\n2. x-y=1",
+        "Q1 2025 revenue for Apple?\nQ2 2025 revenue for Apple?",
+        "1. What is the capital of France?\n2. What is the capital of Spain?\n"
+        "Which of these is harder for a quiz?",
+        "1. Solve 2x=8.\n2. Solve 3y=9.\n3. Using your answer from 1, find x squared.",
+        "1. Calculate arcsin(0.5)\n2. Calculate arccos(0)\n\nGive the answers in degrees.",
+        "Explain what each of these commands does:\n(a) Switch to dark mode.\n"
+        "(b) Switch to light mode.",
+    ],
+)
+def test_a_list_no_question_of_which_stands_alone_is_whole(message: str) -> None:
+    assert not plan_turn(message).several_requests
+
+
+@pytest.mark.parametrize(
+    "opening", ["I have 2 questions.", "Unit 4 review:", "I'm in grade 9, 15 years old."]
+)
+def test_a_count_of_questions_is_no_fact(opening: str) -> None:
+    assert len(plan_turn(f"{opening}\n1. What is osmosis?\n2. Who wrote Hamlet?").parts) == 2
+
+
+def test_an_order_to_answer_opens_lettered_questions() -> None:
+    plan = plan_turn("Answer the following questions:\n(a) What is torque?\n(b) What is inertia?")
+
+    assert plan.texts() == ("What is torque?", "What is inertia?")
+
+
+def test_a_word_after_the_list_is_no_part_of_the_last_question() -> None:
+    plan = plan_turn("1. What is osmosis?\n2. Who wrote Hamlet?\n\nThanks!")
+
+    assert plan.texts() == ("What is osmosis?", "Who wrote Hamlet?")
+
+
+def test_everyday_questions_without_labels_keep_their_own_limit() -> None:
+    asks = (
+        "I'm planning a trip to Japan. Where should I stay in Tokyo? What should I eat? How do I "
+        "get from Narita to Shinjuku? Do I need a JR pass? What's the weather in April? How much "
+        "cash should I bring?"
+    )
+    assert not plan_turn(asks).several_requests
+
+
+@pytest.mark.asyncio
+async def test_numbered_parts_are_the_worked_layouts_parts() -> None:
+    message = f"{_BALL}\n1. Find the time to land.\n2. Find its speed on landing."
+    readings.begin_turn()
+    await read_turn_message(message, [], Settings.model_validate({}))
+    layout = worked_layout(
+        message,
+        "physics",
+        Settings.model_validate({}),
+        answered=False,
+        lightweight=False,
+        several_requests=False,
+    )
+
+    assert layout is not None
+    assert layout.question_parts == ("Find the time to land.", "Find its speed on landing.")
+
+
+def test_a_polite_order_works_out_bare_sums() -> None:
+    plan = plan_turn("Hi! can you do these for me?\n1. 5+7\n2. 8*3\nthank you so much")
+
+    assert plan.texts() == ("Work out 5+7", "Work out 8*3")
+
+
+@pytest.mark.parametrize("condition", ["Take g = 10 m/s^2.", "Ignore air resistance."])
+def test_a_condition_said_once_reaches_every_question(condition: str) -> None:
+    """Without its "g = 10" each weight was worked with 9.81 (review of #3244)."""
+    asks = ("A ball has mass 2 kg. Find its weight.", "A box has mass 3 kg. Find its weight.")
+    plan = plan_turn(f"{condition}\n1. {asks[0]}\n2. {asks[1]}")
+
+    assert plan.texts() == tuple(f"{condition} {ask}" for ask in asks)
+
+
+def test_a_question_about_an_equations_unknown_stays_with_it() -> None:
+    plan = plan_turn("1. Solve 2x=8.\n2. What is x squared?\n3. Solve 3y=9.")
+
+    assert plan.texts() == ("Solve 2x=8.\nWhat is x squared?", "Solve 3y=9.")
+
+
+@pytest.mark.parametrize(
+    "aside",
+    [
+        "Show your working please",
+        "Thanks in advance!",
+        "I need to submit this tonight.",
+        "Thanks! I have to hand this in tomorrow.",
+    ],
+)
+def test_an_aside_below_the_list_keeps_its_questions_apart(aside: str) -> None:
+    assert len(plan_turn(f"1. Solve 2x=8.\n2. Solve 3y=9.\n\n{aside}").parts) == 2
+
+
+def test_exercises_in_one_variable_stay_apart() -> None:
+    plan = plan_turn("Find the derivative of each of the following functions:\n1. x^2\n2. sin x")
+
+    assert plan.texts() == ("Find the derivative of x^2", "Find the derivative of sin x")
+
+
+def test_a_unit_is_no_unknown_of_the_equation_before() -> None:
+    plan = plan_turn("1. A ball has s = 5 m. Find its time.\n2. What is the area after 2 s?")
+
+    assert len(plan.parts) == 2
+
+
+def test_how_long_it_takes_is_asked_of_the_thing_before() -> None:
+    plan = plan_turn(
+        "1. A ball is dropped from 20 m. What is its speed on landing?\n"
+        "2. How long does it take to land?\n3. How long does it take to learn piano?"
+    )
+
+    assert "20 m" in next(part.text for part in plan.parts if "to land" in part.text)
+    assert plan.parts[-1].text == "How long does it take to learn piano?"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Solve:\n1. x^2+1=0\n2. x^2-4=0\nover the reals",
+        "1. Solve sin x = 0.5\n2. Solve cos x = 0.5\nGive answers in degrees",
+        "1. Good morning.\n2. See you soon.\nTranslate to French.",
+        "1. Define a verb.\n2. Find the verbs in this passage:\n\nThe dog barked. The cat ran.",
+        "1. What is a noun?\n2. Which word is the odd one out?\n\napple banana carrot potato",
+        "1. What is 2 + 2?\n2. What is 3 + 3?\n3. Find the cost of 5 pens.\nEach pen costs $2.",
+        "1. Draw me a cat\n2. Draw me a dog",
+        "Which of the following is a noble gas\n1. Oxygen\n2. Neon\n3. Nitrogen",
+        "Explain the difference between:\n1. mitosis\n2. meiosis",
+        "Give me a recipe using:\n1. chicken\n2. rice\n3. broccoli",
+        "Who would win: (1) Batman or (2) Superman?",
+        "What's the difference between (i) Weather and (ii) Climate?",
+        "Explain (1) Mitosis and (2) Meiosis",
+        "Explain the difference between:\n1. a virus\n2. a bacterium",
+        "Solve:\n1. x1 + x2 = 3\n2. x1 - x2 = 1",
+        "1. A car goes 300 m in 10 s. What is its speed?\n2. Using your answer above, find the time to go 600 m.",
+        "He sent me this:\n> 1. Switch to dark mode.\n> 2. What is 2+2?",
+        "1. Calculate arcsin(0.5)\n2. Calculate arccos(0)\n\nNo rush; use degrees.",
+        "1. Solve 2x=8.\n2. Solve 3y=9.\n3. Using your answer from (1), find x squared.",
+        "Solve:\n1. x + y = 10\n2. x = 3",
+        "Solve (a) x+y+z=6 (b) x-y=0 (c) y-z=0 (d) x+z=4 (e) 2x-y=1 (f) x+y-z=2",
+        "Q3 Earnings for Apple?\nQ4 Earnings for Apple?",
+    ],
+)
+def test_a_line_that_belongs_to_the_list_keeps_it_whole(message: str) -> None:
+    """Its words are never dropped, nor given to the last question alone."""
+    assert plan_turn(message).texts() == (message,)
+
+
+@pytest.mark.parametrize(
+    ("message", "kinds"),
+    [
+        ("1. What is osmosis?\n2. Who wrote Hamlet?\nAlso, switch to dark mode.", "ask ask settings"),
+        ("A car travels 300 m in 10 s.\n1. Find its speed.\n2. Switch to dark mode.", "solve settings"),
+        ("1. Solve 2x=8.\n2. Solve 3y=9.\n\nSolve 4z=8.", "solve solve solve"),
+        ("1. What is osmosis?\n2. Who wrote Hamlet?\nUse dark mode please.", "ask settings"),
+        ("Turn on dark mode. Also calculate the mean of the following:\n1. 2\n2. 4\n3. 6", "settings solve"),
+        ("1. What is osmosis?\n2. What does DNA stand for\n3. Who wrote Hamlet?", "ask ask ask"),
+        ("Calculate the mean of the following:\n1. 2\n2. 4\n3. 6\n4. Switch to dark mode.", "solve settings"),
+        ("Due at 5 pm.\n1. Solve 2x=8.\n2. Solve 3y=9.", "solve solve"),
+        ("Maths quiz, 20 marks.\n1. What is 2+2?\n2. What is 3+3?", "solve solve"),
+        ("1. Solve 2x=8.\n2. Solve 3y=9.\n\nGive me a recipe for pasta.", "solve solve ask"),
+        ("Answer these:\n1. 2x + 1 = 7\n2. 3x = 9", "solve solve"),
+        ("Solve:\n(a) e^x = 5\n(b) e^(2x) = 7", "solve solve"),
+        ("1. Solve 2x=4\n2. Switch to dark mode\nMy teacher gave this today.", "solve settings"),
+        ("Remind me at 6pm to study. Here is my homework:\n1. Solve 2x+1=7\n2. What is x squared?", "reminder solve"),
+        ("1. Solve 2x=8 and also switch to dark mode.\n2. Solve 3y=9.", "solve settings solve"),
+        ("1. What is osmosis?\n2. Who wrote Hamlet?\nAlso, what is the capital of Peru?", "ask ask ask"),
+    ],
+)  # fmt: skip
+def test_one_more_request_beside_the_list_is_a_request(message: str, kinds: str) -> None:
+    assert [part.kind for part in plan_turn(message).parts] == kinds.split()
+
+
+def test_a_setting_asked_above_the_list_is_not_dropped() -> None:
+    plan = plan_turn("Turn on dark mode. And:\n1. What is osmosis?\n2. Who wrote Hamlet?")
+
+    assert not plan.context and "dark mode" in " ".join(plan.texts())
+
+
+def test_a_number_a_sentence_runs_on_to_is_no_label() -> None:
+    message = (
+        "1. Solve 2x+3=7.\n2. A rectangle has a perimeter of 30 cm and its length is\n"
+        "10. Find its width."
+    )
+    outline = question_outline(message)
+
+    assert outline is not None and [item.label for item in outline.items] == ["1", "2"]
+    assert outline.items[1].text.endswith("10. Find its width.")
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "1. Solve x^2-5x+6=0.\n2. Which root is larger?",
+        "1. Solve 2x+1=7.\n2. Is the answer a prime number?",
+        "Solve:\n(a) x+y+z=6\n(b) x-y=0\n(c) y-z=0\n(d) x+z=4\n(e) 2x-y=1\n(f) x+y-z=2",
+    ],
+)
+def test_one_problem_in_a_list_stays_whole(message: str) -> None:
+    assert not plan_turn(message).multi
+
+
+def test_a_repeated_number_is_no_part_of_the_words() -> None:
+    plan = plan_turn(
+        "1a) What is the capital of France?\n1b) What is the capital of Spain?\n"
+        "2a) Who wrote Hamlet?\n2b) Who wrote Emma?"
+    )
+
+    assert plan.texts() == (
+        "a) What is the capital of France?\nb) What is the capital of Spain?",
+        "a) Who wrote Hamlet?\nb) Who wrote Emma?",
+    )
+
+
+def test_an_expression_that_opens_on_a_number_names_no_question() -> None:
+    plan = plan_turn("1. Solve 3x = 6.\n2. Find the value of x in 1 + x = 5.\n3. Solve 2y = 8.")
+
+    assert len(plan.parts) == 3
+
+
+def test_a_formula_before_a_question_is_no_equation_it_asks_of() -> None:
+    message = "1. What is the molar mass of H2O?\n2. What is osmosis?\n3. Solve 2x + 1 = 9"
+
+    assert len(plan_turn(message).parts) == 3
+
+
+def test_a_request_above_the_list_is_not_dropped() -> None:
+    plan = plan_turn("Tell me a joke.\n1. What is 2+2?\n2. What is 3+3?")
+
+    assert "joke" in " ".join(plan.texts())
+
+
+@pytest.mark.parametrize(
+    "opening", ["Help me with my homework", "Answer these questions:", "Quiz:"]
+)
+def test_an_order_about_the_list_is_no_request_of_its_own(opening: str) -> None:
+    assert len(plan_turn(f"{opening}\n1. What is osmosis?\n2. Who wrote Hamlet?").parts) == 2
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "1. Who invented the telephone?\n2. In what year?",
+        "1. What is the derivative of x^2?\n2. What is the integral of it?",
+        "1. A ball of mass 2 kg moves at 3 m/s. Find its momentum.\n2. Find the kinetic energy of the ball.",
+        "1. Solve 2x=8\n2. What is x squared?",
+        "1. What is a haiku?\n2. Write one about autumn.",
+    ],
+)
+def test_a_question_that_only_adds_to_the_one_before_stays_with_it(message: str) -> None:
+    assert not plan_turn(message).multi
+
+
+def test_an_answer_named_by_its_q_label_keeps_its_question() -> None:
+    message = (
+        "Q1. A car goes 300 m in 10 s. What is its speed?\nQ2. Who wrote Hamlet?\n"
+        "Q3. Using your answer from Q1, find the time to go 600 m."
+    )
+    assert plan_turn(message).texts() == (message,)
+
+
+@pytest.mark.parametrize(
+    "setup", ["A shop sells pens at $2 each.", "There are 30 students in a class."]
+)
+def test_an_unrelated_question_is_no_part_of_a_problem(setup: str) -> None:
+    assert not plan_turn(f"{setup}\n1. What is osmosis?\n2. Who wrote Hamlet?").listed
+
+
+def test_a_condition_on_the_list_holds_for_items_that_are_orders() -> None:
+    plan = plan_turn(
+        "Solve the following equations over the reals:\n1. Solve x^2+1=0\n2. Solve x^2-4=0"
+    )
+    assert plan.texts() == ("Solve x^2+1=0 over the reals", "Solve x^2-4=0 over the reals")
+
+
+@pytest.mark.parametrize(("below", "instant"), [("Explain every step.", False), ("Thanks!", True)])
+async def test_working_asked_for_below_a_worksheet_is_not_skipped(
+    thread_sympy_executor: None, below: str, instant: bool
+) -> None:
+    message = f"1. What is 2+2?\n2. What is 3+3?\n\n{below}"
+    route = await route_case(Case("working", "math", message, Expect(), ""))
+
+    assert bool(route.instant) is instant
+
+
+def test_a_reminder_above_a_problem_is_not_lost() -> None:
+    plan = plan_turn(
+        "Remind me at 6 pm to call mom. A ball is dropped from a height of 20 m.\n"
+        "1. How long does it take to land?\n2. What is its speed when it lands?"
+    )
+    assert "reminder" in [part.kind for part in plan.parts]
+
+
+def test_an_item_that_is_an_order_keeps_its_own_words() -> None:
+    texts = plan_turn("Do these:\n1. Solve 2x = 8\n2. Integrate 2x").texts()
+
+    assert "Integrate 2x" in texts[-1] and "Work out" not in texts[-1]
+
+
+def test_the_same_noun_asked_of_two_things_is_two_questions() -> None:
+    plan = plan_turn("1. What is the capital of Chile?\n2. What is the capital of Peru?")
+
+    assert len(plan.parts) == 2
+
+
+def test_a_condition_on_the_list_holds_for_items_that_ask() -> None:
+    plan = plan_turn(
+        "Solve the following equations over the reals:\n1. Can you solve x^2+1=0?\n"
+        "2. Can you solve x^2-4=0?"
+    )
+    assert plan.texts()[0] == "Can you solve x^2+1=0 over the reals?"
+
+
+_CAR = "A car goes 300 m in 10 s. What is its speed?"
+
+
+@pytest.mark.parametrize("opening", ["**Physics homework**", "Here are questions I need help with"])
+def test_a_title_takes_no_question_into_itself(opening: str) -> None:
+    plan = plan_turn(f"{opening}\n1. {_CAR}\n2. What is osmosis?\n3. Who wrote Hamlet?")
+
+    assert plan.texts() == (_CAR, "What is osmosis?", "Who wrote Hamlet?")
+
+
+@pytest.mark.parametrize(
+    ("first", "kept"),
+    [
+        ("Find the number of moles in a sample of NaCl of mass\n5 g. Show your steps.", "5 g."),
+        (
+            "A rectangle has a perimeter of 30 cm and a length that measures\n10. Find its width.",
+            "10.",
+        ),
+        (
+            "The class starts at\n8 a.m. sharp.\n(a) When should I wake?\n(b) When should I leave?",
+            "8 a.m.",
+        ),
+    ],
+)
+def test_a_number_a_line_wraps_to_is_no_label(first: str, kept: str) -> None:
+    texts = plan_turn(f"1. {first}\n2. What is osmosis?").texts()
+
+    assert len(texts) == 2 and kept in texts[0]
+
+
+def test_a_letter_after_its_number_in_capitals_is_a_part() -> None:
+    plan = plan_turn("1A. Find 2+2.\n1B. Find 3+3.\n2. What is osmosis?")
+
+    assert "1B" not in " ".join(plan.texts())
+
+
+def test_a_function_is_no_answer_named() -> None:
+    plan = plan_turn("1. What is osmosis?\n2. Find the value of g(t) when g(t) = 2t and t = 3.")
+
+    assert len(plan.parts) == 2
+
+
+@pytest.mark.parametrize(
+    "opening",
+    ["Remind me at 6pm to practice:", "Draw a cat.", "Explain each step:", "Show your working:"],
+)
+def test_an_opening_of_another_kind_is_not_said_over_the_questions(opening: str) -> None:
+    plan = plan_turn(f"{opening}\n1. 2x+1=7\n2. 3x-2=10")
+
+    assert not (plan.multi and all(opening[:6] in text for text in plan.texts()))
+
+
+def test_an_introduction_is_not_said_twice() -> None:
+    plan = plan_turn("Let me ask you some questions:\n1. What is osmosis?\n2. Who wrote Hamlet?")
+
+    assert "Let me" not in " ".join(plan.texts())
+
+
+async def test_working_asked_for_above_a_worksheet_is_not_skipped(
+    thread_sympy_executor: None,
+) -> None:
+    message = "Show your working:\n1. What is 2+2?\n2. What is 3+3?"
+    route = await route_case(Case("above", "math", message, Expect(), ""))
+
+    assert not route.instant
+
+
+def test_question_labels_on_one_line_are_read() -> None:
+    plan = plan_turn("Q1: What is osmosis? Q2: Who wrote Hamlet?")
+
+    assert plan.texts() == ("What is osmosis?", "Who wrote Hamlet?")
+
+
+def test_a_function_given_above_the_list_belongs_to_its_questions() -> None:
+    plan = plan_turn("f(x) = x^2 + 1\n1. Find f(3)\n2. Find f(5)")
+
+    assert not plan.several_requests
+
+
+@pytest.mark.parametrize("opening", ["Answer in Spanish:", "Answers only please"])
+async def test_how_to_answer_said_above_a_worksheet_is_not_skipped(
+    thread_sympy_executor: None, opening: str
+) -> None:
+    message = f"{opening}\n1. What is 2+2?\n2. What is 3+3?"
+    route = await route_case(Case("how", "math", message, Expect(), ""))
+
+    assert not route.instant

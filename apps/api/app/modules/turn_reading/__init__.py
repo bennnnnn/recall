@@ -33,6 +33,7 @@ _MODULE_EXPORTS = (
     "practice",
     "profile_ask",
     "question_kinds",
+    "question_outline",
     "reactions",
     "readable",
     "routing",
