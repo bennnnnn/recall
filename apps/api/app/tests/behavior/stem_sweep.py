@@ -481,6 +481,19 @@ def _procedure_as_method(prose: str) -> str:
     return _AFTER_SOLUTION.sub(r"\1**Method**", prose, count=1)
 
 
+def _layout(prose: str, sections: tuple[tuple[str, ...], ...]) -> list[Problem]:
+    """One question's working holds every section, in order."""
+    positions = [_section_at(prose, names) for names in sections]
+    missing = [names[0] for names, at in zip(sections, positions, strict=True) if at < 0]
+    if missing:
+        return [Problem("shape", f"reply has no {', '.join(missing)}")]
+    if positions != sorted(positions):
+        return [Problem("shape", "sections out of order")]
+    if sections and _solution_out_of_place(prose, positions[1], positions[2]):
+        return [Problem("shape", "Solution is not between Required and the formula")]
+    return []
+
+
 def check_shape(
     entry: Entry, reply: str, subject: str = "physics", written: str | None = None
 ) -> list[Problem]:
@@ -495,15 +508,8 @@ def check_shape(
         solved = zip(_question_sections(reply), _question_sections(written or reply), strict=True)
         for section, solver_section in solved:
             problems.extend(_physics_working(_prose(section), _prose(solver_section)))
-    sections = _SECTIONS.get(subject, ())
-    positions = [_section_at(prose, names) for names in sections]
-    missing = [names[0] for names, at in zip(sections, positions, strict=True) if at < 0]
-    if missing:
-        problems.append(Problem("shape", f"reply has no {', '.join(missing)}"))
-    elif positions != sorted(positions):
-        problems.append(Problem("shape", "sections out of order"))
-    elif sections and _solution_out_of_place(prose, positions[1], positions[2]):
-        problems.append(Problem("shape", "Solution is not between Required and the formula"))
+    for section in _question_sections(prose):
+        problems.extend(_layout(section, _SECTIONS.get(subject, ())))
     if calculator := _CALCULATOR.search(prose):
         problems.append(Problem("shape", f"calculator notation: {calculator.group(0)!r}"))
     if re.search(r"\b(?:nan|inf|None)\b", prose):

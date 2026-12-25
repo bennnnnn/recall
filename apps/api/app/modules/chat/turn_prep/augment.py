@@ -42,7 +42,6 @@ from app.modules.chat.turn_prep.reading import (
     subject_of,
 )
 from app.modules.chat.turn_prep.request import TurnIdentity, TurnRequest
-from app.modules.chat.turn_prep.worksheet import asks_for_working
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.chat.whole_question import answers_with, whole_question_fetch
 from app.modules.chat.worked.worked_render import WorkedLayout
@@ -174,15 +173,16 @@ async def gather_and_inject(
         fetched.verified,
         asks_more=asks_more,
     )
-    # "Explain every step." below a worksheet: the instant answers show none.
-    working = plan.multi and asks_for_working(plan.context)
+    # "Answer in Spanish:", "Explain every step.": the instant answers read none of it.
+    # A fact a question already opens with is read.
+    spoken_to = plan.multi and not any(plan.context in part.text for part in plan.parts)
     return Augmentation(
         prompt_messages=messages,
         verified_subject=fetched.verified,
         solver_unverified=fetched.solver_unverified,
         unverified_subject=fetched.unverified_subject,
-        direct_text=None if working else fetched.direct_text,
-        asks_more=asks_more or working,
+        direct_text=None if spoken_to else fetched.direct_text,
+        asks_more=asks_more or spoken_to,
         solve_timed_out=any(timed_out),
         subject=detected_subject,
         unanswerable=fetched.unanswerable,
@@ -254,7 +254,7 @@ async def _parts_subject(
     100 m in 5 s; find its speed. A train goes 300 m in 10 s; find its speed."): its first
     part's (``solved_parts``), as the turn's reading takes it. Each part is still solved
     with its own."""
-    for part in plan.of_kind("solve") if plan.worksheet else solved_parts(plan):
+    for part in solved_parts(plan):
         subject = await read_subject(
             part.text, settings, has_image_attachment=request.has_image_attachment
         )

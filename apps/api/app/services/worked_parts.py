@@ -342,9 +342,19 @@ def _asked(question: str) -> str:
     if len(asked) <= _HEADING_CHARS:
         return asked
     cut = asked[:_HEADING_CHARS].rsplit(" ", 1)[0]
-    if cut.count("$") % 2:
-        cut = cut[: cut.rindex("$")].rstrip()  # never inside a formula
-    return f"{cut} …"
+    return f"{_whole_maths(cut)} …"
+
+
+def _whole_maths(cut: str) -> str:
+    """``cut`` up to a formula it ends inside."""
+    for opening, closing in (("\\(", "\\)"), ("\\[", "\\]")):
+        if cut.rfind(opening) > cut.rfind(closing):
+            cut = cut[: cut.rindex(opening)]
+    if cut.count("$$") % 2:
+        cut = cut[: cut.rindex("$$")]
+    elif cut.replace("$$", "").count("$") % 2:
+        cut = cut[: cut.rindex("$")]
+    return cut.rstrip()
 
 
 def _shared_setup(parts: Sequence[str]) -> str:

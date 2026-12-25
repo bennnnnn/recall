@@ -267,6 +267,10 @@ async def _solve_questions(
     from what was solved, and each is held to its own question's result. The solves share one
     time limit, past which the rest are the model's: ten slow ones never hold the first word."""
     solved: dict[int, SubjectAugmentation] = {}
+    # What the model is told of each question: its result, or why it has none ("NaCl3" is no
+    # compound).
+    told: dict[int, str] = {}
+    unanswerable = False
     replies: list[str] = []
     limit = asyncio.timeout(_QUESTIONS_TIMEOUTS * settings.stem_solve_timeout_seconds)
     try:
@@ -278,9 +282,13 @@ async def _solve_questions(
                     piece = await build_subject_augmentation(
                         question, settings, pair=False, redis=redis
                     )
+                    if piece.unanswerable:
+                        unanswerable = True
+                        told[index] = piece.prompt_block or ""
                     if piece.verified is None or not worksheet.accepts(question, piece.verified):
                         continue
                     solved[index] = piece
+                    told[index] = piece.prompt_block or ""
                     if len(replies) == index:
                         reply = await read_direct_reply(piece.verified, question, settings)
                         if reply is not None:
@@ -289,19 +297,18 @@ async def _solve_questions(
         if not limit.expired():
             raise
         logger.info("worksheet solves out of time solved=%d of=%d", len(solved), len(questions))
+    prompt = "\n\n".join(
+        f"For question {worksheet.labels[index]} only:\n{block}" for index, block in told.items()
+    )
     if not solved:
-        return SubjectAugmentation(None, None, None)
+        return SubjectAugmentation(None, prompt or None, None, unanswerable=unanswerable)
     first = next(iter(solved.values()))
     blocks = tuple(piece.verified for piece in solved.values() if piece.verified is not None)
     verified = replace(blocks[0], question_parts=blocks, solved_questions=tuple(solved))
     if len(replies) == len(questions):
         text = answers_in_sections(worksheet.labels, questions, replies)
         return SubjectAugmentation(first.subject, first.prompt_block, verified, direct_text=text)
-    prompt = "\n\n".join(
-        f"For question {worksheet.labels[index]} only:\n{piece.prompt_block or ''}"
-        for index, piece in solved.items()
-    )
-    return SubjectAugmentation(first.subject, prompt, verified)
+    return SubjectAugmentation(first.subject, prompt, verified, unanswerable=unanswerable)
 
 
 def _partially_solved(
