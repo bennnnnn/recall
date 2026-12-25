@@ -249,11 +249,13 @@ def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     )
 
 
-# A question with an expression of its own ("Find the derivative of sin x") asks nothing of the
-# unknown an earlier one solved for; "What is x squared?" does.
-_ITS_OWN_EXPRESSION = re.compile(
-    r"[\^+*/=\u221a\n]|\b(?:sin|cos|tan|log|ln|exp|sqrt|derivative|integral|limit)\b", re.IGNORECASE
-)
+def _names_its_unknown(question: str, before: str) -> bool:
+    """ "What is x squared?" after "Solve 2x = 8.": it has no number or equation of its own and
+    names the letter the one before solves for."""
+    if "=" not in before or re.search(r"[\d^=\n]", question):
+        return False
+    named = set(_LONE_LETTER.findall(question)) - set(_WORD_LETTERS)
+    return any(re.search(rf"(?<![^\W\d_]){letter}(?![^\W\d_])", before) for letter in named)
 
 
 def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> TurnPlan:
@@ -264,11 +266,7 @@ def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> 
     if not sheet.setup:
         questions: list[str] = []
         for question in sheet.questions:
-            if (
-                questions
-                and _ITS_OWN_EXPRESSION.search(question) is None
-                and _asks_of_its_unknowns(request_body(question), questions[-1], ". ")
-            ):
+            if questions and _names_its_unknown(question, questions[-1]):
                 questions[-1] = f"{questions[-1]}\n{question}"
             else:
                 questions.append(question)

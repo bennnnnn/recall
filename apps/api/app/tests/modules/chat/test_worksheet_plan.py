@@ -321,3 +321,9 @@ def test_exercises_in_one_variable_stay_apart() -> None:
     plan = plan_turn("Find the derivative of each of the following functions:\n1. x^2\n2. sin x")
 
     assert plan.texts() == ("Find the derivative of x^2", "Find the derivative of sin x")
+
+
+def test_a_unit_is_no_unknown_of_the_equation_before() -> None:
+    plan = plan_turn("1. A ball has s = 5 m. Find its time.\n2. What is the area after 2 s?")
+
+    assert len(plan.parts) == 2
