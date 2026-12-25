@@ -515,6 +515,18 @@ describe("older chats (CLAR-12)", () => {
 
   });
 
+  it("drops a last page read before an archived chat was restored below it", async () => {
+    seedChatListCacheForTest({ ...sample, next_cursor: "after-b" });
+    let finish!: (value: ChatList) => void;
+    listOlderChats.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const reading = fetchOlderChats("token");
+    invalidateChatListCache();
+    seedChatListCacheForTest({ ...sample, next_cursor: "after-b" });
+    finish({ ...sample, today: [], older: [row("z")], next_cursor: null });
+    expect(await reading).toBeNull();
+    expect(getCachedChatList()?.next_cursor).toBe("after-b"); // still to be read, the restored chat with it
+  });
+
   it("keeps a chat deleted while its page was read out of it", async () => {
     const old = row("old"); // restored from the archive, over the newest page
     seedChatListCacheForTest({ ...sample, older: [old], next_cursor: "after-b" });

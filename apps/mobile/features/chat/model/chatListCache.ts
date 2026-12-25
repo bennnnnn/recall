@@ -365,8 +365,11 @@ export async function fetchOlderChats(token: string): Promise<ChatList | null> {
   const cursor = getCachedChatList()?.next_cursor;
   if (!cursor) return null;
   const session = getSessionGeneration();
+  const current = resource.lease();
   const older = await readPage(() => api.listOlderChats(token, cursor));
-  // Another account signed in meanwhile: the page is not theirs.
+  // Another account signed in, or a chat restored from the archive dropped the list: the page
+  // may lack that chat, and the first page read again can end on the same cursor.
+  if (!current()) return null;
   return resource.update(LIST, (current) => {
     if (current.next_cursor !== cursor) return current;
     notePageStart(older, cursor);
