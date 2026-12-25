@@ -388,11 +388,20 @@ export async function fetchOlderChats(token: string): Promise<ChatList | null> {
   const reread = rereadSince();
   const cursor = asked?.next_cursor;
   if (!cursor) return null;
-  return readPage(() => api.listOlderChats(token, cursor), (list, older) => {
+  const session = getSessionGeneration();
+  const joined = await readPage(() => api.listOlderChats(token, cursor), (list, older) => {
     if (list.next_cursor !== cursor) return list;
     notePageStart(older, cursor);
     return appendOlderChats(list, older, asked, reread());
   });
+  if (joined || session !== getSessionGeneration()) return joined;
+  // Dropped under the read (an unarchive): the list's end asks once a cursor, so it is read again
+  // here, or its spinner never went.
+  if (!getCachedChatList()) {
+    const { error } = await fetchChatList(token);
+    if (error) throw error;
+  }
+  return fetchOlderChats(token);
 }
 
 /** A "next page" read's state, in the drawer and in Archived chats: reading, or failed and

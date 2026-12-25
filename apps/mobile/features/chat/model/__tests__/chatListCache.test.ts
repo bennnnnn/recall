@@ -301,12 +301,13 @@ it("does not return current cached history to a token from an old account", asyn
   expect(getCachedChatList()).toEqual(sample);
 });
 
+const tokenFor = (sub: string) => {
+  const encode = (value: unknown) => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  return `${encode({ alg: "HS256" })}.${encode({ sub })}.signature`;
+};
+const token = tokenFor("user-1");
+
 describe("the list kept on disk", () => {
-  const tokenFor = (sub: string) => {
-    const encode = (value: unknown) => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-    return `${encode({ alg: "HS256" })}.${encode({ sub })}.signature`;
-  };
-  const token = tokenFor("user-1");
   const idle = async () => {
     mockIdle.splice(0).forEach((task) => task());
     for (let i = 0; i < 10; i++) await Promise.resolve();
@@ -415,6 +416,10 @@ describe("older chats (CLAR-12)", () => {
   beforeEach(() => { jest.clearAllMocks(); mockSession = 0; invalidateChatListCache(); });
 
   it("knows whether every archived chat is listed only of a list it read", async () => {
+    expect(allArchivedListed()).toBeUndefined();
+    mockStored.set("user-1", sample); // the disk's copy: a first page, with no cursor
+    await restoreChatList(token);
+    expect(getCachedChatList()).toBeDefined();
     expect(allArchivedListed()).toBeUndefined();
     for (const [archived_next_cursor, all] of [["after-50", false], [null, true]] as const) {
       (api.listChats as jest.Mock).mockResolvedValueOnce({ ...sample, archived_next_cursor });
@@ -526,16 +531,20 @@ describe("older chats (CLAR-12)", () => {
 
   });
 
-  it("drops a last page read before an archived chat was restored below it", async () => {
+  it.each([true, false])("reads a page again when the list was dropped under it (read again already: %s)", async (read) => {
     seedChatListCacheForTest({ ...sample, next_cursor: "after-b" });
     let finish!: (value: ChatList) => void;
     listOlderChats.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
     const reading = fetchOlderChats("token");
-    invalidateChatListCache();
-    seedChatListCacheForTest({ ...sample, next_cursor: "after-b" });
+    void invalidateChatListCache(); // an archived chat restored, further down
+    const again = { ...sample, next_cursor: "after-b" };
+    if (read) seedChatListCacheForTest(again);
+    else (api.listChats as jest.Mock).mockResolvedValueOnce(again);
+    listOlderChats.mockResolvedValueOnce({ ...sample, today: [], older: [row("restored"), row("z")], next_cursor: null });
     finish({ ...sample, today: [], older: [row("z")], next_cursor: null });
-    expect(await reading).toBeNull();
-    expect(getCachedChatList()?.next_cursor).toBe("after-b"); // still to be read, the restored chat with it
+    await reading;
+    expect(getCachedChatList()?.older.map((chat) => chat.id).sort()).toEqual(["restored", "z"]);
+    expect(getCachedChatList()?.next_cursor).toBeNull();
   });
 
   it("keeps a chat deleted while its page was read out of it", async () => {

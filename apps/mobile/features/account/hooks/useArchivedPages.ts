@@ -56,13 +56,12 @@ export function useArchivedPages(token: string | null, addItems: (next: (rows: C
         // again reaches further: with 51 chats, one unarchived, it is the whole list. Another
         // unarchive under this read drops it too: read once more.
         const { error } = await fetchChatList(token);
-        if (error && whole) break;
         if (error && !sessionChanged(error)) throw error;
       }
       setPaging("idle");
     } catch (error) {
       if (!sessionChanged(error)) reportFailure("chat_page", error);
-      setPaging(sessionChanged(error) ? "idle" : "failed");
+      setPaging(whole || sessionChanged(error) ? "idle" : "failed"); // whole: nothing is missing
     } finally {
       reading.current = false;
     }
