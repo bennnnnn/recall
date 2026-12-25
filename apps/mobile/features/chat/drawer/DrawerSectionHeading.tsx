@@ -64,7 +64,8 @@ const makeStyles = (theme: Theme) =>
       paddingHorizontal: Space.md,
       marginBottom: Space.xxs,
     },
-    monthTitle: { ...Type.compact, ...Weight.semibold, color: theme.textSecondary },
+    // A long month at a large text size wraps, as the plain headings do.
+    monthTitle: { flexShrink: 1, ...Type.compact, ...Weight.semibold, color: theme.textSecondary },
     pressed: { opacity: 0.72 },
     first: { marginTop: Space.md },
     later: {

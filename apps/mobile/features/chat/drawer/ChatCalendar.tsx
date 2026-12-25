@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -44,21 +44,29 @@ function useMonthChats(open: boolean, key: string) {
     if (open) setReads({});
   }
   const read = reads[key];
+  // The opening's reads under way: a month left while it is read is kept when it lands.
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    asked.current = new Set();
+    return () => {
+      asked.current = new Set();
+    };
+  }, [open]);
 
   useEffect(() => {
     const token = getToken();
-    if (!open || !token || read) return;
-    let left = false;
+    const opening = asked.current;
+    if (!open || !token || read || opening.has(key)) return;
+    opening.add(key);
     const keep = (result: MonthRead) => {
-      if (!left) setReads((before) => ({ ...before, [key]: result }));
+      if (asked.current !== opening) return;
+      opening.delete(key);
+      setReads((before) => ({ ...before, [key]: result }));
     };
     api.chatCalendar(token, key).then((found) => keep(found.days), (error) => {
       keep("failed");
       reportFailure("chat_calendar", error);
     });
-    return () => {
-      left = true;
-    };
   }, [open, key, read, getToken]);
 
   const retry = () => setReads(({ [key]: _failed, ...rest }) => rest);
@@ -107,6 +115,8 @@ export function ChatCalendar({ day, onOpenChat, onClose }: Props) {
   }
   const chatsOn = (date: Date) => (read && read !== "failed" ? read[localDayKey(date)] : undefined);
 
+  const emptyMonth = read !== undefined && read !== "failed" && Object.keys(read).length === 0;
+
   // `inMonth` false: another month is shown, and no day of it picked yet.
   const under = (picked: Date, inMonth: boolean) => {
     if (read === "failed") {
@@ -120,11 +130,11 @@ export function ChatCalendar({ day, onOpenChat, onClose }: Props) {
     if (!read) return <View style={s.middle}><ActivityIndicator color={theme.primary} /></View>;
     const chats = inMonth ? chatsOn(picked) : undefined;
     if (!chats) {
-      const other = Object.keys(read).length ? "drawer.calendar_pick" : "drawer.calendar_empty_month";
-      return <View style={s.middle}><Text style={s.note}>{t(inMonth ? "drawer.calendar_empty_day" : other)}</Text></View>;
+      const note = emptyMonth ? "empty_month" : inMonth ? "empty_day" : "pick";
+      return <View style={s.middle}><Text style={s.note}>{t(`drawer.calendar_${note}`)}</Text></View>;
     }
     return (
-      <ScrollView keyboardShouldPersistTaps="handled" testID="chat-calendar-chats">
+      <ScrollView key={localDayKey(picked)} keyboardShouldPersistTaps="handled" testID="chat-calendar-chats">
         {chats.map((chat) => (
           <ListRow
             key={chat.id}
@@ -161,7 +171,7 @@ export function ChatCalendar({ day, onOpenChat, onClose }: Props) {
         return (
           <View>
             <Text style={s.day} accessibilityLiveRegion="polite">
-              {inMonth ? formatDate(picked, "weekdayDate") : " "}
+              {inMonth && !emptyMonth ? formatDate(picked, "weekdayDate") : " "}
             </Text>
             <View style={{ height: chatsHeight(height) }}>{under(picked, inMonth)}</View>
           </View>

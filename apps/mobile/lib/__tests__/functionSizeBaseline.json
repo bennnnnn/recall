@@ -90,6 +90,6 @@
   "ui/overlay/Menu.tsx::MenuCard": 151,
   "ui/overlay/Sheet.tsx::Sheet": 158,
   "ui/pickers/ClockDial.tsx::ClockDial": 175,
-  "ui/pickers/DatePickerDialog.tsx::DatePickerDialog": 172,
+  "ui/pickers/DatePickerDialog.tsx::DatePickerDialog": 164,
   "ui/pickers/TimePickerDialog.tsx::TimePickerDialog": 187
 }

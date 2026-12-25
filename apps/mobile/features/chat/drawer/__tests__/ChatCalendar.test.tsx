@@ -67,9 +67,12 @@ it("reads afresh at each opening, on the month it is opened on", async () => {
   await waitFor(() => expect(view.getByText("Title a")).toBeTruthy());
   await act(async () => { await view.rerender(calendar(null)); });
   expect(mockCalendar).toHaveBeenCalledTimes(1);
+  await act(async () => { await view.rerender(calendar(new Date(2026, 9, 12))); });
+  await waitFor(() => expect(view.getByText("Title b")).toBeTruthy());
+  await act(async () => { await view.rerender(calendar(null)); });
   await act(async () => { await view.rerender(calendar(new Date(2026, 8, 3))); });
   await waitFor(() => expect(view.getByText("Title c")).toBeTruthy());
-  expect(mockCalendar.mock.calls.map(([, month]) => month)).toEqual(["2026-10", "2026-09"]);
+  expect(mockCalendar.mock.calls.map(([, month]) => month)).toEqual(["2026-10", "2026-10", "2026-09"]);
 });
 
 it("opens on its month again after another was looked at, from the same heading", async () => {
@@ -90,4 +93,34 @@ it("opens on the month's last day with a chat when the heading's day has none", 
   // A day picked by hand stays, chats or none.
   await fireEvent.press(day(view, 13));
   expect(view.getByText("drawer.calendar_empty_day")).toBeTruthy();
+});
+
+describe("while a month is still being read", () => {
+  const waiting: Record<string, (value: unknown) => void> = {};
+  const land = (month: string) => act(async () => waiting[month](MONTHS[month] ?? { days: {} }));
+  beforeEach(() => {
+    mockCalendar.mockImplementation((_token: string, month: string) => new Promise((resolve) => { waiting[month] = resolve; }));
+  });
+
+  it("keeps a day picked before it lands", async () => {
+    const view = await render(calendar(new Date(2026, 9, 30)));
+    await fireEvent.press(day(view, 12));
+    await land("2026-10");
+    expect(day(view, 12).props.accessibilityState).toMatchObject({ selected: true });
+    expect(view.getByText("Title b")).toBeTruthy();
+  });
+
+  it("keeps what it reads when another month is looked at meanwhile, and asks for it once", async () => {
+    const view = await render(calendar(new Date(2026, 9, 20)));
+    await fireEvent.press(view.getByTestId("chat-calendar-previous"));
+    await land("2026-10");
+    await fireEvent.press(view.getByTestId("chat-calendar-next"));
+    expect(view.getByText("Title a")).toBeTruthy();
+    expect(mockCalendar.mock.calls.map(([, month]) => month)).toEqual(["2026-10", "2026-09"]);
+  });
+});
+
+it("says the month has no chats when the heading's own month holds none", async () => {
+  const view = await render(calendar(new Date(2026, 11, 1)));
+  await waitFor(() => expect(view.getByText("drawer.calendar_empty_month")).toBeTruthy());
 });

@@ -181,7 +181,8 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 
 | # | Test | iOS | Android | Notes |
 |---|------|-----|---------|-------|
-| 12.1 | Drawer bars | ☐ | ☐ | Top: the word "Raylem" (text ink, light and dark) and New chat at the right, which starts a chat; no search. Bottom: avatar, name and, on Free only, a Free badge (Free opens the plans page; Pro shows no badge and opens Settings) and a Settings gear at the right. To-do and Library read in the chat titles' weight and ink. Date headings are plain: no count, no chevron, nothing collapses. |
+| 12.1 | Drawer bars | ☐ | ☐ | Top: the word "Raylem" (text ink, light and dark) and New chat at the right, which starts a chat; no search. Bottom: avatar, name and, on Free only, a Free badge (Free opens the plans page; Pro shows no badge and opens Settings) and a Settings gear at the right. To-do and Library read in the chat titles' weight and ink. Date headings are plain: no count, no chevron, nothing collapses; a month's carries a calendar icon (12.1b). |
+| 12.1b | Calendar from a month's heading | ☐ | ☐ | Tap "November": the calendar opens on that month, a dot on each day you wrote, the chats of the day under it; tap a day for its chats, a chat opens it. A month with none says so; offline, Retry. Close, tap the same heading again: the same month. While selecting chats, month headings are plain. |
 | 12.2 | Link preview card under a message with URL | ☐ | ☐ | Domain line + title; tap opens in browser |
 | 12.3 | Drawer open/close via edge pan + hamburger | ☐ | ☐ | No stray taps; mic press doesn't open drawer |
 | 12.4 | New chat from the drawer's top bar; first message creates the chat | ☐ | ☐ | No empty chat rows left behind |

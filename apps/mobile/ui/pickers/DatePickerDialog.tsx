@@ -60,7 +60,8 @@ type Purpose =
 /**
  * A calendar to look through, not to answer (the drawer's chats by day): a dot under each
  * `marked` day, spoken as `markedLabel`; Close in place of Cancel and OK. `onMonth` says the
- * month moved to. A new `value` while it is open moves it there.
+ * month moved to. A new `value` while it is open
+ * moves it there, unless the user has picked or moved already.
  */
 type Browse = {
   title: string;
@@ -89,6 +90,32 @@ type Props = Purpose & {
 };
 
 /**
+ * What is picked and shown, from the caller's `value` at each opening, not from the last draft.
+ * Browsing, a new `value` while open moves it there too, until the user has touched it: a day
+ * or month of their own is never taken back.
+ */
+function usePicked(visible: boolean, value: Date, browsing: boolean) {
+  const [draft, setDraft] = useState(() => new Date(value.getTime()));
+  const [shown, setShown] = useState<YearMonth>({ year: draft.getFullYear(), month: draft.getMonth() });
+  const [noneOn, setNoneOn] = useState(false);
+  const [years, setYears] = useState(false);
+  const confirmedRef = useRef(false);
+  const touchedRef = useRef(false);
+  useEffect(() => {
+    if (!visible) touchedRef.current = false;
+    if (!visible || touchedRef.current) return;
+    confirmedRef.current = false;
+    const start = new Date(value.getTime());
+    setDraft(start);
+    setNoneOn(false);
+    setShown({ year: start.getFullYear(), month: start.getMonth() });
+    setYears(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `value`'s day, not its object; asking for a day, each opening only
+  }, [visible, browsing ? value.getTime() : null]);
+  return { draft, setDraft, shown, setShown, noneOn, setNoneOn, years, setYears, touchedRef, confirmedRef };
+}
+
+/**
  * Month calendar in a dialog: arrows or a sideways swipe change the month,
  * tapping "September 2026" opens the years. Today has a ring. Nothing changes until OK;
  * `browse` has only Close.
@@ -109,24 +136,10 @@ export function DatePickerDialog({
   const screen = useWindowDimensions();
   const reduceMotion = useReduceMotion();
 
-  const [draft, setDraft] = useState(() => new Date(value.getTime()));
-  const [shown, setShown] = useState<YearMonth>({ year: draft.getFullYear(), month: draft.getMonth() });
-  const [noneOn, setNoneOn] = useState(false);
-  const [years, setYears] = useState(false);
-  const confirmed = useRef(false);
+  const { draft, setDraft, shown, setShown, noneOn, setNoneOn, years, setYears, touchedRef, confirmedRef } =
+    usePicked(visible, value, browse != null);
   const slide = useSharedValue(0);
   const fade = useSharedValue(1);
-
-  useEffect(() => {
-    if (!visible) return;
-    confirmed.current = false;
-    const start = new Date(value.getTime());
-    setDraft(start);
-    setNoneOn(false);
-    setShown({ year: start.getFullYear(), month: start.getMonth() });
-    setYears(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- open on the caller's value each time, not on the last draft
-  }, [visible, browse ? value.getTime() : null]);
 
   const cardWidth = Math.min(DATE_PICKER_WIDTH, screen.width - Space.lg * 2);
   const cell = Math.min(CELL, Math.floor((cardWidth - Space.lg * 2) / 7));
@@ -136,8 +149,9 @@ export function DatePickerDialog({
   const weekStart = useMemo(() => phoneWeekStart ?? firstDayOfWeek(), [phoneWeekStart]);
   const weeks = useMemo(() => monthGrid(shown.year, shown.month, weekStart), [shown, weekStart]);
   // The grid pads a month to six weeks. With rows or No date under the days, only the weeks that
-  // hold a day are drawn, so what follows sits after the month's last day.
-  const compact = Boolean(footer || none) && !years;
+  // hold a day are drawn, so what follows sits after the month's last day. Browsing goes from
+  // month to month: the card keeps still.
+  const compact = Boolean(footer || none) && !browse && !years;
   const shownWeeks = compact ? weeks.filter((week) => week.some((day) => day != null)) : weeks;
   // No date goes in the free cells after the last day when three or more are free; else a row.
   const noneSpot: NoneSpot = !none || years ? null : 6 - lastColumnOf(shownWeeks) >= 3 ? "inline" : "row";
@@ -153,6 +167,7 @@ export function DatePickerDialog({
 
   const go = (delta: number) => {
     selection();
+    touchedRef.current = true;
     const next = addMonths(shown, delta);
     setShown(next);
     browse?.onMonth(next);
@@ -194,7 +209,7 @@ export function DatePickerDialog({
   };
 
   const handleClose = () => {
-    if (!confirmed.current) onCancel();
+    if (!confirmedRef.current) onCancel();
   };
 
   return (
@@ -208,7 +223,7 @@ export function DatePickerDialog({
       actions={browse ? [{ label: t("common.close"), style: "cancel", testID: `${testID}-close` }] : [
         { label: t("common.cancel"), style: "cancel", testID: `${testID}-cancel` },
         { label: t("common.ok"), style: "primary", testID: `${testID}-ok`, onPress: () => {
-          confirmed.current = true;
+          confirmedRef.current = true;
           if (none && noneOn) none.onConfirm();
           else onConfirm?.(draft);
         } },
@@ -220,7 +235,10 @@ export function DatePickerDialog({
       <MonthHeader
         label={monthYearLabel(shown)}
         years={years}
-        onToggleYears={() => setYears((open) => !open)}
+        onToggleYears={() => {
+          touchedRef.current = true;
+          setYears((open) => !open);
+        }}
         onMonth={go}
         styles={s}
         testID={testID}
@@ -252,6 +270,7 @@ export function DatePickerDialog({
               noneSpot={noneSpot}
               noneChoice={noneChoice}
               onPick={(picked) => {
+                touchedRef.current = true;
                 setDraft(picked);
                 setNoneOn(false);
               }}

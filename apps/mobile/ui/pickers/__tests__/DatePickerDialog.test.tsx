@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { fireEvent, render, within, type RenderResult } from "@testing-library/react-native";
 import { StyleSheet, Text } from "react-native";
 
@@ -32,7 +33,9 @@ const parts = (date: Date) => [
   date.getMinutes(),
 ];
 
-async function open(props: Partial<Parameters<typeof DatePickerDialog>[0]> = {}) {
+type Asking = Extract<ComponentProps<typeof DatePickerDialog>, { browse?: undefined }>;
+
+async function open(props: Partial<Asking> = {}) {
   const onConfirm = jest.fn();
   const onCancel = jest.fn();
   const view = await render(

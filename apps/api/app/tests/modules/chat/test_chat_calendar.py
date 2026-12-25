@@ -157,3 +157,7 @@ async def test_a_month_past_the_most_it_holds_drops_whole_days(
     assert len((await _days(client, "2026-10"))["2026-10-05"]) == 2
     newest = await _chat(db_session, user, datetime(2026, 10, 12, 9, tzinfo=UTC))
     assert older and await _days(client, "2026-10") == {"2026-10-12": [str(newest.id)]}
+    # One day alone past it keeps its newest chats: an empty month would say none.
+    await chats_repo.delete_many(db_session, user.id, [newest.id])
+    third = await _chat(db_session, user, datetime(2026, 10, 5, 10, tzinfo=UTC))
+    assert await _days(client, "2026-10") == {"2026-10-05": [str(third.id), str(older[1].id)]}
