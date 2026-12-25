@@ -226,6 +226,14 @@ it("does not preview a file past the upload cap: the page would hold all of it",
   expect(readAsStringAsync).not.toHaveBeenCalled();
 });
 
+it("loads the PDF again on Retry", async () => {
+  jest.mocked(getInfoAsync).mockRejectedValueOnce(new Error("offline"));
+  const view = await render(viewer(true));
+  await view.findByText("chat.pdf_preview_failed");
+  await fireEvent.press(view.getByText("common.retry"));
+  expect(await view.findByTestId("pdf-webview")).toBeTruthy();
+});
+
 it("lets go of the PDF when the viewer closes: opened again, it waits for a new read", async () => {
   const view = await render(viewer(true));
   await view.findByTestId("pdf-webview");

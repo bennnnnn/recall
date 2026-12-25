@@ -61,7 +61,7 @@ it("reopens a failed file without its last error", async () => {
     return preview;
   }, { initialProps: { enabled: true } });
   await act(async () => {});
-  expect(hook.result.current).toEqual({ status: "failed" });
+  expect(hook.result.current).toEqual({ status: "failed", retry: expect.any(Function) });
   await hook.rerender({ enabled: false });
   jest.mocked(ensureLocalAttachmentFile).mockReturnValueOnce(new Promise(() => {}));
   seen.length = 0;
