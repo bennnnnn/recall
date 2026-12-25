@@ -36,20 +36,22 @@ _OWN_RULES = frozenset({"email", "message", "social"})
 _NO_MARKDOWN = re.compile(
     r"(?:\b(?:no|not|without|avoid|never|sans|pas|sin|sem|без|ohne)|n['\u2019]t)\W+(?:\w+\W+){0,2}markdown"
 )
-# A heading line, or bold: the user's own text, written in Markdown.
-_MARKDOWN_TEXT = re.compile(r"^#{1,6} +\S|\*\*[^\s*][^*\n]*\*\*", re.MULTILINE)
+# The user's own text, written in Markdown: a heading line; bold or italics.
+_HEADING = re.compile(r"^#{1,6} +\S", re.MULTILINE)
+_EMPHASIS = re.compile(r"\*\*[^\s*][^*\n]*\*\*|(?<!\w)_{1,2}[^\s_][^_\n]*_{1,2}(?!\w)")
 
 
-def asks_for_markdown(asked: str) -> bool:
-    """They want the text's Markdown itself ("an essay in Markdown, with headings")."""
+def writes_markdown(asked: str) -> bool:
+    """The text itself is Markdown: asked for in it ("an essay in Markdown, with headings"),
+    or a page of theirs with headings to translate or correct."""
     lowered = asked.casefold()
-    return "markdown" in lowered and _NO_MARKDOWN.search(lowered) is None
+    wanted = "markdown" in lowered and _NO_MARKDOWN.search(lowered) is None
+    return wanted or _HEADING.search(asked) is not None
 
 
 def keeps_markdown(asked: str) -> bool:
-    """The text keeps its Markdown: asked for in it, or their own text already holds it (a
-    README to translate)."""
-    return asks_for_markdown(asked) or _MARKDOWN_TEXT.search(asked) is not None
+    """The text keeps its marks: it is Markdown, or their own text has bold or italics."""
+    return writes_markdown(asked) or _EMPHASIS.search(asked) is not None
 
 
 def writes_a_piece(ctx: StreamContext, read: TurnDecision | None, *, spoken: bool = False) -> bool:
@@ -69,14 +71,14 @@ def put_the_piece_in_a_card(
 ) -> bool:
     """The card's note beside the message, and the turn marked (``writes_piece``) for
     finalize. True when the message asks for something else beside the piece, which keeps its
-    own layout. A text asked for in Markdown gets no note: a card shows plain text, and the
+    own layout. A text that is Markdown gets no note: a card shows plain text, and the
     phone draws a card holding headings as the reply's own text."""
     if not writes_a_piece(ctx, read, spoken=settings.spoken_turn):
         return False
     ctx.writes_piece = True
     asked = ctx.user_message_content or ""
     several = plan_of(asked, settings).several_requests
-    if writing_request_kind(asked) not in _OWN_RULES and not asks_for_markdown(asked):
+    if writing_request_kind(asked) not in _OWN_RULES and not writes_markdown(asked):
         note_prompt_rule("read.writing_card")
         note = writing_card_note(own_marks=keeps_markdown(asked), several=several)
         ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, note)

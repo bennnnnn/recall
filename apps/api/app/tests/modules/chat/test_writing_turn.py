@@ -135,12 +135,14 @@ async def test_a_cut_off_text_goes_on_where_it_stopped() -> None:
     at the same place (review of #3219)."""
     begin_turn_trace("new")
     read = _read(writes=True, resumes=True)
-    cut = SimpleNamespace(role="assistant", content="```copy\nDogs", metadata_={"truncated": True})
+    cut = SimpleNamespace(role="assistant", content="```copy\nDogs", completion="interrupted")
     ctx = _turn("Continue", read, recent_messages=[cut])
-    with patch.object(writing_turn, "resumes_a_cut_off_reply", return_value=True) as resumes:
-        put_the_piece_in_a_card(ctx, read, _SETTINGS)
-    assert resumes.call_args.kwargs == {"asked": True}
+    put_the_piece_in_a_card(ctx, read, _SETTINGS)
     assert not ctx.writes_piece and WRITING_CARD_NOTE not in _notes(ctx)
+    # The same words after a whole reply ask for a new text.
+    cut.completion = "complete"
+    put_the_piece_in_a_card(ctx, read, _SETTINGS)
+    assert ctx.writes_piece
 
 
 @pytest.mark.asyncio
@@ -182,38 +184,52 @@ async def test_a_text_asked_for_in_markdown_is_asked_for_in_markdown() -> None:
         ("un essai sans markdown", False),
         ("plain text, not in markdown", False),
         ("an essay on dogs", False),
+        # Their own page with headings: a card holding one is drawn as the reply's text.
+        ("translate this:\n## Installation\nRun it", True),
     ],
 )
 def test_markdown_refused_is_not_asked_for(asked: str, expected: bool) -> None:
-    assert writing_turn.asks_for_markdown(asked) is expected
+    assert writing_turn.writes_markdown(asked) is expected
 
 
+@pytest.mark.parametrize("marked", ["**Run** npm i", "__Run__ npm i", "_Run_ npm i"])
 @pytest.mark.asyncio
-async def test_their_own_markdown_keeps_its_marks() -> None:
+async def test_their_own_marks_stay(marked: str) -> None:
     begin_turn_trace("new")
-    asked = "translate this to Spanish: ## Install\n**Run** npm i"
+    asked = f"translate this to Spanish: {marked}"
     ctx = _turn(asked, _read(writes=True))
     put_the_piece_in_a_card(ctx, _read(writes=True), _SETTINGS)
     assert ctx.prompt_messages[-2]["content"] == writing_card_note(own_marks=True)
-    card = "```copy\n**Ejecuta** npm i\n```"
+    card = f"```copy\n{marked}\n```"
     assert settle_loose_draft(card, asked, writes=True) == card
 
 
+@pytest.mark.asyncio
+async def test_a_thesis_of_a_set_length_waits_for_its_read() -> None:
+    """Its length closes the steps question, and a picked model leaves the lane alone: nothing
+    else waits for the read."""
+    begin_turn_trace("new")
+    read = _read(writes=True)
+    ctx = _turn("write me a thesis on dogs in 300 words", None, model="picked", steps_open=False)
+    pending: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
+    ctx.live_read = pending  # type: ignore[assignment]
+    asyncio.get_running_loop().call_later(0.02, pending.set_result, read)
+    with patch.object(decided_turn, "asks_steps", return_value=True):
+        await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.writes_piece and WRITING_CARD_NOTE in _notes(ctx)
+
+
 @pytest.mark.parametrize(
-    ("fields", "waits"),
-    [({}, True), ({"instant_reply": "Hi!"}, False), ({"worked": object()}, False)],
-    ids=["open", "instant", "laid-out"],
+    ("fields", "spoken"),
+    [({"instant_reply": "Hi!"}, False), ({"worked": object()}, False), ({}, True)],
+    ids=["instant", "laid-out", "spoken"],
 )
 @pytest.mark.asyncio
-async def test_a_thesis_of_a_set_length_waits_for_its_read(
-    fields: dict[str, Any], waits: bool
-) -> None:
-    """Its length closes the steps question; a picked model leaves the lane alone."""
+async def test_a_turn_with_no_card_waits_for_none(fields: dict[str, Any], spoken: bool) -> None:
     ctx = _turn("a thesis on dogs in 300 words", None, steps_open=False, **fields)
+    settings = _SETTINGS.model_copy(update={"spoken_turn": spoken})
     with patch.object(decided_turn, "asks_steps", return_value=True):
-        assert decided_turn._writing_at_stake(ctx, _SETTINGS) is waits
-        spoken = _SETTINGS.model_copy(update={"spoken_turn": True})
-        assert decided_turn._writing_at_stake(ctx, spoken) is False
+        assert not decided_turn._writing_at_stake(ctx, settings)
 
 
 def test_the_question_goes_with_the_layout_ones_and_reads_at_its_line() -> None:
