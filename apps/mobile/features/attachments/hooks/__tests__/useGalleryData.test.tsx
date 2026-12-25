@@ -448,6 +448,22 @@ describe("pull to refresh", () => {
     expect(latest?.items.map((row) => row.id)).toEqual(["a", "b", "c"]);
   });
 
+  it("starts no next page queued on a filter left before its first page landed", async () => {
+    const now = jest.spyOn(Date, "now").mockReturnValue(0);
+    seedGalleryPageForTest("all", "", { items: ["a", "b"].map(item), hasMore: true }, "after-b");
+    now.mockRestore();
+    seedGalleryPageForTest("files", "", { items: [item("f")], hasMore: true }, "after-f");
+    let landAll!: (page: object) => void;
+    (api.listAttachments as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { landAll = resolve; }));
+    await render(<FilterSwitchProbe />);
+    await act(async () => { setProbeFilter?.("all"); });
+    await act(async () => { latest?.loadMore(); });
+    await act(async () => { setProbeFilter?.("files"); });
+    await act(async () => { landAll({ items: ["a", "b"].map(item), next_cursor: "after-b" }); });
+    expect(latest?.items.map((row) => row.id)).toEqual(["f"]);
+    expect(api.listAttachments).toHaveBeenCalledTimes(1);
+  });
+
   it("lands a filter's next page though another filter asked for its own since", async () => {
     seedGalleryPageForTest("all", "", { items: ["a", "b"].map(item), hasMore: true }, "after-b");
     seedGalleryPageForTest("files", "", { items: [item("f")], hasMore: true }, "after-f");
