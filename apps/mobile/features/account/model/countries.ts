@@ -62,13 +62,16 @@ export function savedCountryName(code: string): string | null {
   return nameIn("en", code);
 }
 
-/** The code of a saved country: ours, or text typed before there was a list ("usa"). */
-export function savedCountryCode(saved: string | null | undefined): string | null {
+/**
+ * The code of a saved country: ours, or text typed before there was a list ("usa"), in English or
+ * the app's language. No other: "Congo" is one country in Spanish and either of two in English.
+ */
+export function savedCountryCode(saved: string | null | undefined, language: string): string | null {
   const wanted = fold(saved ?? "");
   if (!wanted) return null;
   const also = Object.keys(ALSO).find((code) => ALSO[code].some((name) => fold(name) === wanted));
   if (also) return also;
-  for (const rows of [NAMES.en, ...Object.values(NAMES)]) {
+  for (const rows of [NAMES.en, rowsIn(language)]) {
     const row = rows.find(([, name]) => fold(name) === wanted);
     if (row) return row[0];
   }
@@ -77,7 +80,7 @@ export function savedCountryCode(saved: string | null | undefined): string | nul
 
 /** A saved country in the app's language; typed text that names none is shown as it is. */
 export function savedCountryLabel(saved: string | null | undefined, language: string): string {
-  return countryByCode(savedCountryCode(saved), language)?.name ?? saved?.trim() ?? "";
+  return countryByCode(savedCountryCode(saved, language), language)?.name ?? saved?.trim() ?? "";
 }
 
 /**

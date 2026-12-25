@@ -9,6 +9,12 @@ const mockUpdateUser = jest.fn();
 const mockPickProfilePhoto = jest.fn();
 const mockUploadPhoto = jest.fn();
 let mockUser: Record<string, unknown>;
+let mockLanguage = "en";
+
+jest.mock("react-i18next", () => ({
+  ...jest.requireActual("react-i18next"),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: mockLanguage } }),
+}));
 
 jest.mock("expo-router", () => ({ Redirect: () => null, useFocusEffect: () => {}, router: { push: jest.fn() } }));
 jest.mock("@/contexts/AuthContext", () => ({
@@ -42,6 +48,7 @@ jest.mock("@/ui/overlay/Sheet", () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockLanguage = "en";
   mockUser = {
     id: "22222222-2222-4222-8222-222222222222",
     name: "bini",
@@ -187,4 +194,14 @@ it("holds the other rows while a country saves", async () => {
   await act(async () => saved());
   await fireEvent.press(view.getByText("settings.job_label"));
   expect(view.getByPlaceholderText("settings.job_placeholder")).toBeTruthy();
+});
+
+it("shows countries in the app's language and saves their English names", async () => {
+  mockLanguage = "fr";
+  const view = await render(<ProfileSettingsScreen />);
+  expect(view.getByText("Éthiopie")).toBeTruthy();
+  await fireEvent.press(view.getByText("settings.country_label"));
+  await fireEvent.changeText(view.getByPlaceholderText("settings.country_search"), "allem");
+  await fireEvent.press(view.getByText("Allemagne"));
+  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ country: "Germany" }));
 });
