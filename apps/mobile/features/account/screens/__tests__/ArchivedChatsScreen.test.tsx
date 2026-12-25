@@ -393,6 +393,18 @@ describe("past the first page", () => {
     expect(ui.getByText("Chat a51")).toBeTruthy();
   });
 
+  it("shows no spinner under a whole list while it is read again", async () => {
+    mockListChats.mockResolvedValueOnce({ archived: [row("a1")] });
+    const ui = await render(<ArchivedChatsScreen />);
+    mockCached = undefined; // an unarchive dropped the list
+    const again = deferred<{ archived: ReturnType<typeof row>[] }>();
+    mockListChats.mockReturnValueOnce(again.promise);
+    await atTheEnd();
+    expect(ui.queryByTestId("archived-loading-more")).toBeNull();
+    await act(async () => { again.resolve({ archived: [row("a1")] }); });
+    expect(ui.queryByTestId("archived-loading-more")).toBeNull();
+  });
+
   it("shows the last chat when the drawer read the dropped list again first", async () => {
     mockListChats.mockResolvedValueOnce({ archived: [row("a1")] });
     const ui = await render(<ArchivedChatsScreen />);

@@ -26,7 +26,7 @@ export function useArchivedPages(token: string | null, addItems: (next: (rows: C
   const loadMore = async () => {
     if (!token || reading.current) return;
     reading.current = true;
-    setPaging("loading");
+    if (paging === "failed") setPaging("loading"); // Retry answers at once; else a page has to be left
     let added = false;
     // As the drawer's list takes a page: an old chat archived since is further down (`joinedNewestFirst`).
     const add = (archived: Chat[]) =>
@@ -45,6 +45,7 @@ export function useArchivedPages(token: string | null, addItems: (next: (rows: C
         if (list) {
           add(list.archived ?? []);
           if (added || !list.archived_next_cursor) break;
+          setPaging("loading");
           await fetchMoreArchivedChats(token);
           continue;
         }
