@@ -35,7 +35,11 @@ from app.services.part.answer_cards import (
 )
 from app.services.part.fences import add_part_pictures, keep_part_fences
 from app.services.part.part_cards import land_part_cards, parts_conflict
-from app.services.solving import VerifiedPhysicsBlock, strip_verified_solve_markers
+from app.services.solving import (
+    VerifiedPhysicsBlock,
+    VerifiedSolveBlock,
+    strip_verified_solve_markers,
+)
 from app.services.stem.answer_check import (
     Number,
     VerifiedValue,
@@ -379,15 +383,23 @@ def card_left_answers(state: FinalizeState) -> str:
     if state.server_text or state.was_cancelled:
         return state.text
     if worksheet_parts(state):
-        return map_question_sections(state, lambda body, _part, _block: _carded_answer(body))
+        mapped = map_question_sections(
+            state, lambda body, _part, block: _carded_beside(body, block)
+        )
+        if mapped is not None:
+            return mapped
     if ctx.verified_subject is None:
         return state.text
-    text = state.text
-    if any(VERIFIED_ANSWER_MARKER in body for body in _card_bodies(text)):
-        return text
+    return _carded_beside(state.text, ctx.verified_subject)
+
+
+def _carded_beside(text: str, verified: VerifiedSolveBlock | None) -> str:
+    """``text`` with its Answer carded, unless that would contradict what ``verified`` checked."""
     landed = _carded_answer(text)
+    if verified is None:
+        return landed
     new = _card_bodies(landed) - _card_bodies(text)
-    checked = _checked_values(ctx.verified_subject)
+    checked = _checked_values(verified)
     if any(_contradicts(body, checked) for body in new):
         return text
     return landed

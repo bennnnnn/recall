@@ -17,6 +17,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from app.core.loop_budget import LoopBudgetExceeded, bounded
 from app.modules.chat.control_tokens import strip_control_tokens
 from app.modules.chat.finalize.request_sections import (
     title_label,
@@ -175,6 +176,15 @@ async def _written(
         ended = False
     ended = ended and meta.get("finish_reason") in _ENDED
     return strip_control_tokens("".join(tokens), ctx.user_message_content or ""), ended
+
+
+async def completed_reply(state: FinalizeState) -> str:
+    """The reply with the worksheet questions it left out answered; as it is when that fails."""
+    try:
+        return await bounded(answer_missing_questions(state), budget=state.loop_budget)
+    except (Exception, LoopBudgetExceeded):
+        logger.exception("worksheet answers failed; keeping the reply as written")
+        return state.text
 
 
 async def answer_missing_questions(state: FinalizeState) -> str:

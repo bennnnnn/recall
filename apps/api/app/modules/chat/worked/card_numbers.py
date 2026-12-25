@@ -33,7 +33,11 @@ from typing import TYPE_CHECKING
 
 from app.core.aio import settled_result
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
-from app.modules.chat.finalize.request_sections import map_question_sections, worksheet_parts
+from app.modules.chat.finalize.request_sections import (
+    map_question_sections,
+    worksheet_context,
+    worksheet_parts,
+)
 from app.modules.chat.formal_lines import server_valued
 from app.modules.chat.money_cards import is_money, money_to_the_cent
 from app.modules.chat.worked.card_chemistry import asked_of_chemistry_card
@@ -152,12 +156,20 @@ def format_card_numbers(state: FinalizeState) -> str:
     question and its own solve (a circle beside a chemistry question took its figures, and
     154 cm² was carded 150; 2026-12-25)."""
     if worksheet_parts(state):
-        return map_question_sections(
+        # "Answer these to 3 significant figures:" holds where a question asks for no other.
+        said = worksheet_context(state)
+        mapped = map_question_sections(
             state,
             lambda body, part, block: _format_cards(
-                state, body, part.text, block, block.subject if block is not None else None
+                state,
+                body,
+                _precision_text(part.text, said),
+                block,
+                block.subject if block is not None else None,
             ),
         )
+        # Not laid out by question: no question's own figures or precision.
+        return mapped if mapped is not None else _format_cards(state, state.text, said, None, None)
     verified = state.ctx.verified_subject
     # A follow-up that names no value is graded by the problem it continues (``card_question``).
     return _format_cards(
@@ -166,6 +178,13 @@ def format_card_numbers(state: FinalizeState) -> str:
         card_question(state.ctx),
         verified,
         verified.subject if verified is not None else _read_subject(state),
+    )
+
+
+def _precision_text(question: str, said_of_all: str) -> str:
+    own = asked_precision(question)
+    return (
+        question if own != asked_precision("") or not said_of_all else f"{said_of_all} {question}"
     )
 
 

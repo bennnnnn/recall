@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -16,6 +16,7 @@ from app.core import readings
 from app.core.config import Settings
 from app.modules.chat.finalize.finalize_subjects import card_left_answers
 from app.modules.chat.finalize.request_sections import check_question_sections, label_sections
+from app.modules.chat.prompt.prompt_repeats import REPLY_POLICIES
 from app.modules.chat.prompt_constants.multi_part import multi_part_contract
 from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.chat.turn_prep.reading import read_turn_message
@@ -28,6 +29,7 @@ from app.services.worked_parts import answers_in_sections
 from app.tests.behavior.cases import Case, Expect
 from app.tests.behavior.finalize_probe import finalize_reply
 from app.tests.behavior.harness import route_case
+from app.tests.behavior.stem_sweep import check_shape
 
 _SETTINGS = Settings.model_validate({})
 _CAR = "A car goes 300 m in 10 s. What is its speed?"
@@ -336,3 +338,107 @@ async def test_a_mistyped_label_the_model_copied_is_its_places_question(
     text = label_sections(await _state(message, reply), reply)
 
     assert "### 2. Wave" in text and "w." not in text
+
+
+@pytest.mark.parametrize("fence", ["simulation", "graph", "geometry"])
+async def test_a_picture_the_model_drew_outside_the_questions_goes(
+    thread_sympy_executor: None, fence: str
+) -> None:
+    reply = (
+        "### 1. Car\n\n30\n\n### 2. Wave\n\n10\n\n### 3. Osmosis\n\nWater.\n\n"
+        f"### Summary\n\nAll done.\n\n```{fence}\n{{}}\n```"
+    )
+    text = await check_question_sections(await _state(_THREE, reply))
+
+    assert f"```{fence}\n{{}}" not in text and "All done." in text
+
+
+async def test_an_impossible_compound_is_told_of_its_question() -> None:
+    message = "1. What is the molar mass of NaCl3?\n2. What is the molar mass of MgCl3?"
+    route = await route_case(Case("impossible", "chemistry", message, Expect(), ""))
+    prompt = "\n".join(m["content"] for m in route.context.prompt_messages)
+
+    assert "For question 1. only" in prompt and "For question 2. only" in prompt
+
+
+async def test_a_precision_asked_of_the_whole_worksheet_holds_for_each_card() -> None:
+    message = (
+        "Answer these to 3 significant figures:\n1. What is the area of a circle of radius 7 cm?\n"
+        "2. What is the area of a circle of radius 3 cm?"
+    )
+    reply = (
+        "### 1. First\n\n**Answer**\n```answer\n153.93804 cm^2\n```\n\n"
+        "### 2. Second\n\n**Answer**\n```answer\n28.274334 cm^2\n```"
+    )
+    _route, text = await finalize_reply(message, reply)
+
+    assert "154" in _section(text, "1") and "153.9" not in _section(text, "1")
+    assert "28.3" in _section(text, "2")
+
+
+def test_the_sweep_holds_each_section_to_the_whole_layout() -> None:
+    whole = (
+        "**Given**\n$d = 3$\n\n**Required**\nSpeed\n\n**Solution**\n\n**Speed formula**\n$v = 1$\n\n"
+        "**Substitution**\n$v = 1$\n\n**Answer**\n$1$"
+    )
+    entry = SimpleNamespace(prompt="")
+    both = f"### 1. A\n\n{whole}\n\n### 2. B\n\n{whole}"
+    short = f"### 1. A\n\n{whole}\n\n### 2. B\n\n**Answer**\n$1$"
+
+    assert not check_shape(cast(Any, entry), both)
+    assert check_shape(cast(Any, entry), short)
+
+
+@pytest.mark.parametrize("marks", ["##", "###"])
+async def test_a_questions_own_parts_are_inside_its_section(
+    thread_sympy_executor: None, marks: str
+) -> None:
+    message = f"1. {_CAR}\n2. {_WAVE}"
+    reply = (
+        f"{marks} 1. Car\n\n### (a) Distance\n\n300 m\n\n### (b) Speed\n\n**Answer**\n"
+        f"$30\\ \\text{{m/s}}$\n\n{marks} 2. Wave\n\n**Answer**\n$10\\ \\text{{m/s}}$"
+    )
+    text = await check_question_sections(await _state(message, reply))
+
+    car, wave = text.split(f"{marks} 2. Wave")
+    assert "30" in car and VERIFIED_ANSWER_MARKER in car
+    assert "10" in wave and VERIFIED_ANSWER_MARKER in wave and "### (a) Distance" in car
+
+
+async def test_a_value_the_solve_contradicts_gets_no_card_when_its_check_did_not_run() -> None:
+    message = f"1. {_CAR}\n2. {_WAVE}"
+    reply = "### 1. Car\n\n**Answer**\n$35\\ \\text{m/s}$\n\n### 2. Wave\n\n**Answer**\n$10\\ \\text{m/s}$"
+    text = card_left_answers(await _state(message, reply))
+
+    assert "```" not in _section(text, "1") and "```" in _section(text, "2")
+
+
+async def test_headings_with_no_label_are_saved_with_the_questions(
+    thread_sympy_executor: None,
+) -> None:
+    reply = "### Car\n\n30 m/s.\n\n### Wave\n\n10 m/s.\n\n### Osmosis\n\nWater moves."
+    _route, text = await finalize_reply(_THREE, reply)
+
+    assert [line for line in text.splitlines() if line.startswith("### ")] == [
+        "### 1. Car", "### 2. Wave", "### 3. Osmosis"
+    ]  # fmt: skip
+
+
+async def test_a_partly_solved_worksheet_says_each_policy_once() -> None:
+    message = "\n".join(
+        [*(f"{n}. Solve {n + 1}x + 3 = {n + 9}" for n in range(1, 7)), "7. What is osmosis?"]
+    )
+    route = await route_case(Case("policies", "math", message, Expect(), ""))
+    prompt = "\n".join(m["content"] for m in route.context.prompt_messages if m["role"] == "system")
+
+    assert all(prompt.count(policy) <= 1 for policy in REPLY_POLICIES)
+    assert all(f"For question {n}. only" in prompt for n in range(1, 7))
+
+
+def test_a_long_heading_is_not_cut_inside_display_maths() -> None:
+    question = (
+        "Evaluate the definite integral $$\\int_0^1 (3x^2 + 2x + 1)\\,dx$$ and show every step."
+    )
+    heading = answers_in_sections(["1."], [question], ["x"]).splitlines()[0]
+
+    assert heading == "### 1. Evaluate the definite integral …"

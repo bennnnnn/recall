@@ -113,8 +113,9 @@ def multi_part_contract(
         lines.append(f'{name} "{part.text}"' + (f": {note}" if note else ""))
     if plan.context:
         lines.append(f'Before asking they said: "{plan.context}".')
-    lines.append(_SECTIONS if len(answered_parts(plan)) > 1 else _ONE_ANSWER)
-    if plan.worksheet:
+    several = len(answered_parts(plan)) > 1
+    lines.append(_SECTIONS if several else _ONE_ANSWER)
+    if plan.worksheet and several:
         lines.append(_LABELS)
     if plan.left_over:
         lines.append(

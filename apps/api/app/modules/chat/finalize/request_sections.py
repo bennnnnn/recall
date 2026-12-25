@@ -40,7 +40,7 @@ _TITLE_LABEL = re.compile(
 )
 _RULE = re.compile(r"[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*")
 # Pictures only a solver may put under a question.
-_SOLVER_PICTURES = frozenset({"simulation", "graph"})
+_SOLVER_PICTURES = frozenset({"simulation", "graph", "geometry"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +65,12 @@ def worksheet_parts(state: FinalizeState) -> tuple[TurnPart, ...]:
     return plan.parts if plan is not None else ()
 
 
+def worksheet_context(state: FinalizeState) -> str:
+    """What was said of the whole worksheet: "Answer these to 3 significant figures:"."""
+    plan = worksheet_plan(state)
+    return plan.context if plan is not None else ""
+
+
 def title_label(title: str) -> str:
     """The label ``title`` opens with, "" for none."""
     label = _TITLE_LABEL.match(title)
@@ -85,31 +91,54 @@ def _sections(text: str, state: FinalizeState) -> list[_Section]:
         if heading:
             headings.append((at, heading["marks"], heading["title"]))
         at += len(line) + 1
-    for marks in ("###", "##"):
-        found = [(start, title) for start, level, title in headings if level == marks]
-        parts = _answered(plan, [title_label(title) for _, title in found])
-        if any(part is not None for part in parts):
-            ends = [start for start, _ in found[1:]] + [len(text)]
-            return [
-                _Section(part, start, end)
-                for part, (start, _), end in zip(parts, found, ends, strict=True)
-                if part is not None
-            ]
+    levels = [
+        [(start, title, title_label(title)) for start, level, title in headings if level == marks]
+        for marks in ("###", "##")
+    ]
+    for answered in (_by_label, _by_order):
+        for found in levels:
+            parts = answered(plan, [label for _, _, label in found])
+            if any(part is not None for part in parts):
+                return _spans(parts, found, len(text))
     return []
 
 
-def _answered(plan: TurnPlan, labels: Sequence[str]) -> list[int | None]:
-    """The part each heading answers, given the label it opens with; empty when they do not
-    say. A heading with no label beside every question's own is no question's ("Summary")."""
+def _spans(
+    parts: Sequence[int | None], found: Sequence[tuple[int, str, str]], length: int
+) -> list[_Section]:
+    """Each question's section, up to the next question's heading: its own parts' headings
+    ("### (a) Distance") are inside it. The last ends at a heading with no label ("Summary")."""
+    named = [index for index, part in enumerate(parts) if part is not None]
+    sections = []
+    for place, index in enumerate(named):
+        if place + 1 < len(named):
+            end = found[named[place + 1]][0]
+        else:
+            end = next((start for start, _, label in found[index + 1 :] if not label), length)
+        part = parts[index]
+        if part is not None:
+            sections.append(_Section(part, found[index][0], end))
+    return sections
+
+
+def _by_label(plan: TurnPlan, labels: Sequence[str]) -> list[int | None]:
+    """The part each heading answers, by the label it opens with; empty when they do not say.
+    One with no question's label beside every question's own is none's ("Summary")."""
     asked = answered_parts(plan)
     by_label = {plan.parts[index].label: index for index in asked}
-    if len(by_label) == len(asked):
-        named = [by_label.get(label) for label in labels]
-        known = [part for part in named if part is not None]
-        if len(set(known)) < len(known):
-            return []
-        if known and (len(known) == len(asked) or None not in named):
-            return list(named)
+    if len(by_label) < len(asked):
+        return []
+    named = [by_label.get(label) for label in labels]
+    known = [part for part in named if part is not None]
+    if not known or len(set(known)) < len(known):
+        return []
+    return list(named) if len(known) == len(asked) or None not in named else []
+
+
+def _by_order(plan: TurnPlan, labels: Sequence[str]) -> list[int | None]:
+    """One heading for each question, in order, where no label says otherwise."""
+    asked = answered_parts(plan)
+    by_label = {plan.parts[index].label: index for index in asked}
     if len(labels) == len(asked) and all(
         # "w", copied from a mistyped "1, w, 3", is no question's: its place says which it is.
         label == plan.parts[part].label or label not in by_label
@@ -181,6 +210,8 @@ async def check_question_sections(state: FinalizeState) -> str:
     if not sections:
         # No result can be told to be a question's: none is claimed, and no picture is shown.
         return _without_pictures(text)
+    text = _around(text, sections, _without_pictures)
+    sections = _sections(text, state)
     # A reply cut off is still writing its last section.
     writing = sections[-1].part if state.was_cancelled else None
     blocks = dict(zip(verified.solved_questions, verified.question_parts, strict=True))
@@ -200,6 +231,16 @@ async def check_question_sections(state: FinalizeState) -> str:
             body = _without_pictures(body)
         new[section.part] = f"{body.rstrip()}{rule}"
     return _rewritten(text, sections, new)
+
+
+def _around(text: str, sections: Sequence[_Section], change: Callable[[str], str]) -> str:
+    """``text`` with what stands outside the questions' sections (an opening, a summary)
+    changed."""
+    starts = [0, *(section.end for section in sections)]
+    ends = [*(section.start for section in sections), len(text)]
+    for start, end in reversed(list(zip(starts, ends, strict=True))):
+        text = f"{text[:start]}{change(text[start:end])}{text[end:]}"
+    return text
 
 
 # Every section's check together may take this many solves' time.
@@ -244,9 +285,9 @@ async def _checked(
 
 def map_question_sections(
     state: FinalizeState, rewrite: Callable[[str, TurnPart, VerifiedSolveBlock | None], str]
-) -> str:
+) -> str | None:
     """``rewrite`` over each question's section on its own, with the question and the result
-    that solved it, if one did."""
+    that solved it, if one did. None when the reply is not laid out by question."""
     parts = worksheet_parts(state)
     verified = state.ctx.verified_subject
     blocks = (
@@ -255,6 +296,8 @@ def map_question_sections(
         else {}
     )
     sections = _sections(state.text, state)
+    if not sections:
+        return None
     new = {}
     for section in sections:
         body, rule = without_rule(state.text[section.start : section.end])
