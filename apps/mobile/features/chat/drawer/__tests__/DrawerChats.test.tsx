@@ -6,6 +6,7 @@ import { DrawerChats } from "@/features/chat/drawer/DrawerChats";
 let mockOpen = true;
 let mockChatId: string | undefined;
 let mockBlur: () => void = () => {};
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("expo-router", () => {
   const { useEffect } = jest.requireActual<typeof import("react")>("react");
   return { useLocalSearchParams: () => ({ chatId: mockChatId }), useFocusEffect: (focus: () => () => void) => useEffect(() => { mockBlur = focus(); }, [focus]) };

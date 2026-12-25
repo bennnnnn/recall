@@ -31,7 +31,7 @@ export function DrawerSectionHeading({ title, first, opensOn, onOpenCalendar }: 
   }
   return (
     <Pressable
-      style={({ pressed }) => [s.month, box, pressed && s.pressed]}
+      style={({ pressed }) => [s.month, first ? s.firstMonth : s.later, pressed && s.pressed]}
       onPress={() => {
         tap();
         onOpenCalendar(opensOn);
@@ -69,6 +69,8 @@ const makeStyles = (theme: Theme) =>
     monthTitle: { flexShrink: 1, ...Type.compact, ...Weight.semibold, color: theme.textSecondary },
     pressed: { opacity: 0.72 },
     first: { marginTop: Space.md },
+    // Its room is its own to tap: a list's cell takes no touch from outside it.
+    firstMonth: { paddingTop: Space.md * 2 },
     later: {
       marginTop: Space.md,
       paddingTop: Space.md,

@@ -146,6 +146,15 @@ it("keeps a month's heading a heading, as tall as the others, where the calendar
   expect([title.fontSize, title.fontWeight, title.color]).toEqual([plain.fontSize, plain.fontWeight, plain.color]);
 });
 
+it("gives a month at the top of the list room to be tapped inside its own cell", async () => {
+  const { StyleSheet } = jest.requireActual<typeof import("react-native")>("react-native");
+  const only: ChatList = { ...groups, pinned: [], today: [], yesterday: [], last_7_days: [] };
+  const view = await drawer({ groups: only, onOpenCalendar: noop });
+  const box = StyleSheet.flatten(view.getByRole("header", { name: "December" }).props.style);
+  const title = StyleSheet.flatten(view.getByText("December").props.style);
+  expect(box.paddingTop + title.lineHeight + box.marginBottom).toBeGreaterThanOrEqual(44);
+});
+
 it("sets each heading off from the chats: smaller, semibold, and a line before every group but the first", async () => {
   const { StyleSheet } = jest.requireActual<typeof import("react-native")>("react-native");
   const view = await drawer();

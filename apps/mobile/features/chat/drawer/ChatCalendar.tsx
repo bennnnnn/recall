@@ -3,6 +3,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, useWindowDimensions, V
 import { useTranslation } from "react-i18next";
 
 import { useAccountSession } from "@/contexts/accountSession";
+import { isChatTitleGenerating, subscribeChatChanges } from "@/features/chat/drawer/drawer";
 import { displayChatTitle } from "@/features/chat/model/title";
 import { api, type Chat } from "@/lib/api";
 import type { YearMonth } from "@/lib/datetime/calendarGrid";
@@ -31,23 +32,50 @@ type MonthRead = Record<string, Chat[]> | "failed";
 const monthOf = (date: Date): YearMonth => ({ year: date.getFullYear(), month: date.getMonth() });
 const monthKey = ({ year, month }: YearMonth) => `${year}-${String(month + 1).padStart(2, "0")}`;
 
-/** A month without the chats deleted since the card opened; a day left with none goes. */
-function withoutDeleted(read: MonthRead | undefined, deleted: ReadonlySet<string>): MonthRead | undefined {
-  if (!read || read === "failed" || deleted.size === 0) return read;
+/** What this phone changed in chats while the card can be open: a new title, archived; null, deleted. */
+type ChatEdits = ReadonlyMap<string, Partial<Chat> | null>;
+
+/** Longer than a change takes to reach the server: one made this long before the card opened is in
+ * what it reads, and may have been undone since (unarchived in Settings). */
+const EDIT_LANDS_MS = 60_000;
+
+/** A month with `edits` made on its chats; a day left with none goes. */
+function withEdits(read: MonthRead | undefined, edits: ChatEdits): MonthRead | undefined {
+  if (!read || read === "failed" || edits.size === 0) return read;
+  const kept = (chats: Chat[]) => chats.flatMap((chat) => {
+    const edit = edits.get(chat.id);
+    return edit === null || edit?.archived ? [] : [edit ? { ...chat, ...edit } : chat];
+  });
   return Object.fromEntries(Object.entries(read)
-    .map(([day, chats]) => [day, chats.filter((chat) => !deleted.has(chat.id))] as const)
-    .filter(([, chats]) => chats.length > 0));
+    .map(([day, chats]) => [day, kept(chats)] as const).filter(([, chats]) => chats.length > 0));
 }
 
-/** The chats deleted while the drawer is up: a month read before a delete reached the server holds
- * its chat, and may land after it. */
-function useDeletedChats(): ReadonlySet<string> {
-  const [deleted, setDeleted] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => onAppEvent("chatsDeleted", ({ chatIds }) => {
-    // Delete all is in Settings: the drawer, and this card with it, is closed by then.
-    if (chatIds !== "all") setDeleted((before) => new Set([...before, ...chatIds]));
-  }), []);
-  return deleted;
+/** The edits made while the card is open or just before: a month read before one reached the server
+ * holds the chat as it was, and may land after it. */
+function useChatEdits(open: boolean): ChatEdits {
+  const [edits, setEdits] = useState<ChatEdits>(new Map());
+  const notedAt = useRef(0);
+  useEffect(() => {
+    if (open && Date.now() - notedAt.current > EDIT_LANDS_MS) setEdits(new Map());
+  }, [open]);
+  useEffect(() => {
+    const note = (id: string, edit: Partial<Chat> | null) => {
+      notedAt.current = Date.now();
+      setEdits((before) => {
+        const last = before.get(id);
+        return last === null ? before : new Map(before).set(id, edit && { ...last, ...edit });
+      });
+    };
+    const stops = [
+      subscribeChatChanges((id, patch) => { if (patch) note(id, patch); }),
+      onAppEvent("chatsDeleted", ({ chatIds }) => {
+        // Delete all is in Settings: the drawer, and this card with it, is closed by then.
+        if (chatIds !== "all") for (const id of chatIds) note(id, null);
+      }),
+    ];
+    return () => stops.forEach((stop) => stop());
+  }, []);
+  return edits;
 }
 
 /** Each month's chats, read once an opening as it is first shown; `retry` reads a failed one again. */
@@ -88,8 +116,8 @@ function useMonthChats(open: boolean, month: string) {
   }, [open, key, month, read, getToken]);
 
   const retry = () => setReads(({ [key]: _failed, ...rest }) => rest);
-  const deleted = useDeletedChats();
-  return { read: useMemo(() => withoutDeleted(read, deleted), [read, deleted]), retry };
+  const edits = useChatEdits(open);
+  return { read: useMemo(() => withEdits(read, edits), [read, edits]), retry };
 }
 
 type Props = {
@@ -149,7 +177,7 @@ export function ChatCalendar({ day, onOpenChat, onClose }: Props) {
           <ListRow
             key={chat.id}
             appearance="plain"
-            title={displayChatTitle(chat.title, { generating: false }, t)}
+            title={displayChatTitle(chat.title, { generating: isChatTitleGenerating(chat.id) }, t)}
             numberOfLines={1}
             onPress={() => {
               onClose();

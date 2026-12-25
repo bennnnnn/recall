@@ -2,10 +2,12 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { StyleSheet, type ViewStyle } from "react-native";
 
 import { ChatCalendar } from "@/features/chat/drawer/ChatCalendar";
+import { publishChatChange, setChatTitleGenerating } from "@/features/chat/drawer/drawer";
 import { emitAppEvent } from "@/lib/appEvents";
 import { reportFailure } from "@/lib/sentry";
 import { Space } from "@/lib/theme/space";
 
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 
 const mockCalendar = jest.fn();
@@ -51,7 +53,9 @@ it("opens on the day it is given, dots the days written on, and lists a tapped d
   expect(view.getByTestId("chat-calendar-day-12-mark")).toBeTruthy();
   expect(view.queryByTestId("chat-calendar-day-13-mark")).toBeNull();
 
+  const list = view.getByTestId("chat-calendar-chats");
   await fireEvent.press(day(view, 12));
+  expect(view.getByTestId("chat-calendar-chats")).not.toBe(list); // a new list, at its top
   await fireEvent.press(view.getByText("Title b"));
   expect(onOpenChat).toHaveBeenCalledWith("b");
   expect(onClose).toHaveBeenCalled();
@@ -203,6 +207,36 @@ describe("while a month is still being read", () => {
     await act(async () => emitAppEvent("chatsDeleted", { chatIds: ["a"] }));
     expect(view.queryByText("Title a")).toBeNull();
     expect(day(view, 20).props.accessibilityLabel).not.toContain("drawer.calendar_marked");
+  });
+
+  it.each([true, false])("follows a chat archived while its month is read (it worked: %s)", async (worked) => {
+    const view = await render(calendar(new Date(2026, 9, 12)));
+    await act(async () => publishChatChange("b", { archived: true }));
+    await land("2026-10");
+    expect(view.queryByText("Title b")).toBeNull();
+    if (!worked) await act(async () => publishChatChange("b", { archived: false }));
+    expect(Boolean(view.queryByText("Title b"))).toBe(!worked);
+  });
+
+  it("forgets a change made well before the card opens: it may have been undone since", async () => {
+    const now = jest.spyOn(Date, "now").mockReturnValue(1_000_000);
+    const view = await render(calendar(null));
+    await act(async () => publishChatChange("b", { archived: true }));
+    now.mockReturnValue(1_000_000 + 61_000);
+    await act(async () => { await view.rerender(calendar(new Date(2026, 9, 12))); });
+    now.mockRestore();
+    await land("2026-10");
+    expect(view.getByText("Title b")).toBeTruthy();
+  });
+
+  it("names a chat as the drawer does: renamed, or its title being written", async () => {
+    const view = await render(calendar(new Date(2026, 9, 12)));
+    setChatTitleGenerating("b");
+    await act(async () => publishChatChange("a", { title: "Tides" }));
+    await act(async () => waiting["2026-10"]({ days: { "2026-10-12": [chat("a"), { id: "b", title: null }] } }));
+    expect(view.getByText("Tides")).toBeTruthy();
+    expect(view.getByText("chat.title_generating")).toBeTruthy();
+    setChatTitleGenerating(null);
   });
 
   it("keeps what it reads when another month is looked at meanwhile, and asks for it once", async () => {

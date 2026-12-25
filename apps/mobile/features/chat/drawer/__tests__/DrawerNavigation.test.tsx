@@ -28,6 +28,8 @@ jest.mock("@/features/chat/drawer/drawer", () => ({
   clearChatHighlightGlobal: () => mockClearHighlight(),
   closeDrawer: () => mockCloseDrawer(),
   getActiveChatIdGlobal: () => null,
+  isChatTitleGenerating: () => false,
+  subscribeChatChanges: () => () => {},
   openPlansGlobal: () => mockOpenPlans(),
   startNewChatGlobal: () => mockStartNewChat(),
 }));
