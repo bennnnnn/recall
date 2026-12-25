@@ -127,7 +127,7 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
           // it still shows here, or says that it failed.
           if (!reset) await firstRef.current;
           if (reset || viewRef.current !== cacheKey) return true;
-          if (!result.error) land(result.data);
+          if (!result.error) land(getCachedGalleryPage(filter, debouncedQuery) ?? result.data); // less any deleted since
           else if (result.error.name !== "SessionChangedError") {
             failedResetRef.current = false;
             setPageError("more");

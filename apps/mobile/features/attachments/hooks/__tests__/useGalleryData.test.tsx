@@ -362,6 +362,12 @@ describe("pull to refresh", () => {
     await act(async () => { lands[1](); });
     expect(latest?.items.map((row) => row.id)).toEqual(["a", "b", "c", "d"]);
     expect(latest?.pageError).toBe("more");
+
+    (api.listAttachments as jest.Mock).mockResolvedValueOnce({ items: [item("e")], next_cursor: null });
+    await act(async () => { await latest?.retryPage(); });
+    expect(api.listAttachments).toHaveBeenLastCalledWith("tok", expect.objectContaining({ cursor: "after-d" }));
+    expect(latest?.items.map((row) => row.id)).toEqual(["a", "b", "c", "d", "e"]);
+    expect(latest?.pageError).toBe(false);
   });
 
   it("drops a next page when a pull waits behind the read it landed under", async () => {
@@ -394,6 +400,22 @@ describe("pull to refresh", () => {
     await act(async () => { setProbeFilter?.("files"); });
     await act(async () => { land({ items: [item("c")], next_cursor: null }); });
     expect(latest?.items.map((row) => row.id)).toEqual(["f"]);
+  });
+
+  it("brings back no file deleted while a next page waited on another filter's read", async () => {
+    seedGalleryPageForTest("all", "", { items: ["a", "b"].map(item), hasMore: true }, "after-b");
+    const lands: ((page: object) => void)[] = [];
+    (api.listAttachments as jest.Mock).mockImplementation(() => new Promise((resolve) => { lands.push(resolve); }));
+    await render(<FilterSwitchProbe />); // Files, never read: slow
+    await act(async () => { setProbeFilter?.("all"); });
+    await act(async () => { latest?.loadMore(); });
+    await act(async () => { setProbeFilter?.("files"); });
+    const [files, next] = [lands[0], lands[1]];
+    await act(async () => { next({ items: [item("c")], next_cursor: null }); });
+    await act(async () => { setProbeFilter?.("all"); });
+    await act(async () => { latest?.removeItem("a"); });
+    await act(async () => { for (const land of [files, ...lands.slice(2)]) land({ items: [item("f")], next_cursor: null }); });
+    expect(latest?.items.map((row) => row.id)).toEqual(["b", "c"]);
   });
 
   it("is not undone by a reconnect while it waits on the read before it", async () => {
