@@ -779,3 +779,12 @@ def test_no_question_after_a_change_carries_the_facts_it_changed() -> None:
         "2. Its speed doubles. What is its momentum?\n3. What is its kinetic energy now?"
     )
     assert "4 m/s" in plan.texts()[0] and "4 m/s" not in "".join(plan.texts()[1:])
+
+
+def test_a_question_about_a_change_leaves_the_facts_for_the_next() -> None:
+    plan = plan_turn(
+        "1. A ball of mass 2 kg is dropped from 20 m. How long does it take to land?\n"
+        "2. By how much does its potential energy decrease as it falls?\n"
+        "3. What is the speed of the ball just before it lands?"
+    )
+    assert "20 m" in plan.texts()[2]

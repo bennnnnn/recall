@@ -452,7 +452,7 @@ async def test_a_question_answered_in_words_keeps_its_answer_beside_a_worked_one
     thread_sympy_executor: None, place: str
 ) -> None:
     solve = "**Given**\n\n$3x - 1 = 11$\n\n**Solution**\n\n$3x = 12$\n\n$x = 4$\n\n**Answer**\n\n$x = 4$"
-    said = "The compound NaCl3 does not exist: sodium takes 1 chlorine atom, so it is NaCl."
+    said = "NaCl3 does not exist. Sodium chloride is NaCl, with a molar mass of 58.44 g/mol."
     asked, worked = "What is the molar mass of NaCl3?", "Solve 3x-1=11"
     pairs = [(asked, said), (worked, solve)][:: 1 if place == "first" else -1]
     message = "\n".join(f"{n}. {question}" for n, (question, _) in enumerate(pairs, start=1))

@@ -17,7 +17,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from app.core.loop_budget import LoopBudgetExceeded, bounded
+from app.core.loop_budget import LoopBudgetExceeded, bounded, budget_for
 from app.modules.chat.control_tokens import strip_control_tokens
 from app.modules.chat.finalize.request_sections import (
     title_label,
@@ -25,6 +25,7 @@ from app.modules.chat.finalize.request_sections import (
     without_rule,
     worksheet_plan,
 )
+from app.modules.chat.generic_closer import drop_generic_closer
 from app.modules.chat.open_questions import open_questions_line
 from app.modules.chat.prompt_constants.multi_part import answered_parts, missing_answers_note
 from app.modules.chat.reply_language import plain_language
@@ -105,9 +106,9 @@ def _in_place(found: Sequence[tuple[int, str]], asked: Sequence[str]) -> list[tu
         if label in asked:
             continue
         place = asked.index(labels[index - 1]) + 1 if index and labels[index - 1] in asked else 0
-        after = labels[index + 1] if index + 1 < len(labels) else None
-        if (index == 0 or place) and asked[place + 1 : place + 2] == ([after] if after else []):
-            labels[index] = asked[place] if place < len(asked) else label
+        # The last label may be an answer's own part ("a) Neon and argon"): it names no question.
+        if (index == 0 or place) and asked[place + 1 : place + 2] == labels[index + 1 : index + 2]:
+            labels[index] = asked[place] if place + 1 < len(asked) else label
     return [(at, label) for (at, _), label in zip(found, labels, strict=True)]
 
 
@@ -118,7 +119,11 @@ def _is_short(answer: _Answer, question: str) -> bool:
     if _HEADING.match(heading) and not body.strip():
         return True
     parts = [label.name for label in part_labels(question)]
-    named = [bool(re.search(rf"(?<!\w){re.escape(part)}[.)]", body)) for part in parts]
+    # At a line's start: "the acceleration a." and "f(a)" name no part.
+    named = [
+        bool(re.search(rf"^[\s>*#-]*\(?{re.escape(part)}[.)]", body, re.MULTILINE))
+        for part in parts
+    ]
     return len(parts) > 1 and any(named) and not all(named)
 
 
@@ -135,6 +140,9 @@ def _joined(laid: _Laid, added: Sequence[_Answer]) -> str:
     """The reply with each added answer in its question's place."""
     new = {answer.part: answer.text for answer in added}
     answers = [_Answer(a.part, new.pop(a.part, a.text)) for a in laid.answers]
+    if answers and any(part > answers[-1].part for part in new):
+        # "Hope this helps!" closed the reply, and would stand in its middle.
+        answers[-1] = _Answer(answers[-1].part, drop_generic_closer(answers[-1].text).rstrip())
     for part in sorted(new):
         at = next((i for i, answer in enumerate(answers) if answer.part > part), len(answers))
         answers.insert(at, _Answer(part, new[part]))
@@ -170,7 +178,7 @@ async def _written(
                 thinking=ctx.thinking,
             ):
                 if state.should_cancel is not None and state.should_cancel():
-                    return "", True
+                    return "", False
                 tokens.append(token)
     except TimeoutError:
         ended = False
@@ -181,7 +189,8 @@ async def _written(
 async def completed_reply(state: FinalizeState) -> str:
     """The reply with the worksheet questions it left out answered; as it is when that fails."""
     try:
-        return await bounded(answer_missing_questions(state), budget=state.loop_budget)
+        with budget_for(state.loop_budget):
+            return await bounded(answer_missing_questions(state), budget=state.loop_budget)
     except (Exception, LoopBudgetExceeded):
         logger.exception("worksheet answers failed; keeping the reply as written")
         return state.text
@@ -218,8 +227,12 @@ async def answer_missing_questions(state: FinalizeState) -> str:
         and not _is_short(answer, plan.parts[answer.part].text)
     ]
     answered = {answer.part for answer in added}
-    # Written to its end with a question left out: the model found it answered above.
-    left = () if ended and not state.cut_off else tuple(i for i in missing if i not in answered)
+    left = tuple(index for index in missing if index not in answered)
+    if ended and not state.cut_off and found is not None:
+        # Written to its end with a question left out: the model found it answered above. One
+        # it tried and could not be used is still open.
+        tried = {answer.part for answer in answers}
+        left = tuple(index for index in left if index in tried)
     logger.info(
         "worksheet: %d of %d answers missing, %d added", len(missing), len(plan.parts), len(added)
     )

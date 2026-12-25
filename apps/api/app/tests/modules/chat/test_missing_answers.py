@@ -14,6 +14,7 @@ from app.core.config import Settings
 from app.modules.chat.finalize import finalize_passes, missing_answers
 from app.modules.chat.finalize.missing_answers import answer_missing_questions, name_open_questions
 from app.modules.chat.open_questions import open_questions_line
+from app.modules.chat.practice_offer import offer_practice
 from app.modules.chat.prompt_constants.multi_part import multi_part_contract
 from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.chat.turn_prep.reading import read_turn_message
@@ -266,3 +267,40 @@ async def test_only_the_questions_the_reply_did_not_reach_are_offered(
 
     assert (text == reply) if named is None else f"Still to answer: {named}." in text
     assert bool(state.open_questions) is (named is not None)
+
+
+@pytest.mark.parametrize("written", ["Answer 4 with no label.", "### 4. Title 4"])
+async def test_an_answer_that_cannot_be_used_leaves_its_question_named(
+    thread_sympy_executor: None, written: str
+) -> None:
+    state = await _state(_reply("1", "2", "3"), _Model(written))
+    state.text = await answer_missing_questions(state)
+
+    assert state.open_questions == ("4.",)
+    assert "Still to answer: 4." in name_open_questions(state)
+    assert offer_practice(state) == state.text
+
+
+async def test_a_letter_in_the_working_is_no_part_left_out(thread_sympy_executor: None) -> None:
+    message = (
+        "1. A car starts from rest. a) Find its speed. b) Find its distance.\n2. What is osmosis?"
+    )
+    model = _Model("")
+    reply = "### 1. Car\n\nLet a be the acceleration a. It is 4, and f(a) is 50.\n\n### 2. Osmosis\n\nWater."
+    assert await answer_missing_questions(await _state(reply, model, message=message)) == reply
+    assert not model.asked
+
+
+async def test_an_answers_own_last_part_is_not_the_next_question(
+    thread_sympy_executor: None,
+) -> None:
+    model = _Model("4. Lima.")
+    reply = "1. One.\n\n2. Two.\n\n3. Gases:\n\na) Neon and argon\n\nHope this helps!"
+    text = await answer_missing_questions(await _state(reply, model))
+
+    assert model.asked and "Hope this helps" not in text and text.endswith("Lima.")
+
+
+def test_left_over_questions_not_in_a_row_are_listed() -> None:
+    line = open_questions_line([], ["21.", "23.", "24.", "25."], "en")
+    assert line is not None and "21, 23, 24, 25" in line

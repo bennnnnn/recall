@@ -21,7 +21,9 @@ _LISTED = 3
 
 def _named(labels: Sequence[str]) -> str:
     plain = [label.rstrip(".") for label in labels]
-    if len(plain) > _LISTED:
+    numbers = [int(label) for label in plain if label.isdecimal()]
+    in_a_row = not numbers or numbers == list(range(numbers[0], numbers[0] + len(plain)))
+    if len(plain) > _LISTED and in_a_row:
         return f"{plain[0]}\u2013{plain[-1]}"
     return ", ".join(plain)
 
