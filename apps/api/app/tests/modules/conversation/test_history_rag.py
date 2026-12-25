@@ -496,7 +496,11 @@ async def test_a_provider_outage_stores_nothing_and_the_job_retries():
 
 
 async def _index_a_turn(
-    *, edited_at: datetime | None = None, on_since: datetime | None = None, memory_on: bool = True
+    *,
+    edited_at: datetime | None = None,
+    on_since: datetime | None = None,
+    memory_on: bool = True,
+    indexed_before: bool = False,
 ) -> int:
     settings = Settings(chat_history_rag_enabled=True, mock_llm_enabled=True)
     account = SimpleNamespace(
@@ -550,7 +554,7 @@ async def _index_a_turn(
         ),
         patch(
             "app.modules.conversation.history_rag.chunks_repo.indexed_message_ids",
-            AsyncMock(return_value=set()),
+            AsyncMock(return_value={user_msg.id} if indexed_before else set()),
         ),
     ):
         count = await index_turn_messages(
@@ -583,6 +587,14 @@ async def _index_a_turn(
 async def test_a_regenerated_reply_to_a_line_said_with_memory_off_is_not_indexed(on_since, indexed):
     """The switch's time is the account's own: a marker in Redis was gone after a week."""
     assert await _index_a_turn(on_since=on_since.replace(tzinfo=UTC)) == indexed
+
+
+@pytest.mark.asyncio
+async def test_a_regenerated_reply_to_a_line_said_before_memory_went_off_is_indexed():
+    """Said and indexed with memory on, then off and on again: its reply's old snippets went
+    with the reply it replaces (review of #3220)."""
+    april = datetime(2026, 4, 1, tzinfo=UTC)
+    assert await _index_a_turn(on_since=april, indexed_before=True) == 2
 
 
 @pytest.mark.asyncio

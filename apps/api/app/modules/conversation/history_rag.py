@@ -245,9 +245,12 @@ async def index_turn_messages(
         if row is not None and _said_after(getattr(row, "created_at", None), forgot_at)
     ]
     # A reply regenerated after memory was turned on, to a message said while it was off: the
-    # reply says the message again, so neither is indexed.
+    # reply says the message again, so neither is indexed. A message already indexed was said
+    # while memory was on, before that: its new reply is.
     if user_msg and not _said_after(getattr(user_msg, "created_at", None), user.memory_on_since):
-        turn = []
+        async with SessionLocal() as session:
+            if not await chunks_repo.indexed_message_ids(session, user_id, [user_msg.id]):
+                turn = []
     total = await _embed_and_store(settings, user_id, turn)
     if not has_chunks:
         total += await _backfill_recent(

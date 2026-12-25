@@ -54,7 +54,7 @@ def memory_block_key(user_id: UUID, *, private_allowed: bool = False) -> str:
     return f"{'memblock2p' if private_allowed else 'memblock2'}:{user_id}"
 
 
-_BLOCK_SUFFIXES = ("", ":x", ":w", ":wx", ":p", ":px", ":s", ":sx", ":all")
+_BLOCK_SUFFIXES = ("", ":x", ":w", ":wx", ":p", ":px", ":s", ":all")
 
 
 def memory_generation_key(user_id: UUID) -> str:

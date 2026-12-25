@@ -5,16 +5,20 @@ read, and the "remember …" line before it never is, not even by the remember t
 pass when it gave way to the forget and ran again (pre-launch test S7)."""
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.orm import Chat, Message, User
 from app.modules.account import lifecycle
 from app.modules.conversation.history_rag import learned_after
+from app.modules.memory import extraction_workflow
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.extract_backlog import expand_memory_extract_transcript
 from app.repositories import users as users_repo
@@ -187,3 +191,55 @@ async def test_a_message_saved_while_the_switch_waits_on_a_photo_is_not_learned(
         )
     await db_session.refresh(rows[0])
     assert on.memory_on_since > rows[0].created_at
+
+
+@pytest.mark.asyncio
+async def test_a_second_switch_on_that_waited_moves_no_stamp(db_session):
+    """Both changes found memory off; the other turned it on while this one waited on its
+    photo. What was said in between was said with memory on (review of #3220)."""
+    user, _chat, _rows = await _chat_with_lines(db_session, ["hello"])
+    settings = isolated_settings()
+    off = await lifecycle.update_account(db_session, user, settings, {"memory_enabled": False})
+
+    async def claimed(*_args: object) -> bool:
+        await db_session.execute(
+            update(User)
+            .where(User.id == user.id)
+            .values(memory_enabled=True, memory_on_since=_T0)
+            .execution_options(synchronize_session=False)
+        )
+        return True
+
+    with patch.object(lifecycle.attachments_service, "claim_profile_photo", claimed):
+        on = await lifecycle.update_account(
+            db_session,
+            off,
+            settings,
+            {"memory_enabled": True, "avatar_url": f"/attachments/{uuid4()}/file"},
+        )
+    assert on.memory_enabled and on.memory_on_since == _T0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("from_history", [False, True])
+async def test_the_pass_itself_drops_lines_said_while_memory_was_off(db_session, from_history):
+    user, chat, _rows = await _chat_with_lines(db_session, ["I'm moving to Oslo", "I love chess"])
+    user.memory_on_since = _T0 + timedelta(seconds=30)  # between the two lines
+    await db_session.flush()
+
+    @asynccontextmanager
+    async def session() -> AsyncIterator[AsyncSession]:
+        yield db_session
+
+    with (
+        patch.object(extraction_workflow, "SessionLocal", session),
+        patch(
+            "app.modules.memory.extract_backlog.get_redis_client",
+            MagicMock(return_value=redis_mock(get=None)),
+        ),
+    ):
+        read = await extraction_workflow._read_pass_input(
+            user.id, chat.id, "User: I love chess", from_history=from_history
+        )
+    assert read is not None
+    assert "chess" in read.read.transcript and "Oslo" not in read.read.transcript

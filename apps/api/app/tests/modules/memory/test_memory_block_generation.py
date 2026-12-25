@@ -21,7 +21,9 @@ from app.modules.memory import (
     get_memory_block,
     invalidate_memory_block,
     retrieval,
+    selection,
 )
+from app.modules.memory.retrieval import MemoryScope
 from app.tests.fakes import fake_session, make_user
 
 
@@ -148,15 +150,30 @@ async def test_invalidate_memory_block_failure_logs_a_warning(caplog):
 
 
 async def test_invalidation_drops_every_scoped_block(fake_redis):
+    """Every block a turn can store, each scope read for real."""
     user_id = uuid4()
-    for suffix in ("", ":x", ":w", ":wx", ":s", ":sx"):
+    settings = Settings(memory_whole_store_max_facts=0)
+    scopes: tuple[MemoryScope, ...] = ("work", "ambient", "self", "query")
+    suffixes: set[str] = set()
+    with (
+        patch.object(retrieval, "load_relevant_memories", AsyncMock(return_value=[])),
+        patch("app.modules.memory.repository.list_for_user", AsyncMock(return_value=[])),
+    ):
         for private in (False, True):
+            user = make_user(id=user_id, memory_enabled=True, memory_include_sensitive=private)
+            for scope in scopes:
+                for exclude in (False, True):
+                    # A store small enough is served whole: these read one too large for it.
+                    with patch.object(selection, "select_whole_store", return_value=None):
+                        await get_memory_block(
+                            fake_session(), user, settings, scope=scope, exclude_sensitive=exclude
+                        )
             key = cache.memory_block_key(user_id, private_allowed=private)
-            await fake_redis.set(f"{key}{suffix}", "0\nLikes hiking")
+            stored = await fake_redis.keys(f"{key}*")
+            suffixes |= {name.removeprefix(key) for name in stored}
+    assert suffixes == set(cache._BLOCK_SUFFIXES)
 
-    with patch("app.modules.memory.cache.get_redis_client", return_value=fake_redis):
-        await invalidate_memory_block(user_id)
-
+    await invalidate_memory_block(user_id)
     assert await fake_redis.keys(f"memblock*{user_id}*") == []
 
 
