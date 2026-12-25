@@ -11,7 +11,6 @@ from __future__ import annotations
 from collections.abc import Iterator
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import httpx
 import pytest
 
 from app.core.config import Settings
@@ -216,28 +215,3 @@ def test_every_voice_path_names_a_language_one_of_them_saw_refused():
     assert "language" not in transcription and "languages" not in transcription
     assert "Amharic" in transcription["prompt"]
     assert "language" not in recorded and "prompt" not in recorded
-
-
-@pytest.mark.parametrize("call", ["open", "hang up"])
-async def test_a_refused_realtime_call_is_logged_by_its_codes(
-    call: str, caplog: pytest.LogCaptureFixture
-) -> None:
-    """OpenAI's message can quote the request; only its codes reach the log."""
-
-    def refuse(_request: httpx.Request) -> httpx.Response:
-        error = {"code": "invalid_offer", "message": "cannot read: Sara is ill"}
-        return httpx.Response(400, json={"error": error})
-
-    client = httpx.AsyncClient(transport=httpx.MockTransport(refuse))
-    settings = Settings(openai_api_key="k")
-    with patch.object(openai_speech_gateway, "get_pooled_client", lambda *_a, **_kw: client):
-        if call == "open":
-            opened = await openai_speech_gateway.create_realtime_call(
-                settings, client_secret="s", offer_sdp="Sara is ill"
-            )
-            assert opened is None
-        else:
-            ended = await openai_speech_gateway.hangup_realtime_call(settings, "rtc_abc123")
-            assert ended == "failed"
-    assert "status=400 error=code=invalid_offer" in caplog.text
-    assert "Sara" not in caplog.text

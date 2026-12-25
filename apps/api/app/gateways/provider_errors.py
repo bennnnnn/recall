@@ -38,5 +38,10 @@ def error_codes(response: httpx.Response) -> str:
     return " ".join(found) or "none"
 
 
+def safe_code(value: object) -> str:
+    """``value`` when it is a code, else "none"."""
+    return value if isinstance(value, str) and _CODE.fullmatch(value) else "none"
+
+
 def _mapping(value: object) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}

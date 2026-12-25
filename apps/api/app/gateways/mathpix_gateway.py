@@ -12,8 +12,8 @@ import logging
 from dataclasses import dataclass
 
 from app.core.config import Settings
-from app.core.log_text import log_safe
 from app.gateways.http_client import get_pooled_client
+from app.gateways.provider_errors import safe_code
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +90,7 @@ async def ocr_image(
         # Its id ("image_no_content"), never the sentence, which can repeat what was sent.
         info = body.get("error_info")
         error_id = info.get("id") if isinstance(info, dict) else None
-        logger.warning("mathpix ocr error id=%s", log_safe(str(error_id)[:80]))
+        logger.warning("mathpix ocr error id=%s", safe_code(error_id))
         return None
     text = _as_text(body.get("text"))
     latex = _as_text(body.get("latex_styled"))

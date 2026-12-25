@@ -57,8 +57,9 @@ async def test_ocr_image_always_sends_improve_mathpix_false():
     ("info", "logged"),
     [
         ({"id": "image_no_content", "message": "Sara's homework"}, "id=image_no_content"),
-        ("Sara's homework", "id=None"),
-        (None, "id=None"),
+        ({"id": "Sara's homework is unreadable"}, "id=none"),
+        ("Sara's homework", "id=none"),
+        (None, "id=none"),
     ],
 )
 async def test_a_refusal_is_logged_by_its_id_alone(info, logged, caplog):

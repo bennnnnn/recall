@@ -144,5 +144,6 @@ def test_the_check_sees_a_leak_and_passes_a_length() -> None:
     assert leaked('logger.warning("failed body=%s", response.text[:500])') == {"text"}
     assert leaked('logger.warning("failed error=%s", error_codes(response))') == set()
     assert leaked('logger.info("saved title=%s", log_safe(title))') == {"title"}
+    assert leaked('logger.warning("failed: %s", body.get("error"))') == {"body"}
     # The ``%r`` check reads what ``log_safe`` prints, not the function's own name.
     assert _names(ast.parse("log_safe(key)", mode="eval").body) == {"key"}
