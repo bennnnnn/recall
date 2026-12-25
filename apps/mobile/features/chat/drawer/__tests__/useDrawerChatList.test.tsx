@@ -581,6 +581,22 @@ it.each([0, 1, 2, 3, 4, 5])("shows no chat whose delete ends as its page lands (
   expect(current.allChats.map((row) => row.id)).toEqual([chat.id]);
 });
 
+it("shows no page of a list dropped as the page lands in it", async () => {
+  (api.listChats as jest.Mock).mockResolvedValueOnce({ ...emptyChatList(), today: [chat], next_cursor: "more" });
+  await fetchChatList("token", { force: true });
+  await render(<Probe />);
+  (api.listChats as jest.Mock).mockReturnValue(new Promise(() => {})); // the list read again: still out
+  const stop = subscribeChatList(() => {
+    if (getCachedChatList()?.older.length) void invalidateChatListCache();
+  });
+  (api.listOlderChats as jest.Mock).mockResolvedValueOnce(
+    { ...emptyChatList(), older: [{ ...chat, id: "paged", updated_at: "2025-12-31T00:00:00Z" }], next_cursor: null });
+  await act(async () => { await current.loadOlderChats(); });
+  stop();
+  expect(getCachedChatList()).toBeUndefined();
+  expect(current.allChats.map((row) => row.id)).toEqual([chat.id]);
+});
+
 it("keeps every chat when one is added after the list was dropped, and reads it again on the next open", async () => {
   // iOS Simulator, 2026-11-07: after an unarchive in Settings dropped the cached list, a new
   // chat built the list from empty and the drawer showed only the chats touched since.

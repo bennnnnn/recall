@@ -540,8 +540,11 @@ describe("older chats (CLAR-12)", () => {
     expect(getCachedChatList()?.older.map((chat) => chat.id)).toEqual(["z"]);
   });
 
-  it("keeps a chat pinned by a refresh while its page was read in Pinned", async () => {
-    seedChatListCacheForTest({ ...sample, next_cursor: "after-b" });
+  it.each([
+    ["not listed", {}],
+    ["archived", { archived: [row("p")] }],
+  ])("keeps a chat pinned by a refresh while its page was read in Pinned (%s before)", async (_was, before) => {
+    seedChatListCacheForTest({ ...sample, ...before, next_cursor: "after-b" });
     let finish!: (value: ChatList) => void;
     listOlderChats.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
     const reading = fetchOlderChats("token");

@@ -137,15 +137,17 @@ const PAGE_HOMES = { dated: CHAT_DATE_SECTIONS, archived: [ARCHIVED_CHAT_SECTION
 
 /**
  * Which of a page's chats join `groups`, and `groups` without the stale row each leaves. One that
- * stood in another section (pinned, archived, a date) already when the page was asked for,
+ * stands in the other section (pinned, archived, a date) it stood in when the page was asked for,
  * `asked`, was moved on another device: the page is newer. One that came there since stays.
  */
 function pageJoins(groups: ChatList, asked: ChatList, page: keyof typeof PAGE_HOMES) {
   const home: readonly (typeof LIST_SECTIONS)[number][] = PAGE_HOMES[page];
   const away = LIST_SECTIONS.filter((key) => !home.includes(key));
-  const ids = (list: ChatList, keys: typeof home) => new Set(keys.flatMap((key) => list[key].map((chat) => chat.id)));
-  const [here, elsewhere, before] = [ids(groups, home), ids(groups, away), ids(asked, away)];
-  const joins = (chat: Chat) => !here.has(chat.id) && (!elsewhere.has(chat.id) || before.has(chat.id));
+  const sections = (list: ChatList, keys: typeof home) =>
+    new Map(keys.flatMap((key) => list[key].map((chat) => [chat.id, key] as const)));
+  const [here, elsewhere, before] = [sections(groups, home), sections(groups, away), sections(asked, away)];
+  const joins = (chat: Chat) =>
+    !here.has(chat.id) && (!elsewhere.has(chat.id) || elsewhere.get(chat.id) === before.get(chat.id));
   const without = (rows: Chat[]) => {
     const moved = new Set(rows.filter((chat) => elsewhere.has(chat.id) && joins(chat)).map((chat) => chat.id));
     const next = { ...groups };
