@@ -209,6 +209,32 @@ describe("DatePickerDialog", () => {
     }
   });
 
+  it("keeps the day picked when the caller's own value changes under it", async () => {
+    const { view, onConfirm } = await open();
+    await fireEvent.press(view.getByTestId("date-picker-day-3", hidden));
+    await view.rerender(
+      <DatePickerDialog visible value={new Date(2026, 9, 9, 8, 30)} onConfirm={onConfirm} onCancel={jest.fn()} />,
+    );
+    await fireEvent.press(view.getByTestId("date-picker-ok", hidden));
+    expect(parts(onConfirm.mock.calls[0][0])).toEqual([2026, 8, 3, 8, 30]);
+  });
+
+  it("for looking only, says each month and year shown, marks days, and has only Close", async () => {
+    const browse = { title: "Chats", onMonth: jest.fn(), marked: (date: Date) => date.getDate() === 4, markedLabel: "has chats" };
+    const onCancel = jest.fn();
+    const view = await render(
+      <DatePickerDialog visible value={new Date(2026, 8, 26)} browse={browse} onCancel={onCancel} />,
+    );
+    expect(view.queryByTestId("date-picker-headline", hidden)).toBeNull();
+    expect(view.queryByTestId("date-picker-ok", hidden)).toBeNull();
+    await fireEvent.press(view.getByTestId("date-picker-next", hidden));
+    await fireEvent.press(view.getByTestId("date-picker-years-toggle", hidden));
+    await fireEvent.press(view.getByTestId("date-picker-year-2027", hidden));
+    expect(browse.onMonth.mock.calls.map(([shown]) => shown)).toEqual([{ year: 2026, month: 9 }, { year: 2027, month: 9 }]);
+    await fireEvent.press(view.getByTestId("date-picker-close", hidden));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
   it("cancels without a value", async () => {
     const { view, onConfirm, onCancel } = await open();
     await fireEvent.press(view.getByTestId("date-picker-day-3", hidden));

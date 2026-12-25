@@ -60,8 +60,7 @@ type Purpose =
 /**
  * A calendar to look through, not to answer (the drawer's chats by day): a dot under each
  * `marked` day, spoken as `markedLabel`; Close in place of Cancel and OK. `onMonth` says the
- * month moved to. A new `value` while it is open
- * moves it there, unless the user has picked or moved already.
+ * month moved to.
  */
 type Browse = {
   title: string;
@@ -90,29 +89,26 @@ type Props = Purpose & {
 };
 
 /**
- * What is picked and shown, from the caller's `value` at each opening, not from the last draft.
- * Browsing, a new `value` while open moves it there too, until the user has touched it: a day
- * or month of their own is never taken back.
+ * What is picked and shown, from the caller's `value` at each opening, not from the last draft
+ * nor from a new `value` while it is open.
  */
-function usePicked(visible: boolean, value: Date, browsing: boolean) {
+function usePicked(visible: boolean, value: Date) {
   const [draft, setDraft] = useState(() => new Date(value.getTime()));
   const [shown, setShown] = useState<YearMonth>({ year: draft.getFullYear(), month: draft.getMonth() });
   const [noneOn, setNoneOn] = useState(false);
   const [years, setYears] = useState(false);
   const confirmedRef = useRef(false);
-  const touchedRef = useRef(false);
   useEffect(() => {
-    if (!visible) touchedRef.current = false;
-    if (!visible || touchedRef.current) return;
+    if (!visible) return;
     confirmedRef.current = false;
     const start = new Date(value.getTime());
     setDraft(start);
     setNoneOn(false);
     setShown({ year: start.getFullYear(), month: start.getMonth() });
     setYears(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `value`'s day, not its object; asking for a day, each opening only
-  }, [visible, browsing ? value.getTime() : null]);
-  return { draft, setDraft, shown, setShown, noneOn, setNoneOn, years, setYears, touchedRef, confirmedRef };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- open on the caller's value each time, not on the last draft
+  }, [visible]);
+  return { draft, setDraft, shown, setShown, noneOn, setNoneOn, years, setYears, confirmedRef };
 }
 
 /**
@@ -136,8 +132,8 @@ export function DatePickerDialog({
   const screen = useWindowDimensions();
   const reduceMotion = useReduceMotion();
 
-  const { draft, setDraft, shown, setShown, noneOn, setNoneOn, years, setYears, touchedRef, confirmedRef } =
-    usePicked(visible, value, browse != null);
+  const { draft, setDraft, shown, setShown, noneOn, setNoneOn, years, setYears, confirmedRef } =
+    usePicked(visible, value);
   const slide = useSharedValue(0);
   const fade = useSharedValue(1);
 
@@ -167,7 +163,6 @@ export function DatePickerDialog({
 
   const go = (delta: number) => {
     selection();
-    touchedRef.current = true;
     const next = addMonths(shown, delta);
     setShown(next);
     browse?.onMonth(next);
@@ -235,10 +230,7 @@ export function DatePickerDialog({
       <MonthHeader
         label={monthYearLabel(shown)}
         years={years}
-        onToggleYears={() => {
-          touchedRef.current = true;
-          setYears((open) => !open);
-        }}
+        onToggleYears={() => setYears((open) => !open)}
         onMonth={go}
         styles={s}
         testID={testID}
@@ -270,7 +262,6 @@ export function DatePickerDialog({
               noneSpot={noneSpot}
               noneChoice={noneChoice}
               onPick={(picked) => {
-                touchedRef.current = true;
                 setDraft(picked);
                 setNoneOn(false);
               }}

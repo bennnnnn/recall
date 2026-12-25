@@ -1,7 +1,7 @@
 """``GET /chats/calendar``: the chats the user wrote in on each day of a month.
 
-The drawer files a chat under its last day only. The calendar goes by the messages, so a
-chat come back to weeks later is still under the day it began.
+The drawer files a chat under its last day only. The calendar has it there and, going by the
+messages, under each day before: one come back to weeks later is still under the day it began.
 """
 
 from __future__ import annotations
@@ -113,15 +113,29 @@ async def test_december_ends_with_the_year(
 
 
 @pytest.mark.asyncio
-async def test_archived_chats_other_peoples_and_replies_alone_are_left_out(
+async def test_archived_chats_other_peoples_and_empty_ones_are_left_out(
     client: httpx.AsyncClient, db_session: AsyncSession, user: User
 ) -> None:
     at = datetime(2026, 10, 12, 9, tzinfo=UTC)
     archived = await _chat(db_session, user, at)
     await chats_repo.set_archived(db_session, archived, True)
     await _chat(db_session, await _user(db_session), at)
-    await _chat(db_session, user, at, role="assistant")
+    empty = await chats_repo.create(db_session, user_id=user.id, model="free-chat")
+    await db_session.execute(update(Chat).where(Chat.id == empty.id).values(updated_at=at))
     assert await _days(client, "2026-10") == {}
+
+
+@pytest.mark.asyncio
+async def test_a_chat_is_on_the_day_the_drawer_files_it_under(
+    client: httpx.AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    """Written in October, its last reply regenerated in December: the drawer's December
+    heading lists it, so December's calendar does."""
+    chat = await _chat(db_session, user, datetime(2026, 10, 20, 9, tzinfo=UTC))
+    december = datetime(2026, 12, 3, 9, tzinfo=UTC)
+    await db_session.execute(update(Chat).where(Chat.id == chat.id).values(updated_at=december))
+    assert await _days(client, "2026-12") == {"2026-12-03": [str(chat.id)]}
+    assert await _days(client, "2026-10") == {"2026-10-20": [str(chat.id)]}
 
 
 @pytest.mark.asyncio

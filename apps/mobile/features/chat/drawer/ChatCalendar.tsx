@@ -6,6 +6,7 @@ import { useAccountSession } from "@/contexts/accountSession";
 import { displayChatTitle } from "@/features/chat/model/title";
 import { api, type Chat } from "@/lib/api";
 import type { YearMonth } from "@/lib/datetime/calendarGrid";
+import { getDeviceTimezone } from "@/lib/datetime/deviceTimezone";
 import { localDayKey } from "@/lib/datetime/dayKey";
 import { formatDate } from "@/lib/datetime/format";
 import { reportFailure } from "@/lib/sentry";
@@ -27,15 +28,12 @@ const chatsHeight = (screen: number) => Space.minTouch * (screen < SHORT_SCREEN 
 type MonthRead = Record<string, Chat[]> | "failed";
 
 const monthOf = (date: Date): YearMonth => ({ year: date.getFullYear(), month: date.getMonth() });
-/** A day's key ("2026-11-02") as that day on this phone. */
-function dateOfDayKey(key: string): Date {
-  const [year, month, date] = key.split("-").map(Number);
-  return new Date(year, month - 1, date);
-}
 const monthKey = ({ year, month }: YearMonth) => `${year}-${String(month + 1).padStart(2, "0")}`;
 
 /** Each month's chats, read once an opening as it is first shown; `retry` reads a failed one again. */
-function useMonthChats(open: boolean, key: string) {
+function useMonthChats(open: boolean, month: string) {
+  // The phone's zone decides each message's day: changed in Settings, the months are read again.
+  const key = `${month} ${getDeviceTimezone()}`;
   const { getToken } = useAccountSession();
   const [reads, setReads] = useState<Record<string, MonthRead>>({});
   const [wasOpen, setWasOpen] = useState(open);
@@ -63,11 +61,11 @@ function useMonthChats(open: boolean, key: string) {
       opening.delete(key);
       setReads((before) => ({ ...before, [key]: result }));
     };
-    api.chatCalendar(token, key).then((found) => keep(found.days), (error) => {
+    api.chatCalendar(token, month).then((found) => keep(found.days), (error) => {
       keep("failed");
       reportFailure("chat_calendar", error);
     });
-  }, [open, key, read, getToken]);
+  }, [open, key, month, read, getToken]);
 
   const retry = () => setReads(({ [key]: _failed, ...rest }) => rest);
   return { read, retry };
@@ -82,8 +80,8 @@ type Props = {
 
 /**
  * The chats of any day, from a month's heading in the drawer (owner, 2026-12-24): a dot marks
- * a day the user wrote on, a tap lists its chats. It goes by the messages, so a chat come back
- * to is under each of its days, where the drawer has it under the last.
+ * a day with chats, a tap lists them. A chat come back to is under each day the user wrote in
+ * it, where the drawer has it under the last.
  */
 export function ChatCalendar({ day, onOpenChat, onClose }: Props) {
   const { t } = useTranslation();
@@ -96,23 +94,14 @@ export function ChatCalendar({ day, onOpenChat, onClose }: Props) {
   const [wasOpen, setWasOpen] = useState(isOpen);
   const [opened, setOpened] = useState(() => day ?? new Date());
   const [shown, setShown] = useState(() => monthOf(opened));
-  const [settled, setSettled] = useState(false);
   if (wasOpen !== isOpen) {
     setWasOpen(isOpen);
     if (day) {
       setOpened(day);
       setShown(monthOf(day));
-      setSettled(false);
     }
   }
   const { read, retry } = useMonthChats(isOpen, monthKey(shown));
-  // The heading's day is its newest chat's last reply, which can come on a day the user wrote
-  // nothing (a regenerated one): then it opens on the month's last day they did.
-  if (isOpen && wasOpen && !settled && read && read !== "failed") {
-    setSettled(true);
-    const last = Object.keys(read).sort().at(-1);
-    if (last && !read[localDayKey(opened)]) setOpened(dateOfDayKey(last));
-  }
   const chatsOn = (date: Date) => (read && read !== "failed" ? read[localDayKey(date)] : undefined);
 
   const emptyMonth = read !== undefined && read !== "failed" && Object.keys(read).length === 0;
@@ -160,10 +149,7 @@ export function ChatCalendar({ day, onOpenChat, onClose }: Props) {
         title: t("drawer.calendar_title"),
         marked: (date) => chatsOn(date) !== undefined,
         markedLabel: t("drawer.calendar_marked"),
-        onMonth: (month) => {
-          setShown(month);
-          setSettled(true);
-        },
+        onMonth: setShown,
       }}
       onCancel={onClose}
       footer={(picked) => {

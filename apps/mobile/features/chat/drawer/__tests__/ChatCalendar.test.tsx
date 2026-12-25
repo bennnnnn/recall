@@ -9,6 +9,9 @@ jest.mock("@/contexts/accountSession", () => {
   return { useAccountSession: () => session };
 });
 
+let mockZone = "UTC";
+jest.mock("@/lib/datetime/deviceTimezone", () => ({ getDeviceTimezone: () => mockZone }));
+
 const chat = (id: string) => ({ id, title: `Title ${id}` });
 const MONTHS: Record<string, unknown> = {
   "2026-10": { days: { "2026-10-12": [chat("a"), chat("b")], "2026-10-20": [chat("a")] } },
@@ -21,6 +24,7 @@ const day = (view: Awaited<ReturnType<typeof render>>, n: number) => view.getByT
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockZone = "UTC";
   mockCalendar.mockImplementation(async (_token: string, month: string) => MONTHS[month] ?? { days: {} });
 });
 
@@ -86,13 +90,17 @@ it("opens on its month again after another was looked at, from the same heading"
   expect(day(view, 12).props.accessibilityLabel).toContain("drawer.calendar_marked");
 });
 
-it("opens on the month's last day with a chat when the heading's day has none", async () => {
-  const view = await render(calendar(new Date(2026, 9, 30)));
-  await waitFor(() => expect(view.getByText("Title a")).toBeTruthy());
-  expect(day(view, 20).props.accessibilityState).toMatchObject({ selected: true });
-  // A day picked by hand stays, chats or none.
-  await fireEvent.press(day(view, 13));
-  expect(view.getByText("drawer.calendar_empty_day")).toBeTruthy();
+it("reads its months again when the phone's zone changes under it", async () => {
+  const view = await render(calendar(new Date(2026, 9, 12)));
+  await waitFor(() => expect(view.getByText("Title b")).toBeTruthy());
+  // Changed in Settings: a message near midnight is on another day now.
+  mockZone = "America/Los_Angeles";
+  mockCalendar.mockResolvedValue({ days: { "2026-10-11": [chat("b")] } });
+  await act(async () => { await view.rerender(calendar(new Date(2026, 9, 12))); });
+  await waitFor(() => expect(view.getByText("drawer.calendar_empty_day")).toBeTruthy());
+  await fireEvent.press(day(view, 11));
+  expect(view.getByText("Title b")).toBeTruthy();
+  expect(mockCalendar).toHaveBeenCalledTimes(2);
 });
 
 describe("while a month is still being read", () => {
@@ -113,8 +121,8 @@ describe("while a month is still being read", () => {
   it("keeps what it reads when another month is looked at meanwhile, and asks for it once", async () => {
     const view = await render(calendar(new Date(2026, 9, 20)));
     await fireEvent.press(view.getByTestId("chat-calendar-previous"));
-    await land("2026-10");
     await fireEvent.press(view.getByTestId("chat-calendar-next"));
+    await land("2026-10");
     expect(view.getByText("Title a")).toBeTruthy();
     expect(mockCalendar.mock.calls.map(([, month]) => month)).toEqual(["2026-10", "2026-09"]);
   });

@@ -50,7 +50,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   ("November", or "November 2025" for another year), newest first, under plain headings (no count,
   nothing collapses); refreshes when the drawer opens.
 - ✅ **Chats by day** — tapping a month's heading opens a calendar on that month: a dot marks each
-  day the user wrote on, a day lists its chats, and a tap opens one.
+  day the user wrote on (and the day a chat's heading files it under), a day lists its chats, and
+  a tap opens one.
 - ✅ **Open & load history** — full message history loads when a chat is opened.
 - ✅ **Rename** — via the in-chat `⋯` menu (modal editor).
 - ✅ **Delete** — via the in-chat `⋯` menu with a confirmation prompt (DB-level cascade removes its

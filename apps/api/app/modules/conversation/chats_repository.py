@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import Date, delete, exists, func, or_, select, type_coerce, update
+from sqlalchemy import Date, delete, exists, func, or_, select, type_coerce, union_all, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -222,23 +222,29 @@ async def list_by_day(
     session: AsyncSession, user_id: UUID, *, start: datetime, end: datetime, zone: str
 ) -> list[tuple[date, Chat]]:
     """The unarchived chats the user wrote in from ``start`` to ``end``, once for each day of
-    ``zone`` they did, newest first. A chat's ``updated_at`` knows only its last day, and not
-    a message stopped before its reply: only the messages are asked."""
+    ``zone`` they did, and for the day of its ``updated_at``: the drawer files it there, a
+    reply regenerated on a day of no messages included. Newest first."""
+
+    def day_of(at: Any) -> Any:
+        return type_coerce(func.date(func.timezone(zone, at)), Date).label("day")
+
     written = (
-        select(
-            Message.chat_id,
-            type_coerce(func.date(func.timezone(zone, Message.created_at)), Date).label("day"),
-            Message.created_at,
-        )
+        select(Message.chat_id, day_of(Message.created_at), Message.created_at.label("at"))
         .join(Chat, Chat.id == Message.chat_id)
         .where(Chat.user_id == user_id, Chat.archived.is_(False))
         .where(Message.user_id == user_id, Message.role == "user")
         .where(Message.created_at >= start, Message.created_at < end)
-        .subquery()
     )
+    filed = (
+        select(Chat.id, day_of(Chat.updated_at), Chat.updated_at)
+        .where(Chat.user_id == user_id, Chat.archived.is_(False))
+        .where(Chat.updated_at >= start, Chat.updated_at < end)
+        .where(exists().where(Message.chat_id == Chat.id))
+    )
+    either = union_all(written, filed).subquery()
     days = (
-        select(written.c.chat_id, written.c.day, func.max(written.c.created_at).label("last"))
-        .group_by(written.c.chat_id, written.c.day)
+        select(either.c.chat_id, either.c.day, func.max(either.c.at).label("last"))
+        .group_by(either.c.chat_id, either.c.day)
         .subquery()
     )
     stmt = (
