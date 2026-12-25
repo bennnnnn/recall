@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { useAccountSession } from "@/contexts/accountSession";
 import { isChatTitleGenerating, subscribeChatChanges } from "@/features/chat/drawer/drawer";
+import { isChatListDropped, subscribeChatList } from "@/features/chat/model/chatListCache";
 import { displayChatTitle } from "@/features/chat/model/title";
 import { api, type Chat } from "@/lib/api";
 import type { YearMonth } from "@/lib/datetime/calendarGrid";
@@ -51,9 +52,11 @@ function withEdits(read: MonthRead | undefined, edits: ChatEdits): MonthRead | u
 }
 
 /** The edits made while the card is open or just before: a month read before one reached the server
- * holds the chat as it was, and may land after it. */
-function useChatEdits(open: boolean): ChatEdits {
+ * holds the chat as it was, and may land after it. `pins` counts the pins changed: one moves a chat
+ * to other days (the server files an unpinned one by its last reply), so only a new read has them. */
+function useChatEdits(open: boolean): { edits: ChatEdits; pins: number } {
   const [edits, setEdits] = useState<ChatEdits>(new Map());
+  const [pins, setPins] = useState(0);
   const notedAt = useRef(0);
   useEffect(() => {
     if (open && Date.now() - notedAt.current > EDIT_LANDS_MS) setEdits(new Map());
@@ -67,7 +70,14 @@ function useChatEdits(open: boolean): ChatEdits {
       });
     };
     const stops = [
-      subscribeChatChanges((id, patch) => { if (patch) note(id, patch); }),
+      subscribeChatChanges((id, patch) => {
+        if (patch) note(id, patch);
+        if (patch?.pinned !== undefined) setPins((count) => count + 1);
+      }),
+      // Settings drops the list when it brings a chat back from the archive.
+      subscribeChatList(() => {
+        if (isChatListDropped()) setEdits((before) => new Map([...before].filter(([, edit]) => !edit?.archived)));
+      }),
       onAppEvent("chatsDeleted", ({ chatIds }) => {
         // Delete all is in Settings: the drawer, and this card with it, is closed by then.
         if (chatIds !== "all") for (const id of chatIds) note(id, null);
@@ -75,13 +85,14 @@ function useChatEdits(open: boolean): ChatEdits {
     ];
     return () => stops.forEach((stop) => stop());
   }, []);
-  return edits;
+  return { edits, pins };
 }
 
 /** Each month's chats, read once an opening as it is first shown; `retry` reads a failed one again. */
 function useMonthChats(open: boolean, month: string) {
   // The phone's zone decides each message's day: changed in Settings, the months are read again.
-  const key = `${month} ${getDeviceTimezone()}`;
+  const { edits, pins } = useChatEdits(open);
+  const key = `${month} ${getDeviceTimezone()} ${pins}`;
   const { getToken } = useAccountSession();
   const [reads, setReads] = useState<Record<string, MonthRead>>({});
   const [wasOpen, setWasOpen] = useState(open);
@@ -116,7 +127,6 @@ function useMonthChats(open: boolean, month: string) {
   }, [open, key, month, read, getToken]);
 
   const retry = () => setReads(({ [key]: _failed, ...rest }) => rest);
-  const edits = useChatEdits(open);
   return { read: useMemo(() => withEdits(read, edits), [read, edits]), retry };
 }
 

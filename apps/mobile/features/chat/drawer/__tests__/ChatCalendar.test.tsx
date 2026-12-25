@@ -3,6 +3,7 @@ import { StyleSheet, type ViewStyle } from "react-native";
 
 import { ChatCalendar } from "@/features/chat/drawer/ChatCalendar";
 import { publishChatChange, setChatTitleGenerating } from "@/features/chat/drawer/drawer";
+import { invalidateChatListCache } from "@/features/chat/model/chatListCache";
 import { emitAppEvent } from "@/lib/appEvents";
 import { reportFailure } from "@/lib/sentry";
 import { Space } from "@/lib/theme/space";
@@ -216,6 +217,25 @@ describe("while a month is still being read", () => {
     expect(view.queryByText("Title b")).toBeNull();
     if (!worked) await act(async () => publishChatChange("b", { archived: false }));
     expect(Boolean(view.queryByText("Title b"))).toBe(!worked);
+  });
+
+  it("shows a chat archived just before and brought back in Settings", async () => {
+    const view = await render(calendar(null));
+    await act(async () => publishChatChange("b", { archived: true }));
+    await act(async () => { await invalidateChatListCache(); });
+    await act(async () => { await view.rerender(calendar(new Date(2026, 9, 12))); });
+    await land("2026-10");
+    expect(view.getByText("Title b")).toBeTruthy();
+  });
+
+  it("reads its month again when a pin lands: the chat may leave a day or join one", async () => {
+    const view = await render(calendar(new Date(2026, 9, 12)));
+    await land("2026-10");
+    await act(async () => publishChatChange("b", { pinned: true }));
+    await act(async () => waiting["2026-10"]({ days: { "2026-10-12": [chat("a")] } }));
+    expect(mockCalendar).toHaveBeenCalledTimes(2);
+    expect(view.queryByText("Title b")).toBeNull();
+    expect(view.getByText("Title a")).toBeTruthy();
   });
 
   it("forgets a change made well before the card opens: it may have been undone since", async () => {
