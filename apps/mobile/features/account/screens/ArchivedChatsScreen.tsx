@@ -64,6 +64,7 @@ function useArchivedPages(token: string | null, addItems: (next: (rows: Chat[]) 
   const [paging, setPaging] = useState<Paging>("idle");
   // The list read again (back online) can hold every chat left: a page that failed is not missing.
   const complete = useSyncExternalStore(subscribeChatList, allArchivedListed);
+  if (complete && paging === "failed") setPaging("idle");
   const reading = useRef(false);
   const loadMore = async () => {
     if (!token || reading.current) return;
@@ -105,7 +106,7 @@ function useArchivedPages(token: string | null, addItems: (next: (rows: Chat[]) 
       reading.current = false;
     }
   };
-  return { paging: complete && paging === "failed" ? "idle" as const : paging, loadMore };
+  return { paging, loadMore };
 }
 
 /** Under the last row: that more are on their way, or Retry. Nothing said the list went on. */

@@ -404,7 +404,10 @@ describe("past the first page", () => {
     mockComplete = true;
     await act(async () => { mockListChanged(); });
     expect(ui.queryByText("common.load_more_failed")).toBeNull();
+    // An unarchive then drops the list: nothing failed since.
     mockComplete = false;
+    await act(async () => { mockListChanged(); });
+    expect(ui.queryByText("common.load_more_failed")).toBeNull();
   });
 
   it("ends quietly when another unarchive drops the list under its read", async () => {
