@@ -65,7 +65,11 @@ _ONLY_ADDS = re.compile(
 )
 # "Which of the following is a noble gas", typed with no question mark.
 _QUESTION_LINE = re.compile(r"^(?:which|what|who|whose|where|when|why)\b[^\n]*\Z", re.I | re.M)
-_EXPRESSION = re.compile(r"[=<>^+*/\u221a\u2192]|->|(?<![^\W\d_])[a-z](?![^\W\d_])")
+_EXPRESSION = re.compile(
+    r"[=<>^+*/\u221a\u2192]|\s-\s|\b(?:sin|cos|tan|log|ln|sqrt|exp)\b", re.IGNORECASE
+)
+# Something to work out, which a condition on the list bears on: never "What is a haiku?".
+_CALCULATES = re.compile(r"[=<>^+*/\u221a\u2192]|\d")
 _OPENS_ON_A_WORD = re.compile(r"[^\W\d_]{4,} ")
 _OF_IT = re.compile(r"\bof (?:it|them|that|this)\s*[.?!]?\s*\Z", re.IGNORECASE)
 _THE_THING = re.compile(r"\bthe (\w{3,})\b", re.IGNORECASE)
@@ -100,33 +104,39 @@ _ASIDE = re.compile(
 _WORKING = re.compile(r"\b(?:show|explain)\b[^.?!\n]*\b(?:work\w*|steps?)\b", re.IGNORECASE)
 # Below the list, words that ask for more or change the answers; a deadline or a mood does not.
 _ASKS_MORE = re.compile(
-    r"[?\d=]|\b(?:also|and|plus|another|answers?|them|these|each|only|but|not)\b", re.IGNORECASE
+    r"[?\d=]|\b(?:also|and|plus|another|answers?|them|these|each|only|but|not|use|using|give|"
+    r"round|write|express|assume|take|degrees|radians|decimals?|fractions?)\b",
+    re.IGNORECASE,
 )
 # "I need to submit this tonight", "no rush": opens like a request and asks nothing.
 _DEADLINE = re.compile(r"\b(?:submit|hand (?:it|this) in|due|deadline|rush|hurry)\b", re.IGNORECASE)
 # A condition on every answer said before the questions: "Take g = 10 m/s².", "Work over the
 # reals.", "Give answers in degrees.".
 _CONDITION = re.compile(
-    r"(?:please )?(?:(?:use|take|work|assume|let|round|leave|express|ignore|neglect|treat|suppose|"
+    r"(?:please )?(?:(?:use|take|work|assume|let(?=.*(?:=|\bbe\b))|round|leave|express|ignore|neglect|treat|suppose|"
     r"answer)\b|(?:give|write|state)\b(?=.*\b(?:answers?|results?|solutions?|values?|them|each|all)\b))",
     re.IGNORECASE,
 )
-# An order that is the list's: "Solve:", "Answer the following", "Help me with my homework".
-_GOVERNS = re.compile(
-    r":\s*\Z|\b(?:these|those|the following|each|all|below|questions?|problems?|exercises?|"
-    r"homework|worksheet|assignment|quiz|test|exam|answer|solve|help)\b",
+# An order the server can say over each question: "Solve:", "Find x in each", "Help me with
+# my homework". Any other ("Tell me a joke.", "Remind me at 6 pm to practise:") is a request
+# of its own, or asks for one answer about the whole list.
+_ORDERS_EACH = re.compile(
+    r"(?:solve|answer|do|complete|work (?:out|through)|calculate|compute|evaluate|find|determine|"
+    r"simplify|factor|factori[sz]e|expand|differentiate|integrate|balance|convert|help)\b",
     re.IGNORECASE,
 )
+_CLAUSES = re.compile(r"\s*(?:[.;!]+(?=\s|$)|\n)\s*")
 _WORDY = re.compile(r"[^\W\d_]{3,}")
 # Euler's e in "e^x = 5" is a number.
-_UNKNOWN = re.compile(r"(?<![^\W\d_])(?!e\s*\^)[a-z](?![^\W\d_])")
+_UNKNOWN = re.compile(r"(?<![^\W\d_])(?!e\s*\^)[a-z](?:_?\d+)?(?![^\W\d_])")
 _EQUATION = re.compile(r"[=<>\u2264\u2265]")
 # "using your answer from 1", "the result of part (a)": the question before is its setup.
 _USES_AN_ANSWER = re.compile(
     r"\b(?:answers?|results?|values?)\b[^.?!\n]{0,20}\b(?:from|of|to|in)\b[^.?!\n]{0,12}"
-    r"(?:\([a-z]{1,4}\)|above|previous)"
+    r"(?:(?<!\w)\((?:[a-z]{1,4}|\d{1,2})\)|above|previous)"
+    r"|\b(?:answers?|results?) (?:above|before)\b|\bprevious (?:answers?|results?)\b"
     r"|\b(?:answers?|results?) (?:from|of|to|in) \d{1,2}(?=\s*(?:[,.;:)]|$))"
-    r"|\b(?:part|question)s? \(?(?:\d|[a-h]\b)|\bfrom q\d",
+    r"|\b(?:part|question)s? \(?(?:\d|[a-h]\b)|\b(?:from|to) (?:q\d|\(\d{1,2}\))",
     re.IGNORECASE,
 )
 
@@ -168,15 +178,15 @@ def read_worksheet(text: str) -> Worksheet | None:
     if _uses_the_list(outline.context) or _answer_choices(text, outline):
         return None
     beside = f"{outline.context}\n{outline.after}".strip()
+    # "4. Switch to dark mode." under numbers to average is a request of its own.
+    everything = "\n".join((beside, *(item.text for item in outline.items)))
     if not _is_aside(outline.after):
         # One more request is cut from the list as from any message; a fact, a passage or how
         # to answer belongs to questions no cut can name.
         more = _asks(outline.after) and not _CONDITION.match(outline.after)
-        return None if more else replace(_WHOLE, context=beside)
+        return None if more else replace(_WHOLE, context=everything)
     if _TOGETHER.search(outline.context):
-        # "4. Switch to dark mode." under numbers to average is a request of its own.
-        items = "\n".join(item.text for item in outline.items)
-        return replace(_WHOLE, context=f"{beside}\n{items}")
+        return replace(_WHOLE, context=everything)
     if _is_about_the_items(outline) or share_unknowns([item.text for item in outline.items]):
         return replace(_WHOLE, context=beside)
     alone = all(_has_own_facts(item) for item in outline.items)
@@ -185,7 +195,20 @@ def read_worksheet(text: str) -> Worksheet | None:
     # Letters name one question's parts unless each stands on its own.
     if not alone and _lettered(outline) and not _each_stands_alone(outline):
         return None
-    return _separate(outline)
+    return _separate(outline) if _opens_a_list(outline.context) else None
+
+
+def _opens_a_list(context: str) -> bool:
+    """What stands above separate questions is of a kind known to leave them separate: a title,
+    a fact, a condition, or an order to answer them. A list under anything else is cut as any
+    message is."""
+    return all(
+        _ORDERS_EACH.match(request_body(said))
+        or _ASKS_FOR_ANSWERS.search(said)
+        or (not _asks_for_working(said) and (_CONDITION.match(said) or not _asks(said)))
+        for said in _SENTENCES.split(context)
+        if said.strip()
+    )
 
 
 def _lettered(outline: QuestionOutline) -> bool:
@@ -220,7 +243,7 @@ def _separate(outline: QuestionOutline) -> Worksheet | None:
             named_digits = label.group(1).lower().removeprefix("q") if label else ""
             if named_digits and named_digits != before.label:
                 return _WHOLE  # it needs the answer of a question further up
-        if instruction and _asks(words) and "?" not in words and _EXPRESSION.search(words):
+        if instruction and _asks(words) and _CALCULATES.search(words):
             words = _under(instruction, words)
         elif instruction and not _asks(words):
             if not (_DIGIT.search(words) or _EXPRESSION.search(words)):
@@ -236,12 +259,10 @@ def _separate(outline: QuestionOutline) -> Worksheet | None:
             questions.append(words)
     if len(questions) < 2 or not _all_ask(questions):
         return None
-    if instruction and not ordered and not _GOVERNS.search(outline.context):
-        return None  # "Tell me a joke." above questions is one more request
     # Said once in the order, "in French" still holds for questions that ask by themselves.
     said = ordered == len(outline.items) or not _SAYS_HOW.search(outline.context)
     context = "" if instruction and said else collapse_ws(outline.context)
-    if asks_for_working(outline.after):
+    if _asks_for_working(outline.after):
         context = f"{context} {collapse_ws(outline.after)}".strip()
     return Worksheet("", tuple(questions), context)
 
@@ -265,10 +286,10 @@ def _under(instruction: str, words: str) -> str:
         return words
     if how.lower().startswith("for ") and not _EXPRESSION.search(how):
         return words  # "… for homework"
-    return f"{words.rstrip(' .')} {how}"
+    return f"{words.rstrip(' .?')} {how}{'?' if words.rstrip().endswith('?') else ''}"
 
 
-def asks_for_working(text: str) -> bool:
+def _asks_for_working(text: str) -> bool:
     """ "Explain every step.", "Show your working please"."""
     return _WORKING.search(text) is not None
 
@@ -311,7 +332,11 @@ def _is_aside(after: str) -> bool:
     """What stands below the list asks nothing more and changes no answer."""
     if not after or _ASIDE.fullmatch(after):
         return True
-    return _DEADLINE.search(after) is not None and _ASKS_MORE.search(after) is None
+    # "No rush; use degrees." holds an instruction beside the deadline.
+    return all(
+        _ASIDE.fullmatch(said) or (_DEADLINE.search(said) and not _ASKS_MORE.search(said))
+        for said in _CLAUSES.split(after.strip(" .;!\n"))
+    )
 
 
 def share_unknowns(equations: Sequence[str]) -> bool:
@@ -358,6 +383,7 @@ def _states_facts(context: str) -> bool:
     students."), never a title's ("Unit 4 review")."""
     return any(
         _MEASURED.search(sentence)
+        or "=" in sentence
         or (
             _DIGIT.search(sentence)
             and sentence.rstrip().endswith((".", ",", ";"))

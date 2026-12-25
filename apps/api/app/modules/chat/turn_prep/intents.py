@@ -269,7 +269,8 @@ def _asks_beside(context: str) -> bool:
     mode. And:"."""
     return any(
         part_kind(clause.text, chemistry_enabled=False) in _APP_KINDS
-        for clause in request_clauses(context).clauses
+        for line in context.splitlines()
+        for clause in request_clauses(line).clauses
     )
 
 
@@ -279,6 +280,8 @@ def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> 
     than questions (a setting asked beside them, two pictures, facts about the user): it is
     then cut as any message is."""
     if not sheet.setup:
+        if _asks_beside(sheet.context):
+            return None
         questions: list[str] = []
         for question in sheet.questions:
             # One with an expression of its own ("the derivative of sin x") stands alone.
@@ -291,7 +294,7 @@ def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> 
         if len(questions) < 2:
             return single_plan(text)
         kinds = [part_kind(question, chemistry_enabled=chemistry_enabled) for question in questions]
-        if sum(kind in _PICTURE_KINDS for kind in kinds) > 1 or _asks_beside(sheet.context):
+        if sum(kind in _PICTURE_KINDS for kind in kinds) > 1:
             return None
         # "1. Solve 2x=8 and also switch to dark mode.": one item, two requests.
         if any(

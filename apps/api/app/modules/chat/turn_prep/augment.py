@@ -41,7 +41,6 @@ from app.modules.chat.turn_prep.reading import (
     subject_of,
 )
 from app.modules.chat.turn_prep.request import TurnIdentity, TurnRequest
-from app.modules.chat.turn_prep.worksheet import asks_for_working
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.chat.whole_question import whole_question_fetch
 from app.modules.chat.worked.worked_render import WorkedLayout
@@ -166,15 +165,16 @@ async def gather_and_inject(
         fetched.verified,
         asks_more=asks_more,
     )
-    # "Explain every step." below a worksheet: the instant answers show none.
-    working = plan.multi and asks_for_working(plan.context)
+    # "Answer in Spanish:", "Explain every step.": the instant answers read none of it.
+    # A fact a question already opens with is read.
+    spoken_to = plan.multi and not any(plan.context in part.text for part in plan.parts)
     return Augmentation(
         prompt_messages=messages,
         verified_subject=fetched.verified,
         solver_unverified=fetched.solver_unverified,
         unverified_subject=fetched.unverified_subject,
-        direct_text=None if working else fetched.direct_text,
-        asks_more=asks_more or working,
+        direct_text=None if spoken_to else fetched.direct_text,
+        asks_more=asks_more or spoken_to,
         solve_timed_out=any(timed_out),
         subject=detected_subject,
         unanswerable=fetched.unanswerable,

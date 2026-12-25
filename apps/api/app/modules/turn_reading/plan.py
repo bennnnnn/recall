@@ -53,8 +53,8 @@ class TurnPlan:
         return self.multi and not self.one_problem
 
     def questions(self) -> tuple[str, ...]:
-        """Each part's own words, without the setup it carries: the parts of one problem; none
-        for separate requests."""
+        """Each part's own words, without the setup it carries: the parts of one problem, or
+        those listed under facts no subject solves; none for separate requests."""
         if not self.one_problem:
             return self.listed
         return tuple(part.text.removeprefix(self.setup).strip() for part in self.parts)

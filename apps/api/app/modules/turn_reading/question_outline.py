@@ -27,7 +27,8 @@ _NAME = r"[0-9]{1,2}|[ivxIVX]{1,5}|[A-Za-z]"
 # "1.", "(a)", "ii)", "**3.**", "Q4", "Question 5:" where a line starts, and "1a." / "1(a)",
 # a question's label and its first part's in one.
 _AT_LINE = re.compile(
-    r"^[ \t>*#]*(?:"
+    # Never "> 1. …": a quoted list is somebody else's words.
+    r"^[ \t*#]*(?:"
     rf"(?:question|problem|exercise)[ \t]?(?P<asked>[0-9]{{1,2}})"
     r"(?:[.):]|(?=\**(?:[ \t]+(?-i:[A-Z])|[ \t]*$)))"
     # "Q3 Earnings for Apple?" is a quarter: a bare Q needs its mark or a question's word.
@@ -41,18 +42,15 @@ _AT_LINE = re.compile(
 )
 # Inside a line: "(a)" after a space, "a)" or "2." where a sentence starts.
 _IN_LINE = re.compile(
-    rf"(?:(?<=[ \t])\((?P<bracketed>{_NAME})\)|(?<=[.?!:;])[ \t]+(?P<name>{_NAME})[.)])(?=[ \t])"
-)
-# "your answer from (a)", "in part (b)": a label named, not one that opens anything.
-_NAMED_BEFORE = re.compile(
-    r"\b(?:parts?|from|in|question|answers?|using|see|of|equations?)[ \t]+$", re.IGNORECASE
+    rf"(?:(?<=[ \t])\((?P<bracketed>{_NAME})\)|(?<=[.?!:;])[ \t]+(?:(?P<name>{_NAME})[.)]"
+    r"|(?i:q|question[ \t])(?P<asked>[0-9]{1,2})[.):]))(?=[ \t])"
 )
 # "1b)" under "1a)": the question's number again before its next part.
-_REPEATED_NUMBER = re.compile(r"(?m)^[ \t]*[0-9]{1,2}[ \t]?(?=\(?[a-h][.)])")
+_REPEATED_NUMBER = re.compile(r"(?mi)^[ \t]*[0-9]{1,2}[ \t]?(?=\(?[a-h][.)](?=\s|$))")
 # "…and its length is " then "10. Find its width.": the line before runs on to a number, no label.
 _RUNS_ON = re.compile(
     r"\b(?:is|are|was|of|to|at|by|for|from|with|and|than|equals?|about|the|a|in)\s*\Z"
-    r"|[=+\-*/]\s*\Z",
+    r"|(?<![=+\-*/])[=+\-*/]\s*\Z",
     re.IGNORECASE,
 )
 _BLANK_LINE = re.compile(r"\n[ \t]*\n")
@@ -92,6 +90,8 @@ class _Label:
     depth: int = 0
     # The line before does not end there ("… its length is"): a label only if next in its run.
     runs_on: bool = False
+    # The line before ends a sentence, or there is none.
+    after_an_end: bool = False
 
 
 @dataclass(slots=True)
@@ -113,7 +113,7 @@ class _Runs:
         for depth in reversed(range(len(self.open))):
             if values.get(self.open[depth].style) == self.open[depth].last + 1:
                 return self._continue(depth, self.open[depth].last + 1)
-        if label.runs_on:
+        if label.runs_on and self.open:
             return None
         if label.at_line and self._stands_for_the_missing(after):
             return self._continue(len(self.open) - 1, self.open[-1].last + 1)
@@ -126,7 +126,12 @@ class _Runs:
             return None
         for depth in reversed(range(len(self.open))):
             value = values.get(self.open[depth].style)
-            if value is not None and (depth == 0 or value > self.open[depth].last):
+            last = self.open[depth].last
+            # "3." may follow "1." as typed, but "… a length that measures\n10. Find" goes on.
+            near = last < value <= last + 2 if value is not None else False
+            if value is not None and (
+                near or (label.after_an_end and (depth == 0 or value > last))
+            ):
                 return self._continue(depth, value)
         if not self.open and "number" in values:
             # A worksheet's middle page: "4. … 5. …".
@@ -170,9 +175,14 @@ def _labels(text: str) -> list[_Label]:
             found[split] = _Label(match["inner"], split, match.end(), True)
         else:
             name = match["asked"] or match["short"] or match["name"]
-            runs_on = _RUNS_ON.search(text[max(0, match.start() - 12) : match.start()])
+            before = text[max(0, match.start() - 12) : match.start()].rstrip()
             found[match.start()] = _Label(
-                name, match.start(), match.end(), True, runs_on=runs_on is not None
+                name,
+                match.start(),
+                match.end(),
+                True,
+                runs_on=_RUNS_ON.search(before) is not None,
+                after_an_end=not before or before[-1] in ".?!:;)" or "=" in before,
             )
     taken = sorted(label.end for label in found.values())
     for match in _IN_LINE.finditer(text):
@@ -181,15 +191,14 @@ def _labels(text: str) -> list[_Label]:
         at = bisect_right(taken, start)
         first = at > 0 and not text[taken[at - 1] : start].strip()
         if (at < len(taken) and taken[at] == match.end()) or (
-            not first
-            and (
-                _NAMED_BEFORE.search(text[max(0, start - 12) : start])
-                or not _opens_a_question(text, start, match.end())
-            )
+            not first and not _opens_a_question(text, start, match.end())
         ):
             continue
         found.setdefault(
-            start, _Label(match["bracketed"] or match["name"], start, match.end(), first)
+            start,
+            _Label(
+                match["bracketed"] or match["name"] or match["asked"], start, match.end(), first
+            ),
         )
     return [found[start] for start in sorted(found)]
 
