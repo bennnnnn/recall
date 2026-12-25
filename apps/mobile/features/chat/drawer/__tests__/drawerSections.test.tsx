@@ -132,6 +132,20 @@ it("holds archived chats back until every dated page is read, so the next page l
   expect(done.getByRole("button", { name: "drawer.archived_show_more" })).toBeTruthy();
 });
 
+it("keeps a month's heading a heading, as tall as the others, where the calendar opens from it", async () => {
+  const { StyleSheet } = jest.requireActual<typeof import("react-native")>("react-native");
+  const view = await drawer({ onOpenCalendar: noop });
+  const month = view.getByRole("header", { name: "November" });
+  const box = StyleSheet.flatten(month.props.style);
+  const plain = StyleSheet.flatten(view.getByText("drawer.yesterday").props.style);
+  for (const key of ["marginTop", "marginBottom", "paddingTop", "paddingHorizontal", "borderTopWidth"] as const) {
+    expect(box[key]).toBe(plain[key]);
+  }
+  expect(box.minHeight).toBeUndefined();
+  const title = StyleSheet.flatten(view.getByText("November").props.style);
+  expect([title.fontSize, title.fontWeight, title.color]).toEqual([plain.fontSize, plain.fontWeight, plain.color]);
+});
+
 it("sets each heading off from the chats: smaller, semibold, and a line before every group but the first", async () => {
   const { StyleSheet } = jest.requireActual<typeof import("react-native")>("react-native");
   const view = await drawer();
@@ -161,12 +175,12 @@ it("tells where it is scrolled to: the last dated chat on screen, and whether th
 it("opens the calendar from a month's heading, on its newest chat's day, but not while selecting", async () => {
   const onOpenCalendar = jest.fn();
   const view = await drawer({ onOpenCalendar });
-  await fireEvent.press(view.getByRole("button", { name: "November" }));
+  await fireEvent.press(view.getByLabelText("November"));
   expect(onOpenCalendar).toHaveBeenCalledWith(new Date("2026-11-30T12:00:00"));
-  expect(view.queryByRole("button", { name: "drawer.this_week" })).toBeNull();
+  expect(view.queryByLabelText("drawer.this_week")).toBeNull();
 
   const selecting = await drawer({ onOpenCalendar, selectionMode: true });
-  expect(selecting.queryByRole("button", { name: "November" })).toBeNull();
+  expect(selecting.queryByLabelText("November")).toBeNull();
 });
 
 it("files a chat from before this week under its month, one heading a month", async () => {

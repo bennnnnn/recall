@@ -36,7 +36,9 @@ export function DrawerSectionHeading({ title, first, opensOn, onOpenCalendar }: 
         tap();
         onOpenCalendar(opensOn);
       }}
-      accessibilityRole="button"
+      // Still a heading to a screen reader, which moves by them; the hint says what a tap does.
+      accessibilityRole="header"
+      hitSlop={{ bottom: Space.sm }}
       accessibilityLabel={title}
       accessibilityHint={t("drawer.calendar_hint")}
     >
@@ -60,7 +62,7 @@ const makeStyles = (theme: Theme) =>
       alignItems: "center",
       gap: Space.xs,
       paddingHorizontal: Space.md,
-      minHeight: Space.minTouch,
+      marginBottom: Space.xxs,
     },
     monthTitle: { ...Type.compact, ...Weight.semibold, color: theme.textSecondary },
     pressed: { opacity: 0.72 },

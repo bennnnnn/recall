@@ -71,3 +71,23 @@ it("reads afresh at each opening, on the month it is opened on", async () => {
   await waitFor(() => expect(view.getByText("Title c")).toBeTruthy());
   expect(mockCalendar.mock.calls.map(([, month]) => month)).toEqual(["2026-10", "2026-09"]);
 });
+
+it("opens on its month again after another was looked at, from the same heading", async () => {
+  const same = new Date(2026, 9, 20);
+  const view = await render(calendar(same));
+  await waitFor(() => expect(view.getByText("Title a")).toBeTruthy());
+  await fireEvent.press(view.getByTestId("chat-calendar-previous"));
+  await act(async () => { await view.rerender(calendar(null)); });
+  await act(async () => { await view.rerender(calendar(same)); });
+  await waitFor(() => expect(view.getByText("Title a")).toBeTruthy());
+  expect(day(view, 12).props.accessibilityLabel).toContain("drawer.calendar_marked");
+});
+
+it("opens on the month's last day with a chat when the heading's day has none", async () => {
+  const view = await render(calendar(new Date(2026, 9, 30)));
+  await waitFor(() => expect(view.getByText("Title a")).toBeTruthy());
+  expect(day(view, 20).props.accessibilityState).toMatchObject({ selected: true });
+  // A day picked by hand stays, chats or none.
+  await fireEvent.press(day(view, 13));
+  expect(view.getByText("drawer.calendar_empty_day")).toBeTruthy();
+});

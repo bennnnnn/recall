@@ -222,7 +222,8 @@ async def list_by_day(
     session: AsyncSession, user_id: UUID, *, start: datetime, end: datetime, zone: str
 ) -> list[tuple[date, Chat]]:
     """The unarchived chats the user wrote in from ``start`` to ``end``, once for each day of
-    ``zone`` they did, newest first. A chat's ``updated_at`` knows only its last day."""
+    ``zone`` they did, newest first. A chat's ``updated_at`` knows only its last day, and not
+    a message stopped before its reply: only the messages are asked."""
     written = (
         select(
             Message.chat_id,
@@ -230,7 +231,7 @@ async def list_by_day(
             Message.created_at,
         )
         .join(Chat, Chat.id == Message.chat_id)
-        .where(Chat.user_id == user_id, Chat.archived.is_(False), Chat.updated_at >= start)
+        .where(Chat.user_id == user_id, Chat.archived.is_(False))
         .where(Message.user_id == user_id, Message.role == "user")
         .where(Message.created_at >= start, Message.created_at < end)
         .subquery()
@@ -245,9 +246,14 @@ async def list_by_day(
         .join(Chat, Chat.id == days.c.chat_id)
         .options(_LIST_COLUMNS)
         .order_by(days.c.last.desc(), Chat.id.desc())
-        .limit(_MONTH_CHAT_DAYS_MAX)
+        .limit(_MONTH_CHAT_DAYS_MAX + 1)
     )
-    return [(day, chat) for day, chat in (await session.execute(stmt)).all()]
+    found = [(day, chat) for day, chat in (await session.execute(stmt)).all()]
+    if len(found) <= _MONTH_CHAT_DAYS_MAX:
+        return found
+    # The oldest day kept may be cut short: it goes whole, unless it is the only one.
+    whole = [(day, chat) for day, chat in found if day != found[-1][0]]
+    return whole or found[:_MONTH_CHAT_DAYS_MAX]
 
 
 async def touch_by_id(session: AsyncSession, chat_id: UUID, *, commit: bool = True) -> None:

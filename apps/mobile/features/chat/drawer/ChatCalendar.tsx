@@ -27,6 +27,11 @@ const chatsHeight = (screen: number) => Space.minTouch * (screen < SHORT_SCREEN 
 type MonthRead = Record<string, Chat[]> | "failed";
 
 const monthOf = (date: Date): YearMonth => ({ year: date.getFullYear(), month: date.getMonth() });
+/** A day's key ("2026-11-02") as that day on this phone. */
+function dateOfDayKey(key: string): Date {
+  const [year, month, date] = key.split("-").map(Number);
+  return new Date(year, month - 1, date);
+}
 const monthKey = ({ year, month }: YearMonth) => `${year}-${String(month + 1).padStart(2, "0")}`;
 
 /** Each month's chats, read once an opening as it is first shown; `retry` reads a failed one again. */
@@ -77,14 +82,29 @@ export function ChatCalendar({ day, onOpenChat, onClose }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const { height } = useWindowDimensions();
-  // The day stays while the card fades out.
+  // Set at each opening, not at each new day: the same heading opens on its month again after
+  // another was looked at. The day stays while the card fades out.
+  const isOpen = day != null;
+  const [wasOpen, setWasOpen] = useState(isOpen);
   const [opened, setOpened] = useState(() => day ?? new Date());
   const [shown, setShown] = useState(() => monthOf(opened));
-  if (day && day !== opened) {
-    setOpened(day);
-    setShown(monthOf(day));
+  const [settled, setSettled] = useState(false);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (day) {
+      setOpened(day);
+      setShown(monthOf(day));
+      setSettled(false);
+    }
   }
-  const { read, retry } = useMonthChats(day != null, monthKey(shown));
+  const { read, retry } = useMonthChats(isOpen, monthKey(shown));
+  // The heading's day is its newest chat's last reply, which can come on a day the user wrote
+  // nothing (a regenerated one): then it opens on the month's last day they did.
+  if (isOpen && wasOpen && !settled && read && read !== "failed") {
+    setSettled(true);
+    const last = Object.keys(read).sort().at(-1);
+    if (last && !read[localDayKey(opened)]) setOpened(dateOfDayKey(last));
+  }
   const chatsOn = (date: Date) => (read && read !== "failed" ? read[localDayKey(date)] : undefined);
 
   // `inMonth` false: another month is shown, and no day of it picked yet.
@@ -124,13 +144,16 @@ export function ChatCalendar({ day, onOpenChat, onClose }: Props) {
 
   return (
     <DatePickerDialog
-      visible={day != null}
+      visible={isOpen}
       value={opened}
       browse={{
         title: t("drawer.calendar_title"),
         marked: (date) => chatsOn(date) !== undefined,
         markedLabel: t("drawer.calendar_marked"),
-        onMonth: setShown,
+        onMonth: (month) => {
+          setShown(month);
+          setSettled(true);
+        },
       }}
       onCancel={onClose}
       footer={(picked) => {

@@ -52,7 +52,24 @@ const DAY_ROW = Space.minTouch;
 const YEAR_ROW = 52;
 const SWIPE = 40;
 
-type Props = {
+/** Asks for a day (`onConfirm`), or shows the days that hold something (`browse`). */
+type Purpose =
+  | { browse?: undefined; onConfirm: (date: Date) => void }
+  | { browse: Browse; onConfirm?: undefined };
+
+/**
+ * A calendar to look through, not to answer (the drawer's chats by day): a dot under each
+ * `marked` day, spoken as `markedLabel`; Close in place of Cancel and OK. `onMonth` says the
+ * month moved to. A new `value` while it is open moves it there.
+ */
+type Browse = {
+  title: string;
+  marked: (date: Date) => boolean;
+  markedLabel: string;
+  onMonth: (month: YearMonth) => void;
+};
+
+type Props = Purpose & {
   visible: boolean;
   /** The day to start from. Its time of day is kept in the result. */
   value: Date;
@@ -61,23 +78,11 @@ type Props = {
    * selected, and OK answers `onConfirmNone`; tapped again, or a day tapped, grey again.
    */
   none?: { label: string; onConfirm: () => void };
-  /**
-   * A calendar to look through, not to answer (the drawer's chats by day): a dot under each
-   * `marked` day, spoken as `markedLabel`; Close in place of Cancel and OK. `onMonth` says the
-   * month moved to.
-   */
-  browse?: {
-    title: string;
-    marked: (date: Date) => boolean;
-    markedLabel: string;
-    onMonth: (month: YearMonth) => void;
-  };
-  onConfirm?: (date: Date) => void;
   /** Cancel, scrim tap, or Android back. */
   onCancel: () => void;
   /**
    * More under the days (a to-do's time and repeat), given the day picked so far: a row that
-   * opens something else keeps it. Drawn after the month, before Cancel and OK.
+   * opens something else keeps it. Drawn after the month, before the buttons.
    */
   footer?: (draft: Date, none: boolean) => ReactNode;
   testID?: string;
@@ -85,7 +90,8 @@ type Props = {
 
 /**
  * Month calendar in a dialog: arrows or a sideways swipe change the month,
- * tapping "September 2026" opens the years. Today has a ring. Nothing changes until OK.
+ * tapping "September 2026" opens the years. Today has a ring. Nothing changes until OK;
+ * `browse` has only Close.
  */
 export function DatePickerDialog({
   visible,
@@ -120,7 +126,7 @@ export function DatePickerDialog({
     setShown({ year: start.getFullYear(), month: start.getMonth() });
     setYears(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open on the caller's value each time, not on the last draft
-  }, [visible]);
+  }, [visible, browse ? value.getTime() : null]);
 
   const cardWidth = Math.min(DATE_PICKER_WIDTH, screen.width - Space.lg * 2);
   const cell = Math.min(CELL, Math.floor((cardWidth - Space.lg * 2) / 7));

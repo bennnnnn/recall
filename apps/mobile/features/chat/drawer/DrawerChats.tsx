@@ -1,11 +1,15 @@
 import { useState, type ComponentProps } from "react";
 
+import { useDrawerOpen } from "@/contexts/DrawerContext";
 import { ChatCalendar } from "@/features/chat/drawer/ChatCalendar";
 import { DrawerChatFlashList } from "@/features/chat/drawer/DrawerChatFlashList";
 
 /** The drawer's chats, and the calendar a month's heading opens over them. */
 export function DrawerChats(props: Omit<ComponentProps<typeof DrawerChatFlashList>, "onOpenCalendar">) {
+  const isOpen = useDrawerOpen();
   const [day, setDay] = useState<Date | null>(null);
+  // A drawer closed under it (a file shared into the app) takes the calendar with it.
+  if (!isOpen && day) setDay(null);
   return (
     <>
       <DrawerChatFlashList {...props} onOpenCalendar={setDay} />

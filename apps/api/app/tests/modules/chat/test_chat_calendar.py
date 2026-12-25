@@ -129,3 +129,31 @@ async def test_archived_chats_other_peoples_and_replies_alone_are_left_out(
 async def test_a_month_that_is_none_is_refused(client: httpx.AsyncClient, month: str) -> None:
     response = await client.get("/chats/calendar", params={"month": month})
     assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_a_message_stopped_before_its_reply_still_marks_its_day(
+    client: httpx.AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    # Only a saved reply moves ``updated_at``: it is still October's.
+    october = datetime(2026, 10, 30, 9, tzinfo=UTC)
+    chat = await _chat(db_session, user, october, datetime(2026, 11, 3, 9, tzinfo=UTC))
+    await db_session.execute(update(Chat).where(Chat.id == chat.id).values(updated_at=october))
+    await db_session.commit()
+    assert await _days(client, "2026-11") == {"2026-11-03": [str(chat.id)]}
+
+
+@pytest.mark.asyncio
+async def test_a_month_past_the_most_it_holds_drops_whole_days(
+    client: httpx.AsyncClient,
+    db_session: AsyncSession,
+    user: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(chats_repo, "_MONTH_CHAT_DAYS_MAX", 2)
+    older = [
+        await _chat(db_session, user, datetime(2026, 10, 5, hour, tzinfo=UTC)) for hour in (8, 9)
+    ]
+    assert len((await _days(client, "2026-10"))["2026-10-05"]) == 2
+    newest = await _chat(db_session, user, datetime(2026, 10, 12, 9, tzinfo=UTC))
+    assert older and await _days(client, "2026-10") == {"2026-10-12": [str(newest.id)]}
