@@ -75,8 +75,10 @@ jest.mock("@/features/chat/model/messageCache", () => {
   };
 });
 
+const mockClearHighlight = jest.fn();
+let preferLatest = () => {};
 jest.mock("@/features/chat/hooks/useChatHighlightScroll", () => ({
-  useChatHighlightScroll: () => ({ highlightedMessageId: null }),
+  useChatHighlightScroll: () => ({ highlightedMessageId: null, clearHighlight: mockClearHighlight }),
 }));
 const mockComposer = { stashFailedDraftForThread: jest.fn() };
 jest.mock("@/features/chat/context/ComposerDraftContext", () => ({ useComposerDraftApiOptional: () => mockComposer }));
@@ -118,6 +120,7 @@ function Probe() {
     showActionBanner: jest.fn(),
     t: (key) => key,
   });
+  useLayoutEffect(() => { preferLatest = result.preferLatest; });
   return <Text>{result.chatLoading ? "loading" : "ready"}</Text>;
 }
 
@@ -140,6 +143,13 @@ describe("useChatRouteLoader", () => {
       messages: [{ id: "m1", role: "assistant", content: "Hello" }],
       has_more: false,
     });
+  });
+
+  it("drops the message still to be shown when the end is asked for (#3204)", async () => {
+    await act(async () => { render(<Probe />); });
+    expect(mockClearHighlight).not.toHaveBeenCalled();
+    await act(async () => { preferLatest(); });
+    expect(mockClearHighlight).toHaveBeenCalledTimes(1);
   });
 
   it("skips GET /chats/{id} when the drawer list already has the row", async () => {

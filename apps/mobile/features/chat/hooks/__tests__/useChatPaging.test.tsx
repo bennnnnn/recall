@@ -199,6 +199,10 @@ describe("Load newer after the newest page could not be read", () => {
     const view = await failedJump();
     await loadNewer(view);
     expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40, after: id(119) });
+    list.mockResolvedValueOnce({ messages: range(160, 199), has_more: true, has_more_after: true });
+    await act(async () => { await view.hook.result.current.paging.newerPage?.load(); });
+    expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40, after: id(159) });
+    expect(contents(view.hook.result.current.messages)).toEqual(contents(range(80, 199)));
   });
 
   it.each([
@@ -233,9 +237,11 @@ it("leaves another chat's Load newer loading when the last one's read comes back
   await act(async () => { await hook.result.current.paging.openAround(id(100)); });
   list.mockRejectedValueOnce(new Error("down"));
   await act(async () => { await hook.result.current.paging.jumpToLatest(); });
+  await act(async () => { hook.result.current.setMessages((rows) => [...rows, msg(1000)]); }); // sent anyway
   let landFirst!: (page: { messages: Message[]; has_more: boolean }) => void;
   list.mockReturnValueOnce(new Promise((resolve) => { landFirst = resolve; }));
   await act(async () => { void hook.result.current.paging.newerPage?.load(); });
+  expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40 });
 
   viewRef.current = { version: 1 }; // another chat
   await act(async () => { hook.result.current.paging.resetPaging(); });

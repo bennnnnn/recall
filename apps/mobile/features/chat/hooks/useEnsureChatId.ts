@@ -1,4 +1,4 @@
-import { useCallback, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useRef, type Dispatch, type SetStateAction } from "react";
 import type { useRouter } from "expo-router";
 
 import type { useDraftChat } from "@/features/chat/hooks/useDraftChat";
@@ -25,17 +25,24 @@ type SendView = {
 
 /**
  * `ensureChatId()` is the open chat's id, or a new draft chat made the open one. It throws
- * when no chat can be created and is null when `view` moved on first.
+ * when no chat can be created and is null when `view` moved on first. Calls made together share
+ * one new chat: it is thrown away only when none of them took it.
  */
 export function useEnsureChatId({ chatId, selectedModel, draft, setChatId, setChatTitle, router }: Options) {
   const { creatingRef, prepareDraftChat, skipLoadForChatIdRef, draftChatIdRef, setDraftChatId } = draft;
+  const waiting = useRef(0);
+  const taken = useRef<string | null>(null);
   return useCallback(async (view?: SendView): Promise<string | null> => {
     if (chatId) return chatId;
     creatingRef.current = true;
     try {
-      const id = await prepareDraftChat(selectedModel);
+      let id: string | null;
+      waiting.current += 1;
+      try { id = await prepareDraftChat(selectedModel); }
+      finally { waiting.current -= 1; }
       if (!id) throw new Error("Could not create chat");
       if (view && !view.isCurrent()) {
+        if (waiting.current > 0 || taken.current === id) return null;
         if (draftChatIdRef.current === id) {
           draftChatIdRef.current = null;
           setDraftChatId(null);
@@ -43,6 +50,7 @@ export function useEnsureChatId({ chatId, selectedModel, draft, setChatId, setCh
         view.discard(id);
         return null;
       }
+      taken.current = id;
       skipLoadForChatIdRef.current = id;
       setChatTitle(null);
       setChatId(id);
