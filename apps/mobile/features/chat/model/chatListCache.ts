@@ -143,6 +143,12 @@ export function subscribeChatList(listener: () => void): () => void {
   return resource.subscribe(listener);
 }
 
+/** No archived page is left to read: the list, read or restored, holds every one. */
+export function allArchivedListed(): boolean {
+  const list = getCachedChatList();
+  return list !== undefined && !list.archived_next_cursor;
+}
+
 /**
  * The cached list with each dated chat under the heading it has now, in the phone's
  * zone (`regroupChatsByRecency`): a list restored from disk or held across midnight.
@@ -208,18 +214,27 @@ export function updateChatListCache(update: ResourceUpdate<ChatList>): ChatList 
 }
 
 /**
- * Read a page below the list, with the edits made while it was read made again on its rows
- * (never on the list's own, which a refresh may have made newer since). Without them a chat
- * deleted meanwhile came back with its page.
+ * Read a page below the list and `join` it to the list, with the edits made while it was read
+ * made again on its rows (never on the list's own, which a refresh may have made newer since).
+ * Without them a chat deleted meanwhile came back with its page. The edits are taken until the
+ * page is in the list: one made between the two was on neither. Null when the list was dropped
+ * (another account, an unarchive, a delete): the page may hold that chat, and the first page read
+ * again can end on the same cursor.
  */
-async function readPage(read: () => Promise<ChatList>): Promise<ChatList> {
+async function readPage(
+  read: () => Promise<ChatList>, join: (list: ChatList, page: ChatList) => ChatList,
+): Promise<ChatList | null> {
+  const session = getSessionGeneration();
+  const current = resource.lease();
   const state = resource.state();
   const edits: ResourceUpdate<ChatList>[] = [];
   state.pageReads ??= new Set();
   state.pageReads.add(edits);
   try {
     const page = await read();
-    return rowsIn(edits.reduce((held, edit) => edit(held), page), page);
+    if (!current()) return null;
+    const edited = rowsIn(edits.reduce((held, edit) => edit(held), page), page);
+    return resource.update(LIST, (list) => join(list, edited), session) ?? null;
   } finally {
     state.pageReads.delete(edits);
   }
@@ -364,17 +379,11 @@ function notePageStart(older: ChatList, cursor: string): void {
 export async function fetchOlderChats(token: string): Promise<ChatList | null> {
   const cursor = getCachedChatList()?.next_cursor;
   if (!cursor) return null;
-  const session = getSessionGeneration();
-  const current = resource.lease();
-  const older = await readPage(() => api.listOlderChats(token, cursor));
-  // Another account signed in, or a chat restored from the archive dropped the list: the page
-  // may lack that chat, and the first page read again can end on the same cursor.
-  if (!current()) return null;
-  return resource.update(LIST, (current) => {
-    if (current.next_cursor !== cursor) return current;
+  return readPage(() => api.listOlderChats(token, cursor), (list, older) => {
+    if (list.next_cursor !== cursor) return list;
     notePageStart(older, cursor);
-    return appendOlderChats(current, older);
-  }, session) ?? null;
+    return appendOlderChats(list, older);
+  });
 }
 
 /**
@@ -382,17 +391,11 @@ export async function fetchOlderChats(token: string): Promise<ChatList | null> {
  * Past the drawer's first page they were out of reach (only the newest 50 were listed).
  */
 export async function fetchMoreArchivedChats(token: string): Promise<ChatList | null> {
-  const cursor = getCachedChatList()?.archived_next_cursor;
+  const asked = getCachedChatList();
+  const cursor = asked?.archived_next_cursor;
   if (!cursor) return null;
-  const session = getSessionGeneration();
-  const current = resource.lease();
-  const page = await readPage(async () => {
+  return readPage(async () => {
     const { items, next_cursor } = await api.listArchivedChats(token, cursor);
     return { ...emptyChatList(), archived: items, archived_next_cursor: next_cursor };
-  });
-  // An unarchive or a delete dropped the list since: the page may hold that chat, and the first
-  // page read again can end on the same cursor.
-  if (!current()) return null;
-  return resource.update(LIST, (current) =>
-    current.archived_next_cursor === cursor ? appendArchivedChats(current, page) : current, session) ?? null;
+  }, (list, page) => (list.archived_next_cursor === cursor ? appendArchivedChats(list, page, asked) : list));
 }

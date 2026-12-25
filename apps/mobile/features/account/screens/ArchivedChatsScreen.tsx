@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, StyleSheet } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { useTranslation } from "react-i18next";
@@ -18,6 +18,7 @@ import { useFocusedList } from "@/features/account/hooks/useFocusedList";
 import { api, type Chat } from "@/lib/api";
 import { isGone } from "@/lib/api/gone";
 import {
+  allArchivedListed,
   fetchChatList,
   fetchMoreArchivedChats,
   forgetDeletedChat,
@@ -25,6 +26,7 @@ import {
   getChatListFetchedAt,
   invalidateChatListCache,
   joinedNewestFirst,
+  subscribeChatList,
 } from "@/features/chat/model/chatListCache";
 import { formatDate } from "@/lib/datetime/format";
 import { notifyDestructive } from "@/lib/haptics";
@@ -60,6 +62,8 @@ type Paging = "idle" | "loading" | "failed";
 /** The archived chats past the first page, read as the list's end is reached. */
 function useArchivedPages(token: string | null, addItems: (next: (rows: Chat[]) => Chat[]) => void) {
   const [paging, setPaging] = useState<Paging>("idle");
+  // The list read again (back online) can hold every chat left: a page that failed is not missing.
+  const complete = useSyncExternalStore(subscribeChatList, allArchivedListed);
   const reading = useRef(false);
   const loadMore = async () => {
     if (!token || reading.current) return;
@@ -101,7 +105,7 @@ function useArchivedPages(token: string | null, addItems: (next: (rows: Chat[]) 
       reading.current = false;
     }
   };
-  return { paging, loadMore };
+  return { paging: complete && paging === "failed" ? "idle" as const : paging, loadMore };
 }
 
 /** Under the last row: that more are on their way, or Retry. Nothing said the list went on. */

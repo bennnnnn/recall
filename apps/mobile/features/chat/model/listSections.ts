@@ -241,16 +241,18 @@ export function sameChatRows(a: ChatList, b: ChatList): boolean {
   );
 }
 
+/** The chats that are not archived. */
+function activeIds(groups: ChatList): Set<string> {
+  return new Set([...groups.pinned, ...CHAT_DATE_SECTIONS.flatMap((key) => groups[key])].map((chat) => chat.id));
+}
+
 /** A page of archived chats joins the archived section, newest first (as `appendOlderChats`).
- * One still under its date here was archived on another device: it leaves that row, unless that
- * row is newer: restored and written to since the page was read. */
-export function appendArchivedChats(groups: ChatList, page: ChatList): ChatList {
+ * One under its date (or pinned) already when the page was asked for, `asked`, was archived on
+ * another device: it leaves that row. One that came there since was restored: it stays. */
+export function appendArchivedChats(groups: ChatList, page: ChatList, asked: ChatList = groups): ChatList {
   const shown = new Set(groups.archived.map((chat) => chat.id));
-  const active = new Map([...groups.pinned, ...CHAT_DATE_SECTIONS.flatMap((key) => groups[key])].map((chat) => [chat.id, chat]));
-  const incoming = page.archived.filter((chat) => {
-    const row = active.get(chat.id);
-    return !shown.has(chat.id) && !(row && Date.parse(row.updated_at) > Date.parse(chat.updated_at));
-  });
+  const [active, before] = [activeIds(groups), activeIds(asked)];
+  const incoming = page.archived.filter((chat) => !shown.has(chat.id) && (!active.has(chat.id) || before.has(chat.id)));
   const archived = new Set(incoming.map((chat) => chat.id));
   const next = { ...groups };
   for (const key of [PINNED_CHAT_SECTION, ...CHAT_DATE_SECTIONS] as const) {

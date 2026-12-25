@@ -84,10 +84,12 @@ describe("older chat pages (CLAR-12)", () => {
     expect(merged.older.map((row) => row.id)).toEqual(["kept"]);
   });
 
-  it("keeps a chat restored and written to while its archived page was on its way", () => {
-    const shown = { ...emptyChatList(), today: [chat("back", 20)], archived: [chat("a", 9)] };
-    const merged = appendArchivedChats(shown, { ...emptyChatList(), archived: [chat("back", 5), chat("b", 4)] });
-    expect(merged.today.map((row) => row.id)).toEqual(["back"]);
+  // Restoring or pinning a chat moves no time: only when it came there says which is newer.
+  it.each(["pinned", "older"] as const)("keeps a chat restored to %s while its archived page was on its way", (key) => {
+    const asked = { ...emptyChatList(), archived: [chat("a", 9)] };
+    const shown = { ...asked, [key]: [chat("back", 5)] };
+    const merged = appendArchivedChats(shown, { ...emptyChatList(), archived: [chat("back", 5), chat("b", 4)] }, asked);
+    expect(merged[key].map((row) => row.id)).toEqual(["back"]);
     expect(merged.archived.map((row) => row.id)).toEqual(["a", "b"]);
   });
 
