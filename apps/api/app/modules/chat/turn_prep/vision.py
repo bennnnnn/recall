@@ -37,6 +37,8 @@ from app.modules.attachments import markers as attachment_markers
 from app.modules.attachments import service as attachments_service
 from app.modules.attachments import vision_input
 from app.modules.chat.decision.follow_kinds import GOES_ON
+from app.modules.chat.prompt.prompt_inject import inject_before_last_user
+from app.modules.chat.prompt_constants.multi_part import PHOTO_QUESTIONS_NOTE
 from app.modules.chat.turn_prep.attachments import AttachmentProcessResult
 from app.modules.images.gen_intent import IMAGE_NOUNS
 
@@ -71,6 +73,8 @@ async def inject_turn_images(
             caption=caption,
             bytes_by_key=attachments.bytes_by_key,
         )
+        if not light:
+            prompt_messages[:] = inject_before_last_user(prompt_messages, PHOTO_QUESTIONS_NOTE)
         return False
     if attachments.has_image_attachment or not settings.attachments_enabled:
         return False

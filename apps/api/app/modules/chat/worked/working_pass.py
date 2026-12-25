@@ -77,7 +77,14 @@ def _checked_working(
     text, carried_note = put_right(text, question)
     note = carried_note or working_note(text, question)
     # A reply in parts gets a card under each part's Answer heading.
-    text = land_part_answer_cards(text) or land_answer_card(text, None, school=school)
+    sections = _numbered_answers(text)
+    whole = len(sections) == 1
+    text = "".join(
+        land_part_answer_cards(section) or land_answer_card(section, None, school=school)
+        if whole or "**Answer" in section
+        else section
+        for section in sections
+    )
     # The card is the working's last step: an expression left unworked and a card that is
     # not its value (``working_cards``).
     text, card_note = held_cards(text, question)
@@ -98,6 +105,18 @@ def _checked_working(
         if line:
             text = with_closing_note(text, line)
     return text
+
+
+# A page's question: "### 2. Box pushed with a force", "## (b) Speed".
+_NUMBERED_HEADING = re.compile(r"^(?=#{2,4} (?:\d{1,2}[.)]|\([a-z]+\)) )", re.MULTILINE)
+
+
+def _numbered_answers(text: str) -> list[str]:
+    """``text`` cut at its numbered headings when two or more of them hold an Answer: each
+    question of a photographed page gets its own card, not the last alone (2026-12-25)."""
+    sections = _NUMBERED_HEADING.split(text)
+    answered = sum("**Answer" in section for section in sections)
+    return sections if answered > 1 else [text]
 
 
 def checked_sums(text: str, question: str) -> str:

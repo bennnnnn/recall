@@ -304,3 +304,13 @@ async def test_an_answers_own_last_part_is_not_the_next_question(
 def test_left_over_questions_not_in_a_row_are_listed() -> None:
     line = open_questions_line([], ["21.", "23.", "24.", "25."], "en")
     assert line is not None and "21, 23, 24, 25" in line
+
+
+async def test_a_stop_ends_the_extra_call_while_the_model_is_silent(
+    thread_sympy_executor: None,
+) -> None:
+    stopped = asyncio.Event()
+    asyncio.get_running_loop().call_later(0.05, stopped.set)
+    state = await _state(_reply("1", "2"), _Model("", hangs=True), should_cancel=stopped.is_set)
+    async with asyncio.timeout(5):  # the model would hold it a minute
+        assert await answer_missing_questions(state) == _reply("1", "2")

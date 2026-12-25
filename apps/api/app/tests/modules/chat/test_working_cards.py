@@ -378,3 +378,15 @@ def test_a_sense_written_in_two_words_goes_whole(sense: str) -> None:
     text = f"**Answer**\n\n```answer\nverified: false\n$2.05\\,\\mathrm{{N·m}}$ ({sense})\n```"
     kept = "**Answer**\n\n```answer\nverified: false\n$2.05\\,\\mathrm{N·m}$\n```"
     assert without_unbacked_senses(text) == kept
+
+
+def test_each_numbered_question_of_a_page_gets_its_card() -> None:
+    """A photographed worksheet had a card under its last question alone (2026-12-25)."""
+    page = "\n\n---\n\n".join(
+        f"{marks} {label} Speed\n\n**Substitution**\n$$v = \\frac{{{12 * n}}}{{4}}$$\n\n**Answer**\n$v = {3 * n}\\text{{ m/s}}$"
+        for n, (marks, label) in enumerate((("###", "1."), ("####", "(a)"), ("####", "(b)")), 1)
+    )
+    page = page.replace("---\n\n####", "---\n\n### 2. Osmosis\n\nWater moves.\n\n####", 1)
+    out = checked_working(page, "Solve this", school=True, laid_out=False, decimal_comma=False)
+
+    assert out.count("```answer") == 3 and "### 2. Osmosis\n\nWater moves.\n\n####" in out
