@@ -10,7 +10,9 @@ heading before the colon, and rewrites it in place after each lesson.
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from datetime import datetime
+from types import MappingProxyType
 from typing import Literal
 from uuid import UUID
 
@@ -39,6 +41,22 @@ def _heading(text: str) -> str:
     return normalize_memory_text(text).split(":", 1)[0].casefold()
 
 
+def _without_unlearned(
+    text: str, topics: Mapping[str, datetime | None], since: datetime | None, saved: str
+) -> str:
+    """The line without the topics taught while memory was off (before it came back on at
+    ``since``), but for those the saved line already holds."""
+    if since is None or not topics:
+        return text
+    head, label, _covered = text.partition(" Covered: ")
+    kept = [
+        topic
+        for topic, taught_at in topics.items()
+        if taught_at is None or taught_at > since or topic in saved
+    ]
+    return f"{head}{label}{'; '.join(kept)}" if label and kept else text
+
+
 async def record_learning_progress(
     settings: Settings,
     *,
@@ -46,8 +64,11 @@ async def record_learning_progress(
     chat_id: UUID,
     text: str,
     started_at: datetime | None,
+    topics: Mapping[str, datetime | None] = MappingProxyType({}),
 ) -> Literal["skipped_lock"] | None:
     """Add or rewrite this chat's learning line. Best-effort; never raises.
+
+    ``topics``: what the line covers, with when each was last taught.
 
     A hand edit to memory after the lessons began (the user may have deleted
     this line) stops a new line being added, as the history scan does.
@@ -77,6 +98,9 @@ async def record_learning_progress(
                 None,
             )
             if current is not None:
+                clean = normalize_memory_text(
+                    _without_unlearned(text, topics, user.memory_on_since, current.text)
+                )
                 # Muted by the user, or already says this.
                 if not is_active_memory(current) or normalize_memory_text(current.text) == clean:
                     return None

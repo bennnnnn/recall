@@ -294,6 +294,7 @@ async def test_job_writes_the_line_and_retries_a_busy_memory():
         retry.assert_not_awaited()
         await handlers._handle_lesson_progress(Settings(), payload)
     assert record.await_args.kwargs["text"] == progress.text
+    assert record.await_args.kwargs["topics"] is progress.topics
     assert retry.await_args.kwargs["job_type"] == "lesson_progress"
 
 

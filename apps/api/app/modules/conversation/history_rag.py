@@ -175,11 +175,7 @@ async def _backfill_recent(
     async with SessionLocal() as session:
         rows = await messages_repo.list_recent_for_user(session, user_id, limit=_BACKFILL_LIMIT)
     # An empty index after "clear all" stays clear of what was said before it.
-    pending = [
-        row
-        for row in rows
-        if row.id not in skip_ids and _said_after(getattr(row, "created_at", None), edited_at)
-    ]
+    pending = [row for row in _asked_after(rows, edited_at) if row.id not in skip_ids]
     if not pending:
         return 0
     async with SessionLocal() as session:
@@ -260,6 +256,22 @@ async def index_turn_messages(
             edited_at=learned_after(user),
         )
     return total
+
+
+def _asked_after(newest_first: list[Message], edited_at: datetime | None) -> list[Message]:
+    """The lines said after ``edited_at``, without a reply to a line said before it (one
+    regenerated since, which says that line again) or to a line older than these."""
+    if edited_at is None:
+        return newest_first
+    kept: list[Message] = []
+    asked: dict[UUID, bool] = {}
+    for row in reversed(newest_first):
+        after = _said_after(row.created_at, edited_at)
+        if row.role == "user":
+            asked[row.chat_id] = after
+        if after and asked.get(row.chat_id, False):
+            kept.append(row)
+    return kept[::-1]
 
 
 def learned_after(user: User) -> datetime | None:

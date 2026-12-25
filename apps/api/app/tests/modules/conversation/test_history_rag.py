@@ -13,6 +13,7 @@ import pytest
 
 from app.core.config import Settings
 from app.core.vectors import EMBEDDING_DIM
+from app.modules.conversation import history_rag
 from app.modules.conversation.history_rag import (
     HistoryEmbeddingUnavailable,
     _embed_and_store,
@@ -605,6 +606,23 @@ async def test_index_turn_messages_backfills_when_corpus_empty():
 @pytest.mark.asyncio
 async def test_index_turn_messages_backfill_skips_lines_before_a_memory_clear():
     assert await _index_a_turn(edited_at=datetime(2026, 6, 1, tzinfo=UTC)) == 2
+
+
+def test_a_reply_goes_with_the_line_it_answers() -> None:
+    """Regenerated after memory came back on, a reply to a line said while it was off stayed
+    out of its own index job, and the next turn's backfill read it (review of #3220)."""
+    on_since, chat, other = datetime(2026, 4, 1, tzinfo=UTC), uuid4(), uuid4()
+
+    def line(role: str, chat_id: UUID, days: int) -> SimpleNamespace:
+        said = on_since + timedelta(days=days)
+        return SimpleNamespace(role=role, chat_id=chat_id, created_at=said)
+
+    off, again = line("user", chat, -2), line("assistant", chat, 1)
+    after, reply = line("user", chat, 2), line("assistant", chat, 3)
+    no_question = line("assistant", other, 1)
+    newest_first = [reply, after, no_question, again, off]
+    assert history_rag._asked_after(newest_first, on_since) == [reply, after]
+    assert history_rag._asked_after(newest_first, None) == newest_first
 
 
 @pytest.mark.asyncio

@@ -213,6 +213,7 @@ async def _handle_lesson_progress(settings: Settings, payload: dict[str, Any]) -
         chat_id=chat_id,
         text=progress.text,
         started_at=progress.started_at,
+        topics=progress.topics,
     )
     if outcome != "skipped_lock":
         return

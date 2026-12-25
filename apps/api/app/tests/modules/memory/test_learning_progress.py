@@ -56,13 +56,14 @@ async def _lines(session, user_id):
     return [(m.text, m.topic, m.status) for m in rows.scalars()]
 
 
-async def _record(user, chat, text, started_at=None):
+async def _record(user, chat, text, started_at=None, **topics):
     return await learning_progress.record_learning_progress(
         Settings(semantic_memory_enabled=False),
         user_id=user.id,
         chat_id=chat.id,
         text=text,
         started_at=started_at,
+        **topics,
     )
 
 
@@ -80,6 +81,28 @@ async def test_a_hand_edit_after_the_lessons_began_keeps_it_out(env):
     user, chat = await _user_and_chat(env, memory_edited_at=started + timedelta(days=1))
     await _record(user, chat, LINE, started_at=started)
     assert await _lines(env, user.id) == []
+
+
+@pytest.mark.asyncio
+async def test_a_lesson_taught_while_memory_was_off_is_not_in_the_line(env):
+    """Lesson 1 with memory on, 2 with it off, 3 once it is on again (review of #3220)."""
+    now = datetime.now(UTC)
+    user, chat = await _user_and_chat(env)
+    await _record(user, chat, LINE)
+    user.memory_on_since = now - timedelta(hours=1)
+    await env.flush()
+    third = 'Learning Python: reached Lesson 3, Loops (chat "Python"). Covered: '
+    await _record(
+        user,
+        chat,
+        f"{third}Variables; Lists; Loops",
+        topics={
+            "Variables": now - timedelta(days=2),
+            "Lists": now - timedelta(days=1),
+            "Loops": now,
+        },
+    )
+    assert await _lines(env, user.id) == [(f"{third}Variables; Loops", "goals", "active")]
 
 
 @pytest.mark.asyncio
