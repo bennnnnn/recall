@@ -140,13 +140,13 @@ async function readNextPage(
 ): Promise<ResourceResult<GalleryPage>> {
   const key = galleryListCacheKey(filter, query);
   const isCurrent = resource.lease();
-  // A first-page read that started or landed since makes this page's cursor meaningless.
-  const replaced = () => resource.inflight(key) !== undefined || resource.get(key)?.lineage !== lineage;
   try {
     const cursor = resource.get(key)?.nextCursor ?? null;
     const response = await readRows(token, filter, query, cursor);
+    // A first page being read says first whether the rows this page continues stay.
+    await resource.inflight(key);
     if (!isCurrent()) return sessionChanged();
-    if (replaced()) return currentPage(key);
+    if (resource.get(key)?.lineage !== lineage) return currentPage(key);
     const incoming = keptRows(response);
     // A cursor that did not move would read the same page forever.
     const more = response.next_cursor !== null && response.next_cursor !== cursor;

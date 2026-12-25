@@ -321,18 +321,40 @@ describe("pull to refresh", () => {
     expect(latest?.items.map((row) => row.id)).toEqual(["a", "b", "c"]);
   });
 
-  it("shows a next page that lands after a reconnect's read", async () => {
+  it.each(["after", "before"])("shows a next page that lands %s a reconnect's read", async (order) => {
     seedGalleryPageForTest("all", "", { items: ["a", "b", "c", "d"].map(item), hasMore: true }, "after-d");
     await render(<Probe />);
-    let land!: (page: object) => void;
+    let landNext!: (page: object) => void;
+    let landFirst!: (page: object) => void;
     (api.listAttachments as jest.Mock)
-      .mockReturnValueOnce(new Promise((resolve) => { land = resolve; }))
-      .mockResolvedValueOnce({ items: ["a", "b"].map(item), next_cursor: "after-b" });
+      .mockReturnValueOnce(new Promise((resolve) => { landNext = resolve; }))
+      .mockReturnValueOnce(new Promise((resolve) => { landFirst = resolve; }));
     await act(async () => { latest?.loadMore(); });
-    await act(async () => { await latest?.retry({ reset: true, force: true }); });
+    await act(async () => { void latest?.retry({ reset: true, force: true }); });
+    const lands = [
+      () => landFirst({ items: ["a", "b"].map(item), next_cursor: "after-b" }),
+      () => landNext({ items: [item("e")], next_cursor: null }),
+    ];
+    if (order === "before") lands.reverse();
+    await act(async () => { lands[0](); });
     expect(latest?.items.map((row) => row.id)).toEqual(["a", "b", "c", "d"]);
-    await act(async () => { land({ items: [item("e")], next_cursor: null }); });
+    await act(async () => { lands[1](); });
     expect(latest?.items.map((row) => row.id)).toEqual(["a", "b", "c", "d", "e"]);
+    expect(api.listAttachments).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows no next page of a filter that was left", async () => {
+    seedGalleryPageForTest("all", "", { items: ["a", "b"].map(item), hasMore: true }, "after-b");
+    seedGalleryPageForTest("files", "", { items: [item("f")], hasMore: false });
+    let land!: (page: object) => void;
+    (api.listAttachments as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+    await render(<FilterSwitchProbe />);
+    await act(async () => { setProbeFilter?.("all"); });
+    await act(async () => { latest?.loadMore(); });
+    expect(api.listAttachments).toHaveBeenCalledTimes(1);
+    await act(async () => { setProbeFilter?.("files"); });
+    await act(async () => { land({ items: [item("c")], next_cursor: null }); });
+    expect(latest?.items.map((row) => row.id)).toEqual(["f"]);
   });
 
   it("is not undone by a reconnect while it waits on the read before it", async () => {
