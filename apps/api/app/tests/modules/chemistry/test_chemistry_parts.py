@@ -92,7 +92,9 @@ async def test_every_part_is_verified_and_answered(text: str, answers: list[str]
     assert len(verified.question_parts) == len(answers)
     for part, answer in zip(verified.question_parts, answers, strict=True):
         assert answer in (part.canonical_answer or "")
-    assert re.findall(r"\*\*Answer \(([ab])\)\*\*", route.instant_text) == ["a", "b"]
+    # Under "**Answer (a)**", or a labelled question's own "### (a) …" heading.
+    named = re.findall(r"^(?:\*\*Answer|###) \(([ab])\)", route.instant_text, re.MULTILINE)
+    assert named == ["a", "b"]
 
 
 @pytest.mark.parametrize(

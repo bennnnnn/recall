@@ -222,7 +222,7 @@ def _keeps_cut(
 @lru_cache(maxsize=_PLAN_CACHE)
 def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     """The separate requests in ``text``, in order; one part when it asks one thing."""
-    sheet = read_worksheet(text)
+    sheet = read_worksheet(text, chemistry_enabled=chemistry_enabled)
     whole = sheet is not None and not sheet.questions
     if whole and sheet is not None and not _asks_beside(sheet.context):
         return single_plan(text)
@@ -283,16 +283,16 @@ def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> 
         if _asks_beside(sheet.context):
             return None
         questions: list[str] = []
+        before = ""
         for question in sheet.questions:
-            # One with an expression of its own ("the derivative of sin x") stands alone.
-            before = questions[-1] if questions else ""
+            # One with an expression of its own ("the derivative of sin x") stands alone; one
+            # about the unknown before it carries that equation.
             leans = "=" in before and not _OWN_EXPRESSION.search(question)
             if leans and _asks_of_its_unknowns(question, before, ". "):
-                questions[-1] = f"{questions[-1]}\n{question}"
+                question = f"{before} {question}"
             else:
-                questions.append(question)
-        if len(questions) < 2:
-            return single_plan(text)
+                before = question
+            questions.append(question)
         kinds = [part_kind(question, chemistry_enabled=chemistry_enabled) for question in questions]
         if sum(kind in _PICTURE_KINDS for kind in kinds) > 1:
             return None
@@ -302,7 +302,7 @@ def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> 
             for question, kind in zip(questions, kinds, strict=True)
         ):
             return None
-        return TurnPlan(tuple(map(TurnPart, questions, kinds)), context=sheet.context)
+        return TurnPlan(tuple(map(TurnPart, questions, kinds, sheet.labels)), context=sheet.context)
     if _asks_beside(sheet.setup):
         return None  # "Remind me at 6 pm. A ball is dropped …" holds a request of its own
     clauses = [

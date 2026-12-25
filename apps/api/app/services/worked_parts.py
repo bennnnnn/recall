@@ -318,6 +318,45 @@ def answers_in_parts(parts: Sequence[str], replies: Sequence[str]) -> str:
     return "\n\n---\n\n".join(sections)
 
 
+# The longest question a section's heading holds.
+_HEADING_CHARS = 60
+# Where a sentence ends; "4.5 m/s" ends none.
+_SENTENCE_BREAK = re.compile(r"(?<=[.?!])\s+(?=[A-Z\u0400-\u042f(])")
+_MARKS = re.compile(r"\s*[(\[]\d+ (?:marks?|points?|pts)[)\]]\s*$", re.IGNORECASE)
+
+
+def answers_in_sections(
+    labels: Sequence[str], questions: Sequence[str], replies: Sequence[str]
+) -> str:
+    """A worksheet's answers, each question under its own label with its own givens."""
+    return "\n\n---\n\n".join(
+        f"### {label} {_asked(question)}\n\n{reply.strip()}"
+        for label, question, reply in zip(labels, questions, replies, strict=True)
+    )
+
+
+def _asked(question: str) -> str:
+    """What the question asks, short enough for a heading: all of it, or its last sentence."""
+    whole = _MARKS.sub("", " ".join(question.split()))
+    asked = whole if len(whole) <= _HEADING_CHARS else _SENTENCE_BREAK.split(whole)[-1]
+    if len(asked) <= _HEADING_CHARS:
+        return asked
+    cut = asked[:_HEADING_CHARS].rsplit(" ", 1)[0]
+    return f"{_whole_maths(cut)} …"
+
+
+def _whole_maths(cut: str) -> str:
+    """``cut`` up to a formula it ends inside."""
+    for opening, closing in (("\\(", "\\)"), ("\\[", "\\]")):
+        if cut.rfind(opening) > cut.rfind(closing):
+            cut = cut[: cut.rindex(opening)]
+    if cut.count("$$") % 2:
+        cut = cut[: cut.rindex("$$")]
+    elif cut.replace("$$", "").count("$") % 2:
+        cut = cut[: cut.rindex("$")]
+    return cut.rstrip()
+
+
 def _shared_setup(parts: Sequence[str]) -> str:
     """The setup every part opens with, up to the end of its last sentence."""
     first = parts[0]

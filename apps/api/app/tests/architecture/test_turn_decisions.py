@@ -93,6 +93,7 @@ _SUBJECT_CALLERS: dict[str, tuple[int, str]] = {
     "services/subjects/dispatch.py::build_subject_augmentation": (1, "a fetch with no subject"),
     # Readers of other text.
     "modules/chat/turn_prep/intents.py::part_kind": (1, "a request's own text"),
+    "modules/chat/turn_prep/worksheet.py::_all_ask": (1, "each labelled question's own text"),
     "modules/chat/turn_prep/intents.py::_continues_solve": (1, "the earlier request"),
     "modules/chat/turn_prep/intents.py::_other_subjects": (1, "two requests' own texts"),
     # A problem's setup and each question about it, read in the pool with the plan.

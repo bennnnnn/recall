@@ -50,6 +50,11 @@ def policies_once(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     out = list(messages)
     for policy in REPLY_POLICIES:
         holders = [index for index, message in enumerate(out) if policy in _system_text(message)]
+        if holders and (text := _system_text(out[holders[-1]])).count(policy) > 1:
+            # A worksheet's solved questions each bring it, in one message.
+            last = text.rindex(policy)
+            content = f"{without_part(text[:last], policy).rstrip()}\n\n{text[last:]}"
+            out[holders[-1]] = {**out[holders[-1]], "content": content}
         for index in reversed(holders[:-1]):
             content = without_part(_system_text(out[index]), policy)
             if content:

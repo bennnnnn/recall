@@ -101,6 +101,7 @@ def test_the_passes_run_in_one_declared_order() -> None:
         "emoji_use",
         "answer_photo",
         "reply_picture",
+        "question_sections",
         "chemistry_fences",
         "physics_fences",
         "math_fences",

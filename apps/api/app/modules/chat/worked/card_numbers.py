@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Callable
 from dataclasses import replace
 from decimal import Decimal
 from fractions import Fraction
@@ -34,17 +33,27 @@ from typing import TYPE_CHECKING
 
 from app.core.aio import settled_result
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
+from app.modules.chat.finalize.request_sections import (
+    map_question_sections,
+    worksheet_context,
+    worksheet_parts,
+)
 from app.modules.chat.formal_lines import server_valued
 from app.modules.chat.money_cards import is_money, money_to_the_cent
 from app.modules.chat.worked.card_chemistry import asked_of_chemistry_card
 from app.modules.chat.worked.card_decimals import with_asked_decimals
 from app.modules.chat.worked.card_intervals import interval_cards
 from app.modules.chat.worked.card_lists import known_value, listed_values
+from app.modules.chat.worked.card_precision import (
+    OwnPrecision,
+    graded_precision,
+    number_precision,
+    own_precision,
+)
 from app.modules.chat.worked.card_question import card_question
 from app.modules.chat.worked.card_walk import answer_cards
 from app.modules.chat.worked.card_working import (
     ROUNDED_TO,
-    log_quantity,
     measured,
     unrounded,
     unrounded_each,
@@ -58,6 +67,7 @@ from app.modules.chat.written_numbers import (
     power_of,
     reply_writes_decimal_comma,
 )
+from app.services.solving import SubjectName, VerifiedSolveBlock
 from app.services.stem.answer_check import (
     TRAILING_DOTS,
     Number,
@@ -96,8 +106,6 @@ _KEPT = re.compile(r"\\\$|[€£¥]|\{,\}|\bp(?:H|OH|K[ab]?)\b")
 _BOLD_LINE = re.compile(r"\*\*[^*\n]+\*\*")
 
 
-# A temperature in degrees Celsius or Fahrenheit, as a card's unit writes it.
-_CELSIUS_UNIT = re.compile(r"°\s*[CF]|\\circ|deg[CF]|celsius|fahrenheit", re.IGNORECASE)
 # A decimal comma between digits: "10,0 g", "25,0 °C".
 _DECIMAL_COMMA = re.compile(r"\d,\d(?!\d{2})")
 # A decimal comma a card may write bare: "0,154" (no thousands group starts with 0).
@@ -119,26 +127,15 @@ def writes_a_decimal_comma(body: str, comma_language: bool) -> bool:
     return comma_language and last is not None and last.group(1) == ","
 
 
-# How the model's own card of a value (its decimal places, its unit) rounds on the turn's
-# subject; None for the rule's.
-OwnPrecision = Callable[[float, int, str], Precision | None]
-
-
 def _subject_precision(
-    state: FinalizeState, asked: Precision, question: str
+    name: SubjectName | None, asked: Precision, question: str
 ) -> OwnPrecision | None:
-    """The turn's subject's rounding of the model's own cards, when the question asks for
-    none: the solving subject's, else the one the turn's read names."""
+    """The subject's rounding of the model's own cards, when the question asks for none."""
     # "To the correct number of significant figures" asks for the data's figures, which the
     # subject reads as when nothing is asked (review of #2706).
     # One asked of a unit ("to the nearest degree") leaves the other cards to it (``for_card``).
     if not asked.unit and without_form(asked) not in UNASKED:
         return None
-    verified = state.ctx.verified_subject
-    live = getattr(state.ctx, "live_read", None)
-    decision = settled_result(live) if isinstance(live, asyncio.Future) else None
-    read = READ_SUBJECTS.get(getattr(decision, "subject", None) or "")
-    name = verified.subject if verified is not None else read
     if name is None:
         return None
     fence = subject_adapter(name).fence
@@ -147,17 +144,64 @@ def _subject_precision(
     return lambda value, places, unit: fence.card_precision(question, value, places, unit)
 
 
+def _read_subject(state: FinalizeState) -> SubjectName | None:
+    """The subject the turn's read names."""
+    live = getattr(state.ctx, "live_read", None)
+    decision = settled_result(live) if isinstance(live, asyncio.Future) else None
+    return READ_SUBJECTS.get(getattr(decision, "subject", None) or "")
+
+
 def format_card_numbers(state: FinalizeState) -> str:
+    """The reply's cards by the rule: a worksheet's question by question, each by its own
+    question and its own solve (a circle beside a chemistry question took its figures, and
+    154 cm² was carded 150; 2026-12-25)."""
+    if worksheet_parts(state):
+        # "Answer these to 3 significant figures:" holds where a question asks for no other.
+        said = worksheet_context(state)
+        mapped = map_question_sections(
+            state,
+            lambda body, part, block: _format_cards(
+                state,
+                body,
+                _precision_text(part.text, said),
+                block,
+                block.subject if block is not None else None,
+            ),
+        )
+        # Not laid out by question: no question's own figures or precision.
+        return mapped if mapped is not None else _format_cards(state, state.text, said, None, None)
+    verified = state.ctx.verified_subject
+    # A follow-up that names no value is graded by the problem it continues (``card_question``).
+    return _format_cards(
+        state,
+        state.text,
+        card_question(state.ctx),
+        verified,
+        verified.subject if verified is not None else _read_subject(state),
+    )
+
+
+def _precision_text(question: str, said_of_all: str) -> str:
+    own = asked_precision(question)
+    return (
+        question if own != asked_precision("") or not said_of_all else f"{said_of_all} {question}"
+    )
+
+
+def _format_cards(
+    state: FinalizeState,
+    written: str,
+    question: str,
+    verified: VerifiedSolveBlock | None,
+    subject: SubjectName | None,
+) -> str:
     """The reply with each card's numbers by the rule (the module docstring). A solver that
     writes its cards to its subject's own precision (chemistry's significant figures of the
     data) keeps them, unless the question asks for another. A card the rule leaves as
     written keeps the zeros its working wrote (``card_zeros``)."""
-    # A follow-up that names no value is graded by the problem it continues (``card_question``).
-    question = card_question(state.ctx)
-    text = interval_cards(state.text) if asks_interval(question) else state.text
+    text = interval_cards(written) if asks_interval(question) else written
     asked = asked_precision(question)
-    own = _subject_precision(state, asked, question)
-    verified = state.ctx.verified_subject
+    own = _subject_precision(subject, asked, question)
     # A gas law's checked card keeps its data's figures unasked (owner, 2026-12-03): 48.9
     # g/mol. Only the server's card: the model's own takes its subject's (``own``).
     graded = verified.graded_figures if verified is not None and without_form(asked) == RULE else 0
@@ -168,7 +212,7 @@ def format_card_numbers(state: FinalizeState) -> str:
     laid_out = getattr(state.ctx, "worked", None) is not None
     locale = getattr(getattr(state.ctx, "user", None), "locale", None)
     comma = reply_writes_decimal_comma(
-        question, locale if isinstance(locale, str) else None, state.text
+        question, locale if isinstance(locale, str) else None, written
     )
     if verified is None or not verified.cards_keep_precision:
         shown = card_numbers(
@@ -240,14 +284,14 @@ def card_numbers(
                 not ruled and not _known_to(body, above, precision)
             ):
                 continue
-        graded = _graded(body, above, checked) if checked is not None else None
+        graded = graded_precision(body, above, checked) if checked is not None else None
         if graded is not None:
             shown = _shown(body, above, graded, model=False)
             if shown is not None and shown != body:
                 changes.append((fence.body_start, fence.body_end, shown))
             continue
         server = server_valued(above)
-        card_precision = _own_precision(body, above, mine) if mine and not server else None
+        card_precision = own_precision(body, above, mine) if mine and not server else None
         if card_precision is not None:
             card_precision = replace(card_precision, power=precision.power)
         shown = _shown(
@@ -262,71 +306,6 @@ def card_numbers(
     for start, end, body in reversed(changes):
         text = text[:start] + body + text[end:]
     return text
-
-
-def _graded(body: str, above: str, checked: Precision) -> Precision | None:
-    """The data's figures for a checked card, never more than its working or the card itself
-    knows (a card of 0.81 under no unrounded working is no 0.810); None for a card it leaves
-    to the rule: the model's own, or a temperature in Celsius, a reading moved by a change
-    whose figures are its places (review of #2743; chemistry's rule leaves one too)."""
-    headers, _value = answer_header_and_value(body)
-    read = read_verified_value(body)
-    if VERIFIED_ANSWER_MARKER not in headers or read is None:
-        return None
-    numbers = [number for number in read.numbers if number.places is not None]
-    if not numbers or any(_CELSIUS_UNIT.search(number.unit or "") for number in numbers):
-        return None
-    each = unrounded_each(numbers, above)
-    figures = min(
-        checked.figures
-        if _exact_whole(worked or number)
-        else _no_padding(checked, worked or number).figures
-        for number, worked in zip(numbers, each, strict=True)
-    )
-    return replace(checked, figures=max(figures, 1))
-
-
-def _exact_whole(number: Number) -> bool:
-    """A checked whole number written bare: the rule writes a value it rounded with its places
-    ("3.00") and only an exact one bare ("3"), so it knows every figure the data's ask (2.0 L
-    at 300 K to 450 K is 3.0 L, live QA 2026-12-05)."""
-    return number.places == 0 and number.value.denominator == 1
-
-
-def _own_precision(body: str, above: str, own: OwnPrecision) -> Precision | None:
-    """The subject's precision for a model's unchecked card of one value, worked out from the
-    working's unrounded value when the card rounds it."""
-    headers, value = answer_header_and_value(body)
-    read = read_verified_value(body)
-    if UNCHECKED_ANSWER_MARKER not in headers or read is None or len(read.numbers) != 1:
-        return None
-    if len(WRITTEN_NUMBER.findall(value)) > 1:
-        return None  # several values, each its own (``_listed_precisions``)
-    number = read.numbers[0]
-    # A bare 11.78 under "pH = 11.778" is a pH (``card_working.log_quantity``).
-    return _number_precision(number, unrounded(number, above), own, log_quantity(value, above))
-
-
-def _number_precision(
-    number: Number, worked: Number | None, own: OwnPrecision, quantity: str = ""
-) -> Precision | None:
-    """The subject's precision for one number of a model's unchecked card, each value of a
-    card of several its own (0.411 mol and 0.371 mol from 10.0 g, 2026-12-02); never padded
-    past the figures its working, or the card, knows: 58.4 g is no 58.40 g (review of #2706)."""
-    if number.places is None:
-        return None
-    known = worked or number
-    precision = own(float(known.value), max(number.places, 0), number.unit or quantity)
-    return None if precision is None else _no_padding(precision, known)
-
-
-def _no_padding(precision: Precision, number: Number) -> Precision:
-    """``precision``, showing no more figures or places than ``number`` was written to."""
-    places = number.places or 0
-    if precision.places >= 0:
-        return Precision(places=min(precision.places, max(places, 0)))
-    written = len(round_places(number.value, places).as_tuple().digits)
-    return Precision(figures=min(precision.figures, max(written, 1)))
 
 
 def _solver_card(body: str, solver_numbers: frozenset[str]) -> bool:
@@ -628,7 +607,7 @@ def _each_own(
     """The subject's precision for each value of a model's card of several, all or none: one
     card is never shown at two precisions (review of #2743)."""
     each = [
-        _number_precision(number, known, own) for number, known in zip(numbers, worked, strict=True)
+        number_precision(number, known, own) for number, known in zip(numbers, worked, strict=True)
     ]
     return each if all(each) else [None] * len(numbers)
 

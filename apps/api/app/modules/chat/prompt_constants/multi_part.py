@@ -51,6 +51,13 @@ _SECTIONS = (
     "layout note's `##` title and `###` subtitles: inside a section, its short answer and "
     "lists only. A calculation keeps its own working and its own Answer inside its section."
 )
+# Said of a worksheet's labelled questions.
+_LABELS = (
+    "These are a worksheet's questions. Open each heading with its question's own number or "
+    'letter, as listed: `### 1. Speed of the car`, `### (a) Speed`. A question with parts of its own ("(a)", '
+    '"(b)") answers each inside its section, under that part\'s letter. When every question is '
+    "a fact answered in a line, write no headings: one numbered line per question instead."
+)
 _ONE_ANSWER = (
     "Only one of them needs a written answer: answer it directly, with no heading or title, "
     "the layout note's short answer and lists only."
@@ -102,17 +109,29 @@ def multi_part_contract(
     lines = [f"{MULTI_PART_MARKER} The {len(plan.parts)} requests:"]
     for number, part in enumerate(plan.parts, start=1):
         note = _note(part, problem_pictures=problem_pictures)
-        lines.append(f'{number}. "{part.text}"' + (f": {note}" if note else ""))
+        name = part.shown_label if part.label else f"{number}."
+        lines.append(f'{name} "{part.text}"' + (f": {note}" if note else ""))
     if plan.context:
         lines.append(f'Before asking they said: "{plan.context}".')
-    answered = [part for part in plan.parts if part.kind not in _NO_SECTION_KINDS]
-    lines.append(_SECTIONS if len(answered) > 1 else _ONE_ANSWER)
+    several = len(answered_parts(plan)) > 1
+    lines.append(_SECTIONS if several else _ONE_ANSWER)
+    if plan.worksheet and several:
+        lines.append(_LABELS)
     lines.append(_RULES)
     if plan.of_kind(*_PICTURE_KINDS):
         lines.append(PICTURE_PLACEMENT_RULE)
     for number, hints in enumerate(shapes, start=1):
-        lines.extend(f"For request {number} only: {hint}" for hint in hints)
+        part = plan.parts[number - 1]
+        label = part.shown_label if part.label else str(number)
+        lines.extend(f"For request {label} only: {hint}" for hint in hints)
     return "\n".join(lines)
+
+
+def answered_parts(plan: TurnPlan) -> tuple[int, ...]:
+    """Which of the plan's parts the reply answers in a section of its own."""
+    return tuple(
+        index for index, part in enumerate(plan.parts) if part.kind not in _NO_SECTION_KINDS
+    )
 
 
 def _note(part: TurnPart, *, problem_pictures: bool) -> str | None:

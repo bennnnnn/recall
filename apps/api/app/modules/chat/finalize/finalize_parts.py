@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 from app.modules.chat.drawn_picture import app_draws_the_picture
 from app.modules.chat.finalize.finalize_subjects import fallback_text
+from app.modules.chat.finalize.request_sections import label_sections
 from app.modules.chat.turn_prep.reading import plan_of
 from app.modules.images.reply_picture import ReplyPicture
 from app.services.part.place import pictures_follow_parts, pictures_under_cards
@@ -66,7 +67,9 @@ def divide_request_sections(state: FinalizeState) -> str:
     """A message that asks several things: a hairline between the requests' sections."""
     settings = state.settings
     plan = plan_of(state.ctx.user_message_content, settings)
-    return divide_sections(state.text) if plan.several_requests else state.text
+    if not plan.several_requests:
+        return state.text
+    return label_sections(state, divide_sections(state.text))
 
 
 def divide_sections(text: str) -> str:
