@@ -222,7 +222,7 @@ def _keeps_cut(
 @lru_cache(maxsize=_PLAN_CACHE)
 def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     """The separate requests in ``text``, in order; one part when it asks one thing."""
-    sheet = read_worksheet(text)
+    sheet = read_worksheet(text, chemistry_enabled=chemistry_enabled)
     if sheet is not None and not sheet.questions:
         return single_plan(text)
     equations = labelled_equations(text, plain_only=True)
@@ -275,13 +275,15 @@ def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> 
     then cut as any message is."""
     if not sheet.setup:
         questions: list[str] = []
+        before = ""
         for question in sheet.questions:
             # One with an expression of its own ("the derivative of sin x") stands alone; one
             # about the unknown before it carries that equation.
-            before = questions[-1] if questions else ""
             leans = "=" in before and not _OWN_EXPRESSION.search(question)
             if leans and _asks_of_its_unknowns(question, before, " "):
                 question = f"{before} {question}"
+            else:
+                before = question
             questions.append(question)
         kinds = [part_kind(question, chemistry_enabled=chemistry_enabled) for question in questions]
         if sum(kind in _PICTURE_KINDS for kind in kinds) > 1 or _asks_beside(sheet.context):

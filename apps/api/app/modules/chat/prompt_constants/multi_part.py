@@ -120,7 +120,8 @@ def multi_part_contract(
     if plan.of_kind(*_PICTURE_KINDS):
         lines.append(PICTURE_PLACEMENT_RULE)
     for number, hints in enumerate(shapes, start=1):
-        label = plan.parts[number - 1].label or str(number)
+        part = plan.parts[number - 1]
+        label = part.shown_label if part.label else str(number)
         lines.extend(f"For request {label} only: {hint}" for hint in hints)
     return "\n".join(lines)
 

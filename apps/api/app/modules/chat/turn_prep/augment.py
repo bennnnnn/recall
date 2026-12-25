@@ -104,6 +104,8 @@ class Augmentation:
             return self.direct_text
         if self.verified_subject is None or self.asks_more:
             return None
+        if self.verified_subject.solved_questions:
+            return None  # a worksheet some questions of which nothing solved: the model's
         return await read_direct_reply(
             self.verified_subject,
             request.content,

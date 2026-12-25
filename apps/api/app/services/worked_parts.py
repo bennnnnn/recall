@@ -320,7 +320,9 @@ def answers_in_parts(parts: Sequence[str], replies: Sequence[str]) -> str:
 
 # The longest question a section's heading holds.
 _HEADING_CHARS = 60
-_LAST_SENTENCE = re.compile(r"[^.?!\n]+[.?!]?\s*$")
+# Where a sentence ends; "4.5 m/s" ends none.
+_SENTENCE_BREAK = re.compile(r"(?<=[.?!])\s+(?=[A-Z\u0400-\u042f(])")
+_MARKS = re.compile(r"\s*[(\[]\d+ (?:marks?|points?|pts)[)\]]\s*$", re.IGNORECASE)
 
 
 def answers_in_sections(
@@ -335,12 +337,14 @@ def answers_in_sections(
 
 def _asked(question: str) -> str:
     """What the question asks, short enough for a heading: all of it, or its last sentence."""
-    whole = " ".join(question.split())
-    last = _LAST_SENTENCE.search(whole)
-    asked = whole if len(whole) <= _HEADING_CHARS or last is None else last.group().strip()
-    return (
-        asked if len(asked) <= _HEADING_CHARS else f"{asked[:_HEADING_CHARS].rsplit(' ', 1)[0]} …"
-    )
+    whole = _MARKS.sub("", " ".join(question.split()))
+    asked = whole if len(whole) <= _HEADING_CHARS else _SENTENCE_BREAK.split(whole)[-1]
+    if len(asked) <= _HEADING_CHARS:
+        return asked
+    cut = asked[:_HEADING_CHARS].rsplit(" ", 1)[0]
+    if cut.count("$") % 2:
+        cut = cut[: cut.rindex("$")].rstrip()  # never inside a formula
+    return f"{cut} …"
 
 
 def _shared_setup(parts: Sequence[str]) -> str:

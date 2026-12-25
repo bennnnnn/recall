@@ -378,12 +378,42 @@ def test_a_unit_is_no_unknown_of_the_equation_before() -> None:
 
 
 def test_how_long_it_takes_is_asked_of_the_thing_before() -> None:
-    plan = plan_turn(
-        "1. A ball is dropped from 20 m. What is its speed on landing?\n"
-        "2. What is its speed after 1 s?\n3. How long does it take to land?"
-    )
+    ball = "1. A ball is dropped from 20 m. What is its speed on landing?\n"
+    lands = "How long does it take to land?"
+    carried = f"A ball is dropped from 20 m. {lands}"
 
-    assert plan.parts[-1].text == "A ball is dropped from 20 m. How long does it take to land?"
+    assert plan_turn(f"{ball}2. What is its speed after 1 s?\n3. {lands}").texts()[-1] == carried
+    piano = "How long does it take to learn piano?"
+    assert plan_turn(f"{ball}2. {lands}\n3. {piano}").texts()[1:] == (carried, piano)
+
+
+@pytest.mark.parametrize(
+    ("message", "last"),
+    [
+        (
+            "1. Solve 2x=8.\n2. What is x squared?\n3. What is x cubed?",
+            "Solve 2x=8. What is x cubed?",
+        ),
+        (
+            "1. A 3 kg cart moves at 4 m/s. What is its momentum?\n"
+            "2. Using your answer from question 1, find the force.\n3. What is its kinetic energy?",
+            "A 3 kg cart moves at 4 m/s. What is its kinetic energy?",
+        ),
+        (
+            "1. What is the momentum of a 3 kg cart moving at 4 m/s?\n2. What is its kinetic energy?",
+            "What is the momentum of a 3 kg cart moving at 4 m/s? What is its kinetic energy?",
+        ),
+    ],
+)
+def test_a_question_carries_only_what_it_is_about(message: str, last: str) -> None:
+    assert plan_turn(message).texts()[-1] == last
+
+
+@pytest.mark.parametrize(
+    "message", ["1. What is the capital of France?\n2. Paris", "1. What is 7 times 8?\n2. 56"]
+)
+def test_an_answer_is_no_question(message: str) -> None:
+    assert not plan_turn(message).multi
 
 
 @pytest.mark.parametrize(
