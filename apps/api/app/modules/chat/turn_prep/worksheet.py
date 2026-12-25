@@ -58,9 +58,16 @@ _ITEMS = re.compile(
 _SAYS_HOW = re.compile(rf"\b{_HOW}\b", re.IGNORECASE)
 # "How long does it take to land?" after a ball is dropped; alone, its "it" names nothing.
 _HOW_LONG_IT = re.compile(r"how (?:long|far) (?:does|will|would|is) it\b", re.IGNORECASE)
+_ASKED_KINDLY = re.compile(r"(?:\s*(?:\?|\bfor (?:me|us)\b|\bplease\b))+$", re.IGNORECASE)
 _FOR_WHAT = re.compile(r"(?P<order>\w+)(?P<how> for .*)", re.IGNORECASE)
-# Items that are one problem together: "Solve these simultaneous equations:".
-_TOGETHER = re.compile(r"\b(?:simultaneous\w*|systems?|pairs?|together)\b", re.IGNORECASE)
+# Items that are one problem together: "Solve these simultaneous equations:", "Calculate the
+# mean of the following:"; never "the mean of each".
+_TOGETHER = re.compile(
+    r"\b(?:simultaneous\w*|systems?|pairs?|together)\b|^(?!.*\beach\b).*\b(?:mean|average|median|"
+    r"mode|range|sum|total|product|variance|deviation|gcd|gcf|hcf|lcm|common|largest|smallest|"
+    r"greatest|highest|lowest|least|order|sort|arrange)\b",
+    re.IGNORECASE | re.MULTILINE,
+)
 _ANSWER_THEM = re.compile(
     r"(?:please )?(answer|solve|do|complete|work (?:out|through))\b", re.IGNORECASE
 )
@@ -229,23 +236,22 @@ def _instruction(context: str) -> str:
     answers = _ANSWER_THEM.match(body)
     if not body or len(_SENTENCES.split(body)) > 1 or not (answers or is_request(body, Cut.START)):
         return ""
-    if answers and ("?" in body or answers.group(1).lower() in ("answer", "do")):
+    if answers and answers.group(1).lower() in ("answer", "do"):
         # "Can you do these for me?": a bare "5 + 7" is worked out.
-        return "Work out {}"
+        body = f"Work out{body[answers.end() :]}"
+    body = _ASKED_KINDLY.sub("", body)
     if (items := _ITEMS.search(body)) is not None:
         return f"{body[: items.start()]}{{}}{body[items.end() :]}"
     if (named := _FOR_WHAT.fullmatch(body)) is not None:
         return f"{named['order']} {{}}{named['how']}"
-    return f"{body} {{}}" if " " not in body else f"{body}: {{}}"
+    return f"{body} {{}}" if " " not in body or body == "Work out" else f"{body}: {{}}"
 
 
 def _is_aside(after: str) -> bool:
     """What stands below the list asks nothing more and changes no answer."""
     if not after or _ASIDE.fullmatch(after):
         return True
-    if _ASKS_MORE.search(after) or _CONDITION.match(after):
-        return False
-    return _DEADLINE.search(after) is not None or not _asks(after)
+    return _DEADLINE.search(after) is not None and _ASKS_MORE.search(after) is None
 
 
 def _are_a_system(outline: QuestionOutline) -> bool:
