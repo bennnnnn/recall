@@ -18,6 +18,8 @@ type Options = {
   selectedModel: string;
   send: ReturnType<typeof useChatSend>;
   scroll: Pick<ReturnType<typeof useChatScroll>, "scrollToLatest" | "newMessageCountRef">;
+  /** Shows the newest message, reading the newest page first when an older one is open. */
+  scrollToLatest: () => Promise<void>;
   /** The open chat's id, or a new chat made the open one. */
   ensureChatId: () => Promise<string | null>;
   editThread: EditThread;
@@ -35,7 +37,7 @@ type Options = {
  * take. ChatScreen lays them out; this hook wires them (structure ticket ST-08).
  */
 export function useChatComposerWiring({
-  token, user, routeChatId, chatId, selectedModel, send, scroll, ensureChatId, editThread, isOffline, openUpgrade,
+  token, user, routeChatId, chatId, selectedModel, send, scroll, scrollToLatest, ensureChatId, editThread, isOffline, openUpgrade,
   onFirstReply, t,
 }: Options) {
   const [mathChromeExtra, setMathChromeExtra] = useState(0);
@@ -61,8 +63,14 @@ export function useChatComposerWiring({
   });
 
   // A chat that cannot be made is null: live talk then says so and does not start, since
-  // a call with nowhere to save its turns spent minutes and kept nothing.
-  const ensureLiveTalkChatId = useCallback(() => ensureChatId().catch(() => null), [ensureChatId]);
+  // a call with nowhere to save its turns spent minutes and kept nothing. Opened from an old
+  // message, the thread shows the newest page first, as before a send: a spoken turn put after
+  // the old one hid every message between them (#3204).
+  const ensureLiveTalkChatId = useCallback(async () => {
+    const id = await ensureChatId().catch(() => null);
+    if (id) await scrollToLatest();
+    return id;
+  }, [ensureChatId, scrollToLatest]);
   const liveTalk = useLiveTalk({
     token,
     chatId,
