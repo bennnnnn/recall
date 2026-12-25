@@ -33,6 +33,16 @@ it("reads a new zone at a new path: a list kept for the old one is never revalid
   expect(paths).toEqual(["/chats?client_timezone=Asia%2FKathmandu", "/chats?client_timezone=Pacific%2FKiritimati"]);
 });
 
+it("reads a calendar month in the phone's zone, as it is at each read", async () => {
+  await chatsApi.chatCalendar("token", "2026-10");
+  mockZone = "Europe/Paris";
+  await chatsApi.chatCalendar("token", "2026-10");
+  expect(jest.mocked(request).mock.calls.map(([path]) => path)).toEqual([
+    "/chats/calendar?month=2026-10&client_timezone=Asia%2FKathmandu",
+    "/chats/calendar?month=2026-10&client_timezone=Europe%2FParis",
+  ]);
+});
+
 it("says the user's Stop for the stream it names, with how much the phone drew", async () => {
   await chatsApi.stopChatStream("token", "chat-1", "stream-1", 12);
   await chatsApi.stopChatStream("token", "chat-1", "stream-2");

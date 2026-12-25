@@ -14,6 +14,7 @@ import httpx
 from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.gateways.http_client import get_pooled_client
+from app.gateways.provider_errors import error_codes
 
 logger = logging.getLogger(__name__)
 
@@ -139,12 +140,12 @@ async def transcribe_via_openai(
             response = await post(_transcription_payload(model, language))
         if response.status_code >= 400:
             logger.warning(
-                "OpenAI transcription failed model=%s format=%s size=%s status=%s body=%s",
+                "OpenAI transcription failed model=%s format=%s size=%s status=%s error=%s",
                 log_safe(model),
                 audio_format,
                 len(audio_bytes),
                 response.status_code,
-                response.text[:500],
+                error_codes(response),
             )
         response.raise_for_status()
         data = response.json()

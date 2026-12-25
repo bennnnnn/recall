@@ -36,6 +36,7 @@ import { useChatMessageList } from "@/features/chat/hooks/useChatMessageList";
 import { useChatMetadata } from "@/features/chat/hooks/useChatMetadata";
 import { useChatTitle } from "@/features/chat/hooks/useChatTitle";
 import { useChatRegenerate } from "@/features/chat/hooks/useChatRegenerate";
+import { useScrollToLatest } from "@/features/chat/hooks/useScrollToLatest";
 import { useChatRouteLoader } from "@/features/chat/hooks/useChatRouteLoader";
 import { useChatScroll, useScrollHoldForHighlight } from "@/features/chat/hooks/useChatScroll";
 import { useChatSend } from "@/features/chat/hooks/useChatSend";
@@ -74,21 +75,6 @@ function useChatRouteState() {
     routeChatId, view,
     routeHighlightMessage: routeServerId(params.highlightMessage),
   };
-}
-
-/**
- * The scroll-to-latest button (and the error card's jump): from a window, the newest page first;
- * otherwise the older window lets go and the list scrolls. One function per state of the thread,
- * not per render, so the chrome's memo holds through a stream (review of #3166).
- */
-function useScrollToLatest(
-  newerPage: unknown, jumpToLatest: () => Promise<void>, preferLatest: () => void, toEnd: () => void,
-): () => void {
-  return useCallback(() => {
-    if (newerPage) return void jumpToLatest().then(toEnd);
-    preferLatest();
-    toEnd();
-  }, [newerPage, jumpToLatest, preferLatest, toEnd]);
 }
 
 function ChatScreen() {
@@ -153,6 +139,7 @@ function ChatScreen() {
     metadata, title, showActionBanner, t, followOpenedTurn: chat.followOpenedTurn,
   });
   const { historyPending, newerPage, jumpToLatest, preferLatest, highlightedMessageId, startNewChat } = routeLoader;
+  const { scrollToLatest, showNewest } = useScrollToLatest(newerPage, jumpToLatest, preferLatest, scroll.scrollToLatest);
   useScrollHoldForHighlight(scroll.holdForHighlight, highlightedMessageId !== null && !llmBusy);
 
   useChatStreamLifecycle({ streamActive, replySaving: finalizing, dismissChatError, dismissBusyNotice: errors.dismissBusyNotice,
@@ -165,8 +152,7 @@ function ChatScreen() {
     streaming: (streaming && !finalizing) || imageGen.generating,
     sendMessage: chat.sendMessage, sendStart: chat.sendStart, editThread, messages, selectedModel, updateUser,
     locationSwitch, t, onStreamBusy: errors.handleStreamBusy, onOfflineBlocked: offline.notifyOfflineBlocked, onOfflineQueued: offline.queueOfflineSend, isOffline, quotaBlocked: quotaNudge.outOfMessages,
-    // A send shows the newest message, scrolled up or not; from an old highlighted message's window, the newest page first.
-    beforeSend: newerPage ? () => jumpToLatest().then(scroll.scrollToLatest) : async () => { preferLatest(); scroll.scrollToLatest(); },
+    beforeSend: scrollToLatest,
     imageGenerating: imageGen.generating,
     onGenerateImage: (request) => void imageGen.submitPrompt(request), reportUploadFailure,
   });
@@ -174,7 +160,7 @@ function ChatScreen() {
   useReturnedDraft({ slot: draftReturn, chatId, settled: !streamActive && sendPhase === "idle", typing: composerActive, composer: send });
   const upload = useSendUpload();
   const composerWiring = useChatComposerWiring({
-    token, user, routeChatId, chatId, selectedModel, send, scroll, ensureChatId, editThread, isOffline,
+    token, user, routeChatId, chatId, selectedModel, send, scroll, showNewest, ensureChatId, view, editThread, isOffline,
     openUpgrade: upgrade.open, t,
     onFirstReply: (id, userText) => void title.handleFirstReply({ // a call's chat, maybe off screen: its own line
       chatId: id ?? chatId, firstUserText: id && id !== chatId ? userText : firstUserText(messages), titleOnStream: false,
@@ -187,7 +173,6 @@ function ChatScreen() {
     dismissChatError();
     startNewChat(opts);
   }), [startNewChat, dismissChatError]);
-  const scrollToLatest = useScrollToLatest(newerPage, jumpToLatest, preferLatest, scroll.scrollToLatest);
 
   const { regenerate: handleRegenerate, regenerating } = useChatRegenerate({
     token, messages, updateUser, locationSwitch, regenerateResponse: chat.regenerateResponse,
@@ -201,7 +186,7 @@ function ChatScreen() {
     restoreRejectedAttachmentDraft: chat.restoreRejectedAttachmentDraft,
     restoreComposerDraft: send.restoreComposerDraft,
     regenerate: handleRegenerate,
-    selectedModel, toLatest: newerPage ? scrollToLatest : null,
+    selectedModel, toLatest: scrollToLatest, pagedBack: Boolean(newerPage), viewNow: view.now,
   });
   const messageList = useChatMessageList({
     messages, streaming, finalizing, selectedModel, highlightedMessageId, sendingMessageId: chat.sendingMessageId, hasMoreNewer: Boolean(newerPage),

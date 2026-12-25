@@ -25,7 +25,7 @@ jest.mock("@/lib/auth/session", () => ({
   SessionChangedError: class SessionChangedError extends Error {},
 }));
 jest.mock("@/lib/api", () => ({ api: { listChats: jest.fn(), listOlderChats: jest.fn() } }));
-jest.mock("expo-router", () => ({ useFocusEffect: () => undefined }));
+jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({}), useFocusEffect: () => undefined }));
 jest.mock("@/features/chat/model/chatListFile", () => ({
   readStoredChatList: jest.fn(async () => null),
   writeStoredChatList: jest.fn(async () => undefined),

@@ -222,7 +222,7 @@ it("only retries a shared busy request while its card is visible", async () => {
     await Promise.allSettled(links.map(fetchLinkPreview));
     await render(<>
       {links.map((url, i) => (
-        <RichViewportContext.Provider key={url} value={{ subscribe: moves.subscribe, seen: () => null, active: i === 0 }}>
+        <RichViewportContext.Provider key={url} value={{ subscribe: moves.subscribe, seen: () => null, active: i === 0, shown: true }}>
           {reply([url])}
         </RichViewportContext.Provider>
       ))}

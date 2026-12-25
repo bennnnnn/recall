@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { FieldSheet } from "@/ui/overlay/FieldSheet";
+import { CountryList } from "@/features/account/components/CountryList";
 import { SettingsProfile } from "@/features/account/components/SettingsProfile";
 import {
   SettingsGroup,
@@ -10,75 +11,44 @@ import {
   SettingsPage,
   useSettingsAction,
 } from "@/features/account/components/settingsUi";
+import { savedCountryLabel } from "@/features/account/model/countries";
 import { useAuth } from "@/contexts/AuthContext";
-import { type User } from "@/lib/api";
 import { Space } from "@/lib/theme/space";
-import { alertDialog } from "@/ui/overlay/dialogs";
-
-type AboutField = "age" | "country" | "job";
+import { NumberWheelDialog } from "@/ui/pickers/NumberWheelDialog";
 
 /** The app's minimum age (its store rating, 13+; the server takes 13 to 120). */
 const MIN_AGE = 13;
+const MAX_AGE = 120;
+/** Where the age wheel opens for someone who never set one. */
+const FIRST_AGE = 18;
 
-const FIELD_COPY: Record<AboutField, { title: string; placeholder: string; maxLength: number }> = {
-  age: { title: "settings.your_age", placeholder: "settings.age_placeholder", maxLength: 3 },
-  country: {
-    title: "settings.your_country",
-    placeholder: "settings.country_placeholder",
-    maxLength: 64,
-  },
-  job: { title: "settings.your_job", placeholder: "settings.job_placeholder", maxLength: 128 },
-};
-
-function fieldSeed(user: User, field: AboutField): string {
-  if (field === "age") return user.age != null ? String(user.age) : "";
-  return (field === "country" ? user.country : user.job) ?? "";
-}
-
-/** The change to save, `{}` when nothing changed, or null when the age is invalid. */
-function fieldPatch(user: User, field: AboutField, text: string): Partial<User> | null {
-  const trimmed = text.trim();
-  if (field === "age") {
-    if (!trimmed) return user.age == null ? {} : { age: null };
-    const age = Number.parseInt(trimmed, 10);
-    if (!Number.isFinite(age) || age < MIN_AGE || age > 120) return null;
-    return age === user.age ? {} : { age };
-  }
-  const next = trimmed || null;
-  const current = (field === "country" ? user.country : user.job) ?? null;
-  if (next === current) return {};
-  return field === "country" ? { country: next } : { job: next };
-}
+type Popup = "age" | "country" | "job";
 
 /** Settings → Profile: name and photo, and the facts the assistant uses about you. */
 export default function ProfileSettingsScreen() {
   const { user, updateUser } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const action = useSettingsAction();
-  const [editField, setEditField] = useState<AboutField | null>(null);
-  const [fieldText, setFieldText] = useState("");
+  const [open, setOpen] = useState<Popup | null>(null);
+  const [jobText, setJobText] = useState("");
+  const close = () => setOpen(null);
 
-  const openField = (field: AboutField) => {
-    if (!user) return;
-    setFieldText(fieldSeed(user, field));
-    setEditField(field);
+  const saveJob = async () => {
+    const job = jobText.trim() || null;
+    if (job === (user?.job ?? null) || (await action.run("job", () => updateUser({ job })))) close();
   };
 
-  const saveField = async () => {
-    if (!user || !editField) return;
-    const patch = fieldPatch(user, editField, fieldText);
-    if (patch === null) {
-      void alertDialog({ title: t("settings.age_invalid") });
-      return;
-    }
-    if (Object.keys(patch).length === 0) {
-      setEditField(null);
-      return;
-    }
-    if (await action.run("field", () => updateUser(patch))) setEditField(null);
+  // These close at the tap; the row shows the save, and a failure is said over the page.
+  const saveCountry = (country: string | null) => {
+    close();
+    if (country !== (user?.country ?? null)) void action.run("country", () => updateUser({ country }));
   };
-
-  const copy = FIELD_COPY[editField ?? "age"];
+  const saveAge = (age: number | null) => {
+    close();
+    if (age !== (user?.age ?? null)) void action.run("age", () => updateUser({ age }));
+  };
+  /** A row's own save spins on it; another row's holds it, so no change is dropped. */
+  const row = (field: Popup) => ({ busy: action.busy === field, disabled: action.busy != null });
 
   return (
     <>
@@ -95,32 +65,54 @@ export default function ProfileSettingsScreen() {
             value={
               user?.age != null ? String(user.age) : t("settings.age_min_value", { min: MIN_AGE })
             }
-            onPress={() => openField("age")}
+            {...row("age")}
+            onPress={() => setOpen("age")}
           />
           <SettingsLinkRow
             title={t("settings.country_label")}
-            value={user?.country?.trim() || t("settings.not_set")}
-            onPress={() => openField("country")}
+            value={savedCountryLabel(user?.country, i18n.language) || t("settings.not_set")}
+            {...row("country")}
+            onPress={() => setOpen("country")}
           />
           <SettingsLinkRow
             title={t("settings.job_label")}
             value={user?.job?.trim() || t("settings.not_set")}
-            onPress={() => openField("job")}
+            {...row("job")}
+            onPress={() => {
+              setJobText(user?.job ?? "");
+              setOpen("job");
+            }}
           />
         </SettingsGroup>
       </SettingsPage>
 
+      <NumberWheelDialog
+        visible={open === "age"}
+        title={t("settings.your_age")}
+        value={user?.age ?? FIRST_AGE}
+        min={MIN_AGE}
+        max={MAX_AGE}
+        none={user?.age != null ? { label: t("settings.not_set"), onConfirm: () => saveAge(null) } : undefined}
+        onConfirm={saveAge}
+        onCancel={close}
+        testID="age-wheel"
+      />
+      <CountryList
+        visible={open === "country"}
+        saved={user?.country ?? null}
+        onPick={saveCountry}
+        onClose={close}
+      />
       <FieldSheet
-        visible={editField != null}
-        title={t(copy.title)}
-        value={fieldText}
-        onChangeText={setFieldText}
-        onClose={() => setEditField(null)}
-        onSave={() => void saveField()}
-        saving={action.busy === "field"}
-        maxLength={copy.maxLength}
-        placeholder={t(copy.placeholder)}
-        keyboardType={editField === "age" ? "number-pad" : "default"}
+        visible={open === "job"}
+        title={t("settings.your_job")}
+        value={jobText}
+        onChangeText={setJobText}
+        onClose={close}
+        onSave={() => void saveJob()}
+        saving={action.busy === "job"}
+        maxLength={128}
+        placeholder={t("settings.job_placeholder")}
       />
     </>
   );

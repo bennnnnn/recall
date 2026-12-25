@@ -3,14 +3,7 @@
  * memory. Matches ChatRenameSheet Sheet pattern. Closing it with changed text asks first.
  */
 import { useMemo, useState } from "react";
-import {
-  InputAccessoryView,
-  Platform,
-  StyleSheet,
-  Text,
-  View,
-  type KeyboardTypeOptions,
-} from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { useCloseAfterDiscard } from "@/ui/overlay/useCloseAfterDiscard";
@@ -21,8 +14,6 @@ import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
-
-const EMPTY_NUMBER_PAD_ACCESSORY_ID = "settings-field-empty-accessory";
 
 type Props = {
   visible: boolean;
@@ -35,7 +26,6 @@ type Props = {
   placeholder?: string;
   maxLength?: number;
   multiline?: boolean;
-  keyboardType?: KeyboardTypeOptions;
   saving?: boolean;
 };
 
@@ -50,17 +40,11 @@ export function FieldSheet({
   placeholder,
   maxLength,
   multiline = false,
-  keyboardType = "default",
   saving = false,
 }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
   const s = useMemo(() => makeStyles(theme), [theme]);
-  const numberPad =
-    keyboardType === "number-pad" || keyboardType === "decimal-pad";
-  // iOS number-pad has no Return key, so RN mounts a floating Done accessory
-  // that duplicates this sheet's Save. An empty accessory replaces it.
-  const hideNumberPadDone = Platform.OS === "ios" && numberPad;
   // The text it opened with, taken as it opens (the caller sets both in one tap).
   const [opening, setOpening] = useState({ visible, value });
   if (opening.visible !== visible) setOpening({ visible, value });
@@ -73,12 +57,6 @@ export function FieldSheet({
   };
 
   return (
-    <>
-      {hideNumberPadDone && visible ? (
-        <InputAccessoryView nativeID={EMPTY_NUMBER_PAD_ACCESSORY_ID}>
-          <View />
-        </InputAccessoryView>
-      ) : null}
     <Sheet
       visible={visible}
       onClose={close}
@@ -101,20 +79,15 @@ export function FieldSheet({
           value={value}
           onChangeText={onChangeText}
           autoFocus
-          returnKeyType={multiline || numberPad ? "default" : "done"}
-          onSubmitEditing={multiline || numberPad ? undefined : onSave}
-          inputAccessoryViewID={
-            hideNumberPadDone ? EMPTY_NUMBER_PAD_ACCESSORY_ID : undefined
-          }
+          returnKeyType={multiline ? "default" : "done"}
+          onSubmitEditing={multiline ? undefined : onSave}
           maxLength={maxLength}
           placeholder={placeholder}
-          keyboardType={keyboardType}
           multiline={multiline}
           editable={!saving}
         />
       </View>
     </Sheet>
-    </>
   );
 }
 

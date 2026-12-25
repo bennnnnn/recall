@@ -1,19 +1,21 @@
 """Token estimation + token-budget windowing for prompt context.
 
-Pure helpers (no app imports but the pure fence scanner) so both the chat service
-and the background compaction job can share them without import cycles.
+Pure helpers, no IO: they import only the fence scanner and the prompt framing of a message's
+files, so both the chat service and the background compaction job can share them without
+import cycles.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from app.services.prompt_safety import framed_within
 from app.services.text.md_fence_scan import iter_fences
 
 SUMMARY_MAX_CHARS = 6000
-_SUMMARY_MESSAGE_MAX_CHARS = 1200
+SUMMARY_MESSAGE_MAX_CHARS = 1200
 _TRIM_MARK = " … [truncated] … "
 
 # An invented "Open: user considering sleeping 6-7 hours" later came back as something the
@@ -237,12 +239,14 @@ def messages_within_token_budget(
     budget: int,
     *,
     max_messages: int,
+    as_sent: Callable[[Any], str] | None = None,
 ) -> list[Any]:
     """Newest messages that still fit ``budget``, oldest first.
 
-    Each body is measured after the summary trim, matching what the prompt
-    will send. A full recent window leaves no room, so the gap stays empty.
+    Each is measured as the prompt will send it: ``as_sent``, or its own text trimmed. A full
+    recent window leaves no room, so the gap stays empty.
     """
+    as_sent = as_sent or (lambda row: gap_row_text(getattr(row, "role", None), row.content))
     if budget <= 0 or max_messages <= 0:
         return []
     chosen: list[Any] = []
@@ -250,9 +254,7 @@ def messages_within_token_budget(
     for message in reversed(messages):
         if len(chosen) >= max_messages:
             break
-        content = getattr(message, "content", "")
-        text = content if isinstance(content, str) else ""
-        cost = estimate_tokens(trim_message_for_summary(text))
+        cost = estimate_tokens(as_sent(message))
         if used + cost > budget:
             break
         used += cost
@@ -261,7 +263,7 @@ def messages_within_token_budget(
     return chosen
 
 
-def trim_message_for_summary(content: str, max_chars: int = _SUMMARY_MESSAGE_MAX_CHARS) -> str:
+def trim_message_for_summary(content: str, max_chars: int = SUMMARY_MESSAGE_MAX_CHARS) -> str:
     """A long message keeps its start and its end: a pasted CV, then the ask after it."""
     text = content.strip()
     if len(text) <= max_chars:
@@ -269,6 +271,17 @@ def trim_message_for_summary(content: str, max_chars: int = _SUMMARY_MESSAGE_MAX
     keep = max(0, max_chars - len(_TRIM_MARK))
     head = keep // 2
     return f"{text[:head].rstrip()}{_TRIM_MARK}{text[len(text) - (keep - head) :].lstrip()}"
+
+
+def trimmed_user_text(content: str) -> str:
+    """A user message cut as ``trim_message_for_summary`` cuts one, each file's, paste's and
+    photo's text framed as what it is: for the summary model, and for the prompt's gap rows."""
+    return framed_within(content, SUMMARY_MESSAGE_MAX_CHARS, trim_message_for_summary)
+
+
+def gap_row_text(role: str | None, content: str) -> str:
+    """A row the prompt shows trimmed, as it shows it: the budget counts its frames too."""
+    return trimmed_user_text(content) if role == "user" else trim_message_for_summary(content)
 
 
 def cap_summary(text: str, max_chars: int = SUMMARY_MAX_CHARS) -> str:

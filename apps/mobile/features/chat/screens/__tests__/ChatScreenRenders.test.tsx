@@ -111,7 +111,7 @@ const mockChat = {
 };
 const mockRouteLoader = {
   newerPage: null as { loading: boolean; load: () => Promise<void> } | null,
-  jumpToLatest: async () => {},
+  jumpToLatest: async (): Promise<"shown" | "failed" | "left"> => "shown",
   preferLatest: jest.fn(),
   setSeenRows: jest.fn(),
   chatLoading: false,
@@ -283,13 +283,15 @@ jest.mock("@/features/chat/hooks/useChatSend", () => ({
     return mockSend;
   },
 }));
-const mockLiveTalkOptions: { onFirstReply: (id?: string | null, userText?: string) => void }[] = [];
+const mockLiveTalkOptions: { onFirstReply: (id?: string | null, userText?: string) => void; ensureChatId: (isCurrent: () => boolean) => Promise<string | null | undefined> }[] = [];
 jest.mock("@/features/speech/hooks/useLiveTalk", () => ({
   useLiveTalk: (options: (typeof mockLiveTalkOptions)[number]) => {
     mockLiveTalkOptions.push(options);
     return mockLiveTalk;
   },
 }));
+jest.mock("@/features/chat/hooks/useEnsureChatId", () => ({ useEnsureChatId: () => mockEnsureChatId }));
+const mockEnsureChatId = async () => "chat-1";
 jest.mock("@/features/chat/hooks/useDraftChat", () => ({ useDraftChat: () => mockDraft }));
 jest.mock("@/hooks/useModels", () => ({ useModels: () => mockModels }));
 const mockNetwork = { isOffline: false, status: "offline", recheck: async () => false };
@@ -814,18 +816,45 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
 
   // Review of #3161: on a window paged back from the latest reply, the error card's Try again
   // brings the latest page back first (the hook's choice, useChatErrorHandlers.test), and the
-  // tap after it regenerates. The screen hands it the jump only while a newer page exists.
-  it("hands the error card's Try again the jump to the latest page while one is paged back", async () => {
+  // tap after it regenerates. A send from such a window reads that page first too (#3204).
+  it("hands the error card and a send the jump to the latest page while one is paged back", async () => {
     const jump = jest.spyOn(mockRouteLoader, "jumpToLatest");
-    const recovery = () => mockErrorRecovery.mock.lastCall?.[0] as { toLatest: (() => void) | null };
+    const recovery = () => mockErrorRecovery.mock.lastCall?.[0] as { toLatest: () => Promise<unknown>; pagedBack: boolean };
     try {
       await render(<HomeScreen />);
-      expect(recovery().toLatest).toBeNull();
+      expect(recovery().pagedBack).toBe(false);
+      await act(async () => recovery().toLatest());
+      expect(jump).not.toHaveBeenCalled();
 
       mockRouteLoader.newerPage = { loading: false, load: mockAsyncNoop };
       await render(<HomeScreen />);
-      await act(async () => recovery().toLatest?.());
+      expect(recovery().pagedBack).toBe(true);
+      await act(async () => recovery().toLatest());
       expect(jump).toHaveBeenCalledTimes(1);
+      await act(async () => mockSendOptions.at(-1)?.beforeSend?.());
+      expect(jump).toHaveBeenCalledTimes(2);
+    } finally {
+      mockRouteLoader.newerPage = null;
+      jest.restoreAllMocks();
+    }
+  });
+
+  // #3204: a call's turns went under the old message it was opened from.
+  it("starts live talk on the newest page, asked for after the call's checks, or not at all", async () => {
+    const jump = jest.spyOn(mockRouteLoader, "jumpToLatest");
+    try {
+      const view = await render(<HomeScreen />);
+      // The call holds the function it was opened with while the thread moves to an older window.
+      const { ensureChatId } = mockLiveTalkOptions.at(-1)!;
+      const start = () => ensureChatId(() => true);
+      await expect(start()).resolves.toBe("chat-1");
+      expect(jump).not.toHaveBeenCalled();
+      mockRouteLoader.newerPage = { loading: false, load: mockAsyncNoop };
+      await view.rerender(<HomeScreen />);
+      await expect(start()).resolves.toBe("chat-1");
+      expect(jump).toHaveBeenCalledTimes(1);
+      jump.mockResolvedValueOnce("failed"); // said by the page's read: the call says nothing more
+      await expect(start()).resolves.toBeUndefined();
     } finally {
       mockRouteLoader.newerPage = null;
       jest.restoreAllMocks();

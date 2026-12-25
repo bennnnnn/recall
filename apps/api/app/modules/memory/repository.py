@@ -162,7 +162,7 @@ async def apply_writes(
     active_cap: int,
     commit: bool = True,
     applied: list[str] | None = None,
-    purge_history: bool = False,
+    forgotten_at: datetime | None = None,
 ) -> list[UUID]:
     touched = await apply_fact_ops(
         session,
@@ -171,7 +171,7 @@ async def apply_writes(
         expected_facts,
         active_cap=active_cap,
         applied=applied,
-        purge_history=purge_history,
+        forgotten_at=forgotten_at,
     )
     if commit:
         await session.commit()

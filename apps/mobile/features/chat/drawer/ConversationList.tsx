@@ -26,7 +26,7 @@ import {
 import { tap } from "@/lib/haptics";
 import { chatsFromSelection } from "@/features/chat/drawer/drawerChatSelection";
 import { ChatRowActions } from "@/features/chat/drawer/ConversationRow";
-import { DrawerChatFlashList } from "@/features/chat/drawer/DrawerChatFlashList";
+import { DrawerChats } from "@/features/chat/drawer/DrawerChats";
 import { DrawerListHeader } from "@/features/chat/drawer/DrawerListHeader";
 import { DrawerFooter } from "@/features/chat/drawer/DrawerFooter";
 import { DrawerHeader } from "@/features/chat/drawer/DrawerHeader";
@@ -224,7 +224,7 @@ export function ConversationList() {
         onSave={() => void confirmRename()}
       />}
       <ChatRowActions.Provider value={rowAction}>
-        <DrawerChatFlashList
+        <DrawerChats
           groups={groups}
           activeChatCount={allChats.length}
           loading={loading}

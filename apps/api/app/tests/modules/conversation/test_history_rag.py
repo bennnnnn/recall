@@ -422,7 +422,7 @@ async def test_index_message_uses_short_lived_session():
             AsyncMock(),
         ) as replace_mock,
     ):
-        count = await _embed_and_store(settings, uuid4(), [message])
+        count = await _embed_and_store(settings, uuid4(), [message], {})
 
     assert count == 1
     assert open_count == 1
@@ -464,7 +464,7 @@ async def test_a_failed_piece_stores_nothing_and_the_job_retries():
         ) as replace_mock,
         pytest.raises(HistoryEmbeddingUnavailable),
     ):
-        await _embed_and_store(settings, uuid4(), [message])
+        await _embed_and_store(settings, uuid4(), [message], {})
 
     assert seen == {"texts": pieces, "concurrency": 2}
     replace_mock.assert_not_awaited()
@@ -491,7 +491,7 @@ async def test_a_provider_outage_stores_nothing_and_the_job_retries():
         ) as replace_mock,
         pytest.raises(HistoryEmbeddingUnavailable),
     ):
-        await _embed_and_store(Settings(chat_history_rag_enabled=True), uuid4(), [message])
+        await _embed_and_store(Settings(chat_history_rag_enabled=True), uuid4(), [message], {})
     replace_mock.assert_not_awaited()
 
 
@@ -537,8 +537,12 @@ async def _index_a_turn(*, edited_at: datetime | None = None, memory_on: bool = 
         ),
         patch(
             "app.modules.conversation.history_rag._embed_and_store",
-            AsyncMock(side_effect=lambda _settings, _user, messages, **_kw: len(messages)),
+            AsyncMock(side_effect=lambda _settings, _user, messages, *_a, **_kw: len(messages)),
         ) as index_one,
+        patch(
+            "app.modules.conversation.history_rag.messages_repo.said_times",
+            AsyncMock(side_effect=lambda _s, rows: {row.id: row.created_at for row in rows}),
+        ),
         patch(
             "app.modules.conversation.history_rag.messages_repo.list_recent_for_user",
             AsyncMock(return_value=[user_msg, assistant, older]),
@@ -751,14 +755,18 @@ async def test_index_turn_messages_indexes_the_turns_own_line(carries_line: bool
     account = SimpleNamespace(memory_enabled=True, memory_edited_at=None)
     chat_id = uuid4()
     rows = {
-        role: SimpleNamespace(id=uuid4(), chat_id=chat_id, role=role, content=text)
+        role: SimpleNamespace(id=uuid4(), chat_id=chat_id, role=role, content=text, created_at=None)
         for role, text in (
             ("assistant", "Your apartment lease ends in March."),
             ("user", "When does my apartment lease end again?"),
         )
     }
     newer = SimpleNamespace(
-        id=uuid4(), chat_id=chat_id, role="user", content="And what about the parking spot?"
+        id=uuid4(),
+        chat_id=chat_id,
+        role="user",
+        content="And what about the parking spot?",
+        created_at=None,
     )
 
     async def _by_id(_session: Any, message_id: Any, _chat_id: Any) -> Any:
@@ -788,6 +796,11 @@ async def test_index_turn_messages_indexes_the_turns_own_line(carries_line: bool
         patch(
             "app.modules.conversation.history_rag.messages_repo.get_last_user",
             AsyncMock(return_value=newer),
+        ),
+        # An old job's reply is timed in the database (``test_delete_and_index_db``).
+        patch(
+            "app.modules.conversation.history_rag.messages_repo.said_times",
+            AsyncMock(side_effect=lambda _session, turn: {row.id: row.created_at for row in turn}),
         ),
         patch(
             "app.modules.conversation.history_rag.chunks_repo.replace_chunks_of_messages",
@@ -830,6 +843,10 @@ async def test_the_backfill_embeds_its_messages_in_one_request_and_one_transacti
     with (
         patch("app.modules.conversation.history_rag.SessionLocal", _async_session_cm()),
         patch(
+            "app.modules.conversation.history_rag.messages_repo.said_times",
+            AsyncMock(side_effect=lambda _s, rows: {row.id: row.created_at for row in rows}),
+        ),
+        patch(
             "app.modules.conversation.history_rag.messages_repo.list_recent_for_user",
             AsyncMock(return_value=rows),
         ),
@@ -867,6 +884,10 @@ async def test_the_backfill_stops_once_on_an_embedder_outage():
     row.content, row.created_at = "I live in a two-bedroom near the lake.", None
     with (
         patch("app.modules.conversation.history_rag.SessionLocal", _session_cm()),
+        patch(
+            "app.modules.conversation.history_rag.messages_repo.said_times",
+            AsyncMock(side_effect=lambda _s, rows: {row.id: row.created_at for row in rows}),
+        ),
         patch(
             "app.modules.conversation.history_rag.messages_repo.list_recent_for_user",
             AsyncMock(return_value=[row, row, row]),
@@ -915,6 +936,10 @@ async def test_a_backfill_write_that_fails_loses_only_its_own_message():
 
     with (
         patch("app.modules.conversation.history_rag.SessionLocal", _async_session_cm()),
+        patch(
+            "app.modules.conversation.history_rag.messages_repo.said_times",
+            AsyncMock(side_effect=lambda _s, rows: {row.id: row.created_at for row in rows}),
+        ),
         patch(
             "app.modules.conversation.history_rag.messages_repo.list_recent_for_user",
             AsyncMock(return_value=rows),
@@ -1086,3 +1111,31 @@ async def test_a_forget_time_round_trips_and_a_missing_one_is_none(fake_redis) -
     at = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
     await note_forget(user_id, at)
     assert await last_forget(user_id) == at
+    # A chat forget timed by its line, recorded after a later delete, moves it back nowhere.
+    await note_forget(user_id, at - timedelta(minutes=5))
+    assert await last_forget(user_id) == at
+
+
+@pytest.mark.asyncio
+async def test_a_line_deleted_from_memory_while_it_is_embedded_is_not_stored(fake_redis) -> None:
+    """The delete dropped its snippets; the index job under way must not put them back."""
+    from app.modules.conversation.history_rag import _embed_and_store, note_forget
+
+    user_id = uuid4()
+    message = MagicMock(role="user", content="I have asthma, can I still run a marathon?")
+    message.created_at = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
+
+    async def embed(_settings: Any, texts: list[str], **_kwargs: Any) -> Any:
+        await note_forget(user_id, datetime(2026, 12, 3, 9, 1, tzinfo=UTC))
+        return [[0.5] * 1536 for _ in texts]
+
+    with (
+        patch("app.modules.conversation.history_rag.embedding_gateway.embed_many", embed),
+        patch(
+            "app.modules.conversation.history_rag.chunks_repo.replace_chunks_of_messages",
+            AsyncMock(),
+        ) as stored,
+    ):
+        said_at = {message.id: message.created_at}
+        assert await _embed_and_store(Settings(), user_id, [message], said_at) == 0
+    stored.assert_not_awaited()

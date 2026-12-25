@@ -1,8 +1,9 @@
 /**
  * The drawer's date headings are plain headings (the owner, 2026-12-05): no count, no
- * chevron, nothing to tap, and every section's chats are listed under it.
+ * chevron, and every section's chats are listed under it. Only a month's is tapped: it opens
+ * the calendar (the owner, 2026-12-24).
  */
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 
 import { DrawerChatFlashList } from "@/features/chat/drawer/DrawerChatFlashList";
 import type { DrawerChatListItem } from "@/features/chat/drawer/drawerListItems";
@@ -27,6 +28,11 @@ jest.mock("@shopify/flash-list", () => {
     },
   };
 });
+let mockWeekStart = 0;
+jest.mock("@/lib/datetime/calendarGrid", () => ({
+  ...jest.requireActual("@/lib/datetime/calendarGrid"),
+  firstDayOfWeek: () => mockWeekStart,
+}));
 jest.mock("@/lib/api", () => ({}));
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 
@@ -71,7 +77,7 @@ async function drawer(overrides: Overrides = {}) {
 
 // Thursday; the week it is in began on Sunday the 20th.
 beforeEach(() => { jest.useFakeTimers({ now: new Date("2026-12-24T12:00:00"), doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] }); });
-afterEach(() => { jest.useRealTimers(); });
+afterEach(() => { jest.useRealTimers(); mockWeekStart = 0; });
 
 it("shows each section's title as a plain heading, with no count and no chevron", async () => {
   const view = await drawer();
@@ -115,7 +121,7 @@ it("holds archived chats back until every dated page is read, so the next page l
   expect(view.queryByText("drawer.archived")).toBeNull();
   expect(view.queryByText("Title a")).toBeNull();
   expect(view.queryByRole("button", { name: "drawer.archived_show_more" })).toBeNull();
-  const headings = view.getAllByRole("header").map((heading) => heading.props.children);
+  const headings = mockList.data.filter((item) => item.type === "sectionHeader").map((item) => item.title);
   expect(headings[headings.length - 1]).toBe("November 2025");
 
   // The last dated page read: Archived follows the dated chats, with its own Show more.
@@ -124,6 +130,29 @@ it("holds archived chats back until every dated page is read, so the next page l
   expect(done.getByText("drawer.archived")).toBeTruthy();
   expect(done.getByText("Title b")).toBeTruthy();
   expect(done.getByRole("button", { name: "drawer.archived_show_more" })).toBeTruthy();
+});
+
+it("keeps a month's heading a heading, as tall as the others, where the calendar opens from it", async () => {
+  const { StyleSheet } = jest.requireActual<typeof import("react-native")>("react-native");
+  const view = await drawer({ onOpenCalendar: noop });
+  const month = view.getByRole("header", { name: "November" });
+  const box = StyleSheet.flatten(month.props.style);
+  const plain = StyleSheet.flatten(view.getByText("drawer.yesterday").props.style);
+  for (const key of ["marginTop", "marginBottom", "paddingTop", "paddingHorizontal", "borderTopWidth"] as const) {
+    expect(box[key]).toBe(plain[key]);
+  }
+  expect(box.minHeight).toBeUndefined();
+  const title = StyleSheet.flatten(view.getByText("November").props.style);
+  expect([title.fontSize, title.fontWeight, title.color]).toEqual([plain.fontSize, plain.fontWeight, plain.color]);
+});
+
+it("gives a month at the top of the list room to be tapped inside its own cell", async () => {
+  const { StyleSheet } = jest.requireActual<typeof import("react-native")>("react-native");
+  const only: ChatList = { ...groups, pinned: [], today: [], yesterday: [], last_7_days: [] };
+  const view = await drawer({ groups: only, onOpenCalendar: noop });
+  const box = StyleSheet.flatten(view.getByRole("header", { name: "December" }).props.style);
+  const title = StyleSheet.flatten(view.getByText("December").props.style);
+  expect(box.paddingTop + title.lineHeight + box.marginBottom).toBeGreaterThanOrEqual(44);
 });
 
 it("sets each heading off from the chats: smaller, semibold, and a line before every group but the first", async () => {
@@ -152,6 +181,21 @@ it("tells where it is scrolled to: the last dated chat on screen, and whether th
   expect(onListView).toHaveBeenLastCalledWith({ lastDated: "o3", atEnd: true });
 });
 
+it("opens the calendar from a month's heading, on its newest chat's day, but not while selecting", async () => {
+  const onOpenCalendar = jest.fn();
+  const view = await drawer({ onOpenCalendar });
+  // The icon says which headings open it: the three months', not Yesterday's.
+  const icons = (from: typeof view) => JSON.stringify(from.toJSON()).match(/"name":"calendar"/g)?.length ?? 0;
+  expect(icons(view)).toBe(3);
+  await fireEvent.press(view.getByLabelText("November"));
+  expect(onOpenCalendar).toHaveBeenCalledWith(new Date("2026-11-30T12:00:00"));
+  expect(view.queryByLabelText("drawer.this_week")).toBeNull();
+
+  const selecting = await drawer({ onOpenCalendar, selectionMode: true });
+  expect(selecting.queryByLabelText("November")).toBeNull();
+  expect(icons(selecting)).toBe(0);
+});
+
 it("files a chat from before this week under its month, one heading a month", async () => {
   await drawer();
   const keys = mockList.data.map((item) => item.key);
@@ -159,4 +203,14 @@ it("files a chat from before this week under its month, one heading a month", as
   expect(under("this_week", "2026-12")).toEqual(["w"]);
   expect(under("2026-12", "2026-11")).toEqual(["w2", "m"]);
   expect(under("2026-11", "2025-11")).toEqual(["o1", "o2"]);
+});
+
+it.each([
+  [0, "drawer.this_week"],
+  [1, "December"],
+])("starts This week on the phone's first day of the week (%i)", async (weekStart, heading) => {
+  mockWeekStart = weekStart;
+  const sunday = { ...groups, pinned: [], today: [], yesterday: [], this_month: [], older: [], archived: [] };
+  await drawer({ groups: { ...sunday, last_7_days: [chat("sun", on("2026-12-20"))] } });
+  expect(mockList.data[0]).toMatchObject({ type: "sectionHeader", title: heading });
 });

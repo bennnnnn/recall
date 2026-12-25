@@ -9,6 +9,20 @@ import type { LiveCallView } from "@/features/speech/model/liveTalkCall";
 import type { Message } from "@/lib/api";
 import { onAppEvent } from "@/lib/appEvents";
 
+/** The chat stops being the page on top, still mounted. */
+let mockLeavePage: () => void = () => {};
+jest.mock("expo-router", () => {
+  const { useEffect } = jest.requireActual<typeof import("react")>("react");
+  return {
+    useFocusEffect: (effect: () => () => void) =>
+      useEffect(() => {
+        const leave = effect();
+        mockLeavePage = leave;
+        return leave;
+      }, [effect]),
+  };
+});
+
 const mockStatus = jest.fn();
 const mockStart = jest.fn();
 const mockPermission = jest.fn();
@@ -57,12 +71,18 @@ const onFirstReply = jest.fn();
 const onScrollToLatest = jest.fn();
 const newMessageCountRef = { current: 0 };
 
+/** The chat made for the call: "" is the one on screen. */
+let ensured: string | null | undefined;
+let mockView = 0;
+const mockEnsureChatId = jest.fn<Promise<string | null | undefined>, [isCurrent: () => boolean]>();
+
 function Harness({ chatId = "chat-1" }: { chatId?: string }) {
   const value = useLiveTalk({
     token: "tok",
     chatId,
     model: "hy4-flash",
-    ensureChatId: async () => chatId,
+    ensureChatId: mockEnsureChatId,
+    viewNow: () => { const opened = mockView; return () => opened === mockView; },
     editThread: (update, _source, belongsTo) => {
       if (belongsTo !== undefined && belongsTo !== screenChat) {
         heldEdits.push({ chatId: belongsTo, update });
@@ -92,6 +112,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   thread = [];
   screenChat = "chat-1";
+  ensured = "";
+  mockEnsureChatId.mockImplementation(async () => (ensured === "" ? "chat-1" : ensured));
   heldEdits.length = 0;
   newMessageCountRef.current = 0;
   mockStatus.mockResolvedValue(READY);
@@ -106,6 +128,33 @@ async function openCall() {
 }
 
 describe("useLiveTalk", () => {
+  it("hangs up when another page opens over the chat, so no mic is left open", async () => {
+    const call = fakeCall();
+    mockStart.mockResolvedValue(call);
+    await openCall();
+    expect(live.visible).toBe(true);
+    await act(async () => mockLeavePage());
+    expect(call.hangUp).toHaveBeenCalledTimes(1);
+    expect(live.visible).toBe(false);
+  });
+
+  it("starts no call for a page left while it was still connecting", async () => {
+    const call = fakeCall();
+    let connected: (value: unknown) => void = () => {};
+    mockStart.mockReturnValue(new Promise((resolve) => { connected = resolve; }));
+    await render(<Harness />);
+    let opening: Promise<void> = Promise.resolve();
+    await act(async () => { opening = live.open(); await Promise.resolve(); });
+    await waitFor(() => expect(mockStart).toHaveBeenCalled());
+    const { signal } = mockStart.mock.calls[0]?.[0] as { signal: AbortSignal };
+    expect(signal.aborted).toBe(false);
+    await act(async () => mockLeavePage());
+    expect(signal.aborted).toBe(true);
+    await act(async () => { connected(call); await opening; });
+    expect(call.hangUp).toHaveBeenCalled();
+    expect(live.visible).toBe(false);
+  });
+
   it("shows the face at once, then starts the call with the chat's model and language", async () => {
     const call = fakeCall();
     mockStart.mockResolvedValue(call);
@@ -118,6 +167,50 @@ describe("useLiveTalk", () => {
     await act(async () => options.onView({ phase: "speaking", voicePlaying: true }));
     expect(live.phase).toBe("speaking");
     expect(live.voicePlaying).toBe(true);
+  });
+
+  it.each([
+    ["says so when no chat could be made", null, 1],
+    ["says nothing more when the chat has said why", undefined, 0],
+  ])("does not start, and %s", async (_name, chat, said) => {
+    ensured = chat;
+    await openCall();
+    expect(live.visible).toBe(false);
+    expect(mockStart).not.toHaveBeenCalled();
+    expect(mockReport).toHaveBeenCalledTimes(said);
+  });
+
+  it("tells the chat it was hung up while its chat was being made", async () => {
+    let made!: (id: string | null) => void;
+    mockEnsureChatId.mockReturnValueOnce(new Promise((resolve) => { made = resolve; }));
+    await render(<Harness />);
+    await act(async () => { void live.open(); });
+    const isCurrent = mockEnsureChatId.mock.lastCall![0];
+    expect(isCurrent()).toBe(true);
+    await act(async () => { live.close(); });
+    expect(isCurrent()).toBe(false);
+    await act(async () => { made("chat-1"); });
+    expect(mockStart).not.toHaveBeenCalled();
+  });
+
+  it("ends quietly when another chat is opened while its own is being made", async () => {
+    let made!: (id: string | null) => void;
+    mockEnsureChatId.mockReturnValueOnce(new Promise((resolve) => { made = resolve; }));
+    await render(<Harness />);
+    await act(async () => { void live.open(); });
+    mockView += 1;
+    expect(mockEnsureChatId.mock.lastCall![0]()).toBe(false);
+    await act(async () => { made(null); });
+    expect(live.visible).toBe(false);
+    expect(mockStart).not.toHaveBeenCalled();
+    expect(mockReport).not.toHaveBeenCalled();
+  });
+
+  it("makes no chat for a view left while the day's minutes were checked", async () => {
+    mockStatus.mockImplementationOnce(async () => { mockView += 1; return READY; });
+    await openCall();
+    expect(mockEnsureChatId).not.toHaveBeenCalled();
+    expect(live.visible).toBe(false);
   });
 
   // A second open (the chat's ⋮ stays reachable above the call) would orphan the first call.
