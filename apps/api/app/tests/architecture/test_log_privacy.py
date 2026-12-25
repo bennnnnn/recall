@@ -6,8 +6,9 @@ retention and access differ from the database's. A reminder's title went out as
 call says how much instead: ``title_chars=%d`` with ``len(title)``, ids and kinds.
 
 The check reads each logger call's arguments for a name that holds user or model text.
-``len()``, ``type()`` and ``.__name__`` around it are fine, and so is a provider's error
-body (``response.text``), which is the provider's words, not the user's.
+``len()``, ``type()`` and ``.__name__`` around it are fine. A provider's error body
+(``response.text``) is not: it can repeat the prompt it refused, so its codes are logged
+(``gateways/provider_errors.error_codes``).
 """
 
 from __future__ import annotations
@@ -29,7 +30,6 @@ _TEXT_NAMES = re.compile(
 _WRAPPERS_THAT_HIDE = frozenset({"len", "type", "bool", "id", "isinstance"})
 # Escapes its argument onto one line (``core/log_text``): the argument is still logged, whole.
 _WRAPPERS_THAT_KEEP = frozenset({"log_safe"})
-_PROVIDER_RESPONSES = frozenset({"response", "resp"})
 # (file, name): why the name holds no user text there.
 _ALLOWED = {
     ("services/subjects/guard.py", "subject"): "the subject's name: maths, physics, chemistry",
@@ -55,8 +55,6 @@ def _names(node: ast.AST) -> set[str]:
             return set().union(*(_names(arg) for arg in node.args))
     if isinstance(node, ast.Attribute):
         if node.attr == "__name__":
-            return set()
-        if isinstance(node.value, ast.Name) and node.value.id in _PROVIDER_RESPONSES:
             return set()
         return {node.attr} | _names(node.value)
     if isinstance(node, ast.Name):
@@ -143,7 +141,8 @@ def test_the_check_sees_a_leak_and_passes_a_length() -> None:
     assert leaked('logger.exception("failed subject=%r", email.subject)') == {"subject"}
     assert leaked('logger.info("saved title_chars=%d", len(title))') == set()
     assert leaked('logger.info("skipped: %s", type(exc).__name__)') == set()
-    assert leaked('logger.warning("failed body=%s", response.text[:500])') == set()
+    assert leaked('logger.warning("failed body=%s", response.text[:500])') == {"text"}
+    assert leaked('logger.warning("failed error=%s", error_codes(response))') == set()
     assert leaked('logger.info("saved title=%s", log_safe(title))') == {"title"}
     # The ``%r`` check reads what ``log_safe`` prints, not the function's own name.
     assert _names(ast.parse("log_safe(key)", mode="eval").body) == {"key"}
