@@ -26,7 +26,7 @@ if TYPE_CHECKING:
         present_assistant_markdown as present_assistant_markdown,
     )
     from app.modules.chat.prompt.prompt_leaks import (
-        names_the_prompt as names_the_prompt,
+        SpokenLeaks as SpokenLeaks,
     )
     from app.modules.chat.prompt_constants import (
         ASSISTANT_NAME_RULE as ASSISTANT_NAME_RULE,
@@ -68,14 +68,14 @@ if TYPE_CHECKING:
 _EXPORTS = {
     "ASSISTANT_NAME_RULE": ("prompt_constants", "ASSISTANT_NAME_RULE"),
     "RegenerateBackup": ("turn_prep", "RegenerateBackup"),
+    # Live talk leaves a sentence about the prompt unsaid (``speech.live_turn``).
+    "SpokenLeaks": ("prompt.prompt_leaks", "SpokenLeaks"),
     "SpokenTurn": ("transport.spoken_turn", "SpokenTurn"),
     "StreamContext": ("turn_prep", "StreamContext"),
     "StreamStatusFn": ("transport.stream_status", "StreamStatusFn"),
     "clip_status_detail": ("transport.stream_status", "clip_status_detail"),
     "cuts_after_picture": ("turn_prep.intents", "cuts_after_picture"),
     "finish_turn": ("post_turn", "finish_turn"),
-    # Live talk leaves a sentence about the prompt unsaid (``speech.live_turn``).
-    "names_the_prompt": ("prompt.prompt_leaks", "names_the_prompt"),
     "needs_generated_title": ("titles", "needs_generated_title"),
     "present_assistant_markdown": ("presentation", "present_assistant_markdown"),
     # Live talk's turn: the chat's own, said aloud (``speech.live_turn``).

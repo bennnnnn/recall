@@ -26,7 +26,7 @@ the live OpenAI model", and fast). It is Raylem's own chat turn, said aloud:
    place of the reply: `spoken_turn.spoken_settings`), nor the finalize passes that would
    rewrite words already said (a formal reading's value, a cut claim, a practice key): the
    saved reply is what was heard. What is checked before it speaks stays.
-   A sentence that names the prompt's parts is left unsaid (`prompt_leaks.names_the_prompt`),
+   A sentence that names the prompt's parts is left unsaid (`prompt_leaks.SpokenLeaks`),
    and when the model's text is taken back the clips not yet sent go too (`SpokenReply.retract`).
 4. **Speak** (server). The streamed reply is cut into sentences (`speech/sentences.py`), each
    said as words (`speech/spoken_reply.py`) and sent to text-to-speech at once, up to

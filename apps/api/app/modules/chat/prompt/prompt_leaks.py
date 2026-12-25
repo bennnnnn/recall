@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Awaitable, Callable, Sequence
 from collections.abc import Set as AbstractSet
 from functools import cache
 from typing import TYPE_CHECKING, Any
@@ -400,13 +401,74 @@ def _leaks(prose: str) -> bool:
     return bool(_PROMPT_PART.search(prose) and _ABOUT_THIS_USER.search(prose))
 
 
-def names_the_prompt(piece: str, asked: str) -> bool:
-    """A sentence of a reply still streaming names the prompt's parts or quotes its rules, on a
-    turn that never ``asked`` about them. Live talk leaves it unsaid: the pass that takes it out
-    of the saved reply (``drop_prompt_leaks``) runs after its words are spoken."""
-    prose = straighten_apostrophes(_INLINE_CODE.sub(" ", piece))
-    return _leaks(prose) and not _asked_about((asked,))
-
-
 def _points_back(prose: str) -> bool:
     return bool(_POINTS_BACK.match(prose.lstrip("*_ ")) and _ABOUT_THIS_USER.search(prose))
+
+
+# Where a sentence ends, closing marks after it left out.
+_SENTENCE_ENDS = (".", "!", "?", "…", "।", "።")
+_CLOSING_MARKS = "\"'\u201d\u2019)*_ "
+
+
+class SpokenLeaks:
+    """The leak check of a reply said aloud as it streams (live talk): ``drop_prompt_leaks``
+    takes these sentences out of the saved reply, but only once their words are spoken.
+
+    A reply comes in pieces, some of them clauses. A piece that names the prompt's parts, or
+    what the chat knows of the user, waits for the rest of its sentence, which is judged whole.
+    ``asked`` gives the user's lines, this one first; read only once a sentence leaks."""
+
+    def __init__(self, asked: Callable[[], Awaitable[Sequence[str]]]) -> None:
+        self._asked = asked
+        self._held = ""
+        self._after_leak = False
+        self._dropped: list[str] = []
+        self._passed = False
+
+    async def passed(self, piece: str) -> str | None:
+        """What may be said now that ``piece`` came: it, with what was held before it."""
+        sentence = f"{self._held} {piece}".strip()
+        ended = sentence.rstrip(_CLOSING_MARKS).endswith(_SENTENCE_ENDS)
+        if not ended and _may_leak(_prose(sentence)):
+            self._held = sentence
+            return None
+        self._held = ""
+        return await self._judged(sentence)
+
+    async def rest(self) -> str | None:
+        """The reply ended: what was held, or, with nothing said at all, what was dropped. The
+        saved reply keeps it then too, and silence would read as a failure."""
+        held, self._held = self._held, ""
+        said = await self._judged(held) if held else None
+        if said is None and not self._passed and self._dropped:
+            return " ".join(self._dropped)
+        return said
+
+    async def _judged(self, sentence: str) -> str | None:
+        prose = _prose(sentence)
+        leaks = _leaks(prose) or (self._after_leak and _points_back(prose))
+        self._after_leak = leaks and not _exempt(prose, tuple(await self._asked()))
+        if self._after_leak:
+            self._dropped.append(sentence)
+            return None
+        self._passed = True
+        return sentence
+
+
+def _prose(sentence: str) -> str:
+    return straighten_apostrophes(_INLINE_CODE.sub(" ", sentence))
+
+
+def _may_leak(prose: str) -> bool:
+    return any(
+        named.search(prose)
+        for named in (_PROMPT_PART, _PROMPT_LABEL, _STYLE_RULE, _ABOUT_THIS_USER)
+    )
+
+
+def _exempt(prose: str, asked: tuple[str | None, ...]) -> bool:
+    """They asked about the prompt's parts, or about emoji and the sentence is only on style."""
+    if _asked_about(asked):
+        return True
+    named = _PROMPT_PART.search(prose) or _PROMPT_LABEL.search(prose) or quotes_the_prompt(prose)
+    return not named and any(line and _ASKED_ABOUT_STYLE.search(line) for line in asked)

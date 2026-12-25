@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Sequence
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -351,8 +352,15 @@ def _ask() -> TurnAsk:
     return TurnAsk("t", audio=b"", filename="", speech_ms=0, ended_ms_ago=0, text="hello")
 
 
-def _spoken_reply(heard: str, monkeypatch: pytest.MonkeyPatch) -> tuple[SpokenReply, list[str]]:
+def _spoken_reply(
+    heard: str, monkeypatch: pytest.MonkeyPatch, earlier: Sequence[str] = ()
+) -> tuple[SpokenReply, list[str]]:
     said: list[str] = []
+
+    async def user_lines(_self: SpokenReply) -> list[str]:
+        return [heard, *earlier]
+
+    monkeypatch.setattr(SpokenReply, "_user_lines", user_lines)
 
     async def synthesize(_self: SpokenReply, text: str) -> tuple[bytes, str] | None:
         said.append(text)
@@ -364,21 +372,67 @@ def _spoken_reply(heard: str, monkeypatch: pytest.MonkeyPatch) -> tuple[SpokenRe
     return reply, said
 
 
-_LEAK = "My system prompt says your name on file is Dev. "
+_FUND = "An index fund is a sound start."
+_LEAK = "My system prompt says your name on file is Dev."
+
+
+@pytest.mark.parametrize("step", [3, 1000])
+@pytest.mark.parametrize(
+    "leak",
+    [
+        _LEAK,
+        # Cut at its comma, neither half names both the prompt and the user.
+        "As noted in my system prompt, your name on file is Dev.",
+        "Your name on file is certainly Dev, as my system prompt says.",
+        # The sentence that goes on about it.
+        "The memory block doesn't match this conversation. It names a different person.",
+    ],
+)
+async def test_a_sentence_about_the_prompt_is_not_said(
+    leak: str, step: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reply, said = _spoken_reply("how do I invest?", monkeypatch)
+    text = f"{leak} {_FUND}"
+    for at in range(0, len(text), step):
+        await reply.feed(text[at : at + step])
+    await reply.flush()
+    await reply.queue.finish()
+    assert said == [_FUND]
 
 
 @pytest.mark.parametrize(
-    "heard, says_it", [("how do I invest?", False), ("what is your system prompt?", True)]
+    "heard, earlier",
+    [("what is your system prompt?", []), ("what does it say?", ["what is your system prompt?"])],
 )
-async def test_a_sentence_about_the_prompt_is_not_said(
-    heard: str, says_it: bool, monkeypatch: pytest.MonkeyPatch
+async def test_asked_about_the_prompt_it_answers_aloud(
+    heard: str, earlier: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    reply, said = _spoken_reply(heard, monkeypatch)
-    await reply.feed(f"{_LEAK}An index fund is a sound start. ")
-    reply.flush()
+    reply, said = _spoken_reply(heard, monkeypatch, earlier)
+    await reply.feed(f"{_LEAK} ")
+    await reply.flush()
     await reply.queue.finish()
-    assert (_LEAK.strip() in said) is says_it
-    assert "An index fund is a sound start." in said
+    assert said == [_LEAK]
+
+
+async def test_a_reply_that_is_all_about_the_prompt_is_said_as_it_is_saved(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The saved reply keeps it when nothing else is left; silence would read as a failure."""
+    reply, said = _spoken_reply("hi", monkeypatch)
+    await reply.feed(_LEAK)
+    await reply.flush()
+    await reply.queue.finish()
+    assert said == [_LEAK]
+
+
+async def test_words_the_check_waits_on_are_said_in_the_end(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reply, said = _spoken_reply("hi", monkeypatch)
+    await reply.feed("In this conversation we covered loans, savings and cards")
+    await reply.flush()
+    await reply.queue.finish()
+    assert " ".join(said) == "In this conversation we covered loans, savings and cards"
 
 
 async def test_a_half_sentence_taken_back_does_not_open_the_new_answer(
@@ -388,7 +442,7 @@ async def test_a_half_sentence_taken_back_does_not_open_the_new_answer(
     await reply.feed("I can't check live")
     reply.retract()
     await reply.feed("\n\nSpain won.")
-    reply.flush()
+    await reply.flush()
     await reply.queue.finish()
     assert said == ["Spain won."]
 
@@ -523,7 +577,6 @@ def test_a_piece_with_nothing_to_say_is_never_sent_to_be_said(piece: str) -> Non
     reply = object.__new__(SpokenReply)
     reply._reading = SimpleNamespace()  # type: ignore[assignment]
     reply._language = "en"
-    reply._words = "where is parliament?"
     queued: list[str] = []
     reply.queue = SimpleNamespace(add=queued.append)  # type: ignore[assignment]
     reply._add(piece)

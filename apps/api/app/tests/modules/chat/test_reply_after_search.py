@@ -100,8 +100,8 @@ async def test_the_text_before_a_search_is_not_saved(web_search_tool: dict[str, 
     accum = StreamAccum()
     drawn = await _reply(ctx, llm, accum)
 
-    # The phone drew the placeholder while the search ran, then the answer.
-    assert drawn == f"{_BEFORE}{_ANSWER}"
+    # The phone drew the placeholder while the search ran, then the answer, a break between.
+    assert drawn == f"{_BEFORE}\n\n{_ANSWER}"
     # The saved reply is the answer alone, and done replaces what was drawn.
     assert accum.reply_text() == _ANSWER
     assert accum.retracted == _BEFORE
