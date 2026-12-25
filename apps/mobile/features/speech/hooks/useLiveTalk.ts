@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type MutableRefObject,
+  type RefObject,
   type SetStateAction,
 } from "react";
 import { AppState } from "react-native";
@@ -137,6 +138,14 @@ function useApplyLiveEvent(editThread: Options["editThread"], chatId: string | n
     },
     [editThread, screenChat],
   );
+}
+
+/**
+ * Leaving the chat hangs up, for a page opened over it (Settings, To-do, Library: the chat stays
+ * mounted under them) as for a chat closed: no mic is left open with no ✕ in sight.
+ */
+function useHangUpOnLeave(closeRef: RefObject<() => void>) {
+  useFocusEffect(useCallback(() => () => closeRef.current(), [closeRef]));
 }
 
 export function useLiveTalk({
@@ -304,9 +313,7 @@ export function useLiveTalk({
     if (committedVisible.current && !callRef.current && !connectingRef.current) close();
   }, [committedVisible, close]);
 
-  // Leaving the chat hangs up, for a page opened over it (Settings, To-do, Library: the chat
-  // stays mounted under them) as for a chat closed: no mic is left open with no ✕ in sight.
-  useFocusEffect(useCallback(() => () => closeRef.current(), []));
+  useHangUpOnLeave(closeRef);
 
   return {
     visible,
