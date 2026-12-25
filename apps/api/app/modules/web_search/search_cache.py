@@ -250,6 +250,7 @@ async def run_cached_search(
     dated: bool = False,
     recent: bool | None = None,
     news_range: str | None = None,
+    accepts: Callable[[WebSearchHit], bool] | None = None,
 ) -> tuple[list[WebSearchHit], list[str]]:
     """Public cached + quota-aware search (heuristic augment and MCP tool loop).
 
@@ -272,6 +273,7 @@ async def run_cached_search(
         dated=dated,
         recent=recent,
         news_range=news_range,
+        accepts=accepts,
     )
 
 
@@ -285,6 +287,7 @@ async def _run_search(
     dated: bool = False,
     recent: bool | None = None,
     news_range: str | None = None,
+    accepts: Callable[[WebSearchHit], bool] | None = None,
 ) -> tuple[list[WebSearchHit], list[str]]:
     limit = max(1, min(settings.web_search_max_results, 10))
     if not queries:
@@ -327,7 +330,13 @@ async def _run_search(
                 for query in queries
             )
         )
-        general = _merged(list(zip(queries, results, strict=True)), limit)
+        # Filter before the cap so unrelated hits cannot crowd out a matching second query.
+        found_by_query = list(zip(queries, results, strict=True))
+        if accepts:
+            found_by_query = [
+                (q, [hit for hit in rows if accepts(hit)]) for q, rows in found_by_query
+            ]
+        general = _merged(found_by_query, limit)
         if news_task is None:
             return general, list(queries)
         found = await _news_in_time(news_task)

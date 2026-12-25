@@ -37,6 +37,7 @@ from app.modules.chat.prompt_constants.voice import VOICE_TURN_NOTE
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.tool_loop import live_denial, reply_calls
 from app.modules.chat.tool_loop.rounds import ToolRoundsOutcome
+from app.modules.chat.tool_loop.source_request import read_requested_sources
 from app.modules.chat.tool_verified import with_tool_verified
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.transport.stream_events import clear_task_cancellation
@@ -203,6 +204,11 @@ async def run_tool_loop_path(
 ) -> None:
     gate = _LoopGate.of(ctx)
     if await _tool_spend_blocked(deps, redis, settings, ctx):
+        stop_query_read(ctx.live_read)
+        return
+    if reply_calls.search_switches_on(settings) and await read_requested_sources(
+        settings, redis, ctx, on_status=on_status, should_cancel=should_cancel
+    ):
         stop_query_read(ctx.live_read)
         return
     # Whether to search is the turn's read's call, or the reply's own call's, which carries

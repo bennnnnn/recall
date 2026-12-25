@@ -359,7 +359,16 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   per reason, each with its code; never the note
   (`features/chat/components/FeedbackReasonSheet.tsx`, `features/chat/model/replyFeedback.ts`).
 - ✅ **Per-message model** — the model used is recorded on each message.
-- ✅ **Web search** — models decide when to search; no word rule does. Two read the message:
+- ✅ **Read a public source** — with web search on, chat checks up to three requested
+  HTTP(S) links before answering. It handles plain and Markdown links, common bare
+  domains and explicit website names. Named sites use the search budget to find
+  matching hosts. Site discovery can ask for the exact link if the name is ambiguous.
+  The reader extracts static HTML, text PDFs, DOCX, XLSX, PPTX and text data such as
+  CSV, Markdown and JSON. A source can be up to 10 MiB. The prompt carries selected
+  excerpts, up to about 12,000 characters per turn. PDF page references count from
+  the first physical page. For a scan, attach the document for the upload OCR path.
+  Sign-in, paywalls, scripts and interactive page controls are outside the reader.
+- ✅ **General web search** — two models read the message.
   a fast model reads it as the turn loads (`modules/chat/decision/turn_decision.py`, `live_read_enabled`,
   on) and says whether its answer depends on facts that change (news, scores, prices, rates,
   weather, who holds an office now, the latest or next of anything, whether something is out

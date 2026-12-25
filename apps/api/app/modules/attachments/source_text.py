@@ -1,0 +1,160 @@
+"""Question-directed excerpts. Run inside a document worker, never on the event loop."""
+
+from __future__ import annotations
+
+import logging
+import re
+from contextlib import closing
+
+from app.modules.attachments.text_extract import (
+    MAX_INDEX_EXTRACT_CHARS,
+    PDF_INDEX_MAX_PAGES,
+    ExtractedText,
+    extract_text_details,
+)
+
+logger = logging.getLogger(__name__)
+
+_SECTION = re.compile(
+    r"\b(?:chapter|unit|section|lesson|part)\s*#?\s*(\d{1,4}(?:\.\d{1,3})?)\b", re.I
+)
+_PAGE = re.compile(r"\b(?:pages?|pp?\.?)\s*#?\s*(\d{1,5})(?:\s*[-\u2013]\s*(\d{1,5}))?\b", re.I)
+_WORD = re.compile(r"\w{3,}", re.UNICODE)
+_STOP = frozenset(
+    (
+        "the and are what this that from summarize read explain about does for book pdf "
+        "chapter unit page pages"
+    ).split()
+)
+# Bound total work independently of how much fits into a model call.
+_SCAN_CHARS = 900_000
+_CHUNK = 1500
+
+
+def asks_for_location(question: str) -> bool:
+    return bool(_SECTION.search(question) or _PAGE.search(question))
+
+
+def _rank(parts: dict[int, str], question: str) -> list[int]:
+    """Physical pages first when named, else chapter headings, contents and relevant text."""
+    terms = set(_WORD.findall(question[:2000].casefold())) - _STOP
+    terms = set(sorted(terms)[:32])
+    scores: dict[int, int] = {}
+    page = _PAGE.search(question)
+    section = _SECTION.search(question)
+    if section:
+        number = re.escape(section[1])
+        heading = re.compile(
+            rf"(?m)^[ \t]*(?:chapter|unit|section|part|lesson)\s*{number}(?!\.\d)\b", re.I
+        )
+        suffix = r"(?:\.\d+)*" if "." in number else r"(?:\.\d+)+"
+        sub = re.compile(rf"(?m)^[ \t]*{number}{suffix}\.?[ \t]+[^\d\s]")
+        running = re.compile(rf"\b{number} (?=[A-Z])")
+    for index, text in parts.items():
+        score = len(terms.intersection(_WORD.findall(text.casefold())))
+        if page and int(page[1]) <= index <= int(page[2] or page[1]):
+            score += 1000
+        if section:
+            if heading.search(text):
+                score += 100
+            if sub.search(text):
+                score += 50
+            if running.search(text[:100]):
+                score += 5
+                if re.search(r"(?i)\b(summary|review questions)\b", text):
+                    score += 24
+        scores[index] = score
+    # Preserve a little surrounding context when the heading is on a divider page.
+    for index, score in list(scores.items()):
+        if score >= 24 and index + 1 in scores and not page and section:
+            scores[index + 1] += 15
+    return sorted(parts, key=lambda i: -scores[i])
+
+
+def select_text(parts: dict[int, str], question: str, limit: int, *, pdf: bool) -> str:
+    chosen: dict[int, str] = {}
+    remaining = limit
+    for index in _rank(parts, question):
+        if remaining < 80:
+            break
+        label = f"[PDF page {index}] " if pdf else ""
+        cap = remaining if len(parts) == 1 else min(remaining, 2400)
+        piece = (label + parts[index])[:cap]
+        chosen[index] = piece
+        remaining -= len(piece) + 5
+    return "\n...\n".join(chosen[i] for i in sorted(chosen))
+
+
+def focus_text(text: str, question: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    parts = {i + 1: text[j : j + _CHUNK] for i, j in enumerate(range(0, len(text), _CHUNK))}
+    return select_text(parts, question, limit, pdf=False)
+
+
+def _pdf(data: bytes, question: str, limit: int) -> ExtractedText:
+    import pypdfium2 as pdfium
+
+    pages: dict[int, str] = {}
+    unread: list[int] = []
+    used = 0
+    with pdfium.PdfDocument(data) as doc:
+        total = len(doc)
+        requested = _PAGE.search(question)
+        start = int(requested[1]) if requested else 1
+        first = start if 1 <= start <= total else 1
+        stop = min(total + 1, first + PDF_INDEX_MAX_PAGES)
+        if requested and first == start:
+            stop = min(stop, max(start, int(requested[2] or start)) + 1)
+        for number in range(first, stop):
+            if used >= _SCAN_CHARS:
+                break
+            try:
+                with closing(doc[number - 1]) as page, closing(page.get_textpage()) as layer:
+                    raw = layer.get_text_bounded()[: _SCAN_CHARS - used]
+            except (pdfium.PdfiumError, ValueError):
+                unread.append(number)
+                continue
+            used += len(raw)
+            body = re.sub(r"[ \t]+", " ", raw.replace("\r", "")).strip()
+            if body:
+                pages[number] = body
+            if len(body) < 32:
+                unread.append(number)
+    if requested and start > total:
+        return ExtractedText(
+            text=f"PDF has {total} pages. Requested PDF page is out of range.",
+            total_pages=total,
+            format_capped=True,
+        )
+    selected = select_text(pages, question, limit - 80, pdf=True)
+    return ExtractedText(
+        text=f"Selected excerpts from a {total}-page PDF (physical pages).\n{selected}"
+        if selected
+        else "",
+        total_pages=total,
+        pages_read=len(pages),
+        unread_pages=tuple(unread),
+        format_capped=True,
+    )
+
+
+def read_document(
+    content_type: str, data: bytes, question: str, limit: int
+) -> ExtractedText | None:
+    """Read the text layer with real page boundaries, or use our guarded Office/text readers."""
+    if content_type == "application/pdf":
+        try:
+            return _pdf(data, question, limit)
+        except Exception as exc:
+            logger.warning(
+                "PDF page selection failed (%s), trying the upload parser", type(exc).__name__
+            )
+            # Preserve the normal reader's scanned/encrypted PDF handling.
+            return extract_text_details(content_type, data, max_chars=limit)
+    parsed = extract_text_details(content_type, data, max_chars=MAX_INDEX_EXTRACT_CHARS)
+    if not parsed or len(parsed.text) <= limit:
+        return parsed
+    return ExtractedText(
+        text="Selected excerpts:\n" + focus_text(parsed.text, question, limit), format_capped=True
+    )

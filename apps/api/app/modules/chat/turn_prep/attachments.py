@@ -141,6 +141,7 @@ async def _process_attachment_inputs(
         redis=redis,
         user_id=user_id,
         pending_scans=pending_scans,
+        question=content,
     )
     reading, kept = await _read_photo_problem(
         content,
@@ -358,6 +359,7 @@ async def _read_turn_attachments(
     redis: Redis,
     user_id: UUID,
     pending_scans: list[UUID],
+    question: str = "",
 ) -> tuple[list[str], list[tuple[str, str]], dict[str, bytes]]:
     """Each row's lines (a marker, and a document's excerpt) and the images, in row order.
 
@@ -396,6 +398,7 @@ async def _read_turn_attachments(
                 settings=settings,
                 data=data,
                 pasted=row.pasted,
+                question=question,
                 pending_scans=pending_scans,
             )
             if is_image and data:
