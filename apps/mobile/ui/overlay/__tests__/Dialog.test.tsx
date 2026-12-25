@@ -1,4 +1,4 @@
-import { Dimensions, Keyboard, Platform, StyleSheet, Text, type KeyboardEvent } from "react-native";
+import { Keyboard, Platform, StyleSheet, Text, type KeyboardEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { act, render, within } from "@testing-library/react-native";
 
@@ -45,21 +45,28 @@ describe("Dialog with a text field", () => {
   });
 });
 
-describe("Dialog on a short window", () => {
-  const { width, height } = Dimensions.get("window");
-  const resize = (next: number) => Dimensions.set({ window: { width, height: next, scale: 2, fontScale: 1 } });
-  afterEach(() => act(async () => resize(height)));
+describe("Dialog taller than its window", () => {
+  const open = (scrolls: boolean) => render(
+    <Dialog visible scrolls={scrolls} title="Chats" actions={[{ label: "Close" }]} onClose={jest.fn()}><Text>October</Text></Dialog>,
+  );
 
-  it("scrolls what is between its title and its buttons, so both stay in reach", async () => {
-    const view = await render(
-      <Dialog visible title="Chats" actions={[{ label: "Close" }]} onClose={jest.fn()}><Text>October</Text></Dialog>,
-    );
-    expect(view.queryByTestId("app-dialog-scroll")).toBeNull();
-    await act(async () => resize(568));
-    const middle = within(view.getByTestId("app-dialog-scroll"));
+  it("stays within it when it scrolls, with its title and buttons outside the scroll", async () => {
+    const view = await open(true);
+    const scroll = view.getByTestId("app-dialog-scroll");
+    const middle = within(scroll);
     expect(middle.getByText("October")).toBeTruthy();
     expect(middle.queryByText("Close")).toBeNull();
     expect(middle.queryByText("Chats")).toBeNull();
-    expect(view.getByText("Close")).toBeTruthy();
+    // The card stops at its window's height, and the middle gives way to the rest.
+    const card = view.getByTestId("app-dialog-frame").children[0] as unknown as { props: { style: object } };
+    expect(StyleSheet.flatten(card.props.style)).toMatchObject({ maxHeight: "100%" });
+    expect(StyleSheet.flatten(scroll.props.style)).toMatchObject({ flexGrow: 0, flexShrink: 1 });
+  });
+
+  it("is laid out as it is otherwise, never cut", async () => {
+    const view = await open(false);
+    expect(view.queryByTestId("app-dialog-scroll")).toBeNull();
+    const card = view.getByTestId("app-dialog-frame").children[0] as unknown as { props: { style: object } };
+    expect(StyleSheet.flatten(card.props.style)).not.toHaveProperty("maxHeight");
   });
 });

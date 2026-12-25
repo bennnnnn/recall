@@ -45,6 +45,13 @@ it("opens on the day it is given, dots the days written on, and lists a tapped d
   expect(onClose).toHaveBeenCalled();
 });
 
+it("scrolls on a short window, and gives the years, which scroll by themselves, no second scroller", async () => {
+  const view = await render(calendar(new Date(2026, 9, 20)));
+  expect(view.getByTestId("app-dialog-scroll")).toBeTruthy();
+  await fireEvent.press(view.getByTestId("chat-calendar-years-toggle"));
+  expect(view.queryByTestId("app-dialog-scroll")).toBeNull();
+});
+
 it("says when a day or a month has no chats, and reads each month once", async () => {
   const view = await render(calendar(new Date(2026, 9, 20)));
   await waitFor(() => expect(view.getByText("Title a")).toBeTruthy());

@@ -47,6 +47,9 @@ type Props = {
   titleVariant?: "title" | "label";
   /** Lift the card above the keyboard (dialogs with a text field). */
   avoidKeyboard?: boolean;
+  /** A tall card with no text field or scroller of its own: on a short window it stays within it,
+   * and what is between its title and buttons scrolls. */
+  scrolls?: boolean;
   /** Scrim tap / Android back. */
   onClose: () => void;
   /** Content width. Defaults to 340 (narrower on small screens). */
@@ -55,8 +58,6 @@ type Props = {
 };
 
 const DIALOG_WIDTH = 340;
-/** Shorter than this (a small iPhone zoomed in), a tall card's middle scrolls between its title and buttons. */
-const SHORT_WINDOW = 640;
 
 /**
  * Centered card for decisions and messages: title, message, right-aligned
@@ -85,6 +86,7 @@ function DialogCard({
   footerStart,
   titleVariant = "title",
   avoidKeyboard = false,
+  scrolls = false,
   onClose,
   width = DIALOG_WIDTH,
 }: Props) {
@@ -122,7 +124,7 @@ function DialogCard({
       testID="app-dialog-frame"
     >
       <Animated.View
-        style={[s.card, { width: cardWidth }, cardStyle]}
+        style={[s.card, scrolls && s.cardWithin, { width: cardWidth }, cardStyle]}
         accessibilityViewIsModal
         onAccessibilityEscape={onClose}
         accessibilityRole={"alert" as const}
@@ -134,10 +136,8 @@ function DialogCard({
         >
           {title}
         </Text>
-        <DialogBody scrolls={screen.height < SHORT_WINDOW} styles={s}>
-          {message ? <Text style={s.message}>{message}</Text> : null}
-          {children}
-        </DialogBody>
+        {message ? <Text style={s.message}>{message}</Text> : null}
+        {scrolls ? <ScrollingBody styles={s}>{children}</ScrollingBody> : children}
         {actions.length > 0 || footerStart ? (
           <View style={[s.footer, stacked && s.footerStacked]}>
             {footerStart ? <View style={s.footerStart}>{footerStart}</View> : null}
@@ -177,12 +177,7 @@ function DialogCard({
   );
 }
 
-function DialogBody({ scrolls, styles: s, children }: {
-  scrolls: boolean;
-  styles: ReturnType<typeof makeStyles>;
-  children: ReactNode;
-}) {
-  if (!scrolls) return <>{children}</>;
+function ScrollingBody({ styles: s, children }: { styles: ReturnType<typeof makeStyles>; children: ReactNode }) {
   return (
     <ScrollView
       style={s.scroll}
@@ -213,9 +208,9 @@ function makeStyles(t: Theme) {
       paddingHorizontal: Space.lg,
       paddingBottom: Space.sm,
       gap: Space.xs,
-      maxHeight: "100%",
       ...shadowOverlay(t),
     },
+    cardWithin: { maxHeight: "100%" },
     scroll: { flexGrow: 0, flexShrink: 1 },
     scrolled: { gap: Space.xs },
     title: {

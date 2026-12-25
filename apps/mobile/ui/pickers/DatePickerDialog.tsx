@@ -212,7 +212,7 @@ export function DatePickerDialog({
       visible={visible}
       title={browse?.title ?? t("picker.select_date")}
       titleVariant="label"
-      width={DATE_PICKER_WIDTH}
+      width={DATE_PICKER_WIDTH} scrolls={Boolean(browse) && !years /* they scroll by themselves */}
       onClose={handleClose}
       testID={testID}
       actions={browse ? [{ label: t("common.close"), style: "cancel", testID: `${testID}-close` }] : [

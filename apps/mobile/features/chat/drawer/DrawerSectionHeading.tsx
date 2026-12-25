@@ -38,7 +38,8 @@ export function DrawerSectionHeading({ title, first, opensOn, onOpenCalendar }: 
       }}
       // Still a heading to a screen reader, which moves by them; the hint says what a tap does.
       accessibilityRole="header"
-      hitSlop={{ bottom: Space.sm }}
+      // Up over the room above it, below the last chat of the group before.
+      hitSlop={{ top: Space.md, bottom: Space.sm }}
       accessibilityLabel={title}
       accessibilityHint={t("drawer.calendar_hint")}
     >
