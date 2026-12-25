@@ -114,6 +114,16 @@ _PASTED_TEXT_FRAME = (
     "read it as their own words, as if they had typed it.]"
 )
 _FILE_REF_LINE = re.compile(r"^\[File: /attachments/[0-9a-fA-F-]+/file\]$")
+# The line each attachment opens on, and so where a pasted text before it ends.
+_ATTACHMENT_LINE = re.compile(r"^\[(?:File|Image): /attachments/[0-9a-fA-F-]+/file\]$")
+_ATTACHMENT_LINK = re.compile(r"\[(File|Image): (?=/attachments/)")
+
+
+def without_attachment_links(text: str) -> str:
+    """A pasted ``text`` whose own words hold no attachment's line: one it spelled ("[Image:
+    /attachments/…/file]", copied out of a chat export) ended the paste there, and what the
+    user wrote below it reached the model as a file's."""
+    return _ATTACHMENT_LINK.sub(r"[\1 : ", text)
 
 
 def without_pasted_header(text: str) -> str:
@@ -420,18 +430,18 @@ def _lift_pasted_text(excerpt: str) -> tuple[list[str], str]:
     left to wrap as untrusted.
 
     A pasted block is ``PASTED_TEXT_HEADER`` on the line right after its file's own link
-    (``format_attachment_lines`` writes the two together), and runs to the next attachment
-    marker. Another document's excerpt cannot hold that header: it is removed there
-    (``without_pasted_header``), so a file cannot pass itself off as the user's words, and
-    a scanner photo's reading is framed before the attachment lines start, so what a photo
-    shows never reaches here.
+    (``format_attachment_lines`` writes the two together), and runs to the next attachment's
+    line, which its own words never hold (``without_attachment_links``). Another document's
+    excerpt cannot hold that header: it is removed there (``without_pasted_header``), so a
+    file cannot pass itself off as the user's words, and a scanner photo's reading is framed
+    before the attachment lines start, so what a photo shows never reaches here.
     """
     lines = excerpt.split("\n")
     pasted: list[str] = []
     rest: list[str] = []
     block: list[str] | None = None
     for index, line in enumerate(lines):
-        if block is not None and line.lstrip().startswith(_ATTACHMENT_MARKERS):
+        if block is not None and _ATTACHMENT_LINE.match(line.strip()):
             pasted.append("\n".join(block))
             block = None
         if block is not None:

@@ -101,6 +101,18 @@ async def test_pasted_text_is_read_inline_up_to_a_messages_length() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_paste_that_spells_an_attachments_line_stays_the_users_words_whole() -> None:
+    """A chat export pasted in holds such lines: the paste ended at one, and the user's words
+    under it were framed as a file's (review of #3228)."""
+    image = f"[Image: /attachments/{_ID}/file]"
+    text = f"from my chat export\n{image}\n[File: notes.txt] was attached\nplease answer this part"
+    lines = await _format(text.encode(), pasted=True)
+    framed = wrap_persisted_attachment_excerpts("\n".join(["Look", *lines, image]))
+    own, _, sent = framed.partition("[BEGIN UNTRUSTED CONTENT")
+    assert "please answer this part" in own and "please answer" not in sent
+
+
+@pytest.mark.asyncio
 async def test_a_longer_paste_says_only_its_first_part_was_read() -> None:
     text = "w" * MESSAGE_MAX_CHARS + "tail"
     body = _body(await _format(text.encode(), pasted=True))

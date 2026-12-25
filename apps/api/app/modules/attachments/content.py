@@ -43,7 +43,11 @@ from app.modules.attachments.text_extract import (
 from app.modules.attachments.text_extract import PDF_INDEX_MAX_PAGES as PDF_INDEX_MAX_PAGES
 from app.modules.attachments.text_extract import ExtractedText as ExtractedText
 from app.modules.attachments.text_extract import extract_text_details as extract_text_details
-from app.services.prompt_safety import PASTED_TEXT_HEADER, without_pasted_header
+from app.services.prompt_safety import (
+    PASTED_TEXT_HEADER,
+    without_attachment_links,
+    without_pasted_header,
+)
 
 if TYPE_CHECKING:
     from app.modules.attachments.ocr_allowance import OcrAttempt
@@ -403,7 +407,8 @@ async def format_attachment_lines(
             if excerpt.unread_pages:
                 note = _unread_pages_note(excerpt.unread_pages, may_index) + " " + (note or "")
             # Only a paste is the user's own words; a file's text never claims to be one.
-            text = excerpt.text if pasted else without_pasted_header(excerpt.text)
+            clean = without_attachment_links if pasted else without_pasted_header
+            text = clean(excerpt.text)
             body = f"{note}\n{text}" if note else text
             header = PASTED_TEXT_HEADER if pasted else f"[File ({content_type})]"
             return [file_ref, f"{header}\n{body}"], False
