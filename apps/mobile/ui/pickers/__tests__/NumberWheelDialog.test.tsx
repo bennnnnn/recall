@@ -60,6 +60,15 @@ it("steps for a screen reader, and stops at each end", async () => {
   expect(now()).toBe(119);
 });
 
+it("closes as it opened when the save takes its none choice away", async () => {
+  const { view } = await open();
+  // "Not set" saved: the caller has no value left to unset while the card fades out.
+  await view.rerender(
+    <NumberWheelDialog visible={false} title="Age" value={54} min={13} max={120} onConfirm={jest.fn()} onCancel={jest.fn()} />,
+  );
+  expect(view.getByText("Not set", hidden)).toBeTruthy();
+});
+
 it("stops at the lowest number", async () => {
   const { step, now } = await open({ value: 13 });
   await step("decrement");

@@ -51,9 +51,12 @@ export function NumberWheelDialog({
   const [shown, setShown] = useState(visible);
   /** Counts openings: opened again while still sliding away, the wheel starts over too. */
   const [opening, setOpening] = useState(0);
+  // Saved, the caller's "none" can come or go while the card fades: it closes as it opened.
+  const [opened, setOpened] = useState(none);
   if (shown !== visible) {
     setShown(visible);
     if (visible) {
+      setOpened(none);
       setDraft(value);
       setNoneOn(false);
       setOpening(opening + 1);
@@ -72,7 +75,7 @@ export function NumberWheelDialog({
           label: t("common.save"),
           style: "primary",
           testID: `${testID}-save`,
-          onPress: () => (none && noneOn ? none.onConfirm() : onConfirm(draft)),
+          onPress: () => (opened && noneOn ? opened.onConfirm() : onConfirm(draft)),
         },
       ]}
     >
@@ -90,10 +93,10 @@ export function NumberWheelDialog({
         styles={s}
         testID={`${testID}-wheel`}
       />
-      {none ? (
+      {opened ? (
         <View style={s.none}>
           <NoValueChoice
-            label={none.label}
+            label={opened.label}
             selected={noneOn}
             onPress={() => setNoneOn((on) => !on)}
             testID={`${testID}-none`}
