@@ -92,7 +92,8 @@ export async function fetchGalleryPage(
   const result = await resource.fetch(galleryListCacheKey(filter, query), token, async () => {
     const response = await readRows(token, filter, query, null);
     const fresh = firstEntry({ items: keptRows(response), hasMore: response.next_cursor !== null }, response.next_cursor);
-    return withLoadedPages(resource.get(galleryListCacheKey(filter, query)), fresh);
+    // Pulled to refresh, at the top: the list is read anew, renamed chats and all.
+    return opts?.force ? fresh : withLoadedPages(resource.get(galleryListCacheKey(filter, query)), fresh);
   }, opts);
   return pageResult(result);
 }

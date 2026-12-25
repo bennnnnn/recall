@@ -68,13 +68,19 @@ describe("galleryListCache", () => {
   describe("a first page read again over pages read below it", () => {
     const row = (id: string) => ({ ...sample.items[0]!, id });
     const ids = () => getCachedGalleryPage("all", "")?.items.map((item) => item.id);
+    /** Read long ago: past its freshness, as when the connection comes back. */
+    const seed = (rows: string[]) => {
+      const now = jest.spyOn(Date, "now").mockReturnValue(0);
+      seedGalleryPageForTest("all", "", { items: rows.map(row), hasMore: true }, `after-${rows.at(-1)}`);
+      now.mockRestore();
+    };
     const reread = (rows: string[], next_cursor: string | null) => {
       listAttachments.mockResolvedValueOnce({ items: rows.map(row), next_cursor });
-      return fetchGalleryPage("token", "all", "", { force: true });
+      return fetchGalleryPage("token", "all", "");
     };
 
     it("keeps them, and reads on from their end", async () => {
-      seedGalleryPageForTest("all", "", { items: ["a", "b", "c", "d"].map(row), hasMore: true }, "after-d");
+      seed(["a", "b", "c", "d"]);
       await reread(["new", "a", "b"], "after-b");
       expect(ids()).toEqual(["new", "a", "b", "c", "d"]);
 
@@ -85,11 +91,19 @@ describe("galleryListCache", () => {
       expect(getCachedGalleryPage("all", "")?.hasMore).toBe(false);
     });
 
+    it("drops them when the user pulled to refresh: only a read shows a renamed chat there", async () => {
+      seed(["a", "b", "c"]);
+      listAttachments.mockResolvedValueOnce({ items: ["a", "b"].map(row), next_cursor: "after-b" });
+      await fetchGalleryPage("token", "all", "", { force: true });
+      expect(ids()).toEqual(["a", "b"]);
+    });
+
     it("drops them when the page is the whole list, or leads into none of them", async () => {
-      seedGalleryPageForTest("all", "", { items: ["a", "b", "c"].map(row), hasMore: true }, "after-c");
+      seed(["a", "b", "c"]);
       await reread(["a", "b"], null);
       expect(ids()).toEqual(["a", "b"]);
       expect(getCachedGalleryPage("all", "")?.hasMore).toBe(false);
+      seed(["a", "b", "c"]);
       await reread(["x", "y"], "after-y");
       expect(ids()).toEqual(["x", "y"]);
     });
