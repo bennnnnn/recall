@@ -49,8 +49,8 @@ type Options = {
   chatId: string | null;
   /** The model a typed message here would be sent with: a spoken turn is the same chat turn. */
   model: string | null;
-  /** The open chat's id, or a new chat made the open one; null when none could be made (no call then). */
-  /** Null: no chat could be made. Undefined: the call cannot start, and the chat has said why. */
+  /** The open chat's id, or a new chat made the open one while the call is still open. No call
+   * starts on null (none could be made) or undefined (the chat has said why). */
   ensureChatId: (isCurrent: () => boolean) => Promise<string | null | undefined>;
   /** Changes the thread on screen, which the chat owns: live talk's turns, named "live_talk". */
   /** Names the call's chat: a turn that ends after the user left it waits for that chat. */

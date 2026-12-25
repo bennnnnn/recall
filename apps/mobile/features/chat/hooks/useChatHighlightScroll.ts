@@ -116,5 +116,5 @@ export function useChatHighlightScroll({
     });
   }, [owner, current, chatId, messages, hasMoreOlder, hasMoreNewer, chatLoading, openAround, listRef, latest]);
 
-  return { highlightedMessageId: highlight?.owner === owner && token ? highlight.id : null };
+  return { highlightedMessageId: highlight?.owner === owner && token ? highlight.id : null, clearHighlight };
 }

@@ -1,4 +1,4 @@
-import { addedSincePaint, mergeLocalAttachmentUris, mergeOpenedPage, paintCachedThread } from "@/features/chat/model/messageMerge";
+import { addedSincePaint, mergeLocalAttachmentUris, mergeOpenedPage, paintCachedThread, showNewestPage } from "@/features/chat/model/messageMerge";
 import type { Message } from "@/lib/api";
 
 describe("mergeLocalAttachmentUris", () => {
@@ -333,6 +333,16 @@ describe("addedSincePaint", () => {
     expect(addedSincePaint(cached, page, painted)).toBe(false);
     expect(addedSincePaint([cached[0]], page, painted)).toBe(false);
     expect(addedSincePaint([...cached, page[2], page[3]], page, painted)).toBe(false);
+  });
+});
+
+describe("showNewestPage", () => {
+  it("shows a reply once when the page already holds the one still being written here", () => {
+    const window = [row(uuid(1), "user", "Old"), row(uuid(2), "assistant", "Reply")];
+    const asked = row("local-9", "user", "Next", { client_message_id: "sent-9" });
+    const page = [row(uuid(8), "assistant", "Before"), row(uuid(9), "user", "Next", { client_message_id: "sent-9" }), row(uuid(10), "assistant", "Its reply")];
+    const shown = showNewestPage([...window, asked, row("streaming", "assistant", "Its re")], page, uuid(2));
+    expect(shown.map((message) => message.id)).toEqual(page.map((message) => message.id));
   });
 });
 

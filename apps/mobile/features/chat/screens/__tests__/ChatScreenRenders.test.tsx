@@ -198,7 +198,7 @@ const mockDictation = {
   sendVoiceTake: mockAsyncNoop,
   cancelVoiceInput: mockNoop,
 };
-const mockDraft = { activeChatId: null, draftChatId: null };
+const mockDraft = { activeChatId: null, draftChatId: null, discardEmptyChat: jest.fn() };
 const mockModels = { isPaid: false, autoEnabled: true, modelEnabledSet: new Set<string>(), AUTO_MODEL_ID: "auto" };
 const mockComposerState = { selectedModel: "auto" };
 const mockMessageList = { headerTitleLabel: null, renderItem: () => null };
@@ -283,7 +283,7 @@ jest.mock("@/features/chat/hooks/useChatSend", () => ({
     return mockSend;
   },
 }));
-const mockLiveTalkOptions: { onFirstReply: (id?: string | null, userText?: string) => void; ensureChatId: () => Promise<string | null | undefined> }[] = [];
+const mockLiveTalkOptions: { onFirstReply: (id?: string | null, userText?: string) => void; ensureChatId: (isCurrent: () => boolean) => Promise<string | null | undefined> }[] = [];
 jest.mock("@/features/speech/hooks/useLiveTalk", () => ({
   useLiveTalk: (options: (typeof mockLiveTalkOptions)[number]) => {
     mockLiveTalkOptions.push(options);
@@ -291,7 +291,11 @@ jest.mock("@/features/speech/hooks/useLiveTalk", () => ({
   },
 }));
 jest.mock("@/features/chat/hooks/useEnsureChatId", () => ({ useEnsureChatId: () => mockEnsureChatId }));
-const mockEnsureChatId = async () => "chat-1";
+const mockEnsureChatId = async (view?: { isCurrent: () => boolean; discard: (id: string) => unknown }) => {
+  if (!view || view.isCurrent()) return "chat-1";
+  view.discard("chat-new");
+  return null;
+};
 jest.mock("@/features/chat/hooks/useDraftChat", () => ({ useDraftChat: () => mockDraft }));
 jest.mock("@/hooks/useModels", () => ({ useModels: () => mockModels }));
 const mockNetwork = { isOffline: false, status: "offline", recheck: async () => false };
@@ -840,7 +844,8 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
     try {
       const view = await render(<HomeScreen />);
       // The call holds the function it was opened with while the thread moves to an older window.
-      const start = mockLiveTalkOptions.at(-1)!.ensureChatId;
+      const { ensureChatId } = mockLiveTalkOptions.at(-1)!;
+      const start = () => ensureChatId(() => true);
       await expect(start()).resolves.toBe("chat-1");
       expect(jump).not.toHaveBeenCalled();
       mockRouteLoader.newerPage = { loading: false, load: mockAsyncNoop };
@@ -875,6 +880,13 @@ describe("ChatScreen's ⋮ Live talk", () => {
   it("opens a call from an idle chat", async () => {
     await render(<HomeScreen />);
     expect(menuLiveTalk()).toEqual({ onPress: mockLiveTalk.open, disabled: false });
+  });
+
+  it("discards the chat made for a call hung up meanwhile", async () => {
+    await render(<HomeScreen />);
+    const { ensureChatId } = mockLiveTalkOptions[mockLiveTalkOptions.length - 1];
+    expect(await ensureChatId(() => false)).toBeNull();
+    expect(mockDraft.discardEmptyChat).toHaveBeenCalledWith("chat-new");
   });
 
   it("routes an offline tap to the offline card, never a call", async () => {

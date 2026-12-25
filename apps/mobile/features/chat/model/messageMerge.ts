@@ -184,16 +184,19 @@ export function refreshThread(previous: Message[], page: Message[], hasOlder: bo
   return unlessUnchanged(previous, result);
 }
 
-/** The newest page in place of an older window: the rows under that window the server has not
- * saved yet (a send made there, its reply being written) follow it. */
-export function showNewestPage(previous: Message[], page: Message[]): Message[] {
+/** The newest page in place of an older window. The turns taken under that window's last row
+ * (`windowEnd`, or the last one saved) follow it when the page was read before the server had
+ * them: a line just sent, a reply being written, or one that ended while the page was read. */
+export function showNewestPage(previous: Message[], page: Message[], windowEnd: string | null = null): Message[] {
   const merged = mergeLocalAttachmentUris(previous, page);
   const has = (row: Message) => merged.some((item) => item.id === row.id ||
     Boolean(row.client_message_id && item.role === row.role && item.client_message_id === row.client_message_id));
-  const unsaved = previous.slice(previous.findLastIndex((row) => isServerId(row.id)) + 1);
-  // The page ends on a reply under this turn's line: that is the one being written here.
-  const answered = merged.at(-1)?.role === "assistant" && unsaved.some((row) => row.role === "user" && has(row));
-  return [...merged, ...unsaved.filter((row) => !has(row) && !(answered && row.role === "assistant"))];
+  const end = previous.findIndex((row) => row.id === windowEnd);
+  const since = previous.slice((end >= 0 ? end : previous.findLastIndex((row) => isServerId(row.id))) + 1);
+  const lastHeld = since.findLastIndex(has);
+  // The page ends on a reply to the line held last: the one written here is that reply.
+  const answered = since[lastHeld]?.role === "user" && merged.at(-1)?.role === "assistant";
+  return [...merged, ...since.slice(lastHeld + 1).filter((row) => !(answered && row.role === "assistant"))];
 }
 
 /** A cached page in place of the shown thread; a repaint of the same thread keeps its local previews. */

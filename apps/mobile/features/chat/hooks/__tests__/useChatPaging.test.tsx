@@ -165,6 +165,67 @@ it("keeps the turn being written under the newest page the scroll button reads",
   expect(hook.result.current.messages.slice(-2).map((row) => row.id)).toEqual([id(1000), "streaming"]);
 });
 
+it("keeps a reply that was saved while the newest page was being read", async () => {
+  const { hook } = await setup();
+  list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
+  await act(async () => { await hook.result.current.paging.openAround(id(100)); });
+  list.mockRejectedValueOnce(new Error("down"));
+  await act(async () => { await hook.result.current.paging.jumpToLatest(); });
+  await act(async () => { hook.result.current.setMessages((rows) => [...rows, msg(1000), { ...msg(1001), id: "streaming" }]); });
+  let land!: (page: { messages: Message[]; has_more: boolean }) => void;
+  list.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+  let jump!: Promise<unknown>;
+  await act(async () => { jump = hook.result.current.paging.jumpToLatest(); });
+  await act(async () => { hook.result.current.setMessages((rows) => rows.with(-1, msg(1001))); }); // done
+  await act(async () => { land({ messages: range(961, 1000), has_more: true }); await jump; });
+  expect(contents(hook.result.current.messages)).toEqual(contents(range(961, 1001)));
+});
+
+describe("Load newer after the newest page could not be read", () => {
+  async function failedJump() {
+    const view = await setup();
+    list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
+    await act(async () => { await view.hook.result.current.paging.openAround(id(100)); });
+    list.mockRejectedValueOnce(new Error("down"));
+    await act(async () => { await view.hook.result.current.paging.jumpToLatest(); });
+    return view;
+  }
+  const loadNewer = async ({ hook }: Awaited<ReturnType<typeof setup>>) => {
+    list.mockResolvedValueOnce({ messages: range(120, 159), has_more: true, has_more_after: true });
+    await act(async () => { await hook.result.current.paging.newerPage?.load(); });
+  };
+
+  it("goes on from the old window when nothing was sent since", async () => {
+    const view = await failedJump();
+    await loadNewer(view);
+    expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40, after: id(119) });
+  });
+
+  it.each([
+    ["the chat is opened again", true],
+    ["another old message is opened", false],
+  ])("goes on from the new window once %s", async (_name, reset) => {
+    const view = await failedJump();
+    const { hook } = view;
+    await act(async () => { hook.result.current.setMessages((rows) => [...rows, msg(1000)]); });
+    if (reset) await act(async () => { hook.result.current.paging.resetPaging(); });
+    list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
+    await act(async () => { await hook.result.current.paging.openAround(id(100)); });
+    await act(async () => { hook.result.current.setMessages((rows) => [...rows.slice(1), msg(120)]); });
+    await loadNewer(view);
+    expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40, after: id(120) });
+  });
+
+  it("says newer messages could not be loaded when it fails again", async () => {
+    const { hook, banner } = await failedJump();
+    await act(async () => { hook.result.current.setMessages((rows) => [...rows, msg(1000)]); });
+    banner.mockClear();
+    list.mockRejectedValueOnce(new Error("down"));
+    await act(async () => { await hook.result.current.paging.newerPage?.load(); });
+    expect(banner.mock.calls.map(([text]) => text)).toEqual(["chat.load_newer_failed"]);
+  });
+});
+
 it("leaves another chat's Load newer loading when the last one's read comes back", async () => {
   const { hook, viewRef } = await setup();
   const old = { messages: range(80, 119), has_more: true, has_more_after: true };
@@ -200,6 +261,20 @@ it("opens no old window once the end was asked for", async () => {
   });
   expect(shown).toBe(false);
   expect(contents(hook.result.current.messages)).toEqual(contents(range(960, 999)));
+});
+
+it("says nothing when an old window no longer wanted could not be read", async () => {
+  const { hook, banner } = await setup();
+  list.mockRejectedValueOnce(new Error("down"));
+  await act(async () => {
+    const opening = hook.result.current.paging.openAround(id(100));
+    hook.result.current.paging.preferLatest();
+    await opening;
+  });
+  expect(banner).not.toHaveBeenCalled();
+  list.mockRejectedValueOnce(new Error("down"));
+  await act(async () => { await hook.result.current.paging.openAround(id(100)); });
+  expect(banner).toHaveBeenCalledTimes(1);
 });
 
 it("says the newest page was left when the view moved on under its read", async () => {
