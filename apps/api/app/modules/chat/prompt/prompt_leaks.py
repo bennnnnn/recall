@@ -415,7 +415,8 @@ class SpokenLeaks:
     takes these sentences out of the saved reply, but only once their words are spoken.
 
     A reply comes in pieces, some of them clauses. A piece that names the prompt's parts, or
-    what the chat knows of the user, waits for the rest of its sentence, which is judged whole.
+    what the chat knows of the user, waits for the rest of its sentence, which is judged whole:
+    to its stop or its line's end, as the saved reply's lines are each judged alone.
     ``asked`` gives the user's lines, this one first; read only once a sentence leaks."""
 
     def __init__(self, asked: Callable[[], Awaitable[Sequence[str]]]) -> None:
@@ -425,34 +426,43 @@ class SpokenLeaks:
         self._dropped: list[str] = []
         self._passed = False
 
-    async def passed(self, piece: str) -> str | None:
+    async def passed(self, piece: str, *, opens_line: bool = False) -> list[str]:
         """What may be said now that ``piece`` came: it, with what was held before it."""
+        said: list[str] = []
+        if opens_line:
+            said = await self._held_said()
+            self._after_leak = False
         sentence = f"{self._held} {piece}".strip()
         ended = sentence.rstrip(_CLOSING_MARKS).endswith(_SENTENCE_ENDS)
         if not ended and _may_leak(_prose(sentence)):
             self._held = sentence
-            return None
+            return said
         self._held = ""
-        return await self._judged(sentence)
+        return said + await self._judged(sentence)
 
-    async def rest(self) -> str | None:
-        """The reply ended: what was held, or, with nothing said at all, what was dropped. The
-        saved reply keeps it then too, and silence would read as a failure."""
+    async def rest(self, reply: str) -> list[str]:
+        """``reply`` ended: what was held, or, with nothing said at all, what was dropped, when
+        the saved reply keeps it too: with nothing else in it, silence would read as a
+        failure. One that also holds a program keeps only that."""
+        said = await self._held_said()
+        if said or self._passed or not self._dropped:
+            return said
+        saved = drop_prompt_leaks(reply, *await self._asked(), rules=_rule_grams())
+        return self._dropped if saved == reply else []
+
+    async def _held_said(self) -> list[str]:
         held, self._held = self._held, ""
-        said = await self._judged(held) if held else None
-        if said is None and not self._passed and self._dropped:
-            return " ".join(self._dropped)
-        return said
+        return await self._judged(held) if held else []
 
-    async def _judged(self, sentence: str) -> str | None:
+    async def _judged(self, sentence: str) -> list[str]:
         prose = _prose(sentence)
         leaks = _leaks(prose) or (self._after_leak and _points_back(prose))
         self._after_leak = leaks and not _exempt(prose, tuple(await self._asked()))
         if self._after_leak:
             self._dropped.append(sentence)
-            return None
+            return []
         self._passed = True
-        return sentence
+        return [sentence]
 
 
 def _prose(sentence: str) -> str:

@@ -44,7 +44,7 @@ from app.modules.chat import SpokenLeaks, SpokenTurn, run_spoken_turn
 from app.modules.conversation import history as chat_history
 from app.modules.speech import service as speech_service
 from app.modules.speech.schemas import ListenReading
-from app.modules.speech.sentences import SentenceSplitter
+from app.modules.speech.sentences import Piece, SentenceSplitter
 from app.modules.speech.speech_queue import Clip, SpeechQueue
 from app.modules.speech.spoken_reply import spoken
 from app.services import quota as quota_service
@@ -160,6 +160,7 @@ class SpokenReply:
         self._expected = text_language(heard) or call.language
         self._words = heard
         self._leaks = SpokenLeaks(self._user_lines)
+        self._reply = ""
         self._splitter = SentenceSplitter()
         self._language: str | None = None
         self._reading: ListenReading | None = None
@@ -258,23 +259,26 @@ class SpokenReply:
         return [self._words, *(row.content for row in rows if row.role == "user")]
 
     async def feed(self, token: str) -> None:
-        for piece in self._splitter.feed(token):
-            if (said := await self._leaks.passed(piece)) is not None:
+        self._reply += token
+        await self._say(self._splitter.feed(token))
+
+    async def _say(self, pieces: list[Piece]) -> None:
+        for piece in pieces:
+            for said in await self._leaks.passed(piece, opens_line=piece.opens_line):
                 self._add(said)
 
     def retract(self) -> None:
         """The model's text so far is taken back and another answer follows: what was not said
         yet stays unsaid."""
+        self._reply = ""
         self._splitter = SentenceSplitter()
         self._leaks = SpokenLeaks(self._user_lines)
         self.queue.drop_unsent()
 
     async def flush(self) -> None:
         """The reply ended: what is left of it is said."""
-        for piece in self._splitter.flush():
-            if (said := await self._leaks.passed(piece)) is not None:
-                self._add(said)
-        if (said := await self._leaks.rest()) is not None:
+        await self._say(self._splitter.flush())
+        for said in await self._leaks.rest(self._reply):
             self._add(said)
 
     async def _synthesize(self, text: str) -> tuple[bytes, str] | None:

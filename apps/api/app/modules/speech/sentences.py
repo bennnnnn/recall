@@ -109,6 +109,18 @@ class _Scan:
         self.written = False
 
 
+class Piece(str):
+    """A piece to say, and whether it opens a line of the reply. The leak check judges each
+    line alone, as it does the saved reply's (``chat.SpokenLeaks``)."""
+
+    opens_line: bool
+
+    def __new__(cls, text: str, *, opens_line: bool) -> Piece:
+        piece = super().__new__(cls, text)
+        piece.opens_line = opens_line
+        return piece
+
+
 class SentenceSplitter:
     """``feed`` the reply's tokens as they stream; each call returns the pieces now whole.
     ``flush`` returns what is left once the reply ends."""
@@ -116,39 +128,44 @@ class SentenceSplitter:
     def __init__(self) -> None:
         self._buffer = ""
         self._pieces = 0
+        self._at_line_start = True
         # The open fence's language ("answer", "python"); None outside a fence.
         # The open fence's opening line, and its language ("" for none); None outside one.
         self._opener: FenceMarker | None = None
         self._fence: str | None = None
         self._scan = _Scan()
 
-    def feed(self, text: str) -> list[str]:
+    def feed(self, text: str) -> list[Piece]:
         self._buffer += text
         return self._take(final=False)
 
-    def flush(self) -> list[str]:
+    def flush(self) -> list[Piece]:
         return self._take(final=True)
 
-    def _take(self, *, final: bool) -> list[str]:
-        out: list[str] = []
+    def _take(self, *, final: bool) -> list[Piece]:
+        out: list[Piece] = []
         while True:
             cut = self._cut()
             if cut is None:
                 break
             piece, self._buffer = self._buffer[:cut], self._buffer[cut:]
             self._scan = _Scan()
-            spoken = self._spoken_lines(piece)
-            if spoken:
-                out.append(spoken)
-                self._pieces += 1
+            self._keep(piece, out)
         if final:
-            rest = self._spoken_lines(self._buffer)
-            self._buffer = ""
+            rest, self._buffer = self._buffer, ""
             self._scan = _Scan()
-            if rest:
-                out.append(rest)
-                self._pieces += 1
+            self._keep(rest, out)
         return out
+
+    def _keep(self, piece: str, out: list[Piece]) -> None:
+        opens_line = self._at_line_start or piece.lstrip(" \t").startswith("\n")
+        spoken = self._spoken_lines(piece)
+        if not spoken:
+            self._at_line_start = opens_line or "\n" in piece
+            return
+        out.append(Piece(spoken, opens_line=opens_line))
+        self._pieces += 1
+        self._at_line_start = piece.endswith("\n")
 
     def _spoken_lines(self, piece: str) -> str:
         """The piece without the lines never spoken (code fences and what they hold, table
