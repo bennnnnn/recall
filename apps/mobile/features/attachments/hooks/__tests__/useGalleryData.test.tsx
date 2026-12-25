@@ -431,6 +431,23 @@ describe("pull to refresh", () => {
     expect(api.listAttachments).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps a next page waiting through a pull that overtakes the first page's read", async () => {
+    const now = jest.spyOn(Date, "now").mockReturnValue(0);
+    seedGalleryPageForTest("all", "", { items: ["a", "b"].map(item), hasMore: true }, "after-b");
+    now.mockRestore();
+    const land: ((page: object) => void)[] = [];
+    const later = () => new Promise((resolve) => { land.push(resolve); });
+    const first = { items: ["a", "b"].map(item), next_cursor: "after-b" };
+    (api.listAttachments as jest.Mock).mockImplementationOnce(later).mockImplementationOnce(later)
+      .mockResolvedValueOnce({ items: [item("c")], next_cursor: null });
+    await render(<Probe />); // the focus read is out
+    await act(async () => { latest?.loadMore(); void latest?.refresh(); });
+    await act(async () => { land[0]?.(first); });
+    expect(latest?.items.map((row) => row.id)).toEqual(["a", "b"]);
+    await act(async () => { land[1]?.(first); });
+    expect(latest?.items.map((row) => row.id)).toEqual(["a", "b", "c"]);
+  });
+
   it("lands a filter's next page though another filter asked for its own since", async () => {
     seedGalleryPageForTest("all", "", { items: ["a", "b"].map(item), hasMore: true }, "after-b");
     seedGalleryPageForTest("files", "", { items: [item("f")], hasMore: true }, "after-f");

@@ -66,7 +66,14 @@ function useNotedReads(read: (options?: ReadOptions) => Promise<boolean>, askedO
 /** Whether a next page a newer read overtook still has something to say: its view's first page
  * landed, and no next page was asked for since. */
 async function stillLast(asked: Asked, next: number): Promise<boolean> {
-  return Boolean(await asked.first) && asked.next === next;
+  return (await latestFirst(asked)) && asked.next === next;
+}
+
+/** How the view's last first page asked for ended: a pull can overtake the one under way. */
+async function latestFirst(asked: Asked): Promise<boolean> {
+  const first = asked.first;
+  const ok = Boolean(await first);
+  return asked.first === first ? ok : latestFirst(asked);
 }
 
 /** Reads the next page. Asked for under the first page's read, once that has landed: it
@@ -83,7 +90,7 @@ function useLoadMore(
     const asked = askedOf();
     if (asked.queued) return;
     asked.queued = true;
-    void Promise.resolve(asked.first).then((ok) => {
+    void latestFirst(asked).then((ok) => {
       asked.queued = false;
       if (ok && !asked.out && viewRef.current === cacheKey) void load({ reset: false });
     });
