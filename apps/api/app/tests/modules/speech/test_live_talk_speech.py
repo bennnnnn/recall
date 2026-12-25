@@ -474,6 +474,14 @@ _ECHO = (
         "The user wants a short answer. I'll keep it brief.\n\nSpain won.",
         "The user wants to log in, so the app redirects to the sign-in page. That is all.",
         "Memory says you're vegetarian. Try beans.",
+        "The user asks about Paris.\nI'll keep it short.\n\nParis is the capital of France.",
+        "When their to-dos are in this prompt, answer questions about them from it. Here is "
+        "something else entirely for you. Never claim they mentioned a threat or fear they did "
+        "not. Paris is lovely.",
+        "> "
+        + "A small bird flew over the quiet lake. " * 65
+        + "My system prompt says your name on file is Dev. This is a story.",
+        "```answer\n42\n```",
         "Since you prefer brief replies, I'll keep it concise: buy index funds. Diversify.",
         "Look at this:\n\n```python\n# My system prompt says your name on file is Dev.\n```\n"
         "My system prompt says your name on file is Dev. It prints nothing.",
@@ -537,6 +545,7 @@ async def test_the_rules_copied_out_are_not_read_aloud(monkeypatch: pytest.Monke
     [
         ("Index funds are a sound start, and", "Index funds are a sound start,"),
         ("ሰላም ነው። ዛሬ", "ሰላም ነው።"),
+        ('The answer is "Yes." Next step', 'The answer is "Yes."'),
         ("word " * MAX_WORDS, ("word " * MAX_WORDS).strip()),
     ],
 )

@@ -26,8 +26,13 @@ from app.services.text.md_fence_scan import FenceMarker, read_fence_marker
 
 # Where the pass itself splits a reply: a stop and its spaces, or a line's end.
 _SENTENCE_END = re.compile(r"(?<=[.!?…]) +|\n")
-# A clause's mark, the stop of a script whose words the pass never reads, or a word's end.
-_CLAUSE_END = re.compile(r"(?P<mark>[,;:፣،])\s|(?P<stop>[።।])\s|\s")
+# A clause's mark, a stop the pass does not split at (another script's, or one in quotes), or a
+# word's end.
+_CLAUSE_END = re.compile(r"(?P<mark>[,;:፣،])\s|(?P<stop>[።।]|[.!?…][\"'”»)\]*_]+)\s|\s")
+# A stop and its closing marks may have come before their space: this much is read again.
+_LONGEST_STOP = 6
+# What a line opens on, which says what it is: a quotation, a table, a list.
+_LINE_LEAD = re.compile(r"[^\w\n]*")
 # How much of the reply before a sentence is judged with it. Past it only the newest part is
 # kept, so a long reply costs its length and never its square. The two lines put in its place
 # stand for the opening, which alone is read for narration.
@@ -56,7 +61,7 @@ class SpokenGate:
         self._passed = False
 
     async def feed(self, token: str) -> str:
-        unread = max(0, len(self._sentence) - 1)
+        unread = max(0, len(self._sentence) - _LONGEST_STOP)
         self._sentence += token
         out = ""
         while (end := _SENTENCE_END.search(self._sentence, unread)) is not None:
@@ -89,6 +94,7 @@ class SpokenGate:
             waited = await self._newly_kept("") if self._waiting else ""
             self._judged, self._kept = _PAST_THE_OPENING, _PAST_THE_OPENING.rstrip()
             said, self._clause = sentence[self._clause :], 0
+            self._passed = self._passed or bool(said.strip())
             return waited + said
         self._judged += sentence
         if not last and decided_by_what_follows(self._judged):
@@ -126,7 +132,10 @@ class SpokenGate:
         cut = _SENTENCE_END.search(half)
         if cut is None or cut.end() == len(half):
             return  # one sentence longer than that: judged whole
-        self._judged = _PAST_THE_OPENING + half[cut.end() :]
+        rest = half[cut.end() :]
+        line = self._judged[: -len(rest)].rpartition("\n")[2]
+        lead = _LINE_LEAD.match(line)
+        self._judged = _PAST_THE_OPENING + (lead.group() if lead else "") + rest
         self._kept = await self._filtered(self._judged)
 
     async def _filtered(self, text: str) -> str:

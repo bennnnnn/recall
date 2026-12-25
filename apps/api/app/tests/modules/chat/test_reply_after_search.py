@@ -18,8 +18,10 @@ import pytest
 
 from app.gateways.mcp import registry
 from app.gateways.web_search_gateway import WebSearchHit
+from app.modules.chat.transport.spoken_turn import _voice_statuses
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.transport.stream_paths import run_llm_token_stream
+from app.modules.chat.transport.stream_status import StreamStatusFn
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.web_search import WebSearchAdapter
 from app.tests.fakes import isolated_settings, redis_mock
@@ -71,7 +73,9 @@ def _model(*calls: tuple[list[str], list[dict[str, Any]]]) -> tuple[Any, list[di
     return SimpleNamespace(stream_chat_completion=stream_chat_completion), seen
 
 
-async def _reply(ctx: StreamContext, llm: Any, accum: StreamAccum) -> str:
+async def _reply(
+    ctx: StreamContext, llm: Any, accum: StreamAccum, on_status: StreamStatusFn | None = None
+) -> str:
     with patch(
         "app.modules.web_search.tool.run_cached_search", AsyncMock(return_value=([_HIT], ["q"]))
     ):
@@ -87,6 +91,7 @@ async def _reply(ctx: StreamContext, llm: Any, accum: StreamAccum) -> str:
                 on_reasoning=None,
                 accum=accum,
                 should_cancel=None,
+                on_status=on_status,
             )
         ]
     return "".join(tokens)
@@ -107,6 +112,24 @@ async def test_the_text_before_a_search_is_not_saved(web_search_tool: dict[str, 
     assert accum.retracted == _BEFORE
     # The answering call still reads the first call's text as its own turn.
     assert seen[1]["messages"][-2]["content"] == _BEFORE
+
+
+@pytest.mark.asyncio
+async def test_a_voice_hears_that_the_answer_after_a_search_is_its_own(
+    web_search_tool: dict[str, Any],
+) -> None:
+    ctx = _context("Purecart")
+    ctx.reply_tools = [web_search_tool]
+    llm, _seen = _model(([_BEFORE], [_SEARCH_CALL]), ([_ANSWER], []))
+    accum = StreamAccum()
+    begun: list[str] = []
+
+    async def next_answer() -> None:
+        begun.append(accum.retracted)
+
+    await _reply(ctx, llm, accum, _voice_statuses(lambda: None, next_answer))
+    # Told before the answer's first word, with the text before the search already put aside.
+    assert begun[-1] == _BEFORE and accum.reply_text() == _ANSWER
 
 
 @pytest.mark.asyncio

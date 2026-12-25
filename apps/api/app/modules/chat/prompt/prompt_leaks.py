@@ -411,6 +411,7 @@ def _points_back(prose: str) -> bool:
     return bool(_POINTS_BACK.match(prose.lstrip("*_ ")) and _ABOUT_THIS_USER.search(prose))
 
 
+_PARAGRAPH_BREAK = re.compile(r"\n[ \t]*\n")
 # Stands for the rest of a reply still being written: with nothing after them, sentences that
 # would go are kept (``drop_prompt_leaks`` never empties a reply).
 _STILL_TO_COME = "\n\nOk"
@@ -429,15 +430,18 @@ def kept_of_all(text: str, *asked: str | None) -> str:
 
 
 def decided_by_what_follows(text: str) -> bool:
-    """Whether what comes next decides if the last sentence of ``text`` is kept: one rule
+    """Whether what comes next decides if the last paragraph of ``text`` is kept: one rule
     copied is advice until a second follows it, and an opening paragraph about the person who
-    asked is narration once it says the plan."""
-    opening = [part for part in text.split("\n") if part.strip()]
-    if len(opening) <= 2 and not text.endswith("\n") and may_narrate(opening[-1]):
+    asked is narration once it says the plan. Past its paragraph a lone copy is not waited on:
+    a call would go silent for the whole reply."""
+    paragraphs = _PARAGRAPH_BREAK.split(text.lstrip())
+    last = paragraphs[-1]
+    if not last.strip():
+        return False
+    if len(paragraphs) <= 2 and may_narrate(last):
         return True
-    last = REPLY_SENTENCE_BREAK.split(text.rstrip())[-1].rpartition("\n")[2]
     rules = _rule_grams()
-    return _copies(last, rules) and _copied_count(text, rules) == 1
+    return _copied_count(last, rules) == 1 and _copied_count(text, rules) == 1
 
 
 def clause_may_leak(clause: str) -> bool:
