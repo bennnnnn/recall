@@ -71,12 +71,13 @@ function unlessUnchanged(previous: Message[], next: Message[]): Message[] {
   return same ? previous : next;
 }
 
-/** Local previews of optimistic rows the server copy replaces under a new id. */
+/** Local previews of optimistic rows the server copy replaces under a new id. A row with a saved
+ * id is another message, off this page: its photo went to the page's first one. */
 function orphanLocalFiles(previous: Message[], incomingIds: ReadonlySet<string>) {
   const images: string[] = [];
   const files: OrphanFile[] = [];
   for (const m of previous) {
-    if (incomingIds.has(m.id) || m.role !== "user") continue;
+    if (incomingIds.has(m.id) || m.role !== "user" || isServerId(m.id)) continue;
     if (m.local_image_uri) images.push(m.local_image_uri);
     if (m.local_file_uri) {
       files.push({ uri: m.local_file_uri, name: m.local_file_name, contentType: m.local_file_content_type });

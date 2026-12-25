@@ -370,6 +370,12 @@ it("shows a stopped reply once when its question is the last saved row of the th
   expect(shown.map((message) => message.id)).toEqual(page.map((message) => message.id));
 });
 
+it("gives a saved photo's preview to no other photo's message", () => {
+  const photoA = row(uuid(1), "user", "[Image: /attachments/a/file]", { local_image_uri: "file:///a.jpg" });
+  const page = [row(uuid(8), "user", "[Image: /attachments/b/file]"), row(uuid(9), "assistant", "B")];
+  expect(showNewestPage([photoA, row(uuid(2), "assistant", "A")], page)[0].local_image_uri).toBeUndefined();
+});
+
 it("keeps an unsaved answer under its question when the thread is read again", () => {
   const [a, b, reply] = [row(uuid(3), "user", "A"), row(uuid(5), "user", "B"), row(uuid(6), "assistant", "Reply to B")];
   const unsaved = row("streamed-a", "assistant", "Answer A", { replyNotSaved: true });

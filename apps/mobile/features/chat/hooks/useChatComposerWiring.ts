@@ -71,17 +71,18 @@ export function useChatComposerWiring({
   // message, the thread shows the newest page first, as before a send: a spoken turn put after
   // the old one hid every message between them (#3204). That page unread, no call starts:
   // undefined, as the page's own failure is on screen.
+  const viewNow = view.now;
   const ensureLiveTalkChatId = useCallback(async (isCurrent: () => boolean) => {
     // Hung up first, the new chat stays the composer's draft: a send may be waiting for it.
-    const id = await ensureChatId({ isCurrent }).catch(() => null);
+    const id = await ensureChatId({ isCurrent, keepsDraft: viewNow() }).catch(() => null);
     if (!id) return null;
     return (await showNewest(isCurrent)) ? id : undefined;
-  }, [ensureChatId, showNewest]);
+  }, [ensureChatId, showNewest, viewNow]);
   const liveTalk = useLiveTalk({
     token,
     chatId,
     model: selectedModel,
-    ensureChatId: ensureLiveTalkChatId, viewNow: view.now,
+    ensureChatId: ensureLiveTalkChatId, viewNow,
     editThread,
     isOffline,
     onUpgrade: () => openUpgrade("live_talk"),

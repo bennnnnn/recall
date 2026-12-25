@@ -101,7 +101,7 @@ export async function readLatestPage(read: PageRequest, deps: LatestDeps): Promi
 }
 
 /** Show the window around `messageId`; false when it could not be read, or `wanted` no longer. */
-export async function readWindowAround(read: LatestRead, messageId: string, wanted: () => boolean, deps: LatestDeps): Promise<boolean> {
+export async function readWindowAround(read: LatestRead, messageId: string, wanted: () => boolean, deps: Omit<LatestDeps, "windowEnd">): Promise<boolean> {
   try {
     const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE, around: messageId });
     // The end asked for since (a send, a call): an old window now would take the new turn from it.

@@ -56,7 +56,7 @@
   "features/chat/hooks/useChatBulkActions.ts::useChatBulkActions": 111,
   "features/chat/hooks/useChatMessageList.tsx::useChatMessageList": 110,
   "features/chat/hooks/useChatScroll.ts::useChatScroll": 282,
-  "features/chat/hooks/useChatSend.ts::useChatSend": 193,
+  "features/chat/hooks/useChatSend.ts::useChatSend": 192,
   "features/chat/hooks/useChatSendRoute.ts::useChatSendRoute": 138,
   "features/chat/hooks/useChatTransport.ts::useChatTransport": 148,
   "features/chat/hooks/useChatTurnActions.ts::useChatTurnActions": 127,

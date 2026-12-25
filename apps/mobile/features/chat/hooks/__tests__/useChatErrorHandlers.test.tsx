@@ -53,7 +53,8 @@ describe("a turn refused as not found", () => {
 });
 
 // A regenerate refused for consent showed the server's English behind the consent screen.
-const atTheEnd = { toLatest: async () => true, pagedBack: false };
+const stay = () => () => true;
+const atTheEnd = { toLatest: async () => true, pagedBack: false, viewNow: stay };
 
 it("shows nothing for a refusal the consent screen answers", async () => {
   const { result } = await renderHook(() => useChatErrorHandlers(false, { token: "token", chatId: "c" }));
@@ -134,7 +135,7 @@ it("retries an unsaved send without regenerating", async () => {
   expect(dismiss).toHaveBeenCalledTimes(1);
 });
 
-it("shows the newest message before it retries an unsaved send, an old window opening or not", async () => {
+it.each([true, false])("shows the newest message before it retries an unsaved send, in the chat it was sent in (still open: %s)", async (open) => {
   const steps: string[] = [];
   let landed!: () => void;
   const { result } = await renderHook(() => useChatErrorRecovery({
@@ -143,12 +144,12 @@ it("shows the newest message before it retries an unsaved send, an old window op
     retryRejectedSend: async () => { steps.push("sent"); return true; },
     restoreRejectedAttachmentDraft: jest.fn(), selectedModel: "smart-chat",
     toLatest: () => new Promise<void>((resolve) => { landed = () => { steps.push("newest page"); resolve(); }; }),
-    pagedBack: false,
+    pagedBack: false, viewNow: () => () => open,
   }));
   await act(async () => { result.current(); });
   expect(steps).toEqual([]);
   await act(async () => { landed(); });
-  expect(steps).toEqual(["newest page", "sent"]);
+  expect(steps).toEqual(open ? ["newest page", "sent"] : ["newest page"]);
 });
 
 it("regenerates a saved reply without retrying an unsaved send", async () => {
@@ -174,7 +175,7 @@ it("on a window paged back from the latest reply, brings it back and regenerates
   const { result } = await renderHook(() => useChatErrorRecovery({
     error: { kind: "generic", message: "Connection lost" }, blocked: false,
     dismiss, regenerate, retryRejectedSend: jest.fn(), restoreComposerDraft: jest.fn(),
-    restoreRejectedAttachmentDraft: jest.fn(), selectedModel: "smart-chat", toLatest, pagedBack: true,
+    restoreRejectedAttachmentDraft: jest.fn(), selectedModel: "smart-chat", toLatest, pagedBack: true, viewNow: stay,
   }));
   await act(async () => { result.current(); });
   expect(toLatest).toHaveBeenCalledTimes(1);

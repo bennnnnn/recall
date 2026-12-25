@@ -8,18 +8,18 @@ type Options = {
   selectedModel: string;
   draft: Pick<
     ReturnType<typeof useDraftChat>,
-    "creatingRef" | "prepareDraftChat" | "skipLoadForChatIdRef" | "draftChatIdRef" | "setDraftChatId"
+    "creatingRef" | "discardEmptyChat" | "prepareDraftChat" | "skipLoadForChatIdRef" | "draftChatIdRef" | "setDraftChatId"
   >;
   setChatId: Dispatch<SetStateAction<string | null>>;
   setChatTitle: Dispatch<SetStateAction<string | null>>;
   router: Pick<ReturnType<typeof useRouter>, "setParams">;
 };
 
-/** For a send that can outlive its view: a chat created after the user left goes to `discard`. */
+/** For a send or a call that can outlive its view: a chat created after the user left is deleted. */
 type SendView = {
   isCurrent: () => boolean;
-  /** Left out, the new chat stays the composer's draft, for whatever is sent next. */
-  discard?: (id: string) => void;
+  /** Not current, but on the same view: the new chat stays the composer's draft. */
+  keepsDraft?: () => boolean;
   /** Runs once the new id is the open chat, before the route names it. */
   adopt?: (id: string) => void;
 };
@@ -29,7 +29,7 @@ type SendView = {
  * when no chat can be created and is null when `view` moved on first.
  */
 export function useEnsureChatId({ chatId, selectedModel, draft, setChatId, setChatTitle, router }: Options) {
-  const { creatingRef, prepareDraftChat, skipLoadForChatIdRef, draftChatIdRef, setDraftChatId } = draft;
+  const { creatingRef, discardEmptyChat, prepareDraftChat, skipLoadForChatIdRef, draftChatIdRef, setDraftChatId } = draft;
   return useCallback(async (view?: SendView): Promise<string | null> => {
     if (chatId) return chatId;
     creatingRef.current = true;
@@ -37,12 +37,12 @@ export function useEnsureChatId({ chatId, selectedModel, draft, setChatId, setCh
       const id = await prepareDraftChat(selectedModel);
       if (!id) throw new Error("Could not create chat");
       if (view && !view.isCurrent()) {
-        if (!view.discard) return null;
+        if (view.keepsDraft?.()) return null;
         if (draftChatIdRef.current === id) {
           draftChatIdRef.current = null;
           setDraftChatId(null);
         }
-        view.discard(id);
+        discardEmptyChat(id);
         return null;
       }
       skipLoadForChatIdRef.current = id;
@@ -56,5 +56,5 @@ export function useEnsureChatId({ chatId, selectedModel, draft, setChatId, setCh
     } finally {
       creatingRef.current = false;
     }
-  }, [chatId, creatingRef, prepareDraftChat, skipLoadForChatIdRef, draftChatIdRef, setDraftChatId, router, selectedModel, setChatId, setChatTitle]);
+  }, [chatId, creatingRef, discardEmptyChat, prepareDraftChat, skipLoadForChatIdRef, draftChatIdRef, setDraftChatId, router, selectedModel, setChatId, setChatTitle]);
 }

@@ -40,7 +40,8 @@ it("leaves a new chat to the composer when the call was hung up while it was mad
   const isCurrent = () => false;
   const ensureChatId = jest.fn<ReturnType<Options["ensureChatId"]>, Parameters<Options["ensureChatId"]>>(async () => null);
   expect(await chatForCall({ ensureChatId, showNewest }, isCurrent)).toBeNull();
-  expect(ensureChatId).toHaveBeenCalledWith({ isCurrent }); // nothing to discard it with
+  expect(ensureChatId).toHaveBeenCalledWith({ isCurrent, keepsDraft: expect.any(Function) });
+  expect(ensureChatId.mock.lastCall?.[0]?.keepsDraft?.()).toBe(true); // the same view
   expect(showNewest).not.toHaveBeenCalled();
 });
 

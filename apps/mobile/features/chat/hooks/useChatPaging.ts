@@ -179,8 +179,8 @@ export function useChatPaging({
     stepHold({ type: "drop" });
     const picks = latestPicks.current;
     return readWindowAround(read, messageId, () => picks === latestPicks.current,
-      { editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef, gapRef, windowEnd });
-  }, [begin, requestRef, gapRef, windowEnd, latestPicks, stepHold, editThread, setHasMoreOlder, showActionBanner, t]);
+      { editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef, gapRef });
+  }, [begin, requestRef, gapRef, latestPicks, stepHold, editThread, setHasMoreOlder, showActionBanner, t]);
 
   /** A new view (another chat, New chat): nothing in flight belongs to it. */
   const resetPaging = useCallback(() => {

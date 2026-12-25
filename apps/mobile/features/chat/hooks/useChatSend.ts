@@ -124,7 +124,7 @@ export function useChatSend({
   onGenerateImage,
   imageGenerating = false, reportUploadFailure,
 }: Options) {
-  const { creatingRef, discardEmptyChat } = draft;
+  const { creatingRef } = draft;
   const { ref: viewRef, revision } = view;
   const { newMessageCountRef } = scroll;
 
@@ -215,7 +215,6 @@ export function useChatSend({
       try {
         const id = await ensureChatId({
           isCurrent: () => send.isCurrentView() && send.isCurrentSend() && (send.dots?.current() ?? true),
-          discard: discardEmptyChat,
           adopt: adoptComposerThread,
         });
         if (!id) giveBack();
@@ -225,7 +224,7 @@ export function useChatSend({
         if (send.isCurrentView()) feedback?.error(t("chat.not_sent"));
       }
     },
-    [ensureChatId, discardEmptyChat, adoptComposerThread, session, queueNewChatSend, feedback, t],
+    [ensureChatId, adoptComposerThread, session, queueNewChatSend, feedback, t],
   );
 
   const routeSend = useChatSendRoute({
