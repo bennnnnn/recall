@@ -149,8 +149,8 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     (fetchPage: (token: string) => Promise<ChatList | null>) => async () => {
       const token = getToken();
       if (!account || !token) return;
-      const grown = await fetchPage(token);
-      if (grown && current()) applyChatList(grown, false);
+      const shown = await fetchPage(token) && getCachedChatList(); // as it is now: a delete can end as the page lands
+      if (shown && current()) applyChatList(shown, false);
     },
     [account, getToken, current, applyChatList],
   );

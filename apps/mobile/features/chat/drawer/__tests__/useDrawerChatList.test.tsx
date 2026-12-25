@@ -563,6 +563,24 @@ it("ends on Retry, not an empty list, when every chat shown was archived and the
   expect(current.allChats.map((row) => row.id)).toEqual(["older"]);
 });
 
+it.each([0, 1, 2, 3, 4, 5])("shows no chat whose delete ends as its page lands (step %i)", async (at) => {
+  (api.listChats as jest.Mock).mockResolvedValueOnce({ ...emptyChatList(), today: [chat], next_cursor: "more" });
+  await fetchChatList("token", { force: true });
+  await render(<Probe />);
+  let land!: (page: ChatList) => void;
+  const answer = new Promise<ChatList>((resolve) => { land = resolve; });
+  (api.listOlderChats as jest.Mock).mockReturnValueOnce(answer);
+  await act(async () => {
+    void current.loadOlderChats();
+    void answer.then(async () => {
+      for (let step = 0; step < at; step += 1) await Promise.resolve();
+      current.removeChatFromGroupsById("gone");
+    });
+    land({ ...emptyChatList(), older: [{ ...chat, id: "gone", updated_at: "2025-12-31T00:00:00Z" }], next_cursor: null });
+  });
+  expect(current.allChats.map((row) => row.id)).toEqual([chat.id]);
+});
+
 it("keeps every chat when one is added after the list was dropped, and reads it again on the next open", async () => {
   // iOS Simulator, 2026-11-07: after an unarchive in Settings dropped the cached list, a new
   // chat built the list from empty and the drawer showed only the chats touched since.

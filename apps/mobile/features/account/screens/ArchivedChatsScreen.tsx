@@ -28,6 +28,7 @@ import {
   joinedNewestFirst,
   subscribeChatList,
 } from "@/features/chat/model/chatListCache";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { formatDate } from "@/lib/datetime/format";
 import { notifyDestructive } from "@/lib/haptics";
 import { reportFailure } from "@/lib/sentry";
@@ -41,6 +42,19 @@ async function readArchivedChats(token: string): Promise<Chat[]> {
   const { data, error } = await fetchChatList(token);
   if (error || !data) throw error ?? new Error("chat list unavailable");
   return data.archived ?? [];
+}
+
+/** `readArchivedChats`, again when an unarchive drops the list under the read (sign-out ends it):
+ * ended there, the list stopped short of the chats left with nothing to say so. */
+async function readFromTop(token: string): Promise<Chat[]> {
+  const session = getSessionGeneration();
+  for (;;) {
+    try {
+      return await readArchivedChats(token);
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "SessionChangedError") || session !== getSessionGeneration()) throw error;
+    }
+  }
 }
 
 /**
@@ -84,7 +98,7 @@ function useArchivedPages(token: string | null, addItems: (next: (rows: Chat[]) 
       // read again, here or by the drawer meanwhile, reaches further: with 51 chats, one
       // unarchived, it is the whole list.
       const cached = getCachedChatList();
-      add(cached ? (cached.archived ?? []) : await readArchivedChats(token));
+      add(cached ? (cached.archived ?? []) : await readFromTop(token));
       while (!added) {
         // Added from the list as it is now: an unarchive or a delete can end as the page lands.
         const now = await fetchMoreArchivedChats(token) && getCachedChatList();
@@ -95,13 +109,13 @@ function useArchivedPages(token: string | null, addItems: (next: (rows: Chat[]) 
         // No page left, or the list dropped while one was read: from the top again, as the
         // drawer read it meanwhile or read here.
         const again = getCachedChatList();
-        add(again ? (again.archived ?? []) : await readArchivedChats(token));
+        add(again ? (again.archived ?? []) : await readFromTop(token));
         if (again && !again.archived_next_cursor) break;
       }
       setPaging("idle");
     } catch (error) {
       reportFailure("chat_page", error);
-      // Another unarchive dropped the list under this read: nothing failed.
+      // Signed out: nothing failed.
       setPaging(error instanceof Error && error.name === "SessionChangedError" ? "idle" : "failed");
     } finally {
       reading.current = false;

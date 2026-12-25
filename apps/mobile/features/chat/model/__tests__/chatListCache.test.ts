@@ -584,6 +584,19 @@ describe("archived chats past the first page", () => {
     expect(allChatsFromGroups(list).filter((chat) => chat.id === "old")).toHaveLength(change === "deleted" ? 0 : 1);
   });
 
+  it("keeps a chat restored elsewhere that a refresh brought while its page was read", async () => {
+    seedChatListCacheForTest({ ...sample, archived: [row("a1")], archived_next_cursor: "after-a1" });
+    let land!: (page: object) => void;
+    listArchivedChats.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+    const reading = fetchMoreArchivedChats("token");
+    const back = { ...row("back"), archived: false, pinned: true };
+    seedChatListCacheForTest({ ...sample, pinned: [back], archived: [row("a1")], archived_next_cursor: "after-a1" });
+    land({ items: [row("back"), row("a2")], next_cursor: null });
+    await reading;
+    expect(getCachedChatList()?.pinned.map((chat) => chat.id)).toEqual(["back"]);
+    expect(getCachedChatList()?.archived.map((chat) => chat.id)).toEqual(["a1", "a2"]);
+  });
+
   // The delete's last step falls in any of the steps the landing page takes to reach the list.
   it.each([0, 1, 2, 3, 4, 5])("takes out a chat whose delete ends as its page lands (step %i)", async (at) => {
     const old = row("old");

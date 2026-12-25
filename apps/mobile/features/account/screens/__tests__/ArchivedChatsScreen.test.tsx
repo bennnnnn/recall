@@ -81,6 +81,8 @@ jest.mock("@/features/chat/model/chatListCache", () => ({
     }
   },
 }));
+let mockSession = 0;
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/lib/api", () => ({
   api: {
     listChats: (...args: unknown[]) => mockListChats(...args),
@@ -430,11 +432,23 @@ describe("past the first page", () => {
     expect(ui.queryByText("common.load_more_failed")).toBeNull();
   });
 
-  it("ends quietly when another unarchive drops the list under its read", async () => {
+  it("reads on when another unarchive drops the list under its read", async () => {
     mockListChats.mockResolvedValueOnce({ archived: [row("a1")] });
     const ui = await render(<ArchivedChatsScreen />);
     mockCached = undefined;
     mockListChats.mockRejectedValueOnce(Object.assign(new Error("changed"), { name: "SessionChangedError" }));
+    mockListChats.mockResolvedValueOnce({ archived: [row("a1"), row("a51")] });
+    await atTheEnd();
+    expect(ui.getByText("Chat a51")).toBeTruthy();
+    expect(ui.queryByText("common.load_more_failed")).toBeNull();
+    expect(ui.queryByTestId("archived-loading-more")).toBeNull();
+  });
+
+  it("ends quietly when the user signs out under its read", async () => {
+    mockListChats.mockResolvedValueOnce({ archived: [row("a1")] });
+    const ui = await render(<ArchivedChatsScreen />);
+    mockCached = undefined;
+    mockListChats.mockImplementationOnce(async () => { mockSession += 1; throw Object.assign(new Error("changed"), { name: "SessionChangedError" }); });
     await atTheEnd();
     expect(ui.queryByText("common.load_more_failed")).toBeNull();
     expect(ui.queryByTestId("archived-loading-more")).toBeNull();
