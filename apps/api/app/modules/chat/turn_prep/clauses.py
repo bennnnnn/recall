@@ -206,8 +206,8 @@ def points_back(text: str) -> bool:
 
 
 def leans_on_before(text: str) -> bool:
-    """The clause opens on something it does not name: "What is its momentum?", "How far does
-    it go?"; never "What is photosynthesis and why is it important?", whose "it" is its own."""
+    """The clause opens on something it does not name: "What is its momentum?", "Find its
+    speed."; never "What is photosynthesis and why is it important?", whose "it" is its own."""
     body = _EMPTY_IT.sub(" ", request_body(text))
     found = _POINTS_BACK.search(body)
     if found is None:

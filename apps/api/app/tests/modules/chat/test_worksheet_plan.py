@@ -51,7 +51,7 @@ def _labelled(questions: tuple[str, ...], style: str, joined: str = "\n") -> str
     return joined.join(f"{_STYLES[style](at)} {words}" for at, words in enumerate(questions))
 
 
-@pytest.mark.parametrize("count", [3, 6, 10])
+@pytest.mark.parametrize("count", [3, 6, 8, 10])
 @pytest.mark.parametrize("style", _STYLES)
 def test_separate_problems_are_each_a_request(style: str, count: int) -> None:
     plan = plan_turn(_labelled(_PROBLEMS[:count], style))
@@ -215,6 +215,8 @@ def test_more_questions_than_the_limit_stay_whole() -> None:
         ("Solve the following equations over the reals:", "Solve x^2+1=0 over the reals"),
         ("Solve for x:", "Solve x^2+1=0 for x"),
         ("Solve these:", "Solve x^2+1=0"),
+        ("Find x in each of the following:", "Find x in x^2+1=0"),
+        ("Solve these, show all steps:", "Solve x^2+1=0, show all steps"),
     ],
 )
 def test_an_order_keeps_how_to_answer(order: str, first: str) -> None:
@@ -270,6 +272,9 @@ def test_an_orders_unit_reaches_every_question(order: str, first: str) -> None:
         "Find (a) the area and (b) the perimeter of a 3 by 4 rectangle.",
         "Which should I pick: (a) the red one or (b) the blue one?",
         "Solve these simultaneous equations:\n1. x=2\n2. x=3",
+        "Solve:\n1. x+y=3\n2. x-y=1",
+        "Find x and y:\n1. 2x+y=3\n2. x-y=1",
+        "Q1 2025 revenue for Apple?\nQ2 2025 revenue for Apple?",
         "1. What is the capital of France?\n2. What is the capital of Spain?\n"
         "Which of these is harder for a quiz?",
         "1. Calculate arcsin(0.5)\n2. Calculate arccos(0)\n\nGive the answers in degrees.",
@@ -282,7 +287,9 @@ def test_a_list_no_question_of_which_stands_alone_is_whole(message: str) -> None
     assert not plan_turn(message).several_requests
 
 
-@pytest.mark.parametrize("opening", ["I have 2 questions.", "Unit 4 review:"])
+@pytest.mark.parametrize(
+    "opening", ["I have 2 questions.", "Unit 4 review:", "I'm in grade 9, 15 years old."]
+)
 def test_a_count_of_questions_is_no_fact(opening: str) -> None:
     assert len(plan_turn(f"{opening}\n1. What is osmosis?\n2. Who wrote Hamlet?").parts) == 2
 
@@ -347,7 +354,9 @@ def test_a_question_about_an_equations_unknown_carries_it() -> None:
     assert plan.texts() == ("Solve 2x=8.", "Solve 2x=8. What is x squared?", "Solve 3y=9.")
 
 
-@pytest.mark.parametrize("aside", ["Show your working please", "Thanks so much!"])
+@pytest.mark.parametrize(
+    "aside", ["Show your working please", "Thanks in advance!", "I need to submit this tonight."]
+)
 def test_an_aside_below_the_list_keeps_its_questions_apart(aside: str) -> None:
     assert len(plan_turn(f"1. Solve 2x=8.\n2. Solve 3y=9.\n\n{aside}").parts) == 2
 
@@ -362,3 +371,43 @@ def test_a_unit_is_no_unknown_of_the_equation_before() -> None:
     plan = plan_turn("1. A ball has s = 5 m. Find its time.\n2. What is the area after 2 s?")
 
     assert len(plan.parts) == 2
+
+
+def test_how_long_it_takes_is_asked_of_the_thing_before() -> None:
+    plan = plan_turn(
+        "1. A ball is dropped from 20 m. What is its speed on landing?\n"
+        "2. What is its speed after 1 s?\n3. How long does it take to land?"
+    )
+
+    assert plan.parts[-1].text == "A ball is dropped from 20 m. How long does it take to land?"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "1. What is 2 + 2?\n2. What is 3 + 3?\n3. Find the total cost of 5 pens.\nEach pen costs $2.",
+        "1. What is osmosis?\n2. Who wrote Hamlet?\nAlso, what is the capital of Peru?",
+    ],
+)
+def test_what_stands_below_the_last_question_is_never_lost(message: str) -> None:
+    plan = plan_turn(message)
+
+    assert message.splitlines()[-1] in " ".join(plan.texts())
+
+
+def test_a_repeated_number_is_no_part_of_the_words() -> None:
+    plan = plan_turn(
+        "1a) What is the capital of France?\n1b) What is the capital of Spain?\n"
+        "2a) Who wrote Hamlet?\n2b) Who wrote Emma?"
+    )
+
+    assert plan.texts() == (
+        "a) What is the capital of France?\nb) What is the capital of Spain?",
+        "a) Who wrote Hamlet?\nb) Who wrote Emma?",
+    )
+
+
+def test_an_expression_that_opens_on_a_number_names_no_question() -> None:
+    plan = plan_turn("1. Solve 3x = 6.\n2. Find the value of x in 1 + x = 5.\n3. Solve 2y = 8.")
+
+    assert len(plan.parts) == 3

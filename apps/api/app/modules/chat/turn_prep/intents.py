@@ -48,7 +48,6 @@ from app.modules.turn_reading.plan import (
     TurnPlan,
     single_plan,
 )
-from app.modules.turn_reading.question_outline import MAX_QUESTIONS
 from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 from app.modules.web_search import asks_about_a_place
 from app.services.stem.question_parts import labelled_equations
@@ -224,7 +223,7 @@ def _keeps_cut(
 def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     """The separate requests in ``text``, in order; one part when it asks one thing."""
     equations = labelled_equations(text, plain_only=True)
-    if equations and len(equations) <= MAX_QUESTIONS:
+    if equations:
         return TurnPlan(tuple(TurnPart(f"Solve {part}", "solve") for part in equations))
     sheet = read_worksheet(text)
     if sheet is not None:
