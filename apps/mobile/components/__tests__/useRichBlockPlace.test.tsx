@@ -73,15 +73,17 @@ describe("useRichBlockPlace", () => {
   });
 
   it("is close under a system prompt, which leaves the app on screen, not under another screen", async () => {
-    const close = async (shown: boolean) => {
+    const close = async (shown: boolean, top = 100) => {
       const { moves, viewport } = list(false, null, shown);
       const hook = await renderHook(() => useRichBlockPlace(), { wrapper: inList(viewport) });
-      hook.result.current.ref.current = fakeNode({ top: 100 });
+      hook.result.current.ref.current = fakeNode({ top });
       await act(() => moves.emit());
       return hook.result.current;
     };
     expect(await close(true)).toMatchObject({ close: true, onScreen: false });
     expect(await close(false)).toMatchObject({ close: false, onScreen: false });
+    // Scrolled well away.
+    expect(await close(true, 5000)).toMatchObject({ close: false });
   });
 });
 
