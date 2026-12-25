@@ -22,10 +22,9 @@ from app.modules.chat.clarify_card import CLARIFY_FENCE
 from app.modules.chat.clarify_turn import card_as_line
 from app.modules.chat.context_window import (
     estimate_tokens,
+    gap_row_text,
     select_recent_window,
     total_tokens,
-    trim_message_for_summary,
-    trimmed_user_text,
 )
 from app.modules.chat.prompt.prompt_context import _load_unsummarized_gap, load_anchored_history
 from app.modules.chat.shown_pictures import ShownPictures
@@ -225,14 +224,10 @@ def history_messages(window: PromptWindow, *, math_followup: bool) -> list[dict[
     for msg in (*window.gap, *window.recent):
         content = msg.content
         in_gap = msg.id in gap_ids
-        if msg.role == "user":
-            content = (
-                trimmed_user_text(content)
-                if in_gap
-                else wrap_persisted_attachment_excerpts(content)
-            )
-        elif in_gap:
-            content = trim_message_for_summary(content)
+        if in_gap:
+            content = gap_row_text(msg.role, content)
+        elif msg.role == "user":
+            content = wrap_persisted_attachment_excerpts(content)
         if msg.role == "assistant":
             prior_result = (
                 subject_adapter("math").followups.previous_result(content)

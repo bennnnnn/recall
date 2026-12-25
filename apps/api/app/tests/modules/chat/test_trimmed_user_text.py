@@ -6,9 +6,14 @@ from uuid import uuid4
 
 import pytest
 
-from app.modules.chat.context_window import SUMMARY_MESSAGE_MAX_CHARS, trimmed_user_text
+from app.modules.chat.context_window import (
+    SUMMARY_MESSAGE_MAX_CHARS,
+    estimate_tokens,
+    messages_within_token_budget,
+    trimmed_user_text,
+)
 from app.modules.chat.prompt.prompt_window import PromptWindow, history_messages
-from app.services.prompt_safety import PASTED_TEXT_HEADER
+from app.services.prompt_safety import PASTED_TEXT_HEADER, wrap_persisted_attachment_excerpts
 from app.services.subject_scan import SCANNER_CAMERA_PROMPTS, with_confirmed_reading
 
 _BEGIN, _END = "[BEGIN UNTRUSTED CONTENT", "[END UNTRUSTED CONTENT"
@@ -56,6 +61,27 @@ def test_a_file_takes_the_room_a_short_caption_leaves() -> None:
 
 def test_a_message_with_no_file_reads_as_it_was_written() -> None:
     assert trimmed_user_text("I moved to Oslo") == "I moved to Oslo"
+
+
+def test_a_reading_keeps_its_place_between_the_caption_and_the_note() -> None:
+    caption = next(iter(SCANNER_CAMERA_PROMPTS.values()))
+    message = f"{with_confirmed_reading(caption, 'x + 2 = 5')}\n\nOnly part b.\n{_file('Page')}"
+    for text in (trimmed_user_text(message), wrap_persisted_attachment_excerpts(message)):
+        places = [text.index(part) for part in (caption, "x + 2 = 5", "Only part b.", "Page")]
+        assert places == sorted(places)
+
+
+def test_the_rows_that_fit_the_budget_fit_it_as_the_prompt_sends_them() -> None:
+    """Their frames were not counted: ten rows with a file each sent about 1,000 tokens more
+    than the room left (review of #3228)."""
+    rows = [
+        SimpleNamespace(id=uuid4(), role="user", content=f"Read this\n{_file(_LEASE)}")
+        for _ in range(10)
+    ]
+    fitted = messages_within_token_budget(rows, 2000, max_messages=10)
+    window = PromptWindow(recent=[], gap=fitted, exchange=[])
+    sent = [message["content"] for message in history_messages(window, math_followup=False)]
+    assert 1 <= len(fitted) < 10 and sum(map(estimate_tokens, sent)) <= 2000
 
 
 def test_a_gap_row_of_the_prompt_is_cut_the_same_way() -> None:

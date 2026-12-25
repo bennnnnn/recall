@@ -1,7 +1,8 @@
 """Token estimation + token-budget windowing for prompt context.
 
-Pure helpers (no app imports but the pure fence scanner) so both the chat service
-and the background compaction job can share them without import cycles.
+Pure helpers, no IO: they import only the fence scanner and the prompt framing of a message's
+files, so both the chat service and the background compaction job can share them without
+import cycles.
 """
 
 from __future__ import annotations
@@ -241,8 +242,7 @@ def messages_within_token_budget(
 ) -> list[Any]:
     """Newest messages that still fit ``budget``, oldest first.
 
-    Each body is measured after the summary trim, matching what the prompt
-    will send. A full recent window leaves no room, so the gap stays empty.
+    Each body is measured as the prompt will send it (``gap_row_text``). A full recent window leaves no room, so the gap stays empty.
     """
     if budget <= 0 or max_messages <= 0:
         return []
@@ -253,7 +253,7 @@ def messages_within_token_budget(
             break
         content = getattr(message, "content", "")
         text = content if isinstance(content, str) else ""
-        cost = estimate_tokens(trim_message_for_summary(text))
+        cost = estimate_tokens(gap_row_text(getattr(message, "role", None), text))
         if used + cost > budget:
             break
         used += cost
@@ -276,6 +276,11 @@ def trimmed_user_text(content: str) -> str:
     """A user message cut as ``trim_message_for_summary`` cuts one, each file's, paste's and
     photo's text framed as what it is: for the summary model, and for the prompt's gap rows."""
     return framed_within(content, SUMMARY_MESSAGE_MAX_CHARS, trim_message_for_summary)
+
+
+def gap_row_text(role: str | None, content: str) -> str:
+    """A row the prompt shows trimmed, as it shows it: the budget counts its frames too."""
+    return trimmed_user_text(content) if role == "user" else trim_message_for_summary(content)
 
 
 def cap_summary(text: str, max_chars: int = SUMMARY_MAX_CHARS) -> str:

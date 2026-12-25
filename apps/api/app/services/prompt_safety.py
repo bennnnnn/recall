@@ -339,19 +339,19 @@ def frame_photo_reading(content: str) -> str:
     The row keeps the reading as the scanner protocol writes it (the bubble shows it so);
     only the prompt frames it, here, where a stored row's attachment excerpts are framed.
     """
-    return _with_photo_reading_framed(content)[0]
+    caption, reading, note = _around_photo_reading(content)
+    return f"{caption}{_framed_reading(reading)}{note}" if reading else content
 
 
-def _with_photo_reading_framed(content: str) -> tuple[str, int]:
-    """``frame_photo_reading``'s text, and where its frame ends (0 with no reading)."""
+def _around_photo_reading(content: str) -> tuple[str, str, str]:
+    """The text before a scanner photo's reading, the reading, and the text after it; the whole
+    text first when it holds none."""
     from app.services.subject_scan import photo_reading, photo_reading_span
 
     span, reading = photo_reading_span(content), photo_reading(content)
-    if span is None or reading is None:
-        return content, 0
-    start, end = span
-    framed = _framed_reading(reading)
-    return f"{content[:start]}{framed}{content[end:]}", start + len(framed)
+    if span is None or not reading:
+        return content, "", ""
+    return content[: span[0]], reading, content[span[1] :]
 
 
 def said_by_user(content: str) -> str:
@@ -364,6 +364,25 @@ def said_by_user(content: str) -> str:
     ).strip()
 
 
+_Part = tuple[str, Callable[[str], str]]
+
+
+def _message_parts(content: str) -> tuple[list[_Part], list[_Part]]:
+    """A stored user message as its parts, in order, each with how a prompt frames it: what
+    comes before the attachment lines (the user's words, a photo's reading in its place), then
+    each pasted text and the files' lines."""
+    caption, reading, rest = _around_photo_reading(content)
+    if not reading:
+        caption, rest = "", caption
+    # A marker the photo shows is the photo's text: the attachments start after its reading.
+    note = text_before_attachment_markers(rest)
+    pastes, files = _lift_pasted_text(rest[len(note) :])
+    said: list[_Part] = [(caption, str), (reading, _framed_reading), (note, str)]
+    sent: list[_Part] = [(paste, _framed_paste) for paste in pastes]
+    sent.append((files, lambda text: wrap_untrusted(_ATTACHMENTS, text)))
+    return [part for part in said if part[0]], [part for part in sent if part[0].strip()]
+
+
 def wrap_persisted_attachment_excerpts(content: str) -> str:
     """Wrap file/image excerpts in a user message for model context only.
 
@@ -372,45 +391,23 @@ def wrap_persisted_attachment_excerpts(content: str) -> str:
     silently steer the model as instructions. A scanner photo's reading is framed
     as the photo's content first (``frame_photo_reading``).
     """
-    if not content:
-        return content
-    # A marker the photo shows is the photo's text: the attachments start after its frame.
-    content, frame_end = _with_photo_reading_framed(content)
-    indexes = [
-        found for marker in _ATTACHMENT_MARKERS if (found := content.find(marker, frame_end)) >= 0
-    ]
-    if not indexes:
-        return content
-    start = min(indexes)
-    prefix = content[:start]
-    pastes, excerpt = _lift_pasted_text(content[start:])
-    pasted = [_framed_paste(paste) for paste in pastes]
-    wrapped = wrap_untrusted(_ATTACHMENTS, excerpt)
-    if pasted:
-        return "\n\n".join(part for part in (prefix.rstrip(), *pasted, wrapped) if part.strip())
-    return f"{prefix}{wrapped}" if prefix else wrapped
+    said, sent = _message_parts(content or "")
+    prefix = "".join(frame(text) for text, frame in said)
+    framed = [frame(text) for text, frame in sent]
+    if len(framed) <= 1:
+        return "".join([prefix, *framed])
+    return "\n\n".join(part for part in (prefix.rstrip(), *framed) if part.strip())
 
 
 def framed_within(content: str, limit: int, trim: Callable[[str, int], str]) -> str:
     """``wrap_persisted_attachment_excerpts`` of a message cut to about ``limit`` characters.
 
-    Each part (the user's words, a photo's reading, pasted text, the files) is trimmed by
-    itself and then framed: a cut across a message took the mark that says where a file
-    starts, and the file's last lines read as the user's own. The parts share the limit
-    evenly, and what a short one leaves goes to the others.
+    Each part is trimmed by itself and then framed: a cut across a message took the mark that
+    says where a file starts, and the file's last lines read as the user's own. The parts
+    share the limit evenly, and what a short one leaves goes to the others.
     """
-    from app.services.subject_scan import photo_reading, without_photo_reading
-
-    typed = without_photo_reading(content)
-    own = text_before_attachment_markers(typed)
-    pastes, files = _lift_pasted_text(typed[len(own) :])
-    parts: list[tuple[str, Callable[[str], str]]] = [
-        (own, str),
-        (photo_reading(content) or "", _framed_reading),
-        *((paste, _framed_paste) for paste in pastes),
-        (files, lambda text: wrap_untrusted(_ATTACHMENTS, text)),
-    ]
-    held = [(text.strip(), frame) for text, frame in parts if text.strip()]
+    said, sent = _message_parts(content)
+    held = [(text.strip(), frame) for text, frame in (*said, *sent) if text.strip()]
     shares: dict[int, int] = {}
     for index in sorted(range(len(held)), key=lambda index: len(held[index][0])):
         left = limit - sum(shares.values())

@@ -41,9 +41,9 @@ from app.modules.chat.context_window import (
     FoldRule,
     estimate_tokens,
     fits_whole,
+    gap_row_text,
     messages_within_token_budget,
     select_recent_window,
-    trim_message_for_summary,
 )
 
 _HERE = Path(__file__).parent
@@ -181,7 +181,7 @@ def _sliding_history(chat: _Chat, budget: int, count: int) -> list[tuple[str, in
     waiting = chat.rows[min(chat.summarized, start) : start][-UNSUMMARIZED_GAP_MAX_MESSAGES:]
     gap = messages_within_token_budget(waiting, left, max_messages=UNSUMMARIZED_GAP_MAX_MESSAGES)
     return [
-        *((f"gap{row.id}", estimate_tokens(trim_message_for_summary(row.content))) for row in gap),
+        *((f"gap{row.id}", estimate_tokens(gap_row_text(row.role, row.content))) for row in gap),
         *((f"row{row.id}", row.tokens) for row in recent),
     ]
 
