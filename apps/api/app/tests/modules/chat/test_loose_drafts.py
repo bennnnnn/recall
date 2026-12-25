@@ -184,3 +184,7 @@ def test_two_equal_bold_pieces_get_one_card(between: str) -> None:
 def test_a_title_after_a_blank_line_loses_its_mark() -> None:
     """The phone draws a card holding a heading as the reply's own text, with no Copy."""
     assert plain_copy_cards("```copy\n\n# Dogs\nLoyal.\n```") == "```copy\n\nDogs\nLoyal.\n```"
+    sections = "```copy\n# Dogs\n\n# Introduction\nLoyal.\n\n# Введение\nДа.\n```"
+    assert "#" not in plain_copy_cards(sections)
+    count = "```copy\n# of guests: 40\n```"
+    assert plain_copy_cards(count) == count

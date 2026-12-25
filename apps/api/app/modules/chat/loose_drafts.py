@@ -129,10 +129,9 @@ def without_bold_paragraphs(text: str, *, writing: bool = False) -> str:
     return map_prose_outside_fences(text, rewrite)
 
 
-# A heading's marks, which a card would show as they are. One "#" is a heading's on the card's
-# first line only: "# of guests: 40" is the text itself.
-_HEADING_MARKS = re.compile(r"^#{2,6} +(?=\S)")
-_TITLE_MARK = re.compile(r"\A(\s*)# +(?=\S)")
+# A heading's marks, which a card would show as they are. One "#" before a small letter is the
+# text itself: "# of guests: 40".
+_HEADING_MARKS = re.compile(r"^(?:#{2,6} +(?=\S)|# +(?=[^\sa-z]))")
 
 
 def _unmarked(line: str) -> str:
@@ -152,7 +151,7 @@ def plain_copy_cards(text: str) -> str:
     for fence in iter_fences(text):
         if fence.lang != "copy" or not fence.closed:
             continue
-        body = _TITLE_MARK.sub(r"\1", text[fence.body_start : fence.body_end])
+        body = text[fence.body_start : fence.body_end]
         plain = [_unmarked(line) for line in body.split("\n")]
         out += (text[done : fence.body_start], "\n".join(plain))
         done = fence.body_end
