@@ -207,12 +207,17 @@ export function showNewestPage(previous: Message[], page: Message[], windowEnd: 
   const end = previous.findIndex((row) => row.id === windowEnd);
   const since = previous.slice((end >= 0 ? end : previous.findLastIndex((row) => isServerId(row.id))) + 1);
   const lastHeld = since.findLastIndex(has);
-  // The page ends on a reply to the line held last: the one written here is that reply.
-  const answered = since[lastHeld]?.role === "user" && page.at(-1)?.role === "assistant";
-  const known = keepUnsavedReplies(merged, since.slice(0, lastHeld + 1), has);
+  const held = since[lastHeld];
+  // The page has a reply to the line held last: the one written here is that reply. A reply under a
+  // line asked on another device since is not.
+  const asked = held?.role === "user" ? page.findIndex((row) => heldBy([row])(held)) : -1;
+  const answered = asked >= 0 && page[asked + 1]?.role === "assistant";
   const later = since.slice(lastHeld + 1);
   const next = later.findIndex((row) => row.role === "user"); // from here on, a later line's
-  return [...known, ...later.filter((row, at) => !(answered && row.role === "assistant" && (next < 0 || at < next)))];
+  const own = next < 0 ? later : later.slice(0, next);
+  const rest = answered ? later.slice(own.length) : later;
+  const known = keepUnsavedReplies(merged, [...since.slice(0, lastHeld + 1), ...(answered ? [] : own)], has);
+  return [...known, ...rest.filter((row) => !known.includes(row))];
 }
 
 /** A cached page in place of the shown thread; a repaint of the same thread keeps its local previews. */

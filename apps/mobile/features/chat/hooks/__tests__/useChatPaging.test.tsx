@@ -8,7 +8,7 @@ import { api, type Message } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { writeCachedChatMessages } from "@/features/chat/model/messageCache";
 import { onAppEvent } from "@/lib/appEvents";
-import { registerConnectionCheck } from "@/lib/network/connectionLine";
+import { registerConnectionCheck, registerConnectionDownNotice } from "@/lib/network/connectionLine";
 
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/lib/api", () => ({ api: { listMessages: jest.fn() } }));
@@ -339,6 +339,33 @@ it("says nothing when an old window no longer wanted could not be read", async (
   list.mockRejectedValueOnce(new Error("down"));
   await act(async () => { await hook.result.current.paging.openAround(id(100)); });
   expect(banner).toHaveBeenCalledTimes(1);
+});
+
+it("shows no offline card for a newest page nobody wants any more", async () => {
+  const { hook, banner } = await setup();
+  const down = jest.fn();
+  const stops = [registerConnectionCheck(async () => "no_internet"), registerConnectionDownNotice(down)];
+  let fail!: (error: Error) => void;
+  const read = (wanted: () => boolean) => {
+    list.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject; }));
+    return hook.result.current.paging.jumpToLatest(undefined, wanted);
+  };
+  let wanted = true;
+  await act(async () => {
+    const reading = read(() => wanted);
+    wanted = false; // hung up
+    fail(new TypeError("Network request failed"));
+    await reading;
+  });
+  expect(down).not.toHaveBeenCalled();
+  await act(async () => {
+    const reading = read(() => true);
+    fail(new TypeError("Network request failed"));
+    await reading;
+  });
+  expect(down).toHaveBeenCalledTimes(1);
+  expect(banner).not.toHaveBeenCalled();
+  stops.forEach((stop) => stop());
 });
 
 it("says the newest page was left when the view moved on under its read", async () => {

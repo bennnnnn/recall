@@ -112,7 +112,7 @@ export function useChatErrorRecovery({
   regenerate: (model: string) => unknown;
   selectedModel: string;
   /** The window ends short of the chat's latest reply: this brings it back. */
-  toLatest?: (() => void) | null;
+  toLatest?: (() => unknown) | null;
 }) {
   return useCallback(() => {
     if (blocked) return;
@@ -122,11 +122,12 @@ export function useChatErrorRecovery({
     }
     if (error?.kind === "send_rejected") {
       dismiss();
-      void retryRejectedSend();
+      // As the composer's own send: from an older window, the newest page first.
+      void Promise.resolve(toLatest?.()).then(retryRejectedSend);
       return;
     }
     if (error?.kind === "generic") {
-      if (toLatest) return toLatest();
+      if (toLatest) return void toLatest();
       dismiss();
       void regenerate(selectedModel);
     }

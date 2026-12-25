@@ -33,8 +33,9 @@ function pageReadFailed(
   const shown = read.isCurrent();
   if (shown && forgetChatIfGone(chatId, error)) return;
   reportFailure("chat_page", error);
-  // A page the reader asked for where they are: the offline card does not pull them away.
-  if (shown) sayUnlessOffline(error, () => { if (read.inView()) showActionBanner(t(failureKey), "alert-circle", "error"); }, { inPlace: true });
+  // Nobody wants the page any more (a call hung up): no line, and no offline card, for it. Else the
+  // reader asked for it where they are: the offline card does not pull them away.
+  if (shown && read.inView()) sayUnlessOffline(error, () => { if (read.inView()) showActionBanner(t(failureKey), "alert-circle", "error"); }, { inPlace: true });
 }
 
 /** The API's 422 for a page anchored on a message the chat no longer holds (a regenerate

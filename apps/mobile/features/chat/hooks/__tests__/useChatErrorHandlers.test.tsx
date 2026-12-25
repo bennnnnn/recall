@@ -132,6 +132,22 @@ it("retries an unsaved send without regenerating", async () => {
   expect(dismiss).toHaveBeenCalledTimes(1);
 });
 
+it("reads the newest page before it retries an unsaved send from an older window", async () => {
+  const steps: string[] = [];
+  let landed!: () => void;
+  const { result } = await renderHook(() => useChatErrorRecovery({
+    error: { kind: "send_rejected", message: "unsaved" }, blocked: false,
+    dismiss: jest.fn(), regenerate: jest.fn(), restoreComposerDraft: jest.fn(),
+    retryRejectedSend: async () => { steps.push("sent"); return true; },
+    restoreRejectedAttachmentDraft: jest.fn(), selectedModel: "smart-chat",
+    toLatest: () => new Promise<void>((resolve) => { landed = () => { steps.push("newest page"); resolve(); }; }),
+  }));
+  await act(async () => { result.current(); });
+  expect(steps).toEqual([]);
+  await act(async () => { landed(); });
+  expect(steps).toEqual(["newest page", "sent"]);
+});
+
 it("regenerates a saved reply without retrying an unsaved send", async () => {
   const retryRejectedSend = jest.fn();
   const regenerate = jest.fn();

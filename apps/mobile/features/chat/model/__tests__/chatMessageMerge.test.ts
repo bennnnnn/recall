@@ -364,6 +364,14 @@ it("keeps an unsaved answer when the page has only its question, and a later rep
 });
 
 describe("showNewestPage over an answer the server has no copy of", () => {
+  it("keeps it when the page ends on the reply to a line sent from another device", () => {
+    const a = row(uuid(8), "user", "A", { client_message_id: "ca" });
+    const page = [row(uuid(7), "assistant", "Before"), a, row(uuid(9), "user", "B"), row(uuid(10), "assistant", "Reply to B")];
+    const shown = showNewestPage(
+      [row(uuid(2), "assistant", "Old"), a, row("streamed-a", "assistant", "Answer A", { replyNotSaved: true })], page, uuid(2));
+    expect(shown.map((message) => message.id)).toEqual([uuid(7), uuid(8), "streamed-a", uuid(9), uuid(10)]);
+  });
+
   it("keeps it under its question, before a later turn that was saved", () => {
     const window = [row(uuid(1), "user", "Old"), row(uuid(2), "assistant", "Reply")];
     const first = [row(uuid(8), "user", "One", { client_message_id: "c1" }), row("streamed-1", "assistant", "Kept here only", { replyNotSaved: true })];
