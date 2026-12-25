@@ -81,23 +81,25 @@ function anchorGone(
 }
 
 type LatestRead = { token: string; chatId: string; isCurrent: () => boolean; inView: () => boolean };
-type PageRequest = LatestRead & { jump?: Promise<void> };
+type PageRequest = LatestRead & { jump?: Promise<boolean> };
 type LatestDeps = Pick<Options, "editThread" | "setHasMoreOlder" | "showActionBanner" | "t"> & {
   setHasMoreNewer: (value: boolean) => void;
   requestRef: MutableRefObject<PageRequest | null>;
 };
 
-/** Read the newest page into the thread (a window going back to the end of it). */
-async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<void> {
+/** Read the newest page into the thread (a window going back to the end of it); whether it is shown. */
+async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<boolean> {
   try {
     const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE });
-    if (!read.isCurrent()) return;
+    if (!read.isCurrent()) return false;
     deps.editThread((prev) => mergeLocalAttachmentUris(prev, page.messages), "latest_page");
     deps.setHasMoreOlder(page.has_more);
     deps.setHasMoreNewer(false);
     void writeCachedChatMessages(read.chatId, page.messages, page.has_more);
+    return true;
   } catch (error) {
     pageReadFailed(error, read, deps, read.chatId, "chat.load_failed");
+    return false;
   } finally {
     if (read.isCurrent()) deps.requestRef.current = null;
   }
@@ -131,9 +133,9 @@ function usePageRequests(
   }, [token, chatId, session, activeChatRef, viewRef, setLoadingOlder, setLoadingNewer]);
 
   // Send and the scroll button share a single jump, superseding only ordinary paging.
-  const jumpToLatest = useCallback((): Promise<void> => {
+  const jumpToLatest = useCallback((): Promise<boolean> => {
     const read = begin(true);
-    if (!read) return Promise.resolve();
+    if (!read) return Promise.resolve(false);
     read.jump ??= readLatestPage(read, { editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef });
     return read.jump;
   }, [begin, editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t]);

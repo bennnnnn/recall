@@ -95,7 +95,9 @@ it("goes back to the newest page, for a send from a window", async () => {
   list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
   await act(async () => { await hook.result.current.paging.openAround(id(100)); });
   list.mockResolvedValueOnce({ messages: range(960, 999), has_more: true });
-  await act(async () => { await hook.result.current.paging.jumpToLatest(); });
+  let shown: boolean | undefined;
+  await act(async () => { shown = await hook.result.current.paging.jumpToLatest(); });
+  expect(shown).toBe(true);
   expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40 });
   expect(contents(hook.result.current.messages)).toEqual(contents(range(960, 999)));
   expect(hook.result.current.paging.newerPage).toBeNull();
@@ -127,7 +129,7 @@ it.each(["older", "newer", "around", "latest"] as const)("takes the chat away wh
       if (page === "older") await hook.result.current.paging.loadOlderMessages();
       if (page === "newer") await hook.result.current.paging.newerPage?.load();
       if (page === "around") await hook.result.current.paging.openAround(id(100));
-      if (page === "latest") await hook.result.current.paging.jumpToLatest();
+      if (page === "latest") expect(await hook.result.current.paging.jumpToLatest()).toBe(false);
     });
     expect(deleted).toEqual(["chat-1"]);
     expect(banner).not.toHaveBeenCalled();

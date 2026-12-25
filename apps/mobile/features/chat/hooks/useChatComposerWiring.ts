@@ -18,8 +18,9 @@ type Options = {
   selectedModel: string;
   send: ReturnType<typeof useChatSend>;
   scroll: Pick<ReturnType<typeof useChatScroll>, "scrollToLatest" | "newMessageCountRef">;
-  /** Shows the newest message, reading the newest page first when an older one is open. */
-  scrollToLatest: () => Promise<void>;
+  /** Shows the newest message, reading the newest page first when an older one is open; false when
+   * that page could not be read. */
+  scrollToLatest: () => Promise<boolean>;
   /** The open chat's id, or a new chat made the open one. */
   ensureChatId: () => Promise<string | null>;
   editThread: EditThread;
@@ -65,11 +66,10 @@ export function useChatComposerWiring({
   // A chat that cannot be made is null: live talk then says so and does not start, since
   // a call with nowhere to save its turns spent minutes and kept nothing. Opened from an old
   // message, the thread shows the newest page first, as before a send: a spoken turn put after
-  // the old one hid every message between them (#3204).
+  // the old one hid every message between them (#3204). That page unread, no call starts.
   const ensureLiveTalkChatId = useCallback(async () => {
     const id = await ensureChatId().catch(() => null);
-    if (id) await scrollToLatest();
-    return id;
+    return id && (await scrollToLatest()) ? id : null;
   }, [ensureChatId, scrollToLatest]);
   const liveTalk = useLiveTalk({
     token,

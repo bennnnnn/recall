@@ -19,16 +19,23 @@ async function chatForCall(options: Partial<Options>) {
 }
 
 it("shows the newest page before a live talk call, so its turns never follow an old message (#3204)", async () => {
-  const done: string[] = [];
-  const scrollToLatest = async () => { await Promise.resolve(); done.push("newest page"); };
-  const id = await chatForCall({ ensureChatId: async () => "c", scrollToLatest });
-  done.push("call");
-  expect(id).toBe("c");
-  expect(done).toEqual(["newest page", "call"]);
+  let shown!: (value: boolean) => void;
+  const scrollToLatest = () => new Promise<boolean>((resolve) => { shown = resolve; });
+  let started: string | null | undefined;
+  const call = chatForCall({ ensureChatId: async () => "c", scrollToLatest }).then((id) => { started = id; });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(started).toBeUndefined();
+  shown(true);
+  await call;
+  expect(started).toBe("c");
+});
+
+it("starts no call over an old page when the newest could not be read", async () => {
+  expect(await chatForCall({ ensureChatId: async () => "c", scrollToLatest: async () => false })).toBeNull();
 });
 
 it("moves nothing when no chat could be made", async () => {
-  const scrollToLatest = jest.fn(async () => {});
+  const scrollToLatest = jest.fn(async () => true);
   expect(await chatForCall({ ensureChatId: async () => { throw new Error("offline"); }, scrollToLatest })).toBeNull();
   expect(scrollToLatest).not.toHaveBeenCalled();
 });

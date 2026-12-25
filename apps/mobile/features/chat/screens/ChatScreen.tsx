@@ -80,15 +80,17 @@ function useChatRouteState() {
  * Shows the newest message, for the scroll-to-latest button, the error card's jump, a send and a
  * live talk call: from an old message's window, the newest page first; otherwise the older window
  * lets go and the list scrolls. One function per state of the thread,
- * not per render, so the chrome's memo holds through a stream (review of #3166).
+ * not per render, so the chrome's memo holds through a stream (review of #3166). False when the
+ * newest page could not be read.
  */
 function useScrollToLatest(
-  newerPage: unknown, jumpToLatest: () => Promise<void>, preferLatest: () => void, toEnd: () => void,
-): () => Promise<void> {
+  newerPage: unknown, jumpToLatest: () => Promise<boolean>, preferLatest: () => void, toEnd: () => void,
+): () => Promise<boolean> {
   return useCallback(async () => {
-    if (newerPage) return jumpToLatest().then(toEnd);
-    preferLatest();
+    const shown = !newerPage || (await jumpToLatest());
+    if (!newerPage) preferLatest();
     toEnd();
+    return shown;
   }, [newerPage, jumpToLatest, preferLatest, toEnd]);
 }
 

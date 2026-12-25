@@ -111,7 +111,7 @@ const mockChat = {
 };
 const mockRouteLoader = {
   newerPage: null as { loading: boolean; load: () => Promise<void> } | null,
-  jumpToLatest: async () => {},
+  jumpToLatest: async () => true,
   preferLatest: jest.fn(),
   setSeenRows: jest.fn(),
   chatLoading: false,
