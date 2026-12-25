@@ -65,6 +65,36 @@ describe("galleryListCache", () => {
     expect(listAttachments).not.toHaveBeenCalled();
   });
 
+  describe("a first page read again over pages read below it", () => {
+    const row = (id: string) => ({ ...sample.items[0]!, id });
+    const ids = () => getCachedGalleryPage("all", "")?.items.map((item) => item.id);
+    const reread = (rows: string[], next_cursor: string | null) => {
+      listAttachments.mockResolvedValueOnce({ items: rows.map(row), next_cursor });
+      return fetchGalleryPage("token", "all", "", { force: true });
+    };
+
+    it("keeps them, and reads on from their end", async () => {
+      seedGalleryPageForTest("all", "", { items: ["a", "b", "c", "d"].map(row), hasMore: true }, "after-d");
+      await reread(["new", "a", "b"], "after-b");
+      expect(ids()).toEqual(["new", "a", "b", "c", "d"]);
+
+      listAttachments.mockResolvedValueOnce({ items: [row("e")], next_cursor: null });
+      await fetchGalleryNextPage("token", "all", "");
+      expect(listAttachments).toHaveBeenLastCalledWith("token", expect.objectContaining({ cursor: "after-d" }));
+      expect(ids()).toEqual(["new", "a", "b", "c", "d", "e"]);
+      expect(getCachedGalleryPage("all", "")?.hasMore).toBe(false);
+    });
+
+    it("drops them when the page is the whole list, or leads into none of them", async () => {
+      seedGalleryPageForTest("all", "", { items: ["a", "b", "c"].map(row), hasMore: true }, "after-c");
+      await reread(["a", "b"], null);
+      expect(ids()).toEqual(["a", "b"]);
+      expect(getCachedGalleryPage("all", "")?.hasMore).toBe(false);
+      await reread(["x", "y"], "after-y");
+      expect(ids()).toEqual(["x", "y"]);
+    });
+  });
+
   it("strips an id from every cached tab", () => {
     seedGalleryPageForTest("all", "", {
       items: [sample.items[0]!, { ...sample.items[0]!, id: "b" }],

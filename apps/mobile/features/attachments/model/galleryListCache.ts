@@ -27,6 +27,20 @@ const resource = new SessionResourceCache<string, GalleryEntry, GallerySession>(
 function firstEntry(page: GalleryPage, nextCursor: string | null): GalleryEntry {
   return { page, nextCursor, lineage: ++resource.state().lineages };
 }
+/**
+ * A fresh first page over a list that read further: it replaces only what it covers, and the
+ * pages below it stay, with their cursor (as the chat list's `keepLoadedPages`). A read made
+ * when the connection came back put the Library back to its first page, under the user's thumb.
+ * Replaced whole when nothing in it leads into the rows below: a page of new files.
+ */
+function withLoadedPages(shown: GalleryEntry | undefined, fresh: GalleryEntry): GalleryEntry {
+  const last = fresh.page.items.at(-1);
+  if (!shown || !last || !fresh.page.hasMore) return fresh;
+  const at = shown.page.items.findIndex((row) => row.id === last.id);
+  const below = at < 0 ? [] : shown.page.items.slice(at + 1);
+  if (!below.length) return fresh;
+  return { ...shown, page: { ...shown.page, items: mergeGalleryItems(fresh.page.items, below, false) } };
+}
 function keptRows(response: ListResponse): AttachmentListItem[] {
   const { removed } = resource.state();
   return response.items.filter((row) => !removed.has(row.id));
@@ -77,7 +91,8 @@ export async function fetchGalleryPage(
 ): Promise<ResourceResult<GalleryPage>> {
   const result = await resource.fetch(galleryListCacheKey(filter, query), token, async () => {
     const response = await readRows(token, filter, query, null);
-    return firstEntry({ items: keptRows(response), hasMore: response.next_cursor !== null }, response.next_cursor);
+    const fresh = firstEntry({ items: keptRows(response), hasMore: response.next_cursor !== null }, response.next_cursor);
+    return withLoadedPages(resource.get(galleryListCacheKey(filter, query)), fresh);
   }, opts);
   return pageResult(result);
 }
