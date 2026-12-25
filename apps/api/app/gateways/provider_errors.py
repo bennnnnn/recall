@@ -14,6 +14,8 @@ import httpx
 
 # A code, never a sentence: "invalid_request_error", "session.audio.input", "400".
 _CODE = re.compile(r"[\w.\-\[\]]{1,80}")
+# The upstream's own name has spaces: "Google AI Studio".
+_PROVIDER = re.compile(r"[\w.\-]{1,30}(?: [\w.\-]{1,30}){0,3}")
 _FIELDS = ("code", "type", "param", "error_type", "provider_name")
 
 
@@ -30,7 +32,8 @@ def error_codes(response: httpx.Response) -> str:
         f"{field}={value}"
         for layer in (error, metadata)
         for field in _FIELDS
-        if isinstance(value := layer.get(field), (str, int)) and _CODE.fullmatch(str(value))
+        if isinstance(value := layer.get(field), (str, int))
+        and (_PROVIDER if field == "provider_name" else _CODE).fullmatch(str(value))
     ]
     return " ".join(found) or "none"
 
