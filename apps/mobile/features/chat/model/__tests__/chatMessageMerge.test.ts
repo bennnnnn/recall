@@ -355,10 +355,18 @@ it("keeps the reply being written to a later line when the page ends on the one 
   expect(shown.map((message) => message.id)).toEqual([uuid(8), uuid(9), "local-2", "streaming"]);
 });
 
+it("keeps an unsaved answer when the page has only its question, and a later reply is a partial", () => {
+  const a = row(uuid(8), "user", "A", { client_message_id: "ca" });
+  const b = row("local-b", "user", "B", { client_message_id: "cb" });
+  const shown = showNewestPage([row(uuid(2), "assistant", "Old"), a, row("streamed-a", "assistant", "Answer A", { replyNotSaved: true }),
+    b, row("streamed-b", "assistant", "Partial B")], [row(uuid(7), "assistant", "Before"), a], uuid(2));
+  expect(shown.map((message) => message.id)).toEqual([uuid(7), uuid(8), "streamed-a", "local-b", "streamed-b"]);
+});
+
 describe("showNewestPage over an answer the server has no copy of", () => {
   it("keeps it under its question, before a later turn that was saved", () => {
     const window = [row(uuid(1), "user", "Old"), row(uuid(2), "assistant", "Reply")];
-    const first = [row(uuid(8), "user", "One", { client_message_id: "c1" }), row("streamed-1", "assistant", "Kept here only", { client_message_id: "c1", replyNotSaved: true })];
+    const first = [row(uuid(8), "user", "One", { client_message_id: "c1" }), row("streamed-1", "assistant", "Kept here only", { replyNotSaved: true })];
     const second = [row(uuid(9), "user", "Two", { client_message_id: "c2" }), row(uuid(10), "assistant", "Saved", { client_message_id: "c2" })];
     const page = [row(uuid(7), "assistant", "Before"), first[0], ...second];
     const shown = showNewestPage([...window, ...first, ...second], page, uuid(2));

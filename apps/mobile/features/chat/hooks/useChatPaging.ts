@@ -77,9 +77,10 @@ function usePageRequests(
   }, [token, chatId, session, activeChatRef, viewRef, setLoadingOlder, setLoadingNewer]);
 
   // Send and the scroll button share a single jump, superseding only ordinary paging.
-  const jumpToLatest = useCallback((failureKey: PageFailureKey = "chat.load_failed"): Promise<LatestOutcome> => {
+  const jumpToLatest = useCallback((failureKey: PageFailureKey = "chat.load_failed", wanted: () => boolean = () => true): Promise<LatestOutcome> => {
     const read = begin(true);
     if (!read) return Promise.resolve("left");
+    (read.wantedBy ??= []).push(wanted);
     read.jump ??= readLatestPage(read, failureKey, {
       editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef, gapRef, windowEnd,
     });
@@ -142,8 +143,8 @@ export function useChatPaging({
       const { added, joined } = joinPage(rows, page.messages, older);
       const { window, cut } = pageWindow(picks, older, added, joined);
       editThread((prev) => read.inView() && prev === rows ? window : prev, older ? "older_page" : "newer_page");
-      // The thread now ends on a row read from the server, next to the ones before it.
-      if (!older || cut === "newer") gapRef.current = null;
+      // The thread now ends on a row next to the ones before it, unless a cut kept some past the gap.
+      if (!older || (cut === "newer" && !window.some((row) => row.id === gapRef.current))) gapRef.current = null;
       if (older) setHasMoreOlder(page.has_more);
       else setHasMoreNewer(page.has_more_after === true);
       if (cut) (cut === "newer" ? setHasMoreNewer : setHasMoreOlder)(true);

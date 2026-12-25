@@ -172,10 +172,14 @@ function heldBy(page: Message[]): (row: Message) => boolean {
 
 /** `rows`' replies the server may hold no copy of, put back into `result` under their questions. */
 function keepUnsavedReplies(result: Message[], rows: Message[], held: (row: Message) => boolean): Message[] {
+  let question: Message | null = null; // the line each reply stood under: a failed save names none
   for (const row of rows) {
+    if (row.role === "user") question = row;
     if (!(row.pendingSaveId || row.saveUnconfirmed || row.replyNotSaved) || held(row) || result.some((item) => item.id === row.id)) continue;
-    const parent = result.findIndex((item) => item.role === "user" && item.client_message_id === row.client_message_id);
-    if (row.client_message_id && parent >= 0) result.splice(parent + 1, 0, row);
+    const client = row.client_message_id ?? question?.client_message_id;
+    const parent = result.findIndex((item) => item.role === "user" &&
+      (client ? item.client_message_id === client : item.id === question?.id));
+    if (parent >= 0) result.splice(parent + 1, 0, row);
     else result.push(row);
   }
   return result;
@@ -197,14 +201,15 @@ export function refreshThread(previous: Message[], page: Message[], hasOlder: bo
  * (`windowEnd`, or the last one saved) follow it when the page was read before the server had
  * them: a line just sent, a reply being written, or one that ended while the page was read. */
 export function showNewestPage(previous: Message[], page: Message[], windowEnd: string | null = null): Message[] {
-  const merged = mergeLocalAttachmentUris(previous, page);
+  // The page's own rows: a partial reply kept with them stands among `since`, in its place.
+  const merged = mergeLocalAttachmentUris(previous, page).slice(0, page.length);
   const has = heldBy(page);
   const end = previous.findIndex((row) => row.id === windowEnd);
   const since = previous.slice((end >= 0 ? end : previous.findLastIndex((row) => isServerId(row.id))) + 1);
   const lastHeld = since.findLastIndex(has);
   // The page ends on a reply to the line held last: the one written here is that reply.
-  const answered = since[lastHeld]?.role === "user" && merged.at(-1)?.role === "assistant";
-  const known = keepUnsavedReplies([...merged], since.slice(0, lastHeld + 1), has);
+  const answered = since[lastHeld]?.role === "user" && page.at(-1)?.role === "assistant";
+  const known = keepUnsavedReplies(merged, since.slice(0, lastHeld + 1), has);
   const later = since.slice(lastHeld + 1);
   const next = later.findIndex((row) => row.role === "user"); // from here on, a later line's
   return [...known, ...later.filter((row, at) => !(answered && row.role === "assistant" && (next < 0 || at < next)))];

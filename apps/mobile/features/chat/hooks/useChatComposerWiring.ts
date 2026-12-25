@@ -21,8 +21,8 @@ type Options = {
   send: ReturnType<typeof useChatSend>;
   scroll: Pick<ReturnType<typeof useChatScroll>, "scrollToLatest" | "newMessageCountRef">;
   /** Shows the newest message, reading the newest page first when an older one is open; false, the
-   * list left where it is, when that page could not be read. */
-  showNewest: () => Promise<boolean>;
+   * list left where it is, when that page could not be read or is not wanted any more. */
+  showNewest: (wanted: () => boolean) => Promise<boolean>;
   /** The open chat's id, or a new chat made the open one. */
   ensureChatId: ReturnType<typeof useEnsureChatId>;
   view: Pick<ReturnType<typeof useChatViewVersion>, "now">;
@@ -75,7 +75,7 @@ export function useChatComposerWiring({
     // Hung up first, the new chat stays the composer's draft: a send may be waiting for it.
     const id = await ensureChatId({ isCurrent }).catch(() => null);
     if (!id) return null;
-    return (await showNewest()) ? id : undefined;
+    return (await showNewest(isCurrent)) ? id : undefined;
   }, [ensureChatId, showNewest]);
   const liveTalk = useLiveTalk({
     token,

@@ -181,6 +181,24 @@ it("keeps a reply that was saved while the newest page was being read", async ()
   expect(contents(hook.result.current.messages)).toEqual(contents(range(961, 1001)));
 });
 
+it.each([[false, 119], [true, 999]])("shows the newest page a hung-up call asked for only when a send waits for it too (%s)", async (sent, last) => {
+  const { hook } = await setup();
+  list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
+  await act(async () => { await hook.result.current.paging.openAround(id(100)); });
+  let land!: (page: { messages: Message[]; has_more: boolean }) => void;
+  list.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+  let open = true;
+  let jump!: Promise<unknown>;
+  await act(async () => {
+    jump = hook.result.current.paging.jumpToLatest(undefined, () => open);
+    if (sent) void hook.result.current.paging.jumpToLatest();
+  });
+  open = false;
+  await act(async () => { land({ messages: range(960, 999), has_more: true }); });
+  expect(await jump).toBe(sent ? "shown" : "left");
+  expect(hook.result.current.messages.at(-1)?.id).toBe(id(last));
+});
+
 describe("Load newer after the newest page could not be read", () => {
   async function failedJump() {
     const view = await setup();
@@ -241,6 +259,23 @@ describe("Load newer after the newest page could not be read", () => {
     list.mockResolvedValueOnce({ messages: [], has_more: true, has_more_after: false });
     await act(async () => { await hook.result.current.paging.newerPage?.load(); });
     expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40, after: last });
+  });
+
+  it("still reads the newest page when older pages cut only part of the turn past the gap", async () => {
+    const { hook } = await failedJump();
+    // 279 rows of the window, then a turn saved by the server.
+    await act(async () => { hook.result.current.setMessages([...range(80, 119), msg(1000), msg(1001)]); });
+    const before = (from: number) => Array.from({ length: 40 }, (_, at) => ({ ...msg(3000 + from * 40 + at) }));
+    for (let page = 0; page < 6; page += 1) {
+      list.mockResolvedValueOnce({ messages: before(page), has_more: true });
+      await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+    }
+    list.mockResolvedValueOnce({ messages: before(6).slice(0, 39), has_more: true });
+    await act(async () => { await hook.result.current.paging.loadOlderMessages(); });
+    expect(hook.result.current.messages.at(-1)?.id).toBe(id(1000)); // the reply is cut, the question stays
+    list.mockResolvedValueOnce({ messages: range(962, 1001), has_more: true });
+    await act(async () => { await hook.result.current.paging.newerPage?.load(); });
+    expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40 });
   });
 
   it("says newer messages could not be loaded when it fails again", async () => {

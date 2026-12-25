@@ -59,7 +59,8 @@ export function anchorGone(
 type LatestRead = { token: string; chatId: string; isCurrent: () => boolean; inView: () => boolean };
 /** The newest page asked for: on screen, not read (said so), or overtaken by another view. */
 export type LatestOutcome = "shown" | "failed" | "left";
-export type PageRequest = LatestRead & { jump?: Promise<LatestOutcome> };
+/** `jump`: the newest page, shared by all who ask while it is read; shown while one still wants it. */
+export type PageRequest = LatestRead & { jump?: Promise<LatestOutcome>; wantedBy?: (() => boolean)[] };
 type LatestDeps = PageBanner & {
   editThread: EditThread;
   setHasMoreOlder: Dispatch<SetStateAction<boolean>>;
@@ -71,10 +72,10 @@ type LatestDeps = PageBanner & {
 };
 
 /** Read the newest page into the thread (a window going back to the end of it). */
-export async function readLatestPage(read: LatestRead, failureKey: PageFailureKey, deps: LatestDeps): Promise<LatestOutcome> {
+export async function readLatestPage(read: PageRequest, failureKey: PageFailureKey, deps: LatestDeps): Promise<LatestOutcome> {
   try {
     const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE });
-    if (!read.isCurrent()) return "left";
+    if (!read.isCurrent() || !read.wantedBy?.some((wanted) => wanted())) return "left";
     const windowEnd = deps.gapRef.current;
     deps.gapRef.current = null;
     deps.editThread((prev) => showNewestPage(prev, page.messages, windowEnd), "latest_page");
@@ -83,7 +84,8 @@ export async function readLatestPage(read: LatestRead, failureKey: PageFailureKe
     void writeCachedChatMessages(read.chatId, page.messages, page.has_more);
     return "shown";
   } catch (error) {
-    pageReadFailed(error, read, deps, read.chatId, failureKey);
+    const inView = () => read.inView() && Boolean(read.wantedBy?.some((wanted) => wanted()));
+    pageReadFailed(error, { ...read, inView }, deps, read.chatId, failureKey);
     if (!read.isCurrent()) return "left";
     deps.gapRef.current ??= deps.windowEnd();
     return "failed";
