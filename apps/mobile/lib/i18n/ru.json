@@ -917,7 +917,7 @@
   "settings.contact_support": "Написать в поддержку",
   "settings.contact_support_subject": "Поддержка Raylem",
   "settings.country_label": "Страна",
-  "settings.country_placeholder": "например, Эфиопия",
+  "settings.country_search": "Поиск страны",
   "settings.follow_up_suggestions": "Показывать предлагаемые вопросы",
   "settings.custom_instructions": "Пользовательские инструкции",
   "settings.custom_instructions_hint": "Добавьте указания, которые помощник выполняет в каждом ответе (тон, формат, что всегда или никогда делать).",

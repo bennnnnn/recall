@@ -905,7 +905,7 @@
   "settings.contact_support": "Contactar con soporte",
   "settings.contact_support_subject": "Soporte de Raylem",
   "settings.country_label": "País",
-  "settings.country_placeholder": "p. ej., Etiopía",
+  "settings.country_search": "Buscar países",
   "settings.follow_up_suggestions": "Mostrar preguntas sugeridas",
   "settings.custom_instructions": "Instrucciones personalizadas",
   "settings.custom_instructions_hint": "Añade indicaciones que el asistente sigue en cada respuesta (tono, formato, cosas que siempre o nunca debe hacer).",

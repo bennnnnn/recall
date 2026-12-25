@@ -893,7 +893,7 @@
   "settings.contact_support": "Contact support",
   "settings.contact_support_subject": "Raylem support",
   "settings.country_label": "Country",
-  "settings.country_placeholder": "e.g. Ethiopia",
+  "settings.country_search": "Search countries",
   "settings.follow_up_suggestions": "Show suggested questions",
   "settings.custom_instructions": "Custom instructions",
   "settings.custom_instructions_hint": "Add directions the assistant follows in every reply (e.g. tone, format, things to always or never do).",
