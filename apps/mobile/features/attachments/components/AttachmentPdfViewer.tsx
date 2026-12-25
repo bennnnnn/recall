@@ -1,8 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   StyleSheet,
-  Text,
   View,
 } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -16,9 +15,8 @@ import {
 import { usePdfPreview } from "@/features/attachments/hooks/usePdfPreview";
 import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
 import { Theme, useTheme } from "@/lib/theme/colors";
-import { Space } from "@/lib/theme/space";
-import { Type, Weight } from "@/lib/theme/type";
 import { getPreviewWebView } from "@/lib/webView";
+import { StateView } from "@/ui/feedback/StateView";
 
 type Props = AttachmentViewerProps & {
   attachmentId?: string | null;
@@ -37,9 +35,11 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
   const theme = useTheme();
   const s = useMemo(() => makeViewerStyles(theme), [theme]);
 
+  // Retry reads the server's copy: the phone may have cleared the one picked to send.
+  const [fromServer, setFromServer] = useState(false);
   const remoteUri = useMemo(
-    () => resolveAttachmentUri({ attachmentId, localUri, path }),
-    [attachmentId, localUri, path],
+    () => resolveAttachmentUri({ attachmentId, localUri: fromServer && attachmentId ? null : localUri, path }),
+    [attachmentId, localUri, path, fromServer],
   );
 
   const WebView = getPreviewWebView()?.Component;
@@ -63,7 +63,14 @@ export function AttachmentPdfViewer({ visible, attachmentId, localUri, path, ...
         {!visible && preview.status === "idle" ? null : preview.status === "loading" ? (
           <ActivityIndicator testID="pdf-loading" color={theme.primary} size="large" />
         ) : preview.status !== "ready" || !WebView ? (
-          <Text style={s.error}>{t(preview.status === "password" ? "chat.pdf_password_required" : "chat.pdf_preview_failed")}</Text>
+          <StateView
+            variant="error"
+            message={t(preview.status === "password" ? "chat.pdf_password_required" : "chat.pdf_preview_failed")}
+            onRetry={preview.status === "failed" ? () => {
+              setFromServer(true);
+              preview.retry();
+            } : undefined}
+          />
         ) : recovery.lost ? (
           <PreviewLostNote onRetry={recovery.retry} style={s.lost} />
         ) : (
@@ -88,6 +95,5 @@ function makeViewerStyles(t: Theme) {
     centered: { alignItems: "center", justifyContent: "center" },
     webview: { flex: 1, width: "100%", backgroundColor: t.bg },
     lost: { flex: 1 },
-    error: { ...Type.callout, ...Weight.regular, color: t.textSecondary, paddingHorizontal: Space.lg, textAlign: "center" },
   });
 }

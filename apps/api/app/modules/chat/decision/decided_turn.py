@@ -97,7 +97,7 @@ from app.modules.chat.prompt_constants.list_reference import OPTION_PICK_MARK
 from app.modules.chat.prompt_constants.practice import QUIZ_WHICH_NOTE
 from app.modules.chat.quiz_cards import PracticeCard, last_reply_cards, option_letter
 from app.modules.chat.steps_turn import lay_out_the_steps
-from app.modules.chat.their_answer import note_their_answer
+from app.modules.chat.their_answer import note_their_answer, note_what_it_points_at
 from app.modules.chat.todos_list import load_the_list
 from app.modules.chat.turn_prep.reading import plan_of
 from app.modules.chat.turn_trace import note_decision, note_prompt_rule
@@ -167,6 +167,7 @@ async def _decide(ctx: StreamContext, settings: Settings) -> None:
     await load_the_list(ctx, settings, read)
     await _apply_the_read(ctx, settings, read, deadline)
     note_their_answer(ctx, read)  # the student's own answer beside a calculation laid out
+    note_what_it_points_at(ctx)
     # Last, once the worked layout is settled: one procedure done in order gets the ```steps
     # card beside the message, and a calculation laid out never does (``steps_turn``); an
     # answer that recommends named things gets their links asked for there (``names_turn``).

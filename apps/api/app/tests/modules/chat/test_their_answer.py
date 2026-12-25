@@ -25,7 +25,11 @@ from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.prompt_constants.conversation import CHECK_BEFORE_VERDICT
 from app.modules.chat.prompt_constants.lesson_flow import lesson_judge_contract
 from app.modules.chat.prompt_constants.practice import THEIR_SLIPS_ONLY
-from app.modules.chat.prompt_constants.worked import RESULT_CHECK_CONTRACT, THEIR_ANSWER_NOTE
+from app.modules.chat.prompt_constants.worked import (
+    POINTS_BACK_NOTE,
+    RESULT_CHECK_CONTRACT,
+    THEIR_ANSWER_NOTE,
+)
 from app.modules.chat.quiz_cards import PracticeCard
 from app.modules.chat.turn_trace import begin_turn_trace
 from app.modules.chat.worked.worked_lead import drop_recap_tail
@@ -97,6 +101,38 @@ async def test_no_verdict_note_where_nothing_is_worked_out(
     ctx = _turn(_RAVI_22, read, **fields)
     await decide_from_the_read(ctx, _SETTINGS)
     assert "their_answer" not in trace.prompt_rules
+
+
+def _said(content: str) -> SimpleNamespace:
+    return SimpleNamespace(role="user", content=content, completion=None)
+
+
+@pytest.mark.parametrize(
+    ("subject", "fields", "expected"),
+    [
+        ("chemistry", {}, True),
+        (
+            "chemistry",
+            {"recent_messages": [_said("how many grams of NaCl from 10 g of it")]},
+            False,
+        ),
+        ("maths", {}, False),
+        ("chemistry", {"verified_subject": VerifiedSolveBlock(text="11 g", subject="math")}, False),
+    ],
+    ids=["points-back", "first-message", "maths", "solved"],
+)
+@pytest.mark.asyncio
+async def test_a_mass_of_it_is_the_substance_the_chat_was_on(
+    subject: str, fields: dict[str, Any], expected: bool
+) -> None:
+    """ "how many grams of NaCl from 10 g of it", after sodium, was worked as 10 g of NaCl."""
+    begin_turn_trace("new")
+    said = [_said("molar mass of sodium"), _said("how many grams of NaCl from 10 g of it")]
+    fields = {"worked": WorkedLayout(), "recent_messages": said, **fields}
+    ctx = _turn("how many grams of NaCl from 10 g of it", _read(subject), **fields)
+    await decide_from_the_read(ctx, _SETTINGS)
+    notes = [message["content"] for message in ctx.prompt_messages]
+    assert (POINTS_BACK_NOTE in notes) is expected
 
 
 def test_the_note_grades_their_lines_as_written_and_only_what_they_gave() -> None:
