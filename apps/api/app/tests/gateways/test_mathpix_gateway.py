@@ -50,3 +50,25 @@ async def test_ocr_image_always_sends_improve_mathpix_false():
     headers = client.post.await_args.kwargs["headers"]
     assert headers["app_id"] == "id"
     assert headers["app_key"] == "key"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("info", "logged"),
+    [
+        ({"id": "image_no_content", "message": "Sara's homework"}, "id=image_no_content"),
+        ({"id": "Sara's homework is unreadable"}, "id=none"),
+        ("Sara's homework", "id=none"),
+        (None, "id=none"),
+    ],
+)
+async def test_a_refusal_is_logged_by_its_id_alone(info, logged, caplog):
+    settings = Settings(mathpix_enabled=True, mathpix_app_id="id", mathpix_app_key="key")
+    response = MagicMock()
+    response.json.return_value = {"error": "Sara's homework is unreadable", "error_info": info}
+    client = MagicMock(post=AsyncMock(return_value=response))
+    with patch("app.gateways.mathpix_gateway.get_pooled_client", return_value=client):
+        assert (
+            await mathpix_gateway.ocr_image(settings, content_type="image/png", data=b"x") is None
+        )
+    assert logged in caplog.text and "Sara" not in caplog.text

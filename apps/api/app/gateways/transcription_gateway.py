@@ -14,6 +14,7 @@ from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.gateways.http_client import get_pooled_client
 from app.gateways.openrouter_privacy import provider_preferences
+from app.gateways.provider_errors import error_codes
 from app.gateways.speech_gateway import audio_format_from_filename
 
 logger = logging.getLogger(__name__)
@@ -95,12 +96,12 @@ async def transcribe_via_openrouter(
         )
         if response.status_code >= 400:
             logger.warning(
-                "OpenRouter transcription failed model=%s format=%s size=%s status=%s body=%s",
+                "OpenRouter transcription failed model=%s format=%s size=%s status=%s error=%s",
                 log_safe(model),
                 audio_format,
                 len(audio_bytes),
                 response.status_code,
-                response.text[:500],
+                error_codes(response),
             )
         response.raise_for_status()
         data = response.json()
