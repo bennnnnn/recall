@@ -138,7 +138,10 @@ describe("useLiveTalk", () => {
     let opening: Promise<void> = Promise.resolve();
     await act(async () => { opening = live.open(); await Promise.resolve(); });
     await waitFor(() => expect(mockStart).toHaveBeenCalled());
+    const { signal } = mockStart.mock.calls[0]?.[0] as { signal: AbortSignal };
+    expect(signal.aborted).toBe(false);
     await act(async () => mockLeavePage());
+    expect(signal.aborted).toBe(true);
     await act(async () => { connected(call); await opening; });
     expect(call.hangUp).toHaveBeenCalled();
     expect(live.visible).toBe(false);
