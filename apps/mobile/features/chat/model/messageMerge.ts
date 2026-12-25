@@ -206,8 +206,10 @@ export function showNewestPage(previous: Message[], page: Message[], windowEnd: 
   const has = heldBy(page);
   const end = previous.findIndex((row) => row.id === windowEnd);
   const since = previous.slice((end >= 0 ? end : previous.findLastIndex((row) => isServerId(row.id))) + 1);
+  const start = previous.length - since.length;
   const lastHeld = since.findLastIndex(has);
-  const held = since[lastHeld];
+  // The question can be the last saved row itself, with only its local reply since.
+  const held = previous[start + lastHeld];
   // The page has a reply to the line held last: the one written here is that reply. A reply under a
   // line asked on another device since is not.
   const asked = held?.role === "user" ? page.findIndex((row) => heldBy([row])(held)) : -1;

@@ -233,7 +233,7 @@ export function useLiveTalk({
     setMuted(false);
     setPhase("thinking");
     setVisible(true);
-    /** Leaves the screen, saying why, unless the call was closed meanwhile. */
+    /** Leaves the screen, saying why when a gate stopped the call, unless it was closed meanwhile. */
     const leave = (gate: LiveTalkGate | null, error?: unknown) => {
       if (!current()) return;
       startCuedRef.current = false;

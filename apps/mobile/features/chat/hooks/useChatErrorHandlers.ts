@@ -101,7 +101,7 @@ export function useChatErrorHandlers(isPaid: boolean, open?: { token: string | n
  */
 export function useChatErrorRecovery({
   error, blocked, dismiss, retryRejectedSend, restoreRejectedAttachmentDraft,
-  restoreComposerDraft, regenerate, selectedModel, toLatest,
+  restoreComposerDraft, regenerate, selectedModel, toLatest, pagedBack,
 }: {
   error: ResolvedChatError | null;
   blocked: boolean;
@@ -111,8 +111,10 @@ export function useChatErrorRecovery({
   restoreComposerDraft: (draft: ComposerSendDraft) => boolean;
   regenerate: (model: string) => unknown;
   selectedModel: string;
-  /** The window ends short of the chat's latest reply: this brings it back. */
-  toLatest?: (() => unknown) | null;
+  /** Shows the chat's newest message, as the composer's own send does first. */
+  toLatest: () => Promise<unknown>;
+  /** The window ends short of the chat's latest reply. */
+  pagedBack: boolean;
 }) {
   return useCallback(() => {
     if (blocked) return;
@@ -122,17 +124,17 @@ export function useChatErrorRecovery({
     }
     if (error?.kind === "send_rejected") {
       dismiss();
-      // As the composer's own send: from an older window, the newest page first.
-      void Promise.resolve(toLatest?.()).then(retryRejectedSend);
+      // An old window still being opened would take the retried turn off the screen.
+      void toLatest().then(retryRejectedSend);
       return;
     }
     if (error?.kind === "generic") {
-      if (toLatest) return void toLatest();
+      if (pagedBack) return void toLatest();
       dismiss();
       void regenerate(selectedModel);
     }
   }, [blocked, error?.kind, dismiss, retryRejectedSend, restoreRejectedAttachmentDraft,
-    restoreComposerDraft, regenerate, selectedModel, toLatest]);
+    restoreComposerDraft, regenerate, selectedModel, toLatest, pagedBack]);
 }
 
 type StreamLifecycleParams = {

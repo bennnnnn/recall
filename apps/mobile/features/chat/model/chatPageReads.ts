@@ -60,8 +60,10 @@ export function anchorGone(
 type LatestRead = { token: string; chatId: string; isCurrent: () => boolean; inView: () => boolean };
 /** The newest page asked for: on screen, not read (said so), or overtaken by another view. */
 export type LatestOutcome = "shown" | "failed" | "left";
+/** Who asked for the newest page: whether they still want it, and what they say when it fails. */
+type Asker = { wanted: () => boolean; failureKey: PageFailureKey };
 /** `jump`: the newest page, shared by all who ask while it is read; shown while one still wants it. */
-export type PageRequest = LatestRead & { jump?: Promise<LatestOutcome>; wantedBy?: (() => boolean)[] };
+export type PageRequest = LatestRead & { jump?: Promise<LatestOutcome>; wantedBy?: Asker[] };
 type LatestDeps = PageBanner & {
   editThread: EditThread;
   setHasMoreOlder: Dispatch<SetStateAction<boolean>>;
@@ -72,11 +74,13 @@ type LatestDeps = PageBanner & {
   windowEnd: () => string | null;
 };
 
+const wantedNow = (read: PageRequest) => read.wantedBy?.findLast(({ wanted }) => wanted());
+
 /** Read the newest page into the thread (a window going back to the end of it). */
-export async function readLatestPage(read: PageRequest, failureKey: PageFailureKey, deps: LatestDeps): Promise<LatestOutcome> {
+export async function readLatestPage(read: PageRequest, deps: LatestDeps): Promise<LatestOutcome> {
   try {
     const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE });
-    if (!read.isCurrent() || !read.wantedBy?.some((wanted) => wanted())) return "left";
+    if (!read.isCurrent() || !wantedNow(read)) return "left";
     const windowEnd = deps.gapRef.current;
     deps.gapRef.current = null;
     deps.editThread((prev) => showNewestPage(prev, page.messages, windowEnd), "latest_page");
@@ -85,8 +89,9 @@ export async function readLatestPage(read: PageRequest, failureKey: PageFailureK
     void writeCachedChatMessages(read.chatId, page.messages, page.has_more);
     return "shown";
   } catch (error) {
-    const inView = () => read.inView() && Boolean(read.wantedBy?.some((wanted) => wanted()));
-    pageReadFailed(error, { ...read, inView }, deps, read.chatId, failureKey);
+    // The last to ask who still waits says it.
+    const inView = () => read.inView() && wantedNow(read) !== undefined;
+    pageReadFailed(error, { ...read, inView }, deps, read.chatId, wantedNow(read)?.failureKey ?? "chat.load_failed");
     if (!read.isCurrent()) return "left";
     deps.gapRef.current ??= deps.windowEnd();
     return "failed";

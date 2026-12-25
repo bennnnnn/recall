@@ -1,4 +1,4 @@
-import { addedSincePaint, mergeLocalAttachmentUris, mergeOpenedPage, paintCachedThread, showNewestPage } from "@/features/chat/model/messageMerge";
+import { addedSincePaint, mergeLocalAttachmentUris, mergeOpenedPage, paintCachedThread, refreshThread, showNewestPage } from "@/features/chat/model/messageMerge";
 import type { Message } from "@/lib/api";
 
 describe("mergeLocalAttachmentUris", () => {
@@ -361,6 +361,20 @@ it("keeps an unsaved answer when the page has only its question, and a later rep
   const shown = showNewestPage([row(uuid(2), "assistant", "Old"), a, row("streamed-a", "assistant", "Answer A", { replyNotSaved: true }),
     b, row("streamed-b", "assistant", "Partial B")], [row(uuid(7), "assistant", "Before"), a], uuid(2));
   expect(shown.map((message) => message.id)).toEqual([uuid(7), uuid(8), "streamed-a", "local-b", "streamed-b"]);
+});
+
+it("shows a stopped reply once when its question is the last saved row of the thread", () => {
+  const rows = [row(uuid(1), "user", "One"), row(uuid(2), "assistant", "First"), row(uuid(3), "user", "Two")];
+  const page = [...rows, row(uuid(4), "assistant", "Whole")];
+  const shown = showNewestPage([...rows, row("streamed-1", "assistant", "Who")], page);
+  expect(shown.map((message) => message.id)).toEqual(page.map((message) => message.id));
+});
+
+it("keeps an unsaved answer under its question when the thread is read again", () => {
+  const [a, b, reply] = [row(uuid(3), "user", "A"), row(uuid(5), "user", "B"), row(uuid(6), "assistant", "Reply to B")];
+  const unsaved = row("streamed-a", "assistant", "Answer A", { replyNotSaved: true });
+  expect(refreshThread([a, unsaved, b, reply], [a, b, reply], false).map((message) => message.id))
+    .toEqual([a.id, "streamed-a", b.id, reply.id]);
 });
 
 describe("showNewestPage over an answer the server has no copy of", () => {

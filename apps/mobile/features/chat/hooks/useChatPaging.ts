@@ -80,8 +80,8 @@ function usePageRequests(
   const jumpToLatest = useCallback((failureKey: PageFailureKey = "chat.load_failed", wanted: () => boolean = () => true): Promise<LatestOutcome> => {
     const read = begin(true);
     if (!read) return Promise.resolve("left");
-    (read.wantedBy ??= []).push(wanted);
-    read.jump ??= readLatestPage(read, failureKey, {
+    (read.wantedBy ??= []).push({ wanted, failureKey });
+    read.jump ??= readLatestPage(read, {
       editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef, gapRef, windowEnd,
     });
     return read.jump;

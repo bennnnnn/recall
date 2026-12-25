@@ -15,7 +15,7 @@ type Options = {
   router: Pick<ReturnType<typeof useRouter>, "setParams">;
 };
 
-/** For a send that can outlive its view: a chat created after the user left is thrown away. */
+/** For a send that can outlive its view: a chat created after the user left goes to `discard`. */
 type SendView = {
   isCurrent: () => boolean;
   /** Left out, the new chat stays the composer's draft, for whatever is sent next. */

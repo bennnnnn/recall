@@ -816,18 +816,23 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
 
   // Review of #3161: on a window paged back from the latest reply, the error card's Try again
   // brings the latest page back first (the hook's choice, useChatErrorHandlers.test), and the
-  // tap after it regenerates. The screen hands it the jump only while a newer page exists.
-  it("hands the error card's Try again the jump to the latest page while one is paged back", async () => {
+  // tap after it regenerates. A send from such a window reads that page first too (#3204).
+  it("hands the error card and a send the jump to the latest page while one is paged back", async () => {
     const jump = jest.spyOn(mockRouteLoader, "jumpToLatest");
-    const recovery = () => mockErrorRecovery.mock.lastCall?.[0] as { toLatest: (() => void) | null };
+    const recovery = () => mockErrorRecovery.mock.lastCall?.[0] as { toLatest: () => Promise<unknown>; pagedBack: boolean };
     try {
       await render(<HomeScreen />);
-      expect(recovery().toLatest).toBeNull();
+      expect(recovery().pagedBack).toBe(false);
+      await act(async () => recovery().toLatest());
+      expect(jump).not.toHaveBeenCalled();
 
       mockRouteLoader.newerPage = { loading: false, load: mockAsyncNoop };
       await render(<HomeScreen />);
-      await act(async () => recovery().toLatest?.());
+      expect(recovery().pagedBack).toBe(true);
+      await act(async () => recovery().toLatest());
       expect(jump).toHaveBeenCalledTimes(1);
+      await act(async () => mockSendOptions.at(-1)?.beforeSend?.());
+      expect(jump).toHaveBeenCalledTimes(2);
     } finally {
       mockRouteLoader.newerPage = null;
       jest.restoreAllMocks();

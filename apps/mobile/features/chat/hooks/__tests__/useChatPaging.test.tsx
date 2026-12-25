@@ -368,6 +368,19 @@ it("shows no offline card for a newest page nobody wants any more", async () => 
   stops.forEach((stop) => stop());
 });
 
+it("says a shared newest page failed in the words of who still waits for it", async () => {
+  const { hook, banner } = await setup();
+  let fail!: (error: Error) => void;
+  list.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject; }));
+  await act(async () => {
+    const call = hook.result.current.paging.jumpToLatest("chat.load_failed", () => false); // hung up
+    const tap = hook.result.current.paging.jumpToLatest("chat.load_newer_failed");
+    fail(new Error("down"));
+    await Promise.all([call, tap]);
+  });
+  expect(banner.mock.calls.map((call) => call[0])).toEqual(["chat.load_newer_failed"]);
+});
+
 it("says the newest page was left when the view moved on under its read", async () => {
   const { hook, viewRef } = await setup();
   let land!: (page: { messages: Message[]; has_more: boolean }) => void;

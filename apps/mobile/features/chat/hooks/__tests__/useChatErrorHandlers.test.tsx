@@ -53,6 +53,8 @@ describe("a turn refused as not found", () => {
 });
 
 // A regenerate refused for consent showed the server's English behind the consent screen.
+const atTheEnd = { toLatest: async () => true, pagedBack: false };
+
 it("shows nothing for a refusal the consent screen answers", async () => {
   const { result } = await renderHook(() => useChatErrorHandlers(false, { token: "token", chatId: "c" }));
   await act(async () => { result.current.handleChatError("Agree to outside AI services first.", "consent_required"); });
@@ -97,7 +99,7 @@ it.each([true, false])("only restores an unsaved attachment and never regenerate
   const retryRejectedSend = jest.fn();
   const { result } = await renderHook(() => useChatErrorRecovery({
     error: { kind: "attachment_rejected", message: "unsaved" }, blocked: false,
-    dismiss, regenerate, retryRejectedSend, restoreComposerDraft, restoreRejectedAttachmentDraft, selectedModel: "smart-chat",
+    dismiss, regenerate, retryRejectedSend, restoreComposerDraft, restoreRejectedAttachmentDraft, selectedModel: "smart-chat", ...atTheEnd,
   }));
   await act(async () => { result.current(); });
   expect(restoreComposerDraft).toHaveBeenCalledWith(draft);
@@ -111,7 +113,7 @@ it("refuses all recovery actions while another send is active", async () => {
   const { result } = await renderHook(() => useChatErrorRecovery({
     error: { kind: "attachment_rejected", message: "unsaved" }, blocked: true,
     dismiss: jest.fn(), regenerate: jest.fn(), retryRejectedSend: jest.fn(),
-    restoreComposerDraft: jest.fn(), restoreRejectedAttachmentDraft: restore, selectedModel: "smart-chat",
+    restoreComposerDraft: jest.fn(), restoreRejectedAttachmentDraft: restore, selectedModel: "smart-chat", ...atTheEnd,
   }));
   await act(async () => { result.current(); });
   expect(restore).not.toHaveBeenCalled();
@@ -124,7 +126,7 @@ it("retries an unsaved send without regenerating", async () => {
   const { result } = await renderHook(() => useChatErrorRecovery({
     error: { kind: "send_rejected", message: "unsaved" }, blocked: false,
     dismiss, regenerate, retryRejectedSend, restoreComposerDraft: jest.fn(),
-    restoreRejectedAttachmentDraft: jest.fn(), selectedModel: "smart-chat",
+    restoreRejectedAttachmentDraft: jest.fn(), selectedModel: "smart-chat", ...atTheEnd,
   }));
   await act(async () => { result.current(); });
   expect(retryRejectedSend).toHaveBeenCalledTimes(1);
@@ -132,7 +134,7 @@ it("retries an unsaved send without regenerating", async () => {
   expect(dismiss).toHaveBeenCalledTimes(1);
 });
 
-it("reads the newest page before it retries an unsaved send from an older window", async () => {
+it("shows the newest message before it retries an unsaved send, an old window opening or not", async () => {
   const steps: string[] = [];
   let landed!: () => void;
   const { result } = await renderHook(() => useChatErrorRecovery({
@@ -141,6 +143,7 @@ it("reads the newest page before it retries an unsaved send from an older window
     retryRejectedSend: async () => { steps.push("sent"); return true; },
     restoreRejectedAttachmentDraft: jest.fn(), selectedModel: "smart-chat",
     toLatest: () => new Promise<void>((resolve) => { landed = () => { steps.push("newest page"); resolve(); }; }),
+    pagedBack: false,
   }));
   await act(async () => { result.current(); });
   expect(steps).toEqual([]);
@@ -154,7 +157,7 @@ it("regenerates a saved reply without retrying an unsaved send", async () => {
   const { result } = await renderHook(() => useChatErrorRecovery({
     error: { kind: "generic", message: "Connection lost" }, blocked: false,
     dismiss: jest.fn(), regenerate, retryRejectedSend, restoreComposerDraft: jest.fn(),
-    restoreRejectedAttachmentDraft: jest.fn(), selectedModel: "smart-chat",
+    restoreRejectedAttachmentDraft: jest.fn(), selectedModel: "smart-chat", ...atTheEnd,
   }));
   await act(async () => { result.current(); });
   expect(regenerate).toHaveBeenCalledWith("smart-chat");
@@ -167,11 +170,11 @@ it("regenerates a saved reply without retrying an unsaved send", async () => {
 it("on a window paged back from the latest reply, brings it back and regenerates nothing yet", async () => {
   const regenerate = jest.fn();
   const dismiss = jest.fn();
-  const toLatest = jest.fn();
+  const toLatest = jest.fn(async () => true);
   const { result } = await renderHook(() => useChatErrorRecovery({
     error: { kind: "generic", message: "Connection lost" }, blocked: false,
     dismiss, regenerate, retryRejectedSend: jest.fn(), restoreComposerDraft: jest.fn(),
-    restoreRejectedAttachmentDraft: jest.fn(), selectedModel: "smart-chat", toLatest,
+    restoreRejectedAttachmentDraft: jest.fn(), selectedModel: "smart-chat", toLatest, pagedBack: true,
   }));
   await act(async () => { result.current(); });
   expect(toLatest).toHaveBeenCalledTimes(1);
