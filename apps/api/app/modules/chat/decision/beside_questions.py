@@ -1,5 +1,5 @@
 """Questions the Decider asks beside the turn's read. The to-dos and place questions ride the
-layout call with the steps and names questions (``decider_read.LAYOUT_QUESTIONS``), so they
+layout call with the steps and names questions (``layout_questions.LAYOUT_QUESTIONS``), so they
 cost no call and no wait of their own, each measured on its corpus with the call's other
 questions; the play question has a call of its own."""
 

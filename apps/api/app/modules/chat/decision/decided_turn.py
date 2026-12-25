@@ -107,6 +107,7 @@ from app.modules.chat.worked.worked_turn import (
     without_worked_contract,
     worked_layout,
 )
+from app.modules.chat.writing_turn import put_the_piece_in_a_card
 from app.modules.turn_reading.lesson_flow import (
     active_lesson_step,
     lesson_teaches_words,
@@ -169,8 +170,10 @@ async def _decide(ctx: StreamContext, settings: Settings) -> None:
     # Last, once the worked layout is settled: one procedure done in order gets the ```steps
     # card beside the message, and a calculation laid out never does (``steps_turn``); an
     # answer that recommends named things gets their links asked for there (``names_turn``).
-    # Play is answered in kind, with neither.
-    if not ctx.play:
+    # Play is answered in kind, with neither, and a piece of writing goes whole in its copy
+    # card (``writing_turn``).
+    put_the_piece_in_a_card(ctx, read)
+    if not ctx.play and not ctx.writes_piece:
         lay_out_the_steps(ctx, read)
         link_the_names(ctx, read)
     # A school question after all takes no emoji: no note naming the last replies' own.
@@ -236,7 +239,8 @@ def _take_the_ordinary_prompt(ctx: StreamContext, read: TurnDecision | None) -> 
     ```email: its drafting rules stand). A play read after a draft takes play's prompt; only
     a draft change play's prompt cannot take keeps every rule. Read late or else: full prompt."""
     ordinary = ctx.ordinary_prompt
-    if ordinary is None or read is None or not is_ordinary(read):
+    # A piece of writing keeps the full rules beside its card's note (``writing_turn``).
+    if ordinary is None or read is None or read.writes is True or not is_ordinary(read):
         return
     # A play move after a draft is no change to it: "I want to bust nuts though" after a text
     # to a cheating girlfriend got that text rewritten, under every rule. Only play's prompt

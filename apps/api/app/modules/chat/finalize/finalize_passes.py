@@ -282,7 +282,9 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     # No paragraph bold end to end; a prose request's piece in its card.
     FinalizePass(
         "loose_draft",
-        lambda s: settle_loose_draft(s.text, s.ctx.user_message_content or ""),
+        lambda s: settle_loose_draft(
+            s.text, s.ctx.user_message_content or "", writes=s.ctx.writes_piece
+        ),
         kind=TEXT,
         after=frozenset({"prepare_model_reply"}),
     ),

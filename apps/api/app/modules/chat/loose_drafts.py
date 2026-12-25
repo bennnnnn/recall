@@ -22,6 +22,7 @@ import re
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.turn_reading.writing_kind import writing_request_kind
 from app.services.text.draft_fences import has_draft
+from app.services.text.md_fence_scan import line_fences
 
 # One bold span holding the whole paragraph, with no bold inside it.
 _WHOLE_BOLD = re.compile(r"\*\*(?P<body>[^*\n](?:[^*]|\*(?!\*))*?[^*\s])\*\*")
@@ -120,8 +121,27 @@ def without_bold_paragraphs(text: str, *, writing: bool = False) -> str:
     return map_prose_outside_fences(text, rewrite)
 
 
-def settle_loose_draft(text: str, asked: str) -> str:
-    """``text`` with no paragraph bold from end to end: on a prose request (``asked``) that
-    paragraph is the piece's card, on any other turn plain."""
-    writing = writing_request_kind(asked) == "prose" and not has_draft(text)
-    return without_bold_paragraphs(text, writing=writing)
+# A heading's marks and bold around words, which a card would show as they are.
+_HEADING_MARKS = re.compile(r"^#{1,6} +(?=\S)")
+_BOLD = re.compile(r"\*\*(?P<inner>[^*\n]+)\*\*")
+
+
+def plain_copy_cards(text: str) -> str:
+    """``text`` with no heading marks or bold inside a ```copy card, which shows and copies
+    them as typed: an essay's "## Introduction" is the line "Introduction"."""
+    lines = text.split("\n")
+    for index, fence in enumerate(line_fences(text)):
+        if fence is None or fence.lang != "copy":
+            continue
+        line = _HEADING_MARKS.sub("", lines[index])
+        lines[index] = _BOLD.sub(lambda match: match["inner"], line)
+    return "\n".join(lines)
+
+
+def settle_loose_draft(text: str, asked: str, *, writes: bool = False) -> str:
+    """``text`` with no paragraph bold from end to end: on a prose request (``asked``, or the
+    read's ``writes``) that paragraph is the piece's card, on any other turn plain. A copy
+    card's text is plain unless they asked for Markdown."""
+    prose = writes or writing_request_kind(asked) == "prose"
+    settled = without_bold_paragraphs(text, writing=prose and not has_draft(text))
+    return settled if "markdown" in asked.casefold() else plain_copy_cards(settled)

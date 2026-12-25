@@ -109,7 +109,9 @@ def test_only_a_prose_request_gets_the_card() -> None:
 def test_the_finalize_pass_puts_the_piece_in_its_card() -> None:
     """The pass is wired to the turn's message."""
     loose = next(each for each in FINALIZE_PASSES if each.name == "loose_draft")
-    state = SimpleNamespace(text=_BOLD, ctx=SimpleNamespace(user_message_content=_ASK))
+    state = SimpleNamespace(
+        text=_BOLD, ctx=SimpleNamespace(user_message_content=_ASK, writes_piece=False)
+    )
     assert loose.run(state) == f"```copy\n{_PLAIN}\n```"  # type: ignore[arg-type]  # a state's two fields
 
 

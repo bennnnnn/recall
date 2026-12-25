@@ -160,13 +160,17 @@ class TurnDecision(BaseModel):
     # word rules offer the photo (``chat.answer_photo_offer``).
     seen: bool | None = None
     # Whether the answer is one procedure carried out in order, drawn as a ```steps card
-    # (``decider_read.STEPS_QUESTION``). The Decider's alone: None from the text read, and the
+    # (``layout_questions.STEPS_QUESTION``). The Decider's alone: None from the text read, and the
     # reply takes the scan layout's list (``chat.steps_turn``).
     steps: bool | None = None
     # Whether the answer recommends named real things to look up, each written as a link
-    # (``decider_read.NAMES_QUESTION``, asked with the steps question). The Decider's alone:
+    # (``layout_questions.NAMES_QUESTION``, asked with the steps question). The Decider's alone:
     # None from the text read, and the rules alone ask for the links (``chat.names_turn``).
     names: bool | None = None
+    # Whether the message asks for a piece of writing to copy (``layout_questions.WRITING_QUESTION``,
+    # asked with the steps question). The Decider's alone: None from the text read, and the
+    # word list's rules pick the card (``chat.writing_turn``).
+    writes: bool | None = None
     # The saved to-dos only asked (odds: ``chat.todos_list``), the place named, play answered in
     # kind (``chat.play_turn``): ``beside_questions``', the Decider's alone; None, the rules'.
     todos: bool | None = None
@@ -360,7 +364,7 @@ async def read_decision(
     timezone: str | None = None,
 ) -> TurnDecision | None:
     """How to handle the message; None: no read. ``model_alias`` is for measurement.
-    ``steps``: ask whether the answer is one procedure (``decider_read.STEPS_QUESTION``); a
+    ``steps``: ask whether the answer is one procedure (``layout_questions.STEPS_QUESTION``); a
     message after a lesson's cards or a lesson step never asks, its layout being the
     lesson's (``steps_turn``), nor a composer's picture check; after a cut-off reply it asks,
     and a "Continue" keeps the reply's layout (``steps_turn.gives_the_steps_card``).
@@ -614,7 +618,7 @@ def start_turn_decision(
 
 @dataclass
 class StepsAsked:
-    """Whether a turn's read asks the steps question (``decider_read.STEPS_QUESTION``): not
+    """Whether a turn's read asks the steps question (``layout_questions.STEPS_QUESTION``): not
     after a lesson's cards or a lesson step, nor for a picture check, nor with the
     Decider's breaker open. The reply waits for a steps answer only when one is
     coming (``decided_turn._steps_at_stake``)."""

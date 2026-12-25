@@ -157,7 +157,13 @@ async def test_the_steps_question_is_its_own_call(monkeypatch: pytest.MonkeyPatc
         _SETTINGS, "how to tie a tie", has_earlier=False, seconds=1.0, ask_steps=True
     )
     assert fields is not None and fields["steps"] is True
-    assert {"steps", "names", "todos", "place"} in asked and "steps" not in decider_read.QUESTIONS
+    assert {
+        "steps",
+        "names",
+        "todos",
+        "place",
+        "writes",
+    } in asked and "steps" not in decider_read.QUESTIONS
     # Play is asked in a call of its own beside them, and only with them (#2859).
     assert {"play"} in asked and "play" not in decider_read.QUESTIONS
     asked.clear()

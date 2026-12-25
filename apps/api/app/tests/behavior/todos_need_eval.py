@@ -11,7 +11,7 @@ user's saved to-dos or reminders hold, the server then answering from the rows) 
 request to add or change one, a plan or list to write, a to-do app, someone else's schedule,
 a message that also asks something else, a question about one event of the user's own: "when's
 my chem quiz again"). ``read`` asks the layout call's questions as the
-turn does (``decider_read.LAYOUT_QUESTIONS``) and reads ``todos`` at each threshold on the
+turn does (``layout_questions.LAYOUT_QUESTIONS``) and reads ``todos`` at each threshold on the
 tuning turns, then on the held-out ones (written before any tuning) at ``--at``.
 
 The ship rule, held out: the rows read back on at most 5% of the rest (a reply replaced by
@@ -78,7 +78,7 @@ async def measure_read(turns: list[TodosTurn], runs: int) -> tuple[list[Outcome]
     from app.gateways.decider_gateway import decide
     from app.models import model_catalog
     from app.models.routing_lanes import ROUTING
-    from app.modules.chat.decision.decider_read import LAYOUT_QUESTIONS
+    from app.modules.chat.decision.layout_questions import LAYOUT_QUESTIONS
     from app.modules.chat.decision.turn_decision import decision_messages
 
     settings = Settings()

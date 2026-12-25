@@ -76,7 +76,9 @@ def _state(text: str, query: str, *, cancelled: bool = False, instant: bool = Fa
         text=text,
         was_cancelled=cancelled,
         server_text=instant,
-        ctx=SimpleNamespace(user_message_content=query, prompt_messages=messages),
+        ctx=SimpleNamespace(
+            user_message_content=query, prompt_messages=messages, writes_piece=False
+        ),
     )
 
 

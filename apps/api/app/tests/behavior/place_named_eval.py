@@ -9,7 +9,7 @@ OpenRouter key in the environment, and nothing else (no database).
 Every turn of ``place_named_corpus.json`` asks about places near somewhere, and is labelled
 ``named`` (the message or the chat before it names where: "nursing schools in ohio", "near
 east point") or not ("near me", "around here", "in my area"). ``read`` asks the layout call's
-questions as the turn does (``decider_read.LAYOUT_QUESTIONS``) and reads ``place`` at each
+questions as the turn does (``layout_questions.LAYOUT_QUESTIONS``) and reads ``place`` at each
 threshold on the tuning turns, then on the held-out ones (written before any tuning) at
 ``--at``.
 
@@ -77,7 +77,7 @@ async def measure_read(turns: list[PlaceTurn], runs: int) -> tuple[list[Outcome]
     from app.gateways.decider_gateway import decide
     from app.models import model_catalog
     from app.models.routing_lanes import ROUTING
-    from app.modules.chat.decision.decider_read import LAYOUT_QUESTIONS
+    from app.modules.chat.decision.layout_questions import LAYOUT_QUESTIONS
     from app.modules.chat.decision.turn_decision import decision_messages
 
     settings = Settings()

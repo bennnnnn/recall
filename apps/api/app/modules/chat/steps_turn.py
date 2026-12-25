@@ -9,7 +9,7 @@ bulleted list, numbers being only for order (``prompt_constants.format.SCAN_LAYO
 carried out step after step (tie a tie, renew a passport), never a school subject's method:
 maths, physics and chemistry teach with a worked example (the owner, 2026-12-12).
 
-The read decides (``decider_read.STEPS_QUESTION``), on a turn whose words left its layout
+The read decides (``layout_questions.STEPS_QUESTION``), on a turn whose words left its layout
 open (``prompt_format.layout_is_open``: no draft, code, lesson, plan, comparison, checklist
 and the like). Its note goes beside the message, after the prompt was built, so the rules
 before the history stay as they were. Steps asked for in words ("step by step", "walk me
