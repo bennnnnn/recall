@@ -110,9 +110,9 @@ export function ChatCalendar({ day, onOpenChat, onClose }: Props) {
   const under = (picked: Date, inMonth: boolean) => {
     if (read === "failed") {
       return (
-        <View style={s.middle}>
-          <Text style={s.note}>{t("drawer.cant_reach")}</Text>
-          <Button title={t("common.retry")} variant="secondary" onPress={retry} />
+        <View style={[s.middle, s.failed]}>
+          <Text style={[s.note, s.failedNote]}>{t("drawer.cant_reach")}</Text>
+          <Button title={t("common.retry")} variant="secondary" size="sm" onPress={retry} />
         </View>
       );
     }
@@ -172,6 +172,9 @@ function makeStyles(theme: Theme) {
   return StyleSheet.create({
     day: { ...Type.label, ...Weight.semibold, color: theme.textSecondary },
     middle: { flex: 1, alignItems: "center", justifyContent: "center", gap: Space.sm },
+    // Side by side: under each other they are taller than a short screen's room for them.
+    failed: { flexDirection: "row" },
+    failedNote: { flexShrink: 1 },
     note: { ...Type.secondary, color: theme.textSecondary, textAlign: "center" },
   });
 }

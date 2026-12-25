@@ -138,7 +138,8 @@ class ChatListOut(BaseModel):
 
 
 class ChatCalendarOut(BaseModel):
-    """A month's days the user wrote on, each with its chats, newest first."""
+    """A month's days with chats the user wrote in, or that the drawer files under it, each
+    with its chats, newest first."""
 
     days: dict[date, list[ChatOut]] = Field(default_factory=dict)
 

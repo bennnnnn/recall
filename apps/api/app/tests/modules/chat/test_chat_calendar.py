@@ -50,9 +50,12 @@ async def client(db_session: AsyncSession, user: User) -> AsyncIterator[httpx.As
         yield http
 
 
-async def _chat(session: AsyncSession, user: User, *sent: datetime, role: str = "user") -> Chat:
+async def _chat(
+    session: AsyncSession, user: User, *sent: datetime, replied: datetime | None = None
+) -> Chat:
     chat = await chats_repo.create(session, user_id=user.id, model="free-chat")
-    for at in sent:
+    said = [("user", at) for at in sent] + ([("assistant", replied)] if replied else [])
+    for role, at in said:
         session.add(
             Message(chat_id=chat.id, user_id=user.id, role=role, content="hi", created_at=at)
         )
@@ -136,6 +139,18 @@ async def test_a_chat_is_on_the_day_the_drawer_files_it_under(
     await db_session.execute(update(Chat).where(Chat.id == chat.id).values(updated_at=december))
     assert await _days(client, "2026-12") == {"2026-12-03": [str(chat.id)]}
     assert await _days(client, "2026-10") == {"2026-10-20": [str(chat.id)]}
+
+
+@pytest.mark.asyncio
+async def test_a_day_of_a_reply_alone_is_not_the_users(
+    client: httpx.AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    first, regenerated, last = (datetime(2026, 12, day, 9, tzinfo=UTC) for day in (1, 3, 5))
+    chat = await _chat(db_session, user, first, last, replied=regenerated)
+    assert await _days(client, "2026-12") == {
+        "2026-12-05": [str(chat.id)],
+        "2026-12-01": [str(chat.id)],
+    }
 
 
 @pytest.mark.asyncio

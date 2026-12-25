@@ -75,7 +75,8 @@ async def chat_calendar(
     month: str = Query(pattern=r"^[12]\d{3}-(0[1-9]|1[0-2])$"),
     client_timezone: str | None = Query(default=None, max_length=64),
 ) -> ChatCalendarOut:
-    """The chats the user wrote in on each day of a month (the drawer's calendar)."""
+    """The chats on each day of a month that the user wrote in, or that the drawer files
+    under it (the drawer's calendar)."""
     return await chats_service.chat_calendar(
         session, user, month=month, client_timezone=client_timezone
     )

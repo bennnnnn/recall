@@ -227,6 +227,11 @@ describe("DatePickerDialog", () => {
     );
     expect(view.queryByTestId("date-picker-headline", hidden)).toBeNull();
     expect(view.queryByTestId("date-picker-ok", hidden)).toBeNull();
+    const dot = () => StyleSheet.flatten(view.getByTestId("date-picker-day-4-mark", hidden).props.style);
+    expect(view.queryByTestId("date-picker-day-5-mark", hidden)).toBeNull();
+    const unpicked = dot().backgroundColor;
+    await fireEvent.press(view.getByTestId("date-picker-day-4", hidden));
+    expect(dot().backgroundColor).not.toBe(unpicked); // seen on the picked day's own colour
     await fireEvent.press(view.getByTestId("date-picker-next", hidden));
     await fireEvent.press(view.getByTestId("date-picker-years-toggle", hidden));
     await fireEvent.press(view.getByTestId("date-picker-year-2027", hidden));

@@ -126,7 +126,7 @@ async def chat_calendar(
     session: AsyncSession, user: User, *, month: str, client_timezone: str | None = None
 ) -> ChatCalendarOut:
     """The chats the user wrote in on each day of ``month`` ("2026-11"), in the phone's zone:
-    one they came back to is under every day they wrote in it."""
+    one they came back to is under every day they wrote in it, and the day the drawer files it."""
     zone = time_context_service.effective_timezone(user.timezone, client_timezone)
     year, number = (int(part) for part in month.split("-"))
     start = datetime(year, number, 1, tzinfo=ZoneInfo(zone))
