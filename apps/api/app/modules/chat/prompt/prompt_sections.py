@@ -385,8 +385,6 @@ def _after_cut_off(turn: PromptTurn) -> bool:
 
 
 def _many_parts(turn: PromptTurn) -> list[str]:
-    if turn.plan is not None and turn.plan.worksheet:
-        return []  # finalize asks for the answers a worksheet's reply had no room for
     parts = 0 if turn.lightweight else asked_parts(turn.query_text)
     if parts < MANY_PARTS:
         return []
@@ -695,8 +693,8 @@ NEARBY_CONTRACTS: tuple[PromptSection, ...] = (
     PromptSection(
         lambda t: is_json_request(t.query_text), lambda _t: [JSON_OUTPUT_HINT], name="json_output"
     ),
-    # More asks than one reply holds in full: it says up front which it answers.
-    PromptSection(_always, _many_parts, name="many_parts"),
+    # More than one reply holds: it says up front which it answers (a worksheet: finalize).
+    PromptSection(lambda t: t.plan is None or not t.plan.worksheet, _many_parts, name="many_parts"),
     # Last, closest to the user turn: what the reply must hold.
     PromptSection(lambda t: t.multi, _multi_part, name="multi_part"),
 )
