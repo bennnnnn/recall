@@ -178,6 +178,9 @@ def test_more_questions_than_the_limit_stay_whole() -> None:
         ("Solve the following equations over the reals:", "Solve x^2+1=0 over the reals"),
         ("Solve for x:", "Solve x^2+1=0 for x"),
         ("Solve these:", "Solve x^2+1=0"),
+        ("Answer the following equations over the reals:", "Work out x^2+1=0 over the reals"),
+        ("Can you solve these over the reals for me?", "solve x^2+1=0 over the reals"),
+        ("Find the sum of the roots of each of these:", "Find the sum of the roots of x^2+1=0"),
         ("Find x in each of the following:", "Find x in x^2+1=0"),
         ("Solve these, show all steps:", "Solve x^2+1=0, show all steps"),
     ],
@@ -236,6 +239,8 @@ def test_an_orders_unit_reaches_every_question(order: str, first: str) -> None:
         "Which should I pick: (a) the red one or (b) the blue one?",
         "Solve these simultaneous equations:\n1. x=2\n2. x=3",
         "Solve:\n1. x+y=3\n2. x-y=1",
+        "Calculate the mean of the following:\n1. 2\n2. 4\n3. 6",
+        "1. Solve x^2+1=0.\n2. Solve x^2-4=0.\n\nx is a real number.",
         "Find x and y:\n1. 2x+y=3\n2. x-y=1",
         "Q1 2025 revenue for Apple?\nQ2 2025 revenue for Apple?",
         "1. What is the capital of France?\n2. What is the capital of Spain?\n"
