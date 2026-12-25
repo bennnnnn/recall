@@ -103,11 +103,19 @@ async def test_no_verdict_note_where_nothing_is_worked_out(
     assert "their_answer" not in trace.prompt_rules
 
 
+def _said(content: str) -> SimpleNamespace:
+    return SimpleNamespace(role="user", content=content, completion=None)
+
+
 @pytest.mark.parametrize(
     ("subject", "fields", "expected"),
     [
         ("chemistry", {}, True),
-        ("chemistry", {"recent_messages": []}, False),
+        (
+            "chemistry",
+            {"recent_messages": [_said("how many grams of NaCl from 10 g of it")]},
+            False,
+        ),
         ("maths", {}, False),
         ("chemistry", {"verified_subject": VerifiedSolveBlock(text="11 g", subject="math")}, False),
     ],
@@ -119,7 +127,7 @@ async def test_a_mass_of_it_is_the_substance_the_chat_was_on(
 ) -> None:
     """ "how many grams of NaCl from 10 g of it", after sodium, was worked as 10 g of NaCl."""
     begin_turn_trace("new")
-    said = [SimpleNamespace(role="user", content="molar mass of sodium", completion=None)]
+    said = [_said("molar mass of sodium"), _said("how many grams of NaCl from 10 g of it")]
     fields = {"worked": WorkedLayout(), "recent_messages": said, **fields}
     ctx = _turn("how many grams of NaCl from 10 g of it", _read(subject), **fields)
     await decide_from_the_read(ctx, _SETTINGS)

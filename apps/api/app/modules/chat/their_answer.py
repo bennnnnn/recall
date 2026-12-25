@@ -42,6 +42,15 @@ def note_their_answer(ctx: StreamContext, read: TurnDecision | None) -> None:
         return
     note_prompt_rule("their_answer")
     ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, THEIR_ANSWER_NOTE)
+
+
+def note_what_it_points_at(ctx: StreamContext) -> None:
+    """``POINTS_BACK_NOTE`` beside a chemistry calculation no solver worked, in a chat with
+    earlier turns: "how many grams of NaCl from 10 g of it"."""
     unsolved = ctx.worked is not None and ctx.verified_subject is None
-    if unsolved and ctx.routed_subject == "chemistry" and ctx.recent_messages:
-        ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, POINTS_BACK_NOTE)
+    # The last of these is the message itself.
+    earlier = len(ctx.recent_messages or []) > 1
+    if ctx.instant_reply or not (unsolved and earlier and ctx.routed_subject == "chemistry"):
+        return
+    note_prompt_rule("points_back")
+    ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, POINTS_BACK_NOTE)
