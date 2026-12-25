@@ -7,7 +7,7 @@ and most languages' words for them were not on it, and those turns got everyday 
 where the card is one clause among many, and came as loose text. The read decides
 (``layout_questions.WRITING_QUESTION``, asked in the steps question's call, or by itself in a
 lesson), and its note goes beside the message, after the prompt was built, as the steps card's
-does (``steps_turn``). No read in time, and the word list's rules stand.
+does (``steps_turn``). No answer in time, and the word list decides.
 
 An email, a message and a social post the words name keep their own rules, which say their
 card and ask what an empty request should say.
@@ -88,12 +88,16 @@ def may_be_a_piece(ctx: StreamContext) -> bool:
 
 
 def writes_a_piece(ctx: StreamContext, read: TurnDecision | None, *, spoken: bool = False) -> bool:
-    """The read calls the message a request for a text to copy, and no server path answered
-    it, worked its numbers or lays out its working. Never on a spoken turn, whose voice says
+    """The read calls the message a request for a text to copy (the word list does when the read
+    gave no answer), and no server path answered it, worked its numbers or lays out its working. Never on a spoken turn, whose voice says
     no card, or on a "Continue", which goes on with the cut-off text where it stopped."""
-    if spoken or read is None or read.writes is not True:
+    writes = read.writes if read is not None else None
+    if writes is None:
+        writes = writing_request_kind(ctx.user_message_content or "") == "prose"
+    if spoken or not writes:
         return False
-    if resumes_a_cut_off_reply(ctx.user_message_content, ctx.recent_messages, asked=read.resumes):
+    resumes = read.resumes if read is not None else None
+    if resumes_a_cut_off_reply(ctx.user_message_content, ctx.recent_messages, asked=resumes):
         return False
     worked = ctx.server_worked or ctx.worked is not None or ctx.solver_unverified
     return ctx.instant_reply is None and not worked

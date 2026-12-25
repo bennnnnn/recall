@@ -87,6 +87,17 @@ async def test_any_other_message_keeps_its_rules(writes: bool | None) -> None:
     assert not ctx.writes_piece and WRITING_CARD_NOTE not in _notes(ctx)
 
 
+@pytest.mark.parametrize("read", [None, _read(writes=None)], ids=["no-read", "no-answer"])
+@pytest.mark.asyncio
+async def test_with_no_answer_the_words_ask_for_the_card(read: TurnDecision | None) -> None:
+    """The reader was refused, and "write a short essay about dogs" came as loose text (live,
+    2026-12-25)."""
+    begin_turn_trace("new")
+    ctx = _turn("write a short essay about dogs", read)
+    put_the_piece_in_a_card(ctx, read, _SETTINGS)
+    assert ctx.writes_piece and WRITING_CARD_NOTE in _notes(ctx)
+
+
 @pytest.mark.asyncio
 async def test_an_email_keeps_its_own_rules() -> None:
     """They say its card, and what to ask when the request is empty."""

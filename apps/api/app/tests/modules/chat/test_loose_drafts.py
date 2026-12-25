@@ -112,7 +112,7 @@ def test_only_a_prose_request_gets_the_card() -> None:
 
 
 def _ctx(asked: str, **fields: Any) -> SimpleNamespace:
-    turn = {"writes_piece": False, "live_read": None, "recent_messages": []}
+    turn: dict[str, Any] = {"writes_piece": False, "live_read": None, "recent_messages": []}
     return SimpleNamespace(user_message_content=asked, **{**turn, **fields})
 
 
