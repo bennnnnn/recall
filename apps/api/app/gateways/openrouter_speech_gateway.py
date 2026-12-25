@@ -17,6 +17,7 @@ from app.core.log_text import log_safe
 from app.gateways.http_client import get_pooled_client
 from app.gateways.mp3_stream import with_one_header_frame
 from app.gateways.openrouter_privacy import provider_preferences
+from app.gateways.provider_errors import error_codes
 
 logger = logging.getLogger(__name__)
 
@@ -58,10 +59,10 @@ async def synthesize_via_openrouter(
             )
         if response.status_code >= 400:
             logger.warning(
-                "OpenRouter TTS failed model=%s status=%s body=%s",
+                "OpenRouter TTS failed model=%s status=%s error=%s",
                 log_safe(model),
                 response.status_code,
-                response.text[:500],
+                error_codes(response),
             )
             return None
         content_type = (response.headers.get("content-type") or "").split(";")[0].strip()

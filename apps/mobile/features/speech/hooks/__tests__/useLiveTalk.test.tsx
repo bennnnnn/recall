@@ -9,6 +9,20 @@ import type { LiveCallView } from "@/features/speech/model/liveTalkCall";
 import type { Message } from "@/lib/api";
 import { onAppEvent } from "@/lib/appEvents";
 
+/** The chat stops being the page on top, still mounted. */
+let mockLeavePage: () => void = () => {};
+jest.mock("expo-router", () => {
+  const { useEffect } = jest.requireActual<typeof import("react")>("react");
+  return {
+    useFocusEffect: (effect: () => () => void) =>
+      useEffect(() => {
+        const leave = effect();
+        mockLeavePage = leave;
+        return leave;
+      }, [effect]),
+  };
+});
+
 const mockStatus = jest.fn();
 const mockStart = jest.fn();
 const mockPermission = jest.fn();
@@ -110,6 +124,33 @@ async function openCall() {
 }
 
 describe("useLiveTalk", () => {
+  it("hangs up when another page opens over the chat, so no mic is left open", async () => {
+    const call = fakeCall();
+    mockStart.mockResolvedValue(call);
+    await openCall();
+    expect(live.visible).toBe(true);
+    await act(async () => mockLeavePage());
+    expect(call.hangUp).toHaveBeenCalledTimes(1);
+    expect(live.visible).toBe(false);
+  });
+
+  it("starts no call for a page left while it was still connecting", async () => {
+    const call = fakeCall();
+    let connected: (value: unknown) => void = () => {};
+    mockStart.mockReturnValue(new Promise((resolve) => { connected = resolve; }));
+    await render(<Harness />);
+    let opening: Promise<void> = Promise.resolve();
+    await act(async () => { opening = live.open(); await Promise.resolve(); });
+    await waitFor(() => expect(mockStart).toHaveBeenCalled());
+    const { signal } = mockStart.mock.calls[0]?.[0] as { signal: AbortSignal };
+    expect(signal.aborted).toBe(false);
+    await act(async () => mockLeavePage());
+    expect(signal.aborted).toBe(true);
+    await act(async () => { connected(call); await opening; });
+    expect(call.hangUp).toHaveBeenCalled();
+    expect(live.visible).toBe(false);
+  });
+
   it("shows the face at once, then starts the call with the chat's model and language", async () => {
     const call = fakeCall();
     mockStart.mockResolvedValue(call);
