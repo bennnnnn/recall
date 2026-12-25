@@ -16,7 +16,7 @@ import { asVegaSpec } from "@/lib/chart/spec";
 
 type ChartPreviewTheme = Pick<
   Theme,
-  "bg" | "text" | "textSecondary" | "border" | "danger" | "isDark"
+  "surface" | "text" | "textSecondary" | "border" | "danger" | "isDark"
 >;
 
 function specPayloadForEmbed(raw: string, width: number): string {
@@ -179,7 +179,7 @@ export function chartPreviewConfig(
     width,
     vegaTheme: theme.isDark ? "dark" : "vox",
     colors: {
-      bg: theme.bg,
+      bg: theme.surface,
       text: theme.text,
       axis: theme.textSecondary,
       grid: theme.border,

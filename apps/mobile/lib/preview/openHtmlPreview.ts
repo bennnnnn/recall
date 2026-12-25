@@ -26,7 +26,7 @@ export function wrapFullDocument(html: string, theme?: Theme): string {
   const text = theme?.text ?? "#111827";
   const border = theme?.border ?? "#E5E7EB";
   const thBg = theme?.surface ?? "#F1F5F9";
-  const preBg = theme?.codeBg ?? "#F1F5F9";
+  const preBg = theme?.surface ?? "#F1F5F9";
   const codeFont = `'${CODE_FONT}', monospace`;
   return `<!DOCTYPE html>
 <html lang="en">

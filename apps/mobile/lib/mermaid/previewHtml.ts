@@ -8,7 +8,7 @@ import { injectPreviewCsp, inlineScript } from "@/lib/preview/previewSandbox";
 import type { Theme } from "@/lib/theme/colors";
 import { MERMAID_MAX_HEIGHT } from "@/lib/mermaid/previewHeight";
 
-type MermaidPreviewTheme = Pick<Theme, "bg" | "danger" | "isDark">;
+type MermaidPreviewTheme = Pick<Theme, "surface" | "danger" | "isDark">;
 
 /** Runs in the WebView with one block's config. */
 const START = `function (config) {
@@ -186,7 +186,7 @@ export function mermaidPreviewConfig(
   return {
     source: source.trim(),
     theme: theme.isDark ? "dark" : "neutral",
-    colors: { bg: theme.bg, danger: theme.danger },
+    colors: { bg: theme.surface, danger: theme.danger },
     natural,
     minScale: MERMAID_MIN_SCALE,
     firstView: MERMAID_MAX_HEIGHT,

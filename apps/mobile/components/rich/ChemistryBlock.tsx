@@ -146,11 +146,11 @@ export function ChemistryBlock({ content }: Props) {
 
 function makeStyles(t: Theme) {
   return StyleSheet.create({
-    webWrap: { height: PREVIEW_HEIGHT, backgroundColor: t.bg },
+    webWrap: { height: PREVIEW_HEIGHT, backgroundColor: t.surface },
     webview: { flex: 1, backgroundColor: "transparent" },
     loadingWrap: {
       height: PREVIEW_HEIGHT,
-      backgroundColor: t.bg,
+      backgroundColor: t.surface,
       alignItems: "center",
       justifyContent: "center",
     },

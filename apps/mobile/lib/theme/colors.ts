@@ -32,11 +32,11 @@ export type Theme = {
   accentDark: string;
 
   // Surfaces — `bg` is the page; `surface` / `inputBg` are raised planes.
-  // Ladder: bg → surface (cards, fields) → surfaceAlt (pressed / selected
+  // Ladder: bg → surface (every card in a chat, fields) → surfaceAlt (pressed / selected
   // wells) → elevated (anything floating: menus, dialogs, sheets).
-  // `inputBg`, `contentSurface` and `codeBg` are quiet panels of their own: in light a grey
+  // `inputBg` and `contentSurface` are quiet panels of their own: in light a grey
   // just off white, set on the white `surface` and the tinted page alike; in dark the
-  // `surface` grey (`contentSurface`) or a step under it (`inputBg`, `codeBg`).
+  // `surface` grey (`contentSurface`) or a step under it (`inputBg`).
   bg: string;
   surface: string;
   /** Segmented cards on the Settings overview. */
@@ -121,7 +121,6 @@ export type Theme = {
   graphSeries: [string, string, string, string];
 
   // Code blocks
-  codeBg: string;
   codeText: string;
   codeLang: string;
   /**
@@ -213,7 +212,6 @@ export const lightTheme: Theme = {
   onPrimary: "#FFFFFF",
   graphSeries: ["#4F56E5", "#16845B", "#B54708", "#A21CAF"],
 
-  codeBg: "#F7F7F8",
   codeText: "#111113",
   codeLang: "#5C5C64",
   codeInlineBg: "rgba(17,17,19,0.08)",
@@ -280,7 +278,6 @@ export const darkTheme: Theme = {
   onPrimary: "#0F0F10",
   graphSeries: ["#B4B8FF", "#32C48D", "#F5A524", "#E879F9"],
 
-  codeBg: "#171719",
   codeText: "#F5F5F6",
   codeLang: "#8E8E96",
   codeInlineBg: "rgba(245,245,246,0.14)",

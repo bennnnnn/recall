@@ -52,6 +52,7 @@ function makeStyles(t: Theme) {
       borderRadius: Radius.card,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: t.border,
+      backgroundColor: t.surface,
       marginTop: 0,
       marginBottom: PARAGRAPH_GAP,
       overflow: "hidden",

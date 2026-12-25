@@ -62,7 +62,7 @@ describe("semantic text contrast", () => {
     for (const plane of [theme.surface, theme.elevated]) {
       expect(contrastRatio(theme.textTertiary, plane)).toBeGreaterThanOrEqual(AA);
     }
-    expect(contrastRatio(theme.codeLang, theme.codeBg)).toBeGreaterThanOrEqual(AA);
+    expect(contrastRatio(theme.codeLang, theme.surface)).toBeGreaterThanOrEqual(AA);
   });
 
   it.each([

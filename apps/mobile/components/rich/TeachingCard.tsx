@@ -296,6 +296,7 @@ function makeStyles(theme: Theme) {
     card: {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.border,
+      backgroundColor: theme.surface,
       borderRadius: Radius.card,
       padding: Space.sm,
       gap: Space.xs,

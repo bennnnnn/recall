@@ -258,7 +258,7 @@ function makeStyles(t: Theme) {
   return StyleSheet.create({
     stage: {
       height: MOLECULE_PREVIEW_HEIGHT,
-      backgroundColor: t.contentSurface,
+      backgroundColor: t.surface,
     },
     expandBadge: {
       position: "absolute",

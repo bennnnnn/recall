@@ -289,7 +289,7 @@ function makeStyles(t: Theme) {
       alignSelf: "stretch",
       width: "100%",
       maxWidth: "100%",
-      backgroundColor: t.codeBg,
+      backgroundColor: t.surface,
       borderRadius: Radius.card,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: t.border,
@@ -315,11 +315,11 @@ function makeStyles(t: Theme) {
       gap: Space.xs,
       borderRadius: Radius.xs,
       // Masks a long first line that scrolls under the buttons.
-      backgroundColor: t.codeBg,
+      backgroundColor: t.surface,
     },
     codeBody: {
       overflow: "hidden",
-      backgroundColor: t.codeBg,
+      backgroundColor: t.surface,
       width: "100%",
       maxWidth: "100%",
       minWidth: 0,
@@ -340,7 +340,7 @@ function makeStyles(t: Theme) {
       paddingVertical: Space.xs,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: t.border,
-      backgroundColor: t.codeBg,
+      backgroundColor: t.surface,
     },
     expandText: { ...Type.meta, ...Weight.semibold, color: t.textSecondary },
     footer: {

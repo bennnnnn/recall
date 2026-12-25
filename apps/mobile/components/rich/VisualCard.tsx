@@ -55,7 +55,7 @@ function makeStyles(t: Theme) {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: t.border,
       overflow: "hidden",
-      backgroundColor: t.bg,
+      backgroundColor: t.surface,
     },
     header: {
       flexDirection: "row",

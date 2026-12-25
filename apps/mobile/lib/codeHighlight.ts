@@ -28,7 +28,7 @@ export const TOKEN_COLORS = {
 
 /**
  * Dark-mode syntax colors. The light palette's saturated mid-tones read on a
- * light panel, but on `codeBg` (#0D0D0D) the near-black `plain` vanishes and
+ * light panel, but on the dark card the near-black `plain` vanishes and
  * the rest feel too dim — so each token is shifted to a brighter Tailwind
  * variant here. `colorFor()` in CodeBlock swaps a tokenized light color for
  * its dark counterpart when `theme.isDark`.

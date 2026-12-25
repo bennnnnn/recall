@@ -148,7 +148,7 @@ function makeStyles(t: Theme) {
       borderRadius: Radius.card,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: t.border,
-      backgroundColor: t.bg,
+      backgroundColor: t.surface,
     },
     row: { flexDirection: "row", gap: Space.xs },
     cell: {
@@ -158,7 +158,7 @@ function makeStyles(t: Theme) {
       paddingVertical: Space.sm,
       paddingHorizontal: Space.xxs,
       borderRadius: Radius.xl,
-      backgroundColor: t.surface,
+      backgroundColor: t.surfaceAlt,
     },
     cellFit: { flex: 1, minWidth: 0 },
     cellFixed: { width: 72 },

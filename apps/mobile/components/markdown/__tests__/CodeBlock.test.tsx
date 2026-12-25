@@ -167,7 +167,7 @@ describe("CodeBlock", () => {
       const utils = await renderBlock({ code: DIFF, lang: "diff" });
       for (const line of ["+    total = 0", "-    count = 0"]) {
         const { ink, band } = lineStyle(utils, line);
-        expect(contrastRatio(ink, compositeOver(band, theme.codeBg))).toBeGreaterThanOrEqual(AA);
+        expect(contrastRatio(ink, compositeOver(band, theme.surface))).toBeGreaterThanOrEqual(AA);
       }
     });
 

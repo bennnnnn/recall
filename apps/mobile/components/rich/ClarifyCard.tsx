@@ -173,7 +173,7 @@ function makeStyles(t: Theme) {
       borderRadius: Radius.card,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: t.border,
-      backgroundColor: t.bg,
+      backgroundColor: t.surface,
     },
     question: { gap: Space.xxs },
     questionText: { ...Type.body, ...Weight.bold, color: t.text, marginBottom: Space.xs },

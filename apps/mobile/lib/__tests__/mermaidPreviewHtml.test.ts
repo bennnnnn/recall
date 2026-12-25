@@ -9,8 +9,8 @@ import { PREVIEW_CSP } from "@/lib/preview/previewSandbox";
 
 import { previewPageSandbox, settle } from "./fixtures/previewPageSandbox";
 
-const LIGHT = { bg: "#FFFFFF", danger: "#D92D20", isDark: false };
-const DARK = { bg: "#101010", danger: "#F97066", isDark: true };
+const LIGHT = { surface: "#FFFFFF", danger: "#D92D20", isDark: false };
+const DARK = { surface: "#101010", danger: "#F97066", isDark: true };
 const LIBRARY = "/*mermaid*/";
 
 function fakeMermaid(run: () => Promise<void>) {
@@ -57,7 +57,7 @@ describe("buildMermaidPageHtml", () => {
     expect(html).toContain(`content="${PREVIEW_CSP}"`);
     expect(html).toContain("connect-src 'none'");
     expect(html.split(LIBRARY)).toHaveLength(2);
-    expect(html).not.toContain(LIGHT.bg);
+    expect(html).not.toContain(LIGHT.surface);
   });
 
   it("turns Mermaid's load-time auto-start off before the window loads", () => {
@@ -96,7 +96,7 @@ describe("buildMermaidPageHtml", () => {
 
     page.hand(mermaidPreviewConfig("  graph TD; A-->B  ", DARK));
     expect(page.elements.diagram.textContent).toBe("graph TD; A-->B");
-    expect(page.css).toEqual({ "--bg": DARK.bg, "--danger": DARK.danger });
+    expect(page.css).toEqual({ "--bg": DARK.surface, "--danger": DARK.danger });
     expect(mermaid.initialize).toHaveBeenCalledWith(
       expect.objectContaining({ startOnLoad: false, securityLevel: "strict", theme: "dark" }),
     );
@@ -241,7 +241,7 @@ describe("mermaidPreviewConfig", () => {
     expect(mermaidPreviewConfig("graph TD; A-->B", LIGHT)).toEqual({
       source: "graph TD; A-->B",
       theme: "neutral",
-      colors: { bg: LIGHT.bg, danger: LIGHT.danger },
+      colors: { bg: LIGHT.surface, danger: LIGHT.danger },
       natural: false,
       minScale: MERMAID_MIN_SCALE,
       firstView: MERMAID_MAX_HEIGHT,

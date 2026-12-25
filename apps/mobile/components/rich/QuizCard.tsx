@@ -258,7 +258,7 @@ function makeStyles(t: Theme) {
       borderRadius: Radius.card,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: t.border,
-      backgroundColor: t.bg,
+      backgroundColor: t.surface,
     },
     // "Exercise 1", a soft pill in the brand tint.
     badge: {
@@ -303,7 +303,7 @@ function makeStyles(t: Theme) {
       gap: Space.sm,
       padding: Space.md,
       borderRadius: Radius.xl,
-      backgroundColor: t.surface,
+      backgroundColor: t.surfaceAlt,
     },
     stale: { opacity: 0.4 },
     verdict: { ...Type.body, ...Weight.bold, color: t.text },

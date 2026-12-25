@@ -8,7 +8,7 @@ import { previewPageStartScript, type PreviewPage } from "@/lib/preview/previewP
 import { injectPreviewCsp, inlineScript } from "@/lib/preview/previewSandbox";
 import type { Theme } from "@/lib/theme/colors";
 
-type SmilesDrawerTheme = Pick<Theme, "bg" | "isDark">;
+type SmilesDrawerTheme = Pick<Theme, "surface" | "isDark">;
 
 /** Why the page could not draw. The native side owns the wording (i18n), not the page. */
 export type SmilesDrawerError = "unavailable" | "render";
@@ -91,7 +91,7 @@ export const SMILES_DRAWER_PAGE: PreviewPage<"smilesDrawer"> = {
 type SmilesDrawerConfig = { smiles: string; theme: "dark" | "light"; bg: string };
 
 export function smilesDrawerConfig(smiles: string, theme: SmilesDrawerTheme): SmilesDrawerConfig {
-  return { smiles: smiles.trim(), theme: theme.isDark ? "dark" : "light", bg: theme.bg };
+  return { smiles: smiles.trim(), theme: theme.isDark ? "dark" : "light", bg: theme.surface };
 }
 
 /** What a WebView message means for the card: the page's error code, or null for anything else. */

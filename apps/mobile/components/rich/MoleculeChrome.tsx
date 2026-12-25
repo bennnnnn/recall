@@ -21,7 +21,7 @@ function makeStyles(t: Theme) {
     caption: {
       paddingHorizontal: Space.sm + 2,
       paddingTop: Space.xs,
-      backgroundColor: t.bg,
+      backgroundColor: t.surface,
     },
     captionText: { ...Type.compact, ...Weight.semibold, color: t.textSecondary },
   });

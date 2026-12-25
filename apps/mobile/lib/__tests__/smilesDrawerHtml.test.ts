@@ -8,7 +8,7 @@ import {
 
 import { previewPageSandbox } from "./fixtures/previewPageSandbox";
 
-const THEME = { bg: "#ffffff", isDark: false };
+const THEME = { surface: "#ffffff", isDark: false };
 const LIBRARY = "(function () { return function () {}; })()";
 
 /** SmilesDrawer's SvgDrawer and parse, recording what the page asks of them. */
@@ -39,7 +39,7 @@ describe("buildSmilesDrawerPageHtml", () => {
     expect(html).toContain("var SmilesDrawer = __sdReq(1);");
     expect(html).toContain("Content-Security-Policy");
     expect(html).toContain("connect-src 'none'");
-    expect(html).not.toContain(THEME.bg);
+    expect(html).not.toContain(THEME.surface);
   });
 
   it("reports failure by code, leaving the words to the app", () => {
@@ -56,7 +56,7 @@ describe("the structure page", () => {
     const drawer = fakeSmilesDrawer();
     const page = previewPageSandbox({ SmilesDrawer: drawer.SmilesDrawer });
     page.loadPage(buildSmilesDrawerPageHtml(LIBRARY));
-    page.hand(smilesDrawerConfig("  CC(=O)Oc1ccccc1C(=O)O \n", { bg: "#101010", isDark: true }));
+    page.hand(smilesDrawerConfig("  CC(=O)Oc1ccccc1C(=O)O \n", { surface: "#101010", isDark: true }));
     expect(drawer.parsed).toEqual(["CC(=O)Oc1ccccc1C(=O)O"]);
     expect(drawer.drawn).toEqual([[{ tree: "CC(=O)Oc1ccccc1C(=O)O" }, page.elements.molecule, "dark"]]);
     expect(page.css).toEqual({ "--bg": "#101010" });
@@ -99,7 +99,7 @@ describe("the structure page", () => {
 describe("smilesDrawerConfig", () => {
   it("trims the SMILES and follows the theme", () => {
     expect(smilesDrawerConfig("  CCO \n", THEME)).toEqual({ smiles: "CCO", theme: "light", bg: "#ffffff" });
-    expect(smilesDrawerConfig("CCO", { bg: "#101010", isDark: true })).toEqual({
+    expect(smilesDrawerConfig("CCO", { surface: "#101010", isDark: true })).toEqual({
       smiles: "CCO",
       theme: "dark",
       bg: "#101010",
