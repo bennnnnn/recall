@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -30,20 +30,18 @@ function pageFromCache(snapshot: GalleryPage | undefined): {
 }
 
 /** Pull to refresh; the latest pull clears its spinner. `run` is false when the read failed and
- * older items stayed. `pullingRef` holds the automatic reads back meanwhile. */
-function usePull(pullingRef: MutableRefObject<boolean>) {
+ * older items stayed. */
+function usePull() {
   const [pulling, setPulling] = useState(false);
   const latestRef = useRef(0);
   const run = useCallback(async (read: () => Promise<boolean>): Promise<boolean> => {
     const pull = ++latestRef.current;
     setPulling(true);
-    pullingRef.current = true;
     const ok = await read();
     if (pull !== latestRef.current) return true;
-    pullingRef.current = false;
     setPulling(false);
     return ok;
-  }, [pullingRef]);
+  }, []);
   const stop = useCallback(() => setPulling(false), []);
   return { pulling, run, stop };
 }
@@ -67,11 +65,10 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
   const inFlightRef = useRef(false);
   const genRef = useRef(0);
   const failedResetRef = useRef(true);
-  const pullingRef = useRef(false);
 
-  const pull = usePull(pullingRef);
+  const pull = usePull();
   // Another filter, search or account: a read still out for the last one lands nowhere.
-  useLayoutEffect(() => { genRef.current += 1; inFlightRef.current = false; pullingRef.current = false; }, [cacheKey]);
+  useLayoutEffect(() => { genRef.current += 1; inFlightRef.current = false; }, [cacheKey]);
   if (pageKey !== cacheKey) {
     const next = pageFromCache(snapshot);
     setPageKey(cacheKey);
@@ -94,8 +91,6 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
     async (options: { reset?: boolean; silent?: boolean; force?: boolean; whole?: boolean } = {}): Promise<boolean> => {
       if (!token || session !== getSessionGeneration()) return true;
       const reset = options.reset ?? true;
-      // A pull reads the list whole: a focus or a reconnect meanwhile has nothing to add.
-      if (reset && !options.whole && pullingRef.current) return true;
       if (!reset && inFlightRef.current) return true;
 
       if (reset) genRef.current += 1;
@@ -150,7 +145,7 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
   useFocusEffect(
     useCallback(() => {
       void load({ reset: true });
-      return () => { genRef.current += 1; inFlightRef.current = false; pullingRef.current = false; };
+      return () => { genRef.current += 1; inFlightRef.current = false; };
     }, [load]),
   );
   // The API back after an outage: the page read again, as coming back to the screen reads it.

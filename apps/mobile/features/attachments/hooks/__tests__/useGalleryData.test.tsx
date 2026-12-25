@@ -329,6 +329,30 @@ describe("pull to refresh", () => {
     expect(latest?.items.map((row) => row.id)).toEqual(["a", "b"]);
   });
 
+  it("lands on its filter come back to while it waits", async () => {
+    const now = jest.spyOn(Date, "now").mockReturnValue(0);
+    seedGalleryPageForTest("all", "", { items: ["a", "b", "c"].map(item), hasMore: true }, "after-c");
+    now.mockRestore();
+    seedGalleryPageForTest("files", "", { items: [item("f")], hasMore: false });
+    const first = { items: ["a", "b"].map(item), next_cursor: "after-b" };
+    let land!: (page: object) => void;
+    let landWhole!: (page: object) => void;
+    (api.listAttachments as jest.Mock)
+      .mockReturnValueOnce(new Promise((resolve) => { land = resolve; }))
+      .mockReturnValueOnce(new Promise((resolve) => { landWhole = resolve; }));
+    await render(<FilterSwitchProbe />);
+    await act(async () => { setProbeFilter?.("all"); }); // its automatic read is out
+    let pulled: Promise<boolean> | undefined;
+    await act(async () => { pulled = latest?.refresh(); });
+    await act(async () => { setProbeFilter?.("files"); });
+    await act(async () => { land(first); });
+    // The automatic read has landed, and its list is fresh: the pull's is still to come.
+    await act(async () => { setProbeFilter?.("all"); });
+    await act(async () => { landWhole(first); await pulled; });
+    expect(latest?.items.map((row) => row.id)).toEqual(["a", "b"]);
+    expect(api.listAttachments).toHaveBeenCalledTimes(2);
+  });
+
   it("clears its spinner when another read of the page starts while it waits", async () => {
     // Coming back to the screen or the API answering after an outage reads the page again.
     const list = api.listAttachments as jest.Mock;

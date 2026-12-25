@@ -12,6 +12,8 @@ type GallerySession = {
   /** Deleted this session; an earlier read must not bring them back. */
   removed: Set<string>;
   next: Map<string, NextPageRead>;
+  /** Pulls to refresh, waiting on the read before them or running. */
+  whole: Map<string, Promise<ResourceResult<GalleryPage>>>;
   lineages: number;
 };
 type ListResponse = Page<AttachmentListItem>;
@@ -21,7 +23,7 @@ const MAX_GALLERY_QUERIES = 20;
 const resource = new SessionResourceCache<string, GalleryEntry, GallerySession>({
   staleMs: CONTEXT_REFRESH_STALE_MS,
   maxEntries: MAX_GALLERY_QUERIES,
-  sessionState: () => ({ removed: new Set(), next: new Map(), lineages: 0 }),
+  sessionState: () => ({ removed: new Set(), next: new Map(), whole: new Map(), lineages: 0 }),
 });
 
 function firstEntry(page: GalleryPage, nextCursor: string | null): GalleryEntry {
@@ -66,7 +68,8 @@ export function getCachedGalleryPage(filter: GalleryFilter, query: string): Gall
   return resource.get(galleryListCacheKey(filter, query))?.page;
 }
 export function isGalleryPageFresh(filter: GalleryFilter, query: string): boolean {
-  return resource.isFresh(galleryListCacheKey(filter, query));
+  const key = galleryListCacheKey(filter, query);
+  return resource.isFresh(key) && !resource.state().whole.has(key);
 }
 /** When the first page of this filter and search last came from the server this sign-in. */
 export function galleryPageReadAt(filter: GalleryFilter, query: string): number | undefined {
@@ -77,6 +80,7 @@ export function seedGalleryPageForTest(filter: GalleryFilter, query: string, pag
   resource.set(galleryListCacheKey(filter, query), firstEntry(page, nextCursor));
 }
 export function invalidateGalleryCache(): void {
+  resource.state().whole.clear();
   resource.invalidate();
 }
 // Deleted chats take their photos with them; a picture saved into a chat joins the gallery.
@@ -88,8 +92,21 @@ export function removeCachedGalleryItem(id: string): void {
 }
 
 /** `whole` (pulled to refresh, at the top): the list is read anew, renamed chats and all, once
- * any read already running, which keeps the pages below, has landed. */
+ * any read already running, which keeps the pages below, has landed. A read asked for while one
+ * waits or runs (the screen or the API back, a filter left and come back to) is that one. */
 export async function fetchGalleryPage(
+  token: string, filter: GalleryFilter, query: string, opts?: { force?: boolean; whole?: boolean },
+): Promise<ResourceResult<GalleryPage>> {
+  const key = galleryListCacheKey(filter, query);
+  const { whole } = resource.state();
+  if (!opts?.whole) return whole.get(key) ?? readFirstPage(token, filter, query, opts);
+  const task = readFirstPage(token, filter, query, opts);
+  whole.set(key, task);
+  try { return await task; }
+  finally { if (whole.get(key) === task) whole.delete(key); }
+}
+
+async function readFirstPage(
   token: string, filter: GalleryFilter, query: string, opts?: { force?: boolean; whole?: boolean },
 ): Promise<ResourceResult<GalleryPage>> {
   const result = await resource.fetch(galleryListCacheKey(filter, query), token, async () => {
