@@ -9,7 +9,11 @@ from typing import Any
 import pytest
 
 from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES
-from app.modules.chat.loose_drafts import settle_loose_draft, without_bold_paragraphs
+from app.modules.chat.loose_drafts import (
+    plain_copy_cards,
+    settle_loose_draft,
+    without_bold_paragraphs,
+)
 
 _PIECE = (
     "Opponents argue that social media harms teens by feeding anxiety and comparison. They "
@@ -139,7 +143,7 @@ async def test_a_read_that_asks_for_no_writing_leaves_the_cards_marks() -> None:
     asked = "write me an essay on poems"
     for writes, expected in ((False, reply), (None, "```copy\nRhyme\n\nPick pairs.\n```")):
         read = asyncio.get_running_loop().create_future()
-        read.set_result(SimpleNamespace(writes=writes))
+        read.set_result(SimpleNamespace(writes=writes, follow=None))
         state = SimpleNamespace(text=reply, ctx=_ctx(asked, live_read=read))
         assert loose.run(state) == expected  # type: ignore[arg-type]
 
@@ -175,3 +179,8 @@ def test_two_equal_bold_pieces_get_one_card(between: str) -> None:
     second = "Parents can set limits at home too. Families should talk about it often."
     reply = f"**{first}**{between}**{second}**"
     assert settle_loose_draft(reply, _ASK) == f"```copy\n{first}\n```{between}{second}"
+
+
+def test_a_title_after_a_blank_line_loses_its_mark() -> None:
+    """The phone draws a card holding a heading as the reply's own text, with no Copy."""
+    assert plain_copy_cards("```copy\n\n# Dogs\nLoyal.\n```") == "```copy\n\nDogs\nLoyal.\n```"

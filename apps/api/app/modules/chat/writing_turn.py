@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from app.modules.chat.decision.follow_kinds import stands_alone
 from app.modules.chat.json_output import is_json_request
 from app.modules.chat.model_routing.thinking import resumes_a_cut_off_reply
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
@@ -70,9 +71,14 @@ def keeps_markdown(asked: str) -> bool:
 
 def markdown_in_hand(ctx: StreamContext) -> bool:
     """The text is Markdown by this line, or by one just before it: "make it shorter" after "a
-    README in Markdown". A line that names Markdown itself says it alone."""
+    README in Markdown". A line that names Markdown, or that the read says follows nothing
+    ("write me a thesis on dogs"), says it alone."""
     asked = ctx.user_message_content or ""
-    if writes_markdown(asked) or _MARKDOWN.search(asked.casefold()) is not None:
+    if (
+        stands_alone(ctx)
+        or writes_markdown(asked)
+        or _MARKDOWN.search(asked.casefold()) is not None
+    ):
         return writes_markdown(asked)
     said = [row.content for row in ctx.recent_messages or [] if row.role == "user"]
     return any(writes_markdown(line) for line in said[-_EARLIER_LINES:])
@@ -89,8 +95,9 @@ def may_be_a_piece(ctx: StreamContext) -> bool:
 
 def writes_a_piece(ctx: StreamContext, read: TurnDecision | None, *, spoken: bool = False) -> bool:
     """The read calls the message a request for a text to copy (the word list does when the read
-    gave no answer), and no server path answered it, worked its numbers or lays out its working. Never on a spoken turn, whose voice says
-    no card, or on a "Continue", which goes on with the cut-off text where it stopped."""
+    gave no answer), and no server path answered it, worked its numbers or lays out its
+    working. Never on a spoken turn, whose voice says no card, or on a "Continue", which goes
+    on with the cut-off text where it stopped."""
     writes = read.writes if read is not None else None
     if writes is None:
         writes = writing_request_kind(ctx.user_message_content or "") == "prose"
@@ -113,7 +120,8 @@ def put_the_piece_in_a_card(
     if not writes_a_piece(ctx, read, spoken=settings.spoken_turn):
         return False
     asked = ctx.user_message_content or ""
-    if writing_request_kind(asked) in _OWN_RULES or markdown_in_hand(ctx):
+    own_rules = writing_request_kind(asked) in _OWN_RULES or is_json_request(asked)
+    if own_rules or markdown_in_hand(ctx):
         return False
     ctx.writes_piece = True
     several = plan_of(asked, settings).several_requests

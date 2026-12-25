@@ -190,6 +190,20 @@ async def test_a_text_asked_for_in_markdown_is_asked_for_in_markdown() -> None:
     ctx = _turn("make it shorter", _read(writes=True), recent_messages=said)
     put_the_piece_in_a_card(ctx, _read(writes=True), _SETTINGS)
     assert not ctx.writes_piece and len(ctx.prompt_messages) == 2
+    # A new text after it is its own request.
+    read = _read(writes=True, follow="none")
+    ctx = _turn("write me a thesis on dogs", read, recent_messages=said)
+    put_the_piece_in_a_card(ctx, read, _SETTINGS)
+    assert ctx.writes_piece
+
+
+@pytest.mark.parametrize("read", [None, _read(writes=True)], ids=["no-read", "read"])
+@pytest.mark.asyncio
+async def test_a_text_asked_for_as_json_keeps_its_own_fence(read: TurnDecision | None) -> None:
+    begin_turn_trace("new")
+    ctx = _turn("Write a short story about a dog as JSON", read)
+    put_the_piece_in_a_card(ctx, read, _SETTINGS)
+    assert not ctx.writes_piece and WRITING_CARD_NOTE not in _notes(ctx)
 
 
 @pytest.mark.parametrize(
