@@ -13,11 +13,12 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from collections.abc import Sequence
+import time
+from collections.abc import Coroutine, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from app.core.loop_budget import LoopBudgetExceeded, bounded, budget_for
+from app.core.loop_budget import LoopBudgetExceeded, bounded, budget_for, within_budget
 from app.modules.chat.control_tokens import strip_control_tokens
 from app.modules.chat.finalize.request_sections import (
     title_label,
@@ -45,6 +46,10 @@ _HEADING = re.compile(r"^#{2,3}\s+(?P<title>\S.*)$")
 _ENDED = frozenset({None, "", "stop", "end_turn"})
 # Blocks the stream lays out as they are written: written here, they would show as source.
 _STREAM_BLOCKS = frozenset({"worked", "draw"})
+
+
+# How soon a Stop during the extra call is seen.
+_STOP_SEEN_SECONDS = 0.25
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,6 +156,24 @@ def _joined(laid: _Laid, added: Sequence[_Answer]) -> str:
     return f"{laid.lead}\n\n{body}" if laid.lead else body
 
 
+async def _finished(call: Coroutine[Any, Any, None], state: FinalizeState) -> bool:
+    """Run ``call``; False when its time limit or the user's Stop came first. A Stop is seen
+    while the model is still silent too: it never waits for answers no longer wanted."""
+    stopped = state.should_cancel or (lambda: False)
+    task = asyncio.ensure_future(within_budget(call))
+    ends = time.monotonic() + state.settings.missing_answers_timeout_seconds
+    try:
+        while not task.done() and not stopped() and time.monotonic() < ends:
+            await asyncio.wait([task], timeout=min(_STOP_SEEN_SECONDS, ends - time.monotonic()))
+        if task.done():
+            task.result()
+        return task.done()
+    finally:
+        if not task.done():
+            task.cancel()
+            await asyncio.wait([task])
+
+
 async def _written(
     state: FinalizeState, laid: _Laid, plan: TurnPlan, missing: Sequence[int]
 ) -> tuple[str, bool]:
@@ -164,24 +187,23 @@ async def _written(
     ]
     meta: dict[str, str] = {}
     tokens: list[str] = []
-    ended = True
-    try:
-        async with asyncio.timeout(state.settings.missing_answers_timeout_seconds):
-            async for token in state.deps.llm.stream_chat_completion(
-                settings=state.settings,
-                model_alias=ctx.model,
-                messages=messages,
-                max_tokens=ctx.max_output_tokens,
-                usage=state.usage,
-                fallback_aliases=ctx.fallback_models,
-                stream_meta=meta,
-                thinking=ctx.thinking,
-            ):
-                if state.should_cancel is not None and state.should_cancel():
-                    return "", False
-                tokens.append(token)
-    except TimeoutError:
-        ended = False
+
+    async def write() -> None:
+        async for token in state.deps.llm.stream_chat_completion(
+            settings=state.settings,
+            model_alias=ctx.model,
+            messages=messages,
+            max_tokens=ctx.max_output_tokens,
+            usage=state.usage,
+            fallback_aliases=ctx.fallback_models,
+            stream_meta=meta,
+            thinking=ctx.thinking,
+        ):
+            tokens.append(token)
+
+    ended = await _finished(write(), state)
+    if state.should_cancel is not None and state.should_cancel():
+        return "", False
     ended = ended and meta.get("finish_reason") in _ENDED
     return strip_control_tokens("".join(tokens), ctx.user_message_content or ""), ended
 

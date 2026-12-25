@@ -58,6 +58,14 @@ _LABELS = (
     '"(b)") answers each inside its section, under that part\'s letter. When every question is '
     "a fact answered in a line, write no headings: one numbered line per question instead."
 )
+PHOTO_QUESTIONS_NOTE = (
+    "If the photo holds several separate questions and the user asks for no one of them, answer "
+    "them all in the page's order, each under a heading with its own number or letter and a "
+    "short title: `### 1. Speed of the car`. Each section stands on its own: its own **Given**, "
+    "working and answer, never one shared **Given** for the page. A question's own parts "
+    '("(a)", "(b)") are answered inside its section, under their letters. A photo of one '
+    "question, or of anything else, takes no such headings."
+)
 _ONE_ANSWER = (
     "Only one of them needs a written answer: answer it directly, with no heading or title, "
     "the layout note's short answer and lists only."

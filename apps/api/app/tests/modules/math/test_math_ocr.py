@@ -381,3 +381,31 @@ async def test_camera_maths_counts_its_mathpix_call_toward_the_days_spend() -> N
     meter.assert_called_once_with("mathpix", MATHPIX_READ_SPEND_USD)
     _, unkeyed = await _camera(Settings(mock_llm_enabled=False, openrouter_api_key="k"), 0.95)
     unkeyed.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "page, equation, kept",
+    [
+        ("1. Solve 3x = 12\n2. Solve 2x + 6 = 20", "2x + 6 = 20", False),
+        ("Solve the simultaneous equations:\n(1) x+y=3\n(2) x-y=1", "x+y=3\nx-y=1", True),
+    ],
+)
+async def test_one_question_of_a_page_is_not_the_photos_problem(
+    page: str, equation: str, kept: bool
+) -> None:
+    from app.modules.math import camera
+    from app.modules.math.ocr import MathOcrResult, extract_from_confirmed_reading
+
+    read = MathOcrResult(
+        extract_from_confirmed_reading(equation), page, "mathpix", 1.0, uncertain=False
+    )
+    with patch.object(math_ocr, "extract_math_from_image", AsyncMock(return_value=read)):
+        reading = await camera.read_camera_maths(
+            "Solve this",
+            image_attachments=[("image/png", "k")],
+            load_image=AsyncMock(return_value=("image/png", b"x")),
+            settings=Settings(),
+            on_status=None,
+        )
+    assert (reading.extract is not None) is kept

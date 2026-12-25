@@ -63,6 +63,7 @@ _EXTRACT_PROMPT = (
     "(mean|median|mode|variance|stdev). "
     'Example: {"kind":"statistics","stats_op":"mean","stats_numbers":[1,3,5,7],'
     '"found":true}. '
+    "A page of several separate questions has no primary problem: set found=false. "
     'If nothing extractable, set found=false and use lhs/rhs of "0".'
 )
 
