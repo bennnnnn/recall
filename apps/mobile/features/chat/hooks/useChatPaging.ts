@@ -8,26 +8,21 @@ import {
   type SetStateAction,
 } from "react";
 
-import type { IconName } from "@/ui/icons/names";
 import { api, type Message } from "@/lib/api";
-import { ApiRequestError } from "@/lib/api/errorBody";
 import { getSessionGeneration } from "@/lib/auth/session";
-import { reportFailure } from "@/lib/sentry";
 import { useLatestRef } from "@/lib/latestRef";
 import { isServerId } from "@/lib/serverId";
-import { sayUnlessOffline } from "@/lib/network/connectionLine";
+import {
+  anchorGone, readLatestPage, wantedNow, readWindowAround, type LatestOutcome, type PageBanner, type PageFailureKey, type PageRequest,
+} from "@/features/chat/model/chatPageReads";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
 import { joinPage } from "@/features/chat/model/historyWindow";
 import { readHeldRows } from "@/features/chat/model/olderPageHold";
 import { useOlderHold, useOlderHoldEvents } from "@/features/chat/hooks/useOlderPageHold";
 import { liveEndTrim, useBoundLiveEnd } from "@/features/chat/hooks/useBoundLiveEnd";
-import { writeCachedChatMessages } from "@/features/chat/model/messageCache";
-import { mergeLocalAttachmentUris } from "@/features/chat/model/messageMerge";
 import type { EditThread } from "@/features/chat/model/threadEdit";
-import { forgetChatIfGone } from "@/features/chat/model/chatGone";
-import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 
-type Options = {
+type Options = PageBanner & {
   token: string | null;
   chatId: string | null;
   chatLoading: boolean;
@@ -38,69 +33,15 @@ type Options = {
   /** The route loader's view: a read that finishes after it moved on is dropped. */
   viewRef: MutableRefObject<{ version: number }>;
   activeChatRef: MutableRefObject<string | null>;
-  showActionBanner: (message: string, icon?: IconName, tone?: ActionFeedbackTone) => void;
-  t: (key: string) => string;
 };
 
-/** What a failed read says: an older or a newer page its own line, the newest page or the
- * window a chat opens on "Couldn't load this chat". */
-type PageFailureKey = "chat.load_older_failed" | "chat.load_newer_failed" | "chat.load_failed";
-
-/** A page that could not be read: Sentry hears of it, and the view that asked, still open (after
- * the connection check too), says so, unless it got no answer with the connection down (the
- * chat's offline card says that, `useOfflineRetry`). */
-function pageReadFailed(
-  error: unknown, read: Pick<LatestRead, "isCurrent" | "inView">, { showActionBanner, t }: Pick<Options, "showActionBanner" | "t">,
-  chatId: string, failureKey: PageFailureKey,
-) {
-  // Deleted on another device: it goes, and the screen gives way to New chat.
-  const shown = read.isCurrent();
-  if (shown && forgetChatIfGone(chatId, error)) return;
-  reportFailure("chat_page", error);
-  // A page the reader asked for where they are: the offline card does not pull them away.
-  if (shown) sayUnlessOffline(error, () => { if (read.inView()) showActionBanner(t(failureKey), "alert-circle", "error"); }, { inPlace: true });
-}
-
-/** The API's 422 for a page anchored on a message the chat no longer holds (a regenerate
- * replaced that reply): the thread on screen is stale, so the newest page is read again. */
-const INVALID_CURSOR_CODE = "invalid_cursor";
-
-function isStaleAnchor(error: unknown): boolean {
-  return error instanceof ApiRequestError && error.code === INVALID_CURSOR_CODE;
-}
-
-/** A failed older or newer page: true when its anchor is gone (the caller reads the newest
- * page); otherwise reported as any failed read. */
-function anchorGone(
-  error: unknown, read: Pick<LatestRead, "isCurrent" | "inView">, banner: Pick<Options, "showActionBanner" | "t">,
-  chatId: string, failureKey: PageFailureKey,
-): boolean {
-  if (isStaleAnchor(error) && read.isCurrent()) return true;
-  pageReadFailed(error, read, banner, chatId, failureKey);
-  return false;
-}
-
-type LatestRead = { token: string; chatId: string; isCurrent: () => boolean; inView: () => boolean };
-type PageRequest = LatestRead & { jump?: Promise<void> };
-type LatestDeps = Pick<Options, "editThread" | "setHasMoreOlder" | "showActionBanner" | "t"> & {
-  setHasMoreNewer: (value: boolean) => void;
-  requestRef: MutableRefObject<PageRequest | null>;
-};
-
-/** Read the newest page into the thread (a window going back to the end of it). */
-async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<void> {
-  try {
-    const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE });
-    if (!read.isCurrent()) return;
-    deps.editThread((prev) => mergeLocalAttachmentUris(prev, page.messages), "latest_page");
-    deps.setHasMoreOlder(page.has_more);
-    deps.setHasMoreNewer(false);
-    void writeCachedChatMessages(read.chatId, page.messages, page.has_more);
-  } catch (error) {
-    pageReadFailed(error, read, deps, read.chatId, "chat.load_failed");
-  } finally {
-    if (read.isCurrent()) deps.requestRef.current = null;
-  }
+/** The thread as it is when asked: its last row, and that row only while it is a window's. */
+function useThreadEnd(messages: Message[], hasMoreNewer: boolean) {
+  const latest = useLatestRef(messages);
+  const windowed = useLatestRef(hasMoreNewer);
+  const lastId = useCallback(() => latest.current.at(-1)?.id ?? null, [latest]);
+  const windowEnd = useCallback(() => (windowed.current ? lastId() : null), [windowed, lastId]);
+  return { latest, lastId, windowEnd };
 }
 
 function usePageRequests(
@@ -109,15 +50,21 @@ function usePageRequests(
   setLoadingOlder: (value: boolean) => void,
   setLoadingNewer: (value: boolean) => void,
   setHasMoreNewer: (value: boolean) => void,
+  lastId: () => string | null,
+  windowEnd: () => string | null,
 ) {
   const requestRef = useRef<PageRequest | null>(null);
+  // The old window's last row when the newest page could not be read: a turn taken since stands
+  // right under it, and a page read after that turn would skip every message between them.
+  const gapRef = useRef<string | null>(null);
   const session = getSessionGeneration();
   const begin = useCallback((jump = false) => {
     if (!token || !chatId || session !== getSessionGeneration() || chatId !== activeChatRef.current) return null;
     const active = requestRef.current;
     if (active?.isCurrent()) {
-      if (!jump) return null;
-      if (active.jump) return active;
+      if (jump && active.jump) return active;
+      // A newest page no one waits for any more (a call hung up) gives way to any other read.
+      if (!jump && (!active.jump || wantedNow(active))) return null;
     }
     if (jump) {
       setLoadingOlder(false);
@@ -131,13 +78,21 @@ function usePageRequests(
   }, [token, chatId, session, activeChatRef, viewRef, setLoadingOlder, setLoadingNewer]);
 
   // Send and the scroll button share a single jump, superseding only ordinary paging.
-  const jumpToLatest = useCallback((): Promise<void> => {
+  const jumpToLatest = useCallback((failureKey: PageFailureKey = "chat.load_failed", wanted: () => boolean = () => true): Promise<LatestOutcome> => {
     const read = begin(true);
-    if (!read) return Promise.resolve();
-    read.jump ??= readLatestPage(read, { editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef });
+    if (!read) return Promise.resolve("left");
+    (read.wantedBy ??= []).push({ wanted, failureKey });
+    read.jump ??= readLatestPage(read, {
+      editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef, gapRef, windowEnd,
+    });
     return read.jump;
-  }, [begin, editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t]);
-  return { requestRef, begin, jumpToLatest };
+  }, [begin, editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, windowEnd]);
+  const dropRequests = useCallback(() => {
+    requestRef.current = null;
+    gapRef.current = null;
+  }, []);
+  const hasGap = useCallback(() => gapRef.current !== null && gapRef.current !== lastId(), [lastId]);
+  return { requestRef, gapRef, hasGap, dropRequests, begin, jumpToLatest };
 }
 
 /** Both edges matter. An earlier page must never evict a new turn that
@@ -161,14 +116,14 @@ export function useChatPaging({
   const [loadingNewer, setLoadingNewer] = useState(false);
   const [hasMoreNewer, setHasMoreNewer] = useState(false);
   const { held: heldOlder, step: stepHold, topSeen, setOlderSeen } = useOlderHold(setLoadingOlder);
-  const latest = useLatestRef(messages);
+  const { latest, lastId, windowEnd } = useThreadEnd(messages, hasMoreNewer);
 
   const { olderHeadRef, latestPicks, preferLatest, setSeenRows, pageWindow } = useBoundLiveEnd({
     chatLoading, hasMoreNewer, messages, editThread, setHasMoreOlder, setHasMoreNewer, heldOlder });
 
-  const { requestRef, begin, jumpToLatest } = usePageRequests(
+  const { requestRef, gapRef, hasGap, dropRequests, begin, jumpToLatest } = usePageRequests(
     { token, chatId, activeChatRef, viewRef, editThread, setHasMoreOlder, showActionBanner, t },
-    setLoadingOlder, setLoadingNewer, setHasMoreNewer,
+    setLoadingOlder, setLoadingNewer, setHasMoreNewer, lastId, windowEnd,
   );
 
   const loadPage = useCallback(async (older: boolean) => {
@@ -189,6 +144,8 @@ export function useChatPaging({
       const { added, joined } = joinPage(rows, page.messages, older);
       const { window, cut } = pageWindow(picks, older, added, joined);
       editThread((prev) => read.inView() && prev === rows ? window : prev, older ? "older_page" : "newer_page");
+      // The thread now ends on a row next to the ones before it, unless a cut kept some past the gap.
+      if (!older || (cut === "newer" && !window.some((row) => row.id === gapRef.current))) gapRef.current = null;
       if (older) setHasMoreOlder(page.has_more);
       else setHasMoreNewer(page.has_more_after === true);
       if (cut) (cut === "newer" ? setHasMoreNewer : setHasMoreOlder)(true);
@@ -202,43 +159,40 @@ export function useChatPaging({
       }
     }
     if (stale) await jumpToLatest();
-  }, [begin, requestRef, chatLoading, stepHold, hasMoreOlder, hasMoreNewer, messages, latest, latestPicks, pageWindow, editThread, setHasMoreOlder, showActionBanner, t, jumpToLatest]);
+  }, [begin, requestRef, gapRef, chatLoading, stepHold, hasMoreOlder, hasMoreNewer, messages, latest, latestPicks, pageWindow, editThread, setHasMoreOlder, showActionBanner, t, jumpToLatest]);
   const loadOlderMessages = useCallback(() => loadPage(true), [loadPage]);
-  const loadNewerMessages = useCallback(() => loadPage(false), [loadPage]);
+  const loadNewerMessages = useCallback(async () => {
+    if (!hasGap()) return loadPage(false);
+    if (lastId() === "streaming") return; // not under a reply being written; one never saved is no reason to wait
+    const reading = jumpToLatest("chat.load_newer_failed");
+    setLoadingNewer(true);
+    await reading;
+    // Another chat's page may be loading by now: that row is its own.
+    if (!requestRef.current) setLoadingNewer(false);
+  }, [hasGap, lastId, requestRef, jumpToLatest, loadPage]);
   useOlderHoldEvents({ held: heldOlder, step: stepHold, loadOlder: loadOlderMessages, topSeen,
     rows: readHeldRows(messages, liveEndTrim(chatLoading, hasMoreNewer, messages) !== null) });
 
-  /** Show the window around `messageId`; false when it could not be read. */
+  /** Show the window around `messageId`; false when it could not be read, or the end was asked for since. */
   const openAround = useCallback(async (messageId: string): Promise<boolean> => {
     const read = begin();
     if (!read) return false;
     stepHold({ type: "drop" });
-    try {
-      const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE, around: messageId });
-      if (!read.isCurrent() || page.messages.length === 0) return false;
-      editThread(page.messages, "window_around");
-      setHasMoreOlder(page.has_more);
-      setHasMoreNewer(page.has_more_after === true);
-      return true;
-    } catch (error) {
-      // A hit whose message is gone: the caller opens the chat as it would without one.
-      if (!isStaleAnchor(error)) pageReadFailed(error, read, { showActionBanner, t }, read.chatId, "chat.load_failed");
-      return false;
-    } finally {
-      if (read.isCurrent()) requestRef.current = null;
-    }
-  }, [begin, requestRef, stepHold, editThread, setHasMoreOlder, showActionBanner, t]);
+    const picks = latestPicks.current;
+    return readWindowAround(read, messageId, () => picks === latestPicks.current,
+      { editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef, gapRef });
+  }, [begin, requestRef, gapRef, latestPicks, stepHold, editThread, setHasMoreOlder, showActionBanner, t]);
 
   /** A new view (another chat, New chat): nothing in flight belongs to it. */
   const resetPaging = useCallback(() => {
     olderHeadRef.current = null;
     setSeenRows(null);
-    requestRef.current = null;
+    dropRequests();
     stepHold({ type: "drop" });
     setLoadingOlder(false);
     setLoadingNewer(false);
     setHasMoreNewer(false);
-  }, [requestRef, stepHold, olderHeadRef, setSeenRows]);
+  }, [dropRequests, stepHold, olderHeadRef, setSeenRows]);
 
   /** The thread ends before the newest message (a window): its "Load newer" page. */
   const newerPage = useMemo(

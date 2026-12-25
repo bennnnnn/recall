@@ -5,6 +5,8 @@ import type { UpgradeSource } from "@/features/billing/components/UpgradeSheet";
 import type { User } from "@/lib/api";
 import type { useChatScroll } from "@/features/chat/hooks/useChatScroll";
 import type { useChatSend } from "@/features/chat/hooks/useChatSend";
+import type { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
+import type { useEnsureChatId } from "@/features/chat/hooks/useEnsureChatId";
 import { useComposerDictation } from "@/features/chat/hooks/useComposerDictation";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import { useLiveTalk } from "@/features/speech/hooks/useLiveTalk";
@@ -18,8 +20,12 @@ type Options = {
   selectedModel: string;
   send: ReturnType<typeof useChatSend>;
   scroll: Pick<ReturnType<typeof useChatScroll>, "scrollToLatest" | "newMessageCountRef">;
+  /** Shows the newest message, reading the newest page first when an older one is open; false, the
+   * list left where it is, when that page could not be read or is not wanted any more. */
+  showNewest: (wanted: () => boolean) => Promise<boolean>;
   /** The open chat's id, or a new chat made the open one. */
-  ensureChatId: () => Promise<string | null>;
+  ensureChatId: ReturnType<typeof useEnsureChatId>;
+  view: Pick<ReturnType<typeof useChatViewVersion>, "now">;
   editThread: EditThread;
   isOffline: boolean;
   /** Opens the plans: a plan without dictation or live talk. */
@@ -35,7 +41,7 @@ type Options = {
  * take. ChatScreen lays them out; this hook wires them (structure ticket ST-08).
  */
 export function useChatComposerWiring({
-  token, user, routeChatId, chatId, selectedModel, send, scroll, ensureChatId, editThread, isOffline, openUpgrade,
+  token, user, routeChatId, chatId, selectedModel, send, scroll, showNewest, ensureChatId, view, editThread, isOffline, openUpgrade,
   onFirstReply, t,
 }: Options) {
   const [mathChromeExtra, setMathChromeExtra] = useState(0);
@@ -61,13 +67,22 @@ export function useChatComposerWiring({
   });
 
   // A chat that cannot be made is null: live talk then says so and does not start, since
-  // a call with nowhere to save its turns spent minutes and kept nothing.
-  const ensureLiveTalkChatId = useCallback(() => ensureChatId().catch(() => null), [ensureChatId]);
+  // a call with nowhere to save its turns spent minutes and kept nothing. Opened from an old
+  // message, the thread shows the newest page first, as before a send: a spoken turn put after
+  // the old one hid every message between them (#3204). That page unread, no call starts:
+  // undefined, as the page's own failure is on screen.
+  const viewNow = view.now;
+  const ensureLiveTalkChatId = useCallback(async (isCurrent: () => boolean) => {
+    // Hung up first, the new chat stays the composer's draft: a send may be waiting for it.
+    const id = await ensureChatId({ isCurrent, keepsDraft: viewNow() }).catch(() => null);
+    if (!id) return null;
+    return (await showNewest(isCurrent)) ? id : undefined;
+  }, [ensureChatId, showNewest, viewNow]);
   const liveTalk = useLiveTalk({
     token,
     chatId,
     model: selectedModel,
-    ensureChatId: ensureLiveTalkChatId,
+    ensureChatId: ensureLiveTalkChatId, viewNow,
     editThread,
     isOffline,
     onUpgrade: () => openUpgrade("live_talk"),

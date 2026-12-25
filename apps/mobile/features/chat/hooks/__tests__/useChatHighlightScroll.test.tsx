@@ -14,6 +14,7 @@ const listRef = { current: { scrollToIndex: scroll } };
 const message = (id: string): Message => ({ id, role: "user", content: id, model: null, created_at: "2026-01-01" });
 const initial = [message("latest")];
 let highlight: string | null;
+let clear: () => void;
 function Probe({ routeId = "chat-a", chatId = routeId, target, messages = initial, more = false, newer = false, chatLoading = false }: {
   routeId?: string; chatId?: string; target?: string; messages?: Message[]; more?: boolean; newer?: boolean; chatLoading?: boolean;
 }) {
@@ -22,7 +23,7 @@ function Probe({ routeId = "chat-a", chatId = routeId, target, messages = initia
     hasMoreOlder: more, hasMoreNewer: newer, chatLoading, token: "token", openAround: load,
     router: router as never, listRef: listRef as never,
   });
-  React.useLayoutEffect(() => { highlight = result.highlightedMessageId; });
+  React.useLayoutEffect(() => { highlight = result.highlightedMessageId; clear = result.clearHighlight; });
   return <Text>{result.highlightedMessageId ?? "none"}</Text>;
 }
 const frames = new Map<number, (time: number) => void>();
@@ -65,6 +66,13 @@ it("does not let an older highlight timeout clear the next search hit", async ()
   expect(highlight).toBe("match-b");
   await act(async () => { jest.advanceTimersByTime(2000); });
   expect(highlight).toBeNull();
+});
+
+it("opens no window for a hit dropped before the chat finished loading", async () => {
+  const view = await render(<Probe target="old-a" more chatLoading />);
+  await act(async () => { clear(); });
+  await view.rerender(<Probe target="old-a" more />);
+  expect(load).not.toHaveBeenCalled();
 });
 
 it("does not read the window again when it could not be read", async () => {

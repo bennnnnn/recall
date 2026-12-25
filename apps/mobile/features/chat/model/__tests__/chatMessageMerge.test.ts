@@ -1,4 +1,4 @@
-import { addedSincePaint, mergeLocalAttachmentUris, mergeOpenedPage, paintCachedThread } from "@/features/chat/model/messageMerge";
+import { addedSincePaint, mergeLocalAttachmentUris, mergeOpenedPage, paintCachedThread, refreshThread, showNewestPage } from "@/features/chat/model/messageMerge";
 import type { Message } from "@/lib/api";
 
 describe("mergeLocalAttachmentUris", () => {
@@ -333,6 +333,80 @@ describe("addedSincePaint", () => {
     expect(addedSincePaint(cached, page, painted)).toBe(false);
     expect(addedSincePaint([cached[0]], page, painted)).toBe(false);
     expect(addedSincePaint([...cached, page[2], page[3]], page, painted)).toBe(false);
+  });
+});
+
+describe("showNewestPage", () => {
+  it("shows a reply once when the page already holds the one still being written here", () => {
+    const window = [row(uuid(1), "user", "Old"), row(uuid(2), "assistant", "Reply")];
+    const asked = row("local-9", "user", "Next", { client_message_id: "sent-9" });
+    const page = [row(uuid(8), "assistant", "Before"), row(uuid(9), "user", "Next", { client_message_id: "sent-9" }), row(uuid(10), "assistant", "Its reply")];
+    const shown = showNewestPage([...window, asked, row("streaming", "assistant", "Its re")], page, uuid(2));
+    expect(shown.map((message) => message.id)).toEqual(page.map((message) => message.id));
+  });
+});
+
+it("keeps the reply being written to a later line when the page ends on the one before", () => {
+  const u1 = row(uuid(8), "user", "One", { client_message_id: "c1" });
+  const u2 = row("local-2", "user", "Two", { client_message_id: "c2" });
+  const shown = showNewestPage(
+    [row(uuid(2), "assistant", "Old"), u1, row("streamed-1", "assistant", "Stopped"), u2, row("streaming", "assistant", "")],
+    [u1, row(uuid(9), "assistant", "Whole")], uuid(2));
+  expect(shown.map((message) => message.id)).toEqual([uuid(8), uuid(9), "local-2", "streaming"]);
+});
+
+it("keeps an unsaved answer when the page has only its question, and a later reply is a partial", () => {
+  const a = row(uuid(8), "user", "A", { client_message_id: "ca" });
+  const b = row("local-b", "user", "B", { client_message_id: "cb" });
+  const shown = showNewestPage([row(uuid(2), "assistant", "Old"), a, row("streamed-a", "assistant", "Answer A", { replyNotSaved: true }),
+    b, row("streamed-b", "assistant", "Partial B")], [row(uuid(7), "assistant", "Before"), a], uuid(2));
+  expect(shown.map((message) => message.id)).toEqual([uuid(7), uuid(8), "streamed-a", "local-b", "streamed-b"]);
+});
+
+it("shows a stopped reply once when its question is the last saved row of the thread", () => {
+  const rows = [row(uuid(1), "user", "One"), row(uuid(2), "assistant", "First"), row(uuid(3), "user", "Two")];
+  const page = [...rows, row(uuid(4), "assistant", "Whole")];
+  const shown = showNewestPage([...rows, row("streamed-1", "assistant", "Who")], page);
+  expect(shown.map((message) => message.id)).toEqual(page.map((message) => message.id));
+});
+
+it("gives a saved photo's preview to no other photo's message", () => {
+  const photoA = row(uuid(1), "user", "[Image: /attachments/a/file]", { local_image_uri: "file:///a.jpg" });
+  const page = [row(uuid(8), "user", "[Image: /attachments/b/file]"), row(uuid(9), "assistant", "B")];
+  expect(showNewestPage([photoA, row(uuid(2), "assistant", "A")], page)[0].local_image_uri).toBeUndefined();
+});
+
+it("keeps the preview of a photo just sent on its own row", () => {
+  const rows = [row(uuid(1), "user", "One"), row(uuid(2), "assistant", "First")];
+  const sent = row("local-9", "user", "[Image: sending]", { local_image_uri: "file:///new.jpg" });
+  const page = [row(uuid(8), "user", "[Image: /attachments/b/file]"), ...rows];
+  const shown = showNewestPage([...rows, sent], page);
+  expect(shown.map((message) => message.local_image_uri)).toEqual([undefined, undefined, undefined, "file:///new.jpg"]);
+});
+
+it("keeps an unsaved answer under its question when the thread is read again", () => {
+  const [a, b, reply] = [row(uuid(3), "user", "A"), row(uuid(5), "user", "B"), row(uuid(6), "assistant", "Reply to B")];
+  const unsaved = row("streamed-a", "assistant", "Answer A", { replyNotSaved: true });
+  expect(refreshThread([a, unsaved, b, reply], [a, b, reply], false).map((message) => message.id))
+    .toEqual([a.id, "streamed-a", b.id, reply.id]);
+});
+
+describe("showNewestPage over an answer the server has no copy of", () => {
+  it("keeps it when the page ends on the reply to a line sent from another device", () => {
+    const a = row(uuid(8), "user", "A", { client_message_id: "ca" });
+    const page = [row(uuid(7), "assistant", "Before"), a, row(uuid(9), "user", "B"), row(uuid(10), "assistant", "Reply to B")];
+    const shown = showNewestPage(
+      [row(uuid(2), "assistant", "Old"), a, row("streamed-a", "assistant", "Answer A", { replyNotSaved: true })], page, uuid(2));
+    expect(shown.map((message) => message.id)).toEqual([uuid(7), uuid(8), "streamed-a", uuid(9), uuid(10)]);
+  });
+
+  it("keeps it under its question, before a later turn that was saved", () => {
+    const window = [row(uuid(1), "user", "Old"), row(uuid(2), "assistant", "Reply")];
+    const first = [row(uuid(8), "user", "One", { client_message_id: "c1" }), row("streamed-1", "assistant", "Kept here only", { replyNotSaved: true })];
+    const second = [row(uuid(9), "user", "Two", { client_message_id: "c2" }), row(uuid(10), "assistant", "Saved", { client_message_id: "c2" })];
+    const page = [row(uuid(7), "assistant", "Before"), first[0], ...second];
+    const shown = showNewestPage([...window, ...first, ...second], page, uuid(2));
+    expect(shown.map((message) => message.id)).toEqual([uuid(7), uuid(8), "streamed-1", uuid(9), uuid(10)]);
   });
 });
 

@@ -1,3 +1,4 @@
+import { isServerId } from "@/lib/serverId";
 import type { Message } from "@/lib/api";
 import { isJsonRecord } from "@/lib/fence/json";
 import { parseUserMessageContent } from "@/lib/messageAttachments";
@@ -70,12 +71,13 @@ function unlessUnchanged(previous: Message[], next: Message[]): Message[] {
   return same ? previous : next;
 }
 
-/** Local previews of optimistic rows the server copy replaces under a new id. */
+/** Local previews of optimistic rows the server copy replaces under a new id. A row with a saved
+ * id is another message, off this page: its photo went to the page's first one. */
 function orphanLocalFiles(previous: Message[], incomingIds: ReadonlySet<string>) {
   const images: string[] = [];
   const files: OrphanFile[] = [];
   for (const m of previous) {
-    if (incomingIds.has(m.id) || m.role !== "user") continue;
+    if (incomingIds.has(m.id) || m.role !== "user" || isServerId(m.id)) continue;
     if (m.local_image_uri) images.push(m.local_image_uri);
     if (m.local_file_uri) {
       files.push({ uri: m.local_file_uri, name: m.local_file_name, contentType: m.local_file_content_type });
@@ -159,28 +161,68 @@ export function mergeLocalAttachmentUris(
   return unlessUnchanged(previous, merged);
 }
 
-/** A refreshed tail replaces only its own window. Preserve older loaded pages, and
- * keep unconfirmed replies until their own saved copy arrives, even across a later send. */
-export function refreshThread(previous: Message[], page: Message[], hasOlder: boolean): Message[] {
+/** Whether a page holds a row of the thread: by its id, its client id, or the id its save used. */
+function heldBy(page: Message[]): (row: Message) => boolean {
   const byId = new Set(page.map((row) => row.id));
   const byClient = new Set(page.filter((row) => row.client_message_id)
     .map((row) => `${row.role}:${row.client_message_id}`));
-  const included = (row: Message) => byId.has(row.id) ||
+  return (row) => byId.has(row.id) ||
     Boolean(row.client_message_id && byClient.has(`${row.role}:${row.client_message_id}`)) ||
     Boolean(row.pendingSaveId && byId.has(row.pendingSaveId));
+}
+
+/** `rows`' replies the server may hold no copy of, put back into `result` under their questions. */
+function keepUnsavedReplies(result: Message[], rows: Message[], held: (row: Message) => boolean): Message[] {
+  let question: Message | null = null; // the line each reply stood under: a failed save names none
+  for (const row of rows) {
+    if (row.role === "user") question = row;
+    if (!(row.pendingSaveId || row.saveUnconfirmed || row.replyNotSaved) || held(row) || result.some((item) => item.id === row.id)) continue;
+    const client = row.client_message_id ?? question?.client_message_id;
+    const parent = result.findIndex((item) => item.role === "user" &&
+      (client ? item.client_message_id === client : item.id === question?.id));
+    if (parent >= 0) result.splice(parent + 1, 0, row);
+    else result.push(row);
+  }
+  return result;
+}
+
+/** A refreshed tail replaces only its own window. Preserve older loaded pages, and
+ * keep unconfirmed replies until their own saved copy arrives, even across a later send. */
+export function refreshThread(previous: Message[], page: Message[], hasOlder: boolean): Message[] {
+  const included = heldBy(page);
   const first = previous.findIndex(included);
   const start = hasOlder && first > 0 ? first : 0;
   const older = previous.slice(0, start);
   const tail = previous.slice(start);
   const merged = mergeLocalAttachmentUris(tail, page);
-  const result = [...older, ...merged];
-  for (const row of tail) {
-    if (!(row.pendingSaveId || row.saveUnconfirmed || row.replyNotSaved) || included(row) || result.some((item) => item.id === row.id)) continue;
-    const parent = result.findIndex((item) => item.role === "user" && item.client_message_id === row.client_message_id);
-    if (row.client_message_id && parent >= 0) result.splice(parent + 1, 0, row);
-    else result.push(row);
-  }
-  return unlessUnchanged(previous, result);
+  return unlessUnchanged(previous, keepUnsavedReplies([...older, ...merged], tail, included));
+}
+
+/** The newest page in place of an older window. The turns taken under that window's last row
+ * (`windowEnd`, or the last one saved) follow it when the page was read before the server had
+ * them: a line just sent, a reply being written, or one that ended while the page was read. */
+export function showNewestPage(previous: Message[], page: Message[], windowEnd: string | null = null): Message[] {
+  const has = heldBy(page);
+  const end = previous.findIndex((row) => row.id === windowEnd);
+  const since = previous.slice((end >= 0 ? end : previous.findLastIndex((row) => isServerId(row.id))) + 1);
+  const start = previous.length - since.length;
+  // The page's own rows: a partial reply kept with them stands among `since`, in its place. So does
+  // a photo just sent, which gives its preview to no row of the page.
+  const shared = [...previous.slice(0, start), ...since.filter(has)];
+  const merged = mergeLocalAttachmentUris(shared, page).slice(0, page.length);
+  const lastHeld = since.findLastIndex(has);
+  // The question can be the last saved row itself, with only its local reply since.
+  const held = previous[start + lastHeld];
+  // The page has a reply to the line held last: the one written here is that reply. A reply under a
+  // line asked on another device since is not.
+  const asked = held?.role === "user" ? page.findIndex((row) => heldBy([row])(held)) : -1;
+  const answered = asked >= 0 && page[asked + 1]?.role === "assistant";
+  const later = since.slice(lastHeld + 1);
+  const next = later.findIndex((row) => row.role === "user"); // from here on, a later line's
+  const own = next < 0 ? later : later.slice(0, next);
+  const rest = answered ? later.slice(own.length) : later;
+  const known = keepUnsavedReplies(merged, [...since.slice(0, lastHeld + 1), ...(answered ? [] : own)], has);
+  return [...known, ...rest.filter((row) => !known.includes(row))];
 }
 
 /** A cached page in place of the shown thread; a repaint of the same thread keeps its local previews. */
