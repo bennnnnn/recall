@@ -338,9 +338,35 @@ it("says a restore that failed could not restore the chat, and keeps its row", a
 });
 
 describe("past the first page", () => {
-  const row = (id: string) => ({ id, title: `Chat ${id}`, model: "free-chat", pinned: false, archived: true,
-    created_at: "2026-01-01", updated_at: "2026-01-01" });
+  const row = (id: string, updated_at = "2026-01-01") => ({ id, title: `Chat ${id}`, model: "free-chat",
+    pinned: false, archived: true, created_at: "2026-01-01", updated_at });
   const atTheEnd = () => act(async () => { mockEndReached?.(); });
+
+  it("shows a page being read, and joins it above an older chat already there", async () => {
+    // Archived from the drawer while only the newest page was loaded.
+    mockListChats.mockResolvedValue({ archived: [row("oct", "2026-10-02"), row("mar", "2026-03-02")] });
+    const page = deferred<{ archived: ReturnType<typeof row>[] }>();
+    mockMoreArchived.mockReturnValueOnce(page.promise);
+    const ui = await render(<ArchivedChatsScreen />);
+    expect(ui.queryByTestId("archived-loading-more")).toBeNull();
+    await atTheEnd();
+    expect(ui.getByTestId("archived-loading-more")).toBeTruthy();
+    await act(async () => {
+      page.resolve({ archived: [row("oct", "2026-10-02"), row("sep", "2026-09-02"), row("mar", "2026-03-02")] });
+    });
+    expect(ui.queryByTestId("archived-loading-more")).toBeNull();
+    expect(ui.getAllByText(/^Chat (oct|sep|mar)$/).map((text) => text.props.children)).toEqual(["Chat oct", "Chat sep", "Chat mar"]);
+  });
+
+  it("shows the chat a re-read first page reaches when it is the last one", async () => {
+    mockListChats.mockResolvedValueOnce({ archived: [row("a1")] });
+    const ui = await render(<ArchivedChatsScreen />);
+    mockCached = undefined; // an unarchive dropped the list
+    mockListChats.mockResolvedValueOnce({ archived: [row("a1"), row("a51")] });
+    mockMoreArchived.mockResolvedValue(null);
+    await atTheEnd();
+    expect(ui.getByText("Chat a51")).toBeTruthy();
+  });
 
   it("says when a page could not be read, and Retry reads it", async () => {
     mockListChats.mockResolvedValue({ archived: [row("a1")] });

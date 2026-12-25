@@ -111,7 +111,7 @@ export function regroupChatsByRecency(groups: ChatList, now = new Date()): ChatL
  * further down (unpinned, taken out of the archive). Under that chat, its months came out of
  * order. Neither list's own order changes.
  */
-function joinedNewestFirst(shown: Chat[], page: Chat[]): Chat[] {
+export function joinedNewestFirst(shown: Chat[], page: Chat[]): Chat[] {
   if (!page.length) return shown;
   const time = (chat: Chat) => Date.parse(chat.updated_at);
   const newestOfPage = time(page[0]);

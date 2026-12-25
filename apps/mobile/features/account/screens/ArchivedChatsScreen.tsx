@@ -25,6 +25,7 @@ import {
   getChatListFetchedAt,
   invalidateChatListCache,
 } from "@/features/chat/model/chatListCache";
+import { joinedNewestFirst } from "@/features/chat/model/listSections";
 import { formatDate } from "@/lib/datetime/format";
 import { notifyDestructive } from "@/lib/haptics";
 import { reportFailure } from "@/lib/sentry";
@@ -64,19 +65,23 @@ function useArchivedPages(token: string | null, addItems: (next: (rows: Chat[]) 
     if (!token || reading.current) return;
     reading.current = true;
     setPaging("loading");
+    let added = false;
+    // As the drawer's list takes a page: an old chat archived since is further down (`joinedNewestFirst`).
+    const add = (archived: Chat[]) =>
+      addItems((rows) => {
+        const shown = new Set(rows.map((row) => row.id));
+        const more = archived.filter((chat) => !shown.has(chat.id));
+        added ||= more.length > 0;
+        return joinedNewestFirst(rows, more);
+      });
     try {
-      let added = false;
+      // An unarchive drops the cached list, and with it where the next page starts. The first page
+      // read again reaches further: with 51 chats, one unarchived, it is the whole list.
+      if (!getCachedChatList()) add(await readArchivedChats(token));
       while (!added) {
-        // An unarchive drops the cached list, and with it where the next page starts.
-        if (!getCachedChatList()) await readArchivedChats(token);
         const grown = await fetchMoreArchivedChats(token);
         if (!grown) break;
-        addItems((rows) => {
-          const shown = new Set(rows.map((row) => row.id));
-          const more = grown.archived.filter((chat) => !shown.has(chat.id));
-          added = more.length > 0;
-          return added ? [...rows, ...more] : rows;
-        });
+        add(grown.archived);
       }
       setPaging("idle");
     } catch (error) {
@@ -96,7 +101,7 @@ function ArchivedPageEnd({ paging, onRetry }: { paging: Paging; onRetry: () => v
   if (paging === "failed") {
     return <StateView variant="error" compact message={t("common.load_more_failed")} onRetry={onRetry} />;
   }
-  return paging === "loading" ? <ActivityIndicator style={s.more} color={theme.primary} /> : null;
+  return paging === "loading" ? <ActivityIndicator testID="archived-loading-more" style={s.more} color={theme.primary} /> : null;
 }
 
 export default function ArchivedChatsScreen() {
