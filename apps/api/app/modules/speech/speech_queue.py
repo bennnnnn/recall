@@ -110,12 +110,14 @@ class SpeechQueue:
             self._more.clear()
             await self._more.wait()
 
-    def drop_unsent(self) -> None:
-        """Send none of the clips still waiting; pieces added after this are said."""
-        dropped = [task for _, task in self._made]
+    def drop_unsent(self) -> list[str]:
+        """Send none of the clips still waiting, and return their texts; pieces added after
+        this are said."""
+        dropped = list(self._made)
         self._made.clear()
-        for task in dropped:
+        for _, task in dropped:
             task.cancel()
+        return [text for text, _ in dropped]
 
     async def finish(self) -> None:
         """No more pieces: wait until every clip added has been sent, or the voice stopped at

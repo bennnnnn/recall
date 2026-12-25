@@ -26,7 +26,16 @@ if TYPE_CHECKING:
         present_assistant_markdown as present_assistant_markdown,
     )
     from app.modules.chat.prompt.prompt_leaks import (
-        SpokenLeaks as SpokenLeaks,
+        clause_may_leak as clause_may_leak,
+    )
+    from app.modules.chat.prompt.prompt_leaks import (
+        decided_by_what_follows as decided_by_what_follows,
+    )
+    from app.modules.chat.prompt.prompt_leaks import (
+        kept_of_all as kept_of_all,
+    )
+    from app.modules.chat.prompt.prompt_leaks import (
+        kept_so_far as kept_so_far,
     )
     from app.modules.chat.prompt_constants import (
         ASSISTANT_NAME_RULE as ASSISTANT_NAME_RULE,
@@ -68,8 +77,11 @@ if TYPE_CHECKING:
 _EXPORTS = {
     "ASSISTANT_NAME_RULE": ("prompt_constants", "ASSISTANT_NAME_RULE"),
     "RegenerateBackup": ("turn_prep", "RegenerateBackup"),
-    # Live talk leaves a sentence about the prompt unsaid (``speech.live_turn``).
-    "SpokenLeaks": ("prompt.prompt_leaks", "SpokenLeaks"),
+    # Live talk says what the saved reply keeps (``speech.spoken_gate``).
+    "clause_may_leak": ("prompt.prompt_leaks", "clause_may_leak"),
+    "decided_by_what_follows": ("prompt.prompt_leaks", "decided_by_what_follows"),
+    "kept_of_all": ("prompt.prompt_leaks", "kept_of_all"),
+    "kept_so_far": ("prompt.prompt_leaks", "kept_so_far"),
     "SpokenTurn": ("transport.spoken_turn", "SpokenTurn"),
     "StreamContext": ("turn_prep", "StreamContext"),
     "StreamStatusFn": ("transport.stream_status", "StreamStatusFn"),

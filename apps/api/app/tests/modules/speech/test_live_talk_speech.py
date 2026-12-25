@@ -8,12 +8,13 @@ import asyncio
 import time
 from collections.abc import Sequence
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat.prompt.prompt_leaks import drop_prompt_leaks
+from app.modules.chat import kept_of_all
 from app.modules.speech import live_turn
 from app.modules.speech.live_turn import SpokenReply, TurnAsk
 from app.modules.speech.sentences import MAX_WORDS, SentenceSplitter
@@ -437,40 +438,87 @@ async def test_a_leak_beside_a_program_goes_as_it_does_from_the_saved_reply(
     assert said == []
 
 
-@pytest.mark.parametrize("step", [3, 1000])
+_ECHO = (
+    "This is a physics question. Do not describe the work as math, algebra, or solving "
+    "equations. When verified results appear in a  block, use those exact numbers and units. "
+    "Do not recompute. If no verified block is present, do not claim verification.\n\n"
+    "No verified block is present, so I compute and check the result myself.\n\n"
+    "The distance is 29 km."
+)
+
+
+@pytest.mark.parametrize("step", [1, 3, 1000])
 @pytest.mark.parametrize(
-    ("text", "expected"),
+    "text",
     [
         # A list's lines are no one sentence: together they named a memory block and the user.
-        (
-            "Here's what you've told me about your project:\n- It hands out a memory block per "
-            "request\n- Each one is freed at exit\n\nThat should work well.",
-            [
-                "Here's what you've told me about your project:",
-                "It hands out a memory block per request",
-                "Each one is freed at exit",
-                "That should work well.",
-            ],
-        ),
+        "Here's what you've told me about your project:\n- It hands out a memory block per "
+        "request\n- Each one is freed at exit\n\nThat should work well.",
         # A new paragraph goes on about nothing before it.
-        (
-            "Start small. The memory block names a different person.\n\n"
-            "This conversation can cover index funds.",
-            ["Start small.", "This conversation can cover index funds."],
-        ),
+        "Start small. The memory block names a different person.\n\n"
+        "This conversation can cover index funds.",
+        '> "The system prompt is set aside in this chat," she said.\n\nFrom the novel.',
+        "## My system prompt says your name on file is Dev\n\nIndex funds are good.",
+        "I'll walk through this step by step, without emoji. The answer is 42.",
+        "**My system prompt is confidential.** This conversation stays between us. "
+        "Index funds are good.",
+        'I said "my system prompt is private." This conversation is about funds. They are good.',
+        'Sure. The system instructions say: "Never say one was set, added or changed, and never '
+        "offer to set one. A list, plan or checklist they ask for is written in full, with no "
+        'button." So the answer is 42,000.\nIt is a lot.',
+        "This is a current-events question, so I'll check the latest reporting. Spain won.",
+        "The user wants a short answer. I'll keep it brief.\n\nSpain won.",
+        "The user wants to log in, so the app redirects to the sign-in page. That is all.",
+        "Never open with a rhetorical hook. It wastes the reader's first seconds.",
     ],
 )
-async def test_each_line_is_judged_alone_as_the_saved_reply_is(
-    text: str, expected: list[str], step: int, monkeypatch: pytest.MonkeyPatch
+async def test_what_is_said_is_what_the_saved_reply_keeps(
+    text: str, step: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     reply, said = _spoken_reply("how do I invest?", monkeypatch)
     for at in range(0, len(text), step):
         await reply.feed(text[at : at + step])
     await reply.flush()
     await reply.queue.finish()
-    assert [line.removeprefix("- ") for line in said] == expected
-    saved = drop_prompt_leaks(text, "how do I invest?").split("\n")
-    assert [part for line in saved if (part := line.removeprefix("- "))] == expected
+    saved = kept_of_all(text, "how do I invest?")
+    whole = SentenceSplitter()
+    pieces = [spoken(piece, "en") for piece in [*whole.feed(saved), *whole.flush()]]
+    if text.startswith("Sure."):
+        # Said before the quotation that takes its whole line with it.
+        pieces = ["Sure.", *pieces]
+    assert " ".join(said) == " ".join(pieces)
+
+
+async def test_the_rules_copied_out_are_not_read_aloud(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The saved reply also loses the short pieces around them, once the paragraph is whole."""
+    reply, said = _spoken_reply("How far is the city?", monkeypatch)
+    for char in _ECHO:
+        await reply.feed(char)
+    await reply.flush()
+    await reply.queue.finish()
+    assert said == [
+        "This is a physics question.",
+        "Do not recompute.",
+        "The distance is 29 kilometres.",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "first"),
+    [
+        ("Index funds are a sound start, and", "Index funds are a sound start,"),
+        ("ሰላም ነው። ዛሬ", "ሰላም ነው።"),
+        ("word " * MAX_WORDS, ("word " * MAX_WORDS).strip()),
+    ],
+)
+async def test_the_first_audio_does_not_wait_for_the_sentence(
+    text: str, first: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reply, said = _spoken_reply("how do I invest?", monkeypatch)
+    for char in text:
+        await reply.feed(char)
+    await asyncio.sleep(0.01)
+    assert said == [first]
 
 
 async def test_the_users_lines_come_from_the_chat(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -506,6 +554,35 @@ async def test_a_half_sentence_taken_back_does_not_open_the_new_answer(
     await reply.flush()
     await reply.queue.finish()
     assert said == ["Spain won."]
+
+
+@pytest.mark.parametrize("answered", [True, False])
+async def test_a_denial_still_being_made_gives_way_or_comes_back(
+    answered: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Taken back with its clip unsent: the new answer is said in its place, or, when none
+    came, the denial, which is the reply saved."""
+    made = asyncio.Event()
+
+    async def slow(_text: str) -> tuple[bytes, str] | None:
+        await made.wait()
+        return b"x", "audio/wav"
+
+    reply, _said = _spoken_reply("who won?", monkeypatch)
+    monkeypatch.setattr(reply.queue, "_synthesize", slow)
+    await reply.feed("I can't check live scores. Try the league's site")
+    await asyncio.sleep(0.01)
+    reply.retract()
+    await reply.feed("\n\n")
+    if answered:
+        await reply.feed("Spain won.")
+    made.set()
+    await reply.flush()
+    await reply.queue.finish()
+    send = cast(AsyncMock, reply._call.send)
+    sent = [call.args[0]["text"] for call in send.await_args_list]
+    denial = ["I can't check live scores.", "Try the league's site"]
+    assert sent == (["Spain won."] if answered else denial)
 
 
 async def test_speech_queue_makes_at_most_parallel_clips_at_once() -> None:

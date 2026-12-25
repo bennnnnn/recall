@@ -40,12 +40,13 @@ from app.core.db import SessionLocal
 from app.gateways.mp3_stream import mp3_seconds
 from app.models.orm import Message, User
 from app.models.schemas import MessageOut
-from app.modules.chat import SpokenLeaks, SpokenTurn, run_spoken_turn
+from app.modules.chat import SpokenTurn, run_spoken_turn
 from app.modules.conversation import history as chat_history
 from app.modules.speech import service as speech_service
 from app.modules.speech.schemas import ListenReading
-from app.modules.speech.sentences import Piece, SentenceSplitter
+from app.modules.speech.sentences import SentenceSplitter
 from app.modules.speech.speech_queue import Clip, SpeechQueue
+from app.modules.speech.spoken_gate import SpokenGate
 from app.modules.speech.spoken_reply import spoken
 from app.services import quota as quota_service
 from app.services.text.text_language import lead_language, text_language
@@ -159,9 +160,12 @@ class SpokenReply:
         # their words tell it, else the app's.
         self._expected = text_language(heard) or call.language
         self._words = heard
-        self._leaks = SpokenLeaks(self._user_lines)
-        self._reply = ""
+        self._gate = SpokenGate(self._user_lines)
         self._splitter = SentenceSplitter()
+        # A text the turn took back: its clips not yet sent, and where its voice stood. It is
+        # the reply again when no other came (``StreamAccum.restore_retracted``).
+        self._taken_back: tuple[list[str], SpokenGate, SentenceSplitter] | None = None
+        self._written = False
         self._language: str | None = None
         self._reading: ListenReading | None = None
         self.queue = SpeechQueue(
@@ -259,27 +263,30 @@ class SpokenReply:
         return [self._words, *(row.content for row in rows if row.role == "user")]
 
     async def feed(self, token: str) -> None:
-        self._reply += token
-        await self._say(self._splitter.feed(token))
+        self._written = self._written or bool(token.strip())
+        self._say(self._splitter.feed(await self._gate.feed(token)))
 
-    async def _say(self, pieces: list[Piece]) -> None:
+    def _say(self, pieces: list[str]) -> None:
         for piece in pieces:
-            for said in await self._leaks.passed(piece, opens_line=piece.opens_line):
-                self._add(said)
+            self._add(piece)
 
     def retract(self) -> None:
         """The model's text so far is taken back and another answer follows: what was not said
         yet stays unsaid."""
-        self._reply = ""
-        self._splitter = SentenceSplitter()
-        self._leaks = SpokenLeaks(self._user_lines)
-        self.queue.drop_unsent()
+        unsent = self.queue.drop_unsent()
+        if self._written:
+            self._taken_back = (unsent, self._gate, self._splitter)
+        self._gate, self._splitter = SpokenGate(self._user_lines), SentenceSplitter()
+        self._written = False
 
     async def flush(self) -> None:
         """The reply ended: what is left of it is said."""
-        await self._say(self._splitter.flush())
-        for said in await self._leaks.rest(self._reply):
-            self._add(said)
+        if not self._written and self._taken_back is not None:
+            unsent, self._gate, self._splitter = self._taken_back
+            for text in unsent:
+                self.queue.add(text)
+        self._say(self._splitter.feed(await self._gate.rest()))
+        self._say(self._splitter.flush())
 
     async def _synthesize(self, text: str) -> tuple[bytes, str] | None:
         played: list[speech_service.ListenClip] = []

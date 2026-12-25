@@ -22,12 +22,11 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Awaitable, Callable, Sequence
 from collections.abc import Set as AbstractSet
 from functools import cache
 from typing import TYPE_CHECKING, Any
 
-from app.modules.chat.narration import without_narration
+from app.modules.chat.narration import may_narrate, without_narration
 from app.modules.chat.prompt.prompt_rule_text import prompt_rule_text
 from app.services.text.md_fence_scan import line_fences, map_fence_blocks
 from app.services.text.text_normalize import REPLY_SENTENCE_BREAK, straighten_apostrophes
@@ -299,7 +298,7 @@ def drop_prompt_leaks(
     out: list[str] = []
     dropped_line = False
     for index, line in enumerate(lines):
-        kept = line if owners[index] is not None else _without_leaks(line, prompt)
+        kept = line if owners[index] is not None else _without_leaks(line, prompt, style=style)
         if kept is None:
             dropped_line = True
             continue
@@ -360,8 +359,11 @@ def _copied_count(text: str, prompt: AbstractSet[str]) -> int:
     return sum(_copies(sentence, prompt) for sentence in sentences)
 
 
-def _without_leaks(line: str, prompt: AbstractSet[str] | None = None) -> str | None:
-    """The line without its leaking sentences; None when none of it is left."""
+def _without_leaks(
+    line: str, prompt: AbstractSet[str] | None = None, *, style: bool = True
+) -> str | None:
+    """The line without its leaking sentences; None when none of it is left. ``style`` is
+    False when the user spoke of emoji: a reply about its own use of them answers that."""
     if line.startswith(_SKIPPED_STARTS) or line.lstrip().startswith(("|", "#", ">")):
         return line
     if quotes_the_prompt(line):
@@ -379,7 +381,7 @@ def _without_leaks(line: str, prompt: AbstractSet[str] | None = None) -> str | N
         prose = straighten_apostrophes(_INLINE_CODE.sub(" ", sentence))
         copy = bool(prompt) and _copies(prose, prompt or frozenset())
         copied += copy
-        if _leaks(prose) or copy or (after_leak and _points_back(prose)):
+        if _leaks(prose, style=style) or copy or (after_leak and _points_back(prose)):
             after_leak = True
             continue
         after_leak = False
@@ -393,10 +395,14 @@ def _without_leaks(line: str, prompt: AbstractSet[str] | None = None) -> str | N
     return lead + " ".join(kept)
 
 
-def _leaks(prose: str) -> bool:
+def _leaks(prose: str, *, style: bool = True) -> bool:
     if _PROMPT_LABEL.search(prose) or quotes_the_prompt(prose):
         return True
-    if _STYLE_RULE.search(prose) and (_FIRST_PERSON.search(prose) or _LABELS_MESSAGE.search(prose)):
+    if (
+        style
+        and _STYLE_RULE.search(prose)
+        and (_FIRST_PERSON.search(prose) or _LABELS_MESSAGE.search(prose))
+    ):
         return True
     return bool(_PROMPT_PART.search(prose) and _ABOUT_THIS_USER.search(prose))
 
@@ -405,80 +411,42 @@ def _points_back(prose: str) -> bool:
     return bool(_POINTS_BACK.match(prose.lstrip("*_ ")) and _ABOUT_THIS_USER.search(prose))
 
 
-# Where a sentence ends, closing marks after it left out.
-_SENTENCE_ENDS = (".", "!", "?", "…", "।", "።")
-_CLOSING_MARKS = "\"'\u201d\u2019)*_ "
+# Stands for the rest of a reply still being written: with nothing after them, sentences that
+# would go are kept (``drop_prompt_leaks`` never empties a reply).
+_STILL_TO_COME = "\n\nOk"
 
 
-class SpokenLeaks:
-    """The leak check of a reply said aloud as it streams (live talk): ``drop_prompt_leaks``
-    takes these sentences out of the saved reply, but only once their words are spoken.
-
-    A reply comes in pieces, some of them clauses. A piece that names the prompt's parts, or
-    what the chat knows of the user, waits for the rest of its sentence, which is judged whole:
-    to its stop or its line's end, as the saved reply's lines are each judged alone.
-    ``asked`` gives the user's lines, this one first; read only once a sentence leaks."""
-
-    def __init__(self, asked: Callable[[], Awaitable[Sequence[str]]]) -> None:
-        self._asked = asked
-        self._held = ""
-        self._after_leak = False
-        self._dropped: list[str] = []
-        self._passed = False
-
-    async def passed(self, piece: str, *, opens_line: bool = False) -> list[str]:
-        """What may be said now that ``piece`` came: it, with what was held before it."""
-        said: list[str] = []
-        if opens_line:
-            said = await self._held_said()
-            self._after_leak = False
-        sentence = f"{self._held} {piece}".strip()
-        ended = sentence.rstrip(_CLOSING_MARKS).endswith(_SENTENCE_ENDS)
-        if not ended and _may_leak(_prose(sentence)):
-            self._held = sentence
-            return said
-        self._held = ""
-        return said + await self._judged(sentence)
-
-    async def rest(self, reply: str) -> list[str]:
-        """``reply`` ended: what was held, or, with nothing said at all, what was dropped, when
-        the saved reply keeps it too: with nothing else in it, silence would read as a
-        failure. One that also holds a program keeps only that."""
-        said = await self._held_said()
-        if said or self._passed or not self._dropped:
-            return said
-        saved = drop_prompt_leaks(reply, *await self._asked(), rules=_rule_grams())
-        return self._dropped if saved == reply else []
-
-    async def _held_said(self) -> list[str]:
-        held, self._held = self._held, ""
-        return await self._judged(held) if held else []
-
-    async def _judged(self, sentence: str) -> list[str]:
-        prose = _prose(sentence)
-        leaks = _leaks(prose) or (self._after_leak and _points_back(prose))
-        self._after_leak = leaks and not _exempt(prose, tuple(await self._asked()))
-        if self._after_leak:
-            self._dropped.append(sentence)
-            return []
-        self._passed = True
-        return [sentence]
+def kept_so_far(text: str, *asked: str | None) -> str:
+    """What the saved reply will keep of ``text``, the start of one still being written: live
+    talk says only that (``speech.spoken_gate``)."""
+    kept = drop_prompt_leaks(text + _STILL_TO_COME, *asked, rules=_rule_grams())
+    return kept.removesuffix(_STILL_TO_COME.strip()).rstrip()
 
 
-def _prose(sentence: str) -> str:
-    return straighten_apostrophes(_INLINE_CODE.sub(" ", sentence))
+def kept_of_all(text: str, *asked: str | None) -> str:
+    """What the saved reply keeps of the whole ``text``: all of it when nothing else is left."""
+    return drop_prompt_leaks(text, *asked, rules=_rule_grams())
 
 
-def _may_leak(prose: str) -> bool:
-    return any(
-        named.search(prose)
-        for named in (_PROMPT_PART, _PROMPT_LABEL, _STYLE_RULE, _ABOUT_THIS_USER)
-    )
-
-
-def _exempt(prose: str, asked: tuple[str | None, ...]) -> bool:
-    """They asked about the prompt's parts, or about emoji and the sentence is only on style."""
-    if _asked_about(asked):
+def decided_by_what_follows(text: str) -> bool:
+    """Whether what comes next decides if the last sentence of ``text`` is kept: one rule
+    copied is advice until a second follows it, and an opening paragraph about the person who
+    asked is narration once it says the plan."""
+    opening = [part for part in text.split("\n") if part.strip()]
+    if len(opening) <= 2 and not text.endswith("\n") and may_narrate(opening[-1]):
         return True
-    named = _PROMPT_PART.search(prose) or _PROMPT_LABEL.search(prose) or quotes_the_prompt(prose)
-    return not named and any(line and _ASKED_ABOUT_STYLE.search(line) for line in asked)
+    last = REPLY_SENTENCE_BREAK.split(text.rstrip())[-1].rpartition("\n")[2]
+    rules = _rule_grams()
+    return _copies(last, rules) and _copied_count(text, rules) == 1
+
+
+def clause_may_leak(clause: str) -> bool:
+    """Whether the rest of its sentence could make ``clause`` one that goes."""
+    prose = straighten_apostrophes(_INLINE_CODE.sub(" ", clause))
+    marks = (_PROMPT_PART, _PROMPT_LABEL, _STYLE_RULE, _ABOUT_THIS_USER, _FIRST_PERSON)
+    return (
+        any(mark.search(prose) for mark in marks)
+        or _LABELS_MESSAGE.search(prose) is not None
+        or may_narrate(prose)
+        or _INSTRUCTION.match(prose.lstrip("*_ -")) is not None
+    )
