@@ -444,8 +444,9 @@ def decided_by_what_follows(text: str) -> bool:
     return _copied_count(last, rules) == 1 and _copied_count(text, rules) == 1
 
 
-def clause_may_leak(clause: str) -> bool:
-    """Whether the rest of its sentence could make ``clause`` one that goes."""
+def clause_may_leak(clause: str, *, line: str = "") -> bool:
+    """Whether the rest of its sentence could make ``clause`` one that goes, or it ends a
+    quotation of the prompt opened before it on its ``line``."""
     prose = straighten_apostrophes(_INLINE_CODE.sub(" ", clause))
     marks = (_PROMPT_PART, _PROMPT_LABEL, _STYLE_RULE, _ABOUT_THIS_USER, _FIRST_PERSON)
     return (
@@ -453,5 +454,6 @@ def clause_may_leak(clause: str) -> bool:
         or _LABELS_MESSAGE.search(prose) is not None
         or may_narrate(prose)
         or may_be_reworded(prose)
+        or quotes_the_prompt(line + clause)
         or _INSTRUCTION.match(prose.lstrip("*_ -")) is not None
     )

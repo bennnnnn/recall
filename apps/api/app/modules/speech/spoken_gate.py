@@ -160,7 +160,7 @@ class SpokenGate:
             words = len(text[self._clause : end.end()].split())
             enough = LONG_WORDS if self._passed else FIRST_CLAUSE_WORDS
             whole = end["stop"] or (end["mark"] and words >= enough) or words >= MAX_WORDS
-            if whole and not clause_may_leak(text[: end.end()]):
+            if whole and not clause_may_leak(text[: end.end()], line=self._line):
                 self._clause = end.end()
                 self._passed = True
         return text[start : self._clause]
