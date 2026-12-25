@@ -306,9 +306,9 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then any piece of writing the turn's read finds asked for whole in one copy card, a
 # translation of the user's text included, in Markdown when they ask for it and beside whatever
 # else the message asks for (writing_card_note, TRANSLATION_FORMAT_HINT; owner, 2026-12-24).
-_RULES = 304
-_RULE_GRAMS = 23_561
-_RULE_GRAMS_SHA = "3161d875681ec3fa"
+_RULES = 303
+_RULE_GRAMS = 23_550
+_RULE_GRAMS_SHA = "ea5ebcf6ae57227a"
 
 
 def _rules() -> list[str]:

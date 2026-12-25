@@ -89,8 +89,6 @@ def writing_card_note(*, markdown: bool = False, several: bool = False) -> str:
     )
 
 
-WRITING_CARD_NOTE = writing_card_note()
-
 NON_DRAFT_TURN_HINT = (
     "Unless they ask you to write, draft, compose, send, email, message, text, reply to or "
     "rewrite something, reply conversationally in normal Markdown with no email, message, SMS, "

@@ -19,13 +19,14 @@ from app.modules.chat.decision.layout_questions import LAYOUT_QUESTIONS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.loose_drafts import plain_copy_cards, settle_loose_draft
 from app.modules.chat.prompt_constants.format import NAME_LINK_NOTE, STEPS_FORMAT_HINT
-from app.modules.chat.prompt_constants.writing import WRITING_CARD_NOTE, writing_card_note
+from app.modules.chat.prompt_constants.writing import writing_card_note
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
 from app.modules.chat.writing_turn import put_the_piece_in_a_card
 from app.tests.fakes import isolated_settings
 
 _SETTINGS = isolated_settings()
+WRITING_CARD_NOTE = writing_card_note()
 
 
 def _read(**fields: Any) -> TurnDecision:
