@@ -1,14 +1,13 @@
 import { ReactNode, useMemo } from "react";
 import { LayoutChangeEvent, StyleSheet, Text, View } from "react-native";
 
+import { cardFrame } from "@/components/rich/cardFrame";
 import { Icon } from "@/ui/icons/Icon";
 import type { IconName } from "@/ui/icons/names";
-import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 import { IconSize } from "@/ui/icons/sizes";
-import { PARAGRAPH_GAP } from "@/components/markdown/markdownContentStyles";
 
 type Props = {
   label: string;
@@ -49,13 +48,8 @@ export function VisualCard({
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     wrap: {
-      marginTop: 0,
-      marginBottom: PARAGRAPH_GAP,
-      borderRadius: Radius.card,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: t.border,
+      ...cardFrame(t),
       overflow: "hidden",
-      backgroundColor: t.surface,
     },
     header: {
       flexDirection: "row",

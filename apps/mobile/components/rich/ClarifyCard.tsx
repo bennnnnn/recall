@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { cardFrame } from "@/components/rich/cardFrame";
 import { useClarifyActions, useClarifyMessage } from "@/components/rich/clarifyContext";
 import { useFenceRefused } from "@/components/rich/useFenceRefused";
 import { PARAGRAPH_GAP } from "@/components/markdown/markdownContentStyles";
@@ -167,13 +168,9 @@ type Styles = ReturnType<typeof makeStyles>;
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     card: {
-      marginBottom: PARAGRAPH_GAP,
+      ...cardFrame(t),
       padding: Space.md,
       gap: Space.lg,
-      borderRadius: Radius.card,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: t.border,
-      backgroundColor: t.surface,
     },
     question: { gap: Space.xxs },
     questionText: { ...Type.body, ...Weight.bold, color: t.text, marginBottom: Space.xs },

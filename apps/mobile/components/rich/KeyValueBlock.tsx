@@ -1,11 +1,10 @@
 import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { cardFrame } from "@/components/rich/cardFrame";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
-import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
-import { PARAGRAPH_GAP } from "@/components/markdown/markdownContentStyles";
 
 type Props = { rows: { key: string; value: string }[] };
 
@@ -30,13 +29,8 @@ export function KeyValueBlock({ rows }: Props) {
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     wrap: {
+      ...cardFrame(t),
       alignSelf: "stretch",
-      borderRadius: Radius.card,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: t.border,
-      backgroundColor: t.surface,
-      marginTop: 0,
-      marginBottom: PARAGRAPH_GAP,
       overflow: "hidden",
     },
     row: {

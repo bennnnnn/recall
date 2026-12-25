@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { cardFrame } from "@/components/rich/cardFrame";
 import { CountingPicture } from "@/components/rich/CountingPicture";
 import { MathText } from "@/components/rich/MathText";
 import { spokenText } from "@/lib/markdown/plain";
@@ -294,10 +295,7 @@ type Styles = ReturnType<typeof makeStyles>;
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
     card: {
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.border,
-      backgroundColor: theme.surface,
-      borderRadius: Radius.card,
+      ...cardFrame(theme),
       padding: Space.sm,
       gap: Space.xs,
     },

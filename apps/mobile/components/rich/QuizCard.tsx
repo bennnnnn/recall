@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { cardFrame } from "@/components/rich/cardFrame";
 import { CodeBlock } from "@/components/markdown/CodeBlock";
 import { AccessibleElementChildren } from "@/components/rich/accessibleElement";
 import { ChipText } from "@/components/rich/ChipText";
@@ -250,15 +251,11 @@ type Styles = ReturnType<typeof makeStyles>;
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     card: {
-      marginBottom: PARAGRAPH_GAP,
+      ...cardFrame(t),
       paddingHorizontal: Space.md,
       paddingTop: Space.md,
       paddingBottom: Space.lg,
       gap: Space.sm,
-      borderRadius: Radius.card,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: t.border,
-      backgroundColor: t.surface,
     },
     // "Exercise 1", a soft pill in the brand tint.
     badge: {

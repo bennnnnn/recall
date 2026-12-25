@@ -1,15 +1,14 @@
 import { ReactNode, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { cardFrame } from "@/components/rich/cardFrame";
 import { Icon } from "@/ui/icons/Icon";
 import { CopyButton } from "@/components/CopyButton";
 import type { IconName } from "@/ui/icons/names";
-import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 import { IconSize } from "@/ui/icons/sizes";
-import { PARAGRAPH_GAP } from "@/components/markdown/markdownContentStyles";
 
 type Props = {
   label: string;
@@ -69,14 +68,9 @@ export function CardShell({
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     wrap: {
+      ...cardFrame(t),
       alignSelf: "stretch",
-      backgroundColor: t.surface,
-      borderRadius: Radius.card,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: t.border,
       borderLeftWidth: 3,
-      marginTop: 0,
-      marginBottom: PARAGRAPH_GAP,
       overflow: "hidden",
     },
     // The same hairline as the other three sides: 1pt drew a heavier left edge.

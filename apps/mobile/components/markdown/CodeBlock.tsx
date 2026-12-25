@@ -13,6 +13,7 @@ import {
   resolveTokenColor,
   TOKEN_COLORS,
 } from "@/lib/codeHighlight";
+import { cardFrame } from "@/components/rich/cardFrame";
 import { parseFenceLang } from "@/lib/fence/scan";
 import type * as CodeTokenizeModule from "@/lib/codeTokenize";
 import { Radius } from "@/lib/theme/radius";
@@ -23,7 +24,6 @@ import { CopyButton } from "@/components/CopyButton";
 import { CODE_FACE } from "@/lib/theme/fonts";
 import { Space } from "@/lib/theme/space";
 import { Type, Weight } from "@/lib/theme/type";
-import { PARAGRAPH_GAP } from "@/components/markdown/markdownContentStyles";
 const CODE_FONT_SIZE = 13;
 const CODE_LINE_HEIGHT = 20;
 
@@ -286,16 +286,11 @@ const CodeLine = memo(function CodeLine({
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     wrap: {
+      ...cardFrame(t),
       alignSelf: "stretch",
       width: "100%",
       maxWidth: "100%",
-      backgroundColor: t.surface,
-      borderRadius: Radius.card,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: t.border,
       overflow: "hidden",
-      marginTop: 0,
-      marginBottom: PARAGRAPH_GAP,
     },
     lang: {
       ...Type.meta,
