@@ -67,6 +67,8 @@ const STYLES = {
   fullDate: { weekday: "long", month: "long", day: "numeric", year: "numeric" },
   /** "September 2026". */
   monthYear: { month: "long", year: "numeric" },
+  /** "September". */
+  month: { month: "long" },
   /** "T". */
   narrowWeekday: { weekday: "narrow" },
   /** "Tuesday". */

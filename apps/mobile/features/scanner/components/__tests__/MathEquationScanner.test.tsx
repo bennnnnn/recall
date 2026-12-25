@@ -299,7 +299,7 @@ describe("MathEquationScanner", () => {
   }
 
   it.each([
-    ["missing", "onUnavailable", "chat.math_scan_camera_needs_build"],
+    ["missing", "onUnavailable", "chat.math_scan_camera_off"],
     ["failed", "onError", "chat.math_scan_camera_unavailable"],
   ] as const)(
     "shows a %s camera in the viewfinder and offers a photo instead",
@@ -864,6 +864,13 @@ describe("MathEquationScanner", () => {
     const camera = () => view.getByTestId("mock-live-scanner-camera");
     await fireEvent.press(view.getByTestId("math-scanner-torch"));
     expect(camera().props.torchOn).toBe(true);
+    // Lit, it takes the selected tab's look: a white disc under dark ink.
+    const { onMedia, mediaScrim } = jest.requireActual("@/lib/theme/colors").lightTheme;
+    const torch = view.getByTestId("math-scanner-torch");
+    expect(StyleSheet.flatten(torch.props.style)).toMatchObject({ backgroundColor: onMedia });
+    const drawn = JSON.stringify(torch.toJSON());
+    expect(drawn).toContain(`"stroke":"${mediaScrim}"`);
+    expect(drawn).not.toContain(`"stroke":"${onMedia}"`);
     try {
       mockActive = false;
       await view.rerender(screen());

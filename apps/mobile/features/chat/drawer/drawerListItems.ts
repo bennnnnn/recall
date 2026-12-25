@@ -7,7 +7,7 @@ import type { Chat } from "@/lib/api";
  */
 export type DrawerChatListItem =
   /** `first`: the list's first group, which the nav's own line already sets off. */
-  | { type: "sectionHeader"; key: ChatListSectionKey; title: string; first: boolean }
+  | { type: "sectionHeader"; key: string; title: string; first: boolean }
   | { type: "row"; key: string; chat: Chat; section: ChatListSectionKey }
   | { type: "archivedMore"; key: "archived-more" }
   | { type: "olderMore"; key: "older-more"; cursor: string };

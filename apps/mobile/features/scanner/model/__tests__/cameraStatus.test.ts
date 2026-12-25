@@ -14,7 +14,7 @@ it("starts again on every open, except in a build without the camera", () => {
 });
 
 it.each([
-  ["missing", "chat.math_scan_camera_needs_build"],
+  ["missing", "chat.math_scan_camera_off"],
   ["failed", "chat.math_scan_camera_unavailable"],
   ["timeout", "chat.math_scan_camera_off"],
 ] as const)("words an unavailable camera (%s)", (reason, key) => {

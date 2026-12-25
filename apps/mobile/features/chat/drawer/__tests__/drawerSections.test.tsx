@@ -34,13 +34,15 @@ const chat = (id: string, extra: Partial<Chat> = {}): Chat =>
   ({ id, title: `Title ${id}`, model: "auto", pinned: false, archived: false,
     created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z", ...extra }) as Chat;
 
+const on = (day: string) => ({ updated_at: `${day}T12:00:00` });
+
 const groups: ChatList = {
   pinned: [chat("p", { pinned: true })],
   today: [chat("t1"), chat("t2")],
   yesterday: [chat("y")],
-  last_7_days: [chat("w")],
-  this_month: [chat("m")],
-  older: [chat("o1"), chat("o2"), chat("o3")],
+  last_7_days: [chat("w", on("2026-12-22")), chat("w2", on("2026-12-18"))],
+  this_month: [chat("m", on("2026-12-03"))],
+  older: [chat("o1", on("2026-11-30")), chat("o2", on("2026-11-02")), chat("o3", on("2025-11-20"))],
   archived: [chat("a", { archived: true })],
 };
 
@@ -67,6 +69,10 @@ async function drawer(overrides: Overrides = {}) {
   );
 }
 
+// Thursday; the week it is in began on Sunday the 20th.
+beforeEach(() => { jest.useFakeTimers({ now: new Date("2026-12-24T12:00:00"), doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] }); });
+afterEach(() => { jest.useRealTimers(); });
+
 it("shows each section's title as a plain heading, with no count and no chevron", async () => {
   const view = await drawer();
 
@@ -75,9 +81,10 @@ it("shows each section's title as a plain heading, with no count and no chevron"
     "drawer.pinned",
     "drawer.today",
     "drawer.yesterday",
-    "drawer.last_7_days",
-    "drawer.this_month",
-    "drawer.older",
+    "drawer.this_week",
+    "December",
+    "November",
+    "November 2025",
     "drawer.archived",
   ]);
   for (const count of ["1", "2", "3"]) expect(view.queryByText(count)).toBeNull();
@@ -97,7 +104,7 @@ it("lists every section's chats, older and archived ones included", async () => 
 
 it("holds archived chats back until every dated page is read, so the next page loads at the end", async () => {
   // More than one page (200) of dated chats: the list's end must be the last dated chat.
-  const older = Array.from({ length: 201 }, (_, i) => chat(`o${i}`));
+  const older = Array.from({ length: 201 }, (_, i) => chat(`o${i}`, on("2025-11-20")));
   const paged: ChatList = { ...groups, older, next_cursor: "after-o200",
     archived: [chat("a", { archived: true }), chat("b", { archived: true })], archived_next_cursor: "after-b" };
   const loadOlder = jest.fn();
@@ -109,7 +116,7 @@ it("holds archived chats back until every dated page is read, so the next page l
   expect(view.queryByText("Title a")).toBeNull();
   expect(view.queryByRole("button", { name: "drawer.archived_show_more" })).toBeNull();
   const headings = view.getAllByRole("header").map((heading) => heading.props.children);
-  expect(headings[headings.length - 1]).toBe("drawer.older");
+  expect(headings[headings.length - 1]).toBe("November 2025");
 
   // The last dated page read: Archived follows the dated chats, with its own Show more.
   const done = await drawer({ groups: { ...paged, next_cursor: null }, activeChatCount: 207,
@@ -143,4 +150,13 @@ it("tells where it is scrolled to: the last dated chat on screen, and whether th
   expect(onListView).toHaveBeenLastCalledWith({ lastDated: "y", atEnd: false });
   mockList.onViewable?.({ viewableItems: shown(["o3", "older-more"]) });
   expect(onListView).toHaveBeenLastCalledWith({ lastDated: "o3", atEnd: true });
+});
+
+it("files a chat from before this week under its month, one heading a month", async () => {
+  await drawer();
+  const keys = mockList.data.map((item) => item.key);
+  const under = (from: string, to: string) => keys.slice(keys.indexOf(from) + 1, keys.indexOf(to));
+  expect(under("this_week", "2026-12")).toEqual(["w"]);
+  expect(under("2026-12", "2026-11")).toEqual(["w2", "m"]);
+  expect(under("2026-11", "2025-11")).toEqual(["o1", "o2"]);
 });

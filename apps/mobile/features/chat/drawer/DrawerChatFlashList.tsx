@@ -13,15 +13,15 @@ import { DrawerSectionHeading } from "@/features/chat/drawer/DrawerSectionHeadin
 import { makeConversationListStyles } from "@/features/chat/drawer/conversationListStyles";
 import {
   ARCHIVED_CHAT_SECTION,
-  CHAT_DATE_SECTIONS,
-  drawerSectionTitleKey,
   PINNED_CHAT_SECTION,
   type ChatListSectionKey,
 } from "@/features/chat/model/listSections";
+import { dateGroups } from "@/features/chat/drawer/dateHeadings";
 import { isChatTitleGenerating } from "@/features/chat/drawer/drawer";
 import { drawerListView, type DrawerChatListItem, type DrawerListView } from "@/features/chat/drawer/drawerListItems";
 import type { DrawerPaging } from "@/features/chat/drawer/useDrawerPaging";
 import { Chat, ChatList } from "@/lib/api";
+import { startOfDay } from "@/lib/datetime/calendarGrid";
 import { useLatestRef } from "@/lib/latestRef";
 import { useTheme } from "@/lib/theme/colors";
 
@@ -87,36 +87,33 @@ export function DrawerChatFlashList({
   const s = useMemo(() => makeConversationListStyles(theme), [theme]);
   const rowStyles = useMemo(() => makeConversationRowStyles(theme), [theme]);
 
+  // The headings turn with the day, even when no chat moves.
+  const today = startOfDay(new Date()).getTime();
   const chatItems = useMemo<DrawerChatListItem[]>(() => {
     const items: DrawerChatListItem[] = [];
     // Archived waits until every dated page is read: the next page joins the dated sections,
     // so the list's end must be theirs, or it would load out of sight above the archived rows.
     const datedPending = Boolean(groups.next_cursor);
-    const sections: { key: ChatListSectionKey; chats: Chat[] }[] = [
-      { key: PINNED_CHAT_SECTION, chats: groups.pinned },
-      ...CHAT_DATE_SECTIONS.map((key) => ({ key, chats: groups[key] })),
-      { key: ARCHIVED_CHAT_SECTION, chats: datedPending ? [] : groups.archived },
+    const own = (section: ChatListSectionKey, title: string, chats: Chat[]) =>
+      ({ key: section, title, chats: chats.map((chat) => ({ chat, section })) });
+    const sections = [
+      own(PINNED_CHAT_SECTION, t("drawer.pinned"), groups.pinned),
+      ...dateGroups(groups, t, new Date(today)),
+      own(ARCHIVED_CHAT_SECTION, t("drawer.archived"), datedPending ? [] : groups.archived),
     ];
 
-    for (const section of sections) {
-      if (section.chats.length === 0) continue;
-      items.push({
-        type: "sectionHeader",
-        key: section.key,
-        title: t(drawerSectionTitleKey(section.key)),
-        first: !items.some((item) => item.type === "sectionHeader"),
-      });
-      for (const chat of section.chats) {
-        items.push({ type: "row", key: chat.id, chat, section: section.key });
-      }
-      if (section.key === ARCHIVED_CHAT_SECTION && onLoadMoreArchived) {
+    for (const { key, title, chats } of sections) {
+      if (chats.length === 0) continue;
+      items.push({ type: "sectionHeader", key, title, first: items.length === 0 });
+      for (const { chat, section } of chats) items.push({ type: "row", key: chat.id, chat, section });
+      if (key === ARCHIVED_CHAT_SECTION && onLoadMoreArchived) {
         items.push({ type: "archivedMore", key: "archived-more" });
       }
     }
     // While a page remains the list has not ended (nor is it empty): its end row reads the next.
     if (groups.next_cursor) items.push({ type: "olderMore", key: "older-more", cursor: groups.next_cursor });
     return items;
-  }, [groups, onLoadMoreArchived, t]);
+  }, [groups, onLoadMoreArchived, t, today]);
 
   const renderChatItem = useCallback(
     ({ item }: { item: DrawerChatListItem }) => {
