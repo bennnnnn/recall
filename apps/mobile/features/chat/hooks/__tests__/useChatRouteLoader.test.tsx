@@ -75,8 +75,14 @@ jest.mock("@/features/chat/model/messageCache", () => {
   };
 });
 
+const mockClearHighlight = jest.fn();
+const mockOpenAround: { current: ((id: string) => Promise<boolean>) | null } = { current: null };
+let preferLatest = () => {};
 jest.mock("@/features/chat/hooks/useChatHighlightScroll", () => ({
-  useChatHighlightScroll: () => ({ highlightedMessageId: null }),
+  useChatHighlightScroll: ({ openAround }: { openAround: (id: string) => Promise<boolean> }) => {
+    mockOpenAround.current = openAround;
+    return { highlightedMessageId: null, clearHighlight: mockClearHighlight };
+  },
 }));
 const mockComposer = { stashFailedDraftForThread: jest.fn() };
 jest.mock("@/features/chat/context/ComposerDraftContext", () => ({ useComposerDraftApiOptional: () => mockComposer }));
@@ -88,7 +94,7 @@ const setMessages = jest.fn();
 
 const title = { awaitTitle: jest.fn(), handleFirstReply: mockHandleFirstReply };
 
-function Probe() {
+function Probe({ chatId = null }: { chatId?: string | null }) {
   const metadata = useChatMetadata(null);
   const chatView = useChatViewVersion("chat-1");
   const result = useChatRouteLoader({
@@ -107,7 +113,7 @@ function Probe() {
       clearDraftChat: jest.fn(),
       prepareDraftChat: jest.fn(),
     } as never,
-    chatId: null,
+    chatId,
     setChatId,
     editThread: setMessages,
     messages: [],
@@ -118,6 +124,7 @@ function Probe() {
     showActionBanner: jest.fn(),
     t: (key) => key,
   });
+  useLayoutEffect(() => { preferLatest = result.preferLatest; });
   return <Text>{result.chatLoading ? "loading" : "ready"}</Text>;
 }
 
@@ -140,6 +147,28 @@ describe("useChatRouteLoader", () => {
       messages: [{ id: "m1", role: "assistant", content: "Hello" }],
       has_more: false,
     });
+  });
+
+  it("drops the message still to be shown when the end is asked for (#3204)", async () => {
+    await act(async () => { render(<Probe />); });
+    expect(mockClearHighlight).not.toHaveBeenCalled();
+    await act(async () => { preferLatest(); });
+    expect(mockClearHighlight).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets no old window being read land over the end asked for since (#3204)", async () => {
+    await act(async () => { render(<Probe chatId="chat-1" />); });
+    const windows = () => setMessages.mock.calls.filter(([, source]) => source === "window_around");
+    for (const wanted of [true, false]) {
+      let land!: (page: object) => void;
+      (api.listMessages as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+      let opening!: Promise<boolean>;
+      await act(async () => { opening = mockOpenAround.current!("old"); });
+      if (!wanted) await act(async () => { preferLatest(); });
+      await act(async () => { land({ messages: [{ id: "old", role: "user", content: "Then" }], has_more: true, has_more_after: true }); });
+      expect(await opening).toBe(wanted);
+      expect(windows()).toHaveLength(1);
+    }
   });
 
   it("skips GET /chats/{id} when the drawer list already has the row", async () => {

@@ -1,0 +1,25 @@
+name: Bug
+description: Something in the app or the API is wrong
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: This repository is public. Leave out names, emails, keys and private chats.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What you did, step by step, and what you saw. A wrong answer needs the exact question.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      placeholder: iPhone SE, iOS 26, app 1.0.0

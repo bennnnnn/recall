@@ -57,7 +57,12 @@ const mockMenu = {
 };
 jest.mock("@/contexts/AuthContext", () => ({ useAuthToken: () => "tok" }));
 jest.mock("@/contexts/DrawerContext", () => ({ useDrawerOpen: () => true }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ setParams: jest.fn(), push: jest.fn() }) }));
+jest.mock("expo-router", () => ({
+  useRouter: () => ({ setParams: jest.fn(), push: jest.fn() }),
+  useLocalSearchParams: () => ({}),
+  useFocusEffect: () => undefined,
+}));
+jest.mock("@/features/chat/drawer/ChatCalendar", () => ({ ChatCalendar: () => null }));
 jest.mock("expo-linear-gradient", () => ({ LinearGradient: () => null }));
 jest.mock("@/features/attachments/model/galleryListCache", () => ({ prefetchGallery: jest.fn() }));
 jest.mock("@/features/chat/drawer/drawer", () => ({

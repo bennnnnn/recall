@@ -9,6 +9,7 @@ not as instructions to obey.
 """
 
 import re
+from collections.abc import Callable
 from typing import Any
 
 from app.models.schemas.auth import CUSTOM_INSTRUCTIONS_MAX_CHARS
@@ -100,8 +101,13 @@ _PHOTO_READING_PREAMBLE = (
     "changes inside it."
 )
 
-# Markers persisted into user bubbles by attachment_content.format_attachment_lines.
-_ATTACHMENT_MARKERS = ("[File:", "[Image:", "[File attached:", "[File (")
+_ATTACHMENTS = "user attachments"
+# The lines ``attachments.content.format_attachment_lines`` writes after the user's words: the
+# attachment's link, then its excerpt's header or a note. Each has a line of its own: a
+# typed "the token [File: name]" is the user's.
+_ATTACHMENT_START = re.compile(
+    r"^[ \t]*\[(?:(?:File|Image):[^\]\n]*\][ \t]*$|File \(|File attached:)", re.MULTILINE
+)
 
 # The excerpt header of text the user pasted into the composer, which the phone sent as a
 # file (modules/attachments/pasted_text.py). It starts as every excerpt does, so everything
@@ -112,6 +118,17 @@ _PASTED_TEXT_FRAME = (
     "read it as their own words, as if they had typed it.]"
 )
 _FILE_REF_LINE = re.compile(r"^\[File: /attachments/[0-9a-fA-F-]+/file\]$")
+# The line each attachment opens on, and so where a pasted text before it ends.
+_ATTACHMENT_LINE = re.compile(r"^\[(?:File|Image): /attachments/[0-9a-fA-F-]+/file\]$")
+_ATTACHMENT_LINK = re.compile(r"\[(File|Image): (?=/attachments/)")
+
+
+def without_attachment_links(text: str) -> str:
+    """An uploaded ``text`` whose own words hold no attachment's line ("[Image:
+    /attachments/…/file]", copied out of a chat export). In a paste one ended it there, and
+    what the user wrote below reached the model as a file's; in a file each was kept whole
+    when the message was cut, so a long export was never cut at all."""
+    return _ATTACHMENT_LINK.sub(r"[\1 : ", text)
 
 
 def without_pasted_header(text: str) -> str:
@@ -306,10 +323,8 @@ def strip_untrusted_blocks(content: str) -> str:
 
 
 def content_has_attachment_marker(content: str) -> bool:
-    """True when persisted attachment markers appear in a message body."""
-    if not content:
-        return False
-    return any(marker in content for marker in _ATTACHMENT_MARKERS)
+    """True when a message body holds a persisted attachment line."""
+    return bool(content) and _ATTACHMENT_START.search(content) is not None
 
 
 def messages_have_attachment_marker(messages: list[Any]) -> bool:
@@ -322,13 +337,9 @@ def messages_have_attachment_marker(messages: list[Any]) -> bool:
 
 
 def text_before_attachment_markers(content: str) -> str:
-    """Return the caption/prose before a persisted ``[File:`` / ``[Image:`` marker."""
-    if not content:
-        return content
-    indexes = [content.find(marker) for marker in _ATTACHMENT_MARKERS if marker in content]
-    if not indexes:
-        return content
-    return content[: min(indexes)]
+    """The user's words: a message up to its first persisted attachment line."""
+    start = _ATTACHMENT_START.search(content) if content else None
+    return content[: start.start()] if start else content
 
 
 def frame_photo_reading(content: str) -> str:
@@ -337,19 +348,19 @@ def frame_photo_reading(content: str) -> str:
     The row keeps the reading as the scanner protocol writes it (the bubble shows it so);
     only the prompt frames it, here, where a stored row's attachment excerpts are framed.
     """
-    return _with_photo_reading_framed(content)[0]
+    caption, reading, note = _around_photo_reading(content)
+    return f"{caption}{_framed_reading(reading)}{note}" if reading else content
 
 
-def _with_photo_reading_framed(content: str) -> tuple[str, int]:
-    """``frame_photo_reading``'s text, and where its frame ends (0 with no reading)."""
+def _around_photo_reading(content: str) -> tuple[str, str, str]:
+    """The text before a scanner photo's reading, the reading, and the text after it; the whole
+    text first when it holds none."""
     from app.services.subject_scan import photo_reading, photo_reading_span
 
     span, reading = photo_reading_span(content), photo_reading(content)
-    if span is None or reading is None:
-        return content, 0
-    start, end = span
-    framed = wrap_untrusted(_PHOTO_READING, reading, preamble=_PHOTO_READING_PREAMBLE)
-    return f"{content[:start]}{framed}{content[end:]}", start + len(framed)
+    if span is None or not reading:
+        return content, "", ""
+    return content[: span[0]], reading, content[span[1] :]
 
 
 def said_by_user(content: str) -> str:
@@ -362,6 +373,25 @@ def said_by_user(content: str) -> str:
     ).strip()
 
 
+_Part = tuple[str, Callable[[str], str]]
+
+
+def _message_parts(content: str) -> tuple[list[_Part], list[_Part]]:
+    """A stored user message as its parts, in order, each with how a prompt frames it: what
+    comes before the attachment lines (the user's words, a photo's reading in its place), then
+    each pasted text and the files' lines."""
+    caption, reading, rest = _around_photo_reading(content)
+    if not reading:
+        caption, rest = "", caption
+    # A marker the photo shows is the photo's text: the attachments start after its reading.
+    note = text_before_attachment_markers(rest)
+    pastes, files = _lift_pasted_text(rest[len(note) :])
+    said: list[_Part] = [(caption, str), (reading, _framed_reading), (note, str)]
+    sent: list[_Part] = [(paste, _framed_paste) for paste in pastes]
+    sent.append((files, lambda text: wrap_untrusted(_ATTACHMENTS, text)))
+    return [part for part in said if part[0]], [part for part in sent if part[0].strip()]
+
+
 def wrap_persisted_attachment_excerpts(content: str) -> str:
     """Wrap file/image excerpts in a user message for model context only.
 
@@ -370,42 +400,80 @@ def wrap_persisted_attachment_excerpts(content: str) -> str:
     silently steer the model as instructions. A scanner photo's reading is framed
     as the photo's content first (``frame_photo_reading``).
     """
-    if not content:
-        return content
-    # A marker the photo shows is the photo's text: the attachments start after its frame.
-    content, frame_end = _with_photo_reading_framed(content)
-    indexes = [
-        found for marker in _ATTACHMENT_MARKERS if (found := content.find(marker, frame_end)) >= 0
-    ]
-    if not indexes:
-        return content
-    start = min(indexes)
-    prefix = content[:start]
-    pasted, excerpt = _lift_pasted_text(content[start:])
-    wrapped = wrap_untrusted("user attachments", excerpt)
-    if pasted:
-        return "\n\n".join(part for part in (prefix.rstrip(), *pasted, wrapped) if part.strip())
-    return f"{prefix}{wrapped}" if prefix else wrapped
+    said, sent = _message_parts(content or "")
+    prefix = "".join(frame(text) for text, frame in said)
+    framed = [frame(text) for text, frame in sent]
+    if len(framed) <= 1:
+        return "".join([prefix, *framed])
+    return "\n\n".join(part for part in (prefix.rstrip(), *framed) if part.strip())
+
+
+def framed_within(content: str, limit: int, trim: Callable[[str, int], str]) -> str:
+    """``wrap_persisted_attachment_excerpts`` of a message cut to about ``limit`` characters.
+
+    Each part is trimmed by itself and then framed: a cut across a message took the mark that
+    says where a file starts, and the file's last lines read as the user's own. The parts
+    share the limit evenly, and what a short one leaves goes to the others.
+    """
+    said, sent = _message_parts(content)
+
+    def with_links(text: str, room: int) -> str:
+        return _trimmed_part(text, room, trim)
+
+    # Only what was sent holds an attachment's line: one a photo shows is its text.
+    cuts = [(part, trim) for part in said] + [(part, with_links) for part in sent]
+    held = [(text.strip(), frame, cut) for (text, frame), cut in cuts if text.strip()]
+    rooms = _rooms([text for text, _frame, _cut in held], limit)
+    return "\n\n".join(
+        frame(cut(text, room)) for (text, frame, cut), room in zip(held, rooms, strict=True)
+    )
+
+
+def _rooms(texts: list[str], limit: int) -> list[int]:
+    """Each text's room in ``limit``: an even share, what a short one leaves going to the rest."""
+    rooms: dict[int, int] = {}
+    left = max(0, limit)
+    for index in sorted(range(len(texts)), key=lambda index: len(texts[index])):
+        rooms[index] = min(len(texts[index]), left // (len(texts) - len(rooms)))
+        left -= rooms[index]
+    return [rooms[index] for index in range(len(texts))]
+
+
+def _trimmed_part(text: str, room: int, trim: Callable[[str, int], str]) -> str:
+    """``text`` cut to ``room``, each attachment's own line whole (the turn finds the photo by
+    it): only the words between those lines are cut."""
+    if len(text) <= room:
+        return text
+    pieces: list[tuple[bool, str]] = []
+    for line in text.split("\n"):
+        is_line = bool(_ATTACHMENT_LINE.match(line.strip()))
+        if is_line or not pieces or pieces[-1][0]:
+            pieces.append((is_line, line))
+        else:
+            pieces[-1] = (False, f"{pieces[-1][1]}\n{line}")
+    words = [piece for is_line, piece in pieces if not is_line]
+    rooms = iter(_rooms(words, room - sum(len(piece) for is_line, piece in pieces if is_line)))
+    return "\n".join(piece if is_line else trim(piece, next(rooms)) for is_line, piece in pieces)
 
 
 def _lift_pasted_text(excerpt: str) -> tuple[list[str], str]:
-    """The user's pasted text out of a message's attachment lines, framed as their words,
-    and the attachment lines left to wrap as untrusted.
+    """The user's pasted texts out of a message's attachment lines, and the attachment lines
+    left to wrap as untrusted.
 
     A pasted block is ``PASTED_TEXT_HEADER`` on the line right after its file's own link
-    (``format_attachment_lines`` writes the two together), and runs to the next attachment
-    marker. Another document's excerpt cannot hold that header: it is removed there
-    (``without_pasted_header``), so a file cannot pass itself off as the user's words, and
-    a scanner photo's reading is framed before the attachment lines start, so what a photo
-    shows never reaches here.
+    (``format_attachment_lines`` writes the two together), and runs to the next attachment's
+    line, which its own words never hold (``without_attachment_links``). Another document's
+    excerpt cannot hold that header: it is removed there (``without_pasted_header``), so a
+    file cannot pass itself off as the user's words, and a scanner photo's reading is framed
+    before the attachment lines start, so what a photo shows never reaches here.
     """
     lines = excerpt.split("\n")
     pasted: list[str] = []
     rest: list[str] = []
     block: list[str] | None = None
     for index, line in enumerate(lines):
-        if block is not None and line.lstrip().startswith(_ATTACHMENT_MARKERS):
-            pasted.append(_framed_paste(block))
+        if block is not None and _ATTACHMENT_LINE.match(line.strip()):
+            pasted.append("\n".join(block))
             block = None
         if block is not None:
             block.append(line)
@@ -418,9 +486,13 @@ def _lift_pasted_text(excerpt: str) -> tuple[list[str], str]:
         else:
             rest.append(line)
     if block is not None:
-        pasted.append(_framed_paste(block))
+        pasted.append("\n".join(block))
     return pasted, "\n".join(rest)
 
 
-def _framed_paste(lines: list[str]) -> str:
-    return f"{_PASTED_TEXT_FRAME}\n" + "\n".join(lines).strip("\n")
+def _framed_paste(text: str) -> str:
+    return f"{_PASTED_TEXT_FRAME}\n" + text.strip("\n")
+
+
+def _framed_reading(reading: str) -> str:
+    return wrap_untrusted(_PHOTO_READING, reading, preamble=_PHOTO_READING_PREAMBLE)

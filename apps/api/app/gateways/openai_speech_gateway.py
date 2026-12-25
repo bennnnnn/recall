@@ -21,6 +21,7 @@ import httpx
 from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.gateways.http_client import get_pooled_client
+from app.gateways.provider_errors import error_codes
 from app.gateways.speech_gateway import mark_stt_language_refused, stt_language_hint
 
 logger = logging.getLogger(__name__)
@@ -201,10 +202,10 @@ async def create_transcription_client_secret(
             )
         if response.status_code >= 400:
             logger.warning(
-                "OpenAI dictation client-secret failed model=%s status=%s body=%s",
+                "OpenAI dictation client-secret failed model=%s status=%s error=%s",
                 log_safe(model),
                 response.status_code,
-                response.text[:800],
+                error_codes(response),
             )
         response.raise_for_status()
         payload = response.json()
@@ -250,9 +251,9 @@ async def create_realtime_call(
         )
         if response.status_code >= 400:
             logger.warning(
-                "OpenAI Realtime call failed status=%s body=%s",
+                "OpenAI Realtime call failed status=%s error=%s",
                 response.status_code,
-                response.text[:400],
+                error_codes(response),
             )
             return None
         call_id = _call_id_from_location(response.headers.get("location", ""))
@@ -283,9 +284,9 @@ async def hangup_realtime_call(settings: Settings, call_id: str) -> HangupOutcom
     if response.status_code in _NO_LIVE_CALL:
         return "gone"
     logger.warning(
-        "OpenAI Realtime hang-up refused call=%s status=%s body=%s",
+        "OpenAI Realtime hang-up refused call=%s status=%s error=%s",
         call_id,
         response.status_code,
-        response.text[:400],
+        error_codes(response),
     )
     return "failed"

@@ -1,6 +1,6 @@
-import { Keyboard, Platform, StyleSheet, type KeyboardEvent } from "react-native";
+import { Keyboard, Platform, StyleSheet, Text, type KeyboardEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { act, render } from "@testing-library/react-native";
+import { act, render, within } from "@testing-library/react-native";
 
 import { Space } from "@/lib/theme/space";
 import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
@@ -42,5 +42,37 @@ describe("Dialog with a text field", () => {
       } as KeyboardEvent);
     });
     expect(paddingBottom()).toBe(Space.lg + 252 + NAV_BAR);
+  });
+});
+
+describe("Dialog taller than its window", () => {
+  const open = (scrolls: boolean) => render(
+    <Dialog visible scrolls={scrolls} title="Chats" actions={[{ label: "Close" }]} onClose={jest.fn()}><Text>October</Text></Dialog>,
+  );
+
+  it("stays within it when it scrolls, with its title and buttons outside the scroll", async () => {
+    const view = await open(true);
+    const scroll = view.getByTestId("app-dialog-scroll");
+    const middle = within(scroll);
+    expect(middle.getByText("October")).toBeTruthy();
+    expect(middle.queryByText("Close")).toBeNull();
+    expect(middle.queryByText("Chats")).toBeNull();
+    // The card stops at its window's height, and the middle gives way to the rest.
+    const card = view.getByTestId("app-dialog-frame").children[0] as unknown as { props: { style: object } };
+    expect(StyleSheet.flatten(card.props.style)).toMatchObject({ maxHeight: "100%" });
+    expect(StyleSheet.flatten(scroll.props.style)).toMatchObject({ flexGrow: 0, flexShrink: 1 });
+  });
+
+  it.each([[true, 24, NAV_BAR], [false, 0, 0]])("keeps clear of the status and navigation bars when it scrolls (%s)", async (scrolls, top, bottom) => {
+    jest.mocked(useSafeAreaInsets).mockReturnValue({ top: 24, left: 0, right: 0, bottom: NAV_BAR });
+    const view = await open(scrolls);
+    expect(view.getByTestId("app-dialog-frame")).toHaveStyle({ paddingTop: Space.lg + top, paddingBottom: Space.lg + bottom });
+  });
+
+  it("is laid out as it is otherwise, never cut", async () => {
+    const view = await open(false);
+    expect(view.queryByTestId("app-dialog-scroll")).toBeNull();
+    const card = view.getByTestId("app-dialog-frame").children[0] as unknown as { props: { style: object } };
+    expect(StyleSheet.flatten(card.props.style)).not.toHaveProperty("maxHeight");
   });
 });

@@ -46,8 +46,12 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 ## 2. Conversations (chats)
 - ✅ **New chat** — from the header `＋` and the drawer; created **lazily** on the first message
   (no empty "New chat" rows pile up).
-- ✅ **Chat list** — grouped by **Today / Yesterday / Earlier**, newest first, under plain
-  headings (no count, nothing collapses); refreshes when the drawer opens.
+- ✅ **Chat list** — grouped by **Today / Yesterday / This week**, then one heading per month
+  ("November", or "November 2025" for another year), newest first, under plain headings (no count,
+  nothing collapses); refreshes when the drawer opens.
+- ✅ **Chats by day** — tapping a month's heading opens a calendar on that month: a dot marks each
+  day the user wrote on (and the day a chat's heading files it under), a day lists its chats, and
+  a tap opens one.
 - ✅ **Open & load history** — full message history loads when a chat is opened.
 - ✅ **Rename** — via the in-chat `⋯` menu (modal editor).
 - ✅ **Delete** — via the in-chat `⋯` menu with a confirmation prompt (DB-level cascade removes its
@@ -1266,7 +1270,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Account settings** — the avatar at the top of Settings opens **Profile**: a centered
   avatar with a pencil badge opens the name and photo editor (a camera badge picks and
   previews a photo; Save profile persists both). Profile also holds age / country / job and
-  use current location. Country is picked from a searchable list in the app's language, the
+  use current location. Age is picked on a wheel from 13 to 120
+  (`ui/pickers/NumberWheelDialog.tsx`). Country is picked from a searchable list in the app's language, the
   phone's own country first (`features/account/model/countries.ts`; the account keeps the English name). There is no username. Settings → Account shows the email (with how
   you sign in under it), the plan (free opens the upgrade sheet, which also restores a
   purchase; Pro manages the subscription in the store) and, on Free, today's usage. Age shows

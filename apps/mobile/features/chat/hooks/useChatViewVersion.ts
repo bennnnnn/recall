@@ -20,5 +20,10 @@ export function useChatViewVersion(routeChatId: string | undefined) {
   useEffect(() => () => {
     viewRef.current.version += 1;
   }, []);
-  return { ref: viewRef, revision, advance };
+  /** Whether the view open at the call is still the one open. */
+  const now = useCallback(() => {
+    const { version } = viewRef.current;
+    return () => viewRef.current.version === version;
+  }, []);
+  return { ref: viewRef, revision, advance, now };
 }
