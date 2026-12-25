@@ -17,6 +17,7 @@ import {
   type ClockParts,
 } from "@/lib/datetime/clockTime";
 import { subscribeClockTick } from "@/lib/datetime/clockTick";
+import { useRichBlockPlace } from "@/components/rich/useRichBlockPlace";
 import { useReduceMotion } from "@/lib/theme/motion";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Space } from "@/lib/theme/space";
@@ -130,7 +131,13 @@ export function CircularClockBlock({ content }: Props) {
   const pulse = useSharedValue(1);
   const ringOpacity = useSharedValue(0.35);
 
+  const { ref, close } = useRichBlockPlace();
+
+  // Stands still while nobody sees it: scrolled well away, or its chat under another screen. It
+  // starts half a window early, so it comes back showing the right time. The app in the
+  // background is `subscribeClockTick`'s to stop: under Control Centre a clock ticks on.
   useEffect(() => {
+    if (!close) return;
     const tick = () => {
       setNow(new Date());
       if (reduceMotion) return;
@@ -149,7 +156,7 @@ export function CircularClockBlock({ content }: Props) {
     // (FlashList keeps rows mounted slightly past the viewport, so N clocks
     // used to mean N live timers).
     return subscribeClockTick(tick);
-  }, [pulse, reduceMotion, ringOpacity]);
+  }, [close, pulse, reduceMotion, ringOpacity]);
 
   // Read every tick (a cached formatter each): a change of language or clock shows at once.
   const parts = getClockParts(now, timeZone);
@@ -164,6 +171,7 @@ export function CircularClockBlock({ content }: Props) {
 
   return (
     <View
+      ref={ref}
       style={s.wrap}
       accessibilityRole="text"
       accessibilityLabel={t("rich.current_time_a11y", { time: parts.timeLabel, date: parts.dateLabel })}

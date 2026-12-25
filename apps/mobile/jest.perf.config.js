@@ -13,4 +13,7 @@ module.exports = {
   ...components,
   displayName: "perf",
   testMatch: ["**/__tests__/**/*.perf-test.tsx"],
+  // Eleven renders in one test: on a busy GitHub machine Jest's 5 s ran out (#3225), which says
+  // nothing about the app. Reassure compares the times it measured.
+  testTimeout: 60_000,
 };

@@ -34,7 +34,8 @@ function fold(text: string): string {
     .replace(/&/g, " and ")
     // "U.S.A." is "usa".
     .replace(/\b([a-z])\.(?=[a-z]\b)/g, "$1")
-    .replace(/[.,'’()\-\s]+/g, " ")
+    // Any dash is the typed one: Russian names Papua New Guinea with "—". "॰" is Hindi's full stop.
+    .replace(/[.,'’()॰\p{Pd}\s]+/gu, " ")
     .trim()
     // Spelled out, so "sain" on the way to "saint" finds "St. Lucia" too. Only as the first
     // word: "united st" is on its way to "states".
