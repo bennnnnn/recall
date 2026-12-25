@@ -7,6 +7,8 @@ from uuid import UUID
 import pytest
 
 from app.modules.sharing.snapshot import shared_messages
+from app.services.solving import SubjectName
+from app.services.subject_scan import SCANNER_CAMERA_PROMPTS, with_confirmed_reading
 
 # Fixed ids: the parametrized test ids hold these strings, and every xdist worker must
 # collect the same ids.
@@ -40,6 +42,17 @@ def test_shared_messages_drop_system_rows_and_keep_user_and_reply_in_order() -> 
 )
 def test_user_message_keeps_typed_words_and_marks_each_attachment(content: str, kept: str) -> None:
     assert shared_messages([("user", content)]) == [{"role": "user", "content": kept}]
+
+
+@pytest.mark.parametrize("subject", sorted(SCANNER_CAMERA_PROMPTS))
+def test_the_words_read_off_a_scanned_photo_stay_out_of_the_link(subject: SubjectName) -> None:
+    caption = SCANNER_CAMERA_PROMPTS[subject]
+    scanned = with_confirmed_reading(
+        f"{caption}\n\nask me one step at a time", "Name: Sara Bekele\nFind v."
+    )
+    assert "Sara" in scanned
+    [message] = shared_messages([("user", f"{scanned}\n{_PHOTO}")])
+    assert message["content"] == f"{caption}\n\nask me one step at a time\n[photo]"
 
 
 def test_reply_keeps_cards_but_drops_control_fences_and_pictures() -> None:

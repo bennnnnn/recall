@@ -10,7 +10,9 @@ const RN_TRANSFORM_ALLOWLIST =
   "@react-native-masked-view|expo(?:nent)?|@expo(?:nent)?|@expo-google-fonts|" +
   "react-navigation|@react-navigation|@sentry|native-base|react-native-svg|" +
   // Bare scope: pnpm encodes the package as "@shopify+react-native-skia@…".
-  "@shopify)";
+  "@shopify|" +
+  // domutils 4 and what it imports ship as ES modules only (react-native-render-html's parser).
+  "domutils|domhandler|domelementtype|dom-serializer|entities)";
 
 /** @type {import('jest').Config} */
 module.exports = {
