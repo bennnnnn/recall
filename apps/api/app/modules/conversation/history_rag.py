@@ -257,10 +257,11 @@ async def index_turn_messages(
             else await messages_repo.get_last_user(session, chat_id)
         )
         turn = [row for row in (user_msg, assistant) if row is not None]
-        # The reply answers the turn's own line; that line gone, the last before it.
+        # The reply answers the turn's own line; an old job names none, and its reply is timed
+        # by the line it answers, never by the chat's latest.
         said_at = (
             {row.id: user_msg.created_at for row in turn}
-            if user_msg is not None
+            if user_msg is not None and user_message_id is not None
             else await messages_repo.said_times(session, turn)
         )
 

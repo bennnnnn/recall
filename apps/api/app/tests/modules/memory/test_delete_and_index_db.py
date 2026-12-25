@@ -21,7 +21,7 @@ from app.core.config import Settings
 from app.core.db import SessionLocal, engine
 from app.models.orm import Memory, Message, MessageChunk, User
 from app.modules.account import lifecycle as account_lifecycle
-from app.modules.conversation import chats_repository, history_rag
+from app.modules.conversation import chats_repository, history_rag, messages_repository
 from app.modules.memory import crud
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
@@ -149,7 +149,9 @@ async def test_clear_all_moves_it(line: _Line) -> None:
     assert await _index(line) == 0
 
 
-async def _say(line: _Line, role: str, content: str, at: datetime) -> Message:
+async def _say(
+    line: _Line, role: str, content: str, at: datetime, turn: UUID | None = None
+) -> Message:
     async with SessionLocal() as session:
         message = Message(
             chat_id=line.message.chat_id,
@@ -157,6 +159,7 @@ async def _say(line: _Line, role: str, content: str, at: datetime) -> Message:
             role=role,
             content=content,
             created_at=at,
+            client_message_id=turn,
         )
         session.add(message)
         await session.commit()
@@ -322,6 +325,45 @@ async def test_words_said_again_and_indexed_during_the_delete_go_too(
     async with SessionLocal() as session:
         assert await crud.delete_memory(session, line.user_id, line.fact_id)
     assert not any("slow start" in text for text in await _snippets(line.user_id))
+
+
+@pytest.mark.asyncio
+async def test_a_reply_goes_by_its_own_turns_line(line: _Line) -> None:
+    """A picture made on another device lands between a question and its reply."""
+    now = datetime.now(UTC)
+    typed, picture = uuid4(), uuid4()
+    asked = await _say(line, "user", SAID, now, typed)
+    drawn = await _say(line, "user", "Draw a fox", now + timedelta(seconds=1), picture)
+    shown = await _say(line, "assistant", "[picture]", now + timedelta(seconds=2), picture)
+    reply = await _say(line, "assistant", "Start slowly.", now + timedelta(seconds=3), typed)
+    loose = await _say(line, "assistant", "Another one.", now + timedelta(seconds=4))
+    async with SessionLocal() as session:
+        said = await messages_repository.said_times(session, [reply, shown, loose])
+    assert said == {
+        reply.id: asked.created_at,
+        shown.id: drawn.created_at,
+        loose.id: drawn.created_at,
+    }
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("embedder")
+async def test_an_old_jobs_reply_is_not_timed_by_a_later_line(line: _Line) -> None:
+    reply = await _say(line, "assistant", "Yes, with a slow start.", line.message.created_at)
+    async with SessionLocal() as session:
+        assert await crud.delete_memory(session, line.user_id, line.fact_id)
+    later = datetime.now(UTC) + timedelta(seconds=1)
+    await _say(line, "user", "What should I eat before a long run?", later)
+    await history_rag.index_turn_messages(
+        Settings(chat_history_rag_enabled=True),
+        user_id=line.user_id,
+        chat_id=reply.chat_id,
+        assistant_message_id=reply.id,
+        memory_on=lambda _user: True,
+    )
+    snippets = await _snippets(line.user_id)
+    assert any("long run" in text for text in snippets)
+    assert not any("slow start" in text for text in snippets)
 
 
 @pytest.mark.asyncio

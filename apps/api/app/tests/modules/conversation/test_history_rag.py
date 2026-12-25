@@ -797,6 +797,11 @@ async def test_index_turn_messages_indexes_the_turns_own_line(carries_line: bool
             "app.modules.conversation.history_rag.messages_repo.get_last_user",
             AsyncMock(return_value=newer),
         ),
+        # An old job's reply is timed in the database (``test_delete_and_index_db``).
+        patch(
+            "app.modules.conversation.history_rag.messages_repo.said_times",
+            AsyncMock(side_effect=lambda _session, turn: {row.id: row.created_at for row in turn}),
+        ),
         patch(
             "app.modules.conversation.history_rag.chunks_repo.replace_chunks_of_messages",
             AsyncMock(),

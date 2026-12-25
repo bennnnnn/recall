@@ -413,13 +413,18 @@ async def user_lines_matching(
 
 
 def line_answered[T](column: InstrumentedAttribute[T]) -> ScalarSelect[T]:
-    """``column`` of the user line a ``Message`` row answers: the last before it in its chat."""
+    """``column`` of the user line a ``Message`` row answers: the one of its own turn (a picture
+    made on another device can land between the two), else the last before it in its chat."""
     asked = aliased(Message)
     return (
         select(getattr(asked, column.key))
         .where(asked.chat_id == Message.chat_id, asked.role == "user")
         .where(tuple_(asked.created_at, asked.id) < tuple_(Message.created_at, Message.id))
-        .order_by(asked.created_at.desc(), asked.id.desc())
+        .order_by(
+            func.coalesce(asked.client_message_id == Message.client_message_id, False).desc(),
+            asked.created_at.desc(),
+            asked.id.desc(),
+        )
         .limit(1)
         .scalar_subquery()
     )
