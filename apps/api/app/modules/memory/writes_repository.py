@@ -219,6 +219,8 @@ async def _delete_with_copies(
     for copy in _faded_copies(faded, fact.text, removed):
         removed |= await erase.delete_fact_rows(session, user_id, copy.id, purge=purge)
     if forgotten_at is not None:
+        # Before the commit, under the user's row: an index store waiting on it reads this next.
+        # Rolled back, it only leaves turns said before it out of recall.
         await history_rag.note_forget(user_id, forgotten_at)
     return removed
 

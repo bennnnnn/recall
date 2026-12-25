@@ -3,10 +3,10 @@
 Deleting "User lives in Lisbon" also deletes the "User lives in Nairobi" row it
 superseded, and drops the past-chat snippets that would put either back into a
 prompt through chat-history recall. The snippets are purged from the recall index
-when the user removes the fact (one write, nothing to check on later turns); the
-messages stay in their chats. A fact the memory model drops on its own keeps them
-(``purge=False``): the snippets near a routine fact are often whole unrelated chats.
-Callers own the transaction.
+when the user removes the fact, and no turn said before then is indexed after it
+(``history_rag.note_forget``); the messages stay in their chats. A fact the memory model drops on
+its own keeps them (``purge=False``): the snippets near a routine fact are often whole
+unrelated chats. Callers own the transaction.
 
 The snippets go by what the fact was read from: the message it came from
 (``source_message_id``), the reply to it, and the user's words that said it (``source_quote``),
@@ -37,10 +37,6 @@ _PURGE_MIN_SIMILARITY = 0.5
 # Names in a fact ("Nairobi", "Uber"): capitalised words after its first word.
 _NAME = re.compile(r"(?<![\w'])[A-Z][\w+#.-]*[\w+#]")
 _NOT_NAMES = frozenset({"User", "User's", "I"})
-# A quote this short ("34", "nurse") says too little to find in other snippets: only its
-# own message's go.
-_QUOTE_MIN_WORDS = 2
-_QUOTE_MIN_CHARS = 8
 # A line saved while the history is read may carry a time a little before that read began.
 _READ_MARGIN = timedelta(minutes=1)
 
@@ -82,21 +78,13 @@ async def purge_fact_chunks(session: AsyncSession, user_id: UUID, facts: Iterabl
     if not facts:
         return
     # The user's words said again in another chat are a source as much as the first.
-    quotes = [parts for fact in facts if (parts := said_words(getattr(fact, "source_quote", None)))]
+    quotes = [QUOTE_GAP.split(quote) for fact in facts if (quote := fact.source_quote)]
     before = datetime.now(UTC) - _READ_MARGIN
-
-    async def said(since: datetime | None = None) -> list[UUID]:
-        found = [
-            await chat_history_rag.lines_naming(session, user_id, parts, since=since)
-            for parts in quotes
-        ]
-        return [row_id for rows in found for row_id in rows]
-
-    named = await said()
+    named = await chat_history_rag.lines_naming(session, user_id, quotes)
     # A turn being sent waits on this: the whole history is read before it, and under it only
     # what was said, and may have been indexed, meanwhile.
     await chat_history_rag.hold_index_writes(session, user_id)
-    named += await said(before)
+    named += await chat_history_rag.lines_naming(session, user_id, quotes, since=before)
     first = [fact.source_message_id for fact in facts if fact.source_message_id is not None]
     sources = list(dict.fromkeys([*first, *named]))
     await chat_history_rag.forget_message_snippets(session, user_id, sources)
@@ -121,16 +109,6 @@ async def purge_fact_chunks(session: AsyncSession, user_id: UUID, facts: Iterabl
                 await chat_history_rag.forget_snippets_naming(
                     session, user_id, names, role="assistant", whole_words=True
                 )
-
-
-def said_words(quote: str | None) -> list[str]:
-    """The quote's parts, the words the model left out between them, when it is long enough to
-    name the fact wherever it is said; none otherwise."""
-    parts = [part for part in QUOTE_GAP.split(quote or "") if part.strip()]
-    words = " ".join(parts).split()
-    if len(words) < _QUOTE_MIN_WORDS or len(" ".join(words)) < _QUOTE_MIN_CHARS:
-        return []
-    return parts
 
 
 def fact_names(text: str) -> list[str]:

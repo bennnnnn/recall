@@ -25,7 +25,6 @@ from app.modules.conversation import chats_repository, history_rag
 from app.modules.memory import crud
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
-from app.modules.memory.erase import said_words
 from app.modules.memory.writes_repository import MemoryFactWrite
 from app.services.subject_scan import MATH_CAMERA_PROMPT, with_confirmed_reading
 
@@ -99,6 +98,28 @@ async def test_a_store_that_meets_the_delete_waits_and_leaves_the_line_out(line:
         await history_rag.note_forget(line.user_id, datetime.now(UTC))
         await deleting.commit()
     assert await asyncio.wait_for(storing, 5.0) == 0
+    assert await _snippets(line.user_id) == []
+
+
+@pytest.mark.asyncio
+async def test_a_store_that_meets_clear_all_waits_and_leaves_the_line_out(
+    line: _Line, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clear = memories_repo.delete_all_for_user
+    storing: list[asyncio.Task[int]] = []
+
+    async def store_first(*args: Any, **kwargs: Any) -> int:
+        storing.append(asyncio.create_task(_index(line)))
+        await asyncio.sleep(0.3)
+        assert not storing[0].done()
+        return await clear(*args, **kwargs)
+
+    # Undone before the fixture erases the account, which clears the facts the same way.
+    with monkeypatch.context() as patched:
+        patched.setattr("app.modules.memory.repository.delete_all_for_user", store_first)
+        async with SessionLocal() as session:
+            assert await crud.delete_all_memories(session, line.user_id) == 1
+    assert await asyncio.wait_for(storing[0], 5.0) == 0
     assert await _snippets(line.user_id) == []
 
 
@@ -226,7 +247,9 @@ async def test_a_quote_said_again_is_found_as_a_phone_types_it(
 ) -> None:
     row = await _say(line, "user", said, datetime.now(UTC))
     async with SessionLocal() as session:
-        ids = await history_rag.lines_naming(session, line.user_id, ['"I\'m allergic to peanuts."'])
+        ids = await history_rag.lines_naming(
+            session, line.user_id, [['"I\'m allergic to peanuts."']]
+        )
     assert (row.id in ids) is found
 
 
@@ -236,8 +259,12 @@ async def test_an_elided_quote_is_found_in_the_line_it_was_copied_from(line: _Li
     row = await _say(line, "user", "By the way, my wife's name is Hana.", now)
     await _say(line, "user", "My wife loves the sea.", now)
     async with SessionLocal() as session:
-        parts = said_words("my wife ... is Hana")
-        assert await history_rag.lines_naming(session, line.user_id, parts) == [row.id]
+        quotes = [["my wife", "is Hana"], ["I have asthma"]]
+        found = await history_rag.lines_naming(session, line.user_id, quotes)
+        assert set(found) == {row.id, line.message.id}
+        # A mark is no word: "nurse" alone names nobody.
+        await _say(line, "user", "My sister is a nurse", now)
+        assert await history_rag.lines_naming(session, line.user_id, [["nurse :)"]]) == []
 
 
 @pytest.mark.asyncio

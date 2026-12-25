@@ -325,7 +325,7 @@ async def hold_index_writes(session: AsyncSession, user_id: UUID) -> None:
     """Called by a delete of the user's own before it drops snippets, in its transaction: takes
     the user's row, which an index job's store waits on. The caller records the time that store
     reads next (``note_forget``) before it commits: now, or when the user's line was said."""
-    await users_repo.lock_for_memory_delete(session, user_id)
+    await users_repo.lock_for_delete(session, user_id)
 
 
 async def last_forget(user_id: UUID) -> datetime | None:
@@ -599,28 +599,41 @@ async def forget_message_snippets(
 _BETWEEN_WORDS = "[\\s\u00a0\u202f'\u2018\u2019\u02bc\"\u201c\u201d.,!?;:()\u2026-]"
 
 
-async def lines_naming(
-    session: AsyncSession, user_id: UUID, parts: list[str], *, since: datetime | None = None
-) -> list[UUID]:
-    """The user's lines that say the words of every one of ``parts`` (a quote's, left-out words
-    between them), each whole and in any case: a line too short to index ("I have asthma")
-    still has a reply that is."""
-    patterns = []
-    for part in parts:
-        words = [word for word in re.split(f"{_BETWEEN_WORDS}+", part) if word]
-        if words:
-            said = f"{_BETWEEN_WORDS}+".join(map(re.escape, words))
-            # Both engines read this alike: a word edge as neither side being a word character.
-            patterns.append(rf"(?<!\w){said}(?!\w)")
-    if not patterns:
+# A quote this short ("34", "nurse") says too little to find in other lines: only its own
+# message's go.
+_QUOTE_MIN_WORDS = 2
+_QUOTE_MIN_CHARS = 8
+
+
+def _quote_patterns(parts: list[str]) -> list[str]:
+    """A pattern for each part of a quote; none when it is too short to name the fact wherever
+    it is said, its marks aside ("nurse :)")."""
+    said = [[word for word in re.split(f"{_BETWEEN_WORDS}+", part) if word] for part in parts]
+    words = [word for part in said for word in part]
+    if len(words) < _QUOTE_MIN_WORDS or len(" ".join(words)) < _QUOTE_MIN_CHARS:
         return []
-    lines = await messages_repo.user_lines_matching(session, user_id, patterns, since=since)
+    # Both engines read this alike: a word edge as neither side being a word character.
+    return [
+        rf"(?<!\w){f'{_BETWEEN_WORDS}+'.join(map(re.escape, part))}(?!\w)" for part in said if part
+    ]
+
+
+async def lines_naming(
+    session: AsyncSession, user_id: UUID, quotes: list[list[str]], *, since: datetime | None = None
+) -> list[UUID]:
+    """The user's lines that say one of ``quotes``, each given as its parts, the left-out words
+    between them: whole and in any case, a line too short to index ("I have asthma") too, as it
+    still has a reply that is. One query for them all."""
+    any_of = [patterns for parts in quotes if (patterns := _quote_patterns(parts))]
+    if not any_of:
+        return []
+    lines = await messages_repo.user_lines_matching(session, user_id, any_of, since=since)
     # The words of a file or a photo the line carries are not the user's.
     own = ((row_id, said_by_user(content)) for row_id, content in lines)
     return [
         row_id
         for row_id, text in own
-        if all(re.search(pattern, text, re.IGNORECASE) for pattern in patterns)
+        if any(all(re.search(p, text, re.IGNORECASE) for p in patterns) for patterns in any_of)
     ]
 
 

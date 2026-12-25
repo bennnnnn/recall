@@ -391,14 +391,21 @@ async def list_recent_for_user(
 
 
 async def user_lines_matching(
-    session: AsyncSession, user_id: UUID, patterns: list[str], *, since: datetime | None = None
+    session: AsyncSession, user_id: UUID, any_of: list[list[str]], *, since: datetime | None = None
 ) -> list[tuple[UUID, str]]:
-    """The user's own lines matching every one of these Postgres ``patterns``, in any case, with
-    their text; those said ``since`` then only."""
+    """The user's own lines matching, in any case, every Postgres pattern of one of ``any_of``,
+    with their text; those said ``since`` then only."""
     lines = (
         select(Message.id, Message.content)
         .where(Message.user_id == user_id, Message.role == "user")
-        .where(*(Message.content.regexp_match(pattern, flags="i") for pattern in patterns))
+        .where(
+            or_(
+                *(
+                    and_(*(Message.content.regexp_match(pattern, flags="i") for pattern in every))
+                    for every in any_of
+                )
+            )
+        )
     )
     if since is not None:
         lines = lines.where(Message.created_at >= since)

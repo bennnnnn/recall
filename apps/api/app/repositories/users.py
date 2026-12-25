@@ -144,13 +144,9 @@ async def update(session: AsyncSession, user: User, *, commit: bool = True, **fi
 
 
 async def lock_for_delete(session: AsyncSession, user_id: UUID) -> None:
-    """Lock the user row for an account delete: memory writers lock User before Memory,
-    so the delete takes the same order before any module deletes its rows."""
-    await session.execute(select(User.id).where(User.id == user_id).with_for_update())
-
-
-async def lock_for_memory_delete(session: AsyncSession, user_id: UUID) -> None:
-    """The user's row, held until the commit: ``lock_for_child_rows`` waits for it."""
+    """Hold the user's row until the commit, for a delete of the account or of its facts:
+    ``lock_for_child_rows`` waits for it. Memory writers lock User before Memory, so an account
+    delete takes the same order before any module deletes its rows."""
     await session.execute(select(User.id).where(User.id == user_id).with_for_update())
 
 
