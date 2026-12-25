@@ -108,7 +108,9 @@ export function DrawerChatFlashList({
         );
       }
       if (item.type === "sectionHeader") {
-        return <DrawerSectionHeading {...item} onOpenCalendar={selectionMode ? undefined : onOpenCalendar} />;
+        const { title, first, opensOn } = item;
+        const onOpen = selectionMode ? undefined : onOpenCalendar;
+        return <DrawerSectionHeading title={title} first={first} opensOn={opensOn} onOpenCalendar={onOpen} />;
       }
       return (
         <ConversationRow

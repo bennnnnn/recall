@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { useAccountSession } from "@/contexts/accountSession";
@@ -15,8 +15,12 @@ import { Button } from "@/ui/controls/Button";
 import { ListRow } from "@/ui/list/ListRow";
 import { DatePickerDialog } from "@/ui/pickers/DatePickerDialog";
 
-/** Room under the days for three chats; more scroll. One height, so the card stays still. */
-const CHATS_HEIGHT = Space.minTouch * 3;
+/**
+ * Room under the days for three chats; more scroll. One height, so the card stays still. A short
+ * screen (iPhone SE) has room for one and a half under a month of six weeks.
+ */
+const SHORT_SCREEN = 740;
+const chatsHeight = (screen: number) => Space.minTouch * (screen < SHORT_SCREEN ? 1.5 : 3);
 
 /** A month's chats by day ("2026-11-12"), or that its read failed. */
 type MonthRead = Record<string, Chat[]> | "failed";
@@ -68,6 +72,7 @@ export function ChatCalendar({ day, onOpenChat, onClose }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
+  const { height } = useWindowDimensions();
   // The day stays while the card fades out.
   const [opened, setOpened] = useState(() => day ?? new Date());
   const [shown, setShown] = useState(() => monthOf(opened));
@@ -131,7 +136,7 @@ export function ChatCalendar({ day, onOpenChat, onClose }: Props) {
             <Text style={s.day} accessibilityLiveRegion="polite">
               {inMonth ? formatDate(picked, "weekdayDate") : " "}
             </Text>
-            <View style={s.chats}>{under(picked, inMonth)}</View>
+            <View style={{ height: chatsHeight(height) }}>{under(picked, inMonth)}</View>
           </View>
         );
       }}
@@ -143,7 +148,6 @@ export function ChatCalendar({ day, onOpenChat, onClose }: Props) {
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
     day: { ...Type.label, ...Weight.semibold, color: theme.textSecondary },
-    chats: { height: CHATS_HEIGHT },
     middle: { flex: 1, alignItems: "center", justifyContent: "center", gap: Space.sm },
     note: { ...Type.secondary, color: theme.textSecondary, textAlign: "center" },
   });

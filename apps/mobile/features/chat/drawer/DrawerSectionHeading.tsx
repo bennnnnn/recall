@@ -40,7 +40,7 @@ export function DrawerSectionHeading({ title, first, opensOn, onOpenCalendar }: 
       accessibilityLabel={title}
       accessibilityHint={t("drawer.calendar_hint")}
     >
-      <Text style={s.title}>{title}</Text>
+      <Text style={s.monthTitle}>{title}</Text>
       <Icon name="calendar" size={IconSize.xs} color={theme.textSecondary} />
     </Pressable>
   );
@@ -55,7 +55,14 @@ const makeStyles = (theme: Theme) =>
       paddingHorizontal: Space.md,
       marginBottom: Space.xxs,
     },
-    month: { flexDirection: "row", alignItems: "center", paddingRight: Space.md, minHeight: Space.minTouch },
+    month: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Space.xs,
+      paddingHorizontal: Space.md,
+      minHeight: Space.minTouch,
+    },
+    monthTitle: { ...Type.compact, ...Weight.semibold, color: theme.textSecondary },
     pressed: { opacity: 0.72 },
     first: { marginTop: Space.md },
     later: {

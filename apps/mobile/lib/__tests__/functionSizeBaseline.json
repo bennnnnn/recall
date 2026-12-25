@@ -47,7 +47,7 @@
   "features/chat/components/MessageBubble.tsx::MessageBubble": 221,
   "features/chat/components/chatComposerStyles.ts::makeChatComposerStyles": 144,
   "features/chat/drawer/ConversationList.tsx::ConversationList": 248,
-  "features/chat/drawer/DrawerChatFlashList.tsx::DrawerChatFlashList": 127,
+  "features/chat/drawer/DrawerChatFlashList.tsx::DrawerChatFlashList": 129,
   "features/chat/drawer/DrawerShell.tsx::DrawerShell": 245,
   "features/chat/drawer/conversationListStyles.ts::makeConversationListStyles": 151,
   "features/chat/drawer/useDrawerChatList.ts::useDrawerChatList": 134,
