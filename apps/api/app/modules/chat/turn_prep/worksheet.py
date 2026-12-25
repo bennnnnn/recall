@@ -73,7 +73,10 @@ _THE_THING = re.compile(r"\bthe (\w{3,})\b", re.IGNORECASE)
 # given them would answer the first question again.
 _CHANGES = re.compile(
     r"\b(?:twice|doubl\w*|half|halv\w*|tripl\w*|instead|chang\w*|increas\w*|decreas\w*|reduc\w*|"
-    r"times (?:the|as|its)|if (?:it|the|its|this|that)\b)",
+    r"times (?:the|as|its)|if (?:it|the|its|this|that)\b|"
+    # The state a change left: "What is its kinetic energy now?", "at that speed".
+    r"now\b(?!\s+(?:find|calculate|work|solve|show|what|how))|new\b|at (?:that|this)\b|"
+    r"(?:after|once) (?:it|that|this)\b)",
     re.IGNORECASE,
 )
 # Items that are one problem together: "Solve these simultaneous equations:", "Calculate the
@@ -263,7 +266,8 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
     changed = False
     for item, question in zip(outline.items, questions, strict=True):
         said = _facts(item)
-        old = changed or _alters(said, setup) or _CHANGES.search(question)
+        old = changed or _alters(said, setup) or _restates(question, setup)
+        old = old or _CHANGES.search(question)
         held.append(question if old else f"{setup} {question}")
         # "Its speed is now 8 m/s.", "A 10 N force then acts.": from there on the facts above
         # are not all there is, and a solver given them alone would be sure of an old answer.

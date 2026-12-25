@@ -860,3 +860,12 @@ def test_the_weather_among_a_problems_parts_is_searched_for() -> None:
     plan = plan_turn(f"{_BALL}\n1. Find the time to land.\n2. What is the weather in Paris today?")
     assert [part.kind for part in plan.parts] == ["solve", "ask"]
     assert plan.parts[1].text == "What is the weather in Paris today?"
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["What is the capital of Kenya?", "Who wrote Hamlet?", "After it stops, how fast is it?"],
+)
+def test_a_question_the_facts_do_not_answer_goes_without_them(question: str) -> None:
+    plan = plan_turn(f"{_BALL}\n1. Find the time to land.\n2. {question}")
+    assert plan.worksheet and plan.texts()[1] == question

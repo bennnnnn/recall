@@ -279,12 +279,16 @@ def _plan_worksheet(sheet: Worksheet, *, chemistry_enabled: bool) -> TurnPlan | 
         return None
     questions: list[str] = []
     before = ""
+    problem = _Problem.of(sheet.setup, (), chemistry_enabled=chemistry_enabled)
     for question in sheet.questions:
-        # "2. Can you switch to dark mode?", "What is the weather in Paris?" among a problem's
-        # parts: no question on its facts.
+        # "2. Can you switch to dark mode?", "What is the capital of Kenya?" among a problem's
+        # parts: no question on its facts, whose value it was given ("2.02 s").
         bare = question.removeprefix(sheet.setup).strip()
         alone = part_kind(bare, chemistry_enabled=chemistry_enabled)
-        if alone in _APP_KINDS or asks_about_a_place(bare):
+        elsewhere = problem.setup is not None and not problem.carries(
+            Clause(bare, Cut.SENTENCE, topic_words(bare))
+        )
+        if alone in _APP_KINDS or asks_about_a_place(bare) or elsewhere:
             question = bare
         # One with an expression of its own ("the derivative of sin x") stands alone; one
         # about the unknown before it carries that equation.
