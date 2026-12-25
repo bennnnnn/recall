@@ -21,7 +21,7 @@ const ALSO: Record<string, string[]> = {
   SZ: ["Swaziland"],
   TL: ["East Timor"],
   TR: ["Turkey"],
-  US: ["USA", "America"],
+  US: ["US", "USA", "America"],
 };
 
 /** One form for comparing: no case, accents or punctuation ("Côte d’Ivoire" is "cote d ivoire"). */
@@ -32,10 +32,13 @@ function fold(text: string): string {
     .toLowerCase()
     .replace(/ı/g, "i")
     .replace(/&/g, " and ")
+    // "U.S.A." is "usa".
+    .replace(/\b([a-z])\.(?=[a-z]\b)/g, "$1")
     .replace(/[.,'’()\-\s]+/g, " ")
-    // Spelled out, so "sain" on the way to "saint" finds "St. Lucia" too.
-    .replace(/\bst\b/g, "saint")
-    .trim();
+    .trim()
+    // Spelled out, so "sain" on the way to "saint" finds "St. Lucia" too. Only as the first
+    // word: "united st" is on its way to "states".
+    .replace(/^st\b/, "saint");
 }
 
 function rowsIn(language: string): Row[] {
