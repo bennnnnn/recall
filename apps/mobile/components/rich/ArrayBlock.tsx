@@ -5,6 +5,7 @@ import {
   inlineCodeTextStyle,
   PARAGRAPH_GAP,
 } from "@/components/markdown/markdownContentStyles";
+import { cardFrame } from "@/components/rich/cardFrame";
 import { AccessibleElementChildren } from "@/components/rich/accessibleElement";
 import { ChipText } from "@/components/rich/ChipText";
 import { richTextLabel } from "@/components/rich/RichMathBody";
@@ -142,13 +143,9 @@ type Styles = ReturnType<typeof makeStyles>;
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     card: {
-      marginBottom: PARAGRAPH_GAP,
+      ...cardFrame(t),
       padding: Space.md,
       gap: Space.md,
-      borderRadius: Radius.card,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: t.border,
-      backgroundColor: t.bg,
     },
     row: { flexDirection: "row", gap: Space.xs },
     cell: {
@@ -158,7 +155,7 @@ function makeStyles(t: Theme) {
       paddingVertical: Space.sm,
       paddingHorizontal: Space.xxs,
       borderRadius: Radius.xl,
-      backgroundColor: t.surface,
+      backgroundColor: t.surfaceAlt,
     },
     cellFit: { flex: 1, minWidth: 0 },
     cellFixed: { width: 72 },

@@ -13,6 +13,7 @@ import {
   resolveTokenColor,
   TOKEN_COLORS,
 } from "@/lib/codeHighlight";
+import { cardFrame } from "@/components/rich/cardFrame";
 import { parseFenceLang } from "@/lib/fence/scan";
 import type * as CodeTokenizeModule from "@/lib/codeTokenize";
 import { Radius } from "@/lib/theme/radius";
@@ -23,7 +24,6 @@ import { CopyButton } from "@/components/CopyButton";
 import { CODE_FACE } from "@/lib/theme/fonts";
 import { Space } from "@/lib/theme/space";
 import { Type, Weight } from "@/lib/theme/type";
-import { PARAGRAPH_GAP } from "@/components/markdown/markdownContentStyles";
 const CODE_FONT_SIZE = 13;
 const CODE_LINE_HEIGHT = 20;
 
@@ -286,16 +286,11 @@ const CodeLine = memo(function CodeLine({
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     wrap: {
+      ...cardFrame(t),
       alignSelf: "stretch",
       width: "100%",
       maxWidth: "100%",
-      backgroundColor: t.codeBg,
-      borderRadius: Radius.card,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: t.border,
       overflow: "hidden",
-      marginTop: 0,
-      marginBottom: PARAGRAPH_GAP,
     },
     lang: {
       ...Type.meta,
@@ -315,11 +310,11 @@ function makeStyles(t: Theme) {
       gap: Space.xs,
       borderRadius: Radius.xs,
       // Masks a long first line that scrolls under the buttons.
-      backgroundColor: t.codeBg,
+      backgroundColor: t.surface,
     },
     codeBody: {
       overflow: "hidden",
-      backgroundColor: t.codeBg,
+      backgroundColor: t.surface,
       width: "100%",
       maxWidth: "100%",
       minWidth: 0,
@@ -340,7 +335,7 @@ function makeStyles(t: Theme) {
       paddingVertical: Space.xs,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: t.border,
-      backgroundColor: t.codeBg,
+      backgroundColor: t.surface,
     },
     expandText: { ...Type.meta, ...Weight.semibold, color: t.textSecondary },
     footer: {

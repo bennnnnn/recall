@@ -92,7 +92,7 @@ export function MermaidFullScreen({ visible, source, title, onClose }: Props) {
 
 function makeStyles(t: Theme) {
   return StyleSheet.create({
-    root: { flex: 1, backgroundColor: t.bg },
+    root: { flex: 1, backgroundColor: t.surface },
     header: {
       flexDirection: "row",
       alignItems: "center",

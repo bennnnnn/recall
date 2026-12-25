@@ -961,7 +961,7 @@ describe("markdown render rules", () => {
     expect(within(body).getAllByTestId("workout-line")).toHaveLength(3);
     const box = getByTestId("workout-answer");
     expect(StyleSheet.flatten(box.props.style)).toMatchObject({
-      backgroundColor: lightTheme.bg,
+      backgroundColor: lightTheme.surface,
       borderWidth: 1,
       borderColor: lightTheme.borderStrong,
     });

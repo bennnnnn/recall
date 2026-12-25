@@ -280,14 +280,14 @@ const makeStyles = (t: Theme) =>
       ...Weight.bold,
       color: t.assistantText,
     },
-    // The same bordered box as a written-out answer (workout-answer): the page's own
-    // background inside the stronger 1pt border the composer uses. The answer sits
+    // The same bordered box as a written-out answer (workout-answer): white
+    // like every card, inside the stronger 1pt border the composer uses. The answer sits
     // centred; no side rule.
     box: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: t.bg,
+      backgroundColor: t.surface,
       borderWidth: 1,
       borderColor: t.borderStrong,
       borderRadius: Radius.md,

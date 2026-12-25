@@ -200,7 +200,7 @@ function makeMdStyles(t: Theme) {
 function makeFenceStyles(t: Theme) {
   return StyleSheet.create({
     codeWrap: {
-      backgroundColor: t.codeBg,
+      backgroundColor: t.surface,
       borderRadius: Radius.sm,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: t.border,

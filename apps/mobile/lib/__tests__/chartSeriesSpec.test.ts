@@ -2,7 +2,7 @@ import { chartPreviewConfig } from "@/lib/chart/previewHtml";
 import { parseChartBody, seriesChartToVegaLite } from "@/lib/chart/seriesSpec";
 
 const theme = {
-  bg: "#fff",
+  surface: "#fff",
   text: "#111",
   textSecondary: "#666",
   border: "#ddd",

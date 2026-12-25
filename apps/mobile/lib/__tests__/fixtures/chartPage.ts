@@ -35,7 +35,7 @@ type Vega = {
 type VegaLite = { compile(spec: unknown): { spec: unknown } };
 
 const VENDOR = join(__dirname, "../../vendor");
-const theme = { bg: "#fff", text: "#111", textSecondary: "#666", border: "#ddd", danger: "#c00", isDark: false };
+const theme = { surface: "#fff", text: "#111", textSecondary: "#666", border: "#ddd", danger: "#c00", isDark: false };
 
 /** The card width the page is handed. */
 export const CARD_WIDTH = 320;

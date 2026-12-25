@@ -9,7 +9,7 @@ import { previewPageSandbox, settle } from "./fixtures/previewPageSandbox";
 const SOURCES = { vega: "/*vega*/", vegaLite: "/*vega-lite*/", vegaEmbed: "/*vega-embed*/" };
 
 const theme = {
-  bg: "#fff",
+  surface: "#fff",
   text: "#111",
   textSecondary: "#666",
   border: "#ddd",
@@ -279,7 +279,7 @@ describe("buildVegaPageHtml", () => {
     expect(CHART_PAGE.libraries).toEqual(["vega", "vegaLite", "vegaEmbed"]);
     const html = CHART_PAGE.build(SOURCES);
     expect(html).toBe(buildVegaPageHtml(SOURCES));
-    expect(html).not.toContain(theme.bg);
+    expect(html).not.toContain(theme.surface);
   });
 });
 

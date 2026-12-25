@@ -206,11 +206,11 @@ function MermaidActions({
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     // Clips the WebView, which is the diagram's whole height, to the card's.
-    webWrap: { backgroundColor: t.bg, overflow: "hidden" },
+    webWrap: { backgroundColor: t.surface, overflow: "hidden" },
     webview: { backgroundColor: "transparent" },
     // Its height is the diagram's (`height`), so a WebView let go leaves no jump.
     loadingWrap: {
-      backgroundColor: t.bg,
+      backgroundColor: t.surface,
       alignItems: "center",
       justifyContent: "center",
     },

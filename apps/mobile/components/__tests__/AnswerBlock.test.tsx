@@ -46,7 +46,7 @@ describe("AnswerBlock", () => {
     expect(queryByTestId("answer-rule")).toBeNull();
     const box = getByTestId("answer-box");
     expect(StyleSheet.flatten(box.props.style)).toMatchObject({
-      backgroundColor: lightTheme.bg,
+      backgroundColor: lightTheme.surface,
       borderWidth: 1,
       borderColor: lightTheme.borderStrong,
       flexDirection: "row",
@@ -86,7 +86,7 @@ describe("AnswerBlock", () => {
     );
     expect(getByText("Answer")).toBeOnTheScreen();
     expect(StyleSheet.flatten(getByTestId("answer-box").props.style).backgroundColor).toBe(
-      lightTheme.bg,
+      lightTheme.surface,
     );
     expect(queryByTestId("answer-success-check")).toBeNull();
   });
@@ -134,10 +134,10 @@ x = \pm 4 \\
     expect(mockFormula).not.toHaveBeenCalled();
   });
 
-  it("shows the page background inside the stronger 1pt border, like a written-out answer", async () => {
+  it("is white like every card, inside the stronger 1pt border, like a written-out answer", async () => {
     const { getByTestId } = await render(<AnswerBlock content="x = 1" />);
     expect(StyleSheet.flatten(getByTestId("answer-box").props.style)).toMatchObject({
-      backgroundColor: lightTheme.bg,
+      backgroundColor: lightTheme.surface,
       borderWidth: 1,
       borderColor: lightTheme.borderStrong,
     });

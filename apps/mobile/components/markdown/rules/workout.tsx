@@ -415,7 +415,7 @@ export function renderWorkoutSection(
               testID="workout-answer"
               style={{
                 alignItems: "center",
-                backgroundColor: t.bg,
+                backgroundColor: t.surface,
                 borderWidth: 1,
                 borderColor: t.borderStrong,
                 borderRadius: Radius.md,

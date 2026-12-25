@@ -1,12 +1,11 @@
 import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { cardFrame } from "@/components/rich/cardFrame";
 import { ComparisonDraft } from "@/lib/richBlocks";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
-import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
-import { PARAGRAPH_GAP } from "@/components/markdown/markdownContentStyles";
 
 type Props = { data: ComparisonDraft };
 
@@ -48,12 +47,8 @@ export function ComparisonBlock({ data }: Props) {
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     wrap: {
+      ...cardFrame(t),
       alignSelf: "stretch",
-      borderRadius: Radius.card,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: t.border,
-      marginTop: 0,
-      marginBottom: PARAGRAPH_GAP,
       overflow: "hidden",
     },
     row: { flexDirection: "row" },

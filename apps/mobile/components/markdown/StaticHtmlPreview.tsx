@@ -53,7 +53,7 @@ function makeTagStyles(theme: Theme) {
     },
     td: { padding: Space.xs },
     pre: {
-      backgroundColor: theme.codeBg,
+      backgroundColor: theme.surface,
       padding: Space.sm,
       borderRadius: Radius.xs,
       ...Type.meta,

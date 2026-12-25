@@ -127,7 +127,7 @@ function makeStyles(t: Theme) {
   return StyleSheet.create({
     // The page paints its background once its chart arrives; until then the card's shows.
     webview: { backgroundColor: "transparent" },
-    previewBox: { backgroundColor: t.bg, overflow: "hidden" },
+    previewBox: { backgroundColor: t.surface, overflow: "hidden" },
     previewPlaceholder: {
       alignItems: "center",
       justifyContent: "center",
