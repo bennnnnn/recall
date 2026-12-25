@@ -134,7 +134,7 @@ def test_content_has_attachment_marker():
 def test_messages_have_attachment_marker():
     rows = [
         SimpleNamespace(content="hi"),
-        SimpleNamespace(content="see [File: /attachments/x/file]"),
+        SimpleNamespace(content="see\n[File: /attachments/x/file]"),
     ]
     assert messages_have_attachment_marker(rows) is True
     assert messages_have_attachment_marker([SimpleNamespace(content="6!")]) is False
