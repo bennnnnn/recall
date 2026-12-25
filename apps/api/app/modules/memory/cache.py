@@ -39,14 +39,19 @@ def memory_query_scoped_key(
     *,
     exclude_sensitive: bool,
     with_profile: bool = False,
+    private_allowed: bool = False,
 ) -> str:
-    sens = "x" if exclude_sensitive else "a"
+    """``private_allowed``: Include sensitive topics is on (``memory_block_key``)."""
+    sens = ("x" if exclude_sensitive else "a") + ("s" if private_allowed else "")
     profile = "p" if with_profile else ""
     return f"{memory_query_cache_key(user_id, generation, query_text)}:{sens}{profile}"
 
 
-def memory_block_key(user_id: UUID) -> str:
-    return f"memblock2:{user_id}"
+def memory_block_key(user_id: UUID, *, private_allowed: bool = False) -> str:
+    """The user's blocks, apart for Include sensitive topics on (``private_allowed``) and off:
+    a turn that read the account before the switch went off may store its block after it, under
+    the new generation, and no turn with the switch off may read that one."""
+    return f"memblock2:{user_id}{':s' if private_allowed else ''}"
 
 
 _BLOCK_SUFFIXES = ("", ":x", ":w", ":wx", ":p", ":px", ":all")
@@ -106,7 +111,11 @@ async def invalidate_memory_block(user_id: UUID) -> None:
     Tried twice: a failure leaves a "forget X" injectable until the blocks
     expire (``memory_cache_ttl``), so it is logged at warning, not hidden.
     """
-    block_keys = [f"{memory_block_key(user_id)}{suffix}" for suffix in _BLOCK_SUFFIXES]
+    block_keys = [
+        f"{memory_block_key(user_id, private_allowed=allowed)}{suffix}"
+        for allowed in (False, True)
+        for suffix in _BLOCK_SUFFIXES
+    ]
     for attempt in range(1, _INVALIDATE_ATTEMPTS + 1):
         try:
             redis = get_redis_client()

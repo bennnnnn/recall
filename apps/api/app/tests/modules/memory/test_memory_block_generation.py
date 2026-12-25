@@ -15,7 +15,13 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.memory import cache, get_memory_block, invalidate_memory_block
+from app.modules.memory import (
+    MemoryLoadReport,
+    cache,
+    get_memory_block,
+    invalidate_memory_block,
+    retrieval,
+)
 from app.tests.fakes import fake_session, make_user
 
 
@@ -143,10 +149,38 @@ async def test_invalidate_memory_block_failure_logs_a_warning(caplog):
 
 async def test_invalidation_drops_every_scoped_block(fake_redis):
     user_id = uuid4()
-    for suffix in ("", ":x", ":w", ":wx"):
+    for suffix in ("", ":x", ":w", ":wx", ":s", ":s:w", ":s:wx"):
         await fake_redis.set(f"{cache.memory_block_key(user_id)}{suffix}", "0\nLikes hiking")
 
     with patch("app.modules.memory.cache.get_redis_client", return_value=fake_redis):
         await invalidate_memory_block(user_id)
 
     assert await fake_redis.keys(f"memblock*{user_id}*") == []
+
+
+async def test_a_block_with_private_facts_is_never_read_with_their_switch_off(fake_redis):
+    """A turn that read the account before Include sensitive topics went off stores its block
+    after it, under the new generation: only a turn with the switch on may read it."""
+    settings = Settings()
+    private = _memory("Has asthma")
+    user_id = uuid4()
+
+    async def block(sensitive: bool) -> str | None:
+        user = make_user(id=user_id, memory_enabled=True, memory_include_sensitive=sensitive)
+        with (
+            patch.object(retrieval, "get_redis_client", return_value=fake_redis),
+            patch("app.modules.memory.repository.list_for_user", AsyncMock(return_value=[private])),
+            patch.object(retrieval, "without_unasked_private", side_effect=lambda rows: []),
+        ):
+            return await retrieval._whole_store_block(
+                AsyncMock(), user, settings, report=MemoryLoadReport()
+            )
+
+    assert "asthma" in (await block(True) or "")
+    assert "asthma" not in (await block(False) or "")
+    keys = {
+        cache.memory_query_scoped_key(user_id, "g", "q", exclude_sensitive=x, private_allowed=p)
+        for x in (False, True)
+        for p in (False, True)
+    }
+    assert len(keys) == 4

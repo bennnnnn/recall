@@ -3,6 +3,7 @@
 import logging
 import time
 from collections.abc import Awaitable, Callable, Collection
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -61,6 +62,10 @@ async def update_account(
         field in fields and fields[field] != getattr(user, field)
         for field in ("memory_enabled", "memory_include_sensitive", "name")
     )
+    # What was said while memory was off is never learned: every pass, and the past-chat index,
+    # reads only lines after this stamp (``memory.repository.note_manual_edit``).
+    if fields.get("memory_enabled") is True and user.memory_enabled is False:
+        fields["memory_edited_at"] = datetime.now(UTC)
     # Only a PATCH that names a zone reads the old one.
     new_zone = fields.get("timezone")
     zones = (user.timezone, new_zone) if isinstance(new_zone, str) and new_zone else None

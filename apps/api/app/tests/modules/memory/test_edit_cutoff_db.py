@@ -12,10 +12,11 @@ import pytest
 from sqlalchemy import select
 
 from app.models.orm import Chat, Message, User
+from app.modules.account import lifecycle
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.extract_backlog import expand_memory_extract_transcript
 from app.repositories import users as users_repo
-from app.tests.fakes import redis_mock
+from app.tests.fakes import isolated_settings, redis_mock
 
 _T0 = datetime(2026, 11, 1, 9, 0, tzinfo=UTC)
 
@@ -128,3 +129,31 @@ async def test_a_forgets_cutoff_never_moves_a_later_edit_back(db_session):
     await db_session.flush()
     edited = await db_session.scalar(select(User.memory_edited_at).where(User.id == user.id))
     assert edited == later
+
+
+@pytest.mark.asyncio
+async def test_what_was_said_while_memory_was_off_is_not_read_once_it_is_on(db_session):
+    """Off means no learning: the lines wait past the cursor, and turning memory on read them."""
+    user, chat, _rows = await _chat_with_lines(db_session, ["I'm moving to Oslo"])
+    settings = isolated_settings()
+    off = await lifecycle.update_account(db_session, user, settings, {"memory_enabled": False})
+    assert off.memory_edited_at is None
+    on = await lifecycle.update_account(db_session, off, settings, {"memory_enabled": True})
+    with patch(
+        "app.modules.memory.extract_backlog.get_redis_client",
+        MagicMock(return_value=redis_mock(get=None)),
+    ):
+        lines = await expand_memory_extract_transcript(
+            db_session,
+            user_id=user.id,
+            chat_id=chat.id,
+            fallback_transcript="User: I'm moving to Oslo",
+            newer_than=on.memory_edited_at,
+        )
+    assert on.memory_edited_at is not None and lines.transcript == ""
+    # Already on: another change moves no stamp.
+    before = on.memory_edited_at
+    again = await lifecycle.update_account(
+        db_session, on, settings, {"memory_enabled": True, "job": "Baker"}
+    )
+    assert again.memory_edited_at == before
