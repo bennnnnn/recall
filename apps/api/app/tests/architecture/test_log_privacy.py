@@ -21,7 +21,7 @@ from .boundary_support import APP_ROOT
 _LEVELS = frozenset({"info", "warning", "warn", "error", "exception", "critical"})
 _TEXT_NAMES = re.compile(
     r"^(?:content|title|subject|text|prompt|query|transcript|question|summary|snippet|caption"
-    r"|reply|answer|message|instruction|expr|expression|fact|note|description|raw|html"
+    r"|reply|answer|message|instruction|body|expr|expression|fact|note|description|raw|html"
     # A name (the user's, a compound's, a place's) and a structure or formula they typed.
     r"|name|smiles|formula|reading)$"
     r"|_(?:content|title|subject|text|prompt|query|transcript|question|summary|reply|answer)$",
