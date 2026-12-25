@@ -86,15 +86,16 @@ export function removeCachedGalleryItem(id: string): void {
   resource.updateEach((entry) => withoutItem(entry, id));
 }
 
+/** `whole` (pulled to refresh, at the top): the list is read anew, renamed chats and all, once
+ * any read already running, which keeps the pages below, has landed. */
 export async function fetchGalleryPage(
-  token: string, filter: GalleryFilter, query: string, opts?: { force?: boolean },
+  token: string, filter: GalleryFilter, query: string, opts?: { force?: boolean; whole?: boolean },
 ): Promise<ResourceResult<GalleryPage>> {
   const result = await resource.fetch(galleryListCacheKey(filter, query), token, async () => {
     const response = await readRows(token, filter, query, null);
     const fresh = firstEntry({ items: keptRows(response), hasMore: response.next_cursor !== null }, response.next_cursor);
-    // Pulled to refresh, at the top: the list is read anew, renamed chats and all.
-    return opts?.force ? fresh : withLoadedPages(resource.get(galleryListCacheKey(filter, query)), fresh);
-  }, opts);
+    return opts?.whole ? fresh : withLoadedPages(resource.get(galleryListCacheKey(filter, query)), fresh);
+  }, { force: opts?.force, afterPending: opts?.whole });
   return pageResult(result);
 }
 

@@ -91,11 +91,32 @@ describe("galleryListCache", () => {
       expect(getCachedGalleryPage("all", "")?.hasMore).toBe(false);
     });
 
-    it("drops them when the user pulled to refresh: only a read shows a renamed chat there", async () => {
-      seed(["a", "b", "c"]);
+    it("keeps them on Retry after a failed read, which only skips the freshness", async () => {
+      seedGalleryPageForTest("all", "", { items: ["a", "b", "c"].map(row), hasMore: true }, "after-c");
       listAttachments.mockResolvedValueOnce({ items: ["a", "b"].map(row), next_cursor: "after-b" });
       await fetchGalleryPage("token", "all", "", { force: true });
+      expect(ids()).toEqual(["a", "b", "c"]);
+    });
+
+    it("reads anew for a pull made while an automatic read runs", async () => {
+      seed(["a", "b", "c"]);
+      let land!: (page: object) => void;
+      listAttachments.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+      const automatic = fetchGalleryPage("token", "all", "");
+      listAttachments.mockResolvedValueOnce({ items: ["a", "b"].map(row), next_cursor: "after-b" });
+      const pulled = fetchGalleryPage("token", "all", "", { force: true, whole: true });
+      land({ items: ["a", "b"].map(row), next_cursor: "after-b" });
+      await automatic;
+      expect((await pulled).data?.items.map((item) => item.id)).toEqual(["a", "b"]);
+    });
+
+    it("drops them when the user pulled to refresh, and shows a renamed chat's new title", async () => {
+      seed(["a", "b", "c"]);
+      const renamed = { ...row("b"), chat_title: "New name" };
+      listAttachments.mockResolvedValueOnce({ items: [row("a"), renamed], next_cursor: "after-b" });
+      await fetchGalleryPage("token", "all", "", { force: true, whole: true });
       expect(ids()).toEqual(["a", "b"]);
+      expect(getCachedGalleryPage("all", "")?.items[1]?.chat_title).toBe("New name");
     });
 
     it("drops them when the page is the whole list, or leads into none of them", async () => {

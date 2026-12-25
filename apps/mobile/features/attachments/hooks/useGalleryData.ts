@@ -72,7 +72,7 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
 
   /** Resolves false when the page could not be fetched (stale or skipped loads resolve true). */
   const load = useCallback(
-    async (options: { reset?: boolean; silent?: boolean; force?: boolean } = {}): Promise<boolean> => {
+    async (options: { reset?: boolean; silent?: boolean; force?: boolean; whole?: boolean } = {}): Promise<boolean> => {
       if (!token || session !== getSessionGeneration()) return true;
       const reset = options.reset ?? true;
       if (!reset && inFlightRef.current) return true;
@@ -101,7 +101,7 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
       }
       try {
         const result = reset
-          ? await fetchGalleryPage(token, filter, debouncedQuery, { force: options.force })
+          ? await fetchGalleryPage(token, filter, debouncedQuery, { force: options.force, whole: options.whole })
           : await fetchGalleryNextPage(token, filter, debouncedQuery);
         if (gen !== genRef.current || session !== getSessionGeneration()) return true;
         if (result.error) {
@@ -141,7 +141,7 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
   const refresh = useCallback(async (): Promise<boolean> => {
     const pull = ++latestPullRef.current;
     setPullRefreshing(true);
-    const ok = await load({ reset: true, silent: true, force: true });
+    const ok = await load({ reset: true, silent: true, force: true, whole: true });
     if (pull !== latestPullRef.current) return true;
     setPullRefreshing(false);
     return ok;
