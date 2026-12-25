@@ -11,8 +11,8 @@ from __future__ import annotations
 import logging
 import re
 import time
-from collections.abc import Sequence
-from dataclasses import replace
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from redis.asyncio import Redis
@@ -86,6 +86,15 @@ def _subject_of_text(
     return None if found is None else found.subject
 
 
+@dataclass(frozen=True, slots=True)
+class LabelledQuestions:
+    """A worksheet's questions: the label each is answered under, and whether a result answers
+    its question whole, as the turn judges a single question's (``chat.whole_question``)."""
+
+    labels: tuple[str, ...]
+    accepts: Callable[[str, VerifiedSolveBlock], bool]
+
+
 # How many solves' time limits a worksheet's questions share.
 _QUESTIONS_TIMEOUTS = 2
 
@@ -109,12 +118,12 @@ async def build_subject_augmentation(
     parts: Sequence[str] = (),
     parts_answer_all: bool = False,
     parts_one_problem: bool = False,
-    question_labels: Sequence[str] = (),
+    worksheet: LabelledQuestions | None = None,
 ) -> SubjectAugmentation:
     """The turn's subject solve.
 
-    ``question_labels``: the parts are a worksheet's questions, each with its label, and ""
-    stands for one no subject solves (``_solve_questions``).
+    ``worksheet``: the parts are its questions, and "" stands for one no subject solves
+    (``_solve_questions``).
 
     ``parts``: the separate questions the turn's plan read in the message, each with the
     setup it carries ("A ball is dropped from 20 m. What is its speed after 1 s?" and "…
@@ -125,8 +134,8 @@ async def build_subject_augmentation(
     questions about one problem (``TurnPlan.one_problem``), answered as one question in parts
     however the reply is written (``_in_parts``).
     """
-    if question_labels and not has_image_attachment:
-        return await _solve_questions(parts, question_labels, settings, redis=redis)
+    if worksheet is not None and not has_image_attachment:
+        return await _solve_questions(parts, worksheet, settings, redis=redis)
     if len(parts) >= 2 and not has_image_attachment:
         return await _solve_parts(
             user_content,
@@ -247,7 +256,11 @@ async def _solve_parts(
 
 
 async def _solve_questions(
-    questions: Sequence[str], labels: Sequence[str], settings: Settings, *, redis: Redis | None
+    questions: Sequence[str],
+    worksheet: LabelledQuestions,
+    settings: Settings,
+    *,
+    redis: Redis | None,
 ) -> SubjectAugmentation:
     """A worksheet's questions, each solved on its own. All solved and answered: the server's
     reply, each question a section under its label. Otherwise the model writes every section
@@ -261,7 +274,7 @@ async def _solve_questions(
             if not question or time.monotonic() > deadline:
                 continue
             piece = await build_subject_augmentation(question, settings, pair=False, redis=redis)
-            if piece.verified is None:
+            if piece.verified is None or not worksheet.accepts(question, piece.verified):
                 continue
             solved[index] = piece
             if len(replies) == index:
@@ -274,10 +287,10 @@ async def _solve_questions(
     blocks = tuple(piece.verified for piece in solved.values() if piece.verified is not None)
     verified = replace(blocks[0], question_parts=blocks, solved_questions=tuple(solved))
     if len(replies) == len(questions):
-        text = answers_in_sections(labels, questions, replies)
+        text = answers_in_sections(worksheet.labels, questions, replies)
         return SubjectAugmentation(first.subject, first.prompt_block, verified, direct_text=text)
     prompt = "\n\n".join(
-        f"For question {labels[index]} only:\n{piece.prompt_block or ''}"
+        f"For question {worksheet.labels[index]} only:\n{piece.prompt_block or ''}"
         for index, piece in solved.items()
     )
     return SubjectAugmentation(first.subject, prompt, verified)

@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 from bisect import bisect_right
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Literal
 
 # The most questions one message is planned as.
@@ -41,6 +42,7 @@ _IN_LINE = re.compile(
 _NAMED_BEFORE = re.compile(
     r"\b(?:parts?|from|in|question|answers?|using|see|of|equations?)[ \t]+$", re.IGNORECASE
 )
+_BLANK_LINE = re.compile(r"\n[ \t]*\n")
 _ROMAN = {
     numeral: value
     for value, numeral in enumerate(
@@ -65,6 +67,8 @@ class QuestionOutline:
     # What stands before the first label.
     context: str
     items: tuple[OutlineItem, ...]
+    # What stands below the last question and is no part of it: "Which of these is hardest?".
+    after: str = ""
 
 
 @dataclass(slots=True)
@@ -167,13 +171,25 @@ def _labels(text: str) -> list[_Label]:
         at = bisect_right(taken, start)
         first = at > 0 and not text[taken[at - 1] : start].strip()
         if (at < len(taken) and taken[at] == match.end()) or (
-            not first and _NAMED_BEFORE.search(text[max(0, start - 12) : start])
+            not first
+            and (
+                _NAMED_BEFORE.search(text[max(0, start - 12) : start])
+                or not _opens_a_question(text, start, match.end())
+            )
         ):
             continue
         found.setdefault(
             start, _Label(match["bracketed"] or match["name"], start, match.end(), first)
         )
     return [found[start] for start in sorted(found)]
+
+
+def _opens_a_question(text: str, start: int, end: int) -> bool:
+    """A label inside a line stands where a sentence starts: "What is 2+2? (b) …", "(b) What
+    …"; never inside one ("Find (a) the area and (b) the perimeter of a rectangle")."""
+    before = text[max(0, start - 8) : start].rstrip()
+    following = text[end : end + 8].lstrip()
+    return before[-1:] in tuple(".?!:;") or following[:1].isupper()
 
 
 def _placed(labels: list[_Label]) -> list[_Label]:
@@ -223,7 +239,32 @@ def question_outline(text: str) -> QuestionOutline | None:
     labels = _placed(_labels(text))
     if not labels:
         return None
-    items = _items(text, labels, 0, len(text))
+    end = _end_of_last(text, labels)
+    items = _items(text, labels, 0, end)
     if len(items) < 2 or any(not item.text for item in items):
         return None
-    return QuestionOutline(text[: labels[0].start].strip(" \t\n*"), items)
+    return QuestionOutline(text[: labels[0].start].strip(" \t\n*"), items, text[end:].strip())
+
+
+# A line about the whole list: "Are these right?", "Which one is hardest?", "Show each step.", "Thanks!".
+_ABOUT_THE_LIST = re.compile(
+    r"\b(?:these|them|those|each|which one|all (?:of|the|your|my)|above|every|thanks|thank you)\b",
+    re.IGNORECASE,
+)
+
+
+def _end_of_last(text: str, labels: list[_Label]) -> int:
+    """Where the last question ends: at a blank line, when none stands inside the others, or
+    at a line about the whole list; else with the message."""
+    last = labels[-1].end
+    others = (text[a.end : b.start].strip() for a, b in pairwise(labels))
+    blank = _BLANK_LINE.search(text, last)
+    if blank and text[last : blank.start()].strip() and not any(map(_BLANK_LINE.search, others)):
+        return blank.start()
+    line = text.find("\n", last)
+    while line >= 0:
+        following = text.find("\n", line + 1)
+        if _ABOUT_THE_LIST.search(text[line : following if following >= 0 else len(text)]):
+            return line
+        line = following
+    return len(text)

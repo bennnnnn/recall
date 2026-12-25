@@ -252,6 +252,8 @@ def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
 def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> TurnPlan:
     """Labelled questions, each a request of its own; one problem's are its parts when its
     subject solves each with the setup, else the message stays whole."""
+    if not sheet.questions:
+        return single_plan(text)
     if not sheet.setup:
         return TurnPlan(
             tuple(

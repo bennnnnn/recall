@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from redis.asyncio import Redis
@@ -42,7 +43,7 @@ from app.modules.chat.turn_prep.reading import (
 )
 from app.modules.chat.turn_prep.request import TurnIdentity, TurnRequest
 from app.modules.chat.turn_trace import note_prompt_rule
-from app.modules.chat.whole_question import whole_question_fetch
+from app.modules.chat.whole_question import answers_with, whole_question_fetch
 from app.modules.chat.worked.worked_render import WorkedLayout
 from app.modules.chat.worked.worked_turn import (
     asks_its_answer_alone,
@@ -57,7 +58,12 @@ from app.modules.web_search.subject import (
     collect_prior_user_messages as _prompt_prior_user_messages,
 )
 from app.services.solving import VerifiedPhysicsBlock, VerifiedSolveBlock
-from app.services.subjects.dispatch import SubjectName, read_direct_reply, read_subject
+from app.services.subjects.dispatch import (
+    LabelledQuestions,
+    SubjectName,
+    read_direct_reply,
+    read_subject,
+)
 from app.services.subjects.registry import SUBJECTS
 
 if TYPE_CHECKING:
@@ -308,7 +314,12 @@ async def _fetch_subject_with_priors(
         parts=_solve_parts(plan),
         parts_answer_all=all(part.kind == "solve" for part in plan.parts),
         parts_one_problem=plan.one_problem,
-        question_labels=tuple(part.shown_label for part in plan.parts) if plan.worksheet else (),
+        worksheet=LabelledQuestions(
+            tuple(part.shown_label for part in plan.parts),
+            partial(answers_with, locale=identity.user.locale),
+        )
+        if plan.worksheet
+        else None,
     )
 
 

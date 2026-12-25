@@ -18,14 +18,21 @@ from app.modules.chat.finalize.request_sections import check_question_sections, 
 from app.modules.chat.prompt_constants.multi_part import multi_part_contract
 from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.chat.turn_prep.reading import read_turn_message
+from app.modules.chat.whole_question import answers_with
 from app.modules.chat.worked.card_numbers import format_card_numbers
 from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
-from app.services.subjects.dispatch import build_subject_augmentation
+from app.services.subjects.dispatch import LabelledQuestions, build_subject_augmentation
+from app.tests.behavior.cases import Case, Expect
+from app.tests.behavior.harness import route_case
 
 _SETTINGS = Settings.model_validate({})
 _CAR = "A car goes 300 m in 10 s. What is its speed?"
 _WAVE = "A wave has frequency 5 Hz and wavelength 2 m. What is its speed?"
 _CIRCLE = "Find the area of a circle with radius 7 cm."
+
+
+def _labelled(*labels: str) -> LabelledQuestions:
+    return LabelledQuestions(labels, answers_with)
 
 
 async def _state(message: str, reply: str, **changes: Any) -> Any:
@@ -37,7 +44,7 @@ async def _state(message: str, reply: str, **changes: Any) -> Any:
         message,
         _SETTINGS,
         parts=tuple(part.text if part.kind == "solve" else "" for part in plan.parts),
-        question_labels=tuple(part.shown_label for part in plan.parts),
+        worksheet=_labelled(*(part.shown_label for part in plan.parts)),
     )
     ctx = SimpleNamespace(
         user_message_content=message, verified_subject=solved.verified, photo_uncertain=False
@@ -136,7 +143,7 @@ async def test_all_solved_is_the_servers_reply_under_the_labels(
         "",
         _SETTINGS,
         parts=("Solve x + 5 = 7", "Solve 2x = 10"),
-        question_labels=("1.", "2."),
+        worksheet=_labelled("1.", "2."),
     )
 
     assert solved.direct_text is not None
@@ -151,7 +158,7 @@ async def test_solves_past_the_shared_time_limit_are_the_models(
 ) -> None:
     settings = _SETTINGS.model_copy(update={"stem_solve_timeout_seconds": -1})
     solved = await build_subject_augmentation(
-        "", settings, parts=(_CAR, _WAVE), question_labels=("1.", "2.")
+        "", settings, parts=(_CAR, _WAVE), worksheet=_labelled("1.", "2.")
     )
 
     assert solved.verified is None and solved.direct_text is None
@@ -161,3 +168,28 @@ def test_the_contract_lists_the_questions_under_their_labels() -> None:
     contract = multi_part_contract(plan_turn(f"4. {_CAR}\n5. {_WAVE}"), [])
 
     assert f'4. "{_CAR}"' in contract and f'5. "{_WAVE}"' in contract
+
+
+@pytest.mark.parametrize("labels", [("(a)", "(b)", "(c)"), ("1.", "2.", "3.")])
+@pytest.mark.asyncio
+async def test_a_turn_keeps_what_solved_each_question(labels: tuple[str, ...]) -> None:
+    """The lettered list's results were dropped: one answers no whole list (2026-12-25)."""
+    asks = ("What is the molar mass of H2O?", "What is osmosis?", "Solve 2x + 1 = 9")
+    message = "\n".join(f"{label} {ask}" for label, ask in zip(labels, asks, strict=True))
+    route = await route_case(Case("labelled", "math", message, Expect(), ""))
+
+    assert route.context.verified_subject.solved_questions == (0, 2)
+
+
+@pytest.mark.asyncio
+async def test_a_result_that_answers_part_of_its_question_is_not_kept(
+    thread_sympy_executor: None,
+) -> None:
+    solved = await build_subject_augmentation(
+        "",
+        _SETTINGS,
+        parts=(_CAR, _WAVE),
+        worksheet=LabelledQuestions(("1.", "2."), lambda question, _block: question == _WAVE),
+    )
+
+    assert solved.verified is not None and solved.verified.solved_questions == (1,)
