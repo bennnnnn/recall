@@ -10,7 +10,8 @@ from uuid import uuid4
 import pytest
 
 from app.modules.chat.decision.decided_turn import decide_from_the_read
-from app.modules.chat.decision.decider_read import LAYOUT_QUESTIONS, NAMES_AT, decision_fields
+from app.modules.chat.decision.decider_read import NAMES_AT, decision_fields
+from app.modules.chat.decision.layout_questions import LAYOUT_QUESTIONS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.names_turn import link_the_names
 from app.modules.chat.prompt_constants.format import NAME_LINK_NOTE
@@ -95,7 +96,7 @@ async def test_a_ranking_layout_takes_the_note_too() -> None:
 
 
 def test_the_names_answer_rides_the_steps_call() -> None:
-    assert set(LAYOUT_QUESTIONS) == {"steps", "names", "todos", "place"}
+    assert set(LAYOUT_QUESTIONS) == {"steps", "names", "todos", "place", "writes"}
     base: dict[str, Any] = {
         "subject": {"choice": "everyday"},
         "think": {"noul": 0.0},

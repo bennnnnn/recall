@@ -222,7 +222,9 @@ it("does not call a paid purchase failed when only the server refresh fails", as
   const screen = await openSheet();
   await buy(screen);
   expect(screen.queryByText("upgrade.purchase_failed")).toBeNull();
-  expect(screen.getByText("upgrade.sync_pending")).toBeOnTheScreen();
+  // They paid: it is said as news, never in the error's red.
+  expect(screen.getByTestId("upgrade-sync-pending")).toHaveTextContent("upgrade.sync_pending");
+  expect(screen.queryByTestId("upgrade-error")).toBeNull();
   expect(reportFailure).toHaveBeenCalledWith("purchase_sync", expect.any(Error));
 });
 

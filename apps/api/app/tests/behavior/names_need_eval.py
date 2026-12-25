@@ -9,8 +9,8 @@ OpenRouter key in the environment, and nothing else (no database).
 Every turn of ``names_need_corpus.json`` is labelled ``names`` (the answer recommends named
 real things to look up: restaurants, hotels, museums, products, books, apps, courses,
 events) or not (a history, how something works, a fact, a poem, maths, code, tips, chat).
-``read`` asks the layout questions as the turn does (``decider_read.LAYOUT_QUESTIONS``, the
-steps, names, to-dos and place questions in one call) and reads ``names`` at each threshold
+``read`` asks the layout questions as the turn does (``layout_questions.LAYOUT_QUESTIONS``, the
+steps, names, to-dos, place and writing questions in one call) and reads ``names`` at each threshold
 on the tuning turns, then on the held-out ones (written before any tuning) at ``--at``.
 
 The ship rule, held out: linked names asked for on at most 5% of the rest, on at least 90%
@@ -77,7 +77,7 @@ async def measure_read(turns: list[NamesTurn], runs: int) -> tuple[list[Outcome]
     from app.gateways.decider_gateway import decide
     from app.models import model_catalog
     from app.models.routing_lanes import ROUTING
-    from app.modules.chat.decision.decider_read import LAYOUT_QUESTIONS
+    from app.modules.chat.decision.layout_questions import LAYOUT_QUESTIONS
     from app.modules.chat.decision.turn_decision import decision_messages
 
     settings = Settings()

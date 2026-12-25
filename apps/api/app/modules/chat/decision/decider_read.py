@@ -22,11 +22,8 @@ from typing import Any, Literal
 from app.core.aio import gather_or_cancel
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
-from app.modules.chat.decision.beside_questions import (
-    PLACE_QUESTION,
-    PLAY_QUESTION,
-    TODOS_QUESTION,
-)
+from app.modules.chat.decision.beside_questions import PLAY_QUESTION
+from app.modules.chat.decision.layout_questions import LAYOUT_QUESTIONS, WRITING_QUESTION
 from app.modules.chat.practice_open import PLAIN_WORKING, SHOWS_WORKING
 from app.modules.chat.quiz_cards import PracticeCard, option_letter
 from app.services.solving import SubjectName
@@ -61,6 +58,9 @@ SEEN_AT = 0.65
 STEPS_AT = 0.6
 # Named real things to look up (``NAMES_QUESTION``): picked on the names-need corpus.
 NAMES_AT = 0.5
+# A piece of writing asked for (``WRITING_QUESTION``): on the writing-need corpus every threshold
+# from 0.5 to 0.8 read all writing and nothing else, held-out turns included.
+WRITES_AT = 0.6
 # ``TODOS_QUESTION``, held out at 0.9: 100% of list questions, 0% of one-event look-alikes.
 TODOS_AT = 0.9
 # The place asked about is named (``beside_questions.PLACE_QUESTION``): every threshold from 0.2 to 0.6 split
@@ -271,66 +271,6 @@ PHOTO_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
             ),
         }
     }
-)
-
-
-# Whether the answer is one procedure the user carries out in order, which the phone draws as
-# a ```steps card of boxes joined by arrows (``chat.steps_turn``), asked in a call of its own
-# beside the turn's, as the work question is. A word rule gave every "how to …" the card:
-# "How to look handsome" got six independent tips in it, the reply opening "It's a how-to"
-# (the owner, 2026-11-27). Tips, ways and advice take the scan layout's bullets.
-# Measured on ``steps_need_corpus.json`` (``tests/behavior/steps_need_eval.py``). Its examples
-# are tuning turns only: the held-out groups (proc, tips, pick) were once its examples, so the
-# held-out score measured recall of the prompt's own words (review of #2610).
-STEPS_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
-    {
-        "steps": {
-            "type": "noul",
-            "instructions": (
-                "Is the answer to the user's last message one procedure the user will carry "
-                "out, its steps done in a fixed order, each after the one before: a task "
-                "(make a cup of tea, change a car's oil, unclog a sink, install or set up "
-                "something, open a bank account, do CPR, wrap a gift) or a tool's method to "
-                "follow (a pivot table in Excel), or does the message ask for steps? Not a method "
-                "learned for a school subject (maths, science, writing: long division), "
-                "tips, habits or several independent ways to reach a goal (stay motivated, "
-                "reduce stress, eat healthier, improve my memory, be a better listener), advice, "
-                "a choice or decision to weigh, how something works, a plan over weeks, a list, "
-                "a fact, a problem to work out, writing, or chat."
-            ),
-        }
-    }
-)
-
-
-# Whether the answer recommends named real things the user would look up, each of whose names
-# the reply then writes as a link the server places (``chat.names_turn``). "We need a link to
-# any name that needs a user to check" (the owner, 2026-11-27): told in the rules alone, the
-# reply's model linked the restaurants of 12 of 18 recommending replies and none of a museum
-# list's. Asked in the steps question's call, which a turn whose layout its words left open
-# already waits for (``LAYOUT_QUESTIONS``), so it costs no call and no wait of its own.
-# Measured on ``names_need_corpus.json`` (``tests/behavior/names_need_eval.py``).
-NAMES_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
-    {
-        "names": {
-            "type": "noul",
-            "instructions": (
-                "Will a good answer to the user's last message recommend or point to specific "
-                "named real things the user would then look up: places to go (restaurants, "
-                "cafes, hotels, shops, museums, sights, trails), products to buy, books, films "
-                "or shows, apps or websites, courses, events, or services? Not a history, how "
-                "something works or is made, a definition, a fact or date, a story or poem, "
-                "maths, code, writing, small talk, the user's own news, or tips and advice "
-                "that name nothing to look up."
-            ),
-        }
-    }
-)
-
-# The layout questions, and the to-dos and place questions, asked together in one call
-# beside the turn's read.
-LAYOUT_QUESTIONS: Mapping[str, dict[str, Any]] = MappingProxyType(
-    {**STEPS_QUESTION, **NAMES_QUESTION, **TODOS_QUESTION, **PLACE_QUESTION}
 )
 
 
@@ -558,6 +498,8 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
         "steps": _yes(get("steps", "noul"), STEPS_AT),
         # None (unasked or late): the rules alone ask for the names' links.
         "names": _yes(get("names", "noul"), NAMES_AT),
+        # None (unasked or late): the word list's rules pick the copy card.
+        "writes": _yes(get("writes", "noul"), WRITES_AT),
         # None (unasked or late): the word rules read the to-dos back (``todos.read_asks``).
         "todos": _yes(get("todos", "noul"), TODOS_AT),
         "todos_odds": get("todos", "noul"),
@@ -577,12 +519,13 @@ async def decide_turn(
     ask_work: bool = False,
     ask_photo: bool = False,
     ask_steps: bool = False,
+    ask_writing: bool = False,
     lesson: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any] | None:
     """The Decider's read of ``state`` (the message, its earlier turns quoted), or None. With
     ``ask_work`` the work and the asks questions, with ``ask_photo`` the photo question, with
-    ``ask_steps`` the layout questions (steps, names, to-dos, place) and the play question, and
-    with ``lesson`` the questions about the last reply's cards (``lesson_questions``), go in
+    ``ask_steps`` the layout questions (steps, names, to-dos, place, writing) and the play
+    question, with ``ask_writing`` the writing question alone, and with ``lesson`` the questions about the last reply's cards (``lesson_questions``), go in
     calls of their own begun beside it: the Decider weighs one call's questions together. Each
     ends when the read does, whatever ends it (an answer, a failure, the reply's wait, a
     Stop)."""
@@ -590,6 +533,9 @@ async def decide_turn(
     from app.gateways.llm_spend import meter_reported_cost
 
     alias = ROUTING.decider
+    # In a lesson only the writing question: its layout is the lesson's, but "write me an essay
+    # on it" asks for a card all the same (review of #3219).
+    layout = LAYOUT_QUESTIONS if ask_steps else (WRITING_QUESTION if ask_writing else None)
     beside: list[tuple[asyncio.Task[Any], float | None]] = []
     started = time.monotonic()
     try:
@@ -601,7 +547,7 @@ async def decide_turn(
             # Only a message with a number in it gets a verified result to fall short of.
             (ASKS_QUESTION if ask_work else None, _WORK_GRACE_SECONDS),
             (PHOTO_QUESTION if ask_photo else None, _WORK_GRACE_SECONDS),
-            (LAYOUT_QUESTIONS if ask_steps else None, _WORK_GRACE_SECONDS),
+            (layout, _WORK_GRACE_SECONDS),
             (PLAY_QUESTION if ask_steps else None, _WORK_GRACE_SECONDS),
             (lesson or None, None),
         )

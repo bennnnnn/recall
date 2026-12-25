@@ -12,16 +12,25 @@ talks about the ask ("Once you tell me the topic, I'll draft…"). A plain parag
 carded: where a piece starts and ends in loose text is no edge the server can trust (review of
 #3019: questions back, refusals and remarks were carded by every rule tried); the prompt asks
 for the card there. A one-sentence line in bold (a thesis, a key phrase), a list item, a
-heading, a quote, a table and a fence are left as written.
+heading, a quote, a table and a fence are left as written, but for a ```copy card on a prose
+request: it shows its text as typed, so heading marks, bold and italics come off it
+(``plain_copy_cards``).
 """
 
 from __future__ import annotations
 
 import re
+from typing import TYPE_CHECKING
 
+from app.core.aio import settled_result
 from app.modules.chat.markdown_regions import map_prose_outside_fences
+from app.modules.chat.writing_turn import EMPHASIS, keeps_markdown, markdown_in_hand
 from app.modules.turn_reading.writing_kind import writing_request_kind
 from app.services.text.draft_fences import has_draft
+from app.services.text.md_fence_scan import iter_fences
+
+if TYPE_CHECKING:
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 # One bold span holding the whole paragraph, with no bold inside it.
 _WHOLE_BOLD = re.compile(r"\*\*(?P<body>[^*\n](?:[^*]|\*(?!\*))*?[^*\s])\*\*")
@@ -120,8 +129,50 @@ def without_bold_paragraphs(text: str, *, writing: bool = False) -> str:
     return map_prose_outside_fences(text, rewrite)
 
 
-def settle_loose_draft(text: str, asked: str) -> str:
-    """``text`` with no paragraph bold from end to end: on a prose request (``asked``) that
-    paragraph is the piece's card, on any other turn plain."""
-    writing = writing_request_kind(asked) == "prose" and not has_draft(text)
-    return without_bold_paragraphs(text, writing=writing)
+# A heading's marks, which a card would show as they are. One "#" before a small letter is the
+# text itself: "# of guests: 40".
+_HEADING_MARKS = re.compile(r"^(?:#{2,6} +(?=\S)|# +(?=[^\sa-z]))")
+
+
+def _unmarked(line: str) -> str:
+    """``line`` without its heading and emphasis marks, italics inside bold included."""
+    line = _HEADING_MARKS.sub("", line)
+    for _ in range(2):
+        line = EMPHASIS.sub(lambda match: match["inner"], line)
+    return line
+
+
+def plain_copy_cards(text: str) -> str:
+    """``text`` with no heading marks, bold or italics inside a ```copy card, which shows and copies
+    them as typed: an essay's "## Introduction" is the line "Introduction". A card never
+    closed may run into the reply's own prose, and stays as written."""
+    out: list[str] = []
+    done = 0
+    for fence in iter_fences(text):
+        if fence.lang != "copy" or not fence.closed:
+            continue
+        body = text[fence.body_start : fence.body_end]
+        plain = [_unmarked(line) for line in body.split("\n")]
+        out += (text[done : fence.body_start], "\n".join(plain))
+        done = fence.body_end
+    return "".join(out) + text[done:]
+
+
+def settle_loose_draft(text: str, asked: str, *, writes: bool | None = None) -> str:
+    """``text`` with no paragraph bold from end to end: on a prose request (the read's
+    ``writes``, or ``asked``'s words when it gave no answer) that paragraph is the piece's
+    card, on any other turn plain. The request's copy card is plain text unless they asked for
+    Markdown or gave it."""
+    prose = writing_request_kind(asked) == "prose" if writes is None else writes
+    settled = without_bold_paragraphs(text, writing=prose and not has_draft(text))
+    return plain_copy_cards(settled) if prose and not keeps_markdown(asked) else settled
+
+
+def loose_draft_pass(state: FinalizeState) -> str:
+    ctx = state.ctx
+    read = settled_result(ctx.live_read)
+    # No card's note went in: the words say, unless the read said no writing was asked for.
+    writes = True if ctx.writes_piece else (False if read and read.writes is False else None)
+    if writes is None and markdown_in_hand(ctx):
+        return without_bold_paragraphs(state.text)
+    return settle_loose_draft(state.text, ctx.user_message_content or "", writes=writes)

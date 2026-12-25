@@ -8,16 +8,18 @@ other users' rows filled the 40 candidates.
 
 from __future__ import annotations
 
+import asyncio
 import math
 import random
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.models.orm import Memory, Message, MessageChunk
+from app.models.orm import Memory, Message, MessageChunk, User
 from app.modules.conversation import chats_repository as chats_repo
 from app.modules.conversation import chunks_repository as chunks_repo
 from app.modules.memory import repository as memories_repo
@@ -293,3 +295,44 @@ async def test_a_turns_messages_replace_their_chunks_in_one_delete_and_one_inser
             (str(kept.id), "chunk 0"),
         ]
     )
+
+
+async def test_two_jobs_indexing_one_message_at_once_store_it_once() -> None:
+    """Each found no chunks to delete and both inserted; the second failed on
+    uq_message_chunks_message_index. Two real transactions, committed, then removed."""
+    from app.core.db import engine
+
+    await engine.dispose(close=False)
+    async with AsyncSession(engine, expire_on_commit=False) as setup:
+        user = await _user(setup)
+        chat, message = await _chat_with_message(setup, user.id)
+        await setup.commit()
+    rows = [(message.id, chat.id, "user", [(0, "one", _vector(1)), (1, "two", None)])]
+    both_deleted = asyncio.Barrier(2)
+
+    async def index() -> None:
+        async with AsyncSession(engine) as session:
+            execute = session.execute
+
+            async def deleted_first(statement, *args, **kwargs):
+                result = await execute(statement, *args, **kwargs)
+                if statement.is_delete:
+                    await both_deleted.wait()
+                return result
+
+            session.execute = deleted_first  # type: ignore[method-assign]
+            await chunks_repo.replace_chunks_of_messages(session, user_id=user.id, messages=rows)
+            await session.commit()
+
+    try:
+        await asyncio.gather(index(), index())
+        async with AsyncSession(engine) as check:
+            stored = await check.execute(
+                select(MessageChunk.text).where(MessageChunk.message_id == message.id)
+            )
+            assert sorted(stored.scalars()) == ["one", "two"]
+    finally:
+        async with AsyncSession(engine) as cleanup:
+            await cleanup.execute(delete(User).where(User.id == user.id))  # chunks cascade
+            await cleanup.commit()
+        await engine.dispose(close=False)
