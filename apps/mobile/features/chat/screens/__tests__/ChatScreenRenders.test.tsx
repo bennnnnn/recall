@@ -283,7 +283,7 @@ jest.mock("@/features/chat/hooks/useChatSend", () => ({
     return mockSend;
   },
 }));
-const mockLiveTalkOptions: { onFirstReply: (id?: string | null, userText?: string) => void; ensureChatId: () => Promise<string | null> }[] = [];
+const mockLiveTalkOptions: { onFirstReply: (id?: string | null, userText?: string) => void; ensureChatId: () => Promise<string | null | undefined> }[] = [];
 jest.mock("@/features/speech/hooks/useLiveTalk", () => ({
   useLiveTalk: (options: (typeof mockLiveTalkOptions)[number]) => {
     mockLiveTalkOptions.push(options);
@@ -847,10 +847,8 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
       await view.rerender(<HomeScreen />);
       await expect(start()).resolves.toBe("chat-1");
       expect(jump).toHaveBeenCalledTimes(1);
-      jump.mockResolvedValueOnce("failed");
-      await expect(start()).resolves.toBeNull();
-      jump.mockResolvedValueOnce("left");
-      await expect(start()).resolves.toBeNull();
+      jump.mockResolvedValueOnce("failed"); // said by the page's read: the call says nothing more
+      await expect(start()).resolves.toBeUndefined();
     } finally {
       mockRouteLoader.newerPage = null;
       jest.restoreAllMocks();

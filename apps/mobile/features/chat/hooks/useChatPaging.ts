@@ -111,6 +111,26 @@ async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<Lates
   }
 }
 
+/** Show the window around `messageId`; false when it could not be read, or `wanted` no longer. */
+async function readWindowAround(read: LatestRead, messageId: string, wanted: () => boolean, deps: LatestDeps): Promise<boolean> {
+  try {
+    const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE, around: messageId });
+    // The end asked for since (a send, a call): an old window now would take the new turn from it.
+    if (!read.isCurrent() || !wanted() || page.messages.length === 0) return false;
+    deps.gapRef.current = false;
+    deps.editThread(page.messages, "window_around");
+    deps.setHasMoreOlder(page.has_more);
+    deps.setHasMoreNewer(page.has_more_after === true);
+    return true;
+  } catch (error) {
+    // A hit whose message is gone: the caller opens the chat as it would without one.
+    if (!isStaleAnchor(error)) pageReadFailed(error, read, deps, read.chatId, "chat.load_failed");
+    return false;
+  } finally {
+    if (read.isCurrent()) deps.requestRef.current = null;
+  }
+}
+
 function usePageRequests(
   { token, chatId, activeChatRef, viewRef, editThread, setHasMoreOlder, showActionBanner, t }:
     Pick<Options, "token" | "chatId" | "activeChatRef" | "viewRef" | "editThread" | "setHasMoreOlder" | "showActionBanner" | "t">,
@@ -219,7 +239,15 @@ export function useChatPaging({
     if (stale) await jumpToLatest();
   }, [begin, requestRef, chatLoading, stepHold, hasMoreOlder, hasMoreNewer, messages, latest, latestPicks, pageWindow, editThread, setHasMoreOlder, showActionBanner, t, jumpToLatest]);
   const loadOlderMessages = useCallback(() => loadPage(true), [loadPage]);
-  const loadNewerMessages = useCallback(async () => void (await (gapRef.current ? jumpToLatest() : loadPage(false))), [gapRef, jumpToLatest, loadPage]);
+  const loadNewerMessages = useCallback(async () => {
+    if (!gapRef.current) return loadPage(false);
+    // As `loadPage` waits: the newest page would take a reply still being written off the thread.
+    if (!isServerId(latest.current.at(-1)?.id)) return;
+    const reading = jumpToLatest();
+    setLoadingNewer(true);
+    await reading;
+    setLoadingNewer(false);
+  }, [gapRef, latest, jumpToLatest, loadPage]);
   useOlderHoldEvents({ held: heldOlder, step: stepHold, loadOlder: loadOlderMessages, topSeen,
     rows: readHeldRows(messages, liveEndTrim(chatLoading, hasMoreNewer, messages) !== null) });
 
@@ -228,22 +256,10 @@ export function useChatPaging({
     const read = begin();
     if (!read) return false;
     stepHold({ type: "drop" });
-    try {
-      const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE, around: messageId });
-      if (!read.isCurrent() || page.messages.length === 0) return false;
-      gapRef.current = false;
-      editThread(page.messages, "window_around");
-      setHasMoreOlder(page.has_more);
-      setHasMoreNewer(page.has_more_after === true);
-      return true;
-    } catch (error) {
-      // A hit whose message is gone: the caller opens the chat as it would without one.
-      if (!isStaleAnchor(error)) pageReadFailed(error, read, { showActionBanner, t }, read.chatId, "chat.load_failed");
-      return false;
-    } finally {
-      if (read.isCurrent()) requestRef.current = null;
-    }
-  }, [begin, requestRef, gapRef, stepHold, editThread, setHasMoreOlder, showActionBanner, t]);
+    const picks = latestPicks.current;
+    return readWindowAround(read, messageId, () => picks === latestPicks.current,
+      { editThread, setHasMoreOlder, setHasMoreNewer, showActionBanner, t, requestRef, gapRef });
+  }, [begin, requestRef, gapRef, latestPicks, stepHold, editThread, setHasMoreOlder, showActionBanner, t]);
 
   /** A new view (another chat, New chat): nothing in flight belongs to it. */
   const resetPaging = useCallback(() => {

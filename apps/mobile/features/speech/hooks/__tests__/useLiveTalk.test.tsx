@@ -57,12 +57,15 @@ const onFirstReply = jest.fn();
 const onScrollToLatest = jest.fn();
 const newMessageCountRef = { current: 0 };
 
+/** The chat made for the call: "" is the one on screen. */
+let ensured: string | null | undefined;
+
 function Harness({ chatId = "chat-1" }: { chatId?: string }) {
   const value = useLiveTalk({
     token: "tok",
     chatId,
     model: "hy4-flash",
-    ensureChatId: async () => chatId,
+    ensureChatId: async () => (ensured === "" ? chatId : ensured),
     editThread: (update, _source, belongsTo) => {
       if (belongsTo !== undefined && belongsTo !== screenChat) {
         heldEdits.push({ chatId: belongsTo, update });
@@ -92,6 +95,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   thread = [];
   screenChat = "chat-1";
+  ensured = "";
   heldEdits.length = 0;
   newMessageCountRef.current = 0;
   mockStatus.mockResolvedValue(READY);
@@ -118,6 +122,17 @@ describe("useLiveTalk", () => {
     await act(async () => options.onView({ phase: "speaking", voicePlaying: true }));
     expect(live.phase).toBe("speaking");
     expect(live.voicePlaying).toBe(true);
+  });
+
+  it.each([
+    ["says so when no chat could be made", null, 1],
+    ["says nothing more when the chat has said why", undefined, 0],
+  ])("does not start, and %s", async (_name, chat, said) => {
+    ensured = chat;
+    await openCall();
+    expect(live.visible).toBe(false);
+    expect(mockStart).not.toHaveBeenCalled();
+    expect(mockReport).toHaveBeenCalledTimes(said);
   });
 
   // A second open (the chat's ⋮ stays reachable above the call) would orphan the first call.

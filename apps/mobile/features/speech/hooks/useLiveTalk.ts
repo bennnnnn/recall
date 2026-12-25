@@ -50,7 +50,8 @@ type Options = {
   /** The model a typed message here would be sent with: a spoken turn is the same chat turn. */
   model: string | null;
   /** The open chat's id, or a new chat made the open one; null when none could be made (no call then). */
-  ensureChatId: () => Promise<string | null>;
+  /** Null: no chat could be made. Undefined: the call cannot start, and the chat has said why. */
+  ensureChatId: () => Promise<string | null | undefined>;
   /** Changes the thread on screen, which the chat owns: live talk's turns, named "live_talk". */
   /** Names the call's chat: a turn that ends after the user left it waits for that chat. */
   editThread: (update: SetStateAction<Message[]>, source: "live_talk", chatId?: string) => boolean | void;
@@ -220,14 +221,14 @@ export function useLiveTalk({
     setPhase("thinking");
     setVisible(true);
     /** Leaves the screen, saying why, unless the call was closed meanwhile. */
-    const leave = (gate: LiveTalkGate, error?: unknown) => {
+    const leave = (gate: LiveTalkGate | null, error?: unknown) => {
       if (!current()) return;
       startCuedRef.current = false;
       visibleRef.current = false;
       setVisible(false);
       setPhase("idle");
       // Down: the chat's offline card says it. Up: said, unless another call has started since.
-      sayUnlessOffline(error, () => { if (sessionGenRef.current === gen) alertForGate(gate); });
+      if (gate) sayUnlessOffline(error, () => { if (sessionGenRef.current === gen) alertForGate(gate); });
     };
     try {
       const status = await api.liveTalkStatus(token);
@@ -237,7 +238,7 @@ export function useLiveTalk({
       const activeChatId = await ensureChatId();
       if (!current()) return;
       // Its turns are saved to this chat: without one, a call would keep nothing.
-      if (!activeChatId) return leave("no_chat");
+      if (!activeChatId) return leave(activeChatId === null ? "no_chat" : null);
       turnChatIdRef.current = activeChatId;
       startCuedRef.current = true;
       await playCue("start");

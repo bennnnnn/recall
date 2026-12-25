@@ -31,7 +31,7 @@ it("shows the newest page before a live talk call, so its turns never follow an 
 });
 
 it("starts no call over an old page when the newest could not be read", async () => {
-  expect(await chatForCall({ ensureChatId: async () => "c", scrollToLatest: async () => false })).toBeNull();
+  expect(await chatForCall({ ensureChatId: async () => "c", scrollToLatest: async () => false })).toBeUndefined();
 });
 
 it("moves nothing when no chat could be made", async () => {

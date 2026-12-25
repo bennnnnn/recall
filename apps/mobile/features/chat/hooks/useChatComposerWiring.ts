@@ -66,10 +66,12 @@ export function useChatComposerWiring({
   // A chat that cannot be made is null: live talk then says so and does not start, since
   // a call with nowhere to save its turns spent minutes and kept nothing. Opened from an old
   // message, the thread shows the newest page first, as before a send: a spoken turn put after
-  // the old one hid every message between them (#3204). That page unread, no call starts.
+  // the old one hid every message between them (#3204). That page unread, no call starts:
+  // undefined, as the page's own failure is on screen.
   const ensureLiveTalkChatId = useCallback(async () => {
     const id = await ensureChatId().catch(() => null);
-    return id && (await scrollToLatest()) ? id : null;
+    if (!id) return null;
+    return (await scrollToLatest()) ? id : undefined;
   }, [ensureChatId, scrollToLatest]);
   const liveTalk = useLiveTalk({
     token,

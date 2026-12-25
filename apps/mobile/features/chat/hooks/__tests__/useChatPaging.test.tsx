@@ -122,6 +122,44 @@ it("reads the newest page, not the one after a send made when it could not be re
   expect(hook.result.current.paging.newerPage).toBeNull();
 });
 
+it("waits for a reply being written, then shows the newest page being read", async () => {
+  const { hook } = await setup();
+  list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
+  await act(async () => { await hook.result.current.paging.openAround(id(100)); });
+  list.mockRejectedValueOnce(new Error("down"));
+  await act(async () => { await hook.result.current.paging.jumpToLatest(); });
+  const writing = { ...msg(1001), id: "streaming" };
+  await act(async () => { hook.result.current.setMessages((rows) => [...rows, writing]); });
+  await act(async () => { await hook.result.current.paging.newerPage?.load(); });
+  expect(list).toHaveBeenCalledTimes(2); // nothing read over it
+  expect(hook.result.current.messages.at(-1)).toBe(writing);
+
+  await act(async () => { hook.result.current.setMessages((rows) => rows.with(-1, msg(1001))); });
+  let land!: (page: { messages: Message[]; has_more: boolean }) => void;
+  list.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+  await act(async () => { void hook.result.current.paging.newerPage?.load(); });
+  expect(hook.result.current.paging.newerPage?.loading).toBe(true);
+  await act(async () => { land({ messages: range(962, 1001), has_more: true }); });
+  expect(contents(hook.result.current.messages)).toEqual(contents(range(962, 1001)));
+  expect(hook.result.current.paging.newerPage).toBeNull();
+});
+
+it("opens no old window once the end was asked for", async () => {
+  // A call or a send that went on at the newest page would have its turn under that window.
+  const { hook } = await setup();
+  let land!: (page: { messages: Message[]; has_more: boolean; has_more_after: boolean }) => void;
+  list.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+  let shown: boolean | undefined;
+  await act(async () => {
+    const opening = hook.result.current.paging.openAround(id(100));
+    hook.result.current.paging.preferLatest();
+    land({ messages: range(80, 119), has_more: true, has_more_after: true });
+    shown = await opening;
+  });
+  expect(shown).toBe(false);
+  expect(contents(hook.result.current.messages)).toEqual(contents(range(960, 999)));
+});
+
 it("says the newest page was left when the view moved on under its read", async () => {
   const { hook, viewRef } = await setup();
   let land!: (page: { messages: Message[]; has_more: boolean }) => void;
