@@ -442,3 +442,20 @@ def test_a_long_heading_is_not_cut_inside_display_maths() -> None:
     heading = answers_in_sections(["1."], [question], ["x"]).splitlines()[0]
 
     assert heading == "### 1. Evaluate the definite integral …"
+
+
+@pytest.mark.parametrize("place", ["first", "last"])
+async def test_a_question_answered_in_words_keeps_its_answer_beside_a_worked_one(
+    thread_sympy_executor: None, place: str
+) -> None:
+    solve = "**Given**\n\n$3x - 1 = 11$\n\n**Solution**\n\n$3x = 12$\n\n$x = 4$\n\n**Answer**\n\n$x = 4$"
+    said = "The compound NaCl3 does not exist: sodium takes 1 chlorine atom, so it is NaCl."
+    asked, worked = "What is the molar mass of NaCl3?", "Solve 3x-1=11"
+    pairs = [(asked, said), (worked, solve)][:: 1 if place == "first" else -1]
+    message = "\n".join(f"{n}. {question}" for n, (question, _) in enumerate(pairs, start=1))
+    reply = "\n\n---\n\n".join(
+        f"### {n}. Part\n\n{answer}" for n, (_, answer) in enumerate(pairs, start=1)
+    )
+    _route, text = await finalize_reply(message, reply)
+
+    assert said in text

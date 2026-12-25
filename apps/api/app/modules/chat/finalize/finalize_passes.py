@@ -77,6 +77,7 @@ from app.modules.chat.finalize.finalize_subjects import (
     check_working,
     draw_formula_charts,
     drop_check_lines,
+    drop_worked_leads,
     enrich_chemistry_fences,
     fallback_text,
     fallen_back,
@@ -84,7 +85,6 @@ from app.modules.chat.finalize.finalize_subjects import (
     prepare_model_reply,
     recover_math_fences,
     recover_subject_fences,
-    reply_writes_decimal_comma,
     strip_solve_markers,
     strip_text_plots,
     subject_fences,
@@ -142,7 +142,6 @@ from app.modules.chat.worked.money_sentence_card import money_sentence_cards
 from app.modules.chat.worked.run_left_side import give_runs_their_left_side
 from app.modules.chat.worked.worked_again import drop_working_again_pass
 from app.modules.chat.worked.worked_language import localize_working_pass
-from app.modules.chat.worked.worked_lead import drop_guessed_lead, sent_a_picture
 from app.modules.chat.worked.working_comparisons import check_result_comparison
 from app.services.subjects.registry import FENCE_FALLBACK, SUBJECTS
 
@@ -401,17 +400,7 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     # working's last line, worked to its value, stays above the card, as a textbook's does.
     FinalizePass(
         "worked_lead",
-        lambda s: (
-            s.text
-            if getattr(getattr(s, "ctx", None), "grading", False)
-            else drop_guessed_lead(
-                s.text,
-                laid_out=getattr(getattr(s, "ctx", None), "worked", None) is not None,
-                decimal_comma=reply_writes_decimal_comma(getattr(s, "ctx", None), s.text),
-                question=getattr(getattr(s, "ctx", None), "user_message_content", None) or "",
-                photo=sent_a_picture(getattr(s, "ctx", None)),
-            )
-        ),
+        drop_worked_leads,
         kind=TEXT,
         after=frozenset({"working_check"}),
     ),

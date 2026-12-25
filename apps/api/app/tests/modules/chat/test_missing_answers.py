@@ -11,7 +11,7 @@ import pytest
 
 from app.core import readings
 from app.core.config import Settings
-from app.modules.chat.finalize import finalize_passes
+from app.modules.chat.finalize import finalize_passes, missing_answers
 from app.modules.chat.finalize.missing_answers import answer_missing_questions, name_open_questions
 from app.modules.chat.open_questions import open_questions_line
 from app.modules.chat.prompt_constants.multi_part import multi_part_contract
@@ -187,7 +187,7 @@ async def test_a_saved_reply_holds_the_added_answer_or_stays_as_written(
 
     monkeypatch.setattr(finalize_passes, "run_finalize_passes", run)
     if fails:
-        monkeypatch.setattr(finalize_passes, "answer_missing_questions", broken)
+        monkeypatch.setattr(missing_answers, "answer_missing_questions", broken)
     state = await _state("", _Model(_reply("3")))
     monkeypatch.setattr(
         finalize_passes, "_todo_pass", lambda done: asyncio.sleep(0, result=done.text)
