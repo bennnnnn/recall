@@ -178,6 +178,7 @@ def test_more_questions_than_the_limit_stay_whole() -> None:
         ("Solve the following equations over the reals:", "Solve x^2+1=0 over the reals"),
         ("Solve for x:", "Solve x^2+1=0 for x"),
         ("Solve these:", "Solve x^2+1=0"),
+        ("Solve these graphically:", "Solve x^2+1=0 graphically"),
         ("Answer the following equations over the reals:", "Work out x^2+1=0 over the reals"),
         ("Can you solve these over the reals for me?", "solve x^2+1=0 over the reals"),
         ("Find the sum of the roots of each of these:", "Find the sum of the roots of x^2+1=0"),
@@ -361,6 +362,14 @@ def test_how_long_it_takes_is_asked_of_the_thing_before() -> None:
         "1. What is a noun?\n2. Which word is the odd one out?\n\napple banana carrot potato",
         "1. What is 2 + 2?\n2. What is 3 + 3?\n3. Find the cost of 5 pens.\nEach pen costs $2.",
         "1. Draw me a cat\n2. Draw me a dog",
+        "Which of the following is a noble gas\n1. Oxygen\n2. Neon\n3. Nitrogen",
+        "Explain the difference between:\n1. mitosis\n2. meiosis",
+        "Give me a recipe using:\n1. chicken\n2. rice\n3. broccoli",
+        "Who would win: (1) Batman or (2) Superman?",
+        "What's the difference between (i) Weather and (ii) Climate?",
+        "Explain (1) Mitosis and (2) Meiosis",
+        "Solve:\n1. x + y = 10\n2. x = 3",
+        "Solve (a) x+y+z=6 (b) x-y=0 (c) y-z=0 (d) x+z=4 (e) 2x-y=1 (f) x+y-z=2",
         "Q3 Earnings for Apple?\nQ4 Earnings for Apple?",
     ],
 )
@@ -375,6 +384,10 @@ def test_a_line_that_belongs_to_the_list_keeps_it_whole(message: str) -> None:
         ("1. What is osmosis?\n2. Who wrote Hamlet?\nAlso, switch to dark mode.", "ask ask settings"),
         ("A car travels 300 m in 10 s.\n1. Find its speed.\n2. Switch to dark mode.", "solve settings"),
         ("1. Solve 2x=8.\n2. Solve 3y=9.\n\nSolve 4z=8.", "solve solve solve"),
+        ("1. What is osmosis?\n2. Who wrote Hamlet?\nUse dark mode please.", "ask settings"),
+        ("Turn on dark mode. Also calculate the mean of the following:\n1. 2\n2. 4\n3. 6", "settings solve"),
+        ("1. What is osmosis?\n2. What does DNA stand for\n3. Who wrote Hamlet?", "ask ask ask"),
+        ("1. Solve 2x=8 and also switch to dark mode.\n2. Solve 3y=9.", "solve settings solve"),
         ("1. What is osmosis?\n2. Who wrote Hamlet?\nAlso, what is the capital of Peru?", "ask ask ask"),
     ],
 )  # fmt: skip
@@ -433,3 +446,42 @@ def test_a_formula_before_a_question_is_no_equation_it_asks_of() -> None:
     message = "1. What is the molar mass of H2O?\n2. What is osmosis?\n3. Solve 2x + 1 = 9"
 
     assert len(plan_turn(message).parts) == 3
+
+
+def test_a_request_above_the_list_is_not_dropped() -> None:
+    plan = plan_turn("Tell me a joke.\n1. What is 2+2?\n2. What is 3+3?")
+
+    assert "joke" in " ".join(plan.texts())
+
+
+@pytest.mark.parametrize(
+    "opening", ["Help me with my homework", "Answer these questions:", "Quiz:"]
+)
+def test_an_order_about_the_list_is_no_request_of_its_own(opening: str) -> None:
+    assert len(plan_turn(f"{opening}\n1. What is osmosis?\n2. Who wrote Hamlet?").parts) == 2
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "1. Who invented the telephone?\n2. In what year?",
+        "1. What is a haiku?\n2. Write one about autumn.",
+    ],
+)
+def test_a_question_that_only_adds_to_the_one_before_stays_with_it(message: str) -> None:
+    assert not plan_turn(message).multi
+
+
+def test_an_answer_named_by_its_q_label_keeps_its_question() -> None:
+    message = (
+        "Q1. A car goes 300 m in 10 s. What is its speed?\nQ2. Who wrote Hamlet?\n"
+        "Q3. Using your answer from Q1, find the time to go 600 m."
+    )
+    assert plan_turn(message).texts() == (message,)
+
+
+@pytest.mark.parametrize(
+    "setup", ["A shop sells pens at $2 each.", "There are 30 students in a class."]
+)
+def test_an_unrelated_question_is_no_part_of_a_problem(setup: str) -> None:
+    assert not plan_turn(f"{setup}\n1. What is osmosis?\n2. Who wrote Hamlet?").listed
