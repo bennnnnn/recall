@@ -68,6 +68,9 @@ export function chatRecencySection(chat: Chat, now = new Date()): ChatDateSectio
   return "older";
 }
 
+/** The server's order: newest first, equally dated chats by id. */
+const newerFirst = (a: Chat, b: Chat, time: (chat: Chat) => number) => time(b) - time(a) || b.id.localeCompare(a.id);
+
 /** `chats` newest first (ties by id), each date parsed once rather than at every comparison. */
 function sortedNewestFirst(chats: Chat[]): Chat[] {
   const times = new Map<Chat, number>();
@@ -79,7 +82,7 @@ function sortedNewestFirst(chats: Chat[]): Chat[] {
     }
     return at;
   };
-  return chats.sort((a, b) => time(b) - time(a) || b.id.localeCompare(a.id));
+  return chats.sort((a, b) => newerFirst(a, b, time));
 }
 
 /**
@@ -114,13 +117,13 @@ export function regroupChatsByRecency(groups: ChatList, now = new Date()): ChatL
 export function joinedNewestFirst(shown: Chat[], page: Chat[]): Chat[] {
   if (!page.length) return shown;
   const time = (chat: Chat) => Date.parse(chat.updated_at);
-  const newestOfPage = time(page[0]);
+  const before = (a: Chat, b: Chat) => newerFirst(a, b, time) < 0;
   let above = shown.length;
-  while (above > 0 && time(shown[above - 1]) < newestOfPage) above -= 1;
+  while (above > 0 && before(page[0], shown[above - 1])) above -= 1;
   const joined = shown.slice(0, above);
   const older = shown.slice(above);
   for (const chat of page) {
-    while (older.length && time(older[0]) > time(chat)) joined.push(older.shift()!);
+    while (older.length && before(older[0], chat)) joined.push(older.shift()!);
     joined.push(chat);
   }
   return [...joined, ...older];

@@ -58,6 +58,9 @@ jest.mock("@/lib/auth/session", () => ({
 }));
 const listChats = api.listChats as jest.Mock;
 
+/** The server lists chats newest first: "c2" is older than "c1". */
+const dated = (id: string) => new Date(Date.UTC(2026, 0, 1) - Number(id.replace(/\D/g, "")) * 1000).toISOString();
+
 const sample: ChatList = {
   pinned: [],
   today: [
@@ -405,7 +408,7 @@ describe("the list kept on disk", () => {
 });
 
 describe("older chats (CLAR-12)", () => {
-  const row = (id: string) => ({ ...sample.today[0]!, id, title: id });
+  const row = (id: string) => ({ ...sample.today[0]!, id, title: id, updated_at: dated(id) });
   const listOlderChats = api.listOlderChats as jest.Mock;
   beforeEach(() => { jest.clearAllMocks(); mockSession = 0; invalidateChatListCache(); });
 
@@ -514,7 +517,7 @@ describe("older chats (CLAR-12)", () => {
 });
 
 describe("archived chats past the first page", () => {
-  const row = (id: string) => ({ ...sample.today[0]!, id, title: id, archived: true });
+  const row = (id: string) => ({ ...sample.today[0]!, id, title: id, updated_at: dated(id), archived: true });
   const listArchivedChats = api.listArchivedChats as jest.Mock;
   beforeEach(() => { jest.clearAllMocks(); mockSession = 0; invalidateChatListCache(); });
 

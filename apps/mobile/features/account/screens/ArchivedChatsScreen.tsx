@@ -76,8 +76,10 @@ function useArchivedPages(token: string | null, addItems: (next: (rows: Chat[]) 
       });
     try {
       // An unarchive drops the cached list, and with it where the next page starts. The first page
-      // read again reaches further: with 51 chats, one unarchived, it is the whole list.
-      if (!getCachedChatList()) add(await readArchivedChats(token));
+      // read again, here or by the drawer meanwhile, reaches further: with 51 chats, one
+      // unarchived, it is the whole list.
+      const cached = getCachedChatList();
+      add(cached ? (cached.archived ?? []) : await readArchivedChats(token));
       while (!added) {
         const grown = await fetchMoreArchivedChats(token);
         if (!grown) break;

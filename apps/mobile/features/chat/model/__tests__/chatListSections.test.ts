@@ -86,6 +86,12 @@ describe("older chat pages (CLAR-12)", () => {
     const more = appendArchivedChats(archive, { items: [chat("middle", 10), chat("last", 1)], next_cursor: null });
     expect(more.archived.map((row) => row.id)).toEqual(["newest", "middle", "moved", "last"]);
   });
+
+  it("orders chats of one moment as the server does, by id", () => {
+    const early = { ...emptyChatList(), older: [chat("a", 5)] };
+    const page = { ...emptyChatList(), older: [chat("z", 5), chat("y", 5)] };
+    expect(appendOlderChats(early, page).older.map((row) => row.id)).toEqual(["z", "y", "a"]);
+  });
 });
 
 describe("keepLoadedPages", () => {

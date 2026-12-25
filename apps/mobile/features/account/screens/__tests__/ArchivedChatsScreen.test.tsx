@@ -26,7 +26,7 @@ jest.mock("@/contexts/actionFeedbackCore", () => ({
 // The drawer's chat list cache, as its contract reads: the list, or the error.
 const mockMoreArchived = jest.fn();
 /** The cached list: undefined once an unarchive dropped it. */
-let mockCached: object | undefined;
+let mockCached: { archived?: object[] } | undefined;
 // The shared FlashList double drops onEndReached; this one keeps it to call.
 let mockEndReached: (() => void) | undefined;
 jest.mock("@shopify/flash-list", () => {
@@ -363,6 +363,15 @@ describe("past the first page", () => {
     const ui = await render(<ArchivedChatsScreen />);
     mockCached = undefined; // an unarchive dropped the list
     mockListChats.mockResolvedValueOnce({ archived: [row("a1"), row("a51")] });
+    mockMoreArchived.mockResolvedValue(null);
+    await atTheEnd();
+    expect(ui.getByText("Chat a51")).toBeTruthy();
+  });
+
+  it("shows the last chat when the drawer read the dropped list again first", async () => {
+    mockListChats.mockResolvedValueOnce({ archived: [row("a1")] });
+    const ui = await render(<ArchivedChatsScreen />);
+    mockCached = { archived: [row("a1"), row("a51")] };
     mockMoreArchived.mockResolvedValue(null);
     await atTheEnd();
     expect(ui.getByText("Chat a51")).toBeTruthy();

@@ -376,7 +376,7 @@ describe("a chat started on another device", () => {
   // The re-read is the first page: it put the list back to it, under the user's thumb.
   it("keeps the older chats read below the first page", async () => {
     (api.listChats as jest.Mock).mockResolvedValue({ ...initial, next_cursor: "after-old" });
-    (api.listOlderChats as jest.Mock).mockResolvedValueOnce({ ...emptyChatList(), older: [{ ...chat, id: "older", title: "Older" }], next_cursor: null });
+    (api.listOlderChats as jest.Mock).mockResolvedValueOnce({ ...emptyChatList(), older: [{ ...chat, id: "older", title: "Older", updated_at: "2025-12-31T00:00:00Z" }], next_cursor: null });
     const view = await render(<Probe />);
     await act(async () => {});
     await act(async () => { await current.loadOlderChats(); });
@@ -390,7 +390,7 @@ describe("a chat started on another device", () => {
 
   it("keeps the rows picked in selection mode", async () => {
     (api.listChats as jest.Mock).mockResolvedValue({ ...initial, next_cursor: "after-old" });
-    (api.listOlderChats as jest.Mock).mockResolvedValueOnce({ ...emptyChatList(), older: [{ ...chat, id: "older", title: "Older" }], next_cursor: null });
+    (api.listOlderChats as jest.Mock).mockResolvedValueOnce({ ...emptyChatList(), older: [{ ...chat, id: "older", title: "Older", updated_at: "2025-12-31T00:00:00Z" }], next_cursor: null });
     let picked: ReturnType<typeof useDrawerChatSelection>;
     function SelectingProbe() {
       const list = useDrawerChatList({ isDrawerOpen: true });
@@ -468,7 +468,7 @@ it("reads older chats once at a time and appends them (CLAR-12)", async () => {
   let first!: Promise<void>;
   await act(async () => { first = current.loadOlderChats(); void current.loadOlderChats(); });
   expect(api.listOlderChats).toHaveBeenCalledTimes(1);
-  await act(async () => { finish({ ...emptyChatList(), older: [{ ...chat, id: "older", title: "Older" }], next_cursor: null }); await first; });
+  await act(async () => { finish({ ...emptyChatList(), older: [{ ...chat, id: "older", title: "Older", updated_at: "2025-12-31T00:00:00Z" }], next_cursor: null }); await first; });
   expect(current.allChats.map((row) => row.id)).toEqual(["old", "older"]);
   expect(current.hasOlderChats).toBe(false);
 });
@@ -557,7 +557,7 @@ it("ends on Retry, not an empty list, when every chat shown was archived and the
   expect(current.hasOlderChats).toBe(true);
 
   // Retry reads the page again; the chats it holds show.
-  (api.listOlderChats as jest.Mock).mockResolvedValueOnce({ ...emptyChatList(), older: [{ ...chat, id: "older", title: "Older" }], next_cursor: null });
+  (api.listOlderChats as jest.Mock).mockResolvedValueOnce({ ...emptyChatList(), older: [{ ...chat, id: "older", title: "Older", updated_at: "2025-12-31T00:00:00Z" }], next_cursor: null });
   await act(async () => { await current.loadOlderChats(); });
   expect(current.olderPaging).toBe("idle");
   expect(current.allChats.map((row) => row.id)).toEqual(["older"]);
