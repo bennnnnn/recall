@@ -386,7 +386,7 @@ it("opens a full-screen diagram afresh after one that stopped was closed", async
 describe.each(CASES)("%s in the chat thread", (_name, { element, data, drawError }) => {
   const where = { top: 100 };
   const moves = createListenerSet();
-  const viewport = { subscribe: moves.subscribe, seen: () => null, active: true };
+  const viewport = { subscribe: moves.subscribe, seen: () => null, active: true, shown: true };
   const OTHERS = ["other-1", "other-2", "other-3"];
 
   beforeEach(() => {
@@ -445,7 +445,7 @@ it("lets a Mermaid diagram's WebView go while its source shows, and loads it aga
   resetInlineWebViewsForTest();
   resetWebViewMountQueueForTest();
   const moves = createListenerSet();
-  const viewport = { subscribe: moves.subscribe, seen: () => null, active: true };
+  const viewport = { subscribe: moves.subscribe, seen: () => null, active: true, shown: true };
   jest
     .spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow")
     .mockImplementation((...args: unknown[]) =>
@@ -499,7 +499,7 @@ it("keeps a let-go Mermaid diagram's height in its placeholder", async () => {
   resetWebViewMountQueueForTest();
   const where = { top: 100 };
   const moves = createListenerSet();
-  const viewport = { subscribe: moves.subscribe, seen: () => null, active: true };
+  const viewport = { subscribe: moves.subscribe, seen: () => null, active: true, shown: true };
   jest
     .spyOn(View.prototype as unknown as { measureInWindow: () => void }, "measureInWindow")
     .mockImplementation((...args: unknown[]) =>

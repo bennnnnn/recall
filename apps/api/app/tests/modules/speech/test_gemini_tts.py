@@ -7,6 +7,7 @@ from __future__ import annotations
 import io
 import json
 import wave
+from collections.abc import AsyncIterator
 from typing import Any
 from unittest.mock import patch
 
@@ -77,6 +78,27 @@ async def test_gemini_failure_is_none(status: int) -> None:
             Settings(openrouter_api_key="k"), "Hi.", model="m", voice="kore"
         )
     assert result is None
+
+
+async def test_a_streamed_gemini_error_is_logged_by_its_codes(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The error arrives unread, as a stream; its message echoes the text to speak."""
+
+    async def body() -> AsyncIterator[bytes]:
+        yield b'{"error": {"code": 400, "message": "cannot say: Sara is ill", '
+        yield b'"metadata": {"provider_name": "Google AI Studio"}}}'
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, content=body())
+
+    with patch.object(gemini, "get_pooled_client", lambda _t: _client(handler)):
+        result = await gemini.synthesize_via_gemini(
+            Settings(openrouter_api_key="k"), "Sara is ill", model="m", voice="kore"
+        )
+    assert result is None
+    assert "code=400 provider_name=Google AI Studio" in caplog.text
+    assert "Sara" not in caplog.text
 
 
 @pytest.mark.parametrize("content_type", ["application/json", "text/plain; charset=utf-8"])
