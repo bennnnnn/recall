@@ -63,6 +63,12 @@ describe("Dialog taller than its window", () => {
     expect(StyleSheet.flatten(scroll.props.style)).toMatchObject({ flexGrow: 0, flexShrink: 1 });
   });
 
+  it.each([[true, 24, NAV_BAR], [false, 0, 0]])("keeps clear of the status and navigation bars when it scrolls (%s)", async (scrolls, top, bottom) => {
+    jest.mocked(useSafeAreaInsets).mockReturnValue({ top: 24, left: 0, right: 0, bottom: NAV_BAR });
+    const view = await open(scrolls);
+    expect(view.getByTestId("app-dialog-frame")).toHaveStyle({ paddingTop: Space.lg + top, paddingBottom: Space.lg + bottom });
+  });
+
   it("is laid out as it is otherwise, never cut", async () => {
     const view = await open(false);
     expect(view.queryByTestId("app-dialog-scroll")).toBeNull();

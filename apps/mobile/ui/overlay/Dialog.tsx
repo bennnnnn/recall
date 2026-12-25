@@ -20,6 +20,7 @@ import { type Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 
 import { useKeyboardHeight } from "../hooks/useKeyboardHeight";
+import { useWindowInsets } from "../hooks/useWindowInsets";
 import { Overlay, useOverlayProgress } from "./Overlay";
 
 type DialogActionStyle = "default" | "cancel" | "destructive" | "primary";
@@ -77,6 +78,17 @@ export function Dialog(props: Props) {
   );
 }
 
+/** The space left around the card: the keyboard's under a text field, and the status and
+ * navigation bars' for a card that scrolls, which may fill the window. */
+function useCardRoom(avoidKeyboard: boolean, scrolls: boolean) {
+  const keyboard = useKeyboardHeight(avoidKeyboard);
+  const { top, bottom } = useWindowInsets();
+  return {
+    paddingTop: Space.lg + (scrolls ? top : 0),
+    paddingBottom: Space.lg + Math.max(scrolls ? bottom : 0, keyboard),
+  };
+}
+
 function DialogCard({
   visible,
   title,
@@ -94,7 +106,7 @@ function DialogCard({
   const s = useMemo(() => makeStyles(theme), [theme]);
   const progress = useOverlayProgress();
   const screen = useWindowDimensions();
-  const keyboardHeight = useKeyboardHeight(visible && avoidKeyboard);
+  const room = useCardRoom(visible && avoidKeyboard, scrolls);
   const titleRef = useRef<HostInstance>(null);
   const cardWidth = Math.min(width, screen.width - Space.lg * 2);
   const stacked =
@@ -119,7 +131,7 @@ function DialogCard({
 
   return (
     <View
-      style={[s.center, { paddingBottom: Space.lg + keyboardHeight }]}
+      style={[s.center, room]}
       pointerEvents="box-none"
       testID="app-dialog-frame"
     >

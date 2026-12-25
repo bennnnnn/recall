@@ -4,10 +4,11 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { DrawerChats } from "@/features/chat/drawer/DrawerChats";
 
 let mockOpen = true;
+let mockChatId: string | undefined;
 let mockBlur: () => void = () => {};
 jest.mock("expo-router", () => {
   const { useEffect } = jest.requireActual<typeof import("react")>("react");
-  return { useFocusEffect: (focus: () => () => void) => useEffect(() => { mockBlur = focus(); }, [focus]) };
+  return { useLocalSearchParams: () => ({ chatId: mockChatId }), useFocusEffect: (focus: () => () => void) => useEffect(() => { mockBlur = focus(); }, [focus]) };
 });
 jest.mock("@/contexts/DrawerContext", () => ({ useDrawerOpen: () => mockOpen }));
 jest.mock("@/features/chat/drawer/DrawerChatFlashList", () => {
@@ -24,7 +25,7 @@ jest.mock("@/contexts/accountSession", () => {
   return { useAccountSession: () => session };
 });
 
-const drawer = (activeChatId = "a") => <DrawerChats {...({ activeChatId, onOpenChat: jest.fn() } as unknown as ComponentProps<typeof DrawerChats>)} />;
+const drawer = () => <DrawerChats {...({ onOpenChat: jest.fn() } as unknown as ComponentProps<typeof DrawerChats>)} />;
 
 it("opens the calendar from a month's heading, and closes it with the drawer", async () => {
   const view = await render(drawer());
@@ -51,9 +52,13 @@ it("closes the calendar when another screen comes over the drawer's", async () =
 
 it("closes the calendar when a tapped notification opens another chat under it", async () => {
   mockOpen = true;
+  mockChatId = undefined;
   const view = await render(drawer());
   await fireEvent.press(view.getByText("October"));
+  mockChatId = "a"; // the new chat behind it got its id
+  await act(async () => { await view.rerender(drawer()); });
   expect(view.getByTestId("chat-calendar-day-20")).toBeTruthy();
-  await act(async () => { await view.rerender(drawer("b")); });
+  mockChatId = "b";
+  await act(async () => { await view.rerender(drawer()); });
   expect(view.queryByTestId("chat-calendar-day-20")).toBeNull();
 });

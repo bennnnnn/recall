@@ -28,7 +28,7 @@ jest.mock("@shopify/flash-list", () => ({ FlashList: (props: ListProps) => { moc
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuthToken: () => "token", useAuth: () => ({ user: mockUser, token: "token" }) }));
 jest.mock("@/contexts/DrawerContext", () => ({ useDrawerOpen: () => true }));
-jest.mock("expo-router", () => ({ useFocusEffect: () => undefined, useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({}), useFocusEffect: () => undefined, useRouter: () => mockRouter }));
 jest.mock("expo-linear-gradient", () => ({ LinearGradient: () => null }));
 jest.mock("@/lib/api", () => ({ api: {} }));
 jest.mock("@/features/attachments/model/galleryListCache", () => ({ prefetchGallery: jest.fn() }));

@@ -1,5 +1,5 @@
 import { useCallback, useState, type ComponentProps } from "react";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 
 import { useDrawerOpen } from "@/contexts/DrawerContext";
 import { ChatCalendar } from "@/features/chat/drawer/ChatCalendar";
@@ -11,11 +11,13 @@ export function DrawerChats(props: Omit<ComponentProps<typeof DrawerChatFlashLis
   const [day, setDay] = useState<Date | null>(null);
   // A drawer closed under it (a file shared into the app) takes the calendar with it.
   if (!isOpen && day) setDay(null);
-  // So does another chat opened under it, by a tapped notification on this same screen.
-  const [chatId, setChatId] = useState(props.activeChatId);
-  if (chatId !== props.activeChatId) {
-    setChatId(props.activeChatId);
-    setDay(null);
+  // So does another chat opened under it, by a tapped notification on this same screen; a new
+  // chat getting its id is the same chat.
+  const { chatId } = useLocalSearchParams<{ chatId?: string }>();
+  const [openChat, setOpenChat] = useState(chatId);
+  if (openChat !== chatId) {
+    setOpenChat(chatId);
+    if (openChat && chatId) setDay(null);
   }
   // And another screen over the drawer's.
   useFocusEffect(useCallback(() => () => setDay(null), []));
