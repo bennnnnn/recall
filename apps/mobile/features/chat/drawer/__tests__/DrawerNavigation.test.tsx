@@ -18,7 +18,7 @@ let mockOpen = true;
 const mockMenu = jest.fn(() => null);
 const mockRename = jest.fn(() => null);
 jest.mock("@/contexts/DrawerContext", () => ({ useDrawerOpen: () => mockOpen }));
-jest.mock("expo-router", () => ({ useRouter: () => ({ setParams: mockSetParams, push: mockPush }) }));
+jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({}), useFocusEffect: () => undefined, useRouter: () => ({ setParams: mockSetParams, push: mockPush }) }));
 jest.mock("expo-linear-gradient", () => ({ LinearGradient: () => null }));
 jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({ bg: "#ffffff" }), withAlpha: (color: string) => color }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
@@ -28,6 +28,8 @@ jest.mock("@/features/chat/drawer/drawer", () => ({
   clearChatHighlightGlobal: () => mockClearHighlight(),
   closeDrawer: () => mockCloseDrawer(),
   getActiveChatIdGlobal: () => null,
+  isChatTitleGenerating: () => false,
+  subscribeChatChanges: () => () => {},
   openPlansGlobal: () => mockOpenPlans(),
   startNewChatGlobal: () => mockStartNewChat(),
 }));

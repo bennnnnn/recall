@@ -1,8 +1,9 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
-  FlatList,
   PanResponder,
   Pressable,
+  ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -52,7 +53,24 @@ const DAY_ROW = Space.minTouch;
 const YEAR_ROW = 52;
 const SWIPE = 40;
 
-type Props = {
+/** Asks for a day (`onConfirm`), or shows the days that hold something (`browse`). */
+type Purpose =
+  | { browse?: undefined; onConfirm: (date: Date) => void }
+  | { browse: Browse; onConfirm?: undefined };
+
+/**
+ * A calendar to look through, not to answer (the drawer's chats by day): a dot under each
+ * `marked` day, spoken as `markedLabel`; Close in place of Cancel and OK. `onMonth` says the
+ * month moved to.
+ */
+type Browse = {
+  title: string;
+  marked: (date: Date) => boolean;
+  markedLabel: string;
+  onMonth: (month: YearMonth) => void;
+};
+
+type Props = Purpose & {
   visible: boolean;
   /** The day to start from. Its time of day is kept in the result. */
   value: Date;
@@ -61,25 +79,49 @@ type Props = {
    * selected, and OK answers `onConfirmNone`; tapped again, or a day tapped, grey again.
    */
   none?: { label: string; onConfirm: () => void };
-  onConfirm: (date: Date) => void;
   /** Cancel, scrim tap, or Android back. */
   onCancel: () => void;
   /**
    * More under the days (a to-do's time and repeat), given the day picked so far: a row that
-   * opens something else keeps it. Drawn after the month, before Cancel and OK.
+   * opens something else keeps it. Drawn after the month, before the buttons.
    */
   footer?: (draft: Date, none: boolean) => ReactNode;
   testID?: string;
 };
 
 /**
+ * What is picked and shown, from the caller's `value` at each opening, not from the last draft
+ * nor from a new `value` while it is open.
+ */
+function usePicked(visible: boolean, value: Date) {
+  const [draft, setDraft] = useState(() => new Date(value.getTime()));
+  const [shown, setShown] = useState<YearMonth>({ year: draft.getFullYear(), month: draft.getMonth() });
+  const [noneOn, setNoneOn] = useState(false);
+  const [years, setYears] = useState(false);
+  const confirmedRef = useRef(false);
+  useEffect(() => {
+    if (!visible) return;
+    confirmedRef.current = false;
+    const start = new Date(value.getTime());
+    setDraft(start);
+    setNoneOn(false);
+    setShown({ year: start.getFullYear(), month: start.getMonth() });
+    setYears(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- open on the caller's value each time, not on the last draft
+  }, [visible]);
+  return { draft, setDraft, shown, setShown, noneOn, setNoneOn, years, setYears, confirmedRef };
+}
+
+/**
  * Month calendar in a dialog: arrows or a sideways swipe change the month,
- * tapping "September 2026" opens the years. Today has a ring. Nothing changes until OK.
+ * tapping "September 2026" opens the years. Today has a ring. Nothing changes until OK;
+ * `browse` has only Close.
  */
 export function DatePickerDialog({
   visible,
   value,
   none,
+  browse,
   onConfirm,
   onCancel,
   footer,
@@ -91,24 +133,10 @@ export function DatePickerDialog({
   const screen = useWindowDimensions();
   const reduceMotion = useReduceMotion();
 
-  const [draft, setDraft] = useState(() => new Date(value.getTime()));
-  const [shown, setShown] = useState<YearMonth>({ year: draft.getFullYear(), month: draft.getMonth() });
-  const [noneOn, setNoneOn] = useState(false);
-  const [years, setYears] = useState(false);
-  const confirmed = useRef(false);
+  const { draft, setDraft, shown, setShown, noneOn, setNoneOn, years, setYears, confirmedRef } =
+    usePicked(visible, value);
   const slide = useSharedValue(0);
   const fade = useSharedValue(1);
-
-  useEffect(() => {
-    if (!visible) return;
-    confirmed.current = false;
-    const start = new Date(value.getTime());
-    setDraft(start);
-    setNoneOn(false);
-    setShown({ year: start.getFullYear(), month: start.getMonth() });
-    setYears(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- open on the caller's value each time, not on the last draft
-  }, [visible]);
 
   const cardWidth = Math.min(DATE_PICKER_WIDTH, screen.width - Space.lg * 2);
   const cell = Math.min(CELL, Math.floor((cardWidth - Space.lg * 2) / 7));
@@ -118,8 +146,9 @@ export function DatePickerDialog({
   const weekStart = useMemo(() => phoneWeekStart ?? firstDayOfWeek(), [phoneWeekStart]);
   const weeks = useMemo(() => monthGrid(shown.year, shown.month, weekStart), [shown, weekStart]);
   // The grid pads a month to six weeks. With rows or No date under the days, only the weeks that
-  // hold a day are drawn, so what follows sits after the month's last day.
-  const compact = Boolean(footer || none) && !years;
+  // hold a day are drawn, so what follows sits after the month's last day. Browsing goes from
+  // month to month: the card keeps still.
+  const compact = Boolean(footer || none) && !browse && !years;
   const shownWeeks = compact ? weeks.filter((week) => week.some((day) => day != null)) : weeks;
   // No date goes in the free cells after the last day when three or more are free; else a row.
   const noneSpot: NoneSpot = !none || years ? null : 6 - lastColumnOf(shownWeeks) >= 3 ? "inline" : "row";
@@ -135,7 +164,9 @@ export function DatePickerDialog({
 
   const go = (delta: number) => {
     selection();
-    setShown((current) => addMonths(current, delta));
+    const next = addMonths(shown, delta);
+    setShown(next);
+    browse?.onMonth(next);
     if (!reduceMotion) {
       slide.value = delta * 24;
       fade.value = 0.3;
@@ -167,39 +198,34 @@ export function DatePickerDialog({
 
   const pickYear = (year: number) => {
     selection();
-    setShown({ year, month: shown.month });
+    const next = { year, month: shown.month };
+    setShown(next);
+    browse?.onMonth(next);
     setYears(false);
   };
 
   const handleClose = () => {
-    if (!confirmed.current) onCancel();
+    if (!confirmedRef.current) onCancel();
   };
 
   return (
     <Dialog
       visible={visible}
-      title={t("picker.select_date")}
+      title={browse?.title ?? t("picker.select_date")}
       titleVariant="label"
-      width={DATE_PICKER_WIDTH}
+      width={DATE_PICKER_WIDTH} scrolls={Boolean(browse)}
       onClose={handleClose}
       testID={testID}
-      actions={[
+      actions={browse ? [{ label: t("common.close"), style: "cancel", testID: `${testID}-close` }] : [
         { label: t("common.cancel"), style: "cancel", testID: `${testID}-cancel` },
-        {
-          label: t("common.ok"),
-          style: "primary",
-          testID: `${testID}-ok`,
-          onPress: () => {
-            confirmed.current = true;
-            if (none && noneOn) none.onConfirm();
-            else onConfirm(draft);
-          },
-        },
+        { label: t("common.ok"), style: "primary", testID: `${testID}-ok`, onPress: () => {
+          confirmedRef.current = true;
+          if (none && noneOn) none.onConfirm();
+          else onConfirm?.(draft);
+        } },
       ]}
     >
-      <Text style={s.headline} accessibilityLiveRegion="polite" testID={`${testID}-headline`}>
-        {none && noneOn ? none.label : formatDate(draft, "weekdayDate")}
-      </Text>
+      {browse ? null : <Headline text={none && noneOn ? none.label : formatDate(draft, "weekdayDate")} styles={s} testID={`${testID}-headline`} />}
       <View style={s.divider} />
 
       <MonthHeader
@@ -232,6 +258,7 @@ export function DatePickerDialog({
               draft={draft}
               shown={shown}
               today={today}
+              browse={browse}
               noneOn={noneOn}
               noneSpot={noneSpot}
               noneChoice={noneChoice}
@@ -245,8 +272,41 @@ export function DatePickerDialog({
           </Animated.View>
         )}
       </View>
-      {footer && !years ? <View style={s.footer}>{footer(draft, noneOn)}</View> : null}
+      {footer && (browse || !years) ? <Footer unseen={years} styles={s} testID={`${testID}-footer`}>{footer(draft, noneOn)}</Footer> : null}
     </Dialog>
+  );
+}
+
+/** Browsing, its room stays under the open years: the button that opened them does not move. */
+function Footer({ unseen, children, styles: s, testID }: {
+  unseen: boolean;
+  children: ReactNode;
+  styles: ReturnType<typeof makeStyles>;
+  testID: string;
+}) {
+  return (
+    <View
+      style={[s.footer, unseen && s.unseen]}
+      pointerEvents={unseen ? "none" : "auto"}
+      accessibilityElementsHidden={unseen}
+      importantForAccessibility={unseen ? "no-hide-descendants" : "auto"}
+      testID={testID}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** The day picked so far, large over the month. */
+function Headline({ text, styles: s, testID }: {
+  text: string;
+  styles: ReturnType<typeof makeStyles>;
+  testID: string;
+}) {
+  return (
+    <Text style={s.headline} accessibilityLiveRegion="polite" testID={testID}>
+      {text}
+    </Text>
   );
 }
 
@@ -309,7 +369,7 @@ function MonthHeader({ label, years, onToggleYears, onMonth, styles: s, testID }
 
 /** The weekday letters and the month's weeks, with "No date" after its last day. */
 function MonthDays({
-  weeks, weekStart, cell, draft, shown, today, noneOn, noneSpot, noneChoice, onPick, styles: s, testID,
+  weeks, weekStart, cell, draft, shown, today, browse, noneOn, noneSpot, noneChoice, onPick, styles: s, testID,
 }: {
   weeks: (number | null)[][];
   weekStart: Weekday;
@@ -317,6 +377,7 @@ function MonthDays({
   draft: Date;
   shown: YearMonth;
   today: Date;
+  browse: Props["browse"];
   noneOn: boolean;
   noneSpot: NoneSpot;
   noneChoice: ReactNode;
@@ -360,6 +421,7 @@ function MonthDays({
                 cell={cell}
                 selected={!noneOn && isSameDay(date, draft)}
                 isToday={isSameDay(date, today)}
+                mark={browse?.marked(date) ? browse.markedLabel : undefined}
                 onPick={onPick}
                 styles={s}
                 testID={`${testID}-day-${day}`}
@@ -379,6 +441,7 @@ function DayCell({
   cell,
   selected,
   isToday,
+  mark,
   onPick,
   styles: s,
   testID,
@@ -387,6 +450,8 @@ function DayCell({
   cell: number;
   selected: boolean;
   isToday: boolean;
+  /** Spoken for a day with a dot under it. */
+  mark?: string;
   onPick: (date: Date) => void;
   styles: ReturnType<typeof makeStyles>;
   testID: string;
@@ -401,7 +466,7 @@ function DayCell({
       }}
       style={[s.day, { width: cell, height: DAY_ROW }]}
       accessibilityRole="button"
-      accessibilityLabel={isToday ? `${t("picker.today")}, ${spoken}` : spoken}
+      accessibilityLabel={[isToday && t("picker.today"), spoken, mark].filter(Boolean).join(", ")}
       accessibilityState={{ selected }}
       testID={testID}
     >
@@ -423,6 +488,7 @@ function DayCell({
         >
           {date.getDate()}
         </Text>
+        {mark ? <View style={[s.mark, selected && s.markSelected]} testID={`${testID}-mark`} /> : null}
       </View>
     </Pressable>
   );
@@ -449,18 +515,28 @@ function YearGrid({
     return out;
   }, [years]);
   const selectedRow = Math.max(0, rows.findIndex((row) => row.includes(selected)));
+  const list = useRef<ScrollViewInstance>(null);
+  const placed = useRef(false);
+  const top = Math.max(0, selectedRow - 2) * YEAR_ROW;
 
+  // Not a FlatList: the browsing card scrolls around it, which a FlatList may not sit in.
   return (
-    <FlatList
+    <ScrollView
+      ref={list}
+      nestedScrollEnabled
       keyboardShouldPersistTaps="handled"
-      data={rows}
-      keyExtractor={(row) => String(row[0])}
-      getItemLayout={(_data, index) => ({ length: YEAR_ROW, offset: YEAR_ROW * index, index })}
-      initialScrollIndex={Math.max(0, selectedRow - 2)}
+      contentOffset={{ x: 0, y: top }}
+      // Android can drop the opening offset, set before the rows are laid out.
+      onContentSizeChange={() => {
+        if (placed.current) return;
+        placed.current = true;
+        list.current?.scrollTo({ y: top, animated: false });
+      }}
       showsVerticalScrollIndicator={false}
       testID={`${testID}-list`}
-      renderItem={({ item: row }) => (
-        <View style={s.yearRow}>
+    >
+      {rows.map((row) => (
+        <View key={row[0]} style={s.yearRow}>
           {row.map((year) => {
             const isSelected = year === selected;
             return (
@@ -483,14 +559,15 @@ function YearGrid({
             );
           })}
         </View>
-      )}
-    />
+      ))}
+    </ScrollView>
   );
 }
 
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     headline: { ...Type.display, ...Weight.regular, color: t.text, marginTop: Space.xs },
+    unseen: { opacity: 0 },
     noneCell: { alignItems: "center", justifyContent: "center" },
     footer: {
       borderTopWidth: StyleSheet.hairlineWidth,
@@ -531,6 +608,15 @@ function makeStyles(t: Theme) {
     dayText: { ...Type.secondary, color: t.text, fontVariant: ["tabular-nums"] },
     dayTextToday: { color: t.primary },
     dayTextSelected: { color: t.onPrimary, ...Weight.semibold },
+    mark: {
+      position: "absolute",
+      bottom: Space.xxs,
+      width: 4,
+      height: 4,
+      borderRadius: Radius.full,
+      backgroundColor: t.primary,
+    },
+    markSelected: { backgroundColor: t.onPrimary },
     yearRow: { height: YEAR_ROW, flexDirection: "row", justifyContent: "space-around", alignItems: "center" },
     year: {
       width: 72,

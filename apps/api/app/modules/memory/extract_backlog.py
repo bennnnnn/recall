@@ -8,9 +8,9 @@ is the fallback when Redis or Neon is unavailable.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -77,6 +77,19 @@ def parse_extract_cursor(raw: str | None) -> tuple[datetime | None, UUID | None]
         return datetime.fromisoformat(stamp), UUID(id_part)
     except ValueError:
         return None, None
+
+
+# A cut-off for a line sits just before it: the line itself is still read, and indexed.
+BEFORE_LINE = timedelta(microseconds=1)
+
+
+def before_ask(read: PassLines, asks: Callable[[str], bool]) -> datetime | None:
+    """Just before the last line of ``read`` that asks for an edit of memory, by ``asks``: lines
+    a late pass read after it were said after the edit. The last line of all when none asks
+    alone; None without a time."""
+    asked = [line.said_at for line in read.sources if line.said_at and asks(line.text)]
+    said_at = asked[-1] if asked else parse_extract_cursor(read.cursor)[0]
+    return said_at - BEFORE_LINE if said_at is not None else None
 
 
 def format_extract_cursor(created_at: datetime, message_id: UUID) -> str:
@@ -264,6 +277,7 @@ async def expand_memory_extract_transcript(
             return PassLines(transcript="")
         return _fallback_lines(fallback_transcript)
     last = rows[-1]
+    times = {row.id: row.created_at for row in rows}
     # One read: the chat before the unread lines and the replies between them.
     window = await _messages_before(session, chat_id, rows, context=_CONTEXT_MESSAGES)
     context = tuple(
@@ -276,7 +290,10 @@ async def expand_memory_extract_transcript(
             format_user_memory_transcript([row.content for row in rows]),
             _MEMORY_TRANSCRIPT_MAX_CHARS,
         ),
-        sources=_sources(rows, window, context),
+        sources=tuple(
+            replace(line, said_at=times[line.message_id]) if line.message_id in times else line
+            for line in _sources(rows, window, context)
+        ),
         cursor=format_extract_cursor(last.created_at, last.id),
     )
 

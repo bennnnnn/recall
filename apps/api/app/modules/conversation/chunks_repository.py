@@ -9,10 +9,12 @@ from uuid import UUID
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.vectors import stored_vector
-from app.models.orm import MessageChunk
+from app.models.orm import Message, MessageChunk
+from app.modules.conversation import messages_repository
 from app.repositories.vector_window import nearest_in_window
 
 
@@ -189,6 +191,26 @@ async def delete_of_messages(session: AsyncSession, user_id: UUID, message_ids: 
     await session.execute(
         delete(MessageChunk).where(
             MessageChunk.user_id == user_id, MessageChunk.message_id.in_(message_ids)
+        )
+    )
+
+
+async def delete_of_replies_to(
+    session: AsyncSession, user_id: UUID, message_ids: list[UUID]
+) -> None:
+    """Drop the chunks of the replies to these user messages; no commit."""
+    if not message_ids:
+        return
+    asked = aliased(Message)
+    chats = select(asked.chat_id).where(asked.id.in_(message_ids))
+    replies = (
+        select(Message.id)
+        .where(Message.role == "assistant", Message.chat_id.in_(chats))
+        .where(messages_repository.line_answered(Message.id).in_(message_ids))
+    )
+    await session.execute(
+        delete(MessageChunk).where(
+            MessageChunk.user_id == user_id, MessageChunk.message_id.in_(replies)
         )
     )
 

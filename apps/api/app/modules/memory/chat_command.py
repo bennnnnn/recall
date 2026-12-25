@@ -29,7 +29,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -47,6 +47,7 @@ from app.modules.memory.commands import (
     asks_only_to_stop_mentioning,
     stops_mentioning_anywhere,
 )
+from app.modules.memory.extract_backlog import BEFORE_LINE
 from app.modules.memory.fact_quality import memory_command
 from app.modules.memory.facts import without_unasked_private
 from app.modules.memory.forget_asks import note_forget_ask
@@ -67,8 +68,6 @@ ChatMemoryOutcome = Literal["removed", "nothing", "unavailable", "full"]
 # How often a chat line tries the lock while another memory write (the last turn's pass)
 # holds it, for up to ``memory_chat_command_lock_seconds``.
 LOCK_WAIT_SECONDS = 0.25
-# The cut-off sits just before the line: a pass reads only lines written after it.
-_BEFORE_LINE = timedelta(microseconds=1)
 
 
 @dataclass(frozen=True)
@@ -104,7 +103,7 @@ async def apply_chat_command(
         return await _keep(settings, user)
     if command != "forget":
         return None
-    cutoff = said_at - _BEFORE_LINE if said_at is not None else None
+    cutoff = said_at - BEFORE_LINE if said_at is not None else None
     asked: Literal["forget", "stop_mentioning"] = (
         "stop_mentioning"
         if asks_only_to_stop_mentioning(line) or stops_mentioning_anywhere(line)

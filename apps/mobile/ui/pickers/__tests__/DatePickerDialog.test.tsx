@@ -1,7 +1,9 @@
+import type { ComponentProps } from "react";
 import { fireEvent, render, within, type RenderResult } from "@testing-library/react-native";
-import { StyleSheet, Text } from "react-native";
+import { ScrollView, StyleSheet, Text } from "react-native";
 
 import { touchTargetHeight } from "@/lib/__tests__/support/touchTarget";
+import { yearRange } from "@/lib/datetime/calendarGrid";
 import { refreshPhoneClock } from "@/lib/datetime/format";
 import type { Weekday } from "@/lib/datetime/phoneClock";
 import { DatePickerDialog } from "../DatePickerDialog";
@@ -32,7 +34,9 @@ const parts = (date: Date) => [
   date.getMinutes(),
 ];
 
-async function open(props: Partial<Parameters<typeof DatePickerDialog>[0]> = {}) {
+type Asking = Extract<ComponentProps<typeof DatePickerDialog>, { browse?: undefined }>;
+
+async function open(props: Partial<Asking> = {}) {
   const onConfirm = jest.fn();
   const onCancel = jest.fn();
   const view = await render(
@@ -191,6 +195,29 @@ describe("DatePickerDialog", () => {
     expect(parts(onConfirm.mock.calls[0][0])).toEqual([2030, 8, 14, 8, 30]);
   });
 
+  it("opens the years two rows above the picked one", async () => {
+    const { view } = await open(); // September 2026
+    await fireEvent.press(view.getByTestId("date-picker-years-toggle", hidden));
+    const row = Math.floor(yearRange(2026).indexOf(2026) / 3);
+    expect(row).toBeGreaterThan(2);
+    expect(view.getByTestId("date-picker-year-list", hidden).props.contentOffset).toEqual({ x: 0, y: (row - 2) * 52 });
+  });
+
+  it("goes there again once the rows are laid out, and only once", async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
+    try {
+      const { view } = await open();
+      await fireEvent.press(view.getByTestId("date-picker-years-toggle", hidden));
+      const list = view.getByTestId("date-picker-year-list", hidden);
+      await fireEvent(list, "contentSizeChange", 300, 4000);
+      expect(scrollTo.mock.calls).toEqual([[{ ...list.props.contentOffset, x: undefined, animated: false }]]);
+      await fireEvent(list, "contentSizeChange", 300, 4000); // the reader has scrolled since
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    } finally {
+      scrollTo.mockRestore();
+    }
+  });
+
   // The picker built a formatter for each day cell's spoken date: 99 to open, 32 per
   // re-render. Its labels now come from the shared cache.
   it("opens with a few date formatters and draws again with none", async () => {
@@ -204,6 +231,37 @@ describe("DatePickerDialog", () => {
     } finally {
       built.mockRestore();
     }
+  });
+
+  it("keeps the day picked when the caller's own value changes under it", async () => {
+    const { view, onConfirm } = await open();
+    await fireEvent.press(view.getByTestId("date-picker-day-3", hidden));
+    await view.rerender(
+      <DatePickerDialog visible value={new Date(2026, 9, 9, 8, 30)} onConfirm={onConfirm} onCancel={jest.fn()} />,
+    );
+    await fireEvent.press(view.getByTestId("date-picker-ok", hidden));
+    expect(parts(onConfirm.mock.calls[0][0])).toEqual([2026, 8, 3, 8, 30]);
+  });
+
+  it("for looking only, says each month and year shown, marks days, and has only Close", async () => {
+    const browse = { title: "Chats", onMonth: jest.fn(), marked: (date: Date) => date.getDate() === 4, markedLabel: "has chats" };
+    const onCancel = jest.fn();
+    const view = await render(
+      <DatePickerDialog visible value={new Date(2026, 8, 26)} browse={browse} onCancel={onCancel} />,
+    );
+    expect(view.queryByTestId("date-picker-headline", hidden)).toBeNull();
+    expect(view.queryByTestId("date-picker-ok", hidden)).toBeNull();
+    const dot = () => StyleSheet.flatten(view.getByTestId("date-picker-day-4-mark", hidden).props.style);
+    expect(view.queryByTestId("date-picker-day-5-mark", hidden)).toBeNull();
+    const unpicked = dot().backgroundColor;
+    await fireEvent.press(view.getByTestId("date-picker-day-4", hidden));
+    expect(dot().backgroundColor).not.toBe(unpicked); // seen on the picked day's own colour
+    await fireEvent.press(view.getByTestId("date-picker-next", hidden));
+    await fireEvent.press(view.getByTestId("date-picker-years-toggle", hidden));
+    await fireEvent.press(view.getByTestId("date-picker-year-2027", hidden));
+    expect(browse.onMonth.mock.calls.map(([shown]) => shown)).toEqual([{ year: 2026, month: 9 }, { year: 2027, month: 9 }]);
+    await fireEvent.press(view.getByTestId("date-picker-close", hidden));
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it("cancels without a value", async () => {

@@ -18,9 +18,7 @@ from app.modules import memory as memory_service
 from app.modules import todos as todos_service
 from app.modules.attachments import rag as attachment_rag_service
 from app.modules.chat.context_window import (
-    UNSUMMARIZED_GAP_MAX_MESSAGES,
     fits_whole,
-    messages_within_token_budget,
     unsummarized_gap_bounds,
 )
 from app.modules.chat.decision.self_read import asks_about_self
@@ -481,15 +479,14 @@ async def _load_unsummarized_gap(
     tail: list[Any],
     *,
     recent_limit: int,
-    token_budget: int,
     current_user_message_id: UUID | None,
     prior_count: int | None = None,
 ) -> list[Any]:
-    """Messages after the summary and before the messages the prompt kept.
+    """Messages after the summary and before the messages the prompt kept, for the caller to
+    cut to the tokens the recent window did not already use.
 
     ``tail`` is that kept list. A synthetic current user row can push one
-    stored message out of a full window; that row is included here, then the
-    whole gap is cut to the tokens the recent window did not already use.
+    stored message out of a full window; that row is included here.
     ``prior_count`` is the chat's count read with the window; without it the chat is
     counted here (a count that could race the current line's insert).
     """
@@ -511,8 +508,4 @@ async def _load_unsummarized_gap(
         oldest_id = getattr(oldest, "id", None)
         if created_at is not None and oldest_id is not None:
             older = await _gap_rows(chat_id, oldest, prior_count, summarized, len(persisted))
-    return messages_within_token_budget(
-        [*older, *dropped],
-        token_budget,
-        max_messages=UNSUMMARIZED_GAP_MAX_MESSAGES,
-    )
+    return [*older, *dropped]

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, Self
 from uuid import UUID
 
@@ -135,6 +135,13 @@ class ChatListOut(BaseModel):
     next_cursor: str | None = None
     # More archived chats than ``archived`` holds: GET /chats/archived?cursor= reads on.
     archived_next_cursor: str | None = None
+
+
+class ChatCalendarOut(BaseModel):
+    """A month's days with chats the user wrote in, or that the drawer files under it, each
+    with its chats, newest first."""
+
+    days: dict[date, list[ChatOut]] = Field(default_factory=dict)
 
 
 class MessageOut(BaseModel):

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import logging
+from calendar import monthrange
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,7 +21,7 @@ from app.core.validation import normalize_stored_chat_title
 from app.exceptions import DomainError
 from app.models.orm import Chat, Message, User
 from app.models.schemas import ChatListOut, ChatOut, MessageOut, MessagePageOut, UsageOut
-from app.models.schemas.chats import TurnStatusOut
+from app.models.schemas.chats import ChatCalendarOut, TurnStatusOut
 from app.models.schemas.page import Page
 from app.modules.analytics import service as analytics_service
 from app.modules.chat import title_placeholder
@@ -119,6 +121,21 @@ async def list_chats_grouped(
         next_cursor=next_cursor,
         archived_next_cursor=archived_cursor,
     )
+
+
+async def chat_calendar(
+    session: AsyncSession, user: User, *, month: str, client_timezone: str | None = None
+) -> ChatCalendarOut:
+    """The chats the user wrote in on each day of ``month`` ("2026-11"), in the phone's zone:
+    one they came back to is under every day they wrote in it, and the day the drawer files it."""
+    zone = time_context_service.effective_timezone(user.timezone, client_timezone)
+    year, number = (int(part) for part in month.split("-"))
+    first = datetime(year, number, 1, tzinfo=ZoneInfo(zone))
+    midnights = [first + timedelta(days=day) for day in range(monthrange(year, number)[1] + 1)]
+    days: dict[date, list[ChatOut]] = {}
+    for day, chat in await conversation_history.chats_by_day(session, user.id, midnights=midnights):
+        days.setdefault(day, []).append(ChatOut.model_validate(chat))
+    return ChatCalendarOut(days=days)
 
 
 async def list_archived_chats(

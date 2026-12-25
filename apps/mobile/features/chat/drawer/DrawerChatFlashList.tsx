@@ -11,14 +11,8 @@ import {
 import { DrawerLoadMore, DrawerPageEnd } from "@/features/chat/drawer/DrawerLoadMore";
 import { DrawerSectionHeading } from "@/features/chat/drawer/DrawerSectionHeading";
 import { makeConversationListStyles } from "@/features/chat/drawer/conversationListStyles";
-import {
-  ARCHIVED_CHAT_SECTION,
-  PINNED_CHAT_SECTION,
-  type ChatListSectionKey,
-} from "@/features/chat/model/listSections";
-import { dateGroups } from "@/features/chat/drawer/dateHeadings";
 import { isChatTitleGenerating } from "@/features/chat/drawer/drawer";
-import { drawerListView, type DrawerChatListItem, type DrawerListView } from "@/features/chat/drawer/drawerListItems";
+import { drawerListItems, drawerListView, type DrawerChatListItem, type DrawerListView } from "@/features/chat/drawer/drawerListItems";
 import type { ChatListPaging } from "@/features/chat/model/chatListCache";
 import { Chat, ChatList } from "@/lib/api";
 import { startOfDay } from "@/lib/datetime/calendarGrid";
@@ -33,6 +27,8 @@ type Props = {
   /** Chat currently open on the home screen (drawer active indicator). */
   activeChatId?: string | null;
   onOpenChat: (id: string) => void;
+  /** A month's heading was tapped: the calendar opens on this day. */
+  onOpenCalendar?: (day: Date) => void;
   onShowRowMenu: (chat: Chat, point: { x: number; y: number }) => void;
   selectionMode?: boolean;
   selectedIds?: ReadonlySet<string>;
@@ -67,6 +63,7 @@ export function DrawerChatFlashList({
   error,
   activeChatId = null,
   onOpenChat,
+  onOpenCalendar,
   onShowRowMenu,
   selectionMode = false,
   selectedIds,
@@ -89,31 +86,11 @@ export function DrawerChatFlashList({
 
   // The headings turn with the day, even when no chat moves.
   const today = startOfDay(new Date()).getTime();
-  const chatItems = useMemo<DrawerChatListItem[]>(() => {
-    const items: DrawerChatListItem[] = [];
-    // Archived waits until every dated page is read: the next page joins the dated sections,
-    // so the list's end must be theirs, or it would load out of sight above the archived rows.
-    const datedPending = Boolean(groups.next_cursor);
-    const own = (section: ChatListSectionKey, title: string, chats: Chat[]) =>
-      ({ key: section, title, chats: chats.map((chat) => ({ chat, section })) });
-    const sections = [
-      own(PINNED_CHAT_SECTION, t("drawer.pinned"), groups.pinned),
-      ...dateGroups(groups, t, new Date(today)),
-      own(ARCHIVED_CHAT_SECTION, t("drawer.archived"), datedPending ? [] : groups.archived),
-    ];
-
-    for (const { key, title, chats } of sections) {
-      if (chats.length === 0) continue;
-      items.push({ type: "sectionHeader", key, title, first: items.length === 0 });
-      for (const { chat, section } of chats) items.push({ type: "row", key: chat.id, chat, section });
-      if (key === ARCHIVED_CHAT_SECTION && onLoadMoreArchived) {
-        items.push({ type: "archivedMore", key: "archived-more" });
-      }
-    }
-    // While a page remains the list has not ended (nor is it empty): its end row reads the next.
-    if (groups.next_cursor) items.push({ type: "olderMore", key: "older-more", cursor: groups.next_cursor });
-    return items;
-  }, [groups, onLoadMoreArchived, t, today]);
+  const moreArchived = Boolean(onLoadMoreArchived);
+  const chatItems = useMemo(
+    () => drawerListItems(groups, { t, now: new Date(today), moreArchived }),
+    [groups, moreArchived, t, today],
+  );
 
   const renderChatItem = useCallback(
     ({ item }: { item: DrawerChatListItem }) => {
@@ -130,7 +107,11 @@ export function DrawerChatFlashList({
           />
         );
       }
-      if (item.type === "sectionHeader") return <DrawerSectionHeading title={item.title} first={item.first} />;
+      if (item.type === "sectionHeader") {
+        const { title, first, opensOn } = item;
+        const onOpen = selectionMode ? undefined : onOpenCalendar;
+        return <DrawerSectionHeading title={title} first={first} opensOn={opensOn} onOpenCalendar={onOpen} />;
+      }
       return (
         <ConversationRow
           chat={item.chat}
@@ -149,6 +130,7 @@ export function DrawerChatFlashList({
       rowStyles,
       activeChatId,
       onOpenChat,
+      onOpenCalendar,
       onShowRowMenu,
       selectionMode,
       selectedIds,

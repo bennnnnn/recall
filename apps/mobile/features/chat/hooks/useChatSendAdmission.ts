@@ -47,7 +47,7 @@ type Options = {
   onOfflineBlocked?: (retry?: () => void) => void;
   /** A message sent offline waits in the thread (`useOfflineRetry`) instead of the composer. */
   onOfflineQueued?: (queued: OfflineQueued) => boolean;
-  beforeSend?: () => Promise<void>;
+  beforeSend?: () => Promise<unknown>;
   clearComposer: ReturnType<typeof usePaintUserTurn>["clearComposer"];
   paintUserTurn: ReturnType<typeof usePaintUserTurn>["paintUserTurn"];
   routeSend: ReturnType<typeof useChatSendRoute>;

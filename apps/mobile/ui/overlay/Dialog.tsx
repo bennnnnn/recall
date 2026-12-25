@@ -3,6 +3,7 @@ import {
   AccessibilityInfo,
   findNodeHandle,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -19,6 +20,7 @@ import { type Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 
 import { useKeyboardHeight } from "../hooks/useKeyboardHeight";
+import { useWindowInsets } from "../hooks/useWindowInsets";
 import { Overlay, useOverlayProgress } from "./Overlay";
 
 type DialogActionStyle = "default" | "cancel" | "destructive" | "primary";
@@ -46,6 +48,9 @@ type Props = {
   titleVariant?: "title" | "label";
   /** Lift the card above the keyboard (dialogs with a text field). */
   avoidKeyboard?: boolean;
+  /** A tall card with no text field or scroller of its own: on a short window it stays within it,
+   * and what is between its title and buttons scrolls. */
+  scrolls?: boolean;
   /** Scrim tap / Android back. */
   onClose: () => void;
   /** Content width. Defaults to 340 (narrower on small screens). */
@@ -73,6 +78,17 @@ export function Dialog(props: Props) {
   );
 }
 
+/** The space left around the card: the keyboard's under a text field, and the status and
+ * navigation bars' for a card that scrolls, which may fill the window. */
+function useCardRoom(avoidKeyboard: boolean, scrolls: boolean) {
+  const keyboard = useKeyboardHeight(avoidKeyboard);
+  const { top, bottom } = useWindowInsets();
+  return {
+    paddingTop: Space.lg + (scrolls ? top : 0),
+    paddingBottom: Space.lg + Math.max(scrolls ? bottom : 0, keyboard),
+  };
+}
+
 function DialogCard({
   visible,
   title,
@@ -82,6 +98,7 @@ function DialogCard({
   footerStart,
   titleVariant = "title",
   avoidKeyboard = false,
+  scrolls = false,
   onClose,
   width = DIALOG_WIDTH,
 }: Props) {
@@ -89,7 +106,7 @@ function DialogCard({
   const s = useMemo(() => makeStyles(theme), [theme]);
   const progress = useOverlayProgress();
   const screen = useWindowDimensions();
-  const keyboardHeight = useKeyboardHeight(visible && avoidKeyboard);
+  const room = useCardRoom(visible && avoidKeyboard, scrolls);
   const titleRef = useRef<HostInstance>(null);
   const cardWidth = Math.min(width, screen.width - Space.lg * 2);
   const stacked =
@@ -114,12 +131,12 @@ function DialogCard({
 
   return (
     <View
-      style={[s.center, { paddingBottom: Space.lg + keyboardHeight }]}
+      style={[s.center, room]}
       pointerEvents="box-none"
       testID="app-dialog-frame"
     >
       <Animated.View
-        style={[s.card, { width: cardWidth }, cardStyle]}
+        style={[s.card, scrolls && s.cardWithin, { width: cardWidth }, cardStyle]}
         accessibilityViewIsModal
         onAccessibilityEscape={onClose}
         accessibilityRole={"alert" as const}
@@ -132,7 +149,7 @@ function DialogCard({
           {title}
         </Text>
         {message ? <Text style={s.message}>{message}</Text> : null}
-        {children}
+        {scrolls ? <ScrollingBody styles={s}>{children}</ScrollingBody> : children}
         {actions.length > 0 || footerStart ? (
           <View style={[s.footer, stacked && s.footerStacked]}>
             {footerStart ? <View style={s.footerStart}>{footerStart}</View> : null}
@@ -172,6 +189,20 @@ function DialogCard({
   );
 }
 
+function ScrollingBody({ styles: s, children }: { styles: ReturnType<typeof makeStyles>; children: ReactNode }) {
+  return (
+    <ScrollView
+      style={s.scroll}
+      contentContainerStyle={s.scrolled}
+      alwaysBounceVertical={false}
+      keyboardShouldPersistTaps="handled"
+      testID="app-dialog-scroll"
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     center: {
@@ -191,6 +222,10 @@ function makeStyles(t: Theme) {
       gap: Space.xs,
       ...shadowOverlay(t),
     },
+    cardWithin: { maxHeight: "100%" },
+    // To the card's edges: a rule or a button that reaches past the text is not cut there.
+    scroll: { flexGrow: 0, flexShrink: 1, marginHorizontal: -Space.lg },
+    scrolled: { gap: Space.xs, paddingHorizontal: Space.lg },
     title: {
       ...Type.title,
       color: t.text,

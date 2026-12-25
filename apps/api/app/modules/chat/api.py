@@ -26,7 +26,7 @@ from app.models.schemas import (
     PinUpdate,
     UsageOut,
 )
-from app.models.schemas.chats import TurnStatusOut
+from app.models.schemas.chats import ChatCalendarOut, TurnStatusOut
 from app.models.schemas.page import Page
 from app.modules.chat import service as chats_service
 
@@ -66,6 +66,20 @@ async def list_chats(
     )
     # The ETag hashes the grouped body, so a list grouped in another zone never gets a 304.
     return conditional_json(request, chats)
+
+
+@router.get("/calendar", response_model=ChatCalendarOut)
+async def chat_calendar(
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+    month: str = Query(pattern=r"^[12]\d{3}-(0[1-9]|1[0-2])$"),
+    client_timezone: str | None = Query(default=None, max_length=64),
+) -> ChatCalendarOut:
+    """The chats on each day of a month that the user wrote in, or that the drawer files
+    under it (the drawer's calendar)."""
+    return await chats_service.chat_calendar(
+        session, user, month=month, client_timezone=client_timezone
+    )
 
 
 @router.get("/archived", response_model=Page[ChatOut])

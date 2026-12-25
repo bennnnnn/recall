@@ -21,10 +21,12 @@ from app.modules.chat import shown_pictures
 from app.modules.chat.clarify_card import CLARIFY_FENCE
 from app.modules.chat.clarify_turn import card_as_line
 from app.modules.chat.context_window import (
+    UNSUMMARIZED_GAP_MAX_MESSAGES,
     estimate_tokens,
+    gap_row_text,
+    messages_within_token_budget,
     select_recent_window,
     total_tokens,
-    trim_message_for_summary,
 )
 from app.modules.chat.prompt.prompt_context import _load_unsummarized_gap, load_anchored_history
 from app.modules.chat.shown_pictures import ShownPictures
@@ -115,25 +117,26 @@ async def load_prompt_window(
         source = [m for m in source if m.id not in omit_message_ids]
     keep = select_recent_window(source, settings.context_token_budget, recent_limit)
     recent = source[-keep:] if keep else []
-    tail_tokens = sum(
-        estimate_tokens(message.content)
-        for message in recent
-        if isinstance(getattr(message, "content", None), str)
-    )
     gap = await _load_unsummarized_gap(
         chat_id,
         chat,
         recent_all,
         recent,
         recent_limit=recent_limit,
-        token_budget=max(0, settings.context_token_budget - tail_tokens),
         current_user_message_id=current_user_message_id,
         prior_count=prior_count,
     )
-    if omit_message_ids:
-        gap = [m for m in gap if m.id not in omit_message_ids]
-    recent_ids = {m.id for m in recent}
-    gap = [m for m in gap if m.id not in recent_ids]
+    # Before the budget: a reply being regenerated is not sent, and took a row's room.
+    unsent = {m.id for m in recent} | (omit_message_ids or set())
+    gap = [m for m in gap if m.id not in unsent]
+    pictures = await shown_pictures.labels_for_turn()
+    tail_tokens = sum(estimate_tokens(_row_text(row, pictures, in_gap=False)) for row in recent)
+    gap = messages_within_token_budget(
+        gap,
+        max(0, settings.context_token_budget - tail_tokens),
+        max_messages=UNSUMMARIZED_GAP_MAX_MESSAGES,
+        as_sent=lambda row: _row_text(row, pictures, in_gap=True),
+    )
     exchange = _completed_exchange(
         recent,
         recent_all,
@@ -141,7 +144,6 @@ async def load_prompt_window(
         omit_message_ids=omit_message_ids,
         current_user_message_id=current_user_message_id,
     )
-    pictures = await shown_pictures.labels_for_turn()
     return PromptWindow(recent=recent, gap=gap, exchange=exchange, pictures=pictures)
 
 
@@ -216,27 +218,37 @@ def strip_prompt_owned_fences(content: str) -> str:
     return out
 
 
+def _row_text(row: Any, pictures: ShownPictures, *, in_gap: bool) -> str:
+    """A stored row as the prompt sends it; ``in_gap`` rows are trimmed."""
+    content: str = row.content
+    if row.role == "assistant":
+        # Before the trim: a card cut in half is no card, and its JSON would stay.
+        content = strip_prompt_owned_fences(content)
+    if in_gap:
+        content = gap_row_text(row.role, content)
+    elif row.role == "user":
+        content = wrap_persisted_attachment_excerpts(content)
+    if row.role != "assistant":
+        return content
+    model = getattr(row, "model", None)
+    return shown_pictures.as_text(
+        content,
+        model=model if isinstance(model, str) else None,
+        pictures=pictures,
+    )
+
+
 def history_messages(window: PromptWindow, *, math_followup: bool) -> list[dict[str, str]]:
     """The window as chat messages: gap rows trimmed, prompt-owned fences out of replies,
     and each picture a reply showed said in words (``shown_pictures``)."""
     gap_ids = {m.id for m in window.gap}
     messages: list[dict[str, str]] = []
     for msg in (*window.gap, *window.recent):
-        content = msg.content
-        if msg.id in gap_ids:
-            content = trim_message_for_summary(content)
-        if msg.role == "user":
-            content = wrap_persisted_attachment_excerpts(content)
-        elif msg.role == "assistant":
-            prior_result = (
-                subject_adapter("math").followups.previous_result(content)
-                if math_followup and msg is window.exchange[-1]
-                else None
-            )
-            content = prior_result or strip_prompt_owned_fences(content)
-            model = getattr(msg, "model", None)
-            content = shown_pictures.as_text(
-                content, model=model if isinstance(model, str) else None, pictures=window.pictures
-            )
+        prior_result = (
+            subject_adapter("math").followups.previous_result(msg.content)
+            if math_followup and msg.role == "assistant" and msg is window.exchange[-1]
+            else None
+        )
+        content = prior_result or _row_text(msg, window.pictures, in_gap=msg.id in gap_ids)
         messages.append({"role": msg.role, "content": content})
     return messages

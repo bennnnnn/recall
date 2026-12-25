@@ -8,6 +8,7 @@ function draft(created: string | null) {
     skipLoadForChatIdRef: { current: null as string | null },
     draftChatIdRef: { current: created as string | null },
     setDraftChatId: jest.fn(),
+    discardEmptyChat: jest.fn(),
     prepareDraftChat: jest.fn(),
   };
   let creatingDuringPrepare: boolean | null = null;
@@ -61,4 +62,28 @@ it("throws when no chat can be made, and leaves nothing half made", async () => 
   await expect(ensureChatId()).rejects.toThrow("Could not create chat");
   expect(options.setChatId).not.toHaveBeenCalled();
   expect(chatDraft.value.creatingRef.current).toBe(false);
+});
+
+describe("when the one that asked is gone before the new chat is made", () => {
+  const isCurrent = () => false;
+
+  it("deletes the chat when its view is gone too", async () => {
+    const chatDraft = draft("new-1");
+    const { ensureChatId, options } = await setup(null, chatDraft.value);
+    await act(async () => { await expect(ensureChatId({ isCurrent, keepsDraft: () => false })).resolves.toBeNull(); });
+    expect(chatDraft.value.discardEmptyChat).toHaveBeenCalledWith("new-1");
+    expect(chatDraft.value.draftChatIdRef.current).toBeNull();
+    expect(options.setChatId).not.toHaveBeenCalled();
+  });
+
+  // The composer may hold text, or a send may be waiting on the same new chat.
+  it("leaves it as the draft on the same view, and a send then opens it", async () => {
+    const chatDraft = draft("new-1");
+    const { ensureChatId, options } = await setup(null, chatDraft.value);
+    await act(async () => { await expect(ensureChatId({ isCurrent, keepsDraft: () => true })).resolves.toBeNull(); });
+    expect(chatDraft.value.draftChatIdRef.current).toBe("new-1");
+    expect(options.setChatId).not.toHaveBeenCalled();
+    await act(async () => { await expect(ensureChatId()).resolves.toBe("new-1"); });
+    expect(options.setChatId).toHaveBeenCalledWith("new-1");
+  });
 });

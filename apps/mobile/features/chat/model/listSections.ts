@@ -1,4 +1,5 @@
 import type { Chat, ChatList } from "@/lib/api";
+import { rowsBelow } from "@/lib/cache/pagedRows";
 import { startOfDay } from "@/lib/datetime/calendarGrid";
 
 /** Date buckets returned by GET /chats (matches backend RECENCY_BUCKETS). */
@@ -277,21 +278,14 @@ export function appendArchivedChats(groups: ChatList, page: ChatList, asked: Cha
   };
 }
 
-/** The same row: a chat edited since (renamed, written to) is not where the old page put it. */
-const sameRow = (a: Chat) => (b: Chat) => a.id === b.id && a.updated_at === b.updated_at;
-
-/**
- * The rows `shown` holds past the end of a fresh first page: those after the page's last row,
- * when `shown` holds that row unchanged (the page still leads into them), less any the page
- * holds itself. Null when the page is the whole list or no longer leads into the rows below.
- */
-function rowsBelow<R extends { chat: Chat }>(shown: R[], page: R[], more: unknown, inPage: Set<string>): R[] | null {
-  const last = page.at(-1);
-  if (!more || !last) return null;
-  const at = shown.findIndex((row) => sameRow(last.chat)(row.chat));
-  if (at < 0) return null;
-  const below = shown.slice(at + 1).filter((row) => !inPage.has(row.chat.id));
-  return below.length ? below : null;
+/** The rows below a fresh page (`rowsBelow`), when it is not the whole list. A chat edited since
+ * (renamed, written to) is not where the old page put it, so it is not the same row. */
+function keptBelow<R extends { chat: Chat }>(shown: R[], page: R[], more: unknown, inPage: Set<string>): R[] {
+  if (!more) return [];
+  return rowsBelow(shown, page, {
+    same: (a, b) => a.chat.id === b.chat.id && a.chat.updated_at === b.chat.updated_at,
+    inPage: (row) => inPage.has(row.chat.id),
+  }) ?? [];
 }
 
 /**
@@ -303,15 +297,15 @@ export function keepLoadedPages(shown: ChatList, fresh: ChatList): ChatList {
   const inPage = new Set(allChatsFromGroups(fresh).map((chat) => chat.id));
   const dated = (groups: ChatList) => CHAT_DATE_SECTIONS.flatMap((key) => groups[key].map((chat) => ({ chat, key })));
   const next: ChatList = { ...fresh };
-  const olderRows = rowsBelow(dated(shown), dated(fresh), fresh.next_cursor, inPage);
-  if (olderRows) {
+  const olderRows = keptBelow(dated(shown), dated(fresh), fresh.next_cursor, inPage);
+  if (olderRows.length) {
     for (const key of CHAT_DATE_SECTIONS) next[key] = [...fresh[key]];
     for (const { chat, key } of olderRows) next[key].push(chat);
     next.next_cursor = shown.next_cursor ?? null;
   }
   const archive = (groups: ChatList) => groups.archived.map((chat) => ({ chat }));
-  const archivedRows = rowsBelow(archive(shown), archive(fresh), fresh.archived_next_cursor, inPage);
-  if (archivedRows) {
+  const archivedRows = keptBelow(archive(shown), archive(fresh), fresh.archived_next_cursor, inPage);
+  if (archivedRows.length) {
     next.archived = [...fresh.archived, ...archivedRows.map(({ chat }) => chat)];
     next.archived_next_cursor = shown.archived_next_cursor ?? null;
   }
