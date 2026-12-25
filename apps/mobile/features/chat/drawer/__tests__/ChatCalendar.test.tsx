@@ -14,6 +14,11 @@ jest.mock("@/contexts/accountSession", () => {
   return { useAccountSession: () => session };
 });
 
+let mockHeight = 1334;
+jest.mock("react-native/Libraries/Utilities/useWindowDimensions", () => ({
+  __esModule: true,
+  default: () => ({ width: 375, height: mockHeight, scale: 2, fontScale: 1 }),
+}));
 let mockZone = "UTC";
 jest.mock("@/lib/datetime/deviceTimezone", () => ({ getDeviceTimezone: () => mockZone }));
 
@@ -30,6 +35,7 @@ const day = (view: Awaited<ReturnType<typeof render>>, n: number) => view.getByT
 beforeEach(() => {
   jest.clearAllMocks();
   mockZone = "UTC";
+  mockHeight = 1334;
   mockCalendar.mockImplementation(async (_token: string, month: string) => MONTHS[month] ?? { days: {} });
 });
 
@@ -50,7 +56,13 @@ it("opens on the day it is given, dots the days written on, and lists a tapped d
   expect(onClose).toHaveBeenCalled();
 });
 
-it("scrolls on a short window, its years too, and keeps the button that opened them in place", async () => {
+it.each([[667, 1.5], [844, 3]])("gives the chats less room on a short screen (%i tall)", async (height, rows) => {
+  mockHeight = height;
+  const view = await render(calendar(new Date(2026, 9, 20)));
+  expect(view.getByTestId("chat-calendar-room")).toHaveStyle({ height: Space.minTouch * rows });
+});
+
+it("scrolls, its years too, and keeps the button that opened them in place", async () => {
   const view = await render(calendar(new Date(2026, 9, 20)));
   expect(view.getByTestId("app-dialog-scroll")).toBeTruthy();
   const toggle = view.getByTestId("chat-calendar-years-toggle");

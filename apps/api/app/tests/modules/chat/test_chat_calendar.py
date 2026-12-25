@@ -219,10 +219,10 @@ async def test_a_pinned_chat_is_only_on_the_days_written_in(
 async def test_a_zones_summer_time_is_the_days_too(
     client: httpx.AsyncClient, db_session: AsyncSession, user: User
 ) -> None:
-    # 00:30 on 1 July in summer time; Postgres reads "CET" as a fixed +01:00, still 30 June.
+    # 00:30 on 1 July in summer time.
     chat = await _chat(db_session, user, datetime(2026, 6, 30, 22, 30, tzinfo=UTC))
-    assert await _days(client, "2026-07", "CET") == {"2026-07-01": [str(chat.id)]}
-    assert await _days(client, "2026-06", "CET") == {}
+    assert await _days(client, "2026-07", "Europe/Paris") == {"2026-07-01": [str(chat.id)]}
+    assert await _days(client, "2026-06", "Europe/Paris") == {}
     # The clocks go back on 25 October: the day after starts an hour later in UTC.
     late = await _chat(db_session, user, datetime(2026, 10, 25, 22, 30, tzinfo=UTC))
-    assert await _days(client, "2026-10", "CET") == {"2026-10-25": [str(late.id)]}
+    assert await _days(client, "2026-10", "Europe/Paris") == {"2026-10-25": [str(late.id)]}

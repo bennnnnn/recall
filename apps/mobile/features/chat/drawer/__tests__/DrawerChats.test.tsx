@@ -24,7 +24,7 @@ jest.mock("@/contexts/accountSession", () => {
   return { useAccountSession: () => session };
 });
 
-const drawer = () => <DrawerChats {...({ onOpenChat: jest.fn() } as unknown as ComponentProps<typeof DrawerChats>)} />;
+const drawer = (activeChatId = "a") => <DrawerChats {...({ activeChatId, onOpenChat: jest.fn() } as unknown as ComponentProps<typeof DrawerChats>)} />;
 
 it("opens the calendar from a month's heading, and closes it with the drawer", async () => {
   const view = await render(drawer());
@@ -45,6 +45,15 @@ it("closes the calendar when another screen comes over the drawer's", async () =
   const view = await render(drawer());
   await fireEvent.press(view.getByText("October"));
   expect(view.getByTestId("chat-calendar-day-20")).toBeTruthy();
-  await act(async () => mockBlur()); // a tapped notification
+  await act(async () => mockBlur());
+  expect(view.queryByTestId("chat-calendar-day-20")).toBeNull();
+});
+
+it("closes the calendar when a tapped notification opens another chat under it", async () => {
+  mockOpen = true;
+  const view = await render(drawer());
+  await fireEvent.press(view.getByText("October"));
+  expect(view.getByTestId("chat-calendar-day-20")).toBeTruthy();
+  await act(async () => { await view.rerender(drawer("b")); });
   expect(view.queryByTestId("chat-calendar-day-20")).toBeNull();
 });

@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { fireEvent, render, within, type RenderResult } from "@testing-library/react-native";
-import { StyleSheet, Text } from "react-native";
+import { ScrollView, StyleSheet, Text } from "react-native";
 
 import { touchTargetHeight } from "@/lib/__tests__/support/touchTarget";
 import { yearRange } from "@/lib/datetime/calendarGrid";
@@ -201,6 +201,21 @@ describe("DatePickerDialog", () => {
     const row = Math.floor(yearRange(2026).indexOf(2026) / 3);
     expect(row).toBeGreaterThan(2);
     expect(view.getByTestId("date-picker-year-list", hidden).props.contentOffset).toEqual({ x: 0, y: (row - 2) * 52 });
+  });
+
+  it("goes there again once the rows are laid out, and only once", async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
+    try {
+      const { view } = await open();
+      await fireEvent.press(view.getByTestId("date-picker-years-toggle", hidden));
+      const list = view.getByTestId("date-picker-year-list", hidden);
+      await fireEvent(list, "contentSizeChange", 300, 4000);
+      expect(scrollTo.mock.calls).toEqual([[{ ...list.props.contentOffset, x: undefined, animated: false }]]);
+      await fireEvent(list, "contentSizeChange", 300, 4000); // the reader has scrolled since
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    } finally {
+      scrollTo.mockRestore();
+    }
   });
 
   // The picker built a formatter for each day cell's spoken date: 99 to open, 32 per

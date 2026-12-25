@@ -159,7 +159,7 @@ export function ChatCalendar({ day, onOpenChat, onClose }: Props) {
             <Text style={s.day} accessibilityLiveRegion="polite">
               {inMonth && !emptyMonth ? formatDate(picked, "weekdayDate") : " "}
             </Text>
-            <View style={{ height: chatsHeight(height) }}>{under(picked, inMonth)}</View>
+            <View testID="chat-calendar-room" style={{ height: chatsHeight(height) }}>{under(picked, inMonth)}</View>
           </View>
         );
       }}
