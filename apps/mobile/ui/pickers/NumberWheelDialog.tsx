@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import {
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -165,16 +166,17 @@ function Wheel({ label, value, min, max, dimmed, onChange, styles: s, testID }: 
         testID={`${testID}-scroll`}
       >
         {numbers.map((number) => (
-          <Text
+          <Pressable
             key={number}
-            style={[s.number, number === value && s.picked]}
-            maxFontSizeMultiplier={DYNAMIC_TYPE_PICKER_MAX}
+            style={s.row}
+            accessibilityRole="button"
             // The one in the middle has nowhere to spin to: tapped, it is picked over "Not set".
             onPress={() => (number === value ? onChange(number) : goTo(number))}
-            suppressHighlighting
           >
-            {number}
-          </Text>
+            <Text style={[s.number, number === value && s.picked]} maxFontSizeMultiplier={DYNAMIC_TYPE_PICKER_MAX}>
+              {number}
+            </Text>
+          </Pressable>
         ))}
       </ScrollView>
     </View>
@@ -195,8 +197,10 @@ function makeStyles(theme: Theme) {
       backgroundColor: theme.control,
     },
     numbers: { paddingVertical: (ROW * (ROWS - 1)) / 2 },
-    number: { ...Type.body, height: ROW, lineHeight: ROW, textAlign: "center", color: theme.textTertiary },
-    picked: { ...Type.title, ...Weight.bold, lineHeight: ROW, color: theme.text },
+    // The row centres its number: a line height set to the row's own grows with the text size.
+    row: { height: ROW, alignItems: "center", justifyContent: "center" },
+    number: { ...Type.body, color: theme.textTertiary },
+    picked: { ...Type.title, ...Weight.bold, color: theme.text },
     none: { alignItems: "center", marginTop: Space.sm },
   });
 }
