@@ -72,7 +72,7 @@ export function ChartBlock({ content }: Props) {
         if (w > 0 && Math.abs(w - viewWidth) > CHART_HEIGHT_EPSILON_PX) setViewWidth(w);
       }}
       actions={
-        clipped || expanded ? (
+        !undrawn && (clipped || expanded) ? (
           <Pressable
             style={s.iconBtn}
             onPress={toggleExpanded}

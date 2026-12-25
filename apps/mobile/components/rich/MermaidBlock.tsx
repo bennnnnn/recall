@@ -78,8 +78,8 @@ export function MermaidBlock({ content }: Props) {
       actions={
         <MermaidActions
           source={sanitized}
-          sizeToggle={clipped || expanded ? { expanded, toggle: toggleExpanded } : null}
-          onFullScreen={canRenderInline && WebView ? () => setFullScreen(true) : null}
+          sizeToggle={!undrawn && (clipped || expanded) ? { expanded, toggle: toggleExpanded } : null}
+          onFullScreen={canRenderInline && WebView && !undrawn ? () => setFullScreen(true) : null}
           theme={theme}
           styles={s}
         />

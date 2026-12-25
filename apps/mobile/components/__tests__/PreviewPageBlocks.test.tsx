@@ -293,6 +293,15 @@ describe.each(CASES)("%s", (_name, { page, element, data, inScript, failure, dra
     expect(Linking.openURL).toHaveBeenCalledTimes(1);
   });
 
+  it("offers no larger view of a drawing that failed", async () => {
+    const { findByTestId, findByText, queryByLabelText } = await render(element(data[0]));
+    await findByTestId("preview-webview");
+    await post(drawError[0]);
+    await findByText(drawError[1]);
+    expect(queryByLabelText("rich.diagram_full_screen")).toBeNull();
+    expect(queryByLabelText("rich.expand")).toBeNull();
+  });
+
   it("waits for the page file before mounting a WebView", async () => {
     let finish: (uri: string) => void = () => undefined;
     jest.mocked(previewPageFile).mockReturnValue(new Promise((resolve) => (finish = resolve)));
