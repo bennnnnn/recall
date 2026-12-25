@@ -370,6 +370,52 @@ describe("pull to refresh", () => {
     expect(latest?.pageError).toBe(false);
   });
 
+  it("adds a next page over the only page loaded, read again unchanged meanwhile", async () => {
+    seedGalleryPageForTest("all", "", { items: ["a", "b"].map(item), hasMore: true }, "after-b");
+    await render(<Probe />);
+    let landNext!: (page: object) => void;
+    (api.listAttachments as jest.Mock)
+      .mockReturnValueOnce(new Promise((resolve) => { landNext = resolve; }))
+      .mockResolvedValueOnce({ items: ["a", "b"].map(item), next_cursor: "after-b" });
+    await act(async () => { latest?.loadMore(); });
+    await act(async () => { await latest?.retry({ reset: true, force: true }); });
+    await act(async () => { landNext({ items: [item("c")], next_cursor: null }); });
+    expect(latest?.items.map((row) => row.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("reads the first page again on Retry when both reads failed", async () => {
+    seedGalleryPageForTest("all", "", { items: ["a", "b"].map(item), hasMore: true }, "after-b");
+    await render(<Probe />);
+    let failNext!: (error: Error) => void;
+    (api.listAttachments as jest.Mock)
+      .mockReturnValueOnce(new Promise((_resolve, reject) => { failNext = reject; }))
+      .mockRejectedValueOnce(new Error("down"));
+    await act(async () => { latest?.loadMore(); });
+    await act(async () => { await latest?.retry({ reset: true, force: true }); });
+    await act(async () => { failNext(new Error("down")); });
+    expect(latest?.pageError).toBe("refresh");
+  });
+
+  it("says nothing of an old next page once a newer one landed", async () => {
+    seedGalleryPageForTest("all", "", { items: ["a", "b"].map(item), hasMore: true }, "after-b");
+    let landFiles!: (page: object) => void;
+    let failNext!: (error: Error) => void;
+    (api.listAttachments as jest.Mock)
+      .mockReturnValueOnce(new Promise((resolve) => { landFiles = resolve; })) // Files, never read: slow
+      .mockReturnValueOnce(new Promise((_resolve, reject) => { failNext = reject; }))
+      .mockResolvedValueOnce({ items: [item("c")], next_cursor: null });
+    await render(<FilterSwitchProbe />);
+    await act(async () => { setProbeFilter?.("all"); });
+    await act(async () => { latest?.loadMore(); });
+    await act(async () => { setProbeFilter?.("files"); });
+    await act(async () => { failNext(new Error("down")); });
+    await act(async () => { setProbeFilter?.("all"); });
+    await act(async () => { latest?.loadMore(); });
+    await act(async () => { landFiles({ items: [item("f")], next_cursor: null }); });
+    expect(latest?.items.map((row) => row.id)).toEqual(["a", "b", "c"]);
+    expect(latest?.pageError).toBe(false);
+  });
+
   it("drops a next page when a pull waits behind the read it landed under", async () => {
     seedGalleryPageForTest("all", "", { items: ["a", "b", "c", "d"].map(item), hasMore: true }, "after-d");
     await render(<Probe />);

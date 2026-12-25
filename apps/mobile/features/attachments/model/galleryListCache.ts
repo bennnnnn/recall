@@ -1,6 +1,7 @@
 import { api, type AttachmentListItem, type Page } from "@/lib/api";
 import { onAppEvent } from "@/lib/appEvents";
 import { CONTEXT_REFRESH_STALE_MS } from "@/lib/cache/freshness";
+import { rowsBelow } from "@/lib/cache/pagedRows";
 import { asError, SessionResourceCache, sessionChanged, type ResourceResult } from "@/lib/cache/sessionResource";
 import { GALLERY_PAGE_SIZE, galleryListCacheKey, galleryListParams, mergeGalleryItems, type GalleryFilter } from "@/features/attachments/model/gallery";
 
@@ -37,12 +38,12 @@ function firstEntry(page: GalleryPage, nextCursor: string | null): GalleryEntry 
  * one: the server leaves out a file it lost, maybe the very row the next page starts after.
  */
 function withLoadedPages(shown: GalleryEntry | undefined, fresh: GalleryEntry): GalleryEntry {
-  const last = fresh.page.items.at(-1);
-  if (!shown || !last || !fresh.page.hasMore) return fresh;
-  const at = shown.page.items.findIndex((row) => row.id === last.id);
-  const below = at < 0 ? [] : shown.page.items.slice(at + 1);
-  if (!below.length) return fresh;
-  return { ...shown, page: { ...shown.page, items: mergeGalleryItems(fresh.page.items, below, false) } };
+  if (!shown || !fresh.page.hasMore) return fresh;
+  const held = new Set(fresh.page.items.map((row) => row.id));
+  const below = rowsBelow(shown.page.items, fresh.page.items, { same: (a, b) => a.id === b.id, inPage: (row) => held.has(row.id) });
+  // The same end and the same cursor: a next page being read still goes on from here.
+  if (!below || (!below.length && shown.nextCursor !== fresh.nextCursor)) return fresh;
+  return { ...shown, page: { ...shown.page, items: [...fresh.page.items, ...below] } };
 }
 function keptRows(response: ListResponse): AttachmentListItem[] {
   const { removed } = resource.state();

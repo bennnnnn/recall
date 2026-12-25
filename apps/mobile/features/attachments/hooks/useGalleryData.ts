@@ -40,13 +40,23 @@ function usePull() {
 
 type ReadOptions = { reset?: boolean; silent?: boolean; force?: boolean; whole?: boolean };
 
+/** Each view's (filter, search, account) last first page asked for, and its last next page. */
+type Asked = { key: string; first?: Promise<boolean>; next: number };
+
 /** `read`, its last first page noted, for a next page that lands with it to show after it. */
-function useNotedReads(read: (options?: ReadOptions) => Promise<boolean>, firstRef: MutableRefObject<Promise<boolean> | undefined>) {
+function useNotedReads(read: (options?: ReadOptions) => Promise<boolean>, key: string, askedRef: MutableRefObject<Asked>) {
   return useCallback((options: ReadOptions = {}) => {
     const task = read(options);
-    if (options.reset ?? true) firstRef.current = task;
+    if (options.reset ?? true) askedRef.current = { ...askedRef.current, key, first: task };
     return task;
-  }, [read, firstRef]);
+  }, [read, key, askedRef]);
+}
+
+/** Whether a next page a newer read overtook still has something to say: its view is shown, that
+ * view's first page landed, and no next page was asked for since. */
+async function stillLast(askedRef: MutableRefObject<Asked>, key: string, next: number): Promise<boolean> {
+  if (askedRef.current.key !== key || !(await askedRef.current.first)) return false;
+  return askedRef.current.key === key && askedRef.current.next === next;
 }
 
 /** The rows on screen, and what failed: the list, or over shown rows page 1 again or the next. */
@@ -72,7 +82,7 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
   const [loadingMore, setLoadingMore] = useState(false);
   const inFlightRef = useRef(false);
   const genRef = useRef(0);
-  const firstRef = useRef<Promise<boolean>>(undefined); // the first page last asked for
+  const askedRef = useRef<Asked>({ key: cacheKey, next: 0 });
   const failedResetRef = useRef(true);
 
   const pull = usePull();
@@ -112,6 +122,7 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
       }
 
       const gen = genRef.current;
+      const next = reset ? 0 : ++askedRef.current.next;
       inFlightRef.current = true;
       const cached = getCachedGalleryPage(filter, debouncedQuery);
       if (!options.silent) {
@@ -124,9 +135,8 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
           : await fetchGalleryNextPage(token, filter, debouncedQuery);
         if (gen !== genRef.current || session !== getSessionGeneration()) {
           // A first page read since kept the rows this next page continues: once that one shows,
-          // it still shows here, or says that it failed.
-          if (!reset) await firstRef.current;
-          if (reset || viewRef.current !== cacheKey) return true;
+          // it still shows here, or says that it failed. That one failed: its own error stands.
+          if (reset || !(await stillLast(askedRef, cacheKey, next)) || viewRef.current !== cacheKey) return true;
           if (!result.error) land(getCachedGalleryPage(filter, debouncedQuery) ?? result.data); // less any deleted since
           else if (result.error.name !== "SessionChangedError") {
             failedResetRef.current = false;
@@ -152,7 +162,7 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
     },
     [cacheKey, debouncedQuery, filter, token, session, land, setError, setPageError],
   );
-  const load = useNotedReads(read, firstRef);
+  const load = useNotedReads(read, cacheKey, askedRef);
 
   useFocusEffect(
     useCallback(() => {
