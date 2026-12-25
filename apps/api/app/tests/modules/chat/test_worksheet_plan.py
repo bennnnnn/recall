@@ -804,6 +804,9 @@ async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
         ("A 2 kg ball moves at 3 m/s. Explain what momentum means.", True),
         ("A 2 kg ball moves at 3 m/s: Explain what momentum means.", True),
         ("Why is the sky blue?", True),
+        ("A 2 kg ball moves at 3 m/s. Please explain what momentum means.", True),
+        ("Give its momentum. Explain your working.", False),
+        ("Tell me its momentum. Explain your working.", False),
         ("A 2 kg ball moves at 3 m/s. Find its momentum. Explain your working.", False),
         ("Solve 2x + 1 = 7. Explain each step.", False),
         ("Please calculate its momentum. Explain your working.", False),
@@ -866,8 +869,28 @@ def test_the_weather_among_a_problems_parts_is_searched_for() -> None:
 
 @pytest.mark.parametrize(
     "question",
-    ["What is the capital of Kenya?", "Who wrote Hamlet?", "After it stops, how fast is it?"],
+    [
+        "What is the capital of Kenya?",
+        "Who wrote Hamlet?",
+        "After it stops, how fast is it?",
+        "What is its speed when it stops?",
+        "What is its speed if it is thrown upwards?",
+    ],
 )
 def test_a_question_the_facts_do_not_answer_goes_without_them(question: str) -> None:
     plan = plan_turn(f"{_BALL}\n1. Find the time to land.\n2. {question}")
     assert plan.worksheet and plan.texts()[1] == question
+
+
+@pytest.mark.parametrize("when", ["after 1 s", "when it hits the ground", "when the ball lands"])
+def test_a_moment_the_facts_reach_keeps_them(when: str) -> None:
+    plan = plan_turn(f"{_BALL}\n1. Find the time to land.\n2. What is its speed {when}?")
+    assert plan.texts()[1] == f"{_BALL} What is its speed {when}?"
+
+
+def test_a_change_holds_for_every_later_part() -> None:
+    plan = plan_turn(
+        "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n"
+        "2. It comes to rest. What is its momentum?\n3. What is its kinetic energy?"
+    )
+    assert plan.texts()[2] == "What is its kinetic energy?"

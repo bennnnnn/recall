@@ -73,10 +73,13 @@ _THE_THING = re.compile(r"\bthe (\w{3,})\b", re.IGNORECASE)
 # given them would answer the first question again.
 _CHANGES = re.compile(
     r"\b(?:twice|doubl\w*|half|halv\w*|tripl\w*|instead|chang\w*|increas\w*|decreas\w*|reduc\w*|"
-    r"times (?:the|as|its)|if (?:it|the|its|this|that)\b|"
+    r"times (?:the|as|its)|"
+    # A condition of its own ("when it stops", "if it slows down"), but for a time the facts
+    # themselves reach: "after 3 s", "when it hits the ground".
+    r"(?:when|if|once|after|before|until|till|while)\b(?!\s+(?:t\b|\d|(?:it|(?:the|this|that) \w+) "
+    r"(?:lands?|hits?|reach\w*|strikes?|falls?|touch\w*)\b))|"
     # The state a change left: "What is its kinetic energy now?", "at that speed".
-    r"now\b(?!\s+(?:find|calculate|work|solve|show|what|how))|new\b|at (?:that|this)\b|"
-    r"(?:after|once) (?:it|that|this)\b)",
+    r"now\b(?!\s+(?:find|calculate|work|solve|show|what|how))|new\b|at (?:that|this)\b)",
     re.IGNORECASE,
 )
 # Items that are one problem together: "Solve these simultaneous equations:", "Calculate the
