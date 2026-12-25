@@ -51,10 +51,10 @@ def memory_block_key(user_id: UUID, *, private_allowed: bool = False) -> str:
     """The user's blocks, apart for Include sensitive topics on (``private_allowed``) and off:
     a turn that read the account before the switch went off may store its block after it, under
     the new generation, and no turn with the switch off may read that one."""
-    return f"memblock2:{user_id}{':s' if private_allowed else ''}"
+    return f"{'memblock2p' if private_allowed else 'memblock2'}:{user_id}"
 
 
-_BLOCK_SUFFIXES = ("", ":x", ":w", ":wx", ":p", ":px", ":all")
+_BLOCK_SUFFIXES = ("", ":x", ":w", ":wx", ":p", ":px", ":s", ":sx", ":all")
 
 
 def memory_generation_key(user_id: UUID) -> str:

@@ -8,8 +8,10 @@ Locks and the cache are called through their modules, so a test that patches
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from datetime import datetime
 from uuid import UUID
 
+from sqlalchemy import ColumnElement
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -32,6 +34,12 @@ class MemoryEmptyTextError(DomainError):
 
     def __init__(self, message: str = "Memory text cannot be empty") -> None:
         super().__init__(message)
+
+
+def learns_only_after(at: datetime) -> ColumnElement[datetime]:
+    """``users.memory_edited_at`` for memory turned on ``at``: no pass reads a line said before
+    it, and a hand edit stamped later keeps its time."""
+    return memories_repo.edit_cutoff(at)
 
 
 @asynccontextmanager

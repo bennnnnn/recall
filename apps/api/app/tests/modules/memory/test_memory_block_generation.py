@@ -149,8 +149,10 @@ async def test_invalidate_memory_block_failure_logs_a_warning(caplog):
 
 async def test_invalidation_drops_every_scoped_block(fake_redis):
     user_id = uuid4()
-    for suffix in ("", ":x", ":w", ":wx", ":s", ":s:w", ":s:wx"):
-        await fake_redis.set(f"{cache.memory_block_key(user_id)}{suffix}", "0\nLikes hiking")
+    for suffix in ("", ":x", ":w", ":wx", ":s", ":sx"):
+        for private in (False, True):
+            key = cache.memory_block_key(user_id, private_allowed=private)
+            await fake_redis.set(f"{key}{suffix}", "0\nLikes hiking")
 
     with patch("app.modules.memory.cache.get_redis_client", return_value=fake_redis):
         await invalidate_memory_block(user_id)
@@ -184,3 +186,15 @@ async def test_a_block_with_private_facts_is_never_read_with_their_switch_off(fa
         for p in (False, True)
     }
     assert len(keys) == 4
+
+
+async def test_no_scope_of_one_switch_setting_shares_a_key_with_another(fake_redis):
+    """The block for "what do you know about me" was the default one with private facts allowed:
+    both ended in ":s" (review of #3220)."""
+    user_id = uuid4()
+    keys = [
+        f"{cache.memory_block_key(user_id, private_allowed=private)}{suffix}"
+        for private in (False, True)
+        for suffix in cache._BLOCK_SUFFIXES
+    ]
+    assert len(set(keys)) == len(keys)

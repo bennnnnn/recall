@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import ColumnElement, delete, func, or_, select, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -118,6 +118,11 @@ async def delete_topic(
     return int(result.rowcount or 0)
 
 
+def edit_cutoff(at: datetime) -> ColumnElement[datetime]:
+    """``at`` as the account's edit stamp, or the stamp it holds when that is later."""
+    return func.greatest(func.coalesce(User.memory_edited_at, at), at)
+
+
 async def note_manual_edit(
     session: AsyncSession, user_id: UUID, *, at: datetime | None = None
 ) -> None:
@@ -128,11 +133,7 @@ async def note_manual_edit(
     never moves an edit stamped later back. Only background jobs read the stamp, from the
     row itself, so it is not published to cached user copies (``core/user_cache``).
     """
-    stamp = (
-        datetime.now(UTC)
-        if at is None
-        else func.greatest(func.coalesce(User.memory_edited_at, at), at)
-    )
+    stamp = datetime.now(UTC) if at is None else edit_cutoff(at)
     await session.execute(update(User).where(User.id == user_id).values(memory_edited_at=stamp))
 
 
