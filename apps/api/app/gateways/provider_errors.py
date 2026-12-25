@@ -14,8 +14,8 @@ import httpx
 
 # A code, never a sentence: "invalid_request_error", "session.audio.input", "400".
 _CODE = re.compile(r"[\w.\-\[\]]{1,80}")
-# The upstream's own name has spaces: "Google AI Studio".
-_PROVIDER = re.compile(r"[\w.\-]{1,30}(?: [\w.\-]{1,30}){0,3}")
+# The upstream's own name can have spaces, each word then a name's: "Google AI Studio".
+_PROVIDER = re.compile(r"[\w.\-]{1,30}|[A-Z][\w.\-]{0,29}(?: [A-Z][\w.\-]{0,29}){1,3}")
 _FIELDS = ("code", "type", "param", "error_type", "provider_name")
 
 

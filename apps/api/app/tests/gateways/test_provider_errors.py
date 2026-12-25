@@ -49,6 +49,8 @@ from app.gateways.provider_errors import error_codes
             "code=400 provider_name=Google AI Studio",
         ),
         ({"error": {"metadata": {"provider_name": "we refused to read this about Sara"}}}, "none"),
+        ({"error": {"metadata": {"provider_name": "Sara is ill"}}}, "none"),
+        ({"error": {"metadata": {"provider_name": "my ex Sara"}}}, "none"),
         # A sentence where a code belongs is no code.
         ({"error": {"code": "the prompt about Sara was refused"}}, "none"),
         ({"error": "Sara"}, "none"),
