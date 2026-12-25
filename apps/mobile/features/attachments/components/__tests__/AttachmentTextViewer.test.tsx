@@ -13,8 +13,8 @@ jest.mock("@/contexts/AuthContext", () => ({
   useAuthToken: () => "tok",
 }));
 jest.mock("@/features/attachments/model/attachmentUri", () => ({
-  resolveAttachmentUri: ({ attachmentId }: { attachmentId?: string }) =>
-    `http://test.local/${attachmentId}`,
+  resolveAttachmentUri: ({ attachmentId, localUri }: { attachmentId?: string; localUri?: string | null }) =>
+    localUri ?? `http://test.local/${attachmentId}`,
 }));
 jest.mock("@/features/attachments/model/fetchAttachmentBytes", () => ({
   fetchAttachmentBytes: jest.fn(),
@@ -67,12 +67,16 @@ describe("AttachmentTextViewer", () => {
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValueOnce(encoded.buffer.slice(encoded.byteOffset, encoded.byteOffset + encoded.byteLength));
     const view = await render(
-      <AttachmentTextViewer visible onClose={jest.fn()} onShare={jest.fn()} attachmentId="notes" fileName="notes.txt" />,
+      <AttachmentTextViewer
+        visible onClose={jest.fn()} onShare={jest.fn()} attachmentId="notes" localUri="file:///picked/notes.txt" fileName="notes.txt"
+      />,
     );
     await view.findByText("gallery.file_preview_failed");
     await fireEvent.press(view.getByText("common.retry"));
     expect(await view.findByText("hello notes")).toBeOnTheScreen();
     expect(view.queryByText("gallery.file_preview_failed")).toBeNull();
+    // The picked copy was gone from the phone: the server's is read.
+    expect(jest.mocked(fetchAttachmentBytes).mock.calls.at(-1)![0]).toBe("http://test.local/notes");
   });
 
   it("stops the download when the viewer closes", async () => {
@@ -82,6 +86,7 @@ describe("AttachmentTextViewer", () => {
     const signal = jest.mocked(fetchAttachmentBytes).mock.calls.at(-1)![2]!;
     expect(signal.aborted).toBe(false);
     await view.rerender(<AttachmentTextViewer visible={false} {...props} />);
+    expect(view.queryByText("gallery.file_preview_failed")).toBeNull();
     expect(signal.aborted).toBe(true);
   });
 });

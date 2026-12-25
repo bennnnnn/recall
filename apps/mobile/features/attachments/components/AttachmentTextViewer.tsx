@@ -39,9 +39,11 @@ export function AttachmentTextViewer({ visible, attachmentId, localUri, path, ..
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
+  // Retry reads the server's copy: the phone may have cleared the one picked to send.
+  const [fromServer, setFromServer] = useState(false);
   const remoteUri = useMemo(
-    () => resolveAttachmentUri({ attachmentId, localUri, path }),
-    [attachmentId, localUri, path],
+    () => resolveAttachmentUri({ attachmentId, localUri: fromServer && attachmentId ? null : localUri, path }),
+    [attachmentId, localUri, path, fromServer],
   );
 
   useEffect(() => {
@@ -77,13 +79,17 @@ export function AttachmentTextViewer({ visible, attachmentId, localUri, path, ..
       shareLabel={t("common.share")}
     >
       <View style={s.body}>
-        {loading ? (
+        {/* Closing: nothing under the sliding sheet. */}
+        {!visible ? null : loading ? (
           <ActivityIndicator color={theme.primary} size="large" />
         ) : failed || text == null ? (
           <StateView
             variant="error"
             message={t("gallery.file_preview_failed")}
-            onRetry={remoteUri ? () => setAttempt((count) => count + 1) : undefined}
+            onRetry={remoteUri ? () => {
+              setFromServer(true);
+              setAttempt((count) => count + 1);
+            } : undefined}
           />
         ) : (
           <ScrollView
