@@ -81,6 +81,21 @@ it("saves none, until the wheel is spun or its number tapped", async () => {
   expect(onNone).toHaveBeenCalledTimes(1);
 });
 
+it("opens on its number once more when the rows are laid out, and never again", async () => {
+  // Android can drop the offset the wheel opens with.
+  const { view, spinTo, now } = await open();
+  const scrollTo = jest.spyOn(ScrollView.prototype as { scrollTo: (to: object) => void }, "scrollTo");
+  scrollTo.mockClear(); // the double is shared by the file's tests
+  const laidOut = () => fireEvent(view.getByTestId("number-wheel-wheel-scroll", hidden), "contentSizeChange", 300, 5000);
+  await laidOut();
+  expect(scrollTo).toHaveBeenCalledWith({ y: (54 - 13) * ROW, animated: false });
+  await spinTo(30);
+  await laidOut();
+  expect(scrollTo.mock.calls).toEqual([[{ y: (54 - 13) * ROW, animated: false }]]);
+  expect(now()).toBe(30);
+  scrollTo.mockRestore();
+});
+
 it("spins to a number tapped away from the middle, and saves it", async () => {
   const { view, press, onConfirm } = await open();
   const scrollTo = jest.spyOn(ScrollView.prototype as { scrollTo: (to: object) => void }, "scrollTo");
