@@ -41,6 +41,15 @@ _LETTER_LABEL = re.compile(r"[a-h]")
 # "9th grade" states no quantity.
 _ORDINAL = re.compile(r"\b[0-9]{1,3}(?:st|nd|rd|th)\b", re.IGNORECASE)
 _MEASURED = re.compile(r"[0-9] ?(?:[^\W\d_]{1,3}\b|[°%\u03a9\u2126])")
+# What an order says of how to answer, after the items it names: "Solve the following equations
+# over the reals:", "Solve for x:", "Round each to the nearest ten:".
+_ITEMS_NAMED = re.compile(r"\b(?:the following|these|each|all)\b|(?=\bfor\b)|:", re.IGNORECASE)
+_HOW = re.compile(
+    r"\b(?:over|in|on|for|to|within|giving|using|by|with|without|where|if|assuming|and)\b[^:]*",
+    re.IGNORECASE,
+)
+# The most parts of one problem a worked answer letters, (a) to (h).
+MAX_PARTS = 8
 _EQUATION = re.compile(r"[=<>\u2264\u2265]")
 # "using your answer from 1", "the result of part (a)": the question before is its setup.
 _USES_AN_ANSWER = re.compile(
@@ -97,7 +106,7 @@ def _lettered(outline: QuestionOutline) -> bool:
 def _each_stands_alone(outline: QuestionOutline) -> bool:
     """Nothing is said before the first label but an order to answer, and no question points
     to anything outside itself ("(b) How many moles are in 34 g of it?")."""
-    if outline.context and not _instruction(outline.context):
+    if outline.context and not _instruction(outline.context)[0]:
         return False
     return not any(points_back(item.text) for item in outline.items if not _has_own_facts(item))
 
@@ -105,7 +114,9 @@ def _each_stands_alone(outline: QuestionOutline) -> bool:
 def one_problem_questions(text: str) -> tuple[str, ...]:
     """The parts of ``text``'s one problem, when labels other than letters name them."""
     sheet = read_worksheet(text)
-    return sheet.questions if sheet is not None and sheet.setup else ()
+    if sheet is None or not sheet.setup or len(sheet.questions) > MAX_PARTS:
+        return ()
+    return sheet.questions
 
 
 def _one_problem(outline: QuestionOutline) -> Worksheet | None:
@@ -117,19 +128,19 @@ def _one_problem(outline: QuestionOutline) -> Worksheet | None:
 
 
 def _separate(outline: QuestionOutline) -> Worksheet | None:
-    instruction = _instruction(outline.context)
+    instruction, how = _instruction(outline.context)
     questions: list[str] = []
     for item in outline.items:
         words = item.text
         if instruction and not _asks(words):
-            words = f"{instruction} {words}"
+            words = f"{instruction} {words} {how}".strip()
         if questions and _leans(item):
             questions[-1] = f"{questions[-1]}\n{words}"
         else:
             questions.append(words)
     if len(questions) < 2 or not _all_ask(questions):
         return None
-    context = "" if instruction else collapse_ws(outline.context)
+    context = "" if instruction and not how else collapse_ws(outline.context)
     return Worksheet("", tuple(questions), context)
 
 
@@ -141,16 +152,21 @@ def _uses_the_list(context: str) -> bool:
     return "?" in context and not (_states_facts(context) or _ASKS_FOR_ANSWERS.search(context))
 
 
-def _instruction(context: str) -> str:
-    """What the line before the first label tells to do with every item ("Solve the following
-    equations:" is "Solve"), when it is one short order; "" for a title or an intro."""
-    line = collapse_ws(context.splitlines()[-1]) if context else ""
+def _instruction(context: str) -> tuple[str, str]:
+    """What the line before the first label tells to do with every item, and how: "Solve the
+    following equations over the reals:" is "Solve" and "over the reals". Both "" for a title
+    or an intro, and when a sentence stands above the order ("Work over the reals.")."""
+    *above, line = [collapse_ws(line) for line in context.splitlines()] or [""]
+    if any(before.endswith((".", ";", ",")) for before in above):
+        return "", ""
     body = request_body(line)
     if "?" in body and _ASKS_FOR_ANSWERS.search(body) is None:
-        return ""
+        return "", ""
     if not body or len(_SENTENCES.split(body)) > 1 or not is_request(body, Cut.START):
-        return ""
-    return re.split(r"\b(?:the following|these|each|all|for)\b|:", body, maxsplit=1)[0].strip()
+        return "", ""
+    order, *rest = _ITEMS_NAMED.split(body, maxsplit=1)
+    how = _HOW.search(rest[0]) if rest else None
+    return order.strip(), how.group().strip(" .,") if how else ""
 
 
 def _asks(text: str) -> bool:
@@ -190,9 +206,7 @@ def _has_own_facts(item: OutlineItem) -> bool:
 def _leans(item: OutlineItem) -> bool:
     """The question cannot be read without the one before it."""
     first = _SENTENCES.split(item.text)[0]
-    return _USES_AN_ANSWER.search(item.text) is not None or (
-        not _DIGIT.search(item.text) and leans_on_before(first)
-    )
+    return _USES_AN_ANSWER.search(item.text) is not None or leans_on_before(first)
 
 
 def _answer_choices(text: str, outline: QuestionOutline) -> bool:

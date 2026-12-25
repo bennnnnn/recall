@@ -6,12 +6,13 @@ answers in part (h), and one problem's parts 1 to 4 were two unrelated requests 
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 
 import pytest
 
 from app.modules.chat.turn_prep.intents import plan_turn
-from app.modules.chat.turn_prep.worksheet import one_problem_questions
+from app.modules.chat.turn_prep.worksheet import one_problem_questions, read_worksheet
 from app.modules.turn_reading.question_outline import MAX_QUESTIONS, question_outline
 
 _PROBLEMS = (
@@ -165,3 +166,52 @@ def test_more_questions_than_the_limit_stay_whole() -> None:
 
     assert not plan_turn(message).multi
     assert len(plan_turn(message.rsplit("\n", 1)[0]).parts) == MAX_QUESTIONS
+
+
+@pytest.mark.parametrize(
+    "order, first",
+    [
+        ("Solve the following equations over the reals:", "Solve x^2+1=0 over the reals"),
+        ("Solve for x:", "Solve x^2+1=0 for x"),
+        ("Solve these:", "Solve x^2+1=0"),
+    ],
+)
+def test_an_order_keeps_how_to_answer(order: str, first: str) -> None:
+    """Without its "over the reals" the first was solved as ±i (review of #3244)."""
+    assert plan_turn(f"{order}\n(a) x^2+1=0\n(b) x^2-4=0").texts()[0] == first
+
+
+def test_a_condition_said_above_the_order_keeps_the_list_whole() -> None:
+    message = "Work over the reals.\nSolve:\n(a) x^2+1=0\n(b) x^2-4=0"
+
+    assert not plan_turn(message).several_requests
+
+
+def test_a_new_time_leans_on_the_question_before() -> None:
+    plan = plan_turn(
+        "1. A car starts from rest and accelerates at 2 m/s^2. Find its speed after 3 s.\n"
+        "2. What is its speed after 5 s?\n3. Solve 2x=8."
+    )
+
+    assert "2 m/s^2" in next(part.text for part in plan.parts if "5 s" in part.text)
+
+
+def test_any_spaces_stand_before_a_label_inside_a_line() -> None:
+    plan = plan_turn("1. What is 2+2? 2. What is 3+3?  3. What is 4+4? \t4. What is 5+5?")
+
+    assert len(plan.parts) == 4
+
+
+@pytest.mark.wall_clock
+def test_many_labels_are_read_quickly() -> None:
+    text = "A ball is dropped from 20 m.\n" + " (a) x? (b) y?\n" * 2000
+    started = time.process_time()
+    read_worksheet(text)
+
+    assert time.process_time() - started < 0.5
+
+
+def test_more_parts_than_a_working_letters_are_not_laid_out_in_it() -> None:
+    asks = "\n".join(f"{second}. Find its speed after {second} s." for second in range(1, 11))
+
+    assert one_problem_questions(f"{_BALL}\n{asks}") == ()

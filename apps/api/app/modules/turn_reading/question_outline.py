@@ -14,6 +14,7 @@ label, and a label of no run between its neighbours ("1, w, 3") is the missing o
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -34,11 +35,11 @@ _AT_LINE = re.compile(
 )
 # Inside a line: "(a)" after a space, "a)" or "2." where a sentence starts.
 _IN_LINE = re.compile(
-    rf"(?:(?<=[ \t])\((?P<bracketed>{_NAME})\)|(?<=[.?!:;][ \t])(?P<name>{_NAME})[.)])(?=[ \t])"
+    rf"(?:(?<=[ \t])\((?P<bracketed>{_NAME})\)|(?<=[.?!:;])[ \t]+(?P<name>{_NAME})[.)])(?=[ \t])"
 )
 # "your answer from (a)", "in part (b)": a label named, not one that opens anything.
 _NAMED_BEFORE = re.compile(
-    r"\b(?:parts?|from|in|question|answers?|using|see|of|equations?)[ \t]$", re.IGNORECASE
+    r"\b(?:parts?|from|in|question|answers?|using|see|of|equations?)[ \t]+$", re.IGNORECASE
 )
 _ROMAN = {
     numeral: value
@@ -149,16 +150,19 @@ def _labels(text: str) -> list[_Label]:
         else:
             name = match["asked"] or match["name"]
             found[match.start()] = _Label(name, match.start(), match.end(), True)
-    taken = {label.end for label in found.values()}
+    taken = sorted(label.end for label in found.values())
     for match in _IN_LINE.finditer(text):
         # "1. (a) …": the part's label right after its question's is at the line's start too.
-        first = any(end <= match.start() and not text[end : match.start()].strip() for end in taken)
-        if match.end() in taken or (
-            not first and _NAMED_BEFORE.search(text[max(0, match.start() - 12) : match.start()])
+        start = match.start("name") if match["name"] else match.start()
+        at = bisect_right(taken, start)
+        first = at > 0 and not text[taken[at - 1] : start].strip()
+        if (at < len(taken) and taken[at] == match.end()) or (
+            not first and _NAMED_BEFORE.search(text[max(0, start - 12) : start])
         ):
             continue
-        name = match["bracketed"] or match["name"]
-        found.setdefault(match.start(), _Label(name, match.start(), match.end(), first))
+        found.setdefault(
+            start, _Label(match["bracketed"] or match["name"], start, match.end(), first)
+        )
     return [found[start] for start in sorted(found)]
 
 
