@@ -64,3 +64,20 @@ it("shows a saved country in the app's language, and typed text it does not know
   expect(savedCountryLabel("Congo", "en")).toBe("Congo");
   expect(savedCountryCode("Congo", "en")).toBeNull();
 });
+
+it("finds every country at each letter of its name, in every language", () => {
+  const missed: string[] = [];
+  for (const { code: language } of LANGUAGES) {
+    for (const { code, name } of countriesIn(language)) {
+      for (let end = 1; end <= name.length; end++) {
+        const typed = name.slice(0, end);
+        if (!searchCountries(typed, language).some((found) => found.code === code)) missed.push(`${language}: ${typed}`);
+      }
+    }
+  }
+  expect(missed).toEqual([]);
+});
+
+it.each([["U.S.A.", "US"], ["U.S", "US"], ["u.k.", "GB"], ["U.A.E.", "AE"]])("reads %s as its letters", (typed, code) => {
+  expect(first(typed)).toBe(code);
+});
