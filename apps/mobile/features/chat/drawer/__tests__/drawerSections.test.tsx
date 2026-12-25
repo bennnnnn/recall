@@ -175,12 +175,16 @@ it("tells where it is scrolled to: the last dated chat on screen, and whether th
 it("opens the calendar from a month's heading, on its newest chat's day, but not while selecting", async () => {
   const onOpenCalendar = jest.fn();
   const view = await drawer({ onOpenCalendar });
+  // The icon says which headings open it: the three months', not Yesterday's.
+  const icons = (from: typeof view) => JSON.stringify(from.toJSON()).match(/"name":"calendar"/g)?.length ?? 0;
+  expect(icons(view)).toBe(3);
   await fireEvent.press(view.getByLabelText("November"));
   expect(onOpenCalendar).toHaveBeenCalledWith(new Date("2026-11-30T12:00:00"));
   expect(view.queryByLabelText("drawer.this_week")).toBeNull();
 
   const selecting = await drawer({ onOpenCalendar, selectionMode: true });
   expect(selecting.queryByLabelText("November")).toBeNull();
+  expect(icons(selecting)).toBe(0);
 });
 
 it("files a chat from before this week under its month, one heading a month", async () => {
