@@ -28,6 +28,11 @@ jest.mock("@shopify/flash-list", () => {
     },
   };
 });
+let mockWeekStart = 0;
+jest.mock("@/lib/datetime/calendarGrid", () => ({
+  ...jest.requireActual("@/lib/datetime/calendarGrid"),
+  firstDayOfWeek: () => mockWeekStart,
+}));
 jest.mock("@/lib/api", () => ({}));
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 
@@ -72,7 +77,7 @@ async function drawer(overrides: Overrides = {}) {
 
 // Thursday; the week it is in began on Sunday the 20th.
 beforeEach(() => { jest.useFakeTimers({ now: new Date("2026-12-24T12:00:00"), doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] }); });
-afterEach(() => { jest.useRealTimers(); });
+afterEach(() => { jest.useRealTimers(); mockWeekStart = 0; });
 
 it("shows each section's title as a plain heading, with no count and no chevron", async () => {
   const view = await drawer();
@@ -171,4 +176,14 @@ it("files a chat from before this week under its month, one heading a month", as
   expect(under("this_week", "2026-12")).toEqual(["w"]);
   expect(under("2026-12", "2026-11")).toEqual(["w2", "m"]);
   expect(under("2026-11", "2025-11")).toEqual(["o1", "o2"]);
+});
+
+it.each([
+  [0, "drawer.this_week"],
+  [1, "December"],
+])("starts This week on the phone's first day of the week (%i)", async (weekStart, heading) => {
+  mockWeekStart = weekStart;
+  const sunday = { ...groups, pinned: [], today: [], yesterday: [], this_month: [], older: [], archived: [] };
+  await drawer({ groups: { ...sunday, last_7_days: [chat("sun", on("2026-12-20"))] } });
+  expect(mockList.data[0]).toMatchObject({ type: "sectionHeader", title: heading });
 });
