@@ -240,3 +240,29 @@ def test_the_line_names_what_is_open_in_each_language(language: str) -> None:
 
     assert line is not None and "7, (b), 21" in line
     assert open_questions_line([], [], language) is None
+
+
+async def test_a_mistyped_label_the_reply_copied_is_answered(thread_sympy_executor: None) -> None:
+    model = _Model(_reply("2"))
+    message = _MESSAGE.replace("2. Who", "w. Who")
+    reply = _reply("1", "w", "3", "4")
+
+    assert await answer_missing_questions(await _state(reply, model, message=message)) == reply
+    assert not model.asked
+
+
+@pytest.mark.parametrize(
+    ("answered", "cut_off", "named"),
+    [(25, False, None), (23, False, "24, 25"), (25, True, "25"), (20, False, "21\u201325")],
+)
+async def test_only_the_questions_the_reply_did_not_reach_are_offered(
+    thread_sympy_executor: None, answered: int, cut_off: bool, named: str | None
+) -> None:
+    message = "\n".join(f"{n}. What is the capital of country {n}?" for n in range(1, 26))
+    reply = _reply(*(str(n) for n in range(1, answered + 1)))
+    state = await _state(reply, _Model(""), message=message, cut_off=cut_off)
+
+    text = name_open_questions(state)
+
+    assert (text == reply) if named is None else f"Still to answer: {named}." in text
+    assert bool(state.open_questions) is (named is not None)

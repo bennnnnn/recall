@@ -78,11 +78,11 @@ def _laid_out(text: str, plan: TurnPlan) -> _Laid | None:
         titles = [heading["title"] if heading else "" for heading in headings]
     else:
         titles = [line if clear else "" for line, clear in zip(lines, outside, strict=True)]
-    starts = [
-        (at, by_label[label])
-        for at, title in enumerate(titles)
-        if title and (label := title_label(title)) in by_label
-    ]
+    labels = _in_place(
+        [(at, label) for at, title in enumerate(titles) if (label := title_label(title))],
+        list(by_label),
+    )
+    starts = [(at, by_label[label]) for at, label in labels if label in by_label]
     parts = [part for _, part in starts]
     if not parts or len(set(parts)) < len(parts):
         return None
@@ -94,6 +94,20 @@ def _laid_out(text: str, plan: TurnPlan) -> _Laid | None:
         ruled = ruled or bool(rule)
         answers.append(_Answer(part, body.strip()))
     return _Laid("\n".join(lines[: starts[0][0]]).strip(), tuple(answers), ruled)
+
+
+def _in_place(found: Sequence[tuple[int, str]], asked: Sequence[str]) -> list[tuple[int, str]]:
+    """The labels ``found``, one no question has ("w", copied from a mistyped "1, w, 3") read
+    as the question between its neighbours'."""
+    labels = [label for _, label in found]
+    for index, label in enumerate(labels):
+        if label in asked:
+            continue
+        place = asked.index(labels[index - 1]) + 1 if index and labels[index - 1] in asked else 0
+        after = labels[index + 1] if index + 1 < len(labels) else None
+        if (index == 0 or place) and asked[place + 1 : place + 2] == ([after] if after else []):
+            labels[index] = asked[place] if place < len(asked) else label
+    return [(at, label) for (at, _), label in zip(found, labels, strict=True)]
 
 
 def _is_short(answer: _Answer, question: str) -> bool:
@@ -210,8 +224,18 @@ def name_open_questions(state: FinalizeState) -> str:
     plan = worksheet_plan(state)
     if plan is None or state.was_cancelled:
         return state.text
+    # The model may have gone on past the most it was asked for; a reply cut off was still
+    # writing its last.
+    written = [
+        title_label(line.lstrip("# "))
+        for line, fence in zip(state.text.split("\n"), line_fences(state.text), strict=True)
+        if fence is None
+    ]
+    done = [label for label in plan.left_over if label in written]
+    if state.cut_off:
+        done = done[:-1]
+    left_over = [shown_label(label) for label in plan.left_over if label not in done]
     language = plain_language(without_fences(state.text)) or layout_language(state.ctx)
-    line = open_questions_line(
-        state.open_questions, [shown_label(label) for label in plan.left_over], language
-    )
+    line = open_questions_line(state.open_questions, left_over, language)
+    state.open_questions = (*state.open_questions, *left_over)
     return f"{state.text.rstrip()}\n\n{line}" if line else state.text

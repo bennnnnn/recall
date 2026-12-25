@@ -187,7 +187,9 @@ def offer_practice(state: FinalizeState) -> str:
     from app.modules.chat.reply_language import plain_language
     from app.modules.chat.worked.worked_language import layout_language
 
-    if asks_answer_only(state.ctx.user_message_content or "") or not server_answered(state):
+    if state.open_questions or asks_answer_only(state.ctx.user_message_content or ""):
+        return state.text
+    if not server_answered(state):
         return state.text
     # The reply's own prose says its language when no worked block names it ("¿Cuál es la
     # energía…?" answered in Spanish; review of #2715).

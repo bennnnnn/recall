@@ -521,8 +521,9 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     FinalizePass("presentation", present_markdown, kind=TEXT),
     FinalizePass("clock", fix_clock, kind=TEXT),
     # After every picture: a worked school answer ends on its offer, in the reply's language.
-    FinalizePass("practice_offer", offer_practice, kind=TEXT),
+    # A worksheet left open offers to go on with it, and nothing else: "yes" means one thing.
     FinalizePass("open_questions", name_open_questions, kind=TEXT),
+    FinalizePass("practice_offer", offer_practice, kind=TEXT, after=frozenset({"open_questions"})),
     # After the offer, which reads the card: a sentence about money in a card is its bold
     # line, drawn as maths its "$" read as delimiters (``worked.money_sentence_card``).
     FinalizePass("money_sentence_card", lambda s: money_sentence_cards(s.text), kind=TEXT),

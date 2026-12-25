@@ -145,8 +145,8 @@ def test_the_passes_run_in_one_declared_order() -> None:
         "proper_case",
         "presentation",
         "clock",
-        "practice_offer",
         "open_questions",
+        "practice_offer",
         "money_sentence_card",
         "worked_language",
     ]
