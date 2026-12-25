@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
 from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES
-from app.modules.chat.loose_drafts import settle_loose_draft, without_bold_paragraphs
+from app.modules.chat.loose_drafts import (
+    plain_copy_cards,
+    settle_loose_draft,
+    without_bold_paragraphs,
+)
 
 _PIECE = (
     "Opponents argue that social media harms teens by feeding anxiety and comparison. They "
@@ -42,13 +48,16 @@ def test_on_a_prose_request_it_is_the_pieces_card_as_text() -> None:
         "> **A quote. In bold.**",
         "**Given**  \n$m = 25$ g. **Required** n.",
         "Most adults need **7 to 9 hours of sleep**. Teens need more.",
-        f"```copy\n{_BOLD}\n```",
         # A plain paragraph is never carded: its edges are no edge to trust.
         _PIECE,
     ],
 )
-def test_a_line_a_list_item_a_quote_a_card_and_plain_text_stay(kept: str) -> None:
+def test_a_line_a_list_item_a_quote_and_plain_text_stay(kept: str) -> None:
     assert settle_loose_draft(kept, _ASK) == kept
+
+
+def test_a_piece_the_model_carded_in_bold_is_plain_text_in_its_card() -> None:
+    assert settle_loose_draft(f"```copy\n{_BOLD}\n```", _ASK) == f"```copy\n{_PLAIN}\n```"
 
 
 @pytest.mark.parametrize(
@@ -106,11 +115,50 @@ def test_only_a_prose_request_gets_the_card() -> None:
     assert settle_loose_draft(_BOLD, "what do critics say about social media?") == _PIECE
 
 
+def _ctx(asked: str, **fields: Any) -> SimpleNamespace:
+    turn: dict[str, Any] = {"writes_piece": False, "live_read": None, "recent_messages": []}
+    return SimpleNamespace(user_message_content=asked, **{**turn, **fields})
+
+
 def test_the_finalize_pass_puts_the_piece_in_its_card() -> None:
     """The pass is wired to the turn's message."""
     loose = next(each for each in FINALIZE_PASSES if each.name == "loose_draft")
-    state = SimpleNamespace(text=_BOLD, ctx=SimpleNamespace(user_message_content=_ASK))
+    state = SimpleNamespace(text=_BOLD, ctx=_ctx(_ASK))
     assert loose.run(state) == f"```copy\n{_PLAIN}\n```"  # type: ignore[arg-type]  # a state's two fields
+
+
+def test_the_finalize_pass_reads_the_turns_writing_mark() -> None:
+    """The read's word, for an ask the word list misses ("a thesis on dogs")."""
+    loose = next(each for each in FINALIZE_PASSES if each.name == "loose_draft")
+    for writes, expected in ((True, f"```copy\n{_PLAIN}\n```"), (False, _PIECE)):
+        ctx = _ctx("a thesis on dogs", writes_piece=writes)
+        assert loose.run(SimpleNamespace(text=_BOLD, ctx=ctx)) == expected  # type: ignore[arg-type]
+
+
+@pytest.mark.asyncio
+async def test_a_read_that_asks_for_no_writing_leaves_the_cards_marks() -> None:
+    """The word list calls "how to write a poem" prose; the model carded its explanation."""
+    loose = next(each for each in FINALIZE_PASSES if each.name == "loose_draft")
+    reply = "```copy\n## Rhyme\n\nPick **pairs**.\n```"
+    asked = "write me an essay on poems"
+    for writes, expected in ((False, reply), (None, "```copy\nRhyme\n\nPick pairs.\n```")):
+        read = asyncio.get_running_loop().create_future()
+        read.set_result(SimpleNamespace(writes=writes, follow=None))
+        state = SimpleNamespace(text=reply, ctx=_ctx(asked, live_read=read))
+        assert loose.run(state) == expected  # type: ignore[arg-type]
+
+
+def test_a_change_to_a_text_in_markdown_keeps_its_marks() -> None:
+    loose = next(each for each in FINALIZE_PASSES if each.name == "loose_draft")
+    reply = "```copy\n## Setup\n\nRun **it**.\n```"
+    asked = "write a shorter essay from it"
+    for before, expected in (
+        ("write a README in markdown", reply),
+        ("write an essay on dogs", "```copy\nSetup\n\nRun it.\n```"),
+    ):
+        said = [SimpleNamespace(role="user", content=before)]
+        state = SimpleNamespace(text=reply, ctx=_ctx(asked, recent_messages=said))
+        assert loose.run(state) == expected  # type: ignore[arg-type]
 
 
 def test_the_longest_paragraph_is_the_whole_replys_and_one_card_at_most() -> None:
@@ -131,3 +179,12 @@ def test_two_equal_bold_pieces_get_one_card(between: str) -> None:
     second = "Parents can set limits at home too. Families should talk about it often."
     reply = f"**{first}**{between}**{second}**"
     assert settle_loose_draft(reply, _ASK) == f"```copy\n{first}\n```{between}{second}"
+
+
+def test_a_title_after_a_blank_line_loses_its_mark() -> None:
+    """The phone draws a card holding a heading as the reply's own text, with no Copy."""
+    assert plain_copy_cards("```copy\n\n# Dogs\nLoyal.\n```") == "```copy\n\nDogs\nLoyal.\n```"
+    sections = "```copy\n# Dogs\n\n# Introduction\nLoyal.\n\n# Введение\nДа.\n```"
+    assert "#" not in plain_copy_cards(sections)
+    count = "```copy\n# of guests: 40\n```"
+    assert plain_copy_cards(count) == count

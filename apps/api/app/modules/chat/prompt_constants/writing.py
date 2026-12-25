@@ -43,6 +43,52 @@ DRAFT_CARD_RULE = (
     "writing, an explanation or code never goes in one."
 )
 
+_CARD_OPENS = (
+    "Write the finished text now, complete and ready to use as it is, and "
+    f"{DRAFT_CARD_RULE} A paper, report or paragraph for school counts, and so does the "
+    "answer to a homework question asked for in a paragraph or a page. Write it whole, never "
+    "refuse it or offer an outline instead. "
+)
+_CARD_IS_PLAIN = (
+    "The card shows plain text: no #, * or other Markdown in it, a section title being a line "
+    "of its own. "
+)
+_CARD_KEEPS_MARKS = "Keep the Markdown marks their own text has, and add none. "
+_CARD_HOLDS = (
+    "A translation's card holds only the translation, and corrected or rewritten text comes "
+    "back whole. A change to a text you wrote gives the whole new text in the same kind of "
+    "card. "
+)
+_CARD_ALONE = (
+    "Outside the card, at most one short line before it and one after it (a blank to fill in "
+    "or an offer to fill it, or what you corrected): never the text again. "
+)
+_CARD_BESIDE_MORE = (
+    "Only the piece of writing goes in the card, never repeated outside it: answer everything "
+    "else in the message outside the card, in full and laid out as usual. "
+)
+_CARD_CLOSES = (
+    "One version unless they ask for more, each then in a card of its own. A subject is all it "
+    "takes ('a thesis on climate change', 'my paper on World War 2'): choose the angle, level "
+    "and length yourself and write it, asking nothing first. Only with no subject in the "
+    "message or the conversation (just 'write me an essay'), ask for it in one short question "
+    "and write nothing yet."
+)
+
+
+def writing_card_note(*, own_marks: bool = False, several: bool = False) -> str:
+    """Beside a message the turn's read calls a request for writing (``chat.writing_turn``).
+    ``own_marks``: the text they gave is written in Markdown; ``several``: the message asks for more
+    than the piece."""
+    return (
+        _CARD_OPENS
+        + (_CARD_KEEPS_MARKS if own_marks else _CARD_IS_PLAIN)
+        + _CARD_HOLDS
+        + (_CARD_BESIDE_MORE if several else _CARD_ALONE)
+        + _CARD_CLOSES
+    )
+
+
 NON_DRAFT_TURN_HINT = (
     "Unless they ask you to write, draft, compose, send, email, message, text, reply to or "
     "rewrite something, reply conversationally in normal Markdown with no email, message, SMS, "
@@ -109,9 +155,9 @@ TRANSLATION_FORMAT_HINT = (
     "Return the translation directly, preserving meaning, tone, paragraph boundaries, "
     "names, punctuation, and intentional line breaks. Do not add a heading, quotation "
     "marks, explanation, transliteration, or Original/Translation labels unless requested. "
-    "Use plain Markdown by default. If the user explicitly says the translation is a "
-    "message/post they will send, put only the translated send-ready text in the matching "
-    "```message or ```social fence. If source text or target language is genuinely missing, "
+    "Put the translation of their text alone in one card to copy: ```message, ```email or ```social "
+    "when it is one they will send or post, ```copy otherwise. How to say one word or phrase is answered in "
+    "a line, with no card. If source text or target language is genuinely missing, "
     "ask one short question. A side-by-side table is only for an explicit side-by-side ask."
 )
 

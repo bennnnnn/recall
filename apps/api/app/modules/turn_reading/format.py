@@ -156,7 +156,7 @@ def is_howto_question(text: str) -> bool:
 # Asked for as steps in so many words: "walk me through changing a tire", "install Python
 # step by step", "receta de pan paso a paso". Whether a plain "how do I …" is one procedure
 # to carry out in order, or tips and ways ("how to look handsome"), is the turn's read's
-# call (``decider_read.STEPS_QUESTION``), never these words.
+# call (``layout_questions.STEPS_QUESTION``), never these words.
 _STEPWISE_TURN = re.compile(
     r"(?:"
     r"\bwalk\s+me\s+through\b|"

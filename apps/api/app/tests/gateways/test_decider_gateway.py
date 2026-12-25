@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -93,3 +95,24 @@ async def test_a_refusal_for_the_rate_limit_is_asked_once_more(
     else:
         assert (await ask()).answers["writes"].noul == 1.0
     assert client.post.await_count == calls
+
+
+@pytest.mark.asyncio
+async def test_asking_again_shares_the_first_asks_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = httpx.Request("POST", decider_gateway.DECISIONS_URL)
+    calls = 0
+
+    async def post(*_args: object, **_kwargs: object) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            await asyncio.Event().wait()
+        return httpx.Response(429, request=asked)
+
+    monkeypatch.setattr(
+        decider_gateway, "get_pooled_client", lambda _timeout: SimpleNamespace(post=post)
+    )
+    settings = isolated_settings(openrouter_api_key="k")
+    with pytest.raises(TimeoutError):
+        await decider_gateway.decide(settings, model="m", state="s", questions={}, seconds=0.1)
+    assert calls == 2

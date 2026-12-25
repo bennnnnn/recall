@@ -157,7 +157,13 @@ async def test_the_steps_question_is_its_own_call(monkeypatch: pytest.MonkeyPatc
         _SETTINGS, "how to tie a tie", has_earlier=False, seconds=1.0, ask_steps=True
     )
     assert fields is not None and fields["steps"] is True
-    assert {"steps", "names", "todos", "place"} in asked and "steps" not in decider_read.QUESTIONS
+    assert {
+        "steps",
+        "names",
+        "todos",
+        "place",
+        "writes",
+    } in asked and "steps" not in decider_read.QUESTIONS
     # Play is asked in a call of its own beside them, and only with them (#2859).
     assert {"play"} in asked and "play" not in decider_read.QUESTIONS
     asked.clear()
@@ -166,6 +172,17 @@ async def test_the_steps_question_is_its_own_call(monkeypatch: pytest.MonkeyPatc
     )
     assert fields is not None and fields["steps"] is None and fields["play"] is None
     assert all("play" not in questions for questions in asked)
+    # In a lesson the layout is the lesson's: of these only the writing question goes, by itself.
+    asked.clear()
+    await decider_read.decide_turn(
+        _SETTINGS,
+        "write me an essay on it",
+        has_earlier=True,
+        seconds=1.0,
+        ask_writing=True,
+        lesson={"goes_on": {"type": "noul", "instructions": "next?"}},
+    )
+    assert {"writes"} in asked and not any("steps" in questions for questions in asked)
 
 
 @pytest.mark.parametrize(("odds", "card"), [(0.99, True), (0.46, False), (0.03, False)])
@@ -352,6 +369,9 @@ async def test_the_turns_read_asks_the_steps_question_only_where_it_counts(
     _reads: AsyncMock, kwargs: dict[str, Any], asked: bool
 ) -> None:
     read = await turn_decision.read_decision(_SETTINGS, "how to tie a tie", earlier=[], **kwargs)
+    assert _reads.await_args is not None
+    # The writing question goes on every turn's read, never on the composer's picture check.
+    assert _reads.await_args.kwargs["ask_writing"] is kwargs.get("steps", True)
     assert read is not None and read.steps is True
     assert _reads.await_args is not None
     assert _reads.await_args.kwargs["ask_steps"] is asked

@@ -73,7 +73,7 @@ def drop_generic_closer(text: str) -> str:
 
 def _user_shaped_the_words(state: FinalizeState) -> bool:
     query = state.ctx.user_message_content or ""
-    if writing_request_kind(query) is not None:
+    if state.ctx.writes_piece or writing_request_kind(query) is not None:
         return True
     lowered = straighten_apostrophes(query).lower()
     if any(phrase in lowered for phrase in _ASKED_ABOUT):

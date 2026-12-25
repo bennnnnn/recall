@@ -179,6 +179,8 @@ class StreamContext:
     # The turn's words leave its layout open: the read may give the reply the ```steps card
     # when it calls the answer one procedure (``steps_turn``).
     steps_open: bool = False
+    # The read called the message a request for a text to copy (``writing_turn``).
+    writes_piece: bool = False
     # What the reply shows above its text, linked to it when it saves: that photo, or
     # the picture a multi-part message asked for, or a painting the read asked for in words
     # the intercept does not read (``reply_picture``, ``painted_ask``).
