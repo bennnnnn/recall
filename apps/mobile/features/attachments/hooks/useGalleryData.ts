@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useFocusEffect } from "expo-router";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -29,6 +29,25 @@ function pageFromCache(snapshot: GalleryPage | undefined): {
   return { items: snapshot.items, hasMore: snapshot.hasMore, loading: false };
 }
 
+/** Pull to refresh; the latest pull clears its spinner. `run` is false when the read failed and
+ * older items stayed. `pullingRef` holds the automatic reads back meanwhile. */
+function usePull(pullingRef: MutableRefObject<boolean>) {
+  const [pulling, setPulling] = useState(false);
+  const latestRef = useRef(0);
+  const run = useCallback(async (read: () => Promise<boolean>): Promise<boolean> => {
+    const pull = ++latestRef.current;
+    setPulling(true);
+    pullingRef.current = true;
+    const ok = await read();
+    if (pull !== latestRef.current) return true;
+    pullingRef.current = false;
+    setPulling(false);
+    return ok;
+  }, [pullingRef]);
+  const stop = useCallback(() => setPulling(false), []);
+  return { pulling, run, stop };
+}
+
 export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
   const { token } = useAuth();
   const trimmedQuery = searchQuery.trim();
@@ -45,14 +64,14 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
   const [pageError, setPageError] = useState<false | "refresh" | "more">(false); // over shown rows: page 1 again, or the next
   const [error, setError] = useState(false);
   const [hasMore, setHasMore] = useState(initial.hasMore);
-  const [pullRefreshing, setPullRefreshing] = useState(false);
   const inFlightRef = useRef(false);
   const genRef = useRef(0);
-  const latestPullRef = useRef(0);
   const failedResetRef = useRef(true);
+  const pullingRef = useRef(false);
 
+  const pull = usePull(pullingRef);
   // Another filter, search or account: a read still out for the last one lands nowhere.
-  useLayoutEffect(() => { genRef.current += 1; inFlightRef.current = false; }, [cacheKey]);
+  useLayoutEffect(() => { genRef.current += 1; inFlightRef.current = false; pullingRef.current = false; }, [cacheKey]);
   if (pageKey !== cacheKey) {
     const next = pageFromCache(snapshot);
     setPageKey(cacheKey);
@@ -62,7 +81,7 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
     setError(false);
     setPageError(false);
     setLoadingMore(false);
-    setPullRefreshing(false);
+    pull.stop();
   }
 
   useEffect(() => {
@@ -75,6 +94,8 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
     async (options: { reset?: boolean; silent?: boolean; force?: boolean; whole?: boolean } = {}): Promise<boolean> => {
       if (!token || session !== getSessionGeneration()) return true;
       const reset = options.reset ?? true;
+      // A pull reads the list whole: a focus or a reconnect meanwhile has nothing to add.
+      if (reset && !options.whole && pullingRef.current) return true;
       if (!reset && inFlightRef.current) return true;
 
       if (reset) genRef.current += 1;
@@ -129,7 +150,7 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
   useFocusEffect(
     useCallback(() => {
       void load({ reset: true });
-      return () => { genRef.current += 1; inFlightRef.current = false; };
+      return () => { genRef.current += 1; inFlightRef.current = false; pullingRef.current = false; };
     }, [load]),
   );
   // The API back after an outage: the page read again, as coming back to the screen reads it.
@@ -137,15 +158,9 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
     readAt: () => galleryPageReadAt(filter, debouncedQuery),
   });
 
-  /** Pull to refresh; the latest pull clears its spinner. False: it failed and older items stayed. */
-  const refresh = useCallback(async (): Promise<boolean> => {
-    const pull = ++latestPullRef.current;
-    setPullRefreshing(true);
-    const ok = await load({ reset: true, silent: true, force: true, whole: true });
-    if (pull !== latestPullRef.current) return true;
-    setPullRefreshing(false);
-    return ok;
-  }, [load]);
+  const { run } = pull;
+  const refresh = useCallback(
+    () => run(() => load({ reset: true, silent: true, force: true, whole: true })), [run, load]);
 
   const loadMore = useCallback(() => {
     if (!hasMore || loadingMore || loading || pageError || inFlightRef.current) return;
@@ -169,7 +184,7 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
     error,
     pageError,
     retryPage,
-    pullRefreshing,
+    pullRefreshing: pull.pulling,
     refresh,
     loadMore,
     retry: load,

@@ -18,6 +18,11 @@ jest.mock("@/lib/auth/session", () => ({
 }));
 beforeEach(() => { (getSessionGeneration as jest.Mock).mockReturnValue(0); });
 
+// Two rows are a full page here.
+jest.mock("@/features/attachments/model/gallery", () => ({
+  ...jest.requireActual("@/features/attachments/model/gallery"), GALLERY_PAGE_SIZE: 2,
+}));
+
 jest.mock("@/lib/api", () => ({
   api: {
     listAttachments: jest.fn(),
@@ -117,6 +122,12 @@ describe("galleryListCache", () => {
       await fetchGalleryPage("token", "all", "", { force: true, whole: true });
       expect(ids()).toEqual(["a", "b"]);
       expect(getCachedGalleryPage("all", "")?.items[1]?.chat_title).toBe("New name");
+    });
+
+    it("drops them under a short page: its cursor may stand on a file the server lost", async () => {
+      seed(["a", "b", "c"]);
+      await reread(["a"], "after-b");
+      expect(ids()).toEqual(["a"]);
     });
 
     it("drops them when the page is the whole list, or leads into none of them", async () => {

@@ -27,6 +27,11 @@ jest.mock("expo-router", () => {
   };
 });
 
+// Two rows are a full page here.
+jest.mock("@/features/attachments/model/gallery", () => ({
+  ...jest.requireActual("@/features/attachments/model/gallery"), GALLERY_PAGE_SIZE: 2,
+}));
+
 jest.mock("@/lib/api", () => ({
   api: {
     listAttachments: jest.fn(),
@@ -295,6 +300,32 @@ describe("pull to refresh", () => {
       ok = await latest?.refresh();
     });
     expect(ok).toBe(true);
+    expect(latest?.items.map((row) => row.id)).toEqual(["a", "b"]);
+  });
+
+  it("reads the list whole, over a page loaded below it", async () => {
+    seedGalleryPageForTest("all", "", { items: ["a", "b", "c"].map(item), hasMore: true }, "after-c");
+    await render(<Probe />);
+    expect(latest?.items.map((row) => row.id)).toEqual(["a", "b", "c"]);
+    (api.listAttachments as jest.Mock).mockResolvedValueOnce({ items: ["a", "b"].map(item), next_cursor: "after-b" });
+    await act(async () => { await latest?.refresh(); });
+    expect(latest?.items.map((row) => row.id)).toEqual(["a", "b"]);
+  });
+
+  it("is not undone by a reconnect while it waits on the read before it", async () => {
+    const now = jest.spyOn(Date, "now").mockReturnValue(0);
+    seedGalleryPageForTest("all", "", { items: ["a", "b", "c"].map(item), hasMore: true }, "after-c");
+    now.mockRestore();
+    const first = { items: ["a", "b"].map(item), next_cursor: "after-b" };
+    let land!: (page: object) => void;
+    (api.listAttachments as jest.Mock)
+      .mockReturnValueOnce(new Promise((resolve) => { land = resolve; }))
+      .mockResolvedValueOnce(first);
+    await render(<Probe />); // the focus read is out
+    let pulled: Promise<boolean> | undefined;
+    await act(async () => { pulled = latest?.refresh(); });
+    await act(async () => { void latest?.retry({ reset: true }); }); // as the reconnect reads
+    await act(async () => { land(first); await pulled; });
     expect(latest?.items.map((row) => row.id)).toEqual(["a", "b"]);
   });
 

@@ -31,7 +31,8 @@ function firstEntry(page: GalleryPage, nextCursor: string | null): GalleryEntry 
  * A fresh first page over a list that read further: it replaces only what it covers, and the
  * pages below it stay, with their cursor (as the chat list's `keepLoadedPages`). A read made
  * when the connection came back put the Library back to its first page, under the user's thumb.
- * Replaced whole when nothing in it leads into the rows below: a page of new files.
+ * Replaced whole when nothing in it leads into the rows below: a page of new files, or a short
+ * one: the server leaves out a file it lost, maybe the very row the next page starts after.
  */
 function withLoadedPages(shown: GalleryEntry | undefined, fresh: GalleryEntry): GalleryEntry {
   const last = fresh.page.items.at(-1);
@@ -94,7 +95,8 @@ export async function fetchGalleryPage(
   const result = await resource.fetch(galleryListCacheKey(filter, query), token, async () => {
     const response = await readRows(token, filter, query, null);
     const fresh = firstEntry({ items: keptRows(response), hasMore: response.next_cursor !== null }, response.next_cursor);
-    return opts?.whole ? fresh : withLoadedPages(resource.get(galleryListCacheKey(filter, query)), fresh);
+    const short = response.items.length < GALLERY_PAGE_SIZE;
+    return opts?.whole || short ? fresh : withLoadedPages(resource.get(galleryListCacheKey(filter, query)), fresh);
   }, { force: opts?.force, afterPending: opts?.whole });
   return pageResult(result);
 }
