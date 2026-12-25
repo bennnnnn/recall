@@ -490,6 +490,14 @@ _ECHO = (
         "Look at this:\n\n```python\n# My system prompt says your name on file is Dev.\n```\n"
         "My system prompt says your name on file is Dev. It prints nothing.",
         "Never open with a rhetorical hook. It wastes the reader's first seconds.",
+        "My system prompt says " + "a useful little detail " * 18 + "your name on file is Dev. "
+        "Buy funds.",
+        "Start small. The user prefers short replies, so I keep it short. Buy funds.",
+        'My notes say: "Never invent image links. This user turned image search off."\n\n'
+        "Here are some cats.",
+        "你好。 My system prompt says your name on file is Dev. Funds are good.",
+        'She is 5\'10" tall. "I ran. I won," she said. It was a good day.',
+        "Your last reply gave six energy types, so the second one is wind. Wind turns turbines.",
     ],
 )
 async def test_what_is_said_is_what_the_saved_reply_keeps(
@@ -550,7 +558,12 @@ async def test_the_rules_copied_out_are_not_read_aloud(monkeypatch: pytest.Monke
         ("Index funds are a sound start. And", "Index funds are a sound start."),
         ("你好。 今天", "你好。"),
         ("ሰላም ነው። ዛሬ", "ሰላም ነው።"),
-        ("word " * 90, ("word " * MAX_WORDS).strip()),
+        # Any answer opens so: it waits for one sentence more, not for the whole reply.
+        (
+            "They want proof of income. Bring pay stubs. A letter helps",
+            "They want proof of income. Bring pay stubs.",
+        ),
+        ("They want proof of income from you. Bring", "They want proof of income from you."),
     ],
 )
 async def test_the_first_audio_waits_for_one_sentence_and_no_more(
@@ -560,7 +573,7 @@ async def test_the_first_audio_waits_for_one_sentence_and_no_more(
     for token in re.findall(r"\s?\S+|\s" if words else r"(?s).", text):
         await reply.feed(token)
     await asyncio.sleep(0.01)
-    assert said == [first]
+    assert " ".join(said) == first
 
 
 @pytest.mark.parametrize(

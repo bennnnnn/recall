@@ -1,4 +1,3 @@
-# ruff: noqa: RUF001 - the stops of other scripts are matched below
 """What of a streaming reply may be said aloud: what the saved reply will keep.
 
 The finalize pass takes sentences about the prompt out of a reply once it is written
@@ -17,12 +16,11 @@ from collections.abc import Awaitable, Callable, Sequence
 
 from app.modules.chat import decided_by_what_follows, kept_of_all, kept_so_far
 from app.services.text.md_fence_scan import FenceMarker, read_fence_marker
+from app.services.text.text_normalize import REPLY_SENTENCE_BREAK
 
 # A sentence's end: a stop and its spaces, or a line's end. Not a stop inside closing marks
 # ('"Yes." Next'): the pass reads both sides of it as one sentence, and so may drop both.
-_SENTENCE_END = re.compile(r"(?<=[.!?…。！？።।]) +|\n")
-# Words that run on this long with no stop are let through at a space, as if one ended there.
-_LONGEST_RUN = 300
+_SENTENCE_END = re.compile(rf"{REPLY_SENTENCE_BREAK.pattern}|\n")
 # How much of the reply before a sentence is judged with it. Past it only the newest part is
 # kept, so a long reply costs its length and never its square. The two lines put in its place
 # stand for the opening, which alone is read for narration.
@@ -30,6 +28,7 @@ _JUDGED_CHARS = 1_500
 _PAST_THE_OPENING = "Ok.\n\nOk.\n\n"
 # What a line opens on, which says what it is: a quotation, a table, a list.
 _LINE_LEAD = re.compile(r"[^\w\n]*")
+_WORD = re.compile(r"\S+")
 
 
 class SpokenGate:
@@ -48,7 +47,8 @@ class SpokenGate:
         self._sentence = ""
         self._line = ""
         self._fence: FenceMarker | None = None
-        self._passed = False
+        # What was let through, word by word.
+        self._said: list[str] = []
 
     async def feed(self, token: str) -> str:
         unread = max(0, len(self._sentence) - 1)
@@ -58,28 +58,34 @@ class SpokenGate:
             ended, self._sentence = self._sentence[:cut], self._sentence[cut:]
             unread = 0
             out += await self._ended(ended)
+        self._said += out.split()
         return out
 
     async def rest(self, *, replaced: bool = False) -> str:
-        """The reply ended: what is left of it to say. With nothing said at all, what the saved
-        reply holds (it is never emptied; silence would read as a failure), unless another
-        answer follows and this one is not saved (``replaced``)."""
+        """The reply ended: what is left of it to say. The pass, which never empties a reply,
+        may keep of the whole what it took out of its start: what was said is then the saved
+        reply's opening, and the rest of that is said too, unless another answer follows and
+        this one is not saved (``replaced``)."""
         out = await self._ended(self._sentence, last=True) if self._sentence else ""
         self._sentence = ""
         if self._waiting:
             out += await self._newly_kept("")
         reply = "".join(self._reply)
-        if self._passed or replaced or not reply.strip():
+        if replaced or not reply.strip():
             return out
-        return kept_of_all(reply, *await self._user_lines())
+        said = self._said + out.split()
+        saved = kept_of_all(reply, *(self._lines or ()))
+        if saved.split() == said:
+            return out
+        saved = kept_of_all(reply, *await self._user_lines())
+        words = list(_WORD.finditer(saved))
+        if [word.group() for word in words[: len(said)]] != said or len(words) == len(said):
+            return out
+        return f"{out} {saved[words[len(said)].start() :]}"
 
     def _sentence_end(self, unread: int) -> int | None:
         end = _SENTENCE_END.search(self._sentence, unread)
-        if end is not None:
-            return end.end()
-        if len(self._sentence) <= _LONGEST_RUN:
-            return None
-        return self._sentence.rfind(" ") + 1 or None
+        return end.end() if end is not None else None
 
     async def _ended(self, sentence: str, *, last: bool = False) -> str:
         self._reply.append(sentence)
@@ -92,7 +98,6 @@ class SpokenGate:
             # A fence's lines are the reply's own, whatever they hold.
             waited = await self._newly_kept("") if self._waiting else ""
             self._judged, self._kept = _PAST_THE_OPENING, _PAST_THE_OPENING.rstrip()
-            self._passed = self._passed or bool(sentence.strip())
             return waited + sentence
         self._judged += sentence
         if not last and decided_by_what_follows(self._judged):
@@ -114,7 +119,6 @@ class SpokenGate:
         if len(new.strip()) > len(heard):
             # Sentences it took off before are back as well: their turn is past.
             new = heard if new.rstrip().endswith(heard) else ""
-        self._passed = self._passed or bool(new.strip())
         # A sentence that points back to one that went goes too: that one stays in view.
         if len(self._judged) > _JUDGED_CHARS and new.strip():
             await self._forget_the_oldest()

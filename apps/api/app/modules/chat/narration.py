@@ -157,15 +157,18 @@ def narrates_the_turn(paragraph: str, *, product: bool = False) -> bool:
 
 def may_narrate(paragraph: str) -> bool:
     """``paragraph``, still being written, has started on the person or on memory: a plan
-    said next would make it narration."""
+    said next would make it narration. Not once it speaks to them; and "They want proof of
+    income" is any answer's, so it waits for its next sentence only."""
     prose = straighten_apostrophes(paragraph).strip()
     if len(prose) > _PLAN_PARAGRAPH:
         return False
-    return (
-        _NAMES_THE_ASKER.search(prose) is not None
-        or _THEY_THE_ASKER.search(prose) is not None
-        or _EARLIER_REPLY_START.match(prose) is not None
-    )
+    if _EARLIER_REPLY_START.match(prose) is not None:
+        return True
+    if _TO_THEM.search(prose) is not None:
+        return False
+    if _NAMES_THE_ASKER.search(prose) is not None:
+        return True
+    return _THEY_THE_ASKER.search(prose) is not None and len(_SENTENCE.findall(prose)) < 2
 
 
 @dataclass(frozen=True)

@@ -34,6 +34,7 @@ from typing import Any
 from uuid import UUID
 
 from redis.asyncio import Redis
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import Settings
 from app.core.db import SessionLocal
@@ -258,8 +259,12 @@ class SpokenReply:
 
     async def _user_lines(self) -> list[str]:
         """What the user said, this turn first, then their lines just before it."""
-        async with SessionLocal() as session:
-            rows = await chat_history.recent_messages(session, self._call.chat_id, limit=8)
+        try:
+            async with SessionLocal() as session:
+                rows = await chat_history.recent_messages(session, self._call.chat_id, limit=8)
+        except SQLAlchemyError:
+            logger.warning("live talk: the chat's lines unread", exc_info=True)
+            return [self._words]
         return [self._words, *(row.content for row in rows if row.role == "user")]
 
     async def feed(self, token: str) -> None:

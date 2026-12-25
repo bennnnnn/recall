@@ -217,6 +217,8 @@ def _asked_lines(ctx: Any) -> list[str]:
 _QUOTED = re.compile(
     r"\"([^\"\n]*)\"|\u201c([^\u201d\n]*)\u201d|[\"\u201c]([^\"\u201d\n]*)$", re.MULTILINE
 )
+# One opened on the text's last line and not closed: never an inch mark (5'10").
+_OPEN_QUOTATION = re.compile(r"(?:^|(?<=[\s(]))[\"\u201c][^\"\u201d\n]*\Z", re.MULTILINE)
 _QUOTE_WORDS = re.compile(r"[a-z']+")
 # A model may open a quotation curly and close it straight: every mark is read as one.
 _STRAIGHT_QUOTES = str.maketrans({"\u201c": '"', "\u201d": '"'})
@@ -432,13 +434,14 @@ def kept_of_all(text: str, *asked: str | None) -> str:
 def decided_by_what_follows(text: str) -> bool:
     """Whether what comes next decides if the last paragraph of ``text`` is kept: one rule
     copied is advice until a second follows it, and an opening paragraph about the person who
-    asked is narration once it says the plan. Past its paragraph a lone copy is not waited on:
+    asked is narration once it says the plan, and an open quotation may come to hold the rules
+    (``quotes_the_prompt``) until it closes or its line ends. Past its paragraph a lone copy is not waited on:
     a call would go silent for the whole reply."""
     paragraphs = _PARAGRAPH_BREAK.split(text.lstrip())
     last = paragraphs[-1]
     if not last.strip():
         return False
-    if len(paragraphs) <= 2 and may_narrate(last):
+    if _OPEN_QUOTATION.search(text) or (len(paragraphs) <= 2 and may_narrate(last)):
         return True
     rules = _rule_grams()
     return _copied_count(last, rules) == 1 and _copied_count(text, rules) == 1

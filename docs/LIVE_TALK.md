@@ -29,7 +29,7 @@ the live OpenAI model", and fast). It is Raylem's own chat turn, said aloud:
    Each sentence is put to the saved reply's own prompt-leak pass before it is said
    (`speech/spoken_gate.py`), and when a denial or a quoted prompt is taken back and asked
    again, the clips not yet sent go too (`SpokenReply.retract`). What the model says before it
-   searches ("Let me check the latest scores.") is still said: it fills the wait.
+   searches ("Let me check the latest scores.") is still said, so the search is not a silence.
 4. **Speak** (server). The streamed reply is cut into sentences (`speech/sentences.py`), each
    said as words (`speech/spoken_reply.py`) and sent to text-to-speech at once, up to
    `LIVE_TALK_TTS_PARALLEL` (3) side by side, the clips sent back in order

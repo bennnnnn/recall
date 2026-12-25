@@ -12,7 +12,7 @@ SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
 SENTENCE_OR_LINE_BREAK = re.compile(r"(?<=[.!?])\s+|\n+")
 # A reply's sentence ends, an ellipsis included, before the spaces on its line (a line break
 # is no sentence break here: a reply's lines are read one at a time).
-REPLY_SENTENCE_BREAK = re.compile(r"(?<=[.!?…]) +")
+REPLY_SENTENCE_BREAK = re.compile(r"(?<=[.!?…。！？።।]) +")  # noqa: RUF001 - Amharic, Hindi
 
 _HEAD_TAIL_SEP = "\n…\n"
 # Zero-width / BOM — iOS sometimes leaves these on a two-letter greeting.
