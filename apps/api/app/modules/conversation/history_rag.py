@@ -274,15 +274,29 @@ async def index_turn_messages(
     if not all(_said_after(said_at[row.id], user.memory_edited_at) for row in turn):
         forgot_at = await last_forget(user_id) or _expired_forget(user.memory_edited_at)
         embed = [row for row in turn if _said_after(said_at[row.id], forgot_at)]
+    # A reply regenerated after memory was turned on, to a message said while it was off: the
+    # reply says the message again, so neither is indexed. A message already indexed was said
+    # while memory was on, before that: its new reply is.
+    if user_msg and not _said_after(said_at[user_msg.id], user.memory_on_since):
+        async with SessionLocal() as session:
+            if not await chunks_repo.indexed_message_ids(session, user_id, [user_msg.id]):
+                embed = []
     total = await _embed_and_store(settings, user_id, embed, said_at)
     if not has_chunks:
         total += await _backfill_recent(
             settings,
             user_id,
             skip_ids={row.id for row in turn},
-            edited_at=user.memory_edited_at,
+            edited_at=learned_after(user),
         )
     return total
+
+
+def learned_after(user: User) -> datetime | None:
+    """Memory's passes and the backfill read only lines said after this: the user's last hand
+    edit, or when they last turned memory back on, the later."""
+    stamps = (user.memory_edited_at, user.memory_on_since)
+    return max((stamp for stamp in stamps if stamp is not None), default=None)
 
 
 def _expired_forget(edited_at: datetime | None) -> datetime | None:

@@ -15,7 +15,15 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.memory import cache, get_memory_block, invalidate_memory_block
+from app.modules.memory import (
+    MemoryLoadReport,
+    cache,
+    get_memory_block,
+    invalidate_memory_block,
+    retrieval,
+    selection,
+)
+from app.modules.memory.retrieval import MemoryScope
 from app.tests.fakes import fake_session, make_user
 
 
@@ -142,11 +150,122 @@ async def test_invalidate_memory_block_failure_logs_a_warning(caplog):
 
 
 async def test_invalidation_drops_every_scoped_block(fake_redis):
+    """Every block a turn can store, each scope read for real."""
     user_id = uuid4()
-    for suffix in ("", ":x", ":w", ":wx"):
-        await fake_redis.set(f"{cache.memory_block_key(user_id)}{suffix}", "0\nLikes hiking")
+    settings = Settings(memory_whole_store_max_facts=0)
+    scopes: tuple[MemoryScope, ...] = ("work", "ambient", "self", "query")
+    suffixes: set[str] = set()
+    with (
+        patch.object(retrieval, "load_relevant_memories", AsyncMock(return_value=[])),
+        patch("app.modules.memory.repository.list_for_user", AsyncMock(return_value=[])),
+    ):
+        for private in (False, True):
+            user = make_user(id=user_id, memory_enabled=True, memory_include_sensitive=private)
+            for scope in scopes:
+                for exclude in (False, True):
+                    # A store small enough is served whole: these read one too large for it.
+                    with patch.object(selection, "select_whole_store", return_value=None):
+                        await get_memory_block(
+                            fake_session(), user, settings, scope=scope, exclude_sensitive=exclude
+                        )
+            key = cache.memory_block_key(user_id, private_allowed=private)
+            stored = await fake_redis.keys(f"{key}*")
+            suffixes |= {name.removeprefix(key) for name in stored}
+    assert suffixes == set(cache._BLOCK_SUFFIXES)
 
-    with patch("app.modules.memory.cache.get_redis_client", return_value=fake_redis):
-        await invalidate_memory_block(user_id)
-
+    await invalidate_memory_block(user_id)
     assert await fake_redis.keys(f"memblock*{user_id}*") == []
+
+
+async def test_a_block_with_private_facts_is_never_read_with_their_switch_off(fake_redis):
+    """A turn that read the account before Include sensitive topics went off stores its block
+    after it, under the new generation: only a turn with the switch on may read it."""
+    settings = Settings()
+    private = _memory("Has asthma")
+    user_id = uuid4()
+
+    async def block(sensitive: bool) -> str | None:
+        user = make_user(id=user_id, memory_enabled=True, memory_include_sensitive=sensitive)
+        with (
+            patch.object(retrieval, "get_redis_client", return_value=fake_redis),
+            patch("app.modules.memory.repository.list_for_user", AsyncMock(return_value=[private])),
+            patch.object(retrieval, "without_unasked_private", side_effect=lambda rows: []),
+        ):
+            return await retrieval._whole_store_block(
+                AsyncMock(), user, settings, report=MemoryLoadReport()
+            )
+
+    assert "asthma" in (await block(True) or "")
+    assert "asthma" not in (await block(False) or "")
+    keys = {
+        cache.memory_query_scoped_key(user_id, "g", "q", exclude_sensitive=x, private_allowed=p)
+        for x in (False, True)
+        for p in (False, True)
+    }
+    assert len(keys) == 4
+
+
+@pytest.mark.parametrize("scope", ["work", "ambient", "self", "standing", "query", "warmed"])
+async def test_every_cached_scope_keeps_the_two_switch_settings_apart(fake_redis, scope):
+    """The same check on a store too big to read whole, for each block a turn may cache."""
+    settings = Settings(memory_whole_store_max_facts=0)
+    user_id = uuid4()
+    asks = scope in ("query", "warmed")
+
+    def account(sensitive: bool) -> MagicMock:
+        return make_user(
+            id=user_id, name=None, memory_enabled=True, memory_include_sensitive=sensitive
+        )
+
+    def usable(user, _rows=None):
+        return [_memory("Has asthma")] if user.memory_include_sensitive else []
+
+    async def loaded(_session, user, *_args, **_kwargs):
+        return usable(user)
+
+    async def by_vector(_session, user, *_args, **_kwargs):
+        return "\n".join(row.text for row in usable(user))
+
+    def every(rows, *_args, **_kwargs):
+        return rows
+
+    with (
+        patch.object(retrieval, "get_redis_client", return_value=fake_redis),
+        patch.object(cache, "get_redis_client", return_value=fake_redis),
+        patch("app.modules.memory.repository.list_for_user", AsyncMock(return_value=[])),
+        patch.object(retrieval, "usable_facts", usable),
+        patch.object(retrieval, "load_relevant_memories", loaded),
+        patch.object(retrieval, "semantic_block_from_vec", by_vector),
+        patch.object(retrieval.selection, "select_work_memories", every),
+        patch.object(retrieval.selection, "select_profile_memories", every),
+        patch("app.gateways.embedding_gateway.get_or_embed_query", AsyncMock(return_value=[0.1])),
+        patch("app.core.db.SessionLocal", return_value=fake_session()),
+        patch("app.repositories.users.get_by_id", AsyncMock(return_value=account(sensitive=True))),
+    ):
+
+        async def block(sensitive: bool) -> str:
+            return await get_memory_block(
+                fake_session(),
+                account(sensitive),
+                settings,
+                query_text="am I ok to run?" if asks else None,
+                scope="query" if asks or scope == "standing" else scope,
+            )
+
+        if scope == "warmed":
+            await retrieval.warm_semantic_memory_cache(settings, user_id, "am I ok to run?")
+        else:
+            assert "asthma" in await block(True)
+        assert "asthma" not in await block(False)
+
+
+async def test_no_scope_of_one_switch_setting_shares_a_key_with_another(fake_redis):
+    """The block for "what do you know about me" was the default one with private facts allowed:
+    both ended in ":s" (review of #3220)."""
+    user_id = uuid4()
+    keys = [
+        f"{cache.memory_block_key(user_id, private_allowed=private)}{suffix}"
+        for private in (False, True)
+        for suffix in cache._BLOCK_SUFFIXES
+    ]
+    assert len(set(keys)) == len(keys)

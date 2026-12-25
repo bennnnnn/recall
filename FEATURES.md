@@ -293,7 +293,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   wins. A day or more after the last lesson, the next one opens with a two-line recap and a
   warm-up quiz. Each lesson keeps one ordinary memory line per chat (“Learning Python:
   reached Lesson 3, Dictionaries … Covered: …”, `lesson_progress` job, no LLM; a hand edit
-  to memory after the lessons began keeps it out), so “teach me Python” in a new chat
+  to memory after the lessons began keeps it out, and lessons taught while memory was off
+  are not in it), so “teach me Python” in a new chat
   offers to pick up where they stopped. Its subject is the “teach me” the lessons answer
   (a count or schedule ends it: “python 2 hours a day” is Python); a new “teach me” and a
   Lesson 1 start a new course line; lessons that answered no “teach me” keep no line (the
@@ -1091,6 +1092,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   missing, so an old line never overrules a newer fact. Lines written before the user's last
   hand edit (`users.memory_edited_at`: a delete, edit, clear, or a "forget …" or
   plain-words edit that changed saved facts) are skipped, so a deleted fact cannot come back.
+  So are lines written before memory was last turned on (`users.memory_on_since`): what was said with it off is not learned.
   A chat the model or database could not read is retried on a later pass (30 minutes apart,
   3 passes at most); the chats already read are skipped.
 - ✅ **Facts about now fade** — a recent-work, schedule, goals or side-projects fact no message

@@ -338,7 +338,10 @@ async def test_the_extraction_prompt_shows_only_a_slot_its_fact_answers():
             "app.modules.memory.extraction_workflow.users_repo.get_by_id",
             AsyncMock(
                 return_value=MagicMock(
-                    memory_enabled=True, memory_include_sensitive=True, memory_edited_at=None
+                    memory_enabled=True,
+                    memory_include_sensitive=True,
+                    memory_edited_at=None,
+                    memory_on_since=None,
                 )
             ),
         ),

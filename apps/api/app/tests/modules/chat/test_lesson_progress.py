@@ -71,6 +71,8 @@ def test_lesson_progress_names_the_subject_lessons_and_chat():
         "Covered: Variables; Lists and loops"
     )
     assert progress.started_at == NOW - 2 * day
+    # When each was last taught: the lessons of a time memory was off are left out by it.
+    assert progress.topics == {"Variables": NOW - 2 * day, "Lists and loops": NOW}
 
 
 @pytest.mark.parametrize(
@@ -294,6 +296,7 @@ async def test_job_writes_the_line_and_retries_a_busy_memory():
         retry.assert_not_awaited()
         await handlers._handle_lesson_progress(Settings(), payload)
     assert record.await_args.kwargs["text"] == progress.text
+    assert record.await_args.kwargs["topics"] is progress.topics
     assert retry.await_args.kwargs["job_type"] == "lesson_progress"
 
 

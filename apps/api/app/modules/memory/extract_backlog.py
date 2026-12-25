@@ -217,8 +217,9 @@ async def history_chat_transcript(
 ) -> PassLines:
     """A past chat's most recent user lines, capped like a live pass.
 
-    Lines written at or before ``newer_than`` (the user's last hand edit to
-    memory) are left out, so reading them cannot undo that edit.
+    Lines written at or before ``newer_than`` (``history_rag.learned_after``:
+    the user's last hand edit to memory, or its last turning on) are left out: reading them
+    would undo that edit, or learn what was said while memory was off.
     """
     rows = await chat_history.user_lines_since(
         session, chat_id, newer_than=newer_than, limit=_MEMORY_EXTRACT_BACKLOG
@@ -246,8 +247,9 @@ async def expand_memory_extract_transcript(
 
     The fallback transcript (Redis or Neon down) has no messages to point at.
 
-    ``newer_than`` is the user's last hand edit to memory: no line written before it is
-    read, as in the history scan. A cursor gone (Redis lost it, or its 60 days ran out)
+    ``newer_than`` is the user's last hand edit to memory or its last turning on
+    (``history_rag.learned_after``): no line written before it is read, as in the
+    history scan. A cursor gone (Redis lost it, or its 60 days ran out)
     read the chat's last lines again, and a fact the user had deleted came back (pre-launch
     review H4). A "forget …" done before its reply (``chat_command``) stamps the edit just
     before its own line, so that line is read and every line before it is not: the turn's

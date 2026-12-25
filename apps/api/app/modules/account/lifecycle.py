@@ -8,6 +8,7 @@ from uuid import UUID
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
+from sqlalchemy import case, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import user_cache
@@ -61,6 +62,13 @@ async def update_account(
         field in fields and fields[field] != getattr(user, field)
         for field in ("memory_enabled", "memory_include_sensitive", "name")
     )
+    # What was said while memory was off is never learned (``history_rag.learned_after``). The
+    # database's clock as the row is written: until then a message still finds memory off. And
+    # the row's own switch, as it is written: another change may have turned it on meanwhile.
+    if fields.get("memory_enabled") is True and user.memory_enabled is False:
+        fields["memory_on_since"] = case(
+            (User.memory_enabled.is_(False), func.clock_timestamp()), else_=User.memory_on_since
+        )
     # Only a PATCH that names a zone reads the old one.
     new_zone = fields.get("timezone")
     zones = (user.timezone, new_zone) if isinstance(new_zone, str) and new_zone else None

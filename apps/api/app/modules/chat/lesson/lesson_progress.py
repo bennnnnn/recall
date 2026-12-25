@@ -46,6 +46,8 @@ def resumes_course(query: str, memory: str) -> bool:
 class LessonProgress:
     text: str
     started_at: datetime | None
+    # Each topic the line covers, and when it was last taught.
+    topics: dict[str, datetime | None] = field(default_factory=dict)
 
 
 @dataclass
@@ -53,7 +55,7 @@ class _Course:
     """The course a chat is on, read message by message."""
 
     subject: str | None = None
-    topics: list[str] = field(default_factory=list)
+    topics: dict[str, datetime | None] = field(default_factory=dict)
     latest: tuple[int, str] | None = None
     started_at: datetime | None = None
     # The subject of the last "teach me" since the last lesson, if any.
@@ -80,11 +82,10 @@ class _Course:
         for number, raw_topic in titles:
             topic = raw_topic[:_TOPIC_MAX_CHARS].strip()
             self.latest = (number, topic)
-            if topic not in self.topics:
-                self.topics.append(topic)
+            self.topics[topic] = sent
 
     def _start(self, subject: str | None, sent: datetime | None) -> None:
-        self.subject, self.topics, self.latest, self.started_at = subject, [], None, sent
+        self.subject, self.topics, self.latest, self.started_at = subject, {}, None, sent
 
 
 def lesson_progress(messages: Sequence[Any], *, title: str | None) -> LessonProgress | None:
@@ -111,13 +112,15 @@ def lesson_progress(messages: Sequence[Any], *, title: str | None) -> LessonProg
         return None
     number, topic = course.latest
     where = f' (chat "{title.strip()}")' if title and title.strip() else ""
-    covered = "; ".join(course.topics[-_COVERED_MAX:])
+    topics = dict(list(course.topics.items())[-_COVERED_MAX:])
+    covered = "; ".join(topics)
     return LessonProgress(
         text=(
             f"Learning {course.subject}: reached Lesson {number}, {topic}{where}. "
             f"Covered: {covered}"
         ),
         started_at=course.started_at,
+        topics=topics,
     )
 
 

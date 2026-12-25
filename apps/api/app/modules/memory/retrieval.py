@@ -252,6 +252,7 @@ async def warm_semantic_memory_cache(
                 cleaned,
                 exclude_sensitive=exclude_sensitive,
                 with_profile=with_profile,
+                private_allowed=sensitive_memory_on(user),
             )
             await cache.write_query_block_cache(query_key, block, settings)
     except _WARM_FAILURES:
@@ -376,7 +377,7 @@ async def _whole_store_block(
     large store costs one cache read before its query read.
     """
     redis = get_redis_client()
-    cache_key = f"{cache.memory_block_key(user.id)}:all"
+    cache_key = f"{cache.memory_block_key(user.id, private_allowed=sensitive_memory_on(user))}:all"
     generation: str | None = None
     try:
         cached, generation = await cache.read_block_cache(redis, user.id, cache_key)
@@ -439,6 +440,7 @@ async def _query_block(
         query_text,
         exclude_sensitive=exclude_sensitive,
         with_profile=with_profile,
+        private_allowed=sensitive_memory_on(user),
     )
     try:
         cached = await redis.get(query_key)
@@ -528,7 +530,7 @@ async def _cached_block(
     ``max_chars``: its budget, the prompt's usual one when None; ``say_left_out``: the block
     says how many facts did not fit (every fact was asked for)."""
     redis = get_redis_client()
-    key = cache.memory_block_key(user.id)
+    key = cache.memory_block_key(user.id, private_allowed=sensitive_memory_on(user))
     cache_key = f"{key}:{suffix}" if suffix else key
     if exclude_sensitive:
         cache_key = f"{cache_key}{'x' if suffix else ':x'}"

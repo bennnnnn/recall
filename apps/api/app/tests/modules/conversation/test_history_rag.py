@@ -13,6 +13,7 @@ import pytest
 
 from app.core.config import Settings
 from app.core.vectors import EMBEDDING_DIM
+from app.modules.conversation import history_rag
 from app.modules.conversation.history_rag import (
     HistoryEmbeddingUnavailable,
     _embed_and_store,
@@ -495,9 +496,17 @@ async def test_a_provider_outage_stores_nothing_and_the_job_retries():
     replace_mock.assert_not_awaited()
 
 
-async def _index_a_turn(*, edited_at: datetime | None = None, memory_on: bool = True) -> int:
+async def _index_a_turn(
+    *,
+    edited_at: datetime | None = None,
+    on_since: datetime | None = None,
+    memory_on: bool = True,
+    indexed_before: bool = False,
+) -> int:
     settings = Settings(chat_history_rag_enabled=True, mock_llm_enabled=True)
-    account = SimpleNamespace(memory_enabled=memory_on, memory_edited_at=edited_at)
+    account = SimpleNamespace(
+        memory_enabled=memory_on, memory_edited_at=edited_at, memory_on_since=on_since
+    )
     user_id = uuid4()
     chat_id = uuid4()
     assistant = MagicMock()
@@ -510,6 +519,7 @@ async def _index_a_turn(*, edited_at: datetime | None = None, memory_on: bool = 
     user_msg.chat_id = chat_id
     user_msg.role = "user"
     user_msg.content = "When does my apartment lease end again?"
+    user_msg.created_at = datetime(2026, 7, 1, tzinfo=UTC)
     older = MagicMock()
     older.id = uuid4()
     older.chat_id = uuid4()
@@ -549,7 +559,7 @@ async def _index_a_turn(*, edited_at: datetime | None = None, memory_on: bool = 
         ),
         patch(
             "app.modules.conversation.history_rag.chunks_repo.indexed_message_ids",
-            AsyncMock(return_value=set()),
+            AsyncMock(return_value={user_msg.id} if indexed_before else set()),
         ),
     ):
         count = await index_turn_messages(
@@ -564,6 +574,8 @@ async def _index_a_turn(*, edited_at: datetime | None = None, memory_on: bool = 
         assert count == 0
         index_one.assert_not_awaited()
         return count
+    if on_since is not None:
+        return count
     # The turn's two lines go in one embedding request.
     assert {m.id for m in index_one.await_args_list[0].args[2]} == {user_msg.id, assistant.id}
     indexed = {m.id for call in index_one.await_args_list for m in call.args[2]}
@@ -571,6 +583,23 @@ async def _index_a_turn(*, edited_at: datetime | None = None, memory_on: bool = 
     # After "clear all", the backfill skips what was said before it (M13).
     assert (older.id in indexed) is (edited_at is None)
     return count
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("on_since", "indexed"), [(datetime(2026, 6, 1), 2), (datetime(2026, 8, 1), 0)]
+)
+async def test_a_regenerated_reply_to_a_line_said_with_memory_off_is_not_indexed(on_since, indexed):
+    """The switch's time is the account's own: a marker in Redis was gone after a week."""
+    assert await _index_a_turn(on_since=on_since.replace(tzinfo=UTC)) == indexed
+
+
+@pytest.mark.asyncio
+async def test_a_regenerated_reply_to_a_line_said_before_memory_went_off_is_indexed():
+    """Said and indexed with memory on, then off and on again: its reply's old snippets went
+    with the reply it replaces (review of #3220)."""
+    august = datetime(2026, 8, 1, tzinfo=UTC)
+    assert await _index_a_turn(on_since=august, indexed_before=True) == 2
 
 
 @pytest.mark.asyncio
@@ -752,7 +781,7 @@ async def test_index_turn_messages_indexes_the_turns_own_line(carries_line: bool
     turn's. A payload that carries the turn's line indexes it; an older one without it
     still reads the chat's latest (audit, 2026-11-25)."""
     settings = Settings(chat_history_rag_enabled=True, mock_llm_enabled=True)
-    account = SimpleNamespace(memory_enabled=True, memory_edited_at=None)
+    account = SimpleNamespace(memory_enabled=True, memory_edited_at=None, memory_on_since=None)
     chat_id = uuid4()
     rows = {
         role: SimpleNamespace(id=uuid4(), chat_id=chat_id, role=role, content=text, created_at=None)
@@ -826,7 +855,6 @@ async def test_index_turn_messages_indexes_the_turns_own_line(carries_line: bool
 async def test_the_backfill_embeds_its_messages_in_one_request_and_one_transaction():
     """Forty past lines are one embedding call and one write, not forty of each; a line the
     provider refused a piece of is left out, the others stored (audit, 2026-11-25)."""
-    from app.modules.conversation import history_rag
 
     def line(text: str) -> MagicMock:
         row = MagicMock()
@@ -877,7 +905,6 @@ async def test_the_backfill_embeds_its_messages_in_one_request_and_one_transacti
 @pytest.mark.asyncio
 async def test_the_backfill_stops_once_on_an_embedder_outage():
     from app.gateways.embedding_gateway import EmbeddingUnavailableError
-    from app.modules.conversation import history_rag
 
     row = MagicMock()
     row.id, row.chat_id, row.role = uuid4(), uuid4(), "user"
@@ -915,8 +942,6 @@ async def test_a_backfill_write_that_fails_loses_only_its_own_message():
     indexed, and the error never reaches the job, whose retry would skip the backfill for
     good (review of #2592)."""
     from sqlalchemy.exc import IntegrityError
-
-    from app.modules.conversation import history_rag
 
     def line(text: str) -> MagicMock:
         row = MagicMock()
@@ -1046,7 +1071,7 @@ async def test_a_turn_said_before_a_forget_is_not_indexed_after_it(minutes, stor
     after it must not put one back. Keyed on the forget's own time (review of #2777)."""
     settings = Settings(chat_history_rag_enabled=True, mock_llm_enabled=True)
     said = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
-    account = SimpleNamespace(memory_enabled=True, memory_edited_at=None)
+    account = SimpleNamespace(memory_enabled=True, memory_edited_at=None, memory_on_since=None)
     chat_id = uuid4()
     line = SimpleNamespace(
         id=uuid4(),

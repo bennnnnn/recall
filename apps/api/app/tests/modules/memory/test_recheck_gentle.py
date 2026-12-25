@@ -115,7 +115,9 @@ async def test_a_fact_the_user_asked_to_remember_is_never_muted_as_the_worlds() 
         importance=EXPLICIT_IMPORTANCE,
     )
     session = fake_session()
-    session.get.return_value = SimpleNamespace(locale="en", memory_edited_at=None)
+    session.get.return_value = SimpleNamespace(
+        locale="en", memory_edited_at=None, memory_on_since=None
+    )
     # The fact's row as the loader reads it.
     session.execute.return_value = MagicMock(all=MagicMock(return_value=[astuple(asked)]))
     world = AsyncMock(side_effect=lambda _settings, texts: [True for _ in texts])

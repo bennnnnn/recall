@@ -40,7 +40,12 @@ def _add(memory_type: MemoryType, text: str, confidence: float = 0.9) -> MemoryF
 
 
 def _user() -> MagicMock:
-    return MagicMock(memory_enabled=True, memory_include_sensitive=False, memory_edited_at=None)
+    return MagicMock(
+        memory_enabled=True,
+        memory_include_sensitive=False,
+        memory_edited_at=None,
+        memory_on_since=None,
+    )
 
 
 @pytest.fixture
@@ -897,7 +902,10 @@ def _history_patches(stack: ExitStack, *, lines: list[str], revise: AsyncMock, a
     """Drive a history pass: the chat's lines come from the messages table."""
     edited_at = datetime(2026, 9, 20, tzinfo=UTC)
     user = MagicMock(
-        memory_enabled=True, memory_include_sensitive=False, memory_edited_at=edited_at
+        memory_enabled=True,
+        memory_include_sensitive=False,
+        memory_edited_at=edited_at,
+        memory_on_since=None,
     )
     read_lines = AsyncMock(
         return_value=[SimpleNamespace(id=uuid4(), content=line) for line in lines]
