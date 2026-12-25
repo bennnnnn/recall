@@ -26,7 +26,7 @@ jest.mock("@/contexts/actionFeedbackCore", () => ({
 // The drawer's chat list cache, as its contract reads: the list, or the error.
 const mockMoreArchived = jest.fn();
 /** The cached list: undefined once an unarchive dropped it. */
-let mockCached: { archived?: object[] } | undefined;
+let mockCached: { archived?: object[]; archived_next_cursor?: string } | undefined;
 // The shared FlashList double drops onEndReached; this one keeps it to call.
 let mockEndReached: (() => void) | undefined;
 jest.mock("@shopify/flash-list", () => {
@@ -407,6 +407,30 @@ describe("past the first page", () => {
     mockCached = { archived: [row("a1")] };
     mockMoreArchived.mockImplementationOnce(async () => { mockCached = undefined; return null; });
     mockListChats.mockImplementationOnce(async () => (mockCached = { archived: [row("a1"), row("a2")] }));
+    await atTheEnd();
+    expect(ui.getByText("Chat a2")).toBeTruthy();
+  });
+
+  it("shows the chat the drawer's re-read reached while a page was being read", async () => {
+    mockListChats.mockResolvedValueOnce({ archived: [row("a1")] });
+    const ui = await render(<ArchivedChatsScreen />);
+    mockCached = { archived: [row("a1")], archived_next_cursor: "after-a1" };
+    mockMoreArchived.mockImplementationOnce(async () => {
+      mockCached = { archived: [row("a1"), row("a51")] }; // the whole list now
+      return null;
+    });
+    await atTheEnd();
+    expect(ui.getByText("Chat a51")).toBeTruthy();
+    expect(ui.queryByTestId("archived-loading-more")).toBeNull();
+  });
+
+  it("reads on when the drawer's re-read added nothing and the list goes on", async () => {
+    mockListChats.mockResolvedValueOnce({ archived: [row("a1")] });
+    const ui = await render(<ArchivedChatsScreen />);
+    mockCached = { archived: [row("a1")], archived_next_cursor: "after-a1" };
+    mockMoreArchived
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ archived: [row("a1"), row("a2")] });
     await atTheEnd();
     expect(ui.getByText("Chat a2")).toBeTruthy();
   });

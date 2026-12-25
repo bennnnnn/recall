@@ -231,9 +231,10 @@ export function sameChatRows(a: ChatList, b: ChatList): boolean {
   );
 }
 
-/** A page of archived chats joins the archived section, newest first (as `appendOlderChats`). */
+/** A page of archived chats joins the archived section, newest first (as `appendOlderChats`):
+ * one restored while the page was read is under its date already. */
 export function appendArchivedChats(groups: ChatList, page: Page<Chat>): ChatList {
-  const shown = new Set(groups.archived.map((chat) => chat.id));
+  const shown = new Set(allChatsFromGroups(groups).map((chat) => chat.id));
   return {
     ...groups,
     archived: joinedNewestFirst(groups.archived, page.items.filter((chat) => !shown.has(chat.id))),

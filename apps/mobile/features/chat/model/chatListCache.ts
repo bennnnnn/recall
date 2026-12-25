@@ -48,6 +48,8 @@ type ListSession = {
   untitled?: Map<string, number>;
   /** Each page of older chats read this session: its first chat, and the cursor that read it. */
   pageStarts?: Map<string, string>;
+  /** The edits made since each running page read began: its page may predate them. */
+  pageReads?: Set<ResourceUpdate<ChatList>[]>;
 };
 
 const LIST = "chats";
@@ -200,7 +202,24 @@ export function chatListPageStartsForTest(): string[] {
  * built on the rows shown, Delete all brought its chats back (iOS Simulator, 2026-11-07).
  */
 export function updateChatListCache(update: ResourceUpdate<ChatList>): ChatList | undefined {
+  for (const edits of resource.state().pageReads ?? []) edits.push(update);
   return resource.update(LIST, update);
+}
+
+/**
+ * Read a page below the list, and give how to join it: the edits made while it was read are
+ * made again on it. Without them a chat deleted meanwhile came back with its page.
+ */
+async function readPage<T>(read: () => Promise<T>): Promise<{ page: T; edited: (list: ChatList) => ChatList }> {
+  const state = resource.state();
+  const edits: ResourceUpdate<ChatList>[] = [];
+  state.pageReads ??= new Set();
+  state.pageReads.add(edits);
+  try {
+    return { page: await read(), edited: (list) => edits.reduce((held, edit) => edit(held), list) };
+  } finally {
+    state.pageReads.delete(edits);
+  }
 }
 
 /**
@@ -343,12 +362,12 @@ export async function fetchOlderChats(token: string): Promise<ChatList | null> {
   const cursor = getCachedChatList()?.next_cursor;
   if (!cursor) return null;
   const session = getSessionGeneration();
-  const older = await api.listOlderChats(token, cursor);
+  const { page: older, edited } = await readPage(() => api.listOlderChats(token, cursor));
   // Another account signed in meanwhile: the page is not theirs.
   return resource.update(LIST, (current) => {
     if (current.next_cursor !== cursor) return current;
     notePageStart(older, cursor);
-    return appendOlderChats(current, older);
+    return edited(appendOlderChats(current, older));
   }, session) ?? null;
 }
 
@@ -361,10 +380,10 @@ export async function fetchMoreArchivedChats(token: string): Promise<ChatList | 
   if (!cursor) return null;
   const session = getSessionGeneration();
   const current = resource.lease();
-  const page = await api.listArchivedChats(token, cursor);
+  const { page, edited } = await readPage(() => api.listArchivedChats(token, cursor));
   // An unarchive or a delete dropped the list since: the page may hold that chat, and the first
   // page read again can end on the same cursor.
   if (!current()) return null;
   return resource.update(LIST, (current) =>
-    current.archived_next_cursor === cursor ? appendArchivedChats(current, page) : current, session) ?? null;
+    current.archived_next_cursor === cursor ? edited(appendArchivedChats(current, page)) : current, session) ?? null;
 }

@@ -82,10 +82,15 @@ function useArchivedPages(token: string | null, addItems: (next: (rows: Chat[]) 
       add(cached ? (cached.archived ?? []) : await readArchivedChats(token));
       while (!added) {
         const grown = await fetchMoreArchivedChats(token);
-        if (grown) add(grown.archived);
-        else if (getCachedChatList()) break;
-        // The list dropped while that page was read: from the top again.
-        else add(await readArchivedChats(token));
+        if (grown) {
+          add(grown.archived);
+          continue;
+        }
+        // No page left, or the list dropped while one was read: from the top again, as the
+        // drawer read it meanwhile or read here.
+        const again = getCachedChatList();
+        add(again ? (again.archived ?? []) : await readArchivedChats(token));
+        if (again && !again.archived_next_cursor) break;
       }
       setPaging("idle");
     } catch (error) {

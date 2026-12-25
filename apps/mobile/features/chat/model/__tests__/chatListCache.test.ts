@@ -29,7 +29,7 @@ import {
   shouldProbePreviousChat,
 } from "@/features/chat/model/draftLogic";
 import type { ChatList } from "@/lib/api";
-import { allChatsFromGroups } from "@/features/chat/model/listSections";
+import { allChatsFromGroups, patchChatListGroupsMany, removeChatFromGroups } from "@/features/chat/model/listSections";
 
 jest.mock("@/lib/api", () => ({
   api: {
@@ -541,6 +541,23 @@ describe("archived chats past the first page", () => {
     land({ items: [{ ...first.archived[0], id: "gone" }], next_cursor: null });
     expect(await reading).toBeNull();
     expect(getCachedChatList()?.archived.map((chat) => chat.id)).toEqual(["a1"]);
+  });
+
+  // An old chat archived over the newest page is on screen before its own page is read.
+  it.each(["deleted", "restored"])("keeps a chat %s while its page was read out of it", async (change) => {
+    const old = row("old");
+    seedChatListCacheForTest({ ...sample, archived: [row("a1"), old], archived_next_cursor: "after-a1" });
+    let land!: (page: object) => void;
+    listArchivedChats.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+    const reading = fetchMoreArchivedChats("token");
+    updateChatListCache((list) => change === "deleted"
+      ? removeChatFromGroups(list, "old")
+      : patchChatListGroupsMany(list, [["old", { archived: false }]]));
+    land({ items: [old, row("a2")], next_cursor: null });
+    await reading;
+    const list = getCachedChatList()!;
+    expect(list.archived.map((chat) => chat.id).sort()).toEqual(["a1", "a2"]);
+    expect(allChatsFromGroups(list).filter((chat) => chat.id === "old")).toHaveLength(change === "deleted" ? 0 : 1);
   });
 
   it("reads nothing once every archived chat is listed", async () => {
