@@ -23,7 +23,8 @@ const mockAllChats = [...mockGroups.pinned, ...mockGroups.today, ...mockGroups.o
 const mockCloseMenu = jest.fn();
 let mockHeader: { onSelectAll?: () => void; selectedCount?: number; selectionMode?: boolean };
 let mockMenu: { onSelectChats: () => void };
-let mockList: { selectedIds?: Set<string> };
+let mockList: { selectedIds?: Set<string>; onOpenCalendar?: (day: Date) => void };
+let mockCalendarDay: Date | null;
 
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuthToken: () => "token" }));
@@ -65,6 +66,17 @@ jest.mock("@/features/chat/drawer/DrawerHeader", () => ({
 jest.mock("@/features/chat/drawer/DrawerChatFlashList", () => ({
   DrawerChatFlashList: (props: typeof mockList) => { mockList = props; return null; },
 }));
+jest.mock("@/features/chat/drawer/ChatCalendar", () => ({
+  ChatCalendar: ({ day }: { day: Date | null }) => { mockCalendarDay = day; return null; },
+}));
+
+it("opens the calendar a month's heading asks for", async () => {
+  await render(<ConversationList />);
+  expect(mockCalendarDay).toBeNull();
+  const day = new Date(2026, 9, 12);
+  await act(async () => { mockList.onOpenCalendar?.(day); });
+  expect(mockCalendarDay).toBe(day);
+});
 
 it("selects the pinned and dated chats, never the archived one", async () => {
   await render(<ConversationList />);

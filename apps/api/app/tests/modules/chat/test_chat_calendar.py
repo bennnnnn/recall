@@ -190,3 +190,30 @@ async def test_a_month_past_the_most_it_holds_drops_whole_days(
     await chats_repo.delete_many(db_session, user.id, [newest.id])
     third = await _chat(db_session, user, datetime(2026, 10, 5, 10, tzinfo=UTC))
     assert await _days(client, "2026-10") == {"2026-10-05": [str(third.id), str(older[1].id)]}
+
+
+@pytest.mark.asyncio
+async def test_a_pinned_chat_is_only_on_the_days_written_in(
+    client: httpx.AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    """The drawer lists it under Pinned, never under a month."""
+    chat = await _chat(db_session, user, datetime(2026, 10, 20, 9, tzinfo=UTC))
+    december = datetime(2026, 12, 3, 9, tzinfo=UTC)
+    await db_session.execute(
+        update(Chat).where(Chat.id == chat.id).values(updated_at=december, pinned=True)
+    )
+    assert await _days(client, "2026-12") == {}
+    assert await _days(client, "2026-10") == {"2026-10-20": [str(chat.id)]}
+
+
+@pytest.mark.asyncio
+async def test_a_zones_summer_time_is_the_days_too(
+    client: httpx.AsyncClient, db_session: AsyncSession, user: User
+) -> None:
+    # 00:30 on 1 July in summer time; Postgres reads "CET" as a fixed +01:00, still 30 June.
+    chat = await _chat(db_session, user, datetime(2026, 6, 30, 22, 30, tzinfo=UTC))
+    assert await _days(client, "2026-07", "CET") == {"2026-07-01": [str(chat.id)]}
+    assert await _days(client, "2026-06", "CET") == {}
+    # The clocks go back on 25 October: the day after starts an hour later in UTC.
+    late = await _chat(db_session, user, datetime(2026, 10, 25, 22, 30, tzinfo=UTC))
+    assert await _days(client, "2026-10", "CET") == {"2026-10-25": [str(late.id)]}

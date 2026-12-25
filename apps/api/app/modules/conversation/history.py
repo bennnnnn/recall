@@ -183,11 +183,11 @@ async def archived_chats_page(
 
 
 async def chats_by_day(
-    session: AsyncSession, user_id: UUID, *, start: datetime, end: datetime, zone: str
+    session: AsyncSession, user_id: UUID, *, midnights: list[datetime]
 ) -> list[tuple[date, Chat]]:
-    """The chats on each day from ``start`` to ``end`` that the user wrote in, or that the
-    drawer files under it, newest first."""
-    return await _chats.list_by_day(session, user_id, start=start, end=end, zone=zone)
+    """The chats on each day between ``midnights`` that the user wrote in, or that the drawer
+    files under it, newest first."""
+    return await _chats.list_by_day(session, user_id, midnights=midnights)
 
 
 def chats_by_recency(

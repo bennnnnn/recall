@@ -2,7 +2,8 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import Date, delete, exists, func, or_, select, type_coerce, union_all, update
+from sqlalchemy import TIMESTAMP, delete, exists, func, literal, or_, select, union_all, update
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -219,14 +220,19 @@ _MONTH_CHAT_DAYS_MAX = 1000
 
 
 async def list_by_day(
-    session: AsyncSession, user_id: UUID, *, start: datetime, end: datetime, zone: str
+    session: AsyncSession, user_id: UUID, *, midnights: list[datetime]
 ) -> list[tuple[date, Chat]]:
-    """The unarchived chats the user wrote in from ``start`` to ``end``, once for each day of
-    ``zone`` they did, and for the day of its ``updated_at``: the drawer files it there, a
-    reply regenerated on a day of no messages included. Newest first."""
+    """The unarchived chats the user wrote in on the days between ``midnights`` (each day's
+    start, then the end of the last), once for each day they did. A dated chat is on the day
+    of its ``updated_at`` too: the drawer files it there, a reply regenerated on a day of no
+    messages included. Newest first."""
+    start, end = midnights[0], midnights[-1]
+    # The caller's own midnights: Postgres reads some zone names its own way ("CET" has no
+    # summer time there).
+    starts = literal(midnights, ARRAY(TIMESTAMP(timezone=True)))
 
     def day_of(at: Any) -> Any:
-        return type_coerce(func.date(func.timezone(zone, at)), Date).label("day")
+        return func.width_bucket(at, starts).label("day")
 
     written = (
         select(Message.chat_id, day_of(Message.created_at), Message.created_at.label("at"))
@@ -237,7 +243,7 @@ async def list_by_day(
     )
     filed = (
         select(Chat.id, day_of(Chat.updated_at), Chat.updated_at)
-        .where(Chat.user_id == user_id, Chat.archived.is_(False))
+        .where(Chat.user_id == user_id, Chat.archived.is_(False), Chat.pinned.is_(False))
         .where(Chat.updated_at >= start, Chat.updated_at < end)
         .where(exists().where(Message.chat_id == Chat.id))
     )
@@ -254,7 +260,8 @@ async def list_by_day(
         .order_by(days.c.last.desc(), Chat.id.desc())
         .limit(_MONTH_CHAT_DAYS_MAX + 1)
     )
-    found = [(day, chat) for day, chat in (await session.execute(stmt)).all()]
+    rows = (await session.execute(stmt)).all()
+    found = [(midnights[day - 1].date(), chat) for day, chat in rows]
     if len(found) <= _MONTH_CHAT_DAYS_MAX:
         return found
     # The oldest day kept may be cut short: it goes whole, unless it is the only one.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from calendar import monthrange
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Literal
@@ -129,12 +130,10 @@ async def chat_calendar(
     one they came back to is under every day they wrote in it, and the day the drawer files it."""
     zone = time_context_service.effective_timezone(user.timezone, client_timezone)
     year, number = (int(part) for part in month.split("-"))
-    start = datetime(year, number, 1, tzinfo=ZoneInfo(zone))
-    end = datetime(year + number // 12, number % 12 + 1, 1, tzinfo=ZoneInfo(zone))
+    first = datetime(year, number, 1, tzinfo=ZoneInfo(zone))
+    midnights = [first + timedelta(days=day) for day in range(monthrange(year, number)[1] + 1)]
     days: dict[date, list[ChatOut]] = {}
-    for day, chat in await conversation_history.chats_by_day(
-        session, user.id, start=start, end=end, zone=zone
-    ):
+    for day, chat in await conversation_history.chats_by_day(session, user.id, midnights=midnights):
         days.setdefault(day, []).append(ChatOut.model_validate(chat))
     return ChatCalendarOut(days=days)
 

@@ -1,8 +1,9 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
-  FlatList,
   PanResponder,
   Pressable,
+  ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -212,7 +213,7 @@ export function DatePickerDialog({
       visible={visible}
       title={browse?.title ?? t("picker.select_date")}
       titleVariant="label"
-      width={DATE_PICKER_WIDTH} scrolls={Boolean(browse) && !years /* they scroll by themselves */}
+      width={DATE_PICKER_WIDTH} scrolls={Boolean(browse)}
       onClose={handleClose}
       testID={testID}
       actions={browse ? [{ label: t("common.close"), style: "cancel", testID: `${testID}-close` }] : [
@@ -494,18 +495,28 @@ function YearGrid({
     return out;
   }, [years]);
   const selectedRow = Math.max(0, rows.findIndex((row) => row.includes(selected)));
+  const list = useRef<ScrollViewInstance>(null);
+  const placed = useRef(false);
+  const top = Math.max(0, selectedRow - 2) * YEAR_ROW;
 
+  // Not a FlatList: the browsing card scrolls around it, which a FlatList may not sit in.
   return (
-    <FlatList
+    <ScrollView
+      ref={list}
+      nestedScrollEnabled
       keyboardShouldPersistTaps="handled"
-      data={rows}
-      keyExtractor={(row) => String(row[0])}
-      getItemLayout={(_data, index) => ({ length: YEAR_ROW, offset: YEAR_ROW * index, index })}
-      initialScrollIndex={Math.max(0, selectedRow - 2)}
+      contentOffset={{ x: 0, y: top }}
+      // Android can drop the opening offset, set before the rows are laid out.
+      onContentSizeChange={() => {
+        if (placed.current) return;
+        placed.current = true;
+        list.current?.scrollTo({ y: top, animated: false });
+      }}
       showsVerticalScrollIndicator={false}
       testID={`${testID}-list`}
-      renderItem={({ item: row }) => (
-        <View style={s.yearRow}>
+    >
+      {rows.map((row) => (
+        <View key={row[0]} style={s.yearRow}>
           {row.map((year) => {
             const isSelected = year === selected;
             return (
@@ -528,8 +539,8 @@ function YearGrid({
             );
           })}
         </View>
-      )}
-    />
+      ))}
+    </ScrollView>
   );
 }
 

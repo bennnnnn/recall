@@ -211,8 +211,9 @@ function makeStyles(t: Theme) {
       ...shadowOverlay(t),
     },
     cardWithin: { maxHeight: "100%" },
-    scroll: { flexGrow: 0, flexShrink: 1 },
-    scrolled: { gap: Space.xs },
+    // To the card's edges: a rule or a button that reaches past the text is not cut there.
+    scroll: { flexGrow: 0, flexShrink: 1, marginHorizontal: -Space.lg },
+    scrolled: { gap: Space.xs, paddingHorizontal: Space.lg },
     title: {
       ...Type.title,
       color: t.text,

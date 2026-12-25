@@ -1,6 +1,11 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { StyleSheet, type ViewStyle } from "react-native";
 
 import { ChatCalendar } from "@/features/chat/drawer/ChatCalendar";
+import { reportFailure } from "@/lib/sentry";
+import { Space } from "@/lib/theme/space";
+
+jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 
 const mockCalendar = jest.fn();
 jest.mock("@/lib/api", () => ({ api: { chatCalendar: (...args: unknown[]) => mockCalendar(...args) } }));
@@ -45,11 +50,29 @@ it("opens on the day it is given, dots the days written on, and lists a tapped d
   expect(onClose).toHaveBeenCalled();
 });
 
-it("scrolls on a short window, and gives the years, which scroll by themselves, no second scroller", async () => {
+it("scrolls on a short window, its years too, and keeps the button that opened them in place", async () => {
   const view = await render(calendar(new Date(2026, 9, 20)));
   expect(view.getByTestId("app-dialog-scroll")).toBeTruthy();
-  await fireEvent.press(view.getByTestId("chat-calendar-years-toggle"));
-  expect(view.queryByTestId("app-dialog-scroll")).toBeNull();
+  const toggle = view.getByTestId("chat-calendar-years-toggle");
+  await fireEvent.press(toggle);
+  expect(view.getByTestId("app-dialog-scroll")).toBeTruthy();
+  expect(view.getByTestId("chat-calendar-years-toggle")).toBe(toggle); // a reader's focus stays on it
+  expect(view.getByTestId("chat-calendar-year-2026")).toBeTruthy();
+});
+
+it("keeps six weeks' room under a month of five, so the card stays still", async () => {
+  const view = await render(calendar(new Date(2026, 9, 20))); // October 2026: five weeks
+  const room = () => {
+    for (let at = view.getByTestId("chat-calendar-month").parent; at; at = at.parent) {
+      const { height } = StyleSheet.flatten(at.props.style as ViewStyle) ?? {};
+      if (typeof height === "number") return height;
+    }
+  };
+  const five = room();
+  await fireEvent.press(view.getByTestId("chat-calendar-previous"));
+  await fireEvent.press(view.getByTestId("chat-calendar-previous")); // August 2026: six
+  expect(room()).toBe(five);
+  expect(five).toBeGreaterThan(Space.minTouch * 6);
 });
 
 it("says when a day or a month has no chats, and reads each month once", async () => {
@@ -68,9 +91,11 @@ it("says when a day or a month has no chats, and reads each month once", async (
 });
 
 it("offers Retry when a month cannot be read", async () => {
-  mockCalendar.mockRejectedValueOnce(new Error("offline"));
+  const offline = new Error("offline");
+  mockCalendar.mockRejectedValueOnce(offline);
   const view = await render(calendar(new Date(2026, 9, 20)));
   await waitFor(() => expect(view.getByText("drawer.cant_reach")).toBeTruthy());
+  expect(reportFailure).toHaveBeenCalledWith("chat_calendar", offline);
   await fireEvent.press(view.getByText("common.retry"));
   await waitFor(() => expect(view.getByText("Title a")).toBeTruthy());
 });
