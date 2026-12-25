@@ -1,6 +1,6 @@
 """The Decider's questions about a reply's layout, asked together in one call beside the
 turn's read (``decider_read.decide_turn``): one procedure, names to look up, a piece of
-writing to copy; and with them the to-dos and place questions (``beside_questions``).
+writing to copy; and with them the to-dos and place questions (``beside_questions``). In a lesson the writing question goes alone.
 """
 
 from __future__ import annotations

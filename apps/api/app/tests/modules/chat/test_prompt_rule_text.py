@@ -307,8 +307,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # translation of the user's text included, in Markdown when they ask for it and beside whatever
 # else the message asks for (writing_card_note, TRANSLATION_FORMAT_HINT; owner, 2026-12-24).
 _RULES = 303
-_RULE_GRAMS = 23_550
-_RULE_GRAMS_SHA = "bdd43753a625b7bd"
+_RULE_GRAMS = 23_555
+_RULE_GRAMS_SHA = "2d5be23180a3cb2c"
 
 
 def _rules() -> list[str]:

@@ -20,12 +20,17 @@ request: it shows its text as typed, so heading marks, bold and italics come off
 from __future__ import annotations
 
 import re
+from typing import TYPE_CHECKING
 
+from app.core.aio import settled_result
 from app.modules.chat.markdown_regions import map_prose_outside_fences
-from app.modules.chat.writing_turn import keeps_markdown
+from app.modules.chat.writing_turn import EMPHASIS, keeps_markdown, markdown_in_hand
 from app.modules.turn_reading.writing_kind import writing_request_kind
 from app.services.text.draft_fences import has_draft
 from app.services.text.md_fence_scan import iter_fences
+
+if TYPE_CHECKING:
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 # One bold span holding the whole paragraph, with no bold inside it.
 _WHOLE_BOLD = re.compile(r"\*\*(?P<body>[^*\n](?:[^*]|\*(?!\*))*?[^*\s])\*\*")
@@ -124,23 +129,17 @@ def without_bold_paragraphs(text: str, *, writing: bool = False) -> str:
     return map_prose_outside_fences(text, rewrite)
 
 
-# A heading's marks and bold around words, which a card would show as they are.
-_HEADING_MARKS = re.compile(r"^#{1,6} +(?=\S)")
-# Emphasis's own marks only: "f**k this, f**k that" and "2*3*4" hold none.
-_EMPHASIS = re.compile(
-    r"(?<![\w*])(?P<marks>\*{1,3})(?=[^\s*])(?P<inner>[^*\n]+)(?<=\S)(?P=marks)(?![\w*])"
-)
-# The same written with underscores: never inside a word (snake_case) or a blank to fill (____).
-_UNDERSCORED = re.compile(
-    r"(?<!\w)(?P<marks>_{1,3})(?=[^\s_])(?P<inner>[^_\n]+)(?<=\S)(?P=marks)(?!\w)"
-)
+# A heading's marks, which a card would show as they are. One "#" is a heading's on the card's
+# first line only: "# of guests: 40" is the text itself.
+_HEADING_MARKS = re.compile(r"^#{2,6} +(?=\S)")
+_TITLE_MARK = re.compile(r"\A# +(?=\S)")
 
 
 def _unmarked(line: str) -> str:
-    """``line`` without its emphasis marks, italics inside bold included."""
+    """``line`` without its heading and emphasis marks, italics inside bold included."""
+    line = _HEADING_MARKS.sub("", line)
     for _ in range(2):
-        line = _EMPHASIS.sub(lambda match: match["inner"], line)
-        line = _UNDERSCORED.sub(lambda match: match["inner"], line)
+        line = EMPHASIS.sub(lambda match: match["inner"], line)
     return line
 
 
@@ -153,17 +152,28 @@ def plain_copy_cards(text: str) -> str:
     for fence in iter_fences(text):
         if fence.lang != "copy" or not fence.closed:
             continue
-        lines = text[fence.body_start : fence.body_end].split("\n")
-        plain = [_unmarked(_HEADING_MARKS.sub("", line)) for line in lines]
+        body = _TITLE_MARK.sub("", text[fence.body_start : fence.body_end])
+        plain = [_unmarked(line) for line in body.split("\n")]
         out += (text[done : fence.body_start], "\n".join(plain))
         done = fence.body_end
     return "".join(out) + text[done:]
 
 
-def settle_loose_draft(text: str, asked: str, *, writes: bool = False) -> str:
-    """``text`` with no paragraph bold from end to end: on a prose request (``asked``, or the
-    read's ``writes``) that paragraph is the piece's card, on any other turn plain. The
-    request's copy card is plain text unless they asked for Markdown or gave it."""
-    prose = writes or writing_request_kind(asked) == "prose"
+def settle_loose_draft(text: str, asked: str, *, writes: bool | None = None) -> str:
+    """``text`` with no paragraph bold from end to end: on a prose request (the read's
+    ``writes``, or ``asked``'s words when it gave no answer) that paragraph is the piece's
+    card, on any other turn plain. The request's copy card is plain text unless they asked for
+    Markdown or gave it."""
+    prose = writing_request_kind(asked) == "prose" if writes is None else writes
     settled = without_bold_paragraphs(text, writing=prose and not has_draft(text))
     return plain_copy_cards(settled) if prose and not keeps_markdown(asked) else settled
+
+
+def loose_draft_pass(state: FinalizeState) -> str:
+    ctx = state.ctx
+    read = settled_result(ctx.live_read)
+    # No card's note went in: the words say, unless the read said no writing was asked for.
+    writes = True if ctx.writes_piece else (False if read and read.writes is False else None)
+    if writes is None and markdown_in_hand(ctx):
+        return without_bold_paragraphs(state.text)
+    return settle_loose_draft(state.text, ctx.user_message_content or "", writes=writes)

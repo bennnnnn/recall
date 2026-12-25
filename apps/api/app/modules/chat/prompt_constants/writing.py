@@ -60,8 +60,8 @@ _CARD_HOLDS = (
     "card. "
 )
 _CARD_ALONE = (
-    "Outside the card, at most one short line before it and one after it (a blank to fill in, "
-    "or what you corrected): never the text again, never an offer. "
+    "Outside the card, at most one short line before it and one after it (a blank to fill in "
+    "or an offer to fill it, or what you corrected): never the text again. "
 )
 _CARD_BESIDE_MORE = (
     "Only the piece of writing goes in the card, never repeated outside it: answer everything "
@@ -155,8 +155,8 @@ TRANSLATION_FORMAT_HINT = (
     "Return the translation directly, preserving meaning, tone, paragraph boundaries, "
     "names, punctuation, and intentional line breaks. Do not add a heading, quotation "
     "marks, explanation, transliteration, or Original/Translation labels unless requested. "
-    "Put the translation of their text alone in one card to copy: ```message or ```email when "
-    "it is one they will send, ```copy otherwise. How to say one word or phrase is answered in "
+    "Put the translation of their text alone in one card to copy: ```message, ```email or ```social "
+    "when it is one they will send or post, ```copy otherwise. How to say one word or phrase is answered in "
     "a line, with no card. If source text or target language is genuinely missing, "
     "ask one short question. A side-by-side table is only for an explicit side-by-side ask."
 )

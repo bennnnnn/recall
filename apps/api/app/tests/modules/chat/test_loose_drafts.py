@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -109,12 +111,15 @@ def test_only_a_prose_request_gets_the_card() -> None:
     assert settle_loose_draft(_BOLD, "what do critics say about social media?") == _PIECE
 
 
+def _ctx(asked: str, **fields: Any) -> SimpleNamespace:
+    turn = {"writes_piece": False, "live_read": None, "recent_messages": []}
+    return SimpleNamespace(user_message_content=asked, **{**turn, **fields})
+
+
 def test_the_finalize_pass_puts_the_piece_in_its_card() -> None:
     """The pass is wired to the turn's message."""
     loose = next(each for each in FINALIZE_PASSES if each.name == "loose_draft")
-    state = SimpleNamespace(
-        text=_BOLD, ctx=SimpleNamespace(user_message_content=_ASK, writes_piece=False)
-    )
+    state = SimpleNamespace(text=_BOLD, ctx=_ctx(_ASK))
     assert loose.run(state) == f"```copy\n{_PLAIN}\n```"  # type: ignore[arg-type]  # a state's two fields
 
 
@@ -122,8 +127,34 @@ def test_the_finalize_pass_reads_the_turns_writing_mark() -> None:
     """The read's word, for an ask the word list misses ("a thesis on dogs")."""
     loose = next(each for each in FINALIZE_PASSES if each.name == "loose_draft")
     for writes, expected in ((True, f"```copy\n{_PLAIN}\n```"), (False, _PIECE)):
-        ctx = SimpleNamespace(user_message_content="a thesis on dogs", writes_piece=writes)
+        ctx = _ctx("a thesis on dogs", writes_piece=writes)
         assert loose.run(SimpleNamespace(text=_BOLD, ctx=ctx)) == expected  # type: ignore[arg-type]
+
+
+@pytest.mark.asyncio
+async def test_a_read_that_asks_for_no_writing_leaves_the_cards_marks() -> None:
+    """The word list calls "how to write a poem" prose; the model carded its explanation."""
+    loose = next(each for each in FINALIZE_PASSES if each.name == "loose_draft")
+    reply = "```copy\n## Rhyme\n\nPick **pairs**.\n```"
+    asked = "write me an essay on poems"
+    for writes, expected in ((False, reply), (None, "```copy\nRhyme\n\nPick pairs.\n```")):
+        read = asyncio.get_running_loop().create_future()
+        read.set_result(SimpleNamespace(writes=writes))
+        state = SimpleNamespace(text=reply, ctx=_ctx(asked, live_read=read))
+        assert loose.run(state) == expected  # type: ignore[arg-type]
+
+
+def test_a_change_to_a_text_in_markdown_keeps_its_marks() -> None:
+    loose = next(each for each in FINALIZE_PASSES if each.name == "loose_draft")
+    reply = "```copy\n## Setup\n\nRun **it**.\n```"
+    asked = "write a shorter essay from it"
+    for before, expected in (
+        ("write a README in markdown", reply),
+        ("write an essay on dogs", "```copy\nSetup\n\nRun it.\n```"),
+    ):
+        said = [SimpleNamespace(role="user", content=before)]
+        state = SimpleNamespace(text=reply, ctx=_ctx(asked, recent_messages=said))
+        assert loose.run(state) == expected  # type: ignore[arg-type]
 
 
 def test_the_longest_paragraph_is_the_whole_replys_and_one_card_at_most() -> None:

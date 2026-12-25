@@ -107,7 +107,7 @@ from app.modules.chat.worked.worked_turn import (
     without_worked_contract,
     worked_layout,
 )
-from app.modules.chat.writing_turn import put_the_piece_in_a_card, writes_a_piece
+from app.modules.chat.writing_turn import may_be_a_piece, put_the_piece_in_a_card, writes_a_piece
 from app.modules.turn_reading.lesson_flow import (
     active_lesson_step,
     lesson_teaches_words,
@@ -386,6 +386,8 @@ def _writing_at_stake(ctx: StreamContext, settings: Settings) -> bool:
     if settings.spoken_turn or ctx.instant_reply is not None or _worked(ctx):
         return False
     if ctx.worked is not None or ctx.solver_unverified or not asks_steps(ctx.live_read):
+        return False
+    if not may_be_a_piece(ctx):
         return False
     return not resumes_a_cut_off_reply(ctx.user_message_content, ctx.recent_messages)
 
