@@ -285,7 +285,7 @@ def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> 
             # One with an expression of its own ("the derivative of sin x") stands alone; one
             # about the unknown before it carries that equation.
             leans = "=" in before and not _OWN_EXPRESSION.search(question)
-            if leans and _asks_of_its_unknowns(question, before, " "):
+            if leans and _asks_of_its_unknowns(question, before, ". "):
                 question = f"{before} {question}"
             else:
                 before = question
@@ -300,6 +300,8 @@ def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> 
         ):
             return None
         return TurnPlan(tuple(map(TurnPart, questions, kinds, sheet.labels)), context=sheet.context)
+    if _asks_beside(sheet.setup):
+        return None  # "Remind me at 6 pm. A ball is dropped …" holds a request of its own
     clauses = [
         Clause(question, Cut.SENTENCE if index else Cut.START, topic_words(question))
         for index, question in enumerate(sheet.questions)

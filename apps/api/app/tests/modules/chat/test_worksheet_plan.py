@@ -455,6 +455,11 @@ def test_a_line_that_belongs_to_the_list_keeps_it_whole(message: str) -> None:
         ("Turn on dark mode. Also calculate the mean of the following:\n1. 2\n2. 4\n3. 6", "settings solve"),
         ("1. What is osmosis?\n2. What does DNA stand for\n3. Who wrote Hamlet?", "ask ask ask"),
         ("Calculate the mean of the following:\n1. 2\n2. 4\n3. 6\n4. Switch to dark mode.", "solve settings"),
+        ("Due at 5 pm.\n1. Solve 2x=8.\n2. Solve 3y=9.", "solve solve"),
+        ("Maths quiz, 20 marks.\n1. What is 2+2?\n2. What is 3+3?", "solve solve"),
+        ("1. Solve 2x=8.\n2. Solve 3y=9.\n\nGive me a recipe for pasta.", "solve solve ask"),
+        ("Answer these:\n1. 2x + 1 = 7\n2. 3x = 9", "solve solve"),
+        ("Solve:\n(a) e^x = 5\n(b) e^(2x) = 7", "solve solve"),
         ("1. Solve 2x=8 and also switch to dark mode.\n2. Solve 3y=9.", "solve settings solve"),
         ("1. What is osmosis?\n2. Who wrote Hamlet?\nAlso, what is the capital of Peru?", "ask ask ask"),
     ],
@@ -549,6 +554,16 @@ def test_an_order_about_the_list_is_no_request_of_its_own(opening: str) -> None:
             "Q3. Using your answer from Q1, find the time to go 600 m.",
             "Using your answer from Q1, find the time to go 600 m.",
         ),
+        (
+            "1. What is the derivative of x^2?\n2. What is the integral of it?",
+            "What is the derivative of x^2? What is the integral of it?",
+        ),
+        (
+            "1. A ball of mass 2 kg moves at 3 m/s. Find its momentum.\n"
+            "2. Find the kinetic energy of the ball.\n3. Find the weight of the ball.",
+            "A ball of mass 2 kg moves at 3 m/s. Find the weight of the ball.",
+        ),
+        ("1. Solve 2x=8\n2. What is x squared?", "Solve 2x=8 What is x squared?"),
     ],
 )
 def test_a_question_that_only_adds_to_the_one_before_carries_it(message: str, last: str) -> None:
@@ -579,3 +594,23 @@ async def test_working_asked_for_below_a_worksheet_is_not_skipped(
     route = await route_case(Case("working", "math", message, Expect(), ""))
 
     assert bool(route.instant) is instant
+
+
+def test_a_reminder_above_a_problem_is_not_lost() -> None:
+    plan = plan_turn(
+        "Remind me at 6 pm to call mom. A ball is dropped from a height of 20 m.\n"
+        "1. How long does it take to land?\n2. What is its speed when it lands?"
+    )
+    assert "reminder" in [part.kind for part in plan.parts]
+
+
+def test_an_item_that_is_an_order_keeps_its_own_words() -> None:
+    texts = plan_turn("Do these:\n1. Solve 2x = 8\n2. Integrate 2x").texts()
+
+    assert "Integrate 2x" in texts[-1] and "Work out" not in texts[-1]
+
+
+def test_the_same_noun_asked_of_two_things_is_two_questions() -> None:
+    plan = plan_turn("1. What is the capital of Chile?\n2. What is the capital of Peru?")
+
+    assert len(plan.parts) == 2
