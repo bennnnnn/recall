@@ -10,8 +10,10 @@ raises for the caller to decide (the turn's read leaves the turn to the rules).
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Literal
 
+import httpx
 from pydantic import BaseModel, Field
 
 from app.core.config import Settings
@@ -21,6 +23,11 @@ from app.gateways.openrouter_privacy import provider_preferences
 DECISIONS_URL = "https://openrouter.ai/api/alpha/decisions"
 # The pooled client's ceiling; each call passes its own, shorter, budget.
 _CLIENT_TIMEOUT_SECONDS = 5.0
+# A call refused for the rate limit is asked once more after this long. A turn sends up to six
+# calls at once and 7 to 18% were refused, each within 0.1 s; a second try answered four in
+# five (120 calls, 2026-12-25). One refusal left standing opens the Decider's breaker, and for
+# 30 seconds no message of anyone's was asked whether it wants a text to copy or steps.
+_AGAIN_SECONDS = 0.05
 
 
 class DeciderAnswer(BaseModel):
@@ -55,17 +62,25 @@ async def decide(
     """The Decider's answers to ``questions`` about ``state``. Raises on any failure."""
     if not settings.openrouter_api_key:
         raise RuntimeError("no OpenRouter key")
-    client = get_pooled_client(_CLIENT_TIMEOUT_SECONDS)
-    response = await client.post(
-        DECISIONS_URL,
-        headers={"Authorization": f"Bearer {settings.openrouter_api_key}"},
-        json={
-            "model": model,
-            "state": state,
-            "questions": questions,
-            "provider": provider_preferences(),
-        },
-        timeout=seconds,
-    )
+    ask = {
+        "model": model,
+        "state": state,
+        "questions": questions,
+        "provider": provider_preferences(),
+    }
+    async with asyncio.timeout(seconds):
+        response = await _post(settings, ask, seconds)
+        if response.status_code == httpx.codes.TOO_MANY_REQUESTS:
+            await asyncio.sleep(_AGAIN_SECONDS)
+            response = await _post(settings, ask, seconds)
     response.raise_for_status()
     return DeciderReply.model_validate(response.json())
+
+
+async def _post(settings: Settings, ask: dict[str, Any], seconds: float) -> httpx.Response:
+    return await get_pooled_client(_CLIENT_TIMEOUT_SECONDS).post(
+        DECISIONS_URL,
+        headers={"Authorization": f"Bearer {settings.openrouter_api_key}"},
+        json=ask,
+        timeout=seconds,
+    )
