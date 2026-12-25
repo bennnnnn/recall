@@ -613,7 +613,7 @@ def test_a_reply_goes_with_the_line_it_answers() -> None:
     out of its own index job, and the next turn's backfill read it (review of #3220)."""
     on_since, chat, other = datetime(2026, 4, 1, tzinfo=UTC), uuid4(), uuid4()
 
-    def line(role: str, chat_id: UUID, days: int) -> SimpleNamespace:
+    def line(role: str, chat_id: UUID, days: int) -> Any:
         said = on_since + timedelta(days=days)
         return SimpleNamespace(role=role, chat_id=chat_id, created_at=said)
 
