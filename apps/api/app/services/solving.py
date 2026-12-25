@@ -122,6 +122,9 @@ class VerifiedSolveBlock:
     # This block (the first part's) stands for the turn; the fence check keeps each
     # part's card and pictures (``chat.finalize.finalize_subjects``).
     question_parts: tuple[VerifiedSolveBlock, ...] = ()
+    # A worksheet's questions: which question of the plan each of ``question_parts`` solved.
+    # Each is held to its own section of the reply (``chat.finalize.request_sections``).
+    solved_questions: tuple[int, ...] = ()
     # Parts of a partial solve in the order asked. A sentinel for each unresolved part
     # keeps the solved part's card from taking its place.
     partial_replies: tuple[PartReply, ...] = ()

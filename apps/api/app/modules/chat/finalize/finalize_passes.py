@@ -105,6 +105,7 @@ from app.modules.chat.finalize.finalize_text import (
     strip_recipient_placeholders,
 )
 from app.modules.chat.finalize.finalize_todos import apply_todo_pass
+from app.modules.chat.finalize.request_sections import check_question_sections
 from app.modules.chat.formal_turn import attach_formal
 from app.modules.chat.generic_closer import strip_generic_closer
 from app.modules.chat.json_output import check_requested_json
@@ -337,6 +338,14 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
         attach_reply_picture,
         kind=EFFECT,
         after=frozenset({"answer_photo"}),
+    ),
+    # A worksheet's sections, each held to its own question's result before the subjects'
+    # passes, which leave them so.
+    FinalizePass(
+        "question_sections",
+        check_question_sections,
+        OnError(log_as="question_sections"),
+        kind=TEXT,
     ),
     # One per subject whose fence check runs in the turn, by name; at most one owns a reply,
     # so their order changes no reply.

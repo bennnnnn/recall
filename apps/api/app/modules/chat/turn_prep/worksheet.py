@@ -4,8 +4,8 @@
 before the first label, that the questions work on ("A 2 kg ball is dropped from 20 m. 1. Find
 the time to land. 2. Find its speed.") make one problem in parts. Questions that each state
 their own facts, or that need none, are separate requests; lettered ones only when each stands
-on its own, since letters mostly name parts. One that
-leans on the question before it ("2. What is its momentum?") stays with it.
+on its own, since letters mostly name parts. One about the facts of the question before it
+("2. What is its momentum?") carries them.
 
 Labelled text that asks nothing stays whole: answer choices, a list to use, code, text to
 translate. Every doubt keeps the message whole, as ``clauses`` does.
@@ -33,7 +33,11 @@ from app.modules.turn_reading.question_outline import (
 )
 from app.services.law_binding.ask import ASK_VERBS
 from app.services.stem.question_parts import part_labels
+from app.services.subjects.dispatch import detect_subject
 from app.services.text.text_normalize import collapse_ws
+
+# The most parts of one problem a worked answer letters, (a) to (h).
+MAX_PARTS = 8
 
 _SENTENCES = re.compile(r"(?<=[.?!])\s+|\n+")
 _DIGIT = re.compile(r"\d")
@@ -42,14 +46,12 @@ _LETTER_LABEL = re.compile(r"[a-h]")
 _ORDINAL = re.compile(r"\b[0-9]{1,3}(?:st|nd|rd|th)\b", re.IGNORECASE)
 _MEASURED = re.compile(r"[0-9] ?(?:[^\W\d_]{1,3}\b|[°%\u03a9\u2126])")
 _EQUATION = re.compile(r"[=<>\u2264\u2265]")
-# "using your answer from 1", "the result of part (a)": the question before is its setup.
+# "using your answer from 1", "the result of part (a)": it needs that answer, not its facts.
 _USES_AN_ANSWER = re.compile(
     r"\b(?:answers?|results?|values?)\b[^.?!\n]{0,20}\b(?:from|of|to|in)\b[^.?!\n]{0,12}"
     r"(?:\d|\([a-z]{1,4}\)|above|previous)|\b(?:part|question)s? \(?(?:\d|[a-h]\b)",
     re.IGNORECASE,
 )
-
-
 # An order to make something of the list, or to judge it: "Build me a page that does this:",
 # "make me a study plan", "check my answers". "Problem set 3" and "review questions" are titles.
 _MAKES = re.compile(
@@ -68,6 +70,7 @@ class Worksheet:
     setup: str
     # Each question's own words, its parts' included.
     questions: tuple[str, ...]
+    labels: tuple[str, ...]
     # What was said before separate questions, when it is no order to answer them.
     context: str = ""
 
@@ -102,35 +105,39 @@ def _each_stands_alone(outline: QuestionOutline) -> bool:
     return not any(points_back(item.text) for item in outline.items if not _has_own_facts(item))
 
 
-def one_problem_questions(text: str) -> tuple[str, ...]:
-    """The parts of ``text``'s one problem, when labels other than letters name them."""
-    sheet = read_worksheet(text)
-    return sheet.questions if sheet is not None and sheet.setup else ()
-
-
 def _one_problem(outline: QuestionOutline) -> Worksheet | None:
-    """One problem's parts. Lettered ones are left whole: each subject already splits them."""
-    if _lettered(outline):
-        return None
+    """One problem's parts. Lettered ones are left whole: each subject already splits them.
+    More than a worked answer letters are answered as questions of their own, each with the
+    facts, or the last of them shared one letter (ten parts, 2026-12-25)."""
     questions = tuple(collapse_ws(item.text) for item in outline.items)
-    return Worksheet(collapse_ws(outline.context), questions) if _all_ask(questions) else None
+    labels = tuple(item.label for item in outline.items)
+    if not _all_ask(questions):
+        return None
+    setup = collapse_ws(outline.context)
+    if len(questions) > MAX_PARTS:
+        return Worksheet("", tuple(f"{setup} {question}" for question in questions), labels)
+    return None if _lettered(outline) else Worksheet(setup, questions, labels)
 
 
 def _separate(outline: QuestionOutline) -> Worksheet | None:
     instruction = _instruction(outline.context)
     questions: list[str] = []
+    labels: list[str] = []
+    facts = ""
     for item in outline.items:
         words = item.text
         if instruction and not _asks(words):
             words = f"{instruction} {words}"
-        if questions and _leans(item):
-            questions[-1] = f"{questions[-1]}\n{words}"
-        else:
-            questions.append(words)
+        if _has_own_facts(item):
+            facts = _facts(item)
+        elif facts and _leans(item) and not _USES_AN_ANSWER.search(words):
+            words = f"{facts} {words}"
+        questions.append(words)
+        labels.append(item.label)
     if len(questions) < 2 or not _all_ask(questions):
         return None
     context = "" if instruction else collapse_ws(outline.context)
-    return Worksheet("", tuple(questions), context)
+    return Worksheet("", tuple(questions), tuple(labels), context)
 
 
 def _uses_the_list(context: str) -> bool:
@@ -161,7 +168,18 @@ def _asks(text: str) -> bool:
 
 
 def _all_ask(questions: list[str] | tuple[str, ...]) -> bool:
-    return all(_asks(question) for question in questions)
+    """Every item asks; or half of them do in so many words, or as a subject's exercise, and
+    the rest open on an order of their own ("Differentiate x^3", "State Newton's first law").
+    A recipe's "Add the flour" is a request, and asks nothing."""
+    if all(_asks(question) for question in questions):
+        return True
+    asking = sum(
+        "?" in question
+        or ASK_VERBS.search(question) is not None
+        or detect_subject(question) is not None
+        for question in questions
+    )
+    return asking * 2 >= len(questions)
 
 
 def _states_facts(context: str) -> bool:
@@ -188,11 +206,19 @@ def _has_own_facts(item: OutlineItem) -> bool:
 
 
 def _leans(item: OutlineItem) -> bool:
-    """The question cannot be read without the one before it."""
+    """The question is about what the one before it states."""
     first = _SENTENCES.split(item.text)[0]
-    return _USES_AN_ANSWER.search(item.text) is not None or (
-        not _DIGIT.search(item.text) and leans_on_before(first)
-    )
+    return not _DIGIT.search(item.text) and leans_on_before(first)
+
+
+def _facts(item: OutlineItem) -> str:
+    """The question's statements, before anything it asks."""
+    stated: list[str] = []
+    for sentence in _SENTENCES.split(item.text):
+        if _asks(sentence):
+            break
+        stated.append(sentence)
+    return collapse_ws(" ".join(stated))
 
 
 def _answer_choices(text: str, outline: QuestionOutline) -> bool:

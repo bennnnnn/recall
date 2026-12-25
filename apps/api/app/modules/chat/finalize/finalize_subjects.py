@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 from app.core import sympy_executor
 from app.modules.chat.finalize.partial_answers import finish_partial_answers
+from app.modules.chat.finalize.request_sections import map_question_sections, worksheet_parts
 from app.modules.chat.maths_marks import dollar_closed_maths_fences, unglued_fence_closers
 from app.modules.chat.simulation_fences import drop_open_fences, strip_model_drawn_fences
 from app.modules.chat.verification_claims import strip_verification_claims
@@ -179,6 +180,8 @@ def _check_part_fences(state: FinalizeState) -> str | None:
     verified = state.ctx.verified_subject
     if verified is not None and verified.partial_replies and not state.was_cancelled:
         return finish_partial_answers(state.text, verified.partial_replies)
+    if verified is not None and verified.solved_questions and not state.server_text:
+        return state.text  # each section is held to its own (``check_question_sections``)
     parts = verified.question_parts if verified is not None else ()
     if len(parts) < 2:
         return None
@@ -373,9 +376,25 @@ def card_left_answers(state: FinalizeState) -> str:
     what it wrote with no card claiming either, as a part in conflict does
     (``_check_part_fences``): 35 m/s carded beside the checked 350 m/s was two answers."""
     ctx = state.ctx
-    if state.server_text or state.was_cancelled or ctx.verified_subject is None:
+    if state.server_text or state.was_cancelled:
+        return state.text
+    if worksheet_parts(state):
+        return map_question_sections(state, lambda body, _part, _block: _carded_answer(body))
+    if ctx.verified_subject is None:
         return state.text
     text = state.text
+    if any(VERIFIED_ANSWER_MARKER in body for body in _card_bodies(text)):
+        return text
+    landed = _carded_answer(text)
+    new = _card_bodies(landed) - _card_bodies(text)
+    checked = _checked_values(ctx.verified_subject)
+    if any(_contradicts(body, checked) for body in new):
+        return text
+    return landed
+
+
+def _carded_answer(text: str) -> str:
+    """``text`` with its Answer, or each part's, in a card of the reply's own value."""
     if any(VERIFIED_ANSWER_MARKER in body for body in _card_bodies(text)):
         return text
     landed = land_part_answer_cards(text) or land_answer_card(text, None, school=True)
@@ -385,9 +404,6 @@ def card_left_answers(state: FinalizeState) -> str:
     # ("Vertex: $(2, -9)$" over the intercepts' line): the section stays as written.
     new = _card_bodies(landed) - _card_bodies(text)
     if any(_a_sentence(body) for body in new) or _leaves_a_value(landed, new):
-        return text
-    checked = _checked_values(ctx.verified_subject)
-    if any(_contradicts(body, checked) for body in new):
         return text
     return landed
 

@@ -50,7 +50,8 @@ _ROMAN = {
 
 @dataclass(frozen=True, slots=True)
 class OutlineItem:
-    """One labelled question: its label as written ("2", "b", "iv"), its words without the
+    """One labelled question: its label as written ("2", "b", "iv"; a mistyped one as the
+    label it stands for), its words without the
     label, its parts' included, and the parts under it."""
 
     label: str
@@ -94,6 +95,7 @@ class _Runs:
             if values.get(self.open[depth].style) == self.open[depth].last + 1:
                 return self._continue(depth, self.open[depth].last + 1)
         if label.at_line and self._stands_for_the_missing(after):
+            label.name = _written(self.open[-1].style, self.open[-1].last + 1)
             return self._continue(len(self.open) - 1, self.open[-1].last + 1)
         styles = {run.style for run in self.open}
         for style in ("roman", "letter", "number"):
@@ -136,6 +138,14 @@ def _values(name: str) -> dict[_Style, int]:
     if lowered in _ROMAN:
         values["roman"] = _ROMAN[lowered]
     return values
+
+
+def _written(style: _Style, value: int) -> str:
+    if style == "number":
+        return str(value)
+    if style == "letter":
+        return chr(ord("a") + value - 1)
+    return next((numeral for numeral, at in _ROMAN.items() if at == value), str(value))
 
 
 def _labels(text: str) -> list[_Label]:

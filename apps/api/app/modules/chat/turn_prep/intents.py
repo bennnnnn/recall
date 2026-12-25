@@ -255,8 +255,8 @@ def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> 
     if not sheet.setup:
         return TurnPlan(
             tuple(
-                TurnPart(question, part_kind(question, chemistry_enabled=chemistry_enabled))
-                for question in sheet.questions
+                TurnPart(question, part_kind(question, chemistry_enabled=chemistry_enabled), label)
+                for question, label in zip(sheet.questions, sheet.labels, strict=True)
             ),
             context=sheet.context,
         )
@@ -268,7 +268,9 @@ def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> 
     asked = [(clause, problem.kind(clause)) for clause in clauses]
     parts = tuple(problem.part(clause, kind) for clause, kind in asked)
     setup = _shared_setup(problem, asked, parts)
-    return TurnPlan(parts, setup=setup) if setup else single_plan(text)
+    if setup:
+        return TurnPlan(parts, setup=setup)
+    return replace(single_plan(text), listed=sheet.questions)
 
 
 def _merged(

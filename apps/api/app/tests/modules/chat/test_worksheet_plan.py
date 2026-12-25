@@ -11,7 +11,6 @@ from collections.abc import Callable
 import pytest
 
 from app.modules.chat.turn_prep.intents import plan_turn
-from app.modules.chat.turn_prep.worksheet import one_problem_questions
 from app.modules.turn_reading.question_outline import MAX_QUESTIONS, question_outline
 
 _PROBLEMS = (
@@ -80,6 +79,12 @@ def test_equations_take_the_order_before_them(style: str) -> None:
     assert {part.kind for part in plan.parts} == {"solve"}
 
 
+def test_an_order_no_verb_list_holds_is_a_question_beside_others() -> None:
+    message = "1. What is osmosis?\n2. State Newton's first law\n3. Differentiate x^3 + 2x"
+
+    assert len(plan_turn(message).parts) == 3
+
+
 def test_a_question_keeps_its_own_parts() -> None:
     message = (
         "1. A car starts from rest and accelerates at 2 m/s^2 for 5 s.\n(a) Find its final "
@@ -95,14 +100,36 @@ def test_a_question_keeps_its_own_parts() -> None:
     assert second.startswith("A 3 kg box") and second.endswith("after 4 s.")
 
 
-def test_a_question_that_leans_on_the_one_before_stays_with_it() -> None:
+def test_a_question_about_the_facts_before_it_carries_them() -> None:
     plan = plan_turn(
         "1. A 3 kg cart moves at 4 m/s. What is its momentum?\n2. What is its kinetic energy?\n"
         "3. Solve 2x = 8."
     )
 
-    assert len(plan.parts) == 2
-    assert "kinetic energy" in plan.parts[0].text
+    assert plan.parts[1].text == "A 3 kg cart moves at 4 m/s. What is its kinetic energy?"
+    assert [part.label for part in plan.parts] == ["1", "2", "3"]
+
+
+def test_a_question_that_uses_an_answer_is_its_own_without_the_facts() -> None:
+    uses = "Using your answer from question 1, find the force that stops it in 2 s."
+    plan = plan_turn(f"1. A 3 kg cart moves at 4 m/s. What is its momentum?\n2. {uses}")
+
+    assert plan.parts[1].text == uses
+
+
+@pytest.mark.parametrize("style", ["1.", "(a)"])
+def test_more_parts_than_a_working_letters_are_questions_with_the_facts(style: str) -> None:
+    asks = tuple(f"Find its speed after {second} s." for second in range(1, 11))
+    plan = plan_turn(f"{_BALL}\n{_labelled(asks, style)}")
+
+    assert plan.worksheet
+    assert plan.texts() == tuple(f"{_BALL} {ask}" for ask in asks)
+
+
+def test_a_mistyped_label_is_shown_as_the_one_it_stands_for() -> None:
+    message = "\n".join(f"{at}. {words}" for at, words in zip("1w3", _PROBLEMS, strict=False))
+
+    assert [part.label for part in plan_turn(message).parts] == ["1", "2", "3"]
 
 
 @pytest.mark.parametrize("style", ["1.", "i.", "Q1."])
@@ -110,8 +137,9 @@ def test_numbered_parts_of_one_problem_are_its_parts(style: str) -> None:
     asks = ("Find the time to land.", "Find the final speed.", "Find its momentum then.")
     message = f"{_BALL}\n{_labelled(asks, style)}"
 
-    assert not plan_turn(message).several_requests
-    assert one_problem_questions(message) == asks
+    plan = plan_turn(message)
+    assert not plan.several_requests
+    assert plan.questions() == asks
 
 
 def test_numbered_parts_each_solved_carry_the_setup() -> None:
@@ -148,6 +176,7 @@ def test_what_was_said_before_separate_questions_is_their_context() -> None:
         "I got these wrong, make me a study plan:\n1. What is torque?\n2. What is inertia?",
         "Here's my recipe, is it healthy?\n1. Preheat the oven to 180.\n2. Mix the flour.",
         "Which should I buy?\n1. MacBook Air\n2. ThinkPad",
+        "Mum's bread:\n1. Add the yeast\n2. Knead the dough\n3. Add the flour\n4. Bake",
         # It asks nothing.
         "my list today:\n1. buy milk\n2. call mom\n3. gym",
         "1. Paris\n2. b\n3. 42",

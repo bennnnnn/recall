@@ -318,6 +318,31 @@ def answers_in_parts(parts: Sequence[str], replies: Sequence[str]) -> str:
     return "\n\n---\n\n".join(sections)
 
 
+# The longest question a section's heading holds.
+_HEADING_CHARS = 60
+_LAST_SENTENCE = re.compile(r"[^.?!\n]+[.?!]?\s*$")
+
+
+def answers_in_sections(
+    labels: Sequence[str], questions: Sequence[str], replies: Sequence[str]
+) -> str:
+    """A worksheet's answers, each question under its own label with its own givens."""
+    return "\n\n---\n\n".join(
+        f"### {label}. {_asked(question)}\n\n{reply.strip()}"
+        for label, question, reply in zip(labels, questions, replies, strict=True)
+    )
+
+
+def _asked(question: str) -> str:
+    """What the question asks, short enough for a heading: all of it, or its last sentence."""
+    whole = " ".join(question.split())
+    last = _LAST_SENTENCE.search(whole)
+    asked = whole if len(whole) <= _HEADING_CHARS or last is None else last.group().strip()
+    return (
+        asked if len(asked) <= _HEADING_CHARS else f"{asked[:_HEADING_CHARS].rsplit(' ', 1)[0]} …"
+    )
+
+
 def _shared_setup(parts: Sequence[str]) -> str:
     """The setup every part opens with, up to the end of its last sentence."""
     first = parts[0]

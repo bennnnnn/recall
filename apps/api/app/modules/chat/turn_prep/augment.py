@@ -232,7 +232,8 @@ def _mixed_solve(plan: TurnPlan) -> str | None:
     words: the whole line read as one problem lost the verification.
     """
     solves = plan.of_kind("solve")
-    return solves[0].text if plan.multi and len(solves) == 1 else None
+    one = plan.multi and len(solves) == 1 and not plan.worksheet
+    return solves[0].text if one else None
 
 
 async def _parts_subject(
@@ -242,7 +243,7 @@ async def _parts_subject(
     100 m in 5 s; find its speed. A train goes 300 m in 10 s; find its speed."): its first
     part's (``solved_parts``), as the turn's reading takes it. Each part is still solved
     with its own."""
-    for part in solved_parts(plan):
+    for part in plan.of_kind("solve") if plan.worksheet else solved_parts(plan):
         subject = await read_subject(
             part.text, settings, has_image_attachment=request.has_image_attachment
         )
@@ -255,6 +256,8 @@ def _solve_parts(plan: TurnPlan) -> tuple[str, ...]:
     """The separate questions of a message that holds several, each solved on its own:
     "A ball is dropped from 20 m. What is its speed after 1 s? How long does it take to
     reach the ground?" is two (``turn_prep.intents``)."""
+    if plan.worksheet:
+        return tuple(part.text if part.kind == "solve" else "" for part in plan.parts)
     solves = plan.of_kind("solve")
     return tuple(part.text for part in solves) if len(solves) >= 2 else ()
 
@@ -305,6 +308,7 @@ async def _fetch_subject_with_priors(
         parts=_solve_parts(plan),
         parts_answer_all=all(part.kind == "solve" for part in plan.parts),
         parts_one_problem=plan.one_problem,
+        question_labels=tuple(part.label for part in plan.parts) if plan.worksheet else (),
     )
 
 

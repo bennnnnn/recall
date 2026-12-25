@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING
 
 from app.core.aio import settled_result
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
+from app.modules.chat.finalize.request_sections import map_question_sections, worksheet_parts
 from app.modules.chat.formal_lines import server_valued
 from app.modules.chat.money_cards import is_money, money_to_the_cent
 from app.modules.chat.worked.card_chemistry import asked_of_chemistry_card
@@ -58,6 +59,7 @@ from app.modules.chat.written_numbers import (
     power_of,
     reply_writes_decimal_comma,
 )
+from app.services.solving import SubjectName, VerifiedSolveBlock
 from app.services.stem.answer_check import (
     TRAILING_DOTS,
     Number,
@@ -125,20 +127,14 @@ OwnPrecision = Callable[[float, int, str], Precision | None]
 
 
 def _subject_precision(
-    state: FinalizeState, asked: Precision, question: str
+    name: SubjectName | None, asked: Precision, question: str
 ) -> OwnPrecision | None:
-    """The turn's subject's rounding of the model's own cards, when the question asks for
-    none: the solving subject's, else the one the turn's read names."""
+    """The subject's rounding of the model's own cards, when the question asks for none."""
     # "To the correct number of significant figures" asks for the data's figures, which the
     # subject reads as when nothing is asked (review of #2706).
     # One asked of a unit ("to the nearest degree") leaves the other cards to it (``for_card``).
     if not asked.unit and without_form(asked) not in UNASKED:
         return None
-    verified = state.ctx.verified_subject
-    live = getattr(state.ctx, "live_read", None)
-    decision = settled_result(live) if isinstance(live, asyncio.Future) else None
-    read = READ_SUBJECTS.get(getattr(decision, "subject", None) or "")
-    name = verified.subject if verified is not None else read
     if name is None:
         return None
     fence = subject_adapter(name).fence
@@ -147,17 +143,49 @@ def _subject_precision(
     return lambda value, places, unit: fence.card_precision(question, value, places, unit)
 
 
+def _read_subject(state: FinalizeState) -> SubjectName | None:
+    """The subject the turn's read names."""
+    live = getattr(state.ctx, "live_read", None)
+    decision = settled_result(live) if isinstance(live, asyncio.Future) else None
+    return READ_SUBJECTS.get(getattr(decision, "subject", None) or "")
+
+
 def format_card_numbers(state: FinalizeState) -> str:
+    """The reply's cards by the rule: a worksheet's question by question, each by its own
+    question and its own solve (a circle beside a chemistry question took its figures, and
+    154 cm² was carded 150; 2026-12-25)."""
+    if worksheet_parts(state):
+        return map_question_sections(
+            state,
+            lambda body, part, block: _format_cards(
+                state, body, part.text, block, block.subject if block is not None else None
+            ),
+        )
+    verified = state.ctx.verified_subject
+    # A follow-up that names no value is graded by the problem it continues (``card_question``).
+    return _format_cards(
+        state,
+        state.text,
+        card_question(state.ctx),
+        verified,
+        verified.subject if verified is not None else _read_subject(state),
+    )
+
+
+def _format_cards(
+    state: FinalizeState,
+    written: str,
+    question: str,
+    verified: VerifiedSolveBlock | None,
+    subject: SubjectName | None,
+) -> str:
     """The reply with each card's numbers by the rule (the module docstring). A solver that
     writes its cards to its subject's own precision (chemistry's significant figures of the
     data) keeps them, unless the question asks for another. A card the rule leaves as
     written keeps the zeros its working wrote (``card_zeros``)."""
-    # A follow-up that names no value is graded by the problem it continues (``card_question``).
-    question = card_question(state.ctx)
-    text = interval_cards(state.text) if asks_interval(question) else state.text
+    text = interval_cards(written) if asks_interval(question) else written
     asked = asked_precision(question)
-    own = _subject_precision(state, asked, question)
-    verified = state.ctx.verified_subject
+    own = _subject_precision(subject, asked, question)
     # A gas law's checked card keeps its data's figures unasked (owner, 2026-12-03): 48.9
     # g/mol. Only the server's card: the model's own takes its subject's (``own``).
     graded = verified.graded_figures if verified is not None and without_form(asked) == RULE else 0
@@ -168,7 +196,7 @@ def format_card_numbers(state: FinalizeState) -> str:
     laid_out = getattr(state.ctx, "worked", None) is not None
     locale = getattr(getattr(state.ctx, "user", None), "locale", None)
     comma = reply_writes_decimal_comma(
-        question, locale if isinstance(locale, str) else None, state.text
+        question, locale if isinstance(locale, str) else None, written
     )
     if verified is None or not verified.cards_keep_precision:
         shown = card_numbers(

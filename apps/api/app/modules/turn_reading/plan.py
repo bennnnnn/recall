@@ -22,6 +22,8 @@ class TurnPart:
     text: str
     # Read only on a multi-part plan; a one-part plan is the whole message.
     kind: PartKind = "ask"
+    # The question's own label in a worksheet ("2", "b"), which heads its answer; "" for none.
+    label: str = ""
 
 
 @dataclass(frozen=True)
@@ -33,6 +35,9 @@ class TurnPlan:
     # and 4. What is the area? And what is the perimeter?" is one question in parts, solved
     # part by part and answered as one, as its lettered form is. "" for separate requests.
     setup: str = ""
+    # One problem's parts as the message lists them ("1. Find the time. 2. Find the speed."),
+    # when no subject solves each: one request, answered in these parts.
+    listed: tuple[str, ...] = ()
 
     @property
     def multi(self) -> bool:
@@ -49,11 +54,16 @@ class TurnPlan:
         """Separate requests, each answered in a section of its own (``multi_part``)."""
         return self.multi and not self.one_problem
 
+    @property
+    def worksheet(self) -> bool:
+        """The parts are a worksheet's labelled questions, each answered under its label."""
+        return self.several_requests and all(part.label for part in self.parts)
+
     def questions(self) -> tuple[str, ...]:
         """Each part's own words, without the setup it carries: the parts of one problem; none
         for separate requests."""
         if not self.one_problem:
-            return ()
+            return self.listed
         return tuple(part.text.removeprefix(self.setup).strip() for part in self.parts)
 
     def texts(self) -> tuple[str, ...]:
