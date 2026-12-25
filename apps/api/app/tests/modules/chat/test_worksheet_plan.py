@@ -762,3 +762,10 @@ def test_a_question_that_changes_the_facts_does_not_carry_them(asked: str) -> No
 )
 def test_a_note_or_an_answer_in_a_list_is_no_question(message: str) -> None:
     assert not plan_turn(message).multi
+
+
+def test_a_restriction_in_brackets_is_not_dropped() -> None:
+    message = "Solve (real roots only):\n1. Solve x^2+1=0\n2. Solve x^2-4=0"
+    plan = plan_turn(message)
+
+    assert "real roots" in f"{plan.context} {plan.texts()}"

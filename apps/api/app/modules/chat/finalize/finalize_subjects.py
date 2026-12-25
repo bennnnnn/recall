@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING
 
 from app.core import sympy_executor
 from app.modules.chat.finalize.partial_answers import finish_partial_answers
-from app.modules.chat.finalize.request_sections import map_question_sections
+from app.modules.chat.finalize.request_sections import map_question_sections, worksheet_parts
 from app.modules.chat.maths_marks import dollar_closed_maths_fences, unglued_fence_closers
 from app.modules.chat.simulation_fences import drop_open_fences, strip_model_drawn_fences
 from app.modules.chat.verification_claims import strip_verification_claims
@@ -382,9 +382,12 @@ def card_left_answers(state: FinalizeState) -> str:
     ctx = state.ctx
     if state.server_text or state.was_cancelled:
         return state.text
-    mapped = map_question_sections(state, lambda body, _part, block: _carded_beside(body, block))
-    if mapped is not None:
-        return mapped
+    if worksheet_parts(state):
+        mapped = map_question_sections(
+            state, lambda body, _part, block: _carded_beside(body, block)
+        )
+        if mapped is not None:
+            return mapped
     if ctx.verified_subject is None:
         return state.text
     return _carded_beside(state.text, ctx.verified_subject)

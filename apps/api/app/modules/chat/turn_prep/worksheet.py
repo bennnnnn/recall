@@ -251,6 +251,8 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
 def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet | None:
     instruction = _instruction(outline.context)
     ordered = 0
+    if "(" in instruction:
+        return None  # "Solve (real roots only):" restricts answers in a way no item would carry
     conditions = "" if instruction else _conditions(outline.context)
     questions: list[str] = []
     labels: list[str] = []
