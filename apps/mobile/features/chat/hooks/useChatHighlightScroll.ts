@@ -20,7 +20,8 @@ type Options = {
   chatLoading?: boolean;
   token: string | null;
   chatId: string | null;
-  /** Show the window of messages around one; false when it could not be read. */
+  /** Show the window of messages around one; false when it could not be read, or the
+   * newest message was asked for meanwhile. */
   openAround: (messageId: string) => Promise<boolean>;
   listRef: React.RefObject<FlashListRef<Message> | null>;
 };

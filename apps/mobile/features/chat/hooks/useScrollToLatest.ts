@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import type { LatestOutcome } from "@/features/chat/hooks/useChatPaging";
+import type { LatestOutcome } from "@/features/chat/model/chatPageReads";
 import { useLatestRef } from "@/lib/latestRef";
 
 /**

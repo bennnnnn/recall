@@ -220,6 +220,29 @@ describe("Load newer after the newest page could not be read", () => {
     expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40, after: id(120) });
   });
 
+  it("reads the newest page even when the last reply was never saved", async () => {
+    const { hook } = await failedJump();
+    await act(async () => { hook.result.current.setMessages((rows) => [...rows, msg(1000), { ...msg(1001), id: "streamed-1", replyNotSaved: true }]); });
+    list.mockResolvedValueOnce({ messages: range(961, 1000), has_more: true });
+    await act(async () => { await hook.result.current.paging.newerPage?.load(); });
+    expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40 });
+    expect(hook.result.current.messages.at(-1)?.id).toBe("streamed-1");
+  });
+
+  it("goes on page by page once older pages cut the rows sent since", async () => {
+    const { hook } = await failedJump();
+    await act(async () => { hook.result.current.setMessages((rows) => [...rows, msg(1000)]); });
+    for (let first = 80; hook.result.current.messages.at(-1)?.id === id(1000); first -= 40) {
+      const page = first > 0 ? range(first - 40, first - 1) : Array.from({ length: 40 }, (_, at) => ({ ...msg(2000 - first + at), content: `before ${first + at}` }));
+      list.mockResolvedValueOnce({ messages: page, has_more: true });
+      await act(async () => { hook.result.current.paging.setSeenRows(null); await hook.result.current.paging.loadOlderMessages(); });
+    }
+    const last = hook.result.current.messages.at(-1)!.id;
+    list.mockResolvedValueOnce({ messages: [], has_more: true, has_more_after: false });
+    await act(async () => { await hook.result.current.paging.newerPage?.load(); });
+    expect(list).toHaveBeenLastCalledWith("token", "chat-1", { limit: 40, after: last });
+  });
+
   it("says newer messages could not be loaded when it fails again", async () => {
     const { hook, banner } = await failedJump();
     await act(async () => { hook.result.current.setMessages((rows) => [...rows, msg(1000)]); });

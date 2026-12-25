@@ -205,7 +205,9 @@ export function showNewestPage(previous: Message[], page: Message[], windowEnd: 
   // The page ends on a reply to the line held last: the one written here is that reply.
   const answered = since[lastHeld]?.role === "user" && merged.at(-1)?.role === "assistant";
   const known = keepUnsavedReplies([...merged], since.slice(0, lastHeld + 1), has);
-  return [...known, ...since.slice(lastHeld + 1).filter((row) => !(answered && row.role === "assistant"))];
+  const later = since.slice(lastHeld + 1);
+  const next = later.findIndex((row) => row.role === "user"); // from here on, a later line's
+  return [...known, ...later.filter((row, at) => !(answered && row.role === "assistant" && (next < 0 || at < next)))];
 }
 
 /** A cached page in place of the shown thread; a repaint of the same thread keeps its local previews. */

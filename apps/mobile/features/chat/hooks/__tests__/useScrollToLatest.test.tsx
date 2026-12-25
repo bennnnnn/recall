@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react-native";
 
-import type { LatestOutcome } from "@/features/chat/hooks/useChatPaging";
+import type { LatestOutcome } from "@/features/chat/model/chatPageReads";
 import { useScrollToLatest } from "@/features/chat/hooks/useScrollToLatest";
 
 const jump = jest.fn<Promise<LatestOutcome>, []>();

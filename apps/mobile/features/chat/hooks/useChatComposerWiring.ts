@@ -5,6 +5,7 @@ import type { UpgradeSource } from "@/features/billing/components/UpgradeSheet";
 import type { User } from "@/lib/api";
 import type { useChatScroll } from "@/features/chat/hooks/useChatScroll";
 import type { useChatSend } from "@/features/chat/hooks/useChatSend";
+import type { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import type { useEnsureChatId } from "@/features/chat/hooks/useEnsureChatId";
 import { useComposerDictation } from "@/features/chat/hooks/useComposerDictation";
 import type { EditThread } from "@/features/chat/model/threadEdit";
@@ -24,6 +25,7 @@ type Options = {
   showNewest: () => Promise<boolean>;
   /** The open chat's id, or a new chat made the open one. */
   ensureChatId: ReturnType<typeof useEnsureChatId>;
+  view: Pick<ReturnType<typeof useChatViewVersion>, "now">;
   editThread: EditThread;
   isOffline: boolean;
   /** Opens the plans: a plan without dictation or live talk. */
@@ -39,7 +41,7 @@ type Options = {
  * take. ChatScreen lays them out; this hook wires them (structure ticket ST-08).
  */
 export function useChatComposerWiring({
-  token, user, routeChatId, chatId, selectedModel, send, scroll, showNewest, ensureChatId, editThread, isOffline, openUpgrade,
+  token, user, routeChatId, chatId, selectedModel, send, scroll, showNewest, ensureChatId, view, editThread, isOffline, openUpgrade,
   onFirstReply, t,
 }: Options) {
   const [mathChromeExtra, setMathChromeExtra] = useState(0);
@@ -79,7 +81,7 @@ export function useChatComposerWiring({
     token,
     chatId,
     model: selectedModel,
-    ensureChatId: ensureLiveTalkChatId,
+    ensureChatId: ensureLiveTalkChatId, viewNow: view.now,
     editThread,
     isOffline,
     onUpgrade: () => openUpgrade("live_talk"),

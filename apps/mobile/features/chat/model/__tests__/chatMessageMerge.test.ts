@@ -346,6 +346,15 @@ describe("showNewestPage", () => {
   });
 });
 
+it("keeps the reply being written to a later line when the page ends on the one before", () => {
+  const u1 = row(uuid(8), "user", "One", { client_message_id: "c1" });
+  const u2 = row("local-2", "user", "Two", { client_message_id: "c2" });
+  const shown = showNewestPage(
+    [row(uuid(2), "assistant", "Old"), u1, row("streamed-1", "assistant", "Stopped"), u2, row("streaming", "assistant", "")],
+    [u1, row(uuid(9), "assistant", "Whole")], uuid(2));
+  expect(shown.map((message) => message.id)).toEqual([uuid(8), uuid(9), "local-2", "streaming"]);
+});
+
 describe("showNewestPage over an answer the server has no copy of", () => {
   it("keeps it under its question, before a later turn that was saved", () => {
     const window = [row(uuid(1), "user", "Old"), row(uuid(2), "assistant", "Reply")];

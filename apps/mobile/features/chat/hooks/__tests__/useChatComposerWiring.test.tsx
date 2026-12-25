@@ -2,18 +2,19 @@ import { renderHook } from "@testing-library/react-native";
 
 import { useChatComposerWiring } from "@/features/chat/hooks/useChatComposerWiring";
 
-type LiveTalkOptions = { ensureChatId: (isCurrent: () => boolean) => Promise<string | null> };
+type LiveTalkOptions = { ensureChatId: (isCurrent: () => boolean) => Promise<string | null>; viewNow: () => () => boolean };
 const mockLiveTalk = jest.fn((_options: unknown) => ({}));
 jest.mock("@/features/speech/hooks/useLiveTalk", () => ({
   useLiveTalk: (options: unknown) => mockLiveTalk(options),
 }));
 jest.mock("@/features/chat/hooks/useComposerDictation", () => ({ useComposerDictation: () => ({}) }));
 
+const viewNow = () => () => true;
 type Options = Parameters<typeof useChatComposerWiring>[0];
 
 /** What live talk is given to learn its chat, before it starts a call. */
 async function chatForCall(options: Partial<Options>, isCurrent = () => true) {
-  const all = { token: "tok", chatId: "c", send: {}, scroll: {}, t: (key: string) => key, ...options } as unknown as Options;
+  const all = { token: "tok", chatId: "c", send: {}, scroll: {}, view: { now: viewNow }, t: (key: string) => key, ...options } as unknown as Options;
   await renderHook(() => useChatComposerWiring(all));
   return (mockLiveTalk.mock.lastCall?.[0] as LiveTalkOptions).ensureChatId(isCurrent);
 }
@@ -47,4 +48,9 @@ it("moves nothing when no chat could be made", async () => {
   const showNewest = jest.fn(async () => true);
   expect(await chatForCall({ ensureChatId: async () => { throw new Error("offline"); }, showNewest })).toBeNull();
   expect(showNewest).not.toHaveBeenCalled();
+});
+
+it("lets a call know whether its chat is still the one open", async () => {
+  await chatForCall({ ensureChatId: async () => "c", showNewest: async () => true });
+  expect((mockLiveTalk.mock.lastCall?.[0] as LiveTalkOptions).viewNow).toBe(viewNow);
 });

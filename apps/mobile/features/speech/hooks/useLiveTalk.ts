@@ -54,6 +54,9 @@ type Options = {
   /** The open chat's id, or a new chat made the open one while the call is still open. No call
    * starts on null (none could be made) or undefined (the chat has said why). */
   ensureChatId: (isCurrent: () => boolean) => Promise<string | null | undefined>;
+  /** Whether the chat on screen when it was called is still the one there: a call takes no chat of
+   * its own over one opened while it was starting. */
+  viewNow: () => () => boolean;
   /** Changes the thread on screen, which the chat owns: live talk's turns, named "live_talk". */
   /** Names the call's chat: a turn that ends after the user left it waits for that chat. */
   editThread: (update: SetStateAction<Message[]>, source: "live_talk", chatId?: string) => boolean | void;
@@ -153,7 +156,7 @@ export function useLiveTalk({
   token,
   chatId,
   model,
-  ensureChatId,
+  ensureChatId, viewNow,
   editThread,
   isOffline,
   onUpgrade,
@@ -218,7 +221,7 @@ export function useLiveTalk({
     if (isOffline || visibleRef.current) return; // Offline: the chat's offline card says why. A call up: one at a time.
     const gen = sessionGenRef.current + 1;
     sessionGenRef.current = gen;
-    const current = () => liveTalkShouldAttachSession(gen, sessionGenRef.current);
+    const current = () => liveTalkShouldAttachSession(gen, sessionGenRef.current), inView = viewNow();
     const mic = await micGate();
     if (!current()) return;
     if (mic !== "ok") return alertForGate(mic);
@@ -245,10 +248,10 @@ export function useLiveTalk({
       if (!current()) return;
       const gate = liveTalkGate(status);
       if (gate !== "ok") return leave(gate);
-      const activeChatId = await ensureChatId(current);
+      const activeChatId = await ensureChatId(() => current() && inView());
       if (!current()) return;
       // Its turns are saved to this chat: without one, a call would keep nothing.
-      if (!activeChatId) return leave(activeChatId === null ? "no_chat" : null);
+      if (!activeChatId) return leave(activeChatId === null && inView() ? "no_chat" : null);
       turnChatIdRef.current = activeChatId;
       startCuedRef.current = true;
       await playCue("start");
@@ -279,7 +282,7 @@ export function useLiveTalk({
     } catch (error) {
       leave(liveTalkErrorGate(error), error);
     }
-  }, [token, isOffline, chatId, model, alertForGate, ensureChatId, onView, onThread, feedback, t, mutedNow]);
+  }, [token, isOffline, chatId, model, alertForGate, ensureChatId, viewNow, onView, onThread, feedback, t, mutedNow]);
 
   const toggleMute = useCallback(() => {
     const next = !muted;
