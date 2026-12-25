@@ -358,7 +358,7 @@ describe("pull to refresh", () => {
     await act(async () => { lands[2](first); await pulled; });
     expect(latest?.items.map((row) => row.id)).toEqual(["a", "b"]);
     await act(async () => { latest?.loadMore(); });
-    expect(api.listAttachments).toHaveBeenLastCalledWith("token", expect.objectContaining({ cursor: "after-b" }));
+    expect(api.listAttachments).toHaveBeenLastCalledWith("tok", expect.objectContaining({ cursor: "after-b" }));
   });
 
   it("shows no next page of a filter that was left", async () => {
