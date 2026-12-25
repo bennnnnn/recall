@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Callable, Mapping
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import Any
 from uuid import UUID
@@ -272,7 +272,7 @@ async def index_turn_messages(
     # a turn said after that one needs no read of the other.
     embed = turn
     if not all(_said_after(said_at[row.id], user.memory_edited_at) for row in turn):
-        forgot_at = await last_forget(user_id)
+        forgot_at = await last_forget(user_id) or _expired_forget(user.memory_edited_at)
         embed = [row for row in turn if _said_after(said_at[row.id], forgot_at)]
     total = await _embed_and_store(settings, user_id, embed, said_at)
     if not has_chunks:
@@ -283,6 +283,13 @@ async def index_turn_messages(
             edited_at=user.memory_edited_at,
         )
     return total
+
+
+def _expired_forget(edited_at: datetime | None) -> datetime | None:
+    """The last memory edit, once older than a forget's time is kept: whether it was a forget is
+    no longer known, and an old answer regenerated is new to index (review of #3229)."""
+    kept_since = datetime.now(UTC) - timedelta(seconds=_FORGET_TTL_SECONDS)
+    return None if _said_after(edited_at, kept_since) else edited_at
 
 
 def _said_after(created_at: object, edited_at: object) -> bool:

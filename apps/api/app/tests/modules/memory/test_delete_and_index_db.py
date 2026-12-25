@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.core.config import Settings
 from app.core.db import SessionLocal, engine
@@ -364,6 +364,32 @@ async def test_an_old_jobs_reply_is_not_timed_by_a_later_line(line: _Line) -> No
     snippets = await _snippets(line.user_id)
     assert any("long run" in text for text in snippets)
     assert not any("slow start" in text for text in snippets)
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("embedder")
+@pytest.mark.parametrize(("days", "indexed"), [(6, True), (8, False)])
+async def test_an_old_answer_regenerated_after_a_forgets_time_expired(
+    line: _Line, days: int, indexed: bool
+) -> None:
+    """With no forget recorded, an edit this week was no forget; an older one may have been."""
+    edited = datetime.now(UTC) - timedelta(days=days)
+    asked = await _say(line, "user", "Can I run with my asthma?", edited - timedelta(hours=1))
+    async with SessionLocal() as session:
+        await session.execute(
+            update(User).where(User.id == line.user_id).values(memory_edited_at=edited)
+        )
+        await session.commit()
+    reply = await _say(line, "assistant", "Yes, with a slow start.", datetime.now(UTC))
+    await history_rag.index_turn_messages(
+        Settings(chat_history_rag_enabled=True),
+        user_id=line.user_id,
+        chat_id=reply.chat_id,
+        assistant_message_id=reply.id,
+        user_message_id=asked.id,
+        memory_on=lambda _user: True,
+    )
+    assert any("slow start" in text for text in await _snippets(line.user_id)) is indexed
 
 
 @pytest.mark.asyncio
