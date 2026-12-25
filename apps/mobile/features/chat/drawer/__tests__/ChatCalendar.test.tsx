@@ -2,6 +2,7 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { StyleSheet, type ViewStyle } from "react-native";
 
 import { ChatCalendar } from "@/features/chat/drawer/ChatCalendar";
+import { emitAppEvent } from "@/lib/appEvents";
 import { reportFailure } from "@/lib/sentry";
 import { Space } from "@/lib/theme/space";
 
@@ -177,6 +178,31 @@ describe("while a month is still being read", () => {
     await land("2026-10");
     expect(day(view, 12).props.accessibilityState).toMatchObject({ selected: true });
     expect(view.getByText("Title b")).toBeTruthy();
+  });
+
+  it("keeps a month that lands while another is shown, and leaves that one as it is", async () => {
+    const view = await render(calendar(new Date(2026, 9, 20)));
+    await fireEvent.press(view.getByTestId("chat-calendar-previous"));
+    await fireEvent.press(view.getByTestId("chat-calendar-next"));
+    await land("2026-10");
+    await land("2026-09");
+    expect(view.getByText("Title a")).toBeTruthy();
+    expect(day(view, 12).props.accessibilityLabel).toContain("drawer.calendar_marked");
+    await fireEvent.press(view.getByTestId("chat-calendar-previous"));
+    expect(view.getByText("drawer.calendar_pick")).toBeTruthy(); // read: nothing is spinning
+    expect(mockCalendar).toHaveBeenCalledTimes(2);
+  });
+
+  it("leaves out a chat deleted before or after its month lands", async () => {
+    const view = await render(calendar(new Date(2026, 9, 12)));
+    await act(async () => emitAppEvent("chatsDeleted", { chatIds: ["b"] }));
+    await land("2026-10");
+    expect(view.queryByText("Title b")).toBeNull();
+    await fireEvent.press(day(view, 20));
+    expect(view.getByText("Title a")).toBeTruthy();
+    await act(async () => emitAppEvent("chatsDeleted", { chatIds: ["a"] }));
+    expect(view.queryByText("Title a")).toBeNull();
+    expect(day(view, 20).props.accessibilityLabel).not.toContain("drawer.calendar_marked");
   });
 
   it("keeps what it reads when another month is looked at meanwhile, and asks for it once", async () => {

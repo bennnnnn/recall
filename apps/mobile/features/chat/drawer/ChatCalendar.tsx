@@ -9,6 +9,7 @@ import type { YearMonth } from "@/lib/datetime/calendarGrid";
 import { getDeviceTimezone } from "@/lib/datetime/deviceTimezone";
 import { localDayKey } from "@/lib/datetime/dayKey";
 import { formatDate } from "@/lib/datetime/format";
+import { onAppEvent } from "@/lib/appEvents";
 import { reportFailure } from "@/lib/sentry";
 import { type Theme, useTheme } from "@/lib/theme/colors";
 import { Space } from "@/lib/theme/space";
@@ -29,6 +30,25 @@ type MonthRead = Record<string, Chat[]> | "failed";
 
 const monthOf = (date: Date): YearMonth => ({ year: date.getFullYear(), month: date.getMonth() });
 const monthKey = ({ year, month }: YearMonth) => `${year}-${String(month + 1).padStart(2, "0")}`;
+
+/** A month without the chats deleted since the card opened; a day left with none goes. */
+function withoutDeleted(read: MonthRead | undefined, deleted: ReadonlySet<string>): MonthRead | undefined {
+  if (!read || read === "failed" || deleted.size === 0) return read;
+  return Object.fromEntries(Object.entries(read)
+    .map(([day, chats]) => [day, chats.filter((chat) => !deleted.has(chat.id))] as const)
+    .filter(([, chats]) => chats.length > 0));
+}
+
+/** The chats deleted while the drawer is up: a month read before a delete reached the server holds
+ * its chat, and may land after it. */
+function useDeletedChats(): ReadonlySet<string> {
+  const [deleted, setDeleted] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => onAppEvent("chatsDeleted", ({ chatIds }) => {
+    // Delete all is in Settings: the drawer, and this card with it, is closed by then.
+    if (chatIds !== "all") setDeleted((before) => new Set([...before, ...chatIds]));
+  }), []);
+  return deleted;
+}
 
 /** Each month's chats, read once an opening as it is first shown; `retry` reads a failed one again. */
 function useMonthChats(open: boolean, month: string) {
@@ -68,7 +88,8 @@ function useMonthChats(open: boolean, month: string) {
   }, [open, key, month, read, getToken]);
 
   const retry = () => setReads(({ [key]: _failed, ...rest }) => rest);
-  return { read, retry };
+  const deleted = useDeletedChats();
+  return { read: useMemo(() => withoutDeleted(read, deleted), [read, deleted]), retry };
 }
 
 type Props = {
