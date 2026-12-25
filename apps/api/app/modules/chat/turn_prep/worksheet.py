@@ -54,14 +54,27 @@ _ORDER = re.compile(
 )
 # Items that are one problem together: "Solve these simultaneous equations:".
 _TOGETHER = re.compile(r"\b(?:simultaneous\w*|systems?|pairs?|together)\b", re.IGNORECASE)
-_ANSWER_THEM = re.compile(r"(?:please )?(answer|do|complete|work (?:out|through))\b", re.IGNORECASE)
+_ANSWER_THEM = re.compile(
+    r"(?:please )?(answer|solve|do|complete|work (?:out|through))\b", re.IGNORECASE
+)
 # "I have 2 questions", "Unit 4": a count or a name of the list, not a quantity.
 _LIST_NUMBER = re.compile(
     r"\b[0-9]+ (?:\w+ )?(?:questions?|problems?|exercises?|things?|parts?)\b", re.IGNORECASE
 )
-# Said below the list, it changes what the answers are: "Give them in degrees.".
-_CHANGES_ANSWERS = re.compile(
-    r"\?|\b(?:over|in|to|as|using|by|within|only|but|assum\w+|round\w*|not?)\b", re.IGNORECASE
+# Said below the list and safe to leave out of its questions: "Thanks!", "Show your working
+# please". Anything else there may be one more request, or change what the answers are.
+_ASIDE = re.compile(
+    r"(?:(?:please |and |kindly )*(?:show|explain) (?:(?:your|the|all|each|every|me) )*"
+    r"(?:work\w*|steps?)|thanks?|thank you|thx|please|cheers)(?: (?:so much|a lot|for (?:the |your )?"
+    r"help|in advance|please|thanks?|thank you))*[\s.!]*",
+    re.IGNORECASE,
+)
+# A condition on every answer said before the questions: "Take g = 10 m/s².", "Work over the
+# reals.", "Give answers in degrees.".
+_CONDITION = re.compile(
+    r"(?:please )?(?:use|take|work|assume|let|give|round|leave|express|write|ignore|neglect|treat|"
+    r"suppose|answer|state)\b",
+    re.IGNORECASE,
 )
 # The most parts of one problem a worked answer letters, (a) to (h).
 MAX_PARTS = 8
@@ -109,11 +122,8 @@ def read_worksheet(text: str) -> Worksheet | None:
         return None
     if _uses_the_list(outline.context) or _answer_choices(text, outline):
         return None
-    if (
-        _TOGETHER.search(outline.context)
-        or _uses_the_list(outline.after)
-        or _CHANGES_ANSWERS.search(outline.after)
-    ):
+    aside = not outline.after or _ASIDE.fullmatch(outline.after)
+    if not aside or _TOGETHER.search(outline.context) or _is_about_the_items(outline):
         return _WHOLE
     alone = all(_has_own_facts(item) for item in outline.items)
     if not alone and _states_facts(outline.context):
@@ -152,6 +162,7 @@ def _one_problem(outline: QuestionOutline) -> Worksheet | None:
 
 def _separate(outline: QuestionOutline) -> Worksheet | None:
     instruction, how = _instruction(outline.context)
+    conditions = "" if instruction else _conditions(outline.context)
     questions: list[str] = []
     for before, item in zip((None, *outline.items), outline.items, strict=False):
         words = item.text
@@ -161,6 +172,7 @@ def _separate(outline: QuestionOutline) -> Worksheet | None:
                 return _WHOLE  # it needs the answer of a question further up
         if instruction and not _asks(words):
             words = f"{instruction} {words} {how}".strip()
+        words = f"{conditions} {words}".strip()
         if questions and _leans(item):
             questions[-1] = f"{questions[-1]}\n{words}"
         else:
@@ -203,6 +215,23 @@ def _instruction(context: str) -> tuple[str, str]:
     # "Can you do these for me?" says nothing of how: a bare "5 + 7" is worked out.
     order = "Work out" if them.group(1).lower() in ("answer", "do") else them.group(1)
     return order, "" if "?" in body else (read["how"] or "").strip()
+
+
+def _is_about_the_items(outline: QuestionOutline) -> bool:
+    """The order asks something of items that are orders themselves: "Explain what each of
+    these commands does: (a) Switch to dark mode." asks for no dark mode."""
+    order, _how = _instruction(outline.context)
+    if not order or _ANSWER_THEM.match(request_body(outline.context)):
+        return False
+    return any("?" not in item.text and _asks(item.text) for item in outline.items)
+
+
+def _conditions(context: str) -> str:
+    """What was said before the questions that each is answered under."""
+    sentences = (collapse_ws(sentence) for sentence in _SENTENCES.split(context))
+    return " ".join(
+        sentence for sentence in sentences if _CONDITION.match(sentence) or _states_facts(sentence)
+    )
 
 
 def _asks(text: str) -> bool:

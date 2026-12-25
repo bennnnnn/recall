@@ -249,16 +249,35 @@ def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     )
 
 
+# A question with an expression of its own ("Find the derivative of sin x") asks nothing of the
+# unknown an earlier one solved for; "What is x squared?" does.
+_ITS_OWN_EXPRESSION = re.compile(
+    r"[\^+*/=\u221a\n]|\b(?:sin|cos|tan|log|ln|exp|sqrt|derivative|integral|limit)\b", re.IGNORECASE
+)
+
+
 def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> TurnPlan:
     """Labelled questions, each a request of its own; one problem's are its parts when its
     subject solves each with the setup, else the message stays whole."""
     if not sheet.questions:
         return single_plan(text)
     if not sheet.setup:
+        questions: list[str] = []
+        for question in sheet.questions:
+            if (
+                questions
+                and _ITS_OWN_EXPRESSION.search(question) is None
+                and _asks_of_its_unknowns(request_body(question), questions[-1], ". ")
+            ):
+                questions[-1] = f"{questions[-1]}\n{question}"
+            else:
+                questions.append(question)
+        if len(questions) < 2:
+            return single_plan(text)
         return TurnPlan(
             tuple(
                 TurnPart(question, part_kind(question, chemistry_enabled=chemistry_enabled))
-                for question in sheet.questions
+                for question in questions
             ),
             context=sheet.context,
         )

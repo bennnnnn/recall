@@ -241,6 +241,9 @@ def test_an_orders_unit_reaches_every_question(order: str, first: str) -> None:
         "Which of these is harder for a quiz?",
         "1. Solve 2x=8.\n2. Solve 3y=9.\n3. Using your answer from 1, find x squared.",
         "1. Calculate arcsin(0.5)\n2. Calculate arccos(0)\n\nGive the answers in degrees.",
+        "1. Solve 2x=8.\n2. Solve 3y=9.\n\nSolve 4z=8.",
+        "Explain what each of these commands does:\n(a) Switch to dark mode.\n"
+        "(b) Switch to light mode.",
     ],
 )
 def test_a_list_no_question_of_which_stands_alone_is_whole(message: str) -> None:
@@ -292,3 +295,29 @@ def test_a_polite_order_works_out_bare_sums() -> None:
     plan = plan_turn("Hi! can you do these for me?\n1. 5+7\n2. 8*3\nthank you so much")
 
     assert plan.texts() == ("Work out 5+7", "Work out 8*3")
+
+
+@pytest.mark.parametrize("condition", ["Take g = 10 m/s^2.", "Ignore air resistance."])
+def test_a_condition_said_once_reaches_every_question(condition: str) -> None:
+    """Without its "g = 10" each weight was worked with 9.81 (review of #3244)."""
+    asks = ("A ball has mass 2 kg. Find its weight.", "A box has mass 3 kg. Find its weight.")
+    plan = plan_turn(f"{condition}\n1. {asks[0]}\n2. {asks[1]}")
+
+    assert plan.texts() == tuple(f"{condition} {ask}" for ask in asks)
+
+
+def test_a_question_about_an_equations_unknown_stays_with_it() -> None:
+    plan = plan_turn("1. Solve 2x=8.\n2. What is x squared?\n3. Solve 3y=9.")
+
+    assert plan.texts() == ("Solve 2x=8.\nWhat is x squared?", "Solve 3y=9.")
+
+
+@pytest.mark.parametrize("aside", ["Show your working please", "Thanks so much!"])
+def test_an_aside_below_the_list_keeps_its_questions_apart(aside: str) -> None:
+    assert len(plan_turn(f"1. Solve 2x=8.\n2. Solve 3y=9.\n\n{aside}").parts) == 2
+
+
+def test_exercises_in_one_variable_stay_apart() -> None:
+    plan = plan_turn("Find the derivative of each of the following functions:\n1. x^2\n2. sin x")
+
+    assert plan.texts() == ("Find the derivative of x^2", "Find the derivative of sin x")
