@@ -28,6 +28,7 @@ from app.modules.chat.worked.worked_lead import drop_guessed_lead, sent_a_pictur
 from app.modules.chat.worked.working_check import is_worked_solution
 from app.modules.chat.worked.working_pass import checked_sums, checked_working
 from app.modules.chat.written_numbers import reply_writes_decimal_comma as writes_comma
+from app.modules.turn_reading.plan import TurnPart
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.part.answer_cards import (
     land_part_answer_cards,
@@ -550,7 +551,13 @@ def drop_worked_leads(state: FinalizeState) -> str:
         )
 
     if ctx is not None and worksheet_parts(state):
-        mapped = map_question_sections(state, lambda body, part, _block: dropped(body, part.text))
+
+        def below_heading(body: str, part: TurnPart, _block: VerifiedSolveBlock | None) -> str:
+            # "### 1. Momentum at 4 m/s" ends on a value and is still the question's heading.
+            heading, line_end, rest = body.partition("\n")
+            return f"{heading}{line_end}{dropped(rest, part.text)}"
+
+        mapped = map_question_sections(state, below_heading)
         return state.text if mapped is None else mapped
     return dropped(state.text, getattr(ctx, "user_message_content", None) or "")
 

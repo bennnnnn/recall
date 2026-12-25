@@ -474,3 +474,14 @@ async def test_a_check_whose_worker_died_leaves_no_picture_unchecked(
     reply = "### 1. Car\n\n30\n\n```graph\n{}\n```\n\n### 2. Wave\n\n10\n\n### 3. Osmosis\n\nWater."
 
     assert "```graph" not in await check_question_sections(await _state(_THREE, reply))
+
+
+async def test_a_heading_that_ends_on_a_value_is_kept(thread_sympy_executor: None) -> None:
+    worked = (
+        "\n\n**Given**\n\n$m = 3$\n\n**Solution**\n\n$p = 3 \\times 4$\n\n**Answer**\n\n$p = 12$"
+    )
+    reply = f"### 1. Momentum at 4 m/s{worked}\n\n### 2. Momentum at 8 m/s{worked}"
+    message = "1. A 3 kg cart moves at 4 m/s. What is its momentum?\n2. What is it at 8 m/s?"
+    _route, text = await finalize_reply(message, reply)
+
+    assert "### 1. Momentum at 4 m/s" in text and "### 2. Momentum at 8 m/s" in text
