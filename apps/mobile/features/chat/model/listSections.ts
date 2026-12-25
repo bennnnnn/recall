@@ -75,7 +75,7 @@ const pastMs = (chat: Chat) => (/\.\d{3}(\d+)/.exec(chat.updated_at)?.[1] ?? "")
 const newerFirst = (a: Chat, b: Chat, time: (chat: Chat) => number) =>
   time(b) - time(a) || Number(pastMs(b)) - Number(pastMs(a)) || b.id.localeCompare(a.id);
 
-/** `chats` newest first (ties by id), each date parsed once rather than at every comparison. */
+/** `chats` newest first (ties by id), each date parsed once; only equal ones are read again. */
 function sortedNewestFirst(chats: Chat[]): Chat[] {
   const times = new Map<Chat, number>();
   const time = (chat: Chat) => {
@@ -241,12 +241,17 @@ export function sameChatRows(a: ChatList, b: ChatList): boolean {
   );
 }
 
-/** A page of archived chats joins the archived section, newest first (as `appendOlderChats`):
- * one restored while the page was read is under its date already. */
+/** A page of archived chats joins the archived section, newest first (as `appendOlderChats`).
+ * One still under its date here was archived on another device: it leaves that row. */
 export function appendArchivedChats(groups: ChatList, page: ChatList): ChatList {
-  const shown = new Set(allChatsFromGroups(groups).map((chat) => chat.id));
+  const shown = new Set(groups.archived.map((chat) => chat.id));
+  const archived = new Set(page.archived.map((chat) => chat.id));
+  const next = { ...groups };
+  for (const key of [PINNED_CHAT_SECTION, ...CHAT_DATE_SECTIONS] as const) {
+    if (groups[key].some((chat) => archived.has(chat.id))) next[key] = groups[key].filter((chat) => !archived.has(chat.id));
+  }
   return {
-    ...groups,
+    ...next,
     archived: joinedNewestFirst(groups.archived, page.archived.filter((chat) => !shown.has(chat.id))),
     archived_next_cursor: page.archived_next_cursor ?? null,
   };

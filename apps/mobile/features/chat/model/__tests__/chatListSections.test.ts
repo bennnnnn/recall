@@ -77,6 +77,13 @@ describe("older chat pages (CLAR-12)", () => {
     expect(merged.archived_next_cursor).toBeNull();
   });
 
+  it("moves a chat archived on another device out of its date when its archived page comes", () => {
+    const shown = { ...emptyChatList(), older: [chat("elsewhere", 5), chat("kept", 4)], archived: [chat("a", 9)] };
+    const merged = appendArchivedChats(shown, { ...emptyChatList(), archived: [chat("elsewhere", 5)] });
+    expect(merged.archived.map((row) => row.id)).toEqual(["a", "elsewhere"]);
+    expect(merged.older.map((row) => row.id)).toEqual(["kept"]);
+  });
+
   it("puts a page above an older chat moved into the list before it was read", () => {
     // Unpinned (or archived) while only the newest page was loaded.
     const early = { ...emptyChatList(), older: [chat("newest", 20), chat("moved", 2)], next_cursor: "after-newest" };
