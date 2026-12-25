@@ -66,6 +66,9 @@ _ONLY_ADDS = re.compile(
 # "Which of the following is a noble gas", typed with no question mark.
 _QUESTION_LINE = re.compile(r"^(?:which|what|who|whose|where|when|why)\b[^\n]*\Z", re.I | re.M)
 _EXPRESSION = re.compile(r"[=<>^+*/\u221a\u2192]|->|(?<![^\W\d_])[a-z](?![^\W\d_])")
+_OPENS_ON_A_WORD = re.compile(r"[^\W\d_]{4,} ")
+_OF_IT = re.compile(r"\bof (?:it|them|that|this)\s*[.?!]?\s*\Z", re.IGNORECASE)
+_THE_THING = re.compile(r"\bthe (\w{3,})\b", re.IGNORECASE)
 _FOR_WHAT = re.compile(r"(?P<order>\w+)(?P<how> for .*)", re.IGNORECASE)
 # Items that are one problem together: "Solve these simultaneous equations:", "Calculate the
 # mean of the following:"; never "the mean of each".
@@ -81,7 +84,8 @@ _ANSWER_THEM = re.compile(
 # "I have 2 questions", "Unit 4", "grade 9", "15 years old": a count or a name of the list, or
 # the student's own, not a quantity of the problem.
 _LIST_NUMBER = re.compile(
-    r"\b[0-9]+ (?:\w+ )?(?:questions?|problems?|exercises?|things?|parts?|(?:years? old))\b"
+    r"\b[0-9]+ (?:\w+ )?(?:questions?|problems?|exercises?|things?|parts?|marks?|points?|(?:years? old))\b"
+    r"|\b[0-9]{1,2}(?::[0-9]{2})? ?[ap]\.?m\b"
     r"|\b(?:grade|year|unit|chapter|page|section|lesson|exercise|class|level|age) [0-9]+\b",
     re.IGNORECASE,
 )
@@ -103,8 +107,8 @@ _DEADLINE = re.compile(r"\b(?:submit|hand (?:it|this) in|due|deadline|rush|hurry
 # A condition on every answer said before the questions: "Take g = 10 m/s².", "Work over the
 # reals.", "Give answers in degrees.".
 _CONDITION = re.compile(
-    r"(?:please )?(?:use|take|work|assume|let|give|round|leave|express|write|ignore|neglect|treat|"
-    r"suppose|answer|state)\b",
+    r"(?:please )?(?:(?:use|take|work|assume|let|round|leave|express|ignore|neglect|treat|suppose|"
+    r"answer)\b|(?:give|write|state)\b(?=.*\b(?:answers?|results?|solutions?|values?|them|each|all)\b))",
     re.IGNORECASE,
 )
 # An order that is the list's: "Solve:", "Answer the following", "Help me with my homework".
@@ -114,7 +118,8 @@ _GOVERNS = re.compile(
     re.IGNORECASE,
 )
 _WORDY = re.compile(r"[^\W\d_]{3,}")
-_UNKNOWN = re.compile(r"(?<![^\W\d_])[a-z](?![^\W\d_])")
+# Euler's e in "e^x = 5" is a number.
+_UNKNOWN = re.compile(r"(?<![^\W\d_])(?!e\s*\^)[a-z](?![^\W\d_])")
 _EQUATION = re.compile(r"[=<>\u2264\u2265]")
 # "using your answer from 1", "the result of part (a)": the question before is its setup.
 _USES_AN_ANSWER = re.compile(
@@ -222,7 +227,7 @@ def _separate(outline: QuestionOutline) -> Worksheet | None:
                 # "Explain the difference between: 1. mitosis 2. meiosis": words an order is
                 # said over may be one thing together.
                 return None
-            words = instruction.replace("{}", words)
+            words = _ordered(instruction, words)
             ordered += 1
         words = f"{conditions} {words}".strip()
         if questions and _leans(item, before):
@@ -239,6 +244,17 @@ def _separate(outline: QuestionOutline) -> Worksheet | None:
     if asks_for_working(outline.after):
         context = f"{context} {collapse_ws(outline.after)}".strip()
     return Worksheet("", tuple(questions), context)
+
+
+def _ordered(instruction: str, words: str) -> str:
+    """``words`` where the order names its items: "Answer these:" is said over a sum, but
+    "2x + 1 = 7" is solved and "Integrate 2x" is an order already."""
+    if instruction == "Work out {}":
+        if _OPENS_ON_A_WORD.match(words):
+            return words
+        if "=" in words and _UNKNOWN.search(words):
+            return f"Solve {words}"
+    return instruction.replace("{}", words)
 
 
 def _under(instruction: str, words: str) -> str:
@@ -368,6 +384,18 @@ def _leans(item: OutlineItem, before: OutlineItem | None) -> bool:
         _USES_AN_ANSWER.search(item.text) is not None
         or _ONLY_ADDS.match(first) is not None
         or leans_on_before(first)
+        or (before is not None and not _has_own_facts(item) and _is_about(first, before.text))
+    )
+
+
+def _is_about(question: str, before: str) -> bool:
+    """ "Find the kinetic energy of the ball." after "A ball of mass 2 kg …", "What is the
+    integral of it?"; never "What is the capital of Peru?" after the capital of Chile."""
+    if _OF_IT.search(question):
+        return True
+    return any(
+        re.search(rf"\ban? (?:[\w.-]+ ){{0,3}}{re.escape(noun)}\b", before, re.IGNORECASE)
+        for noun in _THE_THING.findall(question)
     )
 
 
