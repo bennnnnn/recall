@@ -249,16 +249,30 @@ def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     )
 
 
+def _names_its_unknown(question: str, before: str) -> bool:
+    """ "What is x squared?" after "Solve 2x = 8.": it has no number or equation of its own and
+    names the letter the one before solves for."""
+    if "=" not in before or re.search(r"[\d^=\n]", question):
+        return False
+    named = set(_LONE_LETTER.findall(question)) - set(_WORD_LETTERS)
+    return any(re.search(rf"(?<![^\W\d_]){letter}(?![^\W\d_])", before) for letter in named)
+
+
 def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> TurnPlan:
     """Labelled questions, each a request of its own; one problem's are its parts when its
     subject solves each with the setup, else the message stays whole."""
     if not sheet.questions:
         return single_plan(text)
     if not sheet.setup:
+        questions: list[str] = []
+        for question in sheet.questions:
+            if questions and _names_its_unknown(question, questions[-1]):
+                question = f"{questions[-1]} {question}"
+            questions.append(question)
         return TurnPlan(
             tuple(
                 TurnPart(question, part_kind(question, chemistry_enabled=chemistry_enabled), label)
-                for question, label in zip(sheet.questions, sheet.labels, strict=True)
+                for question, label in zip(questions, sheet.labels, strict=True)
             ),
             context=sheet.context,
         )

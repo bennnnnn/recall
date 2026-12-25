@@ -56,6 +56,12 @@ def worksheet_parts(state: FinalizeState) -> tuple[TurnPart, ...]:
     return plan.parts if plan is not None else ()
 
 
+def _title_label(title: str) -> str:
+    """The label ``title`` opens with, "" for none."""
+    label = _TITLE_LABEL.match(title)
+    return label["label"].lower() if label else ""
+
+
 def _sections(text: str, state: FinalizeState) -> list[_Section]:
     """The section answering each question: by the label its heading opens with, or in order
     when there is one for each; none when the reply is not laid out by question."""
@@ -73,9 +79,7 @@ def _sections(text: str, state: FinalizeState) -> list[_Section]:
             found.append((at, heading["title"]))
         at += len(line) + 1
     by_label = {plan.parts[index].label: index for index in asked}
-    labels = [
-        label["label"].lower() if (label := _TITLE_LABEL.match(title)) else "" for _, title in found
-    ]
+    labels = [_title_label(title) for _, title in found]
     if len(by_label) == len(asked) and found and all(label in by_label for label in labels):
         parts = [by_label[label] for label in labels]
         if len(set(parts)) < len(parts):
@@ -100,24 +104,56 @@ def _rewritten(text: str, sections: Sequence[_Section], new: dict[int, str]) -> 
     return text
 
 
+def _with_every_heading(text: str, plan: TurnPlan) -> str:
+    """``text`` with a question's title made a heading where the model wrote it plain beside
+    the others' headings ("1. Speed of the car", then "### 2. Acceleration"; 2026-12-25)."""
+    lines = text.split("\n")
+    outside = [fence is None for fence in line_fences(text)]
+    named = [
+        _title_label(line.removeprefix("### ")) if clear and line.startswith("### ") else ""
+        for line, clear in zip(lines, outside, strict=True)
+    ]
+    order = [plan.parts[index].label for index in answered_parts(plan)]
+    headed = {label: named.index(label) for label in order if label in named}
+    if len(headed) < 2:
+        return text
+    for place, label in enumerate(order):
+        if label in headed:
+            continue
+        start = max((headed[other] + 1 for other in order[:place] if other in headed), default=0)
+        stop = min(
+            (headed[other] for other in order[place:] if other in headed), default=len(lines)
+        )
+        for at in range(start, stop):
+            alone = at + 1 >= len(lines) or not lines[at + 1].strip()
+            if outside[at] and alone and _title_label(lines[at]) == label:
+                lines[at] = f"### {lines[at].replace('**', '')}"
+                headed[label] = at
+                break
+    return "\n".join(lines)
+
+
 async def check_question_sections(state: FinalizeState) -> str:
     """Each section held to its own question's verified result: its card and its pictures."""
-    verified = state.ctx.verified_subject
-    if verified is None or not verified.solved_questions or state.server_text:
+    plan = _worksheet(state)
+    if plan is None or state.server_text:
         return state.text
-    parts = worksheet_parts(state)
-    sections = _sections(state.text, state)
+    text = _with_every_heading(state.text, plan)
+    verified = state.ctx.verified_subject
+    if verified is None or not verified.solved_questions:
+        return text
+    sections = _sections(text, state)
     # A reply cut off is still writing its last section.
     whole = sections[:-1] if state.was_cancelled else sections
     blocks = dict(zip(verified.solved_questions, verified.question_parts, strict=True))
     new: dict[int, str] = {}
     for section in whole:
         if section.part in blocks:
-            written = state.text[section.start : section.end]
-            body, rule = _without_rule(written)
-            checked = await _checked(state, body, blocks[section.part], parts[section.part].text)
+            body, rule = _without_rule(text[section.start : section.end])
+            question = plan.parts[section.part].text
+            checked = await _checked(state, body, blocks[section.part], question)
             new[section.part] = f"{checked.rstrip()}{rule}"
-    return _rewritten(state.text, sections, new)
+    return _rewritten(text, sections, new)
 
 
 _RULE_AT_END = re.compile(r"\n[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*\s*\Z")

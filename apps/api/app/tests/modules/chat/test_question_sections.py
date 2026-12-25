@@ -193,3 +193,17 @@ async def test_a_result_that_answers_part_of_its_question_is_not_kept(
     )
 
     assert solved.verified is not None and solved.verified.solved_questions == (1,)
+
+
+@pytest.mark.asyncio
+async def test_a_title_left_plain_beside_headings_becomes_one(thread_sympy_executor: None) -> None:
+    state = await _state(
+        f"1. {_CAR}\n2. {_WAVE}\n3. What is osmosis?",
+        "1. Car\n\n**Answer**\n$30\\ \\text{m/s}$\n\n---\n\n### 2. Wave\n\n**Answer**\n"
+        "$10\\ \\text{m/s}$\n\n---\n\n### 3. Osmosis\n\n1. Water moves.\n\n2. It evens out.",
+    )
+
+    text = await check_question_sections(state)
+
+    assert VERIFIED_ANSWER_MARKER in _section(text, "1")
+    assert text.count("### ") == 3
