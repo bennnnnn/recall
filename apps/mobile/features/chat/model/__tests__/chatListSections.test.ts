@@ -92,6 +92,13 @@ describe("older chat pages (CLAR-12)", () => {
     const page = { ...emptyChatList(), older: [chat("z", 5), chat("y", 5)] };
     expect(appendOlderChats(early, page).older.map((row) => row.id)).toEqual(["z", "y", "a"]);
   });
+
+  it("orders chats a few microseconds apart as the server does", () => {
+    const at = (id: string, micros: string) => ({ ...chat(id), updated_at: `2026-12-25T00:00:00.123${micros}Z` });
+    const early = { ...emptyChatList(), older: [at("a", "999")] };
+    const page = { ...emptyChatList(), older: [at("z", "001")] };
+    expect(appendOlderChats(early, page).older.map((row) => row.id)).toEqual(["a", "z"]);
+  });
 });
 
 describe("keepLoadedPages", () => {

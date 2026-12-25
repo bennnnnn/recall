@@ -24,8 +24,8 @@ import {
   getCachedChatList,
   getChatListFetchedAt,
   invalidateChatListCache,
+  joinedNewestFirst,
 } from "@/features/chat/model/chatListCache";
-import { joinedNewestFirst } from "@/features/chat/model/listSections";
 import { formatDate } from "@/lib/datetime/format";
 import { notifyDestructive } from "@/lib/haptics";
 import { reportFailure } from "@/lib/sentry";
@@ -82,13 +82,16 @@ function useArchivedPages(token: string | null, addItems: (next: (rows: Chat[]) 
       add(cached ? (cached.archived ?? []) : await readArchivedChats(token));
       while (!added) {
         const grown = await fetchMoreArchivedChats(token);
-        if (!grown) break;
-        add(grown.archived);
+        if (grown) add(grown.archived);
+        else if (getCachedChatList()) break;
+        // The list dropped while that page was read: from the top again.
+        else add(await readArchivedChats(token));
       }
       setPaging("idle");
     } catch (error) {
       reportFailure("chat_page", error);
-      setPaging("failed");
+      // Another unarchive dropped the list under this read: nothing failed.
+      setPaging(error instanceof Error && error.name === "SessionChangedError" ? "idle" : "failed");
     } finally {
       reading.current = false;
     }

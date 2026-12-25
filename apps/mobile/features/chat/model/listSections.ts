@@ -68,8 +68,12 @@ export function chatRecencySection(chat: Chat, now = new Date()): ChatDateSectio
   return "older";
 }
 
-/** The server's order: newest first, equally dated chats by id. */
-const newerFirst = (a: Chat, b: Chat, time: (chat: Chat) => number) => time(b) - time(a) || b.id.localeCompare(a.id);
+/** What a `Date` cuts off the server's time: its digits past the milliseconds. */
+const pastMs = (chat: Chat) => (/\.\d{3}(\d+)/.exec(chat.updated_at)?.[1] ?? "").padEnd(6, "0");
+
+/** The server's order: newest first, to the microsecond; equally dated chats by id. */
+const newerFirst = (a: Chat, b: Chat, time: (chat: Chat) => number) =>
+  time(b) - time(a) || Number(pastMs(b)) - Number(pastMs(a)) || b.id.localeCompare(a.id);
 
 /** `chats` newest first (ties by id), each date parsed once rather than at every comparison. */
 function sortedNewestFirst(chats: Chat[]): Chat[] {

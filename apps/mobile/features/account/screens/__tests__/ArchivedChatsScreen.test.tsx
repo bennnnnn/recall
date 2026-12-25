@@ -58,6 +58,7 @@ jest.mock("@shopify/flash-list", () => {
   };
 });
 jest.mock("@/features/chat/model/chatListCache", () => ({
+  joinedNewestFirst: jest.requireActual("@/features/chat/model/listSections").joinedNewestFirst,
   invalidateChatListCache: jest.fn(),
   getCachedChatList: () => mockCached,
   forgetDeletedChat: jest.fn(),
@@ -388,6 +389,26 @@ describe("past the first page", () => {
     await fireEvent.press(ui.getByText("common.retry"));
     expect(ui.getByText("Chat a2")).toBeTruthy();
     expect(ui.queryByText("common.load_more_failed")).toBeNull();
+  });
+
+  it("ends quietly when another unarchive drops the list under its read", async () => {
+    mockListChats.mockResolvedValueOnce({ archived: [row("a1")] });
+    const ui = await render(<ArchivedChatsScreen />);
+    mockCached = undefined;
+    mockListChats.mockRejectedValueOnce(Object.assign(new Error("changed"), { name: "SessionChangedError" }));
+    await atTheEnd();
+    expect(ui.queryByText("common.load_more_failed")).toBeNull();
+    expect(ui.queryByTestId("archived-loading-more")).toBeNull();
+  });
+
+  it("starts from the top when the list is dropped under a page read", async () => {
+    mockListChats.mockResolvedValueOnce({ archived: [row("a1")] });
+    const ui = await render(<ArchivedChatsScreen />);
+    mockCached = { archived: [row("a1")] };
+    mockMoreArchived.mockImplementationOnce(async () => { mockCached = undefined; return null; });
+    mockListChats.mockImplementationOnce(async () => (mockCached = { archived: [row("a1"), row("a2")] }));
+    await atTheEnd();
+    expect(ui.getByText("Chat a2")).toBeTruthy();
   });
 
   it("reads on after an unarchive dropped the list, past the pages already shown", async () => {

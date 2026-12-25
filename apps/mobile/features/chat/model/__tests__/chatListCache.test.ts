@@ -530,6 +530,19 @@ describe("archived chats past the first page", () => {
     expect(getCachedChatList()?.archived_next_cursor).toBeNull();
   });
 
+  it("drops a page when an unarchive or delete dropped the list under it", async () => {
+    const first = { ...sample, archived: [{ ...sample.today[0], id: "a1", archived: true }], archived_next_cursor: "after-a1" };
+    seedChatListCacheForTest(first);
+    let land!: (page: object) => void;
+    listArchivedChats.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+    const reading = fetchMoreArchivedChats("token");
+    await invalidateChatListCache();
+    seedChatListCacheForTest(first); // read again, ending on the same cursor
+    land({ items: [{ ...first.archived[0], id: "gone" }], next_cursor: null });
+    expect(await reading).toBeNull();
+    expect(getCachedChatList()?.archived.map((chat) => chat.id)).toEqual(["a1"]);
+  });
+
   it("reads nothing once every archived chat is listed", async () => {
     seedChatListCacheForTest(sample);
     expect(await fetchMoreArchivedChats("token")).toBeNull();

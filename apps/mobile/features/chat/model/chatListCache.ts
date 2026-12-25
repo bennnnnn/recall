@@ -26,6 +26,8 @@ import { emitAppEvent, onAppEvent } from "@/lib/appEvents";
 import { scheduleIdleTask } from "@/lib/scheduleIdle";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
 
+export { joinedNewestFirst } from "@/features/chat/model/listSections";
+
 type ListSession = {
   createdChat?: Chat;
   /** The signed-in account; the file is written for it. */
@@ -358,7 +360,11 @@ export async function fetchMoreArchivedChats(token: string): Promise<ChatList | 
   const cursor = getCachedChatList()?.archived_next_cursor;
   if (!cursor) return null;
   const session = getSessionGeneration();
+  const current = resource.lease();
   const page = await api.listArchivedChats(token, cursor);
+  // An unarchive or a delete dropped the list since: the page may hold that chat, and the first
+  // page read again can end on the same cursor.
+  if (!current()) return null;
   return resource.update(LIST, (current) =>
     current.archived_next_cursor === cursor ? appendArchivedChats(current, page) : current, session) ?? null;
 }
