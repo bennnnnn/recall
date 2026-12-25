@@ -150,7 +150,9 @@ def test_numbered_parts_of_one_problem_keep_their_labels(style: str) -> None:
     asks = ("Find the time to land.", "Find the final speed.", "Find its momentum then.")
     plan = plan_turn(f"{_BALL}\n{_labelled(asks, style)}")
 
-    assert plan.worksheet and plan.texts() == tuple(f"{_BALL} {ask}" for ask in asks)
+    assert plan.worksheet
+    # "then" is after the fall, which the facts above do not state.
+    assert plan.texts() == (f"{_BALL} {asks[0]}", f"{_BALL} {asks[1]}", asks[2])
     assert [part.label for part in plan.parts] == (
         ["i", "ii", "iii"] if style == "i." else ["1", "2", "3"]
     )

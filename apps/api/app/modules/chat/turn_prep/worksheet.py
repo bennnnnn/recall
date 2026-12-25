@@ -267,7 +267,7 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
     for item, question in zip(outline.items, questions, strict=True):
         said = _facts(item)
         old = changed or _alters(said, setup) or _restates(question, setup)
-        old = old or _CHANGES.search(question)
+        old = old or _CHANGES.search(question) is not None
         held.append(question if old else f"{setup} {question}")
         # "Its speed is now 8 m/s.", "A 10 N force then acts.": from there on the facts above
         # are not all there is, and a solver given them alone would be sure of an old answer.
