@@ -72,21 +72,22 @@ _REPLY_NAMES_MIN = 2
 
 
 async def purge_fact_chunks(session: AsyncSession, user_id: UUID, facts: Iterable[Memory]) -> None:
-    """Drop past-chat snippets that state these facts, so recall cannot bring them back."""
+    """Drop past-chat snippets that state these facts, so recall cannot bring them back. The
+    caller records when (``history_rag.note_forget``)."""
     facts = list(facts)
     if not facts:
         return
-    await chat_history_rag.forget_under_way(session, user_id)
+    await chat_history_rag.hold_index_writes(session, user_id)
     sources = [fact.source_message_id for fact in facts if fact.source_message_id is not None]
+    # The user's words said again in another chat are a source as much as the first.
+    for quote in filter(None, (said_words(getattr(fact, "source_quote", None)) for fact in facts)):
+        sources.extend(await chat_history_rag.lines_naming(session, user_id, quote))
     sources = list(dict.fromkeys(sources))
     await chat_history_rag.forget_message_snippets(session, user_id, sources)
     # The reply to that line speaks to it ("With asthma, start slowly"), too long to sit near
     # the fact and with no name to find it by.
     await chat_history_rag.forget_reply_snippets(session, user_id, sources)
     for fact in facts:
-        quote = said_words(getattr(fact, "source_quote", None))
-        if quote:
-            await chat_history_rag.forget_snippets_naming(session, user_id, [quote], role="user")
         vector = select(Memory.embedding).where(Memory.id == fact.id).scalar_subquery()
         await chat_history_rag.forget_snippets_near(
             session, user_id, vector, max_distance=1.0 - _PURGE_MIN_SIMILARITY

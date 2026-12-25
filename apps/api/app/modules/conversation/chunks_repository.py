@@ -154,6 +154,19 @@ async def delete_near(
     )
 
 
+async def messages_holding(
+    session: AsyncSession, user_id: UUID, words: str, *, role: str
+) -> list[UUID]:
+    """The user's ``role`` messages with a chunk that holds ``words``."""
+    found = await session.scalars(
+        select(MessageChunk.message_id)
+        .where(MessageChunk.user_id == user_id, MessageChunk.role == role)
+        .where(MessageChunk.text.icontains(words, autoescape=True))
+        .distinct()
+    )
+    return list(found)
+
+
 async def delete_mentioning_all(
     session: AsyncSession,
     user_id: UUID,

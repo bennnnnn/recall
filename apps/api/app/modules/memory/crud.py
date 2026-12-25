@@ -8,6 +8,7 @@ Locks and the cache are called through their modules, so a test that patches
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -61,6 +62,7 @@ async def _commit_hand_delete[T: int](
         removed = await delete()
         if removed:
             await memories_repo.note_manual_edit(session, user_id)
+            await history_rag.note_forget(user_id, datetime.now(UTC))
         await session.commit()
     except Exception:
         await session.rollback()
@@ -149,7 +151,7 @@ async def delete_memory_document(session: AsyncSession, user_id: UUID, topic: st
 
 async def delete_all_memories(session: AsyncSession, user_id: UUID) -> int:
     async def delete() -> int:
-        await history_rag.forget_under_way(session, user_id)
+        await history_rag.hold_index_writes(session, user_id)
         return await memories_repo.delete_all_for_user(session, user_id, commit=False)
 
     async with _write_locked(user_id):

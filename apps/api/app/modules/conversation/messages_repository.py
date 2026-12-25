@@ -4,8 +4,9 @@ from datetime import datetime
 from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, and_, exists, func, or_, select
+from sqlalchemy import ColumnElement, Select, and_, exists, func, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.models.orm import Message
 from app.repositories.keyset import InvalidCursorError
@@ -386,6 +387,26 @@ async def list_recent_for_user(
         .limit(limit)
     )
     return list(result.scalars().all())
+
+
+async def said_times(session: AsyncSession, rows: Sequence[Message]) -> dict[UUID, datetime]:
+    """When each of ``rows`` was said: a reply at the time of the user line it answers, the
+    last before it in its chat."""
+    asked = aliased(Message)
+    answered = (
+        select(asked.created_at)
+        .where(asked.chat_id == Message.chat_id, asked.role == "user")
+        .where(tuple_(asked.created_at, asked.id) < tuple_(Message.created_at, Message.id))
+        .order_by(asked.created_at.desc(), asked.id.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
+    replies = [row.id for row in rows if row.role == "assistant"]
+    said = {row.id: row.created_at for row in rows}
+    if replies:
+        found = await session.execute(select(Message.id, answered).where(Message.id.in_(replies)))
+        said.update({reply: at for reply, at in found.tuples() if at is not None})
+    return said
 
 
 async def list_assistant_ids_since(

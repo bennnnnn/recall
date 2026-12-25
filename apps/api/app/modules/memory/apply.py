@@ -6,7 +6,7 @@ import asyncio
 import logging
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.db import SessionLocal
+from app.modules.conversation import history_rag
 from app.modules.memory import cache
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.text import embedding_text_hash
@@ -22,6 +23,21 @@ from app.modules.memory.writes_repository import MemoryFactWrite
 logger = logging.getLogger(__name__)
 
 MemorySessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
+
+
+async def _stamp_hand_edit(
+    session: AsyncSession,
+    memories: Any,
+    user_id: UUID,
+    writes: list[MemoryFactWrite],
+    at: datetime | None,
+) -> None:
+    """Record when the user changed or removed facts, before the commit frees the index jobs
+    that wait on it (``erase``)."""
+    if any(write.op != "add" for write in writes):
+        await memories.note_manual_edit(session, user_id, at=at)
+    if any(write.op == "delete" for write in writes):
+        await history_rag.note_forget(user_id, at or datetime.now(UTC))
 
 
 async def apply_memory_facts(
@@ -73,8 +89,8 @@ async def apply_memory_facts(
                 purge_history=manual_edit,
                 **({"applied": applied} if applied is not None else {}),
             )
-            if manual_edit and any(write.op != "add" for write in writes):
-                await memories.note_manual_edit(session, user_id, at=edited_at)
+            if manual_edit:
+                await _stamp_hand_edit(session, memories, user_id, writes, edited_at)
             touched_set = set(touched)
             backfill_left = max(0, settings.memory_embed_backfill_per_pass)
             for fact_id, text, has_vector, text_hash in await memories.list_embed_state(

@@ -20,6 +20,7 @@ from app.modules.memory.extract_backlog import (
     format_context,
     history_chat_transcript,
     note_failed_extract_pass,
+    parse_extract_cursor,
     stamp_extract_cursor,
 )
 from app.modules.memory.fact_quality import FactView
@@ -319,6 +320,8 @@ async def _locked_pass(
             # A history add that matches a saved fact leaves it as it is.
             expected_facts={} if from_history else read.snapshot.existing_facts,
             manual_edit=(asks.forget or asks.correction) and not from_history,
+            # When the lines were said: a turn since is still read and indexed.
+            edited_at=parse_extract_cursor(read.cursor)[0],
             new_wins=not from_history,
         )
         logger.info(

@@ -23,7 +23,8 @@ from app.modules.account import lifecycle as account_lifecycle
 from app.modules.conversation import chats_repository, history_rag
 from app.modules.memory import crud
 from app.modules.memory import repository as memories_repo
-from app.modules.memory.writes_repository import MemoryFactWrite, apply_fact_ops
+from app.modules.memory.apply import apply_memory_facts
+from app.modules.memory.writes_repository import MemoryFactWrite
 
 SAID = "I have asthma, can I still run a marathon?"
 
@@ -92,6 +93,7 @@ async def test_a_store_that_meets_the_delete_waits_and_leaves_the_line_out(line:
         storing = asyncio.create_task(_index(line))
         await asyncio.sleep(0.3)
         assert not storing.done()
+        await history_rag.note_forget(line.user_id, datetime.now(UTC))
         await deleting.commit()
     assert await asyncio.wait_for(storing, 5.0) == 0
     assert await _snippets(line.user_id) == []
@@ -123,18 +125,88 @@ async def test_clear_all_moves_it(line: _Line) -> None:
     assert await _index(line) == 0
 
 
+async def _say(line: _Line, role: str, content: str, at: datetime) -> Message:
+    async with SessionLocal() as session:
+        message = Message(
+            chat_id=line.message.chat_id,
+            user_id=line.user_id,
+            role=role,
+            content=content,
+            created_at=at,
+        )
+        session.add(message)
+        await session.commit()
+    return message
+
+
+@pytest.fixture
+def embedder(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def embed(_settings: Any, texts: list[str], **_kw: Any) -> list[list[float]]:
+        return [[0.5] * 1536 for _ in texts]
+
+    monkeypatch.setattr("app.gateways.embedding_gateway.embed_many", embed)
+
+
 @pytest.mark.asyncio
-@pytest.mark.parametrize("asked", [True, False])
-async def test_a_forget_in_words_moves_it_and_the_models_own_cleanup_does_not(
-    line: _Line, asked: bool
+@pytest.mark.usefixtures("embedder")
+@pytest.mark.parametrize("empty", [True, False], ids=["backfill", "turn"])
+async def test_a_reply_finished_after_the_delete_goes_with_its_question(
+    line: _Line, empty: bool
 ) -> None:
-    """ "I don't have asthma anymore" on the Memory page: no word of it names a removal."""
+    async with SessionLocal() as session:
+        assert await crud.delete_memory(session, line.user_id, line.fact_id)
+    late = datetime.now(UTC) + timedelta(seconds=5)
+    reply = await _say(line, "assistant", "With asthma, start slowly and carry it.", late)
+    asked, answered = line.message.id, reply.id
+    if empty:  # the turn after it finds an empty index and reads the last ones too
+        asked = (await _say(line, "user", "Which shoes are good for a first run?", late)).id
+        answered = (await _say(line, "assistant", "Light ones with some cushioning.", late)).id
+    await history_rag.index_turn_messages(
+        Settings(),
+        user_id=line.user_id,
+        chat_id=line.message.chat_id,
+        assistant_message_id=answered,
+        user_message_id=asked,
+        memory_on=lambda _user: True,
+    )
+    snippets = await _snippets(line.user_id)
+    assert not any("asthma" in text for text in snippets)
+    assert len(snippets) == (2 if empty else 0)
+
+
+@pytest.mark.asyncio
+async def test_a_delete_drops_the_reply_to_the_words_said_again(line: _Line) -> None:
+    later = datetime.now(UTC) - timedelta(seconds=30)
+    again = await _say(line, "user", "I have asthma, what about swimming?", later)
+    reply = await _say(line, "assistant", "Warm, damp air helps.", later + timedelta(seconds=1))
+    rows: list[tuple[UUID, UUID, str, list[tuple[int, str, list[float] | None]]]] = [
+        (m.id, m.chat_id, m.role, [(0, m.content, [0.5] * 1536)]) for m in (again, reply)
+    ]
+    await history_rag._store(Settings(), line.user_id, rows, {})
+    async with SessionLocal() as session:
+        assert await crud.delete_memory(session, line.user_id, line.fact_id)
+    assert await _snippets(line.user_id) == []
+
+
+@pytest.mark.asyncio
+async def test_a_forget_in_chat_drops_what_was_said_before_it_only(line: _Line) -> None:
+    """ "I don't have asthma anymore": the pass that reads it runs after later turns."""
     write = MemoryFactWrite(
         op="delete", type="fact", text="", confidence=1.0, match_text="User has asthma"
     )
-    async with SessionLocal() as session:
-        await apply_fact_ops(
-            session, line.user_id, [write], None, active_cap=150, purge_history=asked
-        )
-        await session.commit()
-    assert await _index(line) == (0 if asked else 1)
+    said = line.message.created_at + timedelta(seconds=10)
+    await apply_memory_facts(
+        Settings(), user_id=line.user_id, writes=[write], manual_edit=True, edited_at=said
+    )
+    assert await history_rag.last_forget(line.user_id) == said
+    assert await _index(line) == 0
+
+
+@pytest.mark.asyncio
+async def test_the_models_own_cleanup_keeps_the_snippets(line: _Line) -> None:
+    write = MemoryFactWrite(
+        op="delete", type="fact", text="", confidence=1.0, match_text="User has asthma"
+    )
+    await apply_memory_facts(Settings(), user_id=line.user_id, writes=[write])
+    assert await history_rag.last_forget(line.user_id) is None
+    assert await _index(line) == 1
