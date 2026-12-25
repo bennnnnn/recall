@@ -11,8 +11,10 @@ from collections.abc import Callable
 
 import pytest
 
+from app.core.config import Settings
 from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.chat.turn_prep.worksheet import one_problem_questions, read_worksheet
+from app.modules.chat.worked.worked_turn import worked_layout
 from app.modules.turn_reading.question_outline import MAX_QUESTIONS, question_outline
 
 _PROBLEMS = (
@@ -215,3 +217,78 @@ def test_more_parts_than_a_working_letters_are_not_laid_out_in_it() -> None:
     asks = "\n".join(f"{second}. Find its speed after {second} s." for second in range(1, 11))
 
     assert one_problem_questions(f"{_BALL}\n{asks}") == ()
+
+
+@pytest.mark.parametrize(
+    "order, first",
+    [
+        ("Calculate these in degrees:", "Calculate arcsin(0.5) in degrees"),
+        ("Calculate these as percentages:", "Calculate arcsin(0.5) as percentages"),
+    ],
+)
+def test_an_orders_unit_reaches_every_question(order: str, first: str) -> None:
+    """ "in degrees" was lost, and the first answered as 0.52 radians (review of #3244)."""
+    assert plan_turn(f"{order}\n1. arcsin(0.5)\n2. arccos(0)").texts()[0] == first
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Find (a) the area and (b) the perimeter of a 3 by 4 rectangle.",
+        "Which should I pick: (a) the red one or (b) the blue one?",
+        "Solve these simultaneous equations:\n1. x=2\n2. x=3",
+        "1. What is the capital of France?\n2. What is the capital of Spain?\n"
+        "Which of these is harder for a quiz?",
+        "1. Solve 2x=8.\n2. Solve 3y=9.\n3. Using your answer from 1, find x squared.",
+        "1. Calculate arcsin(0.5)\n2. Calculate arccos(0)\n\nGive the answers in degrees.",
+    ],
+)
+def test_a_list_no_question_of_which_stands_alone_is_whole(message: str) -> None:
+    assert not plan_turn(message).several_requests
+
+
+@pytest.mark.parametrize("opening", ["I have 2 questions.", "Unit 4 review:"])
+def test_a_count_of_questions_is_no_fact(opening: str) -> None:
+    assert len(plan_turn(f"{opening}\n1. What is osmosis?\n2. Who wrote Hamlet?").parts) == 2
+
+
+def test_an_order_to_answer_opens_lettered_questions() -> None:
+    plan = plan_turn("Answer the following questions:\n(a) What is torque?\n(b) What is inertia?")
+
+    assert plan.texts() == ("What is torque?", "What is inertia?")
+
+
+def test_a_word_after_the_list_is_no_part_of_the_last_question() -> None:
+    plan = plan_turn("1. What is osmosis?\n2. Who wrote Hamlet?\n\nThanks!")
+
+    assert plan.texts() == ("What is osmosis?", "Who wrote Hamlet?")
+
+
+def test_everyday_questions_without_labels_keep_their_own_limit() -> None:
+    asks = (
+        "I'm planning a trip to Japan. Where should I stay in Tokyo? What should I eat? How do I "
+        "get from Narita to Shinjuku? Do I need a JR pass? What's the weather in April? How much "
+        "cash should I bring?"
+    )
+    assert not plan_turn(asks).several_requests
+
+
+def test_numbered_parts_are_the_worked_layouts_parts() -> None:
+    message = f"{_BALL}\n1. Find the time to land.\n2. Find its speed on landing."
+    layout = worked_layout(
+        message,
+        "physics",
+        Settings.model_validate({}),
+        answered=False,
+        lightweight=False,
+        several_requests=False,
+    )
+
+    assert layout is not None
+    assert layout.question_parts == ("Find the time to land.", "Find its speed on landing.")
+
+
+def test_a_polite_order_works_out_bare_sums() -> None:
+    plan = plan_turn("Hi! can you do these for me?\n1. 5+7\n2. 8*3\nthank you so much")
+
+    assert plan.texts() == ("Work out 5+7", "Work out 8*3")

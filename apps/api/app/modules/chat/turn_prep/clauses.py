@@ -11,7 +11,7 @@ only when what follows is a request of its own:
   it, draw the structure of aspirin"; "When teaching me, explain …" is not one). The plan
   keeps it only before or after a reminder or a setting, or between two solves of different
   subjects: "Draw me a cat, add a hat" is one picture. It does not count toward
-  ``MAX_QUESTIONS``.
+  ``MAX_CLAUSES``.
 
 A clause that points back ("and when to use each", "and graph it", "which is
 faster") stays with the one before it, and so does one that names nothing of its
@@ -32,7 +32,6 @@ from dataclasses import dataclass
 from enum import IntEnum
 
 from app.modules.turn_reading.coding import has_code_syntax
-from app.modules.turn_reading.question_outline import MAX_QUESTIONS
 from app.services.law_binding.ask import ASK_VERBS
 from app.services.text.text_normalize import collapse_ws
 
@@ -70,6 +69,7 @@ class RequestSplit:
 
 # Pasted articles and long briefs are one request with a lot of detail.
 _MAX_CHARS = 600
+MAX_CLAUSES = 5
 
 _WH = r"what|what's|whats|who|who's|whose|whom|when|where|where's|why|how|how's|which"
 _AUX = r"is|are|was|were|can|could|should|would|will|do|does|did|has|have|any"
@@ -342,7 +342,7 @@ def candidate_segments(text: str) -> list[tuple[str, Cut]]:
 
 
 def counted_clauses(clauses: Sequence[Clause]) -> int:
-    """The clauses ``MAX_QUESTIONS`` counts: a list cut (``Cut.LIST``) is not one, as the plan
+    """The clauses ``MAX_CLAUSES`` counts: a list cut (``Cut.LIST``) is not one, as the plan
     folds most back ("Explain photosynthesis, give three real examples, …, and draw a
     diagram")."""
     return sum(1 for clause in clauses if clause.cut != Cut.LIST)
@@ -416,6 +416,6 @@ def request_clauses(text: str) -> RequestSplit:
         else:
             last = clauses[-1]
             clauses[-1] = Clause(f"{last.text} {raw}", last.cut, last.topics | topics)
-    if not clauses or counted_clauses(clauses) > MAX_QUESTIONS:
+    if not clauses or counted_clauses(clauses) > MAX_CLAUSES:
         return _whole(collapse_ws(text))
     return RequestSplit(" ".join(context), tuple(clauses))

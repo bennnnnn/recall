@@ -41,12 +41,27 @@ _LETTER_LABEL = re.compile(r"[a-h]")
 # "9th grade" states no quantity.
 _ORDINAL = re.compile(r"\b[0-9]{1,3}(?:st|nd|rd|th)\b", re.IGNORECASE)
 _MEASURED = re.compile(r"[0-9] ?(?:[^\W\d_]{1,3}\b|[°%\u03a9\u2126])")
-# What an order says of how to answer, after the items it names: "Solve the following equations
-# over the reals:", "Solve for x:", "Round each to the nearest ten:".
-_ITEMS_NAMED = re.compile(r"\b(?:the following|these|each|all)\b|(?=\bfor\b)|:", re.IGNORECASE)
-_HOW = re.compile(
-    r"\b(?:over|in|on|for|to|within|giving|using|by|with|without|where|if|assuming|and)\b[^:]*",
+_NAMED_LABEL = re.compile(r"\b(\d+|[a-h])\b\)?$", re.IGNORECASE)
+# An order's items and how to answer them: "Solve | the following equations | over the
+# reals:", "Calculate | these | in degrees:", "Solve | for x:".
+_ORDER = re.compile(
+    r"(?P<order>.*?)(?:\s*\b(?:(?:each|all|every one)(?: of)? )?(?:the following|these|each|all)\b"
+    r"(?: (?!(?:over|in|on|for|to|as|at|from|within|giving|using|by|with|without|where|when|if"
+    r"|assuming|correct|and)\b)[\w-]+){0,3})?"
+    r"(?P<how> (?:over|in|on|for|to|as|at|from|within|giving|using|by|with|without|where|when|if"
+    r"|assuming|correct|and)\b.*)?",
     re.IGNORECASE,
+)
+# Items that are one problem together: "Solve these simultaneous equations:".
+_TOGETHER = re.compile(r"\b(?:simultaneous\w*|systems?|pairs?|together)\b", re.IGNORECASE)
+_ANSWER_THEM = re.compile(r"(?:please )?(answer|do|complete|work (?:out|through))\b", re.IGNORECASE)
+# "I have 2 questions", "Unit 4": a count or a name of the list, not a quantity.
+_LIST_NUMBER = re.compile(
+    r"\b[0-9]+ (?:\w+ )?(?:questions?|problems?|exercises?|things?|parts?)\b", re.IGNORECASE
+)
+# Said below the list, it changes what the answers are: "Give them in degrees.".
+_CHANGES_ANSWERS = re.compile(
+    r"\?|\b(?:over|in|to|as|using|by|within|only|but|assum\w+|round\w*|not?)\b", re.IGNORECASE
 )
 # The most parts of one problem a worked answer letters, (a) to (h).
 MAX_PARTS = 8
@@ -75,10 +90,14 @@ _ASKS_FOR_ANSWERS = re.compile(r"\b(?:help|answer|solve|do|work)\b[^?]*\?\s*$", 
 class Worksheet:
     # The facts every question works on, when they are one problem's parts; else "".
     setup: str
-    # Each question's own words, its parts' included.
+    # Each question's own words, its parts' included; none when the list cannot be answered
+    # question by question ("Solve these simultaneous equations:"): the message stays whole.
     questions: tuple[str, ...]
     # What was said before separate questions, when it is no order to answer them.
     context: str = ""
+
+
+_WHOLE = Worksheet("", ())
 
 
 def read_worksheet(text: str) -> Worksheet | None:
@@ -90,6 +109,12 @@ def read_worksheet(text: str) -> Worksheet | None:
         return None
     if _uses_the_list(outline.context) or _answer_choices(text, outline):
         return None
+    if (
+        _TOGETHER.search(outline.context)
+        or _uses_the_list(outline.after)
+        or _CHANGES_ANSWERS.search(outline.after)
+    ):
+        return _WHOLE
     alone = all(_has_own_facts(item) for item in outline.items)
     if not alone and _states_facts(outline.context):
         return _one_problem(outline)
@@ -114,14 +139,12 @@ def _each_stands_alone(outline: QuestionOutline) -> bool:
 def one_problem_questions(text: str) -> tuple[str, ...]:
     """The parts of ``text``'s one problem, when labels other than letters name them."""
     sheet = read_worksheet(text)
-    if sheet is None or not sheet.setup or len(sheet.questions) > MAX_PARTS:
-        return ()
-    return sheet.questions
+    return sheet.questions if sheet is not None and sheet.setup else ()
 
 
 def _one_problem(outline: QuestionOutline) -> Worksheet | None:
     """One problem's parts. Lettered ones are left whole: each subject already splits them."""
-    if _lettered(outline):
+    if _lettered(outline) or len(outline.items) > MAX_PARTS:
         return None
     questions = tuple(collapse_ws(item.text) for item in outline.items)
     return Worksheet(collapse_ws(outline.context), questions) if _all_ask(questions) else None
@@ -130,8 +153,12 @@ def _one_problem(outline: QuestionOutline) -> Worksheet | None:
 def _separate(outline: QuestionOutline) -> Worksheet | None:
     instruction, how = _instruction(outline.context)
     questions: list[str] = []
-    for item in outline.items:
+    for before, item in zip((None, *outline.items), outline.items, strict=False):
         words = item.text
+        if (named := _USES_AN_ANSWER.search(words)) and before is not None:
+            label = _NAMED_LABEL.search(named.group())
+            if label is not None and label.group(1).lower() != before.label:
+                return _WHOLE  # it needs the answer of a question further up
         if instruction and not _asks(words):
             words = f"{instruction} {words} {how}".strip()
         if questions and _leans(item):
@@ -162,11 +189,20 @@ def _instruction(context: str) -> tuple[str, str]:
     body = request_body(line)
     if "?" in body and _ASKS_FOR_ANSWERS.search(body) is None:
         return "", ""
-    if not body or len(_SENTENCES.split(body)) > 1 or not is_request(body, Cut.START):
+    if (
+        not body
+        or len(_SENTENCES.split(body)) > 1
+        or not (is_request(body, Cut.START) or _ANSWER_THEM.match(body))
+    ):
         return "", ""
-    order, *rest = _ITEMS_NAMED.split(body, maxsplit=1)
-    how = _HOW.search(rest[0]) if rest else None
-    return order.strip(), how.group().strip(" .,") if how else ""
+    read = _ORDER.fullmatch(body.rstrip(" .:"))
+    if read is None or _TOGETHER.search(body):
+        return "", ""
+    if (them := _ANSWER_THEM.match(body)) is None:
+        return read["order"].strip(), (read["how"] or "").strip()
+    # "Can you do these for me?" says nothing of how: a bare "5 + 7" is worked out.
+    order = "Work out" if them.group(1).lower() in ("answer", "do") else them.group(1)
+    return order, "" if "?" in body else (read["how"] or "").strip()
 
 
 def _asks(text: str) -> bool:
@@ -188,10 +224,10 @@ def _states_facts(context: str) -> bool:
         _MEASURED.search(sentence)
         or (
             _DIGIT.search(sentence)
-            and sentence.rstrip().endswith((".", ",", ";", ":"))
+            and sentence.rstrip().endswith((".", ",", ";"))
             and not is_request(sentence, Cut.START)
         )
-        for sentence in _SENTENCES.split(_ORDINAL.sub(" ", context))
+        for sentence in _SENTENCES.split(_LIST_NUMBER.sub(" ", _ORDINAL.sub(" ", context)))
     )
 
 

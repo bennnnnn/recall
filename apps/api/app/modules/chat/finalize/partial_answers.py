@@ -20,7 +20,7 @@ from app.services.text.md_fence_scan import line_fences, map_closed_fences
 from app.services.worked_parts import answers_in_parts, part_letter
 
 _LABEL = re.compile(
-    r"^\*\*\((?P<letter>[a-h])\)(?:\s+[^*]+)?\*\*(?:\s+(?P<tail>.+))?$", re.IGNORECASE
+    r"^\*\*\((?P<letter>[a-t])\)(?:\s+[^*]+)?\*\*(?:\s+(?P<tail>.+))?$", re.IGNORECASE
 )
 _TITLED = re.compile(r"^#{2,3}\s+(?P<title>\S.*)$")
 _SOLVER_DIAGRAMS = (*SERVER_DRAWN_LANGS, "arithmetic", "geometry", "graph")

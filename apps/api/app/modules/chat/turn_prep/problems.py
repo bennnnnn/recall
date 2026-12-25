@@ -38,8 +38,10 @@ from app.modules.chat.turn_prep.clauses import (
     request_body,
     topic_words,
 )
-from app.modules.turn_reading.question_outline import MAX_QUESTIONS
 
+# The most problems without labels a message is split into: each is answered in a lettered
+# part, (a) to (h).
+MAX_PROBLEMS = 8
 # A body introduced afresh: "a", "an" or "another" before a word or a number ("A 2 kg
 # block"; never "A = 5 m²" or "A and B are events"), or a lettered label ("Car B").
 _NEW_BODY = re.compile(
@@ -188,7 +190,7 @@ def problem_clauses(text: str) -> RequestSplit | None:
     if (
         stated
         or not any(clause.setup for clause in clauses)
-        or counted_clauses(clauses) > MAX_QUESTIONS
+        or counted_clauses(clauses) > MAX_PROBLEMS
     ):
         return None
     return _first_problem(context, clauses)
