@@ -703,7 +703,7 @@ describe("SimulationBlock: v2 scenes", () => {
 describe("a scene in the chat thread", () => {
   const where = { top: 5000 };
   const moves = createListenerSet();
-  const viewport = { subscribe: moves.subscribe, seen: () => null, active: true };
+  const viewport = { subscribe: moves.subscribe, seen: () => null, active: true, shown: true };
   const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 
   beforeEach(() => {

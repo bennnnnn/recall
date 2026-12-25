@@ -71,7 +71,10 @@ it("finds every country at each letter of its name, in every language", () => {
     for (const { code, name } of countriesIn(language)) {
       for (let end = 1; end <= name.length; end++) {
         const typed = name.slice(0, end);
-        if (!searchCountries(typed, language).some((found) => found.code === code)) missed.push(`${language}: ${typed}`);
+        // As it is written, and with the dash and full stop a keyboard has.
+        for (const query of new Set([typed, typed.replace(/\s*[–—]\s*/g, "-").replace(/॰/g, ".")])) {
+          if (!searchCountries(query, language).some((found) => found.code === code)) missed.push(`${language}: ${query}`);
+        }
       }
     }
   }

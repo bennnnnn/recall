@@ -169,7 +169,7 @@ describe("LinkPreviewCard scrolled past", () => {
     const where = { top: OFF };
     const moves = createListenerSet();
     const inThread = (active = true) => (
-      <RichViewportContext.Provider value={{ subscribe: moves.subscribe, seen: () => null, active }}>
+      <RichViewportContext.Provider value={{ subscribe: moves.subscribe, seen: () => null, active, shown: true }}>
         {card()}
       </RichViewportContext.Provider>
     );
@@ -197,7 +197,7 @@ describe("LinkPreviewCard scrolled past", () => {
 
     it("never measures a plain link or checks its cache", async () => {
       await render(
-        <RichViewportContext.Provider value={{ subscribe: moves.subscribe, seen: () => null, active: true }}>
+        <RichViewportContext.Provider value={{ subscribe: moves.subscribe, seen: () => null, active: true, shown: true }}>
           <LinkPreviewTrust userText="unrelated"><LinkPreviewCard url={DOCS} /></LinkPreviewTrust>
         </RichViewportContext.Provider>,
       );
