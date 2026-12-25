@@ -170,13 +170,13 @@ async def delete_mentioning_all(
         return
     filters = [MessageChunk.user_id == user_id, MessageChunk.role == role]
     if whole_words:
-        filters.extend(MessageChunk.text.regexp_match(whole(name)) for name in names)
+        filters.extend(MessageChunk.text.regexp_match(_whole(name)) for name in names)
     else:
         filters.extend(MessageChunk.text.icontains(name, autoescape=True) for name in names)
     await session.execute(delete(MessageChunk).where(*filters))
 
 
-def whole(name: str) -> str:
+def _whole(name: str) -> str:
     """``name`` as a whole word, its case kept: a word edge only beside a word character
     ("C++" ends on "+", which no edge follows), and "python" in prose is not "Python"."""
     start = r"\m" if name[:1].isalnum() or name[:1] == "_" else ""

@@ -215,9 +215,8 @@ async def _delete_with_copies(
     kept the fact in the export and the forget's "nothing removed" (review of #3012).
     ``forgotten_at``: when the user asked for it, None when they did not."""
     purge = forgotten_at is not None
-    removed = await erase.delete_fact_rows(session, user_id, fact.id, purge=purge)
-    for copy in _faded_copies(faded, fact.text, removed):
-        removed |= await erase.delete_fact_rows(session, user_id, copy.id, purge=purge)
+    copies = _faded_copies(faded, fact)
+    removed = await erase.delete_fact_rows(session, user_id, fact.id, *copies, purge=purge)
     if forgotten_at is not None:
         # Before the commit, under the user's row: an index store waiting on it reads this next.
         # Rolled back, it only leaves turns said before it out of recall.
@@ -225,12 +224,10 @@ async def _delete_with_copies(
     return removed
 
 
-def _faded_copies(faded: list[Memory], text: str, removed: set[UUID]) -> list[Memory]:
-    """The faded facts saying ``text`` that a delete has not removed yet."""
-    wanted = normalize_memory_text(text).lower()
-    return [
-        f for f in faded if f.id not in removed and normalize_memory_text(f.text).lower() == wanted
-    ]
+def _faded_copies(faded: list[Memory], fact: Memory) -> list[UUID]:
+    """The faded facts saying what ``fact`` says."""
+    wanted = normalize_memory_text(fact.text).lower()
+    return [f.id for f in faded if normalize_memory_text(f.text).lower() == wanted]
 
 
 def _faded_named(faded: list[Memory], needle: str) -> Memory | None:

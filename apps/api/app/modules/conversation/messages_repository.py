@@ -7,7 +7,6 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, Select, and_, exists, func, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
-from sqlalchemy.sql.selectable import ScalarSelect
 
 from app.models.orm import Message
 from app.repositories.keyset import InvalidCursorError
@@ -412,22 +411,21 @@ async def user_lines_matching(
     return list((await session.execute(lines)).tuples())
 
 
-def line_answered[T](column: InstrumentedAttribute[T]) -> ScalarSelect[T]:
+def line_answered[T](column: InstrumentedAttribute[T]) -> ColumnElement[T]:
     """``column`` of the user line a ``Message`` row answers: the one of its own turn (a picture
     made on another device can land between the two), else the last before it in its chat."""
     asked = aliased(Message)
-    return (
-        select(getattr(asked, column.key))
-        .where(asked.chat_id == Message.chat_id, asked.role == "user")
-        .where(tuple_(asked.created_at, asked.id) < tuple_(Message.created_at, Message.id))
-        .order_by(
-            func.coalesce(asked.client_message_id == Message.client_message_id, False).desc(),
-            asked.created_at.desc(),
-            asked.id.desc(),
-        )
-        .limit(1)
-        .scalar_subquery()
+    lines = select(getattr(asked, column.key)).where(
+        asked.chat_id == Message.chat_id, asked.role == "user"
     )
+    own_turn = lines.where(asked.client_message_id == Message.client_message_id).limit(1)
+    before = (
+        lines.where(tuple_(asked.created_at, asked.id) < tuple_(Message.created_at, Message.id))
+        .order_by(asked.created_at.desc(), asked.id.desc())
+        .limit(1)
+    )
+    # Two reads, each off an index: one sort by both read every earlier line of the chat.
+    return func.coalesce(own_turn.scalar_subquery(), before.scalar_subquery())
 
 
 async def said_times(session: AsyncSession, rows: Sequence[Message]) -> dict[UUID, datetime]:

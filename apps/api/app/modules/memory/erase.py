@@ -44,13 +44,12 @@ _READ_MARGIN = timedelta(minutes=1)
 async def delete_fact_rows(
     session: AsyncSession,
     user_id: UUID,
-    memory_id: UUID,
-    *,
+    *memory_ids: UUID,
     purge: bool = True,
 ) -> set[UUID]:
-    """Delete one fact and every older version it superseded. Returns the ids removed."""
-    ids = {memory_id}
-    frontier = {memory_id}
+    """Delete these facts and every older version they superseded. Returns the ids removed."""
+    ids = set(memory_ids)
+    frontier = set(memory_ids)
     while frontier:
         result = await session.execute(
             select(Memory.id).where(

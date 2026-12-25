@@ -63,11 +63,13 @@ async def _commit_hand_delete[T: int](
     beats the other order, an index job storing what the delete dropped.
     ``whatever_it_finds``: Clear all empties the recall index even with no fact saved.
     """
+    # Before the delete, which holds the user's row: a line sent meanwhile is said after it.
+    asked_at = datetime.now(UTC)
     try:
         removed = await delete()
         if removed or whatever_it_finds:
             await memories_repo.note_manual_edit(session, user_id)
-            await history_rag.note_forget(user_id, datetime.now(UTC))
+            await history_rag.note_forget(user_id, asked_at)
         await session.commit()
     except Exception:
         await session.rollback()
