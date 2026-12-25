@@ -3,7 +3,6 @@ import {
   appendArchivedChats,
   appendOlderChats,
   capLoadedPages,
-  drawerSectionTitleKey,
   emptyChatList,
   FIRST_PAGE_ARCHIVED_CHATS,
   FIRST_PAGE_DATED_CHATS,
@@ -47,10 +46,6 @@ describe("chatListSections", () => {
       updated_at: "",
     });
     expect(activeChatsFromGroups(groups).map((c) => c.id)).toEqual(["t"]);
-  });
-
-  it("drawerSectionTitleKey maps to i18n keys", () => {
-    expect(drawerSectionTitleKey("last_7_days")).toBe("drawer.last_7_days");
   });
 });
 

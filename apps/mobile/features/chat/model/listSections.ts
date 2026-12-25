@@ -50,10 +50,6 @@ export function allChatsFromGroups(groups: ChatList): Chat[] {
   return [...activeChatsFromGroups(groups), ...groups.archived];
 }
 
-export function drawerSectionTitleKey(key: ChatListSectionKey): string {
-  return `drawer.${key}`;
-}
-
 export function removeChatFromGroups(groups: ChatList, chatId: string): ChatList {
   return removeChatsFromGroups(groups, new Set([chatId]));
 }
