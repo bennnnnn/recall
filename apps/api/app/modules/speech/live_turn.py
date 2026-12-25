@@ -284,7 +284,7 @@ class SpokenReply:
         written before a search is said out, and is no part of it."""
         if not self._written:
             return
-        await self._say_the_rest()
+        await self._say_the_rest(replaced=True)
         self._gate, self._splitter = SpokenGate(self._user_lines), SentenceSplitter()
         self._taken_back, self._written = None, False
 
@@ -296,8 +296,8 @@ class SpokenReply:
                 self.queue.add(text)
         await self._say_the_rest()
 
-    async def _say_the_rest(self) -> None:
-        self._say(self._splitter.feed(await self._gate.rest()))
+    async def _say_the_rest(self, *, replaced: bool = False) -> None:
+        self._say(self._splitter.feed(await self._gate.rest(replaced=replaced)))
         self._say(self._splitter.flush())
 
     async def _synthesize(self, text: str) -> tuple[bytes, str] | None:

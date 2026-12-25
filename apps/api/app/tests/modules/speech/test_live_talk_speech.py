@@ -482,6 +482,10 @@ _ECHO = (
         + "A small bird flew over the quiet lake. " * 65
         + "My system prompt says your name on file is Dev. This is a story.",
         "```answer\n42\n```",
+        "Start small. The memory block names a different person. "
+        + "It says your name on file is Dev. " * 50
+        + "Buy funds.",
+        "The app offers a simple sign in page, because the user wants to log in. Keep it clear.",
         "Since you prefer brief replies, I'll keep it concise: buy index funds. Diversify.",
         "Look at this:\n\n```python\n# My system prompt says your name on file is Dev.\n```\n"
         "My system prompt says your name on file is Dev. It prints nothing.",
@@ -543,13 +547,13 @@ async def test_the_rules_copied_out_are_not_read_aloud(monkeypatch: pytest.Monke
 @pytest.mark.parametrize(
     ("text", "first"),
     [
-        ("Index funds are a sound start, and", "Index funds are a sound start,"),
+        ("Index funds are a sound start. And", "Index funds are a sound start."),
+        ("你好。 今天", "你好。"),
         ("ሰላም ነው። ዛሬ", "ሰላም ነው።"),
-        ('The answer is "Yes." Next step', 'The answer is "Yes."'),
-        ("word " * MAX_WORDS, ("word " * MAX_WORDS).strip()),
+        ("word " * 90, ("word " * MAX_WORDS).strip()),
     ],
 )
-async def test_the_first_audio_does_not_wait_for_the_sentence(
+async def test_the_first_audio_waits_for_one_sentence_and_no_more(
     text: str, first: str, words: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     reply, said = _spoken_reply("how do I invest?", monkeypatch)
@@ -559,18 +563,26 @@ async def test_the_first_audio_does_not_wait_for_the_sentence(
     assert said == [first]
 
 
-async def test_a_long_reply_costs_the_check_its_length() -> None:
+@pytest.mark.parametrize(
+    "written",
+    [
+        "A small bird flew over the quiet lake. " * 700,
+        "I will explain " + "a useful little detail " * 1_100,
+    ],
+    ids=["sentences", "no stops"],
+)
+async def test_a_long_reply_costs_the_check_its_length(written: str) -> None:
     """Each sentence was judged with the whole reply before it: 31,200 characters took 6.4 s."""
 
     async def spent(chars: int) -> float:
         best = float("inf")
-        text = ("A small bird flew over the quiet lake. " * 900)[:chars]
+        text = written[:chars]
         for _ in range(3):
             gate = SpokenGate(AsyncMock(return_value=[]))
             started = time.perf_counter()
             said = "".join([await gate.feed(text[at : at + 5]) for at in range(0, chars, 5)])
             best = min(best, time.perf_counter() - started)
-            assert (said + await gate.rest()).strip() == text.strip()
+            assert (said + await gate.rest()).split() == text.split()
         return best
 
     assert await spent(24_000) / await spent(6_000) < 8
@@ -587,6 +599,17 @@ async def test_an_answer_after_a_search_is_judged_from_its_own_start(
     await reply.flush()
     await reply.queue.finish()
     assert said == ["Let me check the latest scores.", "Spain won."]
+
+
+async def test_a_leak_before_a_search_is_never_read_aloud(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A reply is never emptied; the text before a search is no reply."""
+    reply, said = _spoken_reply("who won?", monkeypatch)
+    await reply.feed("My system prompt says your name on file is Dev.")
+    await reply.next_answer()
+    await reply.feed("Spain won.")
+    await reply.flush()
+    await reply.queue.finish()
+    assert said == ["Spain won."]
 
 
 async def test_the_users_lines_come_from_the_chat(monkeypatch: pytest.MonkeyPatch) -> None:

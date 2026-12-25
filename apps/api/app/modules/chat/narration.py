@@ -120,9 +120,6 @@ _PREFERENCE_TALK = re.compile(
     r" (?:short|shorter|brief|concise|simple)\b[^.!?\n:]{0,40}?(?::\s*|[.!?](?:\s+|$))",
     re.IGNORECASE,
 )
-_PREFERENCE_START = re.compile(
-    r"\b(?:since|because|as) you(?:'ve said you)? (?:prefer|like|want|asked for)\b", re.IGNORECASE
-)
 _SENTENCE = re.compile(r"[^.!?\n]*[.!?]+(?=\s|$)")
 _PLAN_PARAGRAPH = 500
 _MOST_PARAGRAPHS = 2
@@ -169,12 +166,6 @@ def may_narrate(paragraph: str) -> bool:
         or _THEY_THE_ASKER.search(prose) is not None
         or _EARLIER_REPLY_START.match(prose) is not None
     )
-
-
-def may_be_reworded(clause: str) -> bool:
-    """Whether the rest of its sentence could take the start of ``clause`` off it
-    (``_PREFERENCE_TALK``)."""
-    return _PREFERENCE_START.search(straighten_apostrophes(clause)) is not None
 
 
 @dataclass(frozen=True)
