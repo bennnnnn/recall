@@ -303,9 +303,9 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then live talk's voice note in a spoken turn's line (VOICE_TURN_NOTE; owner, 2026-12-15).
 # then the givens-only rule with its idealisations (WORKED_GIVENS_ONLY), signs along a stated axis (PHYSICS_SIGNS;
 # physics round, 2026-12-18).
-_RULES = 296
-_RULE_GRAMS = 23_327
-_RULE_GRAMS_SHA = "ca48368c7be5237e"
+_RULES = 297
+_RULE_GRAMS = 23_425
+_RULE_GRAMS_SHA = "1e8674b84412706b"
 
 
 def _rules() -> list[str]:

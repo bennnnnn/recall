@@ -44,6 +44,17 @@ THEIR_ANSWER_NOTE = (
     f"gave no answer to. {THEIR_SLIPS_ONLY} A message with no answer of theirs "
     "gets no such line."
 )
+# After earlier turns, beside a chemistry question no solve worked. "how many grams of NaCl from 10 g of
+# it", sodium just asked about, was worked as 10 g of NaCl, and as 580 g (0 of 7 right; live,
+# 2026-12-25); the same question naming sodium came out right.
+POINTS_BACK_NOTE = (
+    "When this message gives a quantity of 'it', 'that' or 'the same', settle from the chat "
+    "which substance that is before anything else, and name it in Given. In 'how many grams "
+    "of X from 10 g of it' you start from 10 g of the substance the chat was just on; X is "
+    "made from it, and Required is the mass of X. The 10 g is never X's own mass, and the "
+    "answer is never how much of the first is in X: write the reaction, go from the given "
+    "mass to moles, to moles of X, to grams of X."
+)
 WORKING_ONCE = (
     "The reply shows the finished working once: never your reasoning on the way, a second "
     "try or a correction of what you wrote ('wait', 'let me re-check', the working again), "

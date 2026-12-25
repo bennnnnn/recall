@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 from app.modules.chat.figure_turn import shows_it
 from app.modules.chat.practice_offer import practises
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
-from app.modules.chat.prompt_constants.worked import THEIR_ANSWER_NOTE
+from app.modules.chat.prompt_constants.worked import POINTS_BACK_NOTE, THEIR_ANSWER_NOTE
 from app.modules.chat.turn_trace import note_prompt_rule
 
 if TYPE_CHECKING:
@@ -42,3 +42,6 @@ def note_their_answer(ctx: StreamContext, read: TurnDecision | None) -> None:
         return
     note_prompt_rule("their_answer")
     ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, THEIR_ANSWER_NOTE)
+    unsolved = ctx.worked is not None and ctx.verified_subject is None
+    if unsolved and ctx.routed_subject == "chemistry" and ctx.recent_messages:
+        ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, POINTS_BACK_NOTE)
