@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from uuid import UUID
 
 from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.exceptions import DomainError
+from app.modules.conversation import history_rag
 from app.modules.memory import llm as memory_llm
 from app.modules.memory import locks
 from app.modules.memory import repository as memories_repo
@@ -143,6 +145,8 @@ async def apply_memory_instruction(
             # line said in passing does not learn it back (``forget_asks``; review of #2876).
             # A cleanup ("merge my two coffee facts") deletes too, and forgets nothing.
             await note_forget_ask(user_id, instruction)
+            # Nor does an index job of a turn before it put back the snippets it dropped.
+            await history_rag.note_forget(user_id, datetime.now(UTC))
         # An op that did not validate was still proposed: "Added it" must not stand.
         proposed = len(result.ops) + result.dropped
         landed = len([op for op in applied if op != MEMORY_FULL])

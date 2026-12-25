@@ -1086,3 +1086,27 @@ async def test_a_forget_time_round_trips_and_a_missing_one_is_none(fake_redis) -
     at = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
     await note_forget(user_id, at)
     assert await last_forget(user_id) == at
+
+
+@pytest.mark.asyncio
+async def test_a_line_deleted_from_memory_while_it_is_embedded_is_not_stored(fake_redis) -> None:
+    """The delete dropped its snippets; the index job under way must not put them back."""
+    from app.modules.conversation.history_rag import _embed_and_store, note_forget
+
+    user_id = uuid4()
+    message = MagicMock(role="user", content="I have asthma, can I still run a marathon?")
+    message.created_at = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
+
+    async def embed(_settings: Any, texts: list[str], **_kwargs: Any) -> Any:
+        await note_forget(user_id, datetime(2026, 12, 3, 9, 1, tzinfo=UTC))
+        return [[0.5] * 1536 for _ in texts]
+
+    with (
+        patch("app.modules.conversation.history_rag.embedding_gateway.embed_many", embed),
+        patch(
+            "app.modules.conversation.history_rag.chunks_repo.replace_chunks_of_messages",
+            AsyncMock(),
+        ) as stored,
+    ):
+        assert await _embed_and_store(Settings(), user_id, [message]) == 0
+    stored.assert_not_awaited()

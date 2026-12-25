@@ -9,8 +9,8 @@ messages stay in their chats. A fact the memory model drops on its own keeps the
 Callers own the transaction.
 
 The snippets go by what the fact was read from: the message it came from
-(``source_message_id``) and the user's words that said it (``source_quote``), wherever
-the user said them again. Similarity alone missed them: recall reads a snippet from 0.30
+(``source_message_id``), the reply to it, and the user's words that said it
+(``source_quote``), wherever the user said them again. Similarity alone missed them: recall reads a snippet from 0.30
 against the question, and the purge took only those 0.5 from the fact, so "I'm allergic
 to peanuts, any snack ideas?" stayed and brought a deleted allergy back (pre-launch review
 H5). The fact's names, in any line, and its vector still catch a restatement in other words,
@@ -75,7 +75,11 @@ async def purge_fact_chunks(session: AsyncSession, user_id: UUID, facts: Iterabl
     """Drop past-chat snippets that state these facts, so recall cannot bring them back."""
     facts = list(facts)
     sources = [fact.source_message_id for fact in facts if fact.source_message_id is not None]
-    await chat_history_rag.forget_message_snippets(session, user_id, list(dict.fromkeys(sources)))
+    sources = list(dict.fromkeys(sources))
+    await chat_history_rag.forget_message_snippets(session, user_id, sources)
+    # The reply to that line speaks to it ("With asthma, start slowly"), too long to sit near
+    # the fact and with no name to find it by.
+    await chat_history_rag.forget_reply_snippets(session, user_id, sources)
     for fact in facts:
         quote = said_words(getattr(fact, "source_quote", None))
         if quote:

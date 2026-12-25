@@ -98,11 +98,16 @@ async def _embed_and_store(
         raise HistoryEmbeddingUnavailable(f"{len(texts)} pieces, provider unavailable") from exc
     if len(vectors) != len(texts):
         raise HistoryEmbeddingUnavailable(f"{len(texts)} pieces, not every one embedded")
+    # Read again after the embed: a fact deleted meanwhile dropped the snippets that say it, and
+    # these lines must not put one back.
+    forgot_at = await last_forget(user_id)
     rows = []
     offset = stored = 0
     for message, pieces in planned:
         chunk_vectors = vectors[offset : offset + len(pieces)]
         offset += len(pieces)
+        if not _said_after(getattr(message, "created_at", None), forgot_at):
+            continue
         if any(vec is None or len(vec) != EMBEDDING_DIM for vec in chunk_vectors):
             if whole:
                 raise HistoryEmbeddingUnavailable(f"{len(texts)} pieces, not every one embedded")
@@ -266,15 +271,15 @@ def _said_after(created_at: object, edited_at: object) -> bool:
     return created_at > edited_at
 
 
-# When the user last asked to forget something in chat, kept as long as an index job may
+# When the user last asked to forget or deleted something, kept as long as an index job may
 # still be retried (``background_job`` retries within hours).
 _FORGET_KEY = "recall:forgot_at:{}"
 _FORGET_TTL_SECONDS = 7 * 24 * 3600
 
 
 async def note_forget(user_id: UUID, at: datetime) -> None:
-    """Record a chat forget's time: a turn said before it is not indexed afterwards. Keyed
-    on the forget alone, not the memory edit stamp, which a Memory-page edit also moves and
+    """Record the time of a chat forget or a Memory-page delete: a turn said before it is not
+    indexed afterwards. Not the memory edit stamp, which an edit's new words also move and
     would leave a pending turn unindexed (review of #2777). Best effort."""
     from app.core.redis import get_redis_client
 
@@ -552,6 +557,13 @@ async def forget_message_snippets(
     """Drop the past-chat snippets of these messages (the lines a removed fact was read
     from); the messages stay in their chats. No commit."""
     await chunks_repo.delete_of_messages(session, user_id, message_ids)
+
+
+async def forget_reply_snippets(
+    session: AsyncSession, user_id: UUID, message_ids: list[UUID]
+) -> None:
+    """Drop the past-chat snippets of the replies to these messages; no commit."""
+    await chunks_repo.delete_of_replies_to(session, user_id, message_ids)
 
 
 async def forget_all_snippets(session: AsyncSession, user_id: UUID) -> None:

@@ -1,5 +1,6 @@
 """PostgreSQL: deleting and capping facts end to end (M1, M8, M11, M13)."""
 
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
@@ -389,3 +390,48 @@ async def test_a_short_quote_drops_only_its_own_line(db_session):
     assert await memories_repo.delete_by_id(db_session, user.id, fact.id, commit=False)
 
     assert await _chunk_texts(db_session, user.id) == ["User: page 34 of the reader is hard"]
+
+
+@pytest.mark.asyncio
+async def test_the_reply_to_the_deleted_line_goes_with_it(db_session):
+    """It names nothing, so neither the fact's words nor its vector find it."""
+    said, fact = "I have asthma, can I run?", "User has asthma"
+    user = await _user(db_session)
+    chat = Chat(user_id=user.id, title="t")
+    db_session.add(chat)
+    await db_session.flush()
+    lines = []
+    turns = [
+        ("user", "hello"),
+        ("assistant", "Hi, what's up?"),
+        ("user", said),
+        ("assistant", "Start slowly, and keep it handy."),
+        ("user", "thanks, and pasta?"),
+        ("assistant", "Try carbonara."),
+    ]
+    for minute, (role, text) in enumerate(turns):
+        at = datetime(2026, 11, 1, 9, minute, tzinfo=UTC)
+        row = Message(chat_id=chat.id, user_id=user.id, role=role, content=text, created_at=at)
+        db_session.add(row)
+        await db_session.flush()
+        lines.append(row)
+        db_session.add(
+            MessageChunk(
+                user_id=user.id, message_id=row.id, chat_id=chat.id, role=role,
+                chunk_index=0, text=text, embedding=_OTHER,
+            )
+        )  # fmt: skip
+    write = MemoryFactWrite(
+        op="add", type="fact", text=fact, confidence=0.9,
+        source_message_id=lines[2].id, source_quote=said.split(",")[0],
+    )  # fmt: skip
+    await apply_fact_ops(db_session, user.id, [write], None, active_cap=150)
+    saved = (await db_session.execute(select(Memory).where(Memory.user_id == user.id))).scalar_one()
+    saved.embedding = _FAR
+    await db_session.flush()
+
+    assert await memories_repo.delete_by_id(db_session, user.id, saved.id, commit=False)
+
+    gone = {lines[2].content, lines[3].content}
+    kept = [text for _role, text in turns if text not in gone]
+    assert await _chunk_texts(db_session, user.id) == sorted(kept)
