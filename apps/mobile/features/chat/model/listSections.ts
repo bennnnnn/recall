@@ -242,17 +242,23 @@ export function sameChatRows(a: ChatList, b: ChatList): boolean {
 }
 
 /** A page of archived chats joins the archived section, newest first (as `appendOlderChats`).
- * One still under its date here was archived on another device: it leaves that row. */
+ * One still under its date here was archived on another device: it leaves that row, unless that
+ * row is newer: restored and written to since the page was read. */
 export function appendArchivedChats(groups: ChatList, page: ChatList): ChatList {
   const shown = new Set(groups.archived.map((chat) => chat.id));
-  const archived = new Set(page.archived.map((chat) => chat.id));
+  const active = new Map([...groups.pinned, ...CHAT_DATE_SECTIONS.flatMap((key) => groups[key])].map((chat) => [chat.id, chat]));
+  const incoming = page.archived.filter((chat) => {
+    const row = active.get(chat.id);
+    return !shown.has(chat.id) && !(row && Date.parse(row.updated_at) > Date.parse(chat.updated_at));
+  });
+  const archived = new Set(incoming.map((chat) => chat.id));
   const next = { ...groups };
   for (const key of [PINNED_CHAT_SECTION, ...CHAT_DATE_SECTIONS] as const) {
     if (groups[key].some((chat) => archived.has(chat.id))) next[key] = groups[key].filter((chat) => !archived.has(chat.id));
   }
   return {
     ...next,
-    archived: joinedNewestFirst(groups.archived, page.archived.filter((chat) => !shown.has(chat.id))),
+    archived: joinedNewestFirst(groups.archived, incoming),
     archived_next_cursor: page.archived_next_cursor ?? null,
   };
 }
