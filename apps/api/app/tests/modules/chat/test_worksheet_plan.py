@@ -203,12 +203,14 @@ def test_other_labelled_text_stays_whole(message: str) -> None:
     assert not plan_turn(message).multi
 
 
-def test_more_questions_than_the_limit_stay_whole() -> None:
+def test_questions_past_the_limit_are_left_over() -> None:
     asks = tuple(f"What is {number} + 1?" for number in range(MAX_QUESTIONS + 1))
     message = "\n".join(f"{at}. {ask}" for at, ask in enumerate(asks, start=1))
 
-    assert not plan_turn(message).multi
-    assert len(plan_turn(message.rsplit("\n", 1)[0]).parts) == MAX_QUESTIONS
+    plan = plan_turn(message)
+
+    assert plan.texts() == asks[:MAX_QUESTIONS]
+    assert plan.left_over == (str(MAX_QUESTIONS + 1),)
 
 
 @pytest.mark.parametrize(
@@ -769,3 +771,20 @@ def test_a_restriction_in_brackets_is_not_dropped() -> None:
     plan = plan_turn(message)
 
     assert "real roots" in f"{plan.context} {plan.texts()}"
+
+
+def test_no_question_after_a_change_carries_the_facts_it_changed() -> None:
+    plan = plan_turn(
+        "1. A 3 kg cart moves at 4 m/s. What is its momentum?\n"
+        "2. Its speed doubles. What is its momentum?\n3. What is its kinetic energy now?"
+    )
+    assert "4 m/s" in plan.texts()[0] and "4 m/s" not in "".join(plan.texts()[1:])
+
+
+def test_a_question_about_a_change_leaves_the_facts_for_the_next() -> None:
+    plan = plan_turn(
+        "1. A ball of mass 2 kg is dropped from 20 m. How long does it take to land?\n"
+        "2. By how much does its potential energy decrease as it falls?\n"
+        "3. What is the speed of the ball just before it lands?"
+    )
+    assert "20 m" in plan.texts()[2]

@@ -72,7 +72,9 @@ def test_the_practice_offer_survives_the_cards_bold_line() -> None:
         recent_messages=[],
         live_read=None,
     )
-    state = SimpleNamespace(ctx=ctx, text=_REPLY, cut_off=False, user_stopped=False)
+    state = SimpleNamespace(
+        ctx=ctx, text=_REPLY, cut_off=False, user_stopped=False, open_questions=()
+    )
     offered = offer_practice(cast(FinalizeState, state))
     assert OFFERS["en"] in offered
     final = money_sentence_cards(offered)

@@ -16,6 +16,11 @@ PartKind = Literal["settings", "image", "photo", "reminder", "solve", "ask"]
 HANDLED_KINDS: frozenset[PartKind] = frozenset({"settings", "image", "photo"})
 
 
+def shown_label(label: str) -> str:
+    """A question's label as a heading opens with it: "2.", "(b)"."""
+    return f"{label}." if label[:1].isdigit() else f"({label})"
+
+
 @dataclass(frozen=True)
 class TurnPart:
     # The user's words for this request, without the "and also" before it.
@@ -27,8 +32,7 @@ class TurnPart:
 
     @property
     def shown_label(self) -> str:
-        """The label as a heading opens with it: "2.", "(b)"."""
-        return f"{self.label}." if self.label[:1].isdigit() else f"({self.label})"
+        return shown_label(self.label)
 
 
 @dataclass(frozen=True)
@@ -43,6 +47,8 @@ class TurnPlan:
     # One problem's parts as the message lists them ("1. Find the time. 2. Find the speed."),
     # when no subject solves each: one request, answered in these parts.
     listed: tuple[str, ...] = ()
+    # The labels of a worksheet's questions past the most one reply answers.
+    left_over: tuple[str, ...] = ()
 
     @property
     def multi(self) -> bool:

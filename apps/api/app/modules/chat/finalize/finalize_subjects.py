@@ -24,9 +24,11 @@ from app.modules.chat.finalize.request_sections import map_question_sections, wo
 from app.modules.chat.maths_marks import dollar_closed_maths_fences, unglued_fence_closers
 from app.modules.chat.simulation_fences import drop_open_fences, strip_model_drawn_fences
 from app.modules.chat.verification_claims import strip_verification_claims
+from app.modules.chat.worked.worked_lead import drop_guessed_lead, sent_a_picture
 from app.modules.chat.worked.working_check import is_worked_solution
 from app.modules.chat.worked.working_pass import checked_sums, checked_working
 from app.modules.chat.written_numbers import reply_writes_decimal_comma as writes_comma
+from app.modules.turn_reading.plan import TurnPart
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.part.answer_cards import (
     land_part_answer_cards,
@@ -530,6 +532,36 @@ def tidy_and_drop_unverified_notes(state: FinalizeState) -> str:
     return text
 
 
+def drop_worked_leads(state: FinalizeState) -> str:
+    """The reply without a result stated above its working (``worked_lead``): a worksheet's
+    question by question, for what stands above one's working is another's answer ("NaCl3
+    does not exist" over "2. Solve 3x - 1 = 11", 2026-12-25)."""
+    ctx = getattr(state, "ctx", None)
+    if getattr(ctx, "grading", False):
+        return state.text
+    comma = reply_writes_decimal_comma(ctx, state.text)
+
+    def dropped(text: str, question: str) -> str:
+        return drop_guessed_lead(
+            text,
+            laid_out=getattr(ctx, "worked", None) is not None,
+            decimal_comma=comma,
+            question=question,
+            photo=sent_a_picture(ctx),
+        )
+
+    if ctx is not None and worksheet_parts(state):
+
+        def below_heading(body: str, part: TurnPart, _block: VerifiedSolveBlock | None) -> str:
+            # "### 1. Momentum at 4 m/s" ends on a value and is still the question's heading.
+            heading, line_end, rest = body.partition("\n")
+            return f"{heading}{line_end}{dropped(rest, part.text)}"
+
+        mapped = map_question_sections(state, below_heading)
+        return state.text if mapped is None else mapped
+    return dropped(state.text, getattr(ctx, "user_message_content", None) or "")
+
+
 async def check_working(state: FinalizeState) -> str:
     """Working the model wrote with no verified result behind it, checked line by line and
     card by card (``working_pass``). The check reads every line's arithmetic and units, so it
@@ -549,6 +581,7 @@ async def check_working(state: FinalizeState) -> str:
             school=school,
             laid_out=getattr(ctx, "worked", None) is not None,
             decimal_comma=reply_writes_decimal_comma(ctx, text),
+            by_question=bool(worksheet_parts(state)),
         )
     elif school:
         # A school reply with no working of its own (an explanation, "I don't get why it

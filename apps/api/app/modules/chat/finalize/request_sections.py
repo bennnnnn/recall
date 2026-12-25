@@ -13,6 +13,7 @@ import logging
 import re
 import time
 from collections.abc import Callable, Sequence
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -51,7 +52,7 @@ class _Section:
     end: int
 
 
-def _worksheet(state: FinalizeState) -> TurnPlan | None:
+def worksheet_plan(state: FinalizeState) -> TurnPlan | None:
     """The turn's plan when its message is a worksheet, as the turn read it."""
     reading = current_turn_reading()
     if reading is None or reading.text != getattr(state.ctx, "user_message_content", None):
@@ -61,17 +62,17 @@ def _worksheet(state: FinalizeState) -> TurnPlan | None:
 
 def worksheet_parts(state: FinalizeState) -> tuple[TurnPart, ...]:
     """The turn's labelled questions; none when its message is no worksheet."""
-    plan = _worksheet(state)
+    plan = worksheet_plan(state)
     return plan.parts if plan is not None else ()
 
 
 def worksheet_context(state: FinalizeState) -> str:
     """What was said of the whole worksheet: "Answer these to 3 significant figures:"."""
-    plan = _worksheet(state)
+    plan = worksheet_plan(state)
     return plan.context if plan is not None else ""
 
 
-def _title_label(title: str) -> str:
+def title_label(title: str) -> str:
     """The label ``title`` opens with, "" for none."""
     label = _TITLE_LABEL.match(title)
     return (label["asked"] or label["label"]).lower() if label else ""
@@ -81,7 +82,7 @@ def _sections(text: str, state: FinalizeState) -> list[_Section]:
     """The section answering each question: by the label its heading opens with, or in order
     when there is one heading for each and no label says otherwise; none when the reply is not
     laid out by question. A title above them may stand at a level of its own."""
-    plan = _worksheet(state)
+    plan = worksheet_plan(state)
     if plan is None:
         return []
     headings: list[tuple[int, str, str]] = []
@@ -92,7 +93,7 @@ def _sections(text: str, state: FinalizeState) -> list[_Section]:
             headings.append((at, heading["marks"], heading["title"]))
         at += len(line) + 1
     levels = [
-        [(start, title, _title_label(title)) for start, level, title in headings if level == marks]
+        [(start, title, title_label(title)) for start, level, title in headings if level == marks]
         for marks in ("###", "##")
     ]
     for answered in (_by_label, _by_order):
@@ -169,13 +170,13 @@ def _stands_as_a_title(lines: Sequence[str], at: int) -> bool:
     return bold or above is None or _RULE.fullmatch(above) is not None
 
 
-def _with_every_heading(text: str, plan: TurnPlan) -> str:
+def with_every_heading(text: str, plan: TurnPlan) -> str:
     """``text`` with a question's title made a heading where the model wrote it plain beside
     the others' headings ("1. Speed of the car", then "### 2. Acceleration"; 2026-12-25)."""
     lines = text.split("\n")
     outside = [fence is None for fence in line_fences(text)]
     named = [
-        _title_label(line.removeprefix("### ")) if clear and line.startswith("### ") else ""
+        title_label(line.removeprefix("### ")) if clear and line.startswith("### ") else ""
         for line, clear in zip(lines, outside, strict=True)
     ]
     order = [plan.parts[index].label for index in answered_parts(plan)]
@@ -190,7 +191,7 @@ def _with_every_heading(text: str, plan: TurnPlan) -> str:
             (headed[other] for other in order[place:] if other in headed), default=len(lines)
         )
         for at in range(start, stop):
-            if outside[at] and _stands_as_a_title(lines, at) and _title_label(lines[at]) == label:
+            if outside[at] and _stands_as_a_title(lines, at) and title_label(lines[at]) == label:
                 lines[at] = f"### {lines[at].replace('**', '')}"
                 headed[label] = at
                 break
@@ -199,10 +200,10 @@ def _with_every_heading(text: str, plan: TurnPlan) -> str:
 
 async def check_question_sections(state: FinalizeState) -> str:
     """Each section held to its own question's verified result: its card and its pictures."""
-    plan = _worksheet(state)
+    plan = worksheet_plan(state)
     if plan is None or state.server_text:
         return state.text
-    text = _with_every_heading(state.text, plan)
+    text = with_every_heading(state.text, plan)
     verified = state.ctx.verified_subject
     if verified is None or not verified.solved_questions:
         return text
@@ -218,14 +219,14 @@ async def check_question_sections(state: FinalizeState) -> str:
     ends = time.monotonic() + _CHECKS_TIMEOUTS * state.settings.stem_solve_timeout_seconds
     new: dict[int, str] = {}
     for section in sections:
-        body, rule = _without_rule(text[section.start : section.end])
+        body, rule = without_rule(text[section.start : section.end])
         if section.part in blocks and section.part != writing:
             question = plan.parts[section.part].text
             left = max(0.0, ends - time.monotonic())
             try:
                 body = await _checked(state, body, blocks[section.part], question, left)
-            except TimeoutError:
-                logger.warning("worksheet check timed out; keeping the section as written")
+            except (TimeoutError, BrokenProcessPool, OSError):
+                logger.warning("worksheet check did not run; keeping the section as written")
                 body = _without_pictures(body)
         else:
             body = _without_pictures(body)
@@ -258,7 +259,7 @@ def _without_pictures(text: str) -> str:
 _RULE_AT_END = re.compile(r"\n[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*\s*\Z")
 
 
-def _without_rule(section: str) -> tuple[str, str]:
+def without_rule(section: str) -> tuple[str, str]:
     """The section without the rule that closes it, which the next section follows."""
     body = section.rstrip()
     rule = _RULE_AT_END.search(body)
@@ -300,7 +301,7 @@ def map_question_sections(
         return None
     new = {}
     for section in sections:
-        body, rule = _without_rule(state.text[section.start : section.end])
+        body, rule = without_rule(state.text[section.start : section.end])
         new[section.part] = (
             f"{rewrite(body, parts[section.part], blocks.get(section.part)).rstrip()}{rule}"
         )

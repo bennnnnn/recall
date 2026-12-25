@@ -302,7 +302,11 @@ def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> 
             for question, kind in zip(questions, kinds, strict=True)
         ):
             return None
-        return TurnPlan(tuple(map(TurnPart, questions, kinds, sheet.labels)), context=sheet.context)
+        return TurnPlan(
+            tuple(map(TurnPart, questions, kinds, sheet.labels)),
+            context=sheet.context,
+            left_over=sheet.left_over,
+        )
     if _asks_beside(sheet.setup):
         return None  # "Remind me at 6 pm. A ball is dropped …" holds a request of its own
     clauses = [
