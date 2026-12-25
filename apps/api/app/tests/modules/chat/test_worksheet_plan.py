@@ -434,11 +434,15 @@ def test_a_number_a_sentence_runs_on_to_is_no_label() -> None:
     assert outline.items[1].text.endswith("10. Find its width.")
 
 
+def test_a_question_about_the_solution_before_it_carries_the_equation() -> None:
+    plan = plan_turn("1. Solve x^2-5x+6=0.\n2. Which root is larger?")
+
+    assert plan.texts() == ("Solve x^2-5x+6=0.", "Solve x^2-5x+6=0. Which root is larger?")
+
+
 @pytest.mark.parametrize(
     "message",
     [
-        "1. Solve x^2-5x+6=0.\n2. Which root is larger?",
-        "1. Solve 2x+1=7.\n2. Is the answer a prime number?",
         "Solve:\n(a) x+y+z=6\n(b) x-y=0\n(c) y-z=0\n(d) x+z=4\n(e) 2x-y=1\n(f) x+y-z=2",
     ],
 )
@@ -462,3 +466,9 @@ def test_an_expression_that_opens_on_a_number_names_no_question() -> None:
     plan = plan_turn("1. Solve 3x = 6.\n2. Find the value of x in 1 + x = 5.\n3. Solve 2y = 8.")
 
     assert len(plan.parts) == 3
+
+
+def test_a_formula_before_a_question_is_no_equation_it_asks_of() -> None:
+    message = "1. What is the molar mass of H2O?\n2. What is osmosis?\n3. Solve 2x + 1 = 9"
+
+    assert len(plan_turn(message).parts) == 3

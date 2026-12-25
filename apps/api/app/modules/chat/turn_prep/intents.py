@@ -278,9 +278,10 @@ def _plan_worksheet(sheet: Worksheet, text: str, *, chemistry_enabled: bool) -> 
         for question in sheet.questions:
             # One with an expression of its own ("the derivative of sin x") stands alone; one
             # about the unknown before it carries that equation.
-            own = _OWN_EXPRESSION.search(question)
-            if questions and not own and _asks_of_its_unknowns(question, questions[-1], " "):
-                question = f"{questions[-1]} {question}"
+            before = questions[-1] if questions else ""
+            leans = "=" in before and not _OWN_EXPRESSION.search(question)
+            if leans and _asks_of_its_unknowns(question, before, " "):
+                question = f"{before} {question}"
             questions.append(question)
         kinds = [part_kind(question, chemistry_enabled=chemistry_enabled) for question in questions]
         if sum(kind in _PICTURE_KINDS for kind in kinds) > 1 or _asks_beside(sheet.context):
