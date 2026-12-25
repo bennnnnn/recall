@@ -36,6 +36,8 @@ it("opens on the day it is given, dots the days written on, and lists a tapped d
   expect(view.queryByText("Title b")).toBeNull();
   expect(day(view, 12).props.accessibilityLabel).toContain("drawer.calendar_marked");
   expect(day(view, 13).props.accessibilityLabel).not.toContain("drawer.calendar_marked");
+  expect(view.getByTestId("chat-calendar-day-12-mark")).toBeTruthy();
+  expect(view.queryByTestId("chat-calendar-day-13-mark")).toBeNull();
 
   await fireEvent.press(day(view, 12));
   await fireEvent.press(view.getByText("Title b"));
@@ -77,6 +79,18 @@ it("reads afresh at each opening, on the month it is opened on", async () => {
   await act(async () => { await view.rerender(calendar(new Date(2026, 8, 3))); });
   await waitFor(() => expect(view.getByText("Title c")).toBeTruthy());
   expect(mockCalendar.mock.calls.map(([, month]) => month)).toEqual(["2026-10", "2026-10", "2026-09"]);
+});
+
+it("keeps the newer opening's chats when an older one's read lands last", async () => {
+  const reads: ((value: unknown) => void)[] = [];
+  mockCalendar.mockImplementation(() => new Promise((resolve) => { reads.push(resolve); }));
+  const view = await render(calendar(new Date(2026, 9, 12)));
+  await act(async () => { await view.rerender(calendar(null)); });
+  await act(async () => { await view.rerender(calendar(new Date(2026, 9, 12))); });
+  await act(async () => reads[1]({ days: { "2026-10-12": [chat("b")] } }));
+  await act(async () => reads[0]({ days: { "2026-10-12": [chat("gone")] } }));
+  expect(view.getByText("Title b")).toBeTruthy();
+  expect(view.queryByText("Title gone")).toBeNull();
 });
 
 it("opens on its month again after another was looked at, from the same heading", async () => {

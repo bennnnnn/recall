@@ -1,6 +1,6 @@
-import { Keyboard, Platform, StyleSheet, type KeyboardEvent } from "react-native";
+import { Dimensions, Keyboard, Platform, StyleSheet, Text, type KeyboardEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { act, render } from "@testing-library/react-native";
+import { act, render, within } from "@testing-library/react-native";
 
 import { Space } from "@/lib/theme/space";
 import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
@@ -42,5 +42,24 @@ describe("Dialog with a text field", () => {
       } as KeyboardEvent);
     });
     expect(paddingBottom()).toBe(Space.lg + 252 + NAV_BAR);
+  });
+});
+
+describe("Dialog on a short window", () => {
+  const { width, height } = Dimensions.get("window");
+  const resize = (next: number) => Dimensions.set({ window: { width, height: next, scale: 2, fontScale: 1 } });
+  afterEach(() => act(async () => resize(height)));
+
+  it("scrolls what is between its title and its buttons, so both stay in reach", async () => {
+    const view = await render(
+      <Dialog visible title="Chats" actions={[{ label: "Close" }]} onClose={jest.fn()}><Text>October</Text></Dialog>,
+    );
+    expect(view.queryByTestId("app-dialog-scroll")).toBeNull();
+    await act(async () => resize(568));
+    const middle = within(view.getByTestId("app-dialog-scroll"));
+    expect(middle.getByText("October")).toBeTruthy();
+    expect(middle.queryByText("Close")).toBeNull();
+    expect(middle.queryByText("Chats")).toBeNull();
+    expect(view.getByText("Close")).toBeTruthy();
   });
 });

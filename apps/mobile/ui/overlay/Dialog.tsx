@@ -3,6 +3,7 @@ import {
   AccessibilityInfo,
   findNodeHandle,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -54,6 +55,8 @@ type Props = {
 };
 
 const DIALOG_WIDTH = 340;
+/** Shorter than this (a small iPhone zoomed in), a tall card's middle scrolls between its title and buttons. */
+const SHORT_WINDOW = 640;
 
 /**
  * Centered card for decisions and messages: title, message, right-aligned
@@ -131,8 +134,10 @@ function DialogCard({
         >
           {title}
         </Text>
-        {message ? <Text style={s.message}>{message}</Text> : null}
-        {children}
+        <DialogBody scrolls={screen.height < SHORT_WINDOW} styles={s}>
+          {message ? <Text style={s.message}>{message}</Text> : null}
+          {children}
+        </DialogBody>
         {actions.length > 0 || footerStart ? (
           <View style={[s.footer, stacked && s.footerStacked]}>
             {footerStart ? <View style={s.footerStart}>{footerStart}</View> : null}
@@ -172,6 +177,25 @@ function DialogCard({
   );
 }
 
+function DialogBody({ scrolls, styles: s, children }: {
+  scrolls: boolean;
+  styles: ReturnType<typeof makeStyles>;
+  children: ReactNode;
+}) {
+  if (!scrolls) return <>{children}</>;
+  return (
+    <ScrollView
+      style={s.scroll}
+      contentContainerStyle={s.scrolled}
+      alwaysBounceVertical={false}
+      keyboardShouldPersistTaps="handled"
+      testID="app-dialog-scroll"
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     center: {
@@ -189,8 +213,11 @@ function makeStyles(t: Theme) {
       paddingHorizontal: Space.lg,
       paddingBottom: Space.sm,
       gap: Space.xs,
+      maxHeight: "100%",
       ...shadowOverlay(t),
     },
+    scroll: { flexGrow: 0, flexShrink: 1 },
+    scrolled: { gap: Space.xs },
     title: {
       ...Type.title,
       color: t.text,

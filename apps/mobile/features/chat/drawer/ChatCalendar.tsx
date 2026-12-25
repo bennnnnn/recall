@@ -123,7 +123,7 @@ export function ChatCalendar({ day, onOpenChat, onClose }: Props) {
       return <View style={s.middle}><Text style={s.note}>{t(`drawer.calendar_${note}`)}</Text></View>;
     }
     return (
-      <ScrollView key={localDayKey(picked)} keyboardShouldPersistTaps="handled" testID="chat-calendar-chats">
+      <ScrollView key={localDayKey(picked)} nestedScrollEnabled keyboardShouldPersistTaps="handled" testID="chat-calendar-chats">
         {chats.map((chat) => (
           <ListRow
             key={chat.id}
