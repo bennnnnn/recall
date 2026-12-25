@@ -1,5 +1,6 @@
 import { api } from "@/lib/api";
 import {
+  allArchivedListed,
   chatListPageStartsForTest,
   chatListRowsRemoved,
   fetchChatList,
@@ -412,6 +413,15 @@ describe("older chats (CLAR-12)", () => {
   const row = (id: string) => ({ ...sample.today[0]!, id, title: id, updated_at: dated(id) });
   const listOlderChats = api.listOlderChats as jest.Mock;
   beforeEach(() => { jest.clearAllMocks(); mockSession = 0; invalidateChatListCache(); });
+
+  it("knows whether every archived chat is listed only of a list it read", async () => {
+    expect(allArchivedListed()).toBeUndefined();
+    for (const [archived_next_cursor, all] of [["after-50", false], [null, true]] as const) {
+      (api.listChats as jest.Mock).mockResolvedValueOnce({ ...sample, archived_next_cursor });
+      await fetchChatList("token", { force: true });
+      expect(allArchivedListed()).toBe(all);
+    }
+  });
 
   it("reads the page after the list's cursor and appends it", async () => {
     seedChatListCacheForTest({ ...sample, older: [row("o1")], next_cursor: "after-o1" });

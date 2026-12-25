@@ -143,10 +143,11 @@ export function subscribeChatList(listener: () => void): () => void {
   return resource.subscribe(listener);
 }
 
-/** No archived page is left to read: the list, read or restored, holds every one. */
-export function allArchivedListed(): boolean {
+/** Whether the list read holds every archived chat; undefined with none read (dropped, or the
+ * disk's copy, which keeps the first page's and no cursor). */
+export function allArchivedListed(): boolean | undefined {
   const list = getCachedChatList();
-  return list !== undefined && !list.archived_next_cursor;
+  return list && getChatListFetchedAt() !== undefined ? !list.archived_next_cursor : undefined;
 }
 
 /**

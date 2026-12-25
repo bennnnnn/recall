@@ -21,6 +21,9 @@ export function useArchivedPages(token: string | null, addItems: (next: (rows: C
   // The list read again (back online) can hold every chat left: a page that failed is not missing.
   const complete = useSyncExternalStore(subscribeChatList, allArchivedListed);
   if (complete && paging === "failed") setPaging("idle");
+  // What the last list read said, kept through a drop (an unarchive): whole, nothing is left to miss.
+  const [whole, setWhole] = useState(false);
+  if (complete !== undefined && complete !== whole) setWhole(complete);
   const reading = useRef(false);
 
   const loadMore = async () => {
@@ -53,6 +56,7 @@ export function useArchivedPages(token: string | null, addItems: (next: (rows: C
         // again reaches further: with 51 chats, one unarchived, it is the whole list. Another
         // unarchive under this read drops it too: read once more.
         const { error } = await fetchChatList(token);
+        if (error && whole) break;
         if (error && !sessionChanged(error)) throw error;
       }
       setPaging("idle");

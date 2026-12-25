@@ -26,7 +26,7 @@ jest.mock("@/contexts/actionFeedbackCore", () => ({
 // The drawer's chat list cache, as its contract reads: the list, or the error.
 const mockMoreArchived = jest.fn();
 /** The cached list: undefined once an unarchive dropped it. */
-let mockComplete = false;
+let mockComplete: boolean | undefined;
 let mockDropsAsItLands = false;
 let mockListDroppedAfterRead = false;
 let mockListChanged = () => {};
@@ -134,6 +134,7 @@ function deferred<T>() {
 beforeEach(() => {
   mockSession = 0;
   mockCached = {};
+  mockComplete = undefined;
   jest.clearAllMocks();
   mockListChats.mockReset();
   mockDeleteChat.mockReset();
@@ -450,9 +451,13 @@ describe("past the first page", () => {
     mockComplete = true;
     await act(async () => { mockListChanged(); });
     expect(ui.queryByText("common.load_more_failed")).toBeNull();
-    // An unarchive then drops the list: nothing failed since.
-    mockComplete = false;
+    // An unarchive then drops the list: nothing failed since, nor does a read of it fail the page.
+    mockComplete = undefined;
     await act(async () => { mockListChanged(); });
+    expect(ui.queryByText("common.load_more_failed")).toBeNull();
+    mockCached = undefined;
+    mockListChats.mockRejectedValueOnce(new Error("offline"));
+    await atTheEnd();
     expect(ui.queryByText("common.load_more_failed")).toBeNull();
   });
 
