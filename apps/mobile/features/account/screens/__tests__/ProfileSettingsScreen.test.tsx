@@ -219,6 +219,10 @@ it("says so when a country does not save, and lets it be picked again", async ()
   expect(view.queryByTestId("country-list-close")).toBeNull();
   await act(async () => fail(new Error("offline")));
   expect(mockReport).toHaveBeenCalledTimes(1);
+  mockUpdateUser.mockResolvedValue({});
   await fireEvent.press(view.getByText("settings.country_label"));
-  expect(view.getByTestId("country-phone")).toBeTruthy();
+  await fireEvent.press(view.getByTestId("country-phone"));
+  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledTimes(2));
+  expect(mockUpdateUser.mock.calls[1]).toEqual(mockUpdateUser.mock.calls[0]);
+  expect(mockReport).toHaveBeenCalledTimes(1);
 });

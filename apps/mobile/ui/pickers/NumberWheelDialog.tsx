@@ -169,6 +169,8 @@ function Wheel({ label, value, min, max, dimmed, onChange, styles: s, testID }: 
           <Pressable
             key={number}
             style={s.row}
+            // The wheel is one adjustable value; TalkBack would also stop on each number.
+            accessible={false}
             accessibilityRole="button"
             // The one in the middle has nowhere to spin to: tapped, it is picked over "Not set".
             onPress={() => (number === value ? onChange(number) : goTo(number))}
