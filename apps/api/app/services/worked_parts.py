@@ -328,7 +328,7 @@ def answers_in_sections(
 ) -> str:
     """A worksheet's answers, each question under its own label with its own givens."""
     return "\n\n---\n\n".join(
-        f"### {label}. {_asked(question)}\n\n{reply.strip()}"
+        f"### {label} {_asked(question)}\n\n{reply.strip()}"
         for label, question, reply in zip(labels, questions, replies, strict=True)
     )
 

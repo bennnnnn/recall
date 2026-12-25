@@ -308,7 +308,7 @@ async def _fetch_subject_with_priors(
         parts=_solve_parts(plan),
         parts_answer_all=all(part.kind == "solve" for part in plan.parts),
         parts_one_problem=plan.one_problem,
-        question_labels=tuple(part.label for part in plan.parts) if plan.worksheet else (),
+        question_labels=tuple(part.shown_label for part in plan.parts) if plan.worksheet else (),
     )
 
 

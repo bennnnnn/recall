@@ -25,6 +25,11 @@ class TurnPart:
     # The question's own label in a worksheet ("2", "b"), which heads its answer; "" for none.
     label: str = ""
 
+    @property
+    def shown_label(self) -> str:
+        """The label as a heading opens with it: "2.", "(b)"."""
+        return f"{self.label}." if self.label[:1].isdigit() else f"({self.label})"
+
 
 @dataclass(frozen=True)
 class TurnPlan:

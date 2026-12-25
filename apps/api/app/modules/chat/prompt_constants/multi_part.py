@@ -54,7 +54,7 @@ _SECTIONS = (
 # Said of a worksheet's labelled questions.
 _LABELS = (
     "These are a worksheet's questions. Open each heading with its question's own number or "
-    'letter, as listed: `### 1. Speed of the car`. A question with parts of its own ("(a)", '
+    'letter, as listed: `### 1. Speed of the car`, `### (a) Speed`. A question with parts of its own ("(a)", '
     '"(b)") answers each inside its section, under that part\'s letter. When every question is '
     "a fact answered in a line, write no headings: one numbered line per question instead."
 )
@@ -109,8 +109,8 @@ def multi_part_contract(
     lines = [f"{MULTI_PART_MARKER} The {len(plan.parts)} requests:"]
     for number, part in enumerate(plan.parts, start=1):
         note = _note(part, problem_pictures=problem_pictures)
-        name = part.label or number
-        lines.append(f'{name}. "{part.text}"' + (f": {note}" if note else ""))
+        name = part.shown_label if part.label else f"{number}."
+        lines.append(f'{name} "{part.text}"' + (f": {note}" if note else ""))
     if plan.context:
         lines.append(f'Before asking they said: "{plan.context}".')
     lines.append(_SECTIONS if len(answered_parts(plan)) > 1 else _ONE_ANSWER)
@@ -120,8 +120,8 @@ def multi_part_contract(
     if plan.of_kind(*_PICTURE_KINDS):
         lines.append(PICTURE_PLACEMENT_RULE)
     for number, hints in enumerate(shapes, start=1):
-        name = plan.parts[number - 1].label or number
-        lines.extend(f"For request {name} only: {hint}" for hint in hints)
+        label = plan.parts[number - 1].label or str(number)
+        lines.extend(f"For request {label} only: {hint}" for hint in hints)
     return "\n".join(lines)
 
 

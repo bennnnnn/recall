@@ -492,7 +492,9 @@ def check_shape(
     if subject == "chemistry":
         prose = _procedure_as_method(prose)
     if subject == "physics":
-        problems.extend(_physics_working(_prose(reply), _prose(written or reply)))
+        solved = zip(_question_sections(reply), _question_sections(written or reply), strict=True)
+        for section, solver_section in solved:
+            problems.extend(_physics_working(_prose(section), _prose(solver_section)))
     sections = _SECTIONS.get(subject, ())
     positions = [_section_at(prose, names) for names in sections]
     missing = [names[0] for names, at in zip(sections, positions, strict=True) if at < 0]
@@ -512,6 +514,15 @@ def check_shape(
         if not (_ZERO_WORDS.search(entry.prompt) or says_no_friction(entry.prompt)):
             problems.append(Problem("shape", f"invented a zero given: {symbol.strip()} = 0"))
     return problems
+
+
+_QUESTION_HEADING = re.compile(r"^(?=### (?:\d+\.|\([a-z]+\)) )", re.MULTILINE)
+
+
+def _question_sections(reply: str) -> list[str]:
+    """A worksheet's reply, question by question; any other whole."""
+    sections = _QUESTION_HEADING.split(reply)
+    return sections[1:] if len(sections) > 2 else [reply]
 
 
 _ANSWER_LABEL = re.compile(r"^\*\*Answer(?: \([a-h]\))?:?\*\*", re.MULTILINE)

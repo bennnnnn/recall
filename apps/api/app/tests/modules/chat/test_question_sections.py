@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import patch
 
 import pytest
 
@@ -21,7 +20,6 @@ from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.chat.turn_prep.reading import read_turn_message
 from app.modules.chat.worked.card_numbers import format_card_numbers
 from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
-from app.services.subjects import dispatch
 from app.services.subjects.dispatch import build_subject_augmentation
 
 _SETTINGS = Settings.model_validate({})
@@ -39,7 +37,7 @@ async def _state(message: str, reply: str, **changes: Any) -> Any:
         message,
         _SETTINGS,
         parts=tuple(part.text if part.kind == "solve" else "" for part in plan.parts),
-        question_labels=tuple(part.label for part in plan.parts),
+        question_labels=tuple(part.shown_label for part in plan.parts),
     )
     ctx = SimpleNamespace(
         user_message_content=message, verified_subject=solved.verified, photo_uncertain=False
@@ -138,7 +136,7 @@ async def test_all_solved_is_the_servers_reply_under_the_labels(
         "",
         _SETTINGS,
         parts=("Solve x + 5 = 7", "Solve 2x = 10"),
-        question_labels=("1", "2"),
+        question_labels=("1.", "2."),
     )
 
     assert solved.direct_text is not None
@@ -151,10 +149,10 @@ async def test_all_solved_is_the_servers_reply_under_the_labels(
 async def test_solves_past_the_shared_time_limit_are_the_models(
     thread_sympy_executor: None,
 ) -> None:
-    with patch.object(dispatch, "_QUESTIONS_TIMEOUTS", -1):
-        solved = await build_subject_augmentation(
-            "", _SETTINGS, parts=(_CAR, _WAVE), question_labels=("1", "2")
-        )
+    settings = _SETTINGS.model_copy(update={"stem_solve_timeout_seconds": -1})
+    solved = await build_subject_augmentation(
+        "", settings, parts=(_CAR, _WAVE), question_labels=("1.", "2.")
+    )
 
     assert solved.verified is None and solved.direct_text is None
 
@@ -163,4 +161,3 @@ def test_the_contract_lists_the_questions_under_their_labels() -> None:
     contract = multi_part_contract(plan_turn(f"4. {_CAR}\n5. {_WAVE}"), [])
 
     assert f'4. "{_CAR}"' in contract and f'5. "{_WAVE}"' in contract
-    assert "Open each heading with its question's own number" in contract

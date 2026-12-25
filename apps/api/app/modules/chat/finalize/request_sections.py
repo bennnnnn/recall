@@ -181,7 +181,7 @@ def label_sections(state: FinalizeState, text: str) -> str:
         if heading is None:
             continue
         title = _TITLE_LABEL.sub("", heading["title"], count=1).strip()
-        label = parts[section.part].label
-        headed = f"{heading['marks']} {label}. {title}".rstrip()
+        label = parts[section.part].shown_label
+        headed = f"{heading['marks']} {label} {title}".rstrip()
         text = f"{text[: section.start]}{headed}{newline}{rest}"
     return text

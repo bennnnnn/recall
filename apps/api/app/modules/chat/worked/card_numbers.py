@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Callable
 from dataclasses import replace
 from decimal import Decimal
 from fractions import Fraction
@@ -41,11 +40,16 @@ from app.modules.chat.worked.card_chemistry import asked_of_chemistry_card
 from app.modules.chat.worked.card_decimals import with_asked_decimals
 from app.modules.chat.worked.card_intervals import interval_cards
 from app.modules.chat.worked.card_lists import known_value, listed_values
+from app.modules.chat.worked.card_precision import (
+    OwnPrecision,
+    graded_precision,
+    number_precision,
+    own_precision,
+)
 from app.modules.chat.worked.card_question import card_question
 from app.modules.chat.worked.card_walk import answer_cards
 from app.modules.chat.worked.card_working import (
     ROUNDED_TO,
-    log_quantity,
     measured,
     unrounded,
     unrounded_each,
@@ -98,8 +102,6 @@ _KEPT = re.compile(r"\\\$|[€£¥]|\{,\}|\bp(?:H|OH|K[ab]?)\b")
 _BOLD_LINE = re.compile(r"\*\*[^*\n]+\*\*")
 
 
-# A temperature in degrees Celsius or Fahrenheit, as a card's unit writes it.
-_CELSIUS_UNIT = re.compile(r"°\s*[CF]|\\circ|deg[CF]|celsius|fahrenheit", re.IGNORECASE)
 # A decimal comma between digits: "10,0 g", "25,0 °C".
 _DECIMAL_COMMA = re.compile(r"\d,\d(?!\d{2})")
 # A decimal comma a card may write bare: "0,154" (no thousands group starts with 0).
@@ -119,11 +121,6 @@ def writes_a_decimal_comma(body: str, comma_language: bool) -> bool:
         return True
     last = _LAST_SEPARATOR.search(value)
     return comma_language and last is not None and last.group(1) == ","
-
-
-# How the model's own card of a value (its decimal places, its unit) rounds on the turn's
-# subject; None for the rule's.
-OwnPrecision = Callable[[float, int, str], Precision | None]
 
 
 def _subject_precision(
@@ -268,14 +265,14 @@ def card_numbers(
                 not ruled and not _known_to(body, above, precision)
             ):
                 continue
-        graded = _graded(body, above, checked) if checked is not None else None
+        graded = graded_precision(body, above, checked) if checked is not None else None
         if graded is not None:
             shown = _shown(body, above, graded, model=False)
             if shown is not None and shown != body:
                 changes.append((fence.body_start, fence.body_end, shown))
             continue
         server = server_valued(above)
-        card_precision = _own_precision(body, above, mine) if mine and not server else None
+        card_precision = own_precision(body, above, mine) if mine and not server else None
         if card_precision is not None:
             card_precision = replace(card_precision, power=precision.power)
         shown = _shown(
@@ -290,71 +287,6 @@ def card_numbers(
     for start, end, body in reversed(changes):
         text = text[:start] + body + text[end:]
     return text
-
-
-def _graded(body: str, above: str, checked: Precision) -> Precision | None:
-    """The data's figures for a checked card, never more than its working or the card itself
-    knows (a card of 0.81 under no unrounded working is no 0.810); None for a card it leaves
-    to the rule: the model's own, or a temperature in Celsius, a reading moved by a change
-    whose figures are its places (review of #2743; chemistry's rule leaves one too)."""
-    headers, _value = answer_header_and_value(body)
-    read = read_verified_value(body)
-    if VERIFIED_ANSWER_MARKER not in headers or read is None:
-        return None
-    numbers = [number for number in read.numbers if number.places is not None]
-    if not numbers or any(_CELSIUS_UNIT.search(number.unit or "") for number in numbers):
-        return None
-    each = unrounded_each(numbers, above)
-    figures = min(
-        checked.figures
-        if _exact_whole(worked or number)
-        else _no_padding(checked, worked or number).figures
-        for number, worked in zip(numbers, each, strict=True)
-    )
-    return replace(checked, figures=max(figures, 1))
-
-
-def _exact_whole(number: Number) -> bool:
-    """A checked whole number written bare: the rule writes a value it rounded with its places
-    ("3.00") and only an exact one bare ("3"), so it knows every figure the data's ask (2.0 L
-    at 300 K to 450 K is 3.0 L, live QA 2026-12-05)."""
-    return number.places == 0 and number.value.denominator == 1
-
-
-def _own_precision(body: str, above: str, own: OwnPrecision) -> Precision | None:
-    """The subject's precision for a model's unchecked card of one value, worked out from the
-    working's unrounded value when the card rounds it."""
-    headers, value = answer_header_and_value(body)
-    read = read_verified_value(body)
-    if UNCHECKED_ANSWER_MARKER not in headers or read is None or len(read.numbers) != 1:
-        return None
-    if len(WRITTEN_NUMBER.findall(value)) > 1:
-        return None  # several values, each its own (``_listed_precisions``)
-    number = read.numbers[0]
-    # A bare 11.78 under "pH = 11.778" is a pH (``card_working.log_quantity``).
-    return _number_precision(number, unrounded(number, above), own, log_quantity(value, above))
-
-
-def _number_precision(
-    number: Number, worked: Number | None, own: OwnPrecision, quantity: str = ""
-) -> Precision | None:
-    """The subject's precision for one number of a model's unchecked card, each value of a
-    card of several its own (0.411 mol and 0.371 mol from 10.0 g, 2026-12-02); never padded
-    past the figures its working, or the card, knows: 58.4 g is no 58.40 g (review of #2706)."""
-    if number.places is None:
-        return None
-    known = worked or number
-    precision = own(float(known.value), max(number.places, 0), number.unit or quantity)
-    return None if precision is None else _no_padding(precision, known)
-
-
-def _no_padding(precision: Precision, number: Number) -> Precision:
-    """``precision``, showing no more figures or places than ``number`` was written to."""
-    places = number.places or 0
-    if precision.places >= 0:
-        return Precision(places=min(precision.places, max(places, 0)))
-    written = len(round_places(number.value, places).as_tuple().digits)
-    return Precision(figures=min(precision.figures, max(written, 1)))
 
 
 def _solver_card(body: str, solver_numbers: frozenset[str]) -> bool:
@@ -656,7 +588,7 @@ def _each_own(
     """The subject's precision for each value of a model's card of several, all or none: one
     card is never shown at two precisions (review of #2743)."""
     each = [
-        _number_precision(number, known, own) for number, known in zip(numbers, worked, strict=True)
+        number_precision(number, known, own) for number, known in zip(numbers, worked, strict=True)
     ]
     return each if all(each) else [None] * len(numbers)
 
