@@ -1,3 +1,9 @@
+// The preset ships inside `expo`, not as a dependency of this app: under pnpm's strict layout it
+// is not resolvable from here, so it is named by path. Metro's own transformer finds it from expo,
+// but a release bundle's tree-shaking pass loads this file with @babel/core directly, which
+// failed with "Cannot find module 'babel-preset-expo'".
+const PRESET = require.resolve('babel-preset-expo', { paths: [require.resolve('expo/package.json')] });
+
 module.exports = function (api) {
   // Re-evaluate when NODE_ENV flips so the test env gets its extra plugin.
   api.cache.using(() => process.env.NODE_ENV);
@@ -17,8 +23,8 @@ module.exports = function (api) {
   // @babel/runtime helpers the phone never runs (since 7.29.16 its array destructuring
   // helper made the render benchmarks about 50% slower).
   const preset = test
-    ? ['babel-preset-expo', { unstable_transformProfile: 'hermes-stable' }]
-    : 'babel-preset-expo';
+    ? [PRESET, { unstable_transformProfile: 'hermes-stable' }]
+    : PRESET;
   return {
     presets: [preset],
     plugins,
