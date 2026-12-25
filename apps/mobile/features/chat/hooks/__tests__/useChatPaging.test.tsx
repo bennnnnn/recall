@@ -199,6 +199,16 @@ it.each([[false, 119], [true, 999]])("shows the newest page a hung-up call asked
   expect(hook.result.current.messages.at(-1)?.id).toBe(id(last));
 });
 
+it.each([[false, true], [true, false]])("lets another read go first only once no one waits for the newest page (waited for: %s)", async (open, opens) => {
+  const { hook } = await setup();
+  list.mockReturnValueOnce(new Promise(() => {}));
+  await act(async () => { void hook.result.current.paging.jumpToLatest(undefined, () => open); });
+  list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
+  let opened = !opens;
+  await act(async () => { opened = await hook.result.current.paging.openAround(id(100)); });
+  expect(opened).toBe(opens);
+});
+
 describe("Load newer after the newest page could not be read", () => {
   async function failedJump() {
     const view = await setup();

@@ -202,12 +202,14 @@ export function refreshThread(previous: Message[], page: Message[], hasOlder: bo
  * (`windowEnd`, or the last one saved) follow it when the page was read before the server had
  * them: a line just sent, a reply being written, or one that ended while the page was read. */
 export function showNewestPage(previous: Message[], page: Message[], windowEnd: string | null = null): Message[] {
-  // The page's own rows: a partial reply kept with them stands among `since`, in its place.
-  const merged = mergeLocalAttachmentUris(previous, page).slice(0, page.length);
   const has = heldBy(page);
   const end = previous.findIndex((row) => row.id === windowEnd);
   const since = previous.slice((end >= 0 ? end : previous.findLastIndex((row) => isServerId(row.id))) + 1);
   const start = previous.length - since.length;
+  // The page's own rows: a partial reply kept with them stands among `since`, in its place. So does
+  // a photo just sent, which gives its preview to no row of the page.
+  const shared = [...previous.slice(0, start), ...since.filter(has)];
+  const merged = mergeLocalAttachmentUris(shared, page).slice(0, page.length);
   const lastHeld = since.findLastIndex(has);
   // The question can be the last saved row itself, with only its local reply since.
   const held = previous[start + lastHeld];

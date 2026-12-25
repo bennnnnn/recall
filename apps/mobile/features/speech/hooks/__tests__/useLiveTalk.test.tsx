@@ -206,6 +206,13 @@ describe("useLiveTalk", () => {
     expect(mockReport).not.toHaveBeenCalled();
   });
 
+  it("makes no chat for a view left while the day's minutes were checked", async () => {
+    mockStatus.mockImplementationOnce(async () => { mockView += 1; return READY; });
+    await openCall();
+    expect(mockEnsureChatId).not.toHaveBeenCalled();
+    expect(live.visible).toBe(false);
+  });
+
   // A second open (the chat's ⋮ stays reachable above the call) would orphan the first call.
   it("opens no second call while one is up", async () => {
     mockStart.mockResolvedValue(fakeCall());

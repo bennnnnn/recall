@@ -376,6 +376,14 @@ it("gives a saved photo's preview to no other photo's message", () => {
   expect(showNewestPage([photoA, row(uuid(2), "assistant", "A")], page)[0].local_image_uri).toBeUndefined();
 });
 
+it("keeps the preview of a photo just sent on its own row", () => {
+  const rows = [row(uuid(1), "user", "One"), row(uuid(2), "assistant", "First")];
+  const sent = row("local-9", "user", "[Image: sending]", { local_image_uri: "file:///new.jpg" });
+  const page = [row(uuid(8), "user", "[Image: /attachments/b/file]"), ...rows];
+  const shown = showNewestPage([...rows, sent], page);
+  expect(shown.map((message) => message.local_image_uri)).toEqual([undefined, undefined, undefined, "file:///new.jpg"]);
+});
+
 it("keeps an unsaved answer under its question when the thread is read again", () => {
   const [a, b, reply] = [row(uuid(3), "user", "A"), row(uuid(5), "user", "B"), row(uuid(6), "assistant", "Reply to B")];
   const unsaved = row("streamed-a", "assistant", "Answer A", { replyNotSaved: true });

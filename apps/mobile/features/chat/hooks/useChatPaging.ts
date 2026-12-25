@@ -13,7 +13,7 @@ import { getSessionGeneration } from "@/lib/auth/session";
 import { useLatestRef } from "@/lib/latestRef";
 import { isServerId } from "@/lib/serverId";
 import {
-  anchorGone, readLatestPage, readWindowAround, type LatestOutcome, type PageBanner, type PageFailureKey, type PageRequest,
+  anchorGone, readLatestPage, wantedNow, readWindowAround, type LatestOutcome, type PageBanner, type PageFailureKey, type PageRequest,
 } from "@/features/chat/model/chatPageReads";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
 import { joinPage } from "@/features/chat/model/historyWindow";
@@ -62,8 +62,9 @@ function usePageRequests(
     if (!token || !chatId || session !== getSessionGeneration() || chatId !== activeChatRef.current) return null;
     const active = requestRef.current;
     if (active?.isCurrent()) {
-      if (!jump) return null;
-      if (active.jump) return active;
+      if (jump && active.jump) return active;
+      // A newest page no one waits for any more (a call hung up) gives way to any other read.
+      if (!jump && (!active.jump || wantedNow(active))) return null;
     }
     if (jump) {
       setLoadingOlder(false);

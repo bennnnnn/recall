@@ -74,7 +74,8 @@ type LatestDeps = PageBanner & {
   windowEnd: () => string | null;
 };
 
-const wantedNow = (read: PageRequest) => read.wantedBy?.findLast(({ wanted }) => wanted());
+/** The last to ask for the newest page who still waits for it. */
+export const wantedNow = (read: PageRequest) => read.wantedBy?.findLast(({ wanted }) => wanted());
 
 /** Read the newest page into the thread (a window going back to the end of it). */
 export async function readLatestPage(read: PageRequest, deps: LatestDeps): Promise<LatestOutcome> {

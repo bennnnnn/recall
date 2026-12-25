@@ -244,10 +244,10 @@ export function useLiveTalk({
       if (gate) sayUnlessOffline(error, () => { if (sessionGenRef.current === gen) alertForGate(gate); });
     };
     try {
-      const status = await api.liveTalkStatus(token);
+      const gate = liveTalkGate(await api.liveTalkStatus(token));
       if (!current()) return;
-      const gate = liveTalkGate(status);
       if (gate !== "ok") return leave(gate);
+      if (!inView()) return leave(null); // no chat is made for a view already left
       const activeChatId = await ensureChatId(() => current() && inView());
       if (!current()) return;
       // Its turns are saved to this chat: without one, a call would keep nothing.
