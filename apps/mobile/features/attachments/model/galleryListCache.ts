@@ -143,8 +143,9 @@ async function readNextPage(
   try {
     const cursor = resource.get(key)?.nextCursor ?? null;
     const response = await readRows(token, filter, query, cursor);
-    // A first page being read says first whether the rows this page continues stay.
-    await resource.inflight(key);
+    // A first page being read, or a pull waiting behind it, says first whether the rows this
+    // page continues stay.
+    for (let first; (first = resource.inflight(key) ?? resource.state().whole.get(key)); ) await first;
     if (!isCurrent()) return sessionChanged();
     if (resource.get(key)?.lineage !== lineage) return currentPage(key);
     const incoming = keptRows(response);

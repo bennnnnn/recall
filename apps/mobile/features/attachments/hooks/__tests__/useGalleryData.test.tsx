@@ -343,6 +343,24 @@ describe("pull to refresh", () => {
     expect(api.listAttachments).toHaveBeenCalledTimes(2);
   });
 
+  it("drops a next page when a pull waits behind the read it landed under", async () => {
+    seedGalleryPageForTest("all", "", { items: ["a", "b", "c", "d"].map(item), hasMore: true }, "after-d");
+    await render(<Probe />);
+    const lands: ((page: object) => void)[] = [];
+    (api.listAttachments as jest.Mock).mockImplementation(() => new Promise((resolve) => { lands.push(resolve); }));
+    const first = { items: ["a", "b"].map(item), next_cursor: "after-b" };
+    await act(async () => { latest?.loadMore(); });
+    await act(async () => { void latest?.retry({ reset: true, force: true }); });
+    let pulled: Promise<boolean> | undefined;
+    await act(async () => { pulled = latest?.refresh(); });
+    await act(async () => { lands[0]({ items: [item("e")], next_cursor: null }); });
+    await act(async () => { lands[1](first); });
+    await act(async () => { lands[2](first); await pulled; });
+    expect(latest?.items.map((row) => row.id)).toEqual(["a", "b"]);
+    await act(async () => { latest?.loadMore(); });
+    expect(api.listAttachments).toHaveBeenLastCalledWith("token", expect.objectContaining({ cursor: "after-b" }));
+  });
+
   it("shows no next page of a filter that was left", async () => {
     seedGalleryPageForTest("all", "", { items: ["a", "b"].map(item), hasMore: true }, "after-b");
     seedGalleryPageForTest("files", "", { items: [item("f")], hasMore: false });
