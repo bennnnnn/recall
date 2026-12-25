@@ -24,7 +24,9 @@ from app.modules.chat.worked.card_numbers import format_card_numbers
 from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
 from app.services.subjects import dispatch
 from app.services.subjects.dispatch import LabelledQuestions, build_subject_augmentation
+from app.services.worked_parts import answers_in_sections
 from app.tests.behavior.cases import Case, Expect
+from app.tests.behavior.finalize_probe import finalize_reply
 from app.tests.behavior.harness import route_case
 
 _SETTINGS = Settings.model_validate({})
@@ -217,3 +219,120 @@ async def test_a_title_left_plain_beside_headings_becomes_one(thread_sympy_execu
 
     assert VERIFIED_ANSWER_MARKER in _section(text, "1")
     assert text.count("### ") == 3
+
+
+_THREE = f"1. {_CAR}\n2. {_WAVE}\n3. What is osmosis?"
+
+
+async def test_a_worksheet_partly_solved_is_never_answered_by_its_first_question() -> None:
+    message = "1. Solve x + 5 = 7\n2. Solve sin(x)*e^x = x^7 + log(x)"
+    route = await route_case(Case("partly", "math", message, Expect(), ""))
+
+    assert not route.instant
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        # A label that says another place than its order.
+        "### 2. Wave speed\n\n10 m/s\n\n### Car speed\n\n30 m/s\n\n### 3. Osmosis\n\nWater.",
+        # A question skipped, the others unlabelled.
+        "### Wave speed\n\n10 m/s\n\n### Osmosis\n\nWater.",
+    ],
+)
+async def test_a_reply_whose_sections_are_unclear_claims_no_result(
+    thread_sympy_executor: None, reply: str
+) -> None:
+    scene = "\n\n```simulation\n{}\n```"
+
+    text = await check_question_sections(await _state(_THREE, reply + scene))
+
+    assert VERIFIED_ANSWER_MARKER not in text and "simulation" not in text
+
+
+async def test_a_line_of_working_titles_no_question(thread_sympy_executor: None) -> None:
+    reply = (
+        "### 1. Car speed\n\n1. Distance is 300 m.\n\n2. Speed is distance over time.\n\n"
+        "**Answer**\n$30\\ \\text{m/s}$\n\n### 3. Osmosis\n\nWater."
+    )
+
+    text = await check_question_sections(await _state(_THREE, reply))
+
+    assert "### 2." not in text and "10" not in text
+
+
+async def test_a_title_above_the_sections_and_a_summary_below_are_neither(
+    thread_sympy_executor: None,
+) -> None:
+    reply = (
+        "## Worksheet\n\n### 1. Car\n\n**Answer**\n$30\\ \\text{m/s}$\n\n### 2. Wave\n\n"
+        "**Answer**\n$10\\ \\text{m/s}$\n\n### 3. Osmosis\n\nWater.\n\n### Summary\n\nDone."
+    )
+    text = await check_question_sections(await _state(_THREE, reply))
+
+    assert text.count(VERIFIED_ANSWER_MARKER) == 2
+    assert text.endswith("### Summary\n\nDone.")
+
+
+async def test_a_picture_the_model_drew_for_an_unsolved_question_goes(
+    thread_sympy_executor: None,
+) -> None:
+    reply = (
+        "### 1. Car\n\n30\n\n### 2. Wave\n\n10\n\n### 3. Osmosis\n\n"
+        "```simulation\n{}\n```\n\nWater."
+    )
+    text = await check_question_sections(await _state(_THREE, reply))
+
+    assert "simulation" not in _section(text, "3") and "Water." in _section(text, "3")
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["**2. Mitosis**", "Q2 Mitosis", "Question 2 - Mitosis", "**2.** Mitosis", "2) Mitosis"],
+)
+async def test_a_heading_shows_its_label_once(thread_sympy_executor: None, title: str) -> None:
+    message = "1. What is osmosis?\n2. What is mitosis?"
+    reply = f"### 1. Osmosis\n\nWater.\n\n### {title}\n\nCells divide."
+
+    text = label_sections(await _state(message, reply), reply)
+
+    assert "### 2. Mitosis\n" in text
+
+
+@pytest.mark.parametrize(
+    ("question", "heading"),
+    [
+        ("A ball of mass 3 kg moves along the road at 4.5 m/s. Find its energy.", "Find its energy."),
+        ("A car goes 300 m in 10 s along a very straight road. What is its speed? (3 marks)", "What is its speed?"),
+        ("Find the kinetic energy of a ball of mass 3 kg moving at a speed of 4.5 m/s.", "Find the kinetic energy of a ball of mass 3 kg moving at a …"),
+    ],
+)  # fmt: skip
+def test_a_server_heading_is_a_whole_thought(question: str, heading: str) -> None:
+    text = answers_in_sections(["1."], [question], ["x"])
+
+    assert text.splitlines()[0] == f"### 1. {heading}"
+
+
+async def test_a_saved_worksheet_is_checked_and_labelled_by_question(
+    thread_sympy_executor: None,
+) -> None:
+    """Through every finalize pass: the wrong card goes, each question keeps its own."""
+    reply = (
+        "### 1. Car\n\n**Answer**\n```answer\n35 m/s\n```\n\n---\n\n### 2. Wave\n\n"
+        "**Answer**\n$10\\ \\text{m/s}$\n\n---\n\n### 3. Osmosis\n\nWater moves."
+    )
+    _route, text = await finalize_reply(_THREE, reply)
+
+    assert "30" in _section(text, "1") and "35 m/s\n" not in _section(text, "1")
+    assert "10" in _section(text, "2") and "answer" not in _section(text, "3")
+
+
+async def test_a_mistyped_label_the_model_copied_is_its_places_question(
+    thread_sympy_executor: None,
+) -> None:
+    message = f"1. {_CAR}\nw. {_WAVE}\n3. What is osmosis?"
+    reply = "### 1. Car\n\n30 m/s\n\n### w. Wave\n\n10 m/s\n\n### 3. Osmosis\n\nWater."
+
+    text = label_sections(await _state(message, reply), reply)
+
+    assert "### 2. Wave" in text and "w." not in text

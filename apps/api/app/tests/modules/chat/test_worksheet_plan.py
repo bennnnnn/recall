@@ -18,6 +18,8 @@ from app.modules.chat.turn_prep.reading import read_turn_message
 from app.modules.chat.turn_prep.worksheet import read_worksheet
 from app.modules.chat.worked.worked_turn import worked_layout
 from app.modules.turn_reading.question_outline import MAX_QUESTIONS, question_outline
+from app.tests.behavior.cases import Case, Expect
+from app.tests.behavior.harness import route_case
 
 _PROBLEMS = (
     "A car goes 300 m in 10 s. What is its speed?",
@@ -217,6 +219,7 @@ def test_questions_past_the_limit_are_left_over() -> None:
         ("Solve the following equations over the reals:", "Solve x^2+1=0 over the reals"),
         ("Solve for x:", "Solve x^2+1=0 for x"),
         ("Solve these:", "Solve x^2+1=0"),
+        ("Solve these graphically:", "Solve x^2+1=0 graphically"),
         ("Answer the following equations over the reals:", "Work out x^2+1=0 over the reals"),
         ("Can you solve these over the reals for me?", "solve x^2+1=0 over the reals"),
         ("Find the sum of the roots of each of these:", "Find the sum of the roots of x^2+1=0"),
@@ -285,7 +288,6 @@ def test_an_orders_unit_reaches_every_question(order: str, first: str) -> None:
         "1. What is the capital of France?\n2. What is the capital of Spain?\n"
         "Which of these is harder for a quiz?",
         "1. Calculate arcsin(0.5)\n2. Calculate arccos(0)\n\nGive the answers in degrees.",
-        "1. Solve 2x=8.\n2. Solve 3y=9.\n\nSolve 4z=8.",
         "Explain what each of these commands does:\n(a) Switch to dark mode.\n"
         "(b) Switch to light mode.",
     ],
@@ -381,25 +383,119 @@ def test_a_unit_is_no_unknown_of_the_equation_before() -> None:
 
 
 def test_how_long_it_takes_is_asked_of_the_thing_before() -> None:
-    plan = plan_turn(
-        "1. A ball is dropped from 20 m. What is its speed on landing?\n"
-        "2. What is its speed after 1 s?\n3. How long does it take to land?"
-    )
+    ball = "1. A ball is dropped from 20 m. What is its speed on landing?\n"
+    lands = "How long does it take to land?"
+    carried = f"A ball is dropped from 20 m. {lands}"
 
-    assert plan.parts[-1].text == "A ball is dropped from 20 m. How long does it take to land?"
+    assert plan_turn(f"{ball}2. What is its speed after 1 s?\n3. {lands}").texts()[-1] == carried
+    piano = "How long does it take to learn piano?"
+    assert plan_turn(f"{ball}2. {lands}\n3. {piano}").texts()[1:] == (carried, piano)
+
+
+@pytest.mark.parametrize(
+    ("message", "last"),
+    [
+        (
+            "1. Solve 2x=8.\n2. What is x squared?\n3. What is x cubed?",
+            "Solve 2x=8. What is x cubed?",
+        ),
+        (
+            "1. A 3 kg cart moves at 4 m/s. What is its momentum?\n"
+            "2. Using your answer from question 1, find the force.\n3. What is its kinetic energy?",
+            "A 3 kg cart moves at 4 m/s. What is its kinetic energy?",
+        ),
+        (
+            "1. What is the momentum of a 3 kg cart moving at 4 m/s?\n2. What is its kinetic energy?",
+            "What is the momentum of a 3 kg cart moving at 4 m/s? What is its kinetic energy?",
+        ),
+    ],
+)
+def test_a_question_carries_only_what_it_is_about(message: str, last: str) -> None:
+    assert plan_turn(message).texts()[-1] == last
+
+
+@pytest.mark.parametrize(
+    "message", ["1. What is the capital of France?\n2. Paris", "1. What is 7 times 8?\n2. 56"]
+)
+def test_an_answer_is_no_question(message: str) -> None:
+    assert not plan_turn(message).multi
 
 
 @pytest.mark.parametrize(
     "message",
     [
-        "1. What is 2 + 2?\n2. What is 3 + 3?\n3. Find the total cost of 5 pens.\nEach pen costs $2.",
-        "1. What is osmosis?\n2. Who wrote Hamlet?\nAlso, what is the capital of Peru?",
+        "Solve:\n1. x^2+1=0\n2. x^2-4=0\nover the reals",
+        "1. Solve sin x = 0.5\n2. Solve cos x = 0.5\nGive answers in degrees",
+        "1. Good morning.\n2. See you soon.\nTranslate to French.",
+        "1. Define a verb.\n2. Find the verbs in this passage:\n\nThe dog barked. The cat ran.",
+        "1. What is a noun?\n2. Which word is the odd one out?\n\napple banana carrot potato",
+        "1. What is 2 + 2?\n2. What is 3 + 3?\n3. Find the cost of 5 pens.\nEach pen costs $2.",
+        "1. Draw me a cat\n2. Draw me a dog",
+        "Which of the following is a noble gas\n1. Oxygen\n2. Neon\n3. Nitrogen",
+        "Explain the difference between:\n1. mitosis\n2. meiosis",
+        "Give me a recipe using:\n1. chicken\n2. rice\n3. broccoli",
+        "Who would win: (1) Batman or (2) Superman?",
+        "What's the difference between (i) Weather and (ii) Climate?",
+        "Explain (1) Mitosis and (2) Meiosis",
+        "Solve:\n1. x + y = 10\n2. x = 3",
+        "Solve (a) x+y+z=6 (b) x-y=0 (c) y-z=0 (d) x+z=4 (e) 2x-y=1 (f) x+y-z=2",
+        "Q3 Earnings for Apple?\nQ4 Earnings for Apple?",
     ],
 )
-def test_what_stands_below_the_last_question_is_never_lost(message: str) -> None:
-    plan = plan_turn(message)
+def test_a_line_that_belongs_to_the_list_keeps_it_whole(message: str) -> None:
+    """Its words are never dropped, nor given to the last question alone."""
+    assert plan_turn(message).texts() == (message,)
 
-    assert message.splitlines()[-1] in " ".join(plan.texts())
+
+@pytest.mark.parametrize(
+    ("message", "kinds"),
+    [
+        ("1. What is osmosis?\n2. Who wrote Hamlet?\nAlso, switch to dark mode.", "ask ask settings"),
+        ("A car travels 300 m in 10 s.\n1. Find its speed.\n2. Switch to dark mode.", "solve settings"),
+        ("1. Solve 2x=8.\n2. Solve 3y=9.\n\nSolve 4z=8.", "solve solve solve"),
+        ("1. What is osmosis?\n2. Who wrote Hamlet?\nUse dark mode please.", "ask settings"),
+        ("Turn on dark mode. Also calculate the mean of the following:\n1. 2\n2. 4\n3. 6", "settings solve"),
+        ("1. What is osmosis?\n2. What does DNA stand for\n3. Who wrote Hamlet?", "ask ask ask"),
+        ("Calculate the mean of the following:\n1. 2\n2. 4\n3. 6\n4. Switch to dark mode.", "solve settings"),
+        ("1. Solve 2x=8 and also switch to dark mode.\n2. Solve 3y=9.", "solve settings solve"),
+        ("1. What is osmosis?\n2. Who wrote Hamlet?\nAlso, what is the capital of Peru?", "ask ask ask"),
+    ],
+)  # fmt: skip
+def test_one_more_request_beside_the_list_is_a_request(message: str, kinds: str) -> None:
+    assert [part.kind for part in plan_turn(message).parts] == kinds.split()
+
+
+def test_a_setting_asked_above_the_list_is_not_dropped() -> None:
+    plan = plan_turn("Turn on dark mode. And:\n1. What is osmosis?\n2. Who wrote Hamlet?")
+
+    assert not plan.context and "dark mode" in " ".join(plan.texts())
+
+
+def test_a_number_a_sentence_runs_on_to_is_no_label() -> None:
+    message = (
+        "1. Solve 2x+3=7.\n2. A rectangle has a perimeter of 30 cm and its length is\n"
+        "10. Find its width."
+    )
+    outline = question_outline(message)
+
+    assert outline is not None and [item.label for item in outline.items] == ["1", "2"]
+    assert outline.items[1].text.endswith("10. Find its width.")
+
+
+def test_a_question_about_the_solution_before_it_carries_the_equation() -> None:
+    plan = plan_turn("1. Solve x^2-5x+6=0.\n2. Which root is larger?")
+
+    assert plan.texts() == ("Solve x^2-5x+6=0.", "Solve x^2-5x+6=0. Which root is larger?")
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Solve:\n(a) x+y+z=6\n(b) x-y=0\n(c) y-z=0\n(d) x+z=4\n(e) 2x-y=1\n(f) x+y-z=2",
+    ],
+)
+def test_one_problem_in_a_list_stays_whole(message: str) -> None:
+    assert not plan_turn(message).multi
 
 
 def test_a_repeated_number_is_no_part_of_the_words() -> None:
@@ -418,3 +514,70 @@ def test_an_expression_that_opens_on_a_number_names_no_question() -> None:
     plan = plan_turn("1. Solve 3x = 6.\n2. Find the value of x in 1 + x = 5.\n3. Solve 2y = 8.")
 
     assert len(plan.parts) == 3
+
+
+def test_a_formula_before_a_question_is_no_equation_it_asks_of() -> None:
+    message = "1. What is the molar mass of H2O?\n2. What is osmosis?\n3. Solve 2x + 1 = 9"
+
+    assert len(plan_turn(message).parts) == 3
+
+
+def test_a_request_above_the_list_is_not_dropped() -> None:
+    plan = plan_turn("Tell me a joke.\n1. What is 2+2?\n2. What is 3+3?")
+
+    assert "joke" in " ".join(plan.texts())
+
+
+@pytest.mark.parametrize(
+    "opening", ["Help me with my homework", "Answer these questions:", "Quiz:"]
+)
+def test_an_order_about_the_list_is_no_request_of_its_own(opening: str) -> None:
+    assert len(plan_turn(f"{opening}\n1. What is osmosis?\n2. Who wrote Hamlet?").parts) == 2
+
+
+@pytest.mark.parametrize(
+    ("message", "last"),
+    [
+        (
+            "1. Who invented the telephone?\n2. In what year?",
+            "Who invented the telephone? In what year?",
+        ),
+        (
+            "1. What is a haiku?\n2. Write one about autumn.",
+            "What is a haiku? Write one about autumn.",
+        ),
+        (
+            "Q1. A car goes 300 m in 10 s. What is its speed?\nQ2. Who wrote Hamlet?\n"
+            "Q3. Using your answer from Q1, find the time to go 600 m.",
+            "Using your answer from Q1, find the time to go 600 m.",
+        ),
+    ],
+)
+def test_a_question_that_only_adds_to_the_one_before_carries_it(message: str, last: str) -> None:
+    plan = plan_turn(message)
+
+    assert plan.multi and plan.texts()[-1] == last
+
+
+@pytest.mark.parametrize(
+    "setup", ["A shop sells pens at $2 each.", "There are 30 students in a class."]
+)
+def test_an_unrelated_question_is_no_part_of_a_problem(setup: str) -> None:
+    assert not plan_turn(f"{setup}\n1. What is osmosis?\n2. Who wrote Hamlet?").listed
+
+
+def test_a_condition_on_the_list_holds_for_items_that_are_orders() -> None:
+    plan = plan_turn(
+        "Solve the following equations over the reals:\n1. Solve x^2+1=0\n2. Solve x^2-4=0"
+    )
+    assert plan.texts() == ("Solve x^2+1=0 over the reals", "Solve x^2-4=0 over the reals")
+
+
+@pytest.mark.parametrize(("below", "instant"), [("Explain every step.", False), ("Thanks!", True)])
+async def test_working_asked_for_below_a_worksheet_is_not_skipped(
+    thread_sympy_executor: None, below: str, instant: bool
+) -> None:
+    message = f"1. What is 2+2?\n2. What is 3+3?\n\n{below}"
+    route = await route_case(Case("working", "math", message, Expect(), ""))
+
+    assert bool(route.instant) is instant

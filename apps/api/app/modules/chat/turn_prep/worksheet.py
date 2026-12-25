@@ -14,6 +14,7 @@ translate. Every doubt keeps the message whole, as ``clauses`` does.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from app.modules.chat.turn_prep.clauses import (
@@ -24,6 +25,7 @@ from app.modules.chat.turn_prep.clauses import (
     points_back,
     request_body,
 )
+from app.modules.chat.worked.worked_solution import MAX_PARTS
 from app.modules.turn_reading.coding import has_code_syntax
 from app.modules.turn_reading.question_outline import (
     MAX_QUESTIONS,
@@ -35,9 +37,6 @@ from app.services.law_binding.ask import ASK_VERBS
 from app.services.stem.question_parts import part_labels
 from app.services.subjects.dispatch import detect_subject
 from app.services.text.text_normalize import collapse_ws
-
-# The most parts of one problem a worked answer letters, (a) to (h).
-MAX_PARTS = 8
 
 _SENTENCES = re.compile(r"(?<=[.?!])\s+|\n+")
 _DIGIT = re.compile(r"\d")
@@ -52,13 +51,24 @@ _HOW = (
 # What an order names its items by: "the following equations", "each of these", "each sequence".
 _ITEMS = re.compile(
     r"\b(?:(?:each|all|every one)(?: of)? )?(?:the following|these|those|each|all)\b"
-    rf"(?: (?!{_HOW}\b)[\w-]+){{0,3}}",
+    rf"(?: (?!{_HOW}\b|\w+ly\b)[\w-]+){{0,3}}",
     re.IGNORECASE,
 )
 _SAYS_HOW = re.compile(rf"\b{_HOW}\b", re.IGNORECASE)
 # "How long does it take to land?" after a ball is dropped; alone, its "it" names nothing.
 _HOW_LONG_IT = re.compile(r"how (?:long|far) (?:does|will|would|is) it\b", re.IGNORECASE)
+# So does one that names nothing else, further below: never "… take to learn piano?".
+_ONLY_IT = re.compile(r"how (?:long|far) (?:does|will|would) it (?:take to )?\w+\?", re.IGNORECASE)
 _ASKED_KINDLY = re.compile(r"(?:\s*(?:\?|\bfor (?:me|us)\b|\bplease\b))+$", re.IGNORECASE)
+# "In what year?", "Why?", "Write one about autumn.": nothing says of what.
+_ONLY_ADDS = re.compile(
+    r"(?:and )?(?:(?:in|on|at|by|for|with|from|to) (?:what|which|whom?)(?: \w+)?|why|how|when|where)"
+    r"\W*\Z|\w+ (?:another )?one\b",
+    re.IGNORECASE,
+)
+# "Which of the following is a noble gas", typed with no question mark.
+_QUESTION_LINE = re.compile(r"^(?:which|what|who|whose|where|when|why)\b[^\n]*\Z", re.I | re.M)
+_EXPRESSION = re.compile(r"[=<>^+*/\u221a\u2192]|->|(?<![^\W\d_])[a-z](?![^\W\d_])")
 _FOR_WHAT = re.compile(r"(?P<order>\w+)(?P<how> for .*)", re.IGNORECASE)
 # Items that are one problem together: "Solve these simultaneous equations:", "Calculate the
 # mean of the following:"; never "the mean of each".
@@ -86,6 +96,7 @@ _ASIDE = re.compile(
     r"help|in advance|please|thanks?|thank you))*[\s.!]*",
     re.IGNORECASE,
 )
+_WORKING = re.compile(r"\b(?:show|explain)\b[^.?!\n]*\b(?:work\w*|steps?)\b", re.IGNORECASE)
 # Below the list, words that ask for more or change the answers; a deadline or a mood does not.
 _ASKS_MORE = re.compile(
     r"[?\d=]|\b(?:also|and|plus|another|answers?|them|these|each|only|but|not)\b", re.IGNORECASE
@@ -99,6 +110,12 @@ _CONDITION = re.compile(
     r"suppose|answer|state)\b",
     re.IGNORECASE,
 )
+# An order that is the list's: "Solve:", "Answer the following", "Help me with my homework".
+_GOVERNS = re.compile(
+    r":\s*\Z|\b(?:these|those|the following|each|all|below|questions?|problems?|exercises?|"
+    r"homework|worksheet|assignment|quiz|test|exam|answer|solve|help)\b",
+    re.IGNORECASE,
+)
 _WORDY = re.compile(r"[^\W\d_]{3,}")
 _UNKNOWN = re.compile(r"(?<![^\W\d_])[a-z](?![^\W\d_])")
 _EQUATION = re.compile(r"[=<>\u2264\u2265]")
@@ -107,7 +124,7 @@ _USES_AN_ANSWER = re.compile(
     r"\b(?:answers?|results?|values?)\b[^.?!\n]{0,20}\b(?:from|of|to|in)\b[^.?!\n]{0,12}"
     r"(?:\([a-z]{1,4}\)|above|previous)"
     r"|\b(?:answers?|results?) (?:from|of|to|in) \d{1,2}(?=\s*(?:[,.;:)]|$))"
-    r"|\b(?:part|question)s? \(?(?:\d|[a-h]\b)",
+    r"|\b(?:part|question)s? \(?(?:\d|[a-h]\b)|\bfrom q\d",
     re.IGNORECASE,
 )
 # An order to make something of the list, or to judge it: "Build me a page that does this:",
@@ -130,7 +147,8 @@ class Worksheet:
     # question by question ("Solve these simultaneous equations:"): the message stays whole.
     questions: tuple[str, ...]
     labels: tuple[str, ...]
-    # What was said before separate questions, when it is no order to answer them.
+    # What was said before separate questions, when it is no order to answer them; beside a
+    # list that stays whole, all that stands around it.
     context: str = ""
     # The labels of the questions past the most one reply answers.
     left_over: tuple[str, ...] = ()
@@ -139,35 +157,41 @@ class Worksheet:
 _WHOLE = Worksheet("", (), ())
 
 
-def read_worksheet(text: str) -> Worksheet | None:
+def read_worksheet(text: str, *, chemistry_enabled: bool = True) -> Worksheet | None:
     """``text``'s labelled questions, or None when it holds no worksheet (the module docstring)."""
     if "```" in text or has_code_syntax(text):
         return None
     outline = question_outline(text)
     if outline is None:
         return None
-    sheet = _read(text, replace(outline, items=outline.items[:MAX_QUESTIONS]))
+    first = replace(outline, items=outline.items[:MAX_QUESTIONS])
+    sheet = _read(text, first, chemistry_enabled=chemistry_enabled)
     rest = tuple(item.label for item in outline.items[MAX_QUESTIONS:])
     return replace(sheet, left_over=rest) if sheet is not None and rest else sheet
 
 
-def _read(text: str, outline: QuestionOutline) -> Worksheet | None:
+def _read(text: str, outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet | None:
     if _uses_the_list(outline.context) or _answer_choices(text, outline):
         return None
-    if (
-        not _is_aside(outline.after)
-        or _TOGETHER.search(outline.context)
-        or _is_about_the_items(outline)
-        or _are_a_system(outline)
-    ):
-        return _WHOLE
+    beside = f"{outline.context}\n{outline.after}".strip()
+    if not _is_aside(outline.after):
+        # One more request is cut from the list as from any message; a fact, a passage or how
+        # to answer belongs to questions no cut can name.
+        more = _asks(outline.after) and not _CONDITION.match(outline.after)
+        return None if more else replace(_WHOLE, context=beside)
+    if _TOGETHER.search(outline.context):
+        # "4. Switch to dark mode." under numbers to average is a request of its own.
+        items = "\n".join(item.text for item in outline.items)
+        return replace(_WHOLE, context=f"{beside}\n{items}")
+    if _is_about_the_items(outline) or share_unknowns([item.text for item in outline.items]):
+        return replace(_WHOLE, context=beside)
     alone = all(_has_own_facts(item) for item in outline.items)
     if not alone and _states_facts(outline.context):
-        return _one_problem(outline)
+        return _one_problem(outline, chemistry_enabled=chemistry_enabled)
     # Letters name one question's parts unless each stands on its own.
     if not alone and _lettered(outline) and not _each_stands_alone(outline):
         return None
-    return _separate(outline)
+    return _separate(outline, chemistry_enabled=chemistry_enabled)
 
 
 def _lettered(outline: QuestionOutline) -> bool:
@@ -182,13 +206,13 @@ def _each_stands_alone(outline: QuestionOutline) -> bool:
     return not any(points_back(item.text) for item in outline.items if not _has_own_facts(item))
 
 
-def _one_problem(outline: QuestionOutline) -> Worksheet | None:
+def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet | None:
     """One problem's parts. Lettered ones are left whole: each subject already splits them.
     More than a worked answer letters are answered as questions of their own, each with the
     facts, or the last of them shared one letter (ten parts, 2026-12-25)."""
     questions = tuple(collapse_ws(item.text) for item in outline.items)
     labels = tuple(item.label for item in outline.items)
-    if not _all_ask(questions):
+    if not _all_ask(questions, chemistry_enabled=chemistry_enabled):
         return None
     setup = collapse_ws(outline.context)
     if len(questions) > MAX_PARTS:
@@ -196,7 +220,7 @@ def _one_problem(outline: QuestionOutline) -> Worksheet | None:
     return None if _lettered(outline) else Worksheet(setup, questions, labels)
 
 
-def _separate(outline: QuestionOutline) -> Worksheet | None:
+def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet | None:
     instruction = _instruction(outline.context)
     ordered = 0
     conditions = "" if instruction else _conditions(outline.context)
@@ -205,21 +229,50 @@ def _separate(outline: QuestionOutline) -> Worksheet | None:
     facts = ""
     for before, item in zip((None, *outline.items), outline.items, strict=False):
         words = item.text
-        if instruction and not _asks(words):
+        if instruction and _asks(words) and "?" not in words and _EXPRESSION.search(words):
+            words = _under(instruction, words)
+        elif instruction and not _asks(words):
+            if not (_DIGIT.search(words) or _EXPRESSION.search(words)):
+                # "Explain the difference between: 1. mitosis 2. meiosis": words an order is
+                # said over may be one thing together.
+                return None
             words = instruction.replace("{}", words)
             ordered += 1
         if not _leans(item, before):
-            facts = _facts(item)
+            # A question that states nothing apart from what it asks is itself the facts of the
+            # next; one that only uses an answer leaves them as they were.
+            if not _USES_AN_ANSWER.search(item.text):
+                facts = _facts(item) or collapse_ws(words)
         elif facts and not _USES_AN_ANSWER.search(words):
             words = f"{facts} {words}"
         questions.append(f"{conditions} {words}".strip())
         labels.append(item.label)
-    if len(questions) < 2 or not _all_ask(questions):
+    if len(questions) < 2 or not _all_ask(questions, chemistry_enabled=chemistry_enabled):
         return None
+    if instruction and not ordered and not _GOVERNS.search(outline.context):
+        return None  # "Tell me a joke." above questions is one more request
     # Said once in the order, "in French" still holds for questions that ask by themselves.
     said = ordered == len(outline.items) or not _SAYS_HOW.search(outline.context)
     context = "" if instruction and said else collapse_ws(outline.context)
+    if asks_for_working(outline.after):
+        context = f"{context} {collapse_ws(outline.after)}".strip()
     return Worksheet("", tuple(questions), tuple(labels), context)
+
+
+def _under(instruction: str, words: str) -> str:
+    """An order said over an item that is one itself keeps its condition: "Solve {} over the
+    reals" and "Solve x^2+1=0" is "Solve x^2+1=0 over the reals"."""
+    how = instruction.partition("{}")[2].strip()
+    if not how or how.lower() in words.lower():
+        return words
+    if how.lower().startswith("for ") and not _EXPRESSION.search(how):
+        return words  # "… for homework"
+    return f"{words.rstrip(' .')} {how}"
+
+
+def asks_for_working(text: str) -> bool:
+    """ "Explain every step.", "Show your working please"."""
+    return _WORKING.search(text) is not None
 
 
 def _uses_the_list(context: str) -> bool:
@@ -227,7 +280,8 @@ def _uses_the_list(context: str) -> bool:
     answers: text to translate, something to build of it, a question about it."""
     if hands_over_text(context) or _MAKES.search(context):
         return True
-    return "?" in context and not (_states_facts(context) or _ASKS_FOR_ANSWERS.search(context))
+    asks = "?" in context or _QUESTION_LINE.search(context) is not None
+    return asks and not (_states_facts(context) or _ASKS_FOR_ANSWERS.search(context))
 
 
 def _instruction(context: str) -> str:
@@ -262,13 +316,13 @@ def _is_aside(after: str) -> bool:
     return _DEADLINE.search(after) is not None and _ASKS_MORE.search(after) is None
 
 
-def _are_a_system(outline: QuestionOutline) -> bool:
-    """Equations that share their unknowns: "1. x + y = 3  2. x - y = 1" is one problem."""
-    if any("=" not in item.text or _WORDY.search(item.text) for item in outline.items):
+def share_unknowns(equations: Sequence[str]) -> bool:
+    """Equations of one system: "x + y = 3" and "x - y = 1", or "x + y = 10" and "x = 3"."""
+    if any("=" not in equation or _WORDY.search(equation) for equation in equations):
         return False
-    unknowns = [set(_UNKNOWN.findall(item.text.lower())) for item in outline.items]
-    return all(
-        len(mine) >= 2 and any(mine & other for at, other in enumerate(unknowns) if at != index)
+    unknowns = [set(_UNKNOWN.findall(equation.lower())) for equation in equations]
+    return len(set().union(*unknowns)) >= 2 and all(
+        any(mine & other for at, other in enumerate(unknowns) if at != index)
         for index, mine in enumerate(unknowns)
     )
 
@@ -296,7 +350,11 @@ def _asks(text: str) -> bool:
     )
 
 
-def _all_ask(questions: list[str] | tuple[str, ...]) -> bool:
+# An order that no reader knows is at least a verb and what it is done to.
+_AN_ORDERS_WORDS = 3
+
+
+def _all_ask(questions: Sequence[str], *, chemistry_enabled: bool) -> bool:
     """Every item asks; or half of them do in so many words, or as a subject's exercise, and
     the rest open on an order of their own ("Differentiate x^3", "State Newton's first law").
     A recipe's "Add the flour" is a request, and asks nothing."""
@@ -304,11 +362,17 @@ def _all_ask(questions: list[str] | tuple[str, ...]) -> bool:
         return True
     # Below an item's first line may stand what is asked of the whole list ("Are these right?").
     first_lines = [question.splitlines()[0] for question in questions]
-    asking = sum(
-        "?" in line or ASK_VERBS.search(line) is not None or detect_subject(line) is not None
+    asking = [
+        "?" in line
+        or ASK_VERBS.search(line) is not None
+        or detect_subject(line, chemistry_enabled=chemistry_enabled) is not None
         for line in first_lines
+    ]
+    return sum(asking) * 2 >= len(questions) and all(
+        # "2. Paris" is an answer; "State Newton's first law" is an order no list of verbs holds.
+        asks or len(line.split()) >= _AN_ORDERS_WORDS
+        for asks, line in zip(asking, first_lines, strict=True)
     )
-    return asking * 2 >= len(questions)
 
 
 def _states_facts(context: str) -> bool:
@@ -337,9 +401,13 @@ def _has_own_facts(item: OutlineItem) -> bool:
 def _leans(item: OutlineItem, before: OutlineItem | None) -> bool:
     """The question is about what the one before it states."""
     first = _SENTENCES.split(item.text)[0]
-    if before is not None and _HOW_LONG_IT.match(first):
+    if before is not None and (
+        _ONLY_IT.fullmatch(first) or (_has_own_facts(before) and _HOW_LONG_IT.match(first))
+    ):
         return True
-    return not _has_own_facts(item) and leans_on_before(first)
+    return not _has_own_facts(item) and (
+        _ONLY_ADDS.match(first) is not None or leans_on_before(first)
+    )
 
 
 def _facts(item: OutlineItem) -> str:

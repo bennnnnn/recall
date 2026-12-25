@@ -28,8 +28,12 @@ _NAME = r"[0-9]{1,2}|[ivxIVX]{1,5}|[A-Za-z]"
 # a question's label and its first part's in one.
 _AT_LINE = re.compile(
     r"^[ \t>*#]*(?:"
-    rf"(?:question|problem|exercise|q)[ \t]?(?P<asked>[0-9]{{1,2}})"
+    rf"(?:question|problem|exercise)[ \t]?(?P<asked>[0-9]{{1,2}})"
     r"(?:[.):]|(?=\**(?:[ \t]+(?-i:[A-Z])|[ \t]*$)))"
+    # "Q3 Earnings for Apple?" is a quarter: a bare Q needs its mark or a question's word.
+    r"|q[ \t]?(?P<short>[0-9]{1,2})"
+    r"(?:[.):]|(?=\**(?:[ \t]+(?:what|who|whom|whose|when|where|which|why|how|is|are|do|does|did|"
+    r"can|find|solve|calculate|explain|define|name|list|describe|state)\b|[ \t]*$)))"
     r"|(?P<outer>[0-9]{1,2})[ \t]?\(?(?P<inner>[a-h])[.)]"
     rf"|\(?(?P<name>{_NAME})[.)](?![0-9])"
     r")\**(?=[\s($\\]|$)",
@@ -45,6 +49,12 @@ _NAMED_BEFORE = re.compile(
 )
 # "1b)" under "1a)": the question's number again before its next part.
 _REPEATED_NUMBER = re.compile(r"(?m)^[ \t]*[0-9]{1,2}[ \t]?(?=\(?[a-h][.)])")
+# "…and its length is " then "10. Find its width.": the line before runs on to a number, no label.
+_RUNS_ON = re.compile(
+    r"\b(?:is|are|was|of|to|at|by|for|from|with|and|than|equals?|about|the|a|in)\s*\Z"
+    r"|[=+\-*/]\s*\Z",
+    re.IGNORECASE,
+)
 _BLANK_LINE = re.compile(r"\n[ \t]*\n")
 _ROMAN = {
     numeral: value
@@ -81,6 +91,8 @@ class _Label:
     end: int
     at_line: bool
     depth: int = 0
+    # The line before does not end there ("… its length is"): a label only if next in its run.
+    runs_on: bool = False
 
 
 @dataclass(slots=True)
@@ -102,6 +114,8 @@ class _Runs:
         for depth in reversed(range(len(self.open))):
             if values.get(self.open[depth].style) == self.open[depth].last + 1:
                 return self._continue(depth, self.open[depth].last + 1)
+        if label.runs_on:
+            return None
         if label.at_line and self._stands_for_the_missing(after):
             label.name = _written(self.open[-1].style, self.open[-1].last + 1)
             return self._continue(len(self.open) - 1, self.open[-1].last + 1)
@@ -165,8 +179,11 @@ def _labels(text: str) -> list[_Label]:
             found[match.start()] = _Label(match["outer"], match.start(), split, True)
             found[split] = _Label(match["inner"], split, match.end(), True)
         else:
-            name = match["asked"] or match["name"]
-            found[match.start()] = _Label(name, match.start(), match.end(), True)
+            name = match["asked"] or match["short"] or match["name"]
+            runs_on = _RUNS_ON.search(text[max(0, match.start() - 12) : match.start()])
+            found[match.start()] = _Label(
+                name, match.start(), match.end(), True, runs_on=runs_on is not None
+            )
     taken = sorted(label.end for label in found.values())
     for match in _IN_LINE.finditer(text):
         # "1. (a) …": the part's label right after its question's is at the line's start too.
@@ -187,12 +204,19 @@ def _labels(text: str) -> list[_Label]:
     return [found[start] for start in sorted(found)]
 
 
+_QUESTION_WORD = re.compile(
+    r"\s*(?:What|Who|Whose|When|Where|Which|Why|How|Find|Solve|Calculate|Show|State|Define)\b"
+)
+
+
 def _opens_a_question(text: str, start: int, end: int) -> bool:
-    """A label inside a line stands where a sentence starts: "What is 2+2? (b) …", "(b) What
-    …"; never inside one ("Find (a) the area and (b) the perimeter of a rectangle")."""
+    """A label inside a line stands where a sentence starts: "What is 2+2? (b) …"; never
+    inside one ("Find (a) the area and (b) the perimeter", "(1) Batman or (2) Superman")."""
     before = text[max(0, start - 8) : start].rstrip()
-    following = text[end : end + 8].lstrip()
-    return before[-1:] in tuple(".?!:;") or following[:1].isupper()
+    if before[-1:] in tuple(".?!:;"):
+        return True
+    # "Solve these (a) What …": a word that opens a question.
+    return _QUESTION_WORD.match(text, end) is not None
 
 
 def _placed(labels: list[_Label]) -> list[_Label]:
@@ -261,15 +285,28 @@ _ABOUT_THE_LIST = re.compile(
 )
 
 
-# A line that opens a request of its own: "Also, what is the capital of Peru?".
-_ONE_MORE = re.compile(r"\n[ \t]*(?:also|and|plus|another|one more|then)\b", re.IGNORECASE)
+# A line that opens a request of its own or says how to answer: "Also, what is the capital of
+# Peru?", "Give the answers in degrees".
+_ONE_MORE = re.compile(
+    r"\n[ \t]*(?:please )?(?:also|and|plus|another|one more|then|give|show|express|round|leave|"
+    r"write|translate|explain|answer|use|take|assume|work)\b",
+    re.IGNORECASE,
+)
+_SENTENCE_END = re.compile(r"[.?!][\"')\]*]*\Z")
 
 
 def _end_of_last(text: str, labels: list[_Label]) -> int:
-    """Where the last question ends: at a blank line, when none stands inside the others, or
-    at a line about the whole list or one more request; else with the message."""
+    """Where the last question ends: with its line, when every other is one line; at a blank
+    line, when none stands inside the others; at a line about the whole list or one more
+    request; else with the message."""
     last = labels[-1].end
-    others = (text[a.end : b.start].strip() for a, b in pairwise(labels))
+    others = [text[a.end : b.start].strip() for a, b in pairwise(labels)]
+    first = text.find("\n", last)
+    if first >= 0 and text[last:first].strip() and not any("\n" in other for other in others):
+        # A line with no end where the others have one runs on to the next.
+        ended = _SENTENCE_END.search(text[last:first].rstrip()) is not None
+        if ended or not all(map(_SENTENCE_END.search, others)):
+            return first
     blank = _BLANK_LINE.search(text, last)
     if blank and text[last : blank.start()].strip() and not any(map(_BLANK_LINE.search, others)):
         return blank.start()

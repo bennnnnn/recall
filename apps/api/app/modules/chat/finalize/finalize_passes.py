@@ -349,6 +349,7 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
         check_question_sections,
         OnError(log_as="question_sections"),
         kind=TEXT,
+        after=frozenset({"prepare_model_reply", "answer_labels", "untrusted_media"}),
     ),
     # One per subject whose fence check runs in the turn, by name; at most one owns a reply,
     # so their order changes no reply.
