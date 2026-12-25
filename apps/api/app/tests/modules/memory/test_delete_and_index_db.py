@@ -19,13 +19,13 @@ from sqlalchemy import select
 
 from app.core.config import Settings
 from app.core.db import SessionLocal, engine
-from app.gateways import embedding_gateway
 from app.models.orm import Memory, Message, MessageChunk, User
 from app.modules.account import lifecycle as account_lifecycle
 from app.modules.conversation import chats_repository, history_rag
 from app.modules.memory import crud
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
+from app.modules.memory.erase import said_words
 from app.modules.memory.writes_repository import MemoryFactWrite
 from app.services.subject_scan import MATH_CAMERA_PROMPT, with_confirmed_reading
 
@@ -226,40 +226,75 @@ async def test_a_quote_said_again_is_found_as_a_phone_types_it(
 ) -> None:
     row = await _say(line, "user", said, datetime.now(UTC))
     async with SessionLocal() as session:
-        ids = await history_rag.lines_naming(session, line.user_id, '"I\'m allergic to peanuts."')
+        ids = await history_rag.lines_naming(session, line.user_id, ['"I\'m allergic to peanuts."'])
     assert (row.id in ids) is found
 
 
 @pytest.mark.asyncio
+async def test_an_elided_quote_is_found_in_the_line_it_was_copied_from(line: _Line) -> None:
+    now = datetime.now(UTC)
+    row = await _say(line, "user", "By the way, my wife's name is Hana.", now)
+    await _say(line, "user", "My wife loves the sea.", now)
+    async with SessionLocal() as session:
+        parts = said_words("my wife ... is Hana")
+        assert await history_rag.lines_naming(session, line.user_id, parts) == [row.id]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("said_after", [False, True])
-async def test_an_embedder_down_is_retried_only_for_a_turn_still_to_store(
+async def test_a_turn_said_before_the_forget_is_not_embedded(
     line: _Line, said_after: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     now = datetime.now(UTC)
     asked = await _say(line, "user", "I'm allergic to peanuts, any swaps?", now)
     reply = await _say(line, "assistant", "Try sunflower seeds.", now + timedelta(seconds=9))
     # The delete lands while the reply is written: the reply goes by its line's time.
-    await history_rag.note_forget(line.user_id, now + timedelta(seconds=-1 if said_after else 5))
-    monkeypatch.setattr(
-        "app.modules.conversation.history_rag.embedding_gateway.embed_many",
-        AsyncMock(side_effect=embedding_gateway.EmbeddingUnavailableError("down")),
+    forgot_at = now + timedelta(seconds=-1 if said_after else 5)
+    async with SessionLocal() as session:
+        await memories_repo.note_manual_edit(session, line.user_id, at=forgot_at)
+        await session.commit()
+    await history_rag.note_forget(line.user_id, forgot_at)
+    embed = AsyncMock(side_effect=lambda _settings, texts, **_kw: [[0.5] * 1536 for _ in texts])
+    monkeypatch.setattr("app.modules.conversation.history_rag.embedding_gateway.embed_many", embed)
+    stored = await history_rag.index_turn_messages(
+        Settings(chat_history_rag_enabled=True),
+        user_id=line.user_id,
+        chat_id=reply.chat_id,
+        assistant_message_id=reply.id,
+        memory_on=lambda _user: True,
+        user_message_id=asked.id,
     )
+    embedded = [text for call in embed.await_args_list for text in call.args[1]]
+    assert any("sunflower" in text for text in embedded) is said_after
+    assert (stored > 0) is said_after
 
-    async def index() -> int:
-        return await history_rag.index_turn_messages(
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("embedder")
+async def test_words_said_again_and_indexed_during_the_delete_go_too(
+    line: _Line, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hold = history_rag.hold_index_writes
+
+    async def said_again_first(session: Any, user_id: UUID) -> None:
+        now = datetime.now(UTC)
+        asked = await _say(line, "user", SAID, now)
+        reply = await _say(line, "assistant", "Yes, with a slow start.", now)
+        await history_rag.index_turn_messages(
             Settings(chat_history_rag_enabled=True),
-            user_id=line.user_id,
+            user_id=user_id,
             chat_id=reply.chat_id,
             assistant_message_id=reply.id,
             memory_on=lambda _user: True,
             user_message_id=asked.id,
         )
+        assert any("slow start" in text for text in await _snippets(user_id))
+        await hold(session, user_id)
 
-    if said_after:
-        with pytest.raises(history_rag.HistoryEmbeddingUnavailable):
-            await index()
-    else:
-        assert await index() == 0
+    monkeypatch.setattr("app.modules.conversation.history_rag.hold_index_writes", said_again_first)
+    async with SessionLocal() as session:
+        assert await crud.delete_memory(session, line.user_id, line.fact_id)
+    assert not any("slow start" in text for text in await _snippets(line.user_id))
 
 
 @pytest.mark.asyncio

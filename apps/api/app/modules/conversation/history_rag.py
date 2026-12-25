@@ -267,14 +267,13 @@ async def index_turn_messages(
     # A turn said before the user's last forget is not stored (``_store``): the forget dropped
     # the snippets of what it removed, and a job run after it must not put one back. A reply
     # goes by the time of its line: finished after a delete, it would still repeat what was
-    # deleted (review of #3229).
-    try:
-        total = await _embed_and_store(settings, user_id, turn, said_at)
-    except HistoryEmbeddingUnavailable:
+    # deleted (review of #3229). Nor is one embedded; every forget moves the edit time too, so
+    # a turn said after that one needs no read of the other.
+    embed = turn
+    if not all(_said_after(said_at[row.id], user.memory_edited_at) for row in turn):
         forgot_at = await last_forget(user_id)
-        if any(_said_after(said_at[row.id], forgot_at) for row in turn):
-            raise
-        return 0  # nothing of it would be stored: no retry
+        embed = [row for row in turn if _said_after(said_at[row.id], forgot_at)]
+    total = await _embed_and_store(settings, user_id, embed, said_at)
     if not has_chunks:
         total += await _backfill_recent(
             settings,
@@ -600,19 +599,29 @@ async def forget_message_snippets(
 _BETWEEN_WORDS = "[\\s\u00a0\u202f'\u2018\u2019\u02bc\"\u201c\u201d.,!?;:()\u2026-]"
 
 
-async def lines_naming(session: AsyncSession, user_id: UUID, quote: str) -> list[UUID]:
-    """The user's lines that say the words of ``quote``, whole and in any case: one too short
-    to index ("I have asthma") still has a reply that is."""
-    words = [word for word in re.split(f"{_BETWEEN_WORDS}+", quote) if word]
-    if not words:
+async def lines_naming(
+    session: AsyncSession, user_id: UUID, parts: list[str], *, since: datetime | None = None
+) -> list[UUID]:
+    """The user's lines that say the words of every one of ``parts`` (a quote's, left-out words
+    between them), each whole and in any case: a line too short to index ("I have asthma")
+    still has a reply that is."""
+    patterns = []
+    for part in parts:
+        words = [word for word in re.split(f"{_BETWEEN_WORDS}+", part) if word]
+        if words:
+            said = f"{_BETWEEN_WORDS}+".join(map(re.escape, words))
+            # Both engines read this alike: a word edge as neither side being a word character.
+            patterns.append(rf"(?<!\w){said}(?!\w)")
+    if not patterns:
         return []
-    pattern = f"{_BETWEEN_WORDS}+".join(map(re.escape, words))
-    # Both engines read this alike: a word edge as neither side being a word character.
-    pattern = rf"(?<!\w){pattern}(?!\w)"
-    lines = await messages_repo.user_lines_matching(session, user_id, pattern)
+    lines = await messages_repo.user_lines_matching(session, user_id, patterns, since=since)
     # The words of a file or a photo the line carries are not the user's.
-    said = re.compile(pattern, re.IGNORECASE)
-    return [row_id for row_id, content in lines if said.search(said_by_user(content))]
+    own = ((row_id, said_by_user(content)) for row_id, content in lines)
+    return [
+        row_id
+        for row_id, text in own
+        if all(re.search(pattern, text, re.IGNORECASE) for pattern in patterns)
+    ]
 
 
 async def forget_reply_snippets(

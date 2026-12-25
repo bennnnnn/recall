@@ -391,15 +391,18 @@ async def list_recent_for_user(
 
 
 async def user_lines_matching(
-    session: AsyncSession, user_id: UUID, pattern: str
+    session: AsyncSession, user_id: UUID, patterns: list[str], *, since: datetime | None = None
 ) -> list[tuple[UUID, str]]:
-    """The user's own lines matching a Postgres ``pattern``, in any case, with their text."""
-    found = await session.execute(
+    """The user's own lines matching every one of these Postgres ``patterns``, in any case, with
+    their text; those said ``since`` then only."""
+    lines = (
         select(Message.id, Message.content)
         .where(Message.user_id == user_id, Message.role == "user")
-        .where(Message.content.regexp_match(pattern, flags="i"))
+        .where(*(Message.content.regexp_match(pattern, flags="i") for pattern in patterns))
     )
-    return list(found.tuples())
+    if since is not None:
+        lines = lines.where(Message.created_at >= since)
+    return list((await session.execute(lines)).tuples())
 
 
 def line_answered[T](column: InstrumentedAttribute[T]) -> ScalarSelect[T]:
