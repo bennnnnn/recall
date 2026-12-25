@@ -543,6 +543,7 @@ describe("older chats (CLAR-12)", () => {
   it.each([
     ["not listed", {}],
     ["archived", { archived: [row("p")] }],
+    ["pinned, and unpinned as the page was read", { pinned: [row("p")] }],
   ])("keeps a chat pinned by a refresh while its page was read in Pinned (%s before)", async (_was, before) => {
     seedChatListCacheForTest({ ...sample, ...before, next_cursor: "after-b" });
     let finish!: (value: ChatList) => void;
