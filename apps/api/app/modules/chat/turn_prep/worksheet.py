@@ -229,17 +229,18 @@ def _each_stands_alone(outline: QuestionOutline) -> bool:
 
 
 def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet | None:
-    """One problem's parts. Lettered ones are left whole: each subject already splits them.
-    More than a worked answer letters are answered as questions of their own, each with the
-    facts, or the last of them shared one letter (ten parts, 2026-12-25)."""
+    """One problem's parts. Up to a worked answer's letters, lettered ones are left whole: each
+    subject already splits them. Any others are answered as questions of their own, each with
+    the facts and under the label it was written with: "1, 2, 3" came back as (a), (b), (c)
+    (owner, 2026-12-25)."""
     questions = tuple(collapse_ws(item.text) for item in outline.items)
-    labels = tuple(item.label for item in outline.items)
     if not _all_ask(questions, chemistry_enabled=chemistry_enabled):
         return None
+    if _lettered(outline) and len(questions) <= MAX_PARTS:
+        return None
     setup = collapse_ws(outline.context)
-    if len(questions) > MAX_PARTS:
-        return Worksheet("", tuple(f"{setup} {question}" for question in questions), labels)
-    return None if _lettered(outline) else Worksheet(setup, questions, labels)
+    labels = tuple(item.label for item in outline.items)
+    return Worksheet("", tuple(f"{setup} {question}" for question in questions), labels)
 
 
 def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet | None:

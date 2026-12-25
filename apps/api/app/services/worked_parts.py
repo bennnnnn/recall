@@ -328,9 +328,11 @@ _MARKS = re.compile(r"\s*[(\[]\d+ (?:marks?|points?|pts)[)\]]\s*$", re.IGNORECAS
 def answers_in_sections(
     labels: Sequence[str], questions: Sequence[str], replies: Sequence[str]
 ) -> str:
-    """A worksheet's answers, each question under its own label with its own givens."""
+    """A worksheet's answers, each question under its own label with its own givens. One
+    problem's questions are headed by what each asks, never by the facts they share."""
+    shared = len(_shared_setup(questions)) if len(set(questions)) > 1 else 0
     return "\n\n---\n\n".join(
-        f"### {label} {_asked(question)}\n\n{reply.strip()}"
+        f"### {label} {_asked(question[shared:] or question)}\n\n{reply.strip()}"
         for label, question, reply in zip(labels, questions, replies, strict=True)
     )
 

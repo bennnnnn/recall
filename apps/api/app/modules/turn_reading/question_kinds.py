@@ -219,6 +219,19 @@ _REASONING = re.compile(
 )
 
 
+# "A 2 kg ball moves at 3 m/s. Explain what momentum means.": its last sentence asks for words.
+_IN_WORDS = re.compile(
+    r"(?:^|[.?!]\s+)(?:explain|describe|discuss|why|what (?:is meant by|does .{1,40} mean))\b"
+    r"[^.?!\d]*[.?!]*\s*$",
+    re.IGNORECASE,
+)
+
+
+def asks_in_words(text: str) -> bool:
+    """The question is answered in words, whatever values its facts hold."""
+    return _IN_WORDS.search(text) is not None
+
+
 def asks_reasoning(text: str) -> bool:
     """The question asks for a proof or an explanation as well as its values ("Prove that
     your answer gives the maximum", "Explain."): words after a worked answer may be what

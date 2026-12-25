@@ -54,6 +54,7 @@ from app.modules.chat.worked.worked_turn import (
     worked_layout,
 )
 from app.modules.turn_reading.plan import TurnPlan, solved_parts
+from app.modules.turn_reading.question_kinds import asks_in_words
 from app.modules.web_search.subject import (
     collect_prior_user_messages as _prompt_prior_user_messages,
 )
@@ -268,7 +269,10 @@ def _solve_parts(plan: TurnPlan) -> tuple[str, ...]:
     "A ball is dropped from 20 m. What is its speed after 1 s? How long does it take to
     reach the ground?" is two (``turn_prep.intents``)."""
     if plan.worksheet:
-        return tuple(part.text if part.kind == "solve" else "" for part in plan.parts)
+        return tuple(
+            part.text if part.kind == "solve" and not asks_in_words(part.text) else ""
+            for part in plan.parts
+        )
     solves = plan.of_kind("solve")
     return tuple(part.text for part in solves) if len(solves) >= 2 else ()
 

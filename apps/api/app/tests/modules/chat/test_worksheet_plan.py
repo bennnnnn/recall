@@ -11,12 +11,8 @@ from collections.abc import Callable
 
 import pytest
 
-from app.core import readings
-from app.core.config import Settings
 from app.modules.chat.turn_prep.intents import plan_turn
-from app.modules.chat.turn_prep.reading import read_turn_message
 from app.modules.chat.turn_prep.worksheet import read_worksheet
-from app.modules.chat.worked.worked_turn import worked_layout
 from app.modules.turn_reading.question_outline import MAX_QUESTIONS, question_outline
 from app.tests.behavior.cases import Case, Expect
 from app.tests.behavior.harness import route_case
@@ -148,13 +144,15 @@ def test_a_mistyped_label_is_shown_as_the_one_it_stands_for() -> None:
 
 
 @pytest.mark.parametrize("style", ["1.", "i.", "Q1."])
-def test_numbered_parts_of_one_problem_are_its_parts(style: str) -> None:
+def test_numbered_parts_of_one_problem_keep_their_labels(style: str) -> None:
+    """They came back as (a), (b), (c) (owner, 2026-12-25)."""
     asks = ("Find the time to land.", "Find the final speed.", "Find its momentum then.")
-    message = f"{_BALL}\n{_labelled(asks, style)}"
+    plan = plan_turn(f"{_BALL}\n{_labelled(asks, style)}")
 
-    plan = plan_turn(message)
-    assert not plan.several_requests
-    assert plan.questions() == asks
+    assert plan.worksheet and plan.texts() == tuple(f"{_BALL} {ask}" for ask in asks)
+    assert [part.label for part in plan.parts] == (
+        ["i", "ii", "iii"] if style == "i." else ["1", "2", "3"]
+    )
 
 
 def test_numbered_parts_each_solved_carry_the_setup() -> None:
@@ -162,8 +160,8 @@ def test_numbered_parts_each_solved_carry_the_setup() -> None:
         "A rectangle has sides 3 cm and 4 cm.\n1. What is the area?\n2. What is the perimeter?"
     )
 
-    assert plan.one_problem
-    assert plan.questions() == ("What is the area?", "What is the perimeter?")
+    assert plan.worksheet and not plan.one_problem
+    assert all("3 cm and 4 cm" in text for text in plan.texts())
 
 
 def test_what_was_said_before_separate_questions_is_their_context() -> None:
@@ -322,24 +320,6 @@ def test_everyday_questions_without_labels_keep_their_own_limit() -> None:
         "cash should I bring?"
     )
     assert not plan_turn(asks).several_requests
-
-
-@pytest.mark.asyncio
-async def test_numbered_parts_are_the_worked_layouts_parts() -> None:
-    message = f"{_BALL}\n1. Find the time to land.\n2. Find its speed on landing."
-    readings.begin_turn()
-    await read_turn_message(message, [], Settings.model_validate({}))
-    layout = worked_layout(
-        message,
-        "physics",
-        Settings.model_validate({}),
-        answered=False,
-        lightweight=False,
-        several_requests=False,
-    )
-
-    assert layout is not None
-    assert layout.question_parts == ("Find the time to land.", "Find its speed on landing.")
 
 
 def test_a_polite_order_works_out_bare_sums() -> None:
@@ -719,7 +699,7 @@ def test_question_labels_on_one_line_are_read() -> None:
 def test_a_function_given_above_the_list_belongs_to_its_questions() -> None:
     plan = plan_turn("f(x) = x^2 + 1\n1. Find f(3)\n2. Find f(5)")
 
-    assert not plan.several_requests
+    assert all("x^2 + 1" in text for text in plan.texts())
 
 
 @pytest.mark.parametrize("opening", ["Answer in Spanish:", "Answers only please"])
@@ -788,3 +768,27 @@ def test_a_question_about_a_change_leaves_the_facts_for_the_next() -> None:
         "3. What is the speed of the ball just before it lands?"
     )
     assert "20 m" in plan.texts()[2]
+
+
+async def test_numbered_parts_are_answered_under_their_numbers(
+    thread_sympy_executor: None,
+) -> None:
+    message = (
+        "A car starts from rest and accelerates at 3 m/s^2 for 8 s.\n"
+        "1. What is its final speed?\n2. How far does it travel?"
+    )
+    reply = (await route_case(Case("numbers", "physics", message, Expect(), ""))).instant_text or ""
+
+    assert "### 1. What is its final speed?" in reply and "### 2. How far does it travel?" in reply
+    assert "(a)" not in reply and "(b)" not in reply
+
+
+async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
+    thread_sympy_executor: None,
+) -> None:
+    message = "A 2 kg ball moves at 3 m/s.\n1. Find its momentum.\n2. Explain what momentum means."
+    route = await route_case(Case("words", "physics", message, Expect(), ""))
+
+    assert not route.instant
+    assert route.context.verified_subject is not None
+    assert route.context.verified_subject.solved_questions == (0,)
