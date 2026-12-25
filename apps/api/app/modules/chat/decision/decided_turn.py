@@ -107,7 +107,7 @@ from app.modules.chat.worked.worked_turn import (
     without_worked_contract,
     worked_layout,
 )
-from app.modules.chat.writing_turn import put_the_piece_in_a_card
+from app.modules.chat.writing_turn import put_the_piece_in_a_card, writes_a_piece
 from app.modules.turn_reading.lesson_flow import (
     active_lesson_step,
     lesson_teaches_words,
@@ -159,7 +159,7 @@ async def _decide(ctx: StreamContext, settings: Settings) -> None:
     deadline = asyncio.get_running_loop().time() + settings.live_read_wait_seconds
     read = await _the_read(ctx, settings)
     # First, before any note or hint is added or taken: the swap needs the rules as built.
-    _take_the_ordinary_prompt(ctx, read)
+    _take_the_ordinary_prompt(ctx, read, spoken=settings.spoken_turn)
     await answer_a_self_question(ctx, settings)
     _settle_the_photo(ctx, read)
     no_lesson_for_a_picture(ctx, read)
@@ -231,7 +231,9 @@ async def _apply_the_read(
     _follow_note(ctx, read)
 
 
-def _take_the_ordinary_prompt(ctx: StreamContext, read: TurnDecision | None) -> None:
+def _take_the_ordinary_prompt(
+    ctx: StreamContext, read: TurnDecision | None, *, spoken: bool = False
+) -> None:
     """Ordinary chat's shorter rules when the read calls the message everyday chat
     (``ordinary_prompt``), and play's prompt when it calls it play (``play_turn``). Not on a
     turn a server path worked, a calculation laid out, an instant reply, a photo the model
@@ -241,7 +243,9 @@ def _take_the_ordinary_prompt(ctx: StreamContext, read: TurnDecision | None) -> 
     ordinary = ctx.ordinary_prompt
     # A piece of writing keeps the full rules beside its card's note (``writing_turn``), one
     # read as play too: "write a roast of my buddy lol" is a text to send.
-    if ordinary is None or read is None or read.writes is True or not is_ordinary(read):
+    if ordinary is None or read is None or not is_ordinary(read):
+        return
+    if writes_a_piece(ctx, read, spoken=spoken):
         return
     # A play move after a draft is no change to it: "I want to bust nuts though" after a text
     # to a cheating girlfriend got that text rewritten, under every rule. Only play's prompt
@@ -315,6 +319,7 @@ async def _the_read(ctx: StreamContext, settings: Settings) -> TurnDecision | No
         or pace_at_stake(ctx)
         or _layout_at_stake(ctx)
         or _steps_at_stake(ctx)
+        or _writing_at_stake(ctx, settings)
         or _reads_the_cards(ctx)
         or _picture_at_stake(ctx, settings)
         or _photo_at_stake(ctx)
@@ -372,6 +377,17 @@ def _steps_at_stake(ctx: StreamContext) -> bool:
         and asks_steps(ctx.live_read)
         and not resumes_a_cut_off_reply(ctx.user_message_content, ctx.recent_messages)
     )
+
+
+def _writing_at_stake(ctx: StreamContext, settings: Settings) -> bool:
+    """The read asks whether the message wants a text to copy, on a turn that could card it
+    (``writing_turn``), one whose length the words set too: "a thesis in 300 words" on a
+    picked model came as loose text when the read was still out (review of #3219)."""
+    if settings.spoken_turn or ctx.instant_reply is not None or _worked(ctx):
+        return False
+    if ctx.worked is not None or ctx.solver_unverified or not asks_steps(ctx.live_read):
+        return False
+    return not resumes_a_cut_off_reply(ctx.user_message_content, ctx.recent_messages)
 
 
 def _worked(ctx: StreamContext) -> bool:

@@ -179,6 +179,7 @@ async def test_the_steps_question_is_its_own_call(monkeypatch: pytest.MonkeyPatc
         "write me an essay on it",
         has_earlier=True,
         seconds=1.0,
+        ask_writing=True,
         lesson={"goes_on": {"type": "noul", "instructions": "next?"}},
     )
     assert {"writes"} in asked and not any("steps" in questions for questions in asked)
@@ -368,6 +369,9 @@ async def test_the_turns_read_asks_the_steps_question_only_where_it_counts(
     _reads: AsyncMock, kwargs: dict[str, Any], asked: bool
 ) -> None:
     read = await turn_decision.read_decision(_SETTINGS, "how to tie a tie", earlier=[], **kwargs)
+    assert _reads.await_args is not None
+    # The writing question goes on every turn's read, never on the composer's picture check.
+    assert _reads.await_args.kwargs["ask_writing"] is kwargs.get("steps", True)
     assert read is not None and read.steps is True
     assert _reads.await_args is not None
     assert _reads.await_args.kwargs["ask_steps"] is asked

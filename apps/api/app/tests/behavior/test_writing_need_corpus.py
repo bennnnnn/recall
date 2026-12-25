@@ -6,7 +6,7 @@ offline that the set is whole, and that it covers the app's languages.
 
 from __future__ import annotations
 
-from app.tests.behavior.writing_need_eval import load
+from app.tests.behavior.writing_need_eval import Outcome, load, report_read
 
 TURNS = load()
 
@@ -27,3 +27,13 @@ def test_both_halves_ask_in_other_scripts() -> None:
                 for turn in TURNS
                 if turn.holdout is holdout
             )
+
+
+def test_missing_reads_give_no_verdict() -> None:
+    """One good read and the rest failed said "ship" (review of #3219)."""
+    held = [t for t in TURNS if t.holdout]
+    whole = [Outcome(turn, odds=[1.0 if turn.writes else 0.0]) for turn in held]
+    assert "(ship;" in report_read(whole, [], 0.5)
+    whole[-1] = Outcome(held[-1], unread=1)
+    report = report_read(whole, [], 0.5)
+    assert "no verdict: 1 reads missing" in report and "(ship;" not in report

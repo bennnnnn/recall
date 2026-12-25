@@ -53,7 +53,7 @@ _CARD_IS_PLAIN = (
     "The card shows plain text: no #, * or other Markdown in it, a section title being a line "
     "of its own. "
 )
-_CARD_KEEPS_MARKDOWN = "Write the text inside the card in Markdown, as they asked. "
+_CARD_KEEPS_MARKS = "Keep the Markdown marks their own text has, and add none. "
 _CARD_HOLDS = (
     "A translation's card holds only the translation, and corrected or rewritten text comes "
     "back whole. A change to a text you wrote gives the whole new text in the same kind of "
@@ -76,13 +76,13 @@ _CARD_CLOSES = (
 )
 
 
-def writing_card_note(*, markdown: bool = False, several: bool = False) -> str:
+def writing_card_note(*, own_marks: bool = False, several: bool = False) -> str:
     """Beside a message the turn's read calls a request for writing (``chat.writing_turn``).
-    ``markdown``: they asked for the text in Markdown; ``several``: the message asks for more
+    ``own_marks``: the text they gave is written in Markdown; ``several``: the message asks for more
     than the piece."""
     return (
         _CARD_OPENS
-        + (_CARD_KEEPS_MARKDOWN if markdown else _CARD_IS_PLAIN)
+        + (_CARD_KEEPS_MARKS if own_marks else _CARD_IS_PLAIN)
         + _CARD_HOLDS
         + (_CARD_BESIDE_MORE if several else _CARD_ALONE)
         + _CARD_CLOSES

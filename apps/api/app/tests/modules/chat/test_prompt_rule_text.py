@@ -308,7 +308,7 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # else the message asks for (writing_card_note, TRANSLATION_FORMAT_HINT; owner, 2026-12-24).
 _RULES = 303
 _RULE_GRAMS = 23_550
-_RULE_GRAMS_SHA = "ea5ebcf6ae57227a"
+_RULE_GRAMS_SHA = "bdd43753a625b7bd"
 
 
 def _rules() -> list[str]:

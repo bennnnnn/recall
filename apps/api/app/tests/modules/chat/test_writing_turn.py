@@ -98,8 +98,14 @@ async def test_an_email_keeps_its_own_rules() -> None:
 
 @pytest.mark.parametrize(
     "fields",
-    [{"instant_reply": "Hi!"}, {"money": object()}, {"verified_subject": "math"}, {"play": True}],
-    ids=["instant", "money-card", "solved", "play"],
+    [
+        {"instant_reply": "Hi!"},
+        {"money": object()},
+        {"verified_subject": "math"},
+        {"worked": object()},
+        {"solver_unverified": True},
+    ],
+    ids=["instant", "money-card", "solved", "laid-out", "unverified"],
 )
 @pytest.mark.asyncio
 async def test_a_turn_the_server_answered_gets_no_card(fields: dict[str, Any]) -> None:
@@ -163,8 +169,51 @@ async def test_a_text_asked_for_in_markdown_is_asked_for_in_markdown() -> None:
     begin_turn_trace("new")
     ctx = _turn("write an essay about dogs in Markdown, with headings", _read(writes=True))
     put_the_piece_in_a_card(ctx, _read(writes=True), _SETTINGS)
-    note = writing_card_note(markdown=True)
-    assert ctx.prompt_messages[-2]["content"] == note != WRITING_CARD_NOTE
+    # A card shows plain text: no note asks for one, and finalize keeps the marks.
+    assert ctx.writes_piece and len(ctx.prompt_messages) == 2
+
+
+@pytest.mark.parametrize(
+    ("asked", "expected"),
+    [
+        ("write an essay in Markdown", True),
+        ("essay on dogs, no markdown please", False),
+        ("don't use markdown", False),
+        ("un essai sans markdown", False),
+        ("plain text, not in markdown", False),
+        ("an essay on dogs", False),
+    ],
+)
+def test_markdown_refused_is_not_asked_for(asked: str, expected: bool) -> None:
+    assert writing_turn.asks_for_markdown(asked) is expected
+
+
+@pytest.mark.asyncio
+async def test_their_own_markdown_keeps_its_marks() -> None:
+    begin_turn_trace("new")
+    asked = "translate this to Spanish: ## Install\n**Run** npm i"
+    ctx = _turn(asked, _read(writes=True))
+    put_the_piece_in_a_card(ctx, _read(writes=True), _SETTINGS)
+    assert ctx.prompt_messages[-2]["content"] == writing_card_note(own_marks=True)
+    card = "```copy\n**Ejecuta** npm i\n```"
+    assert settle_loose_draft(card, asked, writes=True) == card
+
+
+@pytest.mark.parametrize(
+    ("fields", "waits"),
+    [({}, True), ({"instant_reply": "Hi!"}, False), ({"worked": object()}, False)],
+    ids=["open", "instant", "laid-out"],
+)
+@pytest.mark.asyncio
+async def test_a_thesis_of_a_set_length_waits_for_its_read(
+    fields: dict[str, Any], waits: bool
+) -> None:
+    """Its length closes the steps question; a picked model leaves the lane alone."""
+    ctx = _turn("a thesis on dogs in 300 words", None, steps_open=False, **fields)
+    with patch.object(decided_turn, "asks_steps", return_value=True):
+        assert decided_turn._writing_at_stake(ctx, _SETTINGS) is waits
+        spoken = _SETTINGS.model_copy(update={"spoken_turn": True})
+        assert decided_turn._writing_at_stake(ctx, spoken) is False
 
 
 def test_the_question_goes_with_the_layout_ones_and_reads_at_its_line() -> None:
@@ -195,7 +244,14 @@ def test_a_copy_card_shows_no_markdown() -> None:
     # Nor on a turn that asked for no writing: a mis-tagged explanation is no card.
     assert settle_loose_draft(reply, "what is a dog?") == reply
     assert "## Introduction" not in settle_loose_draft(reply, "dogs", writes=True)
-    assert settle_loose_draft(reply, "write a readme in markdown") == reply
+    assert settle_loose_draft(reply, "write a readme in markdown", writes=True) == reply
+
+
+def test_underscore_emphasis_goes_and_literal_underscores_stay() -> None:
+    card = "```copy\n__Dogs__ are _loyal_, __*very*__. snake_case_name, Name: ____ and ____\n```"
+    assert plain_copy_cards(card) == (
+        "```copy\nDogs are loyal, very. snake_case_name, Name: ____ and ____\n```"
+    )
 
 
 def test_a_bold_piece_is_carded_when_the_read_says_writing() -> None:

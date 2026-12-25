@@ -519,12 +519,13 @@ async def decide_turn(
     ask_work: bool = False,
     ask_photo: bool = False,
     ask_steps: bool = False,
+    ask_writing: bool = False,
     lesson: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any] | None:
     """The Decider's read of ``state`` (the message, its earlier turns quoted), or None. With
     ``ask_work`` the work and the asks questions, with ``ask_photo`` the photo question, with
     ``ask_steps`` the layout questions (steps, names, to-dos, place, writing) and the play
-    question, and with ``lesson`` the questions about the last reply's cards (``lesson_questions``), go in
+    question, with ``ask_writing`` the writing question alone, and with ``lesson`` the questions about the last reply's cards (``lesson_questions``), go in
     calls of their own begun beside it: the Decider weighs one call's questions together. Each
     ends when the read does, whatever ends it (an answer, a failure, the reply's wait, a
     Stop)."""
@@ -534,7 +535,7 @@ async def decide_turn(
     alias = ROUTING.decider
     # In a lesson only the writing question: its layout is the lesson's, but "write me an essay
     # on it" asks for a card all the same (review of #3219).
-    layout = LAYOUT_QUESTIONS if ask_steps else (WRITING_QUESTION if lesson else None)
+    layout = LAYOUT_QUESTIONS if ask_steps else (WRITING_QUESTION if ask_writing else None)
     beside: list[tuple[asyncio.Task[Any], float | None]] = []
     started = time.monotonic()
     try:

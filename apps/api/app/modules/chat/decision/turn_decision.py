@@ -420,6 +420,7 @@ async def read_decision(
             ask_work=ask_work,
             ask_photo=settings.image_search_enabled,
             ask_steps=steps and no_lesson_asked(lesson),
+            ask_writing=steps,
             lesson=lesson,
             raw=earlier if raw is None else raw,
         )
@@ -442,6 +443,7 @@ async def _join(
     ask_work: bool = False,
     ask_photo: bool = False,
     ask_steps: bool = False,
+    ask_writing: bool = False,
     lesson: dict[str, dict[str, Any]] | None = None,
     raw: list[tuple[str, str]] | None = None,
 ) -> TurnDecision | None:
@@ -458,6 +460,7 @@ async def _join(
         ask_work=ask_work,
         ask_photo=ask_photo,
         ask_steps=ask_steps,
+        ask_writing=ask_writing,
         lesson=lesson,
     )
     if decided is None:

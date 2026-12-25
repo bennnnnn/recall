@@ -60,6 +60,7 @@ def load(path: Path = CORPUS) -> list[WritingTurn]:
 class Outcome:
     turn: WritingTurn
     odds: list[float] = field(default_factory=list)
+    unread: int = 0
     seconds: list[float] = field(default_factory=list)
 
 
@@ -102,6 +103,7 @@ async def measure_read(
                 )
             except Exception as exc:  # A failed call is counted, never retried.
                 print(f"  unread [{turn.id}] {type(exc).__name__}")
+                outcomes[turn.id].unread += 1
                 return
             outcome = outcomes[turn.id]
             outcome.seconds.append(time.monotonic() - started)
@@ -125,6 +127,9 @@ def report_read(outcomes: list[Outcome], costs: list[float], at: float | None) -
     if at is not None and held:
         recall, false = rates(held, at)
         verdict = "ship" if recall >= MIN_RECALL and false <= MAX_FALSE_CARDS else "hold"
+        unread = sum(o.unread or not o.odds for o in held)
+        if unread or len({o.turn.writes for o in held}) < 2:
+            verdict = f"no verdict: {unread} reads missing"  # rates of what answered alone
         lines.append(
             f"  HELD OUT at {at:.2f}: card on writing {recall:.1%}  on the rest {false:.1%}  "
             f"({verdict}; rule: >= {MIN_RECALL:.0%}, <= {MAX_FALSE_CARDS:.0%})"

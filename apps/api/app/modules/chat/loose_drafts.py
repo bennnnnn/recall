@@ -22,7 +22,7 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.markdown_regions import map_prose_outside_fences
-from app.modules.chat.writing_turn import asks_for_markdown
+from app.modules.chat.writing_turn import keeps_markdown
 from app.modules.turn_reading.writing_kind import writing_request_kind
 from app.services.text.draft_fences import has_draft
 from app.services.text.md_fence_scan import iter_fences
@@ -130,12 +130,17 @@ _HEADING_MARKS = re.compile(r"^#{1,6} +(?=\S)")
 _EMPHASIS = re.compile(
     r"(?<![\w*])(?P<marks>\*{1,3})(?=[^\s*])(?P<inner>[^*\n]+)(?<=\S)(?P=marks)(?![\w*])"
 )
+# The same written with underscores: never inside a word (snake_case) or a blank to fill (____).
+_UNDERSCORED = re.compile(
+    r"(?<!\w)(?P<marks>_{1,3})(?=[^\s_])(?P<inner>[^_\n]+)(?<=\S)(?P=marks)(?!\w)"
+)
 
 
 def _unmarked(line: str) -> str:
     """``line`` without its emphasis marks, italics inside bold included."""
     for _ in range(2):
         line = _EMPHASIS.sub(lambda match: match["inner"], line)
+        line = _UNDERSCORED.sub(lambda match: match["inner"], line)
     return line
 
 
@@ -158,7 +163,7 @@ def plain_copy_cards(text: str) -> str:
 def settle_loose_draft(text: str, asked: str, *, writes: bool = False) -> str:
     """``text`` with no paragraph bold from end to end: on a prose request (``asked``, or the
     read's ``writes``) that paragraph is the piece's card, on any other turn plain. The
-    request's copy card is plain text unless they asked for Markdown."""
+    request's copy card is plain text unless they asked for Markdown or gave it."""
     prose = writes or writing_request_kind(asked) == "prose"
     settled = without_bold_paragraphs(text, writing=prose and not has_draft(text))
-    return plain_copy_cards(settled) if prose and not asks_for_markdown(asked) else settled
+    return plain_copy_cards(settled) if prose and not keeps_markdown(asked) else settled
