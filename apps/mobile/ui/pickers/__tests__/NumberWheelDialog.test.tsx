@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render, within } from "@testing-library/react-native";
 import { ScrollView } from "react-native";
 
 import { Space } from "@/lib/theme/space";
@@ -49,7 +49,10 @@ it("saves the number the wheel stops on", async () => {
 });
 
 it("steps for a screen reader, and stops at each end", async () => {
-  const { step, now } = await open({ value: 119 });
+  const { wheel, step, now } = await open({ value: 119 });
+  // One adjustable value: no stop on each number.
+  expect(wheel().props).toMatchObject({ accessible: true, accessibilityRole: "adjustable" });
+  expect(within(wheel()).queryAllByRole("button", hidden)).toEqual([]);
   await step("increment");
   await step("increment");
   expect(now()).toBe(120);
