@@ -38,7 +38,6 @@ async def read_camera_maths(
     # Camera math solver: vision-extract equation so SymPy can verify.
     from app.modules.math import image_extract as math_image_extract_service
     from app.modules.math import match as math_match
-    from app.modules.turn_reading.question_outline import question_outline
     from app.services.subject_scan import confirmed_scan_reading, scanner_camera_subject
 
     # The composer pre-fills the camera caption into an editable box, so the student may
@@ -80,10 +79,9 @@ async def read_camera_maths(
                 read = await _read_equation(settings, *photo)
                 uncertain = read.uncertain
                 transcription = read.display_text or None
-                # One question of a page's several is not what the photo asks: its answer
-                # closed the reply as the whole page's (2026-12-25).
-                several = question_outline(read.display_text) is not None
-                extracted = None if several else read.extract
+                extracted = read.extract
+                if extracted is not None and _one_of_several(extracted, read.display_text):
+                    extracted = None
                 if extracted is not None:
                     image_math_extract = extracted
                     suffix = math_image_extract_service.camera_math_user_suffix(extracted)
@@ -93,6 +91,20 @@ async def read_camera_maths(
                         content = f"{content}\n\n{suffix}"
     return PhotoReading(
         image_math_extract, content, uncertain=uncertain, transcription=transcription
+    )
+
+
+def _one_of_several(extracted: MathImageExtract, page: str) -> bool:
+    """``extracted`` is one question of a page's several: not what the photo asks, and its
+    answer closed the reply as the whole page's (2026-12-25). A system's equations, numbered,
+    and one problem's parts under its facts are one problem."""
+    from app.modules.turn_reading.question_outline import question_outline
+
+    outline = question_outline(page)
+    return (
+        outline is not None
+        and extracted.kind != "system"
+        and not any(char.isdigit() for char in outline.context)
     )
 
 

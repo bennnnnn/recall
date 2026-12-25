@@ -390,3 +390,14 @@ def test_each_numbered_question_of_a_page_gets_its_card() -> None:
     out = checked_working(page, "Solve this", school=True, laid_out=False, decimal_comma=False)
 
     assert out.count("```answer") == 3 and "### 2. Osmosis\n\nWater moves.\n\n####" in out
+
+
+def test_a_questions_lettered_answers_under_headings_keep_their_cards() -> None:
+    reply = "\n\n".join(
+        f"### ({letter}) Speed\n\n**Substitution**\n$$v = \\frac{{{12 * n}}}{{4}}$$\n\n"
+        f"**Answer ({letter})**\n$v = {3 * n}\\text{{ m/s}}$"
+        for n, letter in enumerate("ab", 1)
+    )
+    out = checked_working(reply, "Solve this", school=True, laid_out=False, decimal_comma=False)
+
+    assert out.count("```answer") == 2
