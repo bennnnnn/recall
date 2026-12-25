@@ -35,7 +35,7 @@
   "features/attachments/components/ChatMessageImage.tsx::ChatMessageImageContent": 119,
   "features/attachments/components/GalleryMediaModals.tsx::GalleryMediaModals": 107,
   "features/attachments/components/GalleryThumbnail.tsx::GalleryThumbnailBase": 112,
-  "features/attachments/hooks/useGalleryData.ts::useGalleryData": 147,
+  "features/attachments/hooks/useGalleryData.ts::useGalleryData": 137,
   "features/attachments/hooks/useGalleryLibrary.ts::useGalleryLibrary": 232,
   "features/attachments/screens/GalleryScreen.tsx::GalleryScreen": 230,
   "features/auth/hooks/useLoginActions.ts::useLoginActions": 107,
