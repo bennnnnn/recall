@@ -7,13 +7,12 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { DrawingFailed } from "@/components/rich/DrawingFailed";
 import type { ChartTable } from "@/lib/chart/spec";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
-import { Icon } from "@/ui/icons/Icon";
-import { IconSize } from "@/ui/icons/sizes";
 
 type Props = { table: ChartTable | null };
 
@@ -24,10 +23,7 @@ export function ChartFallback({ table }: Props) {
 
   return (
     <View style={s.wrap}>
-      <View style={s.note}>
-        <Icon name="alert-circle" size={IconSize.sm} color={theme.textSecondary} />
-        <Text style={s.noteText}>{t(table ? "rich.chart_data_instead" : "rich.chart_error")}</Text>
-      </View>
+      <DrawingFailed message={t(table ? "rich.chart_data_instead" : "rich.chart_error")} />
       {table ? (
         <ScrollView keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false}>
           <View style={s.table}>
@@ -50,8 +46,6 @@ export function ChartFallback({ table }: Props) {
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     wrap: { padding: Space.md, gap: Space.sm },
-    note: { flexDirection: "row", alignItems: "center", gap: Space.xs },
-    noteText: { ...Type.compact, color: t.textSecondary, flexShrink: 1 },
     table: {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: t.border,

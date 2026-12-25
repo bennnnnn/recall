@@ -1,16 +1,12 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { DrawingFailed } from "@/components/rich/DrawingFailed";
 import { FallbackFence } from "@/components/markdown/FallbackMarkdown";
 import { ResettableErrorBoundary } from "@/components/ResettableErrorBoundary";
 import type { FenceReportName } from "@/lib/fence/reports";
 import { reportFenceCrash } from "@/lib/sentry";
-import { Space } from "@/lib/theme/space";
-import { useTheme } from "@/lib/theme/colors";
-import { Type } from "@/lib/theme/type";
-import { Icon } from "@/ui/icons/Icon";
-import { IconSize } from "@/ui/icons/sizes";
 
 /**
  * The fence's language and body: a block drawn from new ones starts clean. `fence` names
@@ -18,18 +14,9 @@ import { IconSize } from "@/ui/icons/sizes";
  */
 type Props = { lang: string; content: string; fence: FenceReportName; children: ReactNode };
 
-/** One quiet line over the fallback, as a chart that cannot draw says so (ChartFallback). */
 function FenceFallbackNote() {
   const { t } = useTranslation();
-  const theme = useTheme();
-  return (
-    <View style={styles.note}>
-      <Icon name="alert-circle" size={IconSize.sm} color={theme.textSecondary} />
-      <Text style={[styles.noteText, { color: theme.textSecondary }]}>
-        {t("rich.block_render_failed")}
-      </Text>
-    </View>
-  );
+  return <DrawingFailed message={t("rich.block_render_failed")} />;
 }
 
 /**
@@ -58,13 +45,3 @@ export function FenceErrorBoundary({ lang, content, fence, children }: Props) {
     </ResettableErrorBoundary>
   );
 }
-
-const styles = StyleSheet.create({
-  note: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Space.xs,
-    marginBottom: Space.xs,
-  },
-  noteText: { ...Type.compact, flexShrink: 1 },
-});

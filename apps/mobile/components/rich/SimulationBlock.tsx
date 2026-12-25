@@ -1,7 +1,7 @@
 /** Native Skia renderer for verified physics simulation scenes. */
-import { Text, View } from "react-native";
 import { Circle, DashPathEffect, Path } from "@shopify/react-native-skia";
 
+import { DrawingFailed } from "@/components/rich/DrawingFailed";
 import { FLUID_TINT, SIMULATION_PAD } from "@/lib/physics/simulation";
 import { withAlpha } from "@/lib/theme/colors";
 import { PlaybackButton } from "@/components/rich/PlaybackButton";
@@ -36,7 +36,6 @@ export function SimulationBlock({ content }: Props) {
     fallbacks,
     spec,
     width,
-    styles,
     height,
     transform,
     animated,
@@ -54,9 +53,7 @@ export function SimulationBlock({ content }: Props) {
 
   if (!spec || !transform || !layout) {
     return (
-      <View style={styles.fallback}>
-        <Text style={styles.fallbackText}>{t("rich.simulation_error")}</Text>
-      </View>
+      <DrawingFailed message={t("rich.simulation_error")} />
     );
   }
 

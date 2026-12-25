@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Svg, { Circle, G, Polygon, Polyline } from "react-native-svg";
 
+import { DrawingFailed } from "@/components/rich/DrawingFailed";
 import { CartesianAxes } from "@/components/rich/CartesianAxes";
 import {
   GRAPH_CHART_PAD,
@@ -46,7 +47,7 @@ export function InequalityGraphChart({ spec, width }: { spec: InequalityGraphSpe
   const mapped = (points: [number, number][]) => graphPolylinePoints(points, width, CHART_HEIGHT, bounds);
 
   if (!geometry) {
-    return <Text style={{ color: theme.textSecondary }}>{t("rich.graph_error")}</Text>;
+    return <DrawingFailed message={t("rich.graph_error")} />;
   }
   const includedCorner = !strict && geometry.boundary.length === 1
     ? mapGraphPoint(geometry.boundary[0][0], geometry.boundary[0][1], bounds, width, CHART_HEIGHT)

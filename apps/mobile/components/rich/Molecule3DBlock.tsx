@@ -9,8 +9,9 @@ import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
 import Svg, { Circle, G, Line, Text as SvgText } from "react-native-svg";
 
+import { DrawingFailed } from "@/components/rich/DrawingFailed";
 import { CopyButton } from "@/components/CopyButton";
-import { MoleculeCaption, MoleculeNote } from "@/components/rich/MoleculeChrome";
+import { MoleculeCaption } from "@/components/rich/MoleculeChrome";
 import { MoleculeRotateModal } from "@/components/rich/MoleculeRotateModal";
 import {
   ATOM_INK,
@@ -230,7 +231,7 @@ export function Molecule3DBlock({ content }: Props) {
   if (!parsed || !geom) {
     return (
       <VisualCard label={t("rich.chemistry_structure")} icon="flask">
-        <MoleculeNote text={t("rich.chemistry_invalid")} />
+        <DrawingFailed inset message={t("rich.chemistry_invalid")} />
       </VisualCard>
     );
   }

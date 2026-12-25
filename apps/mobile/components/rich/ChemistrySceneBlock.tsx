@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { DrawingFailed } from "@/components/rich/DrawingFailed";
 import { useFenceRefused } from "@/components/rich/useFenceRefused";
 import { VisualCard } from "@/components/rich/VisualCard";
 import { CHEMISTRY_SCENE_KINDS, parseChemistryScene, type ChemistryScene } from "@/lib/chemistry/scene";
@@ -46,9 +47,7 @@ export function ChemistrySceneBlock({ content }: Props) {
   if (!scene) {
     return (
       <VisualCard label={t("rich.chemistry_diagram")} icon="flask">
-        <View style={s.body}>
-          <Text style={s.muted}>{t("rich.diagram_error")}</Text>
-        </View>
+        <DrawingFailed inset message={t("rich.diagram_error")} />
       </VisualCard>
     );
   }

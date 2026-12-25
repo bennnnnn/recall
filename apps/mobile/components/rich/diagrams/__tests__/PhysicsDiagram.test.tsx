@@ -295,7 +295,7 @@ describe("PhysicsDiagram: malformed fences", () => {
     ["a frame with a missing sample", content({ ...TRAVELLING, wave: { ...TRAVELLING.wave, frames: [[0], [0]] } }), "wave"],
   ] as const)("shows the fallback line, not half a diagram, for %s", async (_name, raw, kind) => {
     const { getByText, queryByTestId } = await render(<PhysicsDiagram content={raw} kind={kind} />);
-    expect(getByText("rich.simulation_error")).toBeTruthy();
+    expect(getByText("rich.diagram_error")).toBeTruthy();
     expect(queryByTestId(`${kind}-canvas`)).toBeNull();
     expect(queryByTestId("wave-control")).toBeNull();
   });

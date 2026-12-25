@@ -16,17 +16,6 @@ export function MoleculeCaption({ text }: { text: string }) {
   );
 }
 
-/** A quiet centred note in place of a drawing that could not be made. */
-export function MoleculeNote({ text }: { text: string }) {
-  const theme = useTheme();
-  const s = useMemo(() => makeStyles(theme), [theme]);
-  return (
-    <View style={s.note}>
-      <Text style={s.noteText}>{text}</Text>
-    </View>
-  );
-}
-
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     caption: {
@@ -35,12 +24,5 @@ function makeStyles(t: Theme) {
       backgroundColor: t.bg,
     },
     captionText: { ...Type.compact, ...Weight.semibold, color: t.textSecondary },
-    note: {
-      paddingHorizontal: Space.sm + 2,
-      paddingVertical: Space.lg,
-      backgroundColor: t.contentSurface,
-      alignItems: "center",
-    },
-    noteText: { ...Type.compact, color: t.textTertiary, textAlign: "center" },
   });
 }

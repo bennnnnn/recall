@@ -8,7 +8,8 @@ import { Icon } from "@/ui/icons/Icon";
 
 import { CopyButton } from "@/components/CopyButton";
 import { MermaidFullScreen } from "@/components/rich/MermaidFullScreen";
-import { DrawingFailed, DrawingSource } from "@/components/rich/DrawingSource";
+import { DrawingFailed } from "@/components/rich/DrawingFailed";
+import { DrawingSource } from "@/components/rich/DrawingSource";
 import { PreviewLostNote } from "@/components/rich/PreviewLostNote";
 import { usePreviewPage } from "@/components/rich/usePreviewPage";
 import { useWebPreviewHeight } from "@/components/rich/useWebPreviewHeight";
@@ -91,7 +92,7 @@ export function MermaidBlock({ content }: Props) {
         onClose={() => setFullScreen(false)}
       />
       {failure ? (
-        <DrawingFailed message={failure} style={s.sourcePad} />
+        <DrawingFailed inset message={failure} />
       ) : showSource ? (
         <DrawingSource source={sanitized} style={s.sourcePad} />
       ) : preview.status === "lost" ? <PreviewLostNote onRetry={preview.retry} /> : canRenderInline && WebView ? (

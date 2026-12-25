@@ -7,9 +7,10 @@ import { useTranslation } from "react-i18next";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { CopyButton } from "@/components/CopyButton";
-import { MoleculeCaption, MoleculeNote } from "@/components/rich/MoleculeChrome";
+import { MoleculeCaption } from "@/components/rich/MoleculeChrome";
 import { useFenceRefused } from "@/components/rich/useFenceRefused";
-import { DrawingFailed, DrawingSource } from "@/components/rich/DrawingSource";
+import { DrawingFailed } from "@/components/rich/DrawingFailed";
+import { DrawingSource } from "@/components/rich/DrawingSource";
 import { PreviewLostNote } from "@/components/rich/PreviewLostNote";
 import { usePreviewPage } from "@/components/rich/usePreviewPage";
 import { imageLabelProps } from "@/components/rich/imageLabel";
@@ -85,7 +86,7 @@ export function Chemistry2DView({
   if (preview.status === "lost") return <PreviewLostNote onRetry={preview.retry} />;
   if (renderError) {
     return (
-      <DrawingFailed message={t(ERROR_KEY[renderError])} style={s.sourcePad} />
+      <DrawingFailed inset message={t(ERROR_KEY[renderError])} />
     );
   }
   if (canRenderInline && WebView) {
@@ -125,7 +126,7 @@ export function ChemistryBlock({ content }: Props) {
   if (!parsed) {
     return (
       <VisualCard label={t("rich.chemistry_structure")} icon="flask">
-        <MoleculeNote text={t("rich.chemistry_invalid")} />
+        <DrawingFailed inset message={t("rich.chemistry_invalid")} />
       </VisualCard>
     );
   }
