@@ -144,6 +144,48 @@ it("waits for a reply being written, then shows the newest page being read", asy
   expect(hook.result.current.paging.newerPage).toBeNull();
 });
 
+it("keeps the turn being written under the newest page the scroll button reads", async () => {
+  const { hook } = await setup();
+  list.mockResolvedValueOnce({ messages: range(80, 119), has_more: true, has_more_after: true });
+  await act(async () => { await hook.result.current.paging.openAround(id(100)); });
+  list.mockRejectedValueOnce(new Error("down"));
+  await act(async () => { await hook.result.current.paging.jumpToLatest(); });
+  const asked: Message = { ...msg(1000), id: "local-1", role: "user", client_message_id: "sent-1" };
+  const writing: Message = { ...msg(1001), id: "streaming", role: "assistant" };
+  await act(async () => { hook.result.current.setMessages((rows) => [...rows, asked, writing]); });
+
+  list.mockResolvedValueOnce({ messages: range(960, 999), has_more: true });
+  await act(async () => { await hook.result.current.paging.jumpToLatest(); });
+  expect(contents(hook.result.current.messages)).toEqual(contents(range(960, 1001)));
+
+  // The question saved meanwhile is the page's own row; the reply is still being written.
+  const saved: Message = { ...asked, id: id(1000) };
+  list.mockResolvedValueOnce({ messages: [...range(961, 999), saved], has_more: true });
+  await act(async () => { await hook.result.current.paging.jumpToLatest(); });
+  expect(hook.result.current.messages.slice(-2).map((row) => row.id)).toEqual([id(1000), "streaming"]);
+});
+
+it("leaves another chat's Load newer loading when the last one's read comes back", async () => {
+  const { hook, viewRef } = await setup();
+  const old = { messages: range(80, 119), has_more: true, has_more_after: true };
+  list.mockResolvedValueOnce(old);
+  await act(async () => { await hook.result.current.paging.openAround(id(100)); });
+  list.mockRejectedValueOnce(new Error("down"));
+  await act(async () => { await hook.result.current.paging.jumpToLatest(); });
+  let landFirst!: (page: { messages: Message[]; has_more: boolean }) => void;
+  list.mockReturnValueOnce(new Promise((resolve) => { landFirst = resolve; }));
+  await act(async () => { void hook.result.current.paging.newerPage?.load(); });
+
+  viewRef.current = { version: 1 }; // another chat
+  await act(async () => { hook.result.current.paging.resetPaging(); });
+  list.mockResolvedValueOnce(old);
+  await act(async () => { await hook.result.current.paging.openAround(id(100)); });
+  list.mockReturnValueOnce(new Promise(() => {}));
+  await act(async () => { void hook.result.current.paging.newerPage?.load(); });
+  await act(async () => { landFirst({ messages: range(960, 999), has_more: true }); });
+  expect(hook.result.current.paging.newerPage?.loading).toBe(true);
+});
+
 it("opens no old window once the end was asked for", async () => {
   // A call or a send that went on at the newest page would have its turn under that window.
   const { hook } = await setup();

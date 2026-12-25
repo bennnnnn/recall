@@ -22,7 +22,7 @@ import { readHeldRows } from "@/features/chat/model/olderPageHold";
 import { useOlderHold, useOlderHoldEvents } from "@/features/chat/hooks/useOlderPageHold";
 import { liveEndTrim, useBoundLiveEnd } from "@/features/chat/hooks/useBoundLiveEnd";
 import { writeCachedChatMessages } from "@/features/chat/model/messageCache";
-import { mergeLocalAttachmentUris } from "@/features/chat/model/messageMerge";
+import { showNewestPage } from "@/features/chat/model/messageMerge";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import { forgetChatIfGone } from "@/features/chat/model/chatGone";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
@@ -96,7 +96,7 @@ async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<Lates
     const page = await api.listMessages(read.token, read.chatId, { limit: MESSAGE_PAGE_SIZE });
     if (!read.isCurrent()) return "left";
     deps.gapRef.current = false;
-    deps.editThread((prev) => mergeLocalAttachmentUris(prev, page.messages), "latest_page");
+    deps.editThread((prev) => showNewestPage(prev, page.messages), "latest_page");
     deps.setHasMoreOlder(page.has_more);
     deps.setHasMoreNewer(false);
     void writeCachedChatMessages(read.chatId, page.messages, page.has_more);
@@ -246,8 +246,9 @@ export function useChatPaging({
     const reading = jumpToLatest();
     setLoadingNewer(true);
     await reading;
-    setLoadingNewer(false);
-  }, [gapRef, latest, jumpToLatest, loadPage]);
+    // Another chat's page may be loading by now: that row is its own.
+    if (!requestRef.current) setLoadingNewer(false);
+  }, [gapRef, requestRef, latest, jumpToLatest, loadPage]);
   useOlderHoldEvents({ held: heldOlder, step: stepHold, loadOlder: loadOlderMessages, topSeen,
     rows: readHeldRows(messages, liveEndTrim(chatLoading, hasMoreNewer, messages) !== null) });
 

@@ -5,6 +5,7 @@ import type { UpgradeSource } from "@/features/billing/components/UpgradeSheet";
 import type { User } from "@/lib/api";
 import type { useChatScroll } from "@/features/chat/hooks/useChatScroll";
 import type { useChatSend } from "@/features/chat/hooks/useChatSend";
+import type { useEnsureChatId } from "@/features/chat/hooks/useEnsureChatId";
 import { useComposerDictation } from "@/features/chat/hooks/useComposerDictation";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import { useLiveTalk } from "@/features/speech/hooks/useLiveTalk";
@@ -22,7 +23,9 @@ type Options = {
    * that page could not be read. */
   scrollToLatest: () => Promise<boolean>;
   /** The open chat's id, or a new chat made the open one. */
-  ensureChatId: () => Promise<string | null>;
+  ensureChatId: ReturnType<typeof useEnsureChatId>;
+  /** Throws away a new chat made for a call that was hung up first. */
+  discardEmptyChat: (id: string) => void;
   editThread: EditThread;
   isOffline: boolean;
   /** Opens the plans: a plan without dictation or live talk. */
@@ -38,7 +41,7 @@ type Options = {
  * take. ChatScreen lays them out; this hook wires them (structure ticket ST-08).
  */
 export function useChatComposerWiring({
-  token, user, routeChatId, chatId, selectedModel, send, scroll, scrollToLatest, ensureChatId, editThread, isOffline, openUpgrade,
+  token, user, routeChatId, chatId, selectedModel, send, scroll, scrollToLatest, ensureChatId, discardEmptyChat, editThread, isOffline, openUpgrade,
   onFirstReply, t,
 }: Options) {
   const [mathChromeExtra, setMathChromeExtra] = useState(0);
@@ -68,11 +71,11 @@ export function useChatComposerWiring({
   // message, the thread shows the newest page first, as before a send: a spoken turn put after
   // the old one hid every message between them (#3204). That page unread, no call starts:
   // undefined, as the page's own failure is on screen.
-  const ensureLiveTalkChatId = useCallback(async () => {
-    const id = await ensureChatId().catch(() => null);
+  const ensureLiveTalkChatId = useCallback(async (isCurrent: () => boolean) => {
+    const id = await ensureChatId({ isCurrent, discard: discardEmptyChat, adopt: () => undefined }).catch(() => null);
     if (!id) return null;
     return (await scrollToLatest()) ? id : undefined;
-  }, [ensureChatId, scrollToLatest]);
+  }, [ensureChatId, discardEmptyChat, scrollToLatest]);
   const liveTalk = useLiveTalk({
     token,
     chatId,

@@ -1,3 +1,4 @@
+import { isServerId } from "@/lib/serverId";
 import type { Message } from "@/lib/api";
 import { isJsonRecord } from "@/lib/fence/json";
 import { parseUserMessageContent } from "@/lib/messageAttachments";
@@ -181,6 +182,18 @@ export function refreshThread(previous: Message[], page: Message[], hasOlder: bo
     else result.push(row);
   }
   return unlessUnchanged(previous, result);
+}
+
+/** The newest page in place of an older window: the rows under that window the server has not
+ * saved yet (a send made there, its reply being written) follow it. */
+export function showNewestPage(previous: Message[], page: Message[]): Message[] {
+  const merged = mergeLocalAttachmentUris(previous, page);
+  const has = (row: Message) => merged.some((item) => item.id === row.id ||
+    Boolean(row.client_message_id && item.role === row.role && item.client_message_id === row.client_message_id));
+  const unsaved = previous.slice(previous.findLastIndex((row) => isServerId(row.id)) + 1);
+  // The page ends on a reply under this turn's line: that is the one being written here.
+  const answered = merged.at(-1)?.role === "assistant" && unsaved.some((row) => row.role === "user" && has(row));
+  return [...merged, ...unsaved.filter((row) => !has(row) && !(answered && row.role === "assistant"))];
 }
 
 /** A cached page in place of the shown thread; a repaint of the same thread keeps its local previews. */

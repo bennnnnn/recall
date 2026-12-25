@@ -161,7 +161,7 @@ function ChatScreen() {
   const upload = useSendUpload();
   const composerWiring = useChatComposerWiring({
     token, user, routeChatId, chatId, selectedModel, send, scroll, scrollToLatest, ensureChatId, editThread, isOffline,
-    openUpgrade: upgrade.open, t,
+    discardEmptyChat: draft.discardEmptyChat, openUpgrade: upgrade.open, t,
     onFirstReply: (id, userText) => void title.handleFirstReply({ // a call's chat, maybe off screen: its own line
       chatId: id ?? chatId, firstUserText: id && id !== chatId ? userText : firstUserText(messages), titleOnStream: false,
     }),

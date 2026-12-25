@@ -51,7 +51,7 @@ type Options = {
   model: string | null;
   /** The open chat's id, or a new chat made the open one; null when none could be made (no call then). */
   /** Null: no chat could be made. Undefined: the call cannot start, and the chat has said why. */
-  ensureChatId: () => Promise<string | null | undefined>;
+  ensureChatId: (isCurrent: () => boolean) => Promise<string | null | undefined>;
   /** Changes the thread on screen, which the chat owns: live talk's turns, named "live_talk". */
   /** Names the call's chat: a turn that ends after the user left it waits for that chat. */
   editThread: (update: SetStateAction<Message[]>, source: "live_talk", chatId?: string) => boolean | void;
@@ -235,7 +235,7 @@ export function useLiveTalk({
       if (!current()) return;
       const gate = liveTalkGate(status);
       if (gate !== "ok") return leave(gate);
-      const activeChatId = await ensureChatId();
+      const activeChatId = await ensureChatId(current);
       if (!current()) return;
       // Its turns are saved to this chat: without one, a call would keep nothing.
       if (!activeChatId) return leave(activeChatId === null ? "no_chat" : null);
