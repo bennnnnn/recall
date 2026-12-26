@@ -37,6 +37,11 @@ export async function previewVoice(token: string, voice: string, locale: string)
   }
 }
 
+/** The user left Settings: a preview still on its way plays nothing over what they do next. */
+export function dropPendingPreview(): void {
+  pick += 1;
+}
+
 export function resetVoicePreviewsForTest(): void {
   clips.clear();
   pick = 0;

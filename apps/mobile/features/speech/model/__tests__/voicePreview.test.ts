@@ -1,4 +1,4 @@
-import { previewVoice, resetVoicePreviewsForTest } from "@/features/speech/model/voicePreview";
+import { dropPendingPreview, previewVoice, resetVoicePreviewsForTest } from "@/features/speech/model/voicePreview";
 
 const mockVoicePreview = jest.fn();
 const mockPlay = jest.fn();
@@ -55,4 +55,14 @@ it("plays only the latest pick when an earlier pick's clip arrives after it", as
   // Its clip is kept: picked again, it plays at once.
   expect(await previewVoice("tok", "voice_a", "en")).toBe(true);
   expect(mockVoicePreview).toHaveBeenCalledTimes(2);
+});
+
+it("plays nothing when Settings is left while the clip is on its way", async () => {
+  let answer: (clip: unknown) => void = () => undefined;
+  mockVoicePreview.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+  const preview = previewVoice("tok", "af_heart", "en");
+  dropPendingPreview();
+  answer({ audio_base64: "SUQz", content_type: "audio/mpeg" });
+  expect(await preview).toBe(false);
+  expect(mockPlay).not.toHaveBeenCalled();
 });

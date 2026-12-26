@@ -12,7 +12,7 @@ jest.mock("@/lib/hapticsPrefs", () => ({
   setHapticsPreference: jest.fn(async () => undefined),
 }));
 
-/** Settings → Personalization → Haptics: a SettingsSwitchRow is this ListRow. */
+/** Settings → App preferences → Haptic feedback: a SettingsSwitchRow is this ListRow. */
 function HapticsRow() {
   const haptics = useHaptics();
   return (

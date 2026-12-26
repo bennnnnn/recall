@@ -16,7 +16,7 @@ const mockUpdateUser = jest.fn();
 const mockSignOut = jest.fn();
 let mockIsPro = true;
 
-jest.mock("@/features/speech/model/voicePreview", () => ({ previewVoice: jest.fn() }));
+jest.mock("@/features/speech/model/voicePreview", () => ({ previewVoice: jest.fn(), dropPendingPreview: jest.fn() }));
 jest.mock("expo-router", () => {
   const React = jest.requireActual<typeof import("react")>("react");
   return {

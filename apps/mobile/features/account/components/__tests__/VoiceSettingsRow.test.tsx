@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 
 import { VoiceSettingsRow } from "@/features/account/components/VoiceSettingsRow";
 
@@ -8,6 +8,7 @@ let mockReplyHeard = "af_heart";
 let mockLocale = "en";
 let mockFeatures = ["speech_tts", "live_talk"];
 const mockPreviewVoice = jest.fn();
+const mockDropPreview = jest.fn();
 
 function mockUser() {
   return {
@@ -25,6 +26,7 @@ jest.mock("@/contexts/AuthContext", () => ({
 }));
 jest.mock("@/features/speech/model/voicePreview", () => ({
   previewVoice: (...args: unknown[]) => mockPreviewVoice(...args),
+  dropPendingPreview: () => mockDropPreview(),
 }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
 jest.mock("@/features/billing/components/UpgradeSheet", () => {
@@ -79,7 +81,7 @@ it("never picked: the voice heard is ticked and named", async () => {
   const view = await render(<VoiceSettingsRow />);
   expect(view.getByLabelText("settings.voice, Heart")).toBeTruthy();
   await fireEvent.press(view.getByText("settings.voice"));
-  expect(view.queryByLabelText("settings.voice_reply_follow")).toBeNull();
+  expect(view.getByRole("radio", { name: "Heart" }).props.accessibilityState.checked).toBe(true);
   await fireEvent.press(view.getByLabelText("George"));
   await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ reply_voice: "bm_george" }));
 });
@@ -89,6 +91,19 @@ it("says the voice picked, in the engine that plays it", async () => {
   await fireEvent.press(view.getByText("settings.voice"));
   await fireEvent.press(view.getByLabelText("George"));
   await waitFor(() => expect(mockPreviewVoice).toHaveBeenCalledWith("tok", "bm_george", "en"));
+});
+
+// Review of #3260: the greeting came after the page was left, over a reply being read aloud.
+it("says nothing once Settings is left, a slow save or not", async () => {
+  let saved = () => {};
+  mockUpdateUser.mockReturnValue(new Promise<void>((resolve) => { saved = resolve; }));
+  const view = await render(<VoiceSettingsRow />);
+  await fireEvent.press(view.getByText("settings.voice"));
+  await fireEvent.press(view.getByLabelText("George"));
+  await view.unmount();
+  expect(mockDropPreview).toHaveBeenCalled();
+  await act(async () => { saved(); });
+  expect(mockPreviewVoice).not.toHaveBeenCalled();
 });
 
 // On Free a pick of a paid voice was saved, its preview stayed silent, and nothing said why:
