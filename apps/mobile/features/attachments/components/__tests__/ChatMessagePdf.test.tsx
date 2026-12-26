@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { resetShareGuard } from "@/lib/share/file";
 import { ChatMessagePdf } from "@/features/attachments/components/ChatMessagePdf";
@@ -20,10 +20,12 @@ jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({
   downloadChatAttachment: jest.fn(),
 }));
 let mockShare: (() => Promise<void>) | null = null;
+let mockClose: (() => void) | null = null;
 let mockSharing: boolean | undefined;
 jest.mock("@/features/attachments/components/AttachmentPdfViewer", () => ({
-  AttachmentPdfViewer: ({ onShare, sharing }: { onShare: () => Promise<void>; sharing?: boolean }) => {
+  AttachmentPdfViewer: ({ onShare, onClose, sharing }: { onShare: () => Promise<void>; onClose: () => void; sharing?: boolean }) => {
     mockShare = onShare;
+    mockClose = onClose;
     mockSharing = sharing;
     return null;
   },
@@ -167,7 +169,7 @@ it("drops a failed share's alert once a later share began, or the card left the 
   }
 });
 
-it("stops every share still running when the card shows another file, one the guard gave up on included", async () => {
+it("stops every share still running when the viewer closes, one the guard gave up on included", async () => {
   jest.useFakeTimers();
   const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
   try {
@@ -177,11 +179,12 @@ it("stops every share still running when the card shows another file, one the gu
       return new Promise(() => {});
     });
     const ui = await render(<ChatMessagePdf attachmentId="doc" fileName="lease-notes.pdf" />);
+    await fireEvent.press(ui.getByRole("button"));
     await act(async () => { void mockShare?.(); });
     await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
     await act(async () => { void mockShare?.(); });
     expect(signals.map((signal) => signal?.aborted)).toEqual([false, false]);
-    await ui.rerender(<ChatMessagePdf attachmentId="another" fileName="lease-notes.pdf" />);
+    await act(async () => mockClose?.());
     expect(signals.map((signal) => signal?.aborted)).toEqual([true, true]);
   } finally {
     resetShareGuard();
