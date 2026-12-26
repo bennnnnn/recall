@@ -31,7 +31,6 @@ type FakePlayer = {
 };
 
 const mockPlayers: FakePlayer[] = [];
-let mockTtsModel = "cloud";
 const mockAppStateHandlers = new Set<(state: string) => void>();
 
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
@@ -85,12 +84,6 @@ jest.mock("@/lib/markdown/plain", () => ({ markdownToSpeechText: (text: string) 
 jest.mock("@/features/speech/model/ttsLead", () => ({
   splitTtsChunks: (text: string) => text.split("|"),
 }));
-jest.mock("@/features/speech/model/ttsPreference", () => ({
-  TTS_DEVICE_MODEL: "device",
-  TTS_CLOUD_MODEL: "cloud",
-  getTtsModel: async () => mockTtsModel,
-}));
-
 async function flush(): Promise<void> {
   for (let i = 0; i < 60; i += 1) await Promise.resolve();
 }
@@ -112,7 +105,6 @@ describe("the read-aloud latency log", () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     mockPlayers.length = 0;
-    mockTtsModel = "cloud";
     info = jest.spyOn(console, "info").mockImplementation(() => undefined);
   });
   afterEach(() => {
@@ -150,7 +142,6 @@ describe("cloud read-aloud lifetime", () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     mockPlayers.length = 0;
-    mockTtsModel = "cloud";
   });
   afterEach(() => {
     stopSpeaking();
@@ -220,19 +211,17 @@ describe("the on-device voice switch", () => {
   });
   afterEach(() => {
     stopSpeaking();
-    mockTtsModel = "cloud";
   });
 
-  it("reads with the phone's voice for a paid user who switched it on", async () => {
-    mockTtsModel = "device";
+  it("reads with the phone's voice, at its normal speed, with no connection", async () => {
+    requestRaw.mockRejectedValueOnce(new TypeError("Network request failed"));
     void speakPlainText("hello", "en-US", { token: "tok", preferCloud: true });
     await flush();
-    expect(requestRaw).not.toHaveBeenCalled();
-    // Its normal speed: there is no speed setting (owner, 2026-12-06).
+    // There is no speed setting (owner, 2026-12-06).
     expect(speak).toHaveBeenCalledWith("hello", expect.objectContaining({ rate: 0.92 }));
   });
 
-  it("uses the cloud voice for a paid user who left it off, at its own speed", async () => {
+  it("uses the cloud voice for a paid user, at its own speed", async () => {
     void speakPlainText("hello", "en-US", { token: "tok", preferCloud: true });
     await flush();
     expect(requestRaw).toHaveBeenCalled();
@@ -247,7 +236,6 @@ describe("the read-aloud player", () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     mockPlayers.length = 0;
-    mockTtsModel = "cloud";
   });
   afterEach(() => {
     stopReadingAloud();
