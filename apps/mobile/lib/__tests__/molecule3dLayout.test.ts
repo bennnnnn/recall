@@ -158,6 +158,17 @@ describe("how an element looks", () => {
     expect(atomLabelColor("O")).toBe("#fff");
   });
 
+  it("keeps every atom's letter readable on its fill", () => {
+    const drawn = ["H", "Li", "B", "C", "N", "O", "F", "Na", "Mg", "Al", "Si", "P", "S", "Cl", "K", "Ca", "Mn", "Fe", "Cu", "Zn", "Se", "Br", "I", "Xx"];
+    for (const element of drawn) {
+      for (const dark of [false, true]) {
+        const label = atomLabelColor(element, dark) === "#fff" ? "#ffffff" : atomLabelColor(element, dark);
+        const [hi, lo] = [luminance(atomColor(element, dark)), luminance(label)].sort((a, b) => b - a);
+        expect([element, (hi! + 0.05) / (lo! + 0.05) >= 4.5]).toEqual([element, true]);
+      }
+    }
+  });
+
   it("lightens carbon on the dark card, with a dark label, and leaves the rest of the table", () => {
     // Dark mode's card is #202023: CPK carbon (#3d3d3d) all but vanished on it.
     expect(atomColor("C", true)).not.toBe(atomColor("C"));
