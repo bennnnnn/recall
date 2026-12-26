@@ -6,6 +6,7 @@ import re
 
 from app.modules.math.solve.typed_fractions import group_divided_fractions
 from app.services.solving import SolveServiceError
+from app.services.text.script_runs import fold_subscript_runs, fold_superscript_runs
 
 FUNCTION_NAMES = (
     "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan", "sinh", "cosh",
@@ -15,6 +16,27 @@ FUNCTION_NAMES = (
 
 class Unreadable(SolveServiceError):
     """No one reading of the draft."""
+
+
+# Typed or pasted as its own character; the tokens know the times, dot and division signs.
+_GLYPHS = str.maketrans(
+    {
+        "\u2212": "-",
+        "\u22c5": r"\cdot ",
+        "\u2217": r"\cdot ",
+        "\u2215": "/",
+        "\u2044": "/",
+        "\u03c0": r"\pi ",
+        "\u221e": r"\infty ",
+        "\u2264": r"\leq ",
+        "\u2265": r"\geq ",
+    }
+)
+
+
+def as_keyed(draft: str) -> str:
+    """A draft from the phone's own keyboard as the math keys write it: ``x²`` is ``x^2``."""
+    return fold_subscript_runs(fold_superscript_runs(draft.translate(_GLYPHS)))
 
 
 _SYMBOL = re.compile(

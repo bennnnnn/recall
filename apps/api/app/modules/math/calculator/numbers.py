@@ -77,7 +77,8 @@ def _is_defined(call: Any) -> bool:
         return bool(call.args[0].is_positive)
     if isinstance(call, sp.factorial | sp.binomial):
         return all(argument.is_nonnegative for argument in call.args)
-    return isinstance(call, _ALWAYS_DEFINED)
+    # Over complex numbers some have poles: arctan at i.
+    return isinstance(call, _ALWAYS_DEFINED) and all(a.is_extended_real for a in call.args)
 
 
 def surely(needed: Needed) -> bool:
