@@ -490,6 +490,35 @@ def test_fallback_preserves_captions():
         assert titles.finalize_generated_title("Greeting", literal).text == "Greeting"
 
 
+@pytest.mark.parametrize(
+    ("note", "words"),
+    [
+        ("[No response generated]", "Tell me one joke"),
+        ("(No subject)", "Tell me one joke"),
+        ("[Joke]", "Tell me one joke"),
+        ("<Essay>", "Suggest a title for my essay"),
+        ("【sin título】", "cuéntame un chiste"),
+        ("（笑话）", "讲个笑话"),
+    ],
+)
+def test_a_note_in_brackets_is_no_name(note: str, words: str) -> None:
+    assert titles.finalize_generated_title(note, words) is None
+    assert titles.finalize_generated_title(note[1:-1], words) is not None
+
+
+@pytest.mark.parametrize(
+    ("title", "words"),
+    [
+        ("[OH-] in Mg(OH)2", "find [OH-] in a saturated solution of Mg(OH)2"),
+        ("[OH-]", "what is [OH-]?"),
+        ("(x+1)(x-2)", "expand (x+1)(x-2)"),
+        ("(f∘g)(5)", "Find (f∘g)(5)"),
+    ],
+)
+def test_brackets_that_are_the_users_stay(title: str, words: str) -> None:
+    assert titles.finalize_generated_title(title, words) == titles.ChatTitle(title)
+
+
 def test_japanese_titles_can_switch_scripts() -> None:
     assert titles.finalize_generated_title("平仮名学習", "ひらがなをおしえて") == titles.ChatTitle(
         "平仮名学習"
