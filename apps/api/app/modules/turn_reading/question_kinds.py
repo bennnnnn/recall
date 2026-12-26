@@ -221,8 +221,10 @@ _REASONING = re.compile(
 
 # "A 2 kg ball moves at 3 m/s. Explain what momentum means.": its last sentence asks for words.
 _IN_WORDS = re.compile(
-    r"(?:^|[.?!:;]\s+)(?:(?:please|kindly|(?:can|could|would) you)\s+)*(?:explain|describe|discuss|why|what (?:is meant by|does .{1,40} mean))\b"
-    r"[^.?!\d]*[.?!]*\s*$",
+    r"(?:^|[.?!:;]\s+)(?:(?:please|kindly|(?:can|could|would) you)\s+)*"
+    # "Why does a 2 kg ball moving at 3 m/s have momentum?": why is words, with any values.
+    r"(?:(?:explain\s+)?why\b(?:[^.?!]|\.(?=\d))*|"
+    r"(?:explain|describe|discuss|what (?:is meant by|does .{1,40} mean))\b[^.?!\d]*)[.?!]*\s*$",
     re.IGNORECASE,
 )
 

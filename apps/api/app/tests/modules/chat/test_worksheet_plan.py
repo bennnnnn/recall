@@ -805,6 +805,7 @@ async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
         ("A 2 kg ball moves at 3 m/s: Explain what momentum means.", True),
         ("Why is the sky blue?", True),
         ("A 2 kg ball moves at 3 m/s. Please explain what momentum means.", True),
+        ("Why does a 2.5 kg ball moving at 3 m/s have momentum?", True),
         ("Give its momentum. Explain your working.", False),
         ("What is its momentum. Explain your working.", False),
         ("Tell me its momentum. Explain your working.", False),
@@ -904,6 +905,19 @@ def test_a_part_that_asks_of_a_moment_keeps_the_facts(time: int) -> None:
     car = "A car starts from rest and accelerates at 3 m/s^2 for 8 s."
     plan = plan_turn(f"{car}\n1. How far does it travel?\n2. What is its speed after {time} s?")
     assert plan.texts()[1] == f"{car} What is its speed after {time} s?"
+
+
+async def test_a_moment_within_the_problem_is_never_checked_with_its_whole_time(
+    thread_sympy_executor: None,
+) -> None:
+    """The 8 s would have given 24 m/s: the solver leaves the 4 s question to the reply."""
+    message = (
+        "A car starts from rest and accelerates at 3 m/s^2 for 8 s.\n"
+        "1. How far does it travel?\n2. What is its speed after 4 s?"
+    )
+    route = await route_case(Case("moment", "physics", message, Expect(), ""))
+    assert route.context.verified_subject is not None
+    assert route.context.verified_subject.solved_questions == (0,)
 
 
 def test_working_asked_for_below_one_problems_parts_is_kept() -> None:
