@@ -154,6 +154,18 @@ describe("AttachmentImageViewer", () => {
     expect(first.props.source.uri).toBe("http://test.local/a");
   });
 
+  it("lets go of a loaded photo when the viewer moves to another whose copy is still coming", async () => {
+    jest.mocked(ensureLocalAttachmentFile)
+      .mockResolvedValueOnce("file:///cache/first.jpg")
+      .mockImplementationOnce(() => new Promise(() => {}));
+    const view = await render(<AttachmentImageViewer onClose={onClose} visible attachmentId="first" />);
+    const image = view.getByTestId("attachment-viewer-image");
+    await act(async () => image.props.onLoad({ source: { width: 800, height: 400 } }));
+    expect(image.props.source.uri).toBe("file:///cache/first.jpg");
+    await view.rerender(<AttachmentImageViewer onClose={onClose} visible attachmentId="second" />);
+    expect(view.getByTestId("attachment-viewer-image").props.source.uri).toBe("http://test.local/second");
+  });
+
   it("takes the local copy in the same image when it arrives before the photo loads", async () => {
     let arrive: (uri: string) => void = () => {};
     jest.mocked(ensureLocalAttachmentFile).mockImplementationOnce(
