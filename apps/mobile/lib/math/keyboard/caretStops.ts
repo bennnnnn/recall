@@ -19,11 +19,18 @@ const WHOLE_GROUP_COMMANDS = new Set([
   "mathfrak", "mathsf", "boldsymbol", "bar", "hat", "tilde", "dot", "ddot", "check", "breve", "acute", "grave",
   "widehat", "widetilde", "overline", "underline", "overrightarrow", "overbrace", "underbrace", "boxed", "cancel",
 ]);
+const COMMAND_ARGUMENT = String.raw`\\[A-Za-z]+(?![A-Za-z{]) ?`;
 /**
- * One symbol too: `\frac12`, a pasted fraction with no braces, `\not\in`, a relation negated, and
- * `^2` or `_\alpha`, a script with none: cut inside it, its `2` drew on the line.
+ * One symbol too, as a cut inside it draws another: a script with no braces (`^2`, `_\alpha`; not
+ * the character `\_`), a relation negated (`\not\in`), and a command whose box has none (`\sqrt2`,
+ * `\vec v`, `\frac12`).
  */
-export const UNBRACED_SYMBOL_SOURCE = String.raw`[\^_](?:\\[A-Za-z]+(?![A-Za-z{]) ?|[^\s\\{}$^_])|\\not(?![A-Za-z])\s*(?:\\[A-Za-z]+ ?|[^\s\\{}$])|\\[dt]?frac(?: ?\d ?\d| [A-Za-z] ?[\dA-Za-z]|\d ?[A-Za-z])`;
+export const UNBRACED_SYMBOL_SOURCE = [
+  String.raw`(?<!\\)[\^_](?:${COMMAND_ARGUMENT}|[^\s\\{}$^_])`,
+  String.raw`\\not(?![A-Za-z])\s*(?:\\[A-Za-z]+ ?|[^\s\\{}$])`,
+  String.raw`\\(?:sqrt|vec|${[...WHOLE_GROUP_COMMANDS].join("|")})(?: ?\d| [A-Za-z]| ?${COMMAND_ARGUMENT})`,
+  String.raw`\\[dt]?frac(?: ?\d ?\d| [A-Za-z] ?[\dA-Za-z]|\d ?[A-Za-z])`,
+].join("|");
 const UNBRACED_SYMBOL = new RegExp(UNBRACED_SYMBOL_SOURCE, "y");
 type Token = { start: number; end: number; kind: TokenKind; text: string };
 

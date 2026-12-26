@@ -321,7 +321,7 @@ describe("slot navigation", () => {
 
   // Pasted: a caret inside would cut the command in two, and its accent or bar would go.
   it.each([
-    "\\bar{x}", "\\overline{AB}", "\\hat{\\mathbf{x}}", "\\frac12", "\\frac 1 2", "\\frac1x", "\\not\\in", "\\not=", "^2", "_1", "^\\alpha",
+    "\\bar{x}", "\\overline{AB}", "\\hat{\\mathbf{x}}", "\\frac12", "\\frac 1 2", "\\frac1x", "\\not\\in", "\\not=", "^2", "_1", "^\\alpha", "\\sqrt2", "\\sqrt x", "\\sqrt\\pi", "\\vec v", "\\hat x",
   ])("steps over %s whole", (symbol) => {
     const text = `$${symbol}+1$`;
     expect(caretStepRight(text, 1)).toBe(1 + symbol.length);

@@ -308,6 +308,8 @@ describe("a symbol the caret steps over whole is deleted whole", () => {
     [String.raw`$a\not\in B$`, "$aB$"],
     ["$a\\not=b$", "$ab$"],
     ["$x^2b$", "$xb$"],
+    [String.raw`$a\_1b$`, String.raw`$a\_b$`],
+    [String.raw`$a\sqrt2b$`, "$ab$"],
     [String.raw`$x_\alpha b$`, "$xb$"],
     [String.raw`$a\frac12b$`, "$ab$"],
     [String.raw`$a\frac123$`, "$a3$"],
