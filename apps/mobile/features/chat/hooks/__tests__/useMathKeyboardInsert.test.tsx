@@ -163,6 +163,17 @@ describe("useMathKeyboardInsert", () => {
     expect(result.current.math.selection.start).not.toBe(0);
   });
 
+  it.each([
+    ["solve $x^2+1$", "solve $x^2+1$".length - 1], // back inside the formula
+    ["$x$ costs 5$", "$x$ costs 5$".length], // this `$` closes nothing
+    ["$$x^2$$", "$$x^2$$".length], // before one `$` of the two it would split them
+  ])("opens the pad on %s with the caret at %i", async (input, at) => {
+    const { result } = await renderHook(() => useHarness(input));
+    await act(() => { result.current.math.onSelectionChange({ nativeEvent: { selection: { start: input.length, end: input.length } } } as never); });
+    await act(() => { result.current.math.toggleMathBar(); });
+    expect(result.current.math.selection).toEqual({ start: at, end: at });
+  });
+
   it("puts the pad down on Android Back, as ABC does, and leaves later Backs to the screen", async () => {
     const back = fakeAndroidBack();
     const { result } = await renderHook(() => useHarness("solve $x^2+1$"));

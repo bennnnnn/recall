@@ -1,3 +1,4 @@
+import { StyleSheet } from "react-native";
 import { configure, fireEvent, render, within } from "@testing-library/react-native";
 
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
@@ -290,8 +291,8 @@ describe("MathDraftPreview: one piece per draft node", () => {
     const onMoveCaret = jest.fn();
     const { getByTestId } = await render(<MathDraftPreview input="$x$ $y$" showCaret={false} onMoveCaret={onMoveCaret} />);
     await fireEvent(getByTestId("math-slot-text"), "layout", { nativeEvent: { layout: { width: 40 } } });
-    for (const x of [1, 39]) await fireEvent.press(getByTestId("math-slot-text"), press(x));
-    expect(onMoveCaret.mock.calls).toEqual([[1], [6]]);
+    for (const x of [1, 14, 26, 39]) await fireEvent.press(getByTestId("math-slot-text"), press(x));
+    expect(onMoveCaret.mock.calls).toEqual([[1], [2], [5], [6]]);
   });
 
   it("puts the caret at the digit tapped in a box, and at a drawn box's nearer end", async () => {
@@ -306,12 +307,20 @@ describe("MathDraftPreview: one piece per draft node", () => {
     expect(onMoveCaret.mock.calls).toEqual([[8], [12]]);
   });
 
+  it("draws a big sign inside a script at the script's size", async () => {
+    const size = async (input: string) => {
+      const view = await render(<MathDraftPreview input={input} size={28} />);
+      return StyleSheet.flatten(view.getByTestId("math-big-sign", { includeHiddenElements: true }).props.style).fontSize as number;
+    };
+    expect(await size(String.raw`$x^{\sum_{n=1}^{5}n}$`)).toBeLessThan(0.8 * (await size(String.raw`$\sum_{n=1}^{5}n$`)));
+  });
+
   it("puts no caret between two formulas, where a key would open a third", async () => {
     const onMoveCaret = jest.fn();
     const { getByTestId } = await render(<MathDraftPreview input="$x$ $y$" showCaret={false} onMoveCaret={onMoveCaret} />);
     await fireEvent(getByTestId("math-slot-text"), "layout", { nativeEvent: { layout: { width: 60 } } });
     for (const x of [1, 20, 30, 40, 59]) await fireEvent.press(getByTestId("math-slot-text"), press(x));
-    for (const [pos] of onMoveCaret.mock.calls) expect([1, 2, 5, 6]).toContain(pos);
+    expect(onMoveCaret.mock.calls).toEqual([[1], [2], [5], [5], [6]]);
   });
 
   it.each([
@@ -319,6 +328,7 @@ describe("MathDraftPreview: one piece per draft node", () => {
     [String.raw`$3\times -5$`, 9, "3 × −5"],
     ["$x-3$", 2, "x − 3"],
     ["$3$ $+4$", 5, "3 +4"],
+    [String.raw`$3+\lim_{x\to 0}x$`, 3, "3 + limx→0x"],
   ])("draws %s the same with the caret before its sign", async (input, caret, drawn) => {
     type Node = { children: (Node | string)[] };
     const text = (node: Node | string): string => (typeof node === "string" ? node : (node.children ?? []).map(text).join(""));

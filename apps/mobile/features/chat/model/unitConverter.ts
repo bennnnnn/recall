@@ -317,7 +317,7 @@ export function appendConverterDigit(
   return current + key;
 }
 
-/** Prompt sent when the user taps Ask on the converter pad. */
+/** Prompt sent when the converter pad's Send is tapped. */
 export function converterAskText(digits: string, fromPrompt: string, toPrompt: string): string {
   const left = digits.endsWith(".") ? digits.slice(0, -1) : digits;
   return `convert ${left} ${fromPrompt} to ${toPrompt}`;

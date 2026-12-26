@@ -292,7 +292,7 @@ export const ChatComposer = memo(function ChatComposer({
         streaming={streaming}
         onStop={onStop}
         onSend={() => sendAndCloseMath()}
-        showSend={showSend}
+        showSend={showSend && !(mathBarOpen && math.mathGroup === "converter")} // it has its own Send
         sendBusy={sendBusy}
         isOffline={isOffline} quotaBlocked={quotaBlocked}
         tooLong={tooLong}
