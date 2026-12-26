@@ -108,6 +108,26 @@ describe("the phone's Backspace in drawn maths", () => {
     expect(press(`$\\frac{1}{2}$${words}`, 3, { caret })).toEqual([`$\\frac{1}{}$${words}`, `$\\frac{}{}$${words}`, words]);
   });
 
+  // Second review of #3261: what is a price, and what only looks like one.
+  it.each([
+    ["$5 kg$ and $x$", undefined, "$5 kg$ and "],
+    ["$2 $ and $x$", undefined, "$2 $ and "],
+    ["$5$ costs $10", 3, " costs $10"],
+    ["$x$ and \\(\\frac{1}{2}\\)", undefined, "$x$ and \\(\\frac{1}{}\\)"],
+    ["\\(x\\)", undefined, ""],
+    ["$x$ see C:\\Users", undefined, "$x$ see C:\\User"],
+    ["$x$ a|b|", undefined, "$x$ a|b"],
+  ])("reads the marks of %s", (draft, caret, left) => {
+    expect(press(draft, 1, { caret })).toEqual([left]);
+  });
+
+  it("answers a press at once in a draft of thousands of formulas", () => {
+    const draft = "$x$ ".repeat(5000);
+    const started = performance.now();
+    press(draft, 5);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it("takes letters one at a time in the words beside the maths", () => {
     expect(press("solve $x$ now", 2)).toEqual(["solve $x$ no", "solve $x$ n"]);
     expect(press("a $x$", 3)).toEqual(["a ", "a", ""]);

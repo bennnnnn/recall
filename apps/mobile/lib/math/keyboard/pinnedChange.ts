@@ -1,60 +1,69 @@
-import { priceBody } from "@/lib/markdown/inlineMath";
 import { nativeEditRange } from "@/lib/math/keyboard/composerChange";
-import { findDraftNodes } from "@/lib/math/keyboard/draftNodes";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import type { TextSelection } from "@/lib/math/keyboard/symbols";
 
-/** A formula's `$` or `$$`, where it stands and whether it opens the maths. */
+/** A formula's `$`, `$$`, `\(` or `\)`, where it stands and whether it opens the maths. */
 type Delimiter = { start: number; end: number; opens: boolean };
 
+const AMOUNT = /\d[\d,.]*/y;
+/** Up to the next `$`, an escaped one passed over. */
+const BODY = /(?:\\[\s\S]|[^$\\])*/y;
+
+function readAt(pattern: RegExp, text: string, at: number): string {
+  pattern.lastIndex = at;
+  return pattern.exec(text)?.[0] ?? "";
+}
+
 /**
- * The `$` round a draft's formulas, in order: `$$` is one mark only where it opens a formula or
- * closes one it opened. An escaped `$` is none, nor a last one that closes nothing ("costs 5$"),
- * nor a price's ("I paid $5 for $x$"). The composer draws maths whatever `$` stands round it, so
- * this is looser than the prose reader: `$x$$y$` is two formulas, `$x$5` a formula and a digit.
+ * The `$` before `from` opens no formula: a `$$` with no second one, or a price's. A price starts
+ * with an amount, and the next `$` opens the formula after it: a space before that `$` and none
+ * after ("$5 for $x$"; a closing `$` stands the other way round, "$5 kg$ and"), or, with no space,
+ * maths follows it ("$5$x$").
+ */
+function opensNothing(text: string, from: number, width: number): boolean {
+  if (width === 1 && !/\d/.test(text[from] ?? "")) return false;
+  const body = readAt(BODY, text, from);
+  const next = from + body.length;
+  if (width === 2) return !text.startsWith("$$", next);
+  const after = text[next + 1] ?? " ";
+  if (/\\[A-Za-z]/.test(body) || /[\s$]/.test(after)) return false;
+  if (/\s$/.test(body)) return true;
+  // Maths has its own marks, so a command or a formula's end past "$5$" says its `$` opened one.
+  if (readAt(AMOUNT, text, from) !== body) return false;
+  const beyond = readAt(BODY, text, next + 1);
+  return /\\[A-Za-z]/.test(beyond) || (/\S$/.test(beyond) && text[next + 1 + beyond.length] === "$");
+}
+
+/**
+ * The marks round a draft's formulas, in order: `$$` is one mark only where it opens a formula or
+ * closes one it opened. An escaped `$` is none, nor a last one that closes nothing ("costs 5$").
+ * The composer draws maths whatever marks stand round it, so this is looser than the prose
+ * reader: `$x$$y$` is two formulas, `$x$5` a formula and a digit.
  */
 function mathDelimiters(text: string): Delimiter[] {
   const found: Delimiter[] = [];
-  let open = 0;
+  let closer = "";
   for (let i = 0; i < text.length; i += 1) {
-    if (text[i] === "\\") i += 1;
-    else if (text[i] === "$") {
-      const width = open || (text[i + 1] === "$" ? 2 : 1);
-      if (!open && opensNothing(text, i + width, width)) {
-        i += width - 1;
-        continue;
+    if (closer && text.startsWith(closer, i)) {
+      found.push({ start: i, end: i + closer.length, opens: false });
+      i += closer.length - 1;
+      closer = "";
+    } else if (text[i] === "\\") {
+      if (!closer && text[i + 1] === "(") {
+        found.push({ start: i, end: i + 2, opens: true });
+        closer = "\\)";
       }
-      found.push({ start: i, end: Math.min(i + width, text.length), opens: open === 0 });
-      open = open ? 0 : width;
+      i += 1;
+    } else if (!closer && text[i] === "$") {
+      const width = text[i + 1] === "$" ? 2 : 1;
+      if (!opensNothing(text, i + width, width)) {
+        found.push({ start: i, end: i + width, opens: true });
+        closer = "$".repeat(width);
+      }
       i += width - 1;
     }
   }
-  return open ? found.slice(0, -1) : found;
-}
-
-/**
- * A price's `$`, or a `$$` with no second one. "$5 for " and "$5 " read as prices by themselves;
- * "$5" right against a formula only by the count: an odd `$` pairs with nothing.
- */
-function opensNothing(text: string, from: number, width: number): boolean {
-  const rest = text.slice(from);
-  const body = /^(?:\\.|[^$\\])*/.exec(rest)![0];
-  if (width === 2) return !rest.startsWith("$$", body.length);
-  if (priceBody(body)) return true;
-  const after = rest.replace(/\\./g, "").split("$").length - 1;
-  return /^\d[\d,.]*$/.test(body.trimEnd()) && (body !== body.trimEnd() || after % 2 === 0);
-}
-
-/**
- * Drawn maths the caret is in or just after, with no `$` pair round it: a fraction, a power, or a
- * symbol's name. A `$` misread beside it must not have its code eaten a character at a time.
- */
-function bareMathAt(text: string, caret: number): { start: number; end: number } | null {
-  const node = findDraftNodes(text)
-    .find(({ kind, start, end }) => kind !== "text" && kind !== "group" && start < caret && caret <= end);
-  if (node) return node;
-  const name = /\\[A-Za-z]+ ?$/.exec(text.slice(0, caret));
-  return name && { start: name.index, end: caret };
+  return closer ? found.slice(0, -1) : found;
 }
 
 /**
@@ -76,15 +85,6 @@ function backspaceDrawn(text: string, caret: number, count: number): { text: str
       continue;
     }
     const close = marks[at + 1];
-    const bare = mark?.opens && close ? null : bareMathAt(text, caret);
-    if (bare) {
-      const drawn = text.slice(bare.start, bare.end);
-      const next = spliceMathBackspace(drawn, { start: caret - bare.start, end: caret - bare.start });
-      text = text.slice(0, bare.start) + next.text + text.slice(bare.end);
-      caret = bare.start + next.selection.start;
-      left -= Math.max(1, drawn.length - next.text.length);
-      continue;
-    }
     if (!mark?.opens || !close) {
       // `\$` whole: its `\` left behind would take the next formula's `$`.
       const width = text.slice(0, caret).endsWith("\\$") ? 2 : 1;
@@ -99,7 +99,7 @@ function backspaceDrawn(text: string, caret: number, count: number): { text: str
     // At least one: a deletion that leaves a space in place (`\rceil2y`) is a press all the same.
     left -= Math.max(1, formula.length - next.text.length);
     // Emptied, it goes with its `$`.
-    const kept = /[^$\s]/.test(next.text) ? next.text : "";
+    const kept = next.text.slice(mark.end - mark.start, close.start - close.end).trim() ? next.text : "";
     text = text.slice(0, mark.start) + kept + text.slice(close.end);
     caret = mark.start + (kept ? next.selection.start : 0);
   }

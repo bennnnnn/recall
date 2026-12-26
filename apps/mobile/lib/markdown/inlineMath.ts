@@ -51,7 +51,7 @@ export function isRatio(body: string): boolean {
  * "$80/night for $n$ nights", "$100 a week for $w$ weeks". A TeX command
  * makes it maths: `$4! = 4 \times 3$`.
  */
-export function priceBody(value: string): boolean {
+function priceBody(value: string): boolean {
   // The live tail has swapped every backslash for a marker by now.
   if (/\\[A-Za-z]/.test(restoreMathEscapes(value)) || isRatio(value)) return false;
   // A span padded on its left ("$ 4! $") is read without its padding: the space before
