@@ -100,7 +100,12 @@ def _chip_pages(state: FinalizeState) -> list[WebSearchHit]:
     shows no chips."""
     pages = state.ctx.search_sources
     used = state.sources_used
-    return pages if used is None else [pages[i] for i in used if i < len(pages)]
+    shown = pages if used is None else [pages[i] for i in used if i < len(pages)]
+    # A page linked and found by the search as well has one chip.
+    chips: dict[str, WebSearchHit] = {}
+    for hit in shown:
+        chips.setdefault(hit.url, hit)
+    return list(chips.values())
 
 
 def record_instant_usage(state: FinalizeState) -> str:

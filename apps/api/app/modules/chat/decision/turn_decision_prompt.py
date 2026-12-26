@@ -122,7 +122,9 @@ READ_INSTRUCTIONS = (
     '("ok", "cool", "lol", "thanks", "wow", "makes sense")\n\n'
     "Reply with JSON only, nine keys in this order: asked is true when the user's last "
     "message asks you to search the web or look up something about the world (a fact, a "
-    "person, a place, a thing), google it or check online, whatever the topic; a search of "
+    "person, a place, a thing), google it or check online, whatever the topic. A request to consult a named "
+    "public website or a specific online document counts too. Include the source name in "
+    "the query. A search of "
     "their own chats, memory, notes, to-dos or files is not asked (the app holds those), "
     "and otherwise asked is false; query is what a person would type into a search engine to "
     "answer the message, standing alone (spell out who or what the conversation is about: "

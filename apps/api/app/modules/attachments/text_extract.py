@@ -56,6 +56,9 @@ class ExtractedText:
     pdf_pages: tuple[tuple[int, str], ...] = ()
     # A terminal render failure can be reused without billing a vision call.
     render_failed: bool = False
+    # What the reply is told about the excerpt (which pages, what is missing): never the
+    # document's own words, so it is no part of the text a source chip or an index keeps.
+    note: str = ""
 
 
 def pdf_excerpt(
@@ -104,13 +107,15 @@ def _needs_ocr(page: Any, text: str, drawn: bool) -> bool:
         return drawn
     # A short caption over a scan is not a text layer. Inspect references
     # without decoding images. Repeated margins are handled after the pass.
-    if len(text) > 160:
+    if len(text) > OCR_CHECK_CHARS:
         return False
     return _drawn_image_pixels(page) >= _SCAN_PIXELS
 
 
 # A page with no more text than this may be a scan with a caption or a running header.
-_SHORT_PAGE_CHARS = 100
+SHORT_PAGE_CHARS = 100
+# A page with more text than this is never taken for a scan.
+OCR_CHECK_CHARS = 160
 
 _PAGE_NUMBER = re.compile(r"(?:page\s*)?\d+(?:\s*(?:of|/)\s*\d+)?", re.I)
 
@@ -190,6 +195,56 @@ def _image_pixels(resources: Any, contents: Any, pdf: Any, depth: int = 0) -> in
     return total
 
 
+def _is_scan(page: Any, text: str) -> tuple[bool, bool]:
+    """Whether a page needs OCR, and whether it draws anything. Only a page with little text
+    may be a scan: a long one is never inspected."""
+    drawn = len(text) <= SHORT_PAGE_CHARS and _draws_a_page(
+        page, no_words=not text or bool(_PAGE_NUMBER.fullmatch(text))
+    )
+    return _needs_ocr(page, text, drawn), drawn
+
+
+def scanned_pages(data: bytes, texts: dict[int, str], inspected: list[int]) -> set[int]:
+    """Which of these pages with little text, by number, are scans and not blank or dividers.
+    Only the ``inspected`` ones are opened; any other is judged by one with the same words."""
+    from pypdf import PdfReader
+
+    if not inspected:
+        return set()
+    reader = PdfReader(io.BytesIO(data))
+    found: set[int] = set()
+    margins: dict[str, list[int]] = {}
+    for number in inspected:
+        text = texts[number]
+        try:
+            scan, drawn = _is_scan(reader.pages[number - 1], text)
+            if scan:
+                found.add(number)
+            elif text and drawn:
+                margins.setdefault(_margin(text), []).append(number)
+        except Exception:
+            logger.warning("Could not inspect PDF page %s", number, exc_info=True)
+            found.add(number)
+    found |= _only_margins(margins)
+    alike = {_margin(texts[number]) for number in found}
+    rest = texts.keys() - set(inspected)
+    return found | {number for number in rest if _margin(texts[number]) in alike}
+
+
+def _margin(text: str) -> str:
+    return re.sub(r"\d+", "#", text)
+
+
+def _only_margins(margins: dict[str, list[int]]) -> set[int]:
+    """Pages whose only text is a "- Page 3 -" three or more of them repeat: the body is drawn."""
+    return {
+        number
+        for header, numbers in margins.items()
+        if "#" in header and len(numbers) >= 3 and re.search(r"\bpage\s*#", header, re.I)
+        for number in numbers
+    }
+
+
 def _pdf_text(data: bytes, limit: int) -> ExtractedText:
     from pypdf import PdfReader
 
@@ -210,11 +265,8 @@ def _pdf_text(data: bytes, limit: int) -> ExtractedText:
             unread.add(number)
             continue
         try:
-            # Only a page with little text may be a scan: a long one is never inspected.
-            drawn = len(text) <= _SHORT_PAGE_CHARS and _draws_a_page(
-                page, no_words=not text or bool(_PAGE_NUMBER.fullmatch(text))
-            )
-            if (not text and "\x00" in raw) or _needs_ocr(page, text, drawn):
+            scan, drawn = _is_scan(page, text)
+            if (not text and "\x00" in raw) or scan:
                 unread.add(number)
         except Exception:
             # Its resources are malformed: OCR may read it, and the text read stays (review
@@ -225,16 +277,14 @@ def _pdf_text(data: bytes, limit: int) -> ExtractedText:
         if not text and number not in unread:
             pages[number] = ""
         if text:
-            if len(text) <= _SHORT_PAGE_CHARS and drawn:
-                margins.setdefault(re.sub(r"\d+", "#", text), []).append(number)
+            if len(text) <= SHORT_PAGE_CHARS and drawn:
+                margins.setdefault(_margin(text), []).append(number)
             pages[number] = text[:limit]
             size += len(text) + len(f"[page {number}] ") + (2 if has_text else 0)
             has_text = True
             if size > limit:
                 break
-    for header, numbers in margins.items():
-        if "#" in header and len(numbers) >= 3 and re.search(r"\bpage\s*#", header, re.I):
-            unread.update(numbers)
+    unread |= _only_margins(margins)
     return pdf_excerpt(pages, unread, total, limit, page_capped=total > cap)
 
 

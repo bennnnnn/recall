@@ -12,5 +12,6 @@ _MODULE_EXPORTS = (
     "quota",
     "rag",
     "reuse",
+    "source_text",
     "vision_input",
 )
