@@ -61,7 +61,7 @@ it("stops spinning when the share ends", async () => {
 it("stops spinning when the sheet opens, and still refuses a second share until it closes", async () => {
   let close: () => void = () => {};
   const sheet = jest.spyOn(Share, "share").mockImplementation(
-    () => new Promise((resolve) => { close = () => resolve({ action: "dismissedAction" }); }),
+    () => new Promise((resolve) => { close = () => resolve({ action: "dismissedAction", activityType: undefined }); }),
   );
   const { result } = await renderHook(() => useFileShare());
   let download: () => void = () => {};
