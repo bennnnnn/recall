@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.core.deps import get_current_user
 from app.main import create_app
-from app.modules.math.calculator.answer import CalculatorAnswer
+from app.modules.math.calculator.worked_out import CalculatorAnswer
 
 _API = "app.modules.math.calculator.api"
 
