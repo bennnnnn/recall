@@ -16,10 +16,14 @@ function bodyAt(text: string, at: number): string {
   return BODY.exec(text)?.[0] ?? "";
 }
 
-/** The composer draws a formula from the `$` at `at`, and not the words between two (`$ and $`). */
+/** What stands between two `$` is the words between two formulas or after a price ("$ and $", "$5 for $"). */
+function isWords(body: string): boolean {
+  return !MATHS.test(body) && /^\s|\s$/.test(body);
+}
+
+/** The composer draws a formula from the `$` at `at`. */
 function opensFormula(text: string, at: number): boolean {
-  const body = bodyAt(text, at + 1);
-  return readInlineMathSpan(text, at) !== null && (MATHS.test(body) || !/^\s|\s$/.test(body));
+  return readInlineMathSpan(text, at) !== null && !isWords(bodyAt(text, at + 1));
 }
 
 /**
@@ -39,9 +43,8 @@ function formulaEnd(text: string, at: number, width: number): number | null {
   if (text[at] === "$" && amount && /^\S/.test(beyond) && MATHS.test(beyond) && text[last] === "$" && !opensFormula(text, last)) return null;
   const drawn = readInlineMathSpan(text, at)?.end;
   if (drawn !== undefined) return drawn;
-  const spaced = /\s$/.test(body);
-  const price = amount && (spaced || (/^[^\s$]/.test(text.slice(next + 1)) && text.includes("$", next + 1)));
-  return text[at] === "$" && body && !price && text.startsWith("$".repeat(width), next) ? next + width : null;
+  const price = amount && /^[^\s$]/.test(text.slice(next + 1)) && text.includes("$", next + 1);
+  return text[at] === "$" && body && !price && !isWords(body) && text.startsWith("$".repeat(width), next) ? next + width : null;
 }
 
 /** The marks round a draft's formulas, in order; an escaped `$` is none. */
