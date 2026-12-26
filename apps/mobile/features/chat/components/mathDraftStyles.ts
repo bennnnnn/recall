@@ -58,8 +58,9 @@ const makeStyles = (theme: Theme, size: number) => {
       color: theme.text,
     },
     integralLimits: {
-      height: at(INTEGRAL_SIGN_LINE),
-      marginLeft: Space.xxs,
+      // A fraction as a limit is taller than the sign: the limits grow, never overlap or clip.
+      minHeight: at(INTEGRAL_SIGN_LINE),
+      marginHorizontal: Space.xxs,
       justifyContent: "space-between",
     },
     // The base keeps 2pt of tap padding on its right; the script sits against

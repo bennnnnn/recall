@@ -203,7 +203,7 @@ describe("MathDraftPreview", () => {
       <MathDraftPreview input={String.raw`$\int_{}^{}$`} showCaret={false} />,
     );
     expect(getByTestId("math-integral-sign")).toHaveStyle({ fontSize: 32, lineHeight: 36 });
-    expect(getByTestId("math-integral-limits")).toHaveStyle({ marginLeft: 4 });
+    expect(getByTestId("math-integral-limits")).toHaveStyle({ minHeight: 36, marginHorizontal: 4 });
     expect(getByTestId("math-slot-sub")).toHaveStyle({
       backgroundColor: lightTheme.primaryLight,
     });
@@ -306,9 +306,11 @@ describe("MathDraftPreview: one piece per draft node", () => {
 
   it("keeps lim over its limit after a number", async () => {
     const { getAllByTestId } = await render(<MathDraftPreview input={String.raw`$3+\lim_{x\to 0}x$`} showCaret={false} />);
-    for (const piece of getAllByTestId("math-slot-text")) {
-      if (piece.toString().includes("lim")) expect(piece).not.toHaveStyle({ marginLeft: -3 });
-    }
+    type Node = { children: (Node | string)[] };
+    const text = (node: Node | string): string => (typeof node === "string" ? node : node.children.map(text).join(""));
+    const lim = getAllByTestId("math-slot-text").filter((piece) => text(piece as unknown as Node).includes("lim"));
+    expect(lim).toHaveLength(1);
+    expect(lim[0]).not.toHaveStyle({ marginLeft: -3 });
   });
 
   it("breaks a long sum before an operation on the keyboard's page, never at a sign", async () => {

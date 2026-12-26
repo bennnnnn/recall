@@ -180,8 +180,12 @@ function rewriteUnicodeSqrts(s: string, nesting = 0): string {
   return out;
 }
 
+/** A script of several characters with no braces (`2^34`, `x^-1`). */
+const BARE_SCRIPT = /([\^_])(-\d+(?:\.\d+)?|\d+\.\d+|\d{2,})/g;
+
+/** Pasted maths, each such script a box the caret can stand in (`2^{34}`): cut at the caret, its `4` left the power. */
 function formatPastedExpr(expr: string): string {
-  return formatMathExpr(restoreCopiedFractions(expr));
+  return formatMathExpr(restoreCopiedFractions(expr)).replace(BARE_SCRIPT, "$1{$2}");
 }
 
 function looksLikeEquationSystem(text: string): boolean {
@@ -225,7 +229,7 @@ export function normalizePastedMath(delta: string): string {
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter((line) => line.length > 0)
-      .map((line) => `$${formatMathExpr(line)}$`)
+      .map((line) => `$${formatPastedExpr(line)}$`)
       .join("\n");
   }
   return `$${formatPastedExpr(trimmed)}$`;

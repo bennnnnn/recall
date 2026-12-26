@@ -24,6 +24,11 @@ describe("normalizePastedMath", () => {
     expect(normalizePastedMath("2⋅x")).toBe("$2\\cdot x$");
   });
 
+  it("gives a power of several characters its box", () => {
+    expect(normalizePastedMath("$2^34+x^-1$")).toBe("$2^{34} + x^{-1}$");
+    expect(normalizePastedMath("a_12 = 3^2.5")).toBe("$a_{12} = 3^{2.5}$");
+  });
+
   it("leaves already-delimited math dollars in place", () => {
     expect(normalizePastedMath("$x^2$")).toBe("$x^2$");
   });

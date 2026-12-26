@@ -1,4 +1,4 @@
-import { Dimensions, Platform, StyleSheet, TextInput } from "react-native";
+import { Dimensions, Platform, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react-native";
 
 import { mathKeyboardRequests } from "@/features/chat/model/mathKeyboardRequest";
@@ -1055,5 +1055,30 @@ describe("ChatComposer math pad and the phone's keyboard", () => {
     await settle();
 
     expect(landed).toEqual([{ padUp: true, asksForKeyboard: false }]);
+  });
+
+  it("scrolls the pad's page to the caret above and below what it shows, and not when it is in view", async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
+    const caretTop = { y: 0 };
+    const measure = jest
+      .spyOn(View.prototype, "measureLayout")
+      .mockImplementation((_to, done) => done(0, caretTop.y, 2, 30));
+    const view = await render(<DraftHarness input={"$1+2+3$"}><ChatComposer {...baseProps} /></DraftHarness>);
+    await openMathKeyboard();
+    const page = view.getByTestId("math-draft-page", HIDDEN_TOO);
+    await fireEvent(page, "layout", { nativeEvent: { layout: { height: 200 } } });
+    const placed = async (y: number, scrolled: number) => {
+      scrollTo.mockClear();
+      caretTop.y = y;
+      await fireEvent.scroll(page, { nativeEvent: { contentOffset: { y: scrolled } } });
+      const caret = view.getAllByTestId(/^math-slot.*-caret/, HIDDEN_TOO)[0]!;
+      await fireEvent(caret, "layout", { nativeEvent: { layout: { width: 2, height: 30 } } });
+      return scrollTo.mock.calls.map(([to]) => (to as { y: number }).y);
+    };
+    expect(await placed(400, 0)).toEqual([254]);
+    expect(await placed(100, 254)).toEqual([76]);
+    expect(await placed(100, 40)).toEqual([]);
+    scrollTo.mockRestore();
+    measure.mockRestore();
   });
 });
