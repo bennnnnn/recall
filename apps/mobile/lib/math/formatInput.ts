@@ -229,8 +229,7 @@ function spaceOperators(s: string): string {
 
 /**
  * Unicode radical → LaTeX: `√(49)` and bare `√49` alike. Model replies
- * and pasted text use the Unicode glyph, but
- * the native math renderer (`components/rich/MathText.tsx`) only stacks a vinculum for the
+ * use the Unicode glyph, but the native math renderer (`components/rich/MathText.tsx`) only stacks a vinculum for the
  * literal `\sqrt{...}` command — an unconverted `√` is drawn as a plain
  * character with no radicand grouping.
  */
@@ -328,7 +327,7 @@ export function formatMathExpr(expr: string): string {
   let s = expr.trim();
   if (!s) return s;
   s = s.replace(/<=/g, " \\leq ").replace(/>=/g, " \\geq ").replace(/!=/g, " \\neq ");
-  // Only glued `+-` (OCR / typed ±). Spaced `+ -5` is plus then unary
+  // Only glued `+-` (a reply's ±). Spaced `+ -5` is plus then unary
   // minus — MathPapa writes that, and `\+\s*-` used to smash it into `\pm`.
   s = s.replace(/\+-/g, " \\pm ");
   s = spaceOperators(implicitTimesBeforeSqrt(timesOperators(s)));

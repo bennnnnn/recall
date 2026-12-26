@@ -49,10 +49,9 @@ export function useComposerPaste({ input, onPasteAsFile, onNotice, hasAttachment
   const pasteAsFileRef = useLatestRef(hasAttachment ? undefined : onPasteAsFile);
 
   /** True when `paste` was handled here; the field then holds what it should. `after`: the
-   * draft the paste makes kept as text (a selection it replaces gone from it), made only
-   * when a long paste stays text. */
+   * draft the paste makes kept as text (a selection it replaces gone from it). */
   const take = useCallback(
-    (paste: ComposerPaste, after: () => string): boolean => {
+    (paste: ComposerPaste, after: string): boolean => {
       if (paste.kind === "text") return false;
       const refuse = (message: string) => {
         if (onNotice) onNotice(message, "alert-circle", "error");
@@ -68,7 +67,7 @@ export function useComposerPaste({ input, onPasteAsFile, onNotice, hasAttachment
       // Kept as text (an attachment is held, or the file could not be made): one that would
       // make the draft too long to send adds nothing, rather than fill the field with up to
       // a paste's 200,000 characters that Send would hold back anyway.
-      const chars = messageChars(after());
+      const chars = messageChars(after);
       if (chars <= MESSAGE_MAX_CHARS) return false;
       return refuse(t("chat.message_too_long", { chars, max: MESSAGE_MAX_CHARS }));
     },
@@ -78,7 +77,7 @@ export function useComposerPaste({ input, onPasteAsFile, onNotice, hasAttachment
   /** The field's onChangeText: a long paste is taken out of it. */
   const onFieldChange = useCallback(
     (next: string) => {
-      if (!take(readComposerChange(inputRef.current, next, selectionRef.current), () => next)) onChangeText(next);
+      if (!take(readComposerChange(inputRef.current, next, selectionRef.current), next)) onChangeText(next);
     },
     [inputRef, onChangeText, selectionRef, take],
   );

@@ -396,7 +396,7 @@ export const ChatComposer = memo(function ChatComposer({
               onCaret={math.stepCaret}
               onAsk={askConversion}
               onStop={onStop}
-              streaming={streaming}
+              streaming={streaming} askHeld={sendBusy || attachPicking || quotaBlocked}
               onBackspace={math.backspace}
               group={math.mathGroup}
               onGroupChange={math.setMathGroup} converter={converter}

@@ -753,6 +753,11 @@ describe("ChatComposer math keyboard", () => {
     expect(queryByTestId("composer-math-clear")).toBeNull();
     expect(queryByTestId("math-live-answer")).toBeNull();
     expect(getByTestId("math-keyboard-back")).toBeTruthy();
+    const draft = getByTestId("chat-composer-field", HIDDEN_TOO);
+    expect(draft).toHaveStyle({ position: "absolute", opacity: 0 });
+    expect(draft.props).toMatchObject({
+      pointerEvents: "none", accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants",
+    });
     await fireEvent.changeText(getByTestId("chat-composer-input", HIDDEN_TOO), "$7+5$9");
     expect(onInput).not.toHaveBeenCalled();
     await fireEvent.press(getByTestId("math-converter-8"));
@@ -990,6 +995,32 @@ describe("ChatComposer math keyboard", () => {
     expect(queryByTestId("composer-too-long")).toBeNull();
     await fireEvent.press(getByTestId("math-converter-ask"));
     expect(onSend).toHaveBeenCalledWith("convert 1 m to cm", { leaveComposer: true });
+  });
+
+  it.each([
+    ["the day's limit", { quotaBlocked: true }], ["a send under way", { sendBusy: true }],
+    ["a file being picked", { attachPicking: true }],
+  ])("holds the conversion's Send, and the keyboard open, during %s", async (_why, held) => {
+    const onSend = jest.fn();
+    const { getByTestId } = await render(<ChatComposer {...baseProps} {...held} onSend={onSend} />);
+    await openMathKeyboard();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    await fireEvent.press(getByTestId("math-converter-ask"));
+    expect(onSend).not.toHaveBeenCalled();
+    expect(getByTestId("math-converter-page")).toBeTruthy();
+  });
+
+  it("asks with the units picked, each on its own side", async () => {
+    const onSend = jest.fn();
+    const { getByTestId } = await render(<ChatComposer {...baseProps} onSend={onSend} />);
+    await openMathKeyboard();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    await fireEvent.press(getByTestId("math-converter-to-unit"));
+    await fireEvent.press(getByTestId("math-converter-unit-km"));
+    await fireEvent.press(getByTestId("math-converter-from-unit"));
+    await fireEvent.press(getByTestId("math-converter-unit-mm"));
+    await fireEvent.press(getByTestId("math-converter-ask"));
+    expect(onSend).toHaveBeenCalledWith("convert 1 mm to km", { leaveComposer: true });
   });
 
   it("reopens the Converter tab after the back arrow, on the last conversion", async () => {

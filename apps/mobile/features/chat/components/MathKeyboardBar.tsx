@@ -31,6 +31,7 @@ type Props = {
   onAsk: (text: string) => void;
   onStop: () => void;
   streaming: boolean;
+  askHeld: boolean;
   onBackspace: () => void;
   group: MathKeyboardGroup;
   onGroupChange: (group: MathKeyboardGroup) => void;
@@ -111,6 +112,7 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
   onAsk,
   onStop,
   streaming,
+  askHeld,
   onBackspace,
   group,
   onGroupChange,
@@ -141,7 +143,7 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
             converter={converter}
             onAsk={onAsk}
             onStop={onStop}
-            streaming={streaming}
+            streaming={streaming} askHeld={askHeld}
           />
         ) : (
           rows.map((row, r) => (

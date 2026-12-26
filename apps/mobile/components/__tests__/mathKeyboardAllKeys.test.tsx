@@ -233,7 +233,7 @@ describe("math keyboard keys", () => {
         onCaret={(direction) => inserted.push(direction)}
         onAsk={() => inserted.push("ask")}
         onStop={() => inserted.push("stop")}
-        streaming={false}
+        streaming={false} askHeld={false}
         onBackspace={() => inserted.push("backspace")}
         group={group}
         onGroupChange={() => undefined}

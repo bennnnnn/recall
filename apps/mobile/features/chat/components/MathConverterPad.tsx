@@ -12,10 +12,12 @@ type Props = {
   onAsk: (text: string) => void;
   onStop: () => void;
   streaming: boolean;
+  /** A send would go nowhere now: the day's limit, or one still under way. Stop is never held. */
+  askHeld: boolean;
 };
 
 /** The Converter tab's keys; the conversion itself is over them (`ConverterPage`). */
-export const MathConverterPad = memo(function MathConverterPad({ keyHeight, converter, onAsk, onStop, streaming }: Props) {
+export const MathConverterPad = memo(function MathConverterPad({ keyHeight, converter, onAsk, onStop, streaming, askHeld }: Props) {
   const { t } = useTranslation();
   // Send and Stop play their own haptic (the composer's send, the turn's stopped cue).
   const ask = () => {
@@ -34,7 +36,7 @@ export const MathConverterPad = memo(function MathConverterPad({ keyHeight, conv
                 icon={streaming ? "stop" : "arrow-up"}
                 accessibilityLabel={streaming ? t("chat.stop") : t("chat.math_converter_send_a11y")} accent
                 testID="math-converter-ask"
-                onPress={ask}
+                onPress={ask} disabled={askHeld && !streaming}
                 height={keyHeight}
                 span={2}
               />
