@@ -47,6 +47,29 @@ describe("useMathKeyboardInsert", () => {
     }
   });
 
+  // Owner's chat, 2026-12-26: this sent `$\\frac y+y=2y`.
+  it("leaves nothing of a fraction deleted on the phone's keyboard", async () => {
+    const { result } = await renderHook(() => useHarness());
+    const type = async (change: (text: string, at: number) => string) => {
+      const { input, math } = result.current;
+      await act(() => math.onChangeText(change(input, math.selection.start)));
+    };
+    const back = () => type((text, at) => text.slice(0, at - 1) + text.slice(at));
+    await act(() => result.current.math.openMathBar());
+    await act(() => result.current.math.insertSymbol(MATH_KEYBOARD_SYMBOLS.find((key) => key.id === "frac")!));
+    await type((text, at) => `${text.slice(0, at)}y${text.slice(at)}`);
+    await act(() => result.current.math.toggleMathBar());
+    expect(result.current.input).toBe("$\\frac{y}{}$");
+
+    await back();
+    expect(result.current.input).toBe("$\\frac{}{}$");
+    expect(result.current.math.forcedSelection).toEqual({ start: 7, end: 7 });
+    await back();
+    expect(result.current.input).toBe("");
+    for (const letter of "y+y=2y") await type((text, at) => text.slice(0, at) + letter + text.slice(at));
+    expect(result.current.input).toBe("y+y=2y");
+  });
+
   it("trusts native replacements even when the last selection event is stale", async () => {
     const { result } = await renderHook(() => useHarness("Let x=-5. Evaluate x^2"));
     await act(() => result.current.math.moveCaret(21));

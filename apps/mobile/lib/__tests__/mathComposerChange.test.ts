@@ -63,6 +63,7 @@ describe("the phone's Backspace in drawn maths", () => {
     "$\\frac{y}{3}+y=2y$", "$\\sqrt{x+1}$", "$x^{2}+1$", "$\\pi r^{2}$", "$\\frac{\\sqrt{2}}{x^{3}}$",
     "solve $\\frac{1}{2}x=3$ for me", "$x^{2}$ and $\\frac{1}{2}$",
     "$$\\frac{1}{2}$$", "a $$x^{2}$$ b", "$x$$\\frac{1}{2}$", "$x\\$$", "$\\$$", "costs \\$5 or $\\frac{1}{2}$", "$\\lceil x\\rceil2y$",
+    "(see $\\frac{1}{2}$)", "[$x^{2}$] ($\\sqrt{x}$)",
   ])("keeps %s whole maths at every press, down to nothing", (draft) => {
     for (const width of [1, 3]) {
       const drafts = press(draft, 60, { width });
@@ -75,11 +76,14 @@ describe("the phone's Backspace in drawn maths", () => {
     }
   });
 
-  // Review of #3258: three drafts it got wrong, one of them without end; and a key whose code ends in two braces.
+  // Review of #3258: drafts it got wrong, one of them without end; and a key whose code ends in two braces.
   it.each([
     ["$\\lceil x\\rceil2y$", "$\\lceil x\\rceil2".length, "$\\lceil x\\rceil y$"],
     ["$$\\frac{1}{2}$$", undefined, "$$\\frac{1}{}$$"],
     ["$x\\$$", undefined, "$x$"],
+    ["\\$$x$", 2, "$x$"],
+    ["$x$ costs 5$", undefined, "$x$ costs 5"],
+    ["(see $\\frac{1}{2}$)", "(see $\\frac{1}{2}$".length, "(see $\\frac{1}{}$)"],
     ["$\\frac{d}{d{}}$", "$\\frac{d}{d{}".length, "$\\frac{d}{d}$"],
   ])("takes one symbol from %s", (draft, caret, left) => {
     expect(press(draft, 1, { caret })).toEqual([left]);

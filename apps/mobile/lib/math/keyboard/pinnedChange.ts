@@ -5,7 +5,10 @@ import type { TextSelection } from "@/lib/math/keyboard/symbols";
 /** A formula's `$` or `$$`, where it stands and whether it opens the maths. */
 type Delimiter = { start: number; end: number; opens: boolean };
 
-/** The unescaped `$` of a draft, in order: `$$` is one mark only where it opens a formula or closes one it opened. */
+/**
+ * The `$` round a draft's formulas, in order: `$$` is one mark only where it opens a formula or
+ * closes one it opened. An escaped `$` is none, nor a last one that closes nothing ("costs 5$").
+ */
 function mathDelimiters(text: string): Delimiter[] {
   const found: Delimiter[] = [];
   let open = 0;
@@ -18,7 +21,7 @@ function mathDelimiters(text: string): Delimiter[] {
       i += width - 1;
     }
   }
-  return found;
+  return open ? found.slice(0, -1) : found;
 }
 
 /**
@@ -39,24 +42,24 @@ function backspaceDrawn(text: string, caret: number, count: number): { text: str
       caret = mark.start; // A formula's own `$` is stepped over: it stays with the maths.
       continue;
     }
-    if (!mark?.opens) {
-      text = text.slice(0, caret - 1) + text.slice(caret);
-      caret -= 1;
-      left -= 1;
+    const close = marks[at + 1];
+    if (!mark?.opens || !close) {
+      // `\$` whole: its `\` left behind would take the next formula's `$`.
+      const width = text.slice(0, caret).endsWith("\\$") ? 2 : 1;
+      text = text.slice(0, caret - width) + text.slice(caret);
+      caret -= width;
+      left -= width;
       continue;
     }
-    const next = spliceMathBackspace(text, { start: caret, end: caret });
-    const shorter = text.length - next.text.length;
+    // The formula alone: brackets in the words round it, "(see $x$)", are no box of its.
+    const formula = text.slice(mark.start, close.end);
+    const next = spliceMathBackspace(formula, { start: caret - mark.start, end: caret - mark.start });
     // At least one: a deletion that leaves a space in place (`\rceil2y`) is a press all the same.
-    left -= Math.max(1, shorter);
-    text = next.text;
-    caret = next.selection.start;
-    const close = marks[at + 1];
-    // A formula emptied beside words goes with its `$`.
-    if (text && close && !text.slice(mark.end, close.start - shorter).trim()) {
-      text = text.slice(0, mark.start) + text.slice(close.end - shorter);
-      caret = mark.start;
-    }
+    left -= Math.max(1, formula.length - next.text.length);
+    // Emptied, it goes with its `$`.
+    const kept = /[^$\s]/.test(next.text) ? next.text : "";
+    text = text.slice(0, mark.start) + kept + text.slice(close.end);
+    caret = mark.start + (kept ? next.selection.start : 0);
   }
   return { text, caret };
 }
