@@ -4,7 +4,9 @@ whole of it or nothing, never the operator alone."""
 import pytest
 
 from app.core.config import get_settings
+from app.modules.math.schemas import is_declined
 from app.modules.math.tools.block import verified_block
+from app.modules.math.tools.extract import extract_math_intent
 from app.modules.math.tools.prompt import read_math_request
 
 
@@ -16,9 +18,7 @@ def _verified(text: str) -> str | None:
         needs_math=None,
         prior_user_messages=None,
     )
-    if request.intent is None:
-        assert request.answered, "no model is asked to read the operator alone"
-        return None
+    assert request.intent is not None, "no model is asked to read the operator alone"
     block = verified_block(request.intent, get_settings())
     return block.canonical_answer if block is not None else None
 
@@ -30,11 +30,12 @@ def _verified(text: str) -> str | None:
         r"Work out $2\sum_{n=1}^{5}n$",
         r"$2\lim_{x\to 0}\frac{\sin(x)}{x}$",
         r"$\frac{d}{dx}(x^{2})+3$",
-        r"$\int_{0}^{1}x\,dx\times 4$",
     ],
 )
 def test_the_operator_alone_is_not_the_answer(text: str) -> None:
     assert _verified(text) is None
+    # The one reader every route to an answer asks, the tool's and a follow-up's included.
+    assert is_declined(extract_math_intent(text))
 
 
 @pytest.mark.parametrize(

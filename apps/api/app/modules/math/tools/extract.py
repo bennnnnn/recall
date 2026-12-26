@@ -11,7 +11,7 @@ from app.modules.math.function_names import MATH_FUNCTION_NAMES
 from app.modules.math.match.literal_plot import literal_plot_point
 from app.modules.math.request_consumption import request_consumption_complete
 from app.modules.math.root_aggregate_request import root_aggregate_request
-from app.modules.math.schemas import MathIntent, is_declined
+from app.modules.math.schemas import MathIntent, declined_reading, is_declined
 from app.modules.math.tools.expr_rewrite import math_expr_or_none
 from app.modules.math.tools.extractors.algebra import (
     ALGEBRA_EXTRACTORS,
@@ -189,6 +189,19 @@ def _numeric_statement(text: str, intent: MathIntent) -> bool:
     return re.search(r"\bsolve\b", text, re.IGNORECASE) is None
 
 
+_WRITTEN_MATHS = re.compile(r"\$([^$]+)\$")
+
+
+def _answers_one_operator(text: str, intent: MathIntent) -> bool:
+    """Whether ``intent`` is the integral, sum, limit or derivative alone of maths that has
+    more beside it: ``$3+\\int_{0}^{1}x\\,dx$`` was answered ½, the integral's own value."""
+    if intent.kind not in ("calculus", "series", "limit"):
+        return False
+    from app.modules.math.calculator.reader import operator_has_company
+
+    return any(operator_has_company(span) for span in _WRITTEN_MATHS.findall(text))
+
+
 @reading(declined=None)
 def extract_math_intent(text: str) -> MathIntent | None:
     intent = _extract_math_intent_any(text)
@@ -205,6 +218,8 @@ def extract_math_intent(text: str) -> MathIntent | None:
         # Each path reads part of the message (a caption's equation, the heard words);
         # none may answer it without a function the message applies.
         return None
+    if _answers_one_operator(text, intent):
+        return declined_reading("operator_with_company")
     if intent.kind == "complex":
         return _letter_i_reading(text, intent)
     if intent.kind == "point":
