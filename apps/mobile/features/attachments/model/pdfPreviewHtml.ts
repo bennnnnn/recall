@@ -107,25 +107,36 @@ const PAGE_SCRIPT = `(function () {
       if (item.next) drop(item.next);
       item.sharp = item.next = null;
     }
-    // pdf.js paints a black and white scan through a canvas of the whole page at the drawing's
+    // pdf.js paints a black and white scan through a canvas of the whole scan at the drawing's
     // size, however little of it shows: such a page is sharpened only as far as MASK_PIXELS.
+    // The scan may reach past a cropped page, so its own size on the paper counts.
     var MASK_PIXELS = 16000000;
     function measureMasks(item) {
       if (item.asked) return;
       item.asked = true;
       var ops = pdfjsLib.OPS;
       item.page.getOperatorList().then(function (list) {
-        return list.fnArray.some(function (op) {
-          return op === ops.paintImageMaskXObject || op === ops.paintImageMaskXObjectRepeat ||
-            op === ops.paintImageMaskXObjectGroup;
+        var sheet = item.page.getViewport({ scale: 1 });
+        var area = 1;
+        var saved = [];
+        var widest = 0;
+        list.fnArray.forEach(function (op, i) {
+          var args = list.argsArray[i];
+          var matrix = op === ops.transform ? args : op === ops.paintFormXObjectBegin && args[0];
+          if (op === ops.save || op === ops.paintFormXObjectBegin) saved.push(area);
+          if (op === ops.restore || op === ops.paintFormXObjectEnd) area = saved.length ? saved.pop() : 1;
+          if (matrix) area *= Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2]);
+          if (op === ops.paintImageMaskXObject || op === ops.paintImageMaskXObjectRepeat ||
+            op === ops.paintImageMaskXObjectGroup) widest = Math.max(widest, area, sheet.width * sheet.height);
         });
-      }).catch(function () { return true; }).then(function (masks) {
-        item.most = masks ? MASK_PIXELS : Infinity;
+        return widest;
+      }).catch(function () { return Infinity; }).then(function (widest) {
+        item.mask = widest;
         sharpenAll();
       });
     }
     function sharpen(item) {
-      if (!item.most) return measureMasks(item);
+      if (item.mask === undefined) return measureMasks(item);
       var box = item.canvas.getBoundingClientRect();
       var left = Math.max(box.left, view.offsetLeft);
       var top = Math.max(box.top, view.offsetTop);
@@ -134,12 +145,13 @@ const PAGE_SCRIPT = `(function () {
       if (width < 1 || height < 1) return unsharpen(item);
       var density = Math.min(
         (window.devicePixelRatio || 1) * view.scale,
-        Math.sqrt(6000000 / (width * height)),
-        Math.sqrt(item.most / ((box.right - box.left) * (box.bottom - box.top)))
+        Math.sqrt(6000000 / (width * height))
       );
       var x = left - box.left;
       var y = top - box.top;
       var shown = (box.right - box.left) / item.page.getViewport({ scale: 1 }).width;
+      if (item.mask) density = Math.min(density, Math.sqrt(MASK_PIXELS / item.mask) / shown);
+      if (!density) return unsharpen(item);
       var canvas = document.createElement('canvas');
       canvas.width = Math.ceil(width * density);
       canvas.height = Math.ceil(height * density);

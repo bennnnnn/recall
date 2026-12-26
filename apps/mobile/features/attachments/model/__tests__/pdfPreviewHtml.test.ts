@@ -339,8 +339,11 @@ type Canvas = {
   style: Record<string, string>; remove: () => void;
 };
 
+/** What a drawing asks of a page: how large, and which corner of it. */
+type Crop = { scale: number; offsetX?: number; offsetY?: number };
+
 /** The viewer's page over a phone 416 wide that can zoom, with drawing and timers in hand. */
-function zoomablePdf(numPages: number, getPage: (page: object, n: number) => Promise<object> = async (page) => page, ops: number[] = []) {
+function zoomablePdf(numPages: number, getPage: (page: object, n: number) => Promise<object> = async (page) => page, ops: [number, unknown[]?][] = []) {
   const html = buildPdfPreviewHtml(3, theme, SOURCES);
   const start = html.lastIndexOf("<script>") + "<script>".length;
   const body = html.slice(start, html.indexOf("</script>", start));
@@ -361,17 +364,17 @@ function zoomablePdf(numPages: number, getPage: (page: object, n: number) => Pro
     addEventListener: (type: string, listener: () => void) => { page.listeners[type] = listener; },
     scrollTo: jest.fn(), receivePdf: jest.fn(),
   };
-  const drawn: { done: () => void; cancel: jest.Mock; scale: number }[] = [];
-  const render = jest.fn(({ viewport }: { viewport: { scale: number } }) => {
+  const drawn: ({ done: () => void; cancel: jest.Mock } & Crop)[] = [];
+  const render = jest.fn(({ viewport }: { viewport: Crop }) => {
     let done = () => {};
     const promise = new Promise<void>((resolve) => { done = resolve; });
-    const task = { promise, cancel: jest.fn(), done, scale: viewport.scale };
+    const task = { promise, cancel: jest.fn(), done, ...viewport };
     drawn.push(task);
     return task;
   });
   const paper = (height: number) => ({
-    getViewport: ({ scale }: { scale: number }) => ({ width: 400 * scale, height: height * scale, scale }),
-    render, cleanup: jest.fn(), getOperatorList: async () => ({ fnArray: ops }),
+    getViewport: ({ scale, offsetX = 0, offsetY = 0 }: Crop) => ({ width: 400 * scale, height: height * scale, scale, offsetX, offsetY }),
+    render, cleanup: jest.fn(), getOperatorList: async () => ({ fnArray: ops.map(([op]) => op), argsArray: ops.map(([, args]) => args ?? null) }),
   });
   const sandbox = {
     window: page,
@@ -389,7 +392,7 @@ function zoomablePdf(numPages: number, getPage: (page: object, n: number) => Pro
         return node;
       },
     },
-    pdfjsLib: { OPS: { paintImageMaskXObject: 83 }, getDocument: () => ({ promise: Promise.resolve({
+    pdfjsLib: { OPS: { save: 10, restore: 11, transform: 12, paintFormXObjectBegin: 74, paintFormXObjectEnd: 75, paintImageMaskXObject: 83 }, getDocument: () => ({ promise: Promise.resolve({
       numPages, getPage: (n: number) => getPage(paper(600), n),
     }) }) },
     requestAnimationFrame: (f: () => void) => frames.push(f),
@@ -435,7 +438,8 @@ it("draws the part on screen again at the zoomed size, and drops it when zoomed 
   expect(shown).toHaveLength(2);
   // Twelve pixels per page pixel, a phone's three four times over, whatever innerWidth says.
   expect(shown[1]).toMatchObject({ width: 104 * 12, height: 200 * 12 });
-  expect(drawn[1].scale).toBe(12);
+  // The part on screen: 92 across the page (it starts at 8) and 200 down it.
+  expect(drawn[1]).toMatchObject({ scale: 12, offsetX: -92 * 12, offsetY: -200 * 12 });
   expect(shown[1].style).toMatchObject({ left: "100px", top: "200px", width: "104px" });
 
   // Panned twice in a row: the first drawing is cancelled, and the old part stays until the new.
@@ -451,6 +455,7 @@ it("draws the part on screen again at the zoomed size, and drops it when zoomed 
   await flush();
   expect(shown).toHaveLength(2);
   expect(shown[1].style.top).toBe("300px");
+  expect(drawn[3]).toMatchObject({ offsetX: -92 * 12, offsetY: -300 * 12 });
 
   zoom({ scale: 1, offsetLeft: 0, offsetTop: 0, width: 416, height: 800 });
   await settle();
@@ -482,12 +487,19 @@ it("sharpens a page that opens late, and moves a sharp part with its page", asyn
 
 // pdf.js gives a page-sized mask a canvas of the whole page at the drawing's size: 54 million
 // pixels at 5x, for a screenful of three.
-it("draws a black and white scan no larger than a phone can hold", async () => {
-  const pdf = zoomablePdf(1, async (page) => page, [83]);
-  await pdf.flush();
-  pdf.zoom({ scale: 5, offsetLeft: 100, offsetTop: 200, width: 83, height: 160 });
-  await pdf.settle();
-  const { scale } = pdf.drawn[1];
-  expect(400 * scale * 600 * scale).toBeLessThanOrEqual(16_000_001);
-  expect(scale).toBeGreaterThan(8); // Four times the page's own two.
-});
+it.each([
+  // The scan as large as its paper, 400 by 600, and one twice that each way, cropped by it.
+  ["as large as its page", [400, 600], [[12, [400, 0, 0, 600, 0, 0]], [83]]],
+  ["cropped by its page", [800, 1200], [[10], [12, [800, 0, 0, 1200, -200, -300]], [83], [11]]],
+  ["inside a form", [800, 1200], [[74, [[2, 0, 0, 2, 0, 0]]], [12, [400, 0, 0, 600, 0, 0]], [83], [75]]],
+] as [string, [number, number], [number, unknown[]?][]][])(
+  "draws a black and white scan %s no larger than a phone can hold",
+  async (_label, [width, height], ops) => {
+    const pdf = zoomablePdf(1, async (page) => page, ops);
+    await pdf.flush();
+    pdf.zoom({ scale: 5, offsetLeft: 100, offsetTop: 200, width: 83, height: 160 });
+    await pdf.settle();
+    const { scale } = pdf.drawn[1];
+    expect(width * scale * height * scale).toBeCloseTo(16_000_000, -2);
+  },
+);
