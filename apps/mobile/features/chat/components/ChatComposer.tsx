@@ -45,6 +45,7 @@ import { useComposerFieldLayout } from "@/features/chat/hooks/useComposerFieldLa
 import { useComposerRowFit } from "@/features/chat/hooks/useComposerRowFit";
 import { useMathKeyboardInsert, useMathKeyboardRequests } from "@/features/chat/hooks/useMathKeyboardInsert";
 import { useMathPadField } from "@/features/chat/hooks/useMathPadField";
+import { useMathSends, type ComposerSend } from "@/features/chat/hooks/useMathSends";
 import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
 import { useComposerPaste } from "@/features/chat/hooks/useComposerPaste";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
@@ -89,7 +90,7 @@ type Props = {
   onNotice?: (message: string, icon?: IconName, tone?: ActionFeedbackTone) => void;
   onCloseAttachSheet: () => void;
   onPickAttachment: () => void;
-  onSend: (text?: string, options?: { leaveComposer?: boolean }) => void;
+  onSend: ComposerSend;
   onStop: () => void;
   isOffline: boolean;
   /** The day's limit is reached (any plan by a refusal, Free by its count or its spent tokens): Send is off (the banner above says why). */
@@ -244,19 +245,7 @@ export const ChatComposer = memo(function ChatComposer({
 
   useMathKeyboardRequests(mathBarOpen ? noopOpen : onToggleMathBar);
 
-  const sendAndCloseMath = useCallback(
-    () => {
-      if (tooLong) return;
-      if (math.mathBarOpen && !isOffline) toggleMathBar(); // Offline the send stops: the keyboard stays.
-      onSend();
-    },
-    [math.mathBarOpen, onSend, toggleMathBar, tooLong, isOffline],
-  );
-  // The Converter's own question: the draft and file waiting under it are the next message.
-  const askConversion = useCallback((question: string) => {
-    if (!isOffline) toggleMathBar();
-    onSend(question, { leaveComposer: true });
-  }, [onSend, toggleMathBar, isOffline]);
+  const { sendAndCloseMath, askConversion } = useMathSends({ mathBarOpen: math.mathBarOpen, isOffline, tooLong, toggleMathBar, onSend });
 
   const blockStyle = useReadingColumnStyle(s.composerBlock, Space.md, !math.mathBarOpen);
   if (!visible || liveTalkActive) return null;
