@@ -54,9 +54,7 @@ _SKIP = re.compile(
 _SECRET = re.compile(
     r"[?&](?:[\w-]*(?:token|signature|password)|key|api[_-]?key|auth|sig|jwt)=|"
     r"[?&]code=[^#]{0,600}&state=|[?&]state=[^#]{0,600}&code=|"
-    r"/(?:token|key|auth)/(?=[a-z_-]*\d)[\w-]{16,}|"
-    r"/(?:unsubscribe|logout|reset-password)(?:[/?#]|$)|"
-    r"/(?:verify|confirm|activate)(?:\?|/(?=[a-z_-]*\d)[\w-]{16,})",
+    r"/(?:token|key|auth)/(?=[a-z_-]*\d)[\w-]{16,}|" + public_sources.ACTS_WHEN_OPENED,
     re.I,
 )
 # A site named without its address bar is read only as what the message says to read ("read
@@ -139,7 +137,8 @@ def explicit_links(text: str) -> list[str]:
         if extra > 0:
             raw = raw[:-extra]
         url = raw if "://" in raw else "https://" + raw
-        if url not in urls:
+        # "http://localhost:3000" in a coding question is no page anyone could open.
+        if url not in urls and public_sources.public_host(url):
             urls.append(url)
         if len(urls) > _MAX_LINKS:
             break
@@ -243,8 +242,7 @@ async def read_requested_sources(
     ):
         return
     stopped = should_cancel or (lambda: False)
-    # "http://localhost:3000" in a coding question is no page anyone could open.
-    links = [url for url in explicit_links(text) if public_sources.public_host(url)]
+    links = explicit_links(text)
     if not links or not _wants_link(text) or stopped():
         return
     hits: list[WebSearchHit] = []

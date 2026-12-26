@@ -14,7 +14,7 @@ import re
 from urllib.parse import urlsplit
 
 from app.gateways.web_search_gateway import WebSearchHit
-from app.modules.web_search.data_rows import holds_data, says_failed
+from app.modules.web_search.data_rows import holds_data, payload, says_failed
 
 _OFFICIAL, _ORDINARY, _WEAK = 0, 1, 2
 
@@ -168,4 +168,18 @@ def is_error_document(title: str, text: str) -> bool:
     text = text.strip()
     if len(text) > _MAX_ERROR_CHARS:
         return _says_error(title, text[:_MAX_ERROR_CHARS])
-    return says_failed(text) or _says_error(title, text)
+    return says_failed(text) or _only_a_status(payload(text)) or _says_error(title, text)
+
+
+def _only_a_status(value: object) -> bool:
+    """{"message": "Unauthorized"}, {"detail": "Not Found"}: a status and nothing else."""
+    return (
+        isinstance(value, dict)
+        and bool(value)
+        and all(
+            str(key).casefold() in {"message", "detail"}
+            and isinstance(said, str)
+            and _is_status_text(said)
+            for key, said in value.items()
+        )
+    )

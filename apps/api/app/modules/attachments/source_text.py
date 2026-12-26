@@ -165,8 +165,9 @@ def _picked(parts: dict[int, str], question: str, limit: int, *, pdf: bool) -> d
         # Every page here was asked for, so each has its share before one has more.
         cap = min(cap, max(_LEAST, limit // len(parts) - 5))
     elif sections := _sections_asked(question):
-        # The best page of each chapter named is ranked first: every chapter has its share.
-        cap = min(cap, max(_LEAST, limit // len(sections) - 5))
+        # The best page of each chapter named is ranked first: every chapter has its share, and
+        # so has the contents page, the best for them all.
+        cap = min(cap, max(_LEAST, limit // (len(sections) + (len(sections) > 1)) - 5))
     sizes: dict[int, int] = {}
     left = limit
     for index in ranked:

@@ -906,8 +906,14 @@ async def test_a_title_never_reads_the_servers_words_about_a_file():
 def test_every_chapter_named_is_in_the_excerpt(limit: int) -> None:
     parts = {n: f"Chapter {n}\nFACT{n} " + "words of it " * 500 for n in range(1, 9)}
     text = source_text.select_text(parts, "Summarize chapters 1-6", limit, pdf=True)
-    assert [n for n in parts if f"FACT{n}" in text] == [1, 2, 3, 4, 5, 6]
+    assert all(f"FACT{n}" in text for n in range(1, 7))
     assert len(text) <= limit
+    contents = {
+        1: "Contents\n" + "\n".join(f"Chapter {n} on something long {n}" for n in range(1, 81))
+    }
+    book = contents | {n + 1: text for n, text in parts.items()}
+    text = source_text.select_text(book, "Summarize chapters 1-6", limit, pdf=True)
+    assert all(f"FACT{n}" in text for n in range(1, 7))
 
 
 def test_a_line_of_data_is_cut_between_its_fields() -> None:
@@ -933,3 +939,45 @@ def test_a_searched_page_the_user_also_linked_stays_evidence_with_one_chip() -> 
     assert all(f"FOUND{n}" in evidence for n in range(8))
     chips = finalize_text._chip_pages(cast(Any, SimpleNamespace(ctx=ctx, sources_used=None)))
     assert [hit.title for hit in chips] == [f"P{n}" for n in range(8)]
+
+
+@pytest.mark.parametrize(
+    ("hop", "opened"),
+    [
+        ("https://example.org/unsubscribe?u=bob", False),
+        ("https://example.org/verify/", True),
+        ("https://files.example.org/a.pdf?X-Amz-Signature=abc", True),  # a signed download
+        ("https://10.0.0.1/a", False),
+    ],
+)
+def test_a_redirect_never_opens_a_page_that_acts(hop: str, opened: bool) -> None:
+    assert public_sources._may_open(hop) is opened
+
+
+def test_code_and_a_wrapped_power_keep_what_they_say() -> None:
+    page = (
+        b"<p>10<sup><b>3</b></sup> mg</p><pre><code>if a:\n    b = 2  # was 3\nc = 7</code></pre>"
+    )
+    hit = public_sources.parse_source(_URL, "text/html", page, "", 800).hit
+    assert hit is not None and hit.snippet == "10^3 mg\nif a:\n    b = 2  # was 3\nc = 7"
+
+
+@pytest.mark.parametrize(
+    ("body", "failed"),
+    [
+        ('{"message": "Unauthorized"}', True),
+        ('{"detail": "Not Found"}', True),
+        ('{"message": "The mitochondria makes the cell\'s energy."}', False),
+    ],
+)
+def test_a_json_status_alone_is_no_source(body: str, failed: bool) -> None:
+    read = public_sources.parse_source(_URL, "application/json", body.encode(), "", 800)
+    assert (read.hit is None) is failed
+
+
+def test_local_addresses_leave_the_public_one_its_place() -> None:
+    local = " ".join(f"http://localhost:3000/{x}" for x in "abcd")
+    asked = f"{local} read https://docs.python.org/3/library/asyncio.html"
+    assert source_request.explicit_links(asked) == [
+        "https://docs.python.org/3/library/asyncio.html"
+    ]

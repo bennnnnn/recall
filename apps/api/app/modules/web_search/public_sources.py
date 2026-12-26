@@ -106,6 +106,23 @@ def public_host(url: str) -> str:
         return ""
 
 
+# A page that does something when it is opened: a link to it is never followed, nor a redirect.
+# (A redirect may carry a token: a file host sends its downloads to signed addresses.)
+ACTS_WHEN_OPENED = (
+    r"/(?:unsubscribe|logout|reset-password)(?:[/?#]|$)|"
+    r"/(?:verify|confirm|activate)(?:\?|/(?=[a-z_-]*\d)[\w-]{16,})"
+)
+_ACTS = re.compile(ACTS_WHEN_OPENED, re.I)
+
+
+def _may_open(hop: str) -> bool:
+    return bool(public_host(hop)) and _ACTS.search(unquote(hop)) is None
+
+
+# Stands for a space of a page's code until the lines of its words are trimmed.
+_KEPT_SPACE = "\ue000"
+
+
 class _Page(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
@@ -115,11 +132,14 @@ class _Page(HTMLParser):
         # Every open tag, so a skipped one never closed ends with the element around it.
         self.open: list[str] = []
         self.skipping = 0
+        # A <sup> opened, its first words not yet read.
+        self.raised = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag not in _VOID and (tag in _SKIP or len(self.open) < _MAX_DEPTH):
             self.open.append(tag)
             self.skipping += tag in _SKIP
+        self.raised = self.raised or tag == "sup"
         if tag == "title":
             self.in_title = True
         else:
@@ -133,6 +153,7 @@ class _Page(HTMLParser):
 
     def handle_endtag(self, tag: str) -> None:
         self._space(tag)
+        self.raised = self.raised and tag != "sup"
         if tag in self.open:
             while (closed := self.open.pop()) != tag:
                 self.skipping -= closed in _SKIP
@@ -142,8 +163,13 @@ class _Page(HTMLParser):
 
     def handle_data(self, data: str) -> None:
         if not self.skipping:
-            if self.open and self.open[-1] == "sup" and _POWER.match(data):
-                data = f"^{data.strip()}"  # 10<sup>3</sup> is no 103.
+            if self.raised and data.strip():
+                self.raised = False
+                if _POWER.match(data):
+                    data = f"^{data.strip()}"  # 10<sup>3</sup> is no 103.
+            if "pre" in self.open:  # Code: its lines and their indents are what it says.
+                self.words.append(data.expandtabs(4).replace(" ", _KEPT_SPACE))
+                return
             # As written: "0<span>.05</span>" is one number.
             (self.title if self.in_title else self.words).append(re.sub(r"\s+", " ", data))
 
@@ -178,7 +204,7 @@ def _html(text: str) -> tuple[str, str]:
     parser.feed(text)
     parser.close()
     body = "\n".join(line.strip() for line in "".join(parser.words).splitlines() if line.strip())
-    return "".join(parser.title).strip()[:160], body
+    return "".join(parser.title).strip()[:160], body.replace(_KEPT_SPACE, " ")
 
 
 def parse_source(url: str, mime: str, data: bytes, question: str, limit: int) -> Reading:
@@ -239,7 +265,7 @@ async def read_source(url: str, question: str, limit: int) -> Reading:
                 deadline_seconds=9,
                 headers={"User-Agent": "RaylemReader/1.0", "Accept-Encoding": "identity"},
                 max_body_bytes=MAX_ATTACHMENT_SIZE + 1,
-                allows=lambda hop: bool(public_host(hop)),
+                allows=_may_open,
             )
             response.raise_for_status()
         if len(response.content) > MAX_ATTACHMENT_SIZE or response.status_code == 206:
