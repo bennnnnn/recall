@@ -582,6 +582,10 @@ async def generate_chat_title(
     """
     if not user_message.strip() or not assistant_message.strip():
         return False
+    # "ok" or an emoji names nothing and asks no model, so it is no try either: three of them
+    # left the maths that came next under "Greeting".
+    if replaces is not None and names_nothing(user_message):
+        return False
     # A retitle queued before the user renamed the chat, or before another turn named it:
     # nothing is left to replace, and no model call is paid for it.
     if replaces is not None and redis is not None:

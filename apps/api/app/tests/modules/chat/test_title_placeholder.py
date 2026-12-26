@@ -220,6 +220,19 @@ async def test_a_later_turn_that_still_names_nothing_is_a_try_and_writes_nothing
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("small_talk", ["ok", "🗯️", "lol"])
+async def test_small_talk_uses_up_no_try(small_talk: str) -> None:
+    redis, chat_id = _redis(), uuid4()
+    await title_placeholder.remember_placeholder(redis, chat_id, "Greeting")
+    for _ in range(title_placeholder.RETITLE_TRIES + 1):
+        assert not await titles.generate_chat_title(
+            Settings(mock_llm_enabled=True), chat_id, small_talk, "Ha!",
+            user_id=uuid4(), redis=redis, replaces="Greeting",
+        )  # fmt: skip
+    assert await title_placeholder.placeholder_title(redis, chat_id) == "Greeting"
+
+
+@pytest.mark.asyncio
 async def test_the_users_own_words_never_replace_the_placeholder() -> None:
     """The model's name was rejected and the user's words stood in ("Ok thanks"): a try,
     so the turn that does name something still renames the chat."""
