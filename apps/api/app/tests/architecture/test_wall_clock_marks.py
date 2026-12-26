@@ -5,8 +5,8 @@ measured while three other workers share the machine is not the one the test was
 for (a 0.5 s budget took 0.68 s). A test asserts on the clock when an assert reads it
 (``time.perf_counter()``, ``time.monotonic()``, ``time.time()``, their ``_ns`` forms,
 ``process_time`` and an event loop's ``time()``, the loop however it is named), reads a name
-assigned from such a read or from another timed name (``elapsed = end - start``), or calls a
-function of the same file that reads it. ``datetime.now()`` and ``utcnow()`` are a clock only
+assigned from such a read or from another timed name (``elapsed = end - start``), reads a list
+a duration was put into (``slow.append(f"{label}: {elapsed}")``), or calls a function of the same file that reads it. ``datetime.now()`` and ``utcnow()`` are a clock only
 in a difference (``datetime.now() - start``): a timestamp alone is data, not a duration. The
 mark may sit on the test, its class, or the module's ``pytestmark``.
 """
@@ -117,6 +117,18 @@ def _difference_of(
     )
 
 
+def _appended(test: ast.AST) -> list[tuple[str, ast.Call, set[str]]]:
+    """Each ``rows.append(value)``: the list, the call, and the names it reads."""
+    return [
+        (node.func.value.id, node, {n.id for n in ast.walk(node) if isinstance(n, ast.Name)})
+        for node in ast.walk(test)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "append"
+        and isinstance(node.func.value, ast.Name)
+    ]
+
+
 def _asserts_on_clock(
     test: ast.FunctionDef | ast.AsyncFunctionDef,
     helpers: frozenset[str],
@@ -147,6 +159,11 @@ def _asserts_on_clock(
             if not names <= kind:
                 kind |= names
                 grew = True
+    timed |= {
+        rows
+        for rows, call, read in _appended(test)
+        if read & timed or _reads_clock(call, helpers, loops)
+    }
     return any(
         isinstance(node, ast.Assert)
         and (
@@ -199,6 +216,9 @@ def test_the_check_sees_a_timed_assert_and_its_helpers() -> None:
         "def _took(fn):\n    start = time.perf_counter(); fn(); return time.perf_counter() - start\n"
         "def test_direct():\n    t0 = time.monotonic()\n    assert time.monotonic() - t0 < 1\n"
         "def test_named():\n    elapsed = _took(print)\n    assert elapsed < 1\n"
+        # 2026-12-26: a duration kept in a list, then ``assert not slow``, was missed (#3262).
+        "def test_listed():\n    slow = []\n    elapsed = _took(print)\n"
+        "    if elapsed > 1:\n        slow.append(f'{elapsed}')\n    assert not slow\n"
         "def test_plain():\n    now = 3\n    assert now < 4\n"
         # 2026-11-01: a derived name and an event loop's clock were both missed.
         "def test_derived():\n    start = time.monotonic()\n    end = time.monotonic()\n"
@@ -223,6 +243,7 @@ def test_the_check_sees_a_timed_assert_and_its_helpers() -> None:
     tests = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
     assert _asserts_on_clock(tests["test_direct"], helpers)
     assert _asserts_on_clock(tests["test_named"], helpers)
+    assert _asserts_on_clock(tests["test_listed"], helpers)
     assert not _asserts_on_clock(tests["test_plain"], helpers)
     assert _asserts_on_clock(tests["test_derived"], helpers)
     assert _asserts_on_clock(tests["test_loop"], helpers)
