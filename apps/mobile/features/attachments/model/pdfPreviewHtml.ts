@@ -95,6 +95,9 @@ const PAGE_SCRIPT = `(function () {
         turn(args[2]);
         turn(args[3]);
       }
+      // A scan inside a repeated pattern is painted at the pattern's own scale, not known here:
+      // such a page keeps its first drawing.
+      if (args && args[0] === 'TilingPattern' && widestMask(args[2])) widest = Infinity;
       if (op !== ops.paintImageMaskXObject) return;
       var box = (Math.abs(now[0]) + Math.abs(now[2])) * (Math.abs(now[1]) + Math.abs(now[3]));
       widest = Math.max(widest, box);

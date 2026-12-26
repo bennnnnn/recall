@@ -584,3 +584,39 @@ it("lets go of a sharp part, drawn or still drawing, with the page it lies on", 
   expect(pdf.shown).not.toContain(sharp);
   expect(sharp).toMatchObject({ width: 0, height: 0 });
 });
+
+it("leaves a page whose repeated pattern holds a scan at its first drawing", async () => {
+  const pattern = { fnArray: [12, 83], argsArray: [[8, 0, 0, 8, 0, 0], null] };
+  const pdf = zoomablePdf(1, async (page) => page, [[59, ["TilingPattern", null, pattern, [1, 0, 0, 1, 0, 0]]]]);
+  await pdf.flush();
+  pdf.zoom({ scale: 5, offsetLeft: 100, offsetTop: 200, width: 83, height: 160 });
+  await pdf.settle();
+  expect(pdf.drawn).toHaveLength(1);
+});
+
+it("draws a tablet's part on screen with no more than six million pixels", async () => {
+  const pdf = zoomablePdf(1);
+  await pdf.flush();
+  pdf.page.devicePixelRatio = 6;
+  pdf.zoom({ scale: 1.5, offsetLeft: 8, offsetTop: 0, width: 400, height: 600 });
+  await pdf.settle();
+  const { width, height } = pdf.drawn[1].canvas;
+  expect(width * height).toBeGreaterThan(5_990_000);
+  expect(width * height).toBeLessThan(6_010_000);
+});
+
+it("lets go of a page's sharp part when the page itself cannot be drawn", async () => {
+  const pdf = zoomablePdf(2);
+  await pdf.flush();
+  pdf.zoom({ scale: 4, offsetLeft: 100, offsetTop: 700, width: 104, height: 200 });
+  await pdf.settle();
+  pdf.drawn[2].done();
+  await pdf.flush();
+  const sharp = pdf.drawn[2].canvas;
+  expect(pdf.shown).toContain(sharp);
+  pdf.drawn[1].fail();
+  await pdf.flush();
+  expect(pdf.shown).not.toContain(sharp);
+  expect(sharp).toMatchObject({ width: 0, height: 0 });
+  expect(pdf.shown.at(-1)).toMatchObject({ className: "broken", style: { width: "400px" } });
+});
