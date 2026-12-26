@@ -71,6 +71,8 @@ _ALWAYS_DEFINED = (
 
 
 def _is_defined(call: Any) -> bool:
+    if isinstance(call, sp.Pow):
+        return bool(call.exp.is_nonnegative or call.base.is_zero is False)
     if isinstance(call, sp.log):
         return bool(call.args[0].is_positive)
     if isinstance(call, sp.factorial | sp.binomial):
@@ -83,7 +85,7 @@ def surely(needed: Needed) -> bool:
     is finite at n = 0."""
     if needed.nonzero:
         return needed.value.is_zero is False
-    return all(_is_defined(call) for call in needed.value.atoms(sp.Function))
+    return all(_is_defined(call) for call in needed.value.atoms(sp.Function, sp.Pow))
 
 
 def refuse_undefined_terms(needs: list[Needed], index: Any, low: Any, high: Any) -> None:

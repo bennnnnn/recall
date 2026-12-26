@@ -100,6 +100,9 @@ const TYPED_DENOMINATOR = /^\/(\d+)(?![\d.(/!A-Za-zπ]|\s*(?:\^|\*\*)|\\(?!(?:ti
 // `_CALL_BEFORE` reads it (a root or a function before one never reaches here: the reader
 // needs a bracket after it).
 const POWER_BEFORE = /(?:\^|\*\*)[ \t]*$/;
+const WHOLE_FRACTION = new RegExp(
+  String.raw`^\\[dt]?frac${LATEX_SPACE}*\{${LATEX_SPACE}*(\d+)${LATEX_SPACE}*\}${LATEX_SPACE}*\{${LATEX_SPACE}*(\d+)${LATEX_SPACE}*\}`,
+);
 const SIGNED_POWER_BEFORE = new RegExp(String.raw`(?:\^|\*\*)(?:[+\-−]|${LATEX_SPACE})*$`);
 
 class Reader {
@@ -311,7 +314,7 @@ class Reader {
   private mixedFraction(whole: string, start: number): LiveNode | null {
     const after = this.pos;
     this.space(); // `7 \frac{1}{3}` and `7\,\frac{1}{3}` are one number too
-    const found = /^\\[dt]?frac\{(\d+)\}\{(\d+)\}/.exec(this.src.slice(this.pos));
+    const found = WHOLE_FRACTION.exec(this.src.slice(this.pos));
     const mixed = this.readMixed(found, whole, start);
     if (!mixed) this.pos = after;
     return mixed;

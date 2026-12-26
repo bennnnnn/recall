@@ -6,7 +6,7 @@ import re
 
 from app.core.config import get_settings
 from app.modules.math.calculator.reader import read_expression
-from app.modules.math.calculator.symbols import in_bare_exponent, symbols_of
+from app.modules.math.calculator.symbols import symbols_of
 from app.modules.math.calculator.worked_out import (
     MAX_ANSWER_CHARS,
     CalculatorAnswer,
@@ -26,28 +26,13 @@ _NO_EQUATION = re.compile(
 )
 
 
-# ``7\\frac{1}{3}``, symbol by symbol.
-_MIXED = re.compile(r"(\d+) \\frac \{ (\d+) \} \{ (\d+) \}")
 _UNDER_A_SUM = re.compile(r"\\(?:sum|prod)\s*_\s*\{")
 _CLOSING_SPACE = re.compile(r"(?:\s|~|\\[,;:! ]|\\q?quad(?![A-Za-z]))+\Z")
 
 
 def _for_the_chat(latex: str) -> str:
-    """The draft as the calculator read it, symbol by symbol, for the chat's reader. That one
-    takes ``7\\frac{1}{3}x`` for 7 times a third of x: it is given 22/3."""
-    symbols = symbols_of(latex)
-    improper: list[str] = []
-    at = 0
-    while at < len(symbols):
-        mixed = _MIXED.fullmatch(" ".join(symbols[at : at + 8]))
-        if mixed and not in_bare_exponent(symbols, at):
-            whole, top, bottom = (int(part) for part in mixed.groups())
-            improper += [r"\frac", "{", str(whole * bottom + top), "}", "{", str(bottom), "}"]
-            at += 8
-        else:
-            improper.append(symbols[at])
-            at += 1
-    written = re.sub(r"(?<!\\)([{}^_]) | (?=[{}^_])", r"\1", " ".join(improper))
+    """The draft as the calculator read it, symbol by symbol, for the chat's reader."""
+    written = re.sub(r"(?<!\\)([{}^_]) | (?=[{}^_])", r"\1", " ".join(symbols_of(latex)))
     written = re.sub(r"(?<=\\mathrm\{)[A-Za-z ]+", lambda n: n[0].replace(" ", ""), written)
     return re.sub(r"([<>]) =", r"\1=", written)
 
