@@ -802,7 +802,7 @@ describe("ChatComposer math keyboard", () => {
     const flat = (style: unknown) =>
       StyleSheet.flatten(typeof style === "function" ? style({ pressed: false }) : style);
     const ink = [lightTheme.text, darkTheme.text];
-    const white = [lightTheme.bg, darkTheme.bg];
+    const white = [lightTheme.surface, darkTheme.surface];
     const back = getByTestId("math-key-backspace");
     expect(white).toContain(flat(back.props.style).backgroundColor);
     expect(ink).toContain(within(back).getByTestId("math-key-backspace-icon").props.color);
