@@ -1,11 +1,13 @@
 import { fireEvent, render } from "@testing-library/react-native";
+import { ScrollView } from "react-native";
 
 import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
 import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
+import type { MathKeyboardGroup } from "@/lib/math/keyboard/symbols";
 
 const noop = () => {};
 
-function Pad() {
+function Pad({ group = "basics" }: { group?: MathKeyboardGroup }) {
   return (
     <MathKeyboardBar
       open
@@ -16,7 +18,7 @@ function Pad() {
       onStop={noop}
       streaming={false}
       onBackspace={noop}
-      group="basics"
+      group={group}
       onGroupChange={noop}
       converter={useUnitConverter(false)}
     />
@@ -48,5 +50,21 @@ describe("math keyboard tab row", () => {
     await fireEvent(tabs, "contentSizeChange", 400, 36);
     expect(view.queryByTestId("scroll-fade-end")).toBeNull();
     expect(view.queryByTestId("scroll-fade-start")).toBeNull();
+  });
+
+  // Reopened on Greek, the row stood at Basics: no tab was marked as the open one.
+  it("opens on the page last used, and stays put when another tab is picked", async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
+    const view = await render(<Pad group="greek" />);
+    const tabs = view.getByTestId("math-keyboard-tabs");
+    await fireEvent(tabs, "layout", { nativeEvent: { layout: { width: 360, height: 44 } } });
+    await fireEvent(tabs, "contentSizeChange", 520, 44);
+    await fireEvent(view.getByTestId("math-keyboard-tab-place-greek"), "layout", {
+      nativeEvent: { layout: { x: 300, y: 0, width: 70, height: 44 } },
+    });
+    expect(scrollTo.mock.calls).toEqual([[{ x: 256, animated: false }]]);
+    await view.rerender(<Pad group="stats" />);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    scrollTo.mockRestore();
   });
 });

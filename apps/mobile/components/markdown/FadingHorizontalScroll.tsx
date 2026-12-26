@@ -5,7 +5,7 @@
  * unless told), so it reads in light and dark. iOS keeps no scrollbar on
  * screen, so the indicator also flashes once when the content first overflows.
  */
-import { ReactNode, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -42,6 +42,8 @@ type Props = {
   fadeColor?: string;
   style?: StyleProp<ViewStyle>;
   contentContainerStyle?: StyleProp<ViewStyle>;
+  /** Where the row opens, known once what stands there is laid out; the user scrolls from there. */
+  startAt?: number;
   /** What a screen reader calls the row, such as a tab list. */
   accessibilityRole?: AccessibilityRole;
   children: ReactNode;
@@ -54,6 +56,7 @@ export function FadingHorizontalScroll({
   fadeColor,
   style,
   contentContainerStyle,
+  startAt,
   accessibilityRole,
   children,
 }: Props) {
@@ -70,6 +73,10 @@ export function FadingHorizontalScroll({
   const solid = withAlpha(fadeColor ?? theme.bg, 0.9);
   const measure = (key: "content" | "viewport", width: number) =>
     setMeasured((prev) => (prev[key] === width ? prev : { ...prev, [key]: width }));
+
+  useEffect(() => {
+    if (startAt && scrollable) scrollRef.current?.scrollTo({ x: startAt, animated: false });
+  }, [startAt, scrollable]);
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const x = Math.max(0, e.nativeEvent.contentOffset.x);

@@ -1,4 +1,4 @@
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -155,6 +155,9 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
   );
 });
 
+/** How much of the tab before the open one shows: past the row's fade. */
+const TAB_PEEK = Space.minTouch;
+
 /** The pad's groups (Basics, Algebra, Greek…): a row of tabs over the keys, faded where more scroll. */
 function GroupTabs({
   group,
@@ -169,24 +172,33 @@ function GroupTabs({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  // The keyboard opens on the page last used: its tab is in sight, the one before it peeking in.
+  const [openedOn] = useState(group);
+  const [startAt, setStartAt] = useState(0);
   return (
     <FadingHorizontalScroll
       testID="math-keyboard-tabs"
       fadeColor={theme.surfaceAlt}
+      startAt={startAt}
       style={style}
       contentContainerStyle={contentStyle}
       accessibilityRole="tablist"
     >
       {MATH_KEYBOARD_GROUPS.map((id) => (
-        <Chip
+        <View
           key={id}
-          label={t(`chat.math_keyboard_group_${id}`)}
-          selected={id === group}
-          onPress={() => onGroupChange(id)}
-          accessibilityRole="tab"
-          compact
-          testID={`math-keyboard-tab-${id}`}
-        />
+          onLayout={id === openedOn ? (e) => setStartAt(Math.max(0, e.nativeEvent.layout.x - TAB_PEEK)) : undefined}
+          testID={`math-keyboard-tab-place-${id}`}
+        >
+          <Chip
+            label={t(`chat.math_keyboard_group_${id}`)}
+            selected={id === group}
+            onPress={() => onGroupChange(id)}
+            accessibilityRole="tab"
+            compact
+            testID={`math-keyboard-tab-${id}`}
+          />
+        </View>
       ))}
     </FadingHorizontalScroll>
   );
