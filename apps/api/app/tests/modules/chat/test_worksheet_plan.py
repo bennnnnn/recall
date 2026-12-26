@@ -1149,6 +1149,27 @@ _ROLLS = "A 2 kg ball moves at 3 m/s."
             "for this part only. Find the time to land.\n2. Find its final speed.",
             {0: "5 s", 1: "19.75"},
         ),
+        (
+            "A ball is dropped from a height of 20 m. Take g = 32 ft/s^2.\n1. Take g = 1.6 N kg^-1 "
+            "for this part only. Find the time to land.\n2. Find its final speed.",
+            {0: "5 s", 1: "19.75"},
+        ),
+        (
+            f"{_ROLLS}\n1. Solve 2x + 1 = 9.\n2. Using your answer above as its speed in m/s, "
+            "find its momentum.",
+            {0: "x = 4"},
+        ),
+        # What a part says of it without a number is true of the parts below, too.
+        (
+            "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n2. It is stationary. What is "
+            "its momentum?\n3. What is its kinetic energy?",
+            {0: "12 kg"},
+        ),
+        (
+            "1. A 3 kg cart moves at 4 m/s. What is its momentum?\n2. It is stationary. What is "
+            "its momentum?\n3. What is its kinetic energy?",
+            {0: "12 kg"},
+        ),
         # A part that uses an answer nothing checked is not checked with the facts before it.
         (
             f"{_ROLLS}\n1. What is its momentum at twice the speed?\n2. Using your answer from "
