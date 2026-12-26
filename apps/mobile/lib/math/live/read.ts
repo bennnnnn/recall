@@ -350,6 +350,8 @@ class Reader {
     if (number) {
       this.pos += number[0].length;
       if (this.src[this.pos] === ".") this.fail(); // `3.` or `1.2.3`: still being typed
+      // `1e-3` is a thousandth to the server, e − 3 on the keypad: neither is shown.
+      if (/^e[+\-−]\d/.test(this.src.slice(this.pos))) this.fail();
       // `05` or the `000` of `P(10,000)`: no number is written so; a comma is no separator.
       if (/^0\d/.test(number[0])) this.fail();
       const mixed = this.mixedFraction(number[0], this.pos - number[0].length);

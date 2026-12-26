@@ -711,6 +711,13 @@
       "value": "22/3"
     },
     {
+      "id": "scientific-or-e",
+      "draft": "$1e-3$",
+      "sympy": null,
+      "value": null,
+      "why": "a thousandth, or e less 3"
+    },
+    {
       "id": "mixed-spaced",
       "draft": "$7 \\frac{1}{3}$",
       "sympy": "7+1/3",

@@ -172,7 +172,7 @@ class _Reader:
                 divided = True
             elif symbol == r"\bmod":
                 self.take()
-                value = sp.Mod(value, self.signs() * self.power())
+                value = sp.Mod(value, self.divisor(self.signs() * self.power()))
                 divided = True
             elif self.opens_factor():
                 if divided:
@@ -240,11 +240,7 @@ class _Reader:
                     continue
                 self.take()
                 # What follows ``2^{3}`` (``!``, another ``^``) could be of either: left over.
-                exponent = self.exponent()
-                if exponent.could_extract_minus_sign():
-                    self.divisor(base)
-                value = power_of(base, exponent)
-                return value if exponent.is_nonnegative else self.finite(value)
+                return self.raised(base, self.exponent())
             else:
                 return base
 
@@ -284,7 +280,7 @@ class _Reader:
         if symbol == r"\sqrt":
             return self.root()
         if symbol == r"\binom":
-            return self.finite(binomial_of(self.group(), self.group()))
+            return self.chosen(self.group(), self.group())
         if symbol in ("P", "C") and self.peek() == "(":
             return self.choice(symbol)
         name = symbol.removeprefix("\\")
@@ -336,17 +332,26 @@ class _Reader:
             return self.differentiated(top)
         self.at = start
         top_value, bottom = self.group(), self.group()
-        if bottom == 0:
-            raise Unreadable("over zero")
         return top_value / self.divisor(bottom)
 
+    # What SymPy may cancel is kept as it is read: whatever divides, has a power, or is a
+    # function's value goes through one of these three.
+
     def divisor(self, value: Any) -> Any:
+        if value == 0:
+            raise Unreadable("over zero")
         self.needs.append(Needed(value, nonzero=True))
         return value
 
     def finite(self, value: Any) -> Any:
         self.needs.append(Needed(value, nonzero=False))
         return value
+
+    def raised(self, base: Any, exponent: Any) -> Any:
+        if exponent.could_extract_minus_sign():
+            self.divisor(base)
+        value = power_of(base, exponent)
+        return value if exponent.is_nonnegative else self.finite(value)
 
     def root(self) -> Any:
         index = sp.Integer(2)
@@ -355,11 +360,9 @@ class _Reader:
             index = self.sum()
             self.take("]")
         inside = self.group()
-        if index == 0:
-            raise Unreadable("a zeroth root")
         if index.is_Integer and index % 2 and inside.is_real is not False and inside.is_negative:
             return -((-inside) ** (1 / index))
-        return inside ** (1 / self.divisor(index))
+        return self.raised(inside, 1 / self.divisor(index))
 
     def function(self, name: str) -> Any:
         apply = FUNCTIONS[name]
@@ -385,7 +388,7 @@ class _Reader:
         value = self.finite(apply(argument))
         if value.is_infinite:
             raise Unreadable("undefined")  # ln 0, tanh⁻¹ 1
-        return value if raised is None else power_of(value, raised)
+        return value if raised is None else self.raised(value, raised)
 
     def angle(self, value: Any, written: list[str]) -> Any:
         """A numeric angle as the phone and the chat read it: a bare number is degrees
@@ -427,13 +430,18 @@ class _Reader:
             value = value * self.power()
         return value
 
+    def chosen(self, n: Any, r: Any) -> Any:
+        value = self.finite(binomial_of(n, r))
+        self.finite(factorial_of(r))  # SymPy has C(3, -1) = 0
+        return value
+
     def choice(self, kind: str) -> Any:
         self.take("(")
         n = self.sum()
         self.take(",")
         r = self.sum()
         self.take(")")
-        return self.finite(binomial_of(n, r) * (factorial_of(r) if kind == "P" else 1))
+        return self.chosen(n, r) * (factorial_of(r) if kind == "P" else 1)
 
     def letter(self, symbol: str) -> Any:
         name = symbol.removeprefix("\\")
