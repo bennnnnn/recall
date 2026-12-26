@@ -16,6 +16,12 @@ function bodyAt(text: string, at: number): string {
   return BODY.exec(text)?.[0] ?? "";
 }
 
+/** The composer draws a formula from the `$` at `at`, and not the words between two (`$ and $`). */
+function opensFormula(text: string, at: number): boolean {
+  const body = bodyAt(text, at + 1);
+  return readInlineMathSpan(text, at) !== null && (MATHS.test(body) || !/^\s|\s$/.test(body));
+}
+
 /**
  * Where the formula opened by the `$` or `\(` at `at` ends, null where none opens. The composer's
  * own reader says, so Backspace goes by what is drawn. What it leaves as text is still a formula
@@ -26,13 +32,15 @@ function bodyAt(text: string, at: number): string {
 function formulaEnd(text: string, at: number, width: number): number | null {
   const body = bodyAt(text, at + width);
   const next = at + width + body.length;
-  const amount = width === 1 && /^\d/.test(body) && !MATHS.test(body);
-  // A sign after it says the amount is a formula: "$1$+\pi".
-  if (text[at] === "$" && amount && /^[^\s+\-−=*/<>,]/.test(text.slice(next + 1)) && MATHS.test(bodyAt(text, next + 1))) return null;
+  const amount = width === 1 && /^\.?\d/.test(body) && !MATHS.test(body);
+  const beyond = bodyAt(text, next + 1);
+  const last = next + 1 + beyond.length;
+  // "$5$\pi$": the maths ends at a `$` that opens nothing, so the one before it does.
+  if (text[at] === "$" && amount && /^\S/.test(beyond) && MATHS.test(beyond) && text[last] === "$" && !opensFormula(text, last)) return null;
   const drawn = readInlineMathSpan(text, at)?.end;
   if (drawn !== undefined) return drawn;
-  const opensNext = /\s$/.test(body) || /\S/.test(text[next + 1] ?? "");
-  const price = amount && opensNext && text.includes("$", next + 1);
+  const spaced = /\s$/.test(body);
+  const price = amount && (spaced || (/^[^\s$]/.test(text.slice(next + 1)) && text.includes("$", next + 1)));
   return text[at] === "$" && body && !price && text.startsWith("$".repeat(width), next) ? next + width : null;
 }
 
