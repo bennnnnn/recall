@@ -55,25 +55,22 @@ export function ChatMessagePdf({
   // The failure is worded after the button is free (the connection check takes seconds): a
   // later share, or a card gone from the screen, drops it rather than alert over them.
   const beginShare = useLatestAttempt();
-  // Each until its own end: the guard frees Share after three minutes, with it still running.
-  const running = useRef(new Set<AbortController>());
-  useEffect(() => {
-    const exports = running.current;
-    return () => exports.forEach((export_) => export_.abort());
+  // Every one, not the last alone: the guard frees Share after three minutes, with the first
+  // still running. Stopping one that has ended does nothing.
+  const exportsRef = useRef<AbortController[]>([]);
+  useEffect(() => () => {
+    exportsRef.current.forEach((export_) => export_.abort());
+    exportsRef.current = [];
   }, [remoteUri, viewerOpen]);
   const handleShare = useCallback(async () => {
     if (!remoteUri) return;
     const controller = new AbortController();
     let isLatest = () => true;
     try {
-      await share(async (onSheet) => {
+      await share((onSheet) => {
         isLatest = beginShare();
-        running.current.add(controller);
-        try {
-          await downloadChatAttachment({ uri: remoteUri, token, fileName, signal: controller.signal, onSheet });
-        } finally {
-          running.current.delete(controller);
-        }
+        exportsRef.current.push(controller);
+        return downloadChatAttachment({ uri: remoteUri, token, fileName, signal: controller.signal, onSheet });
       });
     } catch (error) {
       if (controller.signal.aborted) return;

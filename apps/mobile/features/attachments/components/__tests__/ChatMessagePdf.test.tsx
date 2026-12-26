@@ -159,7 +159,7 @@ it("drops a failed share's alert once a later share began, or the card left the 
     jest.mocked(downloadChatAttachment).mockRejectedValueOnce(new TypeError("Network request failed"));
     await act(async () => { first = mockShare?.(); });
     expect(downloadChatAttachment).toHaveBeenCalledTimes(3);
-    ui.unmount();
+    await ui.unmount();
     await act(async () => { found("no_internet"); await first; });
     expect(alertDialog).not.toHaveBeenCalled();
   } finally {
@@ -167,7 +167,7 @@ it("drops a failed share's alert once a later share began, or the card left the 
   }
 });
 
-it("stops every share still running when the card goes, one the guard gave up on included", async () => {
+it("stops every share still running when the card shows another file, one the guard gave up on included", async () => {
   jest.useFakeTimers();
   const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
   try {
@@ -181,7 +181,7 @@ it("stops every share still running when the card goes, one the guard gave up on
     await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
     await act(async () => { void mockShare?.(); });
     expect(signals.map((signal) => signal?.aborted)).toEqual([false, false]);
-    await ui.unmount();
+    await ui.rerender(<ChatMessagePdf attachmentId="another" fileName="lease-notes.pdf" />);
     expect(signals.map((signal) => signal?.aborted)).toEqual([true, true]);
   } finally {
     resetShareGuard();
