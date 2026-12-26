@@ -63,8 +63,8 @@ export function MarkdownContent({
   const t = useTheme();
   const { rules, continuedRules, mdStyles: replyStyles } = useMemo(() => makeRenderRules(t), [t]);
   const mdStyles = useMemo(
-    () => (compact ? compactMdStyles(replyStyles) : replyStyles),
-    [compact, replyStyles],
+    () => (compact ? compactMdStyles(replyStyles, t) : replyStyles),
+    [compact, replyStyles, t],
   );
   const md = useMemo<MarkdownProps>(
     () => ({ style: mdStyles, rules, markdownit: markdownItInstance }),

@@ -11,38 +11,38 @@ type ElementLook = {
   fill: string;
   /** Relative atomic size; the style scales it. */
   radius: number;
-  /** The fill is light enough that its label must be dark. */
+  /** Its label is dark: a white one on this fill reads under 4.5:1. */
   lightFill?: boolean;
 };
 
 /** The one table for how an element is drawn. An element not in it gets the fallback below. */
 const ELEMENTS: Record<string, ElementLook> = {
   H: { fill: "#c5cdd8", radius: 0.32, lightFill: true },
-  Li: { fill: "#cc80ff", radius: 1.05 },
+  Li: { fill: "#cc80ff", radius: 1.05, lightFill: true },
   B: { fill: "#ffb5b5", radius: 0.85, lightFill: true },
   C: { fill: "#3d3d3d", radius: 0.7 },
   N: { fill: "#3b6bdb", radius: 0.65 },
   O: { fill: "#e31c1c", radius: 0.6 },
   F: { fill: "#3aaa3a", radius: 0.5, lightFill: true },
-  Na: { fill: "#ab5cf2", radius: 1.2 },
+  Na: { fill: "#ab5cf2", radius: 1.2, lightFill: true },
   Mg: { fill: "#8aff00", radius: 1.1, lightFill: true },
   Al: { fill: "#bfa6a6", radius: 1.05, lightFill: true },
   Si: { fill: "#f0c8a0", radius: 1.0, lightFill: true },
-  P: { fill: "#e07000", radius: 0.9 },
+  P: { fill: "#e07000", radius: 0.9, lightFill: true },
   S: { fill: "#d4b41c", radius: 0.88, lightFill: true },
   Cl: { fill: "#1f9a1f", radius: 0.79, lightFill: true },
   K: { fill: "#8f40d4", radius: 1.4 },
   Ca: { fill: "#3dff00", radius: 1.25, lightFill: true },
-  Mn: { fill: "#9c7ac7", radius: 1.0 },
-  Fe: { fill: "#e06633", radius: 1.0 },
-  Cu: { fill: "#c88033", radius: 0.95 },
-  Zn: { fill: "#7d80b0", radius: 0.95 },
+  Mn: { fill: "#9c7ac7", radius: 1.0, lightFill: true },
+  Fe: { fill: "#e06633", radius: 1.0, lightFill: true },
+  Cu: { fill: "#c88033", radius: 0.95, lightFill: true },
+  Zn: { fill: "#7d80b0", radius: 0.95, lightFill: true },
   Se: { fill: "#ffa100", radius: 1.0, lightFill: true },
   Br: { fill: "#a62929", radius: 0.94 },
   I: { fill: "#940094", radius: 1.15 },
 };
 
-const UNKNOWN: ElementLook = { fill: "#c45c9a", radius: 0.7 };
+const UNKNOWN: ElementLook = { fill: "#cc6aa4", radius: 0.7, lightFill: true };
 
 /**
  * Dark mode's changes to the table. CPK carbon (#3d3d3d inside a near-black rim) all but
