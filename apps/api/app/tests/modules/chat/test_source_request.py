@@ -278,6 +278,8 @@ async def test_a_site_whose_name_is_not_latin_is_read(reply):
     read = await public_sources.read_source("https://президент.рф/news", "", 800)
     assert read.hit and "News" in read.hit.snippet
     assert public_sources.public_host("https://example.123") == ""
+    assert public_sources.public_host("https://a..com") == ""
+    assert public_sources.public_host("https://" + "-." * 200 + "com") == ""  # 403 characters
     # As browsers write it: the older standard names strasse.de, another owner's site.
     assert public_sources.public_host("https://straße.de/a") == "xn--strae-oqa.de"
     assert public_sources.public_host("https://１２７.0.0.1/a") == ""

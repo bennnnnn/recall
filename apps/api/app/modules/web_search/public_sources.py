@@ -58,7 +58,8 @@ _BLOCKS = frozenset(
 )
 _MAX_DEPTH = 400
 _CHARSET = re.compile(rb"""<meta[^>]{0,200}?charset\s*=\s*["']?([\w-]{2,40})""", re.I)
-_HOST = re.compile(r"(?=.{1,253}$)(?:[a-z0-9-]{1,63}\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})", re.I)
+_HOST_LABEL = re.compile(r"[a-z0-9-]{1,63}", re.I)
+_TOP_LABEL = re.compile(r"[a-z]{2,63}|xn--[a-z0-9-]{1,59}", re.I)
 _SAID_CHARSET = re.compile(r"charset\s*=\s*[\"']?([\w-]{2,40})", re.I)
 
 
@@ -68,6 +69,18 @@ class Reading:
     # Why there is no hit, or what the reply is told of the one there is (which pages were
     # read): never part of the page's own words, which the source chip shows.
     reason: str = ""
+
+
+def _named(host: str) -> bool:
+    """A name of two labels or more, the last no number. Label by label: one pattern over the
+    whole host may run slowly on many ``-.`` in a row."""
+    *labels, top = host.split(".")
+    return (
+        len(host) <= 253
+        and bool(labels)
+        and _TOP_LABEL.fullmatch(top) is not None
+        and all(_HOST_LABEL.fullmatch(label) for label in labels)
+    )
 
 
 def public_host(url: str) -> str:
@@ -82,7 +95,7 @@ def public_host(url: str) -> str:
             or parts.port not in (None, 80, 443)
             or len(url) > _MAX_URL
             or "\\" in url
-            or not _HOST.fullmatch(host)
+            or not _named(host)
             or any(c.isspace() or ord(c) < 32 for c in url)
         ):
             return ""
