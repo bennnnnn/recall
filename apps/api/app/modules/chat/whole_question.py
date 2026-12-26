@@ -74,7 +74,10 @@ _ASKS_TO_SOLVE = re.compile(
 _WORD = re.compile(r"[^\W\d_]{4,}|(?<=[\w)]\s)[^\W\d_]{2,}|[^\W\d_]{2,}(?=\s+[\w(])")
 _MATHS_NAME = re.compile(
     r"(?<![A-Za-z])(?:a|arc)?(?:sin|cos|tan|cot|sec|csc)h?(?![A-Za-z])"
-    r"|(?<![A-Za-z])(?:sqrt|cbrt|abs|log|ln|lg|exp|pi)(?![A-Za-z])",
+    r"|(?<![A-Za-z])(?:sqrt|cbrt|abs|log|ln|lg|exp|pi)(?![A-Za-z])"
+    # A Greek variable spelled out: "theta + 1 = theta".
+    r"|(?<![A-Za-z])(?:alpha|beta|gamma|delta|epsilon|zeta|eta|theta|iota|kappa|lambda|mu|nu"
+    r"|xi|rho|sigma|tau|upsilon|phi|chi|psi|omega)(?![A-Za-z])",
     re.IGNORECASE,
 )
 # A size that is never negative: "the length of the radius", "how many". Not a speed or an
