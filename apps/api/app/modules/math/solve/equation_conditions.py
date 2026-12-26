@@ -4,10 +4,11 @@ linear solve divides by a parameter."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from typing import Any
 
-from sympy import Eq, latex, simplify, solve, together
+from sympy import Eq, Integer, latex, simplify, solve, together
 
 from app.modules.math.schemas import EquationInput
 from app.modules.math.solve.declines import sympy_decline
@@ -15,10 +16,19 @@ from app.modules.math.solve.parse import SolveServiceError, parse_expression
 from app.modules.math.solve.root_latex import expr_equal
 
 
+def has_zero_power(lhs: str, rhs: str, variable: str) -> bool:
+    """``x^0`` is written: 1 for every ``x`` but 0."""
+    power = rf"\b{re.escape(variable)}\s*\^\s*(?:\{{\s*0\s*\}}|0)(?!\w|[.,]\d)"
+    return re.search(power, f"{lhs} {rhs}", re.IGNORECASE) is not None
+
+
 def original_domain_conditions(data: EquationInput, sym: Any) -> tuple[list[Any], list[str]]:
     """Restrictions from the original syntax, before SymPy cancellation."""
     excluded: list[Any] = []
     conditions: list[str] = []
+    if has_zero_power(data.lhs, data.rhs, str(sym)):
+        excluded.append(Integer(0))
+        conditions.append(rf"{latex(sym)} \ne 0")
     try:
         original_sides = (
             parse_expression(data.lhs, data.variables, real=True, evaluate=False),

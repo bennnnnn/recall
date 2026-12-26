@@ -159,3 +159,33 @@ async def test_the_tool_leaves_out_the_value_the_card_does() -> None:
         {"action": "solve", "lhs": "x/x + x", "rhs": "x + 1", "variables": ["x"]}, tool_context()
     )
     assert r"x \ne 0" in result.content and "all real numbers" not in result.content
+
+
+def test_a_root_that_holds_over_a_stretch_is_not_the_only_one() -> None:
+    """Review of #3262: x = -1 alone, though every x >= 0 is a solution too."""
+    with pytest.raises(SolveServiceError):
+        solve_equation(EquationInput(lhs="(x+1)*sqrt(x^2)", rhs="(x+1)*x", variables=["x"]))
+
+
+def test_a_logarithm_of_another_letter_too_has_no_verdict() -> None:
+    """Review of #3262: ``ln(x + a)`` needs x > -a, and got "all real numbers"."""
+    with pytest.raises(SolveServiceError):
+        solve_equation(EquationInput(lhs="ln(x+a)", rhs="ln(x+a)", variables=["x"]))
+
+
+def test_a_lone_root_at_a_value_tried_keeps_its_answer() -> None:
+    """Review of #3262: 53/97 is where a stretch is tried."""
+    result = solve_equation(EquationInput(lhs="abs(x)", rhs="53/97", variables=["x"]))
+    assert result.solution_kind == "finite" and len(result.solutions_latex) == 2
+
+
+@pytest.mark.parametrize(
+    ("equation", "answer"),
+    [("x^0 + x = 1", "no solution"), ("x^0 = 1", r"x \ne 0"), ("x^0 + x = 3", "x = 2")],
+)
+def test_a_zero_power_leaves_zero_out_of_the_answer(equation: str, answer: str) -> None:
+    """Review of #3262: the working said x is not 0, and the card x = 0."""
+    intent = extract_math_intent(f"Solve {equation}")
+    assert intent is not None
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and answer in (block.canonical_answer or "")

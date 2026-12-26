@@ -16,7 +16,7 @@ from app.modules.math.schemas import (
     SystemOfEquationsInput,
 )
 from app.modules.math.solve.declines import declines, sympy_decline
-from app.modules.math.solve.equation_conditions import where_defined
+from app.modules.math.solve.equation_conditions import has_zero_power, where_defined
 from app.modules.math.solve.key_steps import (
     KeyStep,
     equation_check_latex,
@@ -217,11 +217,7 @@ def equation_answer(result: Any, variable: str) -> str:
 def _zero_exponent_step(intent: MathIntent) -> KeyStep | None:
     """The law an equation holding ``x^0`` needs before it is worked."""
     symbol = intent.variable or "x"
-    if not re.search(
-        rf"\b{re.escape(symbol)}\s*\^\s*(?:\{{\s*0\s*\}}|0)(?!\w|[.,]\d)",
-        f"{intent.lhs} {intent.rhs}",
-        re.IGNORECASE,
-    ):
+    if not has_zero_power(intent.lhs or "", intent.rhs or "", symbol):
         return None
     return KeyStep(
         label="Use the zero-exponent law",

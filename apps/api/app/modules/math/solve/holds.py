@@ -12,8 +12,8 @@ from sympy import Abs, N, Pow, Rational, Symbol, log, solve
 from app.modules.math.solve.declines import declines
 from app.modules.math.solve.real_domain import DomainRule, rejection
 
-# Fractions no homework equation has as a lone root: one that holds here holds round it too.
-_STEP = Rational(53, 97)
+# Odd fractions: a stretch where both hold is one that holds all along, not two lone roots.
+_STEPS = (Rational(53, 97), Rational(71, 173))
 _LETTERS = (Rational(163, 89), Rational(-211, 83))
 
 
@@ -22,42 +22,48 @@ def holds_over_a_stretch(difference: Any, variable: str) -> bool | None:
     """``difference`` (left side less right) is zero over some stretch of ``variable``.
 
     Between two neighbouring turning points it is one smooth formula, which is zero all along or
-    only at lone points, so one odd value in each stretch settles it. None when that cannot be
+    only at lone points, so two odd values in each stretch settle it. None when that cannot be
     worked out.
     """
     x = next((s for s in difference.free_symbols if str(s) == variable), Symbol(variable))
     others = sorted(difference.free_symbols - {x}, key=str)
     for first in _LETTERS if others else (Rational(0),):
         known = difference.subs({s: first + Rational(n, 7) for n, s in enumerate(others)})
-        if any(_is_zero(known.subs(x, value)) for value in _between(_turning_points(known, x))):
-            return True
+        for pair in _between(_turning_points(known, x)):
+            if all(_is_zero(known.subs(x, value)) for value in pair):
+                return True
     return False
 
 
-def _between(points: list[Any]) -> list[Any]:
-    """One odd value in each stretch the points cut the reals into, and some farther out."""
+def _between(points: list[Any]) -> list[tuple[Any, ...]]:
+    """Two odd values in each stretch the points cut the reals into, and some farther out."""
     turns = sorted({Rational(0), *points}, key=N)
-    between = [a + (b - a) * _STEP for a, b in pairwise(turns)]
-    return [
-        turns[0] - 4 * _STEP,
-        turns[0] - _STEP,
-        *between,
-        turns[-1] + _STEP,
-        turns[-1] + 4 * _STEP,
-    ]
+    ends = [(turns[0], turns[0] - 1), (turns[0], turns[0] - 4), *pairwise(turns)]
+    ends += [(turns[-1], turns[-1] + 1), (turns[-1], turns[-1] + 4)]
+    return [tuple(a + (b - a) * step for step in _STEPS) for a, b in ends]
 
 
 @declines(True)
 def leaves_a_value_out(rules: tuple[DomainRule, ...], variable: str) -> bool:
     """A real value breaks one of ``rules``: ``sqrt(x)`` leaves out the negatives and ``log(x^2)``
-    zero alone, but ``sqrt(x^2 + 1)`` nothing. True when that cannot be worked out."""
+    zero alone, but ``sqrt(x^2 + 1)`` nothing. True when that cannot be worked out, as with
+    another letter inside (``ln(x + a)``)."""
     for rule in rules:
+        if len(rule.inside.free_symbols) > 1:
+            return True
         x = next(s for s in rule.inside.free_symbols if str(s) == variable)
         turns = [root for root in solve(rule.inside, x) if root.is_real and root.is_number]
-        for value in (*turns, *_between(turns)):
+        for value in (*turns, *(value for pair in _between(turns) for value in pair)):
             if rejection((rule,), variable, value) is not None:
                 return True
     return False
+
+
+def bends(expr: Any) -> bool:
+    """It holds a root, an absolute value or a logarithm of a letter, so it can be zero along one
+    stretch and not another."""
+    roots = {node for node in expr.atoms(Pow) if node.exp.is_Rational and not node.exp.is_integer}
+    return any(node.free_symbols for node in expr.atoms(Abs, log) | roots)
 
 
 def _turning_points(expr: Any, x: Any) -> list[Any]:

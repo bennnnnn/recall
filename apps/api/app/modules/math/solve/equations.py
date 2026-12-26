@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from sympy import Abs, Symbol, latex, log, oo, simplify, solve
+from sympy import Symbol, latex, oo, simplify, solve
 
 from app.core.config import get_settings
 from app.modules.math.schemas import EquationInput, MathSolveResult, RejectedRootLatex
@@ -21,7 +21,7 @@ from app.modules.math.solve.equation_conditions import (
     original_domain_conditions,
     where_defined,
 )
-from app.modules.math.solve.holds import holds_over_a_stretch, leaves_a_value_out
+from app.modules.math.solve.holds import bends, holds_over_a_stretch, leaves_a_value_out
 from app.modules.math.solve.odd_roots import real_odd_root_solutions
 from app.modules.math.solve.parse import (
     SolveServiceError,
@@ -255,7 +255,7 @@ def _concluded(
         if not any(step.startswith(f"Check ${item.root}$") for step in steps)
     )
     if solutions_latex:
-        if (lhs - rhs).has(Abs, log) and holds_over_a_stretch(lhs - rhs, data.variables[0]):
+        if bends(lhs - rhs) and holds_over_a_stretch(lhs - rhs, data.variables[0]):
             raise SolveServiceError("True over a stretch of values, not at these alone")
         steps.append(f"Solutions: {', '.join(solutions_latex)}")
         return "finite"
