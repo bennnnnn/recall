@@ -166,6 +166,17 @@ describe("AttachmentImageViewer", () => {
     expect(first.props.source.uri).toBe("file:///cache/a.jpg");
   });
 
+  it("lets go of a local copy that broke after it was shown, when Retry is pressed", async () => {
+    jest.mocked(ensureLocalAttachmentFile).mockResolvedValueOnce("file:///cache/a.jpg");
+    const view = await render(<AttachmentImageViewer onClose={onClose} visible attachmentId="a" />);
+    const shown = view.getByTestId("attachment-viewer-image");
+    expect(shown.props.source.uri).toBe("file:///cache/a.jpg");
+    await act(async () => shown.props.onLoad({ source: { width: 800, height: 400 } }));
+    await act(async () => shown.props.onError());
+    await fireEvent.press(view.getByTestId("media-load-retry"));
+    expect(view.getByTestId("attachment-viewer-image").props.source.uri).toBe("http://test.local/a");
+  });
+
   it("replaces a chat bubble's small preview with the full photo, in the same image", async () => {
     let arrive: (uri: string) => void = () => {};
     jest.mocked(ensureLocalAttachmentFile).mockImplementationOnce(
