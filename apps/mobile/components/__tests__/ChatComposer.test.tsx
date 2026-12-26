@@ -1062,7 +1062,9 @@ describe("ChatComposer math pad and the phone's keyboard", () => {
     const caretTop = { y: 0 };
     const measure = jest
       .spyOn(View.prototype, "measureLayout")
-      .mockImplementation((_to, done) => done(0, caretTop.y, 2, 30));
+      .mockImplementation((_to: unknown, onSuccess: unknown) => {
+        (onSuccess as (x: number, y: number, width: number, height: number) => void)(0, caretTop.y, 2, 30);
+      });
     const view = await render(<DraftHarness input={"$1+2+3$"}><ChatComposer {...baseProps} /></DraftHarness>);
     await openMathKeyboard();
     const page = view.getByTestId("math-draft-page", HIDDEN_TOO);
