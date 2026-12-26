@@ -2,36 +2,35 @@ import { nativeEditRange } from "@/lib/math/keyboard/composerChange";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import type { TextSelection } from "@/lib/math/keyboard/symbols";
 
-/** A formula's `$`, `$$`, `\(` or `\)`, where it stands and whether it opens the maths. */
+/** A formula's `$`, `$$`, `\(` or `\[` and what ends it: where it stands, and whether it opens. */
 type Delimiter = { start: number; end: number; opens: boolean };
 
-const AMOUNT = /\d[\d,.]*/y;
 /** Up to the next `$`, an escaped one passed over. */
 const BODY = /(?:\\[\s\S]|[^$\\])*/y;
+/** What only maths holds: a command, a box or a power. */
+const MATHS = /\\[A-Za-z]|[{}^]/;
 
-function readAt(pattern: RegExp, text: string, at: number): string {
-  pattern.lastIndex = at;
-  return pattern.exec(text)?.[0] ?? "";
+function bodyAt(text: string, at: number): string {
+  BODY.lastIndex = at;
+  return BODY.exec(text)?.[0] ?? "";
 }
 
 /**
  * The `$` before `from` opens no formula: a `$$` with no second one, or a price's. A price starts
- * with an amount, and the next `$` opens the formula after it: a space before that `$` and none
- * after ("$5 for $x$"; a closing `$` stands the other way round, "$5 kg$ and"), or, with no space,
- * maths follows it ("$5$x$").
+ * with a digit and holds no maths, and the next `$` opens the formula after it: a space before
+ * that `$` and none after ("$5 for $x$"; a closing `$` stands the other way round, "$5 kg$ and"),
+ * or maths right after it, which never stands outside its own marks ("$5$\pi$", "$5$x$"; a sign
+ * alone is no formula: "$1$+$x$" is two of them and a plus).
  */
 function opensNothing(text: string, from: number, width: number): boolean {
   if (width === 1 && !/\d/.test(text[from] ?? "")) return false;
-  const body = readAt(BODY, text, from);
+  const body = bodyAt(text, from);
   const next = from + body.length;
   if (width === 2) return !text.startsWith("$$", next);
-  const after = text[next + 1] ?? " ";
-  if (/\\[A-Za-z]/.test(body) || /[\s$]/.test(after)) return false;
+  if (MATHS.test(body) || /^(?:$|[\s$]|\\[([])/.test(text.slice(next + 1, next + 3))) return false;
   if (/\s$/.test(body)) return true;
-  // Maths has its own marks, so a command or a formula's end past "$5$" says its `$` opened one.
-  if (readAt(AMOUNT, text, from) !== body) return false;
-  const beyond = readAt(BODY, text, next + 1);
-  return /\\[A-Za-z]/.test(beyond) || (/\S$/.test(beyond) && text[next + 1 + beyond.length] === "$");
+  const beyond = bodyAt(text, next + 1);
+  return MATHS.test(beyond) || (/[A-Za-z\d].*\S$|[A-Za-z\d]$/.test(beyond) && text[next + 1 + beyond.length] === "$");
 }
 
 /**
@@ -49,9 +48,10 @@ function mathDelimiters(text: string): Delimiter[] {
       i += closer.length - 1;
       closer = "";
     } else if (text[i] === "\\") {
-      if (!closer && text[i + 1] === "(") {
+      const ends = { "(": "\\)", "[": "\\]" }[text[i + 1] ?? ""];
+      if (!closer && ends && text.includes(ends, i + 2)) {
         found.push({ start: i, end: i + 2, opens: true });
-        closer = "\\)";
+        closer = ends;
       }
       i += 1;
     } else if (!closer && text[i] === "$") {

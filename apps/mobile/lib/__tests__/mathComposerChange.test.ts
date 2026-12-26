@@ -115,6 +115,14 @@ describe("the phone's Backspace in drawn maths", () => {
     ["$5$ costs $10", 3, " costs $10"],
     ["$x$ and \\(\\frac{1}{2}\\)", undefined, "$x$ and \\(\\frac{1}{}\\)"],
     ["\\(x\\)", undefined, ""],
+    // Third review: a number, one mark, a formula; an opener with no end; the other wrappers.
+    ["$1$+$\\frac{1}{2}$", undefined, "$1$+$\\frac{1}{}$"],
+    ["$2$,$x$", undefined, "$2$,"],
+    ["$y$ \\(a $\\frac{1}{2}$", undefined, "$y$ \\(a $\\frac{1}{}$"],
+    ["$x$ and \\[\\frac{1}{2}\\]", undefined, "$x$ and \\[\\frac{1}{}\\]"],
+    ["\\[x\\]", undefined, ""],
+    ["I paid $5 for$\\frac{1}{2}$", undefined, "I paid $5 for$\\frac{1}{}$"],
+    ["$2 x^{2} $m", "$2 x^{2} $".length, "$2 x^{2}$m"],
     ["$x$ see C:\\Users", undefined, "$x$ see C:\\User"],
     ["$x$ a|b|", undefined, "$x$ a|b"],
   ])("reads the marks of %s", (draft, caret, left) => {
