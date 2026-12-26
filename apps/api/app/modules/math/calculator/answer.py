@@ -23,6 +23,15 @@ _NO_EQUATION = re.compile(
 )
 
 
+# ``7\\frac{1}{3}``, each read by the calculator's own grammar first; never a power's digit.
+_MIXED = re.compile(r"(?<![\d.^])(?<!\^-)(\d+)\\frac\{(\d+)\}\{(\d+)\}")
+
+
+def _improper(latex: str) -> str:
+    """The chat's reader takes ``7\\frac{1}{3}x`` for 7 times a third of x: written 22/3 to it."""
+    return _MIXED.sub(lambda n: rf"\frac{{{int(n[1]) * int(n[3]) + int(n[2])}}}{{{n[3]}}}", latex)
+
+
 def calculate(draft: str) -> CalculatorAnswer | None:
     """The answer to a draft of the math keyboard, or None when the page shows nothing. Runs in
     the SymPy pool."""
@@ -56,7 +65,7 @@ def _solved(latex: str) -> CalculatorAnswer | None:
     from app.modules.math.tools.prompt import read_math_request
 
     request = read_math_request(
-        f"${latex}$",
+        f"${_improper(latex)}$",
         has_image_attachment=False,
         image_math_extract=None,
         needs_math=None,

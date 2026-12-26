@@ -8,6 +8,7 @@ from decimal import Decimal
 from typing import Any, Literal
 
 import sympy as sp
+from sympy.functions.elementary.trigonometric import TrigonometricFunction
 
 from app.modules.math.calculator.reader import read_expression
 from app.modules.math.solve.complex_form import a_plus_bi
@@ -18,6 +19,7 @@ AnswerKind = Literal["value", "no_solution", "no_real_solution", "all_real"]
 # A longer answer does not fit the page's one line.
 MAX_ANSWER_CHARS = 160
 _MAX_EXACT_CHARS = 48
+_RAD = sp.Symbol(r"\mathrm{rad}", positive=True)
 # A power of two past which a value is too large or too small to write.
 _MAX_BINARY_EXPONENT = 100_000
 _CALL = re.compile(r"\{\\left\(((?:(?!\\left\(|\\right\)).)*) \\right\)\}")
@@ -68,11 +70,15 @@ def _forms(value: Any) -> list[Any]:
 
 
 def _in_decimals(value: Any) -> Any:
-    """``0.75 x`` for a draft that wrote decimals; a root's or a power's fraction stays one."""
+    """``0.75 x`` for a draft that wrote decimals; a root's or a power's fraction stays one, and
+    so does each where a decimal would round one (``x/3 + 0.5``)."""
     if any(not power.exp.is_Integer for power in value.atoms(sp.Pow)):
         return value
     parts = [n for n in value.atoms(sp.Rational) if not n.is_Integer]
-    return value.xreplace({n: sp.Float(str(sp.N(n, 10))) for n in parts})
+    decimals = {n: sp.Float(str(sp.N(n, 10))) for n in parts}
+    if any(sp.Rational(str(decimal)) != n for n, decimal in decimals.items()):
+        return value
+    return value.xreplace(decimals)
 
 
 def _shortest(value: Any) -> Any:
@@ -124,7 +130,19 @@ def _decimal(value: Any) -> str:
     return rf"{mantissa.rstrip('0').rstrip('.')} \times 10^{{{int(power)}}}"
 
 
+def _in_radians(value: Any) -> Any:
+    """An angle left as a plain number says its unit: the page reads a bare ``sin(30)`` as 30°."""
+    return value.xreplace(
+        {
+            call: call.func(call.args[0] * _RAD, evaluate=False)
+            for call in value.atoms(TrigonometricFunction)
+            if call.args[0].is_number and not (call.args[0] / sp.pi).is_rational
+        }
+    )
+
+
 def _tex(value: Any) -> str:
+    value = _in_radians(value)
     text = str(sp.latex(value, ln_notation=True, inv_trig_style="power"))
     # ``\sin{\left(x \right)}`` as the page writes it, ``\sin(x)``, from the innermost call out.
     while (plain := _CALL.sub(r"(\1)", text)) != text:

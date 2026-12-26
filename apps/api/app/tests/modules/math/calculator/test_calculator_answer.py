@@ -1,5 +1,8 @@
 """The calculator page's answers: the whole draft worked, or nothing shown."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from app.modules.math.calculator.answer import calculate
@@ -54,7 +57,7 @@ from app.modules.math.calculator.answer import calculate
         (r"\sin^{2}(\frac{\pi }{6})", r"= \frac{1}{4} = 0.25"),
         (r"\sin^{2}(\arcsin(\frac{1}{2}))", r"= \frac{1}{4} = 0.25"),
         (r"\tan^{2}(\tan^{-1}(2))", "= 4"),
-        (r"\sin^{2}(2\mathrm{rad})", r"= \sin^{2}(2) \approx 0.8268218104"),
+        (r"\sin^{2}(2\mathrm{rad})", r"= \sin^{2}(2 \mathrm{rad}) \approx 0.8268218104"),
         (r"2\frac{1}{2}^{\circ }", r"= \frac{\pi}{72} \approx 0.0436332313"),
         # Typed bare, a power groups to the right and takes no fraction beside it.
         ("x^2^3", "= x^{8}"),
@@ -69,6 +72,20 @@ from app.modules.math.calculator.answer import calculate
         ("x+xy+x", r"= x \left(y + 2\right)"),
         ("sin^{2}(30)", r"= \frac{1}{4} = 0.25"),
         ("pi+pi", r"= 2 \pi \approx 6.283185307"),
+        # The real cube root, where SymPy's own is complex.
+        (r"\lim_{x\to -8}\sqrt[3]{x}", "= -2"),
+        (r"\int_{0}^{8}\sqrt[3]{x}\,dx", "= 12"),
+        # A bare i is a letter, and so is a d over no dx.
+        (r"i^{2}+i^{2}", "= 2 i^{2}"),
+        (r"\frac{d+d}{2}", "= d"),
+        (r"\frac{d}{2}+\frac{d}{2}", "= d"),
+        (r"7\frac{1}{3}x=22", "x = 3"),
+        (r"1\frac{1}{2}x=3", "x = 2"),
+        # Calculus is worked in radians, and says so beside a bare number.
+        (r"\lim_{x\to 30}\sin(x)", r"= \sin(30 \mathrm{rad}) \approx -0.9880316241"),
+        (r"\sum_{n=1}^{3}n^{2}+n+n", "= 26"),
+        (r"\lim_{x\to 2}x^{2}+3", "= 7"),
+        (r"\frac{x}{3}+0.5", r"= \frac{x}{3} + \frac{1}{2}"),
         # Past a float's range.
         (r"\exp(1000)", r"= e^{1000} \approx 1.970071114 \times 10^{434}"),
         (r"\exp(-1000)", r"= e^{-1000} \approx 5.075958898 \times 10^{-435}"),
@@ -98,6 +115,21 @@ def test_a_draft_comes_to(draft: str, shown: str) -> None:
         r"7\frac{4}{3}",
         r"2\frac{1}{2}^{2}",
         r"\frac{3!!}{1}",
+        r"3!!+\pi",
+        r"\sum_{n=1}^{3}n^{2}+n+1",
+        r"7\bmod 3x",
+        r"\int x\,dx^{2}",
+        r"\int x\,dx!",
+        r"\frac{dy}{dx}",
+        r"\int_{-8}^{0}\sqrt[3]{x}\,dx",
+        r"x+((3^{400})^{400})^{400}",
+        # No number, nor is anything worked from it.
+        r"1\div\tan(90^{\circ})",
+        r"\left|1\div 0\right|",
+        r"\tanh^{-1}(1)",
+        r"\ln(0)",
+        "P(10,000)",
+        r"\frac{1}{\lim_{x\to 0^{+}}\frac{1}{x}}",
         r"\frac{2^{3}!}{1}",
         "x^{2}^{3}",
         "asin(x)+asin(x)",
@@ -146,3 +178,26 @@ def test_an_equation_with_no_one_solution_names_its_kind(draft: str, kind: str) 
 def test_a_call_inside_a_call_keeps_its_brackets() -> None:
     answer = calculate(r"\sin(\cos(x))+\sin(\cos(x))")
     assert answer is not None and answer.latex == r"= 2 \sin(\cos(x))"
+
+
+_FIXTURE = Path(__file__).resolve().parents[7] / "docs" / "fixtures" / "live_answer_cases.json"
+# Right here, and past the phone's own arithmetic: complex numbers, letters, calculus, values
+# floating point cannot hold. The page never asks for the ones with no letter in them.
+_THE_SERVERS = frozenset(
+    "percent-after-plus sqrt-negative log-negative complex divide-by-underflow tan-near-pole "
+    "tan-nearer-pole difference-near-zero difference-typed-pi equation equals-outside-maths "
+    "inequality number-alone integral sum limit".split()
+)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        case
+        for case in json.loads(_FIXTURE.read_text(encoding="utf-8"))["cases"]
+        if case["value"] is None or case["value"] == "undefined"
+    ],
+    ids=lambda case: case["id"],
+)
+def test_a_draft_the_phone_refuses_is_not_answered_here(case: dict[str, str]) -> None:
+    assert (calculate(case["draft"]) is not None) == (case["id"] in _THE_SERVERS)

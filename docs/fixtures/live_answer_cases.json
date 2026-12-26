@@ -1331,6 +1331,20 @@
       "sympy": null,
       "value": null,
       "why": "which part the power takes is unclear"
+    },
+    {
+      "id": "mixed-powered-spaced",
+      "draft": "$2\\frac{1}{2} ^{2}$",
+      "sympy": null,
+      "value": null,
+      "why": "which part the power takes is unclear"
+    },
+    {
+      "id": "mixed-powered-thin-space",
+      "draft": "$2\\frac{1}{2}\\,^{2}$",
+      "sympy": null,
+      "value": null,
+      "why": "which part the power takes is unclear"
     }
   ]
 }

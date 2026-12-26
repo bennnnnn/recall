@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
-import { calculatorApi, type CalculatorAnswer } from "@/features/chat/calculatorApi";
+import type { CalculatorAnswer } from "@/features/chat/api";
+import { api } from "@/lib/api";
 import { useLatestRef } from "@/lib/latestRef";
 import { draftToAsk } from "@/lib/math/live/serverDraft";
 
@@ -26,7 +27,7 @@ export function useServerMathAnswer(input: string, token: string | null, wanted:
     if (!draft || !asks) return;
     const call = new AbortController();
     const timer = setTimeout(() => {
-      calculatorApi
+      api
         .calculate(tokenRef.current ?? "", draft, { signal: call.signal })
         .then((answer) => setLanded((before) => [...before.slice(-KEPT), { draft, answer }]))
         // Shows nothing, and asks again when the draft changes: Send still asks the chat.

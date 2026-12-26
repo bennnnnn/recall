@@ -2,10 +2,11 @@ import { Dimensions, StyleSheet } from "react-native";
 import { act, render } from "@testing-library/react-native";
 
 import { mathHeight } from "@/components/rich/MathText";
-import { calculatorApi, type CalculatorAnswer } from "@/features/chat/calculatorApi";
+import type { CalculatorAnswer } from "@/features/chat/api";
+import { api } from "@/lib/api";
 import { MATH_LIVE_ANSWER_HEIGHT, MathLiveAnswer } from "@/features/chat/components/MathLiveAnswer";
 
-jest.mock("@/features/chat/calculatorApi", () => ({ calculatorApi: { calculate: jest.fn() } }));
+jest.mock("@/lib/api", () => ({ api: { calculate: jest.fn() } }));
 
 // Each mount of the answer's scroll, so a test sees it start again for each new answer.
 const mockScrollMounts: number[] = [];
@@ -137,7 +138,7 @@ describe("MathLiveAnswer", () => {
 });
 
 describe("MathLiveAnswer, a draft the server answers", () => {
-  const calculate = jest.mocked(calculatorApi.calculate);
+  const calculate = jest.mocked(api.calculate);
   const value = (latex: string): CalculatorAnswer => ({ kind: "value", latex });
   const wait = (ms = 400) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
   const line = (node: unknown) => text(node as Node).replace(/\s+/g, " ");
@@ -192,6 +193,22 @@ describe("MathLiveAnswer, a draft the server answers", () => {
     expect(line(getByTestId("math-live-answer"))).toContain("2y");
     await rerender(<MathLiveAnswer input="" token="t" />);
     expect(line(getByTestId("math-live-answer"))).toBe("");
+  });
+
+  it("asks again for a draft whose call failed, and never for one with nothing to show", async () => {
+    calculate.mockRejectedValueOnce(new Error("busy"));
+    const { getByTestId, rerender } = await render(<MathLiveAnswer input="$x+x$" token="t" />);
+    await wait();
+    calculate.mockResolvedValueOnce({ kind: null, latex: "" });
+    await rerender(<MathLiveAnswer input="$xy$" token="t" />);
+    await wait();
+    calculate.mockResolvedValueOnce(value("= 2 x"));
+    await rerender(<MathLiveAnswer input="$x+x$" token="t" />);
+    await wait();
+    expect(line(getByTestId("math-live-answer"))).toContain("2x");
+    await rerender(<MathLiveAnswer input="$xy$" token="t" />);
+    await wait();
+    expect(calculate.mock.calls.map((call) => call[1])).toEqual(["x+x", "xy", "x+x"]);
   });
 
   it("words an equation with no real solution in the app's language", async () => {

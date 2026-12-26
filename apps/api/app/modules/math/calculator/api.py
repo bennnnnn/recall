@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.core.config import Settings
 from app.core.deps import get_current_user, get_settings_dep
+from app.core.log_context import bound_log_ids
 from app.core.rate_limit import allow_request_unless_down
 from app.core.redis import get_redis_client
 from app.core.sympy_executor import WorkerBusyError, run_sympy
@@ -53,7 +54,11 @@ async def calculate_draft(
             "Too many requests. Try again shortly.", retry_after_seconds=_RATE_WINDOW_SECONDS
         )
     try:
-        answer = await run_sympy(calculate, body.draft, timeout=settings.stem_solve_timeout_seconds)
+        # One draft of a user's at a time, on a turn apart from their Send's.
+        with bound_log_ids(user_id=f"{user.id}:calculator"):
+            answer = await run_sympy(
+                calculate, body.draft, timeout=settings.stem_solve_timeout_seconds
+            )
     except WorkerBusyError as busy:
         # Never worked, so no answer to keep: the phone asks again when it comes back to it.
         raise RateLimitedError(

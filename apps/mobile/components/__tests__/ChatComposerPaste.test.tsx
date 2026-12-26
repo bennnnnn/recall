@@ -15,7 +15,7 @@ import { DraftHarness } from "./DraftHarness";
 const mockError = jest.fn();
 // Counts how often a pad paste is rewritten (normalized), keeping what it does.
 const mockNormalize = jest.fn();
-jest.mock("@/features/chat/calculatorApi", () => ({ calculatorApi: { calculate: jest.fn(async () => ({ kind: null, latex: "" })) } }));
+jest.mock("@/lib/api", () => ({ api: { calculate: jest.fn(async () => ({ kind: null, latex: "" })) } }));
 jest.mock("@/lib/math/keyboard/pasteNormalize", () => {
   const actual = jest.requireActual("@/lib/math/keyboard/pasteNormalize");
   return {
