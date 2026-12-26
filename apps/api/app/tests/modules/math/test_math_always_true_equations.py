@@ -34,6 +34,12 @@ from app.modules.math.tools.extract import extract_math_intent
                 ("True for every value of $x$", "1 = 1"),
             ],
         ),
+        (
+            "(x+1)^2-x^2-2x",
+            "1",
+            "x",
+            [("Expand", "1 = 1"), ("True for every value of $x$", "1 = 1")],
+        ),
         # The constants agree only once simplified (review of #3257): never "Never true".
         (
             "x + sin(1)^2 + cos(1)^2",

@@ -69,7 +69,9 @@ _ASKS_TO_SOLVE = re.compile(
 )
 # An equation sent alone is one to solve: "y+y=2y" was solved ("all real numbers"), dropped, and
 # left to a model that worked another equation (owner's chat, 2026-12-26).
-_WORD = re.compile(r"[^\W\d_]{2,}")
+# A word beside the equation: a long one, or a short one a space parts from another letter or
+# number ("now xy = 4"). A product's letters stand by an operator ("2xy = 2xy + 1").
+_WORD = re.compile(r"[^\W\d_]{4,}|(?<=[\w)]\s)[^\W\d_]{2,}|[^\W\d_]{2,}(?=\s+[\w(])")
 _MATHS_NAME = re.compile(
     r"(?<![A-Za-z])(?:a|arc)?(?:sin|cos|tan|cot|sec|csc)h?(?![A-Za-z])"
     r"|(?<![A-Za-z])(?:sqrt|cbrt|abs|log|ln|lg|exp|pi)(?![A-Za-z])",
@@ -129,7 +131,7 @@ _NOT_RATIONAL = re.compile(r"\d\.\d{3,}|\\sqrt|(?<![a-zA-Z\\])i(?![a-zA-Z])")
 def _asks_to_solve(question: str) -> bool:
     if _ASKS_TO_SOLVE.search(question):
         return True
-    written = _MATHS_NAME.sub(" ", _right_side(question.replace("=", " ")))
+    written = _MATHS_NAME.sub(" ", _right_side(question.replace("=", "+")))
     return "=" in question and _WORD.search(written) is None
 
 

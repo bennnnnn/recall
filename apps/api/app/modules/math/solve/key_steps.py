@@ -144,9 +144,10 @@ def _unknown_gone_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep]:
     if (left, right) != (lhs, rhs):
         steps.append(KeyStep(label="Expand", formula=equation_tex(left, right)))
     moved = _dependent(right, var)
-    if moved == 0:
+    if moved != 0:
+        steps.append(_remove_term_step(left, right, moved))
+    if not steps:
         return []
-    steps.append(_remove_term_step(left, right, moved))
     name = label_tex(var)
     label = (
         f"True for every value of {name}"
