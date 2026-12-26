@@ -886,3 +886,11 @@ async def test_a_title_never_reads_the_servers_words_about_a_file():
     assert note.startswith("[File note: It has no page 99.") and note.endswith("]")
     shown = titles._without_file_headers(without_attachment_refs("\n".join(lines)))
     assert shown.split() == "Unit 3: Newton and forces".split()
+
+
+@pytest.mark.parametrize("limit", [11_880, 4_000])
+def test_every_chapter_named_is_in_the_excerpt(limit: int) -> None:
+    parts = {n: f"Chapter {n}\nFACT{n} " + "words of it " * 500 for n in range(1, 9)}
+    text = source_text.select_text(parts, "Summarize chapters 1-6", limit, pdf=True)
+    assert [n for n in parts if f"FACT{n}" in text] == [1, 2, 3, 4, 5, 6]
+    assert len(text) <= limit
