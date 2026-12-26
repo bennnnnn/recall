@@ -158,7 +158,7 @@ function DrawnDraft({
         <Pressable
           testID="math-slot-before"
           onPress={() => onMoveCaret?.(before)}
-          style={[s.edge, { minHeight: lineHeight }]}
+          style={[s.edge, lineHeight != null && { minHeight: lineHeight }]}
           accessible={false}
         >
           {showBeforeCaret ? <MathComposerCaret testID="math-slot-before-caret" /> : null}
@@ -237,7 +237,7 @@ function DraftAtom({
   // An operator's limits sit on the operator alone: the text before it stays text.
   const split = (integral || limits) && piece.node.kind === "text" ? splitBeforeOperator(input, piece.node) : null;
   const lead = split?.lead ? <DraftPiece node={split.lead} {...kit} top={top} /> : null;
-  const base = <DraftPiece node={split?.operator ?? piece.node} {...kit} top={top} script={sup.length ? "sup" : sub.length ? "sub" : undefined} />;
+  const base = <DraftPiece node={split?.operator ?? piece.node} led={lead !== null} {...kit} top={top} script={sup.length ? "sup" : sub.length ? "sub" : undefined} />;
   const operator = split ? /\\([a-z]+)/.exec(input.slice(split.operator.start, split.operator.end))?.[1] : undefined;
   const bigSign = operator ? BIG_SIGNS[operator] : undefined;
   const sign = (glyph: string, testID: string) => (
@@ -285,10 +285,14 @@ function OperatorSign({ glyph, testID, at, led, caret, before, onMoveCaret }: {
   caret: number; before: number; onMoveCaret?: (pos: number) => void;
 }) {
   const s = useDraftStyles();
+  const { base, size } = useContext(MathDraftSize);
+  const { fontSize, lineHeight } = s.integralSign;
+  // In a script (`x^{\sum …}`) it is the script's size.
+  const scaled = size < base && { fontSize: (fontSize * size) / base, lineHeight: (lineHeight * size) / base };
   return (
     <Pressable onPress={() => onMoveCaret?.(at)} style={s.slotRow} accessible={false}>
       {caret === at && at > before && !led ? <MathComposerCaret testID={`${testID}-caret`} between /> : null}
-      <Text style={s.integralSign} testID={testID}>{glyph}</Text>
+      <Text style={[s.integralSign, scaled]} testID={testID}>{glyph}</Text>
     </Pressable>
   );
 }
@@ -344,6 +348,8 @@ type PieceProps = {
   onMoveCaret?: (pos: number) => void;
   /** In the draft's own row, where a last italic letter needs room to lean (`P` drew as `F`). */
   top?: boolean;
+  /** The text before it ends where it starts, and draws the caret that stands there. */
+  led?: boolean;
   /** The script after the piece: as in TeX its last letter sits against a subscript, and leans before a superscript. */
   script?: "sub" | "sup";
 };
@@ -362,7 +368,7 @@ type PieceRenderer<K extends DraftNode["kind"]> = (
 
 /** A run of plain draft text, its caret at an end or between two characters; a tap puts the caret at the nearest character. */
 function TextRun({ node, kit }: { node: Extract<DraftNode, { kind: "text" }>; kit: PieceKit }) {
-  const { input, caret, before, after, onMoveCaret, top, script, s, theme, base, size } = kit;
+  const { input, caret, before, after, onMoveCaret, top, led, script, s, theme, base, size } = kit;
   const widthRef = useRef(0);
   const parts = eachSideOf(caret, input, node.start, node.end).map((part) => ({ ...part, runs: textRuns(input, part.start, part.end) }));
   if (parts.every((part) => part.runs.length === 0)) return null;
@@ -379,7 +385,7 @@ function TextRun({ node, kit }: { node: Extract<DraftNode, { kind: "text" }>; ki
       accessible={false}
     >
       <View style={s.slotRow}>
-        {caret === start && start > before && !node.joined ? (
+        {caret === start && start > before && !node.joined && !led ? (
           <MathComposerCaret testID="math-slot-text-caret-start" between />
         ) : null}
         {parts.map((part) => (
@@ -499,13 +505,13 @@ const DRAFT_PIECES: { [K in DraftNode["kind"]]: PieceRenderer<K> } = {
   group: groupPiece,
 };
 
-function DraftPiece({ node, input, caret, before, after, onMoveCaret, top, script }: PieceProps & { node: DraftNode }) {
+function DraftPiece({ node, input, caret, before, after, onMoveCaret, top, led, script }: PieceProps & { node: DraftNode }) {
   const theme = useTheme();
   const s = useDraftStyles();
   const { base, size } = useContext(MathDraftSize);
   const slot = { text: input, caret, before, after, onMoveCaret };
   const render = DRAFT_PIECES[node.kind] as PieceRenderer<DraftNode["kind"]>;
-  return render(node, { input, caret, before, after, onMoveCaret, top, script, s, theme, slot, base, size });
+  return render(node, { input, caret, before, after, onMoveCaret, top, led, script, s, theme, slot, base, size });
 }
 
 function EditSlot({
