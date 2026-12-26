@@ -1,7 +1,7 @@
 import { readInlineMathSpan } from "@/lib/markdown/inlineMath";
 
 /** A formula's `$`, `$$` or `\(` and what ends it: where it stands, and whether it opens. */
-export type Delimiter = { start: number; end: number; opens: boolean };
+type Delimiter = { start: number; end: number; opens: boolean };
 
 /** Up to the next `$`, an escaped one passed over. */
 const BODY = /(?:\\[\s\S]|[^$\\])*/y;
