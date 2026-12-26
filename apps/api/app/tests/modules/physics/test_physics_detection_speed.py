@@ -99,9 +99,6 @@ def test_every_physics_pattern_is_linear_on_adversarial_text() -> None:
         for label, pattern in patterns.items():
             elapsed = _elapsed(pattern.search, text)
             if elapsed > _PATTERN_BUDGET_SECONDS:
-                # A quadratic pattern is slow every time; a busy machine is not.
-                elapsed = min(_elapsed(pattern.search, text) for _ in range(3))
-            if elapsed > _PATTERN_BUDGET_SECONDS:
                 slow.append(f"{label} on {text_name}: {elapsed:.2f}s")
     assert not slow, "quadratic physics patterns:\n" + "\n".join(slow)
 
