@@ -384,6 +384,8 @@ export async function shareChatAttachment(options: {
   signal?: AbortSignal;
   /** MIME type for Android's share targets; guessed from the file name when missing. */
   contentType?: string | null;
+  /** Runs as the share sheet opens. */
+  onSheet?: () => void;
 }): Promise<void> {
   return duringExport(options.signal, (signal) => shareFile({ ...options, signal }));
 }
@@ -419,7 +421,7 @@ async function shareFile(options: Parameters<typeof shareChatAttachment>[0]) {
     if (shared.folder) await discardShareFolder(shared.folder);
     throw error;
   }
-  await shareLocalFile(shared.uri, { title: name, mimeType });
+  await shareLocalFile(shared.uri, { title: name, mimeType, onSheet: options.onSheet });
 }
 
 /** A file name holds 255 bytes; a shared one keeps to this many, in UTF-8. */
@@ -495,6 +497,8 @@ export async function saveChatAttachmentToLibrary(options: {
   token?: string | null;
   fileName?: string;
   signal?: AbortSignal;
+  /** The share sheet opens instead of a save: a spinner stops there. */
+  onSheet?: () => void;
 }): Promise<"saved" | "shared"> {
   return duringExport(options.signal, (signal) => saveFile({ ...options, signal }));
 }
@@ -523,7 +527,10 @@ async function saveFile(options: Parameters<typeof saveChatAttachmentToLibrary>[
     }
   }
   // A share sheet, like every other: one at a time.
-  await shareOneAtATime(() => shareChatAttachment({ uri: localUri, token, fileName, signal: options.signal }));
+  await shareOneAtATime(
+    (onSheet) => shareChatAttachment({ uri: localUri, token, fileName, signal: options.signal, onSheet }),
+    options.onSheet,
+  );
   return "shared";
 }
 
@@ -533,6 +540,7 @@ export async function downloadChatAttachment(options: {
   token?: string | null;
   fileName?: string;
   signal?: AbortSignal;
+  onSheet?: () => void;
 }): Promise<void> {
   await shareChatAttachment(options);
 }

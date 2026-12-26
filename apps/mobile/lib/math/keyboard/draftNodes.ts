@@ -39,8 +39,9 @@ function cmdAt(text: string, i: number, cmd: string): boolean {
 }
 
 function tryFrac(text: string, i: number): Extract<DraftNode, { kind: "frac" }> | null {
-  if (!cmdAt(text, i, "\\frac")) return null;
-  const num = readBraceGroup(text, i + 5);
+  const name = ["\\frac", "\\dfrac", "\\tfrac"].find((command) => cmdAt(text, i, command));
+  if (!name) return null;
+  const num = readBraceGroup(text, i + name.length);
   if (!num) return null;
   const den = readBraceGroup(text, num.close + 1);
   if (!den) return null;
@@ -141,7 +142,7 @@ function tryGroup(text: string, i: number): Extract<DraftNode, { kind: "group" }
 const WHOLE_GROUP = /\\([A-Za-z]+)\{/y;
 
 /** Just after `\bar{…}` or `\mathrm{…}` at `at`, whose maths is drawn whole; else null. */
-function wholeGroupEnd(text: string, at: number): number | null {
+export function wholeGroupEnd(text: string, at: number): number | null {
   if (text[at] !== "\\") return null;
   WHOLE_GROUP.lastIndex = at;
   const name = WHOLE_GROUP.exec(text)?.[1];

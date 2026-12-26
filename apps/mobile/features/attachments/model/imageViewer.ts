@@ -5,6 +5,8 @@ export type AttachmentViewerImage = {
   path?: string | null;
   fileName?: string;
   previewUri?: string | null;
+  /** The Library tile's own image, already loaded: shown until the full photo is. */
+  thumbnailUri?: string | null;
   chatId?: string | null;
   /** Spoken name; falls back to `fileName`. */
   label?: string;

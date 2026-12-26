@@ -5,7 +5,9 @@
 import { act, renderHook } from "@testing-library/react-native";
 
 import { useFileShare } from "@/hooks/useFileShare";
-import { resetShareGuard } from "@/lib/share/file";
+import { resetShareGuard, shareLocalFile } from "@/lib/share/file";
+import { reportRecoverableWarning } from "@/lib/reportRecoverableError";
+import { Share } from "react-native";
 
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
 jest.mock("@/lib/reportRecoverableError", () => ({ reportRecoverableWarning: jest.fn() }));
@@ -54,4 +56,52 @@ it("stops spinning when the share ends", async () => {
     await result.current.share(async () => {});
   });
   expect(result.current.sharing).toBe(false);
+});
+
+it("stops spinning when the sheet opens, and still refuses a second share until it closes", async () => {
+  let close: () => void = () => {};
+  const sheet = jest.spyOn(Share, "share").mockImplementation(
+    () => new Promise((resolve) => { close = () => resolve({ action: "dismissedAction", activityType: undefined }); }),
+  );
+  const { result } = await renderHook(() => useFileShare());
+  let download: () => void = () => {};
+  let first: Promise<void> | undefined;
+  await act(async () => {
+    first = result.current.share(async (onSheet) => {
+      await new Promise<void>((resolve) => { download = resolve; });
+      await shareLocalFile("file:///cache/a.pdf", { title: "a.pdf", onSheet });
+    });
+  });
+  expect(result.current.sharing).toBe(true);
+  await act(async () => download());
+  expect(sheet).toHaveBeenCalledTimes(1);
+  expect(result.current.sharing).toBe(false);
+
+  jest.mocked(reportRecoverableWarning).mockClear();
+  const second = jest.fn(async () => {});
+  await act(async () => { await result.current.share(second); });
+  expect(second).not.toHaveBeenCalled();
+  expect(reportRecoverableWarning).toHaveBeenCalledTimes(1);
+
+  await act(async () => { close(); await first; });
+  await act(async () => { await result.current.share(second); });
+  expect(second).toHaveBeenCalledTimes(1);
+  sheet.mockRestore();
+});
+
+it("leaves the next share's spinner alone when one the guard let go of opens its sheet late", async () => {
+  jest.useFakeTimers();
+  jest.spyOn(console, "warn").mockImplementation(() => {});
+  const { result } = await renderHook(() => useFileShare());
+  let late: () => void = () => {};
+  await act(async () => {
+    void result.current.share((sheetOpens) => { late = sheetOpens; return new Promise(() => {}); });
+  });
+  await act(async () => { jest.advanceTimersByTime(180_000); });
+  expect(result.current.sharing).toBe(false);
+  await act(async () => { void result.current.share(() => new Promise(() => {})); });
+  await act(async () => late());
+  expect(result.current.sharing).toBe(true);
+  resetShareGuard();
+  jest.useRealTimers();
 });

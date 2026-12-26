@@ -99,6 +99,8 @@ describe("useMathKeyboardInsert", () => {
     ["$7$", 2, "$x$ and $y$", "$7$ $x$ and $y$"],
     ["$\\pi$", 4, "$x+1$", "$\\pi x + 1$"],
     ["$x$", 1, "$2\\pi$", "$2\\pi x$"],
+    ["$\\pi$", 4, "x", "$\\pi x$"],
+    ["$x$", 1, "\\pi", "$\\pi x$"],
     ["", 0, "$x_\\alpha^2$", "$x_{\\alpha}^{2}$"],
   ])("joins what is pasted into %s to the formula the caret is in", async (draft, at, text, joined) => {
     const { result } = await renderHook(() => useHarness(draft));

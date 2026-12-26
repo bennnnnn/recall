@@ -63,7 +63,7 @@ function PendingAttachmentViewer({ attachment, open, onClose }: {
     return <LazyComposerImageEnlarge visible={open} uri={localUri} onClose={onClose} />;
   }
   const onShare = () => {
-    void share(() => shareLocalFile(localUri, { title: fileName, mimeType: contentType })).catch((error: unknown) =>
+    void share((onSheet) => shareLocalFile(localUri, { title: fileName, mimeType: contentType, onSheet })).catch((error: unknown) =>
       alertDialog({ title: t(shareFailureKey(error, "common.share_failed")) }),
     );
   };

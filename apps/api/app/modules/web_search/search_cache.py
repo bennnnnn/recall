@@ -192,7 +192,9 @@ def turn_search_budget(
 class SideSearchBudget:
     """A lookup the server makes for a turn beside the user's own search: the money card's
     average rate, one search per product, term and country that every user then reads from
-    the cache (``money.rates``).
+    the cache (``money.rates``), or the one look for a linked file that is missing, on its own
+    site (``chat.tool_loop.source_request``). When that look finds nothing the turn's own search
+    may still run, so such a message can buy two.
 
     It takes the turn's reservation (one daily slot a turn on a plan with a cap, the
     message on a plan whose searches follow messages) but not the turn's one search: on

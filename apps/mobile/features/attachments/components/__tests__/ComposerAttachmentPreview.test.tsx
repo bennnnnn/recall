@@ -70,20 +70,25 @@ describe("a picked attachment, seen before it is sent", () => {
 
   // A second tap on Share while the first sheet was opening was refused on Android, and the
   // viewer said sharing failed.
-  it("shares the picked file once while its sheet is open, and spins meanwhile", async () => {
+  it("spins until the picked file's sheet opens, and starts no second share while it is up", async () => {
+    let opens: (() => void) | undefined;
     let close: () => void = () => {};
-    jest.mocked(shareLocalFile).mockImplementationOnce(() => new Promise<void>((resolve) => { close = resolve; }));
+    jest.mocked(shareLocalFile).mockImplementationOnce((_uri, { onSheet }) => {
+      opens = onSheet;
+      return new Promise<void>((resolve) => { close = resolve; });
+    });
     const view = await render(
       <ComposerAttachmentPreview attachment={file("application/pdf", "notes.pdf")} onRemove={jest.fn()} />,
     );
     await fireEvent.press(view.getByTestId("composer-file-open"));
     await fireEvent.press(view.getByTestId("viewer-share"));
+    expect(view.getByTestId("viewer-share").props.accessibilityState.busy).toBe(true);
+    await act(async () => opens?.());
+    expect(view.getByTestId("viewer-share").props.accessibilityState.busy).toBe(false);
     await fireEvent.press(view.getByTestId("viewer-share"));
     expect(shareLocalFile).toHaveBeenCalledTimes(1);
     expect(mockWarning).toHaveBeenCalledWith("common.share_in_progress");
-    expect(view.getByTestId("viewer-share").props.accessibilityState.busy).toBe(true);
     await act(async () => close());
-    expect(view.getByTestId("viewer-share").props.accessibilityState.busy).toBe(false);
   });
 
   it("leaves a file nothing can show as a plain row", async () => {

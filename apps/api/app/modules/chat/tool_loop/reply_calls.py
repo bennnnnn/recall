@@ -34,6 +34,7 @@ from app.modules.chat.tool_loop.results import ToolResults
 from app.modules.chat.tool_loop.rounds import first_unanswered_tool_turn
 from app.modules.chat.tool_loop.selection import last_user_content, user_words
 from app.modules.chat.transport.stream_status import StreamStatusFn
+from app.modules.chat.turn_sources import add_search_hits
 from app.modules.memory.recall_tool import RECALL_TOOL
 from app.modules.web_search import turn_search_budget
 from app.services.prompt_safety import saved_memory_facts
@@ -233,8 +234,7 @@ async def answer_into_turn(
         logger.exception("Reply tool calls failed chat_id=%s; answering without them", ctx.chat_id)
         return
     ctx.prompt_messages = answered.messages
-    if answered.search_hits and not ctx.search_sources:
-        ctx.search_sources = answered.search_hits
+    add_search_hits(ctx, answered.search_hits)
 
 
 # The longest the search waits for a query the read is still writing: the read's own budget
@@ -263,6 +263,10 @@ async def search_the_live_read(
     read = await turn_decision_result(ctx.live_read, settings)
     if read is None:
         return None
+    if read.asked and not read.live and ctx.search_sources:
+        # Asked to look something up, and the link it gave was read: that may have been all.
+        # The reply's model, which has the page, keeps the search for what is not on it.
+        return read
     if not read.searches:
         # One decider: the read found nothing that changes, so the reply has no search to
         # make. Told so and still offered the tool, GPT-6 Luna searched how-tos and the way

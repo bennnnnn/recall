@@ -224,7 +224,8 @@ QUESTIONS: dict[str, dict[str, Any]] = {
         "type": "noul",
         "instructions": (
             "Does the last message ask to search the web or look something up online "
-            "(google it, check online)? A search of what the user told you, their chats or "
+            "(google it, check online, consult a specific public website or document even for "
+            "a school question)? A search of what the user told you, their chats or "
             "notes, is not, in any language."
         ),
     },

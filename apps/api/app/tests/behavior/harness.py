@@ -98,6 +98,7 @@ from app.modules.money.block import (
 from app.modules.physics.schemas.simulation import SIMULATION_SPEC_TYPES
 from app.modules.todos.reading import EMPTY_REPLY
 from app.modules.turn_reading.lesson_flow import active_lesson_step
+from app.modules.web_search.public_sources import Reading
 from app.process_bootstrap import setup_mcp_adapters
 from app.services.solving import VerifiedMathBlock, VerifiedPhysicsBlock
 from app.services.stem.workout import SELF_CHECK_PROMPT_RULE
@@ -229,6 +230,8 @@ class Route:
     lightweight: bool
     # The model Auto picks for the case's plan.
     model: str = ""
+    # How many links of the message the server opened (``tool_loop.source_request``).
+    links_read: int = 0
     hints: set[str] = field(default_factory=set)
     # The ``programming_lesson`` contract is turn-specific text, not a constant.
     system_prompt: str = ""
@@ -541,6 +544,14 @@ async def route_case(case: Case, settings: Settings | None = None) -> Route:
         def stub(target: str, value: Any) -> None:
             stack.enter_context(patch(target, value))
 
+        # A link in a prompt is read from no network.
+        async def read_page(url: str, *_args: Any) -> Reading:
+            if case.page is None:
+                return Reading(reason="The public source timed out.")
+            return Reading(WebSearchHit("Page", url, case.page, provider="direct"))
+
+        link_reads = AsyncMock(side_effect=read_page)
+        stub("app.modules.web_search.public_sources.read_source", link_reads)
         stack.enter_context(_referent_pick(case, rows))
         stack.enter_context(_continuation_pick(case, rows))
         stack.enter_context(_posed_pick(case, rows))
@@ -637,6 +648,7 @@ async def route_case(case: Case, settings: Settings | None = None) -> Route:
         photo=photo,
         image_gen=image_gen,
         search=search,
+        links_read=link_reads.await_count,
         subject=subject,
         solved=solved,
         instant=_instant_kind(bundle.instant_reply, solved=solved),

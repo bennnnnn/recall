@@ -119,6 +119,8 @@ class Case:
     # The read's steps answer: whether the reply is one procedure done in order, drawn as a
     # ```steps card (``chat.steps_turn``). None: no read, and the scan layout stands.
     steps: bool | None = None
+    # What the page the message links says. None: the link cannot be read.
+    page: str | None = None
 
 
 NO_PHOTO = ""

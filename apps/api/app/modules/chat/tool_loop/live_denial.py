@@ -45,6 +45,7 @@ from app.modules.chat.clock_denial import model_denies_clock
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.turn_prep.mode import continues_a_draft
+from app.modules.chat.turn_sources import searched
 from app.modules.turn_reading.lesson_flow import active_lesson_step
 from app.modules.turn_reading.writing_kind import writing_request_kind
 from app.services.text.md_fence_scan import without_fences
@@ -145,7 +146,7 @@ async def asks_again(
 ) -> bool:
     """The first call's answer, with no tool call, denies live data: ask again. A Stop
     while the check ran keeps the reply as the phone drew it."""
-    if calls or accum.was_cancelled or ctx.search_sources or not may_check(ctx):
+    if calls or accum.was_cancelled or searched(ctx) or not may_check(ctx):
         return False
     reply = "".join(accum.parts[written:])
     question = ctx.user_message_content or ""

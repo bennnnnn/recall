@@ -31,6 +31,7 @@ import { pendingFromLibraryItem } from "@/features/attachments/model/pendingFrom
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { shareOneAtATime } from "@/lib/share/file";
 import { libraryFailureMessage } from "@/features/attachments/model/attachmentErrors";
+import { useOwnedSignals } from "@/features/attachments/hooks/useOwnedSignals";
 import { confirmDialog } from "@/ui/overlay/dialogs";
 import { useLatestRef } from "@/lib/latestRef";
 import { useLatestAttemptBy } from "@/hooks/useLatestAttempt";
@@ -41,6 +42,19 @@ import type { Translate } from "@/lib/i18n/translate";
  * seconds (`noAnswerKey`), so a retry may have begun or done the job meanwhile. */
 function reportLibraryFailure(error: unknown, fallbackKey: string, t: Translate, feedback: ActionFeedbackApi | null, wanted: () => boolean) {
   void libraryFailureMessage(error, fallbackKey, t).then((message) => wanted() && reportRecoverableError(feedback, message));
+}
+
+/** The item being shared or attached; its tile shows a spinner meanwhile. Each action frees only
+ * its own spinner: a share can end minutes later, over an attach of the same item. */
+function useBusyItem() {
+  const [busyItemId, setBusyItemId] = useState<string | null>(null);
+  const owner = useRef<object | null>(null);
+  const markBusy = useCallback((id: string | null) => {
+    const action = owner.current = {};
+    setBusyItemId(id);
+    return () => { if (owner.current === action) setBusyItemId(null); };
+  }, []);
+  return { busyItemId, markBusy };
 }
 
 export function useGalleryLibrary(
@@ -59,8 +73,7 @@ export function useGalleryLibrary(
   const [fileItem, setFileItem] = useState<AttachmentListItem | null>(null);
   const [actionItem, setActionItem] = useState<AttachmentListItem | null>(null);
   const [actionPoint, setActionPoint] = useState<{ x: number; y: number } | null>(null);
-  /** The item being shared or attached; its tile shows a spinner meanwhile. */
-  const [busyItemId, setBusyItemId] = useState<string | null>(null);
+  const { busyItemId, markBusy } = useBusyItem();
   const attachingRef = useRef(false);
   const deletingRef = useRef(new Set<string>());
   const itemsRef = useLatestRef(items);
@@ -72,14 +85,15 @@ export function useGalleryLibrary(
     viewRef.current.focused = true;
     return () => { viewRef.current.focused = false; viewRef.current.version++; };
   }, []));
+  const viewerSignal = useOwnedSignals(fileItem?.id ?? null);
   const isCurrent = useCallback((version: number) =>
     viewRef.current.focused && viewRef.current.version === version && session === getSessionGeneration(), [session]);
   useLayoutEffect(() => {
     setActionItem(null);
     setViewerId(null);
     setFileItem(null);
-    setBusyItemId(null);
-  }, [session]);
+    markBusy(null);
+  }, [session, markBusy]);
 
   useEffect(() => {
     let cancelled = false;
@@ -105,30 +119,28 @@ export function useGalleryLibrary(
       const version = viewRef.current.version;
       if (!token || !isCurrent(version)) return;
       // A share refused while another downloads never began: it is no attempt.
-      let isLatest = () => true;
+      const signal = fileItem?.id === item.id ? viewerSignal() : undefined; // a tile's share has no viewer
+      let isLatest = null as (() => boolean) | null;
       const uri = resolveAttachmentUri({ attachmentId: item.id, path: item.download_url });
-      if (!uri) {
-        reportRecoverableError(feedback, t("common.share_failed"));
-        return;
-      }
+      if (!uri) return reportRecoverableError(feedback, t("common.share_failed"));
       try {
-        // One share at a time, app-wide; its tile shows a spinner meanwhile.
-        await shareOneAtATime(async () => {
+        // One share at a time; its tile spins until the sheet opens, or the guard gives up on it.
+        let ready = () => {};
+        await shareOneAtATime(async (onSheet) => {
           isLatest = beginAttempt("share");
-          setBusyItemId(item.id);
+          ready = markBusy(item.id);
           await shareChatAttachment({
-            uri,
-            token,
+            uri, token, onSheet, signal,
             fileName: galleryFileName(item.content_type, item.original_filename, item.source),
             contentType: item.content_type,
-          }).finally(() => setBusyItemId((current) => (current === item.id ? null : current)));
-        });
+          });
+        }, () => ready()).finally(() => ready());
         if (isCurrent(version)) setActionItem((current) => current?.id === item.id ? null : current);
       } catch (shareError) {
-        reportLibraryFailure(shareError, "common.share_failed", t, feedback, () => isCurrent(version) && isLatest());
+        reportLibraryFailure(shareError, "common.share_failed", t, feedback, () => isCurrent(version) && !signal?.aborted && (isLatest?.() ?? true));
       }
     },
-    [t, token, feedback, isCurrent, beginAttempt],
+    [t, token, feedback, isCurrent, beginAttempt, markBusy, fileItem, viewerSignal],
   );
 
   const openChat = useCallback(
@@ -145,7 +157,7 @@ export function useGalleryLibrary(
       const version = viewRef.current.version;
       if (!token || !isCurrent(version) || attachingRef.current) return;
       attachingRef.current = true;
-      setBusyItemId(item.id);
+      const ready = markBusy(item.id);
       try {
         const pending = await pendingFromLibraryItem(item, token);
         if (!isCurrent(version)) return discardLocalCopy(pending.localUri);
@@ -159,10 +171,10 @@ export function useGalleryLibrary(
         reportLibraryFailure(attachError, "chat.attach_failed", t, feedback, () => isCurrent(version));
       } finally {
         attachingRef.current = false;
-        setBusyItemId((current) => (current === item.id ? null : current));
+        ready();
       }
     },
-    [feedback, router, t, token, isCurrent, targetThread],
+    [feedback, router, t, token, isCurrent, targetThread, markBusy],
   );
 
   const deleteItem = useCallback(

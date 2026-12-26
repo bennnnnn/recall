@@ -353,45 +353,69 @@ function useImageExport(remoteUri: string | null, currentName: string) {
   const feedback = useActionFeedback();
   const [busy, setBusy] = useState<"download" | "share" | null>(null);
   const current = useRef<AbortController | null>(null);
-  // Closing the viewer stops a save or share; swiping to the next photo does not.
+  // Closing the viewer stops every save and share, one still behind its sheet too; swiping to
+  // the next photo does not.
+  const running = useRef(new Set<AbortController>());
   const open = remoteUri !== null;
-  useEffect(() => (open ? () => current.current?.abort() : undefined), [open]);
+  useEffect(() => {
+    const exports = running.current;
+    return open ? () => exports.forEach((export_) => export_.abort()) : undefined;
+  }, [open]);
+
+  const begin = () => (current.current = new AbortController());
+  // Until the export itself ends: the guard frees Share after three minutes, with it still running.
+  const run = async <T,>(export_: AbortController, work: Promise<T>): Promise<T> => {
+    running.current.add(export_);
+    try {
+      return await work;
+    } finally {
+      running.current.delete(export_);
+    }
+  };
+
+  // An export that ends late, after its sheet let another start, leaves that one's spinner.
+  const endedBy = (export_: AbortController) => {
+    if (current.current === export_) setBusy(null);
+  };
 
   const handleDownload = async () => {
     if (!remoteUri || busy) return;
-    const controller = current.current = new AbortController();
+    const controller = begin();
+    const ended = () => endedBy(controller);
     setBusy("download");
     try {
-      const result = await saveChatAttachmentToLibrary({
+      const result = await run(controller, saveChatAttachmentToLibrary({
         uri: remoteUri,
         token,
         signal: controller.signal,
         fileName: currentName,
-      });
+        onSheet: ended,
+      }));
       if (!controller.signal.aborted && result === "saved") feedback.success(t("common.saved_to_photos"));
     } catch (error) {
       // Photos refused falls back to the share sheet, which an old build may not have.
       if (!controller.signal.aborted) feedback.error(t(shareFailureKey(error, "common.download_image_error")));
     } finally {
-      setBusy(null);
+      ended();
     }
   };
 
   const handleShare = async () => {
     if (!remoteUri || busy) return;
-    const controller = current.current = new AbortController();
+    const controller = begin();
+    const ended = () => endedBy(controller);
     setBusy("share");
     try {
-      await shareOneAtATime(() => shareChatAttachment({
+      await shareOneAtATime((onSheet) => run(controller, shareChatAttachment({
         uri: remoteUri,
         token,
         signal: controller.signal,
-        fileName: currentName,
-      }));
+        fileName: currentName, onSheet,
+      })), ended);
     } catch (error) {
       if (!controller.signal.aborted) feedback.error(t(shareFailureKey(error, "common.share_image_error")));
     } finally {
-      setBusy(null);
+      ended();
     }
   };
 

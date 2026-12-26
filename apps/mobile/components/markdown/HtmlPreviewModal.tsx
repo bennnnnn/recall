@@ -208,7 +208,7 @@ function ShareToolbarItem({ html, theme, styles }: {
   const { t } = useTranslation();
   const { sharing, share } = useFileShare();
   const onPress = () => {
-    void share(() => shareHtmlPreview(html, t("preview.share_title"))).catch((error: unknown) =>
+    void share((onSheet) => shareHtmlPreview(html, t("preview.share_title"), onSheet)).catch((error: unknown) =>
       alertDialog({ title: t(shareFailureKey(error, "common.share_failed")) }),
     );
   };

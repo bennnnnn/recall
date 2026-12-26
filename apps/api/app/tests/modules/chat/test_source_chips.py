@@ -200,8 +200,8 @@ def test_pages_the_checker_never_saw_keep_their_chips() -> None:
     assert pages_used([], seen=8, total=10) == [8, 9]
 
 
-async def test_a_ninth_page_stays_a_chip_after_the_check() -> None:
-    pages = [_UPS] * 8 + [_STORE]
+async def test_a_page_past_those_read_stays_a_chip_after_the_check() -> None:
+    pages = [_UPS] * claim_check._MAX_HITS + [_STORE]
     state = _state(_NEAREST, pages, "Where is the nearest one")
     out = await _finalize(state, _verdict(used=[1]))
     assert _chip_urls(out) == [_UPS.url, _STORE.url]
