@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from sympy import Float, N, Rational, Symbol, latex, oo, simplify, solve
+from sympy import Abs, Symbol, latex, log, oo, simplify, solve
 
 from app.core.config import get_settings
 from app.modules.math.schemas import EquationInput, MathSolveResult, RejectedRootLatex
@@ -21,6 +21,7 @@ from app.modules.math.solve.equation_conditions import (
     original_domain_conditions,
     where_defined,
 )
+from app.modules.math.solve.holds import holds_over_a_stretch
 from app.modules.math.solve.odd_roots import real_odd_root_solutions
 from app.modules.math.solve.parse import (
     SolveServiceError,
@@ -54,10 +55,6 @@ def _worked_isolation_steps(
     return stringify_key_steps(where_defined(key_steps, domain_conditions))
 
 
-# Values no homework equation has as a lone root: one that holds here holds over a stretch.
-_SAMPLES = tuple(Rational(n, 97) for n in (-431, -137, -53, 29, 71, 163, 389))
-
-
 def _classify_no_solution(data: EquationInput, lhs: Any, rhs: Any) -> Literal["none", "infinite"]:
     """What ``solve()`` returning no root means: a contradiction ("0 = 1") or an identity
     ("2x + 4 = 2(x + 2)"). Raises when neither is proven, so nothing is claimed: ``sqrt(x^2) = x``
@@ -68,19 +65,9 @@ def _classify_no_solution(data: EquationInput, lhs: Any, rhs: Any) -> Literal["n
         if written_domain_rules(data.lhs, data.rhs, data.variables):
             raise SolveServiceError("True only where its roots and logarithms are defined")
         return "infinite"
-    if any(_holds_at(difference, value) for value in _SAMPLES):
+    if holds_over_a_stretch(difference, data.variables[0]) is not False:
         raise SolveServiceError("True for some values, which no root was found for")
     return "none"
-
-
-@declines(False)
-def _holds_at(difference: Any, value: Any) -> bool:
-    """``difference`` is zero with every letter in it at ``value``, each a little apart."""
-    letters = sorted(difference.free_symbols, key=str)
-    if not letters:
-        return False
-    at = {letter: value + Rational(k, 89) for k, letter in enumerate(letters)}
-    return bool(abs(N(difference.subs(at), 30)) < Float("1e-20"))
 
 
 def _reject_high_degree(lhs: Any, rhs: Any, variables: list[str]) -> None:
@@ -267,6 +254,8 @@ def _concluded(
         if not any(step.startswith(f"Check ${item.root}$") for step in steps)
     )
     if solutions_latex:
+        if (lhs - rhs).has(Abs, log) and holds_over_a_stretch(lhs - rhs, data.variables[0]):
+            raise SolveServiceError("True over a stretch of values, not at these alone")
         steps.append(f"Solutions: {', '.join(solutions_latex)}")
         return "finite"
     if rejected:

@@ -218,7 +218,7 @@ def _zero_exponent_step(intent: MathIntent) -> KeyStep | None:
     """The law an equation holding ``x^0`` needs before it is worked."""
     symbol = intent.variable or "x"
     if not re.search(
-        rf"\b{re.escape(symbol)}\s*\^\s*(?:\{{\s*0\s*\}}|0)(?!\w)",
+        rf"\b{re.escape(symbol)}\s*\^\s*(?:\{{\s*0\s*\}}|0)(?!\w|[.,]\d)",
         f"{intent.lhs} {intent.rhs}",
         re.IGNORECASE,
     ):

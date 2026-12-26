@@ -85,6 +85,13 @@ def test_a_value_the_equation_leaves_out_is_not_called_true() -> None:
         "sqrt(x+1) = sqrt(x+1)",
         "(sqrt(x))^2 = x",
         "e^(ln(x)) = x",
+        # Review of #3262: true from 10 on, past every value first tried; and inside a stretch.
+        "sqrt((x-10)^2) = x-10",
+        "sqrt((x-1000)^2) = x-1000",
+        "|x-3| + |x-5| = 2",
+        "||x|-3| = 3-|x|",
+        "sqrt(x^2) + x = 0",
+        "(x-1)*ln(e^x) = (x-1)*x",
     ],
 )
 @pytest.mark.parametrize("ask", ["", "Solve "])
@@ -94,14 +101,35 @@ def test_a_verdict_nothing_proves_is_not_given(ask: str, equation: str) -> None:
     block = intent and _build_verified_block(intent, Settings(math_tools_enabled=True))
     assert not block or "no solution" not in (block.canonical_answer or "")
     assert not block or "all real numbers" not in (block.canonical_answer or "")
+    assert not block or not block.canonical_answer  # nor one of its values, as if the only one
 
 
 @pytest.mark.parametrize(
     "equation",
-    ["sqrt(x) = -1", "2^x = 0", "1/x = 0", "x^2/x = 0", "|x| = -2", "x + 1 = x", "sin(x) = 2"],
+    [
+        "sqrt(x) = -1",
+        "2^x = 0",
+        "1/x = 0",
+        "x^2/x = 0",
+        "|x| = -2",
+        "x + 1 = x",
+        "sin(x) = 2",
+        "e^(100x) = 0",
+        "|x-3| + |x-5| = 1",
+    ],
 )
 def test_a_contradiction_keeps_its_verdict(equation: str) -> None:
     intent = extract_math_intent(f"Solve {equation}")
     assert intent is not None
     block = _build_verified_block(intent, Settings(math_tools_enabled=True))
     assert block is not None and "no" in (block.canonical_answer or "")
+
+
+@pytest.mark.parametrize(("equation", "law"), [("x^0.5 = 0", False), ("x^0 + x = 3", True)])
+def test_only_a_whole_zero_power_brings_its_law(equation: str, law: bool) -> None:
+    """Review of #3262: the 0 of ``x^0.5`` was read as the whole power."""
+    intent = extract_math_intent(f"Solve {equation}")
+    assert intent is not None
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None
+    assert any("zero-exponent" in step.label for step in block.key_steps) is law
