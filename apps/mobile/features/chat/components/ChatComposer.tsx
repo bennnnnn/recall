@@ -245,7 +245,7 @@ export const ChatComposer = memo(function ChatComposer({
 
   useMathKeyboardRequests(mathBarOpen ? noopOpen : onToggleMathBar);
 
-  const { sendAndCloseMath, askConversion } = useMathSends({ mathBarOpen: math.mathBarOpen, isOffline, tooLong, toggleMathBar, onSend });
+  const { sendAndCloseMath, askConversion } = useMathSends({ mathBarOpen: math.mathBarOpen, isOffline, tooLong, toggleMathBar, onSend, converter });
 
   const blockStyle = useReadingColumnStyle(s.composerBlock, Space.md, !math.mathBarOpen);
   if (!visible || liveTalkActive) return null;
@@ -380,10 +380,10 @@ export const ChatComposer = memo(function ChatComposer({
               )}
               {stacked ? null : trailingControls}
             </View>
-            {stacked && !converter.active ? ( // the converter shows its own answer and Send
-              <View style={[s.controlsRow, mathBarOpen && mathCardStyles.controlsRow]} testID="composer-controls-row">
+            {stacked ? ( // the converter shows its own answer and Send; the draft's stays, unseen, for the way back
+              <View style={[s.controlsRow, mathBarOpen && mathCardStyles.controlsRow, converter.active && mathCardStyles.unseen]} testID="composer-controls-row">
                 {mathBarOpen ? <MathLiveAnswer input={input} token={token} isOffline={isOffline} /> : attachButton}
-                {trailingControls}
+                {converter.active ? null : trailingControls}
               </View>
             ) : null}
             <ComposerStatusLines s={s} input={input} tooLong={tooLong && !converter.active} sendStatus={sendStatus} />

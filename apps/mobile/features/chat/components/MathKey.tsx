@@ -189,7 +189,7 @@ export const MathKey = memo(function MathKey({
 }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
-  const ink = accent ? theme.onPrimary : theme.text;
+  const ink = disabled ? theme.textTertiary : accent ? theme.onPrimary : theme.text;
   return (
     <Pressable
       onPress={onPress}

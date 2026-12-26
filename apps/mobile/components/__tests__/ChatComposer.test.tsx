@@ -65,6 +65,8 @@ beforeEach(() => {
   windowFontScale = 1;
 });
 
+/** What the converter's Send passes: the draft stays, and a retry checks the conversion is unchanged. */
+const asConversion = { leaveComposer: true, stillAsked: expect.any(Function) };
 const baseProps = {
   visible: true,
   streaming: false,
@@ -732,7 +734,7 @@ describe("ChatComposer math keyboard", () => {
     expect(getByTestId("math-converter-to-value").props.children).toBe("500");
     await fireEvent.press(getByTestId("math-converter-ask"));
     // The draft under it is the next message: neither sent, cleared nor replaced.
-    expect(onSend).toHaveBeenCalledWith("convert 5 m to cm", { leaveComposer: true });
+    expect(onSend).toHaveBeenCalledWith("convert 5 m to cm", asConversion);
     expect(onInput).not.toHaveBeenCalled();
     expect(queryByTestId("math-converter")).toBeNull();
   });
@@ -997,7 +999,52 @@ describe("ChatComposer math keyboard", () => {
     await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
     expect(queryByTestId("composer-too-long")).toBeNull();
     await fireEvent.press(getByTestId("math-converter-ask"));
-    expect(onSend).toHaveBeenCalledWith("convert 1 m to cm", { leaveComposer: true });
+    expect(onSend).toHaveBeenCalledWith("convert 1 m to cm", asConversion);
+  });
+
+  // Review of #3259: the draft's answer was asked for again after a look at the converter.
+  it("keeps the draft's answer over a visit to the converter", async () => {
+    const calculate = jest.mocked(api.calculate);
+    calculate.mockClear();
+    const { getByTestId } = await render(
+      <DraftHarness input="$x^{2}=4$"><ChatComposer {...baseProps} /></DraftHarness>,
+    );
+    await openMathKeyboard();
+    await waitFor(() => expect(calculate).toHaveBeenCalledTimes(1));
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    await fireEvent.press(getByTestId("math-keyboard-tab-basics"));
+    await act(async () => { await new Promise((done) => setTimeout(done, 450)); });
+    expect(calculate).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops an offline conversion's retry once the conversion is changed, put back or not", async () => {
+    const onSend = jest.fn();
+    const { getByTestId } = await render(<ChatComposer {...baseProps} isOffline onSend={onSend} />);
+    await openMathKeyboard();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    await fireEvent.press(getByTestId("math-converter-5"));
+    await fireEvent.press(getByTestId("math-converter-ask"));
+    const { stillAsked } = onSend.mock.calls[0][1];
+    expect(stillAsked()).toBe(true);
+    await fireEvent.press(getByTestId("math-converter-6"));
+    await fireEvent.press(getByTestId("math-converter-back"));
+    expect(getByTestId("math-converter-from-value").props.children).toBe("5");
+    expect(stillAsked()).toBe(false);
+  });
+
+  it("keeps a long number as typed over two swaps, and asks a swapped one in full", async () => {
+    const onSend = jest.fn();
+    const { getByTestId } = await render(<ChatComposer {...baseProps} isOffline onSend={onSend} />);
+    await openMathKeyboard();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    for (const digit of "123456789") await fireEvent.press(getByTestId(`math-converter-${digit}`));
+    await fireEvent.press(getByTestId("math-converter-swap"));
+    await fireEvent.press(getByTestId("math-converter-ask"));
+    expect(onSend).toHaveBeenLastCalledWith("convert 12345678900 cm to m", asConversion);
+    await fireEvent.press(getByTestId("math-converter-swap"));
+    expect(getByTestId("math-converter-from-value").props.children).toBe("123456789");
+    await fireEvent.press(getByTestId("math-converter-ask"));
+    expect(onSend).toHaveBeenLastCalledWith("convert 123456789 m to cm", asConversion);
   });
 
   it.each([
@@ -1023,7 +1070,7 @@ describe("ChatComposer math keyboard", () => {
     await fireEvent.press(getByTestId("math-converter-from-unit"));
     await fireEvent.press(getByTestId("math-converter-unit-mm"));
     await fireEvent.press(getByTestId("math-converter-ask"));
-    expect(onSend).toHaveBeenCalledWith("convert 1 mm to km", { leaveComposer: true });
+    expect(onSend).toHaveBeenCalledWith("convert 1 mm to km", asConversion);
   });
 
   it("reopens the Converter tab after the back arrow, on the last conversion", async () => {
