@@ -10,12 +10,12 @@ so no text a user typed reaches ``eval``.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
 from functools import partial
 from typing import Any, NamedTuple
 
 import sympy as sp
 
+from app.modules.math.calculator.functions import FUNCTIONS, INVERSES
 from app.modules.math.calculator.numbers import (
     Needed,
     binomial_of,
@@ -47,45 +47,13 @@ _GREEK = frozenset(
     "sigma tau upsilon phi varphi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi "
     "Omega".split()
 )
-_FUNCTIONS: dict[str, Callable[[Any], Any]] = {
-    "sin": sp.sin,
-    "cos": sp.cos,
-    "tan": sp.tan,
-    "cot": sp.cot,
-    "sec": sp.sec,
-    "csc": sp.csc,
-    "arcsin": sp.asin,
-    "arccos": sp.acos,
-    "arctan": sp.atan,
-    "sinh": sp.sinh,
-    "cosh": sp.cosh,
-    "tanh": sp.tanh,
-    "coth": sp.coth,
-    "sech": sp.sech,
-    "csch": sp.csch,
-    "ln": sp.log,
-    "log": lambda x: sp.log(x, 10),
-    "exp": sp.exp,
-}
-_INVERSES: dict[str, Callable[[Any], Any]] = {
-    "sin": sp.asin,
-    "cos": sp.acos,
-    "tan": sp.atan,
-    "cot": sp.acot,
-    "sec": sp.asec,
-    "csc": sp.acsc,
-    "sinh": sp.asinh,
-    "cosh": sp.acosh,
-    "tanh": sp.atanh,
-}
-
-
 # Functions of an angle, and those whose value is one, in radians.
 _OF_ANGLE = frozenset({"sin", "cos", "tan", "cot", "sec", "csc"})
 _GIVES_ANGLE = frozenset({"arcsin", "arccos", "arctan"})
 _CLOSES = {"(": ")", "[": "]", r"\{": r"\}", r"\lfloor": r"\rfloor", r"\lceil": r"\rceil"}
 _TIMES = frozenset({r"\times", r"\cdot", "*", "\u00d7", "\u00b7"})
 _DIVIDES = frozenset({r"\div", "/", "÷"})
+_OPENS = frozenset({"(", "[", "{"})
 _BIG = frozenset({r"\int", r"\sum", r"\prod", r"\lim"})
 
 
@@ -204,7 +172,7 @@ class _Reader:
                 divided = True
             elif symbol == r"\bmod":
                 self.take()
-                value = sp.Mod(value, self.power())
+                value = sp.Mod(value, self.signs() * self.power())
                 divided = True
             elif self.opens_factor():
                 if divided:
@@ -275,7 +243,8 @@ class _Reader:
                 exponent = self.exponent()
                 if exponent.could_extract_minus_sign():
                     self.divisor(base)
-                return power_of(base, exponent)
+                value = power_of(base, exponent)
+                return value if exponent.is_nonnegative else self.finite(value)
             else:
                 return base
 
@@ -319,7 +288,7 @@ class _Reader:
         if symbol in ("P", "C") and self.peek() == "(":
             return self.choice(symbol)
         name = symbol.removeprefix("\\")
-        if symbol.startswith("\\") and name in _FUNCTIONS:
+        if symbol.startswith("\\") and name in FUNCTIONS:
             return self.function(name)
         return self.letter(symbol)
 
@@ -393,7 +362,7 @@ class _Reader:
         return inside ** (1 / self.divisor(index))
 
     def function(self, name: str) -> Any:
-        apply = _FUNCTIONS[name]
+        apply = FUNCTIONS[name]
         if name == "log" and self.peek() == "_":
             self.take()
             base = self.script()
@@ -406,12 +375,12 @@ class _Reader:
             self.take()
             raised = self.script()
             if raised == -1:
-                if name not in _INVERSES:
+                if name not in INVERSES:
                     raise Unreadable("an inverse")
-                apply, raised = _INVERSES[name], None
+                apply, raised = INVERSES[name], None
         start = self.at
         argument = self.argument()
-        if name in _OF_ANGLE and apply is _FUNCTIONS[name]:
+        if name in _OF_ANGLE and apply is FUNCTIONS[name]:
             argument = self.angle(argument, self.symbols[start : self.at])
         value = self.finite(apply(argument))
         if value.is_infinite:
@@ -453,7 +422,7 @@ class _Reader:
         value = self.signs() * self.power()
         while self.opens_factor() and self.peek() not in _BIG and self.peek() != "(":
             name = (self.peek() or "").removeprefix("\\")
-            if name in _FUNCTIONS:
+            if name in FUNCTIONS:
                 break
             value = value * self.power()
         return value
@@ -531,7 +500,10 @@ class _Reader:
         high = self.bound_value()
         index = counted(name, low)
         before = len(self.needs)
+        bracketed = self.peek() in _OPENS
         body = self.body(name, index, decline_rest=True)
+        if symbol == r"\prod" and bracketed and self.factors > 1:
+            raise Unreadable("inside or outside")  # ``∏ (n) · 2``
         refuse_odd_roots(body, index, low)
         self.settle(before, index, low, high)
         return total(body, index, low, high, product=symbol == r"\prod")
@@ -602,7 +574,7 @@ class _Reader:
         outer = self.bound.get(name)
         self.bound[name] = var
         try:
-            bracketed = self.peek() in ("(", "[", "{")
+            bracketed = self.peek() in _OPENS
             value = self.term()
             after = self.at
             if bracketed or self.peek() not in ("+", "-"):
@@ -677,7 +649,7 @@ class _Reader:
         if not (name in _GREEK or (len(name) == 1 and name.isalpha())):
             raise Unreadable("a derivative")
         var = sp.Symbol(name, real=True)
-        bracketed = self.peek() in ("(", "[", "{")
+        bracketed = self.peek() in _OPENS
         body = self.body(name, var, decline_rest=True)
         if bracketed and self.factors > 1:
             raise Unreadable("inside or outside")  # ``d/dx (x²) · x``
