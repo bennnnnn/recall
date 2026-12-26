@@ -264,6 +264,14 @@ def _verified_block_equation(
             0,
             rf"Zero-exponent law: {symbol}^0 = 1 for {symbol} \ne 0.",
         )
+    if result.solution_kind == "infinite" and result.domain_conditions_latex:
+        # ``x/x + x = x + 1`` is true for every value but 0, which the card leaves out.
+        key_steps = [
+            replace(step, label="True wherever both sides are defined")
+            if step.label.startswith("True for every value")
+            else step
+            for step in key_steps
+        ]
     key_steps = with_rejected_roots(key_steps, result)
     given_latex, key_steps = _written_given(intent, lhs, rhs, key_steps, result)
     alt = None

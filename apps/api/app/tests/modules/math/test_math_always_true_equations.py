@@ -2,9 +2,12 @@
 
 import pytest
 
+from app.core.config import Settings
 from app.modules.math.schemas import EquationInput
 from app.modules.math.solve.key_steps import equation_key_steps
 from app.modules.math.solve.parse import parse_equation
+from app.modules.math.tools.block import _build_verified_block
+from app.modules.math.tools.extract import extract_math_intent
 
 
 @pytest.mark.parametrize(
@@ -19,6 +22,16 @@ from app.modules.math.solve.parse import parse_equation
             [
                 ("Subtract", "3 x - 3 - 3 x"),
                 ("Never true, whatever $x$ is", "-3 = 4"),
+            ],
+        ),
+        (
+            "(x+1)^2",
+            "x^2+2x+1",
+            "x",
+            [
+                ("Expand", "x^{2} + 2 x + 1 = x^{2} + 2 x + 1"),
+                ("Subtract", ""),
+                ("True for every value of $x$", "1 = 1"),
             ],
         ),
         # The constants agree only once simplified (review of #3257): never "Never true".
@@ -41,3 +54,12 @@ def test_the_unknown_leaves_both_sides(
     for step, (label, formula) in zip(written, steps, strict=True):
         assert step.label.startswith(label)
         assert formula in step.formula
+
+
+def test_a_value_the_equation_leaves_out_is_not_called_true() -> None:
+    """x/x + x = x + 1 is no equation at 0, which its card leaves out."""
+    intent = extract_math_intent("Solve x/x + x = x + 1")
+    assert intent is not None
+    block = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and r"x \ne 0" in (block.canonical_answer or "")
+    assert block.key_steps[-1].label == "True wherever both sides are defined"

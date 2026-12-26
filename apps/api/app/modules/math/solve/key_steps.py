@@ -141,7 +141,7 @@ def _unknown_gone_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep]:
         return []
     steps: list[KeyStep] = []
     left, right = expand(lhs), expand(rhs)
-    if not expr_equal(left, lhs) or not expr_equal(right, rhs):
+    if (left, right) != (lhs, rhs):
         steps.append(KeyStep(label="Expand", formula=equation_tex(left, right)))
     moved = _dependent(right, var)
     if moved == 0:
