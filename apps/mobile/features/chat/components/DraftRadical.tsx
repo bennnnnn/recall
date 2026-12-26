@@ -41,19 +41,22 @@ export function DraftRadical({
   children: ReactNode;
 }) {
   const [box, setBox] = useState({ width: 14, height: 18 });
+  // A degree of one figure sits over the hook; past a longer one (`10`, `n²`) the sign starts further right.
+  const [indexWidth, setIndexWidth] = useState(0);
   const { size: em } = useContext(MathDraftSize);
   const layout = radicalLayout(em, box.width, box.height, index != null);
+  const shift = index != null ? Math.max(0, indexWidth - em * 0.55) : 0;
   const stroke = radicalStroke(layout);
-  const bodyLeft = layout.barStart ?? 0;
+  const bodyLeft = shift + (layout.barStart ?? 0);
   const bodyTop = em * 0.08;
   return (
-    <View style={{ width: layout.width, height: layout.height }} testID="math-sqrt">
+    <View style={{ width: shift + layout.width, height: layout.height }} testID="math-sqrt">
       <Svg
         testID="math-radical-glyph"
         width={layout.width}
         height={layout.height}
         viewBox={`0 0 ${layout.width} ${layout.height}`}
-        style={StyleSheet.absoluteFill}
+        style={[StyleSheet.absoluteFill, { left: shift }]}
         pointerEvents="none"
       >
         <Path
@@ -66,7 +69,13 @@ export function DraftRadical({
         />
       </Svg>
       {index && layout.index ? (
-        <View style={[styles.index, { left: layout.index.left, top: layout.index.top }]}>{index}</View>
+        <View
+          testID="math-sqrt-degree"
+          style={[styles.index, { left: layout.index.left, top: layout.index.top }]}
+          onLayout={(event) => setIndexWidth(Math.ceil(event.nativeEvent.layout.width))}
+        >
+          {index}
+        </View>
       ) : null}
       <View
         testID="math-sqrt-radicand"

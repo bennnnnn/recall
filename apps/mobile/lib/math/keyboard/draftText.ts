@@ -2,6 +2,7 @@
  * What the composer's math preview draws, decided without React: whether a draft
  * or a sent message shows it, a run's label, and the size a script is drawn at.
  */
+import { readGroup } from "@/lib/math/latexGroups";
 import { textLooksLikeMath } from "@/lib/math/keyboard/composerIntent";
 import type { DraftNode } from "@/lib/math/keyboard/draftNodes";
 import { SCRIPT_RATIO } from "@/lib/math/layout";
@@ -74,16 +75,18 @@ export function sentMessageShowsMathPreview(input: string): boolean {
   return true;
 }
 
-// A command's argument (`\mathbb{N}`, `\mathrm{i}`) is read by MathText, braces and all.
-const COMMAND_ARGUMENT = /\\[A-Za-z]+\{[^{}]*\}/g;
+// A command's argument (`\mathbb{N}`, `\bar{x^{2}}`) is read by MathText, braces and all.
+const COMMAND_OPENS = /\\[A-Za-z]+(?=\{)/g;
 
 /** Drop TeX grouping braces, but keep `\{` and `\}` as the braces the user typed. */
 function composerTextLabel(raw: string): string {
   let label = "";
   let last = 0;
-  for (const found of raw.matchAll(COMMAND_ARGUMENT)) {
-    label += dropGroupingBraces(raw.slice(last, found.index)) + found[0].replace(/\$/g, "");
-    last = found.index + found[0].length;
+  for (const found of raw.matchAll(COMMAND_OPENS)) {
+    const group = found.index < last ? null : readGroup(raw, found.index + found[0].length, "{", "}");
+    if (!group) continue;
+    label += dropGroupingBraces(raw.slice(last, found.index)) + raw.slice(found.index, group.next).replace(/\$/g, "");
+    last = group.next;
   }
   return label + dropGroupingBraces(raw.slice(last));
 }

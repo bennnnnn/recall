@@ -10,6 +10,8 @@ import {
   readDelimGroup,
   type LatexGroup,
 } from "@/lib/math/keyboard/symbols";
+import { WHOLE_GROUP_COMMANDS } from "@/lib/math/commandName";
+import { readGroup } from "@/lib/math/latexGroups";
 
 export type DraftNode =
   /** `joined`: cut from the text before it, so a long sum can wrap there. */
@@ -136,6 +138,17 @@ function tryGroup(text: string, i: number): Extract<DraftNode, { kind: "group" }
   return { kind: "group", start, end: body.close + 1, open, close: closeCh, body };
 }
 
+const WHOLE_GROUP = /\\([A-Za-z]+)\{/y;
+
+/** Just after `\bar{…}` or `\mathrm{…}` at `at`, whose maths is drawn whole; else null. */
+function wholeGroupEnd(text: string, at: number): number | null {
+  if (text[at] !== "\\") return null;
+  WHOLE_GROUP.lastIndex = at;
+  const name = WHOLE_GROUP.exec(text)?.[1];
+  if (!name || !WHOLE_GROUP_COMMANDS.has(name)) return null;
+  return readGroup(text, WHOLE_GROUP.lastIndex - 1, "{", "}")?.next ?? null;
+}
+
 /** Top-level tappable constructs in the composer draft (source offsets). */
 export function findDraftNodes(text: string): DraftNode[] {
   const nodes: DraftNode[] = [];
@@ -145,6 +158,11 @@ export function findDraftNodes(text: string): DraftNode[] {
     if (end > textStart) nodes.push({ kind: "text", start: textStart, end });
   };
   while (i < text.length) {
+    const whole = wholeGroupEnd(text, i);
+    if (whole != null) {
+      i = whole; // Text still: `\bar{x^2}` cut at its power drew no bar.
+      continue;
+    }
     const frac = tryFrac(text, i);
     if (frac) {
       flush(i);
