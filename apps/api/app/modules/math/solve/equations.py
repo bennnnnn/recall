@@ -36,9 +36,9 @@ from app.modules.math.solve.real_domain import (
     written_domain_rules,
 )
 from app.modules.math.solve.root_latex import (
-    _solution_value_latex,
     compact_root_answer_lines,
     expr_equal,
+    solution_value_latex,
 )
 
 
@@ -177,7 +177,7 @@ def solve_equation(data: EquationInput) -> MathSolveResult:
     values_by_var: dict[str, list[Any]] = {}
     for sol in raw_solutions:
         for sym, val in sol.items():
-            solutions_latex.append(f"{latex(sym)} = {_solution_value_latex(val)}")
+            solutions_latex.append(f"{latex(sym)} = {solution_value_latex(val)}")
             values_by_var.setdefault(str(sym), []).append(val)
 
     if not solutions_latex and raw_solutions:
@@ -238,7 +238,7 @@ def _root_aggregates(data: EquationInput, lhs: Any, rhs: Any, values: list[Any])
     lines = []
     for operation in data.root_aggregates:
         value = simplify(sum(values) if operation == "sum" else prod(values))
-        lines.append(rf"\text{{{operation.title()} of roots}} = {_solution_value_latex(value)}")
+        lines.append(rf"\text{{{operation.title()} of roots}} = {solution_value_latex(value)}")
     return lines
 
 
