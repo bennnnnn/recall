@@ -47,7 +47,9 @@ const PAGE_SCRIPT = `(function () {
     post('read:0');
   }
   var ratio = Math.min(2, window.devicePixelRatio || 1);
-  function fit(page) { return (window.innerWidth - 16) / page.getViewport({ scale: 1 }).width; }
+  // The layout's width: iOS shrinks window.innerWidth to the part on screen as the reader zooms.
+  function paperWidth() { return (document.documentElement.clientWidth || window.innerWidth) - 16; }
+  function fit(page) { return paperWidth() / page.getViewport({ scale: 1 }).width; }
   function slot(page) {
     var canvas = document.createElement('canvas');
     var size = page.getViewport({ scale: fit(page) });
@@ -115,6 +117,7 @@ const PAGE_SCRIPT = `(function () {
       var density = Math.min((window.devicePixelRatio || 1) * view.scale, Math.sqrt(6000000 / (width * height)));
       var x = left - box.left;
       var y = top - box.top;
+      var shown = (box.right - box.left) / item.page.getViewport({ scale: 1 }).width;
       var canvas = document.createElement('canvas');
       canvas.width = Math.ceil(width * density);
       canvas.height = Math.ceil(height * density);
@@ -128,7 +131,7 @@ const PAGE_SCRIPT = `(function () {
       part.task = item.page.render({
         canvasContext: canvas.getContext('2d'),
         viewport: item.page.getViewport({
-          scale: fit(item.page) * density, offsetX: -x * density, offsetY: -y * density,
+          scale: shown * density, offsetX: -x * density, offsetY: -y * density,
         }),
       });
       // The last sharp part stays until this one is drawn: nothing blanks in between.
@@ -172,7 +175,7 @@ const PAGE_SCRIPT = `(function () {
       item.broken = document.createElement('div');
       item.broken.className = 'broken';
       item.broken.style.position = 'absolute';
-      item.broken.style.width = (window.innerWidth - 16) + 'px';
+      item.broken.style.width = paperWidth() + 'px';
       item.broken.style.height = (heightOf(n) - 8) + 'px';
       pages.appendChild(item.broken);
       schedule();
@@ -210,6 +213,8 @@ const PAGE_SCRIPT = `(function () {
           item.canvas.style.position = 'absolute';
           item.task = draw(item.page, item.canvas);
           item.task.promise.catch(function (error) { failed(n, item, error); });
+          // A page that opens after the pan settled is still sharpened.
+          if (view && view.scale > 1.05) settling();
         } catch (error) {
           failed(n, item, error);
           if (item.broken) item.broken.style.top = top + 'px';
