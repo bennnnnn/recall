@@ -1,6 +1,7 @@
 import {
   extractInsertedDelta,
   MATH_GLYPH_RE,
+  normalizePadPaste,
   normalizePastedMath,
   PASTE_GROWTH_MIN,
   pastedDeltaLooksLikeMath,
@@ -140,4 +141,19 @@ describe("shouldProbeClipboardForImagePaste", () => {
 
 it("leaves an escaped underscore as the character it is", () => {
   expect(normalizePastedMath(String.raw`$\text{run\_12}+x_12$`)).toBe(String.raw`$\text{run\_12} + x_{12}$`);
+});
+
+it.each([
+  [String.raw`$\frac{1}2$`, String.raw`$\frac{1}{2}$`],
+  [String.raw`$\frac12$`, String.raw`$\frac{1}{2}$`],
+  [String.raw`$\frac x\pi$`, String.raw`$\frac{x}{\pi}$`],
+  [String.raw`$\sqrt\frac12$`, String.raw`$\sqrt\frac{1}{2}$`],
+  [String.raw`$\sqrt[3]8$`, String.raw`$\sqrt[3]{8}$`],
+  [String.raw`$\vec v_0$`, String.raw`$\vec{v}_{0}$`],
+  [String.raw`$x^\alpha$`, String.raw`$x^{\alpha}$`],
+  [String.raw`$\sum_{n=1}^5n^2$`, String.raw`$\sum_{n=1}^{5}n^{2}$`],
+  [String.raw`$a\_1$`, String.raw`$a\_1$`],
+  ["2 apples", "2 apples"],
+])("writes the boxes of %s pasted on the pad", (text, boxed) => {
+  expect(normalizePadPaste(text)).toBe(boxed);
 });

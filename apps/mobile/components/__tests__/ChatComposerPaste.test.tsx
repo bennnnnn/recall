@@ -20,9 +20,9 @@ jest.mock("@/lib/math/keyboard/pasteNormalize", () => {
   const actual = jest.requireActual("@/lib/math/keyboard/pasteNormalize");
   return {
     ...actual,
-    normalizePastedMath: (text: string) => {
+    normalizePadPaste: (text: string) => {
       mockNormalize(text);
-      return actual.normalizePastedMath(text);
+      return actual.normalizePadPaste(text);
     },
   };
 });
