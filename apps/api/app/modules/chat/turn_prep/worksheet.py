@@ -76,7 +76,7 @@ _CHANGES = re.compile(
     r"times (?:the|as|its)|"
     # A condition of its own ("when it stops", "if it slows down"), but for a time the facts
     # themselves reach: "after 3 s", "when it hits the ground".
-    r"(?:when|if|once|after|before|until|till|while)\b(?!\s+(?:t\b|\d|(?:it|(?:the|this|that) \w+) "
+    r"(?:when|if|once|after|before|until|till|while)\b(?!\s+(?:t\b|\d[\d.,]*\s*(?:s|secs?|seconds?|min\w*|h|hrs?|hours?|days?|weeks?|months?|years?)\b|(?:it|(?:the|this|that) \w+) "
     r"(?:lands?|hits?|reach\w*|strikes?|falls?|touch\w*)\b))|"
     # The state a change left: "What is its kinetic energy now?", "at that speed".
     r"now\b(?!\s+(?:find|calculate|work|solve|show|what|how))|new\b|at (?:that|this)\b)",
@@ -234,12 +234,14 @@ def _each_stands_alone(outline: QuestionOutline) -> bool:
     return not any(points_back(item.text) for item in outline.items if not _has_own_facts(item))
 
 
-_UNIT_OF_A_NUMBER = re.compile(r"\d\s?([^\W\d_]+(?:/[^\W\d_]+)?)")
+_QUANTITY = re.compile(r"(\d+(?:\.\d+)?)\s?([^\W\d_]+(?:/[^\W\d_]+)?)")
 
 
 def _restates(said: str, facts: str) -> bool:
     """``said`` gives a quantity ``facts`` already gave: "8 m/s" where it was 4 m/s."""
-    return not set(_UNIT_OF_A_NUMBER.findall(said)).isdisjoint(_UNIT_OF_A_NUMBER.findall(facts))
+    given = _QUANTITY.findall(facts)
+    units = {unit for _, unit in given}
+    return any(unit in units and (n, unit) not in given for n, unit in _QUANTITY.findall(said))
 
 
 def _alters(said: str, facts: str) -> bool:
@@ -275,7 +277,8 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
         # "Its speed is now 8 m/s.", "A 10 N force then acts.": from there on the facts above
         # are not all there is, and a solver given them alone would be sure of an old answer.
         changed = changed or bool(said)
-    return Worksheet(setup, tuple(held), labels)
+    working = collapse_ws(outline.after) if _asks_for_working(outline.after) else ""
+    return Worksheet(setup, tuple(held), labels, working)
 
 
 def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet | None:

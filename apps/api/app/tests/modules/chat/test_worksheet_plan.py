@@ -875,6 +875,8 @@ def test_the_weather_among_a_problems_parts_is_searched_for() -> None:
         "After it stops, how fast is it?",
         "What is its speed when it stops?",
         "What is its speed if it is thrown upwards?",
+        "What is its speed if 50% of its mass is removed?",
+        "What is its speed if it falls from 45 m?",
     ],
 )
 def test_a_question_the_facts_do_not_answer_goes_without_them(question: str) -> None:
@@ -894,3 +896,16 @@ def test_a_change_holds_for_every_later_part() -> None:
         "2. It comes to rest. What is its momentum?\n3. What is its kinetic energy?"
     )
     assert plan.texts()[2] == "What is its kinetic energy?"
+
+
+def test_a_part_that_repeats_a_given_keeps_the_facts() -> None:
+    car = "A car starts from rest and accelerates at 3 m/s^2 for 8 s."
+    plan = plan_turn(f"{car}\n1. How far does it travel?\n2. What is its speed after 8 s?")
+    assert plan.texts()[1] == f"{car} What is its speed after 8 s?"
+
+
+def test_working_asked_for_below_one_problems_parts_is_kept() -> None:
+    plan = plan_turn(
+        f"{_BALL}\n1. Find the time to land.\n2. Find the final speed.\n\nExplain every step."
+    )
+    assert plan.worksheet and plan.context == "Explain every step."
