@@ -32,12 +32,11 @@ export function VoiceSettingsRow() {
     () => replyVoices.map((voice) => ({ key: voice.id, label: replyVoiceLabel(voice.id) })),
     [replyVoices],
   );
-  const heard = user?.reply_voice_heard ?? null;
-  const picked = user?.reply_voice ?? null;
   // A pick from another app language (George, now in Russian) is not in this list, and nothing
-  // picked plays the first voice: the voice heard in its place is ticked.
-  const ticked =
-    picked && replyVoices.some((voice) => voice.id === picked) ? picked : (heard ?? replyVoices[0]?.id);
+  // picked plays the first voice: the voice heard in its place is ticked. Just
+  // switched, the server has not said which that is: none is named until it has.
+  const ticked = [user?.reply_voice, user?.reply_voice_heard ?? replyVoices[0]?.id].find((id) =>
+    replyVoices.some((voice) => voice.id === id));
   const hears = hasPlanFeature(user, "speech_tts");
   return (
     <>
@@ -54,8 +53,9 @@ export function VoiceSettingsRow() {
             setPlansOpen(true);
             return;
           }
+          const say = preview(key);
           void action.run("reply_voice", () => updateUser({ reply_voice: key })).then((saved) => {
-            if (saved) preview(key);
+            if (saved) say();
           });
         }}
       />

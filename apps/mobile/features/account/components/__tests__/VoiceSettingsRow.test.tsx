@@ -106,6 +106,21 @@ it("says nothing once Settings is left, a slow save or not", async () => {
   expect(mockPreviewVoice).not.toHaveBeenCalled();
 });
 
+// Two languages that share their voices: the server still had Russian when Turkish was shown.
+it("says nothing once the language changed, the same voice in it or not", async () => {
+  mockLocale = "ru";
+  mockReplyHeard = "puck";
+  let saved = () => {};
+  mockUpdateUser.mockReturnValue(new Promise<void>((resolve) => { saved = resolve; }));
+  const view = await render(<VoiceSettingsRow />);
+  await fireEvent.press(view.getByText("settings.voice"));
+  await fireEvent.press(view.getByLabelText("Orus"));
+  mockLocale = "tr";
+  await view.rerender(<VoiceSettingsRow />);
+  await act(async () => { saved(); });
+  expect(mockPreviewVoice).not.toHaveBeenCalled();
+});
+
 // Review of #3260: George, picked in English, spoke after the app was switched to Russian.
 it("says nothing in a voice of the language just left", async () => {
   let saved = () => {};
@@ -116,6 +131,9 @@ it("says nothing in a voice of the language just left", async () => {
   expect(mockDropPreview).not.toHaveBeenCalled();
   mockLocale = "ru";
   await view.rerender(<VoiceSettingsRow />);
+  // The server's word on the voice heard is still the English one: none is named.
+  expect(view.queryByLabelText("settings.voice, George")).toBeNull();
+  expect(view.getByLabelText("settings.voice")).toBeTruthy();
   expect(mockDropPreview).toHaveBeenCalledTimes(1);
   await act(async () => { saved(); });
   expect(mockPreviewVoice).not.toHaveBeenCalled();
