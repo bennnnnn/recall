@@ -1,7 +1,8 @@
 import { useMemo } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { Button } from "@/ui/controls/Button";
 import { Sheet } from "@/ui/overlay/Sheet";
 import { EditableProfileAvatar } from "@/features/account/components/EditableProfileAvatar";
 import { type useProfileEditor } from "@/features/account/hooks/useProfileEditor";
@@ -74,18 +75,14 @@ export function SettingsProfileSheet({ editor, avatarUri, token }: Props) {
           />
         </View>
         {editor.error ? <Text style={s.error} accessibilityRole="alert">{editor.error}</Text> : null}
-        <Pressable
+        <Button
+          title={t("settings.save_profile")}
+          size="lg"
           onPress={() => void editor.save()}
+          loading={editor.saving}
           disabled={busy}
-          accessibilityRole="button"
-          accessibilityLabel={t("settings.save_profile")}
-          accessibilityState={{ disabled: busy, busy: editor.saving }}
-          style={({ pressed }) => [s.save, pressed && s.pressed, busy && s.disabled]}
-        >
-          {editor.saving ? <ActivityIndicator color={theme.bg} /> : (
-            <Text style={s.saveText}>{t("settings.save_profile")}</Text>
-          )}
-        </Pressable>
+          style={s.save}
+        />
         <Pressable
           onPress={editor.close}
           disabled={busy}
@@ -113,40 +110,26 @@ function makeStyles(theme: Theme) {
       borderWidth: 1.5,
       borderColor: theme.border,
       borderRadius: Radius.full,
-      minHeight: 72,
+      minHeight: 56,
       justifyContent: "center",
     },
     nameLabel: {
-      ...Type.body,
+      ...Type.secondary,
       color: theme.textSecondary,
       position: "absolute",
-      top: -14,
+      top: -12,
       left: Space.md,
       paddingHorizontal: Space.xs,
       backgroundColor: theme.surfaceAlt,
     },
     nameInput: {
-      ...Type.h1,
-      ...Weight.regular,
+      ...Type.body,
       color: theme.text,
       paddingHorizontal: Space.lg,
       paddingVertical: Space.md,
     },
     error: { ...Type.secondary, color: theme.danger, marginTop: Space.md, textAlign: "center" },
-    save: {
-      alignSelf: "center",
-      marginTop: Space.xl,
-      minWidth: 180,
-      minHeight: 64,
-      paddingHorizontal: Space.lg,
-      paddingVertical: Space.md,
-      borderRadius: Radius.full,
-      // The accent, as the send button and Check answer are: it follows Settings → Accent.
-      backgroundColor: theme.primary,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    saveText: { ...Type.h1, color: theme.onPrimary },
+    save: { alignSelf: "center", marginTop: Space.xl, minWidth: 180 },
     removePhoto: { alignSelf: "center", marginTop: Space.sm, minHeight: Space.minTouch, justifyContent: "center", paddingHorizontal: Space.lg },
     removePhotoText: { ...Type.body, color: theme.danger },
     cancel: { alignSelf: "center", marginTop: Space.sm, minHeight: 48, justifyContent: "center", paddingHorizontal: Space.lg },
