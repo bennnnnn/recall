@@ -183,7 +183,7 @@ describe("MathLiveAnswer, a draft the server answers", () => {
     const view = await render(<MathLiveAnswer input="$(-4)^{0.5}$" token="t" />);
     await wait();
     expect(calculate.mock.calls.map((call) => call[1])).toEqual(["(-4)^{0.5}"]);
-    expect(text(view.getByTestId("math-live-answer") as unknown as Node)).toContain("2");
+    expect(text(view.getByTestId("math-live-answer") as unknown as Node).replace(/\s+/g, "")).toBe("=2i");
   });
 
   it("drops the call of a draft left behind, and never shows its late answer", async () => {

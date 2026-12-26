@@ -229,7 +229,7 @@ class _Reader:
                 self.take()
                 if self.peek() == "!":
                     raise Unreadable("a double factorial, or (3!)!")
-                base = self.finite(factorial_of(base))
+                base = self.ways(base)
             elif symbol == r"\%":
                 self.take()
                 base = base / 100
@@ -334,18 +334,23 @@ class _Reader:
         top_value, bottom = self.group(), self.group()
         return top_value / self.divisor(bottom)
 
-    # What SymPy may cancel is kept as it is read: whatever divides, has a power, or is a
-    # function's value goes through one of these three.
+    # What SymPy may cancel is kept as it is read: whatever divides, has a power or a
+    # factorial, or is a function's value goes through one of these.
 
     def divisor(self, value: Any) -> Any:
         if value == 0:
             raise Unreadable("over zero")
-        self.needs.append(Needed(value, nonzero=True))
+        self.needs.append(Needed(value, "nonzero"))
         return value
 
     def finite(self, value: Any) -> Any:
-        self.needs.append(Needed(value, nonzero=False))
+        self.needs.append(Needed(value, "number"))
         return value
+
+    def ways(self, count: Any) -> Any:
+        """``n!``"""
+        self.needs.append(Needed(count, "count"))
+        return factorial_of(count)
 
     def raised(self, base: Any, exponent: Any) -> Any:
         if exponent.could_extract_minus_sign():
@@ -371,7 +376,7 @@ class _Reader:
             base = self.script()
             if base.is_positive is False or base == 1:
                 raise Unreadable("no such log")
-            self.needs.append(Needed(base, nonzero=False, positive=True))
+            self.needs.append(Needed(base, "positive"))
             self.divisor(self.finite(sp.log(base)))  # no base 0 or 1, also where it cancels
             apply = partial(log_to, base)
         raised = None
@@ -434,8 +439,8 @@ class _Reader:
     def chosen(self, n: Any, r: Any) -> Any:
         value = self.finite(binomial_of(n, r))
         # SymPy has C(3, -1) = 0 and C(-1, 0) = 1.
-        self.finite(factorial_of(r))
-        self.finite(factorial_of(n))
+        self.ways(r)
+        self.ways(n)
         return value
 
     def choice(self, kind: str) -> Any:
