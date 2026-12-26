@@ -69,32 +69,33 @@ const PAGE_SCRIPT = `(function () {
     canvas.style.height = css.height + 'px';
     return page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport });
   }
-  function lazyPages(pdf, first) {
-    // A fixed-height strip per page would distort mixed-size documents.
-    // Keep measured heights and attach only the canvases around the viewport.
-    var estimate = first.getViewport({ scale: fit(first) }).height + 8;
-    var heights = new Map();
-    var measured = new Map();
-    // Snapshot a page, not the sum of all the preceding pages' estimated heights.
-    function heightOf(n) { return heights.get(n) || estimate; }
-    function locate() {
-      var y = Math.max(0, window.scrollY);
-      var n = 1;
-      while (n < pdf.numPages && y >= heightOf(n)) y -= heightOf(n++);
-      return { page: n, fraction: Math.min(0.999999, y / heightOf(n)) };
-    }
-    function offset(anchor) {
-      var y = anchor.fraction * heightOf(anchor.page);
-      for (var n = 1; n < anchor.page; n++) y += heightOf(n);
-      return y;
-    }
-    var live = new Map();
-    var frame = 0;
-    var timer = 0;
-    pages.style.position = 'relative';
-    // Zoomed in, a page's own pixels are stretched. The part on screen is drawn again over it,
-    // one pixel per screen pixel, once the pinch or pan settles: about a screenful of pixels at
-    // any zoom, where the whole page would need sixteen times its own at 4x.
+  // The largest area, on the paper, of the canvases pdf.js paints the page's black and white
+  // scans through: the box around the scan, which a slant widens. None of them: 0.
+  function widestMask(list, sheet) {
+    var ops = pdfjsLib.OPS;
+    var now = [1, 0, 0, 1];
+    var saved = [];
+    var widest = 0;
+    list.fnArray.forEach(function (op, i) {
+      var args = list.argsArray[i];
+      var m = op === ops.transform ? args : op === ops.paintFormXObjectBegin && args[0];
+      if (op === ops.save || op === ops.paintFormXObjectBegin) saved.push(now);
+      if (op === ops.restore || op === ops.paintFormXObjectEnd) now = saved.pop() || [1, 0, 0, 1];
+      if (m) now = [
+        now[0] * m[0] + now[2] * m[1], now[1] * m[0] + now[3] * m[1],
+        now[0] * m[2] + now[2] * m[3], now[1] * m[2] + now[3] * m[3],
+      ];
+      if (op !== ops.paintImageMaskXObject && op !== ops.paintImageMaskXObjectRepeat &&
+        op !== ops.paintImageMaskXObjectGroup) return;
+      var box = (Math.abs(now[0]) + Math.abs(now[2])) * (Math.abs(now[1]) + Math.abs(now[3]));
+      widest = Math.max(widest, box, sheet.width * sheet.height);
+    });
+    return widest;
+  }
+  // Zoomed in, a page's own pixels are stretched. The part on screen is drawn again over it,
+  // one pixel per screen pixel, once the pinch or pan settles: about a screenful of pixels at
+  // any zoom, where the whole page would need sixteen times its own at 4x.
+  function sharpener(live) {
     var view = window.visualViewport;
     var settle = 0;
     function drop(part) {
@@ -114,35 +115,22 @@ const PAGE_SCRIPT = `(function () {
     function measureMasks(item) {
       if (item.asked) return;
       item.asked = true;
-      var ops = pdfjsLib.OPS;
       item.page.getOperatorList().then(function (list) {
-        var sheet = item.page.getViewport({ scale: 1 });
-        var area = 1;
-        var saved = [];
-        var widest = 0;
-        list.fnArray.forEach(function (op, i) {
-          var args = list.argsArray[i];
-          var matrix = op === ops.transform ? args : op === ops.paintFormXObjectBegin && args[0];
-          if (op === ops.save || op === ops.paintFormXObjectBegin) saved.push(area);
-          if (op === ops.restore || op === ops.paintFormXObjectEnd) area = saved.length ? saved.pop() : 1;
-          if (matrix) area *= Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2]);
-          if (op === ops.paintImageMaskXObject || op === ops.paintImageMaskXObjectRepeat ||
-            op === ops.paintImageMaskXObjectGroup) widest = Math.max(widest, area, sheet.width * sheet.height);
-        });
-        return widest;
+        return widestMask(list, item.page.getViewport({ scale: 1 }));
       }).catch(function () { return Infinity; }).then(function (widest) {
         item.mask = widest;
-        sharpenAll();
+        // Only this page, and not while the fingers still move: the pause to come sees to it.
+        if (!settle) refresh(item);
       });
     }
     function sharpen(item) {
-      if (item.mask === undefined) return measureMasks(item);
       var box = item.canvas.getBoundingClientRect();
       var left = Math.max(box.left, view.offsetLeft);
       var top = Math.max(box.top, view.offsetTop);
       var width = Math.min(box.right, view.offsetLeft + view.width) - left;
       var height = Math.min(box.bottom, view.offsetTop + view.height) - top;
       if (width < 1 || height < 1) return unsharpen(item);
+      if (item.mask === undefined) return measureMasks(item);
       var density = Math.min(
         (window.devicePixelRatio || 1) * view.scale,
         Math.sqrt(6000000 / (width * height))
@@ -180,15 +168,18 @@ const PAGE_SCRIPT = `(function () {
         if (item.next === part) { drop(part); item.next = null; }
       });
     }
+    // A page let go of, or broken, has no canvas on the document to sharpen.
+    function refresh(item) {
+      if (!item.canvas || !item.canvas.isConnected || item.broken) return;
+      if (view.scale > 1.05) sharpen(item);
+      else unsharpen(item);
+    }
     function sharpenAll() {
       settle = 0;
-      live.forEach(function (item) {
-        if (!item.canvas || item.broken) return;
-        if (view.scale > 1.05) sharpen(item);
-        else unsharpen(item);
-      });
+      live.forEach(refresh);
     }
     function settling() {
+      if (!view) return;
       clearTimeout(settle);
       settle = setTimeout(sharpenAll, 180);
     }
@@ -196,12 +187,41 @@ const PAGE_SCRIPT = `(function () {
       view.addEventListener('resize', settling);
       view.addEventListener('scroll', settling);
     }
+    return {
+      drop: unsharpen,
+      refresh: function () { if (view && view.scale > 1.05) settling(); },
+    };
+  }
+  function lazyPages(pdf, first) {
+    // A fixed-height strip per page would distort mixed-size documents.
+    // Keep measured heights and attach only the canvases around the viewport.
+    var estimate = first.getViewport({ scale: fit(first) }).height + 8;
+    var heights = new Map();
+    var measured = new Map();
+    // Snapshot a page, not the sum of all the preceding pages' estimated heights.
+    function heightOf(n) { return heights.get(n) || estimate; }
+    function locate() {
+      var y = Math.max(0, window.scrollY);
+      var n = 1;
+      while (n < pdf.numPages && y >= heightOf(n)) y -= heightOf(n++);
+      return { page: n, fraction: Math.min(0.999999, y / heightOf(n)) };
+    }
+    function offset(anchor) {
+      var y = anchor.fraction * heightOf(anchor.page);
+      for (var n = 1; n < anchor.page; n++) y += heightOf(n);
+      return y;
+    }
+    var live = new Map();
+    var frame = 0;
+    var timer = 0;
+    pages.style.position = 'relative';
+    var sharp = sharpener(live);
     // The document and page 1 were read before any page is laid out: a later page that pdf.js
     // cannot get or draw keeps its place as a blank sheet, and the others still draw.
     function broken(n, item) {
       if (live.get(n) !== item || item.broken) return;
       if (item.task) item.task.cancel();
-      unsharpen(item);
+      sharp.drop(item);
       if (item.canvas) {
         item.canvas.width = item.canvas.height = 0;
         item.canvas.remove();
@@ -248,7 +268,7 @@ const PAGE_SCRIPT = `(function () {
           item.task = draw(item.page, item.canvas);
           item.task.promise.catch(function (error) { failed(n, item, error); });
           // A page that opens after the pan settled is still sharpened.
-          if (view && view.scale > 1.05) settling();
+          sharp.refresh();
         } catch (error) {
           failed(n, item, error);
           if (item.broken) item.broken.style.top = top + 'px';
@@ -284,7 +304,7 @@ const PAGE_SCRIPT = `(function () {
         if (keep.has(n)) return;
         live.delete(n);
         if (item.task) item.task.cancel();
-        unsharpen(item);
+        sharp.drop(item);
         if (item.page) item.page.cleanup();
         // Scrolled back, a broken page is tried again.
         if (item.broken) return item.broken.remove();
@@ -295,7 +315,7 @@ const PAGE_SCRIPT = `(function () {
     }
     window.addEventListener('scroll', function () {
       if (restore) return;
-      if (view && view.scale > 1.05) settling();
+      sharp.refresh();
       schedule();
       if (!timer) timer = setTimeout(function () {
         timer = 0;

@@ -384,6 +384,7 @@ function zoomablePdf(numPages: number, getPage: (page: object, n: number) => Pro
         const node: Canvas & Record<string, unknown> = {
           width: 0, height: 0, offsetLeft: 8, style: {}, getContext: jest.fn(),
           get offsetTop() { return parseFloat(node.style.top); },
+          get isConnected() { return shown.includes(node); },
           remove: () => { if (shown.includes(node)) shown.splice(shown.indexOf(node), 1); },
           getBoundingClientRect: () => ({
             left: 8, right: 408, top: parseFloat(node.style.top), bottom: parseFloat(node.style.top) + 600,
@@ -479,10 +480,9 @@ it("sharpens a page that opens late, and moves a sharp part with its page", asyn
   await pdf.flush();
   expect(pdf.shown[0].style.top).toBe("708px");
   expect(pdf.shown[1].style.top).toBe("708px");
-  // Page 1's own sharp part, with no touch since it opened.
-  const before = pdf.render.mock.calls.length;
+  // Page 1's own sharp part, with no touch since it opened: 550 down that page.
   await pdf.settle();
-  expect(pdf.render.mock.calls.length).toBeGreaterThan(before);
+  expect(pdf.drawn).toContainEqual(expect.objectContaining({ scale: 12, offsetY: -550 * 12 }));
 });
 
 // pdf.js gives a page-sized mask a canvas of the whole page at the drawing's size: 54 million
@@ -491,6 +491,8 @@ it.each([
   // The scan as large as its paper, 400 by 600, and one twice that each way, cropped by it.
   ["as large as its page", [400, 600], [[12, [400, 0, 0, 600, 0, 0]], [83]]],
   ["cropped by its page", [800, 1200], [[10], [12, [800, 0, 0, 1200, -200, -300]], [83], [11]]],
+  // The canvas is the box around it: 1600 wide, not the 800 its area suggests.
+  ["on a slant", [1600, 1200], [[12, [800, 0, -800, 1200, 200, -300]], [83]]],
   ["inside a form", [800, 1200], [[74, [[2, 0, 0, 2, 0, 0]]], [12, [400, 0, 0, 600, 0, 0]], [83], [75]]],
 ] as [string, [number, number], [number, unknown[]?][]][])(
   "draws a black and white scan %s no larger than a phone can hold",
@@ -503,3 +505,36 @@ it.each([
     expect(width * scale * height * scale).toBeCloseTo(16_000_000, -2);
   },
 );
+
+it("draws each page on screen once, and no page off it, as their scans are measured", async () => {
+  const pdf = zoomablePdf(3, async (page) => page, [[12, [400, 0, 0, 600, 0, 0]], [83]]);
+  await pdf.flush();
+  const pages = pdf.drawn.length;
+  expect(pages).toBeGreaterThan(1);
+  pdf.zoom({ scale: 4, offsetLeft: 100, offsetTop: 200, width: 104, height: 200 });
+  await pdf.settle();
+  expect(pdf.drawn).toHaveLength(pages + 1);
+});
+
+it("lets go of a sharp part, drawn or still drawing, with the page it lies on", async () => {
+  const pdf = zoomablePdf(9);
+  await pdf.flush();
+  const pages = pdf.drawn.length;
+  pdf.zoom({ scale: 4, offsetLeft: 100, offsetTop: 200, width: 104, height: 200 });
+  await pdf.settle();
+  pdf.drawn[pages]!.done();
+  await pdf.flush();
+  const sharp = pdf.shown.at(-1)!;
+  expect(sharp.width).toBe(104 * 12);
+  pdf.view.offsetTop = 260;
+  pdf.view.listeners.scroll();
+  await pdf.settle();
+  const pending = pdf.drawn.at(-1)!;
+
+  pdf.page.scrollY = 4000;
+  pdf.page.listeners.scroll();
+  await pdf.flush();
+  expect(pending.cancel).toHaveBeenCalled();
+  expect(pdf.shown).not.toContain(sharp);
+  expect(sharp).toMatchObject({ width: 0, height: 0 });
+});
