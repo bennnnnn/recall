@@ -22,6 +22,7 @@ from app.modules.math.calculator.numbers import (
     counted,
     defined,
     factorial_of,
+    log_to,
     power_of,
     real_odd_roots,
     refuse_odd_roots,
@@ -77,10 +78,6 @@ _INVERSES: dict[str, Callable[[Any], Any]] = {
     "cosh": sp.acosh,
     "tanh": sp.atanh,
 }
-
-
-def _log_to(base: Any, value: Any) -> Any:
-    return sp.log(value, base)
 
 
 # Functions of an angle, and those whose value is one, in radians.
@@ -165,12 +162,10 @@ class _Reader:
         if self.depth > MAX_DEPTH:
             raise Unreadable("too deep")
         start = self.at
-        sign = self.signs()
-        value = sign * self.product()
+        value = self.term()
         terms = 1
         while self.peek() in ("+", "-"):
-            sign = self.signs()
-            value = value + sign * self.product()
+            value = value + self.added_term()
             terms += 1
         # An antiderivative that is the draft's one term: nothing before, beside or after it.
         self.alone = terms == 1 and start == 0 and self.symbols[0] == r"\int" and self.factors == 1
@@ -183,8 +178,17 @@ class _Reader:
             sign = -sign if self.take() == "-" else sign
         return sign
 
-    def product(self) -> Any:
-        value = self.power()
+    def term(self) -> Any:
+        """Its sign is its first factor's: ``-7 mod 3`` is 2, as the phone has it."""
+        return self.product(self.signs())
+
+    def added_term(self) -> Any:
+        """After a + or -, which takes the whole term: ``5 - 7 mod 3`` is 4."""
+        sign = -1 if self.take() == "-" else 1
+        return sign * self.term()
+
+    def product(self, sign: int = 1) -> Any:
+        value = sign * self.power()
         # After a ÷ or a mod: ``1 ÷ 2x`` and ``7 mod 3x`` have two readings.
         divided = False
         factors = 1
@@ -386,7 +390,7 @@ class _Reader:
             raise Unreadable("a zeroth root")
         if index.is_Integer and index % 2 and inside.is_real is not False and inside.is_negative:
             return -((-inside) ** (1 / index))
-        return inside ** (1 / index)
+        return inside ** (1 / self.divisor(index))
 
     def function(self, name: str) -> Any:
         apply = _FUNCTIONS[name]
@@ -395,7 +399,8 @@ class _Reader:
             base = self.script()
             if base.is_positive is False or base == 1:
                 raise Unreadable("no such log")
-            apply = partial(_log_to, base)
+            self.divisor(self.finite(sp.log(base)))  # no base 0 or 1, also where it cancels
+            apply = partial(log_to, base)
         raised = None
         if self.peek() == "^":
             self.take()
@@ -598,13 +603,13 @@ class _Reader:
         self.bound[name] = var
         try:
             bracketed = self.peek() in ("(", "[", "{")
-            value = self.signs() * self.product()
+            value = self.term()
             after = self.at
             if bracketed or self.peek() not in ("+", "-"):
                 return value
             inside = value
             while self.peek() in ("+", "-"):
-                term = self.signs() * self.product()
+                term = self.added_term()
                 if term.has(var):
                     inside, after = inside + term, self.at
                 elif decline_rest:

@@ -139,3 +139,7 @@ def binomial_of(n: Any, r: Any) -> Any:
     if r.is_Integer and not n.is_number:
         return sp.expand_func(sp.ff(n, r) / sp.factorial(r))
     return sp.binomial(n, r)
+
+
+def log_to(base: Any, value: Any) -> Any:
+    return sp.log(value, base)

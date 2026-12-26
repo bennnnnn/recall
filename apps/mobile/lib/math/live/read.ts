@@ -100,7 +100,7 @@ const TYPED_DENOMINATOR = /^\/(\d+)(?![\d.(/!A-Za-zπ]|\s*(?:\^|\*\*)|\\(?!(?:ti
 // `_CALL_BEFORE` reads it (a root or a function before one never reaches here: the reader
 // needs a bracket after it).
 const POWER_BEFORE = /(?:\^|\*\*)[ \t]*$/;
-const SIGNED_POWER_BEFORE = /(?:\^|\*\*)[ \t]*[-−]?[ \t]*$/;
+const SIGNED_POWER_BEFORE = new RegExp(String.raw`(?:\^|\*\*)(?:[+\-−]|${LATEX_SPACE})*$`);
 
 class Reader {
   private pos = 0;
