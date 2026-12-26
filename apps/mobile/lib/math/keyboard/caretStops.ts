@@ -19,8 +19,8 @@ const WHOLE_GROUP_COMMANDS = new Set([
   "mathfrak", "mathsf", "boldsymbol", "bar", "hat", "tilde", "dot", "ddot", "check", "breve", "acute", "grave",
   "widehat", "widetilde", "overline", "underline", "overrightarrow", "overbrace", "underbrace", "boxed", "cancel",
 ]);
-/** `\frac12`: a pasted fraction with no braces is one symbol too. */
-const BRACELESS_FRACTION = /\\[dt]?frac(?: ?\d ?\d| [A-Za-z] ?[\dA-Za-z]|\d ?[A-Za-z])/y;
+/** One symbol too: `\frac12`, a pasted fraction with no braces, and `\not\in`, a relation negated. */
+const UNBRACED_SYMBOL = /\\not(?![A-Za-z])\s*(?:\\[A-Za-z]+ ?|[^\s\\{}$])|\\[dt]?frac(?: ?\d ?\d| [A-Za-z] ?[\dA-Za-z]|\d ?[A-Za-z])/y;
 type Token = { start: number; end: number; kind: TokenKind; text: string };
 
 /** Just after the `}` that closes the `{` at `open`, or -1. */
@@ -64,9 +64,9 @@ function tokenize(text: string, from: number, to: number): Token[] {
           continue;
         }
       }
-      BRACELESS_FRACTION.lastIndex = i;
-      if (BRACELESS_FRACTION.test(text) && BRACELESS_FRACTION.lastIndex <= to) {
-        push(BRACELESS_FRACTION.lastIndex, "atom");
+      UNBRACED_SYMBOL.lastIndex = i;
+      if (UNBRACED_SYMBOL.test(text) && UNBRACED_SYMBOL.lastIndex <= to) {
+        push(UNBRACED_SYMBOL.lastIndex, "atom");
         continue;
       }
       // `\,` and other one-character commands.
@@ -117,6 +117,12 @@ function mathSpanAt(text: string, caret: number): { start: number; end: number }
   }
   if (open !== -1 && caret > open) return { start: open + 1, end: text.length };
   return null;
+}
+
+/** Where a caret set by the phone's keyboard stands on the pad: `\p|i` is inside a symbol, so before it. */
+export function caretOnStop(text: string, caret: number): number {
+  const stops = caretStops(text, caret);
+  return stops.length === 0 || stops.includes(caret) ? caret : Math.max(...stops.filter((stop) => stop < caret));
 }
 
 /** Every place the caret may stand in the `$…$` span around `caret`, in order. */

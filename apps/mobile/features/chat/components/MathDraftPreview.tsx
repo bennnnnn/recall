@@ -279,6 +279,10 @@ function DraftAtom({
   );
 }
 
+/** A drawn sign at its script's size. */
+const inScript = (sign: { fontSize: number; lineHeight: number }, base: number, size: number) =>
+  size < base && { fontSize: (sign.fontSize * size) / base, lineHeight: (sign.lineHeight * size) / base };
+
 /** A drawn ∫, ∑ or ∏: a tap puts the caret before it, drawn here when no text before it draws it. */
 function OperatorSign({ glyph, testID, at, led, caret, before, onMoveCaret }: {
   glyph: string; testID: string; at: number; led: boolean;
@@ -286,9 +290,8 @@ function OperatorSign({ glyph, testID, at, led, caret, before, onMoveCaret }: {
 }) {
   const s = useDraftStyles();
   const { base, size } = useContext(MathDraftSize);
-  const { fontSize, lineHeight } = s.integralSign;
   // In a script (`x^{\sum …}`) it is the script's size.
-  const scaled = size < base && { fontSize: (fontSize * size) / base, lineHeight: (lineHeight * size) / base };
+  const scaled = inScript(s.integralSign, base, size);
   return (
     <Pressable onPress={() => onMoveCaret?.(at)} style={s.slotRow} accessible={false}>
       {caret === at && at > before && !led ? <MathComposerCaret testID={`${testID}-caret`} between /> : null}
@@ -476,9 +479,9 @@ const binomPiece: PieceRenderer<"binom"> = (node, { s, slot, size }) => (
   </View>
 );
 
-const vecPiece: PieceRenderer<"vec"> = (node, { s, slot }) => (
+const vecPiece: PieceRenderer<"vec"> = (node, { s, slot, base, size }) => (
   <View style={s.vec} testID="math-vec">
-    <Text style={s.vecArrow}>→</Text>
+    <Text style={[s.vecArrow, inScript(s.vecArrow, base, size)]}>→</Text>
     <EditSlot {...slot} group={node.body} testID="math-slot-vec" />
   </View>
 );

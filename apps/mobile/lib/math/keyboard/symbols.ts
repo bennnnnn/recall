@@ -22,4 +22,4 @@ export {
   type PadCell,
   type SymbolPage,
 } from "@/lib/math/keyboard/pages";
-export { caretStepLeft, caretStepRight } from "@/lib/math/keyboard/caretStops";
+export { caretOnStop, caretStepLeft, caretStepRight } from "@/lib/math/keyboard/caretStops";
