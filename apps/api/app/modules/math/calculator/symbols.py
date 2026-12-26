@@ -54,7 +54,7 @@ _HOLDS_A_NAME = re.compile(
 
 
 # ``1e-3``: a thousandth to the chat, e - 3 on the keypad.
-_SCIENTIFIC = re.compile(r"\d\.?e[-+\u2212]\d")
+_SCIENTIFIC = re.compile(r"\d\.?[eE][-+\u2212]\d")
 
 
 def symbols_of(latex: str) -> list[str]:

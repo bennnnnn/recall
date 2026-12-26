@@ -178,6 +178,14 @@ describe("MathLiveAnswer, a draft the server answers", () => {
     expect(calculate).not.toHaveBeenCalled();
   });
 
+  it("asks about a power of a negative with no real value, and shows its complex answer", async () => {
+    calculate.mockResolvedValue(value("= 2 i"));
+    const view = await render(<MathLiveAnswer input="$(-4)^{0.5}$" token="t" />);
+    await wait();
+    expect(calculate.mock.calls.map((call) => call[1])).toEqual(["(-4)^{0.5}"]);
+    expect(text(view.getByTestId("math-live-answer") as unknown as Node)).toContain("2");
+  });
+
   it("drops the call of a draft left behind, and never shows its late answer", async () => {
     const calls: { draft: string; signal: AbortSignal; land: (answer: CalculatorAnswer) => void }[] = [];
     calculate.mockImplementation((_token, draft, init) =>

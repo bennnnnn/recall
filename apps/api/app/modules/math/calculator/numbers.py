@@ -61,6 +61,8 @@ class Needed(NamedTuple):
     value: Any
     # It divides something; else it only has to be a number.
     nonzero: bool
+    # A logarithm's base: SymPy takes a negative one as complex.
+    positive: bool = False
 
 
 # A number whatever they are given.
@@ -84,6 +86,8 @@ def _is_defined(call: Any) -> bool:
 def surely(needed: Needed) -> bool:
     """So for any value of its letters, as far as SymPy can be believed: it holds that ``ln n``
     is finite at n = 0."""
+    if needed.positive:
+        return bool(needed.value.is_positive)
     if needed.nonzero:
         return needed.value.is_zero is False
     return all(_is_defined(call) for call in needed.value.atoms(sp.Function, sp.Pow))
@@ -106,6 +110,8 @@ def _holds(needed: Needed, index: Any, low: Any, high: Any) -> bool:
     if not high.is_Integer or high - low >= MAX_TERMS:
         return False
     terms = (needed.value.subs(index, n) for n in range(low, high + 1))
+    if needed.positive:
+        return all(term.is_positive for term in terms)
     return all(
         term != 0 if needed.nonzero else not term.has(sp.zoo, sp.nan, sp.oo, -sp.oo)
         for term in terms
@@ -114,7 +120,7 @@ def _holds(needed: Needed, index: Any, low: Any, high: Any) -> bool:
 
 def power_of(base: Any, exponent: Any) -> Any:
     if base.is_number and exponent.is_number:
-        if abs(sp.N(exponent)) > _MAX_EXPONENT or (base == 0 and exponent <= 0):
+        if abs(sp.N(exponent)) > _MAX_EXPONENT or (base == 0 and exponent < 0):
             raise Unreadable("a power")
         if base != 0 and abs(sp.N(exponent * sp.log(sp.Abs(base), 2), 5)) > _MAX_BITS:
             raise Unreadable("a power of a power")
