@@ -616,7 +616,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   ← → ⌫. A key types into the box the caret is in; → leaves it. Converter sends a
   "convert … to …" question with **Send**. While the keypad is open the composer shows a
   **live answer** under a draft made only of numbers as each key lands (`3+1×2` → `= 5`,
-  `+2` → `= 7`), worked on the phone with exact fractions; nothing is sent until **Send**,
+  `+2` → `= 7`), worked on the phone with exact fractions; nothing goes to the chat until **Send**,
   which still gets the server's checked answer. Letters, equations, inequalities and
   calculus get theirs from the server a moment after the last key (`x²=4` → `x = ±2`,
   `∫₀¹x dx` → `= 1/2 = 0.5`); a draft it cannot read whole, or offline, shows none. See [docs/math.md](./docs/math.md).

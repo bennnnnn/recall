@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, NamedTuple
 
 import sympy as sp
 
@@ -55,27 +55,58 @@ def counted(name: str, low: Any) -> Any:
     return sp.Symbol(name, integer=True, nonnegative=low.is_nonnegative or None)
 
 
-def refuse_zero_divisors(divisors: list[Any], index: Any, low: Any, high: Any) -> None:
-    """Each term of a sum or product from ``low`` to ``high`` divides by no zero. Where that is
-    not sure, the draft is declined."""
-    if not all(_never_zero(divisor, index, low, high) for divisor in divisors):
-        raise Unreadable("a term over zero")
+class Needed(NamedTuple):
+    """What a draft goes on with, kept because SymPy cancels it from ``n/n`` or ``ln n - ln n``."""
+
+    value: Any
+    # It divides something; else it only has to be a number.
+    nonzero: bool
 
 
-def _never_zero(divisor: Any, index: Any, low: Any, high: Any) -> bool:
-    if divisor.is_zero is False:
-        return True  # ``2^n``, ``n!``
+# A number whatever they are given.
+_ALWAYS_DEFINED = (
+    sp.sin, sp.cos, sp.atan, sp.asin, sp.acos, sp.sinh, sp.cosh, sp.tanh, sp.asinh, sp.exp,
+    sp.Abs, sp.floor, sp.ceiling, sp.sign,
+)  # fmt: skip
+
+
+def _is_defined(call: Any) -> bool:
+    if isinstance(call, sp.log):
+        return bool(call.args[0].is_positive)
+    if isinstance(call, sp.factorial | sp.binomial):
+        return all(argument.is_nonnegative for argument in call.args)
+    return isinstance(call, _ALWAYS_DEFINED)
+
+
+def surely(needed: Needed) -> bool:
+    """So for any value of its letters, as far as SymPy can be believed: it holds that ``ln n``
+    is finite at n = 0."""
+    if needed.nonzero:
+        return needed.value.is_zero is False
+    return all(_is_defined(call) for call in needed.value.atoms(sp.Function))
+
+
+def refuse_undefined_terms(needs: list[Needed], index: Any, low: Any, high: Any) -> None:
+    """Every term of a sum or product from ``low`` to ``high`` is a number. Where that is not
+    sure, the draft is declined."""
+    if not all(surely(needed) or _holds(needed, index, low, high) for needed in needs):
+        raise Unreadable("a term that is no number")
+
+
+def _holds(needed: Needed, index: Any, low: Any, high: Any) -> bool:
     if not low.is_Integer:
         return False
-    poly = divisor.as_poly(index)
+    poly = needed.value.as_poly(index) if needed.nonzero else None
     if poly is not None and poly.domain.is_Exact:
         zeros = [root for root in poly.ground_roots() if root.is_Integer and root >= low]
         return all(high.is_number and bool(zero > high) for zero in zeros)
-    if not high.is_Integer:
+    if not high.is_Integer or high - low >= MAX_TERMS:
         return False
-    if high - low >= MAX_TERMS:
-        return False
-    return all(divisor.subs(index, n) != 0 for n in range(low, high + 1))
+    terms = (needed.value.subs(index, n) for n in range(low, high + 1))
+    return all(
+        term != 0 if needed.nonzero else not term.has(sp.zoo, sp.nan, sp.oo, -sp.oo)
+        for term in terms
+    )
 
 
 def power_of(base: Any, exponent: Any) -> Any:

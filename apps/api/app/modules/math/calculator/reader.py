@@ -17,6 +17,7 @@ from typing import Any, NamedTuple
 import sympy as sp
 
 from app.modules.math.calculator.numbers import (
+    Needed,
     binomial_of,
     counted,
     defined,
@@ -24,7 +25,8 @@ from app.modules.math.calculator.numbers import (
     power_of,
     real_odd_roots,
     refuse_odd_roots,
-    refuse_zero_divisors,
+    refuse_undefined_terms,
+    surely,
 )
 from app.modules.math.calculator.operators import (
     definite,
@@ -33,7 +35,7 @@ from app.modules.math.calculator.operators import (
     limit_of,
     total,
 )
-from app.modules.math.calculator.symbols import Unreadable, symbols_of
+from app.modules.math.calculator.symbols import Unreadable, in_bare_exponent, symbols_of
 
 MAX_DEPTH = 24
 
@@ -114,8 +116,7 @@ class _Reader:
         # What ∑, ∏, lim and ∫ range over, by name.
         self.bound: dict[str, Any] = {}
         self.antiderivatives = 0
-        # What the draft divides by: SymPy cancels ``n/n`` before a sum reaches its n = 0.
-        self.divisors: list[Any] = []
+        self.needs: list[Needed] = []
         self.has_unknown = False
         self.bare_degrees = False
 
@@ -219,14 +220,8 @@ class _Reader:
             self.peek() == r"\frac"
             and _NUMBER.match(before) is not None
             and self.at >= 2
-            and not self.in_bare_exponent(self.at - 1)
+            and not in_bare_exponent(self.symbols, self.at - 1)
         )
-
-    def in_bare_exponent(self, at: int) -> bool:
-        """The symbol at ``at`` is a power's own, typed without braces: ``2^3``, ``2^-3``."""
-        while at > 0 and self.symbols[at - 1] in ("+", "-"):
-            at -= 1
-        return at > 0 and self.symbols[at - 1] == "^"
 
     def opens_factor(self) -> bool:
         symbol = self.peek()
@@ -262,7 +257,7 @@ class _Reader:
                 self.take()
                 if self.peek() == "!":
                     raise Unreadable("a double factorial, or (3!)!")
-                base = factorial_of(base)
+                base = self.finite(factorial_of(base))
             elif symbol == r"\%":
                 self.take()
                 base = base / 100
@@ -316,7 +311,7 @@ class _Reader:
         if symbol == r"\sqrt":
             return self.root()
         if symbol == r"\binom":
-            return binomial_of(self.group(), self.group())
+            return self.finite(binomial_of(self.group(), self.group()))
         if symbol in ("P", "C") and self.peek() == "(":
             return self.choice(symbol)
         name = symbol.removeprefix("\\")
@@ -337,7 +332,7 @@ class _Reader:
             and ahead[1] == ahead[4] == "{"
             and ahead[2].isdigit()
             and ahead[5].isdigit()
-            and not self.in_bare_exponent(self.at - 1)
+            and not in_bare_exponent(self.symbols, self.at - 1)
         ):
             top, bottom = ahead[2], ahead[5]
             if top.startswith("0") or len(top) >= 3 or int(top) >= int(bottom):
@@ -373,7 +368,11 @@ class _Reader:
         return top_value / self.divisor(bottom)
 
     def divisor(self, value: Any) -> Any:
-        self.divisors.append(value)
+        self.needs.append(Needed(value, nonzero=True))
+        return value
+
+    def finite(self, value: Any) -> Any:
+        self.needs.append(Needed(value, nonzero=False))
         return value
 
     def root(self) -> Any:
@@ -409,7 +408,7 @@ class _Reader:
         argument = self.argument()
         if name in _OF_ANGLE and apply is _FUNCTIONS[name]:
             argument = self.angle(argument, self.symbols[start : self.at])
-        value = apply(argument)
+        value = self.finite(apply(argument))
         if value.is_infinite:
             raise Unreadable("undefined")  # ln 0, tanh⁻¹ 1
         return value if raised is None else power_of(value, raised)
@@ -460,7 +459,7 @@ class _Reader:
         self.take(",")
         r = self.sum()
         self.take(")")
-        return binomial_of(n, r) * (factorial_of(r) if kind == "P" else 1)
+        return self.finite(binomial_of(n, r) * (factorial_of(r) if kind == "P" else 1))
 
     def letter(self, symbol: str) -> Any:
         name = symbol.removeprefix("\\")
@@ -526,20 +525,21 @@ class _Reader:
         self.take("^")
         high = self.bound_value()
         index = counted(name, low)
-        before = len(self.divisors)
+        before = len(self.needs)
         body = self.body(name, index, decline_rest=True)
         refuse_odd_roots(body, index, low)
-        self.settle_divisors(before, index, low, high)
+        self.settle(before, index, low, high)
         return total(body, index, low, high, product=symbol == r"\prod")
 
-    def settle_divisors(self, before: int, index: Any, low: Any, high: Any) -> None:
-        """A sum answers for what its own terms divide by; the rest is left to one around it."""
-        own = [divisor for divisor in self.divisors[before:] if divisor.has(index)]
-        self.divisors[before:] = [d for d in self.divisors[before:] if not d.has(index)]
+    def settle(self, before: int, index: Any, low: Any, high: Any) -> None:
+        """A sum answers for what its own terms need; the rest is left to one around it."""
+        since = self.needs[before:]
+        own = [needed for needed in since if needed.value.has(index)]
+        self.needs[before:] = [needed for needed in since if not needed.value.has(index)]
         around = [bound for bound in self.bound.values() if bound != index]
-        if any(around and d.is_zero is not False and d.has(*around) for d in own):
-            raise Unreadable("a term that may be over zero")  # ``∑ ∑ (n-m)/(n-m)``
-        refuse_zero_divisors(own, index, low, high)
+        if any(around and needed.value.has(*around) and not surely(needed) for needed in own):
+            raise Unreadable("a term that may be no number")  # ``∑ ∑ (n-m)/(n-m)``
+        refuse_undefined_terms(own, index, low, high)
 
     def variable(self) -> str:
         symbol = self.take()

@@ -52,3 +52,10 @@ def symbols_of(latex: str) -> list[str]:
         else:
             symbols += symbol
     return symbols
+
+
+def in_bare_exponent(symbols: list[str], at: int) -> bool:
+    """The symbol at ``at`` is a power's own, typed without braces: ``2^3``, ``2^-3``."""
+    while at > 0 and symbols[at - 1] in ("+", "-"):
+        at -= 1
+    return at > 0 and symbols[at - 1] == "^"
