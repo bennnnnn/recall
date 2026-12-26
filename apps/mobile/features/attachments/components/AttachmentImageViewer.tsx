@@ -353,9 +353,20 @@ function useImageExport(remoteUri: string | null, currentName: string) {
   const feedback = useActionFeedback();
   const [busy, setBusy] = useState<"download" | "share" | null>(null);
   const current = useRef<AbortController | null>(null);
-  // Closing the viewer stops a save or share; swiping to the next photo does not.
+  // Closing the viewer stops every save and share, one still behind its sheet too; swiping to
+  // the next photo does not.
+  const running = useRef(new Set<AbortController>());
   const open = remoteUri !== null;
-  useEffect(() => (open ? () => current.current?.abort() : undefined), [open]);
+  useEffect(() => {
+    const exports = running.current;
+    return open ? () => exports.forEach((export_) => export_.abort()) : undefined;
+  }, [open]);
+
+  const begin = () => {
+    const controller = current.current = new AbortController();
+    running.current.add(controller);
+    return controller;
+  };
 
   // An export that ends late, after its sheet let another start, leaves that one's spinner.
   const endedBy = (export_: AbortController) => {
@@ -364,7 +375,7 @@ function useImageExport(remoteUri: string | null, currentName: string) {
 
   const handleDownload = async () => {
     if (!remoteUri || busy) return;
-    const controller = current.current = new AbortController();
+    const controller = begin();
     const ended = () => endedBy(controller);
     setBusy("download");
     try {
@@ -380,13 +391,14 @@ function useImageExport(remoteUri: string | null, currentName: string) {
       // Photos refused falls back to the share sheet, which an old build may not have.
       if (!controller.signal.aborted) feedback.error(t(shareFailureKey(error, "common.download_image_error")));
     } finally {
+      running.current.delete(controller);
       ended();
     }
   };
 
   const handleShare = async () => {
     if (!remoteUri || busy) return;
-    const controller = current.current = new AbortController();
+    const controller = begin();
     const ended = () => endedBy(controller);
     setBusy("share");
     try {
@@ -399,6 +411,7 @@ function useImageExport(remoteUri: string | null, currentName: string) {
     } catch (error) {
       if (!controller.signal.aborted) feedback.error(t(shareFailureKey(error, "common.share_image_error")));
     } finally {
+      running.current.delete(controller);
       ended();
     }
   };

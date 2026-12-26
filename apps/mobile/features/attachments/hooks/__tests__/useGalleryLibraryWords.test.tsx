@@ -199,3 +199,20 @@ it("stops a tile's spinner once its share sheet opens, with the sheet still up",
   expect(library.busyItemId).toBeNull();
   await act(async () => { close(); await shared; });
 });
+
+it("frees a tile whose file never arrives once the share guard gives up on it", async () => {
+  jest.mocked(shareChatAttachment).mockImplementationOnce(() => new Promise(() => {}));
+  await render(<Probe />);
+  jest.useFakeTimers();
+  const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    let shared: Promise<void> | undefined;
+    await act(async () => { shared = library.shareFile(item); await Promise.resolve(); });
+    expect(library.busyItemId).toBe(item.id);
+    await act(async () => { jest.advanceTimersByTime(180_000); await shared; });
+    expect(library.busyItemId).toBeNull();
+  } finally {
+    jest.useRealTimers();
+    warn.mockRestore();
+  }
+});

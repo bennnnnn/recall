@@ -112,17 +112,19 @@ export function useGalleryLibrary(
         return;
       }
       try {
-        // One share at a time; its tile spins until the sheet opens.
+        // One share at a time; its tile spins until the sheet opens, or the guard gives up on it.
+        let began = false;
         const ready = () => setBusyItemId((current) => (current === item.id ? null : current));
         await shareOneAtATime(async (onSheet) => {
+          began = true;
           isLatest = beginAttempt("share");
           setBusyItemId(item.id);
           await shareChatAttachment({
             uri, token, onSheet,
             fileName: galleryFileName(item.content_type, item.original_filename, item.source),
             contentType: item.content_type,
-          }).finally(ready);
-        }, ready);
+          });
+        }, ready).finally(() => { if (began) ready(); });
         if (isCurrent(version)) setActionItem((current) => current?.id === item.id ? null : current);
       } catch (shareError) {
         reportLibraryFailure(shareError, "common.share_failed", t, feedback, () => isCurrent(version) && isLatest());

@@ -12,6 +12,7 @@ import {
   getCachedAttachmentFile,
   resetLocalAttachmentFileCache,
   clearLocalAttachmentFileCache,
+  downloadChatAttachment,
   invalidateCachedAttachmentFile,
   removeCachedAttachmentFiles,
   saveChatAttachmentToLibrary,
@@ -671,6 +672,26 @@ describe("share and save", () => {
     await expect(saveChatAttachmentToLibrary({ uri: "https://files.test/permission.jpg", token: "tok" }))
       .rejects.toThrow("Session changed");
     expect(MediaLibrary.Asset.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a share", shareChatAttachment, true],
+    ["a file's download", downloadChatAttachment, true],
+    ["a save Photos refused", saveChatAttachmentToLibrary, false],
+  ] as const)("says the sheet opened while it is still up: %s", async (_label, action, granted) => {
+    jest.mocked(MediaLibrary.requestPermissionsAsync).mockResolvedValueOnce({ granted } as MediaLibrary.PermissionResponse);
+    let close: () => void = () => {};
+    jest.mocked(shareAsync).mockImplementationOnce(() => new Promise<void>((resolve) => { close = resolve; }));
+    let ended = false;
+    let opened: () => void = () => {};
+    const sheet = new Promise<void>((resolve) => { opened = resolve; });
+    const run = action({ uri: "https://api.test/attachments/sheet/file", token: "t", fileName: "cat.png", onSheet: opened })
+      .then(() => { ended = true; });
+    await sheet;
+    expect(ended).toBe(false);
+    while (!jest.mocked(shareAsync).mock.calls.length) await new Promise((resolve) => setTimeout(resolve, 0));
+    close();
+    await run;
   });
 
   it("does not reopen a failed share sheet when Photos permission is denied", async () => {
