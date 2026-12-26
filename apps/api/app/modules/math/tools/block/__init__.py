@@ -214,3 +214,7 @@ def verified_curves(
     block = _build_verified_block(intent, settings)
     fence = block.canonical_fence if block is not None else None
     return fence if isinstance(fence, dict) and fence.get("points") else None
+
+
+# The calculator page solves a draft outside a chat turn (``math.calculator``).
+verified_block = _build_verified_block

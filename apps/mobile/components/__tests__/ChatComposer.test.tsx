@@ -24,6 +24,7 @@ const openMathKeyboard = () =>
 
 /** Set by a test to draw the composer in one scheme; null leaves the real one. */
 let mockScheme: "light" | "dark" | null = null;
+jest.mock("@/features/chat/calculatorApi", () => ({ calculatorApi: { calculate: jest.fn(async () => ({ kind: null, latex: "" })) } }));
 jest.mock("@/lib/theme/colorScheme", () => {
   const actual = jest.requireActual("@/lib/theme/colorScheme");
   return { ...actual, useResolvedColorScheme: () => mockScheme ?? actual.useResolvedColorScheme() };

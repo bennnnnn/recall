@@ -8,6 +8,8 @@ import * as sentry from "@/lib/sentry";
 import { sentMessageShowsMathPreview, spacedDraftMath } from "@/lib/math/keyboard/draftText";
 import { lightTheme } from "@/lib/theme/colors";
 
+jest.mock("@/features/chat/calculatorApi", () => ({ calculatorApi: { calculate: jest.fn() } }));
+
 // These tests read the drawing. The composer's preview is hidden from screen readers (its
 // text field reads the draft), so queries look inside hidden views unless a test says not to.
 configure({ defaultIncludeHiddenElements: true });

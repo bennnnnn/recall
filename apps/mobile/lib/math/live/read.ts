@@ -302,6 +302,21 @@ class Reader {
     return node;
   }
 
+  /**
+   * `7\frac{1}{3}` is seven and a third, as the server reads it (`modules/math/mixed_number.py`).
+   * A whole number beside any other fraction of whole numbers (`7\frac{4}{3}`) is no number a
+   * book writes, nor clearly a product: refused.
+   */
+  private mixedFraction(whole: string): LiveNode | null {
+    const found = /^\\[dt]?frac\{(\d+)\}\{(\d+)\}/.exec(this.src.slice(this.pos));
+    if (!found || whole.includes(".")) return null;
+    const [text, top, bottom] = found as unknown as [string, string, string];
+    if (/^0|^\d{3}/.test(top) || Number(top) >= Number(bottom)) this.fail();
+    this.pos += text.length;
+    const fraction: LiveNode = { kind: "frac", num: { kind: "number", text: top }, den: { kind: "number", text: bottom } };
+    return { kind: "add", op: "+", left: { kind: "number", text: whole }, right: fraction };
+  }
+
   /** `3/4` beside a division sign, read as one number; a decimal's or a power's digits are none. */
   private typedFraction(num: LiveNode & { kind: "number" }, start: number): LiveNode {
     if (!this.typedFractions || num.text.includes(".")) return num;
@@ -323,6 +338,8 @@ class Reader {
       if (this.src[this.pos] === ".") this.fail(); // `3.` or `1.2.3`: still being typed
       // `05` or the `000` of `P(10,000)`: no number is written so; a comma is no separator.
       if (/^0\d/.test(number[0])) this.fail();
+      const mixed = this.mixedFraction(number[0]);
+      if (mixed) return mixed;
       return this.typedFraction({ kind: "number", text: number[0] }, this.pos - number[0].length);
     }
     if (c === "(") return this.closed("(", ")");

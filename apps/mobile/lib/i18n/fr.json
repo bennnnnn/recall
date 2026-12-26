@@ -179,6 +179,8 @@
   "chat.math_keyboard_stat-variance": "Variance de la population",
   "chat.math_live_answer_a11y": "Résultat : {{value}}",
   "chat.math_live_undefined": "indéfini",
+  "chat.math_live_no_solution": "aucune solution",
+  "chat.math_live_all_real": "tous les nombres réels",
   "chat.math_keyboard_show": "Calculatrice",
   "chat.math_paste_scan_cta": "Scanner des maths",
   "chat.math_paste_scan_hint": "Ce que vous avez collé ressemble à une image. Utiliser plutôt le scanner de maths ?",

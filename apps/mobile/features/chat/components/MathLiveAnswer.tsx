@@ -10,7 +10,9 @@ import { MathText, mathHeight } from "@/components/rich/MathText";
 import { PAD_DRAFT_SIZE } from "@/features/chat/components/mathDraftSize";
 import { COMPOSER_CONTROL_SIZE } from "@/features/chat/model/composerLogic";
 import { ACCENTS } from "@/lib/theme/accent";
+import { useServerMathAnswer } from "@/features/chat/hooks/useServerMathAnswer";
 import { liveAnswer } from "@/lib/math/live/answer";
+import { spokenFormula } from "@/lib/math/spokenFormula";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
 
@@ -77,8 +79,9 @@ function AnswerScroll({ children }: { children: ReactNode }) {
 /**
  * At the bottom of the composer while the math keyboard is open, in the row's middle: the
  * draft's value as each key lands (`= 5` for `3+1×2`, `= undefined` for `1÷0`, both branches
- * of `2±1`), worked on the phone (`lib/math/live/answer.ts`), in the green accent whatever
- * accent the app wears. An answer wider than the row scrolls sideways.
+ * of `2±1`), worked on the phone (`lib/math/live/answer.ts`), and for a draft with letters, an
+ * equation or calculus the server's, a moment later (`x = \pm 2` for `x²=4`); in the green
+ * accent whatever accent the app wears. An answer wider than the row scrolls sideways.
  */
 export const MathLiveAnswer = memo(function MathLiveAnswer(props: LiveAnswerProps) {
   // A value the row cannot draw shows no value in the same place (the row keeps its height and
@@ -96,13 +99,36 @@ export const MathLiveAnswer = memo(function MathLiveAnswer(props: LiveAnswerProp
   );
 });
 
-type LiveAnswerProps = { input: string };
+type LiveAnswerProps = {
+  input: string;
+  token?: string | null;
+  isOffline?: boolean;
+};
 
-function LiveAnswerRow({ input }: LiveAnswerProps) {
+/** A longer line than this from the server takes the smaller size, so more of it is in view. */
+const LONG_LATEX = 28;
+
+/** The draft's answer: the phone's own for a calculation of numbers, else the server's. */
+function useDraftAnswer({ input, token = null, isOffline = false }: LiveAnswerProps) {
+  const { t } = useTranslation();
+  const undefinedWord = t("chat.math_live_undefined");
+  const own = useMemo(() => liveAnswer(input, undefinedWord), [input, undefinedWord]);
+  const served = useServerMathAnswer(input, token, own === null && !isOffline);
+  return useMemo(() => {
+    if (own) return own;
+    if (!served) return null;
+    if (served.kind === "value") {
+      return { latex: served.latex, signed: served.latex.length > LONG_LATEX, spoken: spokenFormula(served.latex), short: undefined };
+    }
+    const words = t(served.kind === "all_real" ? "chat.math_live_all_real" : "chat.math_live_no_solution");
+    return { latex: `\\text{${words}}`, signed: true, spoken: words, short: undefined };
+  }, [own, served, t]);
+}
+
+function LiveAnswerRow(props: LiveAnswerProps) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const undefinedWord = t("chat.math_live_undefined");
-  const answer = useMemo(() => liveAnswer(input, undefinedWord), [input, undefinedWord]);
+  const answer = useDraftAnswer(props);
   const color = ACCENTS.green[theme.scheme].primary;
   const { fontScale } = useWindowDimensions();
   // A value a larger system text size makes too tall for the row (`\frac{1}{3}` at 1.3) takes the
