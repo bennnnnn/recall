@@ -11,14 +11,10 @@
  * typing there would open a second span glued to the first (`$x$$+$`).
  */
 
+import { WHOLE_GROUP_COMMANDS } from "@/lib/math/commandName";
+
 type TokenKind = "command" | "open" | "close" | "atom";
 
-// Only a pasted draft holds the accents and most of the fonts: the preview has no box for them.
-const WHOLE_GROUP_COMMANDS = new Set([
-  "mathbb", "mathrm", "text", "operatorname", "textrm", "textbf", "textit", "mathbf", "mathit", "mathcal",
-  "mathfrak", "mathsf", "boldsymbol", "bar", "hat", "tilde", "dot", "ddot", "check", "breve", "acute", "grave",
-  "widehat", "widetilde", "overline", "underline", "overrightarrow", "overbrace", "underbrace", "boxed", "cancel",
-]);
 const COMMAND_ARGUMENT = String.raw`\\[A-Za-z]+(?![A-Za-z{]) ?`;
 /**
  * One symbol too, as a cut inside it draws another: a script with no braces (`^2`, `_\alpha`; not

@@ -6,3 +6,11 @@
 export function joinsCommandName(before: string, after: string): boolean {
   return /\\[A-Za-z]+$/.test(before) && /^[A-Za-z]/.test(after);
 }
+
+/** Commands drawn whole with their group, no box the caret steps into (`\bar{x^2}`). */
+// Only a pasted draft holds the accents and most of the fonts: the preview has no box for them.
+export const WHOLE_GROUP_COMMANDS = new Set([
+  "mathbb", "mathrm", "text", "operatorname", "textrm", "textbf", "textit", "mathbf", "mathit", "mathcal",
+  "mathfrak", "mathsf", "boldsymbol", "bar", "hat", "tilde", "dot", "ddot", "check", "breve", "acute", "grave",
+  "widehat", "widetilde", "overline", "underline", "overrightarrow", "overbrace", "underbrace", "boxed", "cancel",
+]);
