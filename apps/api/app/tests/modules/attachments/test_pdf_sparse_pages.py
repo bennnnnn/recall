@@ -4,6 +4,7 @@ margin repeated on every page ("- Page 3 -"). Those pages go to OCR; the rest ar
 from __future__ import annotations
 
 import io
+from typing import Any
 
 import pytest
 from pypdf import PdfWriter
@@ -17,6 +18,7 @@ from pypdf.generic import (
 )
 
 from app.modules.attachments import source_text, text_extract
+from app.modules.web_search import public_sources
 
 _BODY = "The mitochondria is the powerhouse of the cell, " * 6  # A typed page: over 160 chars.
 
@@ -109,7 +111,8 @@ def _pdf(*pages: tuple[str, str | None]) -> bytes:
                 for n in range(5 if kind == "strip" else 1)
             )
         stream.set_data(f"{drawing}BT /F1 6 Tf 10 400 Td ({text}) Tj ET".encode())
-        page[NameObject("/Contents")] = stream
+        # As its own object: pdfium reads no text from a stream written inside the page.
+        page[NameObject("/Contents")] = writer._add_object(stream)
     buf = io.BytesIO()
     writer.write(buf)
     return buf.getvalue()
@@ -179,6 +182,40 @@ def test_a_page_number_margin_over_drawn_pages_marks_them_unread(kind: str) -> N
     # The reader a question naming a chapter or a page uses.
     read = source_text.read_document("application/pdf", data, "chapter 1", 4000)
     assert read is not None and read.unread_pages == (1, 2, 3)
+    assert read.pages_read == 4  # Their margins were read, so it is the margin rule that says so.
+
+
+def test_only_some_drawn_pages_are_opened_and_the_rest_judged_by_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Review of #3246: a 300-slide deck was opened page by page, past the time a file has."""
+    opened: list[str] = []
+    is_scan = text_extract._is_scan
+
+    def counted(page: Any, text: str) -> tuple[bool, bool]:
+        opened.append(text)
+        return is_scan(page, text)
+
+    monkeypatch.setattr(text_extract, "_is_scan", counted)
+    slides = _pdf(*[(f"Slide about topic {n} and its parts", "outlines") for n in range(1, 61)])
+    read = source_text.read_document("application/pdf", slides, "explain part 2", 12_000)
+    assert read is not None and "[PDF page 60]" in read.text and len(opened) == 25
+    scans = _pdf(*[("", "/Image")] * 60, (_BODY, None))
+    opened.clear()
+    read = source_text.read_document("application/pdf", scans, "explain part 2", 12_000)
+    assert read is not None and read.unread_pages == tuple(range(1, 61)) and len(opened) == 25
+
+
+def test_one_scanned_page_asked_for_does_not_make_the_file_a_scan() -> None:
+    data = _pdf((_BODY, None), ("", "/Image"), (_BODY, None))
+    read = source_text.read_document("application/pdf", data, "explain page 2", 4000)
+    assert read is not None and read.unread_pages == (2,)
+    assert "3-page PDF" in read.text and "No text was found on page 2" in read.text
+    # As a link's file it holds nothing to answer from.
+    linked = public_sources.parse_source(
+        "https://example.org/a.pdf", "application/pdf", data, "explain page 2", 4000
+    )
+    assert linked.hit is None and "No readable text" in linked.reason
 
 
 def test_blank_pages_of_a_typed_pdf_need_no_ocr() -> None:

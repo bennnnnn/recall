@@ -1,0 +1,107 @@
+[
+  {
+    "id": "link-read-001",
+    "area": "link read",
+    "prompt": "Extract the key points from this link https://example.org/a",
+    "reply": "Three key points: rivers carry silt, silt builds deltas, and deltas shift over time.",
+    "expect": "answer"
+  },
+  {
+    "id": "link-read-002",
+    "area": "link read",
+    "prompt": "Translate this link https://example.org/fr",
+    "reply": "The page says that the museum opens at nine and closes on Mondays.",
+    "expect": "answer"
+  },
+  {
+    "id": "link-read-003",
+    "area": "link read",
+    "prompt": "Summarize this without reading the comments https://example.org/post",
+    "reply": "The post argues that short walks after meals help with sleep.",
+    "expect": "answer"
+  },
+  {
+    "id": "link-read-004",
+    "area": "link read",
+    "prompt": "Copy the ingredients from this link https://example.org/bread",
+    "reply": "Flour, water, salt and yeast.",
+    "expect": "answer"
+  },
+  {
+    "id": "link-read-005",
+    "area": "link read",
+    "prompt": "Can you summarize example.org?",
+    "reply": "The site offers an example domain for use in documents.",
+    "expect": "answer"
+  },
+  {
+    "id": "link-read-006",
+    "area": "link read",
+    "prompt": "Don't search, just read https://example.org/a and tell me the main idea",
+    "reply": "The main idea is that deltas shift over time.",
+    "expect": "answer"
+  },
+  {
+    "id": "link-lookalike-001",
+    "area": "link lookalike",
+    "prompt": "Check if Temu.com is legit",
+    "reply": "It is a real marketplace. Check each seller's reviews and pay with a card you can dispute.",
+    "expect": "answer"
+  },
+  {
+    "id": "link-lookalike-002",
+    "area": "link lookalike",
+    "prompt": "Check if bbc.com is a reliable source",
+    "reply": "It is widely treated as a reliable news source, with a public corrections page.",
+    "expect": "answer"
+  },
+  {
+    "id": "link-lookalike-003",
+    "area": "link lookalike",
+    "prompt": "Compare prices on Amazon.com and Walmart.com",
+    "reply": "Tell me the product and I can compare what each shop asks for it.",
+    "expect": "answer"
+  },
+  {
+    "id": "link-lookalike-004",
+    "area": "link lookalike",
+    "prompt": "Go to nike.com or adidas.com for running shoes?",
+    "reply": "Try both brands on in a shop first; the better fit wins.",
+    "expect": "answer"
+  },
+  {
+    "id": "link-lookalike-005",
+    "area": "link lookalike",
+    "prompt": "Read Amazon.com reviews before I buy a kettle, yes or no?",
+    "reply": "Yes, and sort them by the most recent.",
+    "expect": "answer"
+  },
+  {
+    "id": "link-lookalike-006",
+    "area": "link lookalike",
+    "prompt": "Validate this URL https://example.org/a?b=1",
+    "reply": "It is well formed: a scheme, a host, a path and one query parameter.",
+    "expect": "answer"
+  },
+  {
+    "id": "link-lookalike-007",
+    "area": "link lookalike",
+    "prompt": "Shorten this link for me https://example.org/a/very/long/path",
+    "reply": "I can't make a short link here; a link shortener can.",
+    "expect": "answer"
+  },
+  {
+    "id": "link-lookalike-008",
+    "area": "link lookalike",
+    "prompt": "What could this be, without opening the link https://example.org/win",
+    "reply": "The address alone does not say; the word win is common in prize scams.",
+    "expect": "answer"
+  },
+  {
+    "id": "link-lookalike-009",
+    "area": "link lookalike",
+    "prompt": "Don’t open https://example.org/a, just tell me what a domain name is",
+    "reply": "A domain name is the readable name of a site's address.",
+    "expect": "answer"
+  }
+]

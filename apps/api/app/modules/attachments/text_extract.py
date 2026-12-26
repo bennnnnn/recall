@@ -201,16 +201,18 @@ def _is_scan(page: Any, text: str) -> tuple[bool, bool]:
     return _needs_ocr(page, text, drawn), drawn
 
 
-def scanned_pages(data: bytes, texts: dict[int, str]) -> set[int]:
-    """Which of these pages with little text, by number, are scans and not blank or dividers."""
+def scanned_pages(data: bytes, texts: dict[int, str], inspected: list[int]) -> set[int]:
+    """Which of these pages with little text, by number, are scans and not blank or dividers.
+    Only the ``inspected`` ones are opened; any other is judged by one with the same words."""
     from pypdf import PdfReader
 
-    if not texts:
+    if not inspected:
         return set()
     reader = PdfReader(io.BytesIO(data))
     found: set[int] = set()
     margins: dict[str, list[int]] = {}
-    for number, text in texts.items():
+    for number in inspected:
+        text = texts[number]
         try:
             scan, drawn = _is_scan(reader.pages[number - 1], text)
             if scan:
@@ -220,7 +222,10 @@ def scanned_pages(data: bytes, texts: dict[int, str]) -> set[int]:
         except Exception:
             logger.warning("Could not inspect PDF page %s", number, exc_info=True)
             found.add(number)
-    return found | _only_margins(margins)
+    found |= _only_margins(margins)
+    alike = {_margin(texts[number]) for number in found}
+    rest = texts.keys() - set(inspected)
+    return found | {number for number in rest if _margin(texts[number]) in alike}
 
 
 def _margin(text: str) -> str:

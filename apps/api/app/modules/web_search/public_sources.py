@@ -22,7 +22,17 @@ logger = logging.getLogger(__name__)
 _MAX_HTML = 2_000_000
 _MAX_URL = 2048
 _WEB = {"text/html", "application/xhtml+xml"}
-_GENERIC = {"", "application/octet-stream", "binary/octet-stream"}
+# Types that say only "a download", and a PDF's old name: the bytes tell what the file is.
+_GENERIC = {
+    "",
+    "application/octet-stream",
+    "binary/octet-stream",
+    "application/download",
+    "application/force-download",
+    "application/x-download",
+    "application/x-force-download",
+    "application/x-pdf",
+}
 _SKIP = {"script", "style", "noscript", "svg", "template", "iframe", "nav", "footer"}
 _VOID = {
     "area",
@@ -44,7 +54,8 @@ _BLOCKS = frozenset(
 )
 _MAX_DEPTH = 400
 _CHARSET = re.compile(rb"""<meta[^>]{0,200}?charset\s*=\s*["']?([\w-]{2,40})""", re.I)
-_HOST = re.compile(r"(?=.{1,253}$)(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}", re.I)
+_HOST = re.compile(r"(?=.{1,253}$)(?:[a-z0-9-]{1,63}\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})", re.I)
+_SAID_CHARSET = re.compile(r"charset\s*=\s*[\"']?([\w-]{2,40})", re.I)
 
 
 @dataclass(frozen=True)
@@ -115,7 +126,7 @@ class _Page(HTMLParser):
 
 def _decoded(data: bytes, mime: str) -> str:
     """The page in the encoding its header or its own ``<meta>`` declares, else UTF-8."""
-    said = re.search(r"charset\s*=\s*[\"']?([\w-]{2,40})", mime, re.I)
+    said = _SAID_CHARSET.search(mime)
     found = _CHARSET.search(data[:4096])
     for name in (said[1] if said else "", found[1].decode("ascii", "ignore") if found else ""):
         try:
@@ -124,6 +135,16 @@ def _decoded(data: bytes, mime: str) -> str:
         except (LookupError, UnicodeError):
             continue
     return data.decode("utf-8", errors="replace")
+
+
+def _as_utf8(data: bytes, mime: str) -> bytes:
+    """A text file in the encoding its header declares, as UTF-8. One that is not in it stays
+    as it came, and is refused if it is no UTF-8 either."""
+    said = _SAID_CHARSET.search(mime)
+    try:
+        return data.decode(said[1]).encode() if said else data
+    except (LookupError, UnicodeError):
+        return data
 
 
 def _html(text: str, question: str, limit: int) -> tuple[str, str]:
@@ -146,6 +167,8 @@ def parse_source(url: str, mime: str, data: bytes, question: str, limit: int) ->
         mime.startswith("text/") and mime not in _WEB
     ):
         mime = "text/plain"
+    if mime in {"text/plain", "application/json"}:
+        data = _as_utf8(data, declared)
     if mime in _WEB:
         if b"\x00" in data or data.startswith((b"%PDF", b"PK\x03\x04")):
             return Reading(reason="The response is not a readable web page.")
@@ -156,6 +179,8 @@ def parse_source(url: str, mime: str, data: bytes, question: str, limit: int) ->
     ):
         parsed = source_text.read_document(mime, data, question, limit)
         body = parsed.text if parsed else ""
+        if parsed and parsed.unread_pages and not parsed.pages_read:
+            body = ""  # Only scans: what the reader says about them is no source.
         if parsed and parsed.unread_pages and body:
             body = "Some pages may need OCR. Only use the readable excerpts.\n" + body
     else:

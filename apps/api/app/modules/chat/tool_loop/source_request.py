@@ -30,9 +30,17 @@ _LINK = re.compile(
     r"""(?:com|org|net|gov|edu|io|ai|co|dev|app|info|me|uk|et|us|ca|de|in)(?![\w@-]|\.\w)(?:[/?#](?:[^\s<>"'\x60\]“”«»…]|'(?=\w))*)?)""",
     re.I,
 )
+# Read with each link's own letters blanked (``_blanked``), so what a verb acts on shows:
+# "without reading the comments <link>" still asks for the page, "don't open <link>" does not.
+_THIS = r"(?:(?:the|this|that|these|those|any|a|an|my|your|following)\s+)*"
+_LINK_WORD = r"(?:(?!(?:from|of|in|on|at|to|with)\b)\w+\s+)?(?:urls?|links?|address(?:es)?)\b"
 _SKIP = re.compile(
-    r"\b(?:do not|don't|never|without)\s+(?:open|visit|read|fetch|follow|access|click|browse|search)|"
-    r"\b(?:format|validate|shorten|encode|decode|extract|parse|rewrite|translate|spell|copy|print|repeat)\b.{0,30}\b(?:url|link|address)\b|"
+    r"\b(?:do not|don['\u2019]t|never|without)\s+"
+    r"(?:open|visit|read|fetch|follow|access|click|brows)(?:e|ing)?\b\s*(?:on\s+)?"
+    rf"(?:{_THIS}(?:\x00|{_LINK_WORD}|(?:page|site|website)\b)"
+    r"|(?:it|them)\b|(?:this|that)?\s*(?:[.,;:!?)]|$))|"
+    r"\b(?:format|validate|shorten|encode|decode|extract|parse|rewrite|spell|copy|print|repeat)\s+"
+    rf"{_THIS}{_LINK_WORD}|"
     r"\b(?:phishing|suspicious link|is (?:this|it) safe|write code|regex|example url)\b",
     re.I,
 )
@@ -45,11 +53,14 @@ _SECRET = re.compile(
     r"/(?:unsubscribe|logout|reset-password)(?:[/?#]|$)",
     re.I,
 )
-# Words that point at a site named without its address bar ("read example.org"): any other
-# mention ("Is Temu.com legit?") is only a name, and the turn's read decides its search.
+# A site named without its address bar is read only as what the message says to read ("read
+# example.org"). Any other mention ("Is Temu.com legit?", "read Amazon.com reviews") is only a
+# name, and the turn's read decides its search.
 _POINTS = re.compile(
-    r"^\W*(?:(?:please|can you|could you|would you|will you)\s+)*(?:read|open|visit|browse|check"
-    r"(?: out)?|look at|go to|summari[sz]e|compare)\b",
+    r"^\W*(?:(?:please|can you|could you|would you|will you)\s+)*"
+    r"(?:read|open|visit|summari[sz]e)\s+(?:(?:the|this)\s+)?(?:(?:page|site|website)\s+)?[(\[<\"\u201c]?"
+    r"(?P<sites>\x00++(?:\s*(?:,|&|\band\b)\s*\x00++)*)"
+    r"(?=\s*(?:$|(?!['\u2019]\w)[^\w\s]|(?:and|then|for|in|to|please|so|as|now)\b))",
     re.I,
 )
 # An address, not a bare name: a scheme, or a page of the site ("example.org/reading").
@@ -77,15 +88,16 @@ _NOTE = (
 )
 
 
+def _blanked(text: str) -> str:
+    """The message with every link's letters blanked, each word where it was."""
+    return _LINK.sub(lambda link: "\0" * len(link[0]), text)
+
+
 def _wants_link(text: str) -> bool:
     # Pasted links or titles alone are common. A link used as example input to
     # a draft or code question is data, not permission to visit that address.
     rest = _LINK.sub("", text).strip(" []().,!?<>\n")
-    if not rest:
-        return True
-    if not any(_ADDRESS.search(link[0]) for link in _LINK.finditer(text)):
-        return _POINTS.search(text) is not None
-    if _READS.search(rest):
+    if not rest or _READS.search(rest):
         return True
     if _CODE.search(rest):
         return False
@@ -93,8 +105,13 @@ def _wants_link(text: str) -> bool:
 
 
 def explicit_links(text: str) -> list[str]:
+    """The addresses the message gives, and the sites it only names when it says to read them."""
     urls: list[str] = []
+    pointed = _POINTS.search(_blanked(text))
+    first, last = pointed.span("sites") if pointed else (0, 0)
     for match in _LINK.finditer(text):
+        if not _ADDRESS.search(match[0]) and not first <= match.start() < last:
+            continue
         raw = match[0].rstrip(".,!?;:]}。።\u2019")
         extra = min(len(raw) - len(raw.rstrip(")")), raw.count(")") - raw.count("("))
         if extra > 0:
@@ -190,7 +207,7 @@ async def read_requested_sources(
     text = said_by_user(raw)
     if (
         not text
-        or _SKIP.search(text)
+        or _SKIP.search(_blanked(text))
         or "\x60" in text
         or (ctx.user is not None and ctx.user.web_search_enabled is False)
     ):

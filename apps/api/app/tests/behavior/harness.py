@@ -230,6 +230,8 @@ class Route:
     lightweight: bool
     # The model Auto picks for the case's plan.
     model: str = ""
+    # How many links of the message the server opened (``tool_loop.source_request``).
+    links_read: int = 0
     hints: set[str] = field(default_factory=set)
     # The ``programming_lesson`` contract is turn-specific text, not a constant.
     system_prompt: str = ""
@@ -543,10 +545,8 @@ async def route_case(case: Case, settings: Settings | None = None) -> Route:
             stack.enter_context(patch(target, value))
 
         # A link in a prompt is read from no network.
-        stub(
-            "app.modules.web_search.public_sources.read_source",
-            AsyncMock(return_value=Reading(reason="The public source timed out.")),
-        )
+        link_reads = AsyncMock(return_value=Reading(reason="The public source timed out."))
+        stub("app.modules.web_search.public_sources.read_source", link_reads)
         stack.enter_context(_referent_pick(case, rows))
         stack.enter_context(_continuation_pick(case, rows))
         stack.enter_context(_posed_pick(case, rows))
@@ -643,6 +643,7 @@ async def route_case(case: Case, settings: Settings | None = None) -> Route:
         photo=photo,
         image_gen=image_gen,
         search=search,
+        links_read=link_reads.await_count,
         subject=subject,
         solved=solved,
         instant=_instant_kind(bundle.instant_reply, solved=solved),

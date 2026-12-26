@@ -82,6 +82,9 @@ async def resolve_external_host(url: str) -> tuple[str, str]:
     hostname = parsed.hostname or ""
     if not hostname:
         raise ValueError("URL has no hostname")
+    if not hostname.isascii():
+        # The Host header and TLS take only the ASCII form ("президент.рф" is xn--d1abbgf6aiiy.xn--p1ai).
+        hostname = hostname.encode("idna").decode("ascii")
 
     try:
         literal = ipaddress.ip_address(hostname)

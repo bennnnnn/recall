@@ -124,6 +124,14 @@ async def test_redirect_private_is_blocked_before_second_request(reply, fake_red
         "What did Sam say about our family?",
         # A site only named is no address to open: the turn's read decides its search.
         "Is Temu.com legit?",
+        "Check if Temu.com is legit",
+        "Compare prices on Amazon.com and Walmart.com",
+        "Check out Amazon.com reviews",
+        "Read Amazon.com reviews",
+        "Visit Amazon.com's returns desk or not?",
+        "What is this? Don’t open it: https://example.org/a",
+        "What is this, without clicking on the link https://example.org/a",
+        "Validate this URL https://example.org/a",
         "Who founded Amazon.com?",
         "How do I deploy an ASP.NET app?",
         "Fix the grammar: we was open, visit www.mybakery.com",
@@ -147,6 +155,39 @@ async def test_only_sender_requested_sources(text, fake_redis, monkeypatch):
     assert ctx.prompt_messages == [{"role": "user", "content": text}]
 
 
+async def test_the_users_own_search_switch_leaves_links_unread(fake_redis, monkeypatch):
+    fetch = AsyncMock(return_value=public_sources.Reading(reason="gone"))
+    monkeypatch.setattr(public_sources, "read_source", fetch)
+    for on in (False, True):
+        ctx = _turn("Summarize " + _URL)
+        ctx.user = MagicMock(web_search_enabled=on)
+        await source_request.read_requested_sources(
+            Settings(), fake_redis, ctx, on_status=None, should_cancel=None
+        )
+        assert fetch.await_count == on
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Extract the key points from this link https://x.org/a",
+        "Translate this link https://x.org/a",
+        "Summarize this without reading the comments https://x.org/a",
+        "Don't read the comments, just summarize https://x.org/a",
+        "Don't search, just read https://x.org/a",
+        # A site only named beside a link is still only a name.
+        "Summarize https://x.org/a and compare it with what Amazon.com does",
+    ],
+)
+async def test_a_page_asked_for_is_read(text, fake_redis, monkeypatch):
+    fetch = AsyncMock(return_value=public_sources.Reading(reason="gone"))
+    monkeypatch.setattr(public_sources, "read_source", fetch)
+    await source_request.read_requested_sources(
+        Settings(), fake_redis, _turn(text), on_status=None, should_cancel=None
+    )
+    assert [call.args[0] for call in fetch.await_args_list] == ["https://x.org/a"]
+
+
 async def test_disabled_search_cancellation_and_private_link(fake_redis, monkeypatch):
     fetch = AsyncMock()
     monkeypatch.setattr(public_sources, "read_source", fetch)
@@ -165,10 +206,32 @@ async def test_disabled_search_cancellation_and_private_link(fake_redis, monkeyp
         ("text/csv", b"name,value\ninertia,42"),
         ("text/markdown", b"# Section 42"),
         ("application/octet-stream", b"Text 42"),
+        ("text/csv; charset=windows-1252", "café,42".encode("cp1252")),
+        ("text/plain; charset=iso-8859-1", "café 42".encode("latin-1")),
+        ("text/plain; charset=utf-16", "café 42".encode("utf-16")),
     ],
 )
 def test_text_types(mime, body):
-    assert "42" in public_sources.parse_source(_URL, mime, body, "", 800).hit.snippet
+    text = public_sources.parse_source(_URL, mime, body, "", 800).hit.snippet
+    assert "42" in text and ("caf" not in text or "café" in text)
+
+
+@pytest.mark.parametrize("mime", ["application/x-pdf", "application/force-download"])
+def test_a_pdf_sent_under_a_download_type_is_read(mime):
+    read = public_sources.parse_source(_URL, mime, _sample_pdf(), "page 54", 4000)
+    assert "Newton" in read.hit.snippet
+
+
+async def test_a_site_whose_name_is_not_latin_is_read(reply):
+    def serve(req):
+        assert req.headers["host"] == "xn--d1abbgf6aiiy.xn--p1ai"
+        assert req.extensions["sni_hostname"] == "xn--d1abbgf6aiiy.xn--p1ai"
+        return httpx.Response(200, text="News of the day")
+
+    reply(serve)
+    read = await public_sources.read_source("https://президент.рф/news", "", 800)
+    assert read.hit and "News" in read.hit.snippet
+    assert public_sources.public_host("https://example.123") == ""
 
 
 def test_office_and_mismatch():
@@ -491,9 +554,59 @@ def test_pages_left_unread_or_blank_are_said(monkeypatch):
         writer.add_blank_page(width=600, height=800)
     writer.write(out)
     blank = source_text.read_document("application/pdf", out.getvalue(), "explain page 3", 4000)
-    assert "Page 3 has no text" in blank.text
+    assert "No text was found on page 3" in blank.text
 
 
 def test_a_chapter_is_not_another_chapters_section():
     parts = {1: "Section 3 of chapter 1", 2: "Lesson 3 of chapter 2", 3: "Chapter 3 Forces"}
-    assert source_text._rank(parts, "summarize chapter 3")[0] == 3
+    assert source_text._rank(parts, "summarize chapter 3", pdf=True)[0] == 3
+
+
+@pytest.mark.parametrize(
+    "words", ["chapter 1 with chapter 3", "chapters 1 and 3", "chapter 1 vs 3"]
+)
+def test_each_chapter_named_has_its_share_of_the_excerpt(words):
+    parts = {n: f"Chapter {1 if n < 10 else 3} Forces " + "word " * 600 for n in range(1, 19)}
+    text = source_text.select_text(parts, f"Compare {words}", 12000, pdf=True)
+    assert "Chapter 1 Forces" in text and "Chapter 3 Forces" in text
+
+
+@pytest.mark.parametrize(
+    "words, missing",
+    [("pages 53 to 65", "no pages 61"), ("page 65", "no page 65."), ("pages 0-2", "no page 0.")],
+)
+def test_the_pages_a_file_does_not_have_are_said(words, missing):
+    read = source_text.read_document("application/pdf", _sample_pdf(), f"explain {words}", 4000)
+    assert missing in read.text
+
+
+def test_pages_named_share_the_excerpt_and_a_cut_one_says_so():
+    parts = {n: f"P{n} " + "word " * 1100 for n in (1, 2, 3)}
+    text = source_text.select_text(parts, "summarize pages 1-3", 11_880, pdf=True)
+    assert 11_800 < len(text) <= 11_880
+    pages = text.split("\n...\n")
+    assert len(pages) == 3 and max(map(len, pages)) - min(map(len, pages)) < 5
+    assert all(page.endswith("[the rest of this page was left out]") for page in pages)
+    # Room a short page leaves goes to the long one; one that fits is not marked.
+    parts[2] = parts[3] = "short"
+    text = source_text.select_text(parts, "summarize pages 1-3", 11_880, pdf=True)
+    assert text.count("word") == 1100 and "left out" not in text
+
+
+def test_many_pages_named_each_have_a_part_and_those_with_no_room_are_said():
+    parts = dict.fromkeys(range(1, 11), "word " * 600)
+    text = source_text.select_text(parts, "summarize pages 1-10", 11_880, pdf=True)
+    assert text.count("[PDF page") == 10
+    read = source_text.read_document(
+        "application/pdf", _sample_pdf(repeat=30), "summarize pages 1-40", 4000
+    )
+    assert "[PDF page 1]" in read.text and "There was no room for pages" in read.text
+
+
+def test_page_ten_of_a_file_without_pages_is_no_chunk():
+    body = "".join(f"line {n:05} of the notes\n" for n in range(1200))
+    read = source_text.read_document("text/plain", body.encode(), "summarize page 10", 12_000)
+    # Its 10th chunk (line 570) is not picked over the start.
+    assert "line 00000" in read.text and "line 00570" not in read.text
+    assert len(read.text) <= 12_000
+    assert "no page numbers" in read.text and "Do not claim facts" in read.text
