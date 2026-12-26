@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.core.config import Settings
 from app.modules.chat.prompt.prompt_builder import SubjectFetch
 from app.modules.chat.whole_question import (
     answers_the_question,
@@ -15,6 +16,8 @@ from app.modules.chat.whole_question import (
     whole_question_fetch,
 )
 from app.modules.chemistry.extract import extract_chemistry_intent
+from app.modules.math.tools.block import _build_verified_block
+from app.modules.math.tools.extract import extract_math_intent
 from app.modules.money.read import read_money_request
 from app.modules.web_search.geo_intent import is_geo_query
 from app.modules.web_search.weather import is_weather_request
@@ -465,3 +468,38 @@ def test_a_32k_question_is_read_in_linear_time(unit: str) -> None:
     _asked(question)
     seconds = time.perf_counter() - started
     assert seconds < 0.5, f"{seconds:.3f}s on 32k characters"
+
+
+# Owner's chat, 2026-12-26: "y+y=2y" was solved, its answer dropped for want of the word
+# "solve", and a model worked another equation.
+@pytest.mark.parametrize(
+    ("question", "answer", "kept"),
+    [
+        ("$y+y=2y$", r"\text{all real numbers}", True),
+        ("x+1=x", r"\text{no solution}", True),
+        (r"$\frac{2x}{2}=x$", r"\text{all real numbers}", True),
+        ("sqrt(2)*x = sqrt(2)*x", r"\text{all real numbers}", True),
+        ("theta+1=theta", r"\text{no solution}", True),
+        ("2xy=2xy+1", r"\text{no solution}", True),
+        ("$xy = yx$", r"\text{all real numbers}", True),
+        ("now xy = 4", r"\text{no solution}", False),
+        ("x = 2 ok", r"\text{no solution}", False),
+        ("pi*x=pi*x", r"\text{all real numbers}", True),
+        (r"$\pi x = \pi x$", r"\text{all real numbers}", True),
+        ("Find the ratio if x:y = 3:4", r"\text{no solution}", False),
+        ("The force is F = ma", r"\text{no solution}", False),
+    ],
+)
+def test_an_equation_sent_alone_is_one_to_solve(question: str, answer: str, kept: bool) -> None:
+    assert answers_the_question(question, answer) is kept
+
+
+@pytest.mark.parametrize("question", ["y+y=2y", "$y+y=2y$", "theta+1=theta", "2xy=2xy+1"])
+def test_an_equation_sent_alone_keeps_what_its_solve_built(question: str) -> None:
+    """Owner's chat, 2026-12-26: read, solved, then dropped before the reply."""
+    intent = extract_math_intent(question)
+    assert intent is not None
+    verified = _build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert verified is not None and verified.canonical_answer
+    fetched = SubjectFetch("the block", verified, False, None, None)
+    assert whole_question_fetch(question, fetched) == fetched

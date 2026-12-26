@@ -213,6 +213,18 @@ def _equation_answer(result: Any, variable: str) -> str:
     return answer
 
 
+def _where_defined(key_steps: list[KeyStep], result: Any) -> list[KeyStep]:
+    """``x/x + x = x + 1`` is true for every value but 0, which its card leaves out."""
+    if result.solution_kind != "infinite" or not result.domain_conditions_latex:
+        return key_steps
+    return [
+        replace(step, label="True wherever both sides are defined")
+        if step.label.startswith("True for every value")
+        else step
+        for step in key_steps
+    ]
+
+
 def _verified_block_equation(
     intent: MathIntent, settings: Settings, lines: list[str]
 ) -> VerifiedMathBlock | None:
@@ -264,7 +276,7 @@ def _verified_block_equation(
             0,
             rf"Zero-exponent law: {symbol}^0 = 1 for {symbol} \ne 0.",
         )
-    key_steps = with_rejected_roots(key_steps, result)
+    key_steps = with_rejected_roots(_where_defined(key_steps, result), result)
     given_latex, key_steps = _written_given(intent, lhs, rhs, key_steps, result)
     alt = None
     if used_factor_trace(key_steps):
