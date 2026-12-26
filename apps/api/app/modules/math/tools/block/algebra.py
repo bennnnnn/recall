@@ -214,6 +214,23 @@ def _equation_answer(result: Any, variable: str) -> str:
     return answer
 
 
+def _zero_exponent_step(intent: MathIntent) -> KeyStep | None:
+    """The law an equation holding ``x^0`` needs before it is worked."""
+    symbol = intent.variable or "x"
+    if not re.search(
+        rf"\b{re.escape(symbol)}\s*\^\s*(?:\{{\s*0\s*\}}|0)(?!\w)",
+        f"{intent.lhs} {intent.rhs}",
+        re.IGNORECASE,
+    ):
+        return None
+    return KeyStep(
+        label="Use the zero-exponent law",
+        formula=rf"{symbol}^0 = 1",
+        reason="any nonzero base raised to the zero power equals 1",
+        conditions=rf"{symbol} \ne 0",
+    )
+
+
 def _verified_block_equation(
     intent: MathIntent, settings: Settings, lines: list[str]
 ) -> VerifiedMathBlock | None:
@@ -247,26 +264,14 @@ def _verified_block_equation(
         intent.variable or "x",
         force_quadratic_formula=intent.school_op == "quadratic_formula",
     )
-    zero_power = re.search(
-        rf"\b{re.escape(intent.variable or 'x')}\s*\^\s*(?:\{{\s*0\s*\}}|0)(?!\w)",
-        f"{intent.lhs} {intent.rhs}",
-        re.IGNORECASE,
-    )
-    if zero_power is not None:
-        symbol = intent.variable or "x"
-        zero_step = KeyStep(
-            label="Use the zero-exponent law",
-            formula=rf"{symbol}^0 = 1",
-            reason="any nonzero base raised to the zero power equals 1",
-            conditions=rf"{symbol} \ne 0",
-        )
+    zero_step = _zero_exponent_step(intent)
+    if zero_step is not None:
         key_steps = [zero_step, *key_steps]
-        lines.insert(
-            0,
-            rf"Zero-exponent law: {symbol}^0 = 1 for {symbol} \ne 0.",
-        )
-    key_steps = where_defined(key_steps, result.domain_conditions_latex)
-    key_steps = with_rejected_roots(key_steps, result)
+        symbol = intent.variable or "x"
+        lines.insert(0, rf"Zero-exponent law: {symbol}^0 = 1 for {symbol} \ne 0.")
+    key_steps = with_rejected_roots(
+        where_defined(key_steps, result.domain_conditions_latex), result
+    )
     given_latex, key_steps = _written_given(intent, lhs, rhs, key_steps, result)
     alt = None
     if used_factor_trace(key_steps):
