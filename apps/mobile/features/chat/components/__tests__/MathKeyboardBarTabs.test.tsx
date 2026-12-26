@@ -4,6 +4,7 @@ import { ScrollView } from "react-native";
 import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
 import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
 import type { MathKeyboardGroup } from "@/lib/math/keyboard/symbols";
+import { lightTheme } from "@/lib/theme/colors";
 
 const noop = () => {};
 
@@ -66,5 +67,13 @@ describe("math keyboard tab row", () => {
     await view.rerender(<Pad group="stats" />);
     expect(scrollTo).toHaveBeenCalledTimes(1);
     scrollTo.mockRestore();
+  });
+
+  // Owner, 2026-12-26: white keys, the tabs in the app's background colour.
+  it("draws white keys under tabs of the page's colour, the open tab in the accent", async () => {
+    const view = await render(<Pad />);
+    expect(view.getByTestId("math-key-digit-7")).toHaveStyle({ backgroundColor: lightTheme.surface });
+    expect(view.getByTestId("math-keyboard-tab-trig")).toHaveStyle({ backgroundColor: lightTheme.bg });
+    expect(view.getByTestId("math-keyboard-tab-basics")).toHaveStyle({ backgroundColor: lightTheme.primaryLight });
   });
 });

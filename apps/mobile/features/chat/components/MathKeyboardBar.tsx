@@ -196,6 +196,7 @@ function GroupTabs({
             onPress={() => onGroupChange(id)}
             accessibilityRole="tab"
             compact
+            onPage
             testID={`math-keyboard-tab-${id}`}
           />
         </View>
