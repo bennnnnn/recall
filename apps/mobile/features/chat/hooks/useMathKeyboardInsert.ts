@@ -33,6 +33,7 @@ import {
   hasBareCommand,
   healDroppedCommandSlash,
 } from "@/lib/math/healMathSource";
+import { joinsCommandName } from "@/lib/math/commandName";
 import { insideInlineMath } from "@/lib/math/keyboard/draftText";
 import { mathPadHeight } from "@/lib/math/keyboard/pad";
 import { useLatestRef } from "@/lib/latestRef";
@@ -99,7 +100,12 @@ function splicePaste(draft: string, sel: TextSelection, text: string): PastedDra
   if (pasted.includes("$") && insideInlineMath(draft, start) && !draft.slice(start, end).includes("$")) {
     const formula = /^\s*(\$\$?)([^$]+)\1\s*$/.exec(pasted)?.[2];
     const close = draft.indexOf("$", end);
-    if (formula != null) pasted = formula.trim();
+    if (formula != null) {
+      // `\pi` then `x+1` is no `\pix`.
+      const lead = joinsCommandName(draft.slice(0, start), formula.trim()) ? " " : "";
+      const tail = joinsCommandName(formula.trim(), draft.slice(end)) ? " " : "";
+      pasted = `${lead}${formula.trim()}${tail}`;
+    }
     else if (close !== -1) {
       start = end = close + 1;
       pasted = ` ${pasted}`;

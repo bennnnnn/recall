@@ -189,27 +189,52 @@ function formatPastedExpr(expr: string): string {
   return formatMathExpr(restoreCopiedFractions(expr)).replace(BARE_SCRIPT, "$1{$2}");
 }
 
-const BARE_ARGUMENT = /(\s*)([A-Za-z0-9]|\\(?![dt]?frac|binom|sqrt|vec)[A-Za-z]+(?![A-Za-z{]))/y;
 /** A script, or a command of one or two boxes; `\_` is a character. */
 const TAKES_BOXES = /(?<!\\)[\^_]|\\(?:([dt]?frac|binom)|sqrt|vec|hat|bar|mathbb|mathbf)(?![A-Za-z])/g;
+const COMMAND_OR_SYMBOL = /\\[A-Za-z]+|[A-Za-z0-9]/y;
+
+/** What stands at `at` as one box, its own boxes written: a group's inside, `\frac12` whole, one symbol. */
+function argumentAt(expr: string, from: number): { value: string; next: number } | null {
+  let at = from;
+  while (expr[at] === " ") at += 1;
+  const group = readGroup(expr, at, "{", "}");
+  if (group) return { value: boxedArguments(group.value), next: group.next };
+  TAKES_BOXES.lastIndex = at;
+  const taker = TAKES_BOXES.exec(expr);
+  if (taker?.index === at) return taker[0].length > 1 ? withBoxes(expr, taker) : null;
+  COMMAND_OR_SYMBOL.lastIndex = at;
+  const symbol = COMMAND_OR_SYMBOL.exec(expr)?.[0];
+  if (!symbol) return null;
+  let next = at + symbol.length;
+  if (symbol.length > 1) for (let box; (box = readGroup(expr, next, "{", "}")); ) next = box.next;
+  return { value: expr.slice(at, next), next };
+}
+
+function withBoxes(expr: string, taker: RegExpExecArray): { value: string; next: number } {
+  let next = taker.index + taker[0].length;
+  if (taker[0] === "\\sqrt" && expr[next] === "[") next = expr.indexOf("]", next) + 1 || next;
+  let value = expr.slice(taker.index, next);
+  for (let boxes = taker[1] ? 2 : 1; boxes > 0; boxes -= 1) {
+    const argument = argumentAt(expr, next);
+    if (!argument) break;
+    value += `{${argument.value}}`;
+    next = argument.next;
+  }
+  return { value, next };
+}
 
 /** `x^2`, `\sqrt2`, `\frac{1}2` with every box written, as the pad's own keys write them. */
 function boxedArguments(expr: string): string {
-  let out = expr;
-  TAKES_BOXES.lastIndex = 0;
-  for (let taker; (taker = TAKES_BOXES.exec(out)); ) {
-    let at = TAKES_BOXES.lastIndex;
-    if (taker[0] === "\\sqrt" && out[at] === "[") at = out.indexOf("]", at) + 1 || at;
-    for (let boxes = taker[1] ? 2 : 1; boxes > 0; boxes -= 1) {
-      BARE_ARGUMENT.lastIndex = at;
-      const bare = BARE_ARGUMENT.exec(out);
-      if (bare) out = `${out.slice(0, at)}{${bare[2]}}${out.slice(BARE_ARGUMENT.lastIndex)}`;
-      const box = readGroup(out, at, "{", "}");
-      if (!box) break;
-      at = box.next;
-    }
+  let out = "";
+  let at = 0;
+  for (;;) {
+    TAKES_BOXES.lastIndex = at;
+    const taker = TAKES_BOXES.exec(expr);
+    if (!taker) return out + expr.slice(at);
+    const boxed = withBoxes(expr, taker);
+    out += expr.slice(at, taker.index) + boxed.value;
+    at = boxed.next;
   }
-  return out;
 }
 
 /** Maths pasted on the pad: a box with no braces drew off the line, or lost its sign as the caret stepped into it. */
