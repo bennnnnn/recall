@@ -107,14 +107,36 @@ const PAGE_SCRIPT = `(function () {
       if (item.next) drop(item.next);
       item.sharp = item.next = null;
     }
+    // pdf.js paints a black and white scan through a canvas of the whole page at the drawing's
+    // size, however little of it shows: such a page is sharpened only as far as MASK_PIXELS.
+    var MASK_PIXELS = 16000000;
+    function measureMasks(item) {
+      if (item.asked) return;
+      item.asked = true;
+      var ops = pdfjsLib.OPS;
+      item.page.getOperatorList().then(function (list) {
+        return list.fnArray.some(function (op) {
+          return op === ops.paintImageMaskXObject || op === ops.paintImageMaskXObjectRepeat ||
+            op === ops.paintImageMaskXObjectGroup;
+        });
+      }).catch(function () { return true; }).then(function (masks) {
+        item.most = masks ? MASK_PIXELS : Infinity;
+        sharpenAll();
+      });
+    }
     function sharpen(item) {
+      if (!item.most) return measureMasks(item);
       var box = item.canvas.getBoundingClientRect();
       var left = Math.max(box.left, view.offsetLeft);
       var top = Math.max(box.top, view.offsetTop);
       var width = Math.min(box.right, view.offsetLeft + view.width) - left;
       var height = Math.min(box.bottom, view.offsetTop + view.height) - top;
       if (width < 1 || height < 1) return unsharpen(item);
-      var density = Math.min((window.devicePixelRatio || 1) * view.scale, Math.sqrt(6000000 / (width * height)));
+      var density = Math.min(
+        (window.devicePixelRatio || 1) * view.scale,
+        Math.sqrt(6000000 / (width * height)),
+        Math.sqrt(item.most / ((box.right - box.left) * (box.bottom - box.top)))
+      );
       var x = left - box.left;
       var y = top - box.top;
       var shown = (box.right - box.left) / item.page.getViewport({ scale: 1 }).width;

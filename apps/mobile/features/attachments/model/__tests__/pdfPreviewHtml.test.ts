@@ -340,7 +340,7 @@ type Canvas = {
 };
 
 /** The viewer's page over a phone 416 wide that can zoom, with drawing and timers in hand. */
-function zoomablePdf(numPages: number, getPage: (page: object, n: number) => Promise<object> = async (page) => page) {
+function zoomablePdf(numPages: number, getPage: (page: object, n: number) => Promise<object> = async (page) => page, ops: number[] = []) {
   const html = buildPdfPreviewHtml(3, theme, SOURCES);
   const start = html.lastIndexOf("<script>") + "<script>".length;
   const body = html.slice(start, html.indexOf("</script>", start));
@@ -371,7 +371,7 @@ function zoomablePdf(numPages: number, getPage: (page: object, n: number) => Pro
   });
   const paper = (height: number) => ({
     getViewport: ({ scale }: { scale: number }) => ({ width: 400 * scale, height: height * scale, scale }),
-    render, cleanup: jest.fn(),
+    render, cleanup: jest.fn(), getOperatorList: async () => ({ fnArray: ops }),
   });
   const sandbox = {
     window: page,
@@ -389,7 +389,7 @@ function zoomablePdf(numPages: number, getPage: (page: object, n: number) => Pro
         return node;
       },
     },
-    pdfjsLib: { getDocument: () => ({ promise: Promise.resolve({
+    pdfjsLib: { OPS: { paintImageMaskXObject: 83 }, getDocument: () => ({ promise: Promise.resolve({
       numPages, getPage: (n: number) => getPage(paper(600), n),
     }) }) },
     requestAnimationFrame: (f: () => void) => frames.push(f),
@@ -478,4 +478,16 @@ it("sharpens a page that opens late, and moves a sharp part with its page", asyn
   const before = pdf.render.mock.calls.length;
   await pdf.settle();
   expect(pdf.render.mock.calls.length).toBeGreaterThan(before);
+});
+
+// pdf.js gives a page-sized mask a canvas of the whole page at the drawing's size: 54 million
+// pixels at 5x, for a screenful of three.
+it("draws a black and white scan no larger than a phone can hold", async () => {
+  const pdf = zoomablePdf(1, async (page) => page, [83]);
+  await pdf.flush();
+  pdf.zoom({ scale: 5, offsetLeft: 100, offsetTop: 200, width: 83, height: 160 });
+  await pdf.settle();
+  const { scale } = pdf.drawn[1];
+  expect(400 * scale * 600 * scale).toBeLessThanOrEqual(16_000_001);
+  expect(scale).toBeGreaterThan(8); // Four times the page's own two.
 });
