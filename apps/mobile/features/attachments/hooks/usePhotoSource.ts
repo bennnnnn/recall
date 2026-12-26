@@ -16,7 +16,8 @@ type Options = {
 
 /**
  * Where the viewer's photo is drawn from. What it first loaded from stays: the local copy, ready
- * a moment later, is the same picture, and swapping to it blinked on every first opening.
+ * a moment later, is the same picture, and swapping to it blinked on every first opening. A
+ * chat bubble's small preview does not stay: the full photo takes its place in the same image.
  */
 export function usePhotoSource({ item, token, remoteUri, cachedUri, sessionGeneration, attempt }: Options) {
   /** One mounted image per photo, account and try. */
@@ -53,7 +54,7 @@ export function usePhotoSource({ item, token, remoteUri, cachedUri, sessionGener
   );
 
   const onPhotoLoaded = () => {
-    if (displayUri) setLoaded({ key: photoKey, uri: displayUri });
+    if (displayUri && !(remoteUri && displayUri === item.previewUri)) setLoaded({ key: photoKey, uri: displayUri });
   };
-  return { photoKey, displayUri, source, thumbnail, onPhotoLoaded };
+  return { photoKey, source, thumbnail, onPhotoLoaded };
 }

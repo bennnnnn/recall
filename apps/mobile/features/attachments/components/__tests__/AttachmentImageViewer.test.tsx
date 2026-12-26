@@ -166,6 +166,21 @@ describe("AttachmentImageViewer", () => {
     expect(first.props.source.uri).toBe("file:///cache/a.jpg");
   });
 
+  it("replaces a chat bubble's small preview with the full photo, in the same image", async () => {
+    let arrive: (uri: string) => void = () => {};
+    jest.mocked(ensureLocalAttachmentFile).mockImplementationOnce(
+      () => new Promise((resolve) => { arrive = resolve; }),
+    );
+    const view = await render(
+      <AttachmentImageViewer onClose={onClose} visible attachmentId="a" previewUri="http://test.local/a?w=280" />,
+    );
+    const image = view.getByTestId("attachment-viewer-image");
+    await act(async () => image.props.onLoad({ source: { width: 280, height: 140 } }));
+    await act(async () => arrive("file:///cache/a.jpg"));
+    expect(view.getByTestId("attachment-viewer-image")).toBe(image);
+    expect(image.props.source.uri).toBe("file:///cache/a.jpg");
+  });
+
   it("shows the Library tile's image until the photo loads", async () => {
     const view = await render(
       <AttachmentImageViewer
