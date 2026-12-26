@@ -5,6 +5,8 @@ import io
 import os
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
@@ -18,9 +20,10 @@ from app.gateways.web_search_gateway import WebSearchHit
 from app.modules.attachments import source_text
 from app.modules.attachments.content import format_attachment_lines
 from app.modules.attachments.markers import without_attachment_refs
-from app.modules.chat import claim_check, titles
+from app.modules.chat import claim_check, titles, turn_sources
 from app.modules.chat.claim_evidence import costs_its_sentence
 from app.modules.chat.decision.turn_decision import TurnDecision
+from app.modules.chat.finalize import finalize_text
 from app.modules.chat.tool_loop import reply_calls, source_request
 from app.modules.chat.transport.stream_paths import run_tool_loop_path
 from app.modules.chat.turn_prep import attachments
@@ -828,7 +831,7 @@ async def test_a_page_read_leaves_the_search_to_the_turns_read(
     ctx.live_read = read
     await _run(ctx, fake_redis)
     assert run.await_count == searches
-    assert ctx.search_sources == [page, *([found] if searches else [])]
+    assert ctx.search_sources == [page, *([found, page] if searches else [])]
     assert ("web_search" in str(ctx.reply_tools)) is keeps_tool
 
 
@@ -894,3 +897,28 @@ def test_every_chapter_named_is_in_the_excerpt(limit: int) -> None:
     text = source_text.select_text(parts, "Summarize chapters 1-6", limit, pdf=True)
     assert [n for n in parts if f"FACT{n}" in text] == [1, 2, 3, 4, 5, 6]
     assert len(text) <= limit
+
+
+def test_a_line_of_data_is_cut_between_its_fields() -> None:
+    row = ",".join(map(str, range(100_000, 103_000)))
+    fields = set(row.split(","))
+    for piece in source_text.focus_text(row, "", 12_000).split("\n...\n"):
+        assert set(filter(None, piece.split(","))) <= fields
+
+
+def test_a_searched_page_the_user_also_linked_stays_evidence_with_one_chip() -> None:
+    linked = [WebSearchHit(f"P{n}", f"{_URL}/{n}", "Forces.", provider="direct") for n in range(3)]
+    found = [WebSearchHit(f"P{n}", f"{_URL}/{n}", f"FOUND{n}", provider="tavily") for n in range(8)]
+    ctx: Any = SimpleNamespace(
+        search_sources=linked,
+        prompt_messages=[],
+        memory_hints=[],
+        user_message_content="",
+        user_timezone=None,
+    )
+    turn_sources.add_search_hits(ctx, found)
+    evidence = claim_check._evidence(cast(Any, SimpleNamespace(ctx=ctx)))
+    assert turn_sources.searched(ctx)
+    assert all(f"FOUND{n}" in evidence for n in range(8))
+    chips = finalize_text._chip_pages(cast(Any, SimpleNamespace(ctx=ctx, sources_used=None)))
+    assert [hit.title for hit in chips] == [f"P{n}" for n in range(8)]

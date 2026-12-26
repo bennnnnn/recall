@@ -206,11 +206,15 @@ def _joined(picked: dict[int, str], parts: dict[int, str], *, pdf: bool) -> str:
 
 
 def _clipped(text: str, size: int) -> str:
-    """At most this much, ending between words: half of "847" is another number."""
+    """At most this much, ending between words, or between the fields of a line of data with
+    no space in it: half of "847" is another number."""
     if len(text) <= size:
         return text
-    at = max(text.rfind(space, 0, size + 1) for space in " \n")
-    return text[:at] if at > 0 else text[:size]
+    for marks in (" \n", ",;\t|"):
+        at = max(text.rfind(mark, 0, size + 1) for mark in marks)
+        if at > 0:
+            return text[:at]
+    return text[:size]
 
 
 def _chunks(text: str) -> dict[int, str]:

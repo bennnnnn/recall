@@ -57,7 +57,8 @@ logger = logging.getLogger(__name__)
 # A reply shorter than this holds no table of figures or status claims worth cutting; the
 # call still reads which pages it used.
 _MIN_REPLY_CHARS = 120
-_MAX_HITS = 8
+# Eight results of a search, after the three links a message may give.
+_MAX_HITS = 11
 _EARLIER_USER_MESSAGES = 4
 _MAX_MEMORY = 20
 _USER_CHARS = 600

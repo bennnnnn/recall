@@ -17,7 +17,7 @@ def searched(ctx: StreamContext) -> bool:
 
 
 def add_search_hits(ctx: StreamContext, hits: list[WebSearchHit]) -> None:
-    """The first search's pages become the turn's, after the links the user gave."""
+    """The first search's pages become the turn's, after the links the user gave. A page that is
+    both stays twice: the search may have read another part of it (its chip is shown once)."""
     if hits and not searched(ctx):
-        given = {hit.url for hit in ctx.search_sources}
-        ctx.search_sources = [*ctx.search_sources, *(h for h in hits if h.url not in given)]
+        ctx.search_sources = [*ctx.search_sources, *hits]
