@@ -18,7 +18,7 @@ class Unreadable(SolveServiceError):
 
 
 _SYMBOL = re.compile(
-    r"\s+|\\(?:left|right|displaystyle|limits)(?![A-Za-z])|\\[,;:! ]|\$"
+    r"\s+|\\(?:left|right|displaystyle|limits)(?![A-Za-z])|\\q?quad(?![A-Za-z])|\\[,;:! ]|[$~]"
     r"|(\\mathrm)(\{)([A-Za-z]+)(?=\})"
     r"|(\\[A-Za-z]+|\\[{}%]|\d+(?:\.\d*)?|\.\d+|[A-Za-z]+|.)",
     re.DOTALL,
@@ -31,9 +31,15 @@ _HOLDS_A_NAME = re.compile(
 )  # fmt: skip
 
 
+# ``1e-3``: a thousandth to the chat, e - 3 on the keypad.
+_SCIENTIFIC = re.compile(r"\d\.?e[-+\u2212]\d")
+
+
 def symbols_of(latex: str) -> list[str]:
     """Letters side by side are factors, unless they spell a name: alone it is that function,
     and among others (``xsin``, ``asin``, ``sqrt``) no one reading of it is sure."""
+    if _SCIENTIFIC.search(latex):
+        raise Unreadable("a scientific number, or e less a number")
     symbols: list[str] = []
     # ``2 \\div 1/4`` divides by a quarter, as the chat and the phone read it.
     for found in _SYMBOL.finditer(group_divided_fractions(latex)):
