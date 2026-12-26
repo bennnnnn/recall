@@ -1,46 +1,12 @@
 /**
- * Math input formatter — a single place that holds the features for cleaning up
- * math a user typed in the composer so it renders nicely.
- *
- * The power feature (`x2` → `x^2`) is keypad-only OCR
- * (`applyImplicitPowerNotation`). Model replies do not rewrite digits.
- * Also: spacing around `=` / binary `+` / binary `-`, relational glyphs,
- * `+-` → `\pm`, `*` → `\times`, simple `a/b` → `\frac{a}{b}`.
- *
- * Paste and history can still call `formatMathExpr`. Send stays verbatim
- * (`messageTextForSend`) so the user bubble matches the composer.
+ * One place that tidies a model reply's maths for the native renderer: spacing around `=` /
+ * binary `+` / binary `-`, relational glyphs, `+-` → `\pm`, `*` → `\times`, and fractions.
+ * What the user typed is never rewritten (`messageTextForSend`), nor are digits (`x2`).
  */
 
-import {
-  applyImplicitPowerNotation,
-  fixImplicitExponents,
-} from "@/lib/math/normalizeImplicit";
+import { fixImplicitExponents } from "@/lib/math/normalizeImplicit";
 import { readGroup } from "@/lib/math/latexGroups";
 import { trailingNumberStart } from "@/lib/textRuns";
-
-type MathFormatOptions = {
-  /** `x2` → `x^2` (OCR's dropped caret). Default true. */
-  power?: boolean;
-  /** `x=3` → `x = 3`, `a-b` → `a - b` (binary only). Default true. */
-  spacing?: boolean;
-  /** `>=` → `\geq`, `<=` → `\leq`, `!=` → `\neq`. Default true. */
-  relations?: boolean;
-  /** `+-` → `\pm`. Default true. */
-  pm?: boolean;
-  /** Binary `*` → `\times` (not markdown `**`). Default true. */
-  times?: boolean;
-  /** Simple `a/b` → `\frac{a}{b}`. Default true. */
-  slashFrac?: boolean;
-};
-
-const DEFAULTS: Required<MathFormatOptions> = {
-  power: true,
-  spacing: true,
-  relations: true,
-  pm: true,
-  times: true,
-  slashFrac: true,
-};
 
 /** Characters that count as the right-hand operand of a binary operator. */
 const OPERAND_TAIL = /[a-zA-Z0-9.)\]}]/;
@@ -154,16 +120,6 @@ function isUnitSlash(left: string, right: string): boolean {
   return /^(?:nm|mm|cm|km|m)$/i.test(left) && /^(?:ms|min|hr|s|h)$/i.test(right);
 }
 
-/** Simple `a/b` (number or single letter) → `\frac{a}{b}`. */
-function slashToFrac(s: string): string {
-  return rewriteSlashes(s, (out, slash) => {
-    const left = lastAtomStart(out);
-    const right = readAtom(s, slash + 1);
-    if (!left || !right || isUnitSlash(left.atom, right.atom)) return null;
-    return { start: left.start, num: left.atom, den: right.atom, next: right.next };
-  });
-}
-
 /** A fraction read around one slash: the output from `start` on is its numerator. */
 type SlashFraction = { start: number; num: string; den: string; next: number };
 
@@ -272,9 +228,8 @@ function spaceOperators(s: string): string {
 }
 
 /**
- * Unicode radical → LaTeX: `√(49)` and bare `√49` alike. Model replies (and
- * pasted text before `normalizePastedMath` runs) use the Unicode glyph, but
- * the native math renderer (`components/rich/MathText.tsx`) only stacks a vinculum for the
+ * Unicode radical → LaTeX: `√(49)` and bare `√49` alike. Model replies
+ * use the Unicode glyph, but the native math renderer (`components/rich/MathText.tsx`) only stacks a vinculum for the
  * literal `\sqrt{...}` command — an unconverted `√` is drawn as a plain
  * character with no radicand grouping.
  */
@@ -286,7 +241,7 @@ function radicalToSqrt(s: string): string {
 
 /** Balanced-paren scan backward from `end` over one `(...)` group ending
  * just before `end` (after trimming trailing whitespace), or the simple
- * atom `slashToFrac` already recognizes. Returns the un-parenthesized text
+ * atom `lastAtomStart` reads. Returns the un-parenthesized text
  * plus where it starts in `out`, so the caller can splice a `\frac{}{}`
  * over the whole span (including the parens). */
 function readGroupedLeft(out: string): { text: string; start: number } | null {
@@ -311,7 +266,7 @@ function readGroupedLeft(out: string): { text: string; start: number } | null {
 }
 
 /** Mirror of `readGroupedLeft` walking forward from `start` — a `(...)`
- * group right after the slash, or the simple atom `slashToFrac` reads. */
+ * group right after the slash, or the simple atom `readAtom` reads. */
 function readGroupedRight(s: string, start: number): { text: string; next: number } | null {
   let i = start;
   while (i < s.length && /\s/.test(s[i]!)) i += 1;
@@ -337,11 +292,7 @@ function readGroupedRight(s: string, start: number): { text: string; next: numbe
 
 /**
  * `a/b` PLUS a parenthesized numerator/denominator on either side —
- * `(11 + 7)/6` and `(-b \pm \sqrt{d})/(2a)` → `\frac{...}{...}` — unlike
- * `slashToFrac`'s bare-atom-only rule (intentionally conservative there
- * since a composer user typing `(11+7)/6` may still be mid-edit; a
- * *complete* model reply line never is). Assistant-only — see
- * `formatAssistantMathExpr`.
+ * `(11 + 7)/6` and `(-b \pm \sqrt{d})/(2a)` → `\frac{...}{...}`.
  */
 function groupedSlashToFrac(s: string): string {
   return rewriteSlashes(s, (out, slash) => {
@@ -356,11 +307,8 @@ function groupedSlashToFrac(s: string): string {
  * Format a model/assistant math expression for the native renderer:
  * `√(...)` → `\sqrt{...}`, `a/b` AND `(a+b)/c` → `\frac{}{}` (see
  * `groupedSlashToFrac` — steps commonly parenthesize a multi-term numerator
- * or denominator, which the composer's bare-atom-only `slashToFrac` skips),
- * `±` → `\pm`, WITHOUT the composer-only `x2` → `x^2` OCR rewrite (model
- * replies already write explicit `^` for exponents; reinterpreting bare
- * digits after a letter would corrupt subscript-like text the model never
- * intended as an exponent — see the module docstring).
+ * or denominator), `±` → `\pm`. `x2` stays as written: replies write `^` for
+ * an exponent, and a digit after a letter may be a subscript.
  *
  * This is the fix for steps like `x = (11 - 7)/6 = 4/6 = 2/3` or
  * `x = (-b ± √(b^2-4ac)) / (2a)` rendering as literal parens-and-slash text
@@ -371,32 +319,17 @@ function groupedSlashToFrac(s: string): string {
  */
 export function formatAssistantMathExpr(expr: string): string {
   const s = fixImplicitExponents(radicalToSqrt(expr));
-  const withFracs = groupedSlashToFrac(s);
-  return formatMathExpr(withFracs, { power: false, slashFrac: false });
+  return formatMathExpr(groupedSlashToFrac(s));
 }
 
-/** Format a single math expression (no prose). */
-export function formatMathExpr(
-  expr: string,
-  opts: MathFormatOptions = {},
-): string {
-  const o = { ...DEFAULTS, ...opts };
+/** The operators of a single math expression (no prose). */
+export function formatMathExpr(expr: string): string {
   let s = expr.trim();
   if (!s) return s;
-  if (o.power) s = applyImplicitPowerNotation(s);
-  if (o.relations) {
-    s = s.replace(/<=/g, " \\leq ").replace(/>=/g, " \\geq ").replace(/!=/g, " \\neq ");
-  }
-  if (o.pm) {
-    // Only glued `+-` (OCR / typed ±). Spaced `+ -5` is plus then unary
-    // minus — MathPapa writes that, and `\+\s*-` used to smash it into `\pm`.
-    s = s.replace(/\+-/g, " \\pm ");
-  }
-  if (o.times) s = timesOperators(s);
-  if (o.slashFrac) s = slashToFrac(s);
-  s = implicitTimesBeforeSqrt(s);
-  if (o.spacing) {
-    s = spaceOperators(s);
-  }
+  s = s.replace(/<=/g, " \\leq ").replace(/>=/g, " \\geq ").replace(/!=/g, " \\neq ");
+  // Only glued `+-` (a reply's ±). Spaced `+ -5` is plus then unary
+  // minus — MathPapa writes that, and `\+\s*-` used to smash it into `\pm`.
+  s = s.replace(/\+-/g, " \\pm ");
+  s = spaceOperators(implicitTimesBeforeSqrt(timesOperators(s)));
   return s.replace(/\s+/g, " ").trim();
 }

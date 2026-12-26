@@ -1,7 +1,6 @@
 import { preprocessMarkdown } from "@/lib/markdown/preprocess";
 import { formatAssistantMathExpr } from "@/lib/math/formatInput";
 import {
-  applyImplicitPowerNotation,
   fixImplicitExponents,
   normalizeImplicitMath,
   normalizeImplicitMathInProse,
@@ -372,34 +371,7 @@ describe("fixImplicitExponents", () => {
   });
 });
 
-describe("applyImplicitPowerNotation", () => {
-  it.each([
-    ["\\alpha2+x3", "\\alpha2+x^3"],
-    ["\\frac{x2}{y12}", "\\frac{x2}{y12}"],
-    ["\\sqrt[2]x3", "\\sqrt[2]x^3"],
-    ["\\pm2x3", "\\pm2x^3"],
-    ["\\alpha_beta2", "\\alpha_beta^2"],
-    ["x2+y12,z0", "x^2+y^12,z^0"],
-    ["(x2)[y3]", "(x^2)[y^3]"],
-    ["x2a+x3}", "x2a+x3}"],
-  ])("keeps command names and the existing OCR boundaries: %s", (input, expected) => {
-    expect(applyImplicitPowerNotation(input)).toBe(expected);
-  });
-
-  it("converts keypad OCR x2 to x^2", () => {
-    expect(applyImplicitPowerNotation("x2+2=6")).toBe("x^2+2=6");
-    expect(applyImplicitPowerNotation("x2 = 4")).toBe("x^2 = 4");
-  });
-
-  it("does not turn a command's trailing letter+digit into a false exponent", () => {
-    expect(applyImplicitPowerNotation("x = \\pm2")).toBe("x = \\pm2");
-    expect(applyImplicitPowerNotation("x = \\pm x2")).toBe("x = \\pm x^2");
-  });
-
-  it("does not rewrite adjacent digits as a base and exponent", () => {
-    expect(applyImplicitPowerNotation("12+3=15")).toBe("12+3=15");
-  });
-
+describe("words inside a formula", () => {
   // "(x = 2 or 3)" drew as "x = 2or 3", the "or" two italic variables (2026-10-29).
   it.each([
     ["the roots are (x = 2 or 3).", "the roots are $x = 2 \\text{ or } 3$."],

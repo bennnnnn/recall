@@ -122,7 +122,7 @@ describe("useMathPadField", () => {
       expect(field.blur).not.toHaveBeenCalled();
     });
 
-    it("ABC lets go of a field focused under the pad, then focuses it, which brings the keyboard up", async () => {
+    it("the back arrow lets go of a field focused under the pad, then focuses it, which brings the keyboard up", async () => {
       const { field, ref } = fakeField(true);
       const hook = await renderPad(true, ref);
       field.focused = true;
@@ -134,7 +134,7 @@ describe("useMathPadField", () => {
       expect(field.blur.mock.invocationCallOrder.at(-1)).toBeLessThan(field.focus.mock.invocationCallOrder[0]);
     });
 
-    it("ABC focuses a field that holds no focus", async () => {
+    it("the back arrow focuses a field that holds no focus", async () => {
       const { field, ref } = fakeField(false);
       const hook = await renderPad(false, ref);
       hook.result.current.focusForTyping();
@@ -144,7 +144,7 @@ describe("useMathPadField", () => {
       expect(field.focused).toBe(true);
     });
 
-    it("ABC's focus does not land if the pad is opened again before it does", async () => {
+    it("the back arrow's focus does not land if the pad is opened again before it does", async () => {
       const { field, ref } = fakeField(false);
       const hook = await renderPad(false, ref);
       hook.result.current.focusForTyping();
@@ -204,7 +204,7 @@ describe("useMathPadField", () => {
       expect(listeners.size).toBe(0);
     });
 
-    it("ABC focuses the field without letting go: its keyboard swaps back in place", async () => {
+    it("the back arrow focuses the field without letting go: its keyboard swaps back in place", async () => {
       const { field, ref } = fakeField(true);
       const hook = await renderPad(false, ref);
       hook.result.current.focusForTyping();

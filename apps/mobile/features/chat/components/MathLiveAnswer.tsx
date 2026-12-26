@@ -56,6 +56,7 @@ export const mathCardStyles = StyleSheet.create({
   // Where + stood beside the answer, so the answer sits in the row's middle.
   answerBalance: { width: COMPOSER_CONTROL_SIZE },
   controlsRow: { gap: Space.xxs },
+  unseen: { display: "none" },
 });
 
 /**

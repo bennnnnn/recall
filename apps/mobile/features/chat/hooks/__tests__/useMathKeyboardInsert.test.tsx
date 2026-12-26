@@ -4,7 +4,6 @@ import { useState } from "react";
 import { fakeAndroidBack } from "@/components/__tests__/support/androidBack";
 import { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboardInsert";
 import { isPadMathDraft } from "@/features/chat/model/padMathDrafts";
-import { insideInlineMath } from "@/lib/math/keyboard/draftText";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import { MATH_KEYBOARD_SYMBOLS } from "@/lib/math/keyboard/symbols";
 import { clipboardIsImageOnly } from "@/lib/clipboard";
@@ -22,14 +21,6 @@ function useHarness(initial = "", onImageOnlyPaste?: () => void) {
 describe("useMathKeyboardInsert", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-  });
-
-  it("normalizes an explicit math-bar paste", async () => {
-    const { result } = await renderHook(() => useHarness());
-    await act(async () => {
-      await result.current.math.pasteText("2 × 3", result.current.math.pastedDraft("2 × 3"));
-    });
-    expect(result.current.input).toBe("$2 \\times 3$");
   });
 
   it.each([
@@ -141,38 +132,6 @@ describe("useMathKeyboardInsert", () => {
     expect(result.current.math.forcedSelection).toBeUndefined();
   });
 
-  it.each([
-    ["$7$", 2, "$x^2+\\sqrt2$", "$7x^{2} + \\sqrt{2}$"],
-    ["$7+$", 3, "2 × 3", "$7+2 \\times 3$"],
-    ["$\\frac{}{2}$", 7, "$$x^2$$", "$\\frac{x^{2}}{2}$"],
-    ["$7$", 2, "$x$ and $y$", "$7$ $x$ and $y$"],
-    ["$\\pi$", 4, "$x+1$", "$\\pi x + 1$"],
-    ["$x$", 1, "$2\\pi$", "$2\\pi x$"],
-    ["$\\pi$", 4, "x", "$\\pi x$"],
-    ["$x$", 1, "\\pi", "$\\pi x$"],
-    ["", 0, "$x_\\alpha^2$", "$x_{\\alpha}^{2}$"],
-  ])("joins what is pasted into %s to the formula the caret is in", async (draft, at, text, joined) => {
-    const { result } = await renderHook(() => useHarness(draft));
-    await act(() => { result.current.math.onSelectionChange({ nativeEvent: { selection: { start: at, end: at } } } as never); });
-    const made = result.current.math.pastedDraft(text);
-    expect(made.draft).toBe(joined);
-    // The next key types into the formula, never after its `$`.
-    expect(insideInlineMath(made.draft, made.caret)).toBe(true);
-  });
-
-  it("normalizes math-bar paste even when replacing a longer selection", async () => {
-    const { result } = await renderHook(() => useHarness("abcdefgh"));
-    await act(() => {
-      result.current.math.onSelectionChange({
-        nativeEvent: { selection: { start: 0, end: 8 } },
-      } as Parameters<typeof result.current.math.onSelectionChange>[0]);
-    });
-    await act(async () => {
-      await result.current.math.pasteText("2 × 3", result.current.math.pastedDraft("2 × 3"));
-    });
-    expect(result.current.input).toBe("$2 \\times 3$");
-  });
-
   // A draft saved as the app closed came back as `$\frac{5}{3}$` in the field.
   it("starts another owner's draft fresh, its maths drawn and the caret after them", async () => {
     const { result, rerender } = await renderHook(
@@ -245,7 +204,7 @@ describe("useMathKeyboardInsert", () => {
     expect(result.current.math.selection).toEqual({ start: at, end: at });
   });
 
-  it("puts the pad down on Android Back, as ABC does, and leaves later Backs to the screen", async () => {
+  it("puts the pad down on Android Back, as the back arrow does, and leaves later Backs to the screen", async () => {
     const back = fakeAndroidBack();
     const { result } = await renderHook(() => useHarness("solve $x^2+1$"));
     expect(back.press()).toBe(false);

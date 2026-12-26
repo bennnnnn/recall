@@ -3,7 +3,6 @@ import { configure, fireEvent, render, within } from "@testing-library/react-nat
 
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
 import { MathLiveAnswer } from "@/features/chat/components/MathLiveAnswer";
-import { normalizePadPaste } from "@/lib/math/keyboard/pasteNormalize";
 import { caretStepLeft } from "@/lib/math/keyboard/caretStops";
 import * as draftNodes from "@/lib/math/keyboard/draftNodes";
 import * as liveAnswer from "@/lib/math/live/answer";
@@ -346,16 +345,15 @@ describe("MathDraftPreview: one piece per draft node", () => {
     expect(size("2")).toBeLessThan(size("n"));
   });
 
-  it.each([["$\\bar{x^2}$"], ["$\\hat{x_1}+3$"], ["$\\mathbf{v^2}$"], ["$\\mathscr{x^2}$"], ["$\\mathtt{x^2}$"], ["$\\bm{x^2}$"]])("draws %s pasted on the pad whole under its accent or font", (text) => {
-    const pasted = normalizePadPaste(text);
+  it.each([["$\\bar{x^{2}}$"], ["$\\hat{x_{1}}+3$"], ["$\\mathbf{v^{2}}$"], ["$\\mathscr{x^{2}}$"], ["$\\mathtt{x^{2}}$"], ["$\\bm{x^{2}}$"]])("draws %s whole under its accent or font", (pasted) => {
     const command = pasted.slice(1, pasted.indexOf("{"));
     const holder = draftNodes.findDraftNodes(pasted).find((node) => pasted.slice(node.start, node.end).includes(command));
     expect(holder?.kind).toBe("text");
     expect(textRuns(pasted, holder!.start, holder!.end)[0]?.text).toMatch(/\{[a-z][\^_]\{\d\}\}/);
   });
 
-  it.each(["dfrac", "tfrac"])("draws a pasted \\%s as a fraction, its power in the numerator", async (name) => {
-    const { getByTestId } = await render(<MathDraftPreview input={normalizePadPaste(`$\\${name}{x^2}{3}$`)} />);
+  it.each(["dfrac", "tfrac"])("draws \\%s as a fraction, its power in the numerator", async (name) => {
+    const { getByTestId } = await render(<MathDraftPreview input={`$\\${name}{x^{2}}{3}$`} />);
     expect(within(getByTestId("math-frac")).getByText("x", { includeHiddenElements: true })).toBeTruthy();
     expect(within(getByTestId("math-frac")).getByTestId("math-slot-sup")).toBeTruthy();
   });
