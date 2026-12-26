@@ -129,6 +129,7 @@ describe("the phone's Backspace in drawn maths", () => {
     ["$x^{2}$$2$$\\sqrt{3}$", undefined, "$x^{2}$$2$$\\sqrt{}$"],
     ["$x^{2}$ I paid $5 and $", undefined, "$x^{2}$ I paid $5 and "],
     ["I paid $ 5 for $\\frac{1}{2}$", undefined, "I paid $ 5 for $\\frac{1}{}$"],
+    ["between $5-$10", undefined, "between $5-$1"],
     ["$2$x+$\\frac{1}{2}$", undefined, "$2$x+$\\frac{1}{}$"],
     ["$5$cm$\\frac{1}{2}$", undefined, "$5$cm$\\frac{1}{}$"],
     ["$y$ \\(a $\\frac{1}{2}$", undefined, "$y$ \\(a $\\frac{1}{}$"],

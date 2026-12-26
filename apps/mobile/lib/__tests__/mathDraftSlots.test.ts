@@ -328,3 +328,16 @@ describe("a symbol the caret steps over whole is deleted whole", () => {
     expect(spliceMathBackspace(text, { start: caret, end: caret }).text).toBe(left);
   });
 });
+
+describe("a pad key after a price", () => {
+  const frac = MATH_KEYBOARD_SYMBOLS.find((spec) => spec.insert.startsWith("\\frac{"))!;
+  const at = (text: string) => ({ start: text.length, end: text.length });
+
+  it.each([
+    ["I paid $5 for ", "I paid $5 for $\\frac{}{}$"],
+    ["I paid $5 and $10 for ", "I paid $5 and $10 for $\\frac{}{}$"],
+    ["$x+", "$x+\\frac{}{}"],
+  ])("draws its fraction after %s", (text, expected) => {
+    expect(spliceMathInsert(text, at(text), frac).text).toBe(expected);
+  });
+});
