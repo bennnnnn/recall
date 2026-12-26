@@ -23,8 +23,6 @@ import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Button } from "@/ui/controls/Button";
 import { Chip } from "@/ui/controls/Chip";
-import { IconButton } from "@/ui/controls/IconButton";
-import { IconSize } from "@/ui/icons/sizes";
 
 type Props = {
   open: boolean;
@@ -36,7 +34,6 @@ type Props = {
   onStop: () => void;
   streaming: boolean;
   onBackspace: () => void;
-  onPaste: () => void;
   group: MathKeyboardGroup;
   onGroupChange: (group: MathKeyboardGroup) => void;
   converter: UnitConverter;
@@ -118,7 +115,6 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
   onStop,
   streaming,
   onBackspace,
-  onPaste,
   group,
   onGroupChange,
   converter,
@@ -132,7 +128,6 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
 
   if (!open) return null;
 
-
   return (
     <View
       style={[s.pad, frame]}
@@ -141,19 +136,6 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
     >
       <View style={s.tabs}>
         <GroupTabs group={group} onGroupChange={onGroupChange} style={s.tabScroll} contentStyle={s.tabRow} />
-        {group === "converter" ? null : ( // Paste fills the draft, which this page does not show.
-          <IconButton
-            name="clipboard"
-            size={IconSize.sm}
-            color={theme.primary}
-            onPress={() => {
-              hapticSelection();
-              onPaste();
-            }}
-            accessibilityLabel={t("chat.math_keyboard_paste")}
-            testID="math-keyboard-paste"
-          />
-        )}
         <Button
           title={t("chat.math_keyboard_abc")}
           variant="ghost"
@@ -242,7 +224,7 @@ const makeStyles = (theme: Theme) =>
       alignItems: "center",
       gap: Space.xxs,
     },
-    // The tabs run on behind Paste and ABC: the cut edge fades, so the last ones read as more.
+    // The tabs run on behind ABC: the cut edge fades, so the last ones read as more.
     tabScroll: { flex: 1 },
     tabRow: { flexDirection: "row", alignItems: "center", gap: Space.xxs, paddingRight: Space.xxs },
     keys: { flex: 1, gap: PAD_GAP },

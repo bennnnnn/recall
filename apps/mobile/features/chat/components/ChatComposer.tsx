@@ -55,7 +55,6 @@ import {
   composerShowsMic,
   composerShowsSend,
 } from "@/features/chat/model/composerLogic";
-import { pasteClipboardText } from "@/lib/clipboard";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
@@ -406,7 +405,6 @@ export const ChatComposer = memo(function ChatComposer({
               onStop={onStop}
               streaming={streaming}
               onBackspace={math.backspace}
-              onPaste={() => pasteClipboardText(paste.onPadPaste)}
               group={math.mathGroup}
               onGroupChange={math.setMathGroup} converter={converter}
             />

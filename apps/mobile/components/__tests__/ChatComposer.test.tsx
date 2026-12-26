@@ -748,8 +748,7 @@ describe("ChatComposer math keyboard", () => {
     await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
     expect(within(getByTestId("math-converter-page")).getByTestId("math-converter-from-unit")).toBeTruthy();
     expect(within(getByTestId("math-keyboard-pad")).queryByTestId("math-converter-from-unit")).toBeNull();
-    // Nothing here acts on the draft that is out of sight: no Paste, no ✕, no answer, no typing.
-    expect(queryByTestId("math-keyboard-paste")).toBeNull();
+    // Nothing here acts on the draft that is out of sight: no ✕, no answer, no typing.
     expect(queryByTestId("composer-math-clear")).toBeNull();
     expect(queryByTestId("math-live-answer")).toBeNull();
     await fireEvent.changeText(getByTestId("chat-composer-input", HIDDEN_TOO), "$7+5$9");
@@ -761,7 +760,6 @@ describe("ChatComposer math keyboard", () => {
 
     await fireEvent.press(getByTestId("math-keyboard-tab-basics"));
     expect(queryByTestId("math-converter-page")).toBeNull();
-    expect(getByTestId("math-keyboard-paste")).toBeTruthy();
     expect(getByTestId("chat-composer-input", HIDDEN_TOO).props.value).toBe("$7+5$");
   });
 

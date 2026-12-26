@@ -17,7 +17,6 @@ function Pad() {
       onStop={noop}
       streaming={false}
       onBackspace={noop}
-      onPaste={noop}
       group="basics"
       onGroupChange={noop}
       converter={useUnitConverter(false)}

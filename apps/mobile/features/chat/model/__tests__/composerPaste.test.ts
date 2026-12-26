@@ -46,7 +46,7 @@ describe("a change to the composer, read as a paste or not", () => {
     expect(readComposerChange("", "x".repeat(PASTE_MAX_CHARS))).toMatchObject({ kind: "attach" });
   });
 
-  it("reads the maths pad's Paste key the same way", () => {
+  it("reads text put in at the caret", () => {
     expect(readPastedText("x^2", "draft")).toEqual({ kind: "text" });
     expect(readPastedText("y".repeat(PASTE_ATTACH_MIN_CHARS + 1), "draft")).toMatchObject({
       kind: "attach",

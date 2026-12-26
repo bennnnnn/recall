@@ -3,8 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { PASTE_MAX_PAGES } from "@/features/attachments/model/pastedText";
-import type { PastedDraft } from "@/features/chat/hooks/useMathKeyboardInsert";
-import { readComposerChange, readPastedText, type ComposerPaste } from "@/features/chat/model/composerPaste";
+import { readComposerChange, type ComposerPaste } from "@/features/chat/model/composerPaste";
 import { MESSAGE_MAX_CHARS, messageChars, messageTooLong } from "@/features/chat/model/messageLimit";
 import { useLatestRef } from "@/lib/latestRef";
 import type { TextSelection } from "@/lib/math/keyboard/symbols";
@@ -25,14 +24,10 @@ type Options = {
   hasAttachment: boolean;
   /**
    * The field's own handling (useMathKeyboardInsert): `onChangeText` for every edit that is
-   * not a long paste, `pasteText` to put text in at the caret (the maths pad's Paste key).
+   * not a long paste.
    */
   field: {
     onChangeText: (next: string) => void;
-    pasteText: (text: string, made: PastedDraft) => unknown;
-    /** The draft `pasteText` would make of `text` (the selection replaced, the paste
-     * normalized), handed back to `pasteText` so it is made once. */
-    pastedDraft: (text: string) => PastedDraft;
     /** The field's selection, as it last reported it: where a paste goes in. */
     selection?: TextSelection;
   };
@@ -46,9 +41,8 @@ type Options = {
  * so the composer says so and Send waits.
  */
 export function useComposerPaste({ input, onPasteAsFile, onNotice, hasAttachment, field }: Options) {
-  const { onChangeText, pasteText: insertText } = field;
+  const { onChangeText } = field;
   const selectionRef = useLatestRef(field.selection);
-  const pastedDraftRef = useLatestRef(field.pastedDraft);
   const { t } = useTranslation();
   const feedback = useActionFeedbackOptional();
   const inputRef = useLatestRef(input);
@@ -89,19 +83,5 @@ export function useComposerPaste({ input, onPasteAsFile, onNotice, hasAttachment
     [inputRef, onChangeText, selectionRef, take],
   );
 
-  /** The maths pad's Paste key. */
-  const onPadPaste = useCallback(
-    (text: string) => {
-      if (!text) return;
-      // The paste is normalized at most once, and only when it goes in as text: a clipboard
-      // refused or handed over as a file is never rewritten.
-      let made: PastedDraft | undefined;
-      const make = () => (made ??= pastedDraftRef.current(text));
-      if (take(readPastedText(text, inputRef.current), () => make().draft)) return;
-      insertText(text, make());
-    },
-    [inputRef, insertText, pastedDraftRef, take],
-  );
-
-  return { onFieldChange, onPadPaste, tooLong: messageTooLong(input) };
+  return { onFieldChange, tooLong: messageTooLong(input) };
 }

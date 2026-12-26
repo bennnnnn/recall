@@ -404,21 +404,6 @@ describe("ChatComposer math keyboard", () => {
     expect(queryByTestId("math-key-frac")).toBeNull();
   });
 
-  it("rewrites × through the math-bar Paste control", async () => {
-    (Clipboard.getStringAsync as jest.Mock).mockResolvedValue("2 × 3");
-    const onInput = jest.fn();
-    const { getByTestId } = await render(
-      <DraftHarness onInput={onInput}>
-        <ChatComposer {...baseProps} />
-      </DraftHarness>,
-    );
-    await openMathKeyboard();
-    await fireEvent.press(getByTestId("math-keyboard-paste"));
-    await waitFor(() => {
-      expect(onInput).toHaveBeenCalledWith("$2 \\times 3$");
-    });
-  });
-
   it("does not offer the math scanner just because the composer focused", async () => {
     (Clipboard.getStringAsync as jest.Mock).mockResolvedValue("");
     (Clipboard.hasImageAsync as jest.Mock).mockResolvedValue(true);

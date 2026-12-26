@@ -236,13 +236,11 @@ describe("math keyboard keys", () => {
         onStop={() => inserted.push("stop")}
         streaming={false}
         onBackspace={() => inserted.push("backspace")}
-        onPaste={() => inserted.push("paste")}
         group={group}
         onGroupChange={() => undefined}
       />
     );
     paint(bar("basics"));
-    pressTestId("math-keyboard-paste");
     pressTestId("math-keyboard-abc");
     const seen = new Set<string>();
     for (const group of MATH_KEYBOARD_GROUPS) {
@@ -268,7 +266,6 @@ describe("math keyboard keys", () => {
       pressTestId("math-key-right");
       expect(ids.size).toBe(33);
     }
-    expect(inserted).toContain("paste");
     expect(inserted).toContain("backspace");
     expect(inserted).toContain("left");
     expect(inserted).toContain("right");
