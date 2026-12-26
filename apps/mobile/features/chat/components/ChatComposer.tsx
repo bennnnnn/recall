@@ -387,7 +387,7 @@ export const ChatComposer = memo(function ChatComposer({
             </View>
             {stacked ? (
               <View style={[s.controlsRow, mathBarOpen && mathCardStyles.controlsRow]} testID="composer-controls-row">
-                {mathBarOpen ? <MathLiveAnswer input={input} /> : attachButton}
+                {mathBarOpen ? <MathLiveAnswer input={input} token={token} isOffline={isOffline} /> : attachButton}
                 {trailingControls}
               </View>
             ) : null}

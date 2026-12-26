@@ -378,25 +378,33 @@ def compute_limit(expr: str, variable: str, point: str, direction: str = "+-") -
     # School limits are over a real input unless another domain is stated.
     # Real assumptions are required for piecewise/absolute-value behavior:
     # without them SymPy cannot decide lim |x|/x at 0.
-    sym = Symbol(variable, real=True)
     parsed = parse_expression(expr, [variable], real=True)
     point_val = _parse_infinity_aware_point(point)
+    result = limit_value(parsed, Symbol(variable, real=True), point_val, direction)
+    return MathLimitResult(
+        result=str(result), latex=latex(result), is_infinite=bool(result.is_infinite)
+    )
+
+
+def limit_value(parsed: Any, sym: Any, point_val: Any, direction: str = "+-") -> Any:
+    """The limit, ``zoo`` when its two sides differ; raises when SymPy establishes none."""
+    refused = SolveServiceError(f"Could not compute limit of: {parsed}")
     try:
         result = limit(parsed, sym, point_val, dir=direction)
     except ValueError as exc:
         if direction != "+-":
-            raise SolveServiceError(f"Could not compute limit of: {expr}") from exc
+            raise refused from exc
         try:
             left = limit(parsed, sym, point_val, dir="-")
             right = limit(parsed, sym, point_val, dir="+")
         except Exception as side_exc:
-            raise SolveServiceError(f"Could not compute limit of: {expr}") from side_exc
+            raise refused from side_exc
         if not (_is_limit_value(left) and _is_limit_value(right)):
             # sin(1/x)/x at 0: neither side has a limit, so they cannot disagree.
-            raise SolveServiceError(f"Could not compute limit of: {expr}") from exc
+            raise refused from exc
         result = left if simplify(left - right) == 0 else zoo
     except Exception as exc:
-        raise SolveServiceError(f"Could not compute limit of: {expr}") from exc
+        raise refused from exc
     # A limit can legitimately evaluate to oo/-oo (diverges) or zoo (the
     # two-sided limit doesn't exist because the two sides disagree). Keep
     # the symbolic result so presentation can distinguish these statuses.
@@ -404,12 +412,10 @@ def compute_limit(expr: str, variable: str, point: str, direction: str = "+-") -
     # are no two sides, and (-2)^n is unbounded both ways.
     if result == zoo:
         if direction != "+-" or point_val.is_finite is not True:
-            raise SolveServiceError(f"Could not compute limit of: {expr}")
+            raise refused
     elif not _is_limit_value(result):
-        raise SolveServiceError(f"Could not compute limit of: {expr}")
-    return MathLimitResult(
-        result=str(result), latex=latex(result), is_infinite=bool(result.is_infinite)
-    )
+        raise refused
+    return result
 
 
 def evaluate_series_sum(expr: str, variable: str, start: str, end: str) -> MathSeriesResult:

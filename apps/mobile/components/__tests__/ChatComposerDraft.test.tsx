@@ -19,6 +19,7 @@ const openMathKeyboard = () =>
     mathKeyboardRequests.emit();
   });
 
+jest.mock("@/lib/api", () => ({ api: { calculate: jest.fn(async () => ({ kind: null, latex: "" })) } }));
 jest.mock("expo-linear-gradient", () => {
   const { View } = jest.requireActual("react-native") as typeof import("react-native");
   return { LinearGradient: View };

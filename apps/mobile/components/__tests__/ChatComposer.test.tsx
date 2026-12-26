@@ -3,6 +3,7 @@ import { act, fireEvent, render, waitFor, within } from "@testing-library/react-
 
 import { mathKeyboardRequests } from "@/features/chat/model/mathKeyboardRequest";
 import { ChatComposer, COMPOSER_HEIGHT } from "@/features/chat/components/ChatComposer";
+import { api } from "@/lib/api";
 import { MATH_LIVE_ANSWER_HEIGHT } from "@/features/chat/components/MathLiveAnswer";
 import { KEY_HEIGHT_MIN, mathPadHeight, padKeyHeight } from "@/lib/math/keyboard/pad";
 import { darkTheme, lightTheme } from "@/lib/theme/colors";
@@ -24,6 +25,7 @@ const openMathKeyboard = () =>
 
 /** Set by a test to draw the composer in one scheme; null leaves the real one. */
 let mockScheme: "light" | "dark" | null = null;
+jest.mock("@/lib/api", () => ({ api: { calculate: jest.fn(async () => ({ kind: null, latex: "" })) } }));
 jest.mock("@/lib/theme/colorScheme", () => {
   const actual = jest.requireActual("@/lib/theme/colorScheme");
   return { ...actual, useResolvedColorScheme: () => mockScheme ?? actual.useResolvedColorScheme() };
@@ -141,6 +143,20 @@ describe("ChatComposer math keyboard", () => {
     await fireEvent.press(getByTestId("math-key-plus"));
     await fireEvent.press(getByTestId("math-key-digit-5"));
     expect(getByTestId("chat-composer-input", HIDDEN_TOO).props.value).toBe("$7+5$");
+  });
+
+  it("asks the server about a draft with letters, unless the phone is offline", async () => {
+    const calculate = jest.mocked(api.calculate);
+    calculate.mockClear();
+    const composer = (isOffline: boolean) => <DraftHarness><ChatComposer {...baseProps} isOffline={isOffline} /></DraftHarness>;
+    const { getByTestId, rerender } = await render(composer(false));
+    await fireEvent.changeText(getByTestId("chat-composer-input"), "$x+x$");
+    await openMathKeyboard();
+    await waitFor(() => expect(calculate).toHaveBeenCalledWith("t", "x+x", expect.anything()));
+    await rerender(composer(true));
+    await fireEvent.changeText(getByTestId("chat-composer-input"), "$y+y$");
+    await act(async () => { await new Promise((done) => setTimeout(done, 500)); });
+    expect(calculate).toHaveBeenCalledTimes(1);
   });
 
   it("folds back to the small composer when the pad goes down on an empty draft", async () => {

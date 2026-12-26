@@ -29,15 +29,17 @@ from app.services.stem.symbolic_text import strip_inline_math_delimiters
 _LATEX_FRAC_RE = re.compile(r"\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}")
 # A whole number written against a numeric fraction that stands alone is a mixed
 # number: 2½ and 2\frac{1}{2} are two and a half, never 2 * 1/2. A power's or a
-# decimal's digits (x^2½, 0.2½) start none, and a fraction with a factor after it
-# (the keyboard's 44\frac{2}{2}4, 2½x) stays a product. The whole part is at most
+# decimal's digits (x^2½, 0.2½) start none, and a fraction with a number after it
+# (the keyboard's 44\frac{2}{2}4) stays a product, as an improper one before a letter
+# does; 2½x is two and a half x, as a student writes it. The whole part is at most
 # nine digits, so a long run of digits costs one bounded try per position.
 _MIXED_GLYPH_RE = re.compile(
-    r"(?<![\w.^}])(\d{1,9})\s*([" + "".join(glyph for glyph, _ in _UNICODE_VULGAR) + r"])(?![\w(])"
+    r"(?<![\w.^}])(\d{1,9})\s*([" + "".join(glyph for glyph, _ in _UNICODE_VULGAR) + r"])(?![\d_])"
 )
 _MIXED_LATEX_RE = re.compile(
-    r"(?<![\w.^}])(\d{1,9})\s*\\[dt]?frac\s*\{\s*(\d+)\s*\}\s*\{\s*(\d+)\s*\}(?![\w(])"
+    r"(?<![\w.^}])(\d{1,9})\s*\\[dt]?frac\s*\{\s*(\d+)\s*\}\s*\{\s*(\d+)\s*\}(?!\s*[\d_])"
 )
+_SIGNED_POWER_BEFORE = re.compile(r"(?:\^|\*\*)(?:[-+\u2212\s]|\\(?:[,;:! ]|q?quad))+\Z")
 _VULGAR_VALUE = dict(_UNICODE_VULGAR)
 _LATEX_ABS_LEFT_RIGHT_RE = re.compile(
     # The bars may sit on different lines: [^\x00] crosses newlines, as "." did under DOTALL.
@@ -376,6 +378,17 @@ def _rewrite_log_bases(s: str) -> str:
     return s
 
 
+def _in_signed_power(whole: re.Match[str]) -> bool:
+    """The 3 of ``2^-3½`` is the power's, as ``2^3½``'s is: half of 2⁻³."""
+    before = whole.string[max(0, whole.start() - 24) : whole.start()]
+    return _SIGNED_POWER_BEFORE.search(before) is not None
+
+
+def _no_mixed_number(match: re.Match[str]) -> bool:
+    factor_after = re.match(r"\s*[A-Za-z(]", match.string[match.end() :]) is not None
+    return _in_signed_power(match) or (factor_after and int(match[2]) >= int(match[3]))
+
+
 def normalize_latex_to_sympy(expr: str) -> str:
     """Expand common LaTeX so pasted/OCR homework can pass the safe-char gate."""
     s = strip_inline_math_delimiters(expr)
@@ -384,8 +397,12 @@ def normalize_latex_to_sympy(expr: str) -> str:
     s = group_divided_fractions(s)
     for glyph, repl in _UNICODE_OP_SUBS:
         s = s.replace(glyph, repl)
-    s = _MIXED_GLYPH_RE.sub(lambda m: f"({m.group(1)}+{_VULGAR_VALUE[m.group(2)]})", s)
-    s = _MIXED_LATEX_RE.sub(r"(\1+(\2)/(\3))", s)
+    s = _MIXED_GLYPH_RE.sub(
+        lambda m: m[0] if _in_signed_power(m) else f"({m[1]}+{_VULGAR_VALUE[m[2]]})", s
+    )
+    s = _MIXED_LATEX_RE.sub(
+        lambda m: m[0] if _no_mixed_number(m) else f"({m[1]}+({m[2]})/({m[3]}))", s
+    )
     for glyph, repl in _UNICODE_VULGAR:
         s = s.replace(glyph, repl)
     s = _rewrite_unicode_higher_roots(s)

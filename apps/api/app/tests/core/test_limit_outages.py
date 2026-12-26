@@ -104,6 +104,11 @@ LIMITS: dict[str, _Limit] = {
         # The hour's links: its own code, so the phone offers no Retry (the minute's keeps one).
         over="share_rate_limited",
     ),
+    "calculator drafts": _Limit(
+        send=lambda c: c.post("/math/calculate", headers=_AUTH, json={"draft": "x+x"}),
+        over="rate_limited",
+        redis_at=("app.modules.math.calculator.api.get_redis_client",),
+    ),
     "product analytics": _Limit(
         send=lambda c: c.post(
             "/analytics/events",
@@ -179,6 +184,7 @@ def test_every_route_limit_is_listed() -> None:
         "modules/chat/transport/ws_api.py",  # test_ws_limit_outages.py
         "modules/images/api.py",  # the composer's image intent
         "modules/link_preview/api.py",
+        "modules/math/calculator/api.py",  # the page's drafts
         "modules/memory/api.py",
         "modules/sharing/api.py",  # shared links made, per hour
         "modules/speech/gates.py",  # dictation, speech, each live talk turn

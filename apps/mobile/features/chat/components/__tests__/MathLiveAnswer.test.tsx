@@ -1,8 +1,12 @@
 import { Dimensions, StyleSheet } from "react-native";
-import { render } from "@testing-library/react-native";
+import { act, render } from "@testing-library/react-native";
 
 import { mathHeight } from "@/components/rich/MathText";
+import type { CalculatorAnswer } from "@/features/chat/api";
+import { api } from "@/lib/api";
 import { MATH_LIVE_ANSWER_HEIGHT, MathLiveAnswer } from "@/features/chat/components/MathLiveAnswer";
+
+jest.mock("@/lib/api", () => ({ api: { calculate: jest.fn() } }));
 
 // Each mount of the answer's scroll, so a test sees it start again for each new answer.
 const mockScrollMounts: number[] = [];
@@ -130,5 +134,98 @@ describe("MathLiveAnswer", () => {
     // At a large text size a raised power under the root lifts its bar past the row's top.
     atTextSize(1.3);
     expect(await shown("$\\frac{-3\\pm\\sqrt{3^{2}-4\\cdot 1\\cdot 2}}{2}$")).toMatch(/^\W*= −2, −1$/);
+  });
+});
+
+describe("MathLiveAnswer, a draft the server answers", () => {
+  const calculate = jest.mocked(api.calculate);
+  const value = (latex: string): CalculatorAnswer => ({ kind: "value", latex });
+  const wait = (ms = 400) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+  const line = (node: unknown) => text(node as Node).replace(/\s+/g, " ");
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    calculate.mockReset();
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it("asks once the typing pauses, and shows only the draft's own answer", async () => {
+    calculate.mockImplementation(async (_token, draft) => value(`= ${draft.length} y`));
+    const { getByTestId, rerender } = await render(<MathLiveAnswer input="$x+x$" token="t" />);
+    await wait(200);
+    await rerender(<MathLiveAnswer input="$x+x+x$" token="t" />);
+    await wait();
+    expect(calculate.mock.calls.map((call) => call[1])).toEqual(["x+x+x"]);
+    expect(line(getByTestId("math-live-answer"))).toContain("5");
+    await rerender(<MathLiveAnswer input="$x+x+x+$" token="t" />);
+    expect(line(getByTestId("math-live-answer"))).toBe("");
+    // Back over the same draft: its answer is at hand.
+    await rerender(<MathLiveAnswer input="$x+x+x$" token="t" />);
+    expect(line(getByTestId("math-live-answer"))).toContain("5");
+    expect(calculate).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["a calculation the phone works out", "$3+4$", { token: "t" }],
+    ["a box still empty", "$\\frac{x}{}$", { token: "t" }],
+    ["an operation with nothing after it", "$x\\times $", { token: "t" }],
+    ["words around the maths", "solve $x+x$", { token: "t" }],
+    ["no connection", "$x+x$", { token: "t", isOffline: true }],
+    ["no account", "$x+x$", { token: null }],
+  ])("does not ask for %s", async (_name, input, props) => {
+    await render(<MathLiveAnswer input={input} {...props} />);
+    await wait();
+    expect(calculate).not.toHaveBeenCalled();
+  });
+
+  it("drops the call of a draft left behind, and never shows its late answer", async () => {
+    const calls: { draft: string; signal: AbortSignal; land: (answer: CalculatorAnswer) => void }[] = [];
+    calculate.mockImplementation((_token, draft, init) =>
+      new Promise((land) => { calls.push({ draft, signal: init!.signal as AbortSignal, land }); }));
+    const { getByTestId, rerender } = await render(<MathLiveAnswer input="$x+x$" token="t" />);
+    await wait();
+    await rerender(<MathLiveAnswer input="$y+y$" token="t" />);
+    await wait();
+    expect(calls.map((call) => call.draft)).toEqual(["x+x", "y+y"]);
+    expect(calls.map((call) => call.signal.aborted)).toEqual([true, false]);
+    await act(async () => { calls[1]!.land(value("= 2 y")); });
+    await act(async () => { calls[0]!.land(value("= 2 x")); });
+    expect(line(getByTestId("math-live-answer"))).toContain("2y");
+    await rerender(<MathLiveAnswer input="" token="t" />);
+    expect(line(getByTestId("math-live-answer"))).toBe("");
+  });
+
+  it("asks again for a draft whose call failed, and never for one with nothing to show", async () => {
+    calculate.mockRejectedValueOnce(new Error("busy"));
+    const { getByTestId, rerender } = await render(<MathLiveAnswer input="$x+x$" token="t" />);
+    await wait();
+    calculate.mockResolvedValueOnce({ kind: null, latex: "" });
+    await rerender(<MathLiveAnswer input="$xy$" token="t" />);
+    await wait();
+    calculate.mockResolvedValueOnce(value("= 2 x"));
+    await rerender(<MathLiveAnswer input="$x+x$" token="t" />);
+    await wait();
+    expect(line(getByTestId("math-live-answer"))).toContain("2x");
+    await rerender(<MathLiveAnswer input="$xy$" token="t" />);
+    await wait();
+    expect(calculate.mock.calls.map((call) => call[1])).toEqual(["x+x", "xy", "x+x"]);
+  });
+
+  it("words an equation with no real solution in the app's language", async () => {
+    calculate.mockResolvedValueOnce({ kind: "no_real_solution", latex: "" });
+    const { getByTestId } = await render(<MathLiveAnswer input="$\\sin(x)=2$" token="t" />);
+    await wait();
+    expect(getByTestId("math-live-answer").props.accessibilityLabel).toBe("Answer: chat.math_live_no_real_solution");
+  });
+
+  it("words an equation with no solution in the app's language, and shows nothing for a failed call", async () => {
+    calculate.mockResolvedValueOnce({ kind: "no_solution", latex: "" });
+    const { getByTestId, rerender } = await render(<MathLiveAnswer input="$x=x+1$" token="t" />);
+    await wait();
+    expect(getByTestId("math-live-answer").props.accessibilityLabel).toBe("Answer: chat.math_live_no_solution");
+    calculate.mockRejectedValueOnce(new Error("down"));
+    await rerender(<MathLiveAnswer input="$x=x+2$" token="t" />);
+    await wait();
+    expect(line(getByTestId("math-live-answer"))).toBe("");
   });
 });

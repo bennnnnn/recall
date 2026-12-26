@@ -12,6 +12,7 @@ import { DraftHarness } from "@/components/__tests__/DraftHarness";
 // (cancel) must have background". X in a filled well, the wave, then the composer's own Send
 // where Send always sits.
 
+jest.mock("@/lib/api", () => ({ api: { calculate: jest.fn(async () => ({ kind: null, latex: "" })) } }));
 jest.mock("expo-linear-gradient", () => {
   const { View: MockView } = jest.requireActual("react-native") as typeof import("react-native");
   return { LinearGradient: MockView };

@@ -13,6 +13,7 @@ import { DraftHarness } from "./DraftHarness";
 
 const mockComposerRenders = jest.fn();
 
+jest.mock("@/lib/api", () => ({ api: { calculate: jest.fn(async () => ({ kind: null, latex: "" })) } }));
 jest.mock("@/features/chat/hooks/useComposerFieldLayout", () => {
   const actual = jest.requireActual("@/features/chat/hooks/useComposerFieldLayout");
   return {

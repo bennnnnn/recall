@@ -100,6 +100,10 @@ const TYPED_DENOMINATOR = /^\/(\d+)(?![\d.(/!A-Za-zπ]|\s*(?:\^|\*\*)|\\(?!(?:ti
 // `_CALL_BEFORE` reads it (a root or a function before one never reaches here: the reader
 // needs a bracket after it).
 const POWER_BEFORE = /(?:\^|\*\*)[ \t]*$/;
+const WHOLE_FRACTION = new RegExp(
+  String.raw`^\\[dt]?frac${LATEX_SPACE}*\{${LATEX_SPACE}*(\d+)${LATEX_SPACE}*\}${LATEX_SPACE}*\{${LATEX_SPACE}*(\d+)${LATEX_SPACE}*\}`,
+);
+const SIGNED_POWER_BEFORE = new RegExp(String.raw`(?:\^|\*\*)(?:[+\-−]|${LATEX_SPACE})*$`);
 
 class Reader {
   private pos = 0;
@@ -302,6 +306,31 @@ class Reader {
     return node;
   }
 
+  /**
+   * `7\frac{1}{3}` is seven and a third, as the server reads it (`modules/math/mixed_number.py`).
+   * A whole number beside any other fraction of whole numbers (`7\frac{4}{3}`) is no number a
+   * book writes, nor clearly a product: refused.
+   */
+  private mixedFraction(whole: string, start: number): LiveNode | null {
+    const after = this.pos;
+    this.space(); // `7 \frac{1}{3}` and `7\,\frac{1}{3}` are one number too
+    const found = WHOLE_FRACTION.exec(this.src.slice(this.pos));
+    const mixed = this.readMixed(found, whole, start);
+    if (!mixed) this.pos = after;
+    return mixed;
+  }
+
+  private readMixed(found: RegExpExecArray | null, whole: string, start: number): LiveNode | null {
+    if (!found || whole.includes(".")) return null;
+    if (SIGNED_POWER_BEFORE.test(this.src.slice(0, start))) return null; // `2^3\frac{1}{2}` is 2³ × ½
+    const [text, top, bottom] = found as unknown as [string, string, string];
+    if (/^0|^\d{3}/.test(top) || Number(top) >= Number(bottom)) this.fail();
+    this.pos += text.length;
+    if (this.peek() === "^") this.fail(); // `2\frac{1}{2}^{2}`: the power of which part?
+    const fraction: LiveNode = { kind: "frac", num: { kind: "number", text: top }, den: { kind: "number", text: bottom } };
+    return { kind: "add", op: "+", left: { kind: "number", text: whole }, right: fraction };
+  }
+
   /** `3/4` beside a division sign, read as one number; a decimal's or a power's digits are none. */
   private typedFraction(num: LiveNode & { kind: "number" }, start: number): LiveNode {
     if (!this.typedFractions || num.text.includes(".")) return num;
@@ -321,8 +350,12 @@ class Reader {
     if (number) {
       this.pos += number[0].length;
       if (this.src[this.pos] === ".") this.fail(); // `3.` or `1.2.3`: still being typed
+      // `1e-3` is a thousandth to the server, e − 3 on the keypad: neither is shown.
+      if (/^e[+\-−]\d/.test(this.src.slice(this.pos))) this.fail();
       // `05` or the `000` of `P(10,000)`: no number is written so; a comma is no separator.
       if (/^0\d/.test(number[0])) this.fail();
+      const mixed = this.mixedFraction(number[0], this.pos - number[0].length);
+      if (mixed) return mixed;
       return this.typedFraction({ kind: "number", text: number[0] }, this.pos - number[0].length);
     }
     if (c === "(") return this.closed("(", ")");

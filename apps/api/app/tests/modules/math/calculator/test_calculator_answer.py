@@ -1,0 +1,291 @@
+"""The calculator page's answers: the whole draft worked, or nothing shown."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from app.modules.math.calculator.answer import calculate
+
+
+@pytest.mark.parametrize(
+    "draft, shown",
+    [
+        ("x+x", "= 2 x"),
+        ("(x+1)^{2}", "= x^{2} + 2 x + 1"),
+        ("x^{2}-9", r"= \left(x - 3\right) \left(x + 3\right)"),
+        (r"\frac{x^{2}-1}{x-1}", "= x + 1"),
+        (r"\sin^{2}(x)+\cos^{2}(x)", "= 1"),
+        ("0.5x+0.25x", "= 0.75 x"),
+        (r"7\frac{1}{3}", r"= \frac{22}{3} \approx 7.333333333"),
+        (r"\sin^{2}(30^{\circ })", r"= \frac{1}{4} = 0.25"),
+        (r"\sqrt{50}", r"= 5 \sqrt{2} \approx 7.071067812"),
+        (r"(3+4\mathrm{i})^{2}", "= -7 + 24 i"),
+        (r"e^{\mathrm{i}\pi }", "= -1"),
+        (r"\sqrt[3]{-8}", "= -2"),
+        ("P(5,2)", "= 20"),
+        # What stands beside an integral, a sum or a limit is part of the answer.
+        (r"3+\int_{0}^{1}x\,dx", r"= \frac{7}{2} = 3.5"),
+        (r"2\int_{0}^{1}x\,dx", "= 1"),
+        (r"2\sum_{n=1}^{5}n", "= 30"),
+        (r"2\lim_{x\to 0}\frac{\sin(x)}{x}", "= 2"),
+        (r"\frac{d}{dx}(x^{2})+3", "= 2 x + 3"),
+        (r"\int x^{2}\,dx", r"= \frac{x^{3}}{3} + C"),
+        (r"\int \frac{1}{x}\,dx", r"= \ln\left|x\right| + C"),
+        (r"\int_{0}^{2}\int_{0}^{x}y\,dy\,dx", r"= \frac{4}{3} \approx 1.333333333"),
+        (r"\int_{1}^{\infty }\frac{1}{x^{2}}\,dx", "= 1"),
+        (r"\sum_{n=0}^{\infty }\frac{1}{2^{n}}", "= 2"),
+        (r"\sum_{i=1}^{n}i", r"= \frac{n \left(n + 1\right)}{2}"),
+        (r"\sum_{n=1}^{3}n^{2}+n", "= 20"),
+        (r"\frac{\partial}{\partial x}(x^{2}y)", "= 2 x y"),
+        (r"\frac{d^{2}}{dx^{2}}x^{3}", "= 6 x"),
+        (r"\lim_{x\to 0^{+}}\frac{1}{x}", r"= \infty"),
+        (r"\lim_{x\to -1}x^{2}", "= 1"),
+        ("2x+1=7", "x = 3"),
+        ("x^{2}=4", r"x = \pm 2"),
+        ("(x+2)(x-3)=0", r"x = -2,\quad x = 3"),
+        ("x^{2}<9", "-3 < x < 3"),
+        ("x+x=", "= 2 x"),
+        # An integral's variable is its own, whatever a sum around it calls its index.
+        (r"\sum_{n=1}^{3}\int_{0}^{1}n\,dn", r"= \frac{3}{2} = 1.5"),
+        (r"\sum_{n=1}^{2}\int_{0}^{n}n\,dn", r"= \frac{5}{2} = 2.5"),
+        (r"\sum_{n=1}^{3}\int_{0}^{1}nx\,dx", "= 3"),
+        # A bare number is an angle in degrees, however the call is written.
+        (r"(\sin(30))^{2}", r"= \frac{1}{4} = 0.25"),
+        (r"\sin^{2}(30)", r"= \frac{1}{4} = 0.25"),
+        (r"\cos^{2}(-60)", r"= \frac{1}{4} = 0.25"),
+        (r"\sin^{2}(\frac{\pi }{6})", r"= \frac{1}{4} = 0.25"),
+        (r"\sin^{2}(\arcsin(\frac{1}{2}))", r"= \frac{1}{4} = 0.25"),
+        (r"\tan^{2}(\tan^{-1}(2))", "= 4"),
+        (r"\sin^{2}(2\mathrm{rad})", r"= \sin^{2}(2 \mathrm{rad}) \approx 0.8268218104"),
+        (r"2\frac{1}{2}^{\circ }", r"= \frac{\pi}{72} \approx 0.0436332313"),
+        # Typed bare, a power groups to the right and takes no fraction beside it.
+        ("x^2^3", "= x^{8}"),
+        ("(x^2)^3", "= x^{6}"),
+        ("x^-2", r"= \frac{1}{x^{2}}"),
+        (r"x\cdot 2^3\frac{1}{2}", "= 4 x"),
+        # A fraction typed beside a division sign is one number.
+        (r"x+2\div1/4", "= x + 8"),
+        (r"\frac{3!}{1}", "= 6"),
+        # Names typed without their backslash.
+        ("ln(2)+ln(2)", r"= \ln 4 \approx 1.386294361"),
+        ("x+xy+x", r"= x \left(y + 2\right)"),
+        ("sin^{2}(30)", r"= \frac{1}{4} = 0.25"),
+        ("pi+pi", r"= 2 \pi \approx 6.283185307"),
+        # The real cube root, where SymPy's own is complex.
+        (r"\lim_{x\to -8}\sqrt[3]{x}", "= -2"),
+        (r"\int_{0}^{8}\sqrt[3]{x}\,dx", "= 12"),
+        # A bare i is a letter, and so is a d over no dx.
+        (r"i^{2}+i^{2}", "= 2 i^{2}"),
+        (r"\frac{d+d}{2}", "= d"),
+        (r"\frac{d}{2}+\frac{d}{2}", "= d"),
+        (r"7\frac{1}{3}x=22", "x = 3"),
+        (r"1\frac{1}{2}x=3", "x = 2"),
+        (r"7 \frac{1}{3}x=22", "x = 3"),
+        (r"7\,\frac{1}{3}x=22", "x = 3"),
+        (r"x^{2}\frac{1}{2}=8", r"x = \pm 4"),
+        (r"\frac{d}{2}=3", "d = 6"),
+        (r"\frac{d+d}{2}=6", "d = 6"),
+        (r"\frac{d}{dx}(x^{2})", "= 2 x"),
+        (r"\sum_{n=1}^{3}\frac{n}{n}", "= 3"),
+        (r"\sum_{n=0}^{1}(\sum_{n=1}^{2}\frac{1}{n})", "= 3"),
+        (r"\sum_{n=1}^{2}\frac{x-n}{x-n}", "= 2"),
+        (r"\sum_{n=0}^{2}\frac{2^{n}}{n!}", "= 5"),
+        (r"\sum_{i=1}^{2}\sum_{j=1}^{2}\frac{1}{i+j}", r"= \frac{17}{12} \approx 1.416666667"),
+        (r"\sum_{n=1}^{\infty}\frac{1}{n(n+2)}", r"= \frac{3}{4} = 0.75"),
+        (r"\sum_{n=0}^{\infty}\frac{x^{n}}{n!}", "= e^{x}"),
+        (r"\sum_{n=-2}^{2}\frac{1}{n^{2}+1}", r"= \frac{12}{5} = 2.4"),
+        (r"\sum_{n=-1}^{1}n", "= 0"),
+        (r"2^-3\frac{1}{2}x=1", "x = 16"),
+        (r"2^--3\frac{1}{2}x=4", "x = 1"),
+        (r"-7\bmod 3+x", "= x + 2"),
+        (r"x+7\bmod -3", "= x - 2"),
+        (r"x\quad+x", "= 2 x"),
+        (r"\sum_{k=0}^{3}\binom{3}{k}", "= 8"),
+        (r"\sum_{k=0}^{2}P(4,k)", "= 17"),
+        (r"x\qquad+~x", "= 2 x"),
+        (r"\sum_{n=1}^{2}(n\bmod n)", "= 0"),
+        (r"\sum_{n=2}^{3}(\ln^{-2}(n)-\ln^{-2}(n))", "= 0"),
+        (r"\sum_{n=1}^{2}\sin^{2}(n\pi)", "= 0"),
+        (r"\lim_{x\to 2}(x+1)(x+2)", "= 12"),
+        (r"\prod_{n=1}^{3}(n)", "= 6"),
+        (r"\sum_{n=1}^{2}(n)(n+1)", "= 8"),
+        (r"\sum_{n=1}^{2}n^{n-1}", "= 3"),
+        (r"\sum_{n=1}^{\infty}\frac{1}{2^{n-3}}", "= 8"),
+        (r"\sum_{n=0}^{2}x^{n}", "= x^{2} + x + 1"),
+        (r"x+5-7\bmod 3", "= x + 4"),
+        (r"x-2^{2}", "= x - 4"),
+        (r"\sum_{n=\frac{2}{2}}^{3}n", "= 6"),
+        (r"\prod_{n=\sqrt{4}}^{3}n", "= 6"),
+        (r"\sum_{n=2}^{3}\log_{n}(n)", "= 2"),
+        (r"\sum_{n=1}^{2}(\sqrt[n]{4})", "= 6"),
+        (r"\sum_{n=1}^{2}(\ln(n)-\ln(n))", "= 0"),
+        (r"\sum_{n=1}^{3}n!", "= 9"),
+        (r"\sum_{n=0}^{\infty}\frac{1}{n!}", r"= e \approx 2.718281828"),
+        (r"\sum_{n=1}^{2}\log_{2}(n)", "= 1"),
+        (r"\sum_{n=0}^{3}\binom{3}{n}", "= 8"),
+        (r"\sum_{n=0}^{2}\sin(\frac{n\pi}{2})", "= 1"),
+        (r"x+x=\quad", "= 2 x"),
+        (r"x+x\,=\,", "= 2 x"),
+        ("2x<=6", r"x \le 3"),
+        ("2x>=6", r"x \ge 3"),
+        (r"\lim_{x\to +1}x^{2}", "= 1"),
+        (r"\lim_{x\to -1}x^{3}", "= -1"),
+        (r"(\sum_{n=1}^{2}\frac{2}{n})+(\sum_{n=0}^{3}n)", "= 9"),
+        (r"\sum_{n=1}^{3}[n]+1", "= 7"),
+        (r"\sin(2\mathrm{rad})+\mathrm{i}", r"= \sin(2 \mathrm{rad}) + i"),
+        # Calculus is worked in radians, and says so beside a bare number.
+        (r"\lim_{x\to 30}\sin(x)", r"= \sin(30 \mathrm{rad}) \approx -0.9880316241"),
+        (r"\sum_{n=1}^{3}n^{2}+n+n", "= 26"),
+        (r"\lim_{x\to 2}x^{2}+3", "= 7"),
+        (r"\frac{x}{3}+0.5", r"= \frac{x}{3} + \frac{1}{2}"),
+        # Past a float's range.
+        (r"\exp(1000)", r"= e^{1000} \approx 1.970071114 \times 10^{434}"),
+        (r"\exp(-1000)", r"= e^{-1000} \approx 5.075958898 \times 10^{-435}"),
+    ],
+)
+def test_a_draft_comes_to(draft: str, shown: str) -> None:
+    answer = calculate(f"${draft}$")
+    assert answer is not None and (answer.kind, answer.latex) == ("value", shown)
+
+
+@pytest.mark.parametrize(
+    "draft",
+    [
+        "",
+        "x",
+        "2x",
+        "x=5",
+        "y=x^{2}",
+        "2+2=5",
+        "x+",
+        r"\frac{}{}",
+        r"\frac{0}{0}",
+        # Two readers would take these differently.
+        r"1\div 2x",
+        r"\sum_{n=1}^{5}n+2",
+        r"\frac{d}{dx}x^{2}+3",
+        r"7\frac{4}{3}",
+        r"2\frac{1}{2}^{2}",
+        r"\frac{3!!}{1}",
+        r"3!!+\pi",
+        r"\sum_{n=1}^{3}n^{2}+n+1",
+        r"7\bmod 3x",
+        r"\frac{d}{dx}(x^{2})\cdot x",
+        r"\frac{d}{dx}y=3",
+        r"\frac{d^{2}y}{dx^{2}}=3",
+        r"\frac{d}{dx}[x^{2}]\cdot x",
+        r"\frac{d}{dx}(x^{2})\div x",
+        # Its first term is 0/0.
+        r"\sum_{n=0}^{1}\frac{n}{n}",
+        r"\prod_{n=0}^{1}\frac{n}{n}",
+        r"\sum_{n=0}^{2}n\cdot n^{-1}",
+        r"\sum_{n=0}^{1}(\ln(n)-\ln(n))",
+        r"\sum_{n=1}^{2}\log_{n}(n)",
+        r"\sum_{n=0}^{1}(n^{n-1}-n^{n-1})",
+        r"\prod_{n=1}^{3}(n)\cdot 2",
+        r"\sum_{n=0}^{1}(n\bmod n)",
+        r"\prod_{n=0}^{1}(1+n\bmod n)",
+        r"\sum_{n=1}^{2}(\ln^{-2}(n)-\ln^{-2}(n))",
+        r"\sum_{n=1}^{2}(\ln^{n-2}(n)-\ln^{n-2}(n))",
+        r"\sum_{n=0}^{1}(\sqrt[-2]{n}-\sqrt[-2]{n})",
+        r"\sum_{n=1}^{3}(C(3,n-2)-C(3,n-2))",
+        r"\sum_{n=1}^{3}0\cdot\binom{n}{n-2}",
+        r"x\bmod 0",
+        r"x+1e-3",
+        r"x+2e+3",
+        r"\prod_{n=1}^{2}\log_{n}(n)",
+        r"\sum_{n=0}^{1}(\sqrt[n]{2}-\sqrt[n]{2})",
+        r"\prod_{n=0}^{1}\frac{\sqrt[n]{2}}{\sqrt[n]{2}}",
+        r"\sum_{n=0}^{1}\sum_{m=0}^{1}(\ln(n+m)-\ln(n+m))",
+        r"\prod_{n=0}^{1}\frac{\ln(n+2)+\ln(n)}{\ln(n+2)+\ln(n)}",
+        r"\sum_{n=0}^{1}(\tan(\frac{n\pi}{2})-\tan(\frac{n\pi}{2}))",
+        r"\sum_{n=-1}^{1}(n!-n!)",
+        r"\sum_{n=0}^{30}\frac{2^{n}-2^{30}}{2^{n}-2^{30}}",
+        r"\prod_{n=0}^{30}\frac{2^{n}-2^{30}}{2^{n}-2^{30}}",
+        r"\sum_{n=1}^{2}(\sum_{m=1}^{2}\frac{n-m}{n-m})",
+        r"\sum_{n=0}^{1}(\sum_{m=1}^{2}\frac{n}{n})",
+        r"\sum_{n=0}^{2}\frac{2^{n}-1}{2^{n}-1}",
+        r"\int x\,dx^{2}",
+        r"\int x\,dx!",
+        r"\frac{dy}{dx}",
+        r"\int_{-8}^{0}\sqrt[3]{x}\,dx",
+        r"x+((3^{400})^{400})^{400}",
+        # No number, nor is anything worked from it.
+        r"1\div\tan(90^{\circ})",
+        r"\left|1\div 0\right|",
+        r"\tanh^{-1}(1)",
+        r"\ln(0)",
+        "P(10,000)",
+        r"\frac{1}{\lim_{x\to 0^{+}}\frac{1}{x}}",
+        r"\frac{2^{3}!}{1}",
+        "x^{2}^{3}",
+        "asin(x)+asin(x)",
+        "sqrt(x)+sqrt(x)",
+        # An angle in no unit, or in two.
+        r"\sin^{2}(1+1)",
+        r"\sin^{2}(30^{\circ }+15)",
+        r"2x=\sin(30)",
+        r"\exp(\exp(20))",
+        "f(x)+f(x)",
+        # No value, or none a page can show.
+        r"\lim_{x\to 0}\frac{1}{x}",
+        r"\int_{-1}^{1}\frac{1}{x}\,dx",
+        r"\int e^{x^{2}}\,dx",
+        r"\int x\,dx+3",
+        r"\iint xy\,dx\,dy",
+        r"\int x^{2}",
+        r"\{1,2\}",
+        r"A\cup B",
+        "10^{9999}",
+        "9999!",
+        "(" * 60 + "x" + ")" * 60,
+        "__import__(x)",
+    ],
+)
+def test_a_draft_shows_nothing(draft: str) -> None:
+    assert calculate(f"${draft}$") is None
+
+
+@pytest.mark.parametrize(
+    "draft, kind",
+    [
+        (r"\sqrt{x}=-1", "no_solution"),
+        ("2x+1=2x+1", "all_real"),
+        # The unknown cancels on its own side.
+        ("x-x=0", "all_real"),
+        ("x-x=1", "no_solution"),
+        (r"\sin(x)=2", "no_real_solution"),
+    ],
+)
+def test_an_equation_with_no_one_solution_names_its_kind(draft: str, kind: str) -> None:
+    answer = calculate(draft)
+    assert answer is not None and (answer.kind, answer.latex) == (kind, "")
+
+
+def test_a_call_inside_a_call_keeps_its_brackets() -> None:
+    answer = calculate(r"\sin(\cos(x))+\sin(\cos(x))")
+    assert answer is not None and answer.latex == r"= 2 \sin(\cos(x))"
+
+
+_FIXTURE = Path(__file__).resolve().parents[7] / "docs" / "fixtures" / "live_answer_cases.json"
+# Right here, and past the phone's own arithmetic: complex numbers, letters, calculus, values
+# floating point cannot hold. The page never asks for the ones with no letter in them.
+_THE_SERVERS = frozenset(
+    "percent-after-plus sqrt-negative log-negative complex divide-by-underflow tan-near-pole "
+    "tan-nearer-pole difference-near-zero difference-typed-pi equation equals-outside-maths "
+    "inequality number-alone integral sum limit".split()
+)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        case
+        for case in json.loads(_FIXTURE.read_text(encoding="utf-8"))["cases"]
+        if case["value"] is None or case["value"] == "undefined"
+    ],
+    ids=lambda case: case["id"],
+)
+def test_a_draft_the_phone_refuses_is_not_answered_here(case: dict[str, str]) -> None:
+    assert (calculate(case["draft"]) is not None) == (case["id"] in _THE_SERVERS)
