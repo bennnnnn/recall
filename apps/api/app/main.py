@@ -22,6 +22,7 @@ from app.modules.chat.transport import stream_api as chat_stream
 from app.modules.chat.transport import ws_api as ws
 from app.modules.images import api as images
 from app.modules.link_preview import api as link_preview
+from app.modules.math.calculator import api as calculator
 from app.modules.memory import api as memories
 from app.modules.notifications import api as users
 from app.modules.sharing import api as sharing
@@ -136,6 +137,7 @@ def create_app() -> FastAPI:
     app.include_router(sharing_page.router)
     app.include_router(chats.router)
     app.include_router(chat_stream.router)
+    app.include_router(calculator.router)
     app.include_router(memories.router)
     app.include_router(models.router)
     app.include_router(todos.router)

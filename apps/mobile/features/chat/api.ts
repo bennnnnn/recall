@@ -15,6 +15,15 @@ import type {
   Page,
 } from "@/lib/api/types";
 
+/** `value`: `latex` is the line to show. The other kinds are worded in the app's language. */
+export type CalculatorAnswer = {
+  kind: "value" | "no_solution" | "no_real_solution" | "all_real" | null;
+  latex: string;
+};
+
+/** The server gives a solve five seconds, and a new key drops the call before that. */
+const CALCULATE_TIMEOUT_MS = 9_000;
+
 function normalizeMessagePage(data: MessagePage | Message[]): MessagePage {
   if (Array.isArray(data)) {
     return { messages: data, has_more: false };
@@ -153,6 +162,15 @@ export const chatsApi = {
   /** The chats written in on each day of a month ("2026-11"), in the phone's zone. */
   chatCalendar: (token: string, month: string) =>
     request<ChatCalendar>(withQuery("/chats/calendar", { month, client_timezone: getDeviceTimezone() }), token),
+  /** What a draft of the math keyboard comes to; nothing is sent to the chat. */
+  calculate: (token: string, draft: string, init?: RequestInit) =>
+    request<CalculatorAnswer>(
+      "/math/calculate",
+      token,
+      { method: "POST", body: JSON.stringify({ draft }), ...init },
+      true,
+      CALCULATE_TIMEOUT_MS,
+    ),
   turnStatus: (token: string, chatId: string, clientId: string, signal?: AbortSignal) =>
     request<{ state: "processing" | "completed" | "failed" | "cancelled" | "unknown"; messages: Message[] }>(
       apiPath`/chats/${chatId}/turns/${clientId}`, token, { signal },
