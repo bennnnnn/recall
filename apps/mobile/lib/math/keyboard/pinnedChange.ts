@@ -27,7 +27,8 @@ function formulaEnd(text: string, at: number, width: number): number | null {
   const body = bodyAt(text, at + width);
   const next = at + width + body.length;
   const amount = width === 1 && /^\d/.test(body) && !MATHS.test(body);
-  if (text[at] === "$" && amount && MATHS.test(bodyAt(text, next + 1)) && /\S/.test(text[next + 1] ?? "")) return null;
+  // A sign after it says the amount is a formula: "$1$+\pi".
+  if (text[at] === "$" && amount && /^[^\s+\-−=*/<>,]/.test(text.slice(next + 1)) && MATHS.test(bodyAt(text, next + 1))) return null;
   const drawn = readInlineMathSpan(text, at)?.end;
   if (drawn !== undefined) return drawn;
   const opensNext = /\s$/.test(body) || /\S/.test(text[next + 1] ?? "");
