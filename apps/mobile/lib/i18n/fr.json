@@ -1000,7 +1000,7 @@
   "settings.push_reminders": "Rappels de tâches",
   "settings.push_suggestions": "Suggestions pour reprendre un chat",
   "settings.quiet_hours": "Heures calmes",
-  "settings.quiet_hours_desc": "Aucune notification pendant ces heures. Les rappels de tâches attendent qu'elles se terminent.",
+  "settings.quiet_hours_desc": "Pas de notification pour les réponses et les suggestions pendant ces heures. Les rappels de tâches attendent qu'elles se terminent.",
   "settings.quiet_hours_end": "Fin",
   "settings.quiet_hours_start": "Début",
   "settings.reminder_lead": "Moment du rappel",

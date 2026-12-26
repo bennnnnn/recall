@@ -986,7 +986,7 @@
   "settings.push_reminders": "टू-डू रिमाइंडर",
   "settings.push_suggestions": "चैट जारी रखने के सुझाव",
   "settings.quiet_hours": "शांत समय",
-  "settings.quiet_hours_desc": "इस दौरान कोई नोटिफ़िकेशन नहीं आता। टू-डू रिमाइंडर यह समय खत्म होने पर आते हैं।",
+  "settings.quiet_hours_desc": "इस दौरान जवाबों और सुझावों के नोटिफ़िकेशन नहीं आते। टू-डू रिमाइंडर यह समय खत्म होने पर आते हैं।",
   "settings.quiet_hours_end": "ख़त्म",
   "settings.quiet_hours_start": "शुरू",
   "settings.reminder_lead": "रिमाइंडर का समय",

@@ -986,7 +986,7 @@
   "settings.push_reminders": "Yapılacak hatırlatmaları",
   "settings.push_suggestions": "Sohbete devam etme önerileri",
   "settings.quiet_hours": "Sessiz saatler",
-  "settings.quiet_hours_desc": "Bu saatlerde bildirim gelmez. Yapılacak hatırlatmaları bu saatler bitince gelir.",
+  "settings.quiet_hours_desc": "Bu saatlerde yanıtlar ve öneriler için bildirim gelmez. Yapılacak hatırlatmaları bu saatler bitince gelir.",
   "settings.quiet_hours_end": "Bitiş",
   "settings.quiet_hours_start": "Başlangıç",
   "settings.reminder_lead": "Hatırlatma zamanı",

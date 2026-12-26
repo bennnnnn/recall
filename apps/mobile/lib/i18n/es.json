@@ -1000,7 +1000,7 @@
   "settings.push_reminders": "Recordatorios de tareas",
   "settings.push_suggestions": "Sugerencias para retomar un chat",
   "settings.quiet_hours": "Horas de silencio",
-  "settings.quiet_hours_desc": "Sin notificaciones durante estas horas. Los recordatorios de tareas esperan a que terminen.",
+  "settings.quiet_hours_desc": "Las respuestas y sugerencias no te avisan durante estas horas. Los recordatorios de tareas esperan a que terminen.",
   "settings.quiet_hours_end": "Fin",
   "settings.quiet_hours_start": "Inicio",
   "settings.reminder_lead": "Antelación del recordatorio",

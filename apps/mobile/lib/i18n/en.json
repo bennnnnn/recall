@@ -986,7 +986,7 @@
   "settings.push_reminders": "To-do reminders",
   "settings.push_suggestions": "Suggestions to resume a chat",
   "settings.quiet_hours": "Quiet hours",
-  "settings.quiet_hours_desc": "No notifications during these hours. To-do reminders wait until they end.",
+  "settings.quiet_hours_desc": "Answers and suggestions don't notify you during these hours. To-do reminders wait until they end.",
   "settings.quiet_hours_end": "Ends",
   "settings.quiet_hours_start": "Starts",
   "settings.reminder_lead": "Reminder timing",

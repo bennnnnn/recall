@@ -1000,7 +1000,7 @@
   "settings.push_reminders": "Lembretes de tarefas",
   "settings.push_suggestions": "Sugestões para retomar uma conversa",
   "settings.quiet_hours": "Horário silencioso",
-  "settings.quiet_hours_desc": "Sem notificações durante essas horas. Os lembretes de tarefas esperam até elas terminarem.",
+  "settings.quiet_hours_desc": "Respostas e sugestões não geram notificações durante essas horas. Os lembretes de tarefas esperam até elas terminarem.",
   "settings.quiet_hours_end": "Término",
   "settings.quiet_hours_start": "Início",
   "settings.reminder_lead": "Antecedência do lembrete",

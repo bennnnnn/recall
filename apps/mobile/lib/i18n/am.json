@@ -986,7 +986,7 @@
   "settings.push_reminders": "የሚደረጉ ማሳሰቢያዎች",
   "settings.push_suggestions": "ውይይትን ለመቀጠል ጥቆማዎች",
   "settings.quiet_hours": "ጸጥ ያሉ ሰዓታት",
-  "settings.quiet_hours_desc": "በእነዚህ ሰዓታት ማሳወቂያ አይመጣም። የሚደረጉ ማሳሰቢያዎች ሰዓቶቹ ሲያበቁ ይመጣሉ።",
+  "settings.quiet_hours_desc": "በእነዚህ ሰዓታት የምላሾችና የጥቆማዎች ማሳወቂያ አይመጣም። የሚደረጉ ማሳሰቢያዎች ሰዓቶቹ ሲያበቁ ይመጣሉ።",
   "settings.quiet_hours_end": "መጨረሻ",
   "settings.quiet_hours_start": "መጀመሪያ",
   "settings.reminder_lead": "የማስታወሻ ጊዜ",
