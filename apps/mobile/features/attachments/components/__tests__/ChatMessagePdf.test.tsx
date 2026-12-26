@@ -1,5 +1,6 @@
 import { act, render } from "@testing-library/react-native";
 
+import { resetShareGuard } from "@/lib/share/file";
 import { ChatMessagePdf } from "@/features/attachments/components/ChatMessagePdf";
 import { downloadChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
 import { serverUnreachableError } from "@/lib/api/deadline";
@@ -163,5 +164,28 @@ it("drops a failed share's alert once a later share began, or the card left the 
     expect(alertDialog).not.toHaveBeenCalled();
   } finally {
     unregister();
+  }
+});
+
+it("stops every share still running when the card goes, one the guard gave up on included", async () => {
+  jest.useFakeTimers();
+  const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const signals: (AbortSignal | undefined)[] = [];
+    jest.mocked(downloadChatAttachment).mockReset().mockImplementation(({ signal }) => {
+      signals.push(signal);
+      return new Promise(() => {});
+    });
+    const ui = await render(<ChatMessagePdf attachmentId="doc" fileName="lease-notes.pdf" />);
+    await act(async () => { void mockShare?.(); });
+    await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+    await act(async () => { void mockShare?.(); });
+    expect(signals.map((signal) => signal?.aborted)).toEqual([false, false]);
+    await ui.unmount();
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true, true]);
+  } finally {
+    resetShareGuard();
+    warn.mockRestore();
+    jest.useRealTimers();
   }
 });
