@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 
+from app.modules.math.solve.latex_normalize import mixed_numbers_in_brackets
 from app.services.latex_groups import closed_group_end
 
 _SPAN_RE = re.compile(r"\$([^$]+)\$")
@@ -104,7 +105,9 @@ def _product_factors(match: re.Match[str]) -> str | None:
 
 
 def _template_to_words(tex: str) -> str:
-    tex = _greek_names(_times_beside_fractions(tex.strip()))
+    # ``2\\times 7\\frac{1}{3}`` before a times sign goes in: the 7 is not a factor.
+    tex = mixed_numbers_in_brackets(tex.strip())
+    tex = _greek_names(_times_beside_fractions(tex))
     tex = _MOD_RE.sub(" mod ", tex)
     tex = _FLOOR_RE.sub(r"floor(\1)", tex)
     tex = _CEIL_RE.sub(r"ceiling(\1)", tex)

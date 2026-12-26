@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from contextlib import suppress
 from functools import partial
 from typing import Any
 
@@ -94,6 +95,16 @@ def read_expression(latex: str) -> tuple[Any, bool]:
     return _Reader(latex).read()
 
 
+def operator_has_company(latex: str) -> bool:
+    """Whether something stands beside the draft's integral, sum, product, limit or
+    derivative: ``3+\\int_{0}^{1}x\\,dx``, ``2\\sum_{n=1}^{5}n``. False when not read whole."""
+    reader = _Reader(latex)
+    with suppress(Unreadable, SolveServiceError):
+        reader.read()
+        return bool(reader.operators) and (0, len(reader.symbols)) not in reader.operators
+    return False
+
+
 class _Reader:
     def __init__(self, latex: str) -> None:
         self.symbols = [found.group(1) for found in _TOKEN.finditer(latex) if found.group(1)]
@@ -104,6 +115,8 @@ class _Reader:
         # What ∑, ∏, lim and ∫ range over, by name.
         self.bound: dict[str, Any] = {}
         self.antiderivatives = 0
+        # Where each ∫, ∑, ∏, lim and d/dx starts and ends, its body included.
+        self.operators: list[tuple[int, int]] = []
 
     def read(self) -> tuple[Any, bool]:
         whole = self.peek() == r"\int"
@@ -276,7 +289,10 @@ class _Reader:
             self.take("|")
             return sp.Abs(value)
         if symbol in _BIG:
-            return self.big(symbol)
+            start = self.at - 1
+            value = self.big(symbol)
+            self.operators.append((start, self.at))
+            return value
         if symbol == r"\frac":
             return self.fraction()
         if symbol == r"\sqrt":
@@ -324,7 +340,9 @@ class _Reader:
         start = self.at
         top = self.raw_group()
         if top and top[0] in ("d", r"\partial"):
-            return self.differentiated(top)
+            value = self.differentiated(top)
+            self.operators.append((start - 1, self.at))
+            return value
         self.at = start
         top_value, bottom = self.group(), self.group()
         if bottom == 0:

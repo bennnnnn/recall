@@ -1303,8 +1303,7 @@
       "id": "mixed-number-in-a-product",
       "draft": "$2\\times 7\\frac{1}{3}$",
       "sympy": "2*(7+Rational(1,3))",
-      "value": "44/3",
-      "server_gap": "the turn multiplies 2, 7 and 1/3"
+      "value": "44/3"
     },
     {
       "id": "mixed-number-minus",

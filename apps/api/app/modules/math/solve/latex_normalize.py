@@ -376,6 +376,17 @@ def _rewrite_log_bases(s: str) -> str:
     return s
 
 
+def mixed_numbers_in_brackets(latex: str) -> str:
+    """``7\\frac{1}{3}`` as ``(7+\\frac{1}{3})``; an improper fraction beside a number stays."""
+
+    def bracket(match: re.Match[str]) -> str:
+        whole, top, bottom = match.groups()
+        proper = int(top) < int(bottom)
+        return rf"({whole}+\frac{{{top}}}{{{bottom}}})" if proper else match.group(0)
+
+    return _MIXED_LATEX_RE.sub(bracket, latex)
+
+
 def normalize_latex_to_sympy(expr: str) -> str:
     """Expand common LaTeX so pasted/OCR homework can pass the safe-char gate."""
     s = strip_inline_math_delimiters(expr)

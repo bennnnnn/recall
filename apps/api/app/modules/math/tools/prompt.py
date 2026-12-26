@@ -246,6 +246,19 @@ def _photo_root_request(intent: MathIntent, sources: list[str]) -> bool:
     return True
 
 
+_WRITTEN_MATHS = re.compile(r"\$([^$]+)\$")
+
+
+def _answers_one_operator(text: str, intent: MathIntent) -> bool:
+    """Whether ``intent`` is the integral, sum, limit or derivative alone of maths that has
+    more beside it: ``$3+\\int_{0}^{1}x\\,dx$`` was answered ½, the integral's own value."""
+    if intent.kind not in ("calculus", "series", "limit"):
+        return False
+    from app.modules.math.calculator.reader import operator_has_company
+
+    return any(operator_has_company(span) for span in _WRITTEN_MATHS.findall(text))
+
+
 def read_math_request(
     user_content: str,
     *,
@@ -296,6 +309,8 @@ def read_math_request(
                 intent = None
     else:
         intent = extract_math_intent(user_content)
+        if intent is not None and _answers_one_operator(user_content, intent):
+            return MathReading(user_content, note=_NO_VERIFIED_RESULT, answered=True)
     if intent is not None:
         return MathReading(user_content, intent=with_area(intent, area))
     if has_image_attachment:
