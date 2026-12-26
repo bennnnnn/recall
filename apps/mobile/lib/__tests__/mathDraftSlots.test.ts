@@ -313,6 +313,9 @@ describe("a symbol the caret steps over whole is deleted whole", () => {
     [String.raw`$x_\alpha b$`, "$xb$"],
     [String.raw`$a\frac12b$`, "$ab$"],
     [String.raw`$a\frac123$`, "$a3$"],
+    [String.raw`$a\bar{x^{2}}b$`, "$ab$"],
+    [String.raw`$\frac{1}{2}+\hat{\frac{x}{2}}b$`, String.raw`$\frac{1}{2}+b$`],
+    [String.raw`$\sqrt{\bar{x^{2}}b}$`, String.raw`$\sqrt{\bar{x^{2}}}$`],
   ])("%s", (text, left) => {
     const caret = text.length - 2;
     expect(spliceMathBackspace(text, { start: caret, end: caret }).text).toBe(left);

@@ -352,6 +352,12 @@ describe("MathDraftPreview: one piece per draft node", () => {
     expect(textRuns(pasted, holder!.start, holder!.end)[0]?.text).toMatch(/\{[a-z][\^_]\{\d\}\}/);
   });
 
+  it.each(["dfrac", "tfrac"])("draws a pasted \\%s as a fraction, its power in the numerator", async (name) => {
+    const { getByTestId } = await render(<MathDraftPreview input={normalizePadPaste(`$\\${name}{x^2}{3}$`)} />);
+    expect(within(getByTestId("math-frac")).getByText("x", { includeHiddenElements: true })).toBeTruthy();
+    expect(within(getByTestId("math-frac")).getByTestId("math-slot-sup")).toBeTruthy();
+  });
+
   it("draws a vector's arrow inside a script at the script's size", async () => {
     const arrow = async (input: string) => {
       const view = await render(<MathDraftPreview input={input} size={28} />);
