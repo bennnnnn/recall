@@ -31,6 +31,7 @@ import { pendingFromLibraryItem } from "@/features/attachments/model/pendingFrom
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { shareOneAtATime } from "@/lib/share/file";
 import { libraryFailureMessage } from "@/features/attachments/model/attachmentErrors";
+import { useOwnedSignals } from "@/features/attachments/hooks/useOwnedSignals";
 import { confirmDialog } from "@/ui/overlay/dialogs";
 import { useLatestRef } from "@/lib/latestRef";
 import { useLatestAttemptBy } from "@/hooks/useLatestAttempt";
@@ -84,6 +85,7 @@ export function useGalleryLibrary(
     viewRef.current.focused = true;
     return () => { viewRef.current.focused = false; viewRef.current.version++; };
   }, []));
+  const viewerSignal = useOwnedSignals(fileItem?.id ?? null);
   const isCurrent = useCallback((version: number) =>
     viewRef.current.focused && viewRef.current.version === version && session === getSessionGeneration(), [session]);
   useLayoutEffect(() => {
@@ -117,12 +119,10 @@ export function useGalleryLibrary(
       const version = viewRef.current.version;
       if (!token || !isCurrent(version)) return;
       // A share refused while another downloads never began: it is no attempt.
+      const signal = fileItem?.id === item.id ? viewerSignal() : undefined; // a tile's share has no viewer
       let isLatest = null as (() => boolean) | null;
       const uri = resolveAttachmentUri({ attachmentId: item.id, path: item.download_url });
-      if (!uri) {
-        reportRecoverableError(feedback, t("common.share_failed"));
-        return;
-      }
+      if (!uri) return reportRecoverableError(feedback, t("common.share_failed"));
       try {
         // One share at a time; its tile spins until the sheet opens, or the guard gives up on it.
         let ready = () => {};
@@ -130,17 +130,17 @@ export function useGalleryLibrary(
           isLatest = beginAttempt("share");
           ready = markBusy(item.id);
           await shareChatAttachment({
-            uri, token, onSheet,
+            uri, token, onSheet, signal,
             fileName: galleryFileName(item.content_type, item.original_filename, item.source),
             contentType: item.content_type,
           });
         }, () => ready()).finally(() => ready());
         if (isCurrent(version)) setActionItem((current) => current?.id === item.id ? null : current);
       } catch (shareError) {
-        reportLibraryFailure(shareError, "common.share_failed", t, feedback, () => isCurrent(version) && (isLatest?.() ?? true));
+        if (!signal?.aborted) reportLibraryFailure(shareError, "common.share_failed", t, feedback, () => isCurrent(version) && (isLatest?.() ?? true));
       }
     },
-    [t, token, feedback, isCurrent, beginAttempt, markBusy],
+    [t, token, feedback, isCurrent, beginAttempt, markBusy, fileItem, viewerSignal],
   );
 
   const openChat = useCallback(
