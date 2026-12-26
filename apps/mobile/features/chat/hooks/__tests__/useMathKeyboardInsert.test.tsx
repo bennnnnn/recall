@@ -4,6 +4,7 @@ import { useState } from "react";
 import { fakeAndroidBack } from "@/components/__tests__/support/androidBack";
 import { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboardInsert";
 import { isPadMathDraft } from "@/features/chat/model/padMathDrafts";
+import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import { MATH_KEYBOARD_SYMBOLS } from "@/lib/math/keyboard/symbols";
 import { clipboardIsImageOnly } from "@/lib/clipboard";
 
@@ -36,6 +37,54 @@ describe("useMathKeyboardInsert", () => {
       expect(result.current.input).toBe(next);
       expect(result.current.math.forcedSelection).toBeUndefined();
     }
+  });
+
+  // Owner's chat, 2026-12-26: this sent `$\\frac y+y=2y`.
+  it("leaves nothing of a fraction deleted on the phone's keyboard", async () => {
+    const { result } = await renderHook(() => useHarness());
+    const type = async (change: (text: string, at: number) => string) => {
+      const { input, math } = result.current;
+      await act(() => math.onChangeText(change(input, math.selection.start)));
+    };
+    const back = () => type((text, at) => text.slice(0, at - 1) + text.slice(at));
+    await act(() => result.current.math.openMathBar());
+    await act(() => result.current.math.insertSymbol(MATH_KEYBOARD_SYMBOLS.find((key) => key.id === "frac")!));
+    await type((text, at) => `${text.slice(0, at)}y${text.slice(at)}`);
+    await act(() => result.current.math.toggleMathBar());
+    expect(result.current.input).toBe("$\\frac{y}{}$");
+
+    await back();
+    expect(result.current.input).toBe("$\\frac{}{}$");
+    expect(result.current.math.forcedSelection).toEqual({ start: 7, end: 7 });
+    await back();
+    expect(result.current.input).toBe("");
+    for (const letter of "y+y=2y") await type((text, at) => text.slice(0, at) + letter + text.slice(at));
+    expect(result.current.input).toBe("y+y=2y");
+  });
+
+  it("deletes a pasted italic 𝑥 whole, on the pad and on the phone's keyboard", async () => {
+    for (const phone of [false, true]) {
+      const { result } = await renderHook(() => useHarness("$y𝑥$"));
+      await act(() => result.current.math.moveCaret(5));
+      await act(() => result.current.math.openMathBar());
+      if (phone) await act(() => result.current.math.toggleMathBar());
+      await act(() => (phone ? result.current.math.onChangeText("$y𝑥") : result.current.math.backspace()));
+      expect(result.current.input).toBe("$y$");
+    }
+  });
+
+  it("steps over a pasted italic 𝑥, and empties a box of it whole", async () => {
+    const line = await renderHook(() => useHarness("$y𝑥$"));
+    await act(() => line.result.current.math.moveCaret(4));
+    await act(() => line.result.current.math.openMathBar());
+    await act(() => line.result.current.math.stepCaret("left"));
+    await act(() => line.result.current.math.backspace());
+    expect(line.result.current.input).toBe("$𝑥$");
+
+    expect(spliceMathBackspace("$\\frac{𝑥}{y}$", { start: 7, end: 7 })).toEqual({
+      text: "$\\frac{}{y}$",
+      selection: { start: 7, end: 7 },
+    });
   });
 
   it("trusts native replacements even when the last selection event is stale", async () => {
