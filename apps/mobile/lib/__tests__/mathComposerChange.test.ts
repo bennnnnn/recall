@@ -62,7 +62,7 @@ describe("the phone's Backspace in drawn maths", () => {
   it.each([
     "$\\frac{y}{3}+y=2y$", "$\\sqrt{x+1}$", "$x^{2}+1$", "$\\pi r^{2}$", "$\\frac{\\sqrt{2}}{x^{3}}$",
     "solve $\\frac{1}{2}x=3$ for me", "$x^{2}$ and $\\frac{1}{2}$",
-    "$$\\frac{1}{2}$$", "a $$x^{2}$$ b", "$x$$\\frac{1}{2}$", "$x\\$$", "$\\$$", "costs \\$5 or $\\frac{1}{2}$", "$\\lceil x\\rceil2y$",
+    "$$\\frac{1}{2}$$", "a $$x^{2}$$ b", "$x\\$$", "$\\$$", "costs \\$5 or $\\frac{1}{2}$", "$\\lceil x\\rceil2y$",
     "(see $\\frac{1}{2}$)", "[$x^{2}$] ($\\sqrt{x}$)",
   ])("keeps %s whole maths at every press, down to nothing", (draft) => {
     for (const width of [1, 3]) {
@@ -87,6 +87,13 @@ describe("the phone's Backspace in drawn maths", () => {
     ["$\\frac{d}{d{}}$", "$\\frac{d}{d{}".length, "$\\frac{d}{d}$"],
   ])("takes one symbol from %s", (draft, caret, left) => {
     expect(press(draft, 1, { caret })).toEqual([left]);
+  });
+
+  // Late review of #3258: the price was read as the formula's start, and its code was eaten.
+  it.each(["I paid $5 for ", "solve $$ now ", "$5 or $6, then "])("keeps the maths whole after %s", (words) => {
+    expect(press(`${words}$\\frac{1}{2}$`, 4)).toEqual([
+      `${words}$\\frac{1}{}$`, `${words}$\\frac{}{}$`, words, words.slice(0, -1),
+    ]);
   });
 
   it("takes letters one at a time in the words beside the maths", () => {

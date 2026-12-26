@@ -1,28 +1,7 @@
+import { inlineMathSpans } from "@/lib/markdown/inlineMath";
 import { nativeEditRange } from "@/lib/math/keyboard/composerChange";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import type { TextSelection } from "@/lib/math/keyboard/symbols";
-
-/** A formula's `$` or `$$`, where it stands and whether it opens the maths. */
-type Delimiter = { start: number; end: number; opens: boolean };
-
-/**
- * The `$` round a draft's formulas, in order: `$$` is one mark only where it opens a formula or
- * closes one it opened. An escaped `$` is none, nor a last one that closes nothing ("costs 5$").
- */
-function mathDelimiters(text: string): Delimiter[] {
-  const found: Delimiter[] = [];
-  let open = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    if (text[i] === "\\") i += 1;
-    else if (text[i] === "$") {
-      const width = open || (text[i + 1] === "$" ? 2 : 1);
-      found.push({ start: i, end: Math.min(i + width, text.length), opens: open === 0 });
-      open = open ? 0 : width;
-      i += width - 1;
-    }
-  }
-  return open ? found.slice(0, -1) : found;
-}
 
 /**
  * The phone's own Backspace in drawn maths, `count` characters of it (held, it takes a word at a
@@ -35,15 +14,9 @@ function mathDelimiters(text: string): Delimiter[] {
 function backspaceDrawn(text: string, caret: number, count: number): { text: string; caret: number } {
   let left = count;
   while (caret > 0 && left > 0) {
-    const marks = mathDelimiters(text);
-    const at = marks.findLastIndex((mark) => mark.start < caret);
-    const mark = marks[at];
-    if (mark && caret <= mark.end) {
-      caret = mark.start; // A formula's own `$` is stepped over: it stays with the maths.
-      continue;
-    }
-    const close = marks[at + 1];
-    if (!mark?.opens || !close) {
+    // The formulas the composer draws, by its own reader: "$5 for $x$" holds a price and one.
+    const span = inlineMathSpans(text, true).find(({ start, end }) => start < caret && caret <= end);
+    if (!span) {
       // `\$` whole: its `\` left behind would take the next formula's `$`.
       const width = text.slice(0, caret).endsWith("\\$") ? 2 : 1;
       text = text.slice(0, caret - width) + text.slice(caret);
@@ -51,15 +24,23 @@ function backspaceDrawn(text: string, caret: number, count: number): { text: str
       left -= width;
       continue;
     }
+    const { start, end } = span;
+    // A formula's own `$` (or `$$`, `\(`) is stepped over: it stays with the maths.
+    const mark = text[start] === "$" && text[start + 1] !== "$" ? 1 : 2;
+    if (caret <= start + mark) {
+      caret = start;
+      continue;
+    }
     // The formula alone: brackets in the words round it, "(see $x$)", are no box of its.
-    const formula = text.slice(mark.start, close.end);
-    const next = spliceMathBackspace(formula, { start: caret - mark.start, end: caret - mark.start });
+    const formula = text.slice(start, end);
+    const at = Math.min(caret, end - mark) - start;
+    const next = spliceMathBackspace(formula, { start: at, end: at });
     // At least one: a deletion that leaves a space in place (`\rceil2y`) is a press all the same.
     left -= Math.max(1, formula.length - next.text.length);
     // Emptied, it goes with its `$`.
-    const kept = /[^$\s]/.test(next.text) ? next.text : "";
-    text = text.slice(0, mark.start) + kept + text.slice(close.end);
-    caret = mark.start + (kept ? next.selection.start : 0);
+    const kept = next.text.slice(mark, -mark).trim() ? next.text : "";
+    text = text.slice(0, start) + kept + text.slice(end);
+    caret = start + (kept ? next.selection.start : 0);
   }
   return { text, caret };
 }
