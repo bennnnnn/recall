@@ -407,6 +407,17 @@ def test_a_questions_lettered_answers_under_headings_keep_their_cards() -> None:
     assert out.count("```answer") == 2
 
 
+def test_a_page_whose_answer_headings_are_not_bold_cards_each() -> None:
+    page = "\n\n".join(
+        f"### {n}. Speed\n\n**Substitution**\n$$v = \\frac{{12}}{{4}}$$\n\n#### Answer\n"
+        "$v = 3\\text{ m/s}$"
+        for n in (1, 2)
+    )
+    out = checked_working(page, "Solve this", school=True, laid_out=False, decimal_comma=False)
+
+    assert out.count("```answer") == 2
+
+
 def test_a_page_with_lettered_answers_in_one_question_cards_the_others_too() -> None:
     work = "**Substitution**\n$$v = \\frac{12}{4}$$\n\n"
     page = (

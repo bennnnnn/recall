@@ -224,7 +224,7 @@ _IN_WORDS = re.compile(
     r"(?:^|[.?!:;]\s+)(?:(?:please|kindly|(?:can|could|would) you)\s+)*"
     # "Why does a 2 kg ball have momentum?", "Explain the momentum of a 2 kg ball": words, with
     # any values in them, but for an order to work one out ("Explain how far it goes in 4 s").
-    r"(?:(?:explain|describe|discuss)\b(?!(?:[^.?!]|\.(?=\d))*(?:=|\b(?:solve|find|calculate|work out|"
+    r"(?:(?:explain|describe|discuss)\b(?!(?:[^.?!]|\.(?=\d))*(?:=|\b(?:solve|find|calculate|compute|determine|evaluate|work out|"
     r"how (?:long|far|fast|high|deep|much|many)|steps?)\b))|why\b|"
     r"what (?:is meant by|does .{1,40} mean)\b)(?:[^.?!]|\.(?=\d))*[.?!]*\s*$",
     re.IGNORECASE,
@@ -244,7 +244,9 @@ _ASKS_A_VALUE = re.compile(
 
 # "Keep the explanation brief.", "Use simple words.": how to say it, after what it asks.
 _HOW_TO_SAY = re.compile(
-    r"(?<=[.?!])\s+(?:please\s+)?(?:keep|be|use|write|answer|limit|make|do not|don['\u2019]t|avoid)\b"
+    r"(?<=[.?!])\s+(?:please\s+)?(?:keep|be|use|answer|limit|make|do not|don['\u2019]t|avoid|"
+    # "Write down its momentum in SI units." asks for a value.
+    r"write (?=(?:it|this|your answer|in|as|simply|clearly|briefly|no|at|about|only|\d)\b))\b"
     r"(?:[^.?!\d=]|\d+\s+(?:words?|sentences?|lines?|points?|paragraphs?)\b)*[.?!]*\s*$",
     re.IGNORECASE,
 )

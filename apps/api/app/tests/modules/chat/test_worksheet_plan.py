@@ -813,6 +813,9 @@ async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
         ("A gas in its solid state is cooled. Explain what freezing means.", True),
         ("A 2 kg ball moves. Which is larger, its weight or its mass? Explain.", False),
         ("Find its momentum. Keep it brief.", False),
+        ("Explain momentum and compute its value.", False),
+        ("Explain what momentum means. Write down its momentum in SI units.", False),
+        ("Explain what momentum means. Write it in simple words.", True),
         ("Explain what weight is. Use g = 9.8 and a mass of 2 kg.", False),
         ("Explain how far a ball falls in 4 s.", False),
         ("Explain how to solve 2x + 1 = 7.", False),
@@ -1004,4 +1007,6 @@ async def test_a_car_speeding_up_is_never_solved_as_steady(thread_sympy_executor
     )
     assert all("from rest" in text for text in plan_turn(message).texts())
     route = await route_case(Case("from-rest", "physics", message, Expect(), ""))
-    assert "100" not in route.verified_answer
+    block = route.context.verified_subject
+    answers = [part.canonical_answer or "" for part in (block.question_parts or (block,))]
+    assert not any("100" in answer for answer in answers), answers
