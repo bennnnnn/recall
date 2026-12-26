@@ -4,6 +4,7 @@ import { useState } from "react";
 import { fakeAndroidBack } from "@/components/__tests__/support/androidBack";
 import { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboardInsert";
 import { isPadMathDraft } from "@/features/chat/model/padMathDrafts";
+import { insideInlineMath } from "@/lib/math/keyboard/draftText";
 import { MATH_KEYBOARD_SYMBOLS } from "@/lib/math/keyboard/symbols";
 import { clipboardIsImageOnly } from "@/lib/clipboard";
 
@@ -89,6 +90,21 @@ describe("useMathKeyboardInsert", () => {
     expect(renders).toBe(afterTyping + 1);
     expect(result.current.math.selection).toEqual({ start: 0, end: 2 });
     expect(result.current.math.forcedSelection).toBeUndefined();
+  });
+
+  it.each([
+    ["$7$", 2, "$x^2+\\sqrt2$", "$7x^{2} + \\sqrt{2}$"],
+    ["$7+$", 3, "2 × 3", "$7+2 \\times 3$"],
+    ["$\\frac{}{2}$", 7, "$$x^2$$", "$\\frac{x^{2}}{2}$"],
+    ["$7$", 2, "$x$ and $y$", "$7$ $x$ and $y$"],
+    ["", 0, "$x_\\alpha^2$", "$x_{\\alpha}^{2}$"],
+  ])("joins what is pasted into %s to the formula the caret is in", async (draft, at, text, joined) => {
+    const { result } = await renderHook(() => useHarness(draft));
+    await act(() => { result.current.math.onSelectionChange({ nativeEvent: { selection: { start: at, end: at } } } as never); });
+    const made = result.current.math.pastedDraft(text);
+    expect(made.draft).toBe(joined);
+    // The next key types into the formula, never after its `$`.
+    expect(insideInlineMath(made.draft, made.caret)).toBe(true);
   });
 
   it("normalizes math-bar paste even when replacing a longer selection", async () => {

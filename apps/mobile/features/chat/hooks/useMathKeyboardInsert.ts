@@ -25,7 +25,7 @@ import {
   extractInsertedDelta,
   isMostlyProsePaste,
   shouldProbeClipboardForImagePaste,
-  normalizePastedMath,
+  normalizePadPaste,
 } from "@/lib/math/keyboard/pasteNormalize";
 import { caretAfterExpression, spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import {
@@ -33,6 +33,7 @@ import {
   hasBareCommand,
   healDroppedCommandSlash,
 } from "@/lib/math/healMathSource";
+import { insideInlineMath } from "@/lib/math/keyboard/draftText";
 import { mathPadHeight } from "@/lib/math/keyboard/pad";
 import { useLatestRef } from "@/lib/latestRef";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
@@ -88,9 +89,25 @@ function caretOnPad(text: string, caret: TextSelection): TextSelection | null {
 /** The draft a pad paste makes: it replaces the selection, as the field's own paste does. */
 export type PastedDraft = { draft: string; caret: number };
 
-function splicePaste(draft: string, sel: TextSelection, text: string) {
-  const before = draft.slice(0, sel.start) + normalizePastedMath(text);
-  return { draft: before + draft.slice(sel.end), caret: before.length };
+/**
+ * One pasted formula joins the one the caret is in; more than one goes after it. Their own `$`
+ * inside its `$…$` closed it halfway, and the page showed `\sqrt2` as code.
+ */
+function splicePaste(draft: string, sel: TextSelection, text: string): PastedDraft {
+  let pasted = normalizePadPaste(text);
+  let { start, end } = sel;
+  if (pasted.includes("$") && insideInlineMath(draft, start) && !draft.slice(start, end).includes("$")) {
+    const formula = /^\s*(\$\$?)([^$]+)\1\s*$/.exec(pasted)?.[2];
+    const close = draft.indexOf("$", end);
+    if (formula != null) pasted = formula.trim();
+    else if (close !== -1) {
+      start = end = close + 1;
+      pasted = ` ${pasted}`;
+    }
+  }
+  const before = draft.slice(0, start) + pasted;
+  const made = before + draft.slice(end);
+  return { draft: made, caret: caretOnPad(made, { start: before.length, end: before.length })?.start ?? before.length };
 }
 
 export function useMathKeyboardInsert(options: {

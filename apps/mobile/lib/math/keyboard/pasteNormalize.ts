@@ -4,6 +4,7 @@
  * `apps/api/app/modules/math/solve/unicode_normalize.py`.
  */
 
+import { readGroup } from "@/lib/math/latexGroups";
 import { nativeEditRange } from "@/lib/math/keyboard/composerChange";
 import { formatMathExpr } from "@/lib/math/formatInput";
 import { isMathLike } from "@/lib/math/normalizeImplicit";
@@ -186,6 +187,34 @@ const BARE_SCRIPT = /(?<!\\)([\^_])(-\d+(?:\.\d+)?|\d+\.\d+|\d{2,})/g;
 /** Pasted maths, each such script a box the caret can stand in (`2^{34}`): cut at the caret, its `4` left the power. */
 function formatPastedExpr(expr: string): string {
   return formatMathExpr(restoreCopiedFractions(expr)).replace(BARE_SCRIPT, "$1{$2}");
+}
+
+const BARE_ARGUMENT = /(\s*)([A-Za-z0-9]|\\(?![dt]?frac|binom|sqrt|vec)[A-Za-z]+(?![A-Za-z{]))/y;
+/** A script, or a command of one or two boxes; `\_` is a character. */
+const TAKES_BOXES = /(?<!\\)[\^_]|\\(?:([dt]?frac|binom)|sqrt|vec|hat|bar|mathbb|mathbf)(?![A-Za-z])/g;
+
+/** `x^2`, `\sqrt2`, `\frac{1}2` with every box written, as the pad's own keys write them. */
+function boxedArguments(expr: string): string {
+  let out = expr;
+  TAKES_BOXES.lastIndex = 0;
+  for (let taker; (taker = TAKES_BOXES.exec(out)); ) {
+    let at = TAKES_BOXES.lastIndex;
+    if (taker[0] === "\\sqrt" && out[at] === "[") at = out.indexOf("]", at) + 1 || at;
+    for (let boxes = taker[1] ? 2 : 1; boxes > 0; boxes -= 1) {
+      BARE_ARGUMENT.lastIndex = at;
+      const bare = BARE_ARGUMENT.exec(out);
+      if (bare) out = `${out.slice(0, at)}{${bare[2]}}${out.slice(BARE_ARGUMENT.lastIndex)}`;
+      const box = readGroup(out, at, "{", "}");
+      if (!box) break;
+      at = box.next;
+    }
+  }
+  return out;
+}
+
+/** Maths pasted on the pad: a box with no braces drew off the line, or lost its sign as the caret stepped into it. */
+export function normalizePadPaste(text: string): string {
+  return normalizePastedMath(text).replace(/\$[^$]+\$/g, boxedArguments);
 }
 
 function looksLikeEquationSystem(text: string): boolean {
