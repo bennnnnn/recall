@@ -3,12 +3,13 @@ import { configure, fireEvent, render, within } from "@testing-library/react-nat
 
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
 import { MathLiveAnswer } from "@/features/chat/components/MathLiveAnswer";
+import { normalizePadPaste } from "@/lib/math/keyboard/pasteNormalize";
 import { caretStepLeft } from "@/lib/math/keyboard/caretStops";
 import * as draftNodes from "@/lib/math/keyboard/draftNodes";
 import * as liveAnswer from "@/lib/math/live/answer";
 import { MATH_NOT_GLYPH } from "@/lib/math/glyphs";
 import * as sentry from "@/lib/sentry";
-import { sentMessageShowsMathPreview, spacedDraftMath } from "@/lib/math/keyboard/draftText";
+import { sentMessageShowsMathPreview, spacedDraftMath, textRuns } from "@/lib/math/keyboard/draftText";
 import { lightTheme } from "@/lib/theme/colors";
 
 jest.mock("@/features/chat/calculatorApi", () => ({ calculatorApi: { calculate: jest.fn() } }));
@@ -327,6 +328,30 @@ describe("MathDraftPreview: one piece per draft node", () => {
       return StyleSheet.flatten(view.getByTestId("math-big-sign", { includeHiddenElements: true }).props.style).fontSize as number;
     };
     expect(await size(String.raw`$x^{\sum_{n=1}^{5}n}$`)).toBeLessThan(0.8 * (await size(String.raw`$\sum_{n=1}^{5}n$`)));
+  });
+
+  it("moves a root's sign right of a degree wider than one figure", async () => {
+    const { getByTestId } = await render(<MathDraftPreview input={String.raw`$\sqrt[n^{2}]{x}$`} size={28} />);
+    const left = () => StyleSheet.flatten(getByTestId("math-sqrt-radicand").props.style).left as number;
+    const before = left();
+    await fireEvent(getByTestId("math-sqrt-degree"), "layout", { nativeEvent: { layout: { width: 34, height: 21 } } });
+    expect(before).toBeLessThan(34);
+    expect(left()).toBeGreaterThan(34);
+  });
+
+  it("draws a root's degree small, a power in it too", async () => {
+    const { getByText } = await render(<MathDraftPreview input={String.raw`$\sqrt[n^{2}]{x}$`} size={28} />);
+    const size = (text: string) => StyleSheet.flatten(getByText(text, { includeHiddenElements: true }).props.style).fontSize as number;
+    expect(size("n")).toBeLessThan(28);
+    expect(size("2")).toBeLessThan(size("n"));
+  });
+
+  it.each([["$\\bar{x^2}$"], ["$\\hat{x_1}+3$"], ["$\\mathbf{v^2}$"]])("draws %s pasted on the pad whole under its accent or font", (text) => {
+    const pasted = normalizePadPaste(text);
+    const command = pasted.slice(1, pasted.indexOf("{"));
+    const holder = draftNodes.findDraftNodes(pasted).find((node) => pasted.slice(node.start, node.end).includes(command));
+    expect(holder?.kind).toBe("text");
+    expect(textRuns(pasted, holder!.start, holder!.end)[0]?.text).toMatch(/\{[a-z][\^_]\{\d\}\}/);
   });
 
   it("draws a vector's arrow inside a script at the script's size", async () => {

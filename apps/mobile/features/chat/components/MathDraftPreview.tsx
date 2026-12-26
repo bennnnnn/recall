@@ -429,12 +429,14 @@ const fracPiece: PieceRenderer<"frac"> = (node, { s, slot }) => (
   </View>
 );
 
-const sqrtPiece: PieceRenderer<"sqrt"> = (node, { theme, slot, size }) => (
+const sqrtPiece: PieceRenderer<"sqrt"> = (node, { theme, slot, base, size }) => (
   <DraftRadical
     color={theme.text}
     index={
       node.index ? (
-        <EditSlot {...slot} group={node.index} testID="math-slot-nroot-index" fontSize={Math.round(size * RADICAL_INDEX_RATIO)} compact />
+        <MathDraftSize.Provider value={{ base, size: Math.round(size * RADICAL_INDEX_RATIO) }}>
+          <EditSlot {...slot} group={node.index} testID="math-slot-nroot-index" compact />
+        </MathDraftSize.Provider>
       ) : null
     }
   >
@@ -526,7 +528,6 @@ function EditSlot({
   testID,
   onMoveCaret,
   compact = false,
-  fontSize,
 }: {
   text: string;
   group: LatexGroup;
@@ -538,7 +539,6 @@ function EditSlot({
   /** Radicand slot: the bar is this slot's top border, so the content needs a
    * tight line box or the digits hang well below it. */
   compact?: boolean;
-  fontSize?: number;
 }) {
   const theme = useTheme();
   const s = useDraftStyles();
@@ -595,7 +595,7 @@ function EditSlot({
             {inner ? parts.map((part, i) => (
               <Fragment key={i}>
                 {i > 0 ? <MathComposerCaret testID={`${testID}-caret-inside`} between /> : null}
-                <MathText latex={spacedDraftMath(part, { termBefore: i > 0 && draftTermBefore(text, caret), tight: (fontSize ?? size) < base })} textColor={theme.text} compact={compact} fontSize={fontSize ?? size} />
+                <MathText latex={spacedDraftMath(part, { termBefore: i > 0 && draftTermBefore(text, caret), tight: size < base })} textColor={theme.text} compact={compact} fontSize={size} />
               </Fragment>
             )) : active ? (
               <View style={s.placeholderActive}>
