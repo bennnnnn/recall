@@ -6,6 +6,7 @@ import { AttachmentTextViewer } from "@/features/attachments/components/Attachme
 import { GalleryItemActionsMenu } from "@/features/attachments/components/GalleryItemActionsMenu";
 import { useGalleryLibrary } from "@/features/attachments/hooks/useGalleryLibrary";
 import type { AttachmentListItem } from "@/lib/api";
+import { galleryThumbnailUri } from "@/features/attachments/model/attachmentUri";
 import {
   galleryDisplayName,
   galleryFileName,
@@ -20,11 +21,13 @@ import { isPdfContentType } from "@/lib/messageAttachments";
 type Props = {
   items: AttachmentListItem[];
   library: ReturnType<typeof useGalleryLibrary>;
+  /** The width of a Library tile: its image shows in the viewer until the photo loads. */
+  thumbSize: number;
   /** Loads the Library's next page when the viewer nears its last photo. */
   onLoadMore?: () => void;
 };
 
-export function GalleryMediaModals({ items, library, onLoadMore }: Props) {
+export function GalleryMediaModals({ items, library, thumbSize, onLoadMore }: Props) {
   const viewerItem = library.viewerItem;
   const fileItem = library.fileItem;
   const { setViewerId } = library;
@@ -34,11 +37,12 @@ export function GalleryMediaModals({ items, library, onLoadMore }: Props) {
       images.map((item): AttachmentViewerImage => ({
         attachmentId: item.id,
         path: item.download_url,
+        thumbnailUri: galleryThumbnailUri(item.id, thumbSize),
         fileName: galleryFileName(item.content_type, item.original_filename, item.source),
         label: galleryDisplayName(item),
         chatId: item.chat_id ?? null,
       })),
-    [images],
+    [images, thumbSize],
   );
   const viewerIndex = viewerItem ? galleryImageIndex(images, viewerItem.id) : 0;
   const fileName = fileItem

@@ -273,7 +273,7 @@ export default function GalleryScreen() {
         />
       )}
 
-      <GalleryMediaModals items={items} library={library} onLoadMore={loadMore} />
+      <GalleryMediaModals items={items} library={library} thumbSize={thumbSize} onLoadMore={loadMore} />
     </View>
   );
 }

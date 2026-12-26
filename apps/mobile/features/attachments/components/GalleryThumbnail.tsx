@@ -8,8 +8,7 @@ import { useAuthToken } from "@/contexts/AuthContext";
 import { attachmentRecordExists } from "@/lib/api";
 import {
   attachmentRequestHeaders,
-  attachmentThumbWidth,
-  resolveAttachmentUri,
+  galleryThumbnailUri,
 } from "@/features/attachments/model/attachmentUri";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { IconSize } from "@/ui/icons/sizes";
@@ -46,11 +45,7 @@ function GalleryThumbnailBase({
   const missingNotifiedRef = useRef(false);
   const probeGenRef = useRef(0);
 
-  // 2x for sharp tiles, capped at what the API serves (a tablet tile asks for less than 2x).
-  const uri = resolveAttachmentUri({
-    attachmentId,
-    width: attachmentThumbWidth(size * 2),
-  })!;
+  const uri = galleryThumbnailUri(attachmentId, size)!;
   // The API's /file needs the Bearer token; the helper sends it to the API's origin only.
   const source = { uri, headers: attachmentRequestHeaders(uri, token) };
 

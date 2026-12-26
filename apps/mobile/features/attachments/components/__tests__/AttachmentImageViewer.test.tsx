@@ -140,6 +140,46 @@ describe("AttachmentImageViewer", () => {
     expect(view.getByTestId("attachment-viewer-image").props.source.uri).toBe("http://test.local/second");
   });
 
+  it("keeps the photo it loaded when the local copy arrives, and never mounts it twice", async () => {
+    // The swap to the same picture's local copy blinked on every first opening.
+    let arrive: (uri: string) => void = () => {};
+    jest.mocked(ensureLocalAttachmentFile).mockImplementationOnce(
+      () => new Promise((resolve) => { arrive = resolve; }),
+    );
+    const view = await render(<AttachmentImageViewer onClose={onClose} visible attachmentId="a" />);
+    const first = view.getByTestId("attachment-viewer-image");
+    await act(async () => first.props.onLoad({ source: { width: 800, height: 400 } }));
+    await act(async () => arrive("file:///cache/a.jpg"));
+    expect(view.getByTestId("attachment-viewer-image")).toBe(first);
+    expect(first.props.source.uri).toBe("http://test.local/a");
+  });
+
+  it("takes the local copy in the same image when it arrives before the photo loads", async () => {
+    let arrive: (uri: string) => void = () => {};
+    jest.mocked(ensureLocalAttachmentFile).mockImplementationOnce(
+      () => new Promise((resolve) => { arrive = resolve; }),
+    );
+    const view = await render(<AttachmentImageViewer onClose={onClose} visible attachmentId="a" />);
+    const first = view.getByTestId("attachment-viewer-image");
+    await act(async () => arrive("file:///cache/a.jpg"));
+    expect(view.getByTestId("attachment-viewer-image")).toBe(first);
+    expect(first.props.source.uri).toBe("file:///cache/a.jpg");
+  });
+
+  it("shows the Library tile's image until the photo loads", async () => {
+    const view = await render(
+      <AttachmentImageViewer
+        onClose={onClose}
+        visible
+        images={[{ attachmentId: "a", thumbnailUri: "http://test.local/a?w=240" }]}
+      />,
+    );
+    expect(view.getByTestId("attachment-viewer-image").props.placeholder).toEqual({
+      uri: "http://test.local/a?w=240",
+      headers: { Authorization: "Bearer tok" },
+    });
+  });
+
   it("does not attach authorization to an external preview URL", async () => {
     const view = await render(<AttachmentImageViewer onClose={onClose} visible attachmentId="first" previewUri="https://external.test/preview.jpg" />);
     expect(view.getByTestId("attachment-viewer-image").props.source).toEqual({ uri: "https://external.test/preview.jpg" });

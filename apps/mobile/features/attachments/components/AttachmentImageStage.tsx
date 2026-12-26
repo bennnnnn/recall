@@ -86,7 +86,12 @@ export function AttachmentImageStage({ item, active, onPress, onZoomChange, acce
   const fileKey = useMemo(() => ({ remoteUri, sessionGeneration }), [remoteUri, sessionGeneration]);
   const cachedUri = cachedFile?.key === fileKey ? cachedFile.uri : null;
 
+  // What this photo first loaded from. It stays: the local copy, ready a moment later, is the
+  // same picture, and swapping to it blinked on every first opening.
+  const photoKey = `${remoteUri ?? item.localUri ?? ""}|${item.previewUri ?? ""}|${sessionGeneration}:${attempt}`;
+  const [loaded, setLoaded] = useState<{ key: string; uri: string } | null>(null);
   const displayUri =
+    (loaded?.key === photoKey ? loaded.uri : null) ||
     cachedUri ||
     (remoteUri ? getCachedAttachmentFile(remoteUri) : null) ||
     item.localUri ||
@@ -315,7 +320,15 @@ export function AttachmentImageStage({ item, active, onPress, onZoomChange, acce
     };
   }, [attempt, displayUri, sessionGeneration, token]);
 
+  const thumbnail = useMemo(
+    () => item.thumbnailUri
+      ? { uri: item.thumbnailUri, headers: attachmentRequestHeaders(item.thumbnailUri, token) }
+      : undefined,
+    [item.thumbnailUri, token],
+  );
+
   const handleLoad = (event: ImageLoadEventData) => {
+    if (displayUri) setLoaded({ key: photoKey, uri: displayUri });
     const { width, height } = event.source;
     if (
       Number.isFinite(width) &&
@@ -376,11 +389,13 @@ export function AttachmentImageStage({ item, active, onPress, onZoomChange, acce
       >
         <Animated.View style={[fitted ?? s.imageFill, zoomStyle]} testID="attachment-viewer-zoom">
           <Image
-            key={`${displayUri}:${attempt}`}
+            key={photoKey}
             testID="attachment-viewer-image"
             source={source}
             style={fitted ?? s.imageFill}
             contentFit="contain"
+            placeholder={thumbnail}
+            placeholderContentFit="contain"
             cachePolicy="memory-disk"
             onLoad={handleLoad}
             onError={() => setFailed(true)}
