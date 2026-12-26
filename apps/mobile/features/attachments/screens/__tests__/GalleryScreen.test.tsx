@@ -2,6 +2,7 @@ import { StyleSheet } from "react-native";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
 import GalleryScreen from "@/features/attachments/screens/GalleryScreen";
+import { COLUMN_THUMB_SIZE } from "@/features/attachments/model/gallery";
 import type { AttachmentListItem } from "@/lib/api";
 
 type ListProps = {
@@ -30,7 +31,10 @@ jest.mock("@shopify/flash-list", () => {
 });
 const mockFeedback = { error: jest.fn(), success: jest.fn(), info: jest.fn(), warning: jest.fn(), show: jest.fn(), dismiss: jest.fn() };
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => mockFeedback }));
-jest.mock("@/features/attachments/components/GalleryMediaModals", () => ({ GalleryMediaModals: () => null }));
+const mockModals = jest.fn((_props: { thumbSize: number }) => null);
+jest.mock("@/features/attachments/components/GalleryMediaModals", () => ({
+  GalleryMediaModals: (props: { thumbSize: number }) => mockModals(props),
+}));
 jest.mock("@/features/attachments/components/GalleryThumbnail", () => {
   const { View } = jest.requireActual<typeof import("react-native")>("react-native");
   return { GalleryThumbnail: ({ size }: { size: number }) => <View testID="thumb" style={{ width: size, height: size }} /> };
@@ -170,6 +174,15 @@ describe("GalleryScreen", () => {
     await render(<GalleryScreen />);
     expect(mockListProps?.contentContainerStyle).toMatchObject({ paddingHorizontal: 0 });
     expect(mockListProps?.ItemSeparatorComponent).toBeDefined();
+  });
+
+  it("opens a photo on the size its thumbnail loaded, in the grid and in the column layout", async () => {
+    const view = await render(<GalleryScreen />);
+    const tile = StyleSheet.flatten(view.getAllByTestId("thumb")[0].props.style).width;
+    expect(mockModals).toHaveBeenLastCalledWith(expect.objectContaining({ thumbSize: tile }));
+    mockLibrary = library({ layout: "column" });
+    await view.rerender(<GalleryScreen />);
+    expect(mockModals).toHaveBeenLastCalledWith(expect.objectContaining({ thumbSize: COLUMN_THUMB_SIZE }));
   });
 
   it("loads with tile placeholders in the grid and row placeholders in the column layout", async () => {

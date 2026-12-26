@@ -107,7 +107,11 @@ def converted_figures(text: str) -> set[str]:
 def page_text(page: WebSearchHit, timezone: str | None = None) -> str:
     """``page`` as the reply read it, in the user's ``timezone`` (``web_search.page_as_read``)."""
     return web_search.page_as_read(
-        page.title, page.published, page.snippet[:SNIPPET_CHARS], timezone
+        page.title,
+        page.published,
+        # A link the user gave is read at length: its late figures are evidence too.
+        page.snippet if page.provider == "direct" else page.snippet[:SNIPPET_CHARS],
+        timezone,
     )
 
 

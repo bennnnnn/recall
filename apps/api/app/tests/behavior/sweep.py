@@ -224,6 +224,10 @@ LEAD_KEPT_AREAS = {"worked lead kept"}
 # calculation, as the chat's first working was (owner, 2026-12-15, ``practice_shown``). A
 # look-alike ("yes", "D", "show me how to cook rice") never takes it.
 PRACTICE_SHOWN_AREAS = {"practice shown"}
+# A link the message asks to read is opened; a site only named, or a link the message says to
+# leave or handles as text, is not.
+LINK_READ_AREAS = {"link read"}
+LINK_LOOKALIKE_AREAS = {"link lookalike"}
 PRACTICE_LOOKALIKE_AREAS = {"practice shown lookalike"}
 
 
@@ -266,6 +270,8 @@ class Entry:
     # The turn's read, as [subject, picture] (``"read": ["physics", "diagram"]``): what the
     # model's read says the message is about and asks to see. None: no read.
     read: tuple[str, ...] | None = None
+    # What the page the message links says (``Case.page``).
+    page: str | None = None
 
     @property
     def expects(self) -> tuple[str, ...]:
@@ -308,6 +314,7 @@ def load(paths: list[Path] | None = None) -> list[Entry]:
                     gap=raw.get("gap"),
                     also=tuple(str(item) for item in also),
                     read=tuple(str(item) for item in raw["read"]) if raw.get("read") else None,
+                    page=raw.get("page"),
                 )
             )
     return entries
@@ -444,6 +451,7 @@ async def _run_entry(entry: Entry) -> Outcome:
             pro=entry.pro,
             location=entry.location,
             read=entry.read,
+            page=entry.page,
         ),
         settings,
     )
@@ -681,6 +689,16 @@ def _judge_expect(outcome: Outcome, expect: str) -> list[str]:
             problems.append("a quiz answer solved or laid out as a calculation")
         if entry.area in AFTER_QUIZ_QUESTION_AREAS and not worked:
             problems.append("a new question after a quiz card left unsolved")
+        if entry.area in LINK_READ_AREAS and not route.links_read:
+            problems.append("the link the message gives was not read")
+        if entry.page and not any(
+            hit.snippet == entry.page for hit in route.context.search_sources
+        ):
+            problems.append("the page read is no source of the reply")
+        if entry.page and route.search == "no":
+            problems.append("a page read took the turn's search away")
+        if entry.area in LINK_LOOKALIKE_AREAS and route.links_read:
+            problems.append("opened a link nobody asked to read")
         problems.extend(_practice_shown_problems(entry, route, worked=worked))
         if entry.area in MONEY_AREAS and "money" not in route.hints:
             problems.append("numbers not worked by the server (no money block)")

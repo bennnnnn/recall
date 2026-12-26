@@ -240,6 +240,27 @@ describe("visible feedback instead of silent no-ops", () => {
     expect(current.busyItemId).toBeNull();
   });
 
+  it("stops a file's share when its viewer closes, and says nothing of it", async () => {
+    const { shareChatAttachment } = jest.requireMock("@/features/attachments/model/downloadChatAttachment") as {
+      shareChatAttachment: jest.Mock;
+    };
+    let signal: AbortSignal | undefined;
+    shareChatAttachment.mockImplementationOnce((options: { signal?: AbortSignal }) => new Promise((_, reject) => {
+      signal = options.signal;
+      signal?.addEventListener("abort", () => reject(new Error("aborted")));
+    }));
+    await render(<Probe />);
+    const pdf = { ...item, content_type: "application/pdf" };
+    await act(async () => { current.setFileItem(pdf); });
+    let sharing!: Promise<void>;
+    await act(async () => { sharing = current.shareFile(pdf); });
+    expect(signal?.aborted).toBe(false);
+    await act(async () => { current.setFileItem(null); });
+    await act(async () => { await sharing; });
+    expect(signal?.aborted).toBe(true);
+    expect(mockFeedback.error).not.toHaveBeenCalled();
+  });
+
   it("marks the item busy while a pick is attached", async () => {
     let finish!: (value: unknown) => void;
     (pendingFromLibraryItem as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));

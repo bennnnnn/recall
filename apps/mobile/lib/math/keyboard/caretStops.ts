@@ -11,10 +11,35 @@
  * typing there would open a second span glued to the first (`$x$$+$`).
  */
 
+import { WHOLE_GROUP_COMMANDS } from "@/lib/math/commandName";
+
 type TokenKind = "command" | "open" | "close" | "atom";
 
-const WHOLE_GROUP_COMMANDS = new Set(["mathbb", "mathrm", "text", "operatorname"]);
+const COMMAND_ARGUMENT = String.raw`\\[A-Za-z]+(?![A-Za-z{]) ?`;
+/**
+ * One symbol too, as a cut inside it draws another: a script with no braces (`^2`, `_\alpha`; not
+ * the character `\_`), a relation negated (`\not\in`), and a command whose box has none (`\sqrt2`,
+ * `\vec v`, `\frac12`).
+ */
+export const UNBRACED_SYMBOL_SOURCE = [
+  String.raw`(?<!\\)[\^_](?:${COMMAND_ARGUMENT}|[^\s\\{}$^_])`,
+  String.raw`\\not(?![A-Za-z])\s*(?:\\[A-Za-z]+ ?|[^\s\\{}$])`,
+  String.raw`\\(?:sqrt|vec|${[...WHOLE_GROUP_COMMANDS].join("|")})(?: ?\d| [A-Za-z]| ?${COMMAND_ARGUMENT})`,
+  String.raw`\\[dt]?frac(?: ?\d ?\d| [A-Za-z] ?[\dA-Za-z]|\d ?[A-Za-z])`,
+].join("|");
+const UNBRACED_SYMBOL = new RegExp(UNBRACED_SYMBOL_SOURCE, "y");
 type Token = { start: number; end: number; kind: TokenKind; text: string };
+
+/** Just after the `}` that closes the `{` at `open`, or -1. */
+function groupEnd(text: string, open: number, to: number): number {
+  let depth = 0;
+  for (let i = open; i < to; i += 1) {
+    if (text[i] === "\\") i += 1;
+    else if (text[i] === "{") depth += 1;
+    else if (text[i] === "}" && (depth -= 1) === 0) return i + 1;
+  }
+  return -1;
+}
 
 function tokenize(text: string, from: number, to: number): Token[] {
   const out: Token[] = [];
@@ -26,6 +51,11 @@ function tokenize(text: string, from: number, to: number): Token[] {
   while (i < to) {
     const ch = text[i]!;
     const next = text[i + 1];
+    UNBRACED_SYMBOL.lastIndex = i;
+    if (UNBRACED_SYMBOL.test(text) && UNBRACED_SYMBOL.lastIndex <= to) {
+      push(UNBRACED_SYMBOL.lastIndex, "atom");
+      continue;
+    }
     if (ch === "\\") {
       // Set braces are visible delimiters around a box.
       if (next === "{") {
@@ -40,9 +70,9 @@ function tokenize(text: string, from: number, to: number): Token[] {
       while (j < to && /[A-Za-z]/.test(text[j]!)) j += 1;
       // `\mathbb{R}`, `\mathrm{rad}`: one symbol, not a box to step into.
       if (WHOLE_GROUP_COMMANDS.has(text.slice(i + 1, j)) && text[j] === "{") {
-        const close = text.indexOf("}", j);
-        if (close !== -1 && close < to) {
-          push(close + 1, "atom");
+        const end = groupEnd(text, j, to);
+        if (end !== -1) {
+          push(end, "atom");
           continue;
         }
       }
@@ -96,6 +126,13 @@ function mathSpanAt(text: string, caret: number): { start: number; end: number }
   return null;
 }
 
+/** Where a caret set by the phone's keyboard stands on the pad: `\p|i` is inside a symbol, so before it. */
+export function caretOnStop(text: string, caret: number): number {
+  const stops = caretStops(text, caret);
+  return stops.length === 0 || stops.includes(caret) ? caret : Math.max(...stops.filter((stop) => stop < caret));
+}
+
+/** Every place the caret may stand in the `$…$` span around `caret`, in order. */
 function caretStops(text: string, caret: number): number[] {
   const span = mathSpanAt(text, caret);
   if (!span) return [];
@@ -106,6 +143,24 @@ function caretStops(text: string, caret: number): number[] {
     const right = tokens[k + 1];
     if (right && hiddenGap(left, right)) continue;
     stops.push(left.end);
+  }
+  return stops;
+}
+
+/** The caret's places from `from` to `to`, across every span and the prose between them. */
+export function caretStopsBetween(text: string, from: number, to: number): number[] {
+  const stops: number[] = [];
+  let at = from;
+  while (at <= to) {
+    const span = mathSpanAt(text, at);
+    if (!span) {
+      // Beside a `$` a key would open a second formula against the first.
+      if (text[at] !== "$" && text[at - 1] !== "$") stops.push(at);
+      at += 1;
+      continue;
+    }
+    stops.push(...caretStops(text, at).filter((stop) => stop >= at && stop <= to));
+    at = span.end + 1;
   }
   return stops;
 }

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { fakeAndroidBack } from "@/components/__tests__/support/androidBack";
 import { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboardInsert";
 import { isPadMathDraft } from "@/features/chat/model/padMathDrafts";
+import { insideInlineMath } from "@/lib/math/keyboard/draftText";
 import { MATH_KEYBOARD_SYMBOLS } from "@/lib/math/keyboard/symbols";
 import { clipboardIsImageOnly } from "@/lib/clipboard";
 
@@ -91,6 +92,25 @@ describe("useMathKeyboardInsert", () => {
     expect(result.current.math.forcedSelection).toBeUndefined();
   });
 
+  it.each([
+    ["$7$", 2, "$x^2+\\sqrt2$", "$7x^{2} + \\sqrt{2}$"],
+    ["$7+$", 3, "2 × 3", "$7+2 \\times 3$"],
+    ["$\\frac{}{2}$", 7, "$$x^2$$", "$\\frac{x^{2}}{2}$"],
+    ["$7$", 2, "$x$ and $y$", "$7$ $x$ and $y$"],
+    ["$\\pi$", 4, "$x+1$", "$\\pi x + 1$"],
+    ["$x$", 1, "$2\\pi$", "$2\\pi x$"],
+    ["$\\pi$", 4, "x", "$\\pi x$"],
+    ["$x$", 1, "\\pi", "$\\pi x$"],
+    ["", 0, "$x_\\alpha^2$", "$x_{\\alpha}^{2}$"],
+  ])("joins what is pasted into %s to the formula the caret is in", async (draft, at, text, joined) => {
+    const { result } = await renderHook(() => useHarness(draft));
+    await act(() => { result.current.math.onSelectionChange({ nativeEvent: { selection: { start: at, end: at } } } as never); });
+    const made = result.current.math.pastedDraft(text);
+    expect(made.draft).toBe(joined);
+    // The next key types into the formula, never after its `$`.
+    expect(insideInlineMath(made.draft, made.caret)).toBe(true);
+  });
+
   it("normalizes math-bar paste even when replacing a longer selection", async () => {
     const { result } = await renderHook(() => useHarness("abcdefgh"));
     await act(() => {
@@ -161,6 +181,19 @@ describe("useMathKeyboardInsert", () => {
     const n = "solve $x^2+1$".length;
     expect(result.current.math.selection).toEqual({ start: n, end: n });
     expect(result.current.math.selection.start).not.toBe(0);
+  });
+
+  it.each([
+    ["solve $x^2+1$", "solve $x^2+1$".length - 1], // back inside the formula
+    ["$x$ costs 5$", "$x$ costs 5$".length], // this `$` closes nothing
+    ["$$x^2$$", "$$x^2$$".length], // before one `$` of the two it would split them
+    ["$\\pi+1$", 1, 3], // the phone's caret stood inside `\pi`: before it
+    ["$\\pi+1$", 5, 5],
+  ])("opens the pad on %s with the caret at %i", async (input, at, from = input.length) => {
+    const { result } = await renderHook(() => useHarness(input));
+    await act(() => { result.current.math.onSelectionChange({ nativeEvent: { selection: { start: from, end: from } } } as never); });
+    await act(() => { result.current.math.toggleMathBar(); });
+    expect(result.current.math.selection).toEqual({ start: at, end: at });
   });
 
   it("puts the pad down on Android Back, as ABC does, and leaves later Backs to the screen", async () => {

@@ -359,7 +359,16 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   per reason, each with its code; never the note
   (`features/chat/components/FeedbackReasonSheet.tsx`, `features/chat/model/replyFeedback.ts`).
 - ✅ **Per-message model** — the model used is recorded on each message.
-- ✅ **Web search** — models decide when to search; no word rule does. Two read the message:
+- ✅ **Read a public source** — with web search on, chat checks up to three requested
+  HTTP(S) links before answering. It handles plain and Markdown links, common bare
+  domains the message says to read. A site only named ("what does Wikipedia say") is searched
+  like any question, when the turn's read says so.
+  The reader extracts static HTML, text PDFs, DOCX, XLSX, PPTX and text data such as
+  CSV, Markdown and JSON. A source can be up to 10 MiB. The prompt carries selected
+  excerpts, up to about 12,000 characters per turn. PDF page references count from
+  the first physical page. For a scan, attach the document for the upload OCR path.
+  Sign-in, paywalls, scripts and interactive page controls are outside the reader.
+- ✅ **General web search** — two models read the message.
   a fast model reads it as the turn loads (`modules/chat/decision/turn_decision.py`, `live_read_enabled`,
   on) and says whether its answer depends on facts that change (news, scores, prices, rates,
   weather, who holds an office now, the latest or next of anything, whether something is out
@@ -605,7 +614,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   LaTeX on one 6 × 6 grid per page: Basics (digits, the four operations, x and y, fractions,
   roots, powers), Symbols (relations, sets, geometry), Trig, Calc and Greek, each ending in
   ← → ⌫. A key types into the box the caret is in; → leaves it. Converter sends a
-  "convert … to …" question with **Ask**. While the keypad is open the composer shows a
+  "convert … to …" question with **Send**. While the keypad is open the composer shows a
   **live answer** under a draft made only of numbers as each key lands (`3+1×2` → `= 5`,
   `+2` → `= 7`), worked on the phone with exact fractions; nothing is sent until **Send**,
   which still gets the server's checked answer. Letters, equations, inequalities and
@@ -919,7 +928,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   access, and keeps canvases near the viewport. Android builds with the bounded
   picker check file size before copying and enforce the limit during the copy.
 - ✅ **Deeper file retrieval** — the inline excerpt covers up to 25 pages and
-  12,000 characters. Indexing can read 500 text-layer pages and 200,000 characters
+  12,000 characters; asked about a numbered page, chapter, unit, section, lesson or part, it is chosen from up to
+  500 pages or 900,000 characters of a PDF, or the first 200,000 characters of any other file, and the reply is told
+  which pages were read. Indexing can read 500 text-layer pages and 200,000 characters
   (256 chunks by default). Only pages without usable selectable text are candidates
   for OCR. The 20-page vision budget includes a retry for transient failures when
   room remains. Excerpts retain original page numbers. Missing or capped content

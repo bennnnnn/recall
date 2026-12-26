@@ -9,6 +9,7 @@ import { mathKeyboardRequests } from "@/features/chat/model/mathKeyboardRequest"
 import { clipboardIsImageOnly } from "@/lib/clipboard";
 import {
   autoAdvanceNextEmptySlot,
+  caretOnStop,
   caretStepLeft,
   caretStepRight,
   MATH_KEYBOARD_SYMBOLS,
@@ -24,14 +25,16 @@ import {
   extractInsertedDelta,
   isMostlyProsePaste,
   shouldProbeClipboardForImagePaste,
-  normalizePastedMath,
+  normalizePadPaste,
 } from "@/lib/math/keyboard/pasteNormalize";
-import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
+import { caretAfterExpression, spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import {
   droppedOnlySlash,
   hasBareCommand,
   healDroppedCommandSlash,
 } from "@/lib/math/healMathSource";
+import { joinsCommandName } from "@/lib/math/commandName";
+import { insideInlineMath } from "@/lib/math/keyboard/draftText";
 import { mathPadHeight } from "@/lib/math/keyboard/pad";
 import { useLatestRef } from "@/lib/latestRef";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
@@ -70,12 +73,47 @@ function restoredDraft(input: string): { math: boolean; caret: TextSelection; pi
   return { math, caret, pin: math ? caret : null };
 }
 
+/**
+ * Where the pad opens on a draft whose caret stands after its closing `$`, in the message's
+ * words, as closing the pad or restoring a draft leaves it: back inside the maths. A key typed
+ * after the `$` was no part of the sum it looked like. One the phone's keyboard left inside a
+ * symbol's code (`\p|i`) goes before the symbol. Null: the caret stays.
+ */
+function caretOnPad(text: string, caret: TextSelection): TextSelection | null {
+  // The last `$` closes a formula: "costs 5$" holds none, and `$$…$$` closes with two.
+  const closes = /[^\\$]\$$/.test(text) && (text.match(/(?<!\\)\$/g)?.length ?? 0) % 2 === 0;
+  if (!hasEditableMath(text) || caret.start !== caret.end) return null;
+  const at = caret.start === text.length && closes ? caretAfterExpression(text) : caretOnStop(text, caret.start);
+  return at === caret.start ? null : { start: at, end: at };
+}
+
 /** The draft a pad paste makes: it replaces the selection, as the field's own paste does. */
 export type PastedDraft = { draft: string; caret: number };
 
-function splicePaste(draft: string, sel: TextSelection, text: string) {
-  const before = draft.slice(0, sel.start) + normalizePastedMath(text);
-  return { draft: before + draft.slice(sel.end), caret: before.length };
+/**
+ * One pasted formula joins the one the caret is in; more than one goes after it. Their own `$`
+ * inside its `$…$` closed it halfway, and the page showed `\sqrt2` as code.
+ */
+function splicePaste(draft: string, sel: TextSelection, text: string): PastedDraft {
+  let pasted = normalizePadPaste(text);
+  let { start, end } = sel;
+  if (pasted.includes("$") && insideInlineMath(draft, start) && !draft.slice(start, end).includes("$")) {
+    const formula = /^\s*(\$\$?)([^$]+)\1\s*$/.exec(pasted)?.[2];
+    const close = draft.indexOf("$", end);
+    if (formula != null) pasted = formula.trim();
+    else if (close !== -1) {
+      start = end = close + 1;
+      pasted = ` ${pasted}`;
+    }
+  }
+  if (insideInlineMath(draft, start)) {
+    // `\pi` then a pasted `x` is no `\pix`.
+    if (joinsCommandName(draft.slice(0, start), pasted)) pasted = ` ${pasted}`;
+    if (joinsCommandName(pasted, draft.slice(end))) pasted = `${pasted} `;
+  }
+  const before = draft.slice(0, start) + pasted;
+  const made = before + draft.slice(end);
+  return { draft: made, caret: caretOnPad(made, { start: before.length, end: before.length })?.start ?? before.length };
 }
 
 export function useMathKeyboardInsert(options: {
@@ -108,9 +146,7 @@ export function useMathKeyboardInsert(options: {
   const resumeMathRef = useRef(false);
   const [resumeMathOnFocus, setResumeMathOnFocus] = useState(false);
   const textRef = useLatestRef(input);
-
   useRememberSystemKeyboardHeight();
-
   const setPreview = useCallback((on: boolean) => {
     previewEnabledRef.current = on;
     setPreviewEnabled(on);
@@ -243,13 +279,15 @@ export function useMathKeyboardInsert(options: {
     if (mathBarOpenRef.current) return;
     rememberSystemKeyboard(Keyboard.metrics()?.height);
     if (hasEditableMath(textRef.current)) setPreview(true);
+    const inside = caretOnPad(textRef.current, pinRef.current ?? selectionRef.current);
+    if (inside) pinSelection(inside);
     setPadHeight(mathPadHeight(lastSystemKeyboardHeight));
     Keyboard.dismiss();
     resumeMathRef.current = true;
     setResumeMathOnFocus(true);
     mathBarOpenRef.current = true;
     setMathBarOpen(true);
-  }, [setPreview, textRef]);
+  }, [pinSelection, setPreview, textRef]);
 
   /** The pad goes down for typing: the caret after the maths, and the next focus asks for the phone's keyboard. */
   const closeMathBar = useCallback(() => {
@@ -294,14 +332,6 @@ export function useMathKeyboardInsert(options: {
     },
     [commitMathEdit, pinSelection, selection, setPreview, textRef],
   );
-
-  const useResult = useCallback((expression: string) => {
-    if (!mathBarOpenRef.current) return;
-    const text = `$${expression}$`;
-    setPreview(true);
-    const end = text.length - 1;
-    commitMathEdit(text, { start: end, end });
-  }, [commitMathEdit, setPreview]);
 
   const backspace = useCallback(() => {
     const sel = pinRef.current ?? selection;
@@ -362,7 +392,6 @@ export function useMathKeyboardInsert(options: {
     onSelectionChange,
     onChangeText,
     insertSymbol,
-    useResult,
     backspace,
     pasteText,
     pastedDraft,

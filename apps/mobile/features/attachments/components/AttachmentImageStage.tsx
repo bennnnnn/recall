@@ -22,10 +22,10 @@ import { useAuthToken } from "@/contexts/AuthContext";
 import { useAccountSession } from "@/contexts/accountSession";
 import {
   ensureLocalAttachmentFile,
-  getCachedAttachmentFile,
   invalidateCachedAttachmentFile,
 } from "@/features/attachments/model/downloadChatAttachment";
-import { resolveAttachmentUri, attachmentRequestHeaders } from "@/features/attachments/model/attachmentUri";
+import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
+import { usePhotoSource } from "@/features/attachments/hooks/usePhotoSource";
 import type { AttachmentViewerImage } from "@/features/attachments/model/imageViewer";
 import {
   clampPan,
@@ -86,12 +86,9 @@ export function AttachmentImageStage({ item, active, onPress, onZoomChange, acce
   const fileKey = useMemo(() => ({ remoteUri, sessionGeneration }), [remoteUri, sessionGeneration]);
   const cachedUri = cachedFile?.key === fileKey ? cachedFile.uri : null;
 
-  const displayUri =
-    cachedUri ||
-    (remoteUri ? getCachedAttachmentFile(remoteUri) : null) ||
-    item.localUri ||
-    item.previewUri ||
-    remoteUri;
+  const { photoKey, source, thumbnail, onPhotoLoaded } = usePhotoSource({
+    item, token, remoteUri, cachedUri, sessionGeneration, attempt,
+  });
 
   const fitted =
     natural && stage.width > 0 && stage.height > 0
@@ -301,21 +298,8 @@ export function AttachmentImageStage({ item, active, onPress, onZoomChange, acce
     };
   }, [cachedUri, item.localUri]);
 
-  const source = useMemo(() => {
-    if (!displayUri) return null;
-    const headers = attachmentRequestHeaders(displayUri, token);
-    if (!Object.keys(headers).length) return { uri: displayUri };
-    return {
-      uri: displayUri,
-      headers,
-      // Authenticated attachment URLs can be identical across accounts.
-      // Scope expo-image's disk cache to the current session, and let Retry
-      // bypass a possibly corrupt cached response without leaking file keys.
-      cacheKey: `attachment:${sessionGeneration}:${attempt}:${displayUri}`,
-    };
-  }, [attempt, displayUri, sessionGeneration, token]);
-
   const handleLoad = (event: ImageLoadEventData) => {
+    onPhotoLoaded();
     const { width, height } = event.source;
     if (
       Number.isFinite(width) &&
@@ -376,11 +360,13 @@ export function AttachmentImageStage({ item, active, onPress, onZoomChange, acce
       >
         <Animated.View style={[fitted ?? s.imageFill, zoomStyle]} testID="attachment-viewer-zoom">
           <Image
-            key={`${displayUri}:${attempt}`}
+            key={photoKey}
             testID="attachment-viewer-image"
             source={source}
             style={fitted ?? s.imageFill}
             contentFit="contain"
+            placeholder={thumbnail}
+            placeholderContentFit="contain"
             cachePolicy="memory-disk"
             onLoad={handleLoad}
             onError={() => setFailed(true)}

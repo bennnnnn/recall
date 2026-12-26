@@ -83,8 +83,11 @@ describe("HtmlPreviewModal Share", () => {
     expect(shareLocalFile).toHaveBeenCalledWith(expect.stringMatching(/\.html$/), {
       title: "preview.share_title",
       mimeType: "text/html",
+      onSheet: expect.any(Function),
     });
     expect(view.getByLabelText("common.share").props.accessibilityState).toMatchObject({ busy: true });
+    await act(async () => jest.mocked(shareLocalFile).mock.calls[0][1].onSheet?.());
+    expect(view.getByLabelText("common.share").props.accessibilityState).toMatchObject({ busy: false });
     await act(async () => close());
     expect(view.getByLabelText("common.share").props.accessibilityState).toMatchObject({ busy: false });
   });

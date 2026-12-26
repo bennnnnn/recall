@@ -1,11 +1,15 @@
+import { StyleSheet } from "react-native";
 import { configure, fireEvent, render, within } from "@testing-library/react-native";
 
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
 import { MathLiveAnswer } from "@/features/chat/components/MathLiveAnswer";
+import { normalizePadPaste } from "@/lib/math/keyboard/pasteNormalize";
+import { caretStepLeft } from "@/lib/math/keyboard/caretStops";
 import * as draftNodes from "@/lib/math/keyboard/draftNodes";
 import * as liveAnswer from "@/lib/math/live/answer";
+import { MATH_NOT_GLYPH } from "@/lib/math/glyphs";
 import * as sentry from "@/lib/sentry";
-import { sentMessageShowsMathPreview, spacedDraftMath } from "@/lib/math/keyboard/draftText";
+import { sentMessageShowsMathPreview, spacedDraftMath, textRuns } from "@/lib/math/keyboard/draftText";
 import { lightTheme } from "@/lib/theme/colors";
 
 // These tests read the drawing. The composer's preview is hidden from screen readers (its
@@ -192,12 +196,18 @@ describe("MathDraftPreview", () => {
     });
   });
 
+  it.each([["sum", "Σ"], ["prod", "Π"]])("draws \\%s upright and large, never as a slanted letter", async (name, sign) => {
+    const { getByTestId } = await render(<MathDraftPreview input={`$3+\\${name}_{n=1}^{5}n$`} caret={2} />);
+    expect(getByTestId("math-big-sign")).toHaveTextContent(sign);
+    expect(getByTestId("math-big-sign")).toHaveStyle({ fontSize: 32, lineHeight: 36 });
+  });
+
   it("draws a definite integral with a lower limit and an upper limit", async () => {
     const { getByTestId } = await render(
       <MathDraftPreview input={String.raw`$\int_{}^{}$`} showCaret={false} />,
     );
     expect(getByTestId("math-integral-sign")).toHaveStyle({ fontSize: 32, lineHeight: 36 });
-    expect(getByTestId("math-integral-limits")).toHaveStyle({ marginLeft: 4 });
+    expect(getByTestId("math-integral-limits")).toHaveStyle({ minHeight: 36, marginHorizontal: 4 });
     expect(getByTestId("math-slot-sub")).toHaveStyle({
       backgroundColor: lightTheme.primaryLight,
     });
@@ -229,7 +239,7 @@ describe("MathDraftPreview: one piece per draft node", () => {
   it("draws plain text in the math face and a command run as math", async () => {
     const plain = await render(<MathDraftPreview input="$x+1$" showCaret={false} />);
     // Spaced as a reply is: the renderer draws each space as a no-break one.
-    expect(plain.getByText(/^x\s\+\s1$/)).toHaveStyle({ fontSize: 16 });
+    expect(plain.getByText(/^\s?\+\s1$/)).toHaveStyle({ fontSize: 16 });
     const command = await render(<MathDraftPreview input={String.raw`$\pi r$`} showCaret={false} />);
     expect(command.queryByText(String.raw`\pi r`)).toBeNull();
     expect(command.getByTestId("math-slot-text")).toBeOnTheScreen();
@@ -253,6 +263,171 @@ describe("MathDraftPreview: one piece per draft node", () => {
     expect(end.getByTestId("math-slot-text-caret")).toBeOnTheScreen();
     const after = await render(<MathDraftPreview input={String.raw`$\frac{1}{2}+x$`} caret={12} />);
     expect(after.getByTestId("math-slot-text-caret-start")).toBeOnTheScreen();
+  });
+
+  it("shows the caret between two digits, in the line and in a box, and moves no digit for it", async () => {
+    const line = await render(<MathDraftPreview input="$1234$" caret={3} />);
+    // One piece: a number wraps whole, wherever the caret stands in it.
+    expect(line.getAllByTestId("math-slot-text")).toHaveLength(1);
+    expect(line.getByText("12")).toBeTruthy();
+    expect(line.getByText("34")).toBeTruthy();
+    expect(line.getAllByTestId(/caret/)).toHaveLength(1);
+    expect(line.getByTestId("math-slot-text-caret")).toHaveStyle({ width: 2, marginHorizontal: -1 });
+    const box = await render(<MathDraftPreview input={String.raw`$\frac{123}{4}$`} caret={8} />);
+    expect(box.getByText("1")).toBeTruthy();
+    expect(box.getByText("23")).toBeTruthy();
+    expect(box.getByTestId("math-slot-num-caret-inside")).toBeOnTheScreen();
+    expect(box.getAllByTestId(/caret/)).toHaveLength(1);
+  });
+
+  it("puts the caret at the digit tapped", async () => {
+    const onMoveCaret = jest.fn();
+    const { getByTestId } = await render(<MathDraftPreview input="$1234$" showCaret={false} onMoveCaret={onMoveCaret} />);
+    await fireEvent(getByTestId("math-slot-text"), "layout", { nativeEvent: { layout: { width: 80 } } });
+    for (const x of [3, 22, 41, 78]) await fireEvent.press(getByTestId("math-slot-text"), press(x));
+    expect(onMoveCaret.mock.calls).toEqual([[1], [2], [3], [5]]);
+  });
+
+  it("puts the caret in the formula tapped when two stand side by side", async () => {
+    const onMoveCaret = jest.fn();
+    const { getByTestId } = await render(<MathDraftPreview input="$x$ $y$" showCaret={false} onMoveCaret={onMoveCaret} />);
+    await fireEvent(getByTestId("math-slot-text"), "layout", { nativeEvent: { layout: { width: 40 } } });
+    for (const x of [1, 14, 26, 39]) await fireEvent.press(getByTestId("math-slot-text"), press(x));
+    expect(onMoveCaret.mock.calls).toEqual([[1], [2], [5], [6]]);
+  });
+
+  it("puts the caret at the digit tapped in a box, and at a drawn box's nearer end", async () => {
+    const onMoveCaret = jest.fn();
+    const { getByTestId } = await render(
+      <MathDraftPreview input={String.raw`$\frac{123}{4^{2}}$`} showCaret={false} onMoveCaret={onMoveCaret} />,
+    );
+    await fireEvent(getByTestId("math-slot-num"), "layout", { nativeEvent: { layout: { width: 60 } } });
+    await fireEvent.press(getByTestId("math-slot-num"), press(21));
+    await fireEvent(getByTestId("math-slot-den"), "layout", { nativeEvent: { layout: { width: 60 } } });
+    await fireEvent.press(getByTestId("math-slot-den"), press(21));
+    expect(onMoveCaret.mock.calls).toEqual([[8], [12]]);
+  });
+
+  it.each([
+    [String.raw`$a\not\in B$`, "a ∉ B"],
+    [String.raw`$a\not= b$`, "a ≠ b"],
+    [String.raw`$a\not\leq b$`, "a ≰ b"],
+  ])("keeps %s negated where the line may wrap, in a sent bubble too", async (input, drawn) => {
+    type Node = { children: (Node | string)[] };
+    const text = (node: Node | string): string => (typeof node === "string" ? node : (node.children ?? []).map(text).join(""));
+    const { getByTestId } = await render(<MathDraftPreview input={input} showCaret={false} sent />);
+    const seen = text(getByTestId("math-draft-preview", { includeHiddenElements: true }) as unknown as Node);
+    expect(seen.replaceAll(`${MATH_NOT_GLYPH}=`, "≠").replaceAll(`${MATH_NOT_GLYPH}∈`, "∉").replace(/\s+/g, " ").trim()).toBe(drawn);
+  });
+
+  it("draws a big sign inside a script at the script's size", async () => {
+    const size = async (input: string) => {
+      const view = await render(<MathDraftPreview input={input} size={28} />);
+      return StyleSheet.flatten(view.getByTestId("math-big-sign", { includeHiddenElements: true }).props.style).fontSize as number;
+    };
+    expect(await size(String.raw`$x^{\sum_{n=1}^{5}n}$`)).toBeLessThan(0.8 * (await size(String.raw`$\sum_{n=1}^{5}n$`)));
+  });
+
+  it("moves a root's sign right of a degree wider than one figure", async () => {
+    const { getByTestId } = await render(<MathDraftPreview input={String.raw`$\sqrt[n^{2}]{x}$`} size={28} />);
+    const left = () => StyleSheet.flatten(getByTestId("math-sqrt-radicand").props.style).left as number;
+    const before = left();
+    await fireEvent(getByTestId("math-sqrt-degree"), "layout", { nativeEvent: { layout: { width: 34, height: 21 } } });
+    expect(before).toBeLessThan(34);
+    expect(left()).toBeGreaterThan(34);
+  });
+
+  it("draws a root's degree small, a power in it too", async () => {
+    const { getByText } = await render(<MathDraftPreview input={String.raw`$\sqrt[n^{2}]{x}$`} size={28} />);
+    const size = (text: string) => StyleSheet.flatten(getByText(text, { includeHiddenElements: true }).props.style).fontSize as number;
+    expect(size("n")).toBeLessThan(28);
+    expect(size("2")).toBeLessThan(size("n"));
+  });
+
+  it.each([["$\\bar{x^2}$"], ["$\\hat{x_1}+3$"], ["$\\mathbf{v^2}$"], ["$\\mathscr{x^2}$"], ["$\\mathtt{x^2}$"], ["$\\bm{x^2}$"]])("draws %s pasted on the pad whole under its accent or font", (text) => {
+    const pasted = normalizePadPaste(text);
+    const command = pasted.slice(1, pasted.indexOf("{"));
+    const holder = draftNodes.findDraftNodes(pasted).find((node) => pasted.slice(node.start, node.end).includes(command));
+    expect(holder?.kind).toBe("text");
+    expect(textRuns(pasted, holder!.start, holder!.end)[0]?.text).toMatch(/\{[a-z][\^_]\{\d\}\}/);
+  });
+
+  it.each(["dfrac", "tfrac"])("draws a pasted \\%s as a fraction, its power in the numerator", async (name) => {
+    const { getByTestId } = await render(<MathDraftPreview input={normalizePadPaste(`$\\${name}{x^2}{3}$`)} />);
+    expect(within(getByTestId("math-frac")).getByText("x", { includeHiddenElements: true })).toBeTruthy();
+    expect(within(getByTestId("math-frac")).getByTestId("math-slot-sup")).toBeTruthy();
+  });
+
+  it("draws a vector's arrow inside a script at the script's size", async () => {
+    const arrow = async (input: string) => {
+      const view = await render(<MathDraftPreview input={input} size={28} />);
+      const { fontSize, lineHeight } = StyleSheet.flatten(view.getByText("→", { includeHiddenElements: true }).props.style);
+      return [fontSize as number, lineHeight as number];
+    };
+    const [top, nested] = [await arrow(String.raw`$\vec{z}$`), await arrow(String.raw`$x^{y^{\vec{z}}}$`)];
+    expect(nested[0]).toBeLessThan(0.8 * top[0]);
+    expect(nested[1]).toBeLessThan(0.8 * top[1]);
+  });
+
+  it.each([["$x^2$", "2"], ["$x_1$", "1"]])("keeps the script of %s small wherever the caret stops", async (input, script) => {
+    expect([caretStepLeft(input, 4), caretStepLeft(input, 2)]).toEqual([2, 1]);
+    for (const at of [4, 2, 1]) {
+      const { getByText } = await render(<MathDraftPreview input={input} caret={at} size={28} />);
+      expect(StyleSheet.flatten(getByText(script, { includeHiddenElements: true }).props.style).fontSize).toBeLessThan(28);
+    }
+  });
+
+  it("puts no caret between two formulas, where a key would open a third", async () => {
+    const onMoveCaret = jest.fn();
+    const { getByTestId } = await render(<MathDraftPreview input="$x$ $y$" showCaret={false} onMoveCaret={onMoveCaret} />);
+    await fireEvent(getByTestId("math-slot-text"), "layout", { nativeEvent: { layout: { width: 60 } } });
+    for (const x of [1, 20, 30, 40, 59]) await fireEvent.press(getByTestId("math-slot-text"), press(x));
+    expect(onMoveCaret.mock.calls).toEqual([[1], [2], [5], [5], [6]]);
+  });
+
+  it.each([
+    ["$x=-3$", 3, "x = −3"],
+    [String.raw`$3\times -5$`, 9, "3 × −5"],
+    ["$x-3$", 2, "x − 3"],
+    ["$3$ $+4$", 5, "3 +4"],
+    [String.raw`$3+\lim_{x\to 0}x$`, 3, "3 + limx→0x"],
+  ])("draws %s the same with the caret before its sign", async (input, caret, drawn) => {
+    type Node = { children: (Node | string)[] };
+    const text = (node: Node | string): string => (typeof node === "string" ? node : (node.children ?? []).map(text).join(""));
+    const { getByTestId, getAllByTestId } = await render(<MathDraftPreview input={input} caret={caret} />);
+    expect(text(getByTestId("math-draft-preview", { includeHiddenElements: true }) as unknown as Node).replace(/\s+/g, " ").trim()).toBe(drawn);
+    expect(getAllByTestId(/-caret/, { includeHiddenElements: true })).toHaveLength(1);
+  });
+
+  it.each([
+    [String.raw`$\frac{1}{2}\sum_{n=1}^{5}n$`, "math-big-sign"],
+    [String.raw`$\frac{1}{2}\int_{0}^{1}x$`, "math-integral-sign"],
+  ])("shows the caret before the sign of %s, and a tap on the sign puts it there", async (input, sign) => {
+    const onMoveCaret = jest.fn();
+    const at = input.search(/\\(?:sum|int)/);
+    const view = await render(<MathDraftPreview input={input} caret={at} onMoveCaret={onMoveCaret} />);
+    expect(view.getByTestId(`${sign}-caret`, { includeHiddenElements: true })).toBeTruthy();
+    await fireEvent.press(view.getByTestId(sign, { includeHiddenElements: true }));
+    expect(onMoveCaret).toHaveBeenCalledWith(at);
+  });
+
+  it("keeps lim over its limit after a number", async () => {
+    const { getAllByTestId } = await render(<MathDraftPreview input={String.raw`$3+\lim_{x\to 0}x$`} showCaret={false} />);
+    type Node = { children: (Node | string)[] };
+    const text = (node: Node | string): string => (typeof node === "string" ? node : node.children.map(text).join(""));
+    const lim = getAllByTestId("math-slot-text").filter((piece) => text(piece as unknown as Node).includes("lim"));
+    expect(lim).toHaveLength(1);
+    expect(lim[0]).not.toHaveStyle({ marginLeft: -3 });
+  });
+
+  it("breaks a long sum before an operation on the keyboard's page, never at a sign", async () => {
+    const { getAllByTestId } = await render(
+      <MathDraftPreview input={String.raw`$12+34\times -5=6$`} caret={18} size={28} lineHeight={92} />,
+    );
+    type Node = { children: (Node | string)[] };
+    const text = (node: Node | string): string => (typeof node === "string" ? node : node.children.map(text).join(""));
+    const pieces = getAllByTestId("math-slot-text").map((node) => text(node as unknown as Node).replace(/\s+/g, " ").trim());
+    expect(pieces).toEqual(["12", "+ 34", "× −5", "= 6"]);
   });
 
   it("stacks a fraction's numerator over its denominator", async () => {
