@@ -149,7 +149,8 @@ const PAGE_SCRIPT = `(function () {
       var y = top - box.top;
       var shown = (box.right - box.left) / item.page.getViewport({ scale: 1 }).width;
       if (item.mask) density = Math.min(density, Math.sqrt(MASK_PIXELS / item.mask) / shown);
-      if (!density) return unsharpen(item);
+      // Capped to no more than the page below it already has, it would only blur it.
+      if (density <= item.canvas.width / (box.right - box.left)) return unsharpen(item);
       var canvas = document.createElement('canvas');
       canvas.width = Math.ceil(width * density);
       canvas.height = Math.ceil(height * density);
@@ -161,12 +162,19 @@ const PAGE_SCRIPT = `(function () {
       canvas.style.top = (parseFloat(item.canvas.style.top) + y) + 'px';
       if (item.next) drop(item.next);
       var part = item.next = { canvas: canvas, y: y };
-      part.task = item.page.render({
-        canvasContext: canvas.getContext('2d'),
-        viewport: item.page.getViewport({
-          scale: shown * density, offsetX: -x * density, offsetY: -y * density,
-        }),
-      });
+      try {
+        part.task = item.page.render({
+          canvasContext: canvas.getContext('2d'),
+          viewport: item.page.getViewport({
+            scale: shown * density, offsetX: -x * density, offsetY: -y * density,
+          }),
+        });
+      } catch (_) {
+        // Out of canvas memory: the page below still shows, and the other pages are sharpened.
+        drop(part);
+        item.next = null;
+        return;
+      }
       // The last sharp part stays until this one is drawn: nothing blanks in between.
       part.task.promise.then(function () {
         if (item.next !== part) return;

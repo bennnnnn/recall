@@ -514,6 +514,26 @@ it.each([
   },
 );
 
+it("leaves a page alone when its scan may be drawn no sharper than it already is", async () => {
+  const pdf = zoomablePdf(1, async (page) => page, [[12, [8000, 0, 0, 12_000, 0, 0]], [83]]);
+  await pdf.flush();
+  pdf.zoom({ scale: 5, offsetLeft: 100, offsetTop: 200, width: 83, height: 160 });
+  await pdf.settle();
+  expect(pdf.drawn).toHaveLength(1);
+});
+
+it("still sharpens the next page when one has no canvas memory left", async () => {
+  const pdf = zoomablePdf(2);
+  await pdf.flush();
+  pdf.zoom({ scale: 2, offsetLeft: 0, offsetTop: 500, width: 208, height: 400 });
+  await pdf.settle();
+  const before = pdf.drawn.length;
+  pdf.render.mockImplementationOnce(() => { throw new TypeError("canvasContext is null"); });
+  pdf.zoom({ scale: 3, offsetLeft: 0, offsetTop: 500, width: 139, height: 267 });
+  await pdf.settle();
+  expect(pdf.drawn).toHaveLength(before + 1);
+});
+
 it("draws a page with a small black and white logo at the screen's own sharpness", async () => {
   const pdf = zoomablePdf(1, async (page) => page, [[12, [72, 0, 0, 36, 0, 0]], [83]]);
   await pdf.flush();
