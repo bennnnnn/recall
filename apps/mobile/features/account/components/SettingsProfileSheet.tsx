@@ -135,6 +135,5 @@ function makeStyles(theme: Theme) {
     cancel: { alignSelf: "center", marginTop: Space.sm, minHeight: 48, justifyContent: "center", paddingHorizontal: Space.lg },
     cancelText: { ...Type.body, ...Weight.semibold, color: theme.text },
     pressed: { opacity: 0.65 },
-    disabled: { opacity: 0.55 },
   });
 }
