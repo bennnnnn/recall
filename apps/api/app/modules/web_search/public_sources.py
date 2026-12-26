@@ -57,6 +57,8 @@ _BLOCKS = frozenset(
     "main ol option p pre section table tr ul".split()
 )
 _MAX_DEPTH = 400
+# "3" of 10<sup>3</sup>, but not "th" of 4<sup>th</sup> nor the "[2]" of a footnote.
+_POWER = re.compile(r"\s*(?!(?:st|nd|rd|th)\b)[-+\u2212]?\w")
 _CHARSET = re.compile(rb"""<meta[^>]{0,200}?charset\s*=\s*["']?([\w-]{2,40})""", re.I)
 _HOST_LABEL = re.compile(r"[a-z0-9-]{1,63}", re.I)
 _TOP_LABEL = re.compile(r"[a-z]{2,63}|xn--[a-z0-9-]{1,59}", re.I)
@@ -140,6 +142,8 @@ class _Page(HTMLParser):
 
     def handle_data(self, data: str) -> None:
         if not self.skipping:
+            if self.open and self.open[-1] == "sup" and _POWER.match(data):
+                data = f"^{data.strip()}"  # 10<sup>3</sup> is no 103.
             # As written: "0<span>.05</span>" is one number.
             (self.title if self.in_title else self.words).append(re.sub(r"\s+", " ", data))
 

@@ -574,6 +574,15 @@ def test_a_number_split_by_a_tag_stays_one_number():
     assert text == "Dose\nIt is 0.05 mg of 1,000.\nThen rest well"
 
 
+def test_a_power_is_no_digit_of_its_number():
+    page = (
+        b"<p>10<sup>3</sup> mg, 10<sup>-6</sup> m, x<sup>n</sup>, the 4<sup>th</sup> of H<sub>2</sub>O"
+        b"<sup>[2]</sup></p>"
+    )
+    text = public_sources.parse_source(_URL, "text/html", page, "", 800).hit.snippet
+    assert text == "10^3 mg, 10^-6 m, x^n, the 4th of H2O[2]"
+
+
 def test_a_short_document_is_sent_whole_and_a_gas_law_names_no_page():
     pdf = _sample_pdf()
     assert not source_text.asks_for_location("find P2 if P1=100 kPa")
@@ -733,6 +742,8 @@ def test_page_ten_of_a_file_without_pages_is_no_chunk():
         ("pages 54-52", [52, 53, 54]),
         ("page 3 to 5 for me", [3, 4, 5]),
         ("page 4 with 5 bullet points", [4]),
+        ("Compare page 3 and 54 of this PDF", [3, 54]),
+        ("Summarize page 3 and 4 in this file", [3, 4]),
         ("page 4 and 5 questions on it", [4]),
         ("pp. 2 & 4", [2, 4]),
         ("P1 and P2 of the gas", []),

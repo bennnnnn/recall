@@ -29,7 +29,8 @@ _NEXT = re.compile(
     r"(?P<number>\d{1,5}(?:\.\d{1,3})?)(?!\w)",
     re.I,
 )
-_NOUN = re.compile(r"\s+[^\W\d_]")
+# What a number counts ("5 questions"), never the words after a list ("page 3 and 54 of it").
+_NOUN = re.compile(r"\s+(?!(?:of|in|from|for|on|at|to|and|or|with|please|only)\b)[^\W\d_]", re.I)
 _PAGES = frozenset({"page", "p.", "pp."})
 _MAX_SECTIONS = 6
 _WORD = re.compile(r"\w{3,}", re.UNICODE)
