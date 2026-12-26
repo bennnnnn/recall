@@ -304,6 +304,39 @@ describe("MathDraftPreview: one piece per draft node", () => {
     expect(onMoveCaret.mock.calls).toEqual([[8], [12]]);
   });
 
+  it("puts no caret between two formulas, where a key would open a third", async () => {
+    const onMoveCaret = jest.fn();
+    const { getByTestId } = await render(<MathDraftPreview input="$x$ $y$" showCaret={false} onMoveCaret={onMoveCaret} />);
+    await fireEvent(getByTestId("math-slot-text"), "layout", { nativeEvent: { layout: { width: 60 } } });
+    for (const x of [1, 20, 30, 40, 59]) await fireEvent.press(getByTestId("math-slot-text"), press(x));
+    for (const [pos] of onMoveCaret.mock.calls) expect([1, 2, 5, 6]).toContain(pos);
+  });
+
+  it.each([
+    ["$x=-3$", 3, "x = −3"],
+    [String.raw`$3\times -5$`, 9, "3 × −5"],
+    ["$x-3$", 2, "x − 3"],
+    ["$3$ $+4$", 5, "3 +4"],
+  ])("draws %s the same with the caret before its sign", async (input, caret, drawn) => {
+    type Node = { children: (Node | string)[] };
+    const text = (node: Node | string): string => (typeof node === "string" ? node : (node.children ?? []).map(text).join(""));
+    const { getByTestId, getAllByTestId } = await render(<MathDraftPreview input={input} caret={caret} />);
+    expect(text(getByTestId("math-draft-preview", { includeHiddenElements: true }) as unknown as Node).replace(/\s+/g, " ").trim()).toBe(drawn);
+    expect(getAllByTestId(/-caret/, { includeHiddenElements: true })).toHaveLength(1);
+  });
+
+  it.each([
+    [String.raw`$\frac{1}{2}\sum_{n=1}^{5}n$`, "math-big-sign"],
+    [String.raw`$\frac{1}{2}\int_{0}^{1}x$`, "math-integral-sign"],
+  ])("shows the caret before the sign of %s, and a tap on the sign puts it there", async (input, sign) => {
+    const onMoveCaret = jest.fn();
+    const at = input.search(/\\(?:sum|int)/);
+    const view = await render(<MathDraftPreview input={input} caret={at} onMoveCaret={onMoveCaret} />);
+    expect(view.getByTestId(`${sign}-caret`, { includeHiddenElements: true })).toBeTruthy();
+    await fireEvent.press(view.getByTestId(sign, { includeHiddenElements: true }));
+    expect(onMoveCaret).toHaveBeenCalledWith(at);
+  });
+
   it("keeps lim over its limit after a number", async () => {
     const { getAllByTestId } = await render(<MathDraftPreview input={String.raw`$3+\lim_{x\to 0}x$`} showCaret={false} />);
     type Node = { children: (Node | string)[] };

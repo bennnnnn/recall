@@ -132,6 +132,7 @@
   "chat.uploading_percent": "अपलोड हो रहा है… {{percent}}%",
   "chat.cancel_upload": "अपलोड रद्द करें",
   "chat.location_required_title": "लोकेशन एक्सेस",
+  "chat.math_converter_send_a11y": "रूपांतरण भेजें",
   "chat.math_converter_cat_amount": "मोल",
   "chat.math_converter_cat_angle": "कोण",
   "chat.math_converter_cat_area": "क्षेत्रफल",

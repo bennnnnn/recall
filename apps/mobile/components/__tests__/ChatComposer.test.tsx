@@ -767,7 +767,7 @@ describe("ChatComposer math keyboard", () => {
     const send = getByTestId("math-converter-ask");
     expect([lightTheme.primary, darkTheme.primary]).toContain(flat(send.props.style).backgroundColor);
     expect(within(send).getByTestId("math-converter-ask-icon").props.name).toBe("arrow-up");
-    expect(send.props.accessibilityLabel).toBe("chat.send_a11y");
+    expect(send.props.accessibilityLabel).toBe("chat.math_converter_send_a11y");
     const clear = within(getByTestId("math-converter-AC")).getByText("chat.math_converter_clear");
     expect(ink).toContain(flat(clear.props.style).color);
     const backIcon = within(getByTestId("math-converter-back")).getByTestId("math-converter-back-icon");
@@ -1066,6 +1066,7 @@ describe("ChatComposer math pad and the phone's keyboard", () => {
     const view = await render(<DraftHarness input={"$1+2+3$"}><ChatComposer {...baseProps} /></DraftHarness>);
     await openMathKeyboard();
     const page = view.getByTestId("math-draft-page", HIDDEN_TOO);
+    expect(view.getAllByText(/3/, HIDDEN_TOO).some((node) => StyleSheet.flatten(node.props.style)?.fontSize === 28)).toBe(true);
     await fireEvent(page, "layout", { nativeEvent: { layout: { height: 200 } } });
     const placed = async (y: number, scrolled: number) => {
       scrollTo.mockClear();
