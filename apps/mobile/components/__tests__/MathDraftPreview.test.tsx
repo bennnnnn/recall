@@ -192,6 +192,12 @@ describe("MathDraftPreview", () => {
     });
   });
 
+  it.each([["sum", "Σ"], ["prod", "Π"]])("draws \\%s upright and large, never as a slanted letter", async (name, sign) => {
+    const { getByTestId } = await render(<MathDraftPreview input={`$3+\\${name}_{n=1}^{5}n$`} caret={2} />);
+    expect(getByTestId("math-big-sign")).toHaveTextContent(sign);
+    expect(getByTestId("math-big-sign")).toHaveStyle({ fontSize: 32, lineHeight: 36 });
+  });
+
   it("draws a definite integral with a lower limit and an upper limit", async () => {
     const { getByTestId } = await render(
       <MathDraftPreview input={String.raw`$\int_{}^{}$`} showCaret={false} />,

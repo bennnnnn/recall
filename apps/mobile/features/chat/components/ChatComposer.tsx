@@ -19,9 +19,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { type MeterLevel, VoiceComposerWaveform } from "@/features/speech/components/VoiceComposerWaveform";
-import {
-  MATH_DRAFT_PREVIEW_HEIGHT,
-} from "@/features/chat/components/MathDraftPreview";
+import { MATH_DRAFT_PREVIEW_HEIGHT } from "@/features/chat/components/mathDraftStyles";
 import {
   ComposerAttachButton,
   ComposerClearControl,

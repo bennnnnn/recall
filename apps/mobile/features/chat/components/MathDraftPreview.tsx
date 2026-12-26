@@ -1,9 +1,10 @@
 import { Fragment, memo, useContext, useMemo, useRef, type ReactElement } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { ResettableErrorBoundary } from "@/components/ResettableErrorBoundary";
 import { reportMathDraftCrash } from "@/lib/sentry";
 import { MathDraftSize, type MathDraftSizes } from "@/features/chat/components/mathDraftSize";
+import { useDraftStyles, type DraftStyles } from "@/features/chat/components/mathDraftStyles";
 import { DraftRadical, RADICAL_INDEX_RATIO } from "@/features/chat/components/DraftRadical";
 import { MathComposerCaret } from "@/features/chat/components/MathComposerCaret";
 import { MathText } from "@/components/rich/MathText";
@@ -15,12 +16,7 @@ import { DRAFT_TEXT_SIZE, draftShowsMathPreview, cutText, draftTermBefore, scrip
 import { healDroppedCommandSlash } from "@/lib/math/healMathSource";
 import { innermostSlot, type LatexGroup } from "@/lib/math/keyboard/symbols";
 import { latexNeedsTallLine, MATH_TALL_LINE_HEIGHT } from "@/lib/math/text";
-import { MATH_FONT, mathFace } from "@/lib/theme/fonts";
-import { Space } from "@/lib/theme/space";
-import { Theme, useTheme } from "@/lib/theme/colors";
-
-export const MATH_DRAFT_PREVIEW_HEIGHT = 48;
-
+import { useTheme, type Theme } from "@/lib/theme/colors";
 
 type ScriptNode = Extract<DraftNode, { kind: "script" }>;
 
@@ -28,8 +24,11 @@ type ScriptNode = Extract<DraftNode, { kind: "script" }>;
 const LIMIT_BASE = /\\(?:sum|prod|lim)\s*$/;
 
 const INTEGRAL_BASE = /\\int\s*$/;
-const INTEGRAL_SIGN_SIZE = 32;
-const INTEGRAL_SIGN_LINE = 36;
+/** ∑ and ∏ are drawn upright and large, as print has them, with the maths face's
+ * capitals: it has no ∑ of its own, and the phone's is a heavy sans one. `lim` is a word. */
+const BIG_SIGNS: Record<string, string> = { sum: "Σ", prod: "Π" };
+/** A run cut from the text before it sits against it: one number, not two. */
+const JOINED = { paddingLeft: 0, marginLeft: -3 };
 
 function isLimitBase(input: string, node: DraftNode): boolean {
   return node.kind === "text" && LIMIT_BASE.test(input.slice(node.start, node.end).replace(/\$/g, ""));
@@ -211,14 +210,6 @@ export function EmptyMathDraft({ size, lineHeight }: { size: number; lineHeight:
   );
 }
 
-/** The drawing's styles at this text size (the draft's own, or the provider's). */
-function useDraftStyles(own?: number) {
-  const theme = useTheme();
-  const { base } = useContext(MathDraftSize);
-  const size = own ?? base;
-  return useMemo(() => makeStyles(theme, size), [theme, size]);
-}
-
 function DraftAtom({
   piece,
   input,
@@ -247,6 +238,8 @@ function DraftAtom({
   const split = (integral || limits) && piece.node.kind === "text" ? splitBeforeOperator(input, piece.node) : null;
   const lead = split?.lead ? <DraftPiece node={split.lead} {...kit} top={top} /> : null;
   const base = <DraftPiece node={split?.operator ?? piece.node} {...kit} top={top} script={sup.length ? "sup" : sub.length ? "sub" : undefined} />;
+  const operator = split ? /\\([a-z]+)/.exec(input.slice(split.operator.start, split.operator.end))?.[1] : undefined;
+  const bigSign = operator ? BIG_SIGNS[operator] : undefined;
   if (integral) {
     return (
       <>
@@ -278,7 +271,7 @@ function DraftAtom({
       {lead}
       <View style={s.limitAtom}>
         <ScriptStack scripts={sup} {...kit} place="over" />
-        {base}
+        {bigSign ? <Text style={s.integralSign} testID="math-big-sign">{bigSign}</Text> : base}
         <ScriptStack scripts={sub} {...kit} place="over" />
       </View>
     </>
@@ -342,7 +335,7 @@ type PieceProps = {
 
 /** What a piece draws with: the draft and caret, the styles, and its slots' shared props. */
 type PieceKit = PieceProps & {
-  s: ReturnType<typeof makeStyles>;
+  s: DraftStyles;
   theme: Theme;
   slot: { text: string; caret: number; before: number; after: number; onMoveCaret?: (pos: number) => void };
 } & MathDraftSizes;
@@ -367,7 +360,7 @@ function TextRun({ node, kit }: { node: Extract<DraftNode, { kind: "text" }>; ki
         widthRef.current = e.nativeEvent.layout.width;
       }}
       onPress={(e) => onMoveCaret?.(stopNearest(input, start, end, e.nativeEvent.locationX, widthRef.current))}
-      style={[s.textHit, node.joined && s.textJoined]}
+      style={[s.textHit, node.joined && JOINED]}
       accessible={false}
     >
       <View style={s.slotRow}>
@@ -587,132 +580,3 @@ function EditSlot({
     </Pressable>
   );
 }
-
-const makeStyles = (theme: Theme, size: number) => {
-  const at = (length: number) => Math.round((length * size) / DRAFT_TEXT_SIZE);
-  return StyleSheet.create({
-    wrap: {
-      alignSelf: "flex-start",
-      width: "100%",
-      minHeight: MATH_DRAFT_PREVIEW_HEIGHT,
-      justifyContent: "center",
-      paddingHorizontal: 2,
-      marginBottom: 2,
-    },
-    sent: {
-      minHeight: 0,
-      marginBottom: 0,
-    },
-    row: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      alignItems: "center",
-      justifyContent: "flex-start",
-      gap: 1,
-    },
-    atom: {
-      flexDirection: "row",
-      alignItems: "center",
-    },
-    limitAtom: {
-      alignItems: "center",
-    },
-    integralSign: {
-      ...mathFace(MATH_FONT),
-      fontSize: at(INTEGRAL_SIGN_SIZE),
-      lineHeight: at(INTEGRAL_SIGN_LINE),
-      color: theme.text,
-    },
-    integralLimits: {
-      height: at(INTEGRAL_SIGN_LINE),
-      marginLeft: Space.xxs,
-      justifyContent: "space-between",
-    },
-    // The base keeps 2pt of tap padding on its right; the script sits against
-    // the letter, as `x²` does in a reply.
-    scriptStack: {
-      marginLeft: -2,
-      alignItems: "flex-start",
-    },
-    scriptOver: {
-      alignItems: "center",
-    },
-    scriptLift: { marginBottom: at(6) },
-    scriptDrop: { marginTop: at(6) },
-    inline: {
-      flexDirection: "row",
-      alignItems: "center",
-    },
-    // Slot text, function names and delimiters (| C( , )) are part of the
-    // formula: the math face, not the system font beside KaTeX slots.
-    prose: {
-      ...mathFace(MATH_FONT),
-      fontSize: size,
-      color: theme.text,
-    },
-    frac: {
-      alignItems: "center",
-      minWidth: at(16),
-    },
-    vinculum: {
-      alignSelf: "stretch",
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: theme.text,
-      marginVertical: 2,
-    },
-    vec: {
-      alignItems: "center",
-    },
-    vecArrow: {
-      ...mathFace(MATH_FONT),
-      fontSize: at(12),
-      lineHeight: at(12),
-      color: theme.text,
-      marginBottom: -2,
-    },
-    sup: { marginBottom: 2 },
-    sub: { marginTop: 2 },
-    slot: {
-      minWidth: at(12),
-      minHeight: at(16),
-      alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: 1,
-    },
-    slotTight: {
-      minWidth: 0,
-      paddingHorizontal: 0,
-    },
-    slotActive: {
-      backgroundColor: theme.primaryLight,
-      borderRadius: 4,
-    },
-    slotRow: {
-      flexDirection: "row",
-      alignItems: "center",
-    },
-    textHit: {
-      paddingHorizontal: 2,
-      minHeight: at(22),
-      justifyContent: "center",
-    },
-    // A piece cut from the text before it sits against it: one number, not two.
-    textJoined: { paddingLeft: 0, marginLeft: -3 },
-    placeholder: {
-      width: at(10),
-      height: at(14),
-    },
-    placeholderActive: {
-      width: at(10),
-      height: at(14),
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    edge: {
-      minWidth: 6,
-      minHeight: at(22),
-      alignItems: "center",
-      justifyContent: "center",
-    },
-  });
-};
