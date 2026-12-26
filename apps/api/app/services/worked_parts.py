@@ -322,22 +322,23 @@ def answers_in_parts(parts: Sequence[str], replies: Sequence[str]) -> str:
 _HEADING_CHARS = 60
 # Where a sentence ends; "4.5 m/s" ends none.
 _SENTENCE_BREAK = re.compile(r"(?<=[.?!])\s+(?=[A-Z\u0400-\u042f(])")
-_MARKS = re.compile(r"\s*[(\[]\d+ (?:marks?|points?|pts)[)\]]\s*$", re.IGNORECASE)
+MARKS = re.compile(r"(?:(?<!\s)\s+)?[(\[]\d+ ?(?:marks?|points?|pts?)[)\]]", re.IGNORECASE)
 
 
 def answers_in_sections(
-    labels: Sequence[str], questions: Sequence[str], replies: Sequence[str]
+    labels: Sequence[str], questions: Sequence[str], replies: Sequence[str], facts: str = ""
 ) -> str:
-    """A worksheet's answers, each question under its own label with its own givens."""
+    """A worksheet's answers, each question under its own label with its own givens. Each is
+    headed by what it asks, never by the ``facts`` above them all."""
     return "\n\n---\n\n".join(
-        f"### {label} {_asked(question)}\n\n{reply.strip()}"
+        f"### {label} {_asked(question.removeprefix(f'{facts} ') or question)}\n\n{reply.strip()}"
         for label, question, reply in zip(labels, questions, replies, strict=True)
     )
 
 
 def _asked(question: str) -> str:
     """What the question asks, short enough for a heading: all of it, or its last sentence."""
-    whole = _MARKS.sub("", " ".join(question.split()))
+    whole = MARKS.sub("", " ".join(question.split()))
     asked = whole if len(whole) <= _HEADING_CHARS else _SENTENCE_BREAK.split(whole)[-1]
     if len(asked) <= _HEADING_CHARS:
         return asked

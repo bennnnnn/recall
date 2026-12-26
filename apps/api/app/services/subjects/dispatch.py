@@ -93,6 +93,8 @@ class LabelledQuestions:
 
     labels: tuple[str, ...]
     accepts: Callable[[str, VerifiedSolveBlock], bool]
+    # The facts the questions share, said in each and in no heading.
+    facts: str = ""
 
 
 # How many solves' time limits a worksheet's questions share.
@@ -306,7 +308,7 @@ async def _solve_questions(
     blocks = tuple(piece.verified for piece in solved.values() if piece.verified is not None)
     verified = replace(blocks[0], question_parts=blocks, solved_questions=tuple(solved))
     if len(replies) == len(questions):
-        text = answers_in_sections(worksheet.labels, questions, replies)
+        text = answers_in_sections(worksheet.labels, questions, replies, facts=worksheet.facts)
         return SubjectAugmentation(first.subject, prompt, verified, direct_text=text)
     return SubjectAugmentation(first.subject, prompt, verified, unanswerable=unanswerable)
 
