@@ -97,7 +97,7 @@ function mathSpanAt(text: string, caret: number): { start: number; end: number }
 }
 
 /** Every place the caret may stand in the `$…$` span around `caret`, in order. */
-export function caretStops(text: string, caret: number): number[] {
+function caretStops(text: string, caret: number): number[] {
   const span = mathSpanAt(text, caret);
   if (!span) return [];
   const tokens = tokenize(text, span.start, span.end);
@@ -107,6 +107,23 @@ export function caretStops(text: string, caret: number): number[] {
     const right = tokens[k + 1];
     if (right && hiddenGap(left, right)) continue;
     stops.push(left.end);
+  }
+  return stops;
+}
+
+/** The caret's places from `from` to `to`, across every span and the prose between them. */
+export function caretStopsBetween(text: string, from: number, to: number): number[] {
+  const stops: number[] = [];
+  let at = from;
+  while (at <= to) {
+    const span = mathSpanAt(text, at);
+    if (!span) {
+      if (text[at] !== "$" || at === to) stops.push(at);
+      at += 1;
+      continue;
+    }
+    stops.push(...caretStops(text, at).filter((stop) => stop >= at && stop <= to));
+    at = span.end + 1;
   }
   return stops;
 }

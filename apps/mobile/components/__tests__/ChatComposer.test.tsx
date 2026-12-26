@@ -126,14 +126,28 @@ describe("ChatComposer math keyboard", () => {
     expectMessaging();
   });
 
+  it("types on inside the maths when the pad opens on a draft closed after it", async () => {
+    // The caret waited after the `$`, for words: "+5" there joined no sum and showed no answer.
+    const { getByTestId, getByLabelText, queryByTestId } = await renderComposer();
+    await openMathKeyboard();
+    await fireEvent.press(getByTestId("math-key-digit-7"));
+    await fireEvent.press(getByTestId("math-keyboard-abc"));
+    expect(queryByTestId("math-keyboard-abc")).toBeNull();
+    await openMathKeyboard();
+    await fireEvent.press(getByTestId("math-key-plus"));
+    await fireEvent.press(getByTestId("math-key-digit-5"));
+    expect(getByLabelText("chat.math_live_answer_a11y")).toBeTruthy();
+    expect(getByTestId("chat-composer-input", HIDDEN_TOO).props.value).toBe("$7+5$");
+  });
+
   it("folds back to the small composer when the pad goes down on an empty draft", async () => {
     const { getByTestId, queryByTestId } = await render(<ChatComposer {...baseProps} />);
     const surface = () => StyleSheet.flatten(getByTestId("composer-surface").props.style);
-    expect(surface().flex).toBeUndefined();
+    expect(surface().flexGrow).toBeUndefined();
     await openMathKeyboard();
-    expect(surface().flex).toBe(1);
+    expect(surface()).toMatchObject({ flexGrow: 1, flexShrink: 1 });
     await fireEvent.press(getByTestId("math-keyboard-abc"));
-    expect(surface().flex).toBeUndefined();
+    expect(surface().flexGrow).toBeUndefined();
     expect(queryByTestId("composer-expand")).toBeNull();
   });
 

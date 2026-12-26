@@ -20,6 +20,13 @@ const COMPOSER_VERTICAL_PADDING = 6;
  */
 const CARD_EDGE = 1;
 
+/**
+ * Takes the height left, and gives it up: `flex: 1` alone does not shrink once Yoga has sized it
+ * by its content, so a long draft the math page opened with pushed the keyboard's last row off a
+ * small screen.
+ */
+const FILLS = { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0 } as const;
+
 export function makeChatComposerStyles(theme: Theme) {
   return StyleSheet.create({
     composerBlock: {
@@ -36,7 +43,7 @@ export function makeChatComposerStyles(theme: Theme) {
       zIndex: Layer.composerExpanded,
       backgroundColor: theme.bg,
     },
-    expandedFill: { flex: 1, minHeight: 0 },
+    expandedFill: FILLS,
     bottomFade: {
       position: "absolute",
       left: -Space.md,
@@ -62,7 +69,7 @@ export function makeChatComposerStyles(theme: Theme) {
     },
     tooLongNote: { color: theme.danger, marginRight: Space.sm },
     inputRowMain: { flexDirection: "row", alignItems: "flex-end", gap: Space.xxs },
-    inputRowMainExpanded: { flex: 1, minHeight: 0 },
+    inputRowMainExpanded: FILLS,
     controlsRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
     trailingControls: { flexDirection: "row", alignItems: "center", gap: Space.xs },
     inputField: {

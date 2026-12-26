@@ -26,7 +26,7 @@ import {
   shouldProbeClipboardForImagePaste,
   normalizePastedMath,
 } from "@/lib/math/keyboard/pasteNormalize";
-import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
+import { caretAfterExpression, spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import {
   droppedOnlySlash,
   hasBareCommand,
@@ -70,6 +70,17 @@ function restoredDraft(input: string): { math: boolean; caret: TextSelection; pi
   return { math, caret, pin: math ? caret : null };
 }
 
+/**
+ * Where the pad opens on a draft whose caret stands after its closing `$`, in the message's
+ * words, as closing the pad or restoring a draft leaves it: back inside the maths. A key typed
+ * after the `$` was no part of the sum it looked like. Null: the caret stays.
+ */
+function caretIntoMath(text: string, caret: TextSelection): TextSelection | null {
+  if (caret.start !== text.length || !/[^\\]\$$/.test(text) || !hasEditableMath(text)) return null;
+  const inside = caretAfterExpression(text);
+  return { start: inside, end: inside };
+}
+
 /** The draft a pad paste makes: it replaces the selection, as the field's own paste does. */
 export type PastedDraft = { draft: string; caret: number };
 
@@ -108,9 +119,7 @@ export function useMathKeyboardInsert(options: {
   const resumeMathRef = useRef(false);
   const [resumeMathOnFocus, setResumeMathOnFocus] = useState(false);
   const textRef = useLatestRef(input);
-
   useRememberSystemKeyboardHeight();
-
   const setPreview = useCallback((on: boolean) => {
     previewEnabledRef.current = on;
     setPreviewEnabled(on);
@@ -243,13 +252,15 @@ export function useMathKeyboardInsert(options: {
     if (mathBarOpenRef.current) return;
     rememberSystemKeyboard(Keyboard.metrics()?.height);
     if (hasEditableMath(textRef.current)) setPreview(true);
+    const inside = caretIntoMath(textRef.current, pinRef.current ?? selectionRef.current);
+    if (inside) pinSelection(inside);
     setPadHeight(mathPadHeight(lastSystemKeyboardHeight));
     Keyboard.dismiss();
     resumeMathRef.current = true;
     setResumeMathOnFocus(true);
     mathBarOpenRef.current = true;
     setMathBarOpen(true);
-  }, [setPreview, textRef]);
+  }, [pinSelection, setPreview, textRef]);
 
   /** The pad goes down for typing: the caret after the maths, and the next focus asks for the phone's keyboard. */
   const closeMathBar = useCallback(() => {

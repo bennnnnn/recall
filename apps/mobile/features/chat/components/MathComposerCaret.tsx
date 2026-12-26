@@ -1,7 +1,7 @@
-import { useContext, useEffect, useMemo, useState } from "react";
-import { Animated, Easing, StyleSheet } from "react-native";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Animated, Easing, StyleSheet, type ViewInstance } from "react-native";
 
-import { MathDraftSize } from "@/features/chat/components/mathDraftSize";
+import { CaretPlaced, MathDraftSize } from "@/features/chat/components/mathDraftSize";
 import { DRAFT_TEXT_SIZE } from "@/lib/math/keyboard/draftText";
 import { Theme, useTheme } from "@/lib/theme/colors";
 
@@ -21,6 +21,8 @@ export function MathComposerCaret({ testID, between = false }: Props) {
   const theme = useTheme();
   const { size } = useContext(MathDraftSize);
   const s = useMemo(() => makeStyles(theme, size), [theme, size]);
+  const placed = useContext(CaretPlaced);
+  const ref = useRef<ViewInstance>(null);
   const [opacity] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
@@ -45,7 +47,14 @@ export function MathComposerCaret({ testID, between = false }: Props) {
     return () => loop.stop();
   }, [opacity]);
 
-  return <Animated.View testID={testID} style={[s.caret, between && s.between, { opacity }]} />;
+  return (
+    <Animated.View
+      ref={ref}
+      testID={testID}
+      onLayout={() => { if (ref.current) placed?.(ref.current); }}
+      style={[s.caret, between && s.between, { opacity }]}
+    />
+  );
 }
 
 function makeStyles(theme: Theme, size: number) {

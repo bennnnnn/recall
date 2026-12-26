@@ -9,7 +9,7 @@ import { DraftRadical, RADICAL_INDEX_RATIO } from "@/features/chat/components/Dr
 import { MathComposerCaret } from "@/features/chat/components/MathComposerCaret";
 import { MathText } from "@/components/rich/MathText";
 import { splitInlineMath } from "@/lib/markdown/preprocess";
-import { caretStops } from "@/lib/math/keyboard/caretStops";
+import { caretStopsBetween } from "@/lib/math/keyboard/caretStops";
 import { findDraftNodes, shiftDraftNodes, type DraftNode } from "@/lib/math/keyboard/draftNodes";
 import { caretAfterExpression, caretBeforeExpression } from "@/lib/math/keyboard/draftSlots";
 import { DRAFT_TEXT_SIZE, draftShowsMathPreview, cutText, draftTermBefore, scriptSize, spacedDraftMath, spokenDraft, splitBeforeOperator, textRuns } from "@/lib/math/keyboard/draftText";
@@ -132,8 +132,8 @@ function DrawnDraft({
   const mathInput = healed.text;
   const viewCaret = healed.start;
   const nodes = useMemo(
-    () => cutText(mathInput, findDraftNodes(mathInput), showCaret ? viewCaret : -1, lineHeight !== undefined),
-    [lineHeight, mathInput, showCaret, viewCaret],
+    () => cutText(mathInput, findDraftNodes(mathInput), showCaret ? viewCaret : -1, true),
+    [mathInput, showCaret, viewCaret],
   );
   const parts = useMemo(() => splitInlineMath(mathInput), [mathInput]);
   const before = caretBeforeExpression(mathInput);
@@ -385,7 +385,7 @@ function TextRun({ node, kit }: { node: Extract<DraftNode, { kind: "text" }>; ki
 /** The caret stop a tap at `x` on a run `width` wide means: the nearest, its characters taken as equal. */
 function stopNearest(input: string, start: number, end: number, x: number, width: number): number {
   if (width <= 0) return x < 8 ? start : end;
-  const stops = caretStops(input, start).filter((stop) => stop >= start && stop <= end);
+  const stops = caretStopsBetween(input, start, end);
   const at = Math.round((x / width) * (stops.length - 1));
   return stops[Math.max(0, Math.min(stops.length - 1, at))] ?? end;
 }

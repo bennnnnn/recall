@@ -1,10 +1,10 @@
-import { useRef, type ReactNode, type Ref } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, type ScrollViewInstance, type TextInputInstance } from "react-native";
+import { useCallback, useRef, type ReactNode, type Ref } from "react";
+import { Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance, type TextInputInstance, type ViewInstance } from "react-native";
 
 import type { makeChatComposerStyles } from "@/features/chat/components/chatComposerStyles";
 import { ComposerPlaceholder } from "@/features/chat/components/ComposerControls";
 import { ComposerTextMeasure } from "@/features/chat/components/ComposerTextMeasure";
-import { PAD_DRAFT_SIZE, PAD_LINE_HEIGHT } from "@/features/chat/components/mathDraftSize";
+import { CaretPlaced, PAD_DRAFT_SIZE, PAD_LINE_HEIGHT } from "@/features/chat/components/mathDraftSize";
 import { EmptyMathDraft, MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
 import { mathCardStyles } from "@/features/chat/components/MathLiveAnswer";
 import type { useComposerFieldLayout } from "@/features/chat/hooks/useComposerFieldLayout";
@@ -85,9 +85,25 @@ function ComposerNativeInput({
   );
 }
 
-/** On the math keyboard's page a draft of many lines scrolls over the answer, kept at its caret. */
+/** Room kept between the caret and the page's edge as the page follows it. */
+const CARET_MARGIN = 24;
+
+/** On the math keyboard's page a draft of many lines scrolls over the answer, following its caret. */
 function DraftPage({ scrolls, caretAtEnd, children }: { scrolls: boolean; caretAtEnd: boolean; children: ReactNode }) {
   const ref = useRef<ScrollViewInstance>(null);
+  const content = useRef<ViewInstance>(null);
+  const shown = useRef({ top: 0, height: 0 });
+  const follow = useCallback((caret: ViewInstance) => {
+    if (!content.current) return;
+    caret.measureLayout(content.current, (_x, y, _width, height) => {
+      const { top, height: page } = shown.current;
+      if (!page) return;
+      const up = Math.max(0, y - CARET_MARGIN);
+      const down = y + height + CARET_MARGIN - page;
+      if (up < top) ref.current?.scrollTo({ y: up, animated: false });
+      else if (down > top) ref.current?.scrollTo({ y: down, animated: false });
+    });
+  }, []);
   if (!scrolls) return children;
   return (
     <ScrollView
@@ -95,11 +111,16 @@ function DraftPage({ scrolls, caretAtEnd, children }: { scrolls: boolean; caretA
       style={styles.page}
       bounces={false}
       keyboardShouldPersistTaps="handled"
+      scrollEventThrottle={16}
+      onScroll={(event) => { shown.current.top = event.nativeEvent.contentOffset.y; }}
+      onLayout={(event) => { shown.current.height = event.nativeEvent.layout.height; }}
       onContentSizeChange={() => {
         if (caretAtEnd) ref.current?.scrollToEnd({ animated: false });
       }}
     >
-      {children}
+      <CaretPlaced.Provider value={follow}>
+        <View ref={content} collapsable={false}>{children}</View>
+      </CaretPlaced.Provider>
     </ScrollView>
   );
 }

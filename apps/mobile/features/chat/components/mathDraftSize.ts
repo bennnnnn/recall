@@ -1,4 +1,5 @@
 import { createContext } from "react";
+import type { ViewInstance } from "react-native";
 
 import { DRAFT_TEXT_SIZE } from "@/lib/math/keyboard/draftText";
 
@@ -11,3 +12,6 @@ export const PAD_LINE_HEIGHT = 92;
 export type MathDraftSizes = { base: number; size: number };
 
 export const MathDraftSize = createContext<MathDraftSizes>({ base: DRAFT_TEXT_SIZE, size: DRAFT_TEXT_SIZE });
+
+/** Told where the drawn caret now stands, so a page that scrolls keeps it in view. */
+export const CaretPlaced = createContext<((caret: ViewInstance) => void) | null>(null);

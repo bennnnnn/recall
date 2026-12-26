@@ -235,7 +235,7 @@ describe("MathDraftPreview: one piece per draft node", () => {
   it("draws plain text in the math face and a command run as math", async () => {
     const plain = await render(<MathDraftPreview input="$x+1$" showCaret={false} />);
     // Spaced as a reply is: the renderer draws each space as a no-break one.
-    expect(plain.getByText(/^x\s\+\s1$/)).toHaveStyle({ fontSize: 16 });
+    expect(plain.getByText(/^\s?\+\s1$/)).toHaveStyle({ fontSize: 16 });
     const command = await render(<MathDraftPreview input={String.raw`$\pi r$`} showCaret={false} />);
     expect(command.queryByText(String.raw`\pi r`)).toBeNull();
     expect(command.getByTestId("math-slot-text")).toBeOnTheScreen();
@@ -281,6 +281,14 @@ describe("MathDraftPreview: one piece per draft node", () => {
     await fireEvent(getByTestId("math-slot-text"), "layout", { nativeEvent: { layout: { width: 80 } } });
     for (const x of [3, 22, 41, 78]) await fireEvent.press(getByTestId("math-slot-text"), press(x));
     expect(onMoveCaret.mock.calls).toEqual([[1], [2], [3], [5]]);
+  });
+
+  it("puts the caret in the formula tapped when two stand side by side", async () => {
+    const onMoveCaret = jest.fn();
+    const { getByTestId } = await render(<MathDraftPreview input="$x$ $y$" showCaret={false} onMoveCaret={onMoveCaret} />);
+    await fireEvent(getByTestId("math-slot-text"), "layout", { nativeEvent: { layout: { width: 40 } } });
+    for (const x of [1, 39]) await fireEvent.press(getByTestId("math-slot-text"), press(x));
+    expect(onMoveCaret.mock.calls).toEqual([[1], [6]]);
   });
 
   it("breaks a long sum before an operation on the keyboard's page, never at a sign", async () => {
