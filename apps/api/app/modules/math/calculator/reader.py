@@ -432,7 +432,9 @@ class _Reader:
 
     def chosen(self, n: Any, r: Any) -> Any:
         value = self.finite(binomial_of(n, r))
-        self.finite(factorial_of(r))  # SymPy has C(3, -1) = 0
+        # SymPy has C(3, -1) = 0 and C(-1, 0) = 1.
+        self.finite(factorial_of(r))
+        self.finite(factorial_of(n))
         return value
 
     def choice(self, kind: str) -> Any:
@@ -615,13 +617,14 @@ class _Reader:
                 high = self.bound_value()
         if (low is None) != (high is None):
             raise Unreadable("half a bound")
-        start, inside = self.at, self.antiderivatives
+        start, inside, needed = self.at, self.antiderivatives, len(self.needs)
         body, name = self.integrand()
         var = sp.Symbol(name, real=True)
         outer = self.bound.get(name)
         if outer is not None and outer != var:
             # ``∑ₙ ∫ n dn``: this n is the integral's own, known only once its dn is reached.
             self.at, self.antiderivatives = start, inside
+            del self.needs[needed:]
             self.bound[name] = var
             try:
                 body, name = self.integrand()
