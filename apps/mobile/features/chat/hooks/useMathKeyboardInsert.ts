@@ -20,7 +20,8 @@ import {
   type TextSelection,
 } from "@/lib/math/keyboard/symbols";
 import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
-import { applyPinnedTextChange, caretAfterMathBarClose, nativeEditRange } from "@/lib/math/keyboard/composerChange";
+import { caretAfterMathBarClose, nativeEditRange } from "@/lib/math/keyboard/composerChange";
+import { applyPinnedTextChange } from "@/lib/math/keyboard/pinnedChange";
 import {
   extractInsertedDelta,
   isMostlyProsePaste,

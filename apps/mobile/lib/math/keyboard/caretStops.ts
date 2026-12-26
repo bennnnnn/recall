@@ -95,7 +95,8 @@ function tokenize(text: string, from: number, to: number): Token[] {
       push(i + 1, "close");
       continue;
     }
-    push(i + 1, "atom");
+    // A pasted 𝑥 is two code units, and the caret never stands between them.
+    push(Math.min(i + (text.codePointAt(i)! > 0xffff ? 2 : 1), to), "atom");
   }
   return out;
 }
