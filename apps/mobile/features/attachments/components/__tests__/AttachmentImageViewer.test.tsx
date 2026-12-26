@@ -513,6 +513,86 @@ describe("AttachmentImageViewer", () => {
       expect(alertDialog).not.toHaveBeenCalled();
     });
 
+    it("stops a share still behind its sheet, and the save after it, when the viewer closes", async () => {
+      const signals: (AbortSignal | undefined)[] = [];
+      let close: () => void = () => {};
+      jest.mocked(shareChatAttachment).mockImplementationOnce(({ signal, onSheet }) => {
+        signals.push(signal);
+        onSheet?.();
+        return new Promise<void>((resolve) => { close = resolve; });
+      });
+      jest.mocked(saveChatAttachmentToLibrary).mockReset().mockImplementation(({ signal }) => {
+        signals.push(signal);
+        return new Promise(() => {});
+      });
+      const view = await render(<AttachmentImageViewer onClose={onClose} visible attachmentId="a" />);
+      await act(async () => { await fireEvent.press(view.getByLabelText("common.share")); });
+      await act(async () => { await fireEvent.press(view.getByLabelText("common.download")); });
+      expect(signals.map((signal) => signal?.aborted)).toEqual([false, false]);
+      await view.rerender(<AttachmentImageViewer onClose={onClose} visible={false} attachmentId="a" />);
+      expect(signals.map((signal) => signal?.aborted)).toEqual([true, true]);
+      await act(async () => close());
+    });
+
+    it("still stops a share that outlived the share guard when the viewer closes", async () => {
+      jest.useFakeTimers();
+      const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        let shared: AbortSignal | undefined;
+        jest.mocked(shareChatAttachment).mockImplementationOnce(({ signal }) => {
+          shared = signal;
+          return new Promise(() => {});
+        });
+        const view = await render(<AttachmentImageViewer onClose={onClose} visible attachmentId="a" />);
+        await act(async () => { await fireEvent.press(view.getByLabelText("common.share")); });
+        await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+        expect(warn).toHaveBeenCalled();
+        expect(shared?.aborted).toBe(false);
+        await view.rerender(<AttachmentImageViewer onClose={onClose} visible={false} attachmentId="a" />);
+        expect(shared?.aborted).toBe(true);
+      } finally {
+        warn.mockRestore();
+        jest.useRealTimers();
+      }
+    });
+
+    it("leaves a save's spinner alone when an older share ends", async () => {
+      let opens: (() => void) | undefined;
+      let close: () => void = () => {};
+      jest.mocked(shareChatAttachment).mockImplementationOnce(({ onSheet }) => {
+        opens = onSheet;
+        return new Promise<void>((resolve) => { close = resolve; });
+      });
+      const save = jest.mocked(saveChatAttachmentToLibrary).mockReset().mockImplementation(() => new Promise(() => {}));
+      const view = await render(<AttachmentImageViewer onClose={onClose} visible attachmentId="a" />);
+      await act(async () => { await fireEvent.press(view.getByLabelText("common.share")); });
+      await act(async () => opens?.());
+      await act(async () => { await fireEvent.press(view.getByLabelText("common.download")); });
+      expect(save).toHaveBeenCalledTimes(1);
+      await act(async () => close());
+      // Still saving: a second tap starts nothing.
+      await act(async () => { await fireEvent.press(view.getByLabelText("common.download")); });
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["a share", "common.share", shareChatAttachment],
+      ["a save that opened the share sheet", "common.download", saveChatAttachmentToLibrary],
+    ] as const)("stops spinning once the sheet opens: %s", async (_label, button, action) => {
+      let opens: (() => void) | undefined;
+      let close: () => void = () => {};
+      jest.mocked(action as typeof shareChatAttachment).mockImplementationOnce(({ onSheet }) => {
+        opens = onSheet;
+        return new Promise<void>((resolve) => { close = resolve; });
+      });
+      const view = await render(<AttachmentImageViewer onClose={onClose} visible attachmentId="a" />);
+      await act(async () => { await fireEvent.press(view.getByLabelText(button)); });
+      expect(view.getByLabelText(button).props.accessibilityState).toMatchObject({ busy: true });
+      await act(async () => opens?.());
+      expect(view.getByLabelText(button).props.accessibilityState?.busy ?? false).toBe(false);
+      await act(async () => close());
+    });
+
     // Android without expo-sharing (lib/share/file.ts): Share, and Save's share-sheet fallback.
     it.each([
       ["a share", "common.share", shareChatAttachment],

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -9,6 +9,7 @@ import { useAuthToken } from "@/contexts/AuthContext";
 import { useFileShare } from "@/hooks/useFileShare";
 import { useLatestAttempt } from "@/hooks/useLatestAttempt";
 import { useAttachmentIndexed } from "@/features/attachments/hooks/useAttachmentIndexed";
+import { useOwnedSignals } from "@/features/attachments/hooks/useOwnedSignals";
 import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
 import { downloadChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
 import { documentStatusLabel, libraryFailureMessage } from "@/features/attachments/model/attachmentErrors";
@@ -55,25 +56,24 @@ export function ChatMessagePdf({
   // The failure is worded after the button is free (the connection check takes seconds): a
   // later share, or a card gone from the screen, drops it rather than alert over them.
   const beginShare = useLatestAttempt();
-  const exportRef = useRef<AbortController | null>(null);
-  useEffect(() => () => exportRef.current?.abort(), [remoteUri, viewerOpen]);
+  const exportSignal = useOwnedSignals(`${remoteUri} ${viewerOpen}`);
   const handleShare = useCallback(async () => {
     if (!remoteUri) return;
-    const controller = new AbortController();
+    let signal: AbortSignal | undefined;
     let isLatest = () => true;
     try {
-      await share(() => {
+      await share((onSheet) => {
         isLatest = beginShare();
-        exportRef.current = controller;
-        return downloadChatAttachment({ uri: remoteUri, token, fileName, signal: controller.signal });
+        signal = exportSignal();
+        return downloadChatAttachment({ uri: remoteUri, token, fileName, signal, onSheet });
       });
     } catch (error) {
-      if (controller.signal.aborted) return;
+      if (signal?.aborted) return;
       const message = await libraryFailureMessage(error, "chat.pdf_export_failed", t);
-      if (controller.signal.aborted || !isLatest()) return;
+      if (signal?.aborted || !isLatest()) return;
       void alertDialog({ title: t("common.download_failed"), message });
     }
-  }, [remoteUri, token, fileName, t, share, beginShare]);
+  }, [remoteUri, token, fileName, t, share, beginShare, exportSignal]);
 
   if (!remoteUri) return null;
 
