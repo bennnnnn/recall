@@ -29,8 +29,13 @@ _NEXT = re.compile(
     r"(?P<number>\d{1,5}(?:\.\d{1,3})?)(?!\w)",
     re.I,
 )
-# What a number counts ("5 questions"), never the words after a list ("page 3 and 54 of it").
-_NOUN = re.compile(r"\s+(?!(?:of|in|from|for|on|at|to|and|or|with|please|only)\b)[^\W\d_]", re.I)
+# What a number counts is a plural, at most one word on ("5 questions", "5 bullet points"),
+# never the words after a list ("page 3 and 54 of it", "side by side", "briefly").
+_NOUN = re.compile(
+    r"\s+(?:(?!(?:of|in|from|for|on|at|to|and|or|with|by|as|into|please|only)\b)[^\W\d_]+\s+)?"
+    r"(?!(?:as|is|was|vs|this|its|has|does|thus|perhaps|always|besides)\b)[^\W\d_]{2,}(?<!s)s\b",
+    re.I,
+)
 _PAGES = frozenset({"page", "p.", "pp."})
 _MAX_SECTIONS = 6
 _WORD = re.compile(r"\w{3,}", re.UNICODE)
