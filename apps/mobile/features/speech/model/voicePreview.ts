@@ -37,7 +37,7 @@ export async function previewVoice(token: string, voice: string, locale: string)
   }
 }
 
-/** The user left Settings: a preview still on its way plays nothing over what they do next. */
+/** Another voice was picked, or Settings left: a preview still on its way plays nothing. */
 export function dropPendingPreview(): void {
   pick += 1;
 }

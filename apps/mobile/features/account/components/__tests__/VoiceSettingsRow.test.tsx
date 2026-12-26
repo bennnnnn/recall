@@ -128,7 +128,7 @@ it("says nothing in a voice of the language just left", async () => {
   const view = await render(<VoiceSettingsRow />);
   await fireEvent.press(view.getByText("settings.voice"));
   await fireEvent.press(view.getByLabelText("George"));
-  expect(mockDropPreview).not.toHaveBeenCalled();
+  mockDropPreview.mockClear();
   mockLocale = "ru";
   await view.rerender(<VoiceSettingsRow />);
   // The server's word on the voice heard is still the English one: none is named.
@@ -174,4 +174,18 @@ it("ticks the voice heard when the pick is from another app language", async () 
   expect(view.getByLabelText("settings.voice, Puck")).toBeTruthy();
   await fireEvent.press(view.getByText("settings.voice"));
   expect(view.getByRole("radio", { name: "Puck" }).props.accessibilityState.checked).toBe(true);
+});
+
+// Review of #3260: George's clip, still on its way, spoke while the row already said Bella.
+it("silences the last pick as soon as another voice is picked", async () => {
+  const view = await render(<VoiceSettingsRow />);
+  await fireEvent.press(view.getByText("settings.voice"));
+  await fireEvent.press(view.getByLabelText("George"));
+  await waitFor(() => expect(mockPreviewVoice).toHaveBeenCalledWith("tok", "bm_george", "en"));
+  mockDropPreview.mockClear();
+  mockUpdateUser.mockReturnValue(new Promise<void>(() => {}));
+  await fireEvent.press(view.getByText("settings.voice"));
+  await fireEvent.press(view.getByLabelText("Bella"));
+  expect(mockDropPreview).toHaveBeenCalledTimes(1);
+  expect(mockPreviewVoice).toHaveBeenCalledTimes(1);
 });

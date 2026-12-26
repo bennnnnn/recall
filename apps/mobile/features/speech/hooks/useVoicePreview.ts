@@ -6,7 +6,8 @@ import { hasPlanFeature } from "@/lib/plan";
 
 /**
  * Settings → Voice: says the voice picked ("Hi, I'm Heart."), on a plan that has the natural
- * voice. Called at the pick, it gives what to call once the pick is saved. A pick says nothing
+ * voice. Called at the pick, it silences an earlier pick still on its way and gives what to call
+ * once this one is saved. A pick says nothing
  * once the page is left (a late one cut off a reply being read aloud) or the app's language has
  * changed: the server speaks the language it has saved, which may still be the other one.
  */
@@ -23,6 +24,7 @@ export function useVoicePreview(): (voice: string) => () => void {
   return useCallback(
     (voice) => {
       const own = visit.current;
+      dropPendingPreview();
       return () => {
         const user = readUser();
         if (own !== visit.current || !token || !user || !hasPlanFeature(user, "speech_tts")) return;
