@@ -89,6 +89,7 @@ def _clear_caches() -> None:
     extract._extract_physics_intent.cache_clear()
 
 
+@pytest.mark.wall_clock
 def test_every_physics_pattern_is_linear_on_adversarial_text() -> None:
     patterns = _physics_patterns()
     assert len(patterns) > 100, "the scan should see the extractor and cue tables"
@@ -97,6 +98,9 @@ def test_every_physics_pattern_is_linear_on_adversarial_text() -> None:
         text = _text(text_name, 8_000)
         for label, pattern in patterns.items():
             elapsed = _elapsed(pattern.search, text)
+            if elapsed > _PATTERN_BUDGET_SECONDS:
+                # A quadratic pattern is slow every time; a busy machine is not.
+                elapsed = min(_elapsed(pattern.search, text) for _ in range(3))
             if elapsed > _PATTERN_BUDGET_SECONDS:
                 slow.append(f"{label} on {text_name}: {elapsed:.2f}s")
     assert not slow, "quadratic physics patterns:\n" + "\n".join(slow)
