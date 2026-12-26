@@ -71,24 +71,33 @@ const PAGE_SCRIPT = `(function () {
   }
   // The largest area, on the paper, of the canvases pdf.js paints the page's black and white
   // scans through: the box around the scan, which a slant widens. None of them: 0.
-  function widestMask(list, sheet) {
+  function widestMask(list) {
     var ops = pdfjsLib.OPS;
     var now = [1, 0, 0, 1];
     var saved = [];
     var widest = 0;
-    list.fnArray.forEach(function (op, i) {
-      var args = list.argsArray[i];
-      var m = op === ops.transform ? args : op === ops.paintFormXObjectBegin && args[0];
-      if (op === ops.save || op === ops.paintFormXObjectBegin) saved.push(now);
-      if (op === ops.restore || op === ops.paintFormXObjectEnd) now = saved.pop() || [1, 0, 0, 1];
+    function turn(m) {
       if (m) now = [
         now[0] * m[0] + now[2] * m[1], now[1] * m[0] + now[3] * m[1],
         now[0] * m[2] + now[2] * m[3], now[1] * m[2] + now[3] * m[3],
       ];
-      if (op !== ops.paintImageMaskXObject && op !== ops.paintImageMaskXObjectRepeat &&
-        op !== ops.paintImageMaskXObjectGroup) return;
+    }
+    list.fnArray.forEach(function (op, i) {
+      var args = list.argsArray[i];
+      if (op === ops.save || op === ops.paintFormXObjectBegin) saved.push(now);
+      if (op === ops.restore || op === ops.paintFormXObjectEnd) now = saved.pop() || [1, 0, 0, 1];
+      if (op === ops.transform) turn(args);
+      if (op === ops.paintFormXObjectBegin) turn(args[0]);
+      if (op === ops.beginAnnotation) {
+        // A stamp starts again from the bare page, then is fitted into its box on it.
+        saved = [];
+        now = [1, 0, 0, 1];
+        turn(args[2]);
+        turn(args[3]);
+      }
+      if (op !== ops.paintImageMaskXObject) return;
       var box = (Math.abs(now[0]) + Math.abs(now[2])) * (Math.abs(now[1]) + Math.abs(now[3]));
-      widest = Math.max(widest, box, sheet.width * sheet.height);
+      widest = Math.max(widest, box);
     });
     return widest;
   }
@@ -115,9 +124,7 @@ const PAGE_SCRIPT = `(function () {
     function measureMasks(item) {
       if (item.asked) return;
       item.asked = true;
-      item.page.getOperatorList().then(function (list) {
-        return widestMask(list, item.page.getViewport({ scale: 1 }));
-      }).catch(function () { return Infinity; }).then(function (widest) {
+      item.page.getOperatorList().then(widestMask).catch(function () { return Infinity; }).then(function (widest) {
         item.mask = widest;
         // Only this page, and not while the fingers still move: the pause to come sees to it.
         if (!settle) refresh(item);
@@ -147,7 +154,8 @@ const PAGE_SCRIPT = `(function () {
       canvas.style.width = width + 'px';
       canvas.style.height = height + 'px';
       canvas.style.left = (item.canvas.offsetLeft + x) + 'px';
-      canvas.style.top = (item.canvas.offsetTop + y) + 'px';
+      // The page's own top, not offsetTop: that one is rounded, and the text would jump.
+      canvas.style.top = (parseFloat(item.canvas.style.top) + y) + 'px';
       if (item.next) drop(item.next);
       var part = item.next = { canvas: canvas, y: y };
       part.task = item.page.render({
