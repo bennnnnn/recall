@@ -4,7 +4,6 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 
 import SettingsScreen from "@/features/account/screens/SettingsScreen";
 import { NavigationActionsProvider } from "@/contexts/NavigationActions";
-import { getNotificationPermissionGranted } from "@/features/notifications/model/pushNotifications";
 
 declare const __dirname: string;
 
@@ -15,7 +14,6 @@ const mockSetAccent = jest.fn();
 const mockUpdateUser = jest.fn();
 const mockSignOut = jest.fn();
 let mockIsPro = true;
-const mockFocus = { again: () => {} };
 
 jest.mock("expo-router", () => {
   const React = jest.requireActual<typeof import("react")>("react");
@@ -23,23 +21,12 @@ jest.mock("expo-router", () => {
     Redirect: () => null,
     router: { push: (...args: unknown[]) => mockPush(...args) },
     useRouter: () => ({ push: mockPush, replace: mockReplace }),
-    // Focus runs the effect; `mockFocus.again` blurs the screen and focuses it again.
-    useFocusEffect: (cb: () => (() => void) | void) => React.useEffect(() => {
-      let cleanup = cb();
-      mockFocus.again = () => {
-        cleanup?.();
-        cleanup = cb();
-      };
-      return () => cleanup?.();
-    }, [cb]),
+    useFocusEffect: (cb: () => (() => void) | void) => React.useEffect(cb, [cb]),
   };
 });
-let mockPushKinds: Record<string, boolean> = {};
-let mockValidated = true;
 jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({
     token: "tok",
-    profileValidated: mockValidated,
     user: {
       id: "22222222-2222-4222-8222-222222222222",
       name: "bini",
@@ -50,7 +37,6 @@ jest.mock("@/contexts/AuthContext", () => ({
       locale: "en",
       memory_enabled: true,
       push_notifications_enabled: true,
-      ...mockPushKinds,
       sign_in_provider: "google",
       reply_voice: null,
       reply_voice_heard: "am_michael",
@@ -75,9 +61,6 @@ jest.mock("@/features/account/hooks/useUsage", () => ({
   useUsage: () => ({
     usage: { date: "2026-10-14", daily_limit: 100, remaining: 80 },
   }),
-}));
-jest.mock("@/features/notifications/model/pushNotifications", () => ({
-  getNotificationPermissionGranted: jest.fn(async () => true),
 }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({
   useActionFeedbackOptional: () => null,
@@ -148,41 +131,11 @@ describe("settings home", () => {
     expect(mockPush).toHaveBeenCalledWith(href);
   });
 
-  it("reads the notification permission once per visit", async () => {
-    const { findByLabelText } = await render(<SettingsScreen />);
-    await findByLabelText("settings.notifications, settings.on");
-    expect(getNotificationPermissionGranted).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([[true, "settings.on"], [false, "settings.off"]])("says notifications are on while any kind is (%s)", async (suggestions, value) => {
-    mockPushKinds = {
-      push_reminders_enabled: false, push_answers_enabled: false, push_suggestions_enabled: suggestions,
-    };
-    const { findByLabelText } = await render(<SettingsScreen />);
-    await findByLabelText(`settings.notifications, ${value}`);
-    mockPushKinds = {};
-  });
-
-  it("says neither on nor off for notifications until the server's profile is in", async () => {
-    mockValidated = false;
-    const { queryByLabelText, getByText } = await render(<SettingsScreen />);
-    await act(async () => {});
+  // Owner, 2026-12-26: each kind has its own switch inside; one word for all of them misled.
+  it("says neither on nor off for notifications", async () => {
+    const { getByText, queryByLabelText } = await render(<SettingsScreen />);
     expect(getByText("settings.notifications")).toBeTruthy();
     expect(queryByLabelText(/^settings\.notifications, /)).toBeNull();
-    mockValidated = true;
-  });
-
-  // Review of #3163: a read from the last visit landing late must not overwrite this visit's answer.
-  it("keeps this visit's notification permission over a late read from the last one", async () => {
-    let grantEarlier!: (granted: boolean) => void;
-    jest.mocked(getNotificationPermissionGranted)
-      .mockReturnValueOnce(new Promise((done) => { grantEarlier = done; }))
-      .mockResolvedValueOnce(false);
-    const { findByLabelText, getByLabelText } = await render(<SettingsScreen />);
-    await act(async () => mockFocus.again());
-    await findByLabelText("settings.notifications, settings.off");
-    await act(async () => grantEarlier(true));
-    expect(getByLabelText("settings.notifications, settings.off")).toBeTruthy();
   });
 
   it("opens a page once for a double tap", async () => {
@@ -220,6 +173,13 @@ describe("settings home", () => {
   it("shows the reply voice, the one Listen plays, on the Voice row", async () => {
     const { getByText } = await render(<SettingsScreen />);
     expect(getByText("Michael")).toBeTruthy();
+  });
+
+  it("names no voice on Free, which hears the phone's own", async () => {
+    mockIsPro = false;
+    const { queryByText } = await render(<SettingsScreen />);
+    expect(queryByText("Michael")).toBeNull();
+    mockIsPro = true;
   });
 
   it("changes the language from a menu on the main page", async () => {

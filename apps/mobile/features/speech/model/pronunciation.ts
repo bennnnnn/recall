@@ -31,7 +31,6 @@ import {
   resumePoint,
   type ReadAloudResume,
 } from "@/features/speech/model/ttsClipFetch";
-import { getTtsModel, TTS_DEVICE_MODEL } from "@/features/speech/model/ttsPreference";
 import { loadExpoAudio, preparePlaybackAudioMode } from "@/lib/speech/voiceAudio";
 
 export { readAloudIsCut } from "@/features/speech/model/readAloudLength";
@@ -455,15 +454,11 @@ export async function speakPlainText(
   const plain = readAloudPart(markdownToSpeechText(text));
   if (!plain) return { ok: false, reason: "error" };
 
-  const ttsModel = await getTtsModel();
-  if (!isCurrentSpeak(generation)) return { ok: true };
-
   const token = options?.token ?? null;
   await preparePlaybackAudioMode();
   if (!isCurrentSpeak(generation)) return { ok: true };
-  // "Use on-device voice" wins for every plan; `preferCloud` only falls back to the phone.
-  const useCloud = Boolean(token) && ttsModel !== TTS_DEVICE_MODEL;
-  if (!useCloud || !token) {
+  // No token: a plan without the natural voice. The phone's own reads.
+  if (!token) {
     return beginDeviceSpeech(plain, language, generation);
   }
 
