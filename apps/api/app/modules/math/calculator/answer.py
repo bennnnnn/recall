@@ -28,6 +28,7 @@ _NO_EQUATION = re.compile(
 
 # ``7\\frac{1}{3}``, symbol by symbol.
 _MIXED = re.compile(r"(\d+) \\frac \{ (\d+) \} \{ (\d+) \}")
+_UNDER_A_SUM = re.compile(r"\\(?:sum|prod)\s*_\s*\{")
 _CLOSING_SPACE = re.compile(r"(?:\s|~|\\[,;:! ]|\\q?quad(?![A-Za-z]))+\Z")
 
 
@@ -68,7 +69,16 @@ def calculate(draft: str) -> CalculatorAnswer | None:
 
 def _without_limits(latex: str) -> str:
     """The draft without the ``n = 1`` under a ∑ or ∏, which is no equation."""
-    return re.sub(r"\\(?:sum|prod)_\{[^{}]*\}", " ", latex)
+    kept, at = "", 0
+    for found in _UNDER_A_SUM.finditer(latex):
+        if found.start() < at:
+            continue
+        kept += latex[at : found.start()] + " "
+        at, depth = found.end(), 1
+        while depth and at < len(latex):
+            depth += (latex[at] == "{") - (latex[at] == "}")
+            at += 1
+    return kept + latex[at:]
 
 
 def _solved(latex: str) -> CalculatorAnswer | None:

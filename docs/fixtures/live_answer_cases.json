@@ -687,6 +687,18 @@
       "why": "55 on a phone calculator, 50.1 to SymPy"
     },
     {
+      "id": "bare-power-thin-space-fraction",
+      "draft": "$2^-\\,3\\frac{1}{2}$",
+      "sympy": "2**(-3)/2",
+      "value": "1/16"
+    },
+    {
+      "id": "bare-power-quad-fraction",
+      "draft": "$2^-\\quad3\\frac{1}{2}$",
+      "sympy": "2**(-3)/2",
+      "value": "1/16"
+    },
+    {
       "id": "mixed-spaced",
       "draft": "$7 \\frac{1}{3}$",
       "sympy": "7+1/3",
