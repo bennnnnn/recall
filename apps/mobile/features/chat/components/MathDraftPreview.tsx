@@ -240,14 +240,15 @@ function DraftAtom({
   const base = <DraftPiece node={split?.operator ?? piece.node} {...kit} top={top} script={sup.length ? "sup" : sub.length ? "sub" : undefined} />;
   const operator = split ? /\\([a-z]+)/.exec(input.slice(split.operator.start, split.operator.end))?.[1] : undefined;
   const bigSign = operator ? BIG_SIGNS[operator] : undefined;
+  const sign = (glyph: string, testID: string) => (
+    <OperatorSign glyph={glyph} testID={testID} at={split?.operator.start ?? piece.node.start} led={lead !== null} {...kit} />
+  );
   if (integral) {
     return (
       <>
         {lead}
         <View style={s.atom} testID="math-integral">
-          <Text style={s.integralSign} testID="math-integral-sign">
-            ∫
-          </Text>
+          {sign("∫", "math-integral-sign")}
           <View style={s.integralLimits} testID="math-integral-limits">
             <ScriptStack scripts={sup} {...kit} place="over" />
             <ScriptStack scripts={sub} {...kit} place="over" />
@@ -271,10 +272,24 @@ function DraftAtom({
       {lead}
       <View style={s.limitAtom}>
         <ScriptStack scripts={sup} {...kit} place="over" />
-        {bigSign ? <Text style={s.integralSign} testID="math-big-sign">{bigSign}</Text> : base}
+        {bigSign ? sign(bigSign, "math-big-sign") : base}
         <ScriptStack scripts={sub} {...kit} place="over" />
       </View>
     </>
+  );
+}
+
+/** A drawn ∫, ∑ or ∏: a tap puts the caret before it, drawn here when no text before it draws it. */
+function OperatorSign({ glyph, testID, at, led, caret, before, onMoveCaret }: {
+  glyph: string; testID: string; at: number; led: boolean;
+  caret: number; before: number; onMoveCaret?: (pos: number) => void;
+}) {
+  const s = useDraftStyles();
+  return (
+    <Pressable onPress={() => onMoveCaret?.(at)} style={s.slotRow} accessible={false}>
+      {caret === at && at > before && !led ? <MathComposerCaret testID={`${testID}-caret`} between /> : null}
+      <Text style={s.integralSign} testID={testID}>{glyph}</Text>
+    </Pressable>
   );
 }
 
