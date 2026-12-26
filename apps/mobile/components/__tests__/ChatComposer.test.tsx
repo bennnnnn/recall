@@ -51,7 +51,10 @@ jest.mock("@/features/speech/components/VoiceMicButton", () => {
 });
 
 jest.mock("@/features/attachments/components/ComposerAttachmentPreview", () => ({
-  ComposerAttachmentPreview: () => null,
+  ComposerAttachmentPreview: () => {
+    const { View: RNView } = jest.requireActual("react-native");
+    return <RNView testID="attachment-preview" />;
+  },
 }));
 
 // The RN jest preset reports a 2x text size. Sizes here are at the default
@@ -1030,6 +1033,43 @@ describe("ChatComposer math keyboard", () => {
     await fireEvent.press(getByTestId("math-converter-back"));
     expect(getByTestId("math-converter-from-value").props.children).toBe("5");
     expect(stillAsked()).toBe(false);
+  });
+
+  it("keeps an offline conversion's retry over a look at another tab", async () => {
+    const onSend = jest.fn();
+    const { getByTestId } = await render(<ChatComposer {...baseProps} isOffline onSend={onSend} />);
+    await openMathKeyboard();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    await fireEvent.press(getByTestId("math-converter-ask"));
+    await fireEvent.press(getByTestId("math-keyboard-tab-basics"));
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    expect(onSend.mock.calls[0][1].stillAsked()).toBe(true);
+  });
+
+  it("hides a waiting photo over a conversion, which does not send it", async () => {
+    const photo = { localUri: "file://a.jpg", contentType: "image/jpeg", fileName: "a.jpg", kind: "image" as const };
+    const { getByTestId, queryByTestId } = await render(<ChatComposer {...baseProps} pendingAttachment={photo} />);
+    await openMathKeyboard();
+    expect(queryByTestId("attachment-preview")).toBeTruthy();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    expect(queryByTestId("attachment-preview")).toBeNull();
+  });
+
+  it("asks the number the result is worked from, a unit picked between swaps or not", async () => {
+    const onSend = jest.fn();
+    const { getByTestId } = await render(<ChatComposer {...baseProps} isOffline onSend={onSend} />);
+    await openMathKeyboard();
+    await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
+    for (const digit of "123456789") await fireEvent.press(getByTestId(`math-converter-${digit}`));
+    await fireEvent.press(getByTestId("math-converter-swap"));
+    await fireEvent.press(getByTestId("math-converter-to-unit"));
+    await fireEvent.press(getByTestId("math-converter-unit-km"));
+    const before = getByTestId("math-converter-to-value").props.children;
+    await fireEvent.press(getByTestId("math-converter-swap"));
+    await fireEvent.press(getByTestId("math-converter-swap"));
+    expect(getByTestId("math-converter-to-value").props.children).toBe(before);
+    await fireEvent.press(getByTestId("math-converter-ask"));
+    expect(onSend).toHaveBeenLastCalledWith("convert 12345678900 cm to km", asConversion);
   });
 
   it("keeps a long number as typed over two swaps, and asks a swapped one in full", async () => {

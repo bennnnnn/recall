@@ -245,7 +245,7 @@ export const ChatComposer = memo(function ChatComposer({
 
   useMathKeyboardRequests(mathBarOpen ? noopOpen : onToggleMathBar);
 
-  const { sendAndCloseMath, askConversion } = useMathSends({ mathBarOpen: math.mathBarOpen, isOffline, tooLong, toggleMathBar, onSend, converter });
+  const { sendAndCloseMath, askConversion } = useMathSends({ mathBarOpen: math.mathBarOpen, isOffline, tooLong, toggleMathBar, onSend, edits: converter.edits });
 
   const blockStyle = useReadingColumnStyle(s.composerBlock, Space.md, !math.mathBarOpen);
   if (!visible || liveTalkActive) return null;
@@ -340,7 +340,7 @@ export const ChatComposer = memo(function ChatComposer({
               composerExpanded && s.expandedFill, mathBarOpen && s.inputWrapMath,
             ]}
           >
-            {pendingAttachment ? (
+            {pendingAttachment && !converter.active ? ( // a conversion leaves it for the next message
               <ComposerAttachmentPreview
                 attachment={pendingAttachment}
                 uploading={attachPicking}

@@ -181,7 +181,7 @@ export function ComposerMathTopRow({ s, onBack, onClear }: { s: ComposerStyles; 
           hapticSelection();
           onBack();
         }}
-        accessibilityLabel={t("common.back")}
+        accessibilityLabel={t("chat.math_keyboard_back")}
         testID="math-keyboard-back"
       />
       {onClear ? <Pressable

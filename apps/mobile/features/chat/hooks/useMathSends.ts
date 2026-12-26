@@ -8,16 +8,16 @@ export type ComposerSend = (text?: string, options?: { leaveComposer?: boolean; 
 
 /** The two sends of the composer that close the math keyboard. Offline the send stops, and the
  * keyboard stays. */
-export function useMathSends({ mathBarOpen, isOffline, tooLong, toggleMathBar, onSend, converter }: {
+export function useMathSends({ mathBarOpen, isOffline, tooLong, toggleMathBar, onSend, edits }: {
   mathBarOpen: boolean;
   isOffline: boolean;
   tooLong: boolean;
   toggleMathBar: () => void;
   onSend: ComposerSend;
-  /** A new object at every change of the conversion, undone or not. */
-  converter: object;
+  /** Moves on at every change of the conversion (`useUnitConverter`). */
+  edits: number;
 }) {
-  const shown = useLatestRef(converter);
+  const shown = useLatestRef(edits);
   const closeKeyboard = useCallback(() => {
     if (mathBarOpen && !isOffline) toggleMathBar();
   }, [mathBarOpen, isOffline, toggleMathBar]);
