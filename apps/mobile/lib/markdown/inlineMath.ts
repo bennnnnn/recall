@@ -51,7 +51,7 @@ export function isRatio(body: string): boolean {
  * "$80/night for $n$ nights", "$100 a week for $w$ weeks". A TeX command
  * makes it maths: `$4! = 4 \times 3$`.
  */
-function priceBody(value: string): boolean {
+export function priceBody(value: string): boolean {
   // The live tail has swapped every backslash for a marker by now.
   if (/\\[A-Za-z]/.test(restoreMathEscapes(value)) || isRatio(value)) return false;
   // A span padded on its left ("$ 4! $") is read without its padding: the space before
@@ -143,11 +143,10 @@ function looksLikeEnglishMathSpan(inner: string): boolean {
   return proseWordCount(source, { drop: [/[_^]\{[^{}]*\}/g] }) >= 2;
 }
 
-type InlineMathSpan = { start: number; end: number; value: string };
-
-/** Every formula of a text, in order, its `$` included: never code or currency. */
-export function inlineMathSpans(text: string, display = false): InlineMathSpan[] {
-  const spans: InlineMathSpan[] = [];
+/** Split prose without interpreting inline code or currency as mathematics. */
+export function splitInlineMath(text: string): InlineMathPart[] {
+  const parts: InlineMathPart[] = [];
+  let last = 0;
   for (let i = 0; i < text.length;) {
     if (text[i] === "`") {
       // A complete code span is code. An unpaired tick is a literal tick and
@@ -157,24 +156,15 @@ export function inlineMathSpans(text: string, display = false): InlineMathSpan[]
       i = readInlineCodeSpan(text, i) ?? runEnd;
       continue;
     }
-    const span = readInlineMathSpan(text, i, display);
-    if (span) spans.push({ start: i, ...span });
-    i = span?.end ?? i + 1;
-  }
-  return spans;
-}
-
-/** Split prose without interpreting inline code or currency as mathematics. */
-export function splitInlineMath(text: string): InlineMathPart[] {
-  const parts: InlineMathPart[] = [];
-  let last = 0;
-  for (const span of inlineMathSpans(text)) {
-    if (span.start > last) parts.push({ type: "text", value: text.slice(last, span.start) });
+    const span = readInlineMathSpan(text, i);
+    if (!span) { i += 1; continue; }
+    if (i > last) parts.push({ type: "text", value: text.slice(last, i) });
     // Prose-looking spans are shown as text: restore their placeholders so no private-use character reaches the reader.
     parts.push(looksLikeEnglishMathSpan(span.value)
       ? { type: "text", value: restoreMathEscapes(span.value) }
       : { type: "math", value: span.value });
-    last = span.end;
+    i = span.end;
+    last = i;
   }
   if (last < text.length) parts.push({ type: "text", value: text.slice(last) });
   return parts.length ? parts : [{ type: "text", value: text }];

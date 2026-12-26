@@ -62,7 +62,7 @@ describe("the phone's Backspace in drawn maths", () => {
   it.each([
     "$\\frac{y}{3}+y=2y$", "$\\sqrt{x+1}$", "$x^{2}+1$", "$\\pi r^{2}$", "$\\frac{\\sqrt{2}}{x^{3}}$",
     "solve $\\frac{1}{2}x=3$ for me", "$x^{2}$ and $\\frac{1}{2}$",
-    "$$\\frac{1}{2}$$", "a $$x^{2}$$ b", "$x\\$$", "$\\$$", "costs \\$5 or $\\frac{1}{2}$", "$\\lceil x\\rceil2y$",
+    "$$\\frac{1}{2}$$", "a $$x^{2}$$ b", "$x$$\\frac{1}{2}$", "$x$$x^{2}$$\\pi$", "$x\\$$", "$\\$$", "costs \\$5 or $\\frac{1}{2}$", "$\\lceil x\\rceil2y$",
     "(see $\\frac{1}{2}$)", "[$x^{2}$] ($\\sqrt{x}$)",
   ])("keeps %s whole maths at every press, down to nothing", (draft) => {
     for (const width of [1, 3]) {
@@ -90,10 +90,22 @@ describe("the phone's Backspace in drawn maths", () => {
   });
 
   // Late review of #3258: the price was read as the formula's start, and its code was eaten.
-  it.each(["I paid $5 for ", "solve $$ now ", "$5 or $6, then "])("keeps the maths whole after %s", (words) => {
+  it.each(["I paid $5 for ", "solve $$ now ", "$5 or $6, then ", "$5 ", "I paid $5"])("keeps the maths whole after %s", (words) => {
     expect(press(`${words}$\\frac{1}{2}$`, 4)).toEqual([
       `${words}$\\frac{1}{}$`, `${words}$\\frac{}{}$`, words, words.slice(0, -1),
     ]);
+  });
+
+  it.each(["I paid $5", "solve $$ now "])("never leaves half a brace after %s, two formulas touching", (words) => {
+    for (const left of press(`${words}$P(\\operatorname{sum}(x^{2}))$$x$`, 40, { width: 3 })) {
+      expect(left.split("{").length).toBe(left.split("}").length);
+    }
+  });
+
+  // Review of #3261: a digit typed straight after the formula hid it.
+  it.each(["5", "10 apples"])("keeps the maths whole before %s", (words) => {
+    const caret = "$\\frac{1}{2}$".length;
+    expect(press(`$\\frac{1}{2}$${words}`, 3, { caret })).toEqual([`$\\frac{1}{}$${words}`, `$\\frac{}{}$${words}`, words]);
   });
 
   it("takes letters one at a time in the words beside the maths", () => {
