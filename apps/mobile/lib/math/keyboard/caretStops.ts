@@ -13,8 +13,26 @@
 
 type TokenKind = "command" | "open" | "close" | "atom";
 
-const WHOLE_GROUP_COMMANDS = new Set(["mathbb", "mathrm", "text", "operatorname"]);
+// Only a pasted draft holds the accents and most of the fonts: the preview has no box for them.
+const WHOLE_GROUP_COMMANDS = new Set([
+  "mathbb", "mathrm", "text", "operatorname", "textrm", "textbf", "textit", "mathbf", "mathit", "mathcal",
+  "mathfrak", "mathsf", "boldsymbol", "bar", "hat", "tilde", "dot", "ddot", "check", "breve", "acute", "grave",
+  "widehat", "widetilde", "overline", "underline", "overrightarrow", "overbrace", "underbrace", "boxed", "cancel",
+]);
+/** `\frac12`: a pasted fraction with no braces is one symbol too. */
+const BRACELESS_FRACTION = /\\[dt]?frac(?: ?\d ?\d| [A-Za-z] ?[\dA-Za-z]|\d ?[A-Za-z])/y;
 type Token = { start: number; end: number; kind: TokenKind; text: string };
+
+/** Just after the `}` that closes the `{` at `open`, or -1. */
+function groupEnd(text: string, open: number, to: number): number {
+  let depth = 0;
+  for (let i = open; i < to; i += 1) {
+    if (text[i] === "\\") i += 1;
+    else if (text[i] === "{") depth += 1;
+    else if (text[i] === "}" && (depth -= 1) === 0) return i + 1;
+  }
+  return -1;
+}
 
 function tokenize(text: string, from: number, to: number): Token[] {
   const out: Token[] = [];
@@ -40,11 +58,16 @@ function tokenize(text: string, from: number, to: number): Token[] {
       while (j < to && /[A-Za-z]/.test(text[j]!)) j += 1;
       // `\mathbb{R}`, `\mathrm{rad}`: one symbol, not a box to step into.
       if (WHOLE_GROUP_COMMANDS.has(text.slice(i + 1, j)) && text[j] === "{") {
-        const close = text.indexOf("}", j);
-        if (close !== -1 && close < to) {
-          push(close + 1, "atom");
+        const end = groupEnd(text, j, to);
+        if (end !== -1) {
+          push(end, "atom");
           continue;
         }
+      }
+      BRACELESS_FRACTION.lastIndex = i;
+      if (BRACELESS_FRACTION.test(text) && BRACELESS_FRACTION.lastIndex <= to) {
+        push(BRACELESS_FRACTION.lastIndex, "atom");
+        continue;
       }
       // `\,` and other one-character commands.
       if (j === i + 1) j = Math.min(i + 2, to);

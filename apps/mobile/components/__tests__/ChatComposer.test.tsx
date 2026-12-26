@@ -701,13 +701,15 @@ describe("ChatComposer math keyboard", () => {
     const onInput = jest.fn();
     const onSend = jest.fn();
     const { getByTestId, queryByTestId } = await render(
-      <DraftHarness onInput={onInput}>
+      <DraftHarness input="$7$" onInput={onInput}>
         <ChatComposer {...baseProps} onSend={onSend} />
       </DraftHarness>,
     );
     await openMathKeyboard();
+    expect(getByTestId("composer-send")).toBeTruthy();
     await fireEvent.press(getByTestId("math-keyboard-tab-converter"));
     expect(getByTestId("math-converter")).toBeTruthy();
+    expect(queryByTestId("composer-send")).toBeNull(); // the converter's own Send alone
     expect(getByTestId("math-converter-from-value").props.children).toBe("1");
     expect(getByTestId("math-converter-to-value").props.children).toBe("100");
     await fireEvent.press(getByTestId("math-converter-5"));
@@ -1082,6 +1084,15 @@ describe("ChatComposer math pad and the phone's keyboard", () => {
     expect(await placed(400, 0)).toEqual([254]);
     expect(await placed(100, 254)).toEqual([76]);
     expect(await placed(100, 40)).toEqual([]);
+    // At the draft's end the page keeps the end in view as the draft grows.
+    const toEnd = jest.spyOn(ScrollView.prototype, "scrollToEnd").mockImplementation(() => undefined);
+    await fireEvent.press(view.getByTestId("math-slot-after", HIDDEN_TOO));
+    await fireEvent(page, "contentSizeChange", 300, 500);
+    expect(toEnd).toHaveBeenCalledTimes(1);
+    await fireEvent.press(view.getByTestId("math-slot-before", HIDDEN_TOO));
+    await fireEvent(page, "contentSizeChange", 300, 600);
+    expect(toEnd).toHaveBeenCalledTimes(1);
+    toEnd.mockRestore();
     scrollTo.mockRestore();
     measure.mockRestore();
   });

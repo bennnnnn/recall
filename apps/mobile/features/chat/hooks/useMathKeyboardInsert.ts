@@ -76,7 +76,9 @@ function restoredDraft(input: string): { math: boolean; caret: TextSelection; pi
  * after the `$` was no part of the sum it looked like. Null: the caret stays.
  */
 function caretIntoMath(text: string, caret: TextSelection): TextSelection | null {
-  if (caret.start !== text.length || !/[^\\]\$$/.test(text) || !hasEditableMath(text)) return null;
+  // The last `$` closes a formula: "costs 5$" holds none, and `$$…$$` closes with two.
+  const closes = /[^\\$]\$$/.test(text) && (text.match(/(?<!\\)\$/g)?.length ?? 0) % 2 === 0;
+  if (caret.start !== text.length || !closes || !hasEditableMath(text)) return null;
   const inside = caretAfterExpression(text);
   return { start: inside, end: inside };
 }
