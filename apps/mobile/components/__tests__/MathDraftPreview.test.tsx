@@ -263,7 +263,8 @@ describe("MathDraftPreview: one piece per draft node", () => {
 
   it("shows the caret between two digits, in the line and in a box, and moves no digit for it", async () => {
     const line = await render(<MathDraftPreview input="$1234$" caret={3} />);
-    expect(line.getAllByTestId("math-slot-text")).toHaveLength(2);
+    // One piece: a number wraps whole, wherever the caret stands in it.
+    expect(line.getAllByTestId("math-slot-text")).toHaveLength(1);
     expect(line.getByText("12")).toBeTruthy();
     expect(line.getByText("34")).toBeTruthy();
     expect(line.getAllByTestId(/caret/)).toHaveLength(1);
@@ -289,6 +290,25 @@ describe("MathDraftPreview: one piece per draft node", () => {
     await fireEvent(getByTestId("math-slot-text"), "layout", { nativeEvent: { layout: { width: 40 } } });
     for (const x of [1, 39]) await fireEvent.press(getByTestId("math-slot-text"), press(x));
     expect(onMoveCaret.mock.calls).toEqual([[1], [6]]);
+  });
+
+  it("puts the caret at the digit tapped in a box, and at a drawn box's nearer end", async () => {
+    const onMoveCaret = jest.fn();
+    const { getByTestId } = await render(
+      <MathDraftPreview input={String.raw`$\frac{123}{4^{2}}$`} showCaret={false} onMoveCaret={onMoveCaret} />,
+    );
+    await fireEvent(getByTestId("math-slot-num"), "layout", { nativeEvent: { layout: { width: 60 } } });
+    await fireEvent.press(getByTestId("math-slot-num"), press(21));
+    await fireEvent(getByTestId("math-slot-den"), "layout", { nativeEvent: { layout: { width: 60 } } });
+    await fireEvent.press(getByTestId("math-slot-den"), press(21));
+    expect(onMoveCaret.mock.calls).toEqual([[8], [12]]);
+  });
+
+  it("keeps lim over its limit after a number", async () => {
+    const { getAllByTestId } = await render(<MathDraftPreview input={String.raw`$3+\lim_{x\to 0}x$`} showCaret={false} />);
+    for (const piece of getAllByTestId("math-slot-text")) {
+      if (piece.toString().includes("lim")) expect(piece).not.toHaveStyle({ marginLeft: -3 });
+    }
   });
 
   it("breaks a long sum before an operation on the keyboard's page, never at a sign", async () => {

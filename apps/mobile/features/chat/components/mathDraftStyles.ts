@@ -86,7 +86,7 @@ const makeStyles = (theme: Theme, size: number) => {
     },
     frac: {
       alignItems: "center",
-      minWidth: at(16),
+      minWidth: 28, // a bar over one digit is as wide at every size
     },
     vinculum: {
       alignSelf: "stretch",

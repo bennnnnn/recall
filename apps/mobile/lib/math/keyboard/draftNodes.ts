@@ -12,7 +12,7 @@ import {
 } from "@/lib/math/keyboard/symbols";
 
 export type DraftNode =
-  /** `joined`: cut from the text before it, which draws the caret between the two. */
+  /** `joined`: cut from the text before it, so a long sum can wrap there. */
   | { kind: "text"; start: number; end: number; joined?: true }
   | { kind: "frac"; start: number; end: number; num: LatexGroup; den: LatexGroup }
   | { kind: "sqrt"; start: number; end: number; index?: LatexGroup; body: LatexGroup }

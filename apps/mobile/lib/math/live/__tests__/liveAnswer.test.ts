@@ -366,7 +366,7 @@ describe("liveAnswer", () => {
     expect(shown("$2\\pm 1=$")).toBe("2 - 1 = 1,\\quad 2 + 1 = 3");
   });
 
-  it("speaks a ± draft's values, and draws them at the draft's size", () => {
+  it("speaks a ± draft's values, and marks them to be drawn smaller", () => {
     // Each branch read out, so a listener knows which value is which.
     expect(answer("$2\\pm 1$")).toMatchObject({ spoken: "2 - 1 = 1, 2 + 1 = 3", exact: true, signed: true, short: "= 1,\\quad 3" });
     expect(answer("$\\frac{1}{1\\pm 1}$")?.short).toBe("= \\text{undefined},\\quad \\frac{1}{2}");

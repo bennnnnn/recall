@@ -178,7 +178,7 @@ export const ChatComposer = memo(function ChatComposer({
   const mathChromeHeight =
     padUnder +
     (math.mathBarOpen ? MATH_LIVE_ANSWER_HEIGHT : 0) +
-    (showMathPreview ? MATH_DRAFT_PREVIEW_HEIGHT : 0) +
+    (showMathPreview && !mathBarOpen ? MATH_DRAFT_PREVIEW_HEIGHT : 0) +
     (scanHint ? COMPOSER_SCAN_HINT_HEIGHT : 0) +
     (sendStatus ? COMPOSER_STATUS_LINE_HEIGHT : 0) + (tooLong ? COMPOSER_STATUS_LINE_HEIGHT : 0);
 

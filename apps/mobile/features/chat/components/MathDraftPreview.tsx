@@ -12,7 +12,7 @@ import { splitInlineMath } from "@/lib/markdown/preprocess";
 import { caretStopsBetween } from "@/lib/math/keyboard/caretStops";
 import { findDraftNodes, shiftDraftNodes, type DraftNode } from "@/lib/math/keyboard/draftNodes";
 import { caretAfterExpression, caretBeforeExpression } from "@/lib/math/keyboard/draftSlots";
-import { DRAFT_TEXT_SIZE, draftShowsMathPreview, cutText, draftTermBefore, scriptSize, spacedDraftMath, spokenDraft, splitBeforeOperator, textRuns } from "@/lib/math/keyboard/draftText";
+import { cutAtOperations, DRAFT_TEXT_SIZE, draftShowsMathPreview, draftTermBefore, eachSideOf, scriptSize, spacedDraftMath, spokenDraft, splitBeforeOperator, textRuns } from "@/lib/math/keyboard/draftText";
 import { healDroppedCommandSlash } from "@/lib/math/healMathSource";
 import { innermostSlot, type LatexGroup } from "@/lib/math/keyboard/symbols";
 import { latexNeedsTallLine, MATH_TALL_LINE_HEIGHT } from "@/lib/math/text";
@@ -132,8 +132,8 @@ function DrawnDraft({
   const mathInput = healed.text;
   const viewCaret = healed.start;
   const nodes = useMemo(
-    () => cutText(mathInput, findDraftNodes(mathInput), showCaret ? viewCaret : -1, true),
-    [mathInput, showCaret, viewCaret],
+    () => cutAtOperations(mathInput, findDraftNodes(mathInput)),
+    [mathInput],
   );
   const parts = useMemo(() => splitInlineMath(mathInput), [mathInput]);
   const before = caretBeforeExpression(mathInput);
@@ -345,12 +345,12 @@ type PieceRenderer<K extends DraftNode["kind"]> = (
   kit: PieceKit,
 ) => ReactElement | null;
 
-/** A run of plain draft text, its caret at an end; a tap puts the caret at the nearest character. */
+/** A run of plain draft text, its caret at an end or between two characters; a tap puts the caret at the nearest character. */
 function TextRun({ node, kit }: { node: Extract<DraftNode, { kind: "text" }>; kit: PieceKit }) {
   const { input, caret, before, after, onMoveCaret, top, script, s, theme, base, size } = kit;
   const widthRef = useRef(0);
-  const runs = textRuns(input, node.start, node.end);
-  if (runs.length === 0) return null;
+  const parts = eachSideOf(caret, input, node.start, node.end).map((part) => ({ ...part, runs: textRuns(input, part.start, part.end) }));
+  if (parts.every((part) => part.runs.length === 0)) return null;
   const start = input[node.start] === "$" ? node.start + 1 : node.start;
   const end = input[node.end - 1] === "$" ? node.end - 1 : node.end;
   return (
@@ -365,17 +365,22 @@ function TextRun({ node, kit }: { node: Extract<DraftNode, { kind: "text" }>; ki
     >
       <View style={s.slotRow}>
         {caret === start && start > before && !node.joined ? (
-          <MathComposerCaret testID="math-slot-text-caret-start" />
+          <MathComposerCaret testID="math-slot-text-caret-start" between />
         ) : null}
-        {runs.map((run, i) =>
-          run.math ? (
-            <MathText key={i} latex={spacedDraftMath(run.text, { termBefore: i === 0 && draftTermBefore(input, node.start), tight: size < base })} textColor={theme.text} fontSize={size} lean={i < runs.length - 1 ? top : script === "sup" || (top && !script)} />
-          ) : (
-            <Text key={i} style={[s.prose, { fontSize: size }]}>
-              {run.text}
-            </Text>
-          ),
-        )}
+        {parts.map((part) => (
+          <Fragment key={part.start}>
+            {part.start !== node.start ? <MathComposerCaret testID="math-slot-text-caret" between /> : null}
+            {part.runs.map((run, i) =>
+              run.math ? (
+                <MathText key={i} latex={spacedDraftMath(run.text, { termBefore: i === 0 && draftTermBefore(input, part.start), tight: size < base })} textColor={theme.text} fontSize={size} lean={part.end < node.end || i < part.runs.length - 1 ? top : script === "sup" || (top && !script)} />
+              ) : (
+                <Text key={i} style={[s.prose, { fontSize: size }]}>
+                  {run.text}
+                </Text>
+              ),
+            )}
+          </Fragment>
+        ))}
         {caret === end && end < after ? <MathComposerCaret testID="math-slot-text-caret" between /> : null}
       </View>
     </Pressable>
@@ -517,10 +522,9 @@ function EditSlot({
   const widthRef = useRef(0);
   const inner = text.slice(group.open + 1, group.close);
   const empty = inner.length === 0;
-  const nested = inner ? cutText(text, shiftDraftNodes(findDraftNodes(inner), group.open + 1), caret, false) : [];
+  const nested = inner ? shiftDraftNodes(findDraftNodes(inner), group.open + 1) : [];
   const structured = nested.some((node) => node.kind !== "text");
-  /** `12|34` in a box of plain text: the parts each side of the caret. */
-  const parts = nested.map((node) => text.slice(node.start, node.end));
+  const parts = eachSideOf(caret, text, group.open + 1, group.close).map((part) => text.slice(part.start, part.end));
   const focus = innermostSlot(text, caret);
   const active =
     focus != null && focus.open === group.open && focus.close === group.close;
@@ -538,8 +542,11 @@ function EditSlot({
           return;
         }
         const width = widthRef.current;
-        const atFront = width > 0 && e.nativeEvent.locationX < width / 2;
-        onMoveCaret?.(atFront ? group.open + 1 : group.close);
+        const x = e.nativeEvent.locationX;
+        const atFront = width > 0 && x < width / 2;
+        // Drawn maths in the box takes its own taps: one beside it means the box's nearer end.
+        const nearer = atFront ? group.open + 1 : group.close;
+        onMoveCaret?.(structured || width <= 0 ? nearer : stopNearest(text, group.open + 1, group.close, x, width));
       }}
       // A filled script hugs its text: the tap-target width read as a gap after the base.
       style={[s.slot, !empty && size < base && s.slotTight, empty && s.slotActive]}
@@ -560,7 +567,7 @@ function EditSlot({
           ))
         ) : (
           <>
-            {inner && atStart ? <MathComposerCaret testID={`${testID}-caret-start`} /> : null}
+            {inner && atStart ? <MathComposerCaret testID={`${testID}-caret-start`} between /> : null}
             {inner ? parts.map((part, i) => (
               <Fragment key={i}>
                 {i > 0 ? <MathComposerCaret testID={`${testID}-caret-inside`} between /> : null}
@@ -573,7 +580,7 @@ function EditSlot({
             ) : (
               <View style={s.placeholder} testID={`${testID}-placeholder`} />
             )}
-            {inner && atEnd ? <MathComposerCaret testID={`${testID}-caret-end`} /> : null}
+            {inner && atEnd ? <MathComposerCaret testID={`${testID}-caret-end`} between /> : null}
           </>
         )}
       </View>

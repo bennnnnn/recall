@@ -151,22 +151,17 @@ type TextNode = Extract<DraftNode, { kind: "text" }>;
 export function splitBeforeOperator(input: string, run: TextNode): { lead: TextNode | null; operator: TextNode } {
   const at = run.start + input.slice(run.start, run.end).lastIndexOf("\\");
   const lead = input.slice(run.start, at).replace(/[$\s]/g, "") ? { ...run, end: at } : null;
-  return { lead, operator: { ...run, start: at } };
+  return { lead, operator: { kind: "text", start: at, end: run.end } };
 }
 
-/**
- * The draft's nodes with each run of text cut where the caret stands in it, so the caret is
- * drawn there (`12|34`), and with `wraps` before each operation too: a long sum then breaks its
- * lines at one, and its last piece leaves the caret beside it.
- */
-export function cutText(input: string, nodes: DraftNode[], caret: number, wraps: boolean): DraftNode[] {
+/** The draft's nodes with each run of text cut before its operations, where a long sum may wrap. */
+export function cutAtOperations(input: string, nodes: DraftNode[]): DraftNode[] {
   return nodes.flatMap((node) => {
     if (node.kind !== "text") return [node];
-    const cuts = wraps ? operatorsIn(input, node) : [];
-    if (caret > node.start && caret < node.end && drawsText(input, node.start, caret) && drawsText(input, caret, node.end)) {
-      cuts.push(caret);
-    }
-    const edges = [node.start, ...new Set(cuts.sort((a, b) => a - b)), node.end];
+    const cuts = draftTokens(input.slice(node.start, node.end))
+      .filter((token) => token.operation && token.depth === 0)
+      .map((token) => node.start + token.index);
+    const edges = [node.start, ...cuts, node.end];
     return edges.slice(1).map((end, i): DraftNode => {
       const piece = { kind: "text", start: edges[i]!, end } as const;
       return i === 0 ? piece : { ...piece, joined: true };
@@ -174,25 +169,15 @@ export function cutText(input: string, nodes: DraftNode[], caret: number, wraps:
   });
 }
 
+/** A run of text as the parts each side of a caret standing in it (`12|34`), else whole. */
+export function eachSideOf(caret: number, input: string, start: number, end: number): { start: number; end: number }[] {
+  const inside =
+    caret > start && caret < end && drawsText(input, start, caret) && drawsText(input, caret, end);
+  return inside ? [{ start, end: caret }, { start: caret, end }] : [{ start, end }];
+}
+
 const drawsText = (input: string, start: number, end: number): boolean =>
   /[^$\s]/.test(input.slice(start, end));
-
-/** Where an operation follows a term in a run of text; a sign (`(-3`, `\times -2`) is none. */
-function operatorsIn(input: string, run: TextNode): number[] {
-  const at: number[] = [];
-  let depth = 0;
-  let afterTerm = false;
-  for (const found of input.slice(run.start, run.end).matchAll(DRAFT_TOKEN)) {
-    const [text] = found;
-    if (!text.trim() || text === "$") continue;
-    if (text === "{") depth += 1;
-    if (text === "}") depth -= 1;
-    const { operator } = draftToken(text);
-    if (operator && afterTerm && depth === 0) at.push(run.start + found.index);
-    afterTerm = !operator && !OPENS_TERM.has(text);
-  }
-  return at;
-}
 
 /** Operations and relations a reply spaces on both sides when they sit between two terms. */
 const SPACED_OPERATOR_NAMES = new Set([
@@ -226,6 +211,40 @@ function draftToken(text: string): DraftToken {
   return { text, operator, symbol };
 }
 
+type PlacedToken = DraftToken & {
+  index: number;
+  /** A space stood before it in the draft. */
+  spaceBefore: boolean;
+  /** An operator with a term before it and not in a script or a text group: spaced, and where a sum wraps. */
+  operation: boolean;
+  /** How many braces are open around it. */
+  depth: number;
+};
+
+/** A run's symbols in order, each operation told from a sign (`-3`, `(-x`, `\times -2`). */
+function draftTokens(latex: string, termBefore = false): PlacedToken[] {
+  const out: PlacedToken[] = [];
+  let afterTerm = termBefore;
+  let spaceBefore = false;
+  // Each open brace, and whether it stays close: a script (`x^{n+1}`) or a text group.
+  const groups: boolean[] = [];
+  for (const { 0: text, index } of latex.matchAll(DRAFT_TOKEN)) {
+    if (!text.trim() || text === "$") {
+      spaceBefore ||= text !== "$";
+      continue;
+    }
+    const token = draftToken(text);
+    const last = out.at(-1)?.text;
+    if (text === "{") groups.push(last === "^" || last === "_" || TEXT_GROUP_COMMANDS.has(last ?? ""));
+    if (text === "}") groups.pop();
+    const operation = token.operator && afterTerm && !groups.includes(true);
+    out.push({ ...token, index, spaceBefore, operation, depth: groups.length });
+    afterTerm = !token.operator && !OPENS_TERM.has(text);
+    spaceBefore = false;
+  }
+  return out;
+}
+
 /**
  * A draft's maths as the preview draws it, spaced the way a reply's is. The keys type
  * `\times ` and `\pi ` with a space that only ends the command and `+` with none, and the
@@ -237,34 +256,20 @@ function draftToken(text: string): DraftToken {
  */
 export function spacedDraftMath(latex: string, { termBefore = false, tight = false } = {}): string {
   let out = "";
-  let afterTerm = termBefore;
   let last: (DraftToken & { spaced: boolean }) | null = null;
-  let space = false;
-  // Each open brace, and whether it stays close: a script (`x^{n+1}`) or a text group.
-  const groups: boolean[] = [];
-  for (const [text] of latex.matchAll(DRAFT_TOKEN)) {
-    if (!text.trim()) {
-      space = true;
-      continue;
-    }
-    const token = draftToken(text);
-    if (text === "{") groups.push(last?.text === "^" || last?.text === "_" || TEXT_GROUP_COMMANDS.has(last?.text ?? ""));
-    if (text === "}") groups.pop();
-    if (token.operator && afterTerm && !tight && !groups.includes(true)) {
+  for (const token of draftTokens(latex, termBefore)) {
+    const { text } = token;
+    if (token.operation && !tight) {
       out = `${out.trimEnd() || EDGE_SPACE}${out.trim() ? " " : ""}${text} `;
       last = { ...token, spaced: true };
-      afterTerm = false;
-      space = false;
       continue;
     }
-    if (space && !last?.spaced) out += last?.symbol ? (/^[A-Za-z]/.test(text) ? "{}" : "") : " ";
+    if (token.spaceBefore && !last?.spaced) out += last?.symbol ? (/^[A-Za-z]/.test(text) ? "{}" : "") : " ";
     out += text;
     last = { ...token, spaced: false };
-    afterTerm = !token.operator && !OPENS_TERM.has(text);
-    space = false;
   }
   if (last?.spaced) return `${out.trimEnd()}${EDGE_SPACE}`;
-  return space && last && !last.symbol ? `${out} ` : out;
+  return /\s$/.test(latex) && last && !last.symbol ? `${out} ` : out;
 }
 
 /** Whether a term (a fraction, a root, a script) ends just before `at` in the draft. */

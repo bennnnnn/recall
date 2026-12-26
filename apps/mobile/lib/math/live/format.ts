@@ -19,7 +19,7 @@ import { spokenFormula } from "@/lib/math/spokenFormula";
 export type LiveAnswer = {
   /** For `MathText`: `= 5`, `\approx 1.414213562`. */
   latex: string;
-  /** A ± draft's branches or values: drawn at the draft's size, as they echo the draft. */
+  /** A ± draft's branches or values: drawn smaller than a single value, as several share the row. */
   signed: boolean;
   /** A ± draft's values alone (`= 1,\quad 3`), for branches too tall for the answer's row. */
   short?: string;

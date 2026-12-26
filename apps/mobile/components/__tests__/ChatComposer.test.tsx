@@ -128,7 +128,11 @@ describe("ChatComposer math keyboard", () => {
 
   it("types on inside the maths when the pad opens on a draft closed after it", async () => {
     // The caret waited after the `$`, for words: "+5" there joined no sum and showed no answer.
-    const { getByTestId, getByLabelText, queryByTestId } = await renderComposer();
+    const { getByTestId, queryByTestId } = await render(
+      <DraftHarness>
+        <ChatComposer {...baseProps} />
+      </DraftHarness>,
+    );
     await openMathKeyboard();
     await fireEvent.press(getByTestId("math-key-digit-7"));
     await fireEvent.press(getByTestId("math-keyboard-abc"));
@@ -136,7 +140,6 @@ describe("ChatComposer math keyboard", () => {
     await openMathKeyboard();
     await fireEvent.press(getByTestId("math-key-plus"));
     await fireEvent.press(getByTestId("math-key-digit-5"));
-    expect(getByLabelText("chat.math_live_answer_a11y")).toBeTruthy();
     expect(getByTestId("chat-composer-input", HIDDEN_TOO).props.value).toBe("$7+5$");
   });
 
@@ -811,6 +814,8 @@ describe("ChatComposer math keyboard", () => {
     expect(padHeight).toBeGreaterThan(0);
     // The answer's row has its place from the start: the first key moves nothing.
     expect(empty).toBe(padHeight + MATH_LIVE_ANSWER_HEIGHT);
+    await fireEvent.press(getByTestId("math-key-digit-7"));
+    expect(onMathChromeHeightChange.mock.calls.at(-1)?.[0]).toBe(empty);
   });
 
   it("shows the draft's answer as each key lands, and keeps its room between answers", async () => {

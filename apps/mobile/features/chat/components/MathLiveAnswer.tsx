@@ -106,7 +106,7 @@ function LiveAnswerRow({ input }: LiveAnswerProps) {
   const color = ACCENTS.green[theme.scheme].primary;
   const { fontScale } = useWindowDimensions();
   // A value a larger system text size makes too tall for the row (`\frac{1}{3}` at 1.3) takes the
-  // draft's size, as ± branches always do; at the standard size the row is drawn for it.
+  // smaller size, as ± branches always do; at the standard size the row is drawn for it.
   const size = answer?.signed || (answer && grownPastRow(answer.latex, fontScale)) ? BRANCH_SIZE : ANSWER_SIZE;
   // Branches that echo a tall draft (a fraction in a fraction) show their values alone, when
   // those are lower: at a large text size even a fraction's values may not fit.
