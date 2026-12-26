@@ -1,6 +1,7 @@
 import {
   extractInsertedDelta,
   MATH_GLYPH_RE,
+  normalizePadPaste,
   normalizePastedMath,
   PASTE_GROWTH_MIN,
   pastedDeltaLooksLikeMath,
@@ -22,6 +23,11 @@ describe("normalizePastedMath", () => {
     expect(normalizePastedMath("a ≤ b ≠ c")).toBe("$a \\leq b \\neq c$");
     expect(normalizePastedMath("2 × π")).toBe("$2 \\times \\pi$");
     expect(normalizePastedMath("2⋅x")).toBe("$2\\cdot x$");
+  });
+
+  it("gives a power of several characters its box", () => {
+    expect(normalizePastedMath("$2^34+x^-1$")).toBe("$2^{34} + x^{-1}$");
+    expect(normalizePastedMath("a_12 = 3^2.5")).toBe("$a_{12} = 3^{2.5}$");
   });
 
   it("leaves already-delimited math dollars in place", () => {
@@ -131,4 +137,25 @@ describe("shouldProbeClipboardForImagePaste", () => {
     expect(shouldProbeClipboardForImagePaste("√16+x=20")).toBe(true);
     expect(shouldProbeClipboardForImagePaste("a".repeat(40))).toBe(true);
   });
+});
+
+it("leaves an escaped underscore as the character it is", () => {
+  expect(normalizePastedMath(String.raw`$\text{run\_12}+x_12$`)).toBe(String.raw`$\text{run\_12} + x_{12}$`);
+});
+
+it.each([
+  [String.raw`$\frac{1}2$`, String.raw`$\frac{1}{2}$`],
+  [String.raw`$\frac12$`, String.raw`$\frac{1}{2}$`],
+  [String.raw`$\frac x\pi$`, String.raw`$\frac{x}{\pi}$`],
+  [String.raw`$\sqrt\frac12$`, String.raw`$\sqrt{\frac{1}{2}}$`],
+  [String.raw`$\sqrt[3]8$`, String.raw`$\sqrt[3]{8}$`],
+  [String.raw`$\vec v_0$`, String.raw`$\vec{v}_{0}$`],
+  [String.raw`$x^\alpha$`, String.raw`$x^{\alpha}$`],
+  [String.raw`$\sum_{n=1}^5n^2$`, String.raw`$\sum_{n=1}^{5}n^{2}$`],
+  [String.raw`$\frac{x^2}{\sqrt3}$`, String.raw`$\frac{x^{2}}{\sqrt{3}}$`],
+  [String.raw`$x^\mathrm{T}$`, String.raw`$x^{\mathrm{T}}$`],
+  [String.raw`$a\_1$`, String.raw`$a\_1$`],
+  ["2 apples", "2 apples"],
+])("writes the boxes of %s pasted on the pad", (text, boxed) => {
+  expect(normalizePadPaste(text)).toBe(boxed);
 });

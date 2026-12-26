@@ -4,6 +4,7 @@
  * `apps/api/app/modules/math/solve/unicode_normalize.py`.
  */
 
+import { readGroup } from "@/lib/math/latexGroups";
 import { nativeEditRange } from "@/lib/math/keyboard/composerChange";
 import { formatMathExpr } from "@/lib/math/formatInput";
 import { isMathLike } from "@/lib/math/normalizeImplicit";
@@ -180,8 +181,65 @@ function rewriteUnicodeSqrts(s: string, nesting = 0): string {
   return out;
 }
 
+/** A script of several characters with no braces (`2^34`, `x^-1`); `\_12` is an underscore. */
+const BARE_SCRIPT = /(?<!\\)([\^_])(-\d+(?:\.\d+)?|\d+\.\d+|\d{2,})/g;
+
+/** Pasted maths, each such script a box the caret can stand in (`2^{34}`): cut at the caret, its `4` left the power. */
 function formatPastedExpr(expr: string): string {
-  return formatMathExpr(restoreCopiedFractions(expr));
+  return formatMathExpr(restoreCopiedFractions(expr)).replace(BARE_SCRIPT, "$1{$2}");
+}
+
+/** A script, or a command of one or two boxes; `\_` is a character. */
+const TAKES_BOXES = /(?<!\\)[\^_]|\\(?:([dt]?frac|binom)|sqrt|vec|hat|bar|mathbb|mathbf)(?![A-Za-z])/g;
+const COMMAND_OR_SYMBOL = /\\[A-Za-z]+|[A-Za-z0-9]/y;
+
+/** What stands at `at` as one box, its own boxes written: a group's inside, `\frac12` whole, one symbol. */
+function argumentAt(expr: string, from: number): { value: string; next: number } | null {
+  let at = from;
+  while (expr[at] === " ") at += 1;
+  const group = readGroup(expr, at, "{", "}");
+  if (group) return { value: boxedArguments(group.value), next: group.next };
+  TAKES_BOXES.lastIndex = at;
+  const taker = TAKES_BOXES.exec(expr);
+  if (taker?.index === at) return taker[0].length > 1 ? withBoxes(expr, taker) : null;
+  COMMAND_OR_SYMBOL.lastIndex = at;
+  const symbol = COMMAND_OR_SYMBOL.exec(expr)?.[0];
+  if (!symbol) return null;
+  let next = at + symbol.length;
+  if (symbol.length > 1) for (let box; (box = readGroup(expr, next, "{", "}")); ) next = box.next;
+  return { value: expr.slice(at, next), next };
+}
+
+function withBoxes(expr: string, taker: RegExpExecArray): { value: string; next: number } {
+  let next = taker.index + taker[0].length;
+  if (taker[0] === "\\sqrt" && expr[next] === "[") next = expr.indexOf("]", next) + 1 || next;
+  let value = expr.slice(taker.index, next);
+  for (let boxes = taker[1] ? 2 : 1; boxes > 0; boxes -= 1) {
+    const argument = argumentAt(expr, next);
+    if (!argument) break;
+    value += `{${argument.value}}`;
+    next = argument.next;
+  }
+  return { value, next };
+}
+
+/** `x^2`, `\sqrt2`, `\frac{1}2` with every box written, as the pad's own keys write them. */
+function boxedArguments(expr: string): string {
+  let out = "";
+  let at = 0;
+  for (;;) {
+    TAKES_BOXES.lastIndex = at;
+    const taker = TAKES_BOXES.exec(expr);
+    if (!taker) return out + expr.slice(at);
+    const boxed = withBoxes(expr, taker);
+    out += expr.slice(at, taker.index) + boxed.value;
+    at = boxed.next;
+  }
+}
+
+/** Maths pasted on the pad: a box with no braces drew off the line, or lost its sign as the caret stepped into it. */
+export function normalizePadPaste(text: string): string {
+  return normalizePastedMath(text).replace(/\$[^$]+\$/g, boxedArguments);
 }
 
 function looksLikeEquationSystem(text: string): boolean {
@@ -225,7 +283,7 @@ export function normalizePastedMath(delta: string): string {
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter((line) => line.length > 0)
-      .map((line) => `$${formatMathExpr(line)}$`)
+      .map((line) => `$${formatPastedExpr(line)}$`)
       .join("\n");
   }
   return `$${formatPastedExpr(trimmed)}$`;

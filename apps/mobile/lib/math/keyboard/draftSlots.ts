@@ -4,9 +4,11 @@ import {
   nodeSlots,
   shiftDraftNodes,
   templateAround,
+  wholeGroupEnd,
   type DraftNode,
   type DraftTemplate,
 } from "@/lib/math/keyboard/draftNodes";
+import { UNBRACED_SYMBOL_SOURCE } from "@/lib/math/keyboard/caretStops";
 import { caretInGroup, type LatexGroup, type TextSelection } from "@/lib/math/keyboard/symbols";
 import { readGroup } from "@/lib/math/latexGroups";
 
@@ -27,7 +29,21 @@ const COMMAND_GROUPS_START = /^\\[A-Za-z]+(?:\{[^{}]*\})+/;
 const SYMBOL_COMMAND = /\\[^A-Za-z\s]$/;
 const SYMBOL_COMMAND_START = /^\\[^A-Za-z\s]/;
 
+const UNBRACED_SYMBOL_END = new RegExp(`(?:${UNBRACED_SYMBOL_SOURCE})$`);
+const UNBRACED_SYMBOL_START = new RegExp(`^(?:${UNBRACED_SYMBOL_SOURCE})`);
+
+/** The length of a `\bar{x^{2}}` ending the text, one symbol however deep its maths; 0 for none. */
+function wholeGroupLength(prefix: string): number {
+  const open = matchingCloserOpen(prefix, prefix.length - 1, 0);
+  const command = open == null ? null : /\\[A-Za-z]+$/.exec(prefix.slice(0, open));
+  return command && wholeGroupEnd(prefix, command.index) === prefix.length ? prefix.length - command.index : 0;
+}
+
 function lastTokenLength(prefix: string): number {
+  const whole = wholeGroupLength(prefix);
+  if (whole) return whole;
+  const unbraced = prefix.match(UNBRACED_SYMBOL_END);
+  if (unbraced) return unbraced[0].length;
   const wrapped = prefix.match(COMMAND_GROUPS);
   if (wrapped) return wrapped[0].length;
   const symbol = prefix.match(SYMBOL_COMMAND);
@@ -38,6 +54,10 @@ function lastTokenLength(prefix: string): number {
 }
 
 function firstTokenLength(s: string): number {
+  const whole = wholeGroupEnd(s, 0);
+  if (whole != null) return whole;
+  const unbraced = s.match(UNBRACED_SYMBOL_START);
+  if (unbraced) return unbraced[0].length;
   const wrapped = s.match(COMMAND_GROUPS_START);
   if (wrapped) return wrapped[0].length;
   const symbol = s.match(SYMBOL_COMMAND_START);
@@ -90,6 +110,8 @@ function deleteTokenBefore(
   if (template) return templateBackspace(text, template, cut);
   const command = plainCommandTouching(text, cut, min);
   if (command) return deleteRange(text, command[0], command[1]);
+  const whole = wholeGroupLength(text.slice(min, cut));
+  if (whole) return deleteRange(text, cut - whole, cut);
   const prev = text[cut - 1];
   if (prev === "{" && (text[cut] === "}" || text[cut] === "]" || text[cut] === ")")) {
     let from = cut - 1;

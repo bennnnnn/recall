@@ -167,8 +167,10 @@ type Props = {
   accessibilityLabel: string;
   onPress: () => void;
   height: number;
-  /** Keys a row is divided into; the converter's Ask key spans two. */
+  /** Keys a row is divided into; the converter's Send key spans two. */
   span?: number;
+  /** The key that sends to the chat: the accent, as the composer's Send. */
+  accent?: boolean;
 };
 
 /** One key for every page of the math pad, the converter included. */
@@ -180,10 +182,11 @@ export const MathKey = memo(function MathKey({
   onPress,
   height,
   span = 1,
+  accent = false,
 }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
-  const ink = theme.text;
+  const ink = accent ? theme.onPrimary : theme.text;
   return (
     <Pressable
       onPress={onPress}
@@ -191,7 +194,8 @@ export const MathKey = memo(function MathKey({
       style={({ pressed }) => [
         s.key,
         { height, flex: span },
-        Platform.OS === "ios" && pressed && s.pressed,
+        accent && s.accent,
+        Platform.OS === "ios" && pressed && (accent ? s.accentPressed : s.pressed),
       ]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
@@ -235,4 +239,6 @@ const makeStyles = (theme: Theme) =>
       borderColor: theme.border,
     },
     pressed: { backgroundColor: theme.control },
+    accent: { backgroundColor: theme.primary, borderColor: theme.primary },
+    accentPressed: { opacity: 0.8 },
   });

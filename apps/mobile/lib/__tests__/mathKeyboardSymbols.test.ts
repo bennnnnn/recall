@@ -319,6 +319,15 @@ describe("slot navigation", () => {
     expect(caretStepRight(text, slots[0]!.den.close)).toBe(slots[0]!.den.close + 1);
   });
 
+  // Pasted: a caret inside would cut the command in two, and its accent or bar would go.
+  it.each([
+    "\\bar{x}", "\\overline{AB}", "\\hat{\\mathbf{x}}", "\\frac12", "\\frac 1 2", "\\frac1x", "\\not\\in", "\\not=", "^2", "_1", "^\\alpha", "\\sqrt2", "\\sqrt x", "\\sqrt\\pi", "\\vec v", "\\hat x",
+  ])("steps over %s whole", (symbol) => {
+    const text = `$${symbol}+1$`;
+    expect(caretStepRight(text, 1)).toBe(1 + symbol.length);
+    expect(caretStepLeft(text, 1 + symbol.length)).toBe(1);
+  });
+
   it("keeps commas inside parentheses, brackets, and set braces", () => {
     const comma = MATH_PAD_KEYS.find((s) => s.id === "comma")!;
     const one = MATH_PAD_KEYS.find((s) => s.id === "digit-1")!;

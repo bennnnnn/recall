@@ -19,9 +19,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { type MeterLevel, VoiceComposerWaveform } from "@/features/speech/components/VoiceComposerWaveform";
-import {
-  MATH_DRAFT_PREVIEW_HEIGHT,
-} from "@/features/chat/components/MathDraftPreview";
+import { MATH_DRAFT_PREVIEW_HEIGHT } from "@/features/chat/components/mathDraftStyles";
 import {
   ComposerAttachButton,
   ComposerClearControl,
@@ -35,7 +33,7 @@ import { ComposerSendControls } from "@/features/chat/components/ComposerSendCon
 import { ComposerDraftField } from "@/features/chat/components/ComposerDraftField";
 import { useReadingColumnStyle } from "@/features/chat/hooks/useReadingColumn";
 import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
-import { liveAnswerShows, MATH_LIVE_ANSWER_HEIGHT, MathLiveAnswer, mathCardStyles } from "@/features/chat/components/MathLiveAnswer";
+import { MATH_LIVE_ANSWER_HEIGHT, MathLiveAnswer, mathCardStyles } from "@/features/chat/components/MathLiveAnswer";
 import { makeChatComposerStyles } from "@/features/chat/components/chatComposerStyles";
 import { ComposerAttachmentPreview } from "@/features/attachments/components/ComposerAttachmentPreview";
 import {
@@ -179,8 +177,8 @@ export const ChatComposer = memo(function ChatComposer({
   const padUnder = math.mathBarOpen ? math.padHeight : 0;
   const mathChromeHeight =
     padUnder +
-    (math.mathBarOpen && liveAnswerShows(input) ? MATH_LIVE_ANSWER_HEIGHT : 0) +
-    (showMathPreview ? MATH_DRAFT_PREVIEW_HEIGHT : 0) +
+    (math.mathBarOpen ? MATH_LIVE_ANSWER_HEIGHT : 0) +
+    (showMathPreview && !mathBarOpen ? MATH_DRAFT_PREVIEW_HEIGHT : 0) +
     (scanHint ? COMPOSER_SCAN_HINT_HEIGHT : 0) +
     (sendStatus ? COMPOSER_STATUS_LINE_HEIGHT : 0) + (tooLong ? COMPOSER_STATUS_LINE_HEIGHT : 0);
 
@@ -207,18 +205,16 @@ export const ChatComposer = memo(function ChatComposer({
   const voiceActive = voiceRecording || voiceTranscribing;
   // While the waveform takes the field's place, the row never splits.
   const rowFit = useComposerRowFit(voiceActive ? "" : input, fontScale);
-  // From the draft's first key, the math keyboard's answer takes the row of buttons under it.
-  const answerShows = mathBarOpen && liveAnswerShows(input);
   const fieldLayout = useComposerFieldLayout({
     input,
     draftRevision: draft?.revision,
     fontScale,
-    buttonRowBelow: rowFit.wraps && !answerShows, // the answer's row is in the math chrome
+    buttonRowBelow: rowFit.wraps && !mathBarOpen, // the answer's row is in the math chrome
     onInputFrameExtraChange,
     mathPadOpen: mathBarOpen,
   });
   const { composerExpanded, toggleExpanded, showExpandControl } = fieldLayout;
-  const stacked = rowFit.wraps || composerExpanded || answerShows;
+  const stacked = rowFit.wraps || composerExpanded || mathBarOpen;
 
   const bottomPad = Math.max(insets.bottom, CHAT_COMPOSER_MIN_BOTTOM_PAD);
   const gapFadeStyle = useAnimatedStyle(() => {
@@ -296,8 +292,7 @@ export const ChatComposer = memo(function ChatComposer({
         streaming={streaming}
         onStop={onStop}
         onSend={() => sendAndCloseMath()}
-        showSend={showSend}
-        askMath={mathBarOpen && math.mathGroup !== "converter"}
+        showSend={showSend && !(mathBarOpen && math.mathGroup === "converter")} // it has its own Send
         sendBusy={sendBusy}
         isOffline={isOffline} quotaBlocked={quotaBlocked}
         tooLong={tooLong}
@@ -392,7 +387,7 @@ export const ChatComposer = memo(function ChatComposer({
             </View>
             {stacked ? (
               <View style={[s.controlsRow, mathBarOpen && mathCardStyles.controlsRow]} testID="composer-controls-row">
-                {mathBarOpen ? answerShows && <MathLiveAnswer input={input} onUseResult={math.useResult} /> : attachButton}
+                {mathBarOpen ? <MathLiveAnswer input={input} /> : attachButton}
                 {trailingControls}
               </View>
             ) : null}

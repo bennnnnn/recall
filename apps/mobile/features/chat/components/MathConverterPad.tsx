@@ -146,8 +146,8 @@ export const MathConverterPad = memo(function MathConverterPad({
             cell === "ask" ? (
               <MathKey
                 key={cell}
-                label={streaming ? t("chat.stop") : t("chat.math_converter_ask")}
-                accessibilityLabel={streaming ? t("chat.stop") : t("chat.math_converter_ask")}
+                icon={streaming ? "stop" : "arrow-up"}
+                accessibilityLabel={streaming ? t("chat.stop") : t("chat.math_converter_send_a11y")} accent
                 testID="math-converter-ask"
                 onPress={ask}
                 height={keyHeight}

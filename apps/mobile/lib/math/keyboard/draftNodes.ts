@@ -10,9 +10,12 @@ import {
   readDelimGroup,
   type LatexGroup,
 } from "@/lib/math/keyboard/symbols";
+import { WHOLE_GROUP_COMMANDS } from "@/lib/math/commandName";
+import { readGroup } from "@/lib/math/latexGroups";
 
 export type DraftNode =
-  | { kind: "text"; start: number; end: number }
+  /** `joined`: cut from the text before it, so a long sum can wrap there. */
+  | { kind: "text"; start: number; end: number; joined?: true }
   | { kind: "frac"; start: number; end: number; num: LatexGroup; den: LatexGroup }
   | { kind: "sqrt"; start: number; end: number; index?: LatexGroup; body: LatexGroup }
   | { kind: "script"; start: number; end: number; mark: "^" | "_"; body: LatexGroup }
@@ -36,8 +39,9 @@ function cmdAt(text: string, i: number, cmd: string): boolean {
 }
 
 function tryFrac(text: string, i: number): Extract<DraftNode, { kind: "frac" }> | null {
-  if (!cmdAt(text, i, "\\frac")) return null;
-  const num = readBraceGroup(text, i + 5);
+  const name = ["\\frac", "\\dfrac", "\\tfrac"].find((command) => cmdAt(text, i, command));
+  if (!name) return null;
+  const num = readBraceGroup(text, i + name.length);
   if (!num) return null;
   const den = readBraceGroup(text, num.close + 1);
   if (!den) return null;
@@ -135,6 +139,17 @@ function tryGroup(text: string, i: number): Extract<DraftNode, { kind: "group" }
   return { kind: "group", start, end: body.close + 1, open, close: closeCh, body };
 }
 
+const WHOLE_GROUP = /\\([A-Za-z]+)\{/y;
+
+/** Just after `\bar{…}` or `\mathrm{…}` at `at`, whose maths is drawn whole; else null. */
+export function wholeGroupEnd(text: string, at: number): number | null {
+  if (text[at] !== "\\") return null;
+  WHOLE_GROUP.lastIndex = at;
+  const name = WHOLE_GROUP.exec(text)?.[1];
+  if (!name || !WHOLE_GROUP_COMMANDS.has(name)) return null;
+  return readGroup(text, WHOLE_GROUP.lastIndex - 1, "{", "}")?.next ?? null;
+}
+
 /** Top-level tappable constructs in the composer draft (source offsets). */
 export function findDraftNodes(text: string): DraftNode[] {
   const nodes: DraftNode[] = [];
@@ -144,6 +159,11 @@ export function findDraftNodes(text: string): DraftNode[] {
     if (end > textStart) nodes.push({ kind: "text", start: textStart, end });
   };
   while (i < text.length) {
+    const whole = wholeGroupEnd(text, i);
+    if (whole != null) {
+      i = whole; // Text still: `\bar{x^2}` cut at its power drew no bar.
+      continue;
+    }
     const frac = tryFrac(text, i);
     if (frac) {
       flush(i);

@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import type { makeChatComposerStyles } from "@/features/chat/components/chatComposerStyles";
@@ -6,8 +6,6 @@ import { useSendUpload } from "@/features/chat/hooks/useSendUpload";
 import { COMPOSER_CONTROL_SIZE } from "@/features/chat/model/composerLogic";
 import { VoiceMicButton } from "@/features/speech/components/VoiceMicButton";
 import { useTheme } from "@/lib/theme/colors";
-import { Space } from "@/lib/theme/space";
-import { Type, Weight } from "@/lib/theme/type";
 import { IconButton } from "@/ui/controls/IconButton";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
@@ -18,7 +16,6 @@ type Props = {
   onStop: () => void;
   onSend: () => void;
   showSend: boolean;
-  askMath?: boolean;
   sendBusy: boolean;
   isOffline: boolean;
   /** The day's limit is reached (any plan by a refusal, Free by its count). */
@@ -63,7 +60,6 @@ export function ComposerSendControls({
   onStop,
   onSend,
   showSend,
-  askMath = false,
   sendBusy,
   isOffline,
   quotaBlocked = false,
@@ -111,8 +107,6 @@ export function ComposerSendControls({
   // the thread with the offline card (`useOfflineRetry`), or, with a file or another message
   // already waiting, stay in the draft and the card says why. A take's Send always ends it.
   const sendDisabled = busy || voiceTranscribing || (!voiceRecording && (attachBusy || quotaBlocked || tooLong));
-  const ask = askMath && !voiceActive;
-  const label = t(ask ? "chat.math_converter_ask" : "chat.send_a11y");
   return (
     <View style={s.sendBtnSlot}>
       {scan}
@@ -128,12 +122,12 @@ export function ComposerSendControls({
       ) : null}
       {showSend || busy ? (
         <Pressable
-          style={[s.sendBtn, ask && [mathAsk.button, { backgroundColor: theme.surfaceAlt }], (sendDisabled || held) && s.sendBtnDisabled]}
+          style={[s.sendBtn, (sendDisabled || held) && s.sendBtnDisabled]}
           onPress={voiceActive ? onSendVoice : onSend}
           disabled={sendDisabled}
           hitSlop={TRAILING_SLOP}
           accessibilityRole="button"
-          accessibilityLabel={sendBusy ? t("chat.sending") : label}
+          accessibilityLabel={sendBusy ? t("chat.sending") : t("chat.send_a11y")}
           // The day's limit on any plan: Free's words offered an upgrade to a Pro at its own stop.
           accessibilityHint={isOffline ? t("chat.offline_body") : quotaBlocked ? t("chat.quota_exceeded_pro") : undefined}
           accessibilityState={{ disabled: sendDisabled, busy }}
@@ -141,8 +135,6 @@ export function ComposerSendControls({
         >
           {busy ? (
             <ActivityIndicator size="small" color={theme.textTertiary} />
-          ) : ask ? (
-            <Text style={[mathAsk.label, { color: held ? theme.textTertiary : theme.text }]}>{label}</Text>
           ) : (
             <Icon
               name="arrow-up"
@@ -159,8 +151,3 @@ export function ComposerSendControls({
 /** Send's, Stop's and the mic's slop: none toward the scanner on their left, so a tap on its
  * edge is never theirs; 36 pt plus 8 still makes a 44 pt target. */
 const TRAILING_SLOP = { top: 8, bottom: 8, left: 0, right: 8 };
-
-const mathAsk = StyleSheet.create({
-  button: { width: undefined, minWidth: COMPOSER_CONTROL_SIZE, paddingHorizontal: Space.md },
-  label: { ...Type.compact, ...Weight.bold },
-});

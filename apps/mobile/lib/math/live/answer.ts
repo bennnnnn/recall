@@ -1,7 +1,7 @@
 /**
  * The composer's live answer: while the math keyboard is open, a draft that is a calculation
  * (`$3+1\times 2$`) shows its value under it (`= 5`) as each key lands. The answer is worked on
- * the phone and can be used in another calculation. Ask sends the draft to the chat (CLAUDE.md, Golden Rule 7). A draft that is not a calculation shows nothing.
+ * the phone; Send takes the draft to the chat (CLAUDE.md, Golden Rule 7). A draft that is not a calculation shows nothing.
  * One with no number at all says undefined (`1 ÷ 0`, `tan 90°`, `log 0`), and one with ± shows
  * each branch (`signs.ts`).
  *
@@ -10,7 +10,7 @@
  * the phone's test checks this module against the same file.
  */
 import type { LiveResult } from "@/lib/math/live/evaluate";
-import { formatBranches, formatLiveResult, formatValues, reusableValue, shownValues, type LiveAnswer } from "@/lib/math/live/format";
+import { formatBranches, formatLiveResult, formatValues, shownValues, type LiveAnswer } from "@/lib/math/live/format";
 import { LATEX_SPACE, readCalculation, type LiveMode, type LiveNode } from "@/lib/math/live/read";
 import { isTypedFraction, workSigns, type LiveSigns } from "@/lib/math/live/signs";
 
@@ -71,8 +71,5 @@ export function liveAnswer(draft: string, undefinedWord: string, mode: LiveMode 
   const preferFraction = prefersFraction(draft);
   if (signs.kind === "branches") return formatBranches(signs.branches, preferFraction, undefinedWord);
   if (signs.kind === "values") return formatValues(signs.values, preferFraction);
-  const answer = formatLiveResult(signs.result, { preferFraction, typedFraction: isTypedFraction(node, signs.result) }, undefinedWord);
-  const reuse = mode === "calculator" ? reusableValue(signs.result) : null;
-  if (!reuse || withoutClosingEquals(draft).trim() === `$${reuse}$`) return answer;
-  return { ...answer, reuse };
+  return formatLiveResult(signs.result, { preferFraction, typedFraction: isTypedFraction(node, signs.result) }, undefinedWord);
 }

@@ -1,24 +1,22 @@
-import { createContext, memo, useContext, useMemo, useRef, type ReactElement } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Fragment, memo, useContext, useMemo, useRef, type ReactElement } from "react";
+import { Pressable, Text, View } from "react-native";
 
 import { ResettableErrorBoundary } from "@/components/ResettableErrorBoundary";
 import { reportMathDraftCrash } from "@/lib/sentry";
-import { DraftRadical } from "@/features/chat/components/DraftRadical";
+import { MathDraftSize, type MathDraftSizes } from "@/features/chat/components/mathDraftSize";
+import { useDraftStyles, type DraftStyles } from "@/features/chat/components/mathDraftStyles";
+import { DraftRadical, RADICAL_INDEX_RATIO } from "@/features/chat/components/DraftRadical";
 import { MathComposerCaret } from "@/features/chat/components/MathComposerCaret";
 import { MathText } from "@/components/rich/MathText";
 import { splitInlineMath } from "@/lib/markdown/preprocess";
+import { caretStopsBetween } from "@/lib/math/keyboard/caretStops";
 import { findDraftNodes, shiftDraftNodes, type DraftNode } from "@/lib/math/keyboard/draftNodes";
 import { caretAfterExpression, caretBeforeExpression } from "@/lib/math/keyboard/draftSlots";
-import { DRAFT_TEXT_SIZE, draftShowsMathPreview, draftTermBefore, scriptSize, spacedDraftMath, spokenDraft, splitBeforeOperator, textRuns } from "@/lib/math/keyboard/draftText";
+import { cutAtOperations, DRAFT_TEXT_SIZE, draftShowsMathPreview, draftTermBefore, eachSideOf, scriptSize, spacedDraftMath, spokenDraft, splitBeforeOperator, textRuns } from "@/lib/math/keyboard/draftText";
 import { healDroppedCommandSlash } from "@/lib/math/healMathSource";
 import { innermostSlot, type LatexGroup } from "@/lib/math/keyboard/symbols";
 import { latexNeedsTallLine, MATH_TALL_LINE_HEIGHT } from "@/lib/math/text";
-import { MATH_FONT, mathFace } from "@/lib/theme/fonts";
-import { Space } from "@/lib/theme/space";
-import { Theme, useTheme } from "@/lib/theme/colors";
-
-export const MATH_DRAFT_PREVIEW_HEIGHT = 48;
-
+import { useTheme, type Theme } from "@/lib/theme/colors";
 
 type ScriptNode = Extract<DraftNode, { kind: "script" }>;
 
@@ -26,12 +24,11 @@ type ScriptNode = Extract<DraftNode, { kind: "script" }>;
 const LIMIT_BASE = /\\(?:sum|prod|lim)\s*$/;
 
 const INTEGRAL_BASE = /\\int\s*$/;
-const INTEGRAL_SIGN_SIZE = 32;
-const INTEGRAL_SIGN_LINE = 36;
-
-/** The formula's text size here; a script's provider makes it smaller. */
-const DraftTextSize = createContext(DRAFT_TEXT_SIZE);
-
+/** ∑ and ∏ are drawn upright and large, as print has them, with the maths face's
+ * capitals: it has no ∑ of its own, and the phone's is a heavy sans one. `lim` is a word. */
+const BIG_SIGNS: Record<string, string> = { sum: "Σ", prod: "Π" };
+/** A run cut from the text before it sits against it: one number, not two. */
+const JOINED = { paddingLeft: 0, marginLeft: -3 };
 
 function isLimitBase(input: string, node: DraftNode): boolean {
   return node.kind === "text" && LIMIT_BASE.test(input.slice(node.start, node.end).replace(/\$/g, ""));
@@ -76,6 +73,10 @@ type Props = {
    * empty space under one-line math such as `[4,4]`.
    */
   sent?: boolean;
+  /** The formula's text size: a message's unless the math keyboard's page gives its own. */
+  size?: number;
+  /** The first line's least height, so a fraction typed on it does not move the line. */
+  lineHeight?: number;
 };
 
 /**
@@ -88,16 +89,16 @@ export const MathDraftPreview = memo(function MathDraftPreview(props: Props) {
       area="math_draft"
       resetKey={props.input}
       report={reportMathDraftCrash}
-      fallback={<DraftAsTyped input={props.input} sent={props.sent ?? false} />}
+      fallback={<DraftAsTyped input={props.input} sent={props.sent ?? false} size={props.size} />}
     >
       <DrawnDraft {...props} />
     </ResettableErrorBoundary>
   );
 });
 
-function DraftAsTyped({ input, sent }: { input: string; sent: boolean }) {
+function DraftAsTyped({ input, sent, size = DRAFT_TEXT_SIZE }: { input: string; sent: boolean; size?: number }) {
   const theme = useTheme();
-  const s = useMemo(() => makeStyles(theme), [theme]);
+  const s = useDraftStyles(size);
   return (
     <View
       style={[s.wrap, sent && s.sent]}
@@ -106,7 +107,7 @@ function DraftAsTyped({ input, sent }: { input: string; sent: boolean }) {
       // The words as typed: none of the drawing's code, which may be what threw.
       {...(sent ? { accessible: true, accessibilityRole: "text", accessibilityLabel: input } : READER_SKIPS)}
     >
-      <Text style={{ color: theme.text, fontSize: DRAFT_TEXT_SIZE }}>{input}</Text>
+      <Text style={{ color: theme.text, fontSize: size }}>{input}</Text>
     </View>
   );
 }
@@ -117,9 +118,11 @@ function DrawnDraft({
   onMoveCaret,
   showCaret = true,
   sent = false,
+  size = DRAFT_TEXT_SIZE,
+  lineHeight,
 }: Props) {
-  const theme = useTheme();
-  const s = useMemo(() => makeStyles(theme), [theme]);
+  const s = useDraftStyles(size);
+  const sizes = useMemo(() => ({ base: size, size }), [size]);
   // When the input looks like math but has no `$` delimiters (e.g. "√9" or
   // "x^2 = 4"), wrap it so findDraftNodes/splitInlineMath treat it as math.
   const healed = useMemo(() => {
@@ -128,7 +131,10 @@ function DrawnDraft({
   }, [input, caret]);
   const mathInput = healed.text;
   const viewCaret = healed.start;
-  const nodes = useMemo(() => findDraftNodes(mathInput), [mathInput]);
+  const nodes = useMemo(
+    () => cutAtOperations(mathInput, findDraftNodes(mathInput)),
+    [mathInput],
+  );
   const parts = useMemo(() => splitInlineMath(mathInput), [mathInput]);
   const before = caretBeforeExpression(mathInput);
   const after = caretAfterExpression(mathInput);
@@ -141,6 +147,7 @@ function DrawnDraft({
   const pieces = clusterDraftNodes(nodes);
   const pieceCaret = liveCaret ? viewCaret : -1;
   return (
+    <MathDraftSize.Provider value={sizes}>
     <View
       style={[s.wrap, s.row, sent ? s.sent : tall && { minHeight: MATH_TALL_LINE_HEIGHT }]}
       testID="math-draft-preview"
@@ -151,7 +158,7 @@ function DrawnDraft({
         <Pressable
           testID="math-slot-before"
           onPress={() => onMoveCaret?.(before)}
-          style={s.edge}
+          style={[s.edge, lineHeight != null && { minHeight: lineHeight }]}
           accessible={false}
         >
           {showBeforeCaret ? <MathComposerCaret testID="math-slot-before-caret" /> : null}
@@ -180,6 +187,26 @@ function DrawnDraft({
         </Pressable>
       )}
     </View>
+    </MathDraftSize.Provider>
+  );
+}
+
+/**
+ * The math keyboard's page before its first key: the caret where that key will be drawn, laid
+ * out as the draft is, so nothing moves when it lands.
+ */
+export function EmptyMathDraft({ size, lineHeight }: { size: number; lineHeight: number }) {
+  const s = useDraftStyles(size);
+  const sizes = useMemo(() => ({ base: size, size }), [size]);
+  return (
+    <MathDraftSize.Provider value={sizes}>
+      <View style={[s.wrap, s.row]} pointerEvents="none" testID="math-draft-empty">
+        <View style={[s.edge, { minHeight: lineHeight }]} />
+        <View style={s.textHit}>
+          <MathComposerCaret testID="math-composer-caret" />
+        </View>
+      </View>
+    </MathDraftSize.Provider>
   );
 }
 
@@ -201,8 +228,7 @@ function DraftAtom({
   /** A piece of the draft's own row, not inside a box: the only place a letter leans. */
   top?: boolean;
 }) {
-  const theme = useTheme();
-  const s = useMemo(() => makeStyles(theme), [theme]);
+  const s = useDraftStyles();
   const limits = piece.scripts.length > 0 && isLimitBase(input, piece.node);
   const integral = piece.scripts.length > 0 && isIntegralBase(input, piece.node);
   const sup = piece.scripts.filter((node) => node.mark === "^");
@@ -211,15 +237,18 @@ function DraftAtom({
   // An operator's limits sit on the operator alone: the text before it stays text.
   const split = (integral || limits) && piece.node.kind === "text" ? splitBeforeOperator(input, piece.node) : null;
   const lead = split?.lead ? <DraftPiece node={split.lead} {...kit} top={top} /> : null;
-  const base = <DraftPiece node={split?.operator ?? piece.node} {...kit} top={top} script={sup.length ? "sup" : sub.length ? "sub" : undefined} />;
+  const base = <DraftPiece node={split?.operator ?? piece.node} led={lead !== null} {...kit} top={top} script={sup.length ? "sup" : sub.length ? "sub" : undefined} />;
+  const operator = split ? /\\([a-z]+)/.exec(input.slice(split.operator.start, split.operator.end))?.[1] : undefined;
+  const bigSign = operator ? BIG_SIGNS[operator] : undefined;
+  const sign = (glyph: string, testID: string) => (
+    <OperatorSign glyph={glyph} testID={testID} at={split?.operator.start ?? piece.node.start} led={lead !== null} {...kit} />
+  );
   if (integral) {
     return (
       <>
         {lead}
-        <View style={s.integral} testID="math-integral">
-          <Text style={s.integralSign} testID="math-integral-sign">
-            ∫
-          </Text>
+        <View style={s.atom} testID="math-integral">
+          {sign("∫", "math-integral-sign")}
           <View style={s.integralLimits} testID="math-integral-limits">
             <ScriptStack scripts={sup} {...kit} place="over" />
             <ScriptStack scripts={sub} {...kit} place="over" />
@@ -243,10 +272,31 @@ function DraftAtom({
       {lead}
       <View style={s.limitAtom}>
         <ScriptStack scripts={sup} {...kit} place="over" />
-        {base}
+        {bigSign ? sign(bigSign, "math-big-sign") : base}
         <ScriptStack scripts={sub} {...kit} place="over" />
       </View>
     </>
+  );
+}
+
+/** A drawn sign at its script's size. */
+const inScript = (sign: { fontSize: number; lineHeight: number }, base: number, size: number) =>
+  size < base && { fontSize: (sign.fontSize * size) / base, lineHeight: (sign.lineHeight * size) / base };
+
+/** A drawn ∫, ∑ or ∏: a tap puts the caret before it, drawn here when no text before it draws it. */
+function OperatorSign({ glyph, testID, at, led, caret, before, onMoveCaret }: {
+  glyph: string; testID: string; at: number; led: boolean;
+  caret: number; before: number; onMoveCaret?: (pos: number) => void;
+}) {
+  const s = useDraftStyles();
+  const { base, size } = useContext(MathDraftSize);
+  // In a script (`x^{\sum …}`) it is the script's size.
+  const scaled = inScript(s.integralSign, base, size);
+  return (
+    <Pressable onPress={() => onMoveCaret?.(at)} style={s.slotRow} accessible={false}>
+      {caret === at && at > before && !led ? <MathComposerCaret testID={`${testID}-caret`} between /> : null}
+      <Text style={[s.integralSign, scaled]} testID={testID}>{glyph}</Text>
+    </Pressable>
   );
 }
 
@@ -267,8 +317,7 @@ function ScriptStack({
   onMoveCaret?: (pos: number) => void;
   place?: "side" | "over";
 }) {
-  const theme = useTheme();
-  const s = useMemo(() => makeStyles(theme), [theme]);
+  const s = useDraftStyles();
   if (scripts.length === 0) return null;
   const sup = scripts.filter((node) => node.mark === "^");
   const sub = scripts.filter((node) => node.mark === "_");
@@ -302,60 +351,75 @@ type PieceProps = {
   onMoveCaret?: (pos: number) => void;
   /** In the draft's own row, where a last italic letter needs room to lean (`P` drew as `F`). */
   top?: boolean;
+  /** The text before it ends where it starts, and draws the caret that stands there. */
+  led?: boolean;
   /** The script after the piece: as in TeX its last letter sits against a subscript, and leans before a superscript. */
   script?: "sub" | "sup";
 };
 
 /** What a piece draws with: the draft and caret, the styles, and its slots' shared props. */
 type PieceKit = PieceProps & {
-  s: ReturnType<typeof makeStyles>;
+  s: DraftStyles;
   theme: Theme;
   slot: { text: string; caret: number; before: number; after: number; onMoveCaret?: (pos: number) => void };
-  /** Text size here: smaller inside a script. */
-  size: number;
-};
+} & MathDraftSizes;
 
 type PieceRenderer<K extends DraftNode["kind"]> = (
   node: Extract<DraftNode, { kind: K }>,
   kit: PieceKit,
 ) => ReactElement | null;
 
-/** A run of plain draft text; a tap near its front puts the caret there, else at its end. */
-const textPiece: PieceRenderer<"text"> = (node, { input, caret, before, after, onMoveCaret, top, script, s, theme, size }) => {
-  const runs = textRuns(input, node.start, node.end);
-  if (runs.length === 0) return null;
-  let start = node.start;
-  if (input[start] === "$") start += 1;
-  let end = node.end;
-  if (input[end - 1] === "$") end -= 1;
+/** A run of plain draft text, its caret at an end or between two characters; a tap puts the caret at the nearest character. */
+function TextRun({ node, kit }: { node: Extract<DraftNode, { kind: "text" }>; kit: PieceKit }) {
+  const { input, caret, before, after, onMoveCaret, top, led, script, s, theme, base, size } = kit;
+  const widthRef = useRef(0);
+  const parts = eachSideOf(caret, input, node.start, node.end).map((part) => ({ ...part, runs: textRuns(input, part.start, part.end) }));
+  if (parts.every((part) => part.runs.length === 0)) return null;
+  const start = input[node.start] === "$" ? node.start + 1 : node.start;
+  const end = input[node.end - 1] === "$" ? node.end - 1 : node.end;
   return (
     <Pressable
       testID="math-slot-text"
-      onPress={(e) => {
-        const x = e.nativeEvent.locationX;
-        onMoveCaret?.(x < 8 ? start : end);
+      onLayout={(e) => {
+        widthRef.current = e.nativeEvent.layout.width;
       }}
-      style={s.textHit}
+      onPress={(e) => onMoveCaret?.(stopNearest(input, start, end, e.nativeEvent.locationX, widthRef.current))}
+      style={[s.textHit, node.joined && JOINED]}
       accessible={false}
     >
       <View style={s.slotRow}>
-        {caret === start && start > before ? (
-          <MathComposerCaret testID="math-slot-text-caret-start" />
+        {caret === start && start > before && !node.joined && !led ? (
+          <MathComposerCaret testID="math-slot-text-caret-start" between />
         ) : null}
-        {runs.map((run, i) =>
-          run.math ? (
-            <MathText key={i} latex={spacedDraftMath(run.text, { termBefore: i === 0 && draftTermBefore(input, node.start), tight: size < DRAFT_TEXT_SIZE })} textColor={theme.text} fontSize={size} lean={i < runs.length - 1 ? top : script === "sup" || (top && !script)} />
-          ) : (
-            <Text key={i} style={[s.prose, { fontSize: size }]}>
-              {run.text}
-            </Text>
-          ),
-        )}
-        {caret === end && end < after ? <MathComposerCaret testID="math-slot-text-caret" /> : null}
+        {parts.map((part) => (
+          <Fragment key={part.start}>
+            {part.start !== node.start ? <MathComposerCaret testID="math-slot-text-caret" between /> : null}
+            {part.runs.map((run, i) =>
+              run.math ? (
+                <MathText key={i} latex={spacedDraftMath(run.text, { termBefore: i === 0 && draftTermBefore(input, part.start), tight: size < base })} textColor={theme.text} fontSize={size} lean={part.end < node.end || i < part.runs.length - 1 ? top : script === "sup" || (top && !script)} />
+              ) : (
+                <Text key={i} style={[s.prose, { fontSize: size }]}>
+                  {run.text}
+                </Text>
+              ),
+            )}
+          </Fragment>
+        ))}
+        {caret === end && end < after ? <MathComposerCaret testID="math-slot-text-caret" between /> : null}
       </View>
     </Pressable>
   );
-};
+}
+
+/** The caret stop a tap at `x` on a run `width` wide means: the nearest, its characters taken as equal. */
+function stopNearest(input: string, start: number, end: number, x: number, width: number): number {
+  if (width <= 0) return x < 8 ? start : end;
+  const stops = caretStopsBetween(input, start, end);
+  const at = Math.round((x / width) * (stops.length - 1));
+  return stops[Math.max(0, Math.min(stops.length - 1, at))] ?? end;
+}
+
+const textPiece: PieceRenderer<"text"> = (node, kit) => <TextRun node={node} kit={kit} />;
 
 const fracPiece: PieceRenderer<"frac"> = (node, { s, slot }) => (
   <View style={s.frac} testID="math-frac">
@@ -365,12 +429,14 @@ const fracPiece: PieceRenderer<"frac"> = (node, { s, slot }) => (
   </View>
 );
 
-const sqrtPiece: PieceRenderer<"sqrt"> = (node, { theme, slot }) => (
+const sqrtPiece: PieceRenderer<"sqrt"> = (node, { theme, slot, base, size }) => (
   <DraftRadical
     color={theme.text}
     index={
       node.index ? (
-        <EditSlot {...slot} group={node.index} testID="math-slot-nroot-index" fontSize={12} compact />
+        <MathDraftSize.Provider value={{ base, size: Math.round(size * RADICAL_INDEX_RATIO) }}>
+          <EditSlot {...slot} group={node.index} testID="math-slot-nroot-index" compact />
+        </MathDraftSize.Provider>
       ) : null
     }
   >
@@ -378,14 +444,14 @@ const sqrtPiece: PieceRenderer<"sqrt"> = (node, { theme, slot }) => (
   </DraftRadical>
 );
 
-const scriptPiece: PieceRenderer<"script"> = (node, { s, slot, size }) => {
+const scriptPiece: PieceRenderer<"script"> = (node, { s, slot, base, size }) => {
   const sub = node.mark === "_";
   return (
     <View style={s.inline} testID={sub ? "math-sub" : "math-sup"}>
       <View style={sub ? s.sub : s.sup}>
-        <DraftTextSize.Provider value={scriptSize(size)}>
+        <MathDraftSize.Provider value={{ base, size: scriptSize(size) }}>
           <EditSlot {...slot} group={node.body} testID={sub ? "math-slot-sub" : "math-slot-sup"} />
-        </DraftTextSize.Provider>
+        </MathDraftSize.Provider>
       </View>
     </View>
   );
@@ -397,37 +463,37 @@ const bracePiece: PieceRenderer<"brace"> = (node, { s, slot }) => (
   </View>
 );
 
-const absPiece: PieceRenderer<"abs"> = (node, { s, slot }) => (
+const absPiece: PieceRenderer<"abs"> = (node, { s, slot, size }) => (
   <View style={s.inline} testID="math-abs">
-    <Text style={s.prose}>|</Text>
+    <Text style={[s.prose, { fontSize: size }]}>|</Text>
     <EditSlot {...slot} group={node.body} testID="math-slot-abs" />
-    <Text style={s.prose}>|</Text>
+    <Text style={[s.prose, { fontSize: size }]}>|</Text>
   </View>
 );
 
-const binomPiece: PieceRenderer<"binom"> = (node, { s, slot }) => (
+const binomPiece: PieceRenderer<"binom"> = (node, { s, slot, size }) => (
   <View style={s.inline} testID="math-binom">
-    <Text style={s.prose}>C(</Text>
+    <Text style={[s.prose, { fontSize: size }]}>C(</Text>
     <EditSlot {...slot} group={node.n} testID="math-slot-binom-n" />
-    <Text style={s.prose}>,</Text>
+    <Text style={[s.prose, { fontSize: size }]}>,</Text>
     <EditSlot {...slot} group={node.k} testID="math-slot-binom-k" />
-    <Text style={s.prose}>)</Text>
+    <Text style={[s.prose, { fontSize: size }]}>)</Text>
   </View>
 );
 
-const vecPiece: PieceRenderer<"vec"> = (node, { s, slot }) => (
+const vecPiece: PieceRenderer<"vec"> = (node, { s, slot, base, size }) => (
   <View style={s.vec} testID="math-vec">
-    <Text style={s.vecArrow}>→</Text>
+    <Text style={[s.vecArrow, inScript(s.vecArrow, base, size)]}>→</Text>
     <EditSlot {...slot} group={node.body} testID="math-slot-vec" />
   </View>
 );
 
 /** `\sin(x)`, `[a]`, `\{1,2\}`, `\lfloor x \rfloor`: the opening, the slot, the close. */
-const groupPiece: PieceRenderer<"group"> = (node, { s, slot }) => (
+const groupPiece: PieceRenderer<"group"> = (node, { s, slot, size }) => (
   <View style={s.inline} testID="math-group">
-    <Text style={s.prose}>{node.open}</Text>
+    <Text style={[s.prose, { fontSize: size }]}>{node.open}</Text>
     <EditSlot {...slot} group={node.body} testID="math-slot-group" />
-    <Text style={s.prose}>{node.close}</Text>
+    <Text style={[s.prose, { fontSize: size }]}>{node.close}</Text>
   </View>
 );
 
@@ -444,13 +510,13 @@ const DRAFT_PIECES: { [K in DraftNode["kind"]]: PieceRenderer<K> } = {
   group: groupPiece,
 };
 
-function DraftPiece({ node, input, caret, before, after, onMoveCaret, top, script }: PieceProps & { node: DraftNode }) {
+function DraftPiece({ node, input, caret, before, after, onMoveCaret, top, led, script }: PieceProps & { node: DraftNode }) {
   const theme = useTheme();
-  const s = useMemo(() => makeStyles(theme), [theme]);
-  const size = useContext(DraftTextSize);
+  const s = useDraftStyles();
+  const { base, size } = useContext(MathDraftSize);
   const slot = { text: input, caret, before, after, onMoveCaret };
   const render = DRAFT_PIECES[node.kind] as PieceRenderer<DraftNode["kind"]>;
-  return render(node, { input, caret, before, after, onMoveCaret, top, script, s, theme, slot, size });
+  return render(node, { input, caret, before, after, onMoveCaret, top, led, script, s, theme, slot, base, size });
 }
 
 function EditSlot({
@@ -462,7 +528,6 @@ function EditSlot({
   testID,
   onMoveCaret,
   compact = false,
-  fontSize,
 }: {
   text: string;
   group: LatexGroup;
@@ -474,16 +539,16 @@ function EditSlot({
   /** Radicand slot: the bar is this slot's top border, so the content needs a
    * tight line box or the digits hang well below it. */
   compact?: boolean;
-  fontSize?: number;
 }) {
   const theme = useTheme();
-  const s = useMemo(() => makeStyles(theme), [theme]);
-  const size = useContext(DraftTextSize);
+  const s = useDraftStyles();
+  const { base, size } = useContext(MathDraftSize);
   const widthRef = useRef(0);
   const inner = text.slice(group.open + 1, group.close);
   const empty = inner.length === 0;
   const nested = inner ? shiftDraftNodes(findDraftNodes(inner), group.open + 1) : [];
   const structured = nested.some((node) => node.kind !== "text");
+  const parts = eachSideOf(caret, text, group.open + 1, group.close).map((part) => text.slice(part.start, part.end));
   const focus = innermostSlot(text, caret);
   const active =
     focus != null && focus.open === group.open && focus.close === group.close;
@@ -501,11 +566,14 @@ function EditSlot({
           return;
         }
         const width = widthRef.current;
-        const atFront = width > 0 && e.nativeEvent.locationX < width / 2;
-        onMoveCaret?.(atFront ? group.open + 1 : group.close);
+        const x = e.nativeEvent.locationX;
+        const atFront = width > 0 && x < width / 2;
+        // Drawn maths in the box takes its own taps: one beside it means the box's nearer end.
+        const nearer = atFront ? group.open + 1 : group.close;
+        onMoveCaret?.(structured || width <= 0 ? nearer : stopNearest(text, group.open + 1, group.close, x, width));
       }}
       // A filled script hugs its text: the tap-target width read as a gap after the base.
-      style={[s.slot, !empty && size < DRAFT_TEXT_SIZE && s.slotTight, empty && s.slotActive]}
+      style={[s.slot, !empty && size < base && s.slotTight, empty && s.slotActive]}
       accessible={false}
     >
       <View style={s.slotRow}>
@@ -523,149 +591,23 @@ function EditSlot({
           ))
         ) : (
           <>
-            {inner && atStart ? <MathComposerCaret testID={`${testID}-caret-start`} /> : null}
-            {inner ? (
-              <MathText latex={spacedDraftMath(inner, { tight: (fontSize ?? size) < DRAFT_TEXT_SIZE })} textColor={theme.text} compact={compact} fontSize={fontSize ?? size} />
-            ) : active ? (
+            {inner && atStart ? <MathComposerCaret testID={`${testID}-caret-start`} between /> : null}
+            {inner ? parts.map((part, i) => (
+              <Fragment key={i}>
+                {i > 0 ? <MathComposerCaret testID={`${testID}-caret-inside`} between /> : null}
+                <MathText latex={spacedDraftMath(part, { termBefore: i > 0 && draftTermBefore(text, caret), tight: size < base })} textColor={theme.text} compact={compact} fontSize={size} />
+              </Fragment>
+            )) : active ? (
               <View style={s.placeholderActive}>
                 <MathComposerCaret testID={`${testID}-caret`} />
               </View>
             ) : (
               <View style={s.placeholder} testID={`${testID}-placeholder`} />
             )}
-            {inner && atEnd ? <MathComposerCaret testID={`${testID}-caret-end`} /> : null}
+            {inner && atEnd ? <MathComposerCaret testID={`${testID}-caret-end`} between /> : null}
           </>
         )}
       </View>
     </Pressable>
   );
 }
-
-const makeStyles = (theme: Theme) =>
-  StyleSheet.create({
-    wrap: {
-      alignSelf: "flex-start",
-      width: "100%",
-      minHeight: MATH_DRAFT_PREVIEW_HEIGHT,
-      justifyContent: "center",
-      paddingHorizontal: 2,
-      marginBottom: 2,
-    },
-    sent: {
-      minHeight: 0,
-      marginBottom: 0,
-    },
-    row: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      alignItems: "center",
-      justifyContent: "flex-start",
-      gap: 1,
-    },
-    atom: {
-      flexDirection: "row",
-      alignItems: "center",
-    },
-    limitAtom: {
-      alignItems: "center",
-    },
-    integral: {
-      flexDirection: "row",
-      alignItems: "center",
-    },
-    integralSign: {
-      ...mathFace(MATH_FONT),
-      fontSize: INTEGRAL_SIGN_SIZE,
-      lineHeight: INTEGRAL_SIGN_LINE,
-      color: theme.text,
-    },
-    integralLimits: {
-      height: INTEGRAL_SIGN_LINE,
-      marginLeft: Space.xxs,
-      justifyContent: "space-between",
-    },
-    // The base keeps 2pt of tap padding on its right; the script sits against
-    // the letter, as `x²` does in a reply.
-    scriptStack: {
-      marginLeft: -2,
-      alignItems: "flex-start",
-    },
-    scriptOver: {
-      alignItems: "center",
-    },
-    scriptLift: { marginBottom: 6 },
-    scriptDrop: { marginTop: 6 },
-    inline: {
-      flexDirection: "row",
-      alignItems: "center",
-    },
-    // Slot text, function names and delimiters (| C( , )) are part of the
-    // formula: the math face, not the system font beside KaTeX slots.
-    prose: {
-      ...mathFace(MATH_FONT),
-      fontSize: 16,
-      color: theme.text,
-    },
-    frac: {
-      alignItems: "center",
-      minWidth: 28,
-    },
-    vinculum: {
-      alignSelf: "stretch",
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: theme.text,
-      marginVertical: 2,
-    },
-    vec: {
-      alignItems: "center",
-    },
-    vecArrow: {
-      ...mathFace(MATH_FONT),
-      fontSize: 12,
-      lineHeight: 12,
-      color: theme.text,
-      marginBottom: -2,
-    },
-    sup: { marginBottom: 2 },
-    sub: { marginTop: 2 },
-    slot: {
-      minWidth: 12,
-      minHeight: 16,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: 1,
-    },
-    slotTight: {
-      minWidth: 0,
-      paddingHorizontal: 0,
-    },
-    slotActive: {
-      backgroundColor: theme.primaryLight,
-      borderRadius: 4,
-    },
-    slotRow: {
-      flexDirection: "row",
-      alignItems: "center",
-    },
-    textHit: {
-      paddingHorizontal: 2,
-      minHeight: 22,
-      justifyContent: "center",
-    },
-    placeholder: {
-      width: 10,
-      height: 14,
-    },
-    placeholderActive: {
-      width: 10,
-      height: 14,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    edge: {
-      minWidth: 6,
-      minHeight: 22,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-  });
