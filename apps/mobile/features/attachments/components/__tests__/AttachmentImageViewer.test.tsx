@@ -200,9 +200,12 @@ describe("AttachmentImageViewer", () => {
     expect(view.getByTestId("attachment-viewer-image").props.source).toEqual({ uri: "https://external.test/preview.jpg" });
   });
 
-  it("detaches a cached image when the account changes", async () => {
+  it.each([false, true])("detaches a cached image when the account changes (loaded: %s)", async (loaded) => {
     jest.mocked(ensureLocalAttachmentFile).mockResolvedValueOnce("file:///cache/previous-account.jpg");
     const view = await render(<AttachmentImageViewer onClose={onClose} visible attachmentId="first" />);
+    const image = view.getByTestId("attachment-viewer-image");
+    expect(image.props.source.uri).toBe("file:///cache/previous-account.jpg");
+    if (loaded) await act(async () => image.props.onLoad({ source: { width: 800, height: 400 } }));
     mockGeneration++;
     await view.rerender(<AttachmentImageViewer onClose={onClose} visible attachmentId="first" />);
     expect(view.getByTestId("attachment-viewer-image").props.source).toEqual({
