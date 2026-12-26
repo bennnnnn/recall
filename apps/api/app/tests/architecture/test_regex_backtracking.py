@@ -16,6 +16,8 @@ import pkgutil
 import re
 import time
 
+import pytest
+
 import app.modules as modules_package
 import app.services as services_package
 
@@ -58,6 +60,7 @@ def _timed(attempt: object, text: str) -> float:
     return best
 
 
+@pytest.mark.wall_clock
 def test_no_pattern_backtracks_exponentially_on_a_short_run() -> None:
     patterns = _module_patterns()
     assert len(patterns) > 1_000, "the scan should see the subject readers' tables"
