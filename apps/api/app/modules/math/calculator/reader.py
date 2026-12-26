@@ -18,6 +18,7 @@ import sympy as sp
 
 from app.modules.math.calculator.numbers import (
     binomial_of,
+    counted,
     defined,
     factorial_of,
     power_of,
@@ -524,12 +525,21 @@ class _Reader:
         self.take("}")
         self.take("^")
         high = self.bound_value()
-        index = sp.Symbol(name, integer=True)
+        index = counted(name, low)
         before = len(self.divisors)
         body = self.body(name, index, decline_rest=True)
         refuse_odd_roots(body, index, low)
-        refuse_zero_divisors(self.divisors[before:], index, low, high)
+        self.settle_divisors(before, index, low, high)
         return total(body, index, low, high, product=symbol == r"\prod")
+
+    def settle_divisors(self, before: int, index: Any, low: Any, high: Any) -> None:
+        """A sum answers for what its own terms divide by; the rest is left to one around it."""
+        own = [divisor for divisor in self.divisors[before:] if divisor.has(index)]
+        self.divisors[before:] = [d for d in self.divisors[before:] if not d.has(index)]
+        around = [bound for bound in self.bound.values() if bound != index]
+        if any(around and d.is_zero is not False and d.has(*around) for d in own):
+            raise Unreadable("a term that may be over zero")  # ``∑ ∑ (n-m)/(n-m)``
+        refuse_zero_divisors(own, index, low, high)
 
     def variable(self) -> str:
         symbol = self.take()
@@ -559,14 +569,12 @@ class _Reader:
 
     def limit(self, name: str) -> Any:
         self.take(r"\to")
-        start = self.at
         sign = self.signs()
         if self.peek() == r"\infty":
             self.take()
             point = sign * sp.oo
         else:
-            self.at = start
-            point = sign * self.atom() if sign == 1 else self.negative_point()
+            point = sign * self.atom()
         side = "+-"
         if self.peek() == "^":
             self.take()
@@ -581,9 +589,6 @@ class _Reader:
         self.take("}")
         var = sp.Symbol(name, real=True)
         return limit_of(real_odd_roots(self.body(name, var, decline_rest=False)), var, point, side)
-
-    def negative_point(self) -> Any:
-        return self.signs() * self.atom()
 
     def body(self, name: str, var: Any, *, decline_rest: bool) -> Any:
         """What ∑, ∏, lim and d/dx act on: the term that follows, and the terms after it when

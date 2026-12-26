@@ -16,7 +16,7 @@ from app.modules.math.calculator.worked_out import (
 from app.modules.math.solve.declines import sympy_decline
 from app.services.solving import SolveServiceError
 
-_RELATION = re.compile(r"=|<|>|\\(?:leq?|geq?)(?![A-Za-z])")
+_RELATION = re.compile(r"[<>]\s*=|=|<|>|\\(?:leq?|geq?)(?![A-Za-z])")
 # Relations of sets, congruences and the like, and a list of answers: no equation to solve.
 _NO_EQUATION = re.compile(
     r"\\(?:neq?|approx|equiv|pm|mp|int|iint|iiint|oint|sum|prod|lim|partial|to|in|notin|subset|"
@@ -27,7 +27,10 @@ _NO_EQUATION = re.compile(
 
 
 # ``7\\frac{1}{3}``, each read by the calculator's own grammar first; never a power's digit.
-_MIXED = re.compile(r"(?<![\d.^])(?<!\^-)(\d+) ?\\frac\{(\d+)\}\{(\d+)\}")
+_MIXED = re.compile(r"(?<![\d.^])(?<!\^[-+])(?<!\^[-+] )(\d+) ?\\frac\{(\d+)\}\{(\d+)\}")
+
+
+_CLOSING_SPACE = re.compile(r"(?:\s|~|\\[,;:! ]|\\q?quad(?![A-Za-z]))+\Z")
 
 
 def _for_the_chat(latex: str) -> str:
@@ -36,13 +39,15 @@ def _for_the_chat(latex: str) -> str:
     written = " ".join(symbols_of(latex))
     written = re.sub(r"(?<!\\)([{}^_]) | (?=[{}^_])", r"\1", written)
     written = re.sub(r"(?<=\\mathrm\{)[A-Za-z ]+", lambda n: n[0].replace(" ", ""), written)
+    written = re.sub(r"([<>]) =", r"\1=", written)
     return _MIXED.sub(lambda n: rf"\frac{{{int(n[1]) * int(n[3]) + int(n[2])}}}{{{n[3]}}}", written)
 
 
 def calculate(draft: str) -> CalculatorAnswer | None:
     """The answer to a draft of the math keyboard, or None when the page shows nothing. Runs in
     the SymPy pool."""
-    latex = draft.replace("$", "").strip().removesuffix("=").strip()
+    latex = _CLOSING_SPACE.sub("", draft.replace("$", "").strip())
+    latex = _CLOSING_SPACE.sub("", latex.removesuffix("=")).strip()
     if not latex:
         return None
     found: CalculatorAnswer | None = None

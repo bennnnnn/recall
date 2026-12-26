@@ -6,14 +6,13 @@ from typing import Any
 
 import sympy as sp
 
+from app.modules.math.calculator.operators import MAX_TERMS
 from app.modules.math.calculator.symbols import Unreadable
 
 # Past these a power, a factorial or a sum holds a worker for its whole time limit.
 _MAX_EXPONENT = 400
 _MAX_FACTORIAL = 500
 _MAX_BITS = 8_000
-# Terms looked at for a zero below, where the divisor is no polynomial.
-_TERMS_TRIED = 30
 
 
 def defined(value: Any) -> Any:
@@ -49,20 +48,34 @@ def refuse_odd_roots(body: Any, var: Any, low: Any) -> None:
         raise Unreadable("a root of a negative")
 
 
+def counted(name: str, low: Any) -> Any:
+    """What a sum counts with, known to be no less than where it starts."""
+    if low.is_positive:
+        return sp.Symbol(name, integer=True, positive=True)
+    return sp.Symbol(name, integer=True, nonnegative=low.is_nonnegative or None)
+
+
 def refuse_zero_divisors(divisors: list[Any], index: Any, low: Any, high: Any) -> None:
-    """No term of a sum or product from ``low`` to ``high`` divides by zero."""
+    """Each term of a sum or product from ``low`` to ``high`` divides by no zero. Where that is
+    not sure, the draft is declined."""
+    if not all(_never_zero(divisor, index, low, high) for divisor in divisors):
+        raise Unreadable("a term over zero")
+
+
+def _never_zero(divisor: Any, index: Any, low: Any, high: Any) -> bool:
+    if divisor.is_zero is False:
+        return True  # ``2^n``, ``n!``
     if not low.is_Integer:
-        return
-    for divisor in divisors:
-        if not divisor.has(index):
-            continue
-        poly = divisor.as_poly(index)
-        if poly is not None and poly.domain.is_Exact:
-            zeros = [root for root in poly.ground_roots() if root.is_Integer and root >= low]
-        else:
-            zeros = [n for n in range(low, low + _TERMS_TRIED) if divisor.subs(index, n) == 0]
-        if any(not (high.is_number and zero > high) for zero in zeros):
-            raise Unreadable("a term over zero")
+        return False
+    poly = divisor.as_poly(index)
+    if poly is not None and poly.domain.is_Exact:
+        zeros = [root for root in poly.ground_roots() if root.is_Integer and root >= low]
+        return all(high.is_number and bool(zero > high) for zero in zeros)
+    if not high.is_Integer:
+        return False
+    if high - low >= MAX_TERMS:
+        return False
+    return all(divisor.subs(index, n) != 0 for n in range(low, high + 1))
 
 
 def power_of(base: Any, exponent: Any) -> Any:
