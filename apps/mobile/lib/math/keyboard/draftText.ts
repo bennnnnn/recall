@@ -109,7 +109,7 @@ export function scriptSize(size: number): number {
 }
 
 /** Text between `$`s is math: a lone `x` is the italic variable, not prose. */
-function insideInlineMath(input: string, index: number): boolean {
+export function insideInlineMath(input: string, index: number): boolean {
   let open = false;
   for (let i = 0; i < index; i += 1) {
     if (input[i] === "$" && input[i - 1] !== "\\") open = !open;
