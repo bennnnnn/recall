@@ -51,7 +51,7 @@ def _worked_isolation_steps(
     )
 
     key_steps = equation_key_steps(lhs, rhs, variable)
-    return stringify_key_steps(where_defined(key_steps) if domain_conditions else key_steps)
+    return stringify_key_steps(where_defined(key_steps, domain_conditions))
 
 
 # Values no homework equation has as a lone root: one that holds here holds over a stretch.

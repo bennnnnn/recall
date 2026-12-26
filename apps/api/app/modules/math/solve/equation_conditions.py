@@ -94,9 +94,11 @@ def _parameter_solution_conditions(
     return conditions, cases
 
 
-def where_defined(key_steps: list[Any]) -> list[Any]:
+def where_defined(key_steps: list[Any], conditions: list[str]) -> list[Any]:
     """The working of an equation that leaves values out: ``x/x + x = x + 1`` is true for every
     value but 0, which its card leaves out."""
+    if not conditions:
+        return key_steps
     return [
         replace(step, label="True wherever both sides are defined")
         if step.label.startswith("True for every value")
