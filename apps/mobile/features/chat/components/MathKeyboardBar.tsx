@@ -1,14 +1,15 @@
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { FadingHorizontalScroll } from "@/components/markdown/FadingHorizontalScroll";
 import { MathConverterPad } from "@/features/chat/components/MathConverterPad";
+import type { UnitConverter } from "@/features/chat/hooks/useUnitConverter";
 import { MathKey } from "@/features/chat/components/MathKey";
 import { CHAT_COMPOSER_MIN_BOTTOM_PAD } from "@/features/chat/model/composerLogic";
 import { selection as hapticSelection } from "@/lib/haptics";
-import { PAD_GAP, TAB_ROW_HEIGHT, padKeyHeight } from "@/lib/math/keyboard/pad";
+import { PAD_GAP, TAB_ROW_HEIGHT, converterKeyHeight, padKeyHeight } from "@/lib/math/keyboard/pad";
 import {
   MATH_KEYBOARD_GROUPS,
   padRows,
@@ -20,24 +21,21 @@ import {
 } from "@/lib/math/keyboard/symbols";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
-import { Button } from "@/ui/controls/Button";
 import { Chip } from "@/ui/controls/Chip";
-import { IconButton } from "@/ui/controls/IconButton";
-import { IconSize } from "@/ui/icons/sizes";
 
 type Props = {
   open: boolean;
   height: number;
-  onToggle: () => void;
   onInsert: (spec: MathKeyboardSymbol) => void;
   onCaret: (direction: "left" | "right") => void;
   onAsk: (text: string) => void;
   onStop: () => void;
   streaming: boolean;
+  askHeld: boolean;
   onBackspace: () => void;
-  onPaste: () => void;
   group: MathKeyboardGroup;
   onGroupChange: (group: MathKeyboardGroup) => void;
+  converter: UnitConverter;
 };
 
 function PadKey({ cell, keyHeight, onInsert, onBackspace, onCaret }: {
@@ -109,16 +107,16 @@ function usePadLayout(height: number): { keyHeight: number; frame: ViewStyle } {
 export const MathKeyboardBar = memo(function MathKeyboardBar({
   open,
   height,
-  onToggle,
   onInsert,
   onCaret,
   onAsk,
   onStop,
   streaming,
+  askHeld,
   onBackspace,
-  onPaste,
   group,
   onGroupChange,
+  converter,
 }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -129,7 +127,6 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
 
   if (!open) return null;
 
-
   return (
     <View
       style={[s.pad, frame]}
@@ -138,33 +135,15 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
     >
       <View style={s.tabs}>
         <GroupTabs group={group} onGroupChange={onGroupChange} style={s.tabScroll} contentStyle={s.tabRow} />
-        <IconButton
-          name="clipboard"
-          size={IconSize.sm}
-          color={theme.primary}
-          onPress={() => {
-            hapticSelection();
-            onPaste();
-          }}
-          accessibilityLabel={t("chat.math_keyboard_paste")}
-          testID="math-keyboard-paste"
-        />
-        <Button
-          title={t("chat.math_keyboard_abc")}
-          variant="ghost"
-          size="sm"
-          onPress={onToggle}
-          accessibilityLabel={t("chat.math_keyboard_abc")}
-          testID="math-keyboard-abc"
-        />
       </View>
       <View style={s.keys}>
         {group === "converter" ? (
           <MathConverterPad
-            keyHeight={keyHeight}
+            keyHeight={converterKeyHeight(height)}
+            converter={converter}
             onAsk={onAsk}
             onStop={onStop}
-            streaming={streaming}
+            streaming={streaming} askHeld={askHeld}
           />
         ) : (
           rows.map((row, r) => (
@@ -177,6 +156,9 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
     </View>
   );
 });
+
+/** How much of the tab before the open one shows: past the row's fade. */
+const TAB_PEEK = Space.minTouch;
 
 /** The pad's groups (Basics, Algebra, Greek…): a row of tabs over the keys, faded where more scroll. */
 function GroupTabs({
@@ -192,24 +174,34 @@ function GroupTabs({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  // The keyboard opens on the page last used: its tab is in sight, the one before it peeking in.
+  const [openedOn] = useState(group);
+  const [startAt, setStartAt] = useState(0);
   return (
     <FadingHorizontalScroll
       testID="math-keyboard-tabs"
       fadeColor={theme.surfaceAlt}
+      startAt={startAt}
       style={style}
       contentContainerStyle={contentStyle}
       accessibilityRole="tablist"
     >
       {MATH_KEYBOARD_GROUPS.map((id) => (
-        <Chip
+        <View
           key={id}
-          label={t(`chat.math_keyboard_group_${id}`)}
-          selected={id === group}
-          onPress={() => onGroupChange(id)}
-          accessibilityRole="tab"
-          compact
-          testID={`math-keyboard-tab-${id}`}
-        />
+          onLayout={id === openedOn ? (e) => setStartAt(Math.max(0, e.nativeEvent.layout.x - TAB_PEEK)) : undefined}
+          testID={`math-keyboard-tab-place-${id}`}
+        >
+          <Chip
+            label={t(`chat.math_keyboard_group_${id}`)}
+            selected={id === group}
+            onPress={() => onGroupChange(id)}
+            accessibilityRole="tab"
+            compact
+            onPage
+            testID={`math-keyboard-tab-${id}`}
+          />
+        </View>
       ))}
     </FadingHorizontalScroll>
   );
@@ -232,13 +224,10 @@ const makeStyles = (theme: Theme) =>
     },
     tabs: {
       height: TAB_ROW_HEIGHT,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: Space.xxs,
     },
-    // The tabs run on behind Paste and ABC: the cut edge fades, so the last ones read as more.
+    // The tabs run past the edge: it fades, so the last ones read as more.
     tabScroll: { flex: 1 },
-    tabRow: { flexDirection: "row", alignItems: "center", gap: Space.xxs, paddingRight: Space.xxs },
+    tabRow: { flexDirection: "row", alignItems: "center", gap: Space.xxs },
     keys: { flex: 1, gap: PAD_GAP },
     row: { flexDirection: "row", gap: PAD_GAP },
   });

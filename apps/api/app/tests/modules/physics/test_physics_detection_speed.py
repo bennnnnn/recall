@@ -89,6 +89,7 @@ def _clear_caches() -> None:
     extract._extract_physics_intent.cache_clear()
 
 
+@pytest.mark.wall_clock
 def test_every_physics_pattern_is_linear_on_adversarial_text() -> None:
     patterns = _physics_patterns()
     assert len(patterns) > 100, "the scan should see the extractor and cue tables"

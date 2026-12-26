@@ -36,7 +36,6 @@ export const GLYPHS = {
   "chevron-right": [["path",{"d":"m9 18 6-6-6-6"}]],
   "chevron-up": [["path",{"d":"m18 15-6-6-6 6"}]],
   "circle": [["circle",{"cx":"12","cy":"12","r":"10"}]],
-  "clipboard": [["rect",{"width":"8","height":"4","x":"8","y":"2","rx":"1","ry":"1"}],["path",{"d":"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"}]],
   "clock": [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M12 6v6l4 2"}]],
   "close": [["path",{"d":"M18 6 6 18"}],["path",{"d":"m6 6 12 12"}]],
   "close-circle": [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"m15 9-6 6"}],["path",{"d":"m9 9 6 6"}]],

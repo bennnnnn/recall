@@ -1,32 +1,37 @@
 import { fireEvent, render } from "@testing-library/react-native";
+import { ScrollView } from "react-native";
 
 import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
+import { useUnitConverter } from "@/features/chat/hooks/useUnitConverter";
+import type { MathKeyboardGroup } from "@/lib/math/keyboard/symbols";
+import { lightTheme } from "@/lib/theme/colors";
 
 const noop = () => {};
 
-function renderPad() {
-  return render(
+function Pad({ group = "basics" }: { group?: MathKeyboardGroup }) {
+  return (
     <MathKeyboardBar
       open
       height={260}
-      onToggle={noop}
       onInsert={noop}
       onCaret={noop}
       onAsk={noop}
       onStop={noop}
-      streaming={false}
+      streaming={false} askHeld={false}
       onBackspace={noop}
-      onPaste={noop}
-      group="basics"
+      group={group}
       onGroupChange={noop}
-    />,
+      converter={useUnitConverter(false)}
+    />
   );
 }
 
-// "Greek" and "Converter" sat cut off against the pinned Paste and ABC buttons, with no
+const renderPad = () => render(<Pad />);
+
+// "Greek" and "Converter" sat cut off against buttons once pinned beside them, with no
 // sign the row went on.
 describe("math keyboard tab row", () => {
-  it("fades its cut edge while tabs run on past Paste and ABC", async () => {
+  it("fades its cut edge while tabs run on", async () => {
     const view = await renderPad();
     const tabs = view.getByTestId("math-keyboard-tabs");
     expect(view.queryByTestId("scroll-fade-end")).toBeNull();
@@ -46,5 +51,33 @@ describe("math keyboard tab row", () => {
     await fireEvent(tabs, "contentSizeChange", 400, 36);
     expect(view.queryByTestId("scroll-fade-end")).toBeNull();
     expect(view.queryByTestId("scroll-fade-start")).toBeNull();
+  });
+
+  // Reopened on Greek, the row stood at Basics: no tab was marked as the open one.
+  it("opens on the page last used, and stays put when another tab is picked", async () => {
+    const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => undefined);
+    const view = await render(<Pad group="greek" />);
+    const tabs = view.getByTestId("math-keyboard-tabs");
+    await fireEvent(tabs, "layout", { nativeEvent: { layout: { width: 360, height: 44 } } });
+    await fireEvent(tabs, "contentSizeChange", 520, 44);
+    await fireEvent(view.getByTestId("math-keyboard-tab-place-greek"), "layout", {
+      nativeEvent: { layout: { x: 300, y: 0, width: 70, height: 44 } },
+    });
+    expect(scrollTo.mock.calls).toEqual([[{ x: 256, animated: false }]]);
+    await view.rerender(<Pad group="stats" />);
+    // The tab picked turns semibold and shifts the rest: the row stays where the user left it.
+    await fireEvent(view.getByTestId("math-keyboard-tab-place-greek"), "layout", {
+      nativeEvent: { layout: { x: 304, y: 0, width: 68, height: 44 } },
+    });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    scrollTo.mockRestore();
+  });
+
+  // Owner, 2026-12-26: white keys, the tabs in the app's background colour.
+  it("draws white keys under tabs of the page's colour, the open tab in the accent", async () => {
+    const view = await render(<Pad />);
+    expect(view.getByTestId("math-key-digit-7")).toHaveStyle({ backgroundColor: lightTheme.surface });
+    expect(view.getByTestId("math-keyboard-tab-trig")).toHaveStyle({ backgroundColor: lightTheme.bg });
+    expect(view.getByTestId("math-keyboard-tab-basics")).toHaveStyle({ backgroundColor: lightTheme.primaryLight });
   });
 });

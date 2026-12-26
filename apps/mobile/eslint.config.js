@@ -57,7 +57,7 @@ const CONTROLS_OWNED_BY_UI_KIT = [
 const CLIPBOARD_OWNED_BY_LIB = [
   {
     name: "expo-clipboard",
-    message: "Use copyToClipboard (or pasteClipboardText) from @/lib/clipboard; a copy control uses useCopyText.",
+    message: "Use copyToClipboard from @/lib/clipboard; a copy control uses useCopyText.",
   },
 ];
 

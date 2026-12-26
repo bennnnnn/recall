@@ -171,6 +171,8 @@ type Props = {
   span?: number;
   /** The key that sends to the chat: the accent, as the composer's Send. */
   accent?: boolean;
+  /** Greyed as the composer's held Send. */
+  disabled?: boolean;
 };
 
 /** One key for every page of the math pad, the converter included. */
@@ -183,22 +185,26 @@ export const MathKey = memo(function MathKey({
   height,
   span = 1,
   accent = false,
+  disabled = false,
 }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
-  const ink = accent ? theme.onPrimary : theme.text;
+  const ink = disabled ? theme.textTertiary : accent ? theme.onPrimary : theme.text;
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       android_ripple={{ color: theme.pressed, foreground: true }}
       style={({ pressed }) => [
         s.key,
         { height, flex: span },
         accent && s.accent,
+        disabled && s.disabled,
         Platform.OS === "ios" && pressed && (accent ? s.accentPressed : s.pressed),
       ]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
       testID={testID}
     >
       {icon ? (
@@ -234,11 +240,12 @@ const makeStyles = (theme: Theme) =>
       alignItems: "center",
       justifyContent: "center",
       overflow: "hidden",
-      backgroundColor: theme.bg,
+      backgroundColor: theme.surface,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.border,
     },
     pressed: { backgroundColor: theme.control },
     accent: { backgroundColor: theme.primary, borderColor: theme.primary },
     accentPressed: { opacity: 0.8 },
+    disabled: { backgroundColor: theme.border, borderColor: theme.border },
   });

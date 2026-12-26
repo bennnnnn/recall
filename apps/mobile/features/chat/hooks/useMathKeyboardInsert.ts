@@ -26,7 +26,6 @@ import {
   extractInsertedDelta,
   isMostlyProsePaste,
   shouldProbeClipboardForImagePaste,
-  normalizePadPaste,
 } from "@/lib/math/keyboard/pasteNormalize";
 import { caretAfterExpression, spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import {
@@ -34,8 +33,6 @@ import {
   hasBareCommand,
   healDroppedCommandSlash,
 } from "@/lib/math/healMathSource";
-import { joinsCommandName } from "@/lib/math/commandName";
-import { insideInlineMath } from "@/lib/math/keyboard/draftText";
 import { mathPadHeight } from "@/lib/math/keyboard/pad";
 import { useLatestRef } from "@/lib/latestRef";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
@@ -88,35 +85,6 @@ function caretOnPad(text: string, caret: TextSelection): TextSelection | null {
   return at === caret.start ? null : { start: at, end: at };
 }
 
-/** The draft a pad paste makes: it replaces the selection, as the field's own paste does. */
-export type PastedDraft = { draft: string; caret: number };
-
-/**
- * One pasted formula joins the one the caret is in; more than one goes after it. Their own `$`
- * inside its `$…$` closed it halfway, and the page showed `\sqrt2` as code.
- */
-function splicePaste(draft: string, sel: TextSelection, text: string): PastedDraft {
-  let pasted = normalizePadPaste(text);
-  let { start, end } = sel;
-  if (pasted.includes("$") && insideInlineMath(draft, start) && !draft.slice(start, end).includes("$")) {
-    const formula = /^\s*(\$\$?)([^$]+)\1\s*$/.exec(pasted)?.[2];
-    const close = draft.indexOf("$", end);
-    if (formula != null) pasted = formula.trim();
-    else if (close !== -1) {
-      start = end = close + 1;
-      pasted = ` ${pasted}`;
-    }
-  }
-  if (insideInlineMath(draft, start)) {
-    // `\pi` then a pasted `x` is no `\pix`.
-    if (joinsCommandName(draft.slice(0, start), pasted)) pasted = ` ${pasted}`;
-    if (joinsCommandName(pasted, draft.slice(end))) pasted = `${pasted} `;
-  }
-  const before = draft.slice(0, start) + pasted;
-  const made = before + draft.slice(end);
-  return { draft: made, caret: caretOnPad(made, { start: before.length, end: before.length })?.start ?? before.length };
-}
-
 export function useMathKeyboardInsert(options: {
   input: string;
   draftRevision?: number;
@@ -143,7 +111,7 @@ export function useMathKeyboardInsert(options: {
   const [seenRevision, setSeenRevision] = useState(draftRevision);
   const pinRef = useRef<TextSelection | null>(null);
   const mathBarOpenRef = useRef(false);
-  /** Outside tap hides the pad, but the next composer focus brings it back. ABC clears this. */
+  /** Outside tap hides the pad, but the next composer focus brings it back. The back arrow clears this. */
   const resumeMathRef = useRef(false);
   const [resumeMathOnFocus, setResumeMathOnFocus] = useState(false);
   const textRef = useLatestRef(input);
@@ -341,15 +309,6 @@ export function useMathKeyboardInsert(options: {
     commitMathEdit(healed.text, { start: healed.start, end: healed.end });
   }, [commitMathEdit, selection, textRef]);
 
-  const pastedDraft = useCallback(
-    (text: string) => splicePaste(textRef.current, pinRef.current ?? selection, text), [selection, textRef]);
-  const pasteText = useCallback(async (text: string, made: PastedDraft) => {
-    if (!text) return;
-    setPreview(true);
-    const { draft, caret } = made;
-    commitMathEdit(draft, { start: caret, end: caret });
-  }, [commitMathEdit, setPreview]);
-
   const stepCaret = useCallback(
     (direction: "left" | "right") => {
       const sel = pinRef.current ?? selection;
@@ -394,8 +353,6 @@ export function useMathKeyboardInsert(options: {
     onChangeText,
     insertSymbol,
     backspace,
-    pasteText,
-    pastedDraft,
     moveCaret,
     stepCaret,
     symbols: MATH_KEYBOARD_SYMBOLS,
