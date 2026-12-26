@@ -104,13 +104,15 @@ def _needs_ocr(page: Any, text: str, drawn: bool) -> bool:
         return drawn
     # A short caption over a scan is not a text layer. Inspect references
     # without decoding images. Repeated margins are handled after the pass.
-    if len(text) > 160:
+    if len(text) > OCR_CHECK_CHARS:
         return False
     return _drawn_image_pixels(page) >= _SCAN_PIXELS
 
 
 # A page with no more text than this may be a scan with a caption or a running header.
 SHORT_PAGE_CHARS = 100
+# A page with more text than this is never taken for a scan.
+OCR_CHECK_CHARS = 160
 
 _PAGE_NUMBER = re.compile(r"(?:page\s*)?\d+(?:\s*(?:of|/)\s*\d+)?", re.I)
 

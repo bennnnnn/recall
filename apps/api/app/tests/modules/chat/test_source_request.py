@@ -193,7 +193,7 @@ def test_office_and_mismatch():
         assert public_sources.parse_source(_URL, mime, b"hello", "", 900).hit is None
 
 
-def _sample_pdf():
+def _sample_pdf(repeat=5):
     from pypdf import PdfWriter
     from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
@@ -211,8 +211,8 @@ def _sample_pdf():
             {NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})}
         )
         stream = DecodedStreamObject()
-        label = "Unit 3: Newton and forces" if n == 54 else "Unrelated background " * 5
-        stream.set_data(f"BT /F1 12 Tf 20 400 Td ({label}) Tj ET".encode())
+        label = "Unit 3: Newton and forces" if n == 54 else "Unrelated background " * repeat
+        stream.set_data(f"BT /F1 4 Tf 20 400 Td ({label}) Tj ET".encode())
         page[NameObject("/Contents")] = writer._add_object(stream)
     out = io.BytesIO()
     writer.write(out)
@@ -226,7 +226,7 @@ async def test_book_by_url_and_upload(real, reply, fake_redis):
             pytest.skip("Optional replay of the original textbook from a local download")
         data = await asyncio.to_thread(Path(path).read_bytes)
     else:
-        data = _sample_pdf()
+        data = _sample_pdf(repeat=12)  # Over the limit: page 54 is there because it was chosen.
 
     def serve(req):
         assert req.headers["host"] == "chilot.wordpress.com"
@@ -249,7 +249,9 @@ async def test_book_by_url_and_upload(real, reply, fake_redis):
     )
     for text in (ctx.prompt_messages[-2]["content"], lines[-1]):
         assert "[PDF page 54]" in text and "newton" in text.lower()
-        if real:
+        if not real:
+            assert "[PDF page 60]" not in text
+        else:
             assert "[PDF page 159]" not in text and "[PDF page 173]" not in text
             for term in (
                 "188-page",
@@ -283,6 +285,7 @@ async def test_missing_file_fallback_rejects_lookalikes(monkeypatch, reply, fake
     await _run(ctx, fake_redis)
     assert [h.url for h in ctx.search_sources] == [hits[-1].url]
     assert "alternative" in ctx.prompt_messages[-2]["content"]
+    assert ctx.search_budget.begin_search()  # The reply may still search.
     assert search.await_args.args[1] == ['site:example.org "lesson.txt"']
 
 
@@ -394,3 +397,68 @@ def test_a_short_document_is_sent_whole_and_a_gas_law_names_no_page():
     assert "no page 0" in zero.text
     # A short divider page is no scan: the turn waits for no OCR.
     assert not one.unread_pages
+
+
+@pytest.mark.parametrize(
+    ("text", "read"),
+    [
+        ("Write a summary of https://x.org/a", True),
+        ("Generate 5 quiz questions from https://x.org/ch1.pdf", True),
+        ("Send me the key points of https://x.org/a", True),
+        ("Write a paragraph about https://x.org/a", True),
+        ("Write an email with the link https://x.org/a", False),
+        ("Write Python that downloads data from https://x.org/a", False),
+    ],
+)
+def test_writing_made_from_a_page_reads_it(text, read):
+    assert source_request._wants_link(text) is read
+
+
+@pytest.mark.parametrize(
+    "text", ["Read “https://x.org/a”", "Read https://x.org/a…", "https://x.org/a።"]
+)
+def test_quotes_and_stops_are_no_part_of_a_link(text):
+    assert source_request.explicit_links(text) == ["https://x.org/a"]
+
+
+@pytest.mark.parametrize(
+    ("url", "secret"),
+    [
+        ("https://en.wikipedia.org/wiki/Key", False),
+        ("https://x.org/docs/guides/auth", False),
+        ("https://x.org/course?code=PHY101", False),
+        ("https://x.org/a?X-Goog-Signature=1", True),
+        ("https://x.org/a?apikey=1", True),
+        ("https://x.org/cb?code=1&state=2", True),
+        ("https://x.org/token/9f86d081884c7d659a2f", True),
+        ("https://x.org/unsubscribe?u=1", True),
+    ],
+)
+def test_only_credentials_and_actions_are_private(url, secret):
+    assert bool(source_request._SECRET.search(url)) is secret
+
+
+@pytest.mark.parametrize("words", ["52 to 54", "52 through 54", "52—54", "52-54"])
+def test_a_page_range_is_read_whole(words):
+    read = source_text.read_document("application/pdf", _sample_pdf(), f"pages {words}", 4000)
+    assert [f"[PDF page {n}]" in read.text for n in (51, 52, 53, 54, 55)] == [0, 1, 1, 1, 0]
+    assert "Only pages 52–54 were read" in read.text
+
+
+def test_pages_left_unread_or_blank_are_said(monkeypatch):
+    monkeypatch.setattr(source_text, "_SCAN_CHARS", 1000)
+    read = source_text.read_document("application/pdf", _sample_pdf(), "chapter 3", 4000)
+    assert "Only pages 1–" in read.text
+    from pypdf import PdfWriter
+
+    writer, out = PdfWriter(), io.BytesIO()
+    for _ in range(3):
+        writer.add_blank_page(width=600, height=800)
+    writer.write(out)
+    blank = source_text.read_document("application/pdf", out.getvalue(), "explain page 3", 4000)
+    assert "Page 3 has no text" in blank.text
+
+
+def test_a_chapter_is_not_another_chapters_section():
+    parts = {1: "Section 3 of chapter 1", 2: "Lesson 3 of chapter 2", 3: "Chapter 3 Forces"}
+    assert source_text._rank(parts, "summarize chapter 3")[0] == 3

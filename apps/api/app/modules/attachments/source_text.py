@@ -8,8 +8,8 @@ from contextlib import closing
 
 from app.modules.attachments.text_extract import (
     MAX_INDEX_EXTRACT_CHARS,
+    OCR_CHECK_CHARS,
     PDF_INDEX_MAX_PAGES,
-    SHORT_PAGE_CHARS,
     ExtractedText,
     extract_text_details,
     scanned_pages,
@@ -18,10 +18,14 @@ from app.modules.attachments.text_extract import (
 logger = logging.getLogger(__name__)
 
 _SECTION = re.compile(
-    r"\b(?:chapter|unit|section|lesson|part)\s*#?\s*(\d{1,4}(?:\.\d{1,3})?)\b", re.I
+    r"\b(chapter|unit|section|lesson|part)\s*#?\s*(\d{1,4}(?:\.\d{1,3})?)\b", re.I
 )
 # "page 12", "pp. 3-5"; never the P1 and P2 of a gas law.
-_PAGE = re.compile(r"\b(?:pages?\s*#?|pp?\.)\s*(\d{1,5})(?:\s*[-\u2013]\s*(\d{1,5}))?\b", re.I)
+_PAGE = re.compile(
+    r"\b(?:pages?\s*#?|pp?\.)\s*(\d{1,5})"
+    r"(?:(?:\s*[-\u2013\u2014]\s*|\s+(?:to|through|and)\s+)(\d{1,5}))?\b",
+    re.I,
+)
 _WORD = re.compile(r"\w{3,}", re.UNICODE)
 _STOP = frozenset(
     (
@@ -46,10 +50,11 @@ def _rank(parts: dict[int, str], question: str) -> list[int]:
     page = _PAGE.search(question)
     section = _SECTION.search(question)
     if section:
-        number = re.escape(section[1])
-        heading = re.compile(
-            rf"(?m)^[ \t]*(?:chapter|unit|section|part|lesson)\s*{number}(?!\.\d)\b", re.I
-        )
+        number = re.escape(section[2])
+        # A book's chapters may be called units; its lessons and sections are parts of one.
+        word = section[1].casefold()
+        names = "chapter|unit" if word in {"chapter", "unit"} else word
+        heading = re.compile(rf"(?m)^[ \t]*(?:{names})\s*{number}(?!\.\d)\b", re.I)
         suffix = r"(?:\.\d+)*" if "." in number else r"(?:\.\d+)+"
         sub = re.compile(rf"(?m)^[ \t]*{number}{suffix}\.?[ \t]+[^\d\s]")
         running = re.compile(rf"\b{number} (?=[A-Z])")
@@ -104,6 +109,7 @@ def _pdf(data: bytes, question: str, limit: int) -> ExtractedText:
     unread: list[int] = []
     short: dict[int, str] = {}
     used = 0
+    last = 0
     with pdfium.PdfDocument(data) as doc:
         total = len(doc)
         requested = _PAGE.search(question)
@@ -115,6 +121,7 @@ def _pdf(data: bytes, question: str, limit: int) -> ExtractedText:
         for number in range(first, stop):
             if used >= _SCAN_CHARS:
                 break
+            last = number
             try:
                 with closing(doc[number - 1]) as page, closing(page.get_textpage()) as layer:
                     raw = layer.get_text_bounded()[: _SCAN_CHARS - used]
@@ -125,17 +132,21 @@ def _pdf(data: bytes, question: str, limit: int) -> ExtractedText:
             body = re.sub(r"[ \t]+", " ", raw.replace("\r", "")).strip()
             if body:
                 pages[number] = body
-            if len(body) <= SHORT_PAGE_CHARS:
+            if len(body) <= OCR_CHECK_CHARS:
                 short[number] = body
     missing = f"It has no page {start}. " if requested and not 1 <= start <= total else ""
-    selected = select_text(pages, question, limit - 80, pdf=True)
+    scans = scanned_pages(data, short)
+    selected = select_text(pages, question, limit - 120, pdf=True)
+    if not selected and requested and not scans and not unread:
+        selected = f"Page {start} has no text on it."
+    # Said when part of the file was not looked at: the reply cannot speak for the rest.
+    looked = f" Only pages {first}\u2013{last} were read." if (first, last) != (1, total) else ""
+    lead = f"{missing}Selected excerpts from a {total}-page PDF (physical pages).{looked}\n"
     return ExtractedText(
-        text=f"{missing}Selected excerpts from a {total}-page PDF (physical pages).\n{selected}"
-        if selected
-        else "",
+        text=lead + selected if selected else "",
         total_pages=total,
         pages_read=len(pages),
-        unread_pages=tuple(sorted({*unread, *scanned_pages(data, short)})),
+        unread_pages=tuple(sorted({*unread, *scans})),
         format_capped=True,
     )
 

@@ -14,15 +14,20 @@ from app.core.config import Settings
 from app.gateways.web_search_gateway import WebSearchHit
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.transport.stream_status import StreamStatusFn
-from app.modules.web_search import public_sources, run_cached_search, turn_search_budget
+from app.modules.web_search import (
+    public_sources,
+    run_cached_search,
+    side_search_budget,
+    turn_search_budget,
+)
 from app.services.prompt_safety import said_by_user, wrap_untrusted
 
 if TYPE_CHECKING:
     from app.modules.chat.turn_prep.context import StreamContext
 
 _LINK = re.compile(
-    r"""(?<![\w@/.-])(?:https?://(?:[^\s<>"'\x60\]]|'(?=\w))+|(?:www\.)?(?:[a-z\d-]+\.)+"""
-    r"""(?:com|org|net|gov|edu|io|ai|co|dev|app|info|me|uk|et|us|ca|de|in)(?![\w@-]|\.\w)(?:[/?#](?:[^\s<>"'\x60\]]|'(?=\w))*)?)""",
+    r"""(?<![\w@/.-])(?:https?://(?:[^\s<>"'\x60\]“”«»…]|'(?=\w))+|(?:www\.)?(?:[a-z\d-]+\.)+"""
+    r"""(?:com|org|net|gov|edu|io|ai|co|dev|app|info|me|uk|et|us|ca|de|in)(?![\w@-]|\.\w)(?:[/?#](?:[^\s<>"'\x60\]“”«»…]|'(?=\w))*)?)""",
     re.I,
 )
 _SKIP = re.compile(
@@ -31,8 +36,13 @@ _SKIP = re.compile(
     r"\b(?:phishing|suspicious link|is (?:this|it) safe|write code|regex|example url)\b",
     re.I,
 )
+# A credential in the query, a one-time token in the path, or a page that acts when opened. A
+# page only called "Key" or "auth" is a page.
 _SECRET = re.compile(
-    r"(?:^|[?&/])(?:token|key|api_key|access_token|auth|signature|sig|password|x-amz-signature|unsubscribe|logout|reset-password)(?:[=/&]|$)",
+    r"[?&](?:[\w-]*(?:token|signature|password)|key|api[_-]?key|auth|sig|jwt)=|"
+    r"[?&]code=[^#]{0,600}&state=|[?&]state=[^#]{0,600}&code=|"
+    r"/(?:token|key|auth)/(?=[a-z_-]*\d)[\w-]{16,}|"
+    r"/(?:unsubscribe|logout|reset-password)(?:[/?#]|$)",
     re.I,
 )
 # Words that point at a site named without its address bar ("read example.org"): any other
@@ -44,6 +54,15 @@ _POINTS = re.compile(
 )
 # An address, not a bare name: a scheme, or a page of the site ("example.org/reading").
 _ADDRESS = re.compile(r"^https?://|/\w", re.I)
+_READS = re.compile(
+    r"\b(?:read|open|visit|summari[sz]e|summary|explain|key points|notes|quiz|questions|outline"
+    r"|based on|according to)\b",
+    re.I,
+)
+_CODE = re.compile(r"\b(?:python|curl|javascript)\b", re.I)
+_DRAFTS = re.compile(r"\b(?:write|draft|include|insert|send|email|replace|generate)\b", re.I)
+# "Write a paragraph about https://…": the page is what the writing is made from.
+_FROM_LINK = re.compile(r"\b(?:from|of|about|using)\s+[(\[<]?https?://", re.I)
 _MAX_LINKS = 3
 _TOTAL_CHARS = 12_000
 _DEADLINE = 22
@@ -64,23 +83,17 @@ def _wants_link(text: str) -> bool:
         return True
     if not any(_ADDRESS.search(link[0]) for link in _LINK.finditer(text)):
         return _POINTS.search(text) is not None
-    if re.search(
-        r"\b(?:write|draft|include|insert|send|email|replace|generate|python|curl|javascript)\b",
-        rest,
-        re.I,
-    ):
-        return bool(
-            re.search(
-                r"\b(?:read|open|visit|summarize|summarise|based on|according to)\b", rest, re.I
-            )
-        )
-    return True
+    if _READS.search(rest):
+        return True
+    if _CODE.search(rest):
+        return False
+    return not _DRAFTS.search(rest) or _FROM_LINK.search(text) is not None
 
 
 def explicit_links(text: str) -> list[str]:
     urls: list[str] = []
     for match in _LINK.finditer(text):
-        raw = match[0].rstrip(".,!?;:]}。")
+        raw = match[0].rstrip(".,!?;:]}。።\u2019")
         extra = min(len(raw) - len(raw.rstrip(")")), raw.count(")") - raw.count("("))
         if extra > 0:
             raw = raw[:-extra]
@@ -118,9 +131,9 @@ async def _replacement(url: str, settings: Settings, redis: Redis, ctx: StreamCo
         [f'site:{host} "{filename}"'],
         user=ctx.user,
         redis=redis,
-        budget=ctx.search_budget,
+        # Beside the turn's one search, which the reply may still need.
+        budget=side_search_budget(ctx.search_budget),
         recent=False,
-        accepts=matches,
     )
     return [h.url for h in hits if matches(h)][: _MAX_LINKS - 1]
 
@@ -160,8 +173,8 @@ async def read_requested_sources(
     should_cancel: Callable[[], bool] | None,
 ) -> None:
     """Read the links the sender's own message gives, into the prompt and the reply's sources.
-    Neither a model nor a file can add one. The turn then goes on as any other: its tools and
-    its search are still decided as they were."""
+    Neither a model nor a file can add one. The turn's other tools run as they
+    would; a source read here stands in for its web search, and one that failed leaves it."""
     raw = (
         ctx.stored_user_message
         if isinstance(ctx.stored_user_message, str)
