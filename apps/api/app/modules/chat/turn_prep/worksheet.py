@@ -266,7 +266,7 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
         return None
     if _lettered(outline) and len(questions) <= MAX_PARTS:
         return None
-    setup = collapse_ws(outline.context)
+    told, setup = _told_how(outline.context)
     labels = tuple(item.label for item in outline.items)
     if setup[-1:] not in ".?!":
         setup = f"{setup.rstrip(' :;,')}."
@@ -289,7 +289,15 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
         # are not all there is, and a solver given them alone would be sure of an old answer.
         changed = changed or bool(said)
     working = collapse_ws(outline.after) if _asks_for_working(outline.after) else ""
-    return Worksheet(setup, tuple(held), labels, working)
+    return Worksheet(setup, tuple(held), labels, f"{told} {working}".strip())
+
+
+def _told_how(context: str) -> tuple[str, str]:
+    """ "Answer in Spanish:" above a problem says how to answer it, and is no fact of it."""
+    first, _, rest = context.strip().partition("\n")
+    if rest.strip() and SAYS_HOW.search(first) and not _DIGIT.search(first):
+        return collapse_ws(first), collapse_ws(rest)
+    return "", collapse_ws(context)
 
 
 def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet | None:
@@ -478,7 +486,8 @@ def _is_about(question: str, before: str) -> bool:
 def _facts(item: OutlineItem) -> str:
     """The question's statements, before anything it asks."""
     stated: list[str] = []
-    for sentence in SENTENCES.split(item.text):
+    # "Its speed doubles; what is its momentum?" states as "Its speed doubles." does.
+    for sentence in SENTENCES.split(re.sub(r";\s+", ". ", item.text)):
         if _asks(sentence):
             break
         stated.append(sentence)

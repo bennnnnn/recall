@@ -806,6 +806,9 @@ async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
         ("Why is the sky blue?", True),
         ("A 2 kg ball moves at 3 m/s. Please explain what momentum means.", True),
         ("Why does a 2.5 kg ball moving at 3 m/s have momentum?", True),
+        ("Explain the momentum of a 2 kg ball moving at 3 m/s.", True),
+        ("Explain how far a ball falls in 4 s.", False),
+        ("Explain how to solve 2x + 1 = 7.", False),
         ("Give its momentum. Explain your working.", False),
         ("What is its momentum. Explain your working.", False),
         ("Tell me its momentum. Explain your working.", False),
@@ -828,17 +831,30 @@ def test_something_asked_above_one_problems_list_is_no_fact_of_it() -> None:
 
 
 @pytest.mark.parametrize(
-    "change", ["Its speed doubles.", "Its speed is now 8 m/s.", "It comes to rest."]
+    "change",
+    ["Its speed doubles.", "Its speed doubles;", "Its speed is now 8 m/s.", "It comes to rest."],
 )
 @pytest.mark.parametrize("above", [True, False])
-def test_no_part_after_a_change_carries_the_problems_old_facts(change: str, above: bool) -> None:
+@pytest.mark.parametrize("last", ["What is its kinetic energy?", "What is its kinetic energy now?"])
+def test_no_part_after_a_change_carries_the_problems_old_facts(
+    change: str, above: bool, last: str
+) -> None:
     cart = "A 3 kg cart moves at 4 m/s."
     plan = plan_turn(
         f"{f'{cart}{chr(10)}1.' if above else f'1. {cart}'} What is its momentum?\n"
-        f"2. {change} What is its momentum?\n3. What is its kinetic energy now?"
+        f"2. {change} What is its momentum?\n3. {last}"
     )
     assert plan.worksheet and "4 m/s" in plan.texts()[0]
     assert "4 m/s" not in "".join(plan.texts()[1:])
+
+
+def test_a_language_asked_for_above_a_problem_is_no_fact_of_it() -> None:
+    car = "A car starts from rest and accelerates at 3 m/s^2 for 8 s."
+    plan = plan_turn(
+        f"Answer in Spanish:\n{car}\n1. What is its final speed?\n2. How far does it travel?"
+    )
+    assert plan.context == "Answer in Spanish:"
+    assert plan.texts()[0] == f"{car} What is its final speed?"
 
 
 def test_facts_with_no_full_stop_end_before_the_question() -> None:
