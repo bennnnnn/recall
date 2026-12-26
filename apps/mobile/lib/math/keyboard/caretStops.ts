@@ -118,7 +118,8 @@ export function caretStopsBetween(text: string, from: number, to: number): numbe
   while (at <= to) {
     const span = mathSpanAt(text, at);
     if (!span) {
-      if (text[at] !== "$" || at === to) stops.push(at);
+      // Beside a `$` a key would open a second formula against the first.
+      if (text[at] !== "$" && text[at - 1] !== "$") stops.push(at);
       at += 1;
       continue;
     }

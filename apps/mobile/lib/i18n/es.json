@@ -132,6 +132,7 @@
   "chat.uploading_percent": "Subiendo… {{percent}}%",
   "chat.cancel_upload": "Cancelar la subida",
   "chat.location_required_title": "Acceso a la ubicación",
+  "chat.math_converter_send_a11y": "Enviar conversión",
   "chat.math_converter_cat_amount": "Moles",
   "chat.math_converter_cat_angle": "Ángulo",
   "chat.math_converter_cat_area": "Área",

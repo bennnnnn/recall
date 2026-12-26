@@ -229,8 +229,12 @@ function draftTokens(latex: string, termBefore = false): PlacedToken[] {
   // Each open brace, and whether it stays close: a script (`x^{n+1}`) or a text group.
   const groups: boolean[] = [];
   for (const { 0: text, index } of latex.matchAll(DRAFT_TOKEN)) {
-    if (!text.trim() || text === "$") {
-      spaceBefore ||= text !== "$";
+    if (!text.trim()) {
+      spaceBefore = true;
+      continue;
+    }
+    if (text === "$") {
+      afterTerm = false; // another formula: what it opens with is a sign
       continue;
     }
     const token = draftToken(text);
@@ -274,5 +278,6 @@ export function spacedDraftMath(latex: string, { termBefore = false, tight = fal
 
 /** Whether a term (a fraction, a root, a script) ends just before `at` in the draft. */
 export function draftTermBefore(input: string, at: number): boolean {
-  return /[^\s${([]$/.test(input.slice(0, at).trimEnd());
+  const last = [...input.slice(0, at).trimEnd().matchAll(DRAFT_TOKEN)].at(-1)?.[0];
+  return last !== undefined && last !== "$" && !draftToken(last).operator && !OPENS_TERM.has(last);
 }

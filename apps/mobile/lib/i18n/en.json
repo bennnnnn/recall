@@ -132,6 +132,7 @@
   "chat.uploading_percent": "Uploading… {{percent}}%",
   "chat.cancel_upload": "Cancel upload",
   "chat.location_required_title": "Location access",
+  "chat.math_converter_send_a11y": "Send conversion",
   "chat.math_converter_cat_amount": "Moles",
   "chat.math_converter_cat_angle": "Angle",
   "chat.math_converter_cat_area": "Area",

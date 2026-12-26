@@ -132,6 +132,7 @@
   "chat.uploading_percent": "Загрузка… {{percent}}%",
   "chat.cancel_upload": "Отменить загрузку",
   "chat.location_required_title": "Доступ к геопозиции",
+  "chat.math_converter_send_a11y": "Отправить перевод единиц",
   "chat.math_converter_cat_amount": "Моли",
   "chat.math_converter_cat_angle": "Угол",
   "chat.math_converter_cat_area": "Площадь",

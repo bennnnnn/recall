@@ -132,6 +132,7 @@
   "chat.uploading_percent": "እየተጫነ ነው… {{percent}}%",
   "chat.cancel_upload": "መጫኑን ሰርዝ",
   "chat.location_required_title": "የአካባቢ መዳረሻ",
+  "chat.math_converter_send_a11y": "ቅየራውን ላክ",
   "chat.math_converter_cat_amount": "ሞል",
   "chat.math_converter_cat_angle": "ማዕዘን",
   "chat.math_converter_cat_area": "ስፋት",

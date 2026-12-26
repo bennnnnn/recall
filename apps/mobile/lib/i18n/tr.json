@@ -132,6 +132,7 @@
   "chat.uploading_percent": "Yükleniyor… %{{percent}}",
   "chat.cancel_upload": "Yüklemeyi iptal et",
   "chat.location_required_title": "Konum erişimi",
+  "chat.math_converter_send_a11y": "Dönüştürmeyi gönder",
   "chat.math_converter_cat_amount": "Mol",
   "chat.math_converter_cat_angle": "Açı",
   "chat.math_converter_cat_area": "Alan",

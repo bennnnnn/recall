@@ -58,8 +58,7 @@ const makeStyles = (theme: Theme, size: number) => {
       color: theme.text,
     },
     integralLimits: {
-      // A fraction as a limit is taller than the sign: the limits grow, never overlap or clip.
-      minHeight: at(INTEGRAL_SIGN_LINE),
+      minHeight: at(INTEGRAL_SIGN_LINE), // taller for a fraction as a limit
       marginHorizontal: Space.xxs,
       justifyContent: "space-between",
     },
