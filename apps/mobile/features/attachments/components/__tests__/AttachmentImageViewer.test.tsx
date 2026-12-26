@@ -432,6 +432,25 @@ describe("AttachmentImageViewer", () => {
       expect(alertDialog).not.toHaveBeenCalled();
     });
 
+    it("leaves a save's spinner alone when an older share ends", async () => {
+      let opens: (() => void) | undefined;
+      let close: () => void = () => {};
+      jest.mocked(shareChatAttachment).mockImplementationOnce(({ onSheet }) => {
+        opens = onSheet;
+        return new Promise<void>((resolve) => { close = resolve; });
+      });
+      const save = jest.mocked(saveChatAttachmentToLibrary).mockReset().mockImplementation(() => new Promise(() => {}));
+      const view = await render(<AttachmentImageViewer onClose={onClose} visible attachmentId="a" />);
+      await act(async () => { await fireEvent.press(view.getByLabelText("common.share")); });
+      await act(async () => opens?.());
+      await act(async () => { await fireEvent.press(view.getByLabelText("common.download")); });
+      expect(save).toHaveBeenCalledTimes(1);
+      await act(async () => close());
+      // Still saving: a second tap starts nothing.
+      await act(async () => { await fireEvent.press(view.getByLabelText("common.download")); });
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
     it.each([
       ["a share", "common.share", shareChatAttachment],
       ["a save that opened the share sheet", "common.download", saveChatAttachmentToLibrary],
