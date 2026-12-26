@@ -434,10 +434,11 @@ describe("AttachmentImageViewer", () => {
 
     it("stops a share still behind its sheet, and the save after it, when the viewer closes", async () => {
       const signals: (AbortSignal | undefined)[] = [];
+      let close: () => void = () => {};
       jest.mocked(shareChatAttachment).mockImplementationOnce(({ signal, onSheet }) => {
         signals.push(signal);
         onSheet?.();
-        return new Promise(() => {});
+        return new Promise<void>((resolve) => { close = resolve; });
       });
       jest.mocked(saveChatAttachmentToLibrary).mockReset().mockImplementation(({ signal }) => {
         signals.push(signal);
@@ -449,6 +450,7 @@ describe("AttachmentImageViewer", () => {
       expect(signals.map((signal) => signal?.aborted)).toEqual([false, false]);
       await view.rerender(<AttachmentImageViewer onClose={onClose} visible={false} attachmentId="a" />);
       expect(signals.map((signal) => signal?.aborted)).toEqual([true, true]);
+      await act(async () => close());
     });
 
     it("leaves a save's spinner alone when an older share ends", async () => {

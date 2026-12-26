@@ -679,7 +679,7 @@ describe("share and save", () => {
     ["a file's download", downloadChatAttachment, true],
     ["a save Photos refused", saveChatAttachmentToLibrary, false],
   ] as const)("says the sheet opened while it is still up: %s", async (_label, action, granted) => {
-    jest.mocked(MediaLibrary.requestPermissionsAsync).mockResolvedValueOnce({ granted } as MediaLibrary.PermissionResponse);
+    if (!granted) jest.mocked(MediaLibrary.requestPermissionsAsync).mockResolvedValueOnce({ granted } as MediaLibrary.PermissionResponse);
     let close: () => void = () => {};
     jest.mocked(shareAsync).mockImplementationOnce(() => new Promise<void>((resolve) => { close = resolve; }));
     let ended = false;

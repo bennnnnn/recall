@@ -105,7 +105,7 @@ export function useGalleryLibrary(
       const version = viewRef.current.version;
       if (!token || !isCurrent(version)) return;
       // A share refused while another downloads never began: it is no attempt.
-      let isLatest = () => true;
+      let isLatest = null as (() => boolean) | null;
       const uri = resolveAttachmentUri({ attachmentId: item.id, path: item.download_url });
       if (!uri) {
         reportRecoverableError(feedback, t("common.share_failed"));
@@ -113,10 +113,8 @@ export function useGalleryLibrary(
       }
       try {
         // One share at a time; its tile spins until the sheet opens, or the guard gives up on it.
-        let began = false;
         const ready = () => setBusyItemId((current) => (current === item.id ? null : current));
         await shareOneAtATime(async (onSheet) => {
-          began = true;
           isLatest = beginAttempt("share");
           setBusyItemId(item.id);
           await shareChatAttachment({
@@ -124,10 +122,10 @@ export function useGalleryLibrary(
             fileName: galleryFileName(item.content_type, item.original_filename, item.source),
             contentType: item.content_type,
           });
-        }, ready).finally(() => { if (began) ready(); });
+        }, ready).finally(() => { if (isLatest) ready(); });
         if (isCurrent(version)) setActionItem((current) => current?.id === item.id ? null : current);
       } catch (shareError) {
-        reportLibraryFailure(shareError, "common.share_failed", t, feedback, () => isCurrent(version) && isLatest());
+        reportLibraryFailure(shareError, "common.share_failed", t, feedback, () => isCurrent(version) && (isLatest?.() ?? true));
       }
     },
     [t, token, feedback, isCurrent, beginAttempt],
