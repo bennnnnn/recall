@@ -42,12 +42,19 @@ def asks_for_location(question: str) -> bool:
     return bool(_SECTION.search(question) or _PAGE.search(question))
 
 
+def _pages_asked(question: str) -> list[range]:
+    """Every page or range of pages named ("compare page 1 with page 2")."""
+    return [
+        range(int(m[1]), max(int(m[1]), int(m[2] or m[1])) + 1) for m in _PAGE.finditer(question)
+    ]
+
+
 def _rank(parts: dict[int, str], question: str) -> list[int]:
     """Physical pages first when named, else chapter headings, contents and relevant text."""
     terms = set(_WORD.findall(question[:2000].casefold())) - _STOP
     terms = set(sorted(terms)[:32])
     scores: dict[int, int] = {}
-    page = _PAGE.search(question)
+    asked = _pages_asked(question)
     section = _SECTION.search(question)
     if section:
         number = re.escape(section[2])
@@ -60,7 +67,7 @@ def _rank(parts: dict[int, str], question: str) -> list[int]:
         running = re.compile(rf"\b{number} (?=[A-Z])")
     for index, text in parts.items():
         score = len(terms.intersection(_WORD.findall(text.casefold())))
-        if page and int(page[1]) <= index <= int(page[2] or page[1]):
+        if any(index in pages for pages in asked):
             score += 1000
         if section:
             if heading.search(text):
@@ -74,7 +81,7 @@ def _rank(parts: dict[int, str], question: str) -> list[int]:
         scores[index] = score
     # Preserve a little surrounding context when the heading is on a divider page.
     for index, score in list(scores.items()):
-        if score >= 24 and index + 1 in scores and not page and section:
+        if score >= 24 and index + 1 in scores and not asked and section:
             scores[index + 1] += 15
     return sorted(parts, key=lambda i: -scores[i])
 
@@ -95,6 +102,17 @@ def select_text(parts: dict[int, str], question: str, limit: int, *, pdf: bool) 
     return "\n...\n".join(chosen[i] for i in sorted(chosen))
 
 
+def _spans(numbers: list[int]) -> str:
+    """The pages as runs: 1 to 3, then 7."""
+    runs: list[list[int]] = []
+    for n in numbers:
+        if runs and n == runs[-1][1] + 1:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    return ", ".join(str(a) if a == b else f"{a}\u2013{b}" for a, b in runs)
+
+
 def focus_text(text: str, question: str, limit: int) -> str:
     if len(text) <= limit:
         return text
@@ -109,19 +127,18 @@ def _pdf(data: bytes, question: str, limit: int) -> ExtractedText:
     unread: list[int] = []
     short: dict[int, str] = {}
     used = 0
-    last = 0
+    looked_at: list[int] = []
     with pdfium.PdfDocument(data) as doc:
         total = len(doc)
-        requested = _PAGE.search(question)
-        start = int(requested[1]) if requested else 1
-        first = start if 1 <= start <= total else 1
-        stop = min(total + 1, first + PDF_INDEX_MAX_PAGES)
-        if requested and first == start:
-            stop = min(stop, max(start, int(requested[2] or start)) + 1)
-        for number in range(first, stop):
+        asked = _pages_asked(question)
+        # "page 999" of a short file: the file is read, and the reply is told it has no such page.
+        absent = [pages.start for pages in asked if not 1 <= pages.start <= total]
+        named = sorted({n for pages in asked for n in pages[: total + 1] if 1 <= n <= total})
+        chosen = named or range(1, total + 1)
+        for number in chosen[:PDF_INDEX_MAX_PAGES]:
             if used >= _SCAN_CHARS:
                 break
-            last = number
+            looked_at.append(number)
             try:
                 with closing(doc[number - 1]) as page, closing(page.get_textpage()) as layer:
                     raw = layer.get_text_bounded()[: _SCAN_CHARS - used]
@@ -134,13 +151,13 @@ def _pdf(data: bytes, question: str, limit: int) -> ExtractedText:
                 pages[number] = body
             if len(body) <= OCR_CHECK_CHARS:
                 short[number] = body
-    missing = f"It has no page {start}. " if requested and not 1 <= start <= total else ""
+    missing = "".join(f"It has no page {n}. " for n in absent)
     scans = scanned_pages(data, short)
     selected = select_text(pages, question, limit - 120, pdf=True)
-    if not selected and requested and not scans and not unread:
-        selected = f"Page {start} has no text on it."
+    if not selected and asked and not scans and not unread:
+        selected = f"Page {asked[0].start} has no text on it."
     # Said when part of the file was not looked at: the reply cannot speak for the rest.
-    looked = f" Only pages {first}\u2013{last} were read." if (first, last) != (1, total) else ""
+    looked = "" if len(looked_at) == total else f" Only pages {_spans(looked_at)} were read."
     lead = f"{missing}Selected excerpts from a {total}-page PDF (physical pages).{looked}\n"
     return ExtractedText(
         text=lead + selected if selected else "",

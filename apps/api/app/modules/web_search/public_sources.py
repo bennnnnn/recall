@@ -167,7 +167,8 @@ def parse_source(url: str, mime: str, data: bytes, question: str, limit: int) ->
             reason="No readable text. Ask for a file upload for scans or a copy of the page."
         )
     hit = WebSearchHit(title=title, url=url, snippet=body, provider="direct")
-    if mime in _WEB and is_error_page(hit):
+    # An error comes as a page, as JSON or as a line of text; a document is none of these.
+    if (mime in _WEB or mime in {"text/plain", "application/json"}) and is_error_page(hit):
         return Reading(reason="The website returned an access or error page.")
     return Reading(hit)
 

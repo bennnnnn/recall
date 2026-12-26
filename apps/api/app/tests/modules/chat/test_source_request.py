@@ -289,6 +289,32 @@ async def test_missing_file_fallback_rejects_lookalikes(monkeypatch, reply, fake
     assert search.await_args.args[1] == ['site:example.org "lesson.txt"']
 
 
+async def test_a_replacement_is_read_at_the_page_the_dead_link_named(
+    monkeypatch, reply, fake_redis
+):
+    pdf = _sample_pdf()
+    reply(lambda req: httpx.Response(404 if "/old/" in req.url.path else 200, content=pdf))
+    hit = WebSearchHit("Book", "https://example.org/new/book.pdf", "")
+    monkeypatch.setattr(source_request, "run_cached_search", AsyncMock(return_value=([hit], [])))
+    ctx = _turn("Summarize https://example.org/old/book.pdf#page=54")
+    await _run(ctx, fake_redis)
+    assert "[PDF page 54]" in ctx.search_sources[0].snippet
+
+
+@pytest.mark.parametrize(
+    ("mime", "body", "content"),
+    [
+        ("application/json", '{"error": {"code": 2007, "message": "maximum calls"}}', False),
+        ("text/plain", "Access denied", False),
+        ("application/json", '{"speed": 12, "unit": "m/s"}', True),
+        ("text/plain", "Force is mass times acceleration.", True),
+    ],
+)
+def test_an_error_sent_as_data_is_no_source(mime, body, content):
+    read = public_sources.parse_source(_URL, mime, body.encode(), "", 2000)
+    assert bool(read.hit) is content
+
+
 async def test_multi_source_timeout_and_size(reply, fake_redis):
     def serve(req):
         if req.url.path == "/big":
@@ -406,6 +432,8 @@ def test_a_short_document_is_sent_whole_and_a_gas_law_names_no_page():
         ("Generate 5 quiz questions from https://x.org/ch1.pdf", True),
         ("Send me the key points of https://x.org/a", True),
         ("Write a paragraph about https://x.org/a", True),
+        ("Write a paragraph about x.org/reading", True),
+        ("Write an email about lunch with the link x.org/reading", False),
         ("Write an email with the link https://x.org/a", False),
         ("Write Python that downloads data from https://x.org/a", False),
     ],
@@ -443,6 +471,13 @@ def test_a_page_range_is_read_whole(words):
     read = source_text.read_document("application/pdf", _sample_pdf(), f"pages {words}", 4000)
     assert [f"[PDF page {n}]" in read.text for n in (51, 52, 53, 54, 55)] == [0, 1, 1, 1, 0]
     assert "Only pages 52–54 were read" in read.text
+
+
+def test_every_page_named_is_read():
+    pdf = _sample_pdf()
+    read = source_text.read_document("application/pdf", pdf, "compare page 1 with page 54", 4000)
+    assert [f"[PDF page {n}]" in read.text for n in (1, 2, 54)] == [1, 0, 1]
+    assert "Only pages 1, 54 were read" in read.text
 
 
 def test_pages_left_unread_or_blank_are_said(monkeypatch):

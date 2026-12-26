@@ -16,7 +16,7 @@ from pypdf.generic import (
     NumberObject,
 )
 
-from app.modules.attachments import text_extract
+from app.modules.attachments import source_text, text_extract
 
 _BODY = "The mitochondria is the powerhouse of the cell, " * 6  # A typed page: over 160 chars.
 
@@ -174,16 +174,11 @@ def test_a_page_number_margin_on_three_scans_marks_them_unread() -> None:
 def test_a_page_number_margin_over_drawn_pages_marks_them_unread(kind: str) -> None:
     """No scan image: each page's body is text drawn as outlines, which only OCR reads, under a
     "- Page N -" margin the text layer holds. Repeated on three pages, it is not their text."""
-    result = text_extract._pdf_text(
-        _pdf(
-            ("- Page 1 -", kind),
-            ("- Page 2 -", kind),
-            ("- Page 3 -", kind),
-            (_BODY, None),
-        ),
-        50_000,
-    )
-    assert result.unread_pages == (1, 2, 3)
+    data = _pdf(("- Page 1 -", kind), ("- Page 2 -", kind), ("- Page 3 -", kind), (_BODY, None))
+    assert text_extract._pdf_text(data, 50_000).unread_pages == (1, 2, 3)
+    # The reader a question naming a chapter or a page uses.
+    read = source_text.read_document("application/pdf", data, "chapter 1", 4000)
+    assert read is not None and read.unread_pages == (1, 2, 3)
 
 
 def test_blank_pages_of_a_typed_pdf_need_no_ocr() -> None:

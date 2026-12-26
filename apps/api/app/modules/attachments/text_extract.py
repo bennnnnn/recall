@@ -209,14 +209,32 @@ def scanned_pages(data: bytes, texts: dict[int, str]) -> set[int]:
         return set()
     reader = PdfReader(io.BytesIO(data))
     found: set[int] = set()
+    margins: dict[str, list[int]] = {}
     for number, text in texts.items():
         try:
-            if _is_scan(reader.pages[number - 1], text)[0]:
+            scan, drawn = _is_scan(reader.pages[number - 1], text)
+            if scan:
                 found.add(number)
+            elif text and drawn:
+                margins.setdefault(_margin(text), []).append(number)
         except Exception:
             logger.warning("Could not inspect PDF page %s", number, exc_info=True)
             found.add(number)
-    return found
+    return found | _only_margins(margins)
+
+
+def _margin(text: str) -> str:
+    return re.sub(r"\d+", "#", text)
+
+
+def _only_margins(margins: dict[str, list[int]]) -> set[int]:
+    """Pages whose only text is a "- Page 3 -" three or more of them repeat: the body is drawn."""
+    return {
+        number
+        for header, numbers in margins.items()
+        if "#" in header and len(numbers) >= 3 and re.search(r"\bpage\s*#", header, re.I)
+        for number in numbers
+    }
 
 
 def _pdf_text(data: bytes, limit: int) -> ExtractedText:
@@ -252,15 +270,13 @@ def _pdf_text(data: bytes, limit: int) -> ExtractedText:
             pages[number] = ""
         if text:
             if len(text) <= SHORT_PAGE_CHARS and drawn:
-                margins.setdefault(re.sub(r"\d+", "#", text), []).append(number)
+                margins.setdefault(_margin(text), []).append(number)
             pages[number] = text[:limit]
             size += len(text) + len(f"[page {number}] ") + (2 if has_text else 0)
             has_text = True
             if size > limit:
                 break
-    for header, numbers in margins.items():
-        if "#" in header and len(numbers) >= 3 and re.search(r"\bpage\s*#", header, re.I):
-            unread.update(numbers)
+    unread |= _only_margins(margins)
     return pdf_excerpt(pages, unread, total, limit, page_capped=total > cap)
 
 

@@ -62,7 +62,9 @@ _READS = re.compile(
 _CODE = re.compile(r"\b(?:python|curl|javascript)\b", re.I)
 _DRAFTS = re.compile(r"\b(?:write|draft|include|insert|send|email|replace|generate)\b", re.I)
 # "Write a paragraph about https://…": the page is what the writing is made from.
-_FROM_LINK = re.compile(r"\b(?:from|of|about|using)\s+[(\[<]?https?://", re.I)
+_FROM_LINK = re.compile(
+    r"\b(?:from|of|about|using)\s+[(\[<]?(?:https?://|[\w-]+(?:\.[\w-]+)+/\w)", re.I
+)
 _MAX_LINKS = 3
 _TOTAL_CHARS = 12_000
 _DEADLINE = 22
@@ -138,6 +140,14 @@ async def _replacement(url: str, settings: Settings, redis: Redis, ctx: StreamCo
     return [h.url for h in hits if matches(h)][: _MAX_LINKS - 1]
 
 
+def _page_named(url: str) -> str:
+    """The page a link opens at ("book.pdf#page=54"), as words the reader ranks by."""
+    if not public_sources.public_host(url):
+        return ""
+    page = re.fullmatch(r"page=(\d+)", urlsplit(url).fragment)
+    return f" PDF page {page[1]}" if page else ""
+
+
 async def _read(
     urls: list[str], question: str, hits: list[WebSearchHit], notes: list[str], *, first: bool
 ) -> None:
@@ -150,12 +160,7 @@ async def _read(
         if _SECRET.search(unquote(url)):
             notes.append(f"Source {index} looks like a private or action link and was not opened.")
             continue
-        focus = question
-        if public_sources.public_host(url) and (
-            page := re.fullmatch(r"page=(\d+)", urlsplit(url).fragment)
-        ):
-            focus += f" PDF page {page[1]}"
-        result = await public_sources.read_source(url, focus, limit)
+        result = await public_sources.read_source(url, question + _page_named(url), limit)
         if result.hit:
             hits.append(result.hit)
             if first:
@@ -203,7 +208,7 @@ async def read_requested_sources(
             await _read(links, focus, hits, notes, first=False)
             if len(links) == 1 and not hits and notes and "HTTP 404" in notes[0]:
                 alternatives = await _replacement(links[0], settings, redis, ctx)
-                await _read(alternatives, focus, hits, [], first=True)
+                await _read(alternatives, focus + _page_named(links[0]), hits, [], first=True)
                 if hits:
                     notes = [
                         "The original link failed. Identify this same-site, same-name copy as an alternative."
