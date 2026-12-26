@@ -407,12 +407,14 @@ async def format_attachment_lines(
                 from app.modules.attachments.ocr_allowance import remember_ocr_text
 
                 await remember_ocr_text(UUID(attachment_id), excerpt)
-        if excerpt and excerpt.text:
+        if excerpt and (excerpt.text or excerpt.note):
             note = file_excerpt_limit_note(
                 char_capped=excerpt.char_capped,
                 page_capped=excerpt.page_capped,
                 max_chars=max_chars,
             )
+            if excerpt.note:
+                note = f"[File note: {excerpt.note}]"
             if excerpt.unread_pages:
                 note = _unread_pages_note(excerpt.unread_pages, may_index) + " " + (note or "")
             # Neither holds another attachment's line, and only a paste is the user's own

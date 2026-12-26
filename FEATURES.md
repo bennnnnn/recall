@@ -928,7 +928,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   access, and keeps canvases near the viewport. Android builds with the bounded
   picker check file size before copying and enforce the limit during the copy.
 - ✅ **Deeper file retrieval** — the inline excerpt covers up to 25 pages and
-  12,000 characters; asked about a page, chapter or section, it is chosen from up to 500 pages or 900,000 characters, and the reply is told when pages were left unread. Indexing can read 500 text-layer pages and 200,000 characters
+  12,000 characters; asked about a numbered page, chapter, unit, section, lesson or part, it is chosen from up to
+  500 pages or 900,000 characters of a PDF, or the first 200,000 characters of any other file, and the reply is told
+  which pages were read. Indexing can read 500 text-layer pages and 200,000 characters
   (256 chunks by default). Only pages without usable selectable text are candidates
   for OCR. The 20-page vision budget includes a retry for transient failures when
   room remains. Excerpts retain original page numbers. Missing or capped content

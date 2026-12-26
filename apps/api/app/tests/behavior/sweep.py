@@ -270,6 +270,8 @@ class Entry:
     # The turn's read, as [subject, picture] (``"read": ["physics", "diagram"]``): what the
     # model's read says the message is about and asks to see. None: no read.
     read: tuple[str, ...] | None = None
+    # What the page the message links says (``Case.page``).
+    page: str | None = None
 
     @property
     def expects(self) -> tuple[str, ...]:
@@ -312,6 +314,7 @@ def load(paths: list[Path] | None = None) -> list[Entry]:
                     gap=raw.get("gap"),
                     also=tuple(str(item) for item in also),
                     read=tuple(str(item) for item in raw["read"]) if raw.get("read") else None,
+                    page=raw.get("page"),
                 )
             )
     return entries
@@ -448,6 +451,7 @@ async def _run_entry(entry: Entry) -> Outcome:
             pro=entry.pro,
             location=entry.location,
             read=entry.read,
+            page=entry.page,
         ),
         settings,
     )
@@ -687,6 +691,12 @@ def _judge_expect(outcome: Outcome, expect: str) -> list[str]:
             problems.append("a new question after a quiz card left unsolved")
         if entry.area in LINK_READ_AREAS and not route.links_read:
             problems.append("the link the message gives was not read")
+        if entry.page and not any(
+            hit.snippet == entry.page for hit in route.context.search_sources
+        ):
+            problems.append("the page read is no source of the reply")
+        if entry.page and route.search == "no":
+            problems.append("a page read took the turn's search away")
         if entry.area in LINK_LOOKALIKE_AREAS and route.links_read:
             problems.append("opened a link nobody asked to read")
         problems.extend(_practice_shown_problems(entry, route, worked=worked))

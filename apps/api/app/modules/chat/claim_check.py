@@ -45,6 +45,7 @@ from app.modules.chat.claim_evidence import costs_its_sentence, page_text
 from app.modules.chat.claim_sources import SOURCES_USED_RULE, PagesUsed, pages_used
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.transport.stream_status import announced_if_slow
+from app.modules.chat.turn_sources import searched
 from app.services.text.text_normalize import collapse_ws
 from app.services.time.place_clocks import place_clock_line_in
 
@@ -416,7 +417,8 @@ async def cut_unsupported_claims(state: FinalizeState) -> str:
     text = state.text
     if (
         not state.settings.claim_check_enabled
-        or not ctx.search_sources
+        # A page the user linked is one part of what the reply says, and no search beside it.
+        or not searched(ctx)
         or state.server_text
         or state.was_cancelled
         or ctx.verified_subject is not None

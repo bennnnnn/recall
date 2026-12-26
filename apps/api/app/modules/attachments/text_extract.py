@@ -56,6 +56,9 @@ class ExtractedText:
     pdf_pages: tuple[tuple[int, str], ...] = ()
     # A terminal render failure can be reused without billing a vision call.
     render_failed: bool = False
+    # What the reply is told about the excerpt (which pages, what is missing): never the
+    # document's own words, so it is no part of the text a source chip or an index keeps.
+    note: str = ""
 
 
 def pdf_excerpt(

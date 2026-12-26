@@ -56,6 +56,7 @@ from app.modules.chat.transport.stream_status import (
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext, await_user_message_persist
+from app.modules.chat.turn_sources import add_search_hits, searched
 from app.modules.chat.worked.worked_stream import ReplyFilter
 from app.modules.chat.worked.worked_turn import without_worked_contract
 from app.modules.memory.switch import memory_switch_on
@@ -115,13 +116,12 @@ class _LoopGate:
 
     @classmethod
     def of(cls, ctx: StreamContext) -> _LoopGate:
-        sources = ctx.search_sources if isinstance(ctx.search_sources, list) else []
         return cls(
             content=ctx.user_message_content if isinstance(ctx.user_message_content, str) else "",
             lightweight=bool(ctx.lightweight_turn),
             has_instant_reply=ctx.instant_reply is not None,
             has_verified_math=ctx.verified_subject is not None,
-            has_search_sources=bool(sources),
+            has_search_sources=searched(ctx),
             skip_tools=tool_loop.spent_tools(
                 solve_timed_out=getattr(ctx, "solve_timed_out", False) is True
                 or getattr(ctx, "solve_set_aside", False) is True,
@@ -175,8 +175,7 @@ def _apply_tool_rounds(ctx: StreamContext, rounds: ToolRoundsOutcome) -> None:
         ctx.terminal_image_message_id = terminal_image.message_id
         ctx.terminal_image_content = terminal_image.final_content
         ctx.terminal_image_model = terminal_image.resolved_model
-    if tool_search_hits and not ctx.search_sources:
-        ctx.search_sources = tool_search_hits
+    add_search_hits(ctx, tool_search_hits)
 
 
 async def _tool_spend_blocked(
@@ -209,7 +208,6 @@ async def run_tool_loop_path(
         await read_requested_sources(
             settings, redis, ctx, on_status=on_status, should_cancel=should_cancel
         )
-    # After the links: a page read for the turn is its source, and nothing searches again.
     gate = _LoopGate.of(ctx)
     # Whether to search is the turn's read's call, or the reply's own call's, which carries
     # ``web_search``; the selection round of a turn that loops never offers it.

@@ -205,7 +205,7 @@ def _without_file_headers(text: str) -> str:
         # notation in a caption, a pasted question or another kind of file.
         if line.strip() == PASTED_TEXT_HEADER:
             pdf = False
-        lines.append(re.sub(r"^\[page [0-9]+\] ", "", line) if pdf else line)
+        lines.append(re.sub(r"^\[(?:PDF )?page [0-9]+\] ", "", line) if pdf else line)
     return "\n".join(lines)
 
 

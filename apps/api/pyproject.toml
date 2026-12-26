@@ -19,6 +19,7 @@ dependencies = [
     "starlette>=1.10.0,<2",
     "google-auth>=2.56.3,<2.64",
     "httpx>=0.28.0,<0.30",
+    "idna>=3.7,<4",
     # litellm 1.106 imported the `mcp` package (only in its proxy/mcp extras) for any request
     # with tools, so every reply that offers web_search failed; 1.112 takes that path only for
     # a tool that names its MCP gateway. Raise the bound only when

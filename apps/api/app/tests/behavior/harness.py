@@ -545,7 +545,12 @@ async def route_case(case: Case, settings: Settings | None = None) -> Route:
             stack.enter_context(patch(target, value))
 
         # A link in a prompt is read from no network.
-        link_reads = AsyncMock(return_value=Reading(reason="The public source timed out."))
+        async def read_page(url: str, *_args: Any) -> Reading:
+            if case.page is None:
+                return Reading(reason="The public source timed out.")
+            return Reading(WebSearchHit("Page", url, case.page, provider="direct"))
+
+        link_reads = AsyncMock(side_effect=read_page)
         stub("app.modules.web_search.public_sources.read_source", link_reads)
         stack.enter_context(_referent_pick(case, rows))
         stack.enter_context(_continuation_pick(case, rows))

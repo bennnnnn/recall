@@ -17,19 +17,21 @@ from app.modules.attachments.text_extract import (
 
 logger = logging.getLogger(__name__)
 
-_SECTION = re.compile(
-    r"\b(chapter|unit|section|lesson|part)s?\s*#?\s*(\d{1,4}(?:\.\d{1,3})?"
-    r"(?:\s*(?:,|&|\band\b|\bor\b|\bwith\b|\bvs\.?)\s*\d{1,4}(?:\.\d{1,3})?)*)\b",
+# A place in a file, by its number: "chapter 3", "pp. 3-5"; never the P1 and P2 of a gas law.
+_PLACE = re.compile(
+    r"\b(?P<word>chapter|unit|section|lesson|part|page|pp?\.)(?P<many>s?)\s*#?\s*"
+    r"(?P<number>\d{1,5}(?:\.\d{1,3})?)(?!\w)",
     re.I,
 )
-_SECTION_NUMBER = re.compile(r"\d{1,4}(?:\.\d{1,3})?")
+# What may follow it: another number of the list, or the end of a range.
+_NEXT = re.compile(
+    r"\s*(?:(?P<range>[-\u2013\u2014]|\b(?:to|through)\b)|,\s*and\b|,|&|\b(?:and|or|vs)\b\.?)\s*"
+    r"(?P<number>\d{1,5}(?:\.\d{1,3})?)(?!\w)",
+    re.I,
+)
+_NOUN = re.compile(r"\s+[^\W\d_]")
+_PAGES = frozenset({"page", "p.", "pp."})
 _MAX_SECTIONS = 6
-# "page 12", "pp. 3-5"; never the P1 and P2 of a gas law.
-_PAGE = re.compile(
-    r"\b(?:pages?\s*#?|pp?\.)\s*(\d{1,5})"
-    r"(?:(?:\s*[-\u2013\u2014]\s*|\s+(?:to|through|and)\s+)(\d{1,5}))?\b",
-    re.I,
-)
 _WORD = re.compile(r"\w{3,}", re.UNICODE)
 _STOP = frozenset(
     (
@@ -43,32 +45,64 @@ _CHUNK = 1500
 # The most of one page before other pages are looked at, and the least of a page asked for.
 _PIECE = 2400
 _LEAST = 300
+_NOT_HERE = "Do not claim facts from parts that are not here."
+_GAP = "\n...\n"
 _CUT = " [the rest of this page was left out]"
 # Opening a drawn page to see if it is a scan is slow: 300 slides ran past the time a file has.
 _MAX_INSPECTED = 25
 
 
 def asks_for_location(question: str) -> bool:
-    return bool(_SECTION.search(question) or _PAGE.search(question))
+    return _PLACE.search(question) is not None
+
+
+def _places(question: str) -> list[tuple[str, str, str]]:
+    """Every place named, as its word and the first and last of its numbers: "chapters 1, 3-5"
+    is 1 to 1, then 3 to 5."""
+    found: list[tuple[str, str, str]] = []
+    for place in _PLACE.finditer(question):
+        word = place["word"].casefold()
+        several = bool(place["many"]) or word == "pp."
+        first = last = place["number"]
+        at = place.end()
+        while (more := _NEXT.match(question, at)) is not None:
+            reaches = more["range"] and (more["range"].isalpha() or not re.search(r"\s", more[0]))
+            counts = _NOUN.match(question, more.end()) and not _NEXT.match(question, more.end())
+            if counts and not several and not reaches:
+                break  # "chapter 3 and 5 questions": the 5 counts the questions.
+            if more["range"]:
+                last = more["number"]
+            else:
+                found.append((word, first, last))
+                first = last = more["number"]
+            at = more.end()
+        found.append((word, first, last))
+    return found
+
+
+def _span(first: str, last: str) -> range:
+    """The whole numbers from one to the other, whichever is written first."""
+    ends = sorted((int(first.split(".")[0]), int(last.split(".")[0])))
+    return range(ends[0], ends[1] + 1)
 
 
 def _pages_asked(question: str) -> list[range]:
     """Every page or range of pages named ("compare page 1 with page 2")."""
-    return [
-        range(int(m[1]), max(int(m[1]), int(m[2] or m[1])) + 1) for m in _PAGE.finditer(question)
-    ]
+    return [_span(first, last) for word, first, last in _places(question) if word in _PAGES]
 
 
 def _sections_asked(question: str) -> list[tuple[str, str]]:
     """Every chapter named, as its word and its number ("compare chapter 1 with chapter 3",
-    "chapters 1 and 3")."""
-    return list(
-        dict.fromkeys(
-            (m[1].casefold(), number)
-            for m in _SECTION.finditer(question)
-            for number in _SECTION_NUMBER.findall(m[2])
-        )
-    )
+    "chapters 1-3"), the first few."""
+    sections: dict[tuple[str, str], None] = {}
+    for word, first, last in _places(question):
+        if word in _PAGES:
+            continue
+        # Section 1.2 to 1.4 names only its ends: how many lie between is not known.
+        whole = "." not in first + last
+        between = map(str, _span(first, last)[:_MAX_SECTIONS]) if whole else (first, last)
+        sections.update(dict.fromkeys((word, number) for number in between))
+    return list(sections)[:_MAX_SECTIONS]
 
 
 def _rank(parts: dict[int, str], question: str, *, pdf: bool) -> list[int]:
@@ -84,8 +118,7 @@ def _rank(parts: dict[int, str], question: str, *, pdf: bool) -> list[int]:
         for index, text in parts.items()
     }
     ranked = [
-        _ranked_for(section, parts, base, spread=not asked)
-        for section in _sections_asked(question)[:_MAX_SECTIONS]
+        _ranked_for(section, parts, base, spread=not asked) for section in _sections_asked(question)
     ] or [sorted(parts, key=lambda i: -base[i])]
     return list(dict.fromkeys(index for turn in zip(*ranked, strict=True) for index in turn))
 
@@ -145,17 +178,47 @@ def _picked(parts: dict[int, str], question: str, limit: int, *, pdf: bool) -> d
             sizes[index] += extra
             left -= extra
     return {
-        i: whole[i][: size - len(_CUT)] + _CUT if pdf and size < len(whole[i]) else whole[i][:size]
+        i: _clipped(whole[i], size - len(_CUT)) + _CUT
+        if pdf and size < len(whole[i])
+        else _clipped(whole[i], size)
         for i, size in sizes.items()
     }
 
 
 def select_text(parts: dict[int, str], question: str, limit: int, *, pdf: bool) -> str:
-    return _joined(_picked(parts, question, limit, pdf=pdf))
+    return _joined(_picked(parts, question, limit, pdf=pdf), parts, pdf=pdf)
 
 
-def _joined(picked: dict[int, str]) -> str:
-    return "\n...\n".join(picked[i] for i in sorted(picked))
+def _joined(picked: dict[int, str], parts: dict[int, str], *, pdf: bool) -> str:
+    """In the file's order, with a gap only where something was left out."""
+    text = ""
+    before = None
+    for index in sorted(picked):
+        if before is not None:
+            follows = index == before + 1 and picked[before].endswith(parts[before])
+            text += ("\n" if pdf else "") if follows else _GAP
+        text += picked[index]
+        before = index
+    return text
+
+
+def _clipped(text: str, size: int) -> str:
+    """At most this much, ending between words: half of "847" is another number."""
+    if len(text) <= size:
+        return text
+    at = max(text.rfind(space, 0, size + 1) for space in " \n")
+    return text[:at] if at > 0 else text[:size]
+
+
+def _chunks(text: str) -> dict[int, str]:
+    """The text in order, cut between words; put together again it is the same text."""
+    parts: dict[int, str] = {}
+    at = 0
+    while at < len(text):
+        piece = _clipped(text[at : at + _CHUNK + 1], _CHUNK)
+        parts[len(parts) + 1] = piece
+        at += len(piece)
+    return parts
 
 
 def _outside(pages: range, total: int) -> str:
@@ -182,8 +245,7 @@ def _spans(numbers: list[int]) -> str:
 def focus_text(text: str, question: str, limit: int) -> str:
     if len(text) <= limit:
         return text
-    parts = {i + 1: text[j : j + _CHUNK] for i, j in enumerate(range(0, len(text), _CHUNK))}
-    return select_text(parts, question, limit, pdf=False)
+    return select_text(_chunks(text), question, limit, pdf=False)
 
 
 def _pdf(data: bytes, question: str, limit: int) -> ExtractedText:
@@ -219,21 +281,26 @@ def _pdf(data: bytes, question: str, limit: int) -> ExtractedText:
                 short[number] = body
     missing = "".join(f"It has no {gone}. " for gone in absent)
     picked = _picked(pages, question, limit - 120, pdf=True)
+    if len(picked) < len(pages):
+        # A scan far from the pages picked is no gap in what the reply is given.
+        short = {n: body for n, body in short.items() if min(picked) <= n <= max(picked)}
     blank = [n for n, body in short.items() if not body]
     inspected = [n for n in picked if n in short][:_MAX_INSPECTED] + blank[:_MAX_INSPECTED]
     scans = scanned_pages(data, short, inspected)
-    selected = _joined(picked)
-    if not selected and named:
-        # Only these pages were looked at: they say nothing of the rest of the file.
-        selected = f"No text was found on page{'s' if len(named) > 1 else ''} {_spans(named)}."
     # Said when part of the file was not looked at: the reply cannot speak for the rest.
     looked = "" if len(looked_at) == total else f" Only pages {_spans(looked_at)} were read."
     if no_room := [n for n in named if n in pages and n not in picked]:
         looked += f" There was no room for pages {_spans(no_room)}: say so."
+    if named and not picked:
+        # Only these pages were looked at: they say nothing of the rest of the file.
+        looked += f" No text was found on page{'s' if len(named) > 1 else ''} {_spans(named)}."
     unseen = {*unread, *scans}
-    lead = f"{missing}Selected excerpts from a {total}-page PDF (physical pages).{looked}\n"
+    note = (
+        f"{missing}Selected excerpts from a {total}-page PDF (physical pages).{looked} {_NOT_HERE}"
+    )
     return ExtractedText(
-        text=lead + selected if selected else "",
+        text=_joined(picked, pages, pdf=True),
+        note=note if picked or named else "",
         total_pages=total,
         # A caption over a scan is text on a page that was not read.
         pages_read=len(pages.keys() - unseen),
@@ -259,10 +326,6 @@ def read_document(
     if not parsed or len(parsed.text) <= limit:
         return parsed
     searched = f" (its first {MAX_INDEX_EXTRACT_CHARS} characters)" if parsed.char_capped else ""
-    lead = (
-        f"[File note: selected excerpts from a longer file{searched}, with no page numbers. "
-        "Do not claim facts from parts that are not here.]\n"
-    )
-    return ExtractedText(
-        text=lead + focus_text(parsed.text, question, limit - len(lead)), format_capped=True
-    )
+    note = f"Selected excerpts from a longer file{searched}, with no page numbers. {_NOT_HERE}"
+    text = focus_text(parsed.text, question, limit - len(note))
+    return ExtractedText(text=text, note=note, format_capped=True)

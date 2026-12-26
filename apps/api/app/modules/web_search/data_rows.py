@@ -73,11 +73,29 @@ def _holds_data(value: Any, depth: int = 0) -> bool:
     if not isinstance(value, dict):
         return value not in (None, "")
     keys = {str(key).casefold(): item for key, item in value.items()}
-    if any(keys.get(key) for key in _FAILED) or _failed_status(keys):
-        return False
-    if any(key in keys and keys[key] is False for key in _SUCCEEDED):
+    if _failed(keys):
         return False
     return any(not _error_key(key) and item not in (None, "", [], {}) for key, item in keys.items())
+
+
+def says_failed(text: str) -> bool:
+    """A whole JSON text that says a call failed. Its keys alone tell nothing: a lesson has a
+    "title" and a "path" too."""
+    value = payload(text)
+    items = value if isinstance(value, list) else [value]
+    return bool(items) and all(
+        isinstance(item, dict) and _failed({str(k).casefold(): v for k, v in item.items()})
+        for item in items
+    )
+
+
+def _failed(keys: dict[str, Any]) -> bool:
+    """An error named, a status that failed, or a success denied."""
+    return (
+        any(keys.get(key) for key in _FAILED)
+        or _failed_status(keys)
+        or any(keys.get(key) is False for key in _SUCCEEDED)
+    )
 
 
 def _error_key(key: str) -> bool:

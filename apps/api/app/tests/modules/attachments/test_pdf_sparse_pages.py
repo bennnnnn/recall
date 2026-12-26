@@ -216,15 +216,27 @@ def test_a_link_to_scans_with_captions_is_no_source(words: str) -> None:
     linked = public_sources.parse_source(url, "application/pdf", data, words, 4000)
     assert linked.hit is None and "No readable text" in linked.reason
     # Beside a page that was read, the caption is only a note's matter.
-    both = public_sources.parse_source(url, "application/pdf", data, "compare page 1 with 2", 4000)
-    assert both.hit and "mitochondria" in both.hit.snippet
+    both = public_sources.parse_source(url, "application/pdf", data, "page 1 with page 2", 4000)
+    assert both.hit and "mitochondria" in both.hit.snippet and "OCR" in both.reason
+
+
+def test_a_scan_far_from_the_pages_picked_is_no_gap() -> None:
+    """Review of #3246: a full-page picture 200 pages on held the turn for its OCR."""
+    chapter = "Chapter 3 Forces " + _BODY * 3
+    pages = [chapter] * 8 + [_BODY] * 26
+    typed = [(text, None) for text in pages]
+    data = _pdf(*typed[:5], ("", "/Image"), *typed[5:], ("", "/Image"))
+    read = source_text.read_document("application/pdf", data, "summarize chapter 3", 3000)
+    # The scan inside the chapter is one; the picture at the end of the file is not.
+    assert read is not None and "[PDF page 7]" in read.text and read.unread_pages == (6,)
 
 
 def test_one_scanned_page_asked_for_does_not_make_the_file_a_scan() -> None:
     data = _pdf((_BODY, None), ("", "/Image"), (_BODY, None))
     read = source_text.read_document("application/pdf", data, "explain page 2", 4000)
     assert read is not None and read.unread_pages == (2,)
-    assert "3-page PDF" in read.text and "No text was found on page 2" in read.text
+    assert "3-page PDF" in read.note and "No text was found on page 2" in read.note
+    assert "Do not claim facts" in read.note and read.text == ""
     # As a link's file it holds nothing to answer from.
     linked = public_sources.parse_source(
         "https://example.org/a.pdf", "application/pdf", data, "explain page 2", 4000

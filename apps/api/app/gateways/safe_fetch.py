@@ -20,10 +20,11 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from urllib.parse import urljoin, urlparse, urlunparse
 
 import httpx
+import idna
 
 PRIVATE_IP_ERR = "Blocked request to internal/private address"
 
@@ -69,6 +70,13 @@ def pin_url(url: str, ip: str) -> str:
     return urlunparse(parsed._replace(netloc=format_netloc(ip, parsed.port)))
 
 
+def ascii_host(hostname: str) -> str:
+    """The name DNS, the Host header and TLS take ("президент.рф" is
+    xn--d1abbgf6aiiy.xn--p1ai), as browsers write it. Python's own codec follows the older
+    standard, by which "straße.de" is another owner's strasse.de. ``ValueError`` for no name."""
+    return hostname if hostname.isascii() else idna.encode(hostname, uts46=True).decode("ascii")
+
+
 async def resolve_external_host(url: str) -> tuple[str, str]:
     """Resolve URL hostname once and return (hostname, pinned public IP).
 
@@ -82,9 +90,7 @@ async def resolve_external_host(url: str) -> tuple[str, str]:
     hostname = parsed.hostname or ""
     if not hostname:
         raise ValueError("URL has no hostname")
-    if not hostname.isascii():
-        # The Host header and TLS take only the ASCII form ("президент.рф" is xn--d1abbgf6aiiy.xn--p1ai).
-        hostname = hostname.encode("idna").decode("ascii")
+    hostname = ascii_host(hostname)
 
     try:
         literal = ipaddress.ip_address(hostname)
@@ -210,6 +216,7 @@ async def fetch_safely(
     headers: dict[str, str] | None = None,
     max_redirects: int = 5,
     max_body_bytes: int | None = None,
+    allows: Callable[[str], bool] | None = None,
 ) -> httpx.Response:
     """GET *url* with SSRF-safe DNS pinning, re-validating on every redirect hop.
 
@@ -222,11 +229,17 @@ async def fetch_safely(
     *deadline_seconds* bounds the whole fetch: DNS, every redirect hop and the
     body. Past it the fetch is cancelled and ``TimeoutError`` raised.
 
+    *allows* judges the address of every hop, the first and each redirect's, before it is
+    opened: a caller that takes only web ports and names is not sent past them by a redirect.
+    One it refuses raises ``ValueError``.
+
     Pass *max_body_bytes* for untrusted bodies (link preview) so a large
     response cannot exhaust worker memory.
     """
     async with asyncio.timeout(deadline_seconds):
         current_url = url
+        if allows is not None and not allows(current_url):
+            raise ValueError("Address not allowed")
         resp = await get_pinned(client, current_url, headers=headers, max_body_bytes=max_body_bytes)
         hops = 0
         while resp.status_code in _REDIRECT_STATUS_CODES and hops < max_redirects:
@@ -234,6 +247,8 @@ async def fetch_safely(
             if not redirect_target:
                 break
             current_url = urljoin(current_url, redirect_target)
+            if allows is not None and not allows(current_url):
+                raise ValueError("Redirect not allowed")
             resp = await get_pinned(
                 client, current_url, headers=headers, max_body_bytes=max_body_bytes
             )

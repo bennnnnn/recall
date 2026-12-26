@@ -14,7 +14,7 @@ import re
 from urllib.parse import urlsplit
 
 from app.gateways.web_search_gateway import WebSearchHit
-from app.modules.web_search.data_rows import holds_data, payload
+from app.modules.web_search.data_rows import holds_data, says_failed
 
 _OFFICIAL, _ORDINARY, _WEAK = 0, 1, 2
 
@@ -164,10 +164,8 @@ _MAX_ERROR_CHARS = 20_000
 def is_error_document(title: str, text: str) -> bool:
     """``is_error_page`` for a page or file read whole. A search snippet that opens like JSON
     and does not parse was cut off; a whole text that does not parse is only text ("[Verse 1]",
-    a Markdown link, JSON by the line)."""
+    a Markdown link, JSON by the line), and one that parses is an error only when it says so."""
     text = text.strip()
     if len(text) > _MAX_ERROR_CHARS:
         return _says_error(title, text[:_MAX_ERROR_CHARS])
-    if payload(text) is not None and not holds_data(text):
-        return True
-    return _says_error(title, text)
+    return says_failed(text) or _says_error(title, text)

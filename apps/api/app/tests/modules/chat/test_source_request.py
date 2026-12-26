@@ -12,14 +12,18 @@ import httpx
 import pytest
 
 from app.core.config import Settings
-from app.gateways import safe_fetch
+from app.gateways import safe_fetch, storage_gateway
 from app.gateways.mcp import registry
 from app.gateways.web_search_gateway import WebSearchHit
 from app.modules.attachments import source_text
 from app.modules.attachments.content import format_attachment_lines
+from app.modules.attachments.markers import without_attachment_refs
+from app.modules.chat import claim_check, titles
 from app.modules.chat.claim_evidence import costs_its_sentence
-from app.modules.chat.tool_loop import source_request
+from app.modules.chat.decision.turn_decision import TurnDecision
+from app.modules.chat.tool_loop import reply_calls, source_request
 from app.modules.chat.transport.stream_paths import run_tool_loop_path
+from app.modules.chat.turn_prep import attachments
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.web_search import WebSearchAdapter, public_sources
 from app.tests.fakes import make_user
@@ -96,7 +100,8 @@ async def test_direct_html_beats_a_general_search_and_is_fenced(monkeypatch, rep
     assert "Lesson" in block and "Inertia!" in block
     assert "secret" not in block and "Menu" not in block
     assert block.count("END UNTRUSTED CONTENT") == 1
-    assert "web_search" not in str(ctx.reply_tools)
+    # The page answers only for itself: the reply may still search for the rest.
+    assert "web_search" in str(ctx.reply_tools)
     assert ctx.prompt_messages[-1]["content"] == ctx.user_message_content
 
 
@@ -112,6 +117,31 @@ async def test_redirect_private_is_blocked_before_second_request(reply, fake_red
     await _run(ctx, fake_redis)
     assert len(calls) == 1 and not ctx.search_sources
     assert "blocked" in ctx.prompt_messages[-2]["content"]
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "http://8.8.8.8:2375/containers/json",
+        "https://example.org:6379/",
+        "http://93.184.216.34/",
+        "https://bob:pw@example.org/",
+    ],
+)
+async def test_a_redirect_is_held_to_the_links_own_rules(target, reply):
+    """Review of #3246: only the first address was checked, so a site could send the server to
+    any port of a public machine and have the answer read out."""
+    calls = []
+
+    def serve(req):
+        calls.append(req)
+        if len(calls) == 1:
+            return httpx.Response(302, headers={"location": target})
+        return httpx.Response(200, text="Secret containers")
+
+    reply(serve)
+    read = await public_sources.read_source(_URL, "", 800)
+    assert read.hit is None and "blocked" in read.reason and len(calls) == 1
 
 
 @pytest.mark.parametrize(
@@ -134,6 +164,14 @@ async def test_redirect_private_is_blocked_before_second_request(reply, fake_red
         "What is this? Don’t open it: https://example.org/a",
         "What is this, without clicking on the link https://example.org/a",
         "Validate this URL https://example.org/a",
+        "Is this link safe? https://bank-alerts.co/check?u=bob",
+        "Is this a scam? https://amaz0n-delivery.co/track?id=8812",
+        "Is https://bank-alerts.co/check?u=bob legit?",
+        "Is it safe to open this? https://bank-alerts.co/check?u=bob",
+        "I got this suspicious link: https://bank-alerts.co/check?u=bob",
+        # No page anyone could open: no status, no note about a failed source.
+        "My app calls http://localhost:3000/api/users and gets a CORS error. How do I fix it?",
+        "Why does http://192.168.1.4:8000/health time out?",
         "Who founded Amazon.com?",
         "How do I deploy an ASP.NET app?",
         "Fix the grammar: we was open, visit www.mybakery.com",
@@ -178,6 +216,10 @@ async def test_the_users_own_search_switch_leaves_links_unread(fake_redis, monke
         "Don't read the comments, just summarize https://x.org/a",
         "Don't search, just read https://x.org/a",
         "Explain `F=ma` using https://x.org/a",
+        "According to https://x.org/a, is it safe to eat raw cookie dough?",
+        "Summarize this article about phishing https://x.org/a",
+        "Read https://x.org/a and tell me: is it safe to eat raw eggs?",
+        "Summarize how to spot a suspicious link, from https://x.org/a",
         "```\nfetch('https://api.x.org/b')\n```\nwhat does https://x.org/a say about this?",
         # A site only named beside a link is still only a name.
         "Summarize https://x.org/a and compare it with what Amazon.com does",
@@ -236,6 +278,9 @@ async def test_a_site_whose_name_is_not_latin_is_read(reply):
     read = await public_sources.read_source("https://президент.рф/news", "", 800)
     assert read.hit and "News" in read.hit.snippet
     assert public_sources.public_host("https://example.123") == ""
+    # As browsers write it: the older standard names strasse.de, another owner's site.
+    assert public_sources.public_host("https://straße.de/a") == "xn--strae-oqa.de"
+    assert public_sources.public_host("https://１２７.0.0.1/a") == ""
 
 
 def test_office_and_mismatch():
@@ -385,6 +430,10 @@ async def test_a_replacement_is_read_at_the_page_the_dead_link_named(
         ("application/json", '{"error": {"code": 2007, "message": "maximum calls"}}', False),
         ("text/plain", "Access denied", False),
         ("application/json", '{"speed": 12, "unit": "m/s"}', True),
+        ("application/json", '{"ok": false, "message": "no such key"}', False),
+        ("application/json", '{"status": 404, "message": "No route"}', False),
+        ("application/json", '[{"title": "First law", "path": "/laws/first"}]', True),
+        ("application/json", '{"title": "Inertia", "message": "It keeps moving"}', True),
         ("text/plain", "Force is mass times acceleration.", True),
     ],
 )
@@ -410,7 +459,9 @@ def test_a_text_longer_than_the_excerpt_is_no_error(mime, line, count):
         body = "[" + body.rstrip(",\n") + "]"
     read = public_sources.parse_source(_URL, mime, body.encode(), "", 4000)
     assert read.hit and len(read.hit.snippet) <= 4000
-    assert read.hit.snippet.startswith("[File note") is (len(body) > 4000 and mime != "text/html")
+    # What the reader says of the excerpt is for the reply, never on the source's chip.
+    assert read.hit.snippet[:9] == ("[1] Newto" if mime == "text/html" else body[:9])
+    assert ("Selected excerpts" in read.reason) is (len(body) > 4000 and mime != "text/html")
 
 
 @pytest.mark.parametrize(
@@ -503,6 +554,8 @@ def test_a_figure_late_in_a_page_the_user_gave_is_evidence():
         ("text/html; charset=windows-1251", "<p>Инерция</p>".encode("cp1251")),
         ("text/html", '<meta charset="windows-1251"><p>Инерция</p>'.encode("cp1251")),
         ("text/html; charset=nonsense", "<p>Инерция</p>".encode()),
+        ("text/html; charset=utf-32", "<p>Инерция</p>".encode()),
+        ("text/html", '<meta charset="utf-16"><p>Инерция</p>'.encode()),
         ("text/html", "<header><nav><a>Menu</a></header><main><p>Инерция</p></main>".encode()),
     ],
 )
@@ -527,9 +580,9 @@ def test_a_short_document_is_sent_whole_and_a_gas_law_names_no_page():
     one = source_text.read_document("application/pdf", pdf, "explain page 54", 4000)
     assert "Newton" in one.text and "Unrelated" not in one.text
     past = source_text.read_document("application/pdf", pdf, "explain page 99", 4000)
-    assert "no page 99" in past.text and "[PDF page" in past.text
+    assert "no page 99" in past.note and "[PDF page" in past.text
     zero = source_text.read_document("application/pdf", pdf, "explain page 0", 4000)
-    assert "no page 0" in zero.text
+    assert "no page 0" in zero.note
     # A short divider page is no scan: the turn waits for no OCR.
     assert not one.unread_pages
 
@@ -544,7 +597,11 @@ def test_a_short_document_is_sent_whole_and_a_gas_law_names_no_page():
         ("Write a paragraph about x.org/reading", True),
         ("Write an email about lunch with the link x.org/reading", False),
         ("Write an email with the link https://x.org/a", False),
-        ("Write Python that downloads data from https://x.org/a", False),
+        ("What does https://x.org/asyncio say about Python task cancellation?", True),
+        ("Explain the JavaScript event loop using https://x.org/a", True),
+        ("Read the API docs at https://x.org/a and write code that calls it", True),
+        ("Explain the regex chapter on https://x.org/a", True),
+        ("Write JavaScript code with the link https://x.org/a", False),
     ],
 )
 def test_writing_made_from_a_page_reads_it(text, read):
@@ -569,6 +626,9 @@ def test_quotes_and_stops_are_no_part_of_a_link(text):
         ("https://x.org/cb?code=1&state=2", True),
         ("https://x.org/token/9f86d081884c7d659a2f", True),
         ("https://x.org/unsubscribe?u=1", True),
+        ("https://x.org/verify?u=bob", True),
+        ("https://x.org/confirm/9f86d081884c7d659a2f", True),
+        ("https://x.org/article/news/verify/storm-claims", False),
     ],
 )
 def test_only_credentials_and_actions_are_private(url, secret):
@@ -579,20 +639,20 @@ def test_only_credentials_and_actions_are_private(url, secret):
 def test_a_page_range_is_read_whole(words):
     read = source_text.read_document("application/pdf", _sample_pdf(), f"pages {words}", 4000)
     assert [f"[PDF page {n}]" in read.text for n in (51, 52, 53, 54, 55)] == [0, 1, 1, 1, 0]
-    assert "Only pages 52–54 were read" in read.text
+    assert "Only pages 52–54 were read" in read.note
 
 
 def test_every_page_named_is_read():
     pdf = _sample_pdf()
     read = source_text.read_document("application/pdf", pdf, "compare page 1 with page 54", 4000)
     assert [f"[PDF page {n}]" in read.text for n in (1, 2, 54)] == [1, 0, 1]
-    assert "Only pages 1, 54 were read" in read.text
+    assert "Only pages 1, 54 were read" in read.note
 
 
 def test_pages_left_unread_or_blank_are_said(monkeypatch):
     monkeypatch.setattr(source_text, "_SCAN_CHARS", 1000)
     read = source_text.read_document("application/pdf", _sample_pdf(), "chapter 3", 4000)
-    assert "Only pages 1–" in read.text
+    assert "Only pages 1–" in read.note
     from pypdf import PdfWriter
 
     writer, out = PdfWriter(), io.BytesIO()
@@ -600,7 +660,7 @@ def test_pages_left_unread_or_blank_are_said(monkeypatch):
         writer.add_blank_page(width=600, height=800)
     writer.write(out)
     blank = source_text.read_document("application/pdf", out.getvalue(), "explain page 3", 4000)
-    assert "No text was found on page 3" in blank.text
+    assert "No text was found on page 3" in blank.note
 
 
 def test_a_chapter_is_not_another_chapters_section():
@@ -623,15 +683,15 @@ def test_each_chapter_named_has_its_share_of_the_excerpt(words):
 )
 def test_the_pages_a_file_does_not_have_are_said(words, missing):
     read = source_text.read_document("application/pdf", _sample_pdf(), f"explain {words}", 4000)
-    assert missing in read.text
+    assert missing in read.note
 
 
 def test_pages_named_share_the_excerpt_and_a_cut_one_says_so():
     parts = {n: f"P{n} " + "word " * 1100 for n in (1, 2, 3)}
     text = source_text.select_text(parts, "summarize pages 1-3", 11_880, pdf=True)
-    assert 11_800 < len(text) <= 11_880
+    assert 11_780 < len(text) <= 11_880
     pages = text.split("\n...\n")
-    assert len(pages) == 3 and max(map(len, pages)) - min(map(len, pages)) < 5
+    assert len(pages) == 3 and max(map(len, pages)) - min(map(len, pages)) < 12
     assert all(page.endswith("[the rest of this page was left out]") for page in pages)
     # Room a short page leaves goes to the long one; one that fits is not marked.
     parts[2] = parts[3] = "short"
@@ -646,7 +706,7 @@ def test_many_pages_named_each_have_a_part_and_those_with_no_room_are_said():
     read = source_text.read_document(
         "application/pdf", _sample_pdf(repeat=30), "summarize pages 1-40", 4000
     )
-    assert "[PDF page 1]" in read.text and "There was no room for pages" in read.text
+    assert "[PDF page 1]" in read.text and "There was no room for pages" in read.note
 
 
 def test_page_ten_of_a_file_without_pages_is_no_chunk():
@@ -655,4 +715,172 @@ def test_page_ten_of_a_file_without_pages_is_no_chunk():
     # Its 10th chunk (line 570) is not picked over the start.
     assert "line 00000" in read.text and "line 00570" not in read.text
     assert len(read.text) <= 12_000
-    assert "no page numbers" in read.text and "Do not claim facts" in read.text
+    assert "no page numbers" in read.note and "Do not claim facts" in read.note
+
+
+@pytest.mark.parametrize(
+    ("words", "pages"),
+    [
+        ("compare page 3 and 68", [3, 68]),
+        ("compare page 3 and page 68", [3, 68]),
+        ("pages 3, 7", [3, 7]),
+        ("pages 3, 5-7 and 9 for the test", [3, 5, 6, 7, 9]),
+        ("pages 54-52", [52, 53, 54]),
+        ("page 3 to 5 for me", [3, 4, 5]),
+        ("page 4 with 5 bullet points", [4]),
+        ("page 4 and 5 questions on it", [4]),
+        ("pp. 2 & 4", [2, 4]),
+        ("P1 and P2 of the gas", []),
+    ],
+)
+def test_the_pages_named_are_the_pages_read(words, pages):
+    assert [n for asked in source_text._pages_asked(words) for n in asked] == pages
+
+
+@pytest.mark.parametrize(
+    ("words", "numbers"),
+    [
+        ("Summarize chapter 3 with 5 bullet points", ["3"]),
+        ("chapter 3 and 5 questions about it", ["3"]),
+        ("chapters 1-3", ["1", "2", "3"]),
+        ("chapters 1 to 3 please", ["1", "2", "3"]),
+        ("chapters 1, 3 and 5 please", ["1", "3", "5"]),
+        ("chapter 1 vs 3", ["1", "3"]),
+        ("part 2 - 5 marks", ["2"]),
+        ("sections 1.2 and 3.4", ["1.2", "3.4"]),
+        ("chapters 1-400", ["1", "2", "3", "4", "5", "6"]),
+    ],
+)
+def test_the_chapters_named_are_the_chapters_read(words, numbers):
+    assert [number for _word, number in source_text._sections_asked(words)] == numbers
+
+
+def test_an_excerpt_never_cuts_a_number_nor_marks_a_gap_that_is_not_there():
+    body = " ".join(f"{n}" for n in range(100_000, 103_000))
+    text = source_text.focus_text(body, "", 9000)
+    assert text and body.startswith(text) and text.split()[-1] in body.split()
+    far = body + " force " + body
+    pieces = source_text.focus_text(far, "force", 6000).split("\n...\n")
+    assert len(pieces) == 2 and all(piece in far for piece in pieces)
+    assert set(" ".join(pieces).split()) <= set(far.split())
+
+
+async def test_a_stop_opens_no_further_link_and_starts_no_search(monkeypatch, fake_redis):
+    stopped = []
+
+    async def read(url, question, limit):
+        stopped.append(url)
+        return public_sources.Reading(reason="Server returned HTTP 404.")
+
+    search = AsyncMock(return_value=([], []))
+    monkeypatch.setattr(public_sources, "read_source", read)
+    monkeypatch.setattr(source_request, "run_cached_search", search)
+    for text in (
+        "Read https://x.org/lesson.pdf https://x.org/b.pdf",
+        "Read https://x.org/lesson.pdf",
+    ):
+        stopped.clear()
+        ctx = _turn(text)
+        await source_request.read_requested_sources(
+            Settings(), fake_redis, ctx, on_status=None, should_cancel=lambda: bool(stopped)
+        )
+        assert stopped == ["https://x.org/lesson.pdf"] and len(ctx.prompt_messages) == 1
+    search.assert_not_awaited()
+
+
+async def test_reading_a_link_shows_the_searching_status(monkeypatch, fake_redis):
+    monkeypatch.setattr(
+        public_sources, "read_source", AsyncMock(return_value=public_sources.Reading(reason="gone"))
+    )
+    status = AsyncMock()
+    await source_request.read_requested_sources(
+        Settings(), fake_redis, _turn(_URL), on_status=status, should_cancel=None
+    )
+    status.assert_awaited_once_with("searching", None)
+
+
+@pytest.mark.parametrize(
+    ("live", "asked", "searches", "keeps_tool"),
+    [(True, False, 1, False), (False, True, 0, True), (False, False, 0, False)],
+)
+async def test_a_page_read_leaves_the_search_to_the_turns_read(
+    live, asked, searches, keeps_tool, monkeypatch, fake_redis
+):
+    """ "Summarize <link> and tell me today's weather": the weather is still searched."""
+    adapter = WebSearchAdapter(Settings())
+    monkeypatch.setitem(registry._REGISTRY, adapter.name, adapter)
+    page = WebSearchHit("A", _URL, "Forces.", provider="direct")
+    monkeypatch.setattr(
+        public_sources, "read_source", AsyncMock(return_value=public_sources.Reading(page))
+    )
+    found = WebSearchHit("Weather", "https://w.org/paris", "9 degrees", provider="tavily")
+
+    async def answer(*, messages, **_):
+        return reply_calls.ReplyCallsOutcome([*messages, {"role": "tool"}], [found, page])
+
+    run = AsyncMock(side_effect=answer)
+    monkeypatch.setattr(reply_calls, "answer_reply_calls", run)
+    ctx = _turn(f"Summarize {_URL} and tell me today's weather in Paris")
+    read = asyncio.get_running_loop().create_future()
+    read.set_result(TurnDecision(live=live, asked=asked, query="Paris weather today"))
+    ctx.live_read = read
+    await _run(ctx, fake_redis)
+    assert run.await_count == searches
+    assert ctx.search_sources == [page, *([found] if searches else [])]
+    assert ("web_search" in str(ctx.reply_tools)) is keeps_tool
+
+
+async def test_only_a_searched_reply_is_held_to_its_sources(monkeypatch):
+    """The banana's calories beside a linked page's summary are on no page, and stay."""
+    asked = AsyncMock(return_value=None)
+    monkeypatch.setattr(claim_check, "_verdict", asked)
+    ctx = _turn("Summarize the page, and how many calories are in a banana?")
+    state = MagicMock(ctx=ctx, text="A banana has 105 calories.", server_text="")
+    state.was_cancelled = False
+    page = WebSearchHit("A", _URL, "Forces.", provider="direct")
+    for provider, checks in (("direct", 0), ("tavily", 1)):
+        ctx.search_sources = [page, WebSearchHit("B", _URL + "/b", "Fruit.", provider=provider)]
+        assert await claim_check.cut_unsupported_claims(state) == state.text
+        assert asked.await_count == checks
+
+
+async def test_a_turns_question_reaches_the_document_reader(monkeypatch, fake_redis):
+    """The message's words choose the excerpt: chapter 3 of the attached book."""
+    content = _sample_pdf(repeat=12)
+    row = MagicMock(
+        id=uuid4(), content_type="application/pdf", storage_key="k", size_bytes=len(content)
+    )
+    row.pasted = False
+    gateway = MagicMock(read_bytes=AsyncMock(return_value=content))
+    monkeypatch.setattr(storage_gateway, "get_storage_gateway", lambda settings: gateway)
+    monkeypatch.setattr(
+        attachments, "_load_turn_attachments", AsyncMock(return_value=(None, [row], [row.id]))
+    )
+    result = await attachments._process_attachment_inputs(
+        user_id=uuid4(),
+        user=None,
+        content=_QUESTION,
+        attachment_ids=[row.id],
+        settings=Settings(),
+        redis=fake_redis,
+        on_status=None,
+        rows=[row],
+    )
+    assert "[PDF page 54]" in str(result) and "[PDF page 60]" not in str(result)
+
+
+async def test_a_title_never_reads_the_servers_words_about_a_file():
+    lines, _ = await format_attachment_lines(
+        MagicMock(),
+        attachment_id=str(uuid4()),
+        content_type="application/pdf",
+        storage_key="k",
+        size_bytes=1,
+        data=_sample_pdf(),
+        settings=Settings(),
+        question="explain page 54 and page 99",
+    )
+    note = lines[-1].splitlines()[1]
+    assert note.startswith("[File note: It has no page 99.") and note.endswith("]")
+    shown = titles._without_file_headers(without_attachment_refs("\n".join(lines)))
+    assert shown.split() == "Unit 3: Newton and forces".split()

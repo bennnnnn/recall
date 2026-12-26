@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import codecs
 import logging
 import re
 from dataclasses import dataclass
@@ -64,14 +65,17 @@ _SAID_CHARSET = re.compile(r"charset\s*=\s*[\"']?([\w-]{2,40})", re.I)
 @dataclass(frozen=True)
 class Reading:
     hit: WebSearchHit | None = None
+    # Why there is no hit, or what the reply is told of the one there is (which pages were
+    # read): never part of the page's own words, which the source chip shows.
     reason: str = ""
 
 
 def public_host(url: str) -> str:
-    """First-pass syntax check. DNS validation and pinning still apply on every hop."""
+    """The host of an ordinary web address, else nothing: no other port, IP address or
+    sign-in. Asked of the link and of each redirect; DNS validation and pinning still apply."""
     try:
         parts = urlsplit(url)
-        host = (parts.hostname or "").encode("idna").decode("ascii")
+        host = safe_fetch.ascii_host(parts.hostname or "")
         if (
             parts.scheme not in {"https", "http"}
             or parts.username is not None
@@ -133,7 +137,8 @@ def _decoded(data: bytes, mime: str) -> str:
     found = _CHARSET.search(data[:4096])
     for name in (said[1] if said else "", found[1].decode("ascii", "ignore") if found else ""):
         try:
-            if name:
+            # A real UTF-16 page is full of NUL bytes, and was refused: the label is wrong.
+            if name and not codecs.lookup(name).name.startswith(("utf-16", "utf-32")):
                 return data.decode(name, errors="replace")
         except (LookupError, UnicodeError):
             continue
@@ -164,6 +169,7 @@ def parse_source(url: str, mime: str, data: bytes, question: str, limit: int) ->
     declared = mime
     mime = content_types.normalize_content_type(mime)
     path = unquote(urlsplit(url).path)
+    note = ""
     title = path.rstrip("/").rsplit("/", 1)[-1][:160] or public_host(url)
     if mime in _GENERIC:
         mime = content_types.detect_document_type(data)
@@ -191,8 +197,9 @@ def parse_source(url: str, mime: str, data: bytes, question: str, limit: int) ->
         body = parsed.text if parsed else ""
         if parsed and parsed.unread_pages and not parsed.pages_read:
             body = ""  # Only scans: what the reader says about them is no source.
-        if parsed and parsed.unread_pages and body:
-            body = "Some pages may need OCR. Only use the readable excerpts.\n" + body
+        note = parsed.note if parsed else ""
+        if parsed and parsed.unread_pages:
+            note = f"Some pages may need OCR. Only use the readable excerpts. {note}"
     else:
         return Reading(
             reason="Unsupported format or mismatched file contents. Ask for a supported upload."
@@ -201,7 +208,7 @@ def parse_source(url: str, mime: str, data: bytes, question: str, limit: int) ->
         return Reading(
             reason="No readable text. Ask for a file upload for scans or a copy of the page."
         )
-    return Reading(WebSearchHit(title=title, url=url, snippet=body, provider="direct"))
+    return Reading(WebSearchHit(title=title, url=url, snippet=body, provider="direct"), note)
 
 
 async def read_source(url: str, question: str, limit: int) -> Reading:
@@ -215,6 +222,7 @@ async def read_source(url: str, question: str, limit: int) -> Reading:
                 deadline_seconds=9,
                 headers={"User-Agent": "RaylemReader/1.0", "Accept-Encoding": "identity"},
                 max_body_bytes=MAX_ATTACHMENT_SIZE + 1,
+                allows=lambda hop: bool(public_host(hop)),
             )
             response.raise_for_status()
         if len(response.content) > MAX_ATTACHMENT_SIZE or response.status_code == 206:
