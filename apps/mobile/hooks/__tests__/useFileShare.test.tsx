@@ -67,9 +67,9 @@ it("stops spinning when the sheet opens, and still refuses a second share until 
   let download: () => void = () => {};
   let first: Promise<void> | undefined;
   await act(async () => {
-    first = result.current.share(async () => {
+    first = result.current.share(async (onSheet) => {
       await new Promise<void>((resolve) => { download = resolve; });
-      await shareLocalFile("file:///cache/a.pdf", { title: "a.pdf" });
+      await shareLocalFile("file:///cache/a.pdf", { title: "a.pdf", onSheet });
     });
   });
   expect(result.current.sharing).toBe(true);
@@ -87,4 +87,21 @@ it("stops spinning when the sheet opens, and still refuses a second share until 
   await act(async () => { await result.current.share(second); });
   expect(second).toHaveBeenCalledTimes(1);
   sheet.mockRestore();
+});
+
+it("leaves another share's spinner alone when one the guard let go of opens its sheet late", async () => {
+  jest.useFakeTimers();
+  jest.spyOn(console, "warn").mockImplementation(() => {});
+  const { result: stalled } = await renderHook(() => useFileShare());
+  const { result: next } = await renderHook(() => useFileShare());
+  let late: () => void = () => {};
+  await act(async () => {
+    void stalled.current.share((sheetOpens) => { late = sheetOpens; return new Promise(() => {}); });
+  });
+  await act(async () => { jest.advanceTimersByTime(180_000); });
+  await act(async () => { void next.current.share(() => new Promise(() => {})); });
+  await act(async () => late());
+  expect(next.current.sharing).toBe(true);
+  resetShareGuard();
+  jest.useRealTimers();
 });

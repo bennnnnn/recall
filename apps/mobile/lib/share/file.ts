@@ -69,8 +69,6 @@ function declaredType(
 let shareInFlight = false;
 /** Which share holds the guard; one the watchdog or sign-out let go of no longer frees it. */
 let shareGeneration = 0;
-/** Told once, as the running share's sheet opens (`shareLocalFile`). */
-let onSheetOpening: (() => void) | null = null;
 
 /**
  * A share that never settles must not leave sharing dead until the app restarts: iOS presents
@@ -88,17 +86,22 @@ const SHARE_WATCHDOG_MS = 180_000;
  * `shareFailureKey` words. Every Share button and export goes through here.
  *
  * `onSheet` runs when the file is ready and its sheet opens: a spinner stops there, while the
- * guard holds until the sheet closes.
+ * guard holds until the sheet closes. `share` hands the `sheetOpens` it gets to `shareLocalFile`;
+ * from a share that no longer holds the guard it says nothing.
  */
-export async function shareOneAtATime(share: () => Promise<void>, onSheet?: () => void): Promise<void> {
+export async function shareOneAtATime(
+  share: (sheetOpens: () => void) => Promise<void>,
+  onSheet?: () => void,
+): Promise<void> {
   if (shareInFlight) throw new ShareInProgressError();
   shareInFlight = true;
-  onSheetOpening = onSheet ?? null;
   const generation = ++shareGeneration;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
-      share(),
+      share(() => {
+        if (generation === shareGeneration) onSheet?.();
+      }),
       new Promise<void>((resolve) => {
         timer = setTimeout(() => {
           console.warn("[share] a share did not finish in time; sharing is free again");
@@ -108,10 +111,7 @@ export async function shareOneAtATime(share: () => Promise<void>, onSheet?: () =
     ]);
   } finally {
     if (timer !== undefined) clearTimeout(timer);
-    if (generation === shareGeneration) {
-      shareInFlight = false;
-      onSheetOpening = null;
-    }
+    if (generation === shareGeneration) shareInFlight = false;
   }
 }
 
@@ -119,7 +119,6 @@ export async function shareOneAtATime(share: () => Promise<void>, onSheet?: () =
 export function resetShareGuard(): void {
   shareGeneration++;
   shareInFlight = false;
-  onSheetOpening = null;
 }
 
 /**
@@ -128,15 +127,14 @@ export function resetShareGuard(): void {
  */
 export async function shareLocalFile(
   localUri: string,
-  options: { title: string; mimeType?: string | null; uti?: string },
+  options: { title: string; mimeType?: string | null; uti?: string; onSheet?: () => void },
 ): Promise<void> {
   const sharing = loadSharing();
   const route = shareRoute(Platform.OS, sharing != null);
   if (route === "unavailable") {
     throw new SharingUnavailableError();
   }
-  onSheetOpening?.();
-  onSheetOpening = null;
+  options.onSheet?.();
   try {
     if (route === "expo-sharing" && sharing) {
       await sharing.shareAsync(localUri, { dialogTitle: options.title, ...declaredType(Platform.OS, localUri, options) });

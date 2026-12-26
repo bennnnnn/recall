@@ -62,10 +62,10 @@ export function ChatMessagePdf({
     const controller = new AbortController();
     let isLatest = () => true;
     try {
-      await share(() => {
+      await share((onSheet) => {
         isLatest = beginShare();
         exportRef.current = controller;
-        return downloadChatAttachment({ uri: remoteUri, token, fileName, signal: controller.signal });
+        return downloadChatAttachment({ uri: remoteUri, token, fileName, signal: controller.signal, onSheet });
       });
     } catch (error) {
       if (controller.signal.aborted) return;

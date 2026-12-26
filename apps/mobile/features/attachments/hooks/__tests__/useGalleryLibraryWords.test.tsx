@@ -183,3 +183,19 @@ describe("found offline (review of #3145)", () => {
     expect(mockFeedback.error).toHaveBeenCalledTimes(1);
   });
 });
+
+it("stops a tile's spinner once its share sheet opens, with the sheet still up", async () => {
+  let opens: (() => void) | undefined;
+  let close: () => void = () => {};
+  jest.mocked(shareChatAttachment).mockImplementationOnce(({ onSheet }) => {
+    opens = onSheet;
+    return new Promise<void>((resolve) => { close = resolve; });
+  });
+  await render(<Probe />);
+  let shared: Promise<void> | undefined;
+  await act(async () => { shared = library.shareFile(item); await Promise.resolve(); });
+  expect(library.busyItemId).toBe(item.id);
+  await act(async () => opens?.());
+  expect(library.busyItemId).toBeNull();
+  await act(async () => { close(); await shared; });
+});

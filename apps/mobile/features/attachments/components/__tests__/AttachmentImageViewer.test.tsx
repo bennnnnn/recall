@@ -432,6 +432,24 @@ describe("AttachmentImageViewer", () => {
       expect(alertDialog).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ["a share", "common.share", shareChatAttachment],
+      ["a save that opened the share sheet", "common.download", saveChatAttachmentToLibrary],
+    ] as const)("stops spinning once the sheet opens: %s", async (_label, button, action) => {
+      let opens: (() => void) | undefined;
+      let close: () => void = () => {};
+      jest.mocked(action as typeof shareChatAttachment).mockImplementationOnce(({ onSheet }) => {
+        opens = onSheet;
+        return new Promise<void>((resolve) => { close = resolve; });
+      });
+      const view = await render(<AttachmentImageViewer onClose={onClose} visible attachmentId="a" />);
+      await act(async () => { await fireEvent.press(view.getByLabelText(button)); });
+      expect(view.getByLabelText(button).props.accessibilityState).toMatchObject({ busy: true });
+      await act(async () => opens?.());
+      expect(view.getByLabelText(button).props.accessibilityState?.busy ?? false).toBe(false);
+      await act(async () => close());
+    });
+
     // Android without expo-sharing (lib/share/file.ts): Share, and Save's share-sheet fallback.
     it.each([
       ["a share", "common.share", shareChatAttachment],

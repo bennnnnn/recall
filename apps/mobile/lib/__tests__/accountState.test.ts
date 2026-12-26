@@ -90,7 +90,6 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   // Only whether a share is busy, but one the last account left hanging must not hold the next's.
   "lib/share/file.ts#shareGeneration": "resetShareGuard",
   "lib/share/file.ts#shareInFlight": "resetShareGuard",
-  "lib/share/file.ts#onSheetOpening": "resetShareGuard",
   "lib/lesson/quizAttempts.ts#attempts": "clearQuizAttempts",
   "lib/links/preview.ts#cache": "clearLinkPreviewCache",
   "lib/money/calculatorPositions.ts#positions": "clearCalculatorPositions",

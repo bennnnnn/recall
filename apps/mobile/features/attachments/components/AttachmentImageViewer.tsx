@@ -383,11 +383,11 @@ function useImageExport(remoteUri: string | null, currentName: string) {
     const controller = current.current = new AbortController();
     setBusy("share");
     try {
-      await shareOneAtATime(() => shareChatAttachment({
+      await shareOneAtATime((onSheet) => shareChatAttachment({
         uri: remoteUri,
         token,
         signal: controller.signal,
-        fileName: currentName,
+        fileName: currentName, onSheet,
       }), () => setBusy(null));
     } catch (error) {
       if (!controller.signal.aborted) feedback.error(t(shareFailureKey(error, "common.share_image_error")));

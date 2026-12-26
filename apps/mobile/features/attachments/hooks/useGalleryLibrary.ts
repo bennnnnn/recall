@@ -114,11 +114,11 @@ export function useGalleryLibrary(
       try {
         // One share at a time; its tile spins until the sheet opens.
         const ready = () => setBusyItemId((current) => (current === item.id ? null : current));
-        await shareOneAtATime(async () => {
+        await shareOneAtATime(async (onSheet) => {
           isLatest = beginAttempt("share");
           setBusyItemId(item.id);
           await shareChatAttachment({
-            uri, token,
+            uri, token, onSheet,
             fileName: galleryFileName(item.content_type, item.original_filename, item.source),
             contentType: item.content_type,
           }).finally(ready);
