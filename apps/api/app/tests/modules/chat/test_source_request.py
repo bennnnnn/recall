@@ -954,12 +954,25 @@ def test_a_redirect_never_opens_a_page_that_acts(hop: str, opened: bool) -> None
     assert public_sources._may_open(hop) is opened
 
 
+async def test_the_reader_stops_at_a_redirect_that_acts(reply) -> None:
+    asked = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path)
+        return httpx.Response(302, headers={"location": "https://example.org/unsubscribe?u=bob"})
+
+    reply(handler)
+    read = await public_sources.read_source("https://example.org/start", "", 800)
+    assert read.hit is None and read.reason
+    assert asked == ["/start"]
+
+
 def test_code_and_a_wrapped_power_keep_what_they_say() -> None:
     page = (
-        b"<p>10<sup><b>3</b></sup> mg</p><pre><code>if a:\n    b = 2  # was 3\nc = 7</code></pre>"
+        b"<p>10<sup><b>3</b></sup> mg</p><pre><code>if a:\n    b = 2  # was 3\n\nc = 7</code></pre>"
     )
     hit = public_sources.parse_source(_URL, "text/html", page, "", 800).hit
-    assert hit is not None and hit.snippet == "10^3 mg\nif a:\n    b = 2  # was 3\nc = 7"
+    assert hit is not None and hit.snippet == "10^3 mg\nif a:\n    b = 2  # was 3\n\nc = 7"
 
 
 @pytest.mark.parametrize(

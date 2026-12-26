@@ -119,8 +119,9 @@ def _may_open(hop: str) -> bool:
     return bool(public_host(hop)) and _ACTS.search(unquote(hop)) is None
 
 
-# Stands for a space of a page's code until the lines of its words are trimmed.
+# Stand for a space and an empty line of a page's code until the lines of its words are trimmed.
 _KEPT_SPACE = "\ue000"
+_KEPT_LINE = "\ue001"
 
 
 class _Page(HTMLParser):
@@ -168,7 +169,8 @@ class _Page(HTMLParser):
                 if _POWER.match(data):
                     data = f"^{data.strip()}"  # 10<sup>3</sup> is no 103.
             if "pre" in self.open:  # Code: its lines and their indents are what it says.
-                self.words.append(data.expandtabs(4).replace(" ", _KEPT_SPACE))
+                code = data.replace("\r\n", "\n").expandtabs(4).replace(" ", _KEPT_SPACE)
+                self.words.append(re.sub(r"\n(?=\n)", "\n" + _KEPT_LINE, code))
                 return
             # As written: "0<span>.05</span>" is one number.
             (self.title if self.in_title else self.words).append(re.sub(r"\s+", " ", data))
@@ -204,7 +206,9 @@ def _html(text: str) -> tuple[str, str]:
     parser.feed(text)
     parser.close()
     body = "\n".join(line.strip() for line in "".join(parser.words).splitlines() if line.strip())
-    return "".join(parser.title).strip()[:160], body.replace(_KEPT_SPACE, " ")
+    return "".join(parser.title).strip()[:160], body.replace(_KEPT_SPACE, " ").replace(
+        _KEPT_LINE, ""
+    )
 
 
 def parse_source(url: str, mime: str, data: bytes, question: str, limit: int) -> Reading:
