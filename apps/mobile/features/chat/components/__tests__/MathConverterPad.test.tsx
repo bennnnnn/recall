@@ -31,7 +31,7 @@ it("leaves Ask's haptic to the send it starts", async () => {
   expect(hapticCount()).toBe(0);
 });
 
-it("plays one haptic when Ask stops a streaming askHeld={false} reply", async () => {
+it("plays one haptic when Ask stops a streaming reply", async () => {
   // The chat turn's Stop plays the stopped cue, as the composer's Stop button does.
   const cue = createStreamCueGate();
   cue.activity();
