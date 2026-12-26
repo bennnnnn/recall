@@ -225,17 +225,23 @@ _IN_WORDS = re.compile(
     r"(?:(?P<order>explain|describe|discuss)|why|what is meant by|what does .{1,40} mean)\b",
     re.IGNORECASE,
 )
+# The orders that ask for a value, and the words that ask for one by name. "Expand" and
+# "balance" are what a gas and a force do as well, and count only where an order opens.
+_WORK_OUT = (
+    r"find|solve|calculate|work out|compute|determine|evaluate|estimate|approximate|simplify|"
+    r"factor(?:i[sz]e)?|differentiate|integrate"
+)
+_HOW_MUCH = r"how (?:long|far|fast|high|deep|much|many|tall|big)"
 # "Explain how far it goes in 4 s", "Explain how to solve 2x + 1 = 7": words that hold a value.
 _WORKS_ONE_OUT = re.compile(
-    r"=|\b(?:solve|find|calculate|compute|determine|evaluate|work out|"
-    r"how (?:long|far|fast|high|deep|much|many)|steps?)\b",
+    rf"=|\b(?:{_HOW_MUCH}|steps?|(?:and|then|also|you|we|to)\s+(?:{_WORK_OUT}))\b|"
+    rf"[,;:]\s+(?:{_WORK_OUT})\b",
     re.IGNORECASE,
 )
 # "Why does it slow down, and what is its deceleration?": a value beside the words.
 _AND_A_VALUE = re.compile(
     r"(?:\band|[,;])\s+(?:then |also )?(?:what(?: is| are| was|['\u2019]s) (?:its|the|their)|"
-    r"how (?:long|far|fast|high|deep|much|many)|"
-    r"find|solve|calculate|compute|determine|evaluate|work out|give|state)\b",
+    rf"{_HOW_MUCH}|{_WORK_OUT}|give|state)\b",
     re.IGNORECASE,
 )
 
@@ -243,10 +249,9 @@ _AND_A_VALUE = re.compile(
 # "which" and the orders ask only where a sentence or an order opens: never "A ball, which has
 # a mass of 2 kg," or "in its solid state".
 _ASKS_A_VALUE = re.compile(
-    r"\?|\b(?:what|how (?:long|far|fast|high|deep|much|many|tall|big))\b|"
+    rf"\?|\b(?:what|{_HOW_MUCH})\b|"
     r"(?:^\s*|[.?!:;]\s+|,\s+(?!which\b)|\b(?:and|then|please|also|you|to|me)\s+)"
-    r"(?:which|find|solve|calculate|work out|compute|determine|evaluate|simplify|factor\w*|expand|"
-    r"differentiate|integrate|balance|convert|estimate|approximate|state|give|tell|write|list|name)\b",
+    rf"(?:which|{_WORK_OUT}|expand|balance|convert|state|give|tell|write|list|name)\b",
     re.IGNORECASE,
 )
 

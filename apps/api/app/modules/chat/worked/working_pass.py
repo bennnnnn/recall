@@ -106,10 +106,7 @@ _NUMBERED_HEADING = re.compile(r"^(?=#{2,4} (?:\d{1,2}[.)]|\([a-z]+\)) )", re.MU
 
 def _bare_answer(section: str) -> bool:
     """An Answer heading of no letter stands in ``section``."""
-    return any(
-        line.lstrip().startswith(("#", "**")) and answer_heading(line) is not None
-        for line in section.split("\n")
-    )
+    return any(answer_heading(line) is not None for line in section.split("\n"))
 
 
 def _carded(text: str, school: bool) -> str:

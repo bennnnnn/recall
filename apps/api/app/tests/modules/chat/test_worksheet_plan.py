@@ -820,6 +820,8 @@ async def test_a_part_asked_in_words_is_never_answered_with_a_sum(
         ("Why does it slow down, and what is its deceleration?", False),
         ("Why does it slow down, and what does that tell us?", True),
         ("Why do we calculate momentum?", True),
+        ("Explain what makes a gas expand and the factors behind it.", True),
+        ("Explain how we find its speed.", False),
         ("Describe its motion and determine its momentum.", False),
         ("Explain what momentum is. Write down its value.", False),
         ("Explain what speed is. Use it to find the time.", False),
@@ -877,7 +879,13 @@ def test_no_part_after_a_change_carries_the_problems_old_facts(
 
 
 @pytest.mark.parametrize(
-    "order", ["Answer in Spanish:", "Answer in Dutch please:", "Answer with emojis:"]
+    "order",
+    [
+        "Answer in Spanish:",
+        "Answer in Dutch please:",
+        "Answer with emojis:",
+        "Answer in Spanish in 2 sentences:",
+    ],
 )
 async def test_an_order_above_a_problem_is_left_to_the_model(
     thread_sympy_executor: None, order: str
@@ -933,6 +941,30 @@ def test_a_changed_acceleration_drops_the_facts_however_it_is_written() -> None:
     assert plan.texts()[1] == "How far does it go at 5 m/s²?"
 
 
+@pytest.mark.parametrize("above", [True, False])
+@pytest.mark.parametrize(
+    ("said", "kept"),
+    [
+        ("It comes to rest.", False),
+        ("Its speed is then 8 m/s.", False),
+        ("(2 marks)", True),
+        ("Keep it brief.", True),
+        ("Show your working.", True),
+        ("Take g = 10 m/s^2.", True),
+    ],
+)
+def test_a_statement_after_a_question_changes_the_facts_below_it(
+    said: str, kept: bool, above: bool
+) -> None:
+    cart = "A 3 kg cart moves at 4 m/s."
+    plan = plan_turn(
+        f"{f'{cart}{chr(10)}1.' if above else f'1. {cart}'} What is its momentum? {said}\n"
+        "2. What is its kinetic energy?"
+    )
+    assert cart in plan.texts()[0]
+    assert (cart in plan.texts()[1]) is kept
+
+
 def test_a_change_on_a_line_of_its_own_drops_the_facts() -> None:
     plan = plan_turn(
         "A 3 kg cart moves at 4 m/s.\n1. What is its momentum?\n"
@@ -951,6 +983,18 @@ def test_the_end_of_the_stated_motion_changes_nothing(moment: str) -> None:
     car = "A car moves at 20 m/s and brakes at 4 m/s^2."
     plan = plan_turn(f"1. {car} How long does it take to stop?\n2. How far does it go {moment}?")
     assert plan.texts()[1] == f"{car} How far does it go {moment}?"
+
+
+@pytest.mark.parametrize("order", ["estimate", "compute", "approximate", "work out"])
+async def test_a_value_ordered_beside_an_explanation_is_solved(
+    thread_sympy_executor: None, order: str
+) -> None:
+    message = (
+        "A 2 kg ball moves at 3 m/s.\n1. Find its kinetic energy.\n"
+        f"2. Explain momentum and {order} its value."
+    )
+    route = await route_case(Case("explain-and", "physics", message, Expect(), ""))
+    assert route.context.verified_subject.solved_questions == (0, 1)
 
 
 async def test_a_value_asked_for_beside_a_why_is_solved(thread_sympy_executor: None) -> None:

@@ -301,7 +301,11 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
     changed = False
     for item, question in zip(outline.items, questions, strict=True):
         # "Take g = 10 m/s^2.": how to work it, and no fact that changes another.
-        told_too = [said for said in SENTENCES.split(item.text) if not _ASSUMES.match(said)]
+        # What is said after the last thing it asks changes only the questions below.
+        sentences = SENTENCES.split(item.text)
+        while len(sentences) > 1 and not _asks(sentences[-1]):
+            sentences.pop()
+        told_too = [said for said in sentences if not _ASSUMES.match(said)]
         said = _facts(replace(item, text="\n".join(told_too)))
         old = (
             changed
@@ -315,11 +319,11 @@ def _one_problem(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksh
                 )
             )
         )
-        old = old or _CHANGES.search(question) is not None
+        old = old or _CHANGES.search(" ".join(told_too)) is not None
         held.append(question if old else f"{setup} {question}")
         # "Its speed is now 8 m/s.", "A 10 N force then acts.": from there on the facts above
         # are not all there is, and a solver given them alone would be sure of an old answer.
-        changed = changed or bool(said)
+        changed = changed or bool(said) or _goes_on_to_state(item)
     working = collapse_ws(outline.after) if _asks_for_working(outline.after) else ""
     return Worksheet(setup, tuple(held), labels, f"{_told_how(outline.context)} {working}".strip())
 
@@ -337,7 +341,8 @@ def _told_how(context: str) -> str:
     """The order above one problem's facts, which the server's own reply would not follow."""
     first, *facts = SENTENCES.split(context.strip())
     ordered = _ORDERS_HOW.match(first) is not None and SAYS_HOW.search(first) is not None
-    return collapse_ws(first) if facts and ordered and not _DIGIT.search(first) else ""
+    # "In 5 s it goes 20 m." states a quantity; "in 2 sentences" does not.
+    return collapse_ws(first) if facts and ordered and not _MEASURED.search(first) else ""
 
 
 def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet | None:
@@ -371,6 +376,8 @@ def _separate(outline: QuestionOutline, *, chemistry_enabled: bool) -> Worksheet
         elif facts and not _USES_AN_ANSWER.search(words):
             words = f"{facts} {words}"
             facts = f"{facts} {_facts(item)}".strip()
+        if _goes_on_to_state(item):
+            facts = ""
         questions.append(f"{conditions} {words}".strip())
         labels.append(item.label)
     if len(questions) < 2 or not _all_ask(questions, chemistry_enabled=chemistry_enabled):
@@ -532,6 +539,25 @@ def _facts(item: OutlineItem) -> str:
             break
         stated.append(sentence)
     return collapse_ws(" ".join(stated))
+
+
+def _goes_on_to_state(item: OutlineItem) -> bool:
+    """ "What is its momentum? It comes to rest.": said after what the question asks, it
+    changes the facts for the questions below, never for its own."""
+    asked = False
+    for sentence in SENTENCES.split(item.text):
+        if _asks(sentence):
+            asked = True
+        elif (
+            asked
+            # "(2 marks)", "Thanks!", "Keep it brief.", "Take g = 10 m/s^2."
+            and _WORDY.search(_LIST_NUMBER.sub("", sentence))
+            and not any(
+                said.match(sentence) for said in (_ASIDE, _CONDITION, _ORDERS_HOW, _ASSUMES)
+            )
+        ):
+            return True
+    return False
 
 
 def _answer_choices(text: str, outline: QuestionOutline) -> bool:

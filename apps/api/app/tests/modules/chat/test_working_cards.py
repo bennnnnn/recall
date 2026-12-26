@@ -407,9 +407,10 @@ def test_a_questions_lettered_answers_under_headings_keep_their_cards() -> None:
     assert out.count("```answer") == 2
 
 
-def test_a_page_whose_answer_headings_are_not_bold_cards_each() -> None:
+@pytest.mark.parametrize("heading", ["#### Answer\n", "Answer:\n", "Answer\n", "Answer: "])
+def test_a_page_whose_answer_headings_are_not_bold_cards_each(heading: str) -> None:
     page = "\n\n".join(
-        f"### {n}. Speed\n\n**Substitution**\n$$v = \\frac{{12}}{{4}}$$\n\n#### Answer\n"
+        f"### {n}. Speed\n\n**Substitution**\n$$v = \\frac{{12}}{{4}}$$\n\n{heading}"
         "$v = 3\\text{ m/s}$"
         for n in (1, 2)
     )
