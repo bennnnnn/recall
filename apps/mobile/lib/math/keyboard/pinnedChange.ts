@@ -1,8 +1,9 @@
+import { readInlineMathSpan } from "@/lib/markdown/inlineMath";
 import { nativeEditRange } from "@/lib/math/keyboard/composerChange";
 import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import type { TextSelection } from "@/lib/math/keyboard/symbols";
 
-/** A formula's `$`, `$$`, `\(` or `\[` and what ends it: where it stands, and whether it opens. */
+/** A formula's `$`, `$$` or `\(` and what ends it: where it stands, and whether it opens. */
 type Delimiter = { start: number; end: number; opens: boolean };
 
 /** Up to the next `$`, an escaped one passed over. */
@@ -16,54 +17,38 @@ function bodyAt(text: string, at: number): string {
 }
 
 /**
- * The `$` before `from` opens no formula: a `$$` with no second one, or a price's. A price starts
- * with a digit and holds no maths, and the next `$` opens the formula after it: a space before
- * that `$` and none after ("$5 for $x$"; a closing `$` stands the other way round, "$5 kg$ and"),
- * or maths right after it, which never stands outside its own marks ("$5$\pi$", "$5$x$"; a sign
- * alone is no formula: "$1$+$x$" is two of them and a plus).
+ * Where the formula opened by the `$` or `\(` at `at` ends, null where none opens. The composer's
+ * own reader says, so Backspace goes by what is drawn. What it leaves as text is still a formula
+ * where it is stuck to the next one or to a digit (`$x$$y$`, `$x$5`). A price is none: a digit
+ * first and no maths, then a `$` that opens the next formula, a space before it or none after
+ * ("$5 for $x$", "$5$\pi$"); one that ends a formula stands the other way round ("$5 kg$ and").
  */
-function opensNothing(text: string, from: number, width: number): boolean {
-  if (width === 1 && !/\d/.test(text[from] ?? "")) return false;
-  const body = bodyAt(text, from);
-  const next = from + body.length;
-  if (width === 2) return !text.startsWith("$$", next);
-  if (MATHS.test(body) || /^(?:$|[\s$]|\\[([])/.test(text.slice(next + 1, next + 3))) return false;
-  if (/\s$/.test(body)) return true;
-  const beyond = bodyAt(text, next + 1);
-  return MATHS.test(beyond) || (/[A-Za-z\d].*\S$|[A-Za-z\d]$/.test(beyond) && text[next + 1 + beyond.length] === "$");
+function formulaEnd(text: string, at: number, width: number): number | null {
+  const body = bodyAt(text, at + width);
+  const next = at + width + body.length;
+  const amount = width === 1 && /^\d/.test(body) && !MATHS.test(body);
+  if (text[at] === "$" && amount && MATHS.test(bodyAt(text, next + 1)) && /\S/.test(text[next + 1] ?? "")) return null;
+  const drawn = readInlineMathSpan(text, at)?.end;
+  if (drawn !== undefined) return drawn;
+  const opensNext = /\s$/.test(body) || /\S/.test(text[next + 1] ?? "");
+  const price = amount && opensNext && text.includes("$", next + 1);
+  return text[at] === "$" && body && !price && text.startsWith("$".repeat(width), next) ? next + width : null;
 }
 
-/**
- * The marks round a draft's formulas, in order: `$$` is one mark only where it opens a formula or
- * closes one it opened. An escaped `$` is none, nor a last one that closes nothing ("costs 5$").
- * The composer draws maths whatever marks stand round it, so this is looser than the prose
- * reader: `$x$$y$` is two formulas, `$x$5` a formula and a digit.
- */
+/** The marks round a draft's formulas, in order; an escaped `$` is none. */
 function mathDelimiters(text: string): Delimiter[] {
   const found: Delimiter[] = [];
-  let closer = "";
   for (let i = 0; i < text.length; i += 1) {
-    if (closer && text.startsWith(closer, i)) {
-      found.push({ start: i, end: i + closer.length, opens: false });
-      i += closer.length - 1;
-      closer = "";
-    } else if (text[i] === "\\") {
-      const ends = { "(": "\\)", "[": "\\]" }[text[i + 1] ?? ""];
-      if (!closer && ends && text.includes(ends, i + 2)) {
-        found.push({ start: i, end: i + 2, opens: true });
-        closer = ends;
-      }
-      i += 1;
-    } else if (!closer && text[i] === "$") {
-      const width = text[i + 1] === "$" ? 2 : 1;
-      if (!opensNothing(text, i + width, width)) {
-        found.push({ start: i, end: i + width, opens: true });
-        closer = "$".repeat(width);
-      }
-      i += width - 1;
+    const slash = text[i] === "\\";
+    if (text[i] !== "$" && !slash) continue;
+    const width = slash || text[i + 1] === "$" ? 2 : 1;
+    const end = slash && text[i + 1] !== "(" ? null : formulaEnd(text, i, width);
+    if (end !== null) {
+      found.push({ start: i, end: i + width, opens: true }, { start: end - width, end, opens: false });
     }
+    i = (end ?? i + width) - 1;
   }
-  return closer ? found.slice(0, -1) : found;
+  return found;
 }
 
 /**
