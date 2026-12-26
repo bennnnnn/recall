@@ -453,6 +453,28 @@ describe("AttachmentImageViewer", () => {
       await act(async () => close());
     });
 
+    it("still stops a share that outlived the share guard when the viewer closes", async () => {
+      jest.useFakeTimers();
+      const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        let shared: AbortSignal | undefined;
+        jest.mocked(shareChatAttachment).mockImplementationOnce(({ signal }) => {
+          shared = signal;
+          return new Promise(() => {});
+        });
+        const view = await render(<AttachmentImageViewer onClose={onClose} visible attachmentId="a" />);
+        await act(async () => { await fireEvent.press(view.getByLabelText("common.share")); });
+        await act(async () => { await jest.advanceTimersByTimeAsync(10 * 60_000); });
+        expect(warn).toHaveBeenCalled();
+        expect(shared?.aborted).toBe(false);
+        await view.rerender(<AttachmentImageViewer onClose={onClose} visible={false} attachmentId="a" />);
+        expect(shared?.aborted).toBe(true);
+      } finally {
+        warn.mockRestore();
+        jest.useRealTimers();
+      }
+    });
+
     it("leaves a save's spinner alone when an older share ends", async () => {
       let opens: (() => void) | undefined;
       let close: () => void = () => {};

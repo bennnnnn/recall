@@ -362,10 +362,15 @@ function useImageExport(remoteUri: string | null, currentName: string) {
     return open ? () => exports.forEach((export_) => export_.abort()) : undefined;
   }, [open]);
 
-  const begin = () => {
-    const controller = current.current = new AbortController();
-    running.current.add(controller);
-    return controller;
+  const begin = () => (current.current = new AbortController());
+  // Until the export itself ends: the guard frees Share after three minutes, with it still running.
+  const run = async <T,>(export_: AbortController, work: Promise<T>): Promise<T> => {
+    running.current.add(export_);
+    try {
+      return await work;
+    } finally {
+      running.current.delete(export_);
+    }
   };
 
   // An export that ends late, after its sheet let another start, leaves that one's spinner.
@@ -379,19 +384,18 @@ function useImageExport(remoteUri: string | null, currentName: string) {
     const ended = () => endedBy(controller);
     setBusy("download");
     try {
-      const result = await saveChatAttachmentToLibrary({
+      const result = await run(controller, saveChatAttachmentToLibrary({
         uri: remoteUri,
         token,
         signal: controller.signal,
         fileName: currentName,
         onSheet: ended,
-      });
+      }));
       if (!controller.signal.aborted && result === "saved") feedback.success(t("common.saved_to_photos"));
     } catch (error) {
       // Photos refused falls back to the share sheet, which an old build may not have.
       if (!controller.signal.aborted) feedback.error(t(shareFailureKey(error, "common.download_image_error")));
     } finally {
-      running.current.delete(controller);
       ended();
     }
   };
@@ -402,16 +406,15 @@ function useImageExport(remoteUri: string | null, currentName: string) {
     const ended = () => endedBy(controller);
     setBusy("share");
     try {
-      await shareOneAtATime((onSheet) => shareChatAttachment({
+      await shareOneAtATime((onSheet) => run(controller, shareChatAttachment({
         uri: remoteUri,
         token,
         signal: controller.signal,
         fileName: currentName, onSheet,
-      }), ended);
+      })), ended);
     } catch (error) {
       if (!controller.signal.aborted) feedback.error(t(shareFailureKey(error, "common.share_image_error")));
     } finally {
-      running.current.delete(controller);
       ended();
     }
   };
