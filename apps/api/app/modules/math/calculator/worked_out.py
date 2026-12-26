@@ -10,6 +10,7 @@ import sympy as sp
 
 from app.modules.math.calculator.reader import read_expression
 from app.modules.math.solve.complex_form import a_plus_bi
+from app.modules.math.solve.declines import sympy_decline
 
 AnswerKind = Literal["value", "no_solution", "all_real"]
 
@@ -31,6 +32,18 @@ class CalculatorAnswer:
     kind: AnswerKind
     # ``= x^{2} - 1``, ``x = 3``; "" for a kind the phone words itself.
     latex: str = ""
+
+
+def exact_value(latex: str) -> str | None:
+    """What a formula comes to, exactly: ``\\frac{7}{2}`` of ``= \\frac{7}{2} = 3.5``. None for
+    one the page shows only rounded, or not at all."""
+    found = None
+    with sympy_decline() as declined:
+        found = worked_out(latex)
+    if declined or found is None or not found.latex.startswith("= "):
+        return None
+    value = re.split(r" = | \\approx ", found.latex.removeprefix("= "))[0]
+    return value if len(value) <= MAX_ANSWER_CHARS else None
 
 
 def worked_out(latex: str) -> CalculatorAnswer | None:

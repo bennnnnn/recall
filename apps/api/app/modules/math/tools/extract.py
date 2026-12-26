@@ -205,7 +205,7 @@ def _more_than_the_operator(text: str, intent: MathIntent) -> str | None:
 def _whole_reading(formula: str, text: str) -> MathIntent:
     """No reader's answer to ``formula``, with all of it worked out where the message is that
     one formula (``block.whole``)."""
-    from app.modules.math.calculator.answer import exact_value
+    from app.modules.math.calculator.worked_out import exact_value
 
     intent = declined_reading("operator_with_company")
     alone = len(_WRITTEN_MATHS.findall(text)) == 1
